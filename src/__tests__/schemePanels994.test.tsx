@@ -280,6 +280,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/ThreadHeader.tsx', 2, 'avatar tile, comment'],
   ['components/community/coach/AddClientSheet.tsx', 3, 'sheet grab, hairline on a white field (the search), icon tile (a client\'s letter)'],
   ['components/community/coach/CoachHomeSheets.tsx', 1, 'sheet grab'],
+  ['components/community/coach/CommunityNameSheet.tsx', 2, 'sheet grab, hairline on a white field'],
   ['components/community/coach/FlaggedPhoto.tsx', 3, 'comment, hairline on a white field (a photo that cannot be shown, the edge of one that can)'],
   ['components/community/coach/PublicInviteSheet.tsx', 4, 'sheet grab, hairline on a white field (the link), skeleton, hairline (the rule above Reset link)'],
   ['components/community/leaderboard/BoardParts.tsx', 3, 'icon tile (the lock), hairline on a white card, the own row as drawn (LEADERBOARD-M: what others would see, and the place on the board)'],

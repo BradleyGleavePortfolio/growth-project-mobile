@@ -193,20 +193,20 @@ Home is one plain list, on the coach's first day too. A row is 46 high: a drawn 
 Client messages; Reports, only while one waits or their number could not be read; Spaces, with
 the plus that opens New space; then the coach's own sections (`coachSpaceTree.ts`), each
 folding, "{n} new" while folded, 18 pt further in per level. The page stays mounted, so
-`useReadAgain` (`coachHomeList.ts`) reads the list again when the community's own unread count
-moves, and the list and the reports when the page or the app is back in front: once for each,
-nothing while another page is in front. The platform owner sees several communities:
+`useReadAgain` (`coachHomeList.ts`) reads the list and Inbox again when the community's own
+unread count moves, and those and the reports when the page or the app is back in front: once for
+each, nothing while another page is in front. The platform owner sees several communities:
 `homeTree` keeps one community's rows together. A public space has a globe, an
 announcement space a speaker. The parts are `components/community/coach/CoachSpaceRow.tsx`.
 
-A tap on the name slides up what is not a space (`CoachHomeSheets.tsx`): Inbox (the rows of
-its first page, less the people the coach blocks; a KT-2 REGISTRY row), Direct messages,
-Events, Reports (always, Apple 1.2) and Edit layout, each only while the stack has its page. A
+A tap on the name slides up what is not a space (`CoachHomeSheets.tsx`): Community name (below),
+Inbox (the rows of its first page, less the people the coach blocks; a KT-2 REGISTRY row), Direct
+messages, Events, Reports (always, Apple 1.2) and Edit layout, each only while the stack has its page. A
 press and hold on a space, or its screen reader actions, offers Space settings, Who has access
 and, on a public one, its invite. What a sheet opens waits until the sheet has gone.
 
 Activity is `CoachActivityTab.tsx` (the client's Activity draws it too): new rows bold with a
-leaf dot, "Nothing new" while it is empty. A reply opens its thread once the stack has
+leaf dot, "Nothing new" while it is empty; only a pull turns its wheel. A reply opens its thread once the stack has
 `CommunitySpaceThread`, until then the space at that message.
 
 While the Messages tab opens this page (`chatOpensSpaces()` in `navigation/coachInbox.ts`), its first row is "Client
@@ -226,6 +226,20 @@ With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
 keeps its cards; its Direct messages row is a plain row. Tests: `D10CCoachHome.test.tsx`,
 `components/community/coach/__tests__/coachHomeSheets.test.tsx`, `CoachActivity.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
+
+## The coach names the community (COACH-COMMUNITY-NAME-M)
+
+The first row behind the name on the coach's Home, "Community name" with the name of today at its right, opens
+`components/community/coach/CommunityNameSheet.tsx`: one field and Save. The row is there only for the community's own
+coach, and only while the server says whether a name was chosen (`named`); an older server cannot save one. The field starts
+with the chosen name or, before that, with the server's `suggested_name` (the business name of the sign-up). 2 to 60
+characters, counted as a person counts them. `useRenameCommunity` sends PATCH /community/workspaces/:id `{ name }` and puts
+the answer into the one key the coach's Home and the client's Home read (`useCommunityWorkspace`), then reads it again, after a failed
+Save too, since the server may have the name and only its answer got lost. The field cannot be changed while a Save runs. A
+refused name stays in the field with the reason under it; a flagged one shows the 911 and 988 line as every community text
+does. The tile takes `tileLetter(name)` (`components/community/tileLetter.ts`): the first letter or digit, or a whole flag or
+picture when the name has none. Tests: `components/community/coach/__tests__/communityNameSheet.test.tsx`,
+`components/community/__tests__/tileLetter.test.ts`.
 
 ## What the coach's list knows of each space (COACH-SPACE-DATA-M)
 

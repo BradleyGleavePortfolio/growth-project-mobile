@@ -641,6 +641,7 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'hooks/useNotifications.ts', kinds: ['list'], why: 'first payment notice only (money, no member words)', exports: ['useFirstPaymentNotification'] },
   { file: 'components/messaging/ConversationClosed.tsx', kinds: ['list'], why: 'the closed gate itself (reads the coaching row)' },
   { file: 'components/messaging/ReportMessageSheet.tsx', kinds: ['composer'], why: 'a report to the safety team, never to the person' },
+  { file: 'components/community/coach/CommunityNameSheet.tsx', kinds: ['composer'], why: 'coach admin: the name of the coach\'s own community (COACH-COMMUNITY-NAME-M)' },
   { file: 'components/community/SearchBar.tsx', kinds: ['composer'], why: 'a search field; sends nothing to anyone' },
   // SPLIT-938C: the file's one export is SpaceListButton (it has no default export and no export named like the file),
   // so the row stopped nothing until it named it: the space chat, the first new screen to draw the button, was named for the field.
