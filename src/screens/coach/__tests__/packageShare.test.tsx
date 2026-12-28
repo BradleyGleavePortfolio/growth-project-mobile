@@ -516,7 +516,7 @@ describe('Edit package', () => {
   it.each([
     ['worked', { data: pkg() }, 'Package is live', [{ y: 0, animated: true }]],
     ['was not confirmed', { data: pkg({ status: 'draft', publishedAt: null }) }, 'Still a draft', []],
-  ] as [string, object, string, object[]][])('"Make live" %s: %s; only a package that is live brings the page to its top, where Share and QR code stand', async (_n, answer, title, scrolls) => {
+  ] as [string, object, string, object[]][])('"Make live" %s; only a package that is live brings the page to its top, where Share and QR code stand', async (_n, answer, title, scrolls) => {
     const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined).mockClear();
     mockApi.publish.mockResolvedValue(answer);
     const view = await EDIT({ status: 'draft', publishedAt: null });
