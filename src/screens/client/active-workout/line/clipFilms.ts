@@ -1,8 +1,10 @@
 /**
  * LINE-CLIPS-M: the players behind the clips, one for each clip. The next page of the same exercise takes the player over
- * (Now, Rest, Now), so a clip is loaded once and not for every set. It is never on two pages at once: the page in front has it.
+ * (Now, Rest, Now), and the player keeps the clip for its own rounds (useCaching), so a workout loads each clip once: without
+ * that Android loads it again for every round. A clip is never on two pages at once: the page in front has it.
  */
 import type * as ExpoVideo from 'expo-video';
+import { authEvents } from '../../../../utils/authEvents';
 import type { ClipShape } from './lineRules';
 
 type VideoPart = typeof ExpoVideo;
@@ -42,20 +44,42 @@ const RENEW_MS = 50 * 60_000;
 const films = new Map<string, Held>();
 const shapes = new Map<string, ClipShape>();
 const late = new Set<string>();
+/** The last clip a page waited for did not come: no other page waits either, until one is loaded or the server answers. */
+let noSignal = false;
 let latest: ClipShape = 'wide';
 let clock: ReturnType<typeof setTimeout> | undefined;
+/** The pages that ask for clips, in front or not. */
+let pages = 0;
+/** The player files its copy under the whole link, and the server's links change: a workout stays with the one it loaded. */
+const links = new Map<string, string>();
+/** Copies from before this workout may lie on the phone: at first those of an app that was closed in the middle of one. */
+let stale = true;
+let emptied: Promise<void> = Promise.resolve();
+/** Players that were given back. The phone throws when one of them is spoken to. */
+const gone = new WeakSet<ExpoVideo.VideoPlayer>();
 
 /** Its first picture can be there in a moment. */
 export const isReady = (id: string): boolean => films.get(id)?.state === 'ready';
 /** It did not come in time, or not at all (no signal): no page waits for it again until it is loaded. */
-export const isLate = (id: string): boolean => late.has(id);
-export const markLate = (id: string): void => { if (!isReady(id)) late.add(id); };
+export const isLate = (id: string): boolean => !isReady(id) && (noSignal || late.has(id));
+export const markLate = (id: string): void => {
+  if (isReady(id)) return;
+  late.add(id);
+  noSignal = true;
+};
+/** Nothing more comes of it: the next set asks anew. */
+export const isFailed = (id: string): boolean => films.get(id)?.state === 'failed';
+/** A page that closes may still hold a player that is gone. */
+export const stop = (player: ExpoVideo.VideoPlayer): void => { if (!gone.has(player)) player.pause(); };
 /** Its shape, or before it was ever loaded that of the clip before it: most of them are alike. */
 export const shapeOf = (id: string): ClipShape => shapes.get(id) ?? latest;
 
 function change(film: Held, state: Film['state']): void {
   film.state = state;
-  if (state === 'ready') late.delete(film.id);
+  if (state === 'ready') {
+    late.delete(film.id);
+    noSignal = false;
+  }
   if (state === 'failed') late.add(film.id);
   film.tell?.(film);
 }
@@ -67,8 +91,10 @@ function measure(film: Held, size?: { width: number; height: number } | null): v
   film.shape = latest;
 }
 
+const sourceOf = (link: string): ExpoVideo.VideoSource => ({ uri: link, useCaching: link.startsWith('http') });
+
 function newPlayer(film: Held, link: string): ExpoVideo.VideoPlayer {
-  const player = videoPart()!.createVideoPlayer(link);
+  const player = videoPart()!.createVideoPlayer(sourceOf(link));
   // Silent, and next to the client's music: it never takes the sound for itself, nor a place on the lock screen.
   player.muted = true;
   player.loop = true;
@@ -78,7 +104,10 @@ function newPlayer(film: Held, link: string): ExpoVideo.VideoPlayer {
   player.allowsExternalPlayback = false;
   // The workout alone says how long the screen stays on (useScreenStaysOn).
   player.keepScreenOnWhilePlaying = false;
-  player.addListener('sourceLoad', ({ availableVideoTracks }) => measure(film, availableVideoTracks[0]?.size));
+  player.addListener('sourceLoad', ({ availableVideoTracks }) => {
+    measure(film, availableVideoTracks[0]?.size);
+    film.tell?.(film); // an iPhone may say how large the picture is after it said "ready"
+  });
   player.addListener('statusChange', ({ status }) => {
     if (status === 'readyToPlay' && film.state !== 'ready') {
       measure(film, player.videoTrack?.size);
@@ -86,6 +115,9 @@ function newPlayer(film: Held, link: string): ExpoVideo.VideoPlayer {
     } else if (status === 'error') {
       if (Date.now() - film.renewed < RENEW_MS) return change(film, 'failed');
       film.renewed = Date.now();
+      // The page that shows it stays as it is; no other one waits for it until it is there again.
+      film.state = 'loading';
+      late.add(film.id);
       void load(film, true);
     }
   });
@@ -94,29 +126,88 @@ function newPlayer(film: Held, link: string): ExpoVideo.VideoPlayer {
 
 async function load(film: Held, again: boolean): Promise<void> {
   try {
-    const link = await film.address(again);
+    const link = (!again && links.get(film.id)) || (await film.address(again));
+    if (again) noSignal = false; // the server answered
+    if (link && !film.player) await empty();
     if (films.get(film.id) !== film) return;
     if (!link) return change(film, 'none');
-    if (film.player) await film.player.replaceAsync(link);
+    if (link.startsWith('http')) links.set(film.id, link);
+    if (film.player) await film.player.replaceAsync(sourceOf(link));
     else {
       film.player = newPlayer(film, link);
       film.tell?.(film);
     }
   } catch {
+    noSignal = true;
     if (films.get(film.id) === film) change(film, 'failed');
   }
 }
 
+/** The page that still holds it is told first. */
 function drop(film: Held): void {
   films.delete(film.id);
-  film.player?.release();
+  film.tell?.(null);
+  film.tell = null;
+  if (!film.player) return;
+  gone.add(film.player);
+  film.player.release();
 }
 
-/** Keeps the free players that were used last. */
+/** Keeps the free players that were used last. Without a player, or failed, it takes no place. */
 function keep(count: number): void {
+  [...films.values()].filter((film) => !film.tell && (!film.player || film.state === 'failed')).forEach(drop);
   const free = [...films.values()].filter((film) => !film.tell);
   free.slice(0, Math.max(0, free.length - count)).forEach(drop);
 }
+
+/** Deletes the copies from before. The phone refuses while any player is left; then the next time does it. */
+function empty(): Promise<void> {
+  emptied = emptied.then(async () => {
+    const video = videoPart();
+    stale = stale && !!video;
+    if (!video || !stale || [...films.values()].some((film) => film.player)) return;
+    const size = () => video.getCurrentVideoCacheSize();
+    // An iPhone gives up after each clip it has deleted (expo-video 56.1.4 looks for its second file twice): on while it gets less.
+    for (let was = Infinity, now = size(); now > 0 && now < was; now = size()) {
+      was = now;
+      await video.clearVideoCacheAsync().catch(() => undefined);
+    }
+    stale = size() > 0;
+  }).catch(() => undefined); // never in the way of a clip, or of a sign out
+  return emptied;
+}
+/** An iPhone lets go of its players a moment after they were given back: a few times, a second apart. */
+async function emptySoon(times = 5): Promise<void> {
+  stale = true;
+  links.clear();
+  await empty();
+  if (stale && times > 1) clock = setTimeout(() => void emptySoon(times - 1), 1000);
+}
+
+/** Three minutes after the last clip its players go, and after the last page the copies too. */
+function windDown(): void {
+  clearTimeout(clock);
+  clock = setTimeout(() => {
+    keep(0);
+    if (!pages) void emptySoon();
+  }, SPARE_MS);
+}
+
+/** A page that asks for clips is open; what it gets back closes it. */
+export function openPage(): () => void {
+  pages += 1;
+  return () => {
+    pages -= 1;
+    if (!pages) windDown();
+  };
+}
+
+/** Signed out: nothing stays. */
+authEvents.on('logout', () => {
+  [...films.values()].forEach(drop);
+  clearTimeout(clock);
+  void emptySoon();
+});
 
 /** The page in front takes the clip, loaded or not; what it gets back gives it up again. */
 export function takeFilm(id: string, address: Address, tell: Tell): () => void {
@@ -136,10 +227,9 @@ export function takeFilm(id: string, address: Address, tell: Tell): () => void {
   return () => {
     if (mine.tell !== tell) return;
     mine.tell = null;
-    mine.player?.pause();
+    if (mine.player) stop(mine.player);
     keep(SPARE);
-    clearTimeout(clock);
-    clock = setTimeout(() => keep(0), SPARE_MS);
+    windDown();
   };
 }
 
@@ -149,6 +239,8 @@ export function forgetFilms(): void {
   films.clear();
   shapes.clear();
   late.clear();
+  links.clear();
+  [noSignal, pages, stale, emptied] = [false, 0, true, Promise.resolve()];
   latest = 'wide';
   part = undefined;
 }

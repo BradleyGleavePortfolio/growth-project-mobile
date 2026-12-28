@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import type { VideoPlayer } from 'expo-video';
 import { useReducedMotion } from '../../../../hooks/useReducedMotion';
-import { videoPart } from './clipFilms';
+import { stop, videoPart } from './clipFilms';
 import { usePageInFront } from './useClips';
 
 function useAppInFront(): boolean {
@@ -28,6 +28,7 @@ function Playing({ player, color, onFirstPicture }: { player: VideoPlayer; color
   useEffect(() => {
     if (plays) player.play();
     else player.pause();
+    return () => stop(player); // not drawn, for example under the keyboard: it does not go on unseen
   }, [plays, player]);
   // "Reduce motion" is read a moment after the page opens: a clip that has begun goes back to its first picture.
   useEffect(() => { if (still) player.currentTime = 0; }, [still, player]);

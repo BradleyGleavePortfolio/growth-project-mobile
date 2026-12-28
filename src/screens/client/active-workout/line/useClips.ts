@@ -11,7 +11,7 @@ import { byIdQuery, freshById } from '../../../../hooks/exerciseByIdQuery';
 import { exerciseById, exerciseByName, PICKER_ROWS } from '../../../../utils/workout/exerciseSearch';
 import type { SessionExercise } from '../types';
 import { dropClip, keepClips, keptClip } from './clipFiles';
-import { isLate, isReady, markLate, shapeOf, takeFilm, videoPart, type Film } from './clipFilms';
+import { isFailed, isLate, isReady, markLate, openPage, shapeOf, takeFilm, videoPart, type Film } from './clipFilms';
 import type { ClipShape } from './lineRules';
 
 /** An exercise of a workout. Its sets, where it has any, say which one is in front. */
@@ -71,18 +71,21 @@ export function useClip(exercise: ClipOf | null | undefined): Clip | null {
   const [page, setPage] = useState(begin);
   let now = page;
   if (page.set !== set) {
-    // The next set of the same exercise: a clip that plays goes on without a break.
-    now = page.id === id ? { ...page, set, drawn: page.drawn || awaited(client, id) } : begin();
+    // The next set of the same exercise: a clip that plays goes on without a break, one that failed gives up its frame.
+    const goesOn = page.drawn && !!id && !isLate(id);
+    now = page.id === id ? { ...page, set, drawn: goesOn || awaited(client, id), pictured: goesOn && page.pictured } : begin();
     setPage(now);
   }
 
+  useEffect(openPage, []);
   const give = useRef<(() => void) | null>(null);
   useEffect(() => () => {
     give.current?.();
     give.current = null;
   }, [id]);
   useEffect(() => {
-    if (!id || !front || give.current) return;
+    if (!id || !front || (give.current && !isFailed(id))) return;
+    give.current?.(); // it failed at the last set: anew
     // The file on the phone, else the link. A file that did not play goes, and the link takes its place.
     const address = async (again: boolean) => {
       if (again) dropClip(id);
@@ -91,9 +94,10 @@ export function useClip(exercise: ClipOf | null | undefined): Clip | null {
     give.current = takeFilm(id, address, (film: Film | null) => {
       if (!film) give.current = null;
       const over = film?.state === 'none' || film?.state === 'failed';
-      setPage((was) => (was.id === id ? { ...was, player: film?.player ?? null, drawn: was.drawn && !over } : was));
+      // A clip that has moved stays for the set, on its last picture: the page does not close up under a hand.
+      setPage((was) => (was.id === id ? { ...was, player: film?.player ?? null, drawn: was.drawn && (!over || was.pictured) } : was));
     });
-  }, [id, front, client]);
+  }, [id, set, front, client]);
 
   const { drawn, pictured } = now;
   useEffect(() => {
