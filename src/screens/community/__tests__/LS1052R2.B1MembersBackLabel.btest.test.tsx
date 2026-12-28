@@ -20,7 +20,7 @@
 import React from 'react';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockGet = jest.fn();
@@ -158,7 +158,9 @@ it('B1: the Members bar over Space settings never titles its Back item with a ro
   // The coach chat's info button and the Home's space row open this route with these params.
   await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityCohortDetail', params: { cohortId: ANN, cohortName: 'Announcements' } }); });
   await waitFor(() => expect(view.getByTestId('space-settings-name').props.value).toBe('Announcements'));
-  await act(async () => { fireEvent.press(view.getByTestId('space-settings-row-members')); });
+  // The Members row opens Who has access now (one list of who is in); the old roster page stays registered until
+  // COACH-OLD-ROSTER-M, so its bar is held here by its route.
+  await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachSpaceMembers', params: { cohortId: ANN, cohortName: 'Announcements' } }); });
   await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachSpaceMembers'));
 
   const stack = ref.getRootState().routes[0].state as CoachStack;

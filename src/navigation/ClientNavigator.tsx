@@ -347,7 +347,7 @@ export type MoreStackParamList = {
   Timeline:    undefined;
   /** Phase 7C — Peer Leaderboard (opt-in) */
   Leaderboard:         undefined;
-  LeaderboardSettings: undefined;
+  LeaderboardSettings: { at?: 'what-counts' } | undefined;
   /** Bloodwork — client-entered labs (flag OFF by default) */
   Bloodwork:   undefined;
   /** Wave 11 — gated routes; screens render a preview-only empty state when flag is OFF. */

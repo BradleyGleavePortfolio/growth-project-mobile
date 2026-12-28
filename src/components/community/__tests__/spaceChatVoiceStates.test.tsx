@@ -2,7 +2,7 @@
  * FR-871 (SC-M2), FR-871R5: the voice card's outbox states on both cards (member and coach): sending, a circle and the
  * disc greyed (no play until sent); waiting, the circle and a struck wifi spoken "Waiting to send", no sentence (owner
  * 10-20 12:25); the failed card with Try again and Delete that asks first; marks on-deep on the coach card. A row still
- * on the phone has a ••• that deletes it after asking.
+ * on the phone is deleted by a press and hold, after asking (CHAT-LOOK-M: no dots on a message).
  * Their own file: a note still on the phone loads its player at once, and that player's async updates
  * (VoiceNotePlayer, FX-848) must not run into another test (see spaceChatVoice.test.tsx).
  */
@@ -134,16 +134,15 @@ describe('SpaceVoiceNote — outbox states (GOAL 03 / 04, owner 10-20 12:25)', (
 });
 
 describe('SpaceChatRow — a row still on the phone (FR-871R5, m#879 Opus B3 / Sol B4)', () => {
-  it.each([['waiting', 'message'], ['failed', 'message']] as const)('%s: ••• deletes it from the phone, after asking', async (state, noun) => {
+  it.each([['waiting', 'message'], ['failed', 'message']] as const)('%s: a press and hold deletes it from the phone, after asking', async (state, noun) => {
     const onDiscard = jest.fn();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const r = await render(
       <SpaceChatRow id="l-1" name="Mia" isCoach={false} createdAt="2026-10-26T10:00:00.000Z" body="Hi" authorId="u-1"
         viewerUserId="u-1" state={state} offline onRetry={jest.fn()} onDiscard={onDiscard} />,
     );
-    const more = r.getByTestId('space-chat-local-menu-l-1');
-    expect(more.props.accessibilityLabel).toBe(`Delete this ${noun}`);
-    await fireEvent.press(more);
+    expect(r.getByLabelText(/^Mia, /).props.accessibilityActions).toEqual([{ name: 'delete', label: `Delete this ${noun}` }]);
+    await fireEvent(r.getByTestId('space-chat-row-l-1'), 'longPress');
     expect(alert.mock.calls[0][0]).toBe(`Delete this ${noun}?`);
     expect(onDiscard).not.toHaveBeenCalled();
     (alert.mock.calls[0][2] as { text: string; onPress?: () => void }[]).find((b) => b.text === 'Delete')?.onPress?.();
@@ -153,12 +152,12 @@ describe('SpaceChatRow — a row still on the phone (FR-871R5, m#879 Opus B3 / S
 
   // FR-871R6 (m#879 Opus B3 / Sol B879-3): sending: its send cannot be called back. FR-871R7 (Sol B879-3): sent, the
   // server took it and the list has not caught up: a Delete here would only hide it on this phone.
-  it.each(['sending', 'sent'] as const)('%s: no •••, nothing that only hides it on this phone; the row keeps its place', async (state) => {
+  it.each(['sending', 'sent'] as const)('%s: nothing that only hides it on this phone, by hold or by screen reader; the row keeps its place', async (state) => {
     const r = await render(
       <SpaceChatRow id="l-1" name="Mia" isCoach={false} createdAt="2026-10-26T10:00:00.000Z" body="Hi" authorId="u-1"
         viewerUserId="u-1" state={state} offline={false} onRetry={jest.fn()} onDiscard={jest.fn()} />,
     );
-    expect(r.queryByTestId('space-chat-local-menu-l-1')).toBeNull();
-    expect(StyleSheet.flatten(r.getByTestId('space-chat-local-busy-l-1').props.style)).toMatchObject({ minWidth: 44, minHeight: 44 });
+    expect(r.getByLabelText(/^Mia, /).props.accessibilityActions).toBeUndefined();
+    expect(r.getByTestId('space-chat-row-l-1').props.onLongPress).toBeUndefined();
   });
 });

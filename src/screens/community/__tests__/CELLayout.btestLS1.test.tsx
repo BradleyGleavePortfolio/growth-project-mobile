@@ -250,7 +250,8 @@ describe('B1: a space made from the foot of Edit layout while a move is not save
     await waitFor(() => expect(page()).toBe('CoachCommunityNewSpace'));
     await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), 'Open gym talk'); });
     await tap(view, 'new-space-next');
-    if (who === 'public') await tap(view, 'new-space-public');
+    await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+    if (who === 'public') { await tap(view, 'new-space-public'); await tap(view, 'new-space-next'); await act(async () => { await new Promise((r) => setTimeout(r, 450)); }); }
     await tap(view, 'new-space-create');
     await waitFor(() => expect(mockHaptics.success).toHaveBeenCalledTimes(1)); // it was made
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });

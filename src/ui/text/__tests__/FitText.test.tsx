@@ -162,6 +162,45 @@ describe('the part itself', () => {
     expect(part().lineWidth([['\u0416', { fontFamily: 'Inter_400Regular', fontSize: 20 }]])).toBe(20);
   });
 
+  // LS C1 of mobile#1324: Android draws a picture (emoji) 1.245 wide. Two in a name counted as 1 each and its end became "...".
+  it.each([
+    ['one', '\u{1F525}', 1],
+    ['two', '\u{1F525}\u{1F4AA}', 2],
+    ['an old one, drawn as a picture by itself', '\u2B50', 1],
+    ['a heart, which a mark makes a picture', '\u2764\uFE0F', 1],
+    ['a skin tone', '\u{1F4AA}\u{1F3FD}', 1],
+    ['a flag of two letters', '\u{1F1FA}\u{1F1F8}', 1],
+    ['two flags', '\u{1F1FA}\u{1F1F8}\u{1F1E9}\u{1F1EA}', 2],
+    ['a flag spelled in tags', '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}', 1],
+    ['a joined flag', '\u{1F3F3}\uFE0F\u200D\u{1F308}', 1],
+    ['a family', '\u{1F469}\u200D\u{1F469}\u200D\u{1F467}', 1],
+    ['a joined one with a skin tone', '\u{1F3CB}\u{1F3FD}\u200D\u2640\uFE0F', 1],
+    ['a digit in a key', '7\uFE0F\u20E3', 1],
+  ])('a picture counts as wide as it is drawn, whole: %s', (_what, text, pictures) => {
+    for (const fontFamily of ['CormorantGaramond_400Regular', 'Inter_600SemiBold']) {
+      const each = part().lineWidth([[text, { fontFamily, fontSize: 100 }]]) / pictures;
+      expect(each).toBeGreaterThanOrEqual(124.5);
+      expect(each).toBeLessThanOrEqual(131);
+    }
+    const spaced = (letterSpacing: number) => part().lineWidth([[`A${text}B`, { fontSize: 20, letterSpacing }]]);
+    expect(spaced(1) - spaced(0)).toBeCloseTo(pictures + 2, 6);
+  });
+
+  it.each([
+    "Sam's Strength Club", '$12,345.67', '7 of 12', '#1 & 2*', '\u00a9 Sam\u2122 \u00ae', '\u2192 \u2713 \u2605', 'E\u0301lan', '\uac15\ud55c \ud074\ub7fd', '\u0627\u0644\u0642\u0648\u0629',
+    '\u{1D4E2}\u{1D4EA}\u{1D4F6}', '\u2640 \u2764', '',
+  ])('a text without a picture counts sign by sign, as it always has: "%s"', (text) => {
+    for (const fontFamily of ['CormorantGaramond_400Regular', 'Inter_400Regular']) {
+      const style = { fontFamily, fontSize: 28, letterSpacing: 0.5 };
+      expect(part().lineWidth([[text, style]])).toBeCloseTo([...text].reduce((w, ch) => w + part().lineWidth([[ch, style]]), 0), 6);
+    }
+  });
+
+  it('a sign that is no picture by itself still counts as wide as its size', () => {
+    const wide = [...'\u00a9\u00ae\u2122\u2192\u2713\u2605\u2640\u2764\u0416\uac15\u0627\u{1D4E2}'].filter((ch) => part().lineWidth([[ch, { fontFamily: 'Inter_400Regular', fontSize: 20 }]]) !== 20);
+    expect(wide).toEqual([]);
+  });
+
   it('shrinks letters and their spacing alike, never the line, so nothing on the page moves', async () => {
     const { FitText } = part();
     Object.assign(mockWindow, { width: 390, fontScale: 1 });
