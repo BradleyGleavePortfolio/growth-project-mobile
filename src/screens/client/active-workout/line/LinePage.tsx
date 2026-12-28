@@ -268,10 +268,11 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
         {row.text}
       </Text>
     );
-    // A line is a tap area of 48 at least; the words do not move for it.
+    // A line is a tap area of 48 at least; the words do not move for it. "Last time" changes numbers: only its words take a tap,
+    // not the empty room beside them.
     const slop = Math.max(0, Math.ceil((48 - row.height) / 2));
     const drawn = onPress ? (
-      <Pressable onPress={onPress} hitSlop={{ top: slop, bottom: slop }} accessibilityRole="button" accessibilityLabel={piece.spoken ?? piece.text} testID={`line-${kind}`} style={pressed}>{text}</Pressable>
+      <Pressable onPress={onPress} hitSlop={{ top: slop, bottom: slop }} accessibilityRole="button" accessibilityLabel={piece.spoken ?? piece.text} testID={`line-${kind}`} style={(state) => [kind === 'last' && styles.words, pressed(state)]}>{text}</Pressable>
     ) : text;
     return <React.Fragment key={row.key}>{own ? own(row, colors, drawn) : drawn}</React.Fragment>;
   };
@@ -312,6 +313,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   fill: { flex: 1 },
   pressed: { opacity: 0.6 },
+  words: { alignSelf: 'flex-start' },
   top: { height: TOP_ROW, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: GUTTER },
   icon: { width: TOP_ROW, height: TOP_ROW, justifyContent: 'center' },
   iconRight: { alignItems: 'flex-end', marginLeft: 'auto' },

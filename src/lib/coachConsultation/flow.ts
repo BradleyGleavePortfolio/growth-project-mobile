@@ -17,9 +17,9 @@ import type {
 import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 import { firstNameFor, type NamedPerson } from '../../utils/userName';
 
-export const STEP_ORDER: readonly CoachStepId[] = ['K0', 'K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'KC', 'K8'];
+export const STEP_ORDER: readonly CoachStepId[] = ['K0', 'K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'KR', 'KC', 'K8'];
 
-/** Chapter of each framed step (K0 and K8 have no bar). K4 and K5 share chapter 4; K6, K7 and KC chapter 5. */
+/** Chapter of each framed step (K0 and K8 have no bar). K4 and K5 share chapter 4; K6, K7, KR and KC chapter 5. */
 const CHAPTER: Partial<Record<CoachStepId, CoachProgress['chapter']>> = {
   K1: 1,
   K2: 2,
@@ -28,6 +28,7 @@ const CHAPTER: Partial<Record<CoachStepId, CoachProgress['chapter']>> = {
   K5: 4,
   K6: 5,
   K7: 5,
+  KR: 5,
   KC: 5,
 };
 
@@ -75,7 +76,7 @@ export interface FlowContext {
   built: ReadonlySet<CoachStepId>;
   /** featureFlags.extensionImport (K7). */
   importOn: boolean;
-  /** KC: a head coach's AI credit pool has loaded (WithCoachCredits). */
+  /** KR and KC: a head coach's AI credit pool has loaded (WithCoachCredits). A member of a team has no Ask Roman and no pool. */
   creditsOn?: boolean;
   /** Get paid is not finished: K6 has nothing to show, so the talk goes past it (COACH-WORDS-M). */
   linkStopped?: boolean;
@@ -84,7 +85,7 @@ export interface FlowContext {
 export function isStepVisible(id: CoachStepId, a: CoachConsultAnswers, ctx: FlowContext): boolean {
   if (!ctx.built.has(id)) return false;
   if (id === 'K7') return IMPORT_FROM_OTHER_APPS_READY && ctx.importOn && a.clients_today !== undefined && a.clients_today !== 'none';
-  if (id === 'KC') return ctx.creditsOn === true;
+  if (id === 'KR' || id === 'KC') return ctx.creditsOn === true;
   if (id === 'K6') return !ctx.linkStopped;
   return true;
 }
@@ -194,12 +195,12 @@ export function isStepId(v: unknown): v is CoachStepId {
 }
 
 /**
- * The step the server stores. Its PUT accepts only K0-K8, so KC goes as K7:
- * a resume from the server alone opens K7 (or K6 when K7 is hidden) and the
- * next tap reaches KC again. The phone draft keeps KC itself.
+ * The step the server stores. Its PUT accepts only K0-K8, so KR and KC go as
+ * K7: a resume from the server alone opens K7 (or K6 when K7 is hidden) and
+ * the next tap reaches KR again. The phone draft keeps KR and KC themselves.
  */
-export function wireStep(id: CoachStepId): Exclude<CoachStepId, 'KC'> {
-  return id === 'KC' ? 'K7' : id;
+export function wireStep(id: CoachStepId): Exclude<CoachStepId, 'KR' | 'KC'> {
+  return id === 'KR' || id === 'KC' ? 'K7' : id;
 }
 
 /** Wire body for PUT / complete: backend keys only ("" on an optional field = null). */

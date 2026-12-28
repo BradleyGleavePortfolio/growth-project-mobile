@@ -1,0 +1,12 @@
+src/__tests__/fixedWait.guard.test.ts
+src/__tests__/boneSwapGuard.test.ts
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/workoutDayRule.test.ts
+src/screens/client/progress/__tests__/weighInFix.test.tsx
+src/screens/client/progress/__tests__/weighInFix.next.test.tsx
+src/screens/client/progress/__tests__/weighInFix.phone.test.tsx
+src/screens/client/progress/__tests__/logWeightTyped.test.tsx
+src/screens/client/progress/__tests__/LSWIF1.B1.typedNumberStays.btest.test.tsx
+src/screens/client/progress/__tests__/ProgressV2.test.tsx
+src/screens/client/progress/__tests__/WeekInReview.test.tsx
+src/screens/client/timeline/__tests__/TimelinePage.test.tsx

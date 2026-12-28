@@ -680,10 +680,10 @@ export const featureFlags = {
    */
   coachAiCredits: readFlag('EXPO_PUBLIC_FF_COACH_AI_CREDITS', false),
   /**
-   * Roman's line N7 ("Ask me as often as you like. Every conversation uses
-   * your AI credits.") on the AI credit screens. It is true only once
-   * backend #1016 (coaches have no daily Roman number, NOLOCK-R3) is deployed,
-   * so it has its own switch. OFF by default unconditionally.
+   * Nothing reads it since CREDITS-CLEAR-M (12-27): Roman's line N7 ("Ask me
+   * as often as you like. Every conversation uses your AI credits.") left the
+   * setup. It stays because eas.json names it and may not change. OFF by
+   * default unconditionally.
    *
    * env: EXPO_PUBLIC_FF_COACH_ROMAN_NO_DAILY_LIMIT
    */
