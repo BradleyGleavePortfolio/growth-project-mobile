@@ -29,8 +29,8 @@ const { renderToStaticMarkup } = require('react-dom/server') as { renderToStatic
 
 async function ringProps(): Promise<Record<string, unknown>> {
   mockCircles.length = 0;
-  await render(<HomeDial label="Food" view={{ value: '930', unit: 'kcal left', sub: '', progress: 0.5 }}
-    onPress={jest.fn()} accessibilityLabel="Food" testID="dial" />);
+  await render(<HomeDial label="Calories" view={{ value: '930', unit: 'kcal left', sub: '', progress: 0.5 }}
+    onPress={jest.fn()} accessibilityLabel="Calories" testID="dial" />);
   const ring = mockCircles.find((c) => c.testID === 'dial-fill');
   if (!ring) throw new Error('HomeDial drew no filled ring');
   return ring;

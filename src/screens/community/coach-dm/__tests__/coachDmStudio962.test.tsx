@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockGetClients = jest.fn();
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('../../../../services/api', () => ({
   __esModule: true,
   default: {
@@ -438,17 +439,18 @@ describe('i. Report and Block names the first name (S_report_menu_ios.html: "Blo
   });
 });
 
-describe('j. the Direct messages row on today\'s home moves toward Studio\'s row (S_entry_ios.html: .row :56 with #E0EBE4, .nm :57, .meta :58)', () => {
-  // The row's fill is the scheme's cream card with its forest edge since owner ruling 203-E91 (Studio draws sage).
-  it('a cream card row with the forest edge, 64 pt, the square bubble at 22 pt in forest, 16.5 pt name and 13.5 pt count', async () => {
+describe('j. the Direct messages row (COACH-COMMUNITY-HOME-M, #ALM-E202: no cream, no count of conversations)', () => {
+  it('behind the community\'s name: a plain row of 50, a line icon of 22 in forest, the name 16.5 and nothing after it', async () => {
     serve(base());
     const view = await mount();
-    await waitFor(() => expect(view.getByTestId('coach-dm-entry-count')).toBeTruthy());
-    const row = view.getByTestId('coach-dm-entry');
-    expect(flat(row)).toEqual(expect.objectContaining({ ...schemeCard, minHeight: 64, paddingHorizontal: 18, gap: 14 }));
-    expect(iconIn(row, 'chatbox-outline')?.props).toEqual(expect.objectContaining({ size: 22, color: fp.forest }));
+    await waitFor(() => expect(view.getByTestId('coach-home-name')).toBeTruthy());
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-name')); });
+    const row = await waitFor(() => view.getByTestId('coach-home-menu-dms'));
+    expect(flat(row).minHeight).toBeGreaterThanOrEqual(50);
+    expect(flat(row).backgroundColor).toBeUndefined();
+    expect(within(row).getByTestId('glyph-chat', { includeHiddenElements: true }).props).toMatchObject({ width: 22, height: 22 });
     expect(flat(within(row).getByText('Direct messages'))).toEqual(expect.objectContaining({ fontSize: 16.5, color: colors.ink }));
-    expect(flat(view.getByTestId('coach-dm-entry-count'))).toEqual(expect.objectContaining({ fontSize: 13.5, color: fp.n700 }));
+    expect(within(row).getAllByText(/./)).toHaveLength(1);
   });
 });
 

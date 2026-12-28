@@ -36,9 +36,9 @@ export function dayB(iso: string): string {
 function useB() {
   const { semanticColors: sc } = useTheme();
   return useMemo(() => ({
-    page: sc.bgPrimary, surface: sc.bgSurface, ink: sc.textPrimary, muted: sc.textMuted,
+    page: sc.bgPrimary, surface: sc.bgSurface, line: sc.border, ink: sc.textPrimary, muted: sc.textMuted,
     mine: sc.accent, onMine: sc.textOnAccent, theirs: palette.cream,
-    // Warm, not red: gold 800 text (6.65:1 on bone) on a gold 700 edge.
+    // Warm, not red: gold 800 text (7.48:1 on bone) on a gold 700 edge.
     warm: gold[800], warmEdge: gold[700],
   }), [sc]);
 }
@@ -167,7 +167,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
       ]}
     >
       {quoted !== undefined ? (
-        <View accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, { backgroundColor: filled ? withAlpha(c.onMine, 0.14) : c.page }]}>
+        <View accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, { backgroundColor: filled ? withAlpha(c.onMine, 0.14) : c.page }, waiting || failed ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : null]}>
           <Text numberOfLines={2} style={[s.quoteText, { color: filled ? c.onMine : c.muted }]}>{quoted}</Text>
         </View>
       ) : null}

@@ -11,7 +11,7 @@ import type { SpaceItem, SpaceRow, SpaceSection } from '../SpaceTree';
 type Space = { id: string; name: string; kind?: string; parent_id?: string | null; sort_order?: number; unread_count?: number };
 const sp = (id: string, name: string, parent_id: string | null, sort_order: number, extra: Partial<Space> = {}): Space => ({ id, name, kind: 'chat', parent_id, sort_order, ...extra });
 const sec = (id: string, name: string, parent_id: string | null, sort_order: number): Space => sp(id, name, parent_id, sort_order, { kind: 'section' });
-const toRow = (c: Space): SpaceRow => ({ key: c.id, label: c.name, icon: '#', badge: c.unread_count, target: { kind: 'space', id: c.id } });
+const toRow = (c: Space): SpaceRow => ({ key: c.id, label: c.name, icon: 'hash', badge: c.unread_count, target: { kind: 'space', id: c.id } });
 
 // The drawing's layout (S2_l1_edit), in a shuffled server order: the tree follows sort_order, not the list's order.
 const SECTIONS = [sec('s-open', 'Open to all', null, 3), sec('s-weekly', 'Weekly check-ins', 's-spring', 1), sec('s-spring', 'Spring 8-week program', null, 2)];

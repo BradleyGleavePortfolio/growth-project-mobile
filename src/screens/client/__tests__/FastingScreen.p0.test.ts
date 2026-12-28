@@ -52,7 +52,7 @@ describe('FastingScreen — P0-3 double-start + notification cancel', () => {
     // Lock must precede the haptic so a queued double-tap can't slip in
     // during the haptic await.
     const lockIdx = handleStart.indexOf('setSubmitting(true)');
-    const hapticIdx = handleStart.indexOf('Haptics.impactAsync');
+    const hapticIdx = handleStart.indexOf('HapticService.mediumImpact');
     expect(lockIdx).toBeGreaterThanOrEqual(0);
     expect(hapticIdx).toBeGreaterThan(lockIdx);
   });

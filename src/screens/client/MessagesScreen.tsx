@@ -1192,7 +1192,7 @@ const makeStyles = (colors: ThreadColors) => {
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingBottom: 12,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
@@ -1248,7 +1248,7 @@ const makeStyles = (colors: ThreadColors) => {
     paddingHorizontal: 16,
     paddingVertical: 12,
     paddingBottom: 36,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
     gap: 10,
@@ -1277,7 +1277,7 @@ const makeStyles = (colors: ThreadColors) => {
   sendBtnDisabled: { backgroundColor: colors.disabledBg },
   // Style B (C3B-THREAD): no hairlines, a cream field on the bone page.
   bChatList: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 16 },
-  bInputBar: { borderTopWidth: 0, backgroundColor: colors.background, paddingTop: 8 },
+  bInputBar: { borderTopWidth: 0, paddingTop: 8 },
   closedBar: { paddingBottom: 36 },
   bChatInput: { backgroundColor: palette.cream, borderWidth: 0 },
   });
