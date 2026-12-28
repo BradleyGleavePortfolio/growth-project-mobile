@@ -79,13 +79,16 @@ export function useClip(exercise: ClipOf | null | undefined): Clip | null {
 
   useEffect(openPage, []);
   const give = useRef<(() => void) | null>(null);
+  const asked = useRef('');
   useEffect(() => () => {
     give.current?.();
     give.current = null;
   }, [id]);
   useEffect(() => {
-    if (!id || !front || (give.current && !isFailed(id))) return;
-    give.current?.(); // it failed at the last set: anew
+    // One that failed at this set keeps its last picture, also when another page was over it; at the next set it is asked for anew.
+    if (!id || !front || (give.current && (!isFailed(id) || asked.current === set))) return;
+    asked.current = set;
+    give.current?.();
     // The file on the phone, else the link. A file that did not play goes, and the link takes its place.
     const address = async (again: boolean) => {
       if (again) dropClip(id);
