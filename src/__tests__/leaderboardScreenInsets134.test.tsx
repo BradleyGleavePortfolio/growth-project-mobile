@@ -9,6 +9,9 @@ import { forestPop, layout } from '../theme/tokens';
 import { getLeaderboard, type LeaderboardResponse } from '../services/leaderboardApi';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '../services/queryClient';
+import { forestPop as fp } from '../theme/tokens';
 
 jest.mock('../theme/ThemeProvider', () => ({
   useTheme: () => ({ semanticColors: jest.requireActual('../theme/tokens').lightTokens }),
@@ -71,10 +74,15 @@ describe.each(DEVICES)('leaderboard insets on $name', (device) => {
     expect(deepTop()).toEqual({ top: true, bottom: false });
   });
 
-  it('Leaderboard settings sits insets.top + 12 under the status bar with Back', async () => {
-    await mount(<LeaderboardSettingsScreen />, device);
+  // LEADERBOARD-SETTINGS-M (#DYN-E103): the page stands in CommunityPage, so its safe area owns the top.
+  it('"I picked mockups for leaderboards/challenges": Board settings, the deep bar starts under the status bar, with Back', async () => {
+    await mount(<QueryClientProvider client={queryClient}><LeaderboardSettingsScreen /></QueryClientProvider>, device);
     expect(await screen.findByTestId('leaderboard-opt-in-switch')).toBeTruthy();
-    expect(topOf('leaderboard-settings-screen')).toBe(device.insets.top + layout.statusBarGap);
+    const page = screen.getByTestId('leaderboard-settings-screen');
+    expect(StyleSheet.flatten(page.props.style).backgroundColor).toBe(fp.deep);
+    expect(page.props.edges).toMatchObject({ bottom: 'off' });
+    expect(page.props.edges.top).not.toBe('off');
+    expect(topOf('leaderboard-settings-screen')).toBeUndefined(); // the strip of the clock alone, no gap added to it
     expect(screen.getByTestId('leaderboard-settings-back')).toBeTruthy();
   });
 });
