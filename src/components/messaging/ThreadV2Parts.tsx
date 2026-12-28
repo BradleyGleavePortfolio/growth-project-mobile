@@ -139,8 +139,8 @@ export function PinnedBar({ pins, onOpen }: { pins: ThreadMessage[]; onOpen: (id
     >
       <Ionicons name="pin-outline" size={18} color={colors.primaryText} />
       <View style={styles.barText}>
-        <Text style={styles.barLabel} maxFontSizeMultiplier={1.3}>{label}</Text>
-        <Text style={styles.barPreview} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        <Text style={styles.barLabel}>{label}</Text>
+        <Text style={styles.barPreview} numberOfLines={1}>
           {pinPreview(current)}
         </Text>
       </View>
