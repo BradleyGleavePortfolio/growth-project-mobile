@@ -68,6 +68,7 @@ import { HapticService } from "../../../ui/haptics/haptics.service";
 import { placeOnPage } from "../../../ui/layout/keepInView";
 import { useReducedMotion } from "../../../hooks/useReducedMotion";
 import { useAiEntryStatus } from "../../../components/coach/ai-entry/useAiEntryStatus";
+import RomanFace from "../../../components/roman/RomanFace";
 import WeekAiSheet, {
   WEEK_AI_TITLES,
   type WeekAiAction,
@@ -87,6 +88,8 @@ export default function ProgramEditorScreen({
   const { semanticColors: sc } = useTheme();
   const { width, height, fontScale } = useWindowDimensions();
   const stacked = (width - ROW_AROUND) / fontScale < NAME_ROOM;
+  const pairRoom = width / fontScale;
+  const close = pairRoom < PAIR_ROOM && pairRoom >= PAIR_APART;
   const low = height < LOW;
   const tight = low && height / fontScale < TIGHT;
   const strip = !low && fontScale <= STRIP_GROWS;
@@ -184,7 +187,7 @@ export default function ProgramEditorScreen({
 
   const data = program.data;
   const dayMap = useMemo(() => indexDays(data?.days ?? []), [data?.days]);
-  // AIB-6: week-level Ask AI (hidden only when the status route is absent).
+  // AIB-6: week-level Ask Roman (hidden only when the status route is absent).
   const aiEntry = useAiEntryStatus();
   const [weekAi, setWeekAi] = useState<{ action: WeekAiAction; week: number } | null>(null);
   const [aiNotice, setAiNotice] = useState<{ week: number; text: string } | null>(null);
@@ -194,7 +197,7 @@ export default function ProgramEditorScreen({
       setAiNotice(null);
       setWeekAi({ action, week });
     };
-    Alert.alert(`Week ${week + 1}`, "Ask AI suggests changes for each workout day. Nothing changes until you apply.", [
+    Alert.alert(`Week ${week + 1}`, "Roman suggests changes for each workout day. Nothing changes until you apply.", [
       { text: WEEK_AI_TITLES.progress, onPress: pick("progress") },
       { text: WEEK_AI_TITLES.deload, onPress: pick("deload") },
       { text: "Cancel", style: "cancel" },
@@ -596,9 +599,11 @@ export default function ProgramEditorScreen({
             <View style={styles.actions}>
               <SmallButton
                 wrap
+                close={close}
                 tone="outline"
                 icon="copy-outline"
-                label={`Copy week ${at.week + 1}`}
+                label="Copy week"
+                spoken={`Copy week ${at.week + 1}`}
                 disabled={!!busy}
                 onPress={() => void lookForCopy(() => setCopyFrom(at.week))}
                 accessibilityHint="Copies its workouts into other weeks of this program"
@@ -606,9 +611,10 @@ export default function ProgramEditorScreen({
               {aiEntry.visible ? (
                 <SmallButton
                   wrap
+                  close={close}
                   tone="outline"
-                  icon="sparkles-outline"
-                  label="Ask AI"
+                  mark={<RomanFace size={20} />}
+                  label="Ask Roman"
                   onPress={() => openWeekAi(at.week)}
                   accessibilityHint={`Progress week ${at.week + 1} or make it a deload week`}
                 />
@@ -1060,6 +1066,10 @@ function Notice({ text }: { text: string }) {
 
 const UNDONE = "Undone. The program is as it was.";
 const UNDONE_FOR = 6000;
+/** Less width than this at normal text, and Copy week and Ask Roman take less room at their sides, to stay on one line. */
+const PAIR_ROOM = 340;
+/** Less than this, and one stands under the other in any case: they keep the whole room at their sides. */
+const PAIR_APART = 250;
 /** Less width than this at normal text, and Undo stands under the words. */
 const UNDO_BESIDE = 230;
 const UNDO_LOST = "The connection dropped. Tap Undo again.";

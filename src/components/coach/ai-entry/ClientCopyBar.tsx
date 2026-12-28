@@ -11,7 +11,7 @@ import { fireAiHaptic } from '../ai-builder/useAiBuilder';
 import { getTodayString } from '../../../utils/date';
 
 export const clientCopyCopy = (first: string) => ({
-  intro: `${first}'s copy. Ask AI fits it to ${first}'s consultation answers. ${first} gets it when you assign it.`,
+  intro: `${first}'s copy. Roman fits it to ${first}'s consultation answers. ${first} gets it when you assign it.`,
   assign: `Assign to ${first} for today`,
   assigned: `Assigned to ${first} for today.`,
   saving: 'Your last edit is still saving. Assign again in a moment.',

@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { StyleSheet } from 'react-native';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import Colors from '../constants/colors';
 import { layout, radius } from '../theme/tokens';
 import type { ThemeColors } from '../theme/ThemeProvider';
@@ -84,7 +84,7 @@ it('Summary actions keep their existing destinations', async () => {
     ['Send nudge notification', jest.fn()],
     ['Review client macros', jest.fn()],
     ['Open client workouts', jest.fn()],
-    ['Ask AI to draft a check-in nudge', jest.fn()],
+    ['Ask Roman to draft a check-in nudge', jest.fn()],
   ] as const;
   const v = await render(<SummaryTab {...props}
     profile={null} answer="read" weightLogs={[]} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
@@ -93,6 +93,8 @@ it('Summary actions keep their existing destinations', async () => {
     onOpenMacrosReview={actions[2][1]} onOpenWorkoutBuilder={actions[3][1]}
     onOpenAskAi={actions[4][1]}
   />);
+  expect(within(v.getByLabelText('Ask Roman to draft a check-in nudge')).getByTestId('roman-face', { includeHiddenElements: true })).toBeTruthy();
+  expect(within(v.getByTestId('coach-ai-cta-insight')).getByTestId('roman-face', { includeHiddenElements: true })).toBeTruthy();
   for (const [label, handler] of actions) {
     expect(flat(v.getByLabelText(label).props.style).minHeight).toBe(layout.touchMin);
     await fireEvent.press(v.getByLabelText(label));
@@ -121,7 +123,7 @@ it.each([
   expect(v.container.queryAll((node) => flat(node.props.style)?.backgroundColor === color).length).toBeGreaterThan(0);
 });
 
-it('R5: the shared Pending AI drafts button is at least 44 pt and still opens the inbox', async () => {
+it('R5: the shared button of Roman\'s drafts is at least 44 pt and still opens the inbox', async () => {
   const v = await render(<CoachAiSection {...props} />);
   const button = await v.findByTestId('coach-ai-inbox-btn');
   expect(flat(button.props.style).minHeight).toBe(layout.touchMin);

@@ -523,7 +523,7 @@ describe('"No pending drafts" only after a look', () => {
     await front(view, false);
     mockQueue.mockRejectedValueOnce(LOST).mockRejectedValueOnce(LOST); // the queue read tries twice
     await front(view, true);
-    await waitFor(() => expect(view.getByText('Pending AI drafts could not load. Check your connection, then try again.')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Roman\'s drafts could not load. Check your connection, then try again.')).toBeTruthy());
     expect(view.queryByText(EMPTY)).toBeNull();
     await front(view, false);
     const read = later<unknown>();

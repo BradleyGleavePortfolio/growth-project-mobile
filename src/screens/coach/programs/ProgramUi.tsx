@@ -151,7 +151,9 @@ export function SmallButton({
   tone = "neutral",
   accessibilityHint,
   icon,
+  mark,
   wrap = false,
+  close = false,
   spoken = label,
 }: {
   label: string;
@@ -163,8 +165,12 @@ export function SmallButton({
   tone?: "neutral" | "primary" | "danger" | "outline";
   accessibilityHint?: string;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** In the icon's place: Roman's face. */
+  mark?: React.ReactNode;
   /** Never wider than its place: with large text the label takes a second line. */
   wrap?: boolean;
+  /** Less room round the label, where two must share a narrow line. */
+  close?: boolean;
 }) {
   const { colors } = useTheme();
   const outline = tone === "outline";
@@ -188,6 +194,7 @@ export function SmallButton({
       style={({ pressed }) => [
         styles.smallButton,
         wrap && styles.smallButtonWrap,
+        close && styles.smallButtonClose,
         outline && styles.smallButtonOutline,
         {
           backgroundColor: bg,
@@ -196,7 +203,7 @@ export function SmallButton({
         (pressed || disabled) && { opacity: disabled ? 0.5 : 0.8 },
       ]}
     >
-      {icon ? <Ionicons name={icon} size={16} color={fg} /> : null}
+      {icon ? <Ionicons name={icon} size={16} color={fg} /> : mark}
       <Text style={[styles.smallButtonText, wrap && styles.shrinks, { color: fg }]}>{label}</Text>
     </Pressable>
   );
@@ -406,6 +413,7 @@ const styles = StyleSheet.create({
   smallButtonText: { fontSize: 14, fontFamily: voiceFaces.semibold },
   smallButtonOutline: { borderRadius: radius.button },
   smallButtonWrap: { maxWidth: "100%", paddingVertical: spacing.xs },
+  smallButtonClose: { paddingHorizontal: 10, gap: spacing.xs },
   shrinks: { flexShrink: 1 },
   chip: {
     minHeight: 44,
