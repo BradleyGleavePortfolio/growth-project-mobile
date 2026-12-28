@@ -87,10 +87,11 @@ const styles = StyleSheet.create({
   under: { position: 'absolute', right: 0, bottom: 0, left: 0, justifyContent: 'flex-end' },
   lower: { flexShrink: 1, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: 'hidden' },
   words: { flexGrow: 0 },
-  // The title's line is 55 high where the drawing has 48 (Android cuts Cormorant below 1.25): 3 less above it, 3 less under it.
-  wordsIn: { paddingTop: 21, paddingHorizontal: layout.gutter },
+  // The title's line is 55 high where the drawing has 48 (Android cuts Cormorant below 1.25), so less stands above and under it.
+  // The app's button stands 8 lower than drawn: 4 here and 4 over the button keep the part's edge where it is drawn.
+  wordsIn: { paddingTop: 25, paddingHorizontal: layout.gutter },
   ai: { ...typography.bodySmall, marginTop: 1, marginBottom: spacing.sm },
   line: { paddingVertical: 10 },
   lineText: { ...typography.body, lineHeight: 23 },
-  foot: { paddingHorizontal: layout.gutter, paddingTop: layout.footerTopGap },
+  foot: { paddingHorizontal: layout.gutter, paddingTop: layout.footerTopGap + 4 },
 });
