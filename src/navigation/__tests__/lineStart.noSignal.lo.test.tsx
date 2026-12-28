@@ -28,7 +28,7 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, CormorantGaramond_500Medium_Italic: 2, useFonts: () => [true] }));
 jest.mock('../../config/featureFlags', () => ({ featureFlags: { clientCalendar: true, clientCalendarV2: true, communityTab: true, romanChat: false, clientTutorial: false, clientTrainV2: true } }));
 jest.mock('../../utils/date', () => ({ ...jest.requireActual('../../utils/date'), getTodayString: () => '2026-11-25', getLocalWeekStart: () => '2026-11-23' }));
-jest.mock('../../hooks/useToday', () => ({ useToday: () => '2026-11-25' }));
+jest.mock('../../hooks/useToday', () => ({ useToday: () => new Date(2026, 10, 25) }));
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../lib/userCache', () => ({ ...jest.requireActual('../../lib/userCache'), readUserCacheSync: () => null }));
 jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () => {} }));
