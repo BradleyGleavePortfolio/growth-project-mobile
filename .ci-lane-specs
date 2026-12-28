@@ -1,0 +1,5 @@
+src/screens/client/active-workout/line/__tests__/clipsOdd.ls.test.tsx
+src/screens/client/active-workout/line/__tests__/clipFiles.test.ts
+src/screens/client/active-workout/line/__tests__/clipPlayer.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/keptClips.test.tsx
+src/screens/client/active-workout/line/__tests__/useClips.test.tsx
