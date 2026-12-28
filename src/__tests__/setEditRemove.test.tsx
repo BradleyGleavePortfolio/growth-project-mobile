@@ -364,6 +364,7 @@ describe('live workout, coach-assigned', () => {
     await press(view, 'Remove Seated Row');
     await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
     await pick(view, 'Seated Row');
+    await pressId(view, 'exercise-waiting-1');
     await pressId(view, 'set-done-1-0');
     const { post, completion } = await finish(view);
     expect(post.exercises).toEqual([logged('Seated Row', 'back', [[80, 10]], { plan_assignment_id: 'asg-1', plan_order: 1 })]);
