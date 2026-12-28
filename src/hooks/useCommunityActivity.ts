@@ -12,7 +12,7 @@
  *   pressed while that mark is still on its way.
  */
 import { useEffect, useRef } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { communityActivityApi, type ActivityFilter, type ActivityPage } from '../api/communityActivityApi';
 import { useReadAgain } from '../screens/community/coachHomeList';
 import { useCommunityMe } from './useCommunity';
@@ -33,11 +33,30 @@ function useRefetchOnReconnect(refetch: (o: { cancelRefetch: boolean }) => unkno
   }, [online, refetch]);
 }
 
-/** Reads every Activity query again by the rule above. The count is the one each Home asks for: only listened to here. */
+/** The hooks of one page each hear of the same cause in the same moment: the first asks for all of them. */
+const asked = new WeakSet<QueryClient>();
+
+/**
+ * Reads every Activity query again for one cause. A read already on its way was asked before the cause, and the end of the
+ * list, reached meanwhile, stops a read for the next page alone: after either the list is read once more (LS C1).
+ */
+function readAgain(qc: QueryClient): void {
+  if (asked.has(qc)) return;
+  asked.add(qc);
+  void Promise.resolve().then(() => asked.delete(qc));
+  void qc.invalidateQueries({ queryKey: activityKeys.all, refetchType: 'none' });
+  qc.getQueryCache().findAll({ queryKey: activityKeys.all, type: 'active' }).forEach(async (q) => {
+    const read = () => qc.refetchQueries({ queryKey: q.queryKey, exact: true, type: 'active' }, { cancelRefetch: false });
+    const older = q.state.fetchStatus !== 'idle';
+    await read();
+    if (older || q.state.fetchMeta?.fetchMore) await read();
+  });
+}
+
+/** Reads the Activity again by the rule above. The count is the one each Home asks for: only listened to here. */
 function useActivityReadAgain(): void {
   const qc = useQueryClient();
-  // cancelRefetch false: the hooks of one page each ask for the same cause, and they share one read.
-  const again = () => void qc.invalidateQueries({ queryKey: activityKeys.all }, { cancelRefetch: false });
+  const again = () => readAgain(qc);
   useReadAgain(useCommunityMe(false).data?.unread?.cohort_messages, again, again);
 }
 

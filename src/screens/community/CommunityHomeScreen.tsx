@@ -87,13 +87,18 @@ function TabPage({ on, children }: { on: boolean; children: React.ReactNode }): 
 /** The client's Activity: the coach page's list, and one line while there is nothing in it. */
 function ActivityPage(): React.ReactElement {
   const feed = useActivityFeed('all');
+  const [pulled, setPulled] = useState(false); // only a pull turns the wheel, as in CoachActivityTab
+  const refresh = () => {
+    setPulled(true);
+    void feed.refetch().finally(() => setPulled(false));
+  };
   const blocked = useBlockedUsersStore((st) => st.blocked);
   const items = feed.data?.pages.flatMap((p) => p.items);
   const empty = !!items && !feed.hasNextPage && items.every((i) => blocked.some((b) => b.id === i.actor.id));
   if (!empty) return <CoachActivityTab />;
   return (
     <ScrollView contentContainerStyle={s.nothing} testID="community-home-activity-empty"
-      refreshControl={<RefreshControl refreshing={feed.isRefetching} onRefresh={() => void feed.refetch()} tintColor={fp.forest} />}>
+      refreshControl={<RefreshControl refreshing={pulled} onRefresh={refresh} tintColor={fp.forest} />}>
       <Text style={s.nothingText}>Nothing new</Text>
     </ScrollView>
   );

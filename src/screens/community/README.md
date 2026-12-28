@@ -111,8 +111,9 @@ place, and its list is read again when more is new. Activity, the number and the
 coach's Home too (`hooks/useCommunityActivity.ts`, by `useReadAgain` in `coachHomeList.ts`):
 when the unread count of `community/me` moves, up or down, and when the page or the app is
 back in front. Activity and Challenges: when the tab is opened again after more than 30
-seconds; Challenges then also when the app is back. One read for each cause, nothing while
-another page is in front, no timer. A later read that is lost leaves the page and its tabs as
+seconds; Challenges then also when the app is back. One read for each cause (one more when it
+met a read already on its way), nothing while another page is in front, no timer; only a pull
+turns the wheel at the top. A later read that is lost leaves the page and its tabs as
 drawn; only a first one, or the server's own no, shows the error page. Android's Back on
 Activity or Challenges goes to Home.
 
