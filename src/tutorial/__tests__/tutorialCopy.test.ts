@@ -108,7 +108,9 @@ describe('prototype copy (46-61), re-voiced without contractions', () => {
       'Welcome, Maya. I am Roman. I work with Bradley to help you get the most from your plan. This takes about two minutes. I will show you where everything lives.',
     );
     expect(line('plan')).toBe('This is Train. Bradley assigned you Foundations. Tap Train to see it.');
-    expect(line('first_exercise')).toContain('tap Start workout. There is no need to do that now.');
+    // LINE-ON-M: the words of the button, and what the page before a workout shows: its first move, and the rest behind the dots.
+    expect(line('first_exercise')).toContain('tap Start. There is no need to do that now.');
+    expect(TUTORIAL_STEPS.find((s) => s.id === 'plan')!.doneLine!(CTX)).toBe('This is your first day, with its first move. The three dots list every move with its sets and reps.');
     expect(line('first_meal')).toMatch(/^This is Food\./);
     expect(line('macros', 1)).toContain('Bradley set these for you.');
     expect(line('first_message')).toContain('A real person, not me.');
