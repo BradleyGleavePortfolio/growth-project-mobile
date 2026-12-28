@@ -195,9 +195,10 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
         <View testID="week-ai-sheet" style={[styles.sheet, { backgroundColor: sc.bgPrimary, borderColor: sc.border, paddingBottom: footerBottomPadding(insets.bottom) }]}>
           <View style={[styles.handle, { backgroundColor: sc.border }]} accessible={false} />
           <View style={styles.row}>
-            <Text accessibilityRole="header" style={[typography.h2, styles.grow, { color: sc.textPrimary }]}>
-              {`Week ${week + 1}: ${WEEK_AI_TITLES[action]}`}
-            </Text>
+            <View style={styles.grow}>
+              <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>{`Week ${week + 1}: ${WEEK_AI_TITLES[action]}`}</Text>
+              <Text testID="week-ai-who" style={[typography.caption, { color: sc.textMuted }]}>Roman, AI assistant</Text>
+            </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={12} disabled={phase === 'applying'}
               style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
               <Text style={[typography.bodyMd, { color: sc.accentText }]}>Close</Text>

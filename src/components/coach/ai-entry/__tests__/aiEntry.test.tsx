@@ -74,6 +74,12 @@ describe('WeekAiSheet', () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
+  it.each(['progress', 'deload'] as const)('%s: the head says that Roman is an AI, also while a day is asked for', async (action) => {
+    mockApi.post.mockReturnValue(new Promise(() => undefined));
+    const s = await render(<WeekAiSheet action={action} week={2} days={[day(0, 'Push')]} status={status('on')} onClose={jest.fn()} onApplied={jest.fn()} />);
+    expect([s.getByRole('header').props.children, s.getByTestId('week-ai-who').props.children]).toEqual([expect.stringMatching(/^Week 3: /), 'Roman, AI assistant']);
+  });
+
   it('paused: stays open with the paused copy and asks nothing', async () => {
     const s = await render(<WeekAiSheet action="deload" week={1} days={[day(0, 'Push')]} status={status('paused')} onClose={jest.fn()} onApplied={jest.fn()} />);
     expect(s.getByTestId('week-ai-blocked')).toHaveTextContent('Ask Roman is paused for maintenance. Your workouts are unchanged.');
