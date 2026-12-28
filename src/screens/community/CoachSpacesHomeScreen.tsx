@@ -5,8 +5,8 @@
  * tab's own rule). With both off the stack keeps the K2 page (CoachCommunityHomeScreen).
  *
  * The masthead: the community's letter, its name and a small chevron are one button, and behind it slides up everything that
- * is not a space (CoachHomeSheets: Inbox, Direct messages, Events, Reports, Edit layout); Search (CoachSearchButton); under
- * them Home and Activity (HomeActivitySwitch). No Back: the page is the first of its tab.
+ * is not a space (CoachHomeSheets: Community name, Inbox, Direct messages, Events, Reports, Edit layout); Search
+ * (CoachSearchButton); under them Home and Activity (HomeActivitySwitch). No Back: the page is the first of its tab.
  *
  * Home is one plain list, on the coach's first day too: Client messages, the door to the client chats, while the Messages
  * tab opens this page (chatOpensSpaces; the tab's own number, read again when the page comes to the front and on a pull,
@@ -16,12 +16,14 @@
  *
  * The name is the community's own, whole at every size: one line at 28, smaller down to 22, then more lines. Nobody has
  * chosen one yet (the server's `named`; an older server sends "Community"): "Sam's community". Until it is read a still bar
- * stands there and the tile holds no letter (203-D70 (3)); a failed read says "Community" with an empty tile.
+ * stands there and the tile holds no letter (203-D70 (3)); a failed read says "Community" with an empty tile. Its coach
+ * changes it in CommunityNameSheet (COACH-COMMUNITY-NAME-M), while the server says whether one was chosen (`named`).
  *
  * Counts (D10C-OP1, KT-2, its REGISTRY row in memberContentAccess.test.tsx): Reports is the report queue's length; Inbox the
  * rows of the inbox's first server page less the people the coach blocks, at once by the Inbox page's own rule, and
  * dropAuthorFromCoachInbox drops a banned author's rows with no new read. A failed count leaves only its number out. The
- * numbers of the spaces rise while the page stands open (useReadAgain); only a pull turns the wheel at the top.
+ * numbers of the spaces and of Inbox rise while the page stands open (useReadAgain; Activity has its own rule, in
+ * useCommunityActivity); only a pull turns the wheel at the top.
  *
  * States: the first read is the still skeleton alone; a failed one keeps Client messages and says so with Try again, and an
  * error tick when that fails too; a failed refresh keeps the rows. A space the Home has not drawn before carries a leaf left
@@ -41,7 +43,9 @@ import HomeActivitySwitch, { type HomeTab } from '../../components/community/Hom
 import CoachGlyph from '../../components/community/coach/CoachGlyph';
 import { CoachHomeSheet, homeMenu, type SheetRow } from '../../components/community/coach/CoachHomeSheets';
 import { CoachRow, SectionLine } from '../../components/community/coach/CoachSpaceRow';
+import CommunityNameSheet, { type NameNow } from '../../components/community/coach/CommunityNameSheet';
 import PublicInviteSheet from '../../components/community/coach/PublicInviteSheet';
+import { tileLetter } from '../../components/community/tileLetter';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { fitShare } from '../../ui/text/FitText';
@@ -157,9 +161,11 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     return () => { onMessagesTap.delete(showSpaces); };
   }, []);
   useFocusEffect(useCallback(() => { readUnreadAgain(); }, []));
-  useReadAgain(me.data?.unread?.cohort_messages, () => void cohorts.refetch(), () => { void cohorts.refetch(); void flagged.refetch(); });
+  const readNumbers = () => { void cohorts.refetch(); void inbox.refetch(); };
+  useReadAgain(me.data?.unread?.cohort_messages, readNumbers, () => { readNumbers(); void flagged.refetch(); });
 
   const menu = useNextWindow<true>();
+  const renaming = useNextWindow<NameNow>();
   const held = useNextWindow<CoachCohort>();
   const [inviting, setInviting] = useState<{ cohortId: string; name: string } | null>(null);
   const invite = useRoute<CoachCommunityRoute<'CoachCommunityHome'>>().params?.invite;
@@ -182,6 +188,10 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const first = unnamed ? firstNameFor(coach) : null;
   const name = first ? `${first}'s community` : title;
   const naming = loading || (!failed && (me.isLoading || workspace.isLoading));
+  const letter = read && !naming ? tileLetter(name) : '';
+  // An older server sends no `named` and cannot save a name; only the community's own coach may.
+  const now: NameNow | null = typeof read?.named !== 'boolean' || read.access !== 'owner' ? null
+    : { named: read.named, text: read.named ? title : typeof read.suggested_name === 'string' ? read.suggested_name : '' };
 
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const fold = (id: string) => setFolded((was) => {
@@ -292,7 +302,13 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
         <View style={s.titleRow}>
           <HapticPressable intent="light" onPress={() => menu.open(true)} accessibilityRole="button" accessibilityLabel={`${naming ? 'Community' : name}, more`}
             containerStyle={s.room} style={s.nameRow} testID="coach-home-name">
-            {failed ? null : <View style={s.tile}><Monogram name={read && !naming ? name : ''} size={TILE} /></View>}
+            {failed ? null : (
+              <View style={s.tile}>
+                <Monogram name={letter.length > 1 ? '' : letter} size={TILE} />
+                {/* Monogram draws one unit of a sign, half a flag. Such a sign stands over its tile until Monogram uses tileLetter. */}
+                {letter.length > 1 ? <Text style={s.sign} maxFontSizeMultiplier={1} accessibilityElementsHidden importantForAccessibility="no">{letter}</Text> : null}
+              </View>
+            )}
             {naming ? <View style={s.skName} testID="coach-home-name-loading" />
               : <CommunityName beside={(failed ? 0 : TILE + GAP) + MORE_GAP + MORE + (canSearch ? GAP + TILE : 0)}>{name}</CommunityName>}
             <View><CoachGlyph name="down" size={MORE} weight={2} color={fp.onDeepMuted} /></View>
@@ -303,7 +319,9 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
           : <HomeActivitySwitch value={tab} onChange={setTab} count={activity.count} idPrefix="coach-home" />}
       </View>
       <View style={s.room}>{body}</View>
-      <CoachHomeSheet id="coach-home-menu" sheet={menu} rows={homeMenu(navigation.getState()?.routeNames ?? [], waiting)} onPick={(r) => navigation.navigate(r.to)} />
+      <CoachHomeSheet id="coach-home-menu" sheet={menu} rows={homeMenu(navigation.getState()?.routeNames ?? [], waiting, now ? name : undefined)}
+        onPick={(r) => { if (r.to) navigation.navigate(r.to); else if (now) renaming.open(now); }} />
+      <CommunityNameSheet sheet={renaming} workspaceId={workspaceId} />
       <CoachHomeSheet id="coach-home-held" sheet={held} title={held.of?.name} rows={held.of ? heldRows(held.of) : []} onPick={(r) => { if (held.of) pickHeld(held.of, r.key); }} />
       {inviting ? <PublicInviteSheet cohortId={inviting.cohortId} name={inviting.name} onClose={() => setInviting(null)} /> : null}
     </View>
@@ -316,6 +334,7 @@ const s = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: GAP, minHeight: layout.touchMin },
   nameRow: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: MORE_GAP },
   tile: { marginRight: GAP - MORE_GAP },
+  sign: { position: 'absolute', width: TILE, lineHeight: TILE, fontSize: 24, textAlign: 'center', color: fp.gold },
   name: { flexShrink: 1, fontFamily: 'CormorantGaramond_400Regular', fontSize: 28, lineHeight: 36, color: fp.onDeep },
   room: { flex: 1 },
   list: { paddingBottom: 24 },
