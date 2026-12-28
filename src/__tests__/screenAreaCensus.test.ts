@@ -110,6 +110,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/client-detail/NudgeModal.tsx': ['MODAL', 1, '<Modal> :41'],
   'screens/coach/client-detail/WearableInsightPanel.tsx': ['MODAL', 1, '<Modal> :506'],
   'screens/coach/payments/contents/ContentAttachForm.tsx': ['MODAL', 1, '<Modal> :371'],
+  'screens/coach/payments/contents/QuestionSheet.tsx': ['MODAL', 1, '<Modal> :105'],
   'screens/community/CoachCommunityCohortDetailScreen.tsx': ['MODAL', 1, '<Modal> :294'],
   'screens/community/CoachCommunityCohortsScreen.tsx': ['MODAL', 1, '<Modal> :231'],
   'screens/community/CoachCommunityEventsScreen.tsx': ['MODAL', 2, '<Modal> :437 and :711'],

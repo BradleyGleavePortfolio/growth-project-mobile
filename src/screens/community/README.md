@@ -158,28 +158,51 @@ Tests: `CommunityTodayScreen.test.tsx`, `communityLeaderboardEntry.test.tsx`,
 ## Coach Community Home and New space (D10-BUILD-COMMUNITY)
 
 With `communityHomeV2` or `communitySpaceChat` on, the coach stack's first page is
-`CoachSpacesHomeScreen.tsx` (C6CHAT-S-V2 k01 with the Studio entry's Direct
-messages band): the deep masthead with the community's own name, Reports (how
-many reports wait in the queue), Direct messages, Inbox (how many rows of the
-inbox's first page wait, my blocks left out at once; a KT-2 REGISTRY row) and
-Events rows, the coach's spaces with who each is for (Clients, Package, Public; none for
-a members-only space) and "+ New space", which opens `CoachNewSpaceScreen.tsx`
-(v1 to v3: name and kind, then All my clients or Included with a package, then the
-packages). The create goes through `useCreateCohort` with exactly the keys the
-coach chose. On v2 and v3 the top bar's Back, Android's Back and the iPhone edge
-swipe step back one step with the entries kept (`usePreventRemove`, which
+`CoachSpacesHomeScreen.tsx`, built to the goal pictures coach_1_home, coach_2_first_day,
+coach_3_activity and coach_8_menu (COACH-COMMUNITY-HOME-M, #DYN-E88, #ALM-E202). A deep
+masthead holds the community's letter, its name and a small chevron, one button; Search; and
+the two halves, Home and Activity (`HomeActivitySwitch`). The name is whole at every text size
+(one line from 28 down to 22, then more lines, never dots); while nobody has chosen one
+(`named` false on the workspace answer, or the word "Community" from an older server) it is
+"{Coach}'s community".
+
+Home is one plain list, on the coach's first day too. A row is 46 high: a drawn icon
+(`SpaceGlyph`, `CoachGlyph`), a name, and the unread number (99+ from 99) with the name bold.
+Client messages; Reports, only while one waits or their number could not be read; Spaces, with
+the plus that opens New space; then the coach's own sections (`coachSpaceTree.ts`), each
+folding, "{n} new" while folded, 18 pt further in per level. The page stays mounted, so
+`useReadAgain` (`coachHomeList.ts`) reads the list again when the community's own unread count
+moves, and the list and the reports when the page or the app is back in front: once for each,
+nothing while another page is in front. The platform owner sees several communities:
+`homeTree` keeps one community's rows together. A public space has a globe, an
+announcement space a speaker. The parts are `components/community/coach/CoachSpaceRow.tsx`.
+
+A tap on the name slides up what is not a space (`CoachHomeSheets.tsx`): Inbox (the rows of
+its first page, less the people the coach blocks; a KT-2 REGISTRY row), Direct messages,
+Events, Reports (always, Apple 1.2) and Edit layout, each only while the stack has its page. A
+press and hold on a space, or its screen reader actions, offers Space settings, Who has access
+and, on a public one, its invite. What a sheet opens waits until the sheet has gone.
+
+Activity is `CoachActivityTab.tsx` (the client's Activity draws it too): new rows bold with a
+leaf dot, "Nothing new" while it is empty. A reply opens its thread once the stack has
+`CommunitySpaceThread`, until then the space at that message.
+
+While the Messages tab opens this page (`chatOpensSpaces()` in `navigation/coachInbox.ts`), its first row is "Client
+messages" (CLIENT-MESSAGES-ROW-M, owner #203-E227), bold with the tab badge's own number, handed on by `CoachNavigator`
+(`CoachUnread`) and read again when the page comes to the front and on its pull (`readUnreadAgain`). It opens the list of
+client chats (`openClientMessages`: Messages > `MessagesInbox`, whatever was left open over it), and Back leads here. A
+coaching chat is never merged with a Community direct message. Test: `navigation/__tests__/chatCommunityM.test.tsx`, t11
+and t12.
+
+New space opens `CoachNewSpaceScreen.tsx` (v1 to v3: name and kind, then All my clients or
+Included with a package, then the packages). The create goes through `useCreateCohort` with
+exactly the keys the coach chose. On v2 and v3 the top bar's Back, Android's Back and the
+iPhone edge swipe step back one step with the entries kept (`usePreventRemove`, which
 native-stack can hold against the swipe); Close on v1 and a Create leave once.
 
-While the Messages tab opens this page (`chatOpensSpaces()` in `navigation/coachInbox.ts`), its first row, over Reports
-and over the welcome card, is "Client messages" (CLIENT-MESSAGES-ROW-M, owner #203-E227): "{n} new" and the round number,
-or "All read", or the name alone until the number was read once. The number is the tab badge's own, handed on by
-`CoachNavigator` (`CoachUnread`), never a second read. The row opens the list of client chats (`openClientMessages`:
-Messages > `MessagesInbox`, whatever was left open over it), and Back leads here. A coaching chat is never merged with
-a Community direct message: the row "Direct messages" stays its own. Test: `navigation/__tests__/chatCommunityM.test.tsx`, t11.
-
 With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
-is unchanged. Search, Activity, layers, public spaces and the welcome card are
-left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
+keeps its cards; its Direct messages row is a plain row. Tests: `D10CCoachHome.test.tsx`,
+`components/community/coach/__tests__/coachHomeSheets.test.tsx`, `CoachActivity.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
 
 ## What the coach's list knows of each space (COACH-SPACE-DATA-M)
@@ -189,8 +212,8 @@ more; 0 from a server that sends none), the section it sits in (`parent_id`, nul
 (`sort_order`) and its packages (`package_ids`). One odd field never fails the list. A read in the space reads the list
 again, so the number falls. `coachSpaceTree.ts` puts the rows in the order and the layers the coach made (at most 3; a row
 whose section is missing, is no section or loops back sits at the top level, so no space is ever lost), and gives the folded
-view and the sections a new space can go in. `coachCommunityApi.saveLayout` saves places in one call. The Home and its
-pages draw none of this yet; the K2 Cohorts page, which opens only with both switches off, says "{n} unread" from the
+view and the sections a new space can go in. `coachCommunityApi.saveLayout` saves places in one call. The Home draws the
+numbers and the layers; the K2 Cohorts page, which opens only with both switches off, says "{n} unread" from the
 number. Tests: `coachSpaceTree.test.ts`, `api/coachCommunityApi.test.ts`, `hooks/__tests__/coachSpaceData.test.tsx`.
 
 ## Space settings and Posting (COACH-SPACE-SETTINGS-M)
