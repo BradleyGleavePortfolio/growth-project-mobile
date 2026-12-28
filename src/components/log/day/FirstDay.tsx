@@ -3,7 +3,7 @@
  * (owner #ALM-E206 "past day food logs pages - approved"): the same page for any date, so yesterday and tomorrow look as today
  * does, without the now line and the sentence about a usual day to come. Two more days are this page: the plan that did not
  * load (`notice` over the buttons, the day's meals under them) and the day that did not load (`failed`: the buttons and the
- * search, nothing said about its meals; only foods still on this phone for it are shown, with no total).
+ * search, nothing said about its meals; only foods still on this phone for it, or saved from it since, are shown, with no total).
  */
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
