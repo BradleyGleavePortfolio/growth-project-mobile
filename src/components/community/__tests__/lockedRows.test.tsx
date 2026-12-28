@@ -14,13 +14,14 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StyleSheet } from 'react-native';
-import { forestPop, schemeCard, schemeCardOutline } from '../../../theme/tokens';
+import { forestPop, neutral, schemeCard } from '../../../theme/tokens';
 
 const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, replace: mockReplace, goBack: jest.fn() }),
   useRoute: () => ({ params: { cohortId: 'c-every' } }),
+  useFocusEffect: () => undefined, // the Activity tab's number reads again on a later focus
   useIsFocused: () => true, // useSpaceTree reads the list again when its screen is back in front (FIX-LSM-1)
 }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -142,7 +143,7 @@ describe('LOCKED-SECTIONS-M s3_home: a locked row keeps its place and its icon, 
     ]);
     // One step in, like its neighbours; its own icon (a chat space's #), not a lock in the icon's place.
     expect(padLeft('space-row-l-calls')).toBe(padLeft('space-row-c-program'));
-    expect(within(screen.getByTestId('space-row-l-calls')).getByText('#', { includeHiddenElements: true })).toBeTruthy();
+    expect(within(screen.getByTestId('space-row-l-calls')).getByTestId('glyph-hash', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('s3_home: the locked space says "Locked for you · Sam picks who joins" under its name, with no count, no "new" and no bold name', async () => {
@@ -170,7 +171,7 @@ describe('LOCKED-SECTIONS-M s3_home: a locked row keeps its place and its icon, 
     expect(icons('space-section-l-summer')).toEqual(['lock-closed-outline', 'lock-closed-outline']);
     expect(icons('space-section-l-summer')).not.toContain('chevron-down');
     expect(within(summer).queryByText(/new$/)).toBeNull();
-    expect(padLeft('space-section-l-summer')).toBe(16);
+    expect(padLeft('space-section-l-summer')).toBe(20);
     expect(summer.props.accessibilityLabel).toBe('Summer Cut, section, Locked for you, With 12-week cut plan');
     expect(summer.props.accessibilityHint).toBe('Shows how to join');
     expect(summer.props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
@@ -200,12 +201,12 @@ describe('LOCKED-SECTIONS-M s3_tap: a tap opens the row in place, one line and t
     expect(screen.getByTestId('space-section-l-summer').props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
   });
 
-  it('the open card is a panel, so on the page it is the shared cream card with its forest edge (owner #203-E91 "into the scheme"), never pale green', async () => {
+  it('the open card is white with a sage line, as every card of the picked community pages ("This doesnt look like slacks homepage NOR the coach\'s version", #DYN-E90): the cream card leaves them, never pale green', async () => {
     await mount(<CommunityHomeScreen />);
     await fireEvent.press(await screen.findByTestId('space-section-l-summer'));
     const style = StyleSheet.flatten(screen.getByTestId('locked-open-l-summer').props.style) as Record<string, unknown>;
-    expect(style).toMatchObject(schemeCard);
-    expect(style).toMatchObject(schemeCardOutline);
+    expect(style).toMatchObject({ backgroundColor: neutral[0], borderColor: forestPop.sageLine, borderWidth: 1, borderRadius: 16 });
+    expect(style).not.toHaveProperty('borderLeftWidth');
     expect(Object.values(style)).not.toContain(forestPop.sage);
   });
 
@@ -271,7 +272,7 @@ describe('LOCKED-SECTIONS-M the tree\'s rules for a locked row', () => {
     expect(screen.queryByText('Cut calls')).toBeNull();
     // Its own sort_order (0, first in Summer Cut) places it among the top-level rows, as any row whose section she lacks.
     expect(rowKeys().slice(0, 4)).toEqual(['space-row-c-ann', 'space-row-c-cut-chat', 'space-row-c-every', 'space-row-c-week3']);
-    expect(padLeft('space-row-c-cut-chat')).toBe(16);
+    expect(padLeft('space-row-c-cut-chat')).toBe(20);
     await fireEvent.press(screen.getByTestId('space-row-c-cut-chat'));
     expect(mockNavigate).toHaveBeenCalledWith('CommunitySpaceChat', { cohortId: 'c-cut-chat' });
   });
