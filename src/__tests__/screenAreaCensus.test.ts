@@ -89,6 +89,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'components/community/coach/AddClientSheet.tsx': ['MODAL', 1, '<Modal>: Add a client, its search box and the list under it'],
   'components/community/ChallengeProgressSheet.tsx': ['MODAL', 1, '<Modal> :234'],
   'components/community/coach/CommunityNameSheet.tsx': ['MODAL', 1, '<Modal>: the coach names the community'],
+  'components/community/space-chat/SpaceInfoSheet.tsx': ['MODAL', 1, '<Modal>: who is in a space, with a search from 50 people on (CHAT-LOOK-M)'],
   'components/log/FoodSearchModal.tsx': ['MODAL', 1, '<Modal> :136'],
   'components/log/QuantityPickerModal.tsx': ['MODAL', 1, '<Modal> :59 (page sheet) around QuantityPickerBody'],
   'components/mealplan/LogPlannedMealButton.tsx': ['MODAL', 1, '<Modal> :203'],
