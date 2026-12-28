@@ -309,7 +309,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   // was in sight before. So the form opens there, once. A frame later: Android scrolls before it draws what is new.
   const openedAtCode = useRef(false);
   const openAtCode = (e: LayoutChangeEvent) => {
-    if (openedAtCode.current || !codeFirst || Platform.OS !== 'android') return;
+    if (!codeFirst) return;
     openedAtCode.current = true;
     const y = Math.max(0, e.nativeEvent.layout.y - Spacing.lg);
     requestAnimationFrame(() => formScrollRef.current?.scrollTo({ y, animated: false }));
@@ -1335,6 +1335,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     const other: IntendedRole = isCoachSignup ? 'client' : 'coach';
     setIntendedRole(other);
     setRoleDraft(other);
+    setCoachTermsAgreed(false);
     // What was typed stays; an answer to the form that is left does not.
     setError('');
     setErrorSupport(false);
@@ -1539,7 +1540,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
               variant="tan"
               checked={coachTermsAgreed}
               asked={coachTermsAsked}
-              onToggle={() => { setCoachTermsAgreed((v) => !v); setCoachTermsAsked(false); }}
+              onToggle={() => { setCoachTermsAgreed((v) => !v); }}
               label={COACH_SIGNUP_AGREEMENT_LABEL}
               boxRef={coachTermsRef}
               testID="create-account-coach-terms"
