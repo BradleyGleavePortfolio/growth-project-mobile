@@ -177,7 +177,7 @@ describe('H8 SC1-SC6: the hold sheet draws c04\'s rows (Reply, Copy, Report, Blo
     const r = await open();
     await hold(r, 'm3');
     expect(sheetRows(r)).toEqual(['Reply in thread', 'Copy text', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Cancel']);
-    expect(within(r.getByTestId('space-chat-sheet-report')).getByText('Report')).toBeTruthy();
+    expect(within(r.getByTestId('space-chat-sheet-report')).getByText('Report this content')).toBeTruthy();
     expect(within(r.getByTestId('space-chat-sheet-block')).getByText('Block jo b.')).toBeTruthy();
   });
 
@@ -226,7 +226,7 @@ describe('H8 SC1-SC6: the hold sheet draws c04\'s rows (Reply, Copy, Report, Blo
       expect(tap).toHaveBeenCalledTimes(1);
       const { forestPop: fp, semantic } = jest.requireActual('../theme/tokens');
       const color = (id: string, word: string) => within(r.getByTestId(`space-chat-sheet-${id}`)).getByText(word).props.style;
-      expect(JSON.stringify(color('report', 'Report'))).toContain(fp.ink);
+      expect(JSON.stringify(color('report', 'Report this content'))).toContain(fp.ink);
       expect(JSON.stringify(color('block', 'Block jo b.'))).toContain(semantic.danger.fg);
     } finally {
       tap.mockRestore();

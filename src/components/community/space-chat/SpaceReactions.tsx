@@ -12,6 +12,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import Svg, { Path } from 'react-native-svg';
 import { COMMUNITY_REACTION_BY_KIND } from '../../../api/communityApi';
 import { colors, forestPop as fp, radius, spacing } from '../../../theme/tokens';
+import type { SafetyHoldBinding } from '../SafetyHold';
 import type { SpaceReaction } from './spaceChatApi';
 
 type Kind = keyof typeof COMMUNITY_REACTION_BY_KIND;
@@ -52,9 +53,9 @@ function Glyph({ kind, size, color }: { kind: Kind; size: number; color: string 
   ) : null;
 }
 
-/** `onPress` is left out where this person may only read them (a space they left); `onHold` is the message's own hold. */
-export function ReactionTags({ id, reactions, onPress, onHold }: {
-  id: string; reactions?: readonly SpaceReaction[] | null; onPress?: (sign: string) => void; onHold?: () => void;
+/** `onPress` is left out where this person may only read them (a space they left); `hold` is the message's own, for a tag takes the touch from its row. */
+export function ReactionTags({ id, reactions, onPress, hold }: {
+  id: string; reactions?: readonly SpaceReaction[] | null; onPress?: (sign: string) => void; hold?: SafetyHoldBinding;
 }): React.ReactElement | null {
   const all = drawn(reactions);
   if (!all.length) return null;
@@ -62,7 +63,7 @@ export function ReactionTags({ id, reactions, onPress, onHold }: {
     <View style={s.tags} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID={`space-chat-reactions-${id}`}>
       {all.map((r) => (
         <Pressable
-          key={r.kind} onPress={onPress ? () => onPress(r.emoji) : undefined} onLongPress={onHold} delayLongPress={350} style={s.tap}
+          key={r.kind} {...hold} onPress={onPress ? () => onPress(r.emoji) : undefined} style={s.tap}
           accessibilityRole="button" accessibilityLabel={r.said} accessibilityState={{ selected: r.reacted_by_me }} testID={`space-chat-reaction-${id}-${r.kind}`}
         >
           <View style={[s.tag, r.reacted_by_me ? s.mine : null]} testID="reaction-tag">

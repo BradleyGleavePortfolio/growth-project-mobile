@@ -284,7 +284,7 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
             <MessageBody {...p} folded={reported && !local} pieces={pieces} hold={hold} />
             {p.card?.node ?? null}
             {p.drafted?.node ?? null}
-            {open ? <ReactionTags id={p.id} reactions={p.reactions} onPress={p.onReaction} onHold={hold} /> : null}
+            {open ? <ReactionTags id={p.id} reactions={p.reactions} onPress={p.onReaction} hold={hold} /> : null}
             {p.state === 'failed' && (p.rejected || p.repliesOff) ? (
               <Text style={s.reason} testID={`space-chat-${p.rejected ? 'rejected' : 'replies-off'}-${p.id}`}>{p.rejected ? REJECTED_WORDS.message : REPLIES_OFF_LINE}</Text>
             ) : null}
