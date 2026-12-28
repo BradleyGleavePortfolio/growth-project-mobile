@@ -328,6 +328,68 @@ describe('a space held by its dots (l2)', () => {
   });
 });
 
+describe('after round 1 (DECISION 8142258330)', () => {
+  it('D16: the list read again with only new numbers keeps the hold; the space lands, and Done sends it alone', async () => {
+    serve();
+    const view = await openEdit();
+    const f = finger(16);
+    await f.hold();
+    await f.by(5 * H);
+    served = served.map((c) => (c.id === uuid(12) ? { ...c, unread_count: 1, member_count: 13 } : c));
+    void qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
+    await wait(200);
+    expect((qc.getQueryData(coachCommunityKeys.cohorts()) as Row[]).find((c) => c.id === uuid(12))).toMatchObject({ unread_count: 1, member_count: 13 });
+    expect(strip(view)).toBe('Moving Week 3 into Weekly check-ins, 3 of 3');
+    await f.by(H); // and it still goes with the finger
+    expect(strip(view)).toBe('Moving Week 3 into Spring 8-week program, 4 of 4');
+    await f.up();
+    expect(rows(view)).toEqual([11, 12, 13, 14, 15, 22, 23, 17, 16, 18, 19, 20, 24].map(uuid));
+    await press(view, 'edit-layout-done');
+    await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
+    expect(listed()[0].map((x) => x.id)).toEqual([uuid(16)]);
+  });
+
+  it('D17: from below, a space laid on the name of a folded section goes inside it, and the section opens', async () => {
+    serve();
+    const view = await openEdit();
+    await press(view, `edit-layout-section-${uuid(15)}`); // rows: 11 12 16 13 14 15 17 18 19 20 24
+    const f = finger(19);
+    await f.hold();
+    await f.by(-H);
+    await f.by(-H);
+    await f.by(-H);
+    expect([strip(view), slid(view, 15)]).toEqual(['Moving Morning Mobility into Weekly check-ins, 3 of 3', 0]);
+    await f.up();
+    expect(rows(view)).toEqual([11, 12, 16, 13, 14, 15, 22, 23, 19, 17, 18, 20, 24].map(uuid));
+  });
+
+  it('D18: on an iPhone the double tap of a screen reader on the dots opens the Move sheet; its list of actions says "Move to"', async () => {
+    serve();
+    const view = await openEdit();
+    const dots = view.getByTestId(`edit-layout-grip-${uuid(12)}`);
+    await act(async () => { fireEvent(dots, 'accessibilityTap'); });
+    await waitFor(() => expect(view.getByTestId('move-sheet-title').props.children).toBe('Move Everyone'));
+    expect(dots.props.accessibilityActions[0]).toEqual({ name: 'activate', label: 'Move to' });
+  });
+
+  it('D19: one step further moves one row: only that one glides', async () => {
+    serve();
+    const view = await openEdit();
+    const f = finger(16);
+    await f.hold();
+    await f.by(4 * H);
+    const glides = jest.spyOn(require('react-native').Animated, 'timing');
+    await f.by(H);
+    expect(strip(view)).toBe('Moving Week 3 into Weekly check-ins, 3 of 3');
+    expect(glides).toHaveBeenCalledTimes(1);
+    await f.by(0, -45); // out one level: the same gap, so no row moves
+    expect(strip(view)).toBe('Moving Week 3 into Spring 8-week program, 3 of 4');
+    expect(glides).toHaveBeenCalledTimes(1);
+    await f.up();
+    expect(rows(view).map((id) => slid(view, Number(id.slice(0, 8))))).toEqual(ORDER.map(() => 0));
+  });
+});
+
 describe('what a drag never does', () => {
   it('D6: a fourth level is refused before the finger lets go: Coaching corner, which holds a section, passes over Spring', async () => {
     serve();
@@ -538,7 +600,7 @@ describe('without motion, and by ear', () => {
     await f.up();
     expect(told.mock.calls.slice(2)).toEqual([['Week 3, now 3 of 3 in Weekly check-ins.']]);
     const act2 = (n: number, actionName: string) => act(async () => { fireEvent(view.getByTestId(`edit-layout-grip-${uuid(n)}`), 'accessibilityAction', { nativeEvent: { actionName } }); });
-    expect(view.getByTestId(`edit-layout-grip-${uuid(12)}`).props.accessibilityActions).toEqual([{ name: 'activate' }, { name: 'up', label: 'Move up' }]);
+    expect(view.getByTestId(`edit-layout-grip-${uuid(12)}`).props.accessibilityActions).toEqual([{ name: 'activate', label: 'Move to' }, { name: 'up', label: 'Move up' }]);
     await act2(12, 'up');
     expect(rows(view).slice(0, 2)).toEqual([12, 11].map(uuid));
     expect(told.mock.calls.at(-1)).toEqual(['Everyone, now 1 of 2.']);

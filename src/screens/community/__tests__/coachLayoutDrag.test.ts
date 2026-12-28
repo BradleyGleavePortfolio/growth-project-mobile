@@ -211,3 +211,71 @@ describe('D-U7: 100 communities, 12 drags each to anywhere', () => {
     });
   });
 });
+
+// The page says "Drop a space on a section to put it inside" (DECISION 8142258330, point 4). The finger comes step by step: what
+// it brings is over a name when it lies on it, and the name of a section it came from below has not moved out of its way.
+describe('D-U8: a space laid on the name of a folded or an empty section goes inside, from both sides', () => {
+  /** Space `n` of `list` brought to `goal` (its top, among the rows that stay) in steps of 6. */
+  const brought = (list: CoachCohort[], d: LayoutDraft, id: string, folded: ReadonlySet<string>, goals: number[], dx = 0) => {
+    const rows = draftRows(list, d);
+    const shown = visibleRows(rows, folded);
+    const from = shown.findIndex((r) => r.cohort.id === id);
+    const others = dropRows(shown, id);
+    const field = { spots: landings(rows, d, others, id, folded), heights: others.map(() => H), from, own: ownPlace(rows, d, id), section: d.has(id) };
+    let [top, to] = [from * H, landing(field, 0, dx)];
+    return goals.map((goal) => {
+      while (top !== goal) {
+        top += Math.sign(goal - top) * Math.min(6, Math.abs(goal - top));
+        to = landing(field, top - from * H, dx, to.gap);
+      }
+      return [to.place.parent, to.place.index];
+    });
+  };
+  const shut15 = new Set([uuid(15)]); // rows: 11 12 16 13 14 15 17 18 19 20 24
+  const from = (n: number, folded: ReadonlySet<string>, goals: number[], dx = 0) => brought(L2, draft, uuid(n), folded, goals, dx);
+
+  it('from below, on a folded one: it stays inside until it has passed the name, and then before it', () => {
+    const [on, high, past, back, again] = from(19, shut15, [5 * H, 5 * H - 20, 5 * H - 21, 5 * H + 20, 5 * H + 30]);
+    expect([on, high]).toEqual([[uuid(15), 2], [uuid(15), 2]]);
+    expect([past, back]).toEqual([[uuid(13), 1], [uuid(13), 1]]); // it does not flutter: the name has stepped down
+    expect(again).toEqual([uuid(15), 2]);
+  });
+  it('from right under the name: half over it, it goes inside; left, it stands beside it again', () => {
+    expect(from(17, shut15, [6 * H - 23, 5 * H + 24, 5 * H])).toEqual([[uuid(13), 2], [uuid(15), 2], [uuid(15), 2]]);
+    expect(from(17, shut15, [5 * H], -40)).toEqual([[uuid(13), 2]]);
+  });
+  it('on an empty one, and on each of several in a row', () => {
+    const list = [...L2, row(25, 'Shelf', { kind: 'section', sort_order: 6 }), row(26, 'Last', { kind: 'section', sort_order: 7 }), row(27, 'Wins', { parent_id: uuid(26) })];
+    // rows: ... 20 (11th), 24, 25, 26 (14th), 27
+    expect(brought(list, draftOf(list), uuid(27), none, [13 * H, 12 * H])).toEqual([[uuid(25), 0], [uuid(24), 0]]);
+  });
+  it('back over its old place it is back, also when that is right above a folded one', () => {
+    const shut = new Set([uuid(13)]);
+    expect(from(16, shut, [2 * H + 30, 2 * H])).toEqual([[uuid(13), 3], [null, 2]]);
+  });
+  it('no space at the top level yet: past the first name a space still goes above it', () => {
+    const list = [row(13, 'Spring', { kind: 'section' }), row(14, 'Program chat', { parent_id: uuid(13) })];
+    expect(brought(list, draftOf(list), uuid(14), none, [0, -20, -21])).toEqual([[uuid(13), 0], [uuid(13), 0], [null, 0]]);
+  });
+  it('a section is not caught by a name: Open to all brought up over a folded Spring keeps its level', () => {
+    expect(from(18, new Set([uuid(13)]), [3 * H])).toEqual([[null, 3]]);
+  });
+  it('60 communities: every folded or empty section takes every space laid on its name', () => {
+    communities(60, (list) => {
+      const d = draftOf(list);
+      const folded = new Set(list.filter((c, i) => c.kind === 'section' && i % 2 === 0).map((c) => c.id));
+      const rows = draftRows(list, d);
+      const shown = visibleRows(rows, folded);
+      for (const r of shown.filter((x) => x.cohort.kind !== 'section')) {
+        const id = r.cohort.id;
+        const at0 = shown.indexOf(r);
+        dropRows(shown, id).forEach((o, i, others) => {
+          const c = o.cohort;
+          if (c.kind !== 'section' || others[i + 1]?.ancestors.includes(c.id)) return;
+          const goal = at0 > i ? i * H : (i + 1) * H; // where the name stands before anything is held
+          expect([c.name, brought(list, d, id, folded, [goal])[0][0]]).toEqual([c.name, c.id]);
+        });
+      }
+    });
+  });
+});
