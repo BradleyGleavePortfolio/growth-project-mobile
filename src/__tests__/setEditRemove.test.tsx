@@ -374,6 +374,96 @@ describe('live workout, coach-assigned', () => {
     ]);
   });
 
+  // LO, round 1 of growth-project-mobile#1339.
+  it('added a second time and done there, the first one put in the bin: the coach does not read it as skipped', async () => {
+    mockGetAllExercises.mockResolvedValue([{ id: 'e2', name: 'Seated Row', muscle: 'back', equipment: 'Cable', imageUrl: null }]);
+    const view = await openLive();
+    await pressId(view, 'set-done-0-0');
+    await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+    await waitFor(() => expect(view.getAllByText('Seated Row').length).toBeGreaterThan(1));
+    await act(async () => { const all = view.getAllByText('Seated Row'); fireEvent.press(all[all.length - 1]); await flush(); });
+    // It is the second of two, or the coach's own again, should the app take that one.
+    const at = view.queryByTestId('exercise-waiting-2') ? 2 : 1;
+    await pressId(view, `exercise-waiting-${at}`);
+    if (view.queryByTestId(`set-value-${at}-0`)) await pressId(view, `set-value-${at}-0`);
+    await act(async () => { fireEvent.changeText(view.getByTestId(`set-weight-${at}-0`), '80'); await flush(); });
+    await pressId(view, `set-done-${at}-0`);
+    if (at === 2) {
+      await pressId(view, 'exercise-waiting-1');
+      await pressId(view, 'remove-exercise-1');
+    }
+    const { post, completion } = await finish(view);
+    expect((post.exercises as Array<{ exercise_name: string }>).map((e) => e.exercise_name)).toEqual(['Bench Press', 'Seated Row']);
+    const rows = (completion as { exercises: Array<{ exerciseName: string; sets: Array<{ status: string }> }> }).exercises.filter((e) => e.exerciseName === 'Seated Row');
+    expect(rows.filter((e) => e.sets.every((s) => s.status === 'skipped'))).toEqual([]);
+  });
+
+  // LS-LINE-MENU-SAVE-M-1: "Skipped" is never said of an exercise that was done, whatever the order of the taps.
+  describe('the coach\'s own exercise done in another place of the workout is not told as skipped too', () => {
+    const PICKS = ['Bench Press', 'Seated Row'].map((name, i) => ({ id: `pick-${i}`, name, muscle: 'back', equipment: 'Cable', imageUrl: null }));
+    type Live = Awaited<ReturnType<typeof render>>;
+    /** The picker stands over the workout, so its row is the last one of that name. */
+    const pickLast = async (view: Live, name: string) => {
+      await waitFor(() => expect(view.getByPlaceholderText(/search/i)).toBeTruthy());
+      const all = view.getAllByText(name);
+      await act(async () => { fireEvent.press(all[all.length - 1]); await flush(); });
+    };
+    /** Every set on the page is marked. */
+    const doAll = async (view: Live, exercises: number) => {
+      for (let at = 0; at < exercises; at += 1) {
+        const waiting = view.queryByTestId(`exercise-waiting-${at}`);
+        if (waiting) await act(async () => { fireEvent.press(waiting); await flush(); });
+        for (let set_ = 0; set_ < 3; set_ += 1) {
+          // A set without a weight asks for one first (LOGGER-WEEK-ONE-M).
+          const weight = view.queryByTestId(`set-weight-${at}-${set_}`);
+          if (weight) await act(async () => { fireEvent.changeText(weight, '50'); await flush(); });
+          const box = view.queryByTestId(`set-done-${at}-${set_}`);
+          if (box && !box.props.accessibilityState?.checked) await act(async () => { fireEvent.press(box); await flush(); });
+        }
+      }
+    };
+    /** The exercises the coach reads as "Skipped": none of their sets was done. */
+    const left = (completion: unknown) => (completion as { exercises: Array<{ exerciseName: string; sets: Array<{ status: string }> }> }).exercises
+      .filter((e) => e.sets.every((s) => s.status === 'skipped')).map((e) => e.exerciseName);
+
+    it('the two exercises swapped for each other, both done: neither is told as skipped', async () => {
+      mockGetAllExercises.mockResolvedValue(PICKS);
+      const view = await openLive();
+      await pressId(view, 'exercise-waiting-1');
+      await press(view, 'Swap Seated Row');
+      await pickLast(view, 'Bench Press');
+      await act(async () => { fireEvent.press(view.getAllByLabelText('Swap Bench Press')[0]); await flush(); });
+      await pickLast(view, 'Seated Row');
+      await doAll(view, 2);
+      const { completion } = await finish(view);
+      expect(left(completion)).toEqual([]);
+    });
+
+    it('added once more at the end, the first one put in the bin, the second done: nothing was skipped', async () => {
+      mockGetAllExercises.mockResolvedValue(PICKS);
+      const view = await openLive();
+      await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+      await pickLast(view, 'Seated Row');
+      await pressId(view, 'exercise-waiting-1');
+      await act(async () => { fireEvent.press(view.getAllByLabelText('Remove Seated Row')[0]); await flush(); });
+      await doAll(view, 2);
+      const { completion } = await finish(view);
+      expect(left(completion)).toEqual([]);
+    });
+
+    it('swapped for a later one, that later one put in the bin: the one that was done is not the skipped one', async () => {
+      mockGetAllExercises.mockResolvedValue(PICKS);
+      const view = await openLive();
+      await act(async () => { fireEvent.press(view.getAllByLabelText('Swap Bench Press')[0]); await flush(); });
+      await pickLast(view, 'Seated Row');
+      await pressId(view, 'exercise-waiting-1');
+      await act(async () => { const bins = view.getAllByLabelText('Remove Seated Row'); fireEvent.press(bins[bins.length - 1]); await flush(); });
+      await doAll(view, 1);
+      const { completion } = await finish(view);
+      expect(left(completion)).toEqual(['Bench Press']);
+    });
+  });
+
   it('swapped before a set, then the app is closed and opened again: it still says in place of what, and the old one is not skipped', async () => {
     const view = await openLive();
     await pressId(view, 'exercise-waiting-1');
