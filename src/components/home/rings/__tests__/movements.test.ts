@@ -239,6 +239,21 @@ describe('finished: the number does not move on its way to the server', () => {
     expect(said({ assignments: [done], history: [stored(session)] })).toBe(words); // sent
   });
 
+  // Each save of the day gives the coach's rows new numbers.
+  it('the coach saves the day while the client trains: the number that was done stays, until the finish is sent and the day is read again', () => {
+    const renumbered = { ...a, exercises: a.exercises!.map((e) => ({ ...e, order: e.order + 20 })) };
+    const fewer = { ...renumbered, exercises: renumbered.exercises.slice(0, 6) };
+    const all = underWay(a, (l) => markAll(l, [0, 1, 2, 3, 4, 5, 6, 7]));
+    const some = underWay(a, (l) => mark(dips(less(markAll(l, [0, 1]), 1), 3), 3));
+    for (const now of [renumbered, fewer]) {
+      for (const [session, words] of [[all, '8 of 8 done'], [some, '2 of 8 done']] as const) {
+        expect(said({ assignments: [now], active: session })).toBe(words);
+        expect(said({ assignments: [now], unsent: [waiting(session)] })).toBe(words);
+        expect(said({ assignments: [{ ...now, completed_at: `${today}T18:00:00Z`, completion_payload: completion(session) }] })).toBe(words);
+      }
+    }
+  });
+
   it('finished in an older app: read by the names, as before', () => {
     const read = (change: (l: SessionExercise[]) => SessionExercise[]) => said({ assignments: [{ ...a, completed_at: `${today}T18:00:00Z`, completion_payload: olderCompletion(underWay(a, change)) }] });
     expect(read((l) => markAll(l, [0, 1, 2, 3, 4, 5, 6, 7]))).toBe('8 of 8 done');
