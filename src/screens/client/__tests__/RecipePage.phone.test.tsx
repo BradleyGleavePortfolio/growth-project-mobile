@@ -5,9 +5,10 @@
  */
 import React from 'react';
 import { AccessibilityInfo, Dimensions } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { allAnswered } from '../../../testSupport/answers';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 
 const LINE = { name: 'reduced sodium Worcestershire sauce with roasted garlic', amount: '1 1/2 cups', note: 'cut into 1/2-inch pieces, then drained and rinsed', size: null, grams: 1240, quantity: 1.5, unit: 'cup' };
@@ -32,11 +33,12 @@ const SIZES = ([[320, 568, 20, 0], [375, 667, 20, 0], [390, 844, 47, 34]] as con
 async function open([width, height, top, bottom, fontScale]: Size) {
   const window = { width, height, scale: 3, fontScale };
   Dimensions.set({ window, screen: window });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true); // the page stands still, as after its fade
   await render(<SafeAreaProvider initialMetrics={{ insets: { top, bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}><RecipeDetailScreen /></QueryClientProvider></SafeAreaProvider>);
+    <QueryClientProvider client={client}><RecipeDetailScreen /></QueryClientProvider></SafeAreaProvider>);
   await screen.findByTestId('recipe-foot');
-  await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
+  await allAnswered(client);
 }
 const end = (p: Placed) => p.y + p.height;
 const words = (p: Placed): string => { const own = (part: Part): string => (part.children ?? []).map((c) => (typeof c === 'string' ? c : own(c))).join(''); return own(p.part); };
