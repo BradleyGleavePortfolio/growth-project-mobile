@@ -15,7 +15,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ForestStatusBar, STATUS_BAR_BONE, StatusBarBand } from '../components/StatusBarBand';
 import { queryClient } from '../services/queryClient';
-import { forestPop, lightTokens } from '../theme/tokens';
+import { forestPop, layout, lightTokens } from '../theme/tokens';
 
 jest.mock('../config/featureFlags', () => ({ featureFlags: new Proxy({}, { get: (_t, k: string) => ['coachHomeV11', 'coachTabsV2', 'communitySpaceChat'].includes(k) }) }));
 jest.mock('expo-status-bar', () => ({ StatusBar: ({ style }: { style: string }) =>
@@ -54,6 +54,8 @@ jest.mock('../hooks/usePendingAiDrafts', () => ({ usePendingAiDrafts: () => ({ d
 jest.mock('../screens/coach/command-center/CoachHomeCards', () => () => null);
 jest.mock('../screens/coach/command-center/WinStreaksScreen', () => () => null);
 jest.mock('../components/community/space-chat/spaceChatOutbox', () => ({ startSpaceOutbox: jest.fn() }));
+jest.mock('react-native-webview', () => ({ __esModule: true, default: () => null }));
+jest.mock('@stripe/stripe-react-native', () => ({ initStripe: jest.fn(), initPaymentSheet: jest.fn(), presentPaymentSheet: jest.fn() }));
 jest.mock('../hooks/useCommunity', () => {
   const { useQuery } = jest.requireActual('@tanstack/react-query');
   const read = (key: string) => () => useQuery({ queryKey: ['community', key], retry: false, queryFn: () => mockAnswer(key) });
@@ -66,6 +68,9 @@ import TimelinePage from '../screens/client/timeline/TimelinePage';
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
 import CoachBriefLightScreen from '../screens/coach/brief/CoachBriefLightScreen';
 import CommunityHomeScreen from '../screens/community/CommunityHomeScreen';
+import PlanMealScreen from '../screens/client/mealplan/PlanMealScreen';
+import BrandedCheckoutWebViewScreen from '../screens/client/BrandedCheckoutWebViewScreen';
+import PackageCheckoutScreen from '../screens/client/PackageCheckoutScreen';
 
 const EMPTY: Record<string, unknown> = {
   api: { id: 'c1', name: 'Sam Rivera', roster_size: 0, active_today: 0, open_alerts: 0, win_streak_count: 0, unread_messages: 0, pending_actions: 0 },
@@ -97,7 +102,7 @@ const ref = createNavigationContainerRef<Record<string, object | undefined>>();
 let top = 47;
 const Cream = () => <Text>a page that asks for nothing</Text>;
 const Green = () => <ForestStatusBar />;
-const app = (Page: Page[1], signedIn = true) => (
+const app = (Page: Page[1], signedIn = true, params?: object) => (
   <QueryClientProvider client={queryClient}>
     <SafeAreaInsetsContext.Provider value={{ top, bottom: 34, left: 0, right: 0 }}>
       <NavigationContainer ref={ref}>
@@ -106,7 +111,7 @@ const app = (Page: Page[1], signedIn = true) => (
             <Tabs.Screen name="Page">
               {() => (
                 <Stack.Navigator screenOptions={{ headerShown: false }}>
-                  <Stack.Screen name="Main" component={Page as React.ComponentType} />
+                  <Stack.Screen name="Main" component={Page as React.ComponentType} initialParams={params} />
                   <Stack.Screen name="ProfileMain" component={Cream} />
                   <Stack.Screen name="Asks" component={Green} />
                 </Stack.Navigator>
@@ -254,4 +259,84 @@ it("coach Home's own lists behind its rows keep the cream strip, and Home is gre
   expect(band(v)).toEqual(CREAM);
   await fireEvent.press(v.getByTestId('command-center-tab-overview'));
   expect(band(v)).toEqual([forestPop.deep, true]);
+});
+
+/**
+ * WHITE-REPAIRS-M: three pages of a client with a green top that left the strip white on Android. The checkouts are pages
+ * of their own there, from the top edge down; on an iPhone they are sheets that start under the clock, so they ask for
+ * nothing.
+ */
+describe('Plan a meal and the two checkouts', () => {
+  const PLAN_GREEN = lightTokens.surface.forestBand;
+  const on = (os: 'android' | 'ios') => Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+  const real = Platform.OS as 'ios';
+  afterEach(() => { on(real); });
+  const MEAL = { date: '2026-12-27', slotId: 's-gone' };
+  const PAY = { checkoutUrl: 'https://checkout.stripe.com/c/pay', packageName: 'Strength Builder' };
+  const LINK = { shareToken: 'abc-123_DEF' };
+  const plan = { package_id: 'p1', package_name: 'Strength Builder', description: 'Get strong.', price_cents: 9900, currency: 'usd', billing_cycle: 'monthly',
+    trial_days: null, features: [], coach: { display_name: 'Sam', avatar_url: null, bio: null, verified: true } }; // as the server sends it
+  const sells = async () => plan;
+
+  it.each([
+    ['Plan a meal while it loads', PlanMealScreen, MEAL, never, 'plan-meal-masthead', PLAN_GREEN],
+    ['Plan a meal that did not load', PlanMealScreen, MEAL, fails, 'plan-meal-plan-error', PLAN_GREEN],
+    ['Plan a meal that left the plan', PlanMealScreen, MEAL, async () => ({ date: MEAL.date, assignments: [], changes_today: [] }), 'plan-meal-gone', PLAN_GREEN],
+    ['the pay page', BrandedCheckoutWebViewScreen, PAY, loaded, 'branded-checkout-header', forestPop.deep],
+    ['the pay page that could not start', BrandedCheckoutWebViewScreen, {}, loaded, 'branded-checkout-error', forestPop.deep],
+    ["a coach's plan from a link", PackageCheckoutScreen, LINK, sells, 'package-detail-one-to-one', MAST],
+  ] as const)('%s on Android: the strip is the green of its top, and the page after it has its own again', async (_name, Page, params, answer, state, green) => {
+    on('android');
+    mockAnswer = answer;
+    const v = await render(app(Page as Page[1], true, params));
+    expect(await shown(v, state)).toBeTruthy();
+    const seen: Record<string, unknown> = { open: band(v) };
+    await go('ProfileMain');
+    seen.over = band(v);
+    await back();
+    seen.back = band(v);
+    await go('Home');
+    seen.left = band(v);
+    await go('Page');
+    seen.again = band(v);
+    await v.rerender(app(Page as Page[1], false));
+    seen.closed = band(v);
+    expect(seen).toEqual({ open: [green, true], over: CREAM, back: [green, true], left: CREAM, again: [green, true], closed: CREAM });
+  });
+
+  it("the strip has the colour of the pay page's own bar, and of the bar over a coach's plan, which reaches up to it", async () => {
+    on('android');
+    const pay = await render(app(BrandedCheckoutWebViewScreen as Page[1], true, PAY));
+    expect(StyleSheet.flatten((await shown(pay, 'branded-checkout-header')).props.style).backgroundColor).toBe(band(pay)[0]);
+    await pay.unmount();
+    mockAnswer = sells;
+    const link = await render(app(PackageCheckoutScreen as Page[1], true, LINK));
+    await shown(link, 'package-detail-one-to-one');
+    const bar = StyleSheet.flatten(link.getByTestId('package-checkout-title').parent?.props.style);
+    expect(bar).toMatchObject({ backgroundColor: band(link)[0], marginTop: -layout.statusBarGap, paddingTop: layout.statusBarGap });
+  });
+
+  it.each([
+    ['loads', never, 'package-checkout-title'],
+    ['did not load', fails, 'package-checkout-title'],
+  ] as const)("a coach's plan from a link that %s has a white bar and keeps the white strip", async (_name, answer, state) => {
+    on('android');
+    mockAnswer = answer;
+    const v = await render(app(PackageCheckoutScreen as Page[1], true, LINK));
+    await shown(v, state);
+    await act(async () => undefined);
+    expect(StyleSheet.flatten(v.getByTestId(state).parent?.props.style).backgroundColor).toBeUndefined();
+    expect(band(v)).toEqual(CREAM);
+  });
+
+  it.each([
+    ['the pay page', BrandedCheckoutWebViewScreen, PAY, 'branded-checkout-header'],
+    ["a coach's plan from a link", PackageCheckoutScreen, LINK, 'package-detail-one-to-one'],
+  ] as const)('%s on an iPhone leaves the strip of the page behind it alone', async (_name, Page, params, state) => {
+    on('ios');
+    mockAnswer = sells;
+    const v = await render(app(Page as Page[1], true, params));
+    expect(await shown(v, state)).toBeTruthy();
+    expect(band(v)).toEqual(CREAM);
+  });
 });
