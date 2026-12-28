@@ -144,10 +144,15 @@ the space chat: one stream per space, newest at the bottom (a short one stands a
 count in the header.
 CHAT-LOOK-M (the owner's goal pictures client_3_chat and coach_4_chat, 12-27): before the name stands `SpaceSign`
 (a loudspeaker for Announcements, a globe for a space open to all, else the hash). A message has no dots: a press and
-hold anywhere on it, a voice note's player and a reply's quote too, opens `SpaceMessageSheet` with Reply, Copy, Report
+hold anywhere on it, a voice note's player and a reply's quote too, opens `SpaceMessageSheet` with Reply in thread, Copy text, Report
 ("Reported" once it is), Block, Delete (one's own) and the coach's Remove for everyone, and
 the same ways are actions on the message for a screen reader; `SafetyMenu` still runs each of them. Loading is
 `SpaceChatSkeleton`, five still rows. Where a client cannot post stands one sage line, "Only Sam posts here."
+CHAT-REACTIONS-M: under a message stand its tags ("Like 3", one's own with a forest edge), and the hold sheet begins with six
+tiles (Like, Strong, Clap, Fire, Love, Celebrate), on one's own message and in Announcements too; both are
+`SpaceReactions`. A tap shows at once and `useSpaceChat.react` sends it to `/community/messages/:id/reactions`; a refusal
+takes it back. While the server sends no `reactions` on a message (before growth-project-backend#1464 is live) there are no
+tags and no tiles. A screen reader hears the tags in the message's label and finds "React" among its actions.
 The coach's info button opens the space's page. A member's opens
 `components/community/space-chat/SpaceInfoSheet` (FR-871R7): the name, the member count,
 the purpose the coach wrote (the space's `description` on GET /community/cohorts, shown
@@ -164,7 +169,7 @@ failed (not a refusal), the people line says so with Try again, which reloads th
 Block, on the hold sheet and as a row's action, follows one rule, `canBlockInSpace`
 (`components/community/space-chat/spaceBlock.ts`, BLOCK-SPACE-M), the server's own: any
 member; the space's coach only for a client whose own coach is known and is someone else.
-Tests: `CommunitySpaceChatScreen.test.tsx`, `CHATLOOKSpace.test.tsx`, `CHATLOOKPeople.test.tsx`, `src/__tests__/blockSpaceM.test.tsx`.
+Tests: `CommunitySpaceChatScreen.test.tsx`, `CHATREACTIONSSpace.test.tsx`, `CHATLOOKSpace.test.tsx`, `CHATLOOKPeople.test.tsx`, `src/__tests__/blockSpaceM.test.tsx`.
 
 The shell retains Today, Hall, Cohorts, Challenges and Messages behind their
 existing flags, with underlined text segments and real unread counts. Safety and

@@ -465,6 +465,13 @@ const REGISTRY: Surface[] = [
       { file: 'components/community/space-chat/useSpaceChat.ts', kind: 'list', what: 'one space\'s messages (text, voice, photo, quotes) and its read line',
         how: 'the server leaves out blocks (both ways), bans and departed authors; my block (dropAuthor) takes the author\'s rows and every quote of them (held this visit, or by who wrote it) from every kept list, reply mode and a waiting reply at once; a read or send refused with 403 / 404 closes the space, mid-visit too (noAccess: nothing readable, no sheet, no reply)',
         proof: { by: 'suite', file, titles: [BLOCK, BLOCK_UNHELD, READ, READ_HELD, SEND] } },
+      // CHAT-REACTIONS-M: a reaction holds no words, but it is written to a member's message, so it has its own row.
+      { file: 'components/community/space-chat/useSpaceChat.ts', kind: 'composer', what: 'one\'s own reaction to a space\'s message (react)',
+        how: 'taken only for a message the open space still holds and only for the sign-in it was tapped in; offered to nobody in a space they left; the server refuses a stranger, a ban and a block (404)',
+        proof: { by: 'suite', file: 'screens/community/__tests__/CHATREACTIONSSpace.test.tsx', titles: [
+          'KT-2: a tap still waiting is never sent once its message or its space is gone: %s',
+          'KT-2: a space this person left: the tags are read, nothing is sent and the sheet has no tiles',
+        ] } },
       // FIX-942 (LO-942 N2): the row claims only what SEND proves; the account binding is proven in
       // spaceChatOutbox.account.test.ts and LO938R2SameAccountLogin, the sign-out in LO942 / LS942SpaceSignOut.
       { file: 'components/community/space-chat/spaceChatOutbox.ts', kind: 'composer', what: 'the space chat text outbox (texts queued on the phone, sent one at a time; a chat key with no prefix is a space, a dm: / cc: key goes to its 1:1 chat\'s registered transport and waits until one is registered)',
