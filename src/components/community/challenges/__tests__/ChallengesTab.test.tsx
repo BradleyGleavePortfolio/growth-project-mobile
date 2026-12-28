@@ -72,7 +72,7 @@ beforeEach(() => {
   jest.setSystemTime(new Date('2026-10-17T16:00:00Z'));
   mockNavigate.mockReset();
   Object.values(api).forEach((fn) => (fn as jest.Mock).mockReset());
-  get.mockReset().mockResolvedValue({ data: { viewer: { is_opted_in: false } } });
+  get.mockReset().mockResolvedValue({ data: { entries: [], viewer: { is_opted_in: false } } });
   Object.assign(mockMe, { data: { workspace_id: 'ws-1' }, isLoading: false, isError: false, error: null, refetch: jest.fn() });
   Object.assign(mockCohorts, { data: { cohorts: [SPACE] }, isLoading: false });
 });
@@ -234,7 +234,7 @@ describe('which one, and what stands under it', () => {
     await fireEvent.press(row);
     expect(mockNavigate).toHaveBeenCalledWith('Leaderboard');
     await first.unmount();
-    get.mockResolvedValue({ data: { viewer: { is_opted_in: true } } });
+    get.mockResolvedValue({ data: { entries: [], viewer: { is_opted_in: true } } });
     await openTab();
     expect((await screen.findByTestId('community-challenges-leaderboard')).props.accessibilityLabel).toBe('Leaderboard');
     expect(screen.queryByText('Private')).toBeNull();
