@@ -195,7 +195,6 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the meal builder first card', 'screens/coach/meals/mealUi.tsx', '[s.card, schemeCard]', 'PANEL'],
   ['the meal plan note card', 'screens/coach/meals/DayPlanBuilderScreen.tsx', '[ms.card, styles.noteCard, schemeCard]', 'PANEL'],
   ['the history edit exercise card', 'screens/client/WorkoutHistoryEditScreen.tsx', 'borderWidth: 1, borderBottomWidth: 1, ...schemeCardOutline, ...schemeCard,', 'PANEL'],
-  ['the card of a workout with no exercise', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.card, schemeCardOutline, schemeCard]', 'PANEL'],
   // D10-BUILD-COMMUNITY (R5): a selected kind or visibility card and a picked package row. The Direct messages row and its band
   // are plain rows since COACH-COMMUNITY-HOME-M (goal approval #ALM-E202).
   ['a selected kind or visibility card in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.card, on && s.cardOn, on && schemeCard]}', 'PANEL'],
@@ -270,6 +269,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/anticipation/CountdownTile.tsx', 1, 'not mounted by any screen'],
   ['components/coach/CoachAiSection.tsx', 3, 'button, button, and the "draft is ready" banner (could not place: the operator rules)'],
   ['components/coach/ai-budget/AIBudgetTutorialModal.tsx', 1, 'icon circle'],
+  ['components/coach/ai-builder/RomanDraftRows.tsx', 3, 'hairline between the rows of a draft, and the still rows while Roman chooses (ASK-ROMAN-BESIDE-M)'],
   ['components/coach/workout-builder/StepperField.tsx', 1, 'hairline between the stepper lines'],
   ['components/coach/workout-builder/drawnPanel.ts', 2, '#203-E194, D104: the builder as drawn'],
   ['components/community/ComposerInput.tsx', 7, 'hairline on a white field, the Send disc (a control), comment'],

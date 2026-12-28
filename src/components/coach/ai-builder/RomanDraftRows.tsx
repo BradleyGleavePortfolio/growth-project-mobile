@@ -131,7 +131,7 @@ function DraftRow({ line, row, name, letter, inner, pale, names, nameOf, isIn, s
       <View style={[st.line, wash ? st.washLine : { backgroundColor: s.block.borderTopColor }]} />
       {wash ? <View style={st.moss} /> : null}
       <View style={[st.across, out && st.middle]}>
-        <Pressable accessible accessibilityLabel={`${heard}.`} disabled={!changes.length || pale} onPress={() => setOpen(!open)} style={[s.row, s.words]}>
+        <Pressable accessible accessibilityLabel={`${heard}.`} disabled={!changes.length || pale} onPress={() => setOpen(!open)} style={({ pressed }) => [s.row, s.words, pressed && st.pressed]}>
           {letter === null ? (inner ? <View style={s.indent} /> : null) : <View style={out && st.faint}><Letter letter={letter} s={s} /></View>}
           <View style={s.words}>
             <CoachExerciseName id={row.exercise_external_id} fallback={names.get(row.exercise_external_id) ?? row.display_name} onName={names.set} style={[inner ? s.innerName : s.name, (out || gone) && st.struck]} />

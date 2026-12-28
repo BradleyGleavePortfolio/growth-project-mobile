@@ -474,6 +474,8 @@ const PAGE_NOT_NEEDED: Record<string, string> = {
   'screens/community/CommunityFindScreen.tsx': 'search, at the top',
   'screens/community/CoachCommunitySearchScreen.tsx': 'search, at the top (MemberCommunitySearchScreen draws it too)',
   'screens/coach/MessagesScreen.tsx': 'search, at the top (CoachInboxV2 too)',
+  // No page of the app.
+  'testSupport/romanBeside.tsx': 'the page of a few tests; the real one, CoachWorkoutBuilderScreen, keeps its field above the keyboard itself',
   // Covered in a way this scan cannot follow.
   'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, which lifts its scroll area (androidKeyboard.test.tsx) and Continue under it (keyboardCoachPages.test.tsx)',
   'screens/auth/CreateAccountScreen.tsx > screens/auth/ResendVerificationLink.tsx': 'given the email of the sign-up, so it draws no field',
