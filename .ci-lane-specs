@@ -1,0 +1,4 @@
+src/components/community/coach/__tests__/LOCCN1.btest.test.tsx
+src/screens/community/__tests__/LOCCN1.reads.btest.test.tsx
+src/components/community/coach/__tests__/communityNameSheet.test.tsx
+src/screens/community/__tests__/D10CCoachHome.test.tsx
