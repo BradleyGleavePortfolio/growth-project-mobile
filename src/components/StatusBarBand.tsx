@@ -17,7 +17,8 @@ import { lightTokens } from '../theme/tokens';
 export const STATUS_BAR_BONE = '#FFFDF8';
 export const STATUS_BAR_BAND_Z_INDEX = 1000; // above app content, below modal layer
 
-// A focused dark screen owns both the inset colour and its icon contrast.
+// A focused dark screen owns both the inset colour and its icon contrast. A page in the page's own colour over a dark
+// layout (Community reports, COACH-REPORTS-M) owns the band too and keeps the dark icons.
 // Blur/unmount restores the app's bone band and underlying dark status icons.
 // One store for every such screen: each focus adds its own entry and its blur
 // removes only that entry, so the newest focused screen paints the band and
@@ -68,7 +69,7 @@ export function StatusBarBand() {
       testID="status-bar-band"
       pointerEvents="none"
       style={[styles.band, { height: insets.top, backgroundColor: color ?? STATUS_BAR_BONE }]}
-    >{color ? <StatusBar style="light" /> : null}</View>
+    >{color && color !== STATUS_BAR_BONE ? <StatusBar style="light" /> : null}</View>
   );
 }
 

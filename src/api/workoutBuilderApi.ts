@@ -122,6 +122,8 @@ export interface ClientWorkoutAssignment {
   started_at?: string | null;
   post_rpe: number | null;
   post_notes: string | null;
+  /** What the finish said of each exercise (CompleteAssignmentInput); null or absent while open and on older rows. */
+  completion_payload?: unknown;
   /** C1V2-C1 (backend main): when she left the day (PATCH skip); null or absent while open. */
   skipped_at?: string | null;
   /** C1V2-C1: the coach's note to her for the day; null or absent when none. */
