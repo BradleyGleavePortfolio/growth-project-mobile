@@ -417,8 +417,10 @@ describe('Roman has the message but no answer', () => {
     plan = ['pending'];
     const r = await open();
     await say(r, FIRST);
+    expect(mockDisk.get(DRAFT)).toContain(FIRST);
     await say(r, NEXT);
     expect([card(r), box(r), bubbles(r)]).toEqual([null, '', 1]);
+    expect(mockDisk.get(DRAFT) ?? '').not.toContain(FIRST); // its kept copy went from the device too
     await r.unmount();
     const again = await open();
     expect([card(again), box(again), bubbles(again)]).toEqual([null, '', 1]);
@@ -440,6 +442,16 @@ describe('a reply with its quote', () => {
     expect(sent(0).content).toBe(QUOTED);
     expect(sent(1)).toEqual(sent(0));
     expect([box(r), quoting(r), stored(QUOTED)]).toEqual(['', false, 1]);
+  });
+
+  it('a key the server refused is not used again; the words come back with their quote all the same', async () => {
+    plan = ['bad'];
+    const r = await open();
+    await quotedSend(r);
+    expect([box(r), quoting(r), card(r)]).toEqual([FIRST, true, BACK_IN_BOX]);
+    await tapSend(r);
+    expect(sent(1).content).toBe(QUOTED);
+    expect(sent(1).key).not.toBe(sent(0).key);
   });
 
   it.each(['words', 'another reply'] as const)('with %s in the box: nothing is replaced, the card sends the first words with their quote', async (what) => {
@@ -493,6 +505,23 @@ describe('a reply with its quote', () => {
     await quiet();
     await answerNow('lost');
     expect([box(r), quoting(r)]).toEqual([FIRST, false]);
+  });
+
+  it('the same with other words in the box: the card sends the words without the quote of the erased chat', async () => {
+    plan = ['way'];
+    const r = await open();
+    await quotedSend(r);
+    mockSessionId = 'sess-2';
+    rows = [];
+    await act(async () => { romanChatsEvents.emitErased({ id: null }); });
+    await quiet();
+    await type(r, NEXT);
+    await answerNow('lost');
+    expect([box(r), card(r)]).toEqual([NEXT, TAP_AGAIN]);
+    await press(r, 'roman-send-retry');
+    expect(sent(1).content).toBe(FIRST);
+    expect(sent(1).key).not.toBe(sent(0).key);
+    expect([box(r), card(r), quoting(r)]).toEqual([NEXT, null, false]);
   });
 });
 
