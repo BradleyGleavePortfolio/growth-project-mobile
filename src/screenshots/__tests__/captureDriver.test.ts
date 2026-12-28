@@ -261,7 +261,7 @@ describe('the store capture driver', () => {
   // STORE-CAPTURE-4-M: so it was for the workouts on 01, all of 03 and 05, "Sam's plan for today" and the last four of 06.
   const MAIN_TEXTS: Record<string, string[]> = {
     '01-home': ['930', '77 g', '0 of 8', 'Fat 34 g of 70', '67 of 100 oz', 'h asleep', 'lb in 30 days', 'Last fast', '2 of 3', '8,412'],
-    '03-workout': ['Set 1 of 3', 'Last time'],
+    '03-workout': ['Set 3 of 3', 'Last time'],
     '04-food': ['930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 of 100 oz', "Sam's plan for today"],
     '05-messages': ['Sam Carter'],
     '06-coach-overview': ['win this week', '1 new message', 'REACH-OUTS', '2,850', 'Needs you, 1', '100%', 'Plan ended last 7 days'],

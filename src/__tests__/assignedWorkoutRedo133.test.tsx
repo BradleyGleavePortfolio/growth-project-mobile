@@ -12,6 +12,7 @@ const mockTabNavigate = jest.fn();
 const mockNavigation = {
   navigate: jest.fn(), getParent: () => ({ navigate: mockTabNavigate }), addListener: jest.fn(() => () => undefined),
 };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
   useRoute: () => ({ params: { assignmentId: 'assignment-133' } }),

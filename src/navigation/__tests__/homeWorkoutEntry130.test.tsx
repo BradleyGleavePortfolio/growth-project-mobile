@@ -403,13 +403,12 @@ describe('"Open Train" on Home, when the workout of today is done', () => {
 
 it.each([['Home', ['HomeMain', 'Progress']], ['CalendarTab', ['CalendarHome', 'CalendarBook']], ['MoreTab', ['MoreIndex', 'ClientWorkoutViewer', 'YourWeeks']]])(
   'two taps on Start in one instant close the page of the workout in %s, and nothing under it', async (tab, below) => {
-    const { navigation, view, go } = await app();
+    const { navigation, go } = await app();
     await go(tab);
     for (const page of below.slice(1)) await go(tab, { screen: page });
     await go(tab, PAGE);
     await at('start');
-    const start = view.getByTestId('line-button');
-    await act(async () => { fireEvent.press(start); fireEvent.press(start); });
+    await tap('line-button', 2);
     await at('now');
     expect(pages(navigation, tab)).toEqual(below);
     expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', 'ActiveWorkout']);

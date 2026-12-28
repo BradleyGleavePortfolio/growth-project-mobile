@@ -11,12 +11,13 @@ export function loggerOf(library: Library, settle: () => Promise<unknown> = asyn
   const { act, fireEvent, waitFor } = library;
   let gone = 0;
   const page = () => PAGES.filter((name) => library.screen.queryByTestId(`line-${name}`)).join() as LoggerPage | '';
-  /** Two taps on the big button within half a second are one: each tap here comes a second after the one before. */
-  const tap = (testID: string) => act(async () => {
+  /** Two taps on the big button within half a second are one: each tap here comes a second after the one before. `times`: so many in one instant. */
+  const tap = (testID: string, times = 1) => act(async () => {
     const real = Date.now; // the phone's, or the test's own
     gone += 1000;
     Date.now = () => real.call(Date) + gone;
-    try { await fireEvent.press(library.screen.getByTestId(testID)); } finally { Date.now = real; }
+    const target = library.screen.getByTestId(testID);
+    try { await Promise.all(Array.from({ length: times }, () => fireEvent.press(target))); } finally { Date.now = real; }
     await settle();
   });
   const more = async (row: string) => { await tap('line-dots'); await tap(row); };
