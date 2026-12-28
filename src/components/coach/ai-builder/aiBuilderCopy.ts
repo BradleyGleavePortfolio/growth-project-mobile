@@ -86,6 +86,7 @@ export const droppedLine = (n: number, reason: string | null) =>
 export const DRAFT_WORDS = {
   waits: 'Not applied yet', draft: "Roman's draft", minute: 'This can take a minute.', takesOut: 'Roman takes this out', needsAll: 'Needs all the other changes.',
   leave: "Leave without Roman's draft?", stay: 'Keep looking', go: 'Leave',
+  leaveLost: 'Leave before the answer arrives?', mayStand: "Roman's changes may already be in this workout.",
 } as const;
 const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen'];
 const word = (n: number) => WORDS[n] ?? String(n);

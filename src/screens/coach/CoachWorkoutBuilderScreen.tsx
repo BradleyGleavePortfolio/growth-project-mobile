@@ -117,7 +117,7 @@ import RomanStrip, { UnderRoman, useWish, WIDE } from '../../components/coach/ai
 import { countIn, placeChanges } from '../../components/coach/ai-builder/romanDraft';
 import { ClientCopyBar } from '../../components/coach/ai-entry/ClientCopyBar';
 import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/useAiBuilder';
-import type { AiBuilderRef, AiBuilderStatus } from '../../api/aiBuilderApi';
+import type { AiBuilderProposal, AiBuilderRef, AiBuilderStatus } from '../../api/aiBuilderApi';
 import { CHANGE_WORKOUT_PROMPT, doneWords, DRAFT_WORDS, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
 import { unitField, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
 import { exerciseById, type PickerExercise } from '../../utils/workout/exerciseSearch';
@@ -1203,7 +1203,7 @@ export default function CoachWorkoutBuilderScreen() {
     const token = autosave.readHead().lockToken;
     const page = pageRef.current;
     const content = JSON.stringify([page.name, page.type, buildSetExercisesPayload(page.rows, true)]);
-    return { ok: true, lockToken: token && token !== AUTOSAVE_BOOTSTRAP_LOCK_TOKEN ? token : undefined, content };
+    return { ok: true, lockToken: token && token !== AUTOSAVE_BOOTSTRAP_LOCK_TOKEN ? token : undefined, content, rows: page.rows.length };
   }, [autosaveEnabled, autosave]);
   const aiOnApplied = useCallback(
     async (ref: AiBuilderRef, count: number) => {
@@ -1242,10 +1242,14 @@ export default function CoachWorkoutBuilderScreen() {
   }, [romanDone, writeWish]);
   /** Roman works, a draft waits for the yes, or the yes is on its way: the coach's own rows, name, days and Undo rest. */
   const romanWorks = ai.phase !== 'idle';
-  const { proposal, hush } = ai;
-  const draft = useMemo(() => (proposal ? placeChanges(rows, proposal.changes) : null), [proposal, rows]);
-  useEffect(() => proposal?.changes.forEach(({ exercise }) => { if (exercise?.id) names.set(exercise.id, exercise.name); }), [proposal, names]);
-  useEffect(() => { if (over) hush(); }, [over, hush]); // the coach goes on with the page: what Roman said has been read
+  const { proposal, refs, hush } = ai;
+  const draft = useMemo(() => (proposal ? placeChanges(rows, proposal.changes, refs) : null), [proposal, rows, refs]);
+  // The names of what Roman brings in. The coach's own rows have theirs, and the server has only a stand-in for some of them.
+  useEffect(() => proposal?.changes.forEach(({ exercise: one }) => {
+    if (one?.id && !names.get(one.id) && !pageRef.current.rows.some((r) => r.exercise_external_id === one.id)) names.set(one.id, one.name);
+  }), [proposal, names]);
+  // The coach goes on with the page: what Roman said has been read. What Roman says of a draft that still waits stays true.
+  useEffect(() => { if (over && !proposal) hush(); }, [over, proposal, hush]);
   // Back closes the field first, as it ends "Reorder".
   useEffect(() => {
     if (!asks) return undefined;
@@ -1254,16 +1258,16 @@ export default function CoachWorkoutBuilderScreen() {
   }, [asks, setAsks]);
   // Every way off this page, and to another day, asks first, once at a time (as BUILDER-ASKS-M does), then turns the draft down.
   const romanAsksRef = useRef(false);
-  const { phase: romanPhase, discard: discardDraft } = ai;
+  const { phase: romanPhase, unanswered, discard: discardDraft } = ai;
   const leaveRoman = useCallback((leave: () => void) => {
     if (romanPhase === 'applying' || romanAsksRef.current) return; // the answer says what the workout is now
     romanAsksRef.current = true;
     const stay = () => { romanAsksRef.current = false; };
-    Alert.alert(DRAFT_WORDS.leave, undefined, [
+    Alert.alert(unanswered ? DRAFT_WORDS.leaveLost : DRAFT_WORDS.leave, unanswered ? DRAFT_WORDS.mayStand : undefined, [
       { text: DRAFT_WORDS.stay, style: 'cancel', onPress: stay },
       { text: DRAFT_WORDS.go, style: 'destructive', onPress: () => { stay(); void discardDraft(); leave(); } },
     ], { onDismiss: stay });
-  }, [romanPhase, discardDraft]);
+  }, [romanPhase, unanswered, discardDraft]);
   usePreventRemove(romanWorks, ({ data }) => leaveRoman(() => { if (!pageGoneRef.current) navigation.dispatch({ ...data.action, target: navigation.getState().key }); }));
   // A new workout: with Ask AI on, the tap saves it first (onSave('ai') reopens the screen with the field open). Paused or out of
   // credits, the strip says so and nothing is saved.
@@ -1419,6 +1423,10 @@ export default function CoachWorkoutBuilderScreen() {
   const folded = romanHere && (asks || (romanTalks && !wide && height / fontScale < SHORT));
   const gone = folded || (away && !wide);
   const waits = romanWorks && !!proposal?.changes.length;
+  // A strip that is taller than the page (a long answer in very large text) would keep its own buttons out of reach: it scrolls away.
+  // It stays so while its draft is there, or each change taken out would pin it anew.
+  const [tooTall, setTooTall] = useState<AiBuilderProposal | null>(null);
+  const pinned = romanTalks && !wide && !(proposal && proposal === tooTall);
   const grows = gone ? BAR_GROWS : undefined;
   // For as long as there is something to save: an exercise, or a name whose "Create plan" was tapped.
   const unsaved = (firstFailed || !!aiSaveError) && (rows.length > 0 || (askedFor === 'save' && !!name.trim()));
@@ -1489,15 +1497,15 @@ export default function CoachWorkoutBuilderScreen() {
       {wide ? strip : null}
       <View style={styles.scrolls}>
       <GestureHandlerRootView style={styles.scrolls}>
-      <ScrollView {...fieldInView} onScroll={onScroll} scrollEnabled={!held} testID="builder-page" stickyHeaderIndices={romanTalks && !wide ? [1] : undefined} contentOffset={stoodAt === undefined ? undefined : { x: 0, y: stoodAt }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+      <ScrollView {...fieldInView} onScroll={onScroll} scrollEnabled={!held} testID="builder-page" stickyHeaderIndices={pinned ? [1] : undefined} contentOffset={stoodAt === undefined ? undefined : { x: 0, y: stoodAt }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
         onLayout={(e) => { fieldInView.onLayout(e); room.height = e.nativeEvent.layout.height; }}
         onContentSizeChange={(_width, height) => { fieldInView.onContentSizeChange(); room.all = height; }}>
         {wide ? null : head}
         {/* The second child, so that it can stay under the bar: React Native counts the children that are there. */}
-        {romanHere && !wide ? <View style={styles.strip}>{strip}</View> : null}
+        {romanHere && !wide ? <View style={styles.strip} onLayout={(e) => { if (proposal && ai.full && e.nativeEvent.layout.height > room.height) setTooTall(proposal); }}>{strip}</View> : null}
         <UnderRoman ai={ai} wish={wish} />
 
-        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} off={romanWorks}
+        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} rests={romanWorks}
           onSaid={(end) => { if (end > room.y + room.height) pageArea.current?.scrollTo({ y: end - room.height, animated: false }); }} /> : null}
         {planLoading ? (
           <View testID="mwb-plan-loading" accessibilityLiveRegion="polite" style={[styles.card, styles.unread]}>

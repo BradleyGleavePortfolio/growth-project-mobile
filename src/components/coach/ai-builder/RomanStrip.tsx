@@ -78,6 +78,7 @@ export default function RomanStrip({ ai, wish, blank, prompt, hint, busy, off, o
     if (comes) return comingWords(here, counted.length, counts);
     const out = p.changes.find((c) => c.change_id === ai.lastOut);
     if (out) return outWords(out.kind === 'added' ? out.exercise?.name ?? null : null, left);
+    if (byExercise && !left) return fullWords(ai.acceptedIds.length, null, { ...counts, blank: false }); // every exercise is out, a name or the minutes are in
     const minutes = p.changes.find((c) => c.op.duration_estimate_minutes)?.op.duration_estimate_minutes ?? null;
     return fullWords(left, left === counted.length ? minutes : null, counts); // one taken out: nobody knows the minutes
   };
