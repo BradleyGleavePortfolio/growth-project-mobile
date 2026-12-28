@@ -95,12 +95,13 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   });
 });
 
-it.each([[360, 780, 28, 24, 1], [390, 844, 47, 34, 1], [412, 915, 28, 24, 1], [360, 780, 28, 24, 1.3], [390, 844, 47, 34, 1.3], [412, 915, 28, 24, 1.3]] as const)('the allergens stand in the first view at %i by %i (edges %i and %i), text %f, with the longest words of the library', async (...phone) => {
+it.each([[320, 568, 20, 0, 1], [375, 667, 20, 0, 1], [360, 780, 28, 24, 1], [390, 844, 47, 34, 1], [412, 915, 28, 24, 1], [360, 780, 28, 24, 1.3], [390, 844, 47, 34, 1.3], [412, 915, 28, 24, 1.3]] as const)('the allergens stand in the first view at %i by %i (edges %i and %i), text %f, with the longest words of the library', async (...phone) => {
   mockNow = { ...mockRecipe, ...LONGEST };
   await open([...phone]);
   const all = laid([...phone]);
   const said = all.filter((p) => ['Contains tree nuts, dairy, eggs, fish and gluten. May contain peanuts, soy and sesame.', 'Brands differ. Read the labels before you cook.'].includes(words(p)));
   expect(said).toHaveLength(2);
-  expect(Math.max(...said.map(end))).toBeLessThanOrEqual(byId(all, 'recipe-foot').y);
+  // On the smallest phone the sentence that names them; its line about brands may wait for a scroll.
+  expect(Math.max(...said.slice(0, phone[0] === 320 ? 1 : 2).map(end))).toBeLessThanOrEqual(byId(all, 'recipe-foot').y);
   mockNow = mockRecipe;
 });

@@ -134,7 +134,8 @@ export default function RecipeDetailScreen() {
   const route = useRoute<RouteProp<{ RecipeDetail: { recipeId: string } }, 'RecipeDetail'>>();
   const recipeId = route.params?.recipeId;
   const queryClient = useQueryClient();
-  const big = useBigText();
+  const short = useWindowDimensions().height < 700; // an iPhone SE
+  const allergensFirst = useBigText() || short;
 
   // Cache-first paint: a recipe opened from the list paints from the list
   // cache, but that cache has no `isSaved`, so it counts as already stale and
@@ -219,8 +220,8 @@ export default function RecipeDetailScreen() {
   const metas = ([['time-outline', pageTime(recipe)], ['restaurant-outline', servingsWords(recipe.servings)]] as const).filter(([, words]) => words);
   const numbers = numbersOf(recipe);
   const source = sourceWords(recipe);
-  // Only what the recipe itself declares, never guessed from the text. Drawn after the numbers; at large text they come
-  // first on the paper, or the numbers push them under the foot.
+  // Only what the recipe itself declares, never guessed from the text. Drawn after the numbers; at large text and on a
+  // short phone they come first on the paper, or the numbers push them under the foot.
   const allergens = (
     <FadeInView duration={250}>
       <View style={[styles.section, styles.allergens]}>
@@ -257,7 +258,7 @@ export default function RecipeDetailScreen() {
         </TouchableOpacity>} />
 
       <StyleCPaper scrolls>
-      {big ? allergens : null}
+      {allergensFirst ? allergens : null}
       <FadeInView duration={250}>
         <View style={styles.section}>
           {recipe.image_url ? <Image source={{ uri: recipe.image_url }} style={styles.heroImage} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
@@ -292,7 +293,7 @@ export default function RecipeDetailScreen() {
         </View>
       </FadeInView>
 
-      {big ? null : allergens}
+      {allergensFirst ? null : allergens}
 
       {/* Ingredients */}
       <FadeInView duration={250}>
