@@ -116,7 +116,9 @@ describe('B1: the server took the meal, the re-read of the day got no answer', (
     await act(async () => { fireEvent.press(screen.getByTestId('food-day-primary')); });
     await waitFor(() => expect(mockLog).toHaveBeenCalledTimes(1));
     await again();
-    expect(new Set(mockLog.mock.calls.map(([sent]) => sent.client_uuid)).size).toBe(1);
+    // Fix round 1: the breakfast counts as eaten, so the button that is left is the next meal's ("Up next, Lunch"): the meal under test
+    // is told by its place in the plan. As it was written, this counted that lunch as a second breakfast.
+    expect(new Set(mockLog.mock.calls.filter(([sent]) => sent.plan_slot_id === 'b').map(([sent]) => sent.client_uuid)).size).toBe(1);
   });
 
   it('a usual day: another tap never repeats the meal a second time', async () => {
