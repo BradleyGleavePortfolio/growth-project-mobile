@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { exerciseLibraryApi, type Exercise } from '../../../../../api/exerciseLibraryApi';
 import { forgetPlayers, players } from '../../../../../testSupport/fakeVideo';
+import { authEvents } from '../../../../../utils/authEvents';
 import { forgetFilms } from '../clipFilms';
 import { useClipSlot } from '../clipSlot';
 import { LinePage, type LineDraw } from '../LinePage';
@@ -136,6 +137,16 @@ it('goes on after its link was read again, on an iPhone too, but not while anoth
   await front(false);
   await players[0].loaded();
   expect(players[0].playing).toBe(false);
+});
+
+it('a sign out while it plays takes the player away without an error', async () => {
+  await open();
+  await players[0].loaded();
+  await firstPicture();
+  expect(players[0].playing).toBe(true);
+  await expect(act(async () => authEvents.emit('logout'))).resolves.toBeUndefined();
+  expect(players[0].released).toBe(true);
+  expect(screen.getByText('Goblet Squat')).toBeTruthy();
 });
 
 it('with reduced motion the first picture stands still', async () => {

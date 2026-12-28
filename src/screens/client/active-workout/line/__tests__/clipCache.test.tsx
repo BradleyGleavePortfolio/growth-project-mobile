@@ -25,7 +25,7 @@ const answer = (id: string, url: string | null) => ({ id, name: id, video_url: u
 const ex = (exerciseId: string, done = 0): ClipOf => ({ exerciseId, exerciseName: exerciseId, sets: [0, 1, 2].map((n) => ({ reps: 10, weight: 35, completed: n < done })) });
 
 let client: QueryClient;
-const known = (id: string, url: string | null) => client.setQueryData(['exercises', 'by-id', id], answer(id, url));
+const known = (id: string, url: string | null, minutes = 0) => client.setQueryData(['exercises', 'by-id', id], answer(id, url), { updatedAt: Date.now() - minutes * MINUTE });
 const open = (first: ClipOf) => renderHook(({ exercise }: { exercise: ClipOf }) => useClip(exercise), {
   initialProps: { exercise: first },
   wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
@@ -154,6 +154,7 @@ describe('nothing of it stays on the phone', () => {
     await players[0].loaded();
     await act(async () => authEvents.emit('logout'));
     expect(players[0].released).toBe(true);
+    expect(page.result.current?.player ?? null).toBeNull(); // the page was told
     await expect((async () => { await page.unmount(); })()).resolves.toBeUndefined();
     await wait(1000);
     expect(kept.size).toBe(0);
@@ -224,9 +225,30 @@ describe('a clip that failed', () => {
     client.removeQueries({ queryKey: ['exercises', 'by-id', GOBLET] });
     mockRead.mockImplementation(() => new Promise((_, no) => { setTimeout(() => no(new Error('cancelled')), 300); }));
     const page = await open(ex(GOBLET));
-    await page.rerender({ exercise: ex(POSE) });
-    await wait(1400);
+    await see(page, POSE);
+    await act(async () => page.result.current?.onFirstPicture());
+    await wait(3000);
     await page.rerender({ exercise: ex(ROW) });
+    expect(page.result.current).not.toBeNull();
+  });
+
+  it('because nobody answers: the next exercise opens without a frame, also when the first one gave up before its time', async () => {
+    mockRead.mockRejectedValue(new Error('no signal'));
+    [GOBLET, POSE].forEach((id) => known(id, link(id), 55)); // too old to be used unread
+    const page = await open(ex(GOBLET));
+    expect(page.result.current).not.toBeNull();
+    await wait(1200);
+    expect(page.result.current).toBeNull();
+    await page.rerender({ exercise: ex(POSE) });
+    expect(page.result.current).toBeNull();
+  });
+
+  it('or was late: once a clip comes, the next exercise waits for its own again', async () => {
+    const page = await open(ex(GOBLET));
+    await wait(1500);
+    expect(page.result.current).toBeNull();
+    await players[0].loaded();
+    await page.rerender({ exercise: ex(POSE) });
     expect(page.result.current).not.toBeNull();
   });
 
