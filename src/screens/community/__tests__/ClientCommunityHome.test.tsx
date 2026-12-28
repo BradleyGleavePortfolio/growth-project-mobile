@@ -198,7 +198,7 @@ describe('"Home, Activity, then Challenges as a third tab" (owner, 10-17)', () =
     const three = await mount();
     await waitFor(() => expect(tabs(three)).toEqual(['Home', 'Activity', 'Challenges']));
     await press(three, 'community-home-tab-challenges');
-    expect(await three.findByTestId('community-challenges-list')).toBeTruthy();
+    expect(await three.findByTestId('community-challenges-tab')).toBeTruthy();
     expect(mockHaptics.selection).toHaveBeenCalledTimes(1);
   });
 
@@ -521,10 +521,10 @@ describe('the page stays true while it stands open (LS B1, LO B1; the coach\'s H
     const view = await start();
     await press(view, 'community-home-tab-challenges');
     expect(await view.findByText('12 sessions in October')).toBeTruthy();
-    const list = view.getByTestId('community-challenges-list');
+    const list = view.getByTestId('community-challenges-tab');
     await press(view, 'community-home-tab-home');
     const before = reads(CHALLENGES);
-    const second = { ...CHALLENGE, id: uuid(9), title: 'Steps in November' };
+    const second = { ...CHALLENGE, id: uuid(9), title: 'Steps in November', ends_at: '2999-12-01T00:00:00.000Z' }; // the tab shows the one that ends first
     challenges = [CHALLENGE, second];
     await aged(25);
     await press(view, 'community-home-tab-challenges');
@@ -547,7 +547,7 @@ describe('the page stays true while it stands open (LS B1, LO B1; the coach\'s H
     await waitFor(() => expect([['me'], ['challenges', WS]].map((k) => client.getQueryCache().find({ queryKey: ['community', ...k], exact: false })?.state.status)).toEqual(['error', 'error']));
     expect(reads(CHALLENGES)).toBe(before + 3);
     expect(view.getByText('Steps in November')).toBeTruthy();
-    expect(view.getByTestId('community-challenges-list')).toBe(list);
+    expect(view.getByTestId('community-challenges-tab')).toBe(list);
   });
 
   it.each<[string, RegExp, string]>([
