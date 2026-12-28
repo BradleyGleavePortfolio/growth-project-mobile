@@ -189,7 +189,7 @@ describe('Food Log fast paths, from the Style C day', () => {
     await show();
     // C_first's Lunch row holds one food: a tap opens its edit sheet (FoodDayView.tsx:299, onEditFood).
     await act(async () => {
-      fireEvent.press(await screen.findByLabelText('Lunch. Chicken breast'));
+      fireEvent.press(await screen.findByLabelText(/^Lunch\. Chicken breast\. \d+ kcal/));
     });
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete entry' })));
     expect(alert).toHaveBeenCalledWith('Delete food', 'Remove Chicken breast?', expect.any(Array));

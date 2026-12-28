@@ -32,6 +32,7 @@ import WaterTracker from '../../components/WaterTracker';
 import DailySummaryBar from '../../components/log/DailySummaryBar';
 import MealSectionCard from '../../components/log/MealSectionCard';
 import FoodSearchModal from '../../components/log/FoodSearchModal';
+import WaterRow from '../../components/log/day/WaterRow';
 import type { BrowseTab } from '../../components/log/FoodSearchView';
 import type { SavedMealFailure, SavedPart } from '../../components/log/SavedMealsTab';
 import { SAVED_MEALS_KEY, type SavedMeal } from '../../api/savedFoodsApi';
@@ -53,6 +54,7 @@ import { firstPortion } from '../../utils/log/firstPortion';
 import { quantityMultiplier, parseQuantityInput } from '../../utils/log/macros';
 import { initialEditPortion, editUnitsFor, editPortionMultiplier } from '../../utils/log/editPortion';
 import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
+import { mealPhotoOffered } from '../../utils/log/mealPhoto';
 import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal } from '../../utils/log/quickLog';
 import { dropQueued } from '../../services/foodLogQueue';
 import { countsInDay, type ShownWaterEntry } from '../../utils/log/queuedDay';
@@ -258,6 +260,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const [sheetLink, setSheetLink] = useState<PlanLink | undefined>(undefined);
   // UI-3d: only the Food tab's Extras "Add" (no link) lets the client switch the meal in the sheet.
   const [mealChoice, setMealChoice] = useState(false);
+  // FOOD-C2-MATCH-M: this open of the sheet starts at its photo choice (the first day's "Photo of a meal").
+  const [photoFirst, setPhotoFirst] = useState(false);
   // PLAN-SWAPS-M (R4): the plan meal a "Something else" was opened for, read from the Food day's own plan and coach
   // answers in the cache (FoodDayView.tsx:159-170, the same keys) without asking the server: the sheet adds no request.
   const cache = React.useContext(contextOf(ReactQuery.QueryClientContext)) as ReactQuery.QueryClient | undefined;
@@ -282,11 +286,13 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   };
   // FIX-930R2 (LS-930R2 B2): `manual` opens the same sheet on its manual entry form (the first day's Enter manually);
   // its Back still returns to search, and every other open starts on search.
-  const openAddFood = useCallback(async (mealType: MealType, link?: PlanLink, choose = false, manual = false, search = false) => {
-    const opened = { stands: false, wants: search, touched: false };
+  const openAddFood = useCallback(async (mealType: MealType, link?: PlanLink, choose = false, manual = false, search = false, photo = false) => {
+    // The photo choice stands over the sheet, so the keyboard does not come up by itself under it.
+    const opened = { stands: false, wants: search, touched: photo };
     sheet.current = opened;
     setSheetLink(link);
     setMealChoice(choose);
+    setPhotoFirst(photo);
     searchRequest.current += 1;
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     setSearching(false);
@@ -893,15 +899,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const summary = (part?: 'hero' | 'macros') => (
     <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} part={part} />
   );
-  const waterNode = (
-    <WaterTracker
-      currentOz={waterOz}
-      onAdd={handleAddWater}
-      entries={waterEntries}
-      onRemove={handleRemoveWater}
-      removingId={removingWaterId}
-    />
-  );
+  const water = { currentOz: waterOz, onAdd: handleAddWater, entries: waterEntries, onRemove: handleRemoveWater, removingId: removingWaterId };
 
   return (
     <>
@@ -936,13 +934,14 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           dayLoading={showDayLoading}
           saving={foodSaving}
           notes={notesNode}
-          water={waterNode}
+          water={<WaterRow {...water} today={selectedDate === getTodayString()} />}
           onDateChange={handleDateChange}
           onLogPlanned={(slot) => void logPlanned(slot)}
           onPartOf={(slot) => { setPartFailure(null); setPartOf(slot); }}
           onRepeat={(slot) => void repeatMealTo(slot.usual?.meal ?? null, slot.mealType, { fillsUsualMeal: true })}
           // `manual` false, not left out, is the first day's "Search foods..." (FoodDayView.tsx:374).
           onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual, manual === false)}
+          onPhotoOfMeal={mealPhotoOffered() ? (meal) => void openAddFood(meal, undefined, true, false, false, true) : undefined}
           onEditFood={handleEditFood}
           // R7: the Food tab has no stack; the plan meal page opens in the You stack over its home (HomeTiles.tsx:128).
           onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('MoreTab', { screen: 'PlanMeal', params: planMealParams(selectedDate, slotId), initial: false }) : undefined}
@@ -1020,7 +1019,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
                 tutorialTarget={i === 0}
               />
             ))}
-            {hasLoadedDay ? waterNode : null}
+            {hasLoadedDay ? <WaterTracker {...water} /> : null}
           </>
         )}
                 </ThemeContext.Provider>
@@ -1066,7 +1065,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         browseUnavailable={browseUnavailable}
         browseLoading={browseLoading}
         searchBox={searchBox}
-        onShow={() => { sheet.current.stands = true; keyboardIfWanted(); }}
+        photoFirst={photoFirst}
+        onShow={() => { sheet.current.stands = true; keyboardIfWanted(); setPhotoFirst(false); }}
         onTouched={() => { sheet.current.touched = true; }}
         onSelectFood={handleSelectFood}
         repeatMeal={repeatMeal}
