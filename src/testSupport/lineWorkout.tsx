@@ -14,7 +14,14 @@ import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout
 
 jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: true }));
 const mockWorld: { clip: LineDraw | null; history: unknown[]; saved: unknown; params: Record<string, unknown> } = { clip: null, history: [], saved: null, params: {} };
-jest.mock('../screens/client/active-workout/line/clipSlot', () => ({ useClipSlot: () => mockWorld.clip }));
+/** The clip of the exercise in front, handed to the page as LineWorkout will. A declaration: the app is loaded before this file's constants. */
+function mockWithClip(page: string) {
+  const real = jest.requireActual(`../screens/client/active-workout/line/${page}`) as Record<string, React.ComponentType<object>>;
+  const { createElement } = jest.requireActual('react') as typeof React;
+  return { ...real, [page]: (props: object) => createElement(real[page], { ...props, clip: mockWorld.clip } as object) };
+}
+jest.mock('../screens/client/active-workout/line/LineNow', () => mockWithClip('LineNow'));
+jest.mock('../screens/client/active-workout/line/LineRest', () => mockWithClip('LineRest'));
 jest.mock('../config/featureFlags', () => ({ featureFlags: { romanChat: false, shareSheetV2: false, clientTrainV2: false } }));
 const mockUser = { id: 'client-line', role: 'student', coach_id: 'coach-sam' };
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
