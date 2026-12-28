@@ -1,0 +1,9 @@
+src/screens/client/active-workout/line/__tests__/clipCache.test.tsx
+src/screens/client/active-workout/line/__tests__/keptClips.test.tsx
+src/screens/client/active-workout/line/__tests__/clipsOdd.ls.test.tsx
+src/screens/client/active-workout/line/__tests__/clipSignal.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/clipLeftBehind.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/clipUnseen.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/useClips.test.tsx
+src/screens/client/active-workout/line/__tests__/clipPlayer.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/clipFiles.test.ts
