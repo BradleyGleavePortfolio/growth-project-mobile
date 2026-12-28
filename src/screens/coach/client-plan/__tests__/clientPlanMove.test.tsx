@@ -137,6 +137,8 @@ describe('the row "Move to another day"', () => {
       await tick(1_000);
     }
     expect([choosing(), screen.queryAllByText('3 \u00d7 10').length, screen.queryByTestId('plan-send')]).toEqual([true, 2, null]);
+    await tap('Back');
+    expect([choosing(), (Alert.alert as jest.Mock).mock.calls.length]).toEqual([false, 0]); // the change is gone, so nobody is asked again
   });
 });
 
@@ -419,7 +421,7 @@ describe('refused, or no answer', () => {
     post.mockRejectedValue(refusal(403));
     down = () => { throw refusal(403); };
     await go();
-    expect([screen.queryByTestId('plan-day-title'), choosing(), screen.queryAllByText('The plan did not load.').length]).toEqual([null, false, 1]);
+    expect([screen.queryByTestId('plan-day-title'), choosing(), screen.queryAllByText('The plan did not load.').length, spoken().includes(NOT_SAVED)]).toEqual([null, false, 1, false]);
   });
   it('the same, met by an arrow while choosing', async () => {
     await show();
@@ -487,20 +489,23 @@ describe('two things in one moment', () => {
     await tick();
     expect(card()).toHaveTextContent(NO_NOTICE);
   });
-  it('a page that comes over this one while the request runs: its answer still takes the page to the new day', async () => {
+  it.each<[string, () => Promise<unknown>, boolean, string]>([
+    ['its answer still takes the page to the new day', () => moves('', { id: 'tue', to: '2026-10-14' }), false, NO_NOTICE],
+    ['without an answer the day is still picked, and the page says why', () => Promise.reject(LOST), true, NOT_SAVED],
+  ])('a page that comes over this one while the request runs: %s', async (_, answer, still, words) => {
     const it = later();
     await show();
     await choose();
     await pick(2);
-    post.mockReturnValue(it.p);
+    post.mockImplementationOnce(() => it.p.then(answer));
     await fireEvent.press(button()!);
     await act(async () => { nav.dispatch(StackActions.push('Clients')); });
-    await it.come(await moves('', { id: 'tue', to: '2026-10-14' }));
+    await it.come(null);
     await tick();
     await act(async () => { nav.dispatch(StackActions.pop()); });
     await tick(1_000);
-    expect([choosing(), screen.queryAllByText('Wed, Oct 14').length]).toEqual([false, 1]);
-    expect(card()).toHaveTextContent(NO_NOTICE);
+    expect([choosing(), !!button(), screen.queryAllByText('Wed, Oct 14').length]).toEqual([still, still, still ? 0 : 1]);
+    expect(card()).toHaveTextContent(words);
   });
   it('a day and an arrow: what is picked is always in sight', async () => {
     await show();
