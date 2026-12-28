@@ -322,8 +322,11 @@ const REGISTRY: Surface[] = [
   { file: 'screens/community/CommunityVoiceNoteDetail.tsx', kind: 'list', what: 'one voice note page', how: 'server read only',
     proof: cacheGap('voiceKeys.note', 'voice-note', 'the cached note of a person I just blocked still opens and plays from the cache') },
   { file: 'screens/community/CommunityChallengeDetailScreen.tsx', kind: 'list', what: 'challenge notes and the leaderboard',
-    how: 'closed (ban, departure, challenge gone) hides the notes; a blocked person\'s cached notes are not dropped',
-    proof: cacheGap('[\'community\', \'challenge\', id, \'comments\']', 'challenge-notes', 'cached challenge notes keep a blocked author\'s rows until the next read') },
+    how: 'closed (ban, departure, challenge gone) hides the notes; the page draws neither the notes nor the place of a person I blocked, though the cache keeps the notes',
+    proof: cacheGap('[\'community\', \'challenge\', id, \'comments\']', 'challenge-notes', 'cached challenge notes keep a blocked author\'s rows until the next read; the page leaves them out (CHALLENGE-PAGE-M)') },
+  { file: 'components/community/challenges/ChallengeNotes.tsx', kind: 'list', what: 'the notes of a challenge as its page gives them (CHALLENGE-PAGE-M)',
+    how: 'drawn only by the challenge\'s page, which leaves out the notes of a person I blocked and gives none once the space is closed to me',
+    proof: { by: 'host', host: 'screens/community/CommunityChallengeDetailScreen.tsx' } },
   { file: 'screens/community/CoachCommunityInboxScreen.tsx', kind: 'list', what: 'the coach community inbox rows',
     how: 'filters my blocks from the block store at render (blockedIds)', proof: { by: 'state', id: 'coach-community-inbox-source' } },
   // FIX-D10C-1 (D10C-OP1, the operator's grant): the coach's S v2 Community Home reads two counts and his own community's name.
@@ -1601,6 +1604,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
     'screens/client/MessagesScreen.tsx', 'screens/community/CommunityDmThreadScreen.tsx', 'screens/community/CommunityThreadScreen.tsx',
     'screens/community/CommunitySpaceChatScreen.tsx'] },
   // Parts drawn only inside a surface above.
+  'components/community/challenges/ChallengeNotes.tsx': { by: 'host', host: 'screens/community/CommunityChallengeDetailScreen.tsx' },
   'components/community/space-chat/useSpaceChat.ts': { by: 'host', host: 'screens/community/CommunitySpaceChatScreen.tsx' },
   'components/community/space-chat/SpaceVoiceNote.tsx': { by: 'host', host: 'screens/community/CommunitySpaceChatScreen.tsx' },
   // No one's words, photo or voice.

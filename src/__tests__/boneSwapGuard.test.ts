@@ -323,7 +323,6 @@ describe('white on white keeps an edge', () => {
   it.each([
     ['a score in the leaderboard', 'components/community/leaderboard/BoardParts.tsx', 'backgroundColor: sc.data.trackLight'],
     ['the progress sheet of a challenge', 'components/community/ChallengeProgressSheet.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
-    ['a challenge', 'screens/community/CommunityChallengeDetailScreen.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
   ])('the track of %s shows', (_what, file, holds) => {
     expect(source(file)).toContain(holds);
   });

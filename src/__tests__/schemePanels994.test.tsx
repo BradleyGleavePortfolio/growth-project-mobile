@@ -278,6 +278,8 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/ThreadHeader.tsx', 2, 'avatar tile, comment'],
   ['components/community/challenges/ChallengeParts.tsx', 2, 'the open pieces of a number, hairline on a white card (CHALLENGES-TAB-M)'],
   ['components/community/challenges/ChallengesTab.tsx', 2, 'hairline between two rows, hairline of the white chip "Private" (CHALLENGES-TAB-M)'],
+  ['components/community/challenges/ChallengeBoard.tsx', 3, 'the board of a challenge as the owner picked it ("this board design is chefs kiss"), its still rows, sheet grab (CHALLENGE-PAGE-M)'],
+  ['screens/community/CommunityChallengeDetailScreen.tsx', 1, 'hairline of the white banner (CHALLENGE-PAGE-M)'],
   ['components/community/coach/AddClientSheet.tsx', 3, 'sheet grab, hairline on a white field (the search), icon tile (a client\'s letter)'],
   ['components/community/coach/CoachHomeSheets.tsx', 1, 'sheet grab'],
   ['components/community/coach/CommunityNameSheet.tsx', 2, 'sheet grab, hairline on a white field'],
