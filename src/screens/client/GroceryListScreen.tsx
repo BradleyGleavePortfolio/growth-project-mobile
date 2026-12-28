@@ -16,7 +16,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import * as Haptics from 'expo-haptics';
 import { listsApi } from '../../services/api';
 
 import FadeInView from '../../components/FadeInView';
@@ -161,7 +160,7 @@ export default function GroceryListScreen() {
       setNewItemQty('1');
       setNewItemUnit('');
       Keyboard.dismiss();
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      void HapticService.softImpact();
     },
     onError: (_err, { type }) => Alert.alert(LISTS[type].addFailed, 'Your item is still in the form. Check your connection and tap Add again.'),
   });
@@ -204,7 +203,7 @@ export default function GroceryListScreen() {
     mutationFn: (type: ListType) => listsApi.clearChecked(type),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void HapticService.success();
     },
     onError: (_err, type) => Alert.alert(LISTS[type].clearFailed, LISTS[type].clearLine),
   });
@@ -225,7 +224,7 @@ export default function GroceryListScreen() {
 
   const handleDelete = useCallback(
     (item: ListItem) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      void HapticService.mediumImpact();
       deleteMutation.mutate(item.id);
     },
     [deleteMutation],
@@ -261,8 +260,8 @@ export default function GroceryListScreen() {
         </Text>
         {(item.quantity !== 1 || item.unit) ? (
           <Text style={styles.itemMeta}>
-            {/* MEAL-FOODS-EAT-M: a meal's food brings its whole amount as words ("6 oz"), stored with the list's own 1. */}
-            {item.quantity === 1 && /^\d/.test(item.unit ?? '') ? item.unit : `${item.quantity} ${item.unit || 'unit'}`}
+            {/* MEAL-FOODS-EAT-M: a meal's food brings its whole amount as words ("6 oz", "\u00BD cup", "About 12 chips"), stored with the list's own 1. */}
+            {item.quantity === 1 && /^(about )?[\d\u00BC-\u00BE\u2150-\u215E]/i.test(item.unit ?? '') ? item.unit : `${item.quantity} ${item.unit || 'unit'}`}
           </Text>
         ) : null}
       </View>

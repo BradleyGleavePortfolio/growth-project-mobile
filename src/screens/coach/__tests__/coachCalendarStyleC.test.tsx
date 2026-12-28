@@ -72,7 +72,7 @@ describe('the forest top with the page name, the same in every state', () => {
   const top = (r: Rendered) => {
     const title = r.getByRole('header', { name: 'Calendar' });
     expect(styleOf(title)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 40, color: lightTokens.textOnAccent });
-    // Right under the bar: no second clock height, and the foot is rounded onto the sand.
+    // Right under the bar: no second clock height, and the foot is rounded onto the page.
     expect(styleOf(title.parent)).toMatchObject({ backgroundColor: lightTokens.surface.masthead, paddingTop: 4, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 });
     const page = r.getByTestId('coach-calendar');
     expect(StyleSheet.flatten(page.props.contentContainerStyle)).toMatchObject({ paddingHorizontal: 24 });

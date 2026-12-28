@@ -19,7 +19,7 @@
  *
  * Tech choices:
  *   - Reanimated v3 for card-transition animations (no `Animated.timing`).
- *   - `expo-haptics` Medium impact on each card transition.
+ *   - A medium haptic (HapticService) on each card transition.
  *   - Modal is `presentationStyle="overFullScreen"` with `transparent` so
  *     the backdrop doesn't fade through the Coach Home content awkwardly.
  *
@@ -41,7 +41,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { HapticService } from '../../../ui/haptics/haptics.service';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -175,9 +175,7 @@ export function AIBudgetTutorialModal({
     // Slide-and-fade transition (Reanimated v3 — no Animated.timing).
     opacity.value = withTiming(0, { duration: 120, easing: Easing.out(Easing.cubic) });
     translateX.value = withTiming(-24, { duration: 120 });
-    // expo-haptics medium impact per design doctrine. try/catch because
-    // some Android devices throw when the vibrator is disabled.
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+    void HapticService.mediumImpact(); // per design doctrine
     setTimeout(() => {
       setIndex((i) => Math.min(i + 1, lastIndex));
       translateX.value = 24;
@@ -315,7 +313,7 @@ function makeStyles(colors: ThemeColors) {
       paddingHorizontal: 20,
     },
     card: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderRadius: 16,
       padding: 24,
       gap: 24,

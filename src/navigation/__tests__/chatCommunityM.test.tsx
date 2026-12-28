@@ -30,6 +30,10 @@
  *    left open; everything else (Back, a link, the Messages list's Community button) leaves the half as it was.
  * t11 (CLIENT-MESSAGES-ROW-M, owner #203-E227) the row "Client messages", first on the spaces home: the number of the tab's
  *    own badge, from the tab's own read; it opens the list of client chats, and Back leads to the spaces home.
+ *    COACH-COMMUNITY-HOME-M (goal picture coach_1_home, #ALM-E202): a plain row like every other, bold with its number
+ *    while something is new; no second line, so "All read" and "{n} new" are not drawn.
+ * t12 (points 1 to 3 of CLIENT-MESSAGES-ROW-M-2, DECISION 8052437067, taken over by COACH-COMMUNITY-HOME-M) the loading page
+ *    has no row; the number is read again when the home comes to the front and on its pull; two callers make one request.
  *
  * Real: CoachNavigator, CoachCommunityNavigator, the coach's MessagesScreen with both lists and its three header
  * entries, the push router and coachInbox. Stand-ins: HTTP, realtime, the signed-in coach, the server switches, the
@@ -49,6 +53,7 @@ import * as path from 'path';
 import { engine, findParts, pageLayout, type Part } from '../../testSupport/pageLayout';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 // The store build's four community switches (eas.json store build env; the All switches on job turns on every one).
 const BUILD = { coachTabsV2: true, coachCommunity: true, communityHomeV2: true, communitySpaceChat: true };
 const mockFlags: Record<string, boolean> = {};
@@ -66,7 +71,7 @@ jest.mock('../../theme/ThemeProvider', () => ({
 }));
 // Both lists read empty, except in t5, which puts one client on them (the inbox rows and the roster).
 const mockLists: { inbox: object[]; roster: object[] } = { inbox: [], roster: [] };
-const mockCommunity: Record<string, object> = {}; // t10, t11: the server's answers for the real spaces home, by path (an Error: none)
+const mockCommunity: Record<string, object> = {}; // t10, t11: the server's answers for the real spaces home, by path (an Error: none; a function: when it says)
 const NONE_NEW = { data: { total: 0, by_client: {}, closed_client_ids: [] as string[] } };
 const mockUnread = jest.fn(async () => NONE_NEW); // GET /coach/messages/unread-count, which the tab's badge reads
 jest.mock('../../services/api', () => ({
@@ -74,6 +79,7 @@ jest.mock('../../services/api', () => ({
   default: {
     get: (url: string) => Promise.resolve(String(url).startsWith('/coach/messages/inbox')
       ? { data: { items: mockLists.inbox, next_cursor: null, total_unread: mockLists.inbox.length, closed_client_ids: [] } }
+      : typeof mockCommunity[String(url).split('?')[0]] === 'function' ? (mockCommunity[String(url).split('?')[0]] as () => Promise<unknown>)()
       : mockCommunity[String(url).split('?')[0]] instanceof Error ? Promise.reject(mockCommunity[String(url).split('?')[0]])
         : { data: mockCommunity[String(url).split('?')[0]] ?? {}, headers: {} }),
     post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn(),
@@ -91,7 +97,7 @@ jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockMe })
 const mockServer: { v2: boolean; broadcasts: boolean | 'failed'; broadcastReads: number } = { v2: true, broadcasts: true, broadcastReads: 0 };
 jest.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { messaging_core_v2: mockServer.v2 }, isLoading: false }) }));
 // The header's other two entries are real; their reads answer so both draw (none waiting, broadcasts on).
-jest.mock('../../hooks/useCoachCommunity', () => ({ ...jest.requireActual('../../hooks/useCoachCommunity'), useCoachFlagged: () => ({ data: [] }) }));
+jest.mock('../../hooks/useCoachCommunity', () => ({ ...jest.requireActual('../../hooks/useCoachCommunity'), useCoachFlagged: () => ({ data: [], refetch: async () => undefined }) }));
 jest.mock('../../api/broadcastsApi', () => ({ ...jest.requireActual('../../api/broadcastsApi'), broadcastsAvailable: async () => {
   mockServer.broadcastReads += 1;
   if (mockServer.broadcasts === 'failed') throw new Error('Network Error');
@@ -446,8 +452,7 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     beforeEach(() => Object.assign(mockFlags, { communityDm: true, communityEvents: true, communitySearch: true }));
     const PAGES: [string, object][] = [
       ['CommunityDmThread', { recipientId: DANA.id }], ['CoachCommunityDmList', {}], ['CoachCommunityInbox', {}],
-      ['CoachCommunityModeration', {}], ['CoachCommunityEvents', {}], ['CoachCommunitySearch', {}],
-      ['CoachCommunityCohortDetail', { cohortId: DANA.id }],
+      ['CoachCommunityEvents', {}],
     ];
 
     it.each(PAGES)('on %s: a tap on the selected tab', async (page, params) => {
@@ -459,6 +464,22 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect(view.getByTestId('coach-home')).toBeTruthy();
       expect(stackOf('Messages')).toBeUndefined(); // still never the Messages list
     });
+
+    // The approved goal of 12-27 (#ALM-E202, "goal pics approved"): the bar is "hidden in a chat, a thread and on forms". Search,
+    // reports and a space's own pages had a tab to tap until then; now Back brings the bar, and the tap lands as before.
+    it.each(['CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch', 'CoachCommunityEditLayout'])(
+      'on %s: no bar ("hidden [...] on forms", 12-27); Back brings it, then a tap', async (page) => {
+        const view = await mount();
+        await openIn('CommunityStack', page, { cohortId: DANA.id });
+        expect(view.queryAllByRole('tab', { name: /, tab, \d of 6$/ })).toHaveLength(0);
+        await act(async () => ref.goBack());
+        await settle();
+        expect(barTabs(view)).toHaveLength(6);
+        await tapChatTab(view);
+        expect(community()).toEqual(SPACES_HOME);
+        expect(view.getByTestId('coach-home')).toBeTruthy();
+      },
+    );
 
     it.each(['Overview, tab, 1 of 6', 'Programs, tab, 2 of 6', 'Money, tab, 3 of 6', 'Calendar, tab, 4 of 6', 'Clients, tab, 6 of 6'])(
       'a direct message left open two pages deep, then %s, then the chat tab', async (other) => {
@@ -547,17 +568,21 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
   });
 
   describe("t8: nothing unsent is lost without the page's own rule", () => {
-    it.each([['on the page', null], ['from another tab', 'Clients, tab, 6 of 6']])('New space, %s: its hold on Back is asked first, the entries stay', async (_, other) => {
+    // 12-27 ("hidden in a chat, a thread and on forms"): New space has no bar any more, so a link takes the coach away from it.
+    it('New space, left by a link, then the chat tab: its hold on Back is asked first, the entries stay', async () => {
       const view = await mount();
+      const byLink = async () => { await act(async () => ref.navigate('ClientsStack')); await settle(); };
       await openIn('CommunityStack', 'CoachCommunityNewSpace');
       await fireEvent.changeText(view.getByTestId('new-space-name'), 'Early lifters');
       await fireEvent.press(view.getByTestId('new-space-next'));
       await settle();
       expect(view.queryByTestId('new-space-name')).toBeNull(); // step 2, who can see it: the page holds its Back
-      if (other) await tapTab(view, other);
+      expect(view.queryAllByRole('tab', { name: /, tab, \d of 6$/ })).toHaveLength(0);
+      await byLink();
       await tapChatTab(view);
       expect(community()).toEqual(['CommunityStack', ['CoachCommunityHome', 'CoachCommunityNewSpace']]);
       expect(view.getByTestId('new-space-name').props.value).toBe('Early lifters'); // back one step, as its own Back does
+      await byLink();
       await tapChatTab(view); // step 1 holds nothing: its Close leaves too
       expect(community()).toEqual(SPACES_HOME);
     });
@@ -736,15 +761,19 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect(half(view)).toEqual(HOME);
     });
 
-    it('New space over Activity holds its typed words first; the next tap shows the spaces', async () => {
+    // 12-27: no bar on New space ("hidden in a chat, a thread and on forms"), so a link leaves it first.
+    it('New space over Activity, left by a link, holds its typed words first; the next tap shows the spaces', async () => {
       const view = await lookAtActivity();
+      const byLink = async () => { await act(async () => ref.navigate('ClientsStack')); await settle(); };
       await openIn('CommunityStack', 'CoachCommunityNewSpace');
       await fireEvent.changeText(view.getByTestId('new-space-name'), 'Early lifters');
       await fireEvent.press(view.getByTestId('new-space-next'));
       await settle();
+      await byLink();
       await tapChatTab(view);
       expect(top()).toBe('CoachCommunityNewSpace');
       expect(view.getByTestId('new-space-name').props.value).toBe('Early lifters');
+      await byLink();
       await tapChatTab(view);
       expect(community()).toEqual(SPACES_HOME);
       expect(half(view)).toEqual(HOME);
@@ -834,20 +863,20 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     };
     const back = async () => { await act(async () => ref.goBack()); await settle(); };
     const tapRow = async (view: View_) => { await fireEvent.press(view.getByTestId(ROW)); await settle(); };
-    /** What the tab says, the words drawn on the row (its icons left out) and what VoiceOver says of it. */
+    /** What the tab says, the words drawn on the row and what VoiceOver says of it. */
     const shown = (view: View_) => ({
       tab: String(view.getByRole('tab', { name: /^Messages\b.*, tab, 5 of 6$/ }).props.accessibilityLabel).replace(', tab, 5 of 6', ''),
-      row: within(view.getByTestId(ROW)).getAllByText(/^(?!.*-(outline|forward)$)/).map((t) => t.props.children),
+      row: within(view.getByTestId(ROW)).getAllByText(/./).map((t) => t.props.children),
       spoken: view.getByTestId(ROW).props.accessibilityLabel,
     });
+    /** Nothing new, or no answer yet: the row says the same. */
     const NAME_ALONE = { tab: 'Messages', row: ['Client messages'], spoken: 'Open client messages' };
-    const ALL_READ = { tab: 'Messages', row: ['Client messages', 'All read'], spoken: 'Open client messages, All read' };
-    const counted = (n: number | string) => ({ tab: `Messages, ${n}`, row: ['Client messages', `${n} new`, n], spoken: `Open client messages, ${n} new` });
+    const counted = (n: number | string) => ({ tab: `Messages, ${n}`, row: ['Client messages', n], spoken: `Open client messages, ${n} new` });
 
-    it('stands first, over Reports; a client writes while the page is open, and the row counts with the badge, by one read', async () => {
+    it('stands first, over the spaces; a client writes while the page is open, and the row counts with the badge, by one read', async () => {
       const view = await openHome();
-      expect(view.getAllByTestId(/^coach-home-(client-messages|reports|inbox)$/).map((r) => r.props.testID)).toEqual([ROW, 'coach-home-reports', 'coach-home-inbox']);
-      expect(shown(view)).toEqual(ALL_READ);
+      expect(view.getAllByTestId(/^coach-home-(client-messages|spaces|space-.+)$/).map((r) => r.props.testID)).toEqual([ROW, 'coach-home-spaces', `coach-home-space-${SAM.id}`]);
+      expect(shown(view)).toEqual(NAME_ALONE);
       const reads = mockUnread.mock.calls.length;
       server(1);
       await later();
@@ -877,7 +906,7 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect(community()).toEqual(SPACES_HOME);
       expect(view.getByTestId('coach-home-tab-home').props.accessibilityState.selected).toBe(true);
       await later();
-      expect(shown(view)).toEqual(ALL_READ);
+      expect(shown(view)).toEqual(NAME_ALONE);
     });
 
     it('a push opens a chat and Back is the list, as on main; left open there, the row still opens the list, and Back is the spaces', async () => {
@@ -966,19 +995,17 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect(view.getAllByTestId(/^inbox-(row|client)-/).map((r) => r.props.testID)).toEqual([`inbox-row-${DANA.id}`]);
     });
 
-    it('a coach who has written nothing yet: the row stands first on the welcome page too', async () => {
+    it('a coach who has written nothing yet has the same page: the row first, then the spaces, and no welcome card', async () => {
       mockCommunity['/community/me'] = { ...me, first_run: true };
       server(1);
       const view = await openHome();
-      expect(view.getAllByTestId(/^(coach-home-client-messages|coach-welcome-card|coach-home-reports)$/).map((r) => r.props.testID)).toEqual([ROW, 'coach-welcome-card', 'coach-home-reports']);
+      expect(view.getAllByTestId(/^(coach-home-(client-messages|reports|spaces|space-.+)|coach-welcome-card)$/).map((r) => r.props.testID)).toEqual([ROW, 'coach-home-spaces', `coach-home-space-${SAM.id}`]);
       expect(shown(view)).toEqual(counted(1));
-      // The band meets the masthead as on the Home, and the card keeps its own room under it.
-      const part = (tree: Part, id: string) => findParts(tree, (p) => p.props.testID === id)[0].part;
-      const list = part(view.toJSON() as unknown as Part, 'coach-welcome-list');
-      const at = pageLayout(list, { width: 390, height: 1600, strip: 0, text: 1 });
-      const [row, card] = [ROW, 'coach-welcome-card'].map((id) => at.get(part(list, id)));
-      expect({ x: row?.x, y: row?.y, width: row?.width }).toEqual({ x: 0, y: 0, width: 390 });
-      expect((card?.y ?? 0) - (row?.height ?? 0)).toBe(12);
+      // The row meets the masthead.
+      const list = findParts(view.toJSON() as unknown as Part, (p) => p.props.testID === 'coach-home-list')[0].part;
+      const row = findParts(list, (p) => p.props.testID === ROW)[0].part;
+      const at = pageLayout(list, { width: 390, height: 1600, strip: 0, text: 1 }).get(row);
+      expect({ x: at?.x, y: at?.y, width: at?.width }).toEqual({ x: 0, y: 0, width: 390 });
     });
 
     it('chatOpensSpaces() off: on the older bar Community is a tab of its own, and the row is not there', async () => {
@@ -986,27 +1013,21 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       const view = await mount();
       await act(async () => ref.navigate('CommunityStack'));
       await settle();
-      expect(view.getByTestId('coach-home-reports')).toBeTruthy();
+      expect(view.getByTestId('coach-home-spaces')).toBeTruthy();
       expect(view.queryByTestId(ROW)).toBeNull();
     });
 
-    it("the band of Direct messages; at 320 wide with text at 200 percent each word is whole beside the largest number, and it is 44 high or more", async () => {
-      const { schemeCard, lightTokens } = jest.requireActual('../../theme/tokens');
+    it("a plain row like a space's, bold with its number (goal picture coach_1_home: no cream band); at 320 wide with text at 200 percent each word is whole beside the largest number", async () => {
       const { StyleSheet } = require('react-native');
+      const { forestPop } = jest.requireActual('../../theme/tokens');
       server(140);
-      Object.assign(mockFlags, { communityDm: true });
       const view = await openHome();
-      // The twin band: its words stand under each other, so the two icons are one size too.
-      const inset = (id: string, icon: string) => {
-        const { paddingHorizontal, gap, borderLeftWidth } = StyleSheet.flatten(view.getByTestId(id).props.style);
-        return { paddingHorizontal, gap, borderLeftWidth, icon: within(view.getByTestId(id)).getByTestId(icon).props.style.width };
-      };
-      expect(inset(ROW, 'chatbubble-outline')).toEqual(inset('coach-dm-entry', 'chatbox-outline'));
-      const line = { width: StyleSheet.hairlineWidth, color: lightTokens.border };
-      expect(StyleSheet.flatten(view.getByTestId(ROW).props.style)).toEqual(expect.objectContaining({ ...schemeCard,
-        borderTopWidth: line.width, borderBottomWidth: line.width, borderTopColor: line.color, borderBottomColor: line.color }));
+      const flat = (id: string) => { const { paddingVertical, paddingLeft, borderLeftWidth = 0, paddingRight, gap, minHeight, backgroundColor } = StyleSheet.flatten(view.getByTestId(id).props.style); return { paddingVertical, left: paddingLeft + borderLeftWidth, paddingRight, gap, minHeight, backgroundColor }; };
+      expect(flat(ROW)).toEqual({ paddingVertical: 8, left: 20, paddingRight: 20, gap: 12, minHeight: 46, backgroundColor: undefined });
+      expect(flat(ROW)).toEqual(flat(`coach-home-space-${SAM.id}`));
+      expect(StyleSheet.flatten(within(view.getByTestId(ROW)).getByText('Client messages').props.style)).toMatchObject({ fontFamily: 'Inter_600SemiBold', fontSize: 16.5, color: forestPop.ink });
       const row = findParts(view.toJSON() as unknown as Part, (p) => p.props.testID === ROW)[0].part;
-      const icons = (p: Part): Part => (/-(outline|forward)$/.test(String(p.props.testID)) ? { type: 'View', props: { style: { width: 24, height: 24 } }, children: [] }
+      const icons = (p: Part): Part => (/^glyph-/.test(String(p.props.testID)) ? { type: 'View', props: { style: { width: 20, height: 20 } }, children: [] }
         : { ...p, children: (p.children ?? []).map((c) => (typeof c === 'string' ? c : icons(c))) });
       const drawn = icons(row);
       const phone = { width: 320, height: 640, strip: 0, text: 2 };
@@ -1015,8 +1036,150 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect(title.props.numberOfLines).toBeUndefined();
       const word = { type: 'View', props: { style: { alignSelf: 'flex-start' } }, children: [{ ...title, children: ['messages'] }] };
       expect(pageLayout(word, phone).get(word)?.width).toBeLessThanOrEqual(frames.get(title)?.width ?? 0);
-      expect(frames.get(drawn)?.height).toBeGreaterThanOrEqual(44);
-      expect(pageLayout(drawn, { ...phone, text: 1 }).get(drawn)?.height).toBeGreaterThanOrEqual(44);
+      expect(pageLayout(drawn, { ...phone, text: 1 }).get(drawn)?.height).toBeGreaterThanOrEqual(46);
+    });
+
+    describe('t12: the loading page and the number (points 1 to 3 of CLIENT-MESSAGES-ROW-M-2)', () => {
+      const realNow = Date.now.bind(Date);
+      let ahead = 0;
+      /** The coach takes two seconds: two calls for the number are two moments, not one. */
+      const pause = () => { ahead += 2000; };
+      beforeEach(() => {
+        ahead = 0;
+        jest.spyOn(Date, 'now').mockImplementation(() => realNow() + ahead);
+      });
+      afterEach(() => { (Date.now as unknown as jest.SpyInstance).mockRestore(); });
+      const pull = async (view: View_) => {
+        await act(async () => { view.getByTestId('coach-home-list').props.refreshControl.props.onRefresh(); });
+        await settle();
+      };
+      const openDana = async (view: View_) => {
+        await fireEvent.press(view.getByLabelText(/^Open messages with Dana Cruz/));
+        await settle();
+        expect(where()).toEqual(DANAS_CHAT);
+      };
+      /** What the spaces answer, held back until the test lets it go. */
+      const holdSpaces = () => {
+        const real = mockCommunity['/community/cohorts'];
+        let letGo: (failed: boolean) => void = () => undefined;
+        const held = new Promise((done, fail) => { letGo = (failed) => (failed ? fail(new Error('Network Error')) : done({ data: real, headers: {} })); });
+        mockCommunity['/community/cohorts'] = () => held;
+        return async (failed = false) => { await act(async () => letGo(failed)); await settle(); };
+      };
+
+      it.each([['the spaces', false], ['an error', true]])('point 1: the first load shows the gray bars alone, spoken "Loading your community"; with %s the row stands first', async (_, failed) => {
+        server(1);
+        const answered = holdSpaces();
+        const view = await openHome();
+        expect(view.getByTestId('coach-home-loading').props).toMatchObject({ accessible: true, accessibilityLabel: 'Loading your community' });
+        expect(view.queryAllByTestId(/^coach-home-(client-messages|reports|spaces)$/)).toHaveLength(0);
+        await answered(failed);
+        expect(view.queryByTestId('coach-home-loading')).toBeNull();
+        expect(Boolean(view.queryByTestId('coach-home-error'))).toBe(failed);
+        expect(view.getAllByTestId(/^coach-home-(client-messages|error|spaces)$/).map((r) => r.props.testID)).toEqual([ROW, failed ? 'coach-home-error' : 'coach-home-spaces']);
+        expect(shown(view)).toEqual(counted(1));
+        await tapRow(view);
+        expect(where()).toEqual(LIST);
+      });
+
+      it.each([true, false])('point 2 (messaging_core_v2 %s): the last new message read, and Back: the number goes at once, with no half minute', async (v2) => {
+        mockServer.v2 = v2;
+        server(1);
+        const view = await openHome();
+        expect(shown(view)).toEqual(counted(1));
+        pause();
+        await tapRow(view);
+        await openDana(view);
+        server(0);
+        await back();
+        await back();
+        expect(community()).toEqual(SPACES_HOME);
+        expect(shown(view)).toEqual(NAME_ALONE);
+      });
+
+      it('point 2: the Messages tab, from a chat left open: the number is read again', async () => {
+        server(1);
+        const view = await openHome();
+        pause();
+        await tapRow(view);
+        await openDana(view);
+        server(0);
+        await tapMessages(view);
+        expect(community()).toEqual(SPACES_HOME);
+        expect(shown(view)).toEqual(NAME_ALONE);
+      });
+
+      it('point 2: a pull on the home reads the number again', async () => {
+        server(1);
+        const view = await openHome();
+        expect(shown(view)).toEqual(counted(1));
+        pause();
+        server(3);
+        await pull(view);
+        expect(shown(view)).toEqual(counted(3));
+      });
+
+      it('point 3: two calls within a second make one request, a later one makes another; the row and the badge change together', async () => {
+        server(1);
+        const view = await openHome();
+        pause();
+        const reads = mockUnread.mock.calls.length;
+        server(2);
+        await pull(view);
+        await pull(view);
+        expect(mockUnread).toHaveBeenCalledTimes(reads + 1);
+        expect(shown(view)).toEqual(counted(2));
+        pause();
+        server(5);
+        await pull(view);
+        expect(mockUnread).toHaveBeenCalledTimes(reads + 2);
+        expect(shown(view)).toEqual(counted(5));
+        await later(); // and still one clock
+        expect(mockUnread).toHaveBeenCalledTimes(reads + 3);
+      });
+
+      it('point 3: a failed read on the way in and on a pull keeps the last number', async () => {
+        server(4);
+        const view = await openHome();
+        pause();
+        noSignal();
+        await pull(view);
+        expect(shown(view)).toEqual(counted(4));
+        pause();
+        await tapRow(view);
+        await back();
+        expect(shown(view)).toEqual(counted(4));
+      });
+
+      it('point 3: an older answer that comes after a newer one never takes its place', async () => {
+        server(1);
+        const view = await openHome();
+        let old: () => void = () => undefined;
+        mockUnread.mockImplementationOnce(() => new Promise((done) => { old = () => done(answer(1)); }));
+        await later(); // the tick asks while the message is still new, and waits
+        pause();
+        server(0);
+        await pull(view);
+        expect(shown(view)).toEqual(NAME_ALONE);
+        await act(async () => old());
+        await settle();
+        expect(shown(view)).toEqual(NAME_ALONE);
+      });
+
+      it('point 3: a block is read at once, also within a second of a pull, and a pull after it is still one request', async () => {
+        server(2);
+        const view = await openHome();
+        pause();
+        await pull(view);
+        server(1);
+        await act(async () => require('../../store/blockedUsersStore').useBlockedUsersStore.setState({ blocked: [{ id: SAM.id, name: SAM.name }] }));
+        await settle();
+        expect(shown(view)).toEqual(counted(1));
+        pause();
+        const reads = mockUnread.mock.calls.length;
+        await pull(view);
+        expect(mockUnread).toHaveBeenCalledTimes(reads + 1);
+      });
     });
   });
 });

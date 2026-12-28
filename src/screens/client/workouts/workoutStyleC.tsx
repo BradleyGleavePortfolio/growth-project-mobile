@@ -68,22 +68,28 @@ export function sectionHead(sc: SemanticTokens): TextStyle {
  */
 type FontsHook = (map: Record<string, unknown>) => [boolean, Error | null];
 let fontsHook: FontsHook | null = null;
-let italicFace: unknown = null;
+type ItalicFace = 'CormorantGaramond_400Regular_Italic' | 'CormorantGaramond_500Medium_Italic';
+const italicFaces: Partial<Record<ItalicFace, unknown>> = {};
 try {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const m = require('@expo-google-fonts/cormorant-garamond');
   fontsHook = m.useFonts;
-  italicFace = m.CormorantGaramond_400Regular_Italic;
+  italicFaces.CormorantGaramond_400Regular_Italic = m.CormorantGaramond_400Regular_Italic;
+  italicFaces.CormorantGaramond_500Medium_Italic = m.CormorantGaramond_500Medium_Italic;
 } catch {
   fontsHook = null;
 }
 const noFonts: FontsHook = () => [false, null];
 const useItalicFace: FontsHook = fontsHook ?? noFonts;
 
-const italic = StyleSheet.create({ face: { fontFamily: 'CormorantGaramond_400Regular_Italic', fontWeight: '400' } });
-export function useCoachItalic(): StyleProp<TextStyle> {
-  const [loaded] = useItalicFace({ CormorantGaramond_400Regular_Italic: italicFace });
-  return loaded ? italic.face : null;
+const italic = StyleSheet.create({
+  CormorantGaramond_400Regular_Italic: { fontFamily: 'CormorantGaramond_400Regular_Italic', fontWeight: '400' },
+  CormorantGaramond_500Medium_Italic: { fontFamily: 'CormorantGaramond_500Medium_Italic', fontWeight: '500' },
+});
+/** `face`: the "Line by line" workout pages draw the 500, every other page the 400. One page asks for one of them. */
+export function useCoachItalic(face: ItalicFace = 'CormorantGaramond_400Regular_Italic'): StyleProp<TextStyle> {
+  const [loaded] = useItalicFace({ [face]: italicFaces[face] });
+  return loaded ? italic[face] : null;
 }
 
 /**

@@ -24,12 +24,12 @@ export interface ScreenshotTarget {
 // One manifest for the app and both capture drivers. No caption is rendered.
 export const SCREENSHOT_TARGETS: ScreenshotTarget[] = [
   { slug: '01-home', audience: 'client', route: 'HomeMain', tab: 'Home', readyText: 'Message Sam', face: true,
-    alsoReadyText: ['930', '1 of 4', 'h asleep', '67 of 100 oz', 'lb in 30 days', 'Last fast', '2 of 3', '8,412'] },
+    alsoReadyText: ['930', '77 g', '0 of 8', 'Fat 34 g of 70', '67 of 100 oz', 'h asleep', 'lb in 30 days', 'Last fast', '2 of 3', '8,412'] },
   { slug: '02-roman', audience: 'client', route: 'RomanChat', tab: 'MoreTab', readyText: 'top of your food log', face: true },
   { slug: '03-workout', audience: 'client', route: 'ActiveWorkout', tab: 'WorkoutTab', readyText: 'Bench press', face: true,
     alsoReadyText: ['heaviest in your last 50 saved workouts', 'Previous'] },
   { slug: '04-food', audience: 'client', route: 'Log', tab: 'Log', readyText: 'Oats with berries',
-    alsoReadyText: ["Sam's plan for today", '930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 / 100 oz'] },
+    alsoReadyText: ["Sam's plan for today", '930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 of 100 oz'] },
   { slug: '05-messages', audience: 'client', route: 'Messages', tab: 'Home', readyText: 'Traveling Thursday',
     alsoReadyText: ['Sam Carter'] },
   { slug: '06-coach-overview', audience: 'coach', route: 'CommandCenter', readyText: 'All fourteen', readyTextSwitchOn: 'All 14 clients', face: true,

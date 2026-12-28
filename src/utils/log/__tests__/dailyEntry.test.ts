@@ -77,3 +77,11 @@ it('RULING 4: the moved map gives the loader\'s rows at 8efe38e0 for every fixtu
     [undefined, 'dinner', '', 0.5, 'serving'],
   ]);
 });
+
+// FOOD-PHOTO-M: the photo of the food, as the server sends it; the map above stays as it was for a food without one.
+it('carries the photo of a food, and nothing where there is none', () => {
+  const photo = { url: 'https://storage.example.test/k1.jpg?token=made-up', width: 3024, height: 4032, expires_at: '2026-10-13T08:00:00.000Z' };
+  expect(foodLogFromDailyEntry({ ...FIXTURE[0], photo }, '2026-10-13').photo).toEqual(photo);
+  expect(foodLogFromDailyEntry({ ...FIXTURE[0], photo: null }, '2026-10-13').photo).toBeUndefined();
+  expect(foodLogFromDailyEntry(FIXTURE[0], '2026-10-13').photo).toBeUndefined();
+});

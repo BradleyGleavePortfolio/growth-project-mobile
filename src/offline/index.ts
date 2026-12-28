@@ -30,6 +30,8 @@ export {
   settleQueuedWorkout,
   releaseQueuedWorkout,
   countQueuedWorkouts,
+  listUnsentCompletions,
+  listSentAssignments,
   pushQueuedWorkouts,
   workoutSyncEvents,
   __isSyncInProgress,
@@ -48,4 +50,5 @@ export type {
   QueueWorkoutResult,
   QueuedAssignmentCompletion,
   RefusedWorkout,
+  UnsentCompletion,
 } from './sync/sync-engine';

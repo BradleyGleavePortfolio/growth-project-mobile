@@ -13,6 +13,7 @@
  * shape so backend-side Prisma row leakage does not pin the UI.
  */
 
+import type { GiveResult } from './mealTemplatesApi';
 import type { Was } from '../utils/workout/changeLine';
 import type { ExerciseUnit } from '../utils/workout/exerciseUnit';
 import { generateIdempotencyKey } from '../utils/idempotency';
@@ -121,6 +122,8 @@ export interface ClientWorkoutAssignment {
   started_at?: string | null;
   post_rpe: number | null;
   post_notes: string | null;
+  /** What the finish said of each exercise (CompleteAssignmentInput); null or absent while open and on older rows. */
+  completion_payload?: unknown;
   /** C1V2-C1 (backend main): when she left the day (PATCH skip); null or absent while open. */
   skipped_at?: string | null;
   /** C1V2-C1: the coach's note to her for the day; null or absent when none. */
@@ -196,6 +199,10 @@ export const workoutBuilderApi = {
       input,
       keyed(key),
     ),
+
+  /** 1 to 50 clients on one day, a result for each. Without a key: pressed twice the server gives it once. */
+  assignPlanToSeveral: (planId: string, input: Omit<CreateAssignmentInput, 'client_id'> & { client_ids: string[] }) =>
+    api.post<{ results: GiveResult[] }>(`/workout-plans/${planId}/assignments/several`, input),
 
   listAssignmentsForPlan: (planId: string) =>
     api.get<ClientWorkoutAssignment[]>(`/workout-plans/${planId}/assignments`),

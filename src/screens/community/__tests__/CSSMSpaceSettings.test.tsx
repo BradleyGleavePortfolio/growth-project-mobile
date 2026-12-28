@@ -2,7 +2,9 @@
  * COACH-SPACE-SETTINGS-M (203-D62, #203-E124; drawings C6CHAT-S-V2 S2_k03_rename and S2_k05_posting): Space settings
  * and Posting, opened in the real coach Community stack with every switch on ([R27]). S1: with the S v2 Home on, the
  * CoachCommunityCohortDetail route (the coach chat's info button, CommunitySpaceChatScreen.tsx:394, and the Home's space
- * row with the chat off) opens Space settings; the old roster page is CoachSpaceMembers, opened by the Members row.
+ * row with the chat off) opens Space settings. The Members row opens Who has access, the one list of who is in the space.
+ * The numbers are the approved picture's (coach_7_settings, GOAL 13): fields 52, corner 12, the edge 1.5 forest only on
+ * the one typed in; rows 48; Save changes 52, 16 from both sides.
  * Each save goes through the real API module, so each case reads the exact PATCH the server gets.
  *
  * The server is mocked at COACH-SPACE-SETTINGS-BE's CONTRACT (b#1275, 7360258456): GET /community/cohorts/:id (today's
@@ -14,7 +16,7 @@
  * the terms gate and the stack's other pages. Names and counts are made up.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform, StyleSheet } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
@@ -200,6 +202,23 @@ const type = (view: View, id: string, text: string) => act(async () => { fireEve
 const sw = (view: View, id: string) => view.getByTestId(id, { includeHiddenElements: true });
 const flip = (view: View, id: string, on: boolean) => act(async () => { fireEvent(sw(view, id), 'valueChange', on); });
 const disabled = (view: View, id: string) => view.getByTestId(id).props.accessibilityState?.disabled === true;
+type Host = { parent: Host | null; props: { testID?: string; style?: unknown; contentContainerStyle?: unknown } };
+type Css = Record<string, number | string | undefined>;
+const css = (node: Host): Css => (StyleSheet.flatten(typeof node.props.style === 'function' ? undefined : (node.props.style as object)) ?? {}) as Css;
+const look = (view: View, id: string): Css => css(view.getByTestId(id) as unknown as Host);
+/** How far a part stands from the page's side: every margin and inner space between it and the page. */
+function fromSide(view: View, id: string, page: string): number {
+  let far = 0;
+  for (let n = view.getByTestId(id) as unknown as Host | null, first = true; n && n.props.testID !== page; n = n.parent, first = false) {
+    const c = css(n);
+    const held = (StyleSheet.flatten(n.props.contentContainerStyle as object) ?? {}) as Css; // a scroll area's inner space
+    far += Number(c.marginHorizontal ?? 0) + (first ? 0 : Number(c.paddingHorizontal ?? 0) + Number(held.paddingHorizontal ?? 0));
+  }
+  return far;
+}
+const ROWS = /^space-settings-row-[a-z]+$/;
+/** Neither page says the team's own word for a space, in sight or to a screen reader. */
+const saysCohort = (view: View) => view.queryAllByText(/cohort/i).length + view.queryAllByLabelText(/cohort/i).length;
 
 beforeEach(() => {
   for (const k of Object.keys(mockFlags)) if (typeof mockFlags[k] === 'boolean') mockFlags[k] = true;
@@ -232,13 +251,17 @@ describe('S1: the entry', () => {
 });
 
 describe('K1: Space settings as k03 draws it', () => {
-  it('the name, the Default space tag and its line, the description, and the rows with their values; no Notifications row yet (S2)', async () => {
-    serve();
+  it.each([
+    ['Announcements', true],
+    ['Everyone', true],
+    ['a space the coach made', false],
+  ])('#DYN-E88 "this has tons of excess garbage going on specific to tgp": %s has its name, its description and three rows with their values; no "Default space" tag, no line under the name, no Notifications row', async (_which, atSetup) => {
+    serve({ [`/community/cohorts/${ANN}`]: space({ is_default_space: atSetup, is_default: atSetup }) });
     const view = await openSettings();
     expect(view.getByText('Space name')).toBeTruthy();
     expect(view.getByTestId('space-settings-name').props.maxLength).toBe(120);
-    expect(view.getByText('Default space')).toBeTruthy();
-    expect(view.getByText('Every client starts here. Rename it any time.')).toBeTruthy();
+    expect(view.queryByText('Default space')).toBeNull();
+    expect(view.queryByText('Every client starts here. Rename it any time.')).toBeNull();
     expect(view.getByText('Description')).toBeTruthy();
     expect(view.getByTestId('space-settings-description').props.value).toBe('Updates from Sam. Reply in a thread.');
     expect(view.getByTestId('space-settings-row-visibility').props.accessibilityLabel).toBe('Visibility, All my clients');
@@ -247,21 +270,57 @@ describe('K1: Space settings as k03 draws it', () => {
     expect(view.getByTestId('space-settings-row-members').props.accessibilityLabel).toBe('Members, 2 clients');
     expect(view.queryByText('Notifications')).toBeNull();
     expect(view.queryByText('Every new message')).toBeNull();
+    expect(view.getAllByTestId(ROWS)).toHaveLength(3);
+    expect(saysCohort(view)).toBe(0);
     expect(disabled(view, 'space-settings-save')).toBe(true);
   });
 
-  it('a space that is not a default space has no tag and no line', async () => {
-    serve({ [`/community/cohorts/${ANN}`]: space({ is_default_space: false, is_default: false }) });
+  it('each row has a sign of its own: an eye for Visibility, a speaker for Who can post, people for Members', async () => {
+    serve();
     const view = await openSettings();
-    expect(view.queryByText('Default space')).toBeNull();
-    expect(view.queryByText('Every client starts here. Rename it any time.')).toBeNull();
+    const sign = (row: string, name: string) => within(view.getByTestId(`space-settings-row-${row}`)).queryByTestId(`glyph-${name}`, { includeHiddenElements: true });
+    expect([sign('visibility', 'eye'), sign('post', 'mega'), sign('members', 'people')].map(Boolean)).toEqual([true, true, true]);
+    expect(sign('visibility', 'people')).toBeNull();
   });
 
-  it("the tag reads the CONTRACT's is_default_space, never the provisional default_space", async () => {
-    serve({ [`/community/cohorts/${ANN}`]: space({ is_default_space: undefined, default_space: true }) });
+  it('the forest edge stands on the field that is typed in, and on no other', async () => {
+    serve();
     const view = await openSettings();
-    expect(view.queryByText('Default space')).toBeNull();
-    expect(view.queryByText('Every client starts here. Rename it any time.')).toBeNull();
+    const edge = (id: string) => [look(view, id).borderWidth, look(view, id).borderColor];
+    const rest = [1, '#C9D8CD'];
+    const typedIn = [1.5, '#2C4A36'];
+    expect([edge('space-settings-name'), edge('space-settings-description')]).toEqual([rest, rest]);
+    await act(async () => { fireEvent(view.getByTestId('space-settings-name'), 'focus'); });
+    expect([edge('space-settings-name'), edge('space-settings-description')]).toEqual([typedIn, rest]);
+    await act(async () => { fireEvent(view.getByTestId('space-settings-name'), 'blur'); fireEvent(view.getByTestId('space-settings-description'), 'focus'); });
+    expect([edge('space-settings-name'), edge('space-settings-description')]).toEqual([rest, typedIn]);
+  });
+
+  it('the sizes of the picture: fields 52 and 76 with corner 12, rows 48, Save changes 52 with corner 12 and as far from the sides as the fields, 16', async () => {
+    serve();
+    const view = await openSettings();
+    const { minHeight: name, borderRadius: corner } = look(view, 'space-settings-name');
+    expect([name, corner, look(view, 'space-settings-description').minHeight]).toEqual([52, 12, 76]);
+    expect(look(view, 'space-settings-row-visibility').minHeight).toBe(48);
+    const save = look(view, 'space-settings-save');
+    expect([save.minHeight, save.borderRadius]).toEqual([52, 12]);
+    expect([fromSide(view, 'space-settings-name', 'coach-space-settings'), fromSide(view, 'space-settings-save', 'coach-space-settings')]).toEqual([16, 16]);
+  });
+
+  it.each([
+    ['ios', 'chevL', 'center'],
+    ['android', 'arrowL', 'left'],
+  ] as const)('the top bar on %s: Back is the %s sign and the title stands %s', async (os, sign, at) => {
+    const was = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+    try {
+      serve();
+      const view = await openSettings();
+      expect(within(view.getByTestId('space-settings-back')).queryByTestId(`glyph-${sign}`, { includeHiddenElements: true })).toBeTruthy();
+      expect(look(view, 'space-settings-title').textAlign).toBe(at);
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, get: () => was });
+    }
   });
 
   // One render per case: a second stack rendered in the same case after unmount() never becomes ready in this harness.
@@ -285,7 +344,7 @@ describe('K1: Space settings as k03 draws it', () => {
 });
 
 describe('K2: the rows open their pages, and none is a dead tap', () => {
-  it('Who can post opens Posting; Members opens the roster page (CoachSpaceMembers) for this space', async () => {
+  it('Who can post opens Posting; Members opens Who has access (CoachSpaceAccess), so there is one list of who is in this space', async () => {
     serve();
     const view = await openSettings();
     expect(view.getByTestId('space-settings-row-post').props.accessibilityRole).toBe('button');
@@ -294,8 +353,8 @@ describe('K2: the rows open their pages, and none is a dead tap', () => {
     await act(async () => { ref.goBack(); });
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityCohortDetail'));
     await press(view, 'space-settings-row-members');
-    await waitFor(() => expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachSpaceMembers', params: { cohortId: ANN, cohortName: 'Announcements' } })));
-    expect(view.getByText('CoachCommunityCohortDetailScreen')).toBeTruthy();
+    await waitFor(() => expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachSpaceAccess', params: { cohortId: ANN, cohortName: 'Announcements' } })));
+    expect(view.getByText('CoachSpaceAccessScreen')).toBeTruthy();
   });
 
   it('S3: Visibility is a button with its chevron and opens Who has access (CoachSpaceAccess) for this space (COACH-SPACE-ACCESS-M)', async () => {
@@ -307,6 +366,41 @@ describe('K2: the rows open their pages, and none is a dead tap', () => {
     await press(view, 'space-settings-row-visibility');
     await waitFor(() => expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachSpaceAccess', params: { cohortId: ANN, cohortName: 'Announcements' } })));
     expect(view.getByText('CoachSpaceAccessScreen')).toBeTruthy();
+  });
+
+  it('a public space has a fourth row, Invite link, which opens the sheet with its link; closing it leaves Space settings', async () => {
+    serve({ [`/community/cohorts/${ANN}`]: space({ visibility: 'public' }) });
+    mockPost.mockImplementation(async (url: string) => {
+      if (url === `/community/cohorts/${ANN}/invite-link`) return { data: { invite: { cohort_id: ANN, token: 'K7Q2MX', created_at: '2026-12-01T09:00:00.000Z', joined_count: 41 } } };
+      throw axiosErr(404);
+    });
+    const view = await openSettings();
+    expect(view.getAllByTestId(ROWS)).toHaveLength(4);
+    const row = view.getByTestId('space-settings-row-invite');
+    expect([row.props.accessibilityRole, row.props.accessibilityLabel]).toEqual(['button', 'Invite link']);
+    expect(view.queryByTestId('public-invite-sheet')).toBeNull();
+    await press(view, 'space-settings-row-invite');
+    expect(within(view.getByTestId('public-invite-sheet')).getByText('Invite to Announcements')).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByTestId('public-invite-scrim', { includeHiddenElements: true })); });
+    expect(view.queryByTestId('public-invite-sheet')).toBeNull();
+    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityCohortDetail');
+  });
+
+  it.each(['clients', 'package', 'members'])('a %s space has no Invite link row', async (visibility) => {
+    serve({ [`/community/cohorts/${ANN}`]: space({ visibility }) });
+    const view = await openSettings();
+    expect(view.queryByTestId('space-settings-row-invite')).toBeNull();
+    expect(view.getAllByTestId(ROWS)).toHaveLength(3);
+  });
+
+  it('the bottom bar steps aside on Space settings, Posting and Who has access, as in a chat', () => {
+    const { readFileSync } = jest.requireActual('fs');
+    const { join } = jest.requireActual('path');
+    const nav: string = readFileSync(join(__dirname, '..', '..', '..', 'navigation', 'CoachNavigator.tsx'), 'utf8');
+    // The list stands on several lines since COACH-EDIT-LAYOUT-M: read whole, from its bracket to the style it gives.
+    const line = nav.match(/\[[^\]]*'CommunitySpaceChat'[^\]]*\]\.includes\(.*display: 'none'/g) ?? [];
+    expect(line).toHaveLength(1);
+    for (const page of ['CommunitySpaceChat', 'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess']) expect(line[0]).toContain(`'${page}'`);
   });
 });
 
@@ -387,7 +481,25 @@ describe('P1: Posting as k05 draws it, less the Community part (203-D80)', () =>
     expect(view.queryByTestId('posting-switch-dm', { includeHiddenElements: true })).toBeNull();
     expect(view.queryByTestId('posting-switch-dm-row')).toBeNull();
     expect(view.queryByText('Off unless you turn it on.')).toBeNull();
+    expect(saysCohort(view)).toBe(0);
     expect(disabled(view, 'posting-save')).toBe(true);
+  });
+
+  it('the sizes of k05: rows 44, a radio of 24 with a dot of 12, Save changes 52 and 16 from the sides', async () => {
+    serve();
+    const view = await openPosting();
+    expect([look(view, 'posting-all').minHeight, look(view, 'posting-switch-replies-row').minHeight]).toEqual([44, 44]);
+    const { width, height, borderWidth } = look(view, 'posting-coach-radio');
+    expect([width, height, borderWidth, look(view, 'posting-coach-dot').width]).toEqual([24, 24, 2, 12]);
+    expect([look(view, 'posting-save').minHeight, fromSide(view, 'posting-save', 'coach-space-posting')]).toEqual([52, 16]);
+  });
+
+  it("the switch's knob is white on a phone (the teal one is the web's own: a phone draws thumbColor)", async () => {
+    serve();
+    const view = await openPosting();
+    const { thumbTintColor, onTintColor, trackColorForTrue, thumbColor } = sw(view, 'posting-switch-replies').props;
+    expect(thumbTintColor ?? thumbColor).toBe('#FFFFFF');
+    expect(onTintColor ?? trackColorForTrue).toBe('#2C4A36');
   });
 
   it('All members hides the Only you line; a server with no replies switch shows no Threads part', async () => {

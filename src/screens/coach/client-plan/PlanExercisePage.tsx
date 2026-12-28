@@ -15,9 +15,9 @@ import { StatusBar } from 'expo-status-bar';
 import StepperField from '../../../components/coach/workout-builder/StepperField';
 import HapticPressable from '../../../components/HapticPressable';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { layout, radius, schemeCard, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
+import { layout, radius, schemeCard, schemeCardOutline, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { PrimaryButton, Screen, useWindowInsets } from '../../../ui';
-import { noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/coach/exerciseNote';
+import { noteExample, noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/coach/exerciseNote';
 import { clientLine, restSpoken, restTrained, restWords, setsWords, weightWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import { useCoachItalic } from '../../client/workouts/workoutStyleC';
 import ExerciseFindSheet from './ExerciseFindSheet';
@@ -107,7 +107,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
   };
   return (
     <ExercisePageLook id="plan-exercise" title={title} under={getsOnExercise(clientFirst)} letter={letter} name={nameOf(row.exercise_external_id)} row={row} rounds={roundsOf(visit.now, rowKey)}
-      note={{ value: note.notes ?? '', max: noteRoom(note), label: 'Note for your client', spoken: 'Note for your client', example: '1 mile, easy pace' }}
+      note={{ value: note.notes ?? '', max: noteRoom(note), label: 'Note for your client', spoken: 'Note for your client', example: noteExample(row.exercise_external_id) }}
       clientFirst={clientFirst} mark={clientLine(row, { was: wasOf(visit.now, row), added: row.added }, coachFirst, nameOf)}
       can={{ up: canMove(visit.now, rowKey, 'up'), down: canMove(visit.now, rowKey, 'down') }} place={placeIn(visit.now, rowKey)} remove={canRemove(visit.now) ? 'Remove from this day' : null}
       onChange={change} onNote={(notes) => { setNote({ ...note, notes }); change({ notes: noteToSave({ ...note, notes }) }); }} onMove={move} onSwap={swap} onRemove={remove} onClose={onClose} />
@@ -344,7 +344,8 @@ const makeStyles = (sc: SemanticTokens) => {
     noteLabel: { marginTop: spacing.xs },
     box: { ...typography.body, ...hairline, backgroundColor: sc.bgSurface, borderRadius: radius.input, padding: spacing.md, textAlignVertical: 'top' },
     voice: { fontSize: 19 }, // on the line of the body text, so the box stays as high
-    sees: { ...schemeCard, backgroundColor: sc.bgSurface, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.sm },
+    sees: { borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, ...schemeCard, backgroundColor: sc.bgSurface,
+      borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.sm },
     seen: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
     actions: { flexWrap: 'wrap', marginVertical: spacing.sm },
     outlined: { ...middle, minHeight: layout.touchMin, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },

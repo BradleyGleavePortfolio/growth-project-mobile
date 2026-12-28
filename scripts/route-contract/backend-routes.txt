@@ -1,4 +1,4 @@
-# backend-main 96f35cdbc7a2998ca80808944b428635ed3cb513
+# backend-main 5a0ca830f3eb5537d372ee6af0ca80fb9cc13c1f
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -515,6 +515,7 @@ PATCH /api/community/events/:id
 PATCH /api/community/messages/:id
 PATCH /api/community/moderation/items/:id
 PATCH /api/community/posts/:id
+PATCH /api/community/workspaces/:id
 PATCH /api/community/workspaces/:id/layout
 PATCH /api/habits/:id
 PATCH /api/lists/items/:id
@@ -604,6 +605,7 @@ POST /api/coach/clients/:id/messages/photos/upload-url
 POST /api/coach/clients/:id/messages/read
 POST /api/coach/clients/:id/messages/voice-upload
 POST /api/coach/clients/:id/nudges
+POST /api/coach/clients/:id/plan-days/undo
 POST /api/coach/clients/:id/planned-workouts/remove
 POST /api/coach/clients/:id/time-offers
 POST /api/coach/clients/:id/unarchive
@@ -838,6 +840,8 @@ POST /api/v1/coach/programs/:id/archive
 POST /api/v1/coach/programs/:id/assign
 POST /api/v1/coach/programs/:id/duplicate
 POST /api/v1/coach/programs/:id/restore
+POST /api/v1/coach/programs/:id/weeks/:id/copy
+POST /api/v1/coach/programs/:id/weeks/copy/undo
 POST /api/v1/coach/purchases/:id/dispute-restart
 POST /api/v1/coach/purchases/:id/refund
 POST /api/v1/connect/accounts/create
@@ -925,5 +929,6 @@ PUT /api/v1/client/lessons/:id/position
 PUT /api/v1/coach/packages/:id/contents/reorder
 PUT /api/v1/coach/programs/:id/days/:id/:id
 PUT /api/v1/invite-codes/:id/package-binding
+PUT /api/v1/wearables/samples/weights
 PUT /api/workout-plans/:id/exercises
 PUT /api/workouts/:id

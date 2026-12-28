@@ -206,7 +206,7 @@ const KEYBOARD_SAFE: Array<[RegExp, Phone[]]> = [
 /** Modals with a text field that need no keyboard handling, and why (file:first line of the Modal). */
 const NOT_NEEDED: Record<string, string> = {
   'components/community/SpaceDrawer.tsx': 'search field sits at the top of the drawer',
-  'screens/client/ActiveWorkoutScreen.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
+  'screens/client/active-workout/ExercisePicker.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
   'screens/client/RoutineBuilderScreen.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
 };
 /** Files with a Modal and a text field where no Modal draws the field itself, and why. */
@@ -476,6 +476,7 @@ const PAGE_NOT_NEEDED: Record<string, string> = {
   'screens/coach/MessagesScreen.tsx': 'search, at the top (CoachInboxV2 too)',
   // Covered in a way this scan cannot follow.
   'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, which lifts its scroll area (androidKeyboard.test.tsx) and Continue under it (keyboardCoachPages.test.tsx)',
+  'screens/client/active-workout/line/LineDone.tsx': 'given to LinePage as a part of its page, which draws it in its own KeyboardAvoidingView; held over the keyboard on five phones (lineDone.phone.test.tsx "writing the own words")',
   'screens/auth/CreateAccountScreen.tsx > screens/auth/ResendVerificationLink.tsx': 'given the email of the sign-up, so it draws no field',
   // Coach pages: the search is at the top, and what it finds ends at the keyboard.
   'components/coach/UniversalClientSearch.tsx': 'search, at the top of its page (CrossPillarClientsListScreen); its results end at the keyboard (universalClientSearchKeyboard.test.tsx)',

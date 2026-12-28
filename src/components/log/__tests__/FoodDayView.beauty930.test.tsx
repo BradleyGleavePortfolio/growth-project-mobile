@@ -1,5 +1,5 @@
 // BEAUTY-930 (agent 197): the Style C day brought to its drawing (C2 Style C C_day, GOAL_MOCKUPS_170). The page keeps the
-// app's bone #F7EED9 (owner #203-E86: Sunlit sand, in place of #197-E6's near-white); the time gutter keeps "12:35 pm" on
+// app's bone #FFFDF8 (white, WHITE-PAGE-M); the time gutter keeps "12:35 pm" on
 // one line and grows with the text size; a food saved offline keeps main's dashed mark on the Style C timeline.
 import React from 'react';
 import { StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
@@ -72,10 +72,10 @@ async function show(foodLogs: FoodLog[] = [breakfast, lunch]) {
 beforeEach(() => { jest.clearAllMocks(); mockScale = 1; mockWidth = 390; });
 
 describe('BEAUTY-930: the Style C day at its drawing', () => {
-  it('keeps the app page colour (#F7EED9) under the timeline, so the page and the screen behind it never show a seam', async () => {
+  it('keeps the app page colour (#FFFDF8) under the timeline, so the page and the screen behind it never show a seam', async () => {
     await show();
     expect(flat(screen.getByTestId('food-day-page')).backgroundColor).toBe(palette.bone);
-    expect(palette.bone).toBe('#F7EED9');
+    expect(palette.bone).toBe('#FFFDF8');
   });
 
   it.each([
@@ -98,7 +98,7 @@ describe('BEAUTY-930: the Style C day at its drawing', () => {
     await show();
     const card = screen.getByTestId('food-day-primary').parent;
     let node: typeof card | null = card;
-    while (node && flat(node).backgroundColor !== palette.cream) node = node.parent;
+    while (node && flat(node).backgroundColor !== palette.nextCard) node = node.parent;
     expect(node).toBeTruthy();
     expect(flat(node as NonNullable<typeof card>).marginLeft ?? 0).toBe(margin);
   });

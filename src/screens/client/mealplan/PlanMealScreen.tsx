@@ -8,7 +8,7 @@
  * recipe. Writes: the plan meal log (LogPlannedMealButton) and one grocery add (the Prep guide's own write).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import { useFocusEffect, useNavigation, useRoute, type NavigationProp, type ParamListBase, type RouteProp } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,7 +31,7 @@ import { QuietError, loadFailureMessage } from '../../../ui/states/QuietStates';
 import { StyleCLoadingLines, StyleCNotice, StyleCSheet, useBottomInset } from '../../../ui/layout/StyleCPage';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { gold, layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
+import { gold, layout, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { MastLine, mast, PaperPage, PlanMasthead, useCoachItalic } from './planStyleC';
 import { findPlanSlot, firstName, groceryItems, ingredientRows, perServingLine, SLOT_NAME, type GroceryItem, type IngredientRow } from './planMeal';
 
@@ -149,11 +149,9 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
     onError: () => Alert.alert('Could not add the ingredients', 'Nothing was added to your grocery list. Try again.'),
   });
 
-  const band = (
-    <View style={styles.band}>
-      <View style={styles.rule} />
-    </View>
-  );
+  // No meal to name (the plan failed, or the meal left the plan): the masthead without its title, so the strip behind the
+  // clock is green in every state and a screen reader meets no empty heading.
+  const band = <PlanMasthead title="" titleStyle={styles.untitled} testID="plan-meal-masthead" />;
   if (plan.isLoading) {
     return (
       <View style={styles.screen}>
@@ -208,6 +206,13 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
           <MastLine style={styles.perServing} testID="plan-meal-per-serving">{perServingLine(t)}</MastLine>
         </PlanMasthead>
         <PaperPage bg={sc.bgPrimary}>
+          {/* First on the paper (#1251): in sight without a scroll, and the ingredients do stand below. */}
+          {shownRecipe ? (
+            <View style={styles.portion} testID="plan-meal-allergens">
+              <Text style={styles.eyebrow} accessibilityRole="header">ALLERGENS</Text>
+              <Text style={styles.muted}>{`${recipeAllergenDetail(shownRecipe)} Check the ingredients below before you cook.`}</Text>
+            </View>
+          ) : null}
           {portion.length > 0 ? (
             <View style={styles.portion} testID="plan-meal-portion">
               <Text style={styles.eyebrow} accessibilityRole="header">YOUR PORTION</Text>
@@ -223,12 +228,6 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
             <View testID="plan-meal-ingredients">
               <Text style={styles.eyebrow} accessibilityRole="header">INGREDIENTS</Text>
               {rows.map((r, i) => <Ingredient key={`${i}-${r.name}`} row={r} styles={styles} sc={sc} />)}
-            </View>
-          ) : null}
-          {shownRecipe ? (
-            <View testID="plan-meal-allergens">
-              <Text style={[styles.eyebrow, styles.sectionGap]} accessibilityRole="header">ALLERGENS</Text>
-              <Text style={styles.muted}>{`${recipeAllergenDetail(shownRecipe)} Check the ingredients below before you cook.`}</Text>
             </View>
           ) : null}
           {shownRecipe && (shownRecipe.instructions ?? []).length > 0 ? (
@@ -283,7 +282,17 @@ function RecipeFailure({ error, onRetry }: { error: unknown; onRetry: () => void
 
 /** One ingredient: a hairline row for a recipe's line as written; with an amount, C_recipe's dotted leader to it. */
 function Ingredient({ row, styles, sc }: { row: IngredientRow; styles: Styles; sc: SemanticTokens }) {
+  const big = useWindowDimensions().fontScale > 1.15;
   if (!row.amount) return <View style={styles.ingredient}><Text style={styles.body}>{row.name}</Text></View>;
+  // With large text the amount stands under the name, so that no word breaks inside.
+  if (big) {
+    return (
+      <View style={styles.leadBig} accessible accessibilityLabel={`${row.name}, ${row.amount}`}>
+        <Text style={styles.leadName}>{row.name}</Text>
+        <Text style={styles.leadName}>{row.amount}</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.lead} accessible accessibilityLabel={`${row.name}, ${row.amount}`}>
       <Text style={styles.leadName}>{row.name}</Text>
@@ -302,9 +311,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: sc.bgPrimary },
   scroll: { flex: 1, backgroundColor: mast.ground },
   content: { flexGrow: 1, backgroundColor: sc.bgPrimary },
-  // A plain band where there is no meal to name (the plan failed, or the meal left the plan).
-  band: { backgroundColor: mast.ground, paddingHorizontal: layout.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xs + radius.sheet },
-  rule: { height: 1, backgroundColor: mast.rule, marginTop: spacing.md },
+  untitled: { display: 'none' },
   // C_recipe .q: Cormorant italic 19/1.35 in the light ink, 6 under the title; .sum: Inter 500 15/1.4, 10 under it.
   note: { ...typography.h2, fontSize: 19, lineHeight: 26, letterSpacing: 0, color: mast.ink, marginTop: 6 },
   perServing: { ...typography.bodyMd, fontSize: 15, lineHeight: 21, letterSpacing: 0, marginTop: 10, fontVariant: ['tabular-nums'] },
@@ -318,10 +325,11 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   ingredient: { paddingVertical: 10, minHeight: layout.touchMin, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: sc.border },
   // C_recipe .c-lead: baseline row, gap 8, at least 40 tall, Inter 16; the dotted leader runs to the right-aligned amount.
   lead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: layout.touchMin },
+  leadBig: { minHeight: layout.touchMin, paddingVertical: 6 },
   leadName: { ...typography.body, color: sc.textPrimary, flexShrink: 1 },
   dots: { flex: 1, minWidth: 16, height: 2, marginTop: 6 },
   leadAmount: { ...typography.body, color: sc.textPrimary, fontVariant: ['tabular-nums'], flexShrink: 0, maxWidth: '45%', textAlign: 'right' },
-  // C_recipe's steps: a serif numeral in gold (gold 800 on the sand paper, as RecipeDetail), the step beside it.
+  // C_recipe's steps: a serif numeral in gold (gold 800 on the white paper, as RecipeDetail), the step beside it.
   step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 4 },
   stepNo: { ...typography.h3, fontSize: 24, lineHeight: 28, minWidth: 16, color: gold[800], fontVariant: ['lining-nums'] },
   // C_recipe .foot: the page's own ground, no rule above it.

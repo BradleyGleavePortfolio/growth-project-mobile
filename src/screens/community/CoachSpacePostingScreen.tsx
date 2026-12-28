@@ -11,15 +11,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
+import { SaveButton, SettingsBar } from '../../components/community/coach/SpaceFormParts';
 import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useCoachCohortDetail } from '../../hooks/useCoachCommunity';
 import { useSaveSpace } from '../../hooks/useCoachSpaceSettings';
 import { describeCommunityFailure } from '../../api/communityErrors';
-import { forestPop as fp, neutral, typography } from '../../theme/tokens';
+import { brand, forestPop as fp, layout, neutral, typography } from '../../theme/tokens';
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
-import { SettingsBar, alertSaveFailure } from './CoachSpaceSettingsScreen';
+import { alertSaveFailure } from './CoachSpaceSettingsScreen';
 import { onlyYouLine, postingLabel, postingPatch, readSpaceSettings, type PostingPolicy } from './spaceSettings';
 
 function Radio({ policy, on, onPress }: { policy: PostingPolicy; on: boolean; onPress: () => void }): React.ReactElement {
@@ -27,12 +28,12 @@ function Radio({ policy, on, onPress }: { policy: PostingPolicy; on: boolean; on
     <HapticPressable intent="light" onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }}
       accessibilityLabel={postingLabel(policy)} style={s.row} testID={`posting-${policy}`}>
       <Text style={s.rowTitle}>{postingLabel(policy)}</Text>
-      <View style={[s.radio, on && s.radioOn]}>{on ? <View style={s.radioDot} /> : null}</View>
+      <View style={[s.radio, on && s.radioOn]} testID={`posting-${policy}-radio`}>{on ? <View style={s.radioDot} testID={`posting-${policy}-dot`} /> : null}</View>
     </HapticPressable>
   );
 }
 
-/** The whole row is the switch's target (56 pt high, the row's width), so the small native switch is never the only one. */
+/** The whole row is the switch's target (44 pt high, the row's width), so the small native switch is never the only one. */
 function Toggle({ title, value, onChange, testID }: { title: string; value: boolean; onChange: (v: boolean) => void; testID: string }): React.ReactElement {
   return (
     <HapticPressable intent="light" onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }}
@@ -100,7 +101,7 @@ export default function CoachSpacePostingScreen(): React.ReactElement {
           <Radio policy="all" on={entry.postingPolicy === 'all'} onPress={() => pick('all')} />
           <Radio policy="coach" on={entry.postingPolicy === 'coach'} onPress={() => pick('coach')} />
         </View>
-        {entry.postingPolicy === 'coach' ? <Text style={s.line}>{onlyYouLine(entry.replies)}</Text> : null}
+        {entry.postingPolicy === 'coach' ? <Text style={s.under}>{onlyYouLine(entry.replies)}</Text> : null}
         {entry.replies !== null ? (
           <>
             <Text style={s.eyebrow} accessibilityRole="header">Threads</Text>
@@ -114,7 +115,7 @@ export default function CoachSpacePostingScreen(): React.ReactElement {
   return (
     <Screen
       header={<SettingsBar title="Posting" onBack={() => navigation.goBack()} testID="posting" />}
-      footer={<PrimaryButton label="Save changes" disabled={!canSave} loading={saving} onPress={() => void onSave()} testID="posting-save" />}
+      footer={<SaveButton disabled={!canSave} loading={saving} onPress={() => void onSave()} testID="posting-save" />}
       contentStyle={s.content}
       testID="coach-space-posting"
     >
@@ -124,13 +125,14 @@ export default function CoachSpacePostingScreen(): React.ReactElement {
 }
 
 const s = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 8 },
-  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: fp.forest, marginTop: 24, marginBottom: 4 },
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowTitle: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 17, lineHeight: 22, color: fp.ink },
-  radio: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: fp.brand400, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 16, paddingTop: 0 },
+  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 15, letterSpacing: 1.1, color: brand[500], paddingTop: 14, paddingBottom: 6 },
+  row: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
+  rowTitle: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 22, color: fp.ink },
+  under: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700, marginBottom: 8 },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: fp.brand400, alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: fp.forest },
-  radioDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: fp.forest },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: fp.forest },
   line: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.n700, marginBottom: 8 },
   loading: { marginTop: 48 },
   failed: { gap: 8, marginTop: 24 },

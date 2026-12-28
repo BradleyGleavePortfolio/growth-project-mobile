@@ -47,14 +47,14 @@ function contrast(a: string, b: string): number {
 }
 const WORDS = 4.5;
 const MARK = 3;
-const PAGE = lightTokens.bgPrimary; // #F7EED9, the page under all three surfaces
+const PAGE = lightTokens.bgPrimary; // #FFFDF8, the page under all three surfaces
 
 describe('safety gold: the shared file', () => {
-  it('is the owner-approved deep gold, byte for byte the file NEEDS-YOU-M ships (m#934)', () => {
+  it('is the owner-approved deep gold; its bytes changed once since NEEDS-YOU-M (m#934), in the comment that names the page (WHITE-PAGE-M)', () => {
     expect(safetyGold).toEqual({ edge: gold[800], chipFill: gold[800], chipText: '#FFF8EC', card: '#FFF8EC', text: gold[800] });
     expect(gold[800]).toBe('#6B4F1A');
     const bytes = readFileSync(join(__dirname, '..', 'safetyGold.ts'));
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe('133446766ed83ea83b5bba4168b4b7b8fa966e6315ca0fcebcc1f0f4f2818c1b');
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe('39e0de6f60e925bcf061e90a5ecfa3dfe0104a7d50a9273936ed79a23f454e8e');
   });
 });
 

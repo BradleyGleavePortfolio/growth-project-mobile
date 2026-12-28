@@ -4,7 +4,7 @@
  * percent. Nothing is cut or passes the edge, what can be tapped is 44 high, and the answer to a press is in sight.
  */
 import React from 'react';
-import { Dimensions } from 'react-native';
+import { AccessibilityInfo, Dimensions } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -29,6 +29,7 @@ const SIZES = ([[320, 568, 20, 0], [375, 667, 20, 0], [390, 844, 47, 34]] as con
 async function open([width, height, top, , fontScale]: Size) {
   const window = { width, height, scale: 3, fontScale };
   Dimensions.set({ window, screen: window });
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true); // the page stands still, as after its fade
   await render(<SafeAreaProvider initialMetrics={{ insets: { top, bottom: 0, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}><RecipeDetailScreen /></QueryClientProvider></SafeAreaProvider>);
   await screen.findByTestId('recipe-foot');

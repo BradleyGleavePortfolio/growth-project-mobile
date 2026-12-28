@@ -21,10 +21,19 @@ export const isDay = (v: unknown): v is string =>
 export interface Place { week: string; day: string; id: string | null }
 const placeAt = (day: string, id: string | null = null): Place => ({ week: mondayOf(day), day, id });
 
-/** The day that opens: the one asked for; else today while a workout of it is open; else the next open one; else the latest before today. */
-export function placeFor(w: PlanWeek, ask: { day?: string; workoutId?: string }): Place {
-  const found = ask.workoutId ? [...w.days, ...(w.ahead ?? [])].find((d) => d.id === ask.workoutId) : undefined;
+/**
+ * The day that opens: the one asked for; else today while a workout of it is open; else the next open one; else the latest
+ * before today. For a program: its next open workout, wherever it stands; with none left, or none that the server names,
+ * the last one it still has to change in the week of `day`, its last day; else that day.
+ */
+export function placeFor(w: PlanWeek, ask: { day?: string; workoutId?: string; programId?: string }): Place {
+  const found = ask.workoutId ? [...w.days, ...(w.ahead ?? [])].find((d) => d.id === ask.workoutId)
+    : ask.programId ? w.ahead?.find((d) => d.program_id === ask.programId) : undefined;
   if (found) return placeAt(found.day, found.id);
+  if (ask.programId && isDay(ask.day)) {
+    const missed = mondayOf(ask.day) === w.week_start ? w.days.filter((d) => d.can_change && d.program?.id === ask.programId).pop() : undefined;
+    return placeAt(missed?.day ?? ask.day, missed?.id);
+  }
   if (isDay(ask.day) && mondayOf(ask.day) === w.week_start) return placeAt(ask.day);
   const next = w.days.find((d) => d.state === 'open' && d.day >= w.today);
   const before = w.days.filter((d) => d.day < w.today);

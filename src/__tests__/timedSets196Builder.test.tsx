@@ -85,10 +85,11 @@ jest.mock('../screens/client/wearables/components/useReduceMotion', () => ({
 const mockGoBack = jest.fn();
 const mockAddListener = jest.fn(() => jest.fn());
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/routers'), // StackActions and CommonActions
   __esModule: true,
   usePreventRemove: jest.fn(),
   useRoute: () => ({ params: { planId: 'plan-1' } }),
-  useNavigation: () => ({ goBack: mockGoBack, addListener: mockAddListener }),
+  useNavigation: () => ({ goBack: mockGoBack, getState: () => ({ key: 'stack' }), dispatch: mockGoBack, addListener: mockAddListener }),
 }));
 
 // The workout-builder query/mutation hooks — deterministic stand-ins.
