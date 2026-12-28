@@ -11,6 +11,7 @@ import TutorialTarget from '../../../../components/tutorial/TutorialTarget';
 import type { AssignmentPrescription } from '../../../../utils/workout/assignmentPrescription';
 import { isTimedRow } from '../../../../utils/workout/exerciseUnit';
 import { shortPlanName } from '../../../../utils/workout/planDisplayName';
+import { useClipSlot } from './clipSlot';
 import { LinePage, type LineDraw, type LinePageProps } from './LinePage';
 import { LineStartList, type LineStartListProps } from './LineStartList';
 import { GUTTER } from './lineRules';
@@ -29,12 +30,12 @@ export interface LineStartProps extends Omit<LineStartListProps, 'onClose'>, Pic
   onStart: () => void;
   /** The tour points at the first exercise; on a short phone its card leaves no room for the title. */
   tour: { pointsHere: boolean; backAlone: boolean };
-  /** The clip of the first exercise. None: the words close up. LINE-CLIPS-M hands it over; until then there is none. */
-  clip?: Pick<LineDraw, 'shape' | 'sidesMayGo' | 'draw'> | null;
 }
 
-export function LineStart({ plan, nameOf, note, author, resume, loading, waiting, onStart, onBack, refreshControl, tour, clip, ...list }: LineStartProps): React.ReactElement {
+export function LineStart({ plan, nameOf, note, author, resume, loading, waiting, onStart, onBack, refreshControl, tour, ...list }: LineStartProps): React.ReactElement {
   const [listOpen, setListOpen] = useState(false);
+  const [first] = plan.exercises;
+  const clip = useClipSlot(first && !listOpen ? { exerciseId: first.exercise_external_id, exerciseName: nameOf(first.exercise_external_id) } : null);
   const openList = () => setListOpen(true);
   // Android's Back closes the list before it leaves the page.
   useFocusEffect(useCallback(() => {
@@ -50,7 +51,6 @@ export function LineStart({ plan, nameOf, note, author, resume, loading, waiting
     ...(plan.exercises.length ? [{ kind: 'label', soft: true, text: lineWords.facts(plan.exercises.length, plan.durationMinutes), onPress: openList } as const] : []),
   ];
   const day: LineDraw[] = note ? [{ kind: 'coach', text: note }, ...(author ? [{ kind: 'label', soft: true, text: author } as const] : [])] : [];
-  const [first] = plan.exercises;
   // What the coach set for it; without a weight only how often: "Wall Slide, 6 times".
   const numbers = first && { weight: first.weight_lbs ?? 0, reps: first.reps_or_duration_seconds, bw: !first.weight_lbs, timed: isTimedRow(first), quiet: false };
   const move: LineDraw[] = first && numbers ? [
