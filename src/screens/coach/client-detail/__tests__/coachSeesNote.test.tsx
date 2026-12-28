@@ -6,13 +6,17 @@
  */
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
-import { render, waitFor, within } from '@testing-library/react-native';
+import { cleanup, render, waitFor, within } from '@testing-library/react-native';
 import { coachApi } from '../../../../services/api';
 import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
 import { testColors } from '../../../client/wearables/recoveryTestColors';
 import { WorkoutsTab } from '../WorkoutsTab';
 import { makeStyles } from '../styles';
 import { useClientDetailData } from '../useClientDetailData';
+
+/** The "Line by line" pages, which give the three answers; off in the app until LINE-ON-M. */
+let mockLinePages = false;
+jest.mock('../../../client/active-workout/line/lineSwitch', () => ({ get LINE_PAGES() { return mockLinePages; } }));
 
 jest.mock('../../../../theme/ThemeProvider', () => ({ useTheme: () => ({
   colors: jest.requireActual('../../../client/wearables/recoveryTestColors').testColors,
@@ -67,11 +71,11 @@ const said = (v: Opened, id: string) => {
   return all.slice(3, all.indexOf('Exercises') - 1);
 };
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { jest.clearAllMocks(); mockLinePages = false; });
 
 it('the coach reads how hard the workout was and the whole note, above the numbers, also with twenty days planned ahead', async () => {
   const v = await openFile([workout('w', [lift('d')], { post_rpe: 9, post_notes: KNEE })], AHEAD);
-  expect(spoken(v, 'w')).toEqual([...TOP, 'How hard: Hard', `Note for the coach: ${KNEE}`, ...NUMBERS]);
+  expect(spoken(v, 'w')).toEqual([...TOP, 'How hard: 9 of 10', `Note for the coach: ${KNEE}`, ...NUMBERS]);
   expect(read).toHaveBeenCalledTimes(1);
   expect(coachApi.getClientTimeline).not.toHaveBeenCalled();
 });
@@ -84,7 +88,7 @@ it('a server that has them on the planned day only: each workout has its own, tw
     workout('pm', [lift('d2')]),
     workout('own', [lift(null)]),
   ], days);
-  expect(said(v, 'am')).toEqual(['How hard: Hard', `Note for the coach: ${KNEE}`]);
+  expect(said(v, 'am')).toEqual(['How hard: 9 of 10', `Note for the coach: ${KNEE}`]);
   expect(said(v, 'pm')).toEqual(['How hard: 4 of 10', 'Note for the coach: Easy.']);
   expect(said(v, 'own')).toEqual([]);
 });
@@ -92,12 +96,6 @@ it('a server that has them on the planned day only: each workout has its own, tw
 const FULL = planned('d', { post_rpe: 9, post_notes: KNEE });
 it.each<[string, unknown, unknown[] | undefined, string[]]>([
   ['a rating alone', workout('w', [lift('d')], { post_rpe: 1, post_notes: null }), [], ['How hard: 1 of 10']],
-  // LINE-DONE-M: the three answers of the "Line by line" page in its words; a number of today's page stays a number.
-  ['Easy', workout('w', [lift('d')], { post_rpe: 3 }), [], ['How hard: Easy']],
-  ['Just right', workout('w', [lift('d')], { post_rpe: 6 }), [], ['How hard: Just right']],
-  ['Hard, from the planned day', workout('w', [lift('d')]), [planned('d', { post_rpe: 9 })], ['How hard: Hard']],
-  ['a number between them', workout('w', [lift('d')], { post_rpe: 8 }), [], ['How hard: 8 of 10']],
-  ['the highest number', workout('w', [lift('d')], { post_rpe: 10 }), [], ['How hard: 10 of 10']],
   ['a note alone', workout('w', [lift('d')], { post_rpe: null, post_notes: ` ${KNEE}\n` }), [], [`Note for the coach: ${KNEE}`]],
   ['neither', workout('w', [lift('d')], { post_rpe: null, post_notes: null }), [], []],
   ['a rating of 0 and a note of blanks', workout('w', [lift('d')], { post_rpe: 0, post_notes: ' \n ' }), [], []],
@@ -112,6 +110,18 @@ it.each<[string, unknown, unknown[] | undefined, string[]]>([
   ['an answer without planned days', workout('w', [lift('d')]), undefined, []],
 ])('%s', async (_case, row, days, lines) => {
   expect(said(await openFile([row], days), 'w')).toEqual(lines);
+});
+
+// LINE-DONE-M: the "Line by line" page asks in three words. The coach reads them only once clients are asked that way: the
+// number a client tapped on today's page is never read back as a word that client did not choose.
+it.each<[number, string, string]>([
+  [3, '3 of 10', 'Easy'], [6, '6 of 10', 'Just right'], [9, '9 of 10', 'Hard'], [8, '8 of 10', '8 of 10'], [10, '10 of 10', '10 of 10'],
+])('a saved %s is "%s" today, and "%s" when the "Line by line" pages are on', async (post_rpe, today, on) => {
+  const file = async () => said(await openFile([workout('w', [lift('d')])], [planned('d', { post_rpe })]), 'w');
+  expect(await file()).toEqual([`How hard: ${today}`]);
+  await cleanup();
+  mockLinePages = true;
+  expect(await file()).toEqual([`How hard: ${on}`]);
 });
 
 it('without a rating and a note the card is as it was', async () => {

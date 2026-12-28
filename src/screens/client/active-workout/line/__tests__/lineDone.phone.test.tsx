@@ -18,6 +18,9 @@ import { lineColors } from '../lineRules';
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_500Medium_Italic: 1, useFonts: () => [true] }));
 jest.mock('../../../../../components/share/ShareSheet', () => ({ __esModule: true, default: () => null }));
 
+/** The phones of the drawing, and the narrowest there is: an iPhone with an enlarged display. */
+const ALL = { ...PHONES, '320x693': [320, 693, 47, 34] } as const;
+type Phone = keyof typeof ALL;
 const nothing = () => undefined;
 const SQUAT = 'Goblet Squat';
 const BENCH = 'Smith Machine Incline Bench Press';
@@ -45,13 +48,13 @@ function engineOf({ up, left = 0, parts = 8, own = '', effort = null as never, s
     leave: nothing, saveForLater: nothing, inFront: () => true,
   };
 }
-function placed(phone: LinePhone, scale: number): Placed[] {
-  const [width, height, top, bottom] = PHONES[phone];
+function placed(phone: Phone, scale: number): Placed[] {
+  const [width, height, top, bottom] = ALL[phone];
   const json = screen.toJSON() as unknown as Part | Part[];
   return onPhone(Array.isArray(json) ? json : [json], { width, height, fontScale: scale, insets: { top, bottom, left: 0, right: 0 } });
 }
-const page = (phone: LinePhone, content: Content) => {
-  const [width, height, top, bottom] = PHONES[phone];
+const page = (phone: Phone, content: Content) => {
+  const [width, height, top, bottom] = ALL[phone];
   return (
     <SafeAreaProvider initialMetrics={{ insets: { top, bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>
       <LineDone engine={engineOf(content)} coach={content.coach ?? 'Sam'} />
@@ -59,7 +62,7 @@ const page = (phone: LinePhone, content: Content) => {
   );
 };
 /** Tells the page what the phone laid out, as the phone does: the own words, then the room of the middle and what is in it. */
-async function laidOut(phone: LinePhone, scale: number): Promise<Placed[]> {
+async function laidOut(phone: Phone, scale: number): Promise<Placed[]> {
   const own = by(placed(phone, scale), 'line-own');
   await act(async () => { fireEvent(screen.getByTestId('line-own'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: own.width, height: own.height } } }); });
   const { width, height } = by(placed(phone, scale), 'line-middle');
@@ -69,8 +72,8 @@ async function laidOut(phone: LinePhone, scale: number): Promise<Placed[]> {
   await act(async () => { fireEvent(screen.getByTestId('line-middle'), 'contentSizeChange', drawn.width, drawn.height); });
   return placed(phone, scale);
 }
-async function open(phone: LinePhone, scale: number, content: Content): Promise<Placed[]> {
-  const [width, height] = PHONES[phone];
+async function open(phone: Phone, scale: number, content: Content): Promise<Placed[]> {
+  const [width, height] = ALL[phone];
   const window = { width, height, scale: 3, fontScale: scale };
   Dimensions.set({ window, screen: window });
   await render(page(phone, content));
@@ -223,6 +226,23 @@ it('at the largest text the chips still hold their words, and the page scrolls t
     const content = all[all.indexOf(middle) + 1];
     if (content.height > middle.height + 1) expect(by(all, 'line-fade')).toBeTruthy();
     expect(foot(field)).toBeLessThanOrEqual(foot(content) - 40);
+    await cleanup();
+  }
+});
+
+it('on the narrowest phone with large text the three outlines stay inside the page, each around its whole word', async () => {
+  for (const scale of [1, 1.3, 1.5, 1.6, 2]) {
+    const all = await open('320x693', scale, { up: [SQUAT, 35] });
+    const chips = all.filter(({ part }) => part.props.accessibilityRole === 'radio');
+    expect([Math.round(chips[0].x), chips.length]).toEqual([24, 3]);
+    chips.forEach((chip, i) => {
+      if (i) expect(chip.x - chips[i - 1].x - chips[i - 1].width).toBeCloseTo(8, 0);
+      const label = all[all.indexOf(chip) + 1];
+      expect(label.height).toBeLessThan(40); // one line
+      expect(label.x - chip.x).toBeGreaterThanOrEqual(4);
+      expect(chip.x + chip.width - label.x - label.width).toBeGreaterThanOrEqual(4);
+    });
+    expect([scale, Math.round(chips[2].x + chips[2].width)]).toEqual([scale, 320 - 24]);
     await cleanup();
   }
 });

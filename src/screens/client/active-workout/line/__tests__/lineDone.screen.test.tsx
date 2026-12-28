@@ -41,7 +41,7 @@ import { __resetDatabaseForTests } from '../../../../../offline/database';
 import api from '../../../../../services/api';
 import { queryClient } from '../../../../../services/queryClient';
 import { answerWith, type Answer } from '../../../../../services/__fixtures__/phoneNetwork';
-import { clearActiveWorkoutSession, loadActiveWorkoutSession } from '../../../../../storage/activeWorkoutSession';
+import { clearActiveWorkoutSession, loadActiveWorkoutSession, saveActiveWorkoutSession } from '../../../../../storage/activeWorkoutSession';
 import { authEvents } from '../../../../../utils/authEvents';
 import { lineWords } from '../lineWords';
 
@@ -143,6 +143,18 @@ async function done(exercises?: object[], assignmentId?: string | null) {
   await screen.findByTestId('line-done');
   await waitFor(() => expect(button()).not.toBe('Send to your coach'));
 }
+/** "Save for later" on the last page, and the workout opened again, with `saved` in what the phone held of it. */
+async function laterWith(saved: { effort?: number; coachNote?: string }) {
+  await tap('line-cross');
+  await answer('Save for later');
+  await onTrain();
+  await settled();
+  const { session } = (await loadActiveWorkoutSession(CLIENT))!;
+  await saveActiveWorkoutSession(CLIENT, { ...session, ...saved });
+  await act(async () => { fireEvent.press(await screen.findByTestId('workout-resume-card')); });
+  await screen.findByTestId('line-done');
+  await settled();
+}
 
 beforeEach(async () => {
   [left, kept, ticked, history, way, back] = [[], new Map(), [], [], () => undefined, []];
@@ -214,6 +226,18 @@ describe('how it felt', () => {
     expect(ticked[0]).not.toHaveProperty('post_rpe');
   });
 
+  // 8 was tapped on today's page, "1 to 10", before the "Line by line" pages came with an update.
+  it('a saved number that none of the three says is taken back when the page opens: what is sent is what it shows', async () => {
+    await done();
+    await write(words);
+    await laterWith({ effort: 8 });
+    expect([chosen(), field().props.value]).toEqual([[], words]);
+    await tap('line-button');
+    await onTrain();
+    await settled();
+    expect(ticked.map((t) => [t.post_rpe, t.post_notes])).toEqual([[undefined, words]]);
+  });
+
   it('is one group for a screen reader, and the note holds what the server takes', async () => {
     await done();
     expect(screen.getByLabelText('How hard').props.accessibilityRole).toBe('radiogroup');
@@ -234,7 +258,7 @@ describe('the result', () => {
     expect(left).toEqual([]);
   });
 
-  it('sets left out: the page says how many, and the coach reads which', async () => {
+  it('sets left out: the page says how many, and the server is told which', async () => {
     await open([row(BENCH, 2, 100, 'seed:push-001'), row('Goblet Squat', 1, 35, 'seed:legs-001')]);
     await tap('line-button');
     await act(async () => { mockEngine.finish(); });
@@ -278,6 +302,15 @@ describe('never twice', () => {
     await act(async () => { await triggerSync(); });
     await settled();
     expect([posts().length, ticks().length, kept.size]).toEqual([1, 1, 1]);
+  });
+
+  it('the cross closes the keyboard too', async () => {
+    const down = jest.spyOn(Keyboard, 'dismiss');
+    await done();
+    await act(async () => { fireEvent(field(), 'focus'); });
+    await tap('line-cross');
+    expect(down).toHaveBeenCalledTimes(1);
+    expect(asked().at(-1)![0]).toBe('Log this workout?');
   });
 
   it('the cross: "Finish and log" sends as the button does, once', async () => {
@@ -424,6 +457,84 @@ describe('never lost', () => {
     await answer('Leave');
     await onTrain();
     expect(ticks()).toEqual([]);
+  });
+});
+
+describe('not saved, for a reason without a code: the words name the button that leads back here', () => {
+  const refused = () => { way = () => ({ status: 400, data: { message: 'no' } }); };
+  const told = async () => {
+    await waitFor(() => expect(asked().map(([title]) => title)).toEqual(['Workout not saved yet']));
+    way = () => undefined;
+    return asked()[0][1];
+  };
+
+  it('every set done: "Done"', async () => {
+    refused();
+    await done();
+    await choose('Hard');
+    await tap('line-button');
+    expect(await told()).toMatch(/The sets stay on this screen\. Check the connection, then tap Done again\.$/);
+    expect(button()).toBe('Done');
+    await tap('line-button');
+    expect([button(), chosen()]).toEqual(['Send to Sam', ['Hard']]);
+    await tap('line-button');
+    await onTrain();
+    await settled();
+    expect([kept.size, ticked.length]).toEqual([1, 1]);
+  });
+
+  it('sets left out: "Finish workout" behind the dots, never "Done", which would mark the next set', async () => {
+    refused();
+    await open([row(BENCH, 2, 100, 'seed:push-001')]);
+    await tap('line-button');
+    await tap('line-dots');
+    expect(button()).toBe('Finish workout');
+    await tap('line-button');
+    await tap('line-button');
+    expect(await told()).toMatch(/The sets stay on this screen\. Check the connection, then tap Finish workout again\.$/);
+    expect(button()).toBe('Done');
+    await tap('line-dots');
+    expect(button()).toBe('Finish workout');
+    await tap('line-button');
+    expect(screen.getByText('1\u00a0of\u00a02\u00a0sets')).toBeTruthy();
+  });
+});
+
+describe('a client who has no coach any more, with a workout that a coach once gave', () => {
+  beforeEach(() => setUserCache({ id: CLIENT, email: 'jordan@example.com', role: 'student', name: 'Jordan Lee', coach_id: null }));
+
+  it('the page asks nothing for a coach and offers no coach; the workout and its day are saved', async () => {
+    await done();
+    expect(screen.queryAllByRole('radio')).toEqual([]);
+    expect(button()).toBe('Finish workout');
+    expect(screen.queryByText(/coach|Sam/)).toBeNull();
+    await write(words);
+    await tap('line-button');
+    await onTrain();
+    await settled();
+    expect(posts().map(({ bytes }) => JSON.parse(bytes).notes)).toEqual([words]);
+    expect(ticked).toHaveLength(1);
+    expect(Object.keys(ticked[0]).filter((key) => key.startsWith('post_'))).toEqual([]);
+  });
+
+  it('no signal: it speaks of no coach', async () => {
+    way = () => null;
+    await done();
+    await tap('line-button');
+    expect(await screen.findByText('Not sent yet')).toBeTruthy();
+    expect(screen.queryByText(/coach|Sam/)).toBeNull();
+  });
+
+  it('an answer and words that waited for the coach are not shown, so they are not sent', async () => {
+    await done();
+    await laterWith({ effort: 9, coachNote: words });
+    expect(field().props.value).toBe('');
+    await tap('line-button');
+    await onTrain();
+    await settled();
+    expect(ticked).toHaveLength(1);
+    expect(Object.keys(ticked[0]).filter((key) => key.startsWith('post_'))).toEqual([]);
+    expect(JSON.stringify(left)).not.toContain(words);
   });
 });
 
