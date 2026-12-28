@@ -66,6 +66,7 @@ import WeightTrendChartDark from '../../../components/progress/WeightTrendChartD
 import { WEIGHT_DAY, type WeightPeriod } from '../../../components/progress/weightTrend';
 import ProviderOverlapChips from './components/ProviderOverlapChips';
 import MetricDetailV2 from './MetricDetailV2';
+import BodyWeightPage from './BodyWeightPage';
 import { dayX, toLbs } from '../progress/progressV2';
 import { bucketDateLocal, dateText } from '../../../utils/date';
 import {
@@ -172,9 +173,13 @@ const RECENT_DAYS = 7;
 /** The Steps page's bars (MetricDetailV2). */
 const CHART_HEIGHT = 150;
 
-/** HEALTH-2: with healthPages on, a daily total with a starter goal, on the client's own data, opens MetricDetailV2. */
-export default function MetricDetailScreen() {
+/**
+ * HEALTH-2: with healthPages on, a daily total with a starter goal, on the client's own data, opens MetricDetailV2.
+ * ONE-WEIGHT-M: with clientProgressV2 on, the client's own weight is the page of BodyWeightPage. `onSaved`: a weigh-in was logged there.
+ */
+export default function MetricDetailScreen({ onSaved }: { onSaved?: () => void }) {
   const { metric, bucket, clientId } = useRoute<RouteProp<Record<string, MetricDetailParams>, string>>().params;
+  if (metric === 'BODY_WEIGHT_KG' && !clientId && featureFlags.clientProgressV2) return <BodyWeightPage onSaved={onSaved} />;
   const goal = featureFlags.healthPages && !clientId ? starterGoalFor(metric) : null;
   return goal
     ? <MetricDetailV2 metric={metric} bucket={bucket} title={sentenceLabel(metricMeta(metric).label)} goal={goal.target} unit={goal.unit} />
