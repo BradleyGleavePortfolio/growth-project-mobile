@@ -223,7 +223,8 @@ describe('#306 r7 provider failures through the real helpers and screens', () =>
       mockGoogleBackend.mockRejectedValue(httpError(400, 'Invalid invite code'));
       const nav: Nav = { navigate: jest.fn(), replace: jest.fn() };
       const ui = await render(<CreateAccountScreen navigation={nav as never} />);
-      await fireEvent.changeText(await ui.findByTestId('invite-code-input'), 'GP-NOPE1');
+      await fireEvent.press(await ui.findByTestId('invite-code-open'));
+      await fireEvent.changeText(ui.getByTestId('invite-code-input'), 'GP-NOPE1');
       await fireEvent.press(ui.getByLabelText('Continue with Google'));
       expect(await ui.findByText(/That invite code is not valid/)).toBeTruthy();
       expect(mockCaptureError).not.toHaveBeenCalled();

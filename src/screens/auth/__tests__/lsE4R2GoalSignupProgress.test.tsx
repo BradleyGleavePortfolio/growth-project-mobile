@@ -61,6 +61,6 @@ it.each([false, true])('LS-E4R2 B3: Create account keeps C7 step progress (link=
     await fireEvent.press(r.getByTestId('role-choice-client'));
     await fireEvent.press(r.getByTestId('role-choice-continue'));
   }
-  expect(r.getByText('Create your account.')).toBeTruthy();
+  expect(r.getByText('Create a client account.')).toBeTruthy();
   expect(r.getByText(/^Step \d+ of \d+$/)).toBeTruthy();
 });
