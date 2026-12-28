@@ -95,10 +95,10 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   });
 });
 
-it.each([[360, 780, 28, 24], [390, 844, 47, 34], [412, 915, 28, 24]] as const)('the allergens stand in the first view at %i by %i, before a scroll, with the longest words of the library', async (...phone) => {
+it.each([[360, 780, 28, 24, 1], [390, 844, 47, 34, 1], [412, 915, 28, 24, 1], [360, 780, 28, 24, 1.3], [390, 844, 47, 34, 1.3], [412, 915, 28, 24, 1.3]] as const)('the allergens stand in the first view at %i by %i (edges %i and %i), text %f, with the longest words of the library', async (...phone) => {
   mockNow = { ...mockRecipe, ...LONGEST };
-  await open([...phone, 1]);
-  const all = laid([...phone, 1]);
+  await open([...phone]);
+  const all = laid([...phone]);
   const said = all.filter((p) => ['Contains tree nuts, dairy, eggs, fish and gluten. May contain peanuts, soy and sesame.', 'Brands differ. Read the labels before you cook.'].includes(words(p)));
   expect(said).toHaveLength(2);
   expect(Math.max(...said.map(end))).toBeLessThanOrEqual(byId(all, 'recipe-foot').y);

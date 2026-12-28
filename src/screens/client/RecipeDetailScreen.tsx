@@ -32,11 +32,13 @@ import { mealOfHour, mealWord } from './kitchen/kitchen';
 import { groceryOf, ingredientRows, ingredientsTitle, numbersOf, pageTime, servingsWords, sourceWords, type IngredientRow, type PageRecipe } from './recipePage';
 
 // ─── The parts of the page ────────────────────────────────────────────────────
+const useBigText = () => useWindowDimensions().fontScale > 1.15;
+
 /** One ingredient: the name, a dotted leader and the amount, the note and the grams under them. Large text stands in one column. */
 function Ingredient({ row: { name, amount, note, grams } }: { row: IngredientRow }) {
   const { semanticColors: colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const big = useWindowDimensions().fontScale > 1.15;
+  const big = useBigText();
   if (!amount) return <View style={styles.wholeLine}><Text style={styles.listItemText}>{name}</Text></View>;
   return (
     <View style={styles.ingredientRow} accessible accessibilityLabel={[name, amount, grams, note].filter(Boolean).join(', ')}>
@@ -132,6 +134,7 @@ export default function RecipeDetailScreen() {
   const route = useRoute<RouteProp<{ RecipeDetail: { recipeId: string } }, 'RecipeDetail'>>();
   const recipeId = route.params?.recipeId;
   const queryClient = useQueryClient();
+  const big = useBigText();
 
   // Cache-first paint: a recipe opened from the list paints from the list
   // cache, but that cache has no `isSaved`, so it counts as already stale and
@@ -216,6 +219,18 @@ export default function RecipeDetailScreen() {
   const metas = ([['time-outline', pageTime(recipe)], ['restaurant-outline', servingsWords(recipe.servings)]] as const).filter(([, words]) => words);
   const numbers = numbersOf(recipe);
   const source = sourceWords(recipe);
+  // Only what the recipe itself declares, never guessed from the text. Drawn after the numbers; at large text they come
+  // first on the paper, or the numbers push them under the foot.
+  const allergens = (
+    <FadeInView duration={250}>
+      <View style={[styles.section, styles.allergens]}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">ALLERGENS</Text>
+        <Text style={styles.listItemText}>{recipeAllergenDetail(recipe)}</Text>
+        <Text style={styles.recipeDesc}>Brands differ. Read the labels before you cook.</Text>
+      </View>
+    </FadeInView>
+  );
+
   return (
     <Screen edges={['top']} scroll={false} {...page}>
     <ScrollView testID="recipe-page" style={styles.page} contentContainerStyle={styles.content}>
@@ -242,6 +257,7 @@ export default function RecipeDetailScreen() {
         </TouchableOpacity>} />
 
       <StyleCPaper scrolls>
+      {big ? allergens : null}
       <FadeInView duration={250}>
         <View style={styles.section}>
           {recipe.image_url ? <Image source={{ uri: recipe.image_url }} style={styles.heroImage} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
@@ -276,14 +292,7 @@ export default function RecipeDetailScreen() {
         </View>
       </FadeInView>
 
-      {/* Allergens: only what the recipe itself declares, never guessed from the text */}
-      <FadeInView duration={250}>
-        <View style={[styles.section, styles.allergens]}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">ALLERGENS</Text>
-          <Text style={styles.listItemText}>{recipeAllergenDetail(recipe)}</Text>
-          <Text style={styles.recipeDesc}>Brands differ. Read the labels before you cook.</Text>
-        </View>
-      </FadeInView>
+      {big ? null : allergens}
 
       {/* Ingredients */}
       <FadeInView duration={250}>
