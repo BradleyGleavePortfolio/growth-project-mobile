@@ -229,7 +229,7 @@ it('flag on: the Calendar gear opens Hours and rules with Back to the inbox', as
   expect(ref.getCurrentRoute()?.name).toBe('CoachBookingInbox');
 });
 
-const SETTINGS = ['SettingsHome', 'Billing', 'SupportInbox', 'CreditPackCheckout', 'CoachBrief', 'CoachSetup', 'CoachPackagesList', 'CoachMoney'];
+const SETTINGS = ['SettingsHome', 'SupportInbox', 'CreditPackCheckout', 'CoachBrief', 'CoachSetup', 'CoachPackagesList', 'CoachMoney'];
 const CLIENTS = [
   'ClientsList', 'ClientDetail', 'ClientMessages', 'InviteCodes', 'RiskBoard', 'CoachSafetyAlert', 'ClientConsultation',
   'NotificationCenter', 'NotificationPreferences', 'FeaturedCoachEditor', 'CoachWorkoutBuilder', 'CoachInvites', 'BulkInvite',
@@ -259,6 +259,26 @@ it.each([true, false])('coachTabsV2 %s: every navigate() and push target lands o
     const landed = { root, screen, tab: focusedTab(), route: screen && ref.getCurrentRoute()?.name };
     expect(landed).toEqual({ root, screen, tab: root, route: screen });
   }
+});
+
+// HIDDEN-OUT-M: pages no row opens are not registered, so an old notice or a saved route that names one opens a page that is there.
+const OUT: Target[] = [
+  ...['BothPillars', 'Billing', 'AdminControlRoom', 'ImportData'].map((s): Target => ['SettingsStack', s]),
+  ...['Dashboard', 'ClientRiskDetail', 'BloodworkReviewQueue'].map((s): Target => ['ClientsStack', s]),
+];
+it.each(OUT)('%s > %s: not registered; a notice lands on Notifications, a saved route on the first page of its tab', async (root, screen) => {
+  Object.assign(mockFlags, { extensionImport: true, adminControlRoom: true }); // as the store build has the import, and a developer's the room
+  await mount();
+  await act(async () => ref.navigate(root, { screen: screen as string, params: {}, initial: false }));
+  expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual([root, ROOTS[root]]);
+  expect(ref.getRootState().routes.find((r) => r.name === root)?.state?.routeNames).not.toContain(screen);
+  await act(async () => ref.navigate('Messages'));
+  await act(async () => {
+    attachPushNavigator(ref);
+    setPushSession({ kind: 'app', userId: 'coach-1', role: 'coach' });
+    routePushTap(screen, { clientId: 'client-1' }, `old-${screen}`);
+  });
+  expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual(['ClientsStack', 'NotificationCenter']);
 });
 
 // COACHTABS-CLIENTS-ROOT: Clients is a tab and, with the six tabs, coaches land on Overview, so Clients is not open
@@ -422,7 +442,7 @@ const ROOTS: Record<string, string> = {
   ClientsStack: 'ClientsList', SettingsStack: 'SettingsHome', MoneyStack: 'CoachMoney', CalendarStack: 'CoachBookingInbox', Messages: 'MessagesInbox',
 };
 const ABOVE: Record<string, string> = {
-  ClientsStack: 'ClientDetail', SettingsStack: 'Billing', MoneyStack: 'Billing', CalendarStack: 'CoachHours', Messages: 'ClientMessages',
+  ClientsStack: 'ClientDetail', SettingsStack: 'CoachPackagesList', MoneyStack: 'CoachPackagesList', CalendarStack: 'CoachHours', Messages: 'ClientMessages',
 };
 type Jump = { tab: string; screen?: string; initial?: false; pop?: true };
 const CALLS = SOURCES.flatMap(([file, source]) =>
