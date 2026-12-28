@@ -22,6 +22,11 @@ const SANS = [
   57, 93, 76, 77, 65, 78, 66, 66, 67, 75, 73, 102, 72, 72, 66, 58, 63, 59, 63, 60, 39, 63, 62, 27, 27, 57, 27, 91, 62, 61, 63, 63, 40, 55, 36, 62, 59, 84, 57, 59, 57, 68,
 ];
 
+/** A picture (emoji), whole: a flag of two letters, one spelled in tags, a skin tone, a joined one, a digit in a key. */
+const PICTURE = /[\u{1F1E6}-\u{1F1FF}]{2}|[\d#*]\uFE0F?\u20E3|(?:[\u{1F000}-\u{1FAFF}]|\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\u200D\p{Extended_Pictographic})*/gu;
+/** Android draws one 1.245 wide; an unknown letter's 100 would cut a name with two. */
+const PICTURE_WIDTH = 130;
+
 /** A text and the style it is drawn in. */
 export type Part = readonly [text: string, style: StyleProp<TextStyle>];
 
@@ -34,7 +39,9 @@ export function lineWidth(parts: readonly Part[]): number {
   return parts.reduce((sum, [text, style]) => {
     const { fontFamily, fontSize = 14, letterSpacing = 0, textTransform } = StyleSheet.flatten(style) ?? {};
     const ems = !phoneLetters && fontFamily?.startsWith('Cormorant') ? SERIF : SANS;
-    return [...(textTransform === 'uppercase' ? text.toUpperCase() : text)].reduce((w, ch) => w + ((ems[CHARS.indexOf(ch)] ?? 100) / 100) * fontSize + letterSpacing, sum);
+    let pictures = 0;
+    const letters = (textTransform === 'uppercase' ? text.toUpperCase() : text).replace(PICTURE, () => { pictures += 1; return ''; });
+    return [...letters].reduce((w, ch) => w + ((ems[CHARS.indexOf(ch)] ?? 100) / 100) * fontSize + letterSpacing, sum + pictures * ((PICTURE_WIDTH / 100) * fontSize + letterSpacing));
   }, 0);
 }
 

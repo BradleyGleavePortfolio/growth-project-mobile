@@ -212,7 +212,8 @@ The first row behind the name on the coach's Home, "Community name" with the nam
 coach, and only while the server says whether a name was chosen (`named`); an older server cannot save one. The field starts
 with the chosen name or, before that, with the server's `suggested_name` (the business name of the sign-up). 2 to 60
 characters, counted as a person counts them. `useRenameCommunity` sends PATCH /community/workspaces/:id `{ name }` and puts
-the answer into the one key the coach's Home and the client's Home read (`useCommunityWorkspace`), then reads it again. A
+the answer into the one key the coach's Home and the client's Home read (`useCommunityWorkspace`), then reads it again, after a failed
+Save too, since the server may have the name and only its answer got lost. The field cannot be changed while a Save runs. A
 refused name stays in the field with the reason under it; a flagged one shows the 911 and 988 line as every community text
 does. The tile takes `tileLetter(name)` (`components/community/tileLetter.ts`): the first letter or digit, or a whole flag or
 picture when the name has none. Tests: `components/community/coach/__tests__/communityNameSheet.test.tsx`,

@@ -54,7 +54,7 @@ function NameForm({ now, rename, sending, onDone }: { now: NameNow; rename: Rena
   const save = () => {
     if (sending.current) return;
     if (!fits) return setRefused(RULE);
-    if (now.named && name === now.text) return onDone();
+    if (now.named && name === now.text && refused === null) return onDone(); // after a lost answer the server may hold another
     sending.current = true;
     setRefused(null);
     rename.mutate(name, {
@@ -66,7 +66,7 @@ function NameForm({ now, rename, sending, onDone }: { now: NameNow; rename: Rena
 
   return (
     <ScrollView style={s.body} contentContainerStyle={s.inner} keyboardShouldPersistTaps="handled" alwaysBounceVertical={false}>
-      <TextInput value={text} onChangeText={change} onSubmitEditing={save} submitBehavior="submit" returnKeyType="done" autoFocus autoCapitalize="words"
+      <TextInput value={text} onChangeText={change} onSubmitEditing={save} editable={!busy} submitBehavior="submit" returnKeyType="done" autoFocus autoCapitalize="words"
         {...(Platform.OS === 'ios' ? { selectionColor: fp.forest } : { cursorColor: fp.forest })} accessibilityLabel="Community name"
         onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} style={[s.field, typing && s.typing]} testID="community-name-field" />
       {why ? (
