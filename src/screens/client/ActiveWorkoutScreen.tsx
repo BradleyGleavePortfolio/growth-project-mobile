@@ -102,7 +102,7 @@ import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
 import { assignedWork, countedSets } from './active-workout/assignedWork';
-import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
+import { addExercise, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
@@ -892,8 +892,8 @@ export default function ActiveWorkoutScreen() {
 
   const addExerciseToSession = (exercise: Exercise) => {
     setSessionExercises((prev) => swapIndex === null
-      ? [...prev, newSessionExercise(exercise)]
-      : swapExercise(prev, swapIndex, exercise));
+      ? addExercise(prev, exercise, defaultSessionExercises)
+      : swapExercise(prev, swapIndex, exercise, defaultSessionExercises));
     setShowAddModal(false);
     setSwapIndex(null);
   };

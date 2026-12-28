@@ -1,5 +1,5 @@
 import type { Exercise, SessionExercise, SessionSet } from './types';
-import { partsOf, roundOf, sessionBlocks } from './supersetRounds';
+import { partsOf, roundOf, sessionBlocks, withoutLone } from './supersetRounds';
 import { exerciseNameKey, savedName } from '../../../utils/workout/exerciseSearch';
 import { toServerMuscleGroup } from '../../../utils/workout/muscleGroup';
 import { setVolume, unitField, unitOf } from '../../../utils/workout/exerciseUnit';
@@ -87,23 +87,41 @@ export function newSessionExercise(exercise: Exercise): SessionExercise {
     exerciseName: exercise.name,
     muscleGroup: toServerMuscleGroup(exercise.muscle),
     restSec: 60,
-    insteadOf: null,
     sets: Array.from({ length: 3 }, () => ({ weight: 0, reps: 10, completed: false })),
   };
+}
+
+/**
+ * LINE-MENU-M: the coach's own exercise, picked again, is its row of the plan again, as it was opened. Else the coach would
+ * read it as done and as skipped. Not while the row is in the workout, unless the swap is of that very row.
+ */
+function coachRow(picked: Exercise, others: readonly SessionExercise[], opened: readonly SessionExercise[], swapped?: number | null) {
+  const rows = opened.filter((e) => e.planOrder !== undefined
+    && (e.exerciseId === picked.id || exerciseNameKey(e.exerciseName) === exerciseNameKey(picked.name)));
+  const row = rows.find((e) => e.planOrder === swapped) ?? rows.find((e) => others.every((o) => o.planOrder !== e.planOrder));
+  return row && withoutLone([row])[0];
+}
+
+/** `opened`: the exercises the workout began with. In a coach's workout an added one is marked as the client's own. */
+export function addExercise(exercises: SessionExercise[], exercise: Exercise, opened: readonly SessionExercise[]): SessionExercise[] {
+  const mark = opened.some((e) => e.planOrder !== undefined) ? { insteadOf: null } : {};
+  return [...exercises, coachRow(exercise, exercises, opened) ?? { ...newSessionExercise(exercise), ...mark }];
 }
 
 /**
  * A swap affects unlogged work only; logged sets retain their real exercise identity. In a superset every set keeps its
  * round, so the new exercise goes on where the old one stopped; with nothing left to do it takes all its rounds again.
  */
-export function swapExercise(exercises: SessionExercise[], index: number, replacement: Exercise) {
+export function swapExercise(exercises: SessionExercise[], index: number, replacement: Exercise, opened: readonly SessionExercise[] = []) {
   const original = exercises[index];
   const superset = original.superset === undefined ? null : { superset: original.superset, ownRestSec: original.ownRestSec };
   const sets = superset ? original.sets.map((s, i) => ({ ...s, round: roundOf(original, i) })) : original.sets;
   const open = sets.filter((s) => !s.completed);
   const remaining = open.length || !superset ? open : sets;
   // Swapped again, it still stands for the coach's own exercise, not for the one between.
-  const next = { ...newSessionExercise(replacement), insteadOf: original.planOrder ?? original.insteadOf, ...superset };
+  const insteadOf = original.planOrder ?? original.insteadOf;
+  const row = coachRow(replacement, exercises.filter((_, i) => i !== index), opened, insteadOf);
+  const next: SessionExercise = { ...(row ?? { ...newSessionExercise(replacement), ...(insteadOf === undefined ? {} : { insteadOf }) }), ...superset };
   next.restSec = original.restSec ?? 60;
   if (remaining.length) {
     next.sets = remaining.map((s) => ({ reps: s.reps, weight: 0, completed: false, ...(superset ? { round: s.round } : {}) }));
