@@ -1,0 +1,3 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Done, typing</title><link rel="stylesheet" href="style.css"><script src="rules.js"></script></head><body><script>
+draw('done',{kb:336,own:'My left shoulder felt tight on the last round. The push-ups were easier this week.'});
+</script></body></html>

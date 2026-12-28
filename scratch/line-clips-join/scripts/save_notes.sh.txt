@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# save_notes.sh <NAME> <file>: saves notes so far on branch alm/seat-notes-<NAME> of the records repo. No worktree, no force push.
+set -euo pipefail
+n=$1; f=$(realpath "$2"); cd ${W:?the folder with the three clones}/tgp-agent-context; br=alm/seat-notes-$n
+A=$(git log origin/main -1 --author='^Bradley Gleave <' --format=%ae)
+b=$(git hash-object -w "$f"); t=$(printf '100644 blob %s\t%s.md\n' "$b" "$n" | git mktree)
+p=(); if git fetch -q origin "+refs/heads/$br:refs/remotes/origin/$br" 2>/dev/null; then p=(-p "$(git rev-parse "refs/remotes/origin/$br")"); fi
+export GIT_COMMITTER_NAME='Bradley Gleave' GIT_COMMITTER_EMAIL="$A" GIT_AUTHOR_NAME='Bradley Gleave' GIT_AUTHOR_EMAIL="$A"
+c=$(git commit-tree "$t" ${p[@]+"${p[@]}"} -m "docs: notes so far, $n"); git push -q origin "$c:refs/heads/$br" && echo "saved $br ${c:0:8}"

@@ -1,0 +1,7 @@
+F=[workspace]/alm/LINE-CLIPS-JOIN-M-files; J=[workspace]/alm/LINE-CLIPS-M-files/jest.sh; X=[workspace]/alm/wt/LINE-CLIPS-JOIN-M-trial; L=src/screens/client/active-workout/line/__tests__
+bash $J $X $F/pair.log $L/clipPages $L/lineHold $L/lineNow.phone.test $L/linePair
+git -C $X checkout -q --detach 88230341b581b42e1da592897f4ff3ca571efb12
+bash $J $X $F/menu.log $L/clipPages $L/lineMenu $L/lineList $L/lineDoors src/navigation/__tests__/lineMenu
+git -C $X checkout -q --detach 5bb34da68af764ddf84b619412a12cbb4acf879b
+bash $J $X $F/page.log $L/clip src/screens/client/__tests__/clipPage
+echo done > $F/trial.done

@@ -1,0 +1,136 @@
+/* Line by line: one stylesheet for all five pages.
+   Every word is drawn in a box that ends where its letters end, so a gap in this file is the gap the eye sees. */
+@font-face{font-family:Cormorant;font-weight:500;src:url('local/CormorantGaramond_500Medium.ttf')}
+@font-face{font-family:Cormorant;font-weight:600;src:url('local/CormorantGaramond_600SemiBold.ttf')}
+@font-face{font-family:Cormorant;font-weight:500;font-style:italic;src:url('local/CormorantGaramond_500Medium_Italic.ttf')}
+@font-face{font-family:Inter;font-weight:400;src:url('local/Inter_400Regular.ttf')}
+@font-face{font-family:Inter;font-weight:500;src:url('local/Inter_500Medium.ttf')}
+@font-face{font-family:Inter;font-weight:600;src:url('local/Inter_600SemiBold.ttf')}
+
+*{box-sizing:border-box;margin:0;padding:0}
+/* t: 0 at 360 wide, 1 at 440 wide. Everything that grows with the phone grows by t and by nothing else */
+:root{
+  --in-top:24px;--in-bottom:24px;                 /* safe areas, Android by default */
+  --gutter:24px;                                  /* layout.gutter */
+  --col:calc(100vw - 48px);                       /* the column */
+  --t:clamp(0px,100vw - 360px,80px);
+  --ts:1;                                         /* the phone's text size */
+  --tl:min(var(--ts),1.5);                        /* labels, chips and buttons stop growing at 1.5 */
+  --gap:round(calc(47px + var(--t)*.1625),1px);   /* 47 to 60  between groups */
+  /* the one lead line of a page */
+  --title:round(calc(64px + var(--t)*.125),1px);  /* 64 to 74 */
+  --end:round(calc(var(--col)*.29),1px);          /* All done runs nearly the full width */
+  --time:round(20vh,1px);                         /* a fifth of the phone's height */
+  --big:round(calc(var(--col)*.82),1px);          /* without a clip one figure takes its place: with "sec" nearly the full width */
+  --big2:round(calc(var(--col)*.42),1px);         /* two figures (weight and times), one above the other */
+  --lead:round(calc(56px + var(--t)*.175),1px);   /* 56 to 70 */
+  /* its company */
+  --name:round(calc((36px + var(--t)*.1)*var(--ts)),1px);    /* 36 to 44 */
+  --name2:round(calc((30px + var(--t)*.075)*var(--ts)),1px); /* 30 to 36  a name that needs two lines */
+  --line:round(calc((26px + var(--t)*.0625)*var(--ts)),1px); /* 26 to 31 */
+  --long:round(calc((22px + var(--t)*.0625)*var(--ts)),1px); /* 22 to 27  a note of more than two lines */
+  --label:round(calc(16px*var(--tl)),1px);
+  --button:round(calc(19px*var(--tl)),1px);
+}
+@media (width:393px) and (height:852px){:root{--in-top:59px;--in-bottom:34px}}
+@media (width:440px) and (height:956px){:root{--in-top:62px;--in-bottom:34px}}
+@media (width:375px) and (height:667px){:root{--in-top:20px;--in-bottom:0px}}
+
+html,body{height:100%;overflow:hidden}
+body{position:relative;font-family:Inter;-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--ink)}
+.light{--bg:#FFFDF8;--ink:#1E2F25;--soft:#53665A;--pale:#64766A;--track:#DCE6DD;--fill:#2C4A36;--mark:#A6C36F;--panel:#E1EAE2;--btn:#1E2F25;--btn-ink:#FFFDF8;--edge:#8CA092}
+.dark{--bg:#1E2F25;--ink:#FFFDF8;--soft:#B4C4B8;--pale:#9BAFA1;--track:#3B5445;--fill:#A6C36F;--mark:#A6C36F;--panel:#2C4A36;--btn:#A6C36F;--btn-ink:#1E2F25;--edge:#6F8877}
+
+/* the three zones. The middle runs the full width of the screen and holds the margin inside, so scrolling never clips a letter's edge */
+.page{position:absolute;inset:0;padding:var(--in-top) var(--gutter) var(--foot,max(16px,calc(var(--in-bottom) + 8px)));display:flex;flex-direction:column}
+.top{flex:none;height:48px;display:flex;align-items:center;gap:8px}
+.middle{position:relative;flex:1;min-height:0;margin:0 calc(-1*var(--gutter));padding:0 var(--gutter);display:flex;flex-direction:column;align-items:stretch}
+.middle section{display:contents}
+.btn{flex:none;height:60px;padding:0 20px;border-radius:999px;white-space:nowrap;background:var(--btn);color:var(--btn-ink);display:flex;align-items:center;justify-content:center;font:600 var(--button)/1.3 Inter}
+
+/* top */
+.bar{flex:1;display:flex;gap:5px}
+.bar i{flex:1;height:4px;border-radius:2px;background:var(--track);overflow:hidden}
+.bar b{display:block;height:4px;border-radius:2px;background:var(--fill)}
+.icon{width:48px;height:48px;display:flex;align-items:center;color:var(--soft)}
+.icon.r{justify-content:flex-end;margin-left:auto}
+.icon svg{display:block}
+
+/* gaps. o = open size, n = share of what is left once the clip is at its tallest.
+   Short of space all gaps close together: inside a group to 80%, between groups to 70% */
+.g{flex:var(--n,0) 1 var(--o,var(--gap));min-height:calc(var(--o,var(--gap))*var(--k,.7))}
+.i{flex:0 1 var(--o);min-height:calc(var(--o)*var(--k,.8))}
+/* the clip on an exercise page starts at the same height every time, 11 to 16 under the top row; without a clip the words start there */
+.first{flex:none;height:round(calc(11px + var(--t)*.0625),1px)}
+
+/* clip. The frame is always as wide as the column. Its height takes all spare height first and gives height back first,
+   between two thirds and nine tenths of the column. The clip fills the frame.
+   "trim": may lose its sides. "wide": loses 8% at each side at most, so the frame stays at two thirds. "square": loses 5% above and below, 8% when space is short */
+.clip{position:relative;flex:1000 1000 calc(var(--col)*.75);min-height:calc(var(--col)*.6667);max-height:calc(var(--col)*.905);border-radius:16px;overflow:hidden;background:var(--panel)}
+.wide{max-height:calc(var(--col)*.6667)}.square{min-height:calc(var(--col)*.905)}
+.film{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%}
+.film img{display:block;width:100%;height:100%;object-fit:cover}
+.film span{position:absolute;left:14px;top:12px;font:500 13px/16px Inter;color:#1E2F25}
+/* smaller than that: the whole clip, in its own shape, in the middle of the frame */
+.clip.less{flex:none;min-height:0;max-height:none}
+
+/* words. The two margins cut the empty part of the line box above the tallest letter and below the tail of a g */
+.title,.time,.lead,.name,.line{--lh:round(up,calc(1em*var(--h,1.25)),1px);font-family:Cormorant;font-weight:500;line-height:var(--lh);flex:none;font-feature-settings:"lnum","kern";
+  margin-top:calc((1.211em - var(--lh))/2 - .19em);margin-bottom:calc((1.211em - var(--lh))/2 - .006em)}
+.title{--h:1.05;font-size:var(--title);margin-left:-.03em;letter-spacing:-.015em}
+.end{font-size:var(--end);margin-left:0;white-space:nowrap}
+.time,.count .num{letter-spacing:-.02em;font-feature-settings:"lnum","tnum"}
+.time{font-size:var(--time);margin-left:calc(var(--lsb,.04)*-1em);margin-top:calc((1.211em - var(--lh))/2 - .29em);margin-bottom:calc((1.211em - var(--lh))/2 - .271em);white-space:nowrap}
+.lead{font-size:var(--lead);font-weight:600;margin-left:-.02em;margin-bottom:-.13em;letter-spacing:-.012em;white-space:nowrap}
+.name{font-size:var(--name);margin-left:-.02em;letter-spacing:-.005em}
+.name.two{--h:1.13;font-size:var(--name2);text-wrap:balance}
+.line{font-size:var(--line)}
+.coach{font-style:italic;text-wrap:balance}
+.coach.long{font-size:var(--long)}
+.then{color:var(--pale);text-wrap:balance}
+.label{font:500 var(--label)/1.3 Inter;--lh:round(1.3em,1px);line-height:var(--lh);flex:none;margin-top:calc((1.21em - var(--lh))/2 - .235em);margin-bottom:calc((1.21em - var(--lh))/2 - .022em)}
+.soft{color:var(--soft)}
+.num{position:relative;display:inline-block}
+.plain{margin-bottom:calc((1.211em - var(--lh))/2 - .28em)}  /* figures nobody taps: no line, so the box ends at their foot */
+.num:before{content:'';position:absolute;inset:-4px -8px}  /* the tap area reaches a little past the figures */
+.num:after{content:'';position:absolute;left:.02em;right:.02em;bottom:.13em;height:3px;border-radius:2px;background:var(--mark)}
+/* a page without a clip: the numbers take its place, one to a line, the unit beside the figures in the size of the name */
+/* .count takes the size of the name in type() */
+.count{font-size:var(--name);font-weight:500;line-height:1;margin:0;display:flex;align-items:baseline;height:calc(var(--size,var(--big))*.65 + 17px)}
+.half{--big:var(--big2)}
+.count .num{font-size:var(--size,var(--big));line-height:.65;height:calc(.65em + 17px);margin-left:calc(var(--lsb,.04)*-1em);margin-right:calc(12px - .025em)}
+.count .num:after{left:calc(var(--lsb,.04)*1em);right:.03em;bottom:0;height:4px}
+
+/* the second of a pair hangs on the first by a thin gold line in the margin, from the top of the first name to the foot of the second */
+.tie{position:absolute;left:11px;width:2px;border-radius:1px;background:#C9A961}
+
+/* only in the drawing */
+.phone{position:absolute;left:0;right:0;top:0;height:var(--in-top);display:flex;align-items:center;justify-content:space-between;padding:0 var(--gutter);font:600 15px/1 Inter;z-index:2}
+.home{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:currentColor;opacity:.3}
+
+/* the iPhone's own keyboard, 336 high on MEDIUM */
+.keys{position:absolute;left:0;right:0;bottom:0;height:var(--kb);background:#D3D6DC;padding:54px 3px 0;font:400 22px/42px Inter;color:#1b1b1d}
+.keys p{display:flex;justify-content:center;gap:6px;margin-bottom:12px}
+.keys b{font-weight:400;flex:0 0 calc((100vw - 60px)/10);height:42px;border-radius:5px;background:#fff;box-shadow:0 1px 0 #898b8f;text-align:center}
+.keys .d{background:#ABB0BA;flex:0 0 44px}.keys .w{flex:1;font-size:16px}.keys .d.x{flex:0 0 90px;font-size:16px}.keys .sp{flex:1;visibility:hidden}
+
+/* rest */
+.row{flex:none;display:flex;flex-wrap:wrap;gap:12px}
+.pill{height:48px;display:flex;align-items:center;font:500 var(--label)/1.3 Inter;white-space:nowrap;padding:0 20px;border-radius:999px;border:1px solid var(--edge)}
+/* done */
+.feel{flex:none;display:flex;gap:8px}
+.feel span{flex:1;min-width:max-content;padding:0 10px;height:48px;border-radius:999px;border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;font:500 var(--label)/1.3 Inter;white-space:nowrap}
+.feel .on{background:#E1EAE2;border-color:#2C4A36}
+/* own words: one line is 56 high; it grows with the words to four lines, then they scroll inside */
+.own{flex:none;min-height:56px;border-bottom:1px solid var(--edge);padding:16px 0 15px;color:var(--soft)}
+.own div{font:400 var(--label)/1.5 Inter;max-height:6em;overflow-y:auto;scrollbar-width:none;overflow-wrap:anywhere}
+.own.has{color:var(--ink)}
+.typing .own{border-color:var(--fill)}
+.caret{display:inline-block;width:2px;height:1.25em;margin:0 0 -.25em 1px;border-radius:1px;background:#2C4A36}
+
+/* a cut note: the tap area is 48 high at least, the words do not move */
+.fold{position:relative}
+.fold:after{content:'';position:absolute;left:0;right:0;top:50%;height:max(100%,48px);transform:translateY(-50%)}
+.one{white-space:nowrap}
+/* when even that is too tall the middle scrolls and fades out over the last 24 above the button */
+.scroll{overflow-y:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}

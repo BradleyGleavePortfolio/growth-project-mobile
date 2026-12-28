@@ -1,0 +1,4 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Any</title><link rel="stylesheet" href="style.css"><script src="rules.js"></script></head><body><script>
+// any page with any content, for measure.js: any.html#{"page":"now","name":"Lat Pulldown"}
+const o=JSON.parse(decodeURIComponent(location.hash.slice(1)));draw(o.page,o);
+</script></body></html>

@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Now</title><link rel="stylesheet" href="style.css"><script src="rules.js"></script></head><body><script>
+const squat={last:'Last time 30 lb',note:'Slow on the way down.'};
+const cases={now:squat,
+ H1:{name:'Smith Machine Incline Bench Press',lead:'225 lb, 12 times',clip:'wide',note:'Keep your shoulder blades back and down the whole time, touch low on the chest, and stop the set as soon as your elbows start to flare out.'},
+ H2:{name:'Side Plank',hold:'30',clip:''},
+ H3:{...squat,text:1.3},
+ H4:{...squat,clip:'square'}};
+draw('now',cases[new URLSearchParams(location.search).get('case')||'now']);
+</script></body></html>

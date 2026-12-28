@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# six pre-post scans (operator Almalfi). Usage: scan.sh <file>
+f=$1; bad=0
+command -v rg >/dev/null || { echo "rg is missing: nothing was scanned. Install ripgrep first"; exit 2; }
+hit(){ echo "scan$1 HIT"; echo "$2" | cut -c1-200 | head -8; bad=1; }
+[ -s "$f" ] || { echo "no file: $f"; exit 2; }
+o=$(rg -n -i 'cl[i]nic|p[a]tient' "$f") && hit 1 "$o"
+o=$(rg -n '/home/us[e]r|/tmp/cl[a]ude|@[A-Za-z0-9.-]+\.(com|io|net)|s[k]_|p[k]_|wh[s]ec_|pr[i]ce_|r[k]_' "$f") && hit 2 "$o"
+o=$(grep -n '!' "$f") && hit 3 "$o"
+o=$(grep -nP '[^\x00-\x7F]' "$f") && hit 4 "$o"
+o=$(grep -nP '(^|[^`])@\p{L}' "$f") && hit 5 "$o"
+o=$(grep -nwiE 'h[e]|sh[e]|h[i]s|h[e]r|h[i]m' "$f") && hit 6 "$o"
+[ $bad = 0 ] && echo "SCANS CLEAN"
+exit $bad

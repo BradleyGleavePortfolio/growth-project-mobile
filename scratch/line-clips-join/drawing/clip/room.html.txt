@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#000}svg{display:block}</style>
+<!-- The stand-in for a clip: an empty room in soft side light. No object, no edge between wall and floor. room.js draws it wide and square. -->
+<svg id="s" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1280" preserveAspectRatio="none">
+<defs>
+<linearGradient id="wall" x1="0" y1="0" x2="1" y2=".55"><stop offset="0" stop-color="#C6D2C7"/><stop offset=".5" stop-color="#B3C2B5"/><stop offset="1" stop-color="#8A9F90"/></linearGradient>
+<linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset=".46" stop-color="#5F7768" stop-opacity="0"/><stop offset=".74" stop-color="#5F7768" stop-opacity=".42"/><stop offset="1" stop-color="#4C6656" stop-opacity=".72"/></linearGradient>
+<radialGradient id="glow" cx=".3" cy=".3" r=".62"><stop offset="0" stop-color="#F3F5EE" stop-opacity=".55"/><stop offset="1" stop-color="#F3F5EE" stop-opacity="0"/></radialGradient>
+<filter id="b" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="46"/></filter>
+<filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  .5 .5 0 0 -.36"/></filter>
+</defs>
+<rect width="1280" height="1280" fill="url(#wall)"/><rect width="1280" height="1280" fill="url(#glow)"/>
+<g filter="url(#b)" fill="#F7F8F0"><polygon points="250,-80 480,-80 800,760 560,760" opacity=".34"/><polygon points="560,-80 700,-80 1030,760 880,760" opacity=".22"/></g>
+<rect width="1280" height="1280" fill="url(#floor)"/>
+<g filter="url(#b)"><polygon points="610,860 860,860 1010,1290 640,1290" fill="#E9EEE2" opacity=".17"/></g>
+<rect width="1280" height="1280" filter="url(#n)" opacity=".10"/>
+</svg>
+<script>const [w,h]=location.hash.slice(1).split('x');s.setAttribute('width',w);s.setAttribute('height',h)</script>

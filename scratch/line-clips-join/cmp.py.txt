@@ -1,0 +1,7 @@
+import json
+F='[workspace]/alm/LINE-CLIPS-M-files/'
+d=json.load(open(F+'draw/clips.json')); s=json.load(open(F+'shots/seen.json')); o=json.load(open(F+'clips_fallback.json'))
+clips=[k for k in s if not k.endswith('none')]
+off=[(k,'drawn',d.get(k),'built',s[k]['clip']) for k in clips if max(abs(a-b) for a,b in zip(s[k]['clip'],d[k]))>1]
+print('changed by the font:',[(k,o[k],d[k]) for k in d if d[k]!=o[k]])
+print(len(clips),'with a clip,',len(clips)-len(off),'within 1 point'); [print(x) for x in off]

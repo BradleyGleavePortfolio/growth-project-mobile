@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# ready_when_green.sh <mobile|backend> <pr> <full head> <ready text file> [minutes]
+# Waits for the required checks of that head; when ALL are green and the head has not moved, posts the text once and prints its id.
+# Red, moved or too late: posts nothing and says so.
+r=$1; p=$2; h=$3; f=$4; m=${5:-110}; R=repos/BradleyGleavePortfolio/growth-project-$r
+if [ "$r" = backend ]; then req=$(sed -n "s/.*req='\(build-and-test[^']*\)'.*/\1/p" "$(dirname "$0")/merge_pr.sh"); else req='Typecheck, lint, test|Analyze (javascript-typescript)|Analyze (actions)|Phone routes exist on backend main|All switches on'; fi
+[ -n "$req" ] || { echo "no list of required checks"; exit 3; }
+[ "$(bash "$(dirname "$0")/scan.sh" "$f" | tail -1)" = "SCANS CLEAN" ] || { echo "scan not clean"; exit 3; }
+for i in $(seq 1 $((m*60/150))); do
+  o=$(gh api "$R/commits/$h/check-runs?per_page=100&filter=latest" --jq '.check_runs[]|"\(.name)\t\(.conclusion // .status)"' 2>/dev/null) || { sleep 60; continue; }
+  ok=0; n=0; red=
+  while IFS= read -r c; do n=$((n+1)); v=$(printf '%s\n' "$o" | awk -F'\t' -v c="$c" '$1==c{f=1; if($2!="success"&&b=="")b=$2} END{if(f)print (b==""?"success":b)}')
+    case "$v" in success) ok=$((ok+1));; failure|timed_out|cancelled|action_required|startup_failure) red="$red $c=$v;";; esac; done < <(printf '%s\n' "$req" | tr '|' '\n')
+  # not a required name, but a red code scan is a finding all the same (found by TIMELINE-PAGE-BE, 12-27)
+  v=$(printf '%s\n' "$o" | awk -F'\t' '$1=="CodeQL"{print $2; exit}'); case "$v" in failure|action_required|timed_out|cancelled) red="$red CodeQL=$v;";; esac
+  [ -n "$red" ] && { echo "$r #$p $h RED:$red nothing posted $(date -u +%T)"; exit 1; }
+  if [ $ok = $n ]; then live=$(gh api "$R/pulls/$p" --jq .head.sha)
+    [ "$live" = "$h" ] || { echo "$r #$p moved to $live, nothing posted"; exit 1; }
+    [ "$(gh api "$R/pulls/$p" --jq .draft)" = true ] && { gh api -X POST "$R/pulls/$p/ccr/ready_for_review" --jq '"draft=\(.draft)"' || echo "still a draft"; }
+    id=$(gh api "$R/issues/$p/comments" -F body=@"$f" --jq .id); echo "$r #$p $h all $n required checks green, READY posted $id $(date -u +%T)"; exit 0; fi
+  sleep 150
+done; echo "$r #$p $h not green after $m minutes ($ok of $n), nothing posted"; exit 2

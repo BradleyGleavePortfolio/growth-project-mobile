@@ -1,0 +1,6 @@
+export S=[operator]; F=[workspace]/alm/LINE-CLIPS-JOIN-M-files; J=[workspace]/alm/LINE-CLIPS-M-files/jest.sh; U=[workspace]/alm/wt/LINE-CLIPS-JOIN-M-undo; H=[workspace]/alm/wt/LINE-CLIPS-JOIN-M; L=src/screens/client/active-workout/line/__tests__
+bash $J $U $F/red.log $L/clipPages $L/clipMends $L/clipsRound2
+git -C $U checkout -q --detach $(git -C $H rev-parse HEAD)
+bash $J $H $F/r1.log $L/clip $L/keptClips $L/useClip src/screens/client/__tests__/clip src/__tests__/workoutDetailM src/__tests__/workoutAssignmentDetail
+bash $S/op/slot.sh python3 $F/undo.py > $F/undo.log 2>&1
+echo done > $F/round.done

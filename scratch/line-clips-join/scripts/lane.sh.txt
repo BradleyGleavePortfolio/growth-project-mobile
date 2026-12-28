@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# lane.sh <mobile|backend> <worktree> <JOB> <jest path or argument> [more...]
+# Runs these tests on GitHub, not here. Sends the worktree as it stands, unsaved files too, on a throwaway branch
+# ci/dup-<JOB>-<time>-<n>. Your worktree, index and own branch stay untouched. Never merge that branch, never delete it.
+# DB=1 before it (backend only) starts a Postgres there with every migration in it and runs live suites: only files with an rls folder, rls- or .rls. in their path; any other file is refused.
+# TSC=1 before it also runs the type check. NOWAIT=1 only starts it. Otherwise it waits up to 9 minutes and shows the result.
+# lane.sh result <mobile|backend> <run id>  waits for a run that was started before.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+result() { # repo run
+  local t0=$SECONDS st
+  while :; do
+    st=$(gh api "repos/$1/actions/runs/$2" --jq '.status+" "+(.conclusion//"-")' 2>/dev/null || echo "unknown -")
+    case "$st" in completed*) break;; esac
+    [ $((SECONDS-t0)) -ge "${WAIT:-540}" ] && { echo "STILL RUNNING: lane.sh result $kind $2"; return 3; }
+    sleep 45
+  done
+  local job; job=$(gh api "repos/$1/actions/runs/$2/jobs" --jq '.jobs[0].id')
+  gh api "repos/$1/actions/jobs/$job/logs" 2>/dev/null | sed -E 's/^[0-9T:.-]+Z //; s/\x1b\[[0-9;]*m//g' | grep -E "^(specs:|PASS|FAIL|Tests:|Test Suites:)|●|error TS|##\[error\]" | awk '!s[$0]++' | head -80
+  echo "LANE ${st#completed } https://github.com/$1/actions/runs/$2"
+  [ "$st" = "completed success" ]
+}
+if [ "${1:-}" = result ]; then kind=$2; result "BradleyGleavePortfolio/growth-project-$2" "$3"; exit; fi
+[ "$#" -ge 4 ] || { sed -n 2,9p "$0"; exit 2; }
+kind=$1; wt=$2; job=$3; shift 3
+case "$kind" in mobile|backend) ;; *) echo "first word: mobile or backend"; exit 2;; esac
+lane=ci-lane; [ -n "${DB:-}" ] && { [ "$kind" = backend ] || { echo "DB=1 is for backend"; exit 2; }; lane=ci-lane-db; }
+# The runner drops a path without rls in silence and still ends green, so such a file is refused here (12-23).
+if [ -n "${DB:-}" ]; then for f in "$@"; do case "$f" in -*) ;; *) grep -qE '(^|/)rls(/|-)|\.rls\.' <<<"$f" || { echo "DB=1 would skip $f in silence: its path needs test/rls/ or rls-"; exit 2; };; esac; done; fi
+repo=BradleyGleavePortfolio/growth-project-$kind; br="ci/dup-$job-$(date -u +%H%M%S)-$RANDOM"
+cd "$wt" || exit 2
+for s in "$@"; do case "$s" in -*) ;; *) [ -f "$s" ] || { echo "NOT STARTED: no such test file in the worktree: $s (give each file by its full path)"; exit 2; };; esac; done
+A=$(git log origin/main -1 --author='^Bradley Gleave <' --format=%ae); [ -n "$A" ] || { echo "no commit address"; exit 2; }
+idx=$(mktemp); cp "$(git rev-parse --git-path index)" "$idx"; trap 'rm -f "$idx"' EXIT; export GIT_INDEX_FILE="$idx"
+git add -A . || exit 2; git rm -rq --cached --ignore-unmatch node_modules >/dev/null || exit 2 # an exclude word fails in git 2.43 when node_modules is an ignored link
+git update-index --add --cacheinfo "100644,$(git hash-object -w "$HERE/lane/$kind-$lane.yml"),.github/workflows/$lane.yml"
+git update-index --add --cacheinfo "100644,$(printf '%s\n' "$@" | git hash-object -w --stdin),.ci-lane-specs"
+[ -n "${TSC:-}" ] && git update-index --add --cacheinfo "100644,$(git hash-object -w /dev/null),.ci-lane-tsc"
+echo "sent besides the last commit: $(git diff --cached --name-only HEAD | grep -vE '^\.ci-lane|ci-lane(-db)?\.yml' | tr '\n' ' ')"
+c=$(git -c user.name='Bradley Gleave' -c user.email="$A" commit-tree "$(git write-tree)" -p HEAD -m "ci-lane: targeted run for $job (never merge)") || exit 2
+unset GIT_INDEX_FILE
+git push -q origin "$c:refs/heads/$br" 2> >(grep -E "error|rejected|fatal" >&2) || exit 2
+id=; for i in $(seq 12); do sleep 5; id=$(gh api "repos/$repo/actions/runs?branch=$br&per_page=5" --jq '[.workflow_runs[]|select(.name=="'$lane'")][0].id // empty'); [ -n "$id" ] && break; done
+echo "branch $br run ${id:-not found}"; [ -n "$id" ] || exit 3
+[ -n "${NOWAIT:-}" ] && { echo "later: lane.sh result $kind $id"; exit 0; }
+result "$repo" "$id"

@@ -1,0 +1,112 @@
+/* The five pages, what gives way when space is short, and the drawing-only phone furniture. Same steps for React Native. */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const px=(e,p='fontSize')=>parseFloat(getComputedStyle(e)[p]);
+
+/* ---- the pages ---- */
+const clip=(kind='trim')=>`<div class="clip ${kind}"><div class="film"><img src="clip/${kind==='square'?'square':'wide'}.jpg" alt=""><span data-drawing>Stand-in clip</span></div></div>`;
+const num=t=>nb(t).replace(/\d+(\.\d+)?/g,'<span class="num">$&</span>');          // figures that can be tapped
+const nb=t=>t.replace(/(\d) (lb|times|time|sec|min|sets|set)/g,'$1\u00a0$2').replace(/to (\d)/g,'to\u00a0$1'); // a number stays with its unit
+const g=(o,n=0,k)=>`<div class="g" style="${o?`--o:${o};`:''}--n:${n}${k?`;--k:${k}`:''}"></div>`,i=(o,k)=>`<div class="i" style="--o:${o}px${k?`;--k:${k}`:''}"></div>`,first='<div class="first"></div>';
+const box=(...x)=>`<section>${x.filter(Boolean).join('')}</section>`;
+const lab=(t,c='')=>`<div class="label ${c}">${t}</div>`,words=(t,c='')=>`<div class="line ${c}">${nb(t)}</div>`,name=t=>`<div class="name">${t}</div>`;
+const coach=t=>`<div class="line coach" data-note>${t}</div>`;
+const pages={
+start:c=>({dark:1,clock:'9:41',button:'Start',middle:g('20px')
+  +box(`<div class="title">${c.title||'Session A'}</div>`,i(10),lab(c.sub||'8 exercises, about 40 min','soft'))
+  +(c.note===''?'':g(0,1)+box(coach(c.note||'Take it easy on the shoulders today.'),i(12),lab('Sam','soft')))
+  +g(0,1)+box(clip(c.clip),i(16),words(c.first||'Wall Slide, 6 times'))+g(0,1)}),
+now:c=>{const no=c.clip==='',lead=c.lead||(c.hold?c.hold+' sec':'35 lb, 10 times'),parts=lead.split(', ');return{clock:'9:47',bar:c.bar||[1,1/3,0,0,0,0,0,0],button:c.hold?'Start':'Done',middle:first+(no?'':box(clip(c.clip))+g())
+  +box(lab(c.set||'Set 2 of 3'),i(10),name(c.name||'Goblet Squat'),i(no?20:14),
+    no?parts.map(x=>`<div class="lead count${parts.length>1?' half':''}">${x.replace(/^([\d.]+(?: to [\d.]+)?)( .*)$/,'<span class="num">$1</span><span>$2</span>')}</div>`).join(i(20)):`<div class="lead">${num(lead)}</div>`,
+    c.last&&i(16,.94)+`<div class="label soft" data-last>${c.last}</div>`)
+  +(c.note?g(0,no?0:1)+box(coach(c.note)):'')+g(0,1)}},
+rest:c=>({dark:1,clock:'9:48',bar:c.bar||[1,2/3,0,0,0,0,0,0],button:c.button||'Start set 3',middle:g('24px')
+  +box(`<div class="time">${c.time||'0:41'}</div>`)+g('40px')
+  +box(`<div class="row"><span class="pill">+30 sec</span><span class="pill">${c.change||'Change set 2'}</span></div>`)
+  +g(0,1)+box(clip(c.clip),i(16),words(c.next||'Goblet Squat, 35 lb, 10 times'))+g(0,1)}),
+pair:c=>({clock:'9:52',bar:c.bar||[1,1,0,0,0,0,0,0],button:'Done',middle:first+box(clip(c.clip))+g()
+  +box(lab('Round 1 of 3'),i(10),name(c.name||'Dumbbell Row'),i(14),`<div class="lead">${num(c.lead||'40 lb, 10 times')}</div>`)
+  +g('calc(var(--gap)*.8)',0,.8)+box(words('Then '+(c.second||'Push-up, 8 times'),'then'))+g(0,1)+'<div class="tie"></div>'}),
+done:c=>({clock:'10:22',bar:c.bar||[1,1,1,1,1,1,1,1],close:1,kb:c.kb,button:'Send to '+(c.coach||'Sam'),middle:g(c.kb?'16px':'calc(64px + var(--t)*.425)',c.kb?1:0)
+  +(c.kb?'':box('<div class="title end">All done</div>',i(18),c.up!==''&&name((c.up||'Goblet Squat')+', up\u00a0to')+i(14),`<div class="lead plain">${nb(c.big||'35 lb')}</div>`)+g(0,1))
+  +(c.kb?box(name((c.up||'Goblet Squat')+', up\u00a0to'),i(14),`<div class="lead plain">${nb(c.big||'35 lb')}</div>`)+g(0,1):'')
+  +box('<div class="feel"><span>Easy</span><span class="on">Just right</span><span>Hard</span></div>',i(12),
+    `<div class="own${c.own?' has':''}"><div>${c.own||'Add your own words'}${c.kb?'<i class="caret"></i>':''}</div></div>`)+g(c.kb?'24px':'64px')})};
+
+/* ---- the frame ---- */
+function top_(page){
+  const dots='<svg width="22" height="22" viewBox="0 0 22 22"><g fill="currentColor"><circle cx="3" cy="11" r="2"/><circle cx="11" cy="11" r="2"/><circle cx="19.500" cy="11" r="2"/></g></svg>';
+  const cross='<svg width="22" height="22" viewBox="0 0 22 22"><path d="M5 4l13.500 13.500M18.500 4L5 17.500" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg>';
+  const back='<svg width="22" height="22" viewBox="0 0 22 22"><path d="M10 3.500L2.500 11l7.500 7.500" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const bar=(page.bar||[]).map(p=>`<i><b style="width:${p*100}%"></b></i>`).join('');
+  return (page.bar?`<div class="bar" aria-label="Progress">${bar}</div>`:`<div class="icon" aria-label="Back">${back}</div>`)
+    +`<div class="icon r" aria-label="${page.close?'Close':'More'}">${page.close?cross:dots}</div>`;
+}
+const keys=()=>'<div class="keys" data-drawing>'+['qwertyuiop','asdfghjkl'].map(l=>'<p>'+[...l].map(k=>`<b>${k}</b>`).join('')+'</p>').join('')
+  +'<p><b class="d">\u21e7</b><i class="sp"></i>'+[...'zxcvbnm'].map(k=>`<b>${k}</b>`).join('')+'<i class="sp"></i><b class="d">\u232b</b></p><p><b class="d x">123</b><b class="w">space</b><b class="d x">return</b></p></div>';
+function draw(name,c={}){
+  const root=document.documentElement.style,page=pages[name](c),q=new URLSearchParams(location.search).get('text')||c.text;if(q)root.setProperty('--ts',q);if(page.kb){root.setProperty('--kb',page.kb+'px');root.setProperty('--foot',page.kb+12+'px')}
+  document.body.className=(page.dark?'dark':'light')+(page.kb?' typing':'');
+  document.body.innerHTML=`<div class="phone" data-drawing><span>${page.clock}</span><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.500" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><path d="M23 4v4c1-.3 1.500-1.100 1.500-2S24 4.300 23 4z" fill="currentColor" opacity=".5"/></svg></div>
+  <main class="page"><div class="top">${top_(page)}</div><div class="middle">${page.middle}</div><div class="btn">${page.button}</div></main>`
+  +(page.kb?keys():'')+(getComputedStyle(document.documentElement).getPropertyValue('--in-bottom').trim()!=='0px'?'<div class="home" data-drawing></div>':'');
+  document.fonts.ready.then(fit);
+}
+
+/* ---- type that has to fit the column ---- */
+// empty space in front of the first figure, part of the size (Cormorant 500, figures of equal width)
+const LSB=[.04,.083,.058,.077,.04,.072,.058,.07,.045,.052];
+const width=e=>{const w=e.style.width;e.style.width='max-content';const v=e.getBoundingClientRect().width;e.style.width=w;return v};
+const count=e=>Math.round(e.getBoundingClientRect().height/px(e,'lineHeight'));
+function type(col){
+  // the name and the second of a pair stay clearly below the lit numbers
+  let cap=1e9;const hold=e=>{e.style.fontSize='';e.style.fontSize=Math.floor(Math.min(px(e),cap))+'px'};
+  // workout name: its widest word fits the column
+  const t=$('.title:not(.end)');if(t){const full=t.textContent,s=px(t);let w=0;for(const x of full.split(' ')){t.textContent=x;w=Math.max(w,width(t))}t.textContent=full;w-=.03*s;if(w>col)t.style.fontSize=Math.floor(s*col/w)+'px'}
+  // time: as wide as the column at most; the first figure starts on the margin
+  const e=$('.time');if(e){const l=LSB[+e.textContent[0]],s=px(e),w=width(e)-(l+.02)*s;e.style.setProperty('--lsb',l);if(w>col)e.style.fontSize=Math.floor(s*col/w)+'px'}
+  // the name first: "sec" beside large figures has its size
+  const names=()=>$$('.name').forEach(n=>{hold(n);if(count(n)>1){n.classList.add('two');hold(n)}});
+  // without a clip: figures, 12 and the unit together as wide as the column at most; two lines have one size
+  const cs=$$('.count');if(cs.length){names();let size=1e9;for(const c of cs){c.style.fontSize=px($('.name'))+'px';const [f,u]=c.children,l=LSB[+f.textContent[0]],s=px(f),w=width(f)-(l+.02)*s,free=col-12-width(u);c.style.setProperty('--lsb',l);size=Math.min(size,s,Math.floor(s*free/w))}
+    for(const c of cs)c.style.setProperty('--size',size+'px')}
+  // lit numbers: always one line; they grow with the phone's text size as far as the column allows
+  const lead=$('.lead:not(.count)');
+  if(lead){const s=px(lead)*(+getComputedStyle(document.documentElement).getPropertyValue('--ts')||1);lead.style.fontSize=s+'px';lead.style.fontSize=Math.floor(Math.min(s,s*col/(width(lead)-.02*s)))+'px';cap=Math.max(26,px(lead)/1.4)}
+  names();
+  $$('.then').forEach(hold);
+  // the button's words: one line, down to 16
+  const b=$('.btn'),r=document.createRange();r.selectNodeContents(b);const bw=r.getBoundingClientRect().width;if(bw>col-40)b.style.fontSize=Math.max(16,Math.floor(px(b)*(col-40)/bw))+'px';
+}
+
+/* ---- short of space ---- */
+function fit(){
+  const mid=$('.middle'),c=$('.clip'),note=$('[data-note]'),col=mid.clientWidth-48,t=$('.title');
+  type(col);
+  // while typing: if the result has no room above the keyboard it steps aside whole, never cut in half; the field shows its last line
+  if($('.typing')){const said=$('.middle .name').parentElement,o=$('.own div');if(mid.scrollHeight>mid.clientHeight)for(const x of [said,said.nextElementSibling])x.style.display='none';o.scrollTop=o.scrollHeight}
+  // a coach's note: more than two lines are set smaller; at most four lines are shown, a tap opens the rest
+  if(note){if(count(note)>2)note.classList.add('long');cut(note,4)}
+  // the middle is a column of spacers and text, so its content is taller than its zone only when every spacer is closed
+  const over=()=>Math.ceil(mid.scrollHeight-mid.clientHeight-.01);
+  // Flex does the first two steps by itself: the clip gives height back, then every gap closes.
+  // Then the clip gets smaller still, never under 150 high. While it loses 8% at most on two sides it fills the frame; after that it stands whole in the middle.
+  const fits=()=>{if(c){c.style.height='';c.classList.remove('less');c.firstChild.style.width=''}
+    if(over()<=0)return true;if(!c)return false;
+    const r=c.matches('.square')?1:16/9;let h=Math.floor(c.getBoundingClientRect().height-over()),w=col;
+    if(h<(r===1?col*.84:col/r)){h=Math.max(150,Math.min(h,Math.floor(col*.88/r)));w=Math.round(h*r)}
+    c.classList.add('less');c.style.height=h+'px';c.firstChild.style.width=w+'px';return over()<=0};
+  const small=(e,s)=>()=>{if(e&&px(e)>s)e.style.fontSize=s+'px'};
+  const steps=[()=>{const l=$('[data-last]');if(l){l.previousElementSibling.remove();l.remove()}},
+    small(t,72),small(t,56),small(t,48),small(t,40),()=>{$$('.name.two').forEach(n=>small(n,px(document.querySelector('.line')||n))())},
+    ...[3,2,1].map(n=>()=>{if(note&&note.matches('.long'))cut(note,n)})];
+  let ok=fits();for(const s of steps){if(ok)break;s();ok=fits()}
+  // still too tall: the note is shown again and the middle scrolls
+  if(!ok){if(note)cut(note,4);fits();mid.classList.add('scroll')}
+  const tie=$('.tie');if(tie){const a=$('.name'),b=$('.then'),s=px(a),q=px(b),y=mid.getBoundingClientRect().top-mid.scrollTop,A=a.getBoundingClientRect(),B=b.getBoundingClientRect();
+    const lh=px(a,'lineHeight'),top=A.top-y+(lh-1.211*s)/2+.19*s,end=B.bottom-y-((px(b,'lineHeight')-1.211*q)/2)-.28*q;tie.style.top=top+'px';tie.style.height=end-top+'px'}
+  document.body.dataset.ready='1';
+}
+// whole words only, then three dots; a tap opens the whole note
+function cut(n,max){n.dataset.full??=n.textContent;n.textContent=n.dataset.full;n.classList.remove('fold','one');if(count(n)<=max)return;
+  n.classList.add('fold');const w=n.dataset.full.split(' ');while(w.length>1&&count(n)>max){w.pop();n.textContent=w.join(' ').replace(/[,.;]$/,'')+'\u2026'}if(max===1)n.classList.add('one')}

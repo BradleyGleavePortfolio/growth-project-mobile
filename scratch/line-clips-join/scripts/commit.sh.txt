@@ -1,0 +1,5 @@
+#!/bin/bash
+# commit.sh <message file>: commits what is staged in the LINE-CLIPS-JOIN-M worktree under the owner's identity (TODAY.md point 6).
+cd [workspace]/alm/wt/LINE-CLIPS-JOIN-M || exit 1
+A=$(git log origin/main -1 --author='^Bradley Gleave <' --format=%ae); [ -n "$A" ] || exit 1
+GIT_COMMITTER_NAME="Bradley Gleave" GIT_COMMITTER_EMAIL="$A" git -c user.name="Bradley Gleave" -c user.email="$A" commit -F "$1"

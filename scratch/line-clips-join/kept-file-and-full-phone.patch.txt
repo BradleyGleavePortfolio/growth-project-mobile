@@ -1,0 +1,16 @@
+Two small parts that are NOT on alm/line-clips-join-m and were never run. Both in src/screens/client/active-workout/line/clipFilms.ts.
+
+1. A clip from a file on the phone (KEEP_CLIPS, off today) must not count as a signal either (change(), lines 89 to 94):
+
+-    // One that comes from its copy says nothing about the signal.
+-    if (film.link !== links.get(film.id)) noSignal = false;
+-    if (film.link.startsWith('http')) links.set(film.id, film.link);
++    // One that comes from the phone, a file or its own copy, says nothing about the signal.
++    if (film.link.startsWith('http') && film.link !== links.get(film.id)) {
++      noSignal = false;
++      links.set(film.id, film.link);
++    }
+
+2. On a full iPhone no copy is written, but the link is still filed as "has played", so isLate() lets a page wait for it without a signal
+   (up to 1.5 seconds, once per clip whose player is gone). Decide in newPlayer/load whether a copy is kept and file the link only then.
+   But links also keeps a workout with the same link, so a second set with the played links would be needed for isLate(). Small, v1.1.

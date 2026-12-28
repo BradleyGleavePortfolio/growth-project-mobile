@@ -1,0 +1,14 @@
+import json,sys,os
+F='[workspace]/alm/LINE-CLIPS-M-files/'
+W=196
+S=[('393','1','393 x 852'),('440','1','440 x 956'),('412','1','412 x 915, Android'),('360','1','360 x 780, Android'),('375','1','375 x 667'),('393','1.3','393 x 852, text at 130 percent'),('360','1.3','360 x 780, text at 130 percent')]
+P=[('now','Now'),('start','Start'),('rest','Rest'),('pair','Pair')]
+d=lambda w,t,p,c:f'{F}draw/{w}_{t}_{p}_{c}.png'; s=lambda w,t,p,c:f'{F}shots/{w}_{t}_{p}_{c}.png'
+c=lambda head,sub,img:{'head':head,'sub':sub,'img':img,'w':W}
+blocks=[]
+for w,t,n in S:
+    row=[]
+    for p,name in P:
+        row+=[c(f'{name}: the drawing','wide clip',d(w,t,p,'wide')),c('Built','wide clip',s(w,t,p,'wide')),c('Built','square clip',s(w,t,p,'square')),c('Built','without a clip',s(w,t,p,'none'))]
+    blocks.append({'name':n,'row':row})
+json.dump({'out':F+'sheets/LINE_CLIPS.png','title':'"Line by line" with a clip, and without one','note':open(F+'sheet_note.txt').read(),'blocks':blocks},open(F+'sheet.json','w'))
