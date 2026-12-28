@@ -256,8 +256,8 @@ function share(rows: LineRow[], room: number): void {
 
 /**
  * The seven steps of "When space is short", in their order: it stops at the first that fits, and after each it tries the clip
- * at full height again. `room` is how high the middle is. `typing`: the keyboard is up, so a clip, a coach's note and "All
- * done" step aside, and a result that has no room goes whole, never cut in half. `whole`: the client opened a long note.
+ * at full height again. `room` is how high the middle is. `typing`: the keyboard is up, so a clip, a coach's note, the second
+ * of a pair and "All done" step aside, and a result that has no room goes whole, never cut in half. `whole`: the client opened a long note.
  * `italic` false: the coach's letters have not come yet, upright ones stand in for them.
  */
 export function steps<P extends LinePiece>({ page, groups, typing = false, W, H, room, scale = 1, italic = true, whole: open = false }: {
@@ -266,7 +266,7 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
   const s = sizes(W, H, scale);
   const { col } = s;
   const G = gap(W);
-  const aside = (piece: P) => typing && ['clip', 'coach', 'end'].includes(piece.kind);
+  const aside = (piece: P) => typing && ['clip', 'coach', 'end', 'then'].includes(piece.kind);
   // A piece is named by its place before anything steps aside: a field in use stays the same field when the keyboard comes.
   let shown = groups.map((group, g) => group.map((piece, i) => ({ piece, key: `${g}-${i}-${piece.kind}` })).filter(({ piece }) => !aside(piece))).filter((group) => group.length);
   const all = shown.flat().map(({ piece }) => piece);

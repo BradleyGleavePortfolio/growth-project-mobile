@@ -61,6 +61,9 @@ const plank = (phone: LinePhone, scale: number, { name, seconds, note, clip }: {
   <LineNow engine={engineOf([{ ...exercise(name, 0, seconds, 1, 3, note), unit: 'seconds' }], null)} at={{ exercise: 0, set: 1 }} onDone={nothing} onMore={nothing} zeros={NONE} clip={clipOf(clip)} hold={still(seconds, left)} />,
 );
 
+/** How high the keyboard is: measure.js estimates it. */
+const KEYBOARD: Record<LinePhone, number> = { MEDIUM: 336, LARGE: 346, '360x780': 300, '375x667': 260, '412x915': 320 };
+
 let clock = 1_800_000_000_000;
 beforeEach(() => { jest.replaceProperty(Platform, 'OS', 'ios'); jest.spyOn(Date, 'now').mockImplementation(() => clock); });
 afterEach(() => jest.restoreAllMocks());
@@ -135,6 +138,21 @@ describe.each(FIVE)('%s', (phone) => {
       expect([said, before.scrolls, box.height >= 48]).toEqual([said, false, true]);
     }
   }, 600_000);
+
+  it.each(SCALES)('typing at text size %s: the exercise and its two fields stand over the keyboard, what comes next steps aside', async (scale) => {
+    for (const what of [{ last: true }, PAIR[1]]) {
+      await pair(phone, scale, what);
+      clock += 1_000;
+      await fireEvent.press(screen.getByTestId('line-reps'));
+      const [, high] = PHONES[phone];
+      const middle = high - top - 48 - 60 - 12 - KEYBOARD[phone];
+      await fireEvent(screen.getByTestId('line-middle'), 'layout', { nativeEvent: { layout: { height: middle } } });
+      const page = placed(library, phone, scale);
+      expect([named(page, 'line-weight-field').length, named(page, 'line-reps-field').length, named(page, 'line-tie').length, named(page, 'line-fade').length]).toEqual([1, 1, 0, 0]);
+      expect(seen(page).some(({ text }) => text.startsWith('Then '))).toBe(false);
+      await screen.unmount();
+    }
+  });
 
   it('a hold that is lit in a pair keeps the second under it, and a note with no room opens at a tap on the name', async () => {
     const hold = await pair(phone, 1, { first: ['Side Plank', 0, 30], hold: still(30, 12) });

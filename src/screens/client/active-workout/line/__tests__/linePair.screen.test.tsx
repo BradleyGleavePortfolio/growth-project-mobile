@@ -117,7 +117,7 @@ describe('the numbers', () => {
     expect(screen.getByTestId('line-numbers').props.accessibilityLabel).toBe('30 pounds, 10 times. Change');
     await tap('line-weight');
     await typeIn('weight', '45');
-    expect([!!screen.queryByTestId('line-clip'), button()]).toEqual([false, 'Done']);
+    expect([!!screen.queryByTestId('line-clip'), front().then, front().tie, button()]).toEqual([false, null, false, 'Done']);
     await tap('line-button');
     expect(front().lit).toBe('Dumbbell Row');
     expect(screen.queryByTestId('line-weight-field')).toBeNull();
