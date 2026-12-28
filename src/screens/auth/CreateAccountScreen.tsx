@@ -153,6 +153,7 @@ export const COACH_SIGNUP_AGREEMENT_LABEL =
   'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices. Photos I post in Community are checked for safety by OpenAI.';
 
 const CODE_LINE = 'Have a coach code? You can add it now or later.';
+const SECOND_TAP_MS = 500;
 
 function firstStep(arrivedWithCode: boolean, roleChoice: boolean | null): Step {
   if (arrivedWithCode) return 'register';
@@ -221,6 +222,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   // or once something was typed in it, it stays.
   const [codeOpened, setCodeOpened] = useState<'tap' | 'typed' | null>(null);
   const codeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const otherFormAt = useRef(0); // when the line under the title was last tapped
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState<string>(() =>
@@ -287,18 +289,31 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [coachTermsAgreed, setCoachTermsAgreed] = useState(false);
   // PERM-W4: a coach signs up (email, Apple or Google) only once the box is ticked.
   const coachTermsMissing = isCoachSignup && !coachTermsAgreed;
+  const [coachTermsAsked, setCoachTermsAsked] = useState(false);
   // LO-E4 B2: a tap on a waiting sign-up button brings the unticked box into view and moves screen-reader focus to it.
+  // At the end of the page there is nothing left to roll, so the box also gets a forest edge, with the phone's short tap.
   const formScrollRef = useRef<ScrollView>(null);
   const coachTermsRef = useRef<View>(null);
   const coachTermsY = useRef(0);
   const reduceMotion = useReducedMotion();
   const showCoachTerms = useCallback(() => {
+    setCoachTermsAsked(true);
+    void HapticService.selection();
     formScrollRef.current?.scrollTo({ y: Math.max(0, coachTermsY.current - Spacing.lg), animated: !reduceMotion });
     // RNWeb has no native focus event; the web preview shows the scroll only.
     if (typeof AccessibilityInfo.sendAccessibilityEvent === 'function' && coachTermsRef.current) {
       AccessibilityInfo.sendAccessibilityEvent(coachTermsRef.current, 'focus');
     }
   }, [reduceMotion]);
+  // "I have an invite code": the code is the last field, and an Android phone brings a field over its keyboard only when it
+  // was in sight before. So the form opens there, once. A frame later: Android scrolls before it draws what is new.
+  const openedAtCode = useRef(false);
+  const openAtCode = (e: LayoutChangeEvent) => {
+    if (openedAtCode.current || !codeFirst || Platform.OS !== 'android') return;
+    openedAtCode.current = true;
+    const y = Math.max(0, e.nativeEvent.layout.y - Spacing.lg);
+    requestAnimationFrame(() => formScrollRef.current?.scrollTo({ y, animated: false }));
+  };
   const [verifyLoading, setVerifyLoading] = useState(false);
   // LO-1136 B1: "I verified my email" is pinned under the page, so its answer is brought into sight and said, once per
   // press, when its tile has its place. TalkBack reads the live tile itself.
@@ -1314,8 +1329,9 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
       ? 'An invite code always means a client account.'
       : requireInviteCode && !arrivedWithCode ? 'Enter the invite code your coach shared to begin.' : null;
   const openOtherForm = () => {
-    // Never change the role while a signup request is in flight.
-    if (attemptRef.current) return;
+    // Never change the role while a signup request is in flight. The second of two quick taps would turn the form back.
+    if (attemptRef.current || Date.now() - otherFormAt.current < SECOND_TAP_MS) return;
+    otherFormAt.current = Date.now();
     const other: IntendedRole = isCoachSignup ? 'client' : 'coach';
     setIntendedRole(other);
     setRoleDraft(other);
@@ -1353,7 +1369,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         <View style={styles.formHeader}>
           <Headline>{isCoachSignup ? 'Create a coach account.' : 'Create a client account.'}</Headline>
           {offersSwap ? (
-            <Text style={styles.formLine} accessibilityRole="button" testID="role-choice-change" onPress={openOtherForm} disabled={loading}>
+            <Text style={[styles.formLine, styles.formLink]} accessibilityRole="button" testID="role-choice-change" onPress={openOtherForm} disabled={loading}>
               {isCoachSignup ? 'Are you a client? ' : 'Are you a coach? '}
               <Text style={styles.legalLink}>{isCoachSignup ? 'Create a client account' : 'Create a coach account'}</Text>
             </Text>
@@ -1522,7 +1538,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
             <Checkbox
               variant="tan"
               checked={coachTermsAgreed}
-              onToggle={() => setCoachTermsAgreed((v) => !v)}
+              asked={coachTermsAsked}
+              onToggle={() => { setCoachTermsAgreed((v) => !v); setCoachTermsAsked(false); }}
               label={COACH_SIGNUP_AGREEMENT_LABEL}
               boxRef={coachTermsRef}
               testID="create-account-coach-terms"
@@ -1543,7 +1560,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
             <Ionicons name="chevron-down" size={18} color={colors.accentText} />
           </Pressable>
         ) : (
-          <View style={styles.inputGroup}>
+          <View style={styles.inputGroup} onLayout={openAtCode} testID="invite-code-place">
             <Text style={styles.inputLabel}>
               {requireInviteCode ? 'INVITE CODE' : 'INVITE CODE (OPTIONAL)'}
             </Text>
@@ -1729,6 +1746,7 @@ const makeStyles = (colors: SemanticTokens) =>
   subtitle: { ...typography.bodySmall, color: colors.textMuted },
   formHeader: { marginTop: Spacing.md, marginBottom: Spacing.md },
   formLine: { ...typography.bodySmall, color: colors.textMuted, minHeight: 44, paddingVertical: 11 },
+  formLink: { alignSelf: 'flex-start' }, // as wide as its words: a tap beside them puts the keyboard away and turns no form
   formLineRoom: { height: 44 }, // while the coach of a link is read, so that the fields do not jump
   codeLine: {
     minHeight: 52,
