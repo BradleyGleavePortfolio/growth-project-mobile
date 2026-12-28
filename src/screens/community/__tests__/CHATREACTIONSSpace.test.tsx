@@ -296,6 +296,20 @@ describe('the six tiles', () => {
     expect(wire().map((w) => w.on)).toEqual([false]);
   });
 
+  it('the six stand 16 from the edge and are whole there: the list that scrolls in the sheet reaches as far out as they do', async () => {
+    const r = await open();
+    await r.findByTestId('space-chat-row-ben');
+    await press(r, 'ben');
+    const list = r.getByTestId('space-chat-sheet-rows');
+    const six = r.getByTestId('space-chat-sheet-react');
+    const out = (style: Record<string, unknown>) => Number(style.marginHorizontal ?? 0);
+    const listEdge = 20 + out(css(list)); // the sheet has 20 at its sides
+    const inside = Number((StyleSheet.flatten(list.props.contentContainerStyle) as Record<string, unknown> | undefined)?.paddingHorizontal ?? 0);
+    expect(listEdge + inside + out(css(six))).toBe(16);
+    expect(listEdge).toBeLessThanOrEqual(16);
+    expect(listEdge + inside).toBe(20); // the rows under them stay where they were
+  });
+
   it('one\'s own message has them, above its rows; the coach has them on a client\'s message', async () => {
     const r = await open();
     await r.findByTestId('space-chat-row-mine');

@@ -78,9 +78,9 @@ export default function SpaceMessageSheet({ reactions, onReact, onReply, onCopy,
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityRole="button" accessibilityLabel="Close" testID="space-chat-sheet-scrim" />
         <View style={[s.sheet, { paddingBottom: insets.bottom + spacing.sm }]} accessibilityViewIsModal onAccessibilityEscape={() => close()} testID="space-chat-sheet">
           <View style={s.grab} />
-          <ScrollView style={s.rows} alwaysBounceVertical={false} testID="space-chat-sheet-rows">
+          <ScrollView style={s.rows} contentContainerStyle={s.rowsIn} alwaysBounceVertical={false} testID="space-chat-sheet-rows">
             {onReact ? (
-              <View style={s.react}>
+              <View style={s.react} testID="space-chat-sheet-react">
                 <ReactionTiles reactions={reactions} onPick={(sign) => { void HapticService.selection(); close(() => onReact(sign)); }} />
               </View>
             ) : null}
@@ -116,7 +116,9 @@ const s = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.ink, 0.4) },
   // As tall as its rows; on a short phone or with large letters they scroll and Cancel stays under them.
   sheet: { maxHeight: '92%', backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 20, paddingTop: 8 },
-  rows: { flexGrow: 0 },
+  // It cuts off what stands past its sides, so it reaches as far out as the six tiles; the rows stay at 20.
+  rows: { flexGrow: 0, marginHorizontal: -4 },
+  rowsIn: { paddingHorizontal: 4 },
   // c04 .grid and .hr: 16 from the edge, 6 above and 10 below, then the sage line with 6 around it.
   react: { marginHorizontal: -4, paddingTop: 6, paddingBottom: spacing.lg, marginBottom: 6, borderBottomWidth: 1, borderBottomColor: fp.sageLine },
   grab: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 10, backgroundColor: fp.sageLine },
