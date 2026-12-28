@@ -25,6 +25,7 @@ import type { WeightLog } from '../../../types';
 import { addDays, bucketDateLocal, getTodayString } from '../../../utils/date';
 import { dayWords, lastWas, monthDay, one, toLbs, toUnit, type WeightUnit } from './progressV2';
 import { saveWeighInOffline, WEIGH_IN_SAVED_OFFLINE } from './offlineWeighIn';
+import type { NotSaved } from './useWeighInChanges';
 import { featureFlags } from '../../../config/featureFlags';
 
 /** The server refuses a day 3650 days back or older, and where its day has begun already that is one more. */
@@ -45,19 +46,20 @@ export interface LogWeightSheetV2Props {
   onSaved: (lbs: number, queued?: boolean, row?: unknown) => void;
   /** The signed-in member the page shows: a weigh-in saved with no signal is queued for this member only. */
   userId?: string;
-  /** The weigh-in to change; `onChange` answers null when the sheet may close, else the words to show. */
+  /** The weigh-in to change; `onChange` answers null when the sheet may close. */
   change?: WeightLog | null;
-  onChange?: (log: WeightLog, data: WeighInChange) => Promise<string | null>;
+  onChange?: (log: WeightLog, data: WeighInChange) => Promise<NotSaved | null>;
   onRemove?: (log: WeightLog) => void;
 }
 
-export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachName, onClose, onSaved, userId, change, onChange, onRemove }: LogWeightSheetV2Props) {
+export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLog, coachName, onClose, onSaved, userId, change, onChange, onRemove }: LogWeightSheetV2Props) {
   const { semanticColors: sc } = useTheme();
   // OFFLINE-WATER-WEIGHT-M: food's send decision, the call site's network state (LogScreen).
   const online = isEffectivelyOnline(useNetworkStatus());
   const { width } = useWindowDimensions();
   const reduce = useReduceMotion(); // index-v2 section 7: the sheet slides up, or fades with Reduce Motion
   const [text, setText] = useState('');
+  const [unit, setUnit] = useState(unitNow); // of the number that stands there
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
@@ -67,24 +69,33 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
   const area = useFieldInView();
   const top = useWindowInsets().top;
   const from = change ?? lastLog;
+  // What the client has touched stays: from then on no read, answer or removal fills this sheet anew until it is opened again.
+  const sheet = change?.id ?? 'log';
+  const touched = useRef<string | null>(null);
+  const touch = () => { touched.current = sheet; };
   useEffect(() => {
+    if (visible && touched.current === sheet) return;
+    touched.current = null;
     if (!visible) return;
-    setText(from ? one(toUnit(from.weight, unit)) : '');
+    setUnit(unitNow);
+    setText(from ? one(toUnit(from.weight, unitNow)) : '');
     setNotes(change?.notes ?? '');
     setPicking(false);
     if (change) { setDay(change.date); setAnswer(null); }
-  }, [visible, from, change, unit]);
+  }, [visible, sheet, from, change, unitNow]);
 
   const [lo, hi] = BOUNDS[unit];
   const value = parseFloat(text.replace(',', '.'));
   const step = (d: number) => {
     void HapticService.selection();
+    touch();
     setText(one(Math.min(hi, Math.max(lo, (Number.isNaN(value) ? toUnit(from?.weight ?? 0, unit) : value) + d))));
   };
   // What stands there is rounded: only a number that was changed counts as one.
   const moved = !!change && value !== Number(one(toUnit(change.weight, unit)));
   const save = async () => {
     if (busy.current) return;
+    touch();
     if ((!change || moved) && (Number.isNaN(value) || value < lo || value > hi)) {
       void HapticService.warning();
       Alert.alert('Weight not saved', Number.isNaN(value) ? 'Enter your weight as a number.'
@@ -104,11 +115,12 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
     setSaving(true);
     if (change) {
       setAnswer(null);
-      const words = (await onChange?.(change, data)) ?? null;
+      const not = (await onChange?.(change, data)) ?? null;
       busy.current = false;
       setSaving(false);
-      if (words) setAnswer(words);
-      else onClose();
+      if (!not) { onClose(); return; }
+      setAnswer(not.words);
+      if (not.day) setDay(change.date); // so the next Save sends the rest
       return;
     }
     if (!online && userId) {
@@ -158,7 +170,7 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
   const close = () => { if (!change || !busy.current) onClose(); }; // a change under way: the sheet waits for the answer
   const calendar = picking ? (
     <PhonePicker mode="day" value={noon(day)} minDay={noon(addDays(getTodayString(), -OLDEST_DAYS))} maxDay={noon(getTodayString())} doneButton
-      onPicked={(at) => setDay(bucketDateLocal(at))} onClose={() => setPicking(false)} testID="weigh-in-day" />
+      onPicked={(at) => { touch(); setDay(bucketDateLocal(at)); }} onClose={() => setPicking(false)} testID="weigh-in-day" />
   ) : null;
   const alone = picking && Platform.OS === 'ios'; // the calendar takes the place of the rest; Android has a window for it
   const Body: React.ElementType = change ? ScrollView : React.Fragment;
@@ -195,7 +207,7 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
               <View style={s.row}>
                 {stepper(-0.1, 'remove', `0.1 ${unit} less`)}
                 <View style={[s.number, { borderBottomColor: sc.data.trend }]}>
-                  <TextInput value={text} onChangeText={setText} keyboardType="decimal-pad" maxFontSizeMultiplier={1}
+                  <TextInput value={text} onFocus={touch} onChangeText={(t) => { touch(); setText(t); }} keyboardType="decimal-pad" maxFontSizeMultiplier={1}
                     accessibilityLabel={unit === 'kg' ? 'Weight in kilograms' : 'Weight in pounds'} testID="log-weight-input"
                     style={[s.value, { color: sc.textOnAccent, fontSize: size, lineHeight: size * 1.25, width: size * 0.5 * Math.max(4, text.length) }]} />
                   <Text style={[s.unit, muted]}>{unit}</Text>
@@ -207,7 +219,7 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
                   importantForAccessibility={moved ? 'auto' : 'no-hide-descendants'}>{`It was ${one(toUnit(change.weight, unit))} ${unit}`}</Text>
               ) : was ? <Text style={[s.small, s.center, muted]}>{was}</Text> : null}
             </View>
-            <TextInput value={notes} onChangeText={setNotes} placeholder="Notes (optional)" placeholderTextColor={sc.textMuted}
+            <TextInput value={notes} onFocus={touch} onChangeText={(t) => { touch(); setNotes(t); }} placeholder="Notes (optional)" placeholderTextColor={sc.textMuted}
               maxLength={500} accessibilityLabel="Enter optional notes" testID="log-weight-notes"
               style={[s.notes, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgPrimary }]} />
             {coachName !== null ? (
