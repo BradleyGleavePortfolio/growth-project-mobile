@@ -88,7 +88,8 @@ export default function ProgramEditorScreen({
   const { semanticColors: sc } = useTheme();
   const { width, height, fontScale } = useWindowDimensions();
   const stacked = (width - ROW_AROUND) / fontScale < NAME_ROOM;
-  const close = width / fontScale < PAIR_ROOM;
+  const pairRoom = width / fontScale;
+  const close = pairRoom < PAIR_ROOM && pairRoom >= PAIR_APART;
   const low = height < LOW;
   const tight = low && height / fontScale < TIGHT;
   const strip = !low && fontScale <= STRIP_GROWS;
@@ -1066,6 +1067,8 @@ const UNDONE = "Undone. The program is as it was.";
 const UNDONE_FOR = 6000;
 /** Less width than this at normal text, and Copy week and Ask Roman take less room at their sides, to stay on one line. */
 const PAIR_ROOM = 340;
+/** Less than this, and one stands under the other in any case: they keep the whole room at their sides. */
+const PAIR_APART = 250;
 /** Less width than this at normal text, and Undo stands under the words. */
 const UNDO_BESIDE = 230;
 const UNDO_LOST = "The connection dropped. Tap Undo again.";
