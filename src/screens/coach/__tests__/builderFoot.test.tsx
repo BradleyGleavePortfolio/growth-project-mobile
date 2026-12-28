@@ -188,14 +188,14 @@ describe('the foot', () => {
     await online(true);
     expect([v.queryByTestId('builder-add-line'), foot(v).getByTestId('builder-add').props.accessibilityState.disabled]).toEqual([null, false]);
   });
-  it('what Ask AI has done is told over the foot, never on it', async () => {
+  it('what Roman has done is said in the strip under the head, never on the foot', async () => {
     const v = await open({ planId: 'p2' });
     await act(async () => { await mockWorld.applied?.({ plan_id: 'p2' }, 2); });
     await wait(300);
-    expect(wordsOf(v.getByTestId('ai-applied-toast'))).toMatch(/2 changes/);
+    expect(wordsOf(v.getByTestId('roman-words'))).toBe('Done. 2 changes are in your plan.');
     const has = (n: Node | string, id: string): boolean => typeof n !== 'string' && (n.props.testID === id || (n.children ?? []).some((c) => has(c, id)));
-    const order = (v.getByTestId('builder-screen') as unknown as Node).children.flatMap((n) => ['builder-page', 'ai-applied-toast', 'builder-foot'].filter((id) => has(n, id)));
-    expect(order).toEqual(['builder-page', 'ai-applied-toast', 'builder-foot']);
+    const order = (v.getByTestId('builder-screen') as unknown as Node).children.flatMap((n) => ['builder-page', 'roman-strip', 'builder-foot'].filter((id) => has(n, id)));
+    expect(order).toEqual(['builder-page', 'roman-strip', 'builder-foot']);
   });
   it('the page that adds says where the workout stands: the week and the day under its name, and nothing on any other workout', async () => {
     const seen: (string | null)[] = [];
@@ -373,7 +373,7 @@ describe('a new workout', () => {
     await act(async () => { nav.navigate('Other'); });
     await wait(8_000);
     mockWorld.takes = 0;
-    const [then, sheet] = [pages(), !!v.queryByTestId('ai-builder-sheet', { includeHiddenElements: true })];
+    const [then, sheet] = [pages(), !!v.queryByTestId('ai-builder-input', { includeHiddenElements: true })];
     if (how === '"Create plan"') { expect([then, Object.keys(mockWorld.keys).length]).toEqual([['List', 'Other'], 1]); return; }
     const { made1 } = mockWorld.plans;
     // As the autosave of the saved workout's page stores it.
