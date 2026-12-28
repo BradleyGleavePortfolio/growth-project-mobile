@@ -27,7 +27,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { useTheme } from '../../theme/ThemeProvider';
 import { gold, typography, radius, SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen } from '../../ui';
-import { StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, StyleCSheet, useBottomInset, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, StyleCSheet, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { mealOfHour, mealWord } from './kitchen/kitchen';
 import { groceryOf, ingredientRows, ingredientsTitle, numbersOf, pageTime, servingsWords, sourceWords, type IngredientRow, type PageRecipe } from './recipePage';
 
@@ -110,12 +110,11 @@ const readNow = () => ({ meal: mealOfHour(new Date().getHours() * 60 + new Date(
 function LogFoot({ recipe }: { recipe: PageRecipe }) {
   const { semanticColors: colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const bottom = useBottomInset();
   const [now, setNow] = useState(readNow);
   useComeBack(useNavigation(), () => setNow(readNow()), { foreground: true });
   useToday(); // drawn again when the day turns: "Added to today's snacks." is then yesterday's
   return (
-    <View style={[styles.foot, { paddingBottom: bottom + 12 }]} testID="recipe-foot">
+    <View style={styles.foot} testID="recipe-foot">
       <LogPlannedMealButton slot={now.meal}
         meal={{ name: recipe.title, calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat }}
         own={{ button: `Add 1 serving to today's ${mealWord(now.meal)}`, link: 'Another meal or amount', source: 'recipe', day: now.day,
@@ -279,7 +278,7 @@ export default function RecipeDetailScreen() {
 
       {/* Allergens: only what the recipe itself declares, never guessed from the text */}
       <FadeInView duration={250}>
-        <View style={styles.section}>
+        <View style={[styles.section, styles.allergens]}>
           <Text style={styles.sectionTitle} accessibilityRole="header">ALLERGENS</Text>
           <Text style={styles.listItemText}>{recipeAllergenDetail(recipe)}</Text>
           <Text style={styles.recipeDesc}>Brands differ. Read the labels before you cook.</Text>
@@ -345,6 +344,7 @@ const makeStyles = (colors: SemanticTokens) =>
     gap: 8,
   },
   lastSection: { paddingBottom: 24 },
+  allergens: { gap: 2 },
 
   recipeDesc: { ...typography.bodySmall, color: colors.textMuted },
 
@@ -374,7 +374,8 @@ const makeStyles = (colors: SemanticTokens) =>
   groceryLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   linkText: { ...typography.bodyMd, color: colors.accentText, textDecorationLine: 'underline' },
   source: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 10 },
-  foot: { backgroundColor: colors.bgPrimary, paddingHorizontal: 24, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  // 12 under the link, as drawn: the tab bar under it stands clear of the phone's edge by itself.
+  foot: { backgroundColor: colors.bgPrimary, paddingHorizontal: 24, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   listItemText: { ...typography.body, flex: 1, color: colors.textPrimary },
 
   stepItem: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },

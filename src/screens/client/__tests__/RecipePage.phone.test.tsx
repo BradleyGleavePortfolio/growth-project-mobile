@@ -29,11 +29,11 @@ import RecipeDetailScreen from '../RecipeDetailScreen';
 const TAB_BAR = 64;
 type Size = [width: number, height: number, top: number, bottom: number, fontScale: number];
 const SIZES = ([[320, 568, 20, 0], [375, 667, 20, 0], [390, 844, 47, 34]] as const).flatMap((phone) => [1, 1.3, 2].map((text): Size => [...phone, text]));
-async function open([width, height, top, , fontScale]: Size) {
+async function open([width, height, top, bottom, fontScale]: Size) {
   const window = { width, height, scale: 3, fontScale };
   Dimensions.set({ window, screen: window });
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true); // the page stands still, as after its fade
-  await render(<SafeAreaProvider initialMetrics={{ insets: { top, bottom: 0, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>
+  await render(<SafeAreaProvider initialMetrics={{ insets: { top, bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}><RecipeDetailScreen /></QueryClientProvider></SafeAreaProvider>);
   await screen.findByTestId('recipe-foot');
   await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
@@ -66,6 +66,8 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
     expect(faults(inside(all, foot), width)).toEqual([]);
     expect(end(foot)).toBeLessThanOrEqual(floor + 0.5);
     expect(end(byId(all, 'recipe-page'))).toBeLessThanOrEqual(foot.y + 0.5);
+    // The tab bar under the foot already stands clear of the phone's edge: the foot adds no second room for it.
+    expect(end(foot) - Math.max(...inside(all, foot).filter((p) => p.part.props.accessibilityRole === 'button').map(end))).toBeLessThanOrEqual(12.5);
     expect(byId(all, 'recipe-page').height).toBeGreaterThan(fontScale < 2 ? 200 : 120);
     const tops = new Set(['1,511', '136 g', '143 g', '122 g', '110 g'].map((n) => Math.round(page.find((p) => words(p) === n)!.y)));
     if (fontScale === 1 && width === 390) expect(tops.size).toBe(1);
