@@ -117,6 +117,7 @@ describe('D-U3: the place under the finger', () => {
   });
   it('dropped on an open section a space goes first inside it; on a folded one, last inside it', () => {
     expect(at(12, 18)).toEqual([uuid(18), 0]);
+    expect(at(16, 24)).toEqual([uuid(24), 0]); // Drills holds nothing yet
     expect(at(12, 18, 0, new Set([uuid(18)]))).toEqual([uuid(18), 1]);
     expect(at(14, 15, 0, new Set([uuid(15)]))).toEqual([uuid(15), 2]);
     expect(at(14, 15, -40, new Set([uuid(15)]))).toEqual([uuid(13), 1]); // left: beside it

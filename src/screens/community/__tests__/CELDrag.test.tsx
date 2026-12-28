@@ -134,7 +134,7 @@ const LAYERS = (): Row[] => [
 ];
 const ORDER = [11, 12, 16, 13, 14, 15, 22, 23, 17, 18, 19, 20, 24];
 const H = 48;
-const ROOM = 8; // of the leaf line, as drawn
+const ROOM = 8; // the leaf line's own, between the rows
 const LIST_TOP = 26; // the line over the rows
 const AREA = 600;
 let served: Row[] = [];
