@@ -28,11 +28,12 @@ export const PHOTO_WORD = 'Photo';
 export const photoLine = (caption?: string | null): string => firstLine(caption) || PHOTO_WORD;
 
 /** The server's parent block as a quote (the server quotes a photo as kind 'image', its caption the snippet). `title`
- *  (CHAT-PIN-M): the message's own, where this page holds it; a notice is quoted by its title. */
-export function quoteOf(parent: SpaceMessage['parent'], title?: string): SpaceQuote | null {
+ *  (CHAT-PIN-M): the message's own, where this page holds it, else as the server says it; a notice is quoted by its title. */
+export function quoteOf(parent: SpaceMessage['parent'], held?: string): SpaceQuote | null {
   if (!parent) return null;
   if (parent.gone) return { gone: true };
   const voiceMs = parent.kind === 'voice' ? parent.voice_duration_ms ?? 0 : null;
+  const title = held ?? parent.title;
   const text = voiceMs != null ? voiceLine(voiceMs) : title ? title : parent.kind === 'image' ? photoLine(parent.snippet) : firstLine(parent.snippet);
   return { gone: false, name: parent.sender_name ?? '', text, voiceMs };
 }

@@ -9,10 +9,11 @@
 import React from 'react';
 import { Alert, FlatList, Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { authEvents } from '../../../utils/authEvents';
 import { forestPop as fp, voiceShades } from '../../../theme/tokens';
 import { sessionGeneration } from '../../../services/sessionFence';
+import { allAnswered } from '../../../testSupport/answers';
 
 const mockDisk = new Map<string, string>();
 jest.mock('../../../storage/mmkv', () => ({
@@ -181,11 +182,6 @@ const litFar = (r: R, id: string) => {
   return renderItem({ item: data.find((x: { key: string }) => x.key === id) }).props.held as boolean;
 };
 const reads = () => mockApi.get.mock.calls.filter(([u]) => /cohorts\/[^/]+\/messages$/.test(String(u))).map(([, c]) => c?.params?.before as string | undefined);
-/** What was asked is answered and drawn. It waits for that and counts no time. */
-const settle = async () => {
-  await waitFor(() => expect(client.isFetching()).toBe(0));
-  await act(() => new Promise<void>((told) => { notifyManager.schedule(() => told()); }));
-};
 /** A promise answered by hand, for what is on its way. */
 const later = <T,>() => { let go!: (v: T) => void; let no!: (e: unknown) => void; const wait = new Promise<T>((a, b) => { go = a; no = b; }); return { wait, go, no }; };
 const fail = (status: number) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: {} } });
@@ -346,7 +342,7 @@ describe('a tap on the line', () => {
     await fireEvent.press(line(r)!);
     await fireEvent(r.getByTestId('space-chat-list'), 'scrollBeginDrag');
     await act(async () => { slow.go(readPage('m4')); await slow.wait; });
-    await settle();
+    await allAnswered(client);
     expect(toIndex).not.toHaveBeenCalled();
   });
 });
@@ -446,11 +442,18 @@ describe('a title over the text', () => {
     expect(r.getAllByText(TITLE, hidden)).toHaveLength(said + 1);
   });
 
-  it('a notice that is not on the phone is quoted as the server says it', async () => {
-    all = [row('answer', BEN, 40, { parent_message_id: 'gone-by', parent: { id: 'gone-by', gone: false, kind: 'text', sender_name: 'Sam Rivera', snippet: WORDS } })];
+  it.each([
+    ['by its title, where the server says it (growth-project-backend#1475)', { title: TITLE }, TITLE],
+    ['by its first words from a server that does not say it', {}, WORDS],
+    ['by its first words when it has no title', { title: null }, WORDS],
+    ['by its first words when this build cannot read the title', { title: 7 }, WORDS],
+  ])('a notice that is not on the phone is quoted %s', async (_how, more, words) => {
+    all = [row('answer', BEN, 40, { parent_message_id: 'gone-by', parent: { id: 'gone-by', gone: false, kind: 'text', sender_name: 'Sam Rivera', snippet: WORDS, ...more } })];
     pin = null;
     const r = await open();
-    expect(within(r.getByTestId('space-chat-quote-answer', hidden)).getByText(WORDS, hidden)).toBeTruthy();
+    const quote = within(r.getByTestId('space-chat-quote-answer', hidden));
+    expect([TITLE, WORDS].filter((w) => quote.queryByText(w, hidden))).toEqual([words]);
+    expect(label(r, 'answer').accessibilityLabel).toMatch(new RegExp(`^Replying to Sam Rivera: ${words}`));
   });
 
   it('"Copy text" takes the title, then the text', async () => {
@@ -547,7 +550,7 @@ describe('the coach pins', () => {
     await fireEvent.press(pinRow(r)!);
     await waitFor(() => expect(said(r)).toBe('Pinned: body ben'));
     await act(async () => { old.go(before); await old.wait; });
-    await settle();
+    await allAnswered(client);
     expect(said(r)).toBe('Pinned: body ben');
   });
 
@@ -562,7 +565,7 @@ describe('the coach pins', () => {
     await act(async () => { await client.invalidateQueries({ queryKey: ['community', 'space-chat'] }); });
     await r.findByTestId('space-chat-closed-note');
     await act(async () => { slow.go({ data: { pinned: { message_id: 'ben', title: null, excerpt: 'body ben', kind: 'text', pinned_at: at(59) } } }); await slow.wait; });
-    await settle();
+    await allAnswered(client);
     expect(r.getByTestId('space-chat-closed-note')).toBeTruthy();
     expect(line(r)).toBeNull();
     expect(r.queryByTestId('space-toast')).toBeNull();

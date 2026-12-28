@@ -50,12 +50,15 @@ const VoiceSchema = z
 const ImageSchema = z.object({ url: z.string().nullable(), width: z.number(), height: z.number() }).passthrough();
 /** b#1165 CONTRACT 6405215872 section 2: who removed a row (the space's coach, or the platform owner shown as the coach). */
 const RemovedBySchema = z.object({ role: z.string(), user_id: z.string(), name: RemoverName }).passthrough();
+/** CHAT-PIN-M (growth-project-backend#1467): a notice's title; none, or a shape this build cannot read, is no title. */
+const LenientTitle = z.custom<string | undefined>(() => true).transform((v): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined));
 /** SC-BE1: on a reply, the message it answers as this viewer may see it, or `gone` alone (deleted, removed, blocked either
- *  way, its author left). A shape this build cannot read is no quote, never a failed page. */
+ *  way, its author left). A shape this build cannot read is no quote, never a failed page. `title`: from
+ *  growth-project-backend#1475 on; an older server leaves it out. */
 const ParentSchema = z
   .object({
     id: z.string(), gone: z.boolean(), kind: z.string().nullish(), sender_name: MemberName.nullish(),
-    snippet: z.string().nullish(), voice_duration_ms: z.number().nullish(),
+    snippet: z.string().nullish(), voice_duration_ms: z.number().nullish(), title: LenientTitle,
   })
   .passthrough();
 type SpaceParent = z.infer<typeof ParentSchema>;
@@ -71,8 +74,6 @@ export interface SpaceReaction { emoji: string; count: number; reacted_by_me: bo
 const ReactionsSchema = z.array(z.object({ emoji: z.string(), count: z.number(), reacted_by_me: z.boolean() }));
 const readReactions = (v: unknown): SpaceReaction[] | undefined => ReactionsSchema.safeParse(v).data?.filter((r) => r.count > 0);
 const LenientReactions = z.custom<SpaceReaction[] | undefined>(() => true).transform(readReactions);
-/** CHAT-PIN-M (growth-project-backend#1467): a notice's title; none, or a shape this build cannot read, is no title. */
-const LenientTitle = z.custom<string | undefined>(() => true).transform((v): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined));
 /** CHAT-PIN-M: the message on top of the space, on the first page only. No key: this server sends no pin yet (undefined);
  *  null, or a shape this build cannot read: nothing is pinned. */
 const PinSchema = z.object({ message_id: z.string(), title: LenientTitle, excerpt: z.string().nullish(), kind: z.string() }).passthrough();
