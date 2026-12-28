@@ -1,0 +1,17 @@
+--findRelatedTests
+src/components/log/FoodDayView.tsx
+src/components/log/day/FirstDay.tsx
+src/components/log/day/dayRows.tsx
+src/components/log/day/WaterRow.tsx
+src/screens/client/kitchen/kitchenAdd.ts
+src/store/clientStore.ts
+src/utils/log/answeredFood.ts
+src/utils/log/queuedDay.ts
+src/utils/log/logSubmit.ts
+src/utils/log/quickLog.ts
+src/screens/client/LogScreen.tsx
+src/components/mealplan/LogPlannedMealButton.tsx
+src/utils/log/mealPhotoLinks.ts
+src/utils/log/mealPhoto.ts
+src/utils/log/dailyEntry.ts
+src/testSupport/phoneLayout.ts

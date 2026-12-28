@@ -204,11 +204,13 @@ it('shows the day skeleton, not the classic log, while the plan is still loading
   expect(screen.queryByText('Classic food log')).toBeNull();
 });
 
-it('keeps the classic log when the plan cannot load, with a working retry', async () => {
+it('keeps the meals of the day to be seen when the plan cannot load, with a working retry', async () => {
   serve(planDay, true);
   await show();
   expect(await screen.findByText('Your meal plan could not load. Check your connection, then try again.')).toBeTruthy();
-  expect(screen.getByText('Classic food log')).toBeTruthy();
+  // FOOD-DAY-ONE-M: on the same page, not on the classic log.
+  expect(within(screen.getByTestId('food-day-first-breakfast')).getByText('Overnight oats')).toBeTruthy();
+  expect(screen.queryByText('Classic food log')).toBeNull();
   serve(planDay);
   await fireEvent.press(screen.getByTestId('food-day-plan-error-retry'));
   expect(await screen.findByText("Jordan's plan for today")).toBeTruthy();
@@ -402,12 +404,12 @@ describe('UI-3b: coached client with no plan for the day', () => {
     expect(mockDaily).not.toHaveBeenCalled();
   });
 
-  it('shows the plan error and the classic log, and does not read the past week, when the plan cannot load', async () => {
+  it('shows the plan error over the day, and does not read the past week, when the plan cannot load', async () => {
     serve(noPlan, true);
     usualPast();
     await show();
     expect(await screen.findByTestId('food-day-plan-error')).toBeTruthy();
-    expect(screen.getByText('Classic food log')).toBeTruthy();
+    expect(screen.queryByText('Classic food log')).toBeNull();
     expect(screen.queryByText('Your usual day')).toBeNull();
     expect(mockDaily).not.toHaveBeenCalled();
   });
