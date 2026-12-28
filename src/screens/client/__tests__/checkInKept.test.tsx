@@ -7,7 +7,7 @@
 import React from 'react';
 import { AccessibilityInfo, Alert, AppState, Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockList = jest.fn();
 const mockSave = jest.fn();
@@ -32,6 +32,7 @@ jest.mock('@expo/vector-icons', () => {
   return { Ionicons: ({ size, name }: { size: number; name: string }) => <Box testID={`icon-${name}`} style={{ width: size, height: size }} /> };
 });
 
+import { allAnswered, drawn } from '../../../testSupport/answers';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { ENERGY_LABELS, MOOD_LABELS } from '../habits/constants';
 import HabitsScreen from '../HabitsScreen';
@@ -124,24 +125,10 @@ async function open(ask?: string) {
   return view;
 }
 type View_ = Awaited<ReturnType<typeof open>>;
-/**
- * What was answered is drawn, and what is asked because of it too; a request that a case holds back may still be out. It counts turns
- * and no time: a turn draws all that was told to the page before it, and the last one is a turn in which nothing more came.
- */
-async function moment() {
-  let more = true;
-  const off = client.getQueryCache().subscribe(() => { more = true; });
-  while (more) {
-    more = false;
-    await act(() => new Promise<void>((told) => notifyManager.schedule(() => told())));
-  }
-  off();
-}
-/** Every request is answered and drawn, also one that is only asked once another is answered. */
-async function still() {
-  do await moment();
-  while (client.isFetching());
-}
+/** What was answered is drawn; a request that a case holds back may still be out. */
+const moment = () => drawn(client);
+/** Every request is answered and drawn. */
+const still = () => allAnswered(client);
 async function reopen(view: View_, ask?: string) { await view.unmount(); client.clear(); return open(ask); }
 /** "Open today's check-in", from the calendar or tgp://checkin/today, over the page that is open: it names no message. */
 async function link(view: View_) {

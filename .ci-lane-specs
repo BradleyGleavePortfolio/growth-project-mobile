@@ -1,0 +1,13 @@
+src/screens/community/__tests__/CELDrag.test.tsx
+src/screens/community/__tests__/coachLayoutDrag.test.ts
+src/screens/community/__tests__/CELLayout.test.tsx
+src/screens/community/__tests__/CELLayout.btestLO1.test.tsx
+src/screens/community/__tests__/CELLayout.btestLO1318.test.tsx
+src/screens/community/__tests__/CELLayout.btestLS1.test.tsx
+src/screens/community/__tests__/coachLayout.test.ts
+src/screens/community/__tests__/CoachSpaceTag.test.tsx
+src/screens/community/__tests__/D10CNewSpace.test.tsx
+src/__tests__/fixedWait.guard.test.ts
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/quietLuxuryDoctrine.test.ts
+src/__tests__/screenAreaCensus.test.ts

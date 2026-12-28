@@ -3,6 +3,9 @@ import { BackHandler, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CoachConsultationFlow from '../CoachConsultationFlow';
+import { STEP_COMPONENTS } from '../registry';
+import KRMeetRoman from '../steps/KRMeetRoman';
+import KCAICredits from '../steps/KCAICredits';
 import { draftKey } from '../../../../lib/coachConsultation/draft';
 import type { CoachConsultApi } from '../../../../lib/coachConsultation/api';
 import { radius } from '../../../../theme/tokens';
@@ -150,6 +153,70 @@ describe('coach consultation flow (prototype 77-79)', () => {
     await fireEvent.press(getByTestId('coach-consult-finish-later'));
     await act(async () => void expect(back?.()).toBe(true));
     expect(getByTestId('coach-consult-K1')).toBeTruthy();
+    jest.restoreAllMocks();
+  });
+});
+
+describe('"Meet Roman." in the flow (ROMAN-MEET-M)', () => {
+  const steps = { ...STEP_COMPONENTS, KR: KRMeetRoman, KC: KCAICredits };
+  const credits = { budget: { base_displayed_cents: 12500, period_end: '2026-11-01T00:00:00.000Z' }, packsSold: false } as never;
+  const ANSWERS = { display_name: 'Jordan Reyes', clients_today: '1_10' };
+  const onServer = { load: jest.fn().mockResolvedValue({ status: 'in_progress', step: 'K7', updatedAt: 'x', answers: ANSWERS }) };
+  async function open(api = makeApi()) {
+    const utils = await render(<CoachConsultationFlow userId="c1" user={USER} api={api} onComplete={jest.fn()} steps={steps} credits={credits} />);
+    await waitFor(() => expect(utils.queryByTestId('coach-consult-loading')).toBeNull());
+    return { ...utils, api };
+  }
+
+  it('Finish later keeps the place; Continue setting up opens it again', async () => {
+    await seed('KR', ANSWERS);
+    const { getByTestId, queryByTestId, api } = await open();
+    await fireEvent.press(getByTestId('coach-consult-finish-later'));
+    expect(getByTestId('coach-consult-paused')).toBeTruthy();
+    expect(queryByTestId('coach-step-KR')).toBeNull();
+    await waitFor(() => expect(api.saveDraft).toHaveBeenLastCalledWith(expect.objectContaining(ANSWERS), 'KR'));
+    await fireEvent.press(getByTestId('coach-consult-resume'));
+    expect(getByTestId('coach-step-KR')).toBeTruthy();
+  });
+
+  it.each([
+    ['a draft the server has not saved wins over its answer', { synced: false }, onServer],
+    ['no answer from the server: the draft of the phone', { synced: true }, {}],
+  ])('after a restart it opens again: %s', async (_name, extra, api) => {
+    await seed('KR', ANSWERS, extra);
+    const { getByTestId } = await open(makeApi(api));
+    expect(getByTestId('coach-step-KR')).toBeTruthy();
+  });
+
+  it('after a restart with the draft saved on the server, which says K7, "Your personal link." opens and one tap leads to Roman', async () => {
+    await seed('KR', ANSWERS, { synced: true });
+    const { getByTestId } = await open(makeApi(onServer));
+    expect(getByTestId('coach-step-K6')).toBeTruthy();
+    await fireEvent.press(getByTestId('k6-later'));
+    expect(getByTestId('coach-step-KR')).toBeTruthy();
+  });
+
+  // The app asks for the credits when the setup opens, so they are never there when the place is chosen (as for KC).
+  it('after a restart in the app the credits come later than the draft: "Your personal link." opens and one tap leads to Roman', async () => {
+    await seed('KR', ANSWERS);
+    let answer: (v: null) => void = () => undefined;
+    const api = makeApi({ load: jest.fn(() => new Promise<null>((done) => { answer = done; })) });
+    const flow = (own: typeof credits | null) => <CoachConsultationFlow userId="c1" user={USER} api={api} onComplete={jest.fn()} steps={steps} credits={own} />;
+    const ui = await render(flow(null));
+    await ui.rerender(flow(credits));
+    await act(async () => answer(null));
+    await waitFor(() => expect(ui.getByTestId('coach-step-K6')).toBeTruthy());
+    await fireEvent.press(ui.getByTestId('k6-later'));
+    expect(ui.getByTestId('coach-step-KR')).toBeTruthy();
+  });
+
+  it('the Back of an Android phone leads to the page before', async () => {
+    let back: (() => boolean | null | undefined) | undefined;
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_e, cb) => ((back = cb), { remove: jest.fn() }));
+    await seed('KR', ANSWERS);
+    const { getByTestId } = await open();
+    await act(async () => void expect(back?.()).toBe(true));
+    expect(getByTestId('coach-step-K6')).toBeTruthy();
     jest.restoreAllMocks();
   });
 });

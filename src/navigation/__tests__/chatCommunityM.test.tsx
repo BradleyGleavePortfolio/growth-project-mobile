@@ -509,11 +509,15 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       await act(async () => routePushTap('Messages', { clientId: DANA.id, clientName: DANA.name }, 'space-chat-left-open'));
       await settle();
       expect(where()).toEqual(DANAS_CHAT);
+      expect(view.queryAllByRole('tab', { name: /, tab, \d of 6$/ })).toHaveLength(0); // COACH-CHAT-BOX-M: no bar in the client's chat either; Back is the list, which has it
+      await act(async () => ref.goBack());
+      await settle();
+      expect(stackOf('Messages')).toEqual(['MessagesInbox']);
+      expect(barTabs(view)).toHaveLength(6);
       await tapChatTab(view);
       detach();
       expect(community()).toEqual(SPACES_HOME);
       expect(barTabs(view)).toHaveLength(6);
-      expect(stackOf('Messages')).toEqual(['MessagesInbox', 'ClientMessages']); // the client's chat stays where it was
     });
 
     it('control: a tap on the selected Clients tab goes back to its first page, the rule the chat tab now follows', async () => {
@@ -921,7 +925,9 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       await push('row-2');
       await waitFor(() => expect(where()).toEqual(DANAS_CHAT));
       detach();
-      await tapMessages(view);
+      await act(async () => ref.navigate('CommunityStack', { screen: 'CoachCommunityHome' })); // no bar in the chat (COACH-CHAT-BOX-M): another push leads away
+      await settle();
+      expect(stackOf('Messages')).toEqual(['MessagesInbox', 'ClientMessages']); // the client's chat stays where it was
       await tapRow(view);
       expect([focusedTab(), stackOf('Messages')]).toEqual(['Messages', ['MessagesInbox']]);
       await back();
@@ -1097,13 +1103,15 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
         expect(shown(view)).toEqual(NAME_ALONE);
       });
 
-      it('point 2: the Messages tab, from a chat left open: the number is read again', async () => {
+      it('point 2: the Messages tab, from the list a chat was left for: the number is read again', async () => {
         server(1);
         const view = await openHome();
         pause();
         await tapRow(view);
         await openDana(view);
         server(0);
+        expect(view.queryByRole('tab', { name: /, tab, 5 of 6$/ })).toBeNull(); // COACH-CHAT-BOX-M: no bar in the chat, the list has it
+        await back();
         await tapMessages(view);
         expect(community()).toEqual(SPACES_HOME);
         expect(shown(view)).toEqual(NAME_ALONE);

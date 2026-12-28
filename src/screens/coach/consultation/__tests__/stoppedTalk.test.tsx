@@ -17,6 +17,7 @@ jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get:
 
 import CoachConsultationFlow from '../CoachConsultationFlow';
 import { STEP_COMPONENTS } from '../registry';
+import KRMeetRoman from '../steps/KRMeetRoman';
 import type { CoachStepProps } from '../types';
 import { draftKey } from '../../../../lib/coachConsultation/draft';
 import { featureFlags } from '../../../../config/featureFlags';
@@ -41,7 +42,7 @@ async function talk(step: string, credits = false) {
   const Credits = (p: CoachStepProps) => <><Text>{p.eyebrow}</Text><Text testID="credits" onPress={p.onNext}>credits</Text></>;
   const ui = await render(
     <CoachConsultationFlow userId={mockCoach} user={{ name: 'Jordan Reyes' }} api={api as never} onComplete={jest.fn()}
-      steps={{ ...STEP_COMPONENTS, KC: Credits }} credits={credits ? ({ budget: { base_displayed_cents: 5000 }, packsSold: false } as never) : null} />,
+      steps={{ ...STEP_COMPONENTS, KR: KRMeetRoman, KC: Credits }} credits={credits ? ({ budget: { base_displayed_cents: 5000 }, packsSold: false } as never) : null} />,
   );
   await waitFor(() => expect(ui.queryByTestId('coach-consult-loading')).toBeNull());
   await act(async () => undefined);
@@ -72,10 +73,13 @@ it('stopped: every page before it counts to four', async () => {
   expect(ui.getByText('Your practice \u00b7 1 of 4')).toBeTruthy();
 });
 
-it('stopped, with the page about AI credits: that one is the fifth, so the count stays five', async () => {
+it('stopped, with Roman and the page about AI credits: those are the fifth, so the count stays five', async () => {
   const ui = await talk('K5', true);
   expect(ui.getByText('Your practice \u00b7 4 of 5')).toBeTruthy();
   await fireEvent.press(ui.getByTestId('k5-own'));
+  await waitFor(() => expect(ui.getByTestId('coach-step-KR')).toBeTruthy());
+  expect(bar(ui).props.accessibilityValue).toMatchObject({ max: 5, now: 5, text: 'Step 5 of 5' });
+  await fireEvent.press(ui.getByTestId('kr-continue'));
   await waitFor(() => expect(ui.getByTestId('credits')).toBeTruthy());
   expect(ui.getByText('Your practice \u00b7 5 of 5')).toBeTruthy();
 });
