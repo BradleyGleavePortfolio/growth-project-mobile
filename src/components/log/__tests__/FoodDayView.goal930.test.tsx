@@ -1,6 +1,8 @@
 // GOAL-930-M (owner #203-E50 "op 1 to all": the Food day a round toward its picked C2 Style C drawing, after
 // RENDER-LOOK-4 graded it OFF). D1: C_first's drawn tool tiles (C_first.html :121-122 .c-big2) with the one tile whose
 // feature is on phone main, Enter manually; Photo of a meal (MEAL-PHOTO-M) and Scan a barcode (203-D22) are not drawn.
+// FOOD-C2-MATCH-M: the tools that work share the width, so the two empty places D1 kept are gone (the goal picture of 12-27);
+// both tools, and each one's glyph, are in FoodDayView.match.test.tsx. This file draws the day with no photo to offer.
 // D2: C_first's gutter words beside the three empty meals (C_first.html :155, .c-e .tm "Morning", "Midday",
 // "Evening"; :88 Inter 500 12 muted), hidden from the screen reader. D3: C_usual's time beside each usual meal still
 // to eat (C_usual.html :155, "12:30 pm" and "7:00 pm").
@@ -78,32 +80,26 @@ beforeEach(() => {
 });
 
 describe('D1 C_first: the drawn tool tiles, with the one tile whose feature is on phone main', () => {
-  it('three equal columns, gap 8 (.c-big2 :121); Enter manually in the first, laid out from the left', async () => {
+  it('one row, gap 8 (.c-big2 :121); Enter manually alone in it has the whole width: no empty place, no dead tile', async () => {
     await show();
     const row = await screen.findByTestId('food-day-first-tools');
     expect(flat(row)).toEqual(expect.objectContaining({ flexDirection: 'row', gap: 8 }));
-    const cells = screen.getAllByTestId('food-day-first-tool-cell');
-    expect(cells).toHaveLength(3);
-    for (const c of cells) expect(flat(c).flex).toBe(1);
-    expect(within(cells[0]).getByTestId('food-day-first-manual')).toBeTruthy();
-    // Columns 2 and 3 hold their place, empty: never a dead tile, never "soon" (REFINE-968 ruling 4).
-    for (const c of cells.slice(1)) {
-      expect(within(c).queryAllByRole('button')).toHaveLength(0);
-      expect(within(c).queryAllByText(/./)).toHaveLength(0);
-    }
+    expect(row.children).toHaveLength(1);
+    expect(flat(row.children[0] as never).flex).toBe(1);
+    expect(within(row).getAllByRole('button').map((b) => b.props.testID)).toEqual(['food-day-first-manual']);
   });
 
-  it('the tile: 1 pt forest border, corner 16, at least 72 tall, padding 8 12, glyph above the label gap 6 (.c-big2 a :122)', async () => {
+  it('the tile: 1 pt forest border, corner 16, at least 72 tall, padding 10.5 12, glyph above the label gap 6 (.c-big2 a :122)', async () => {
     await show();
     const tile = await screen.findByTestId('food-day-first-manual');
     const s = flat(tile);
     expect(s).toEqual(expect.objectContaining({ borderWidth: 1, borderColor: colors.forest, borderRadius: 16, minHeight: 72,
-      paddingVertical: 8, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start', justifyContent: 'center' }));
+      paddingVertical: 10.5, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start' }));
     expect(s.flexDirection ?? 'column').toBe('column');
-    // The app's create-outline at the drawn 24, above the words (C2-S-28, main's).
-    expect(within(tile).getByTestId('icon-create-outline').props.children).toBe('create-outline:24');
-    const json = JSON.stringify(screen.toJSON());
-    expect(json.indexOf('"create-outline:24"')).toBeLessThan(json.indexOf('["Enter manually"]'));
+    // The drawn pencil at 24, above the words (C_first.html's own path; until FOOD-C2-MATCH-M the app's create-outline).
+    const glyph = tile.queryAll((x) => x.props.height === 24 && x.props.width === 24)[0];
+    expect(tile.queryAll((x) => x.props.d === 'M5 19h4l10-10-4-4L5 15z').length).toBeGreaterThan(0);
+    expect(tile.children[0]).toBe(glyph);
     const words = within(tile).getByText('Enter manually');
     const type = flat(words);
     expect(type.fontFamily).toBe('Inter_500Medium');
@@ -119,17 +115,6 @@ describe('D1 C_first: the drawn tool tiles, with the one tile whose feature is o
     expect(tile.props.testID).toBe('food-day-first-manual');
     await fireEvent.press(tile);
     expect(props.onSomethingElse).toHaveBeenLastCalledWith('breakfast', undefined, true);
-  });
-
-  it.each([
-    ['390 pt at 130%', { width: 390, fontScale: 1.3 }],
-    ['320 pt at 100%', { width: 320, fontScale: 1 }],
-    ['320 pt at 130%', { width: 320, fontScale: 1.3 }],
-  ])('%s: the tile takes two shares so "manually" stays on one line', async (_label, size) => {
-    mockWindow = { ...mockWindow, ...size };
-    await show();
-    const cells = await screen.findAllByTestId('food-day-first-tool-cell');
-    expect(cells.map((c) => flat(c).flex)).toEqual([2, 1, 1]);
   });
 
   it('nothing drawn for a feature phone main does not have; every pressable on the first day does something (KT-3)', async () => {

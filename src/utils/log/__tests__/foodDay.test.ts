@@ -157,4 +157,8 @@ it('names the days a meal was logged', () => {
   expect(dayWord('2026-10-08', '2026-10-08')).toBe('yesterday');
   expect(dayWord('2026-10-08', null)).toBe(weekday('2026-10-08'));
   expect(loggedOn(['2026-10-08', '2026-10-06'], '2026-10-08')).toBe(`Logged yesterday and on ${weekday('2026-10-06')}`);
+  expect(loggedOn(['2026-10-05'], '2026-10-08')).toBe('Logged on Monday');
+  // FOOD-C2-MATCH-M (C_usual): of more days only the two newest, not a list of the week.
+  expect(loggedOn(['2026-10-08', '2026-10-07', '2026-10-06', '2026-10-05', '2026-10-04'], '2026-10-08')).toBe('Logged yesterday and on Wednesday');
+  expect(loggedOn(['2026-10-07', '2026-10-06', '2026-10-05'], '2026-10-08')).toBe('Logged on Wednesday and on Tuesday');
 });
