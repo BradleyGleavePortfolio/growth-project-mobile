@@ -50,6 +50,8 @@ interface Props { route: { params?: { sessionId?: string } }; navigation: Sessio
 const TICK = 30_000;
 /** "Thu 1:00 PM" never breaks in two. */
 const whole = (words: string) => words.replace(/ /g, '\u00A0');
+/** A session whose call link is still being prepared is as confirmed as one that has it. */
+const standing = (status: string) => (status === 'pending_provider' ? 'scheduled' : status);
 const WORDS: Partial<Record<string, string>> = { requested: 'request closed', expired: 'request closed', declined: 'not accepted', completed: 'completed', no_show: 'missed' };
 
 export default function CoachSessionScreen({ route, navigation }: Props): React.ReactElement {
@@ -119,7 +121,9 @@ function SessionPage({ session: is, navigation, inView, refetch }: { session: Co
   const client = useQueryClient();
   const { page, area, show, use } = useInSight();
   const [now, setNow] = useState(() => new Date());
-  const [said, setSaid] = useState<OutcomeNotice | null>(null); // the last answer, until the page is left
+  // The last answer, until the page is left or the session it was said of (`of`) stands otherwise.
+  const [last, setSaid] = useState<(OutcomeNotice & { of: string }) | null>(null);
+  const said = last?.of === standing(is.status) ? last : null;
   const [link, setLink] = useState<LinkDraft>({ open: false });
   const [picking, setPicking] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -161,7 +165,7 @@ function SessionPage({ session: is, navigation, inView, refetch }: { session: Co
   const hear = (n: OutcomeNotice) => {
     if (n.status) put({ status: n.status });
     if (n.moved) { put(n.moved); moveInWeeks(n.moved); setPicking(false); }
-    setSaid(n);
+    setSaid({ ...n, of: standing(client.getQueryData<CoachingSession>(['scheduling', 'sessions', is.id])?.status ?? is.status) });
     void (n.tone === 'error' ? HapticService.error() : HapticService.success());
     if (n.tone === 'error') void refetch();
   };

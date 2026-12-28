@@ -7,7 +7,7 @@
  * again: cancelled there, it was this press.
  */
 import React, { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { schedulingApi, schedulingErrorCode, type CoachingSession } from '../../../api/schedulingApi';
 import { cancelledNotice, dayInWords } from '../../../calendar/calendarTime';
 import { bookingOutcomeUncertain, calendarErrorMessage } from '../../../calendar/schedulingErrors';
@@ -46,6 +46,7 @@ export function CancelSessionSheet({ session, visible, onKeep, onRead, onCancell
   const [refused, setRefused] = useState<string | null>(null);
   const [over, setOver] = useState(false); // it is no session to cancel any more
   const [busy, setBusy] = useState(false);
+  const [typing, setTyping] = useState(false);
   const sending = useRef(false); // two presses in one moment
   const unsure = useRef(false); // a press before had no answer
 
@@ -62,6 +63,7 @@ export function CancelSessionSheet({ session, visible, onKeep, onRead, onCancell
   const send = async () => {
     if (sending.current) return;
     sending.current = true;
+    Keyboard.dismiss(); // what comes of it needs the room
     setBusy(true);
     setRefused(null);
     try {
@@ -99,13 +101,13 @@ export function CancelSessionSheet({ session, visible, onKeep, onRead, onCancell
             ) : <Text style={small}>{`${atStart} will be told.`}</Text>}
             <View style={[s.note, { backgroundColor: sc.surface.sage }]}>
               <Facts line={`Add a note for ${who}${DOT}optional`} letter={9.4} beside={2 * spacing.lg} style={[s.head, { color: sc.accentText }]} />
-              <TextInput value={note} onChangeText={setNote} multiline maxLength={500} scrollEnabled={false} accessibilityLabel={`Note to ${who}, optional`}
+              <TextInput value={note} onChangeText={setNote} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} multiline maxLength={500} scrollEnabled={false} accessibilityLabel={`Note to ${who}, optional`}
                 placeholder={'In your words\u2026'} placeholderTextColor={sc.textMuted} style={[s.field, { color: sc.textPrimary }]} testID="cancel-note" />
             </View>
             <Text style={small}>{`${atStart} sees it on the session.`}</Text>
             <Text style={small}>{`${Date.parse(asked.start_at) > +now ? `${dayAndClock(asked.start_at, now)} will be free again. ` : ''}Calendar copies must be removed in the calendar app.`}</Text>
           </ScrollView>
-          {refused ? <Answer words={refused} testID="cancel-refused" /> : null}
+          {refused ? <Answer words={refused} gives={typing} testID="cancel-refused" /> : null}
           <ButtonPair left={{ label: 'Keep it', onPress: close, disabled: busy }}
             right={{ label: 'Cancel session', tint: gold[800], onPress: () => void send(), disabled: busy || over, testID: `coach-cancel-send-${asked.id}` }} outlined />
         </View>
