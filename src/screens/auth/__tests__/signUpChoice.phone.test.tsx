@@ -211,6 +211,18 @@ describe('the coach code of a client', () => {
     expect(view.getByTestId('invite-code-input')).toBeTruthy();
     expect(view.getByTestId('role-choice-change')).toBeTruthy();
   });
+  it('a code is never hidden behind the closed line: after Back and the tile it stands in its open field, and the field stays when it is emptied', async () => {
+    const view = await open();
+    await fireEvent.press(view.getByTestId('role-choice-invite-code'));
+    await fireEvent.changeText(view.getByTestId('invite-code-input'), 'GP-TEST1');
+    await fireEvent.press(view.getByLabelText('Back'));
+    await fireEvent.press(view.getByTestId('role-choice-client'));
+    await fireEvent.press(view.getByTestId('role-choice-continue'));
+    expect(view.getByTestId('invite-code-input').props.value).toBe('GP-TEST1');
+    expect(view.queryByTestId('invite-code-open')).toBeNull();
+    await fireEvent.changeText(view.getByTestId('invite-code-input'), '');
+    expect(view.getByTestId('invite-code-input')).toBeTruthy();
+  });
   it('is open from the start when it came with a link, when "I have an invite code" was tapped, and when the server asks for one', async () => {
     const linked = await open({ invite_code: 'GP-TEST1' });
     expect(linked.getByTestId('invite-code-input').props.value).toBe('GP-TEST1');

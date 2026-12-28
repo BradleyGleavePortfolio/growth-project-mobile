@@ -217,8 +217,9 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [roleDraft, setRoleDraft] = useState<IntendedRole | null>(null);
   // "I have an invite code" on the role step: the code field takes focus.
   const [codeFirst, setCodeFirst] = useState(false);
-  // SIGN-UP-CHOICE-M (#DYN-E87): the code is a closed line under the client's fields; a tap opens the field, and it stays.
-  const [codeOpened, setCodeOpened] = useState(false);
+  // SIGN-UP-CHOICE-M (#DYN-E87): the code is a closed line under the client's fields. A tap opens the field; from then on,
+  // or once something was typed in it, it stays.
+  const [codeOpened, setCodeOpened] = useState<'tap' | 'typed' | null>(null);
   const codeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
@@ -251,10 +252,10 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [requireInviteCode, setRequireInviteCode] = useState(
     () => (getLastKnownSignupPolicy() ?? UNKNOWN_SIGNUP_POLICY).inviteCodeRequired,
   );
-  const codeOpen = codeOpened || arrivedWithCode || codeFirst || requireInviteCode;
+  const codeOpen = codeOpened !== null || hasTypedCode || arrivedWithCode || codeFirst || requireInviteCode;
   // The line that was tapped is gone: a screen reader goes on at the field. No keyboard, which would cover Paste code.
   useEffect(() => {
-    if (codeOpened && codeRef.current) AccessibilityInfo.sendAccessibilityEvent?.(codeRef.current, 'focus');
+    if (codeOpened === 'tap' && codeRef.current) AccessibilityInfo.sendAccessibilityEvent?.(codeRef.current, 'focus');
   }, [codeOpened]);
   const pairsLater = !arrivedWithCode && !requireInviteCode;
   const roleStep = stepAt(0, pairsLater && roleDraft !== 'coach');
@@ -1532,7 +1533,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         {isCoachSignup ? null : !codeOpen ? (
           <Pressable
             style={({ pressed }) => [styles.codeLine, pressed && styles.codeLinePressed]}
-            onPress={() => setCodeOpened(true)}
+            onPress={() => setCodeOpened('tap')}
             accessibilityRole="button"
             accessibilityLabel={CODE_LINE}
             accessibilityState={{ expanded: false }}
@@ -1552,6 +1553,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
               value={inviteCode}
               onChangeText={(v) => {
                 setInviteCode(v);
+                setCodeOpened('typed');
                 setInvitePreview(null);
               }}
               onBlur={() => previewCode(inviteCode)}
