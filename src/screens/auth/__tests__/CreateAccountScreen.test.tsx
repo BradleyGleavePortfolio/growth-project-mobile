@@ -167,9 +167,10 @@ describe('CreateAccountScreen', () => {
     mockSemanticColors = palette;
     mockGetSignupPolicy.mockResolvedValue({ data: { invite_code_required: false, providers: ['email', 'google', 'apple'] } });
     const ui = await renderScreen();
+    await fireEvent.press(ui.getByTestId('invite-code-open'));
     const root = ui.toJSON();
     expect(root && !Array.isArray(root) ? StyleSheet.flatten(root.props.style).backgroundColor : null).toBe(palette.bgPrimary);
-    expect(StyleSheet.flatten(ui.getByText('Create your account.').props.style)).toMatchObject({
+    expect(StyleSheet.flatten(ui.getByText('Create a client account.').props.style)).toMatchObject({
       fontFamily: 'CormorantGaramond_400Regular', fontWeight: '400', color: palette.textPrimary,
     });
     expect(StyleSheet.flatten(ui.getByText('FULL NAME').props.style)).toMatchObject({
@@ -199,6 +200,7 @@ describe('CreateAccountScreen', () => {
     mockSignInWithApple.mockResolvedValue({ success: false, cancelled: true });
     mockSignupWithCode.mockResolvedValue({ data: { requires_verification: true } });
     const ui = await renderScreen();
+    await fireEvent.press(ui.getByTestId('invite-code-open'));
     for (const label of ['Full name', 'Email', 'Password', 'Phone number, optional', 'Coach invite code']) {
       expect(ui.getByLabelText(label)).toBeTruthy();
     }
@@ -221,12 +223,14 @@ describe('CreateAccountScreen', () => {
     expect(await ui.findByLabelText('Create account')).toBeTruthy();
   });
 
-  it('live policy (providers email+apple): hides Google and marks the code optional', async () => {
+  it('live policy (providers email+apple): hides Google; the code is a closed line and optional (#DYN-E87: "put the account info first")', async () => {
     mockGetSignupPolicy.mockResolvedValue({
       data: { invite_code_required: false, coach_code_required: false, providers: ['email', 'apple'] },
     });
-    const { queryByText, findByText } = await renderScreen();
-    expect(await findByText('INVITE CODE (OPTIONAL)')).toBeTruthy();
+    const { queryByText, getByTestId, getByText } = await renderScreen();
+    expect(queryByText('INVITE CODE (OPTIONAL)')).toBeNull();
+    await fireEvent.press(getByTestId('invite-code-open'));
+    expect(getByText('INVITE CODE (OPTIONAL)')).toBeTruthy();
     expect(queryByText('Continue with Google')).toBeNull();
   });
 
@@ -237,7 +241,7 @@ describe('CreateAccountScreen', () => {
     expect(await findByText('INVITE CODE')).toBeTruthy();
   });
 
-  it('B-IOSREV-2: states the Terms and Privacy agreement in the pinned footer, with both links', async () => {
+  it('B-IOSREV-2: states the Terms and Privacy agreement under Create account, with both links', async () => {
     mockGetSignupPolicy.mockResolvedValue({ data: { invite_code_required: false, providers: ['email', 'apple'] } });
     const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const { findByTestId, getByTestId } = await renderScreen();
@@ -262,7 +266,8 @@ describe('CreateAccountScreen', () => {
 
   it('falls back to legacy names when canonical ones are absent', async () => {
     mockGetSignupPolicy.mockResolvedValue({ data: { require_invite_code: false, google_signin_enabled: true } });
-    const { findByText } = await renderScreen();
+    const { findByText, getByTestId } = await renderScreen();
+    await fireEvent.press(getByTestId('invite-code-open'));
     expect(await findByText('INVITE CODE (OPTIONAL)')).toBeTruthy();
     expect(await findByText('Continue with Google')).toBeTruthy();
   });
@@ -271,7 +276,7 @@ describe('CreateAccountScreen', () => {
     mockGetSignupPolicy.mockRejectedValue(new Error('network'));
     mockRegister.mockResolvedValue({ data: { requires_verification: true } });
     const utils = await renderScreen();
-    expect(await utils.findByText('INVITE CODE (OPTIONAL)')).toBeTruthy();
+    expect(utils.getByTestId('invite-code-open')).toBeTruthy();
     expect(utils.queryByText('Continue with Google')).toBeNull();
     await fillAndSubmit(utils);
     await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(1));
@@ -318,6 +323,7 @@ describe('CreateAccountScreen', () => {
     mockGetSignupPolicy.mockResolvedValue({ data: { invite_code_required: false, providers: ['email'] } });
     mockGetString.mockResolvedValue('https://app.trygrowthproject.com/join/gp-test1?src=poster');
     const { getByTestId } = await renderScreen();
+    await fireEvent.press(getByTestId('invite-code-open'));
     await fireEvent.press(getByTestId('paste-invite-code'));
     await waitFor(() => expect(getByTestId('invite-code-input').props.value).toBe('GP-TEST1'));
     await waitFor(() => expect(mockPreview).toHaveBeenCalledWith('GP-TEST1'));
@@ -330,6 +336,7 @@ describe('CreateAccountScreen', () => {
       data: { valid: true, coach_name: 'Bradley', headline: 'Calm, steady strength', specialties: ['older', 'other', 'mobility'] },
     });
     const { getByTestId, findByTestId } = await renderScreen();
+    await fireEvent.press(getByTestId('invite-code-open'));
     await fireEvent.press(getByTestId('paste-invite-code'));
     expect(await findByTestId('create-coach-card-headline')).toHaveTextContent('Calm, steady strength');
     expect(getByTestId('create-coach-card-specialties')).toHaveTextContent('Specializes in older adults and mobility.');
@@ -339,16 +346,18 @@ describe('CreateAccountScreen', () => {
     mockGetSignupPolicy.mockResolvedValue({ data: { invite_code_required: false, providers: ['email'] } });
     mockGetString.mockResolvedValue('GP-TEST1');
     const { getByTestId, findByText, queryByTestId } = await renderScreen();
+    await fireEvent.press(getByTestId('invite-code-open'));
     await fireEvent.press(getByTestId('paste-invite-code'));
     expect(await findByText(/You will be paired with/)).toBeTruthy();
     expect(queryByTestId('create-coach-card')).toBeNull();
   });
 
-  it('INVITE-PASTE-CODE: first open shows Paste code and never reads the clipboard until it is tapped', async () => {
+  it('INVITE-PASTE-CODE: the open code line shows Paste code and never reads the clipboard until it is tapped', async () => {
     mockGetSignupPolicy.mockResolvedValue({ data: { invite_code_required: false, providers: ['email'] } });
     mockGetString.mockClear();
     mockGetString.mockResolvedValue('TGP-K7M2QX3');
     const { getByTestId, getByRole } = await renderScreen();
+    await fireEvent.press(getByTestId('invite-code-open'));
     expect(getByRole('button', { name: 'Paste code' })).toBeTruthy();
     expect(mockGetString).not.toHaveBeenCalled();
     await fireEvent.press(getByTestId('paste-invite-code'));
@@ -360,6 +369,7 @@ describe('CreateAccountScreen', () => {
     mockGetSignupPolicy.mockResolvedValue({ data: { invite_code_required: false, providers: ['email'] } });
     mockGetString.mockResolvedValue('see you at the gym!');
     const { getByTestId, findByText } = await renderScreen();
+    await fireEvent.press(getByTestId('invite-code-open'));
     await fireEvent.press(getByTestId('paste-invite-code'));
     expect(await findByText(/No invite code was found on your clipboard/i)).toBeTruthy();
     expect(getByTestId('invite-code-input').props.value).toBe('');
@@ -458,7 +468,7 @@ describe('CreateAccountScreen', () => {
       const utils = await renderScreen(undefined, null);
       expect(utils.queryByTestId('role-choice')).toBeNull();
       expect(utils.queryByTestId('role-choice-change')).toBeNull();
-      expect(utils.getByText('Create your account.')).toBeTruthy();
+      expect(utils.getByText('Create a client account.')).toBeTruthy();
       await fillAndSubmit(utils);
       await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(1));
       expect(mockRegister.mock.calls[0][1]).toBeUndefined();
@@ -506,7 +516,7 @@ describe('CreateAccountScreen', () => {
         expect(utils.queryByTestId('signup-policy-loading')).toBeNull();
         expect(utils.getByTestId('role-choice')).toBeTruthy();
         await chooseRole(utils, 'coach');
-        expect(utils.getByText('Create your coach account.')).toBeTruthy();
+        expect(utils.getByText('Create a coach account.')).toBeTruthy();
         await fillAndSubmit(utils);
         await act(async () => { await jest.advanceTimersByTimeAsync(10); });
         expect(mockRegister).toHaveBeenCalledTimes(1);
@@ -528,12 +538,12 @@ describe('CreateAccountScreen', () => {
       expect(await utils.findByTestId('role-choice')).toBeTruthy();
     });
 
-    it('role_choice:true, no invite code: role choice comes first', async () => {
+    it('role_choice:true, no invite code: role choice comes first, and says client or coach (#DYN-E85: "I select that here to train (coach) and it still asks me for a coachs code")', async () => {
       mockGetSignupPolicy.mockResolvedValue({ data: ROLE_CHOICE_POLICY });
       const utils = await renderScreen(undefined, null);
       expect(await utils.findByTestId('role-choice')).toBeTruthy();
-      expect(utils.getByText("I'm here to train")).toBeTruthy();
-      expect(utils.getByText('I coach clients')).toBeTruthy();
+      expect(utils.getByText('I am a client')).toBeTruthy();
+      expect(utils.getByText('I am a coach')).toBeTruthy();
       expect(utils.queryByTestId('invite-code-input')).toBeNull();
     });
 
@@ -565,7 +575,7 @@ describe('CreateAccountScreen', () => {
       mockRegister.mockResolvedValue({ data: { requires_verification: true, role: 'coach' } });
       mockLogin.mockResolvedValue({ data: { access_token: 'a', user: { id: 'u1', role: 'coach' } } });
       const utils = await renderScreen(undefined, 'coach');
-      expect(utils.getByText('Create your coach account.')).toBeTruthy();
+      expect(utils.getByText('Create a coach account.')).toBeTruthy();
       expect(utils.queryByTestId('invite-code-input')).toBeNull();
       await fillAndSubmit(utils);
       await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(1));
@@ -633,16 +643,16 @@ describe('CreateAccountScreen', () => {
       const box = utils.getByTestId('create-account-coach-terms');
       expect(box.props.accessibilityState).toMatchObject({ checked: false });
       expect(StyleSheet.flatten(box.props.style).backgroundColor).toBe(colors.cream);
-      // In the form, never in the pinned footer that holds Create account.
       expect(within(utils.getByTestId('create-account-register-scroll')).getByTestId('create-account-coach-terms')).toBeTruthy();
-      expect(within(utils.getByTestId('create-account-register-footer')).queryByTestId('create-account-coach-terms')).toBeNull();
-      // Owner #186-P3 op 1: just above Apple and Google (the next item is the row that holds them), above every field.
+      // Owner #DYN-E87 ("put the account info first"), approved #ALM-E224 (in place of #186-P3 op 1): under every field,
+      // above all three ways to make the account.
       const form = JSON.stringify(utils.toJSON());
       const at = (id: string) => form.indexOf(`"testID":"${id}"`);
-      expect(at('create-account-coach-terms-place')).toBeGreaterThan(-1);
-      expect(at('create-account-coach-terms-place')).toBeLessThan(at('create-account-providers'));
+      expect(form.indexOf('"accessibilityLabel":"Phone number, optional"')).toBeGreaterThan(-1);
+      expect(form.indexOf('"accessibilityLabel":"Phone number, optional"')).toBeLessThan(at('create-account-coach-terms-place'));
+      expect(at('create-account-coach-terms-place')).toBeLessThan(at('create-account-submit'));
+      expect(at('create-account-submit')).toBeLessThan(at('create-account-providers'));
       expect(at('create-account-providers')).toBeLessThan(at('apple-button'));
-      expect(at('apple-button')).toBeLessThan(form.indexOf('"accessibilityLabel":"Email"'));
       expect(
         utils.getByText(
           'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices. Photos I post in Community are checked for safety by OpenAI.',
@@ -735,6 +745,7 @@ describe('CreateAccountScreen', () => {
       mockSignInWithApple.mockResolvedValue({ success: true, is_new_user: true, user: { id: 'u1', role: 'student', coach_id: 'c1' } });
       const utils = await renderScreen();
       expect(utils.getByTestId('role-choice-change')).toBeTruthy();
+      await fireEvent.press(utils.getByTestId('invite-code-open'));
       await fireEvent.changeText(utils.getByTestId('invite-code-input'), 'GP-TEST1');
       expect(utils.queryByTestId('role-choice-change')).toBeNull();
       expect(utils.getByTestId('invite-code-means-client')).toBeTruthy();
@@ -751,6 +762,7 @@ describe('CreateAccountScreen', () => {
       });
       mockLogin.mockResolvedValue({ data: { access_token: 'a', user: { id: 'u1', role: 'student' } } });
       const utils = await renderScreen();
+      await fireEvent.press(utils.getByTestId('invite-code-open'));
       await fireEvent.changeText(utils.getByTestId('invite-code-input'), 'GP-TEST1');
       await fillAndSubmit(utils);
       await waitFor(() => expect(mockSignupWithCode).toHaveBeenCalledTimes(1));
@@ -774,6 +786,7 @@ describe('CreateAccountScreen', () => {
         invite_code: 'GP-TEST1',
       });
       const utils = await renderScreen();
+      await fireEvent.press(utils.getByTestId('invite-code-open'));
       await fireEvent.changeText(utils.getByTestId('invite-code-input'), 'GP-TEST1');
       await fireEvent.press(await utils.findByText('Continue with Google'));
       await waitFor(() => expect(mockSignInWithGoogle).toHaveBeenCalledTimes(1));
@@ -802,22 +815,21 @@ describe('CreateAccountScreen', () => {
       const nav = makeNav();
       const utils = await render(<CreateAccountScreen navigation={nav as never} route={undefined} />);
       await chooseRole(utils, 'coach');
-      expect(utils.getByText('Create your coach account.')).toBeTruthy();
+      expect(utils.getByText('Create a coach account.')).toBeTruthy();
       utils.rerender(
         <CreateAccountScreen navigation={nav as never} route={{ params: { invite_code: 'GP-QR1' } }} />,
       );
-      expect(await utils.findByText('Create your account.')).toBeTruthy();
+      expect(await utils.findByText('Create a client account.')).toBeTruthy();
       expect(utils.getByTestId('invite-code-input').props.value).toBe('GP-QR1');
       expect(utils.queryByTestId('role-choice-change')).toBeNull();
     });
 
-    it('switching back to the choice keeps the form, and the client form keeps the code field', async () => {
+    it('the link opens the other form in one tap (#DYN-E87), and the client form keeps the code line', async () => {
       mockGetSignupPolicy.mockResolvedValue({ data: ROLE_CHOICE_POLICY });
       const utils = await renderScreen(undefined, 'coach');
       await fireEvent.press(utils.getByTestId('role-choice-change'));
-      await chooseRole(utils, 'client');
-      expect(await utils.findByText('Create your account.')).toBeTruthy();
-      expect(utils.getByTestId('invite-code-input')).toBeTruthy();
+      expect(await utils.findByText('Create a client account.')).toBeTruthy();
+      expect(utils.getByTestId('invite-code-open')).toBeTruthy();
     });
   });
   // Fix round 2: reproductions of the independent audits at b21b89b5
@@ -834,7 +846,7 @@ describe('CreateAccountScreen', () => {
       const nav = makeNav();
       const utils = await render(<CreateAccountScreen navigation={nav as never} route={undefined} />);
       await chooseRole(utils, 'coach');
-      expect(utils.getByText('Create your coach account.')).toBeTruthy();
+      expect(utils.getByText('Create a coach account.')).toBeTruthy();
       const disableLive = async () => {
         await act(async () => {
           resolveLive({ data: { ...ROLE_CHOICE_POLICY, providers: ['email', 'apple', 'google'], role_choice: false } });
@@ -893,7 +905,7 @@ describe('CreateAccountScreen', () => {
       expect(mockRegister).not.toHaveBeenCalled();
       // Explicit re-choice: only now does a client registration go out.
       await fireEvent.press(utils.getByTestId('coach-choice-withdrawn-client'));
-      expect(await utils.findByText('Create your account.')).toBeTruthy();
+      expect(await utils.findByText('Create a client account.')).toBeTruthy();
       await fillAndSubmit(utils as never);
       await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(1));
       expect(mockRegister.mock.calls[0][1]).toBeUndefined();
@@ -919,7 +931,7 @@ describe('CreateAccountScreen', () => {
       mockGetSignupPolicy.mockResolvedValueOnce({ data: ROLE_CHOICE_POLICY });
       mockSignInWithApple.mockResolvedValue({ success: true, is_new_user: true, user: { id: 'c1', role: 'coach' } });
       await fireEvent.press(utils.getByTestId('coach-choice-withdrawn-recheck'));
-      expect(await utils.findByText('Create your coach account.')).toBeTruthy();
+      expect(await utils.findByText('Create a coach account.')).toBeTruthy();
       await fireEvent.press(utils.getByTestId('apple-button'));
       await waitFor(() => expect(mockSignInWithApple).toHaveBeenCalledTimes(1));
       expect(mockSignInWithApple.mock.calls[0][0]).toEqual({ inviteCode: undefined, intendedRole: 'coach' });
@@ -934,7 +946,7 @@ describe('CreateAccountScreen', () => {
       await act(async () => {
         resolveLive({ data: { ...ROLE_CHOICE_POLICY, role_choice: false } });
       });
-      expect(await utils.findByText('Create your account.')).toBeTruthy();
+      expect(await utils.findByText('Create a client account.')).toBeTruthy();
       expect(utils.queryByTestId('coach-choice-withdrawn-notice')).toBeNull();
     });
 
@@ -962,7 +974,7 @@ describe('CreateAccountScreen', () => {
       const nav = makeNav();
       const utils = await render(<CreateAccountScreen navigation={nav as never} route={undefined} />);
       await chooseRole(utils, 'coach');
-      expect(utils.getByText('Create your coach account.')).toBeTruthy();
+      expect(utils.getByText('Create a coach account.')).toBeTruthy();
       const disableLive = async () => {
         await act(async () => {
           resolveLive({ data: { ...ROLE_CHOICE_POLICY, providers: PROVIDERS, role_choice: false } });
@@ -1012,7 +1024,7 @@ describe('CreateAccountScreen', () => {
       await disableLive();
       expect(utils.queryByTestId('coach-choice-withdrawn-notice')).toBeNull();
       // The pending form stays the coach form the user submitted.
-      expect(utils.getByText('Create your coach account.')).toBeTruthy();
+      expect(utils.getByText('Create a coach account.')).toBeTruthy();
       await pending.resolve({ data: { requires_verification: true, role: 'coach' } });
       expect(await utils.findByText('I verified my email')).toBeTruthy();
       expect(utils.queryByTestId('coach-choice-withdrawn-notice')).toBeNull();
@@ -1045,7 +1057,7 @@ describe('CreateAccountScreen', () => {
       expect(utils.queryByText(NO_ACCOUNT)).toBeNull();
       // The request is settled, so an explicit client choice is now allowed.
       await fireEvent.press(utils.getByTestId('coach-choice-withdrawn-client'));
-      expect(await utils.findByText('Create your account.')).toBeTruthy();
+      expect(await utils.findByText('Create a client account.')).toBeTruthy();
     });
 
     it('in flight -> response lost (no answer): unconfirmed state, no "No account", no client re-choice; sign in or support offered', async () => {
@@ -1074,7 +1086,7 @@ describe('CreateAccountScreen', () => {
       // Coach sign-up comes back; the user retries with the same email.
       mockGetSignupPolicy.mockResolvedValueOnce({ data: { ...ROLE_CHOICE_POLICY, providers: PROVIDERS } });
       await fireEvent.press(utils.getByTestId('coach-choice-withdrawn-recheck'));
-      expect(await utils.findByText('Create your coach account.')).toBeTruthy();
+      expect(await utils.findByText('Create a coach account.')).toBeTruthy();
       mockRegister.mockRejectedValueOnce(Object.assign(new Error('Conflict'), { response: { status: 409, data: { message: 'Email already registered' } } }));
       await fireEvent.press(utils.getByLabelText('Create account'));
       expect(await utils.findByText(/Your earlier coach sign-up may have created it/)).toBeTruthy();
@@ -1196,7 +1208,7 @@ describe('CreateAccountScreen', () => {
       const pending = await startPendingCoachRegister(utils);
       await fireEvent.press(utils.getByTestId('role-choice-change'));
       expect(utils.queryByTestId('role-choice')).toBeNull();
-      expect(utils.getByText('Create your coach account.')).toBeTruthy();
+      expect(utils.getByText('Create a coach account.')).toBeTruthy();
       await pending.resolve({ data: { requires_verification: true, role: 'coach' } });
     });
   });
@@ -1213,7 +1225,7 @@ describe('CreateAccountScreen', () => {
       const nav = makeNav();
       const utils = await render(<CreateAccountScreen navigation={nav as never} route={undefined} />);
       await chooseRole(utils, 'coach');
-      expect(utils.getByText('Create your coach account.')).toBeTruthy();
+      expect(utils.getByText('Create a coach account.')).toBeTruthy();
       const disableLive = async () => {
         await act(async () => {
           resolveLive({ data: { ...ROLE_CHOICE_POLICY, providers: PROVIDERS, role_choice: false } });

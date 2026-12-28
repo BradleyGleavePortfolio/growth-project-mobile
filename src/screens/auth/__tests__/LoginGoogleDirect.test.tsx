@@ -169,8 +169,8 @@ describe.each(LAYOUTS)("GOOGLE-SIGNIN-DIRECT-M on Login (%s)", (layout) => {
     const view = await reachRoleStep(layout);
     expect(await view.findByTestId("role-choice")).toBeTruthy();
     expect(view.getByText("How will you use TGP Fitness?")).toBeTruthy();
-    expect(view.getByText("I'm here to train")).toBeTruthy();
-    expect(view.getByText("I coach clients")).toBeTruthy();
+    expect(view.getByText('I am a client')).toBeTruthy();
+    expect(view.getByText('I am a coach')).toBeTruthy();
     expect(view.queryByTestId("existing-account-confirm")).toBeNull();
     // Continue does nothing until a role is picked.
     await fireEvent.press(view.getByTestId("role-choice-continue"));
