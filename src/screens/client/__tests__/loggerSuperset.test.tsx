@@ -476,6 +476,7 @@ describe('the app is left', () => {
   });
 });
 
+// LINE-MENU-M: the completion also names each row of the coach and the sets that were asked for; the rest is as it was.
 it('what is sent is what main sends: exercise by exercise, every set', async () => {
   const view = await open({ ...PULL, sets: 2, note: 'Slow.' }, { ...PUSH, sets: 2, unit: 'seconds' }, { ...SQUAT, sets: 1, id: 'seed:legs-004' });
   await tick(view, 'A1', 'B1', 'A2', 'C1');
@@ -493,9 +494,9 @@ it('what is sent is what main sends: exercise by exercise, every set', async () 
   };
   const set = (set_index: number, status = 'completed') => ({ set_index, status, actual_reps: 8, actual_weight_lbs: 50 });
   const completion_payload = { exercises: [
-    { exerciseName: 'Pull-up', workoutPlanExerciseId: null, sets: [set(1), set(2)] },
-    { exerciseName: 'Push-up', workoutPlanExerciseId: null, sets: [set(1), set(2, 'skipped')] },
-    { exerciseName: 'Squat', workoutPlanExerciseId: null, sets: [set(1)] },
+    { exerciseName: 'Pull-up', workoutPlanExerciseId: null, plan_order: 1, asked_sets: 2, sets: [set(1), set(2)] },
+    { exerciseName: 'Push-up', workoutPlanExerciseId: null, plan_order: 2, asked_sets: 2, sets: [set(1), set(2, 'skipped')] },
+    { exerciseName: 'Squat', workoutPlanExerciseId: null, plan_order: 3, asked_sets: 1, sets: [set(1)] },
   ] };
   expect(mockCreate.mock.calls).toStrictEqual([[payload]]);
   expect(mockQueue.mock.calls).toStrictEqual([[{

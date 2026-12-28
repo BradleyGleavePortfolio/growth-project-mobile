@@ -18,12 +18,12 @@ import type { IntendedRole } from '../../lib/intendedRole';
 export const ROLE_CHOICE_OPTIONS: ReadonlyArray<{ role: IntendedRole; title: string; body: string }> = [
   {
     role: 'client',
-    title: "I'm here to train",
+    title: 'I am a client',
     body: 'A plan, daily targets and a coach who knows you.',
   },
   {
     role: 'coach',
-    title: 'I coach clients',
+    title: 'I am a coach',
     body: 'Your practice in one place: clients, programs and messages.',
   },
 ];
