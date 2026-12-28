@@ -44,7 +44,7 @@ function livePort() {
 describe('KT-2: the space chat rows', () => {
   it('KT-2: a row the coach removed draws its one line only: no words, no player, no menu and no lookup of the note', async () => {
     const r = await render(wrap(
-      <SpaceChatRow {...BASE} body="words of ana" voice={VOICE} removed={{ who: 'other', text: 'Message removed' }} onBlocked={jest.fn()} />,
+      <SpaceChatRow {...BASE} body="words of ana" voice={VOICE} removed={{ who: 'other', text: 'Message removed' }} onBlock={jest.fn()} onReport={jest.fn()} />,
     ));
     expect(r.getByLabelText(/^Ana, .*\. Message removed$/)).toBeTruthy();
     expect(r.queryByText('words of ana', { includeHiddenElements: true })).toBeNull();
