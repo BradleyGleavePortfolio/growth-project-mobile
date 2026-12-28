@@ -40,8 +40,9 @@ import { layout, radius } from '../../theme/tokens';
 import { useDraftLook, type Refusal } from './useDraftLook';
 
 const AI_UNAVAILABLE = 'Roman is not available right now. Try again later.';
-const LOOKING = "Still generating. This can take up to 5 minutes. You can leave this page and find it under Roman's drafts later.";
-const NOTHING_CAME = "No draft arrived. Look in Roman's drafts before you generate again.";
+// A program or an insight asked for here is only in this page's own list, never on the page Home calls "Roman's drafts".
+const LOOKING = 'Still generating. This can take up to 5 minutes. You can leave this page. The draft waits here.';
+const NOTHING_CAME = 'No draft arrived. Tap View pending drafts before you generate again.';
 
 type Mode = 'workout' | 'insight' | null;
 
@@ -239,7 +240,13 @@ export default function CoachAiSection({
   return (
     <View style={styles.section}>
       <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionTitle}>Coach AI</Text>
+        <View style={styles.sectionHead} testID="coach-ai-head">
+          <RomanFace size={40} />
+          <View style={styles.sectionNames}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Roman</Text>
+            <Text style={styles.sectionSub}>AI assistant</Text>
+          </View>
+        </View>
         {statusLoading ? (
           <ActivityIndicator size="small" color={colors.textMuted} />
         ) : !ready ? (
@@ -692,6 +699,9 @@ const makeStyles = (colors: ThemeColors) =>
       marginBottom: 8,
       marginTop: 4,
     },
+    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+    sectionNames: { flex: 1 },
+    sectionSub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: colors.textMuted },
     sectionTitle: {
       fontFamily: 'CormorantGaramond_500Medium',
       fontSize: 20,
