@@ -320,10 +320,8 @@ const REGISTRY: Surface[] = [
     how: 'closed (ban, departure, challenge gone) hides the notes; the page draws neither the notes nor the place of a person I blocked, though the cache keeps the notes',
     proof: cacheGap('[\'community\', \'challenge\', id, \'comments\']', 'challenge-notes', 'cached challenge notes keep a blocked author\'s rows until the next read; the page leaves them out (CHALLENGE-PAGE-M)') },
   { file: 'components/community/challenges/ChallengeNotes.tsx', kind: 'list', what: 'the notes of a challenge as its page gives them (CHALLENGE-PAGE-M)',
-    how: 'the challenge\'s page leaves out the notes of a person I blocked, and gives none once the space is closed to me',
-    proof: { by: 'suite', file: 'screens/community/__tests__/CommunityChallengeDetailScreen.test.tsx', titles: [
-      'a person blocked on another page is gone from the notes and from the board, and the places are counted again',
-      'notes refused after a ban: the closed line, no note box, no first-note button, no Try again'] } },
+    how: 'drawn only by the challenge\'s page, which leaves out the notes of a person I blocked and gives none once the space is closed to me',
+    proof: { by: 'host', host: 'screens/community/CommunityChallengeDetailScreen.tsx' } },
   { file: 'screens/community/CoachCommunityInboxScreen.tsx', kind: 'list', what: 'the coach community inbox rows',
     how: 'filters my blocks from the block store at render (blockedIds)', proof: { by: 'state', id: 'coach-community-inbox-source' } },
   // FIX-D10C-1 (D10C-OP1, the operator's grant): the coach's S v2 Community Home reads two counts and his own community's name.

@@ -1087,6 +1087,15 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       await open(october(), seven({ leaderboard_opted_in: true }));
       await waitFor(() => expect(onBoard()).toEqual(['me-1', 'kim', 'maya']));
     });
+    it('while the own place is looked for, nobody else is drawn as if beside it', async () => {
+      api.getLeaderboard
+        .mockResolvedValueOnce({ available: true, opted_in: true, rows: SIX.slice(0, 2), next_cursor: '22222222-2222-4222-8222-222222222222' })
+        .mockReturnValueOnce(new Promise(() => undefined));
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      await waitFor(() => expect(api.getLeaderboard).toHaveBeenCalledTimes(2));
+      expect(onBoard()).toEqual(['me-1']);
+      expect(screen.getByTestId('community-challenge-lb-loading')).toBeTruthy();
+    });
     it('a tap on Share shows the own number at once; a refusal puts "Sharing is off" back and says so', async () => {
       await open(october(), seven());
       let refuse: (e: Error) => void = () => undefined;
@@ -1189,5 +1198,12 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
     await act(async () => { await screen.getByTestId('community-challenge-comments').props.refreshControl.props.onRefresh(); });
     expect(screen.getByText('12 sessions in October')).toBeTruthy();
     expect(screen.queryByTestId('community-challenge-error')).toBeNull();
+  });
+  it.each([['banned', 'forbidden', 403], ['gone', 'gone', 410], ['not found', 'unknown', 404]] as const)('closed to the client when it is read again (%s): nothing that was saved stays', async (_why, kind, status) => {
+    await open(october(), seven());
+    api.getChallenge.mockRejectedValue(new CommunityApiError(kind, status, 'refused'));
+    await act(async () => { await screen.getByTestId('community-challenge-comments').props.refreshControl.props.onRefresh(); });
+    expect(await screen.findByTestId('community-challenge-error')).toBeTruthy();
+    expect(screen.queryByText('12 sessions in October')).toBeNull();
   });
 });

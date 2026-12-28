@@ -272,7 +272,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
 
   const commentData = useMemo(
     // Dedupe across pages: an overlapping/replayed cursor page must not feed a
-    // duplicate comment id to the FlatList (duplicate keys). First occurrence wins.
+    // duplicate comment id to the list (duplicate keys). First occurrence wins.
     () => dedupeById(comments.data?.pages.flatMap((p) => p.comments) ?? []).filter((c) => !blocked.has(c.author_user_id)),
     [comments.data, blocked],
   );
@@ -341,7 +341,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   const setByName = setBy ? firstNameOrNull(detail.data?.challenge.created_by?.first_name) : null;
   const cohortId = detail.data?.challenge.cohort_id ?? null;
   const strangers = commentData.filter((c) => c.author_user_id !== client?.id && !(setByName && c.author_user_id === setBy));
-  const people = useSpaceMembers(cohortId ?? '', !!cohortId && strangers.length > 0);
+  const people = useSpaceMembers(cohortId ?? '', !!cohortId && !closed && strangers.length > 0);
   const known = useMemo(() => new Map(people.data?.pages.flatMap((p) => p.members).map((m) => [m.user_id, m])), [people.data]);
   const { hasNextPage: morePeople, isFetching: readingPeople, isError: peopleFailed, fetchNextPage: readPeople } = people;
   const nameless = morePeople && strangers.some((c) => !known.has(c.author_user_id));
@@ -438,7 +438,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
       <View testID="community-challenge-top">
         <View style={s.card} accessible accessibilityRole="header" accessibilityLiveRegion="polite" testID="community-challenge-card"
           accessibilityLabel={[challenge.title, joined ? amountWords(value, challenge) : toJoin, ...foot].filter(Boolean).join(', ')}>
-          <Text style={s.title}>{challenge.title}</Text>
+          <Text style={s.title} accessibilityRole="header">{challenge.title}</Text>
           {joined ? <ChallengeProgress deep numberSize={68} value={value} target={challenge.target_value} unit={challenge.unit} /> : null}
           {toJoin ? <Text style={s.toJoin}>{toJoin}</Text> : null}
           {foot.length ? <Text style={s.foot}>{foot.join(' · ')}</Text> : null}

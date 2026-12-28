@@ -1473,7 +1473,7 @@ describe('completeness guards', () => {
     const OUTSIDE: Record<string, string> = {
       'screens/community/CommunityThreadScreen.tsx': 'the comments under one post (rows inside one conversation)',
       'screens/community/CommunityDmThreadScreen.tsx': 'the bubbles of one DM thread (rows inside one conversation)',
-      'screens/community/CommunityChallengeDetailScreen.tsx': 'one challenge\'s comments and leaderboard (rows inside one conversation)',
+      'components/community/challenges/ChallengeNotes.tsx': 'the notes under one challenge (rows inside one conversation)',
       // m#945: present once the space chat lands.
       'screens/community/CommunitySpaceChatScreen.tsx': 'the messages of one space chat (rows inside one conversation)',
       'components/community/space-chat/SpaceMentionList.tsx': 'the people of one space to name in the box; a pick opens no screen',
