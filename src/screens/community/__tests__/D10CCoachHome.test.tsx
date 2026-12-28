@@ -681,7 +681,7 @@ describe('H3: Reports: on the page only while one waits or the number could not 
 });
 
 describe('the sheet behind the community\'s name (goal picture coach_8_menu)', () => {
-  it('the tile, the name and the small chevron are one button; it lists Inbox, Direct messages, Events and Reports, each with an icon of 22 in a row of 50', async () => {
+  it('the tile, the name and the small chevron are one button; it lists Inbox, Direct messages, Events, Reports and Edit layout, each with an icon of 22 in a row of 50', async () => {
     serve(base({ [WS_URL]: { name: NAME }, [INBOX_URL]: THREE, [FLAGGED_URL]: reports(1) }));
     const view = await mount();
     await ready(view);
@@ -691,10 +691,10 @@ describe('the sheet behind the community\'s name (goal picture coach_8_menu)', (
     expect(iconsIn(name)).toEqual(['down']);
     expect(within(name).getByTestId('glyph-down', { includeHiddenElements: true }).props).toMatchObject({ width: 16, height: 16 });
     await openMenu(view);
-    // Edit layout has no page yet (COACH-EDIT-LAYOUT-M adds it): a row that leads nowhere is not drawn.
-    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports']);
+    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports', 'layout']);
     expect(view.getAllByTestId(/^coach-home-menu-(?!scrim$|window$)[a-z]+$/).map((r) => [words(r), iconsIn(r)])).toEqual([
       [['Inbox', '3'], ['mail']], [['Direct messages'], ['chat']], [['Events'], ['calendar']], [['Reports', '1'], ['flag']],
+      [['Edit layout'], ['layers']],
     ]);
     for (const row of view.getAllByTestId(/^coach-home-menu-(?!scrim$|window$)[a-z]+$/)) {
       expect(flat(row).minHeight).toBeGreaterThanOrEqual(50);
@@ -711,7 +711,7 @@ describe('the sheet behind the community\'s name (goal picture coach_8_menu)', (
     expect(homeMenu(all, { inbox: 0, reports: 0 }).map((r: { words: string }) => r.words)).toEqual(['Inbox', 'Direct messages', 'Events', 'Reports', 'Edit layout']);
   });
 
-  it.each([['inbox', 'CoachCommunityInbox'], ['dms', 'CoachCommunityDmList'], ['events', 'CoachCommunityEvents'], ['reports', 'CoachCommunityModeration']])('%s opens %s, and the sheet has gone', async (key, name) => {
+  it.each([['inbox', 'CoachCommunityInbox'], ['dms', 'CoachCommunityDmList'], ['events', 'CoachCommunityEvents'], ['reports', 'CoachCommunityModeration'], ['layout', 'CoachCommunityEditLayout']])('%s opens %s, and the sheet has gone', async (key, name) => {
     serve(base());
     const view = await mount();
     await ready(view);
@@ -727,7 +727,7 @@ describe('the sheet behind the community\'s name (goal picture coach_8_menu)', (
     const view = await mount();
     await ready(view);
     await openMenu(view);
-    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports'].filter((k) => k !== key));
+    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports', 'layout'].filter((k) => k !== key));
   });
 
   it('the page beside it closes it: the scrim is a button named Close', async () => {
@@ -864,7 +864,7 @@ describe('H6 name: the community\'s name in the masthead', () => {
     expect(view.getByTestId('coach-home-name-loading', { includeHiddenElements: true })).toBeTruthy();
     expect(letterTiles(view)).toEqual(['']);
     await openMenu(view); // Inbox and Reports do not wait for the name
-    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports']);
+    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports', 'layout']);
   });
   it('H6: "Community" and the letter tile with no letter when the workspace read fails (203-D70 (3))', async () => {
     serve(base({ [WS_URL]: axiosErr(503) }));
@@ -957,7 +957,7 @@ describe('H6 reads: a failed count or name read never blanks the page', () => {
     expect(view.getByRole('button', { name: 'Community, more' })).toBeTruthy();
     expect(view.queryByTestId('coach-home-error')).toBeNull();
     await openMenu(view);
-    expect(view.getAllByTestId(/^coach-home-menu-(?!scrim$|window$)[a-z]+$/).map((r) => words(r))).toEqual([['Inbox'], ['Direct messages'], ['Events'], ['Reports']]);
+    expect(view.getAllByTestId(/^coach-home-menu-(?!scrim$|window$)[a-z]+$/).map((r) => words(r))).toEqual([['Inbox'], ['Direct messages'], ['Events'], ['Reports'], ['Edit layout']]);
   });
 });
 
