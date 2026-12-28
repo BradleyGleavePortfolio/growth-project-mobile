@@ -264,3 +264,10 @@ jest.mock('react-native-health-connect', () => ({
   openHealthConnectSettings: jest.fn(),
   requestPermission: jest.fn(async (perms) => perms),
 }));
+
+// Seat LO, m#1337: every answer is told to the page 10 ms late, on the real clock only.
+{
+  const real = globalThis.setTimeout;
+  const query = jest.requireActual('@tanstack/react-query');
+  query.notifyManager.setScheduler((cb) => (globalThis.setTimeout === real ? real(cb, 10) : globalThis.setTimeout(cb, 0)));
+}
