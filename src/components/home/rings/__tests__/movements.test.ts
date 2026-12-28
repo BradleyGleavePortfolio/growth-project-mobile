@@ -177,17 +177,19 @@ describe('after a swap', () => {
     expect(said({ assignments: [a], active: underWay(a, (l) => markAll(moved(l), [2, 3])) })).toBe('2 of 8 done');
   });
 
-  it('in a superset: the one swapped away never counts alone, also with every round done', () => {
+  it('in a superset: the one swapped away counts alone only when the coach\'s sets were done with it', () => {
     const pair = given('a1', [{ superset: 'x' }, { superset: 'x' }, {}]);
     const part = (l: SessionExercise[]) => swapped(mark(l, 0, 1), 0, 'Dips');
     expect(underWay(pair, part).sessionExercises[0].swappedAway).toBe(true);
     expect(said({ assignments: [pair], active: underWay(pair, part) })).toBe('0 of 3 done');
     expect(said({ assignments: [pair], active: underWay(pair, (l) => mark(part(l), 1)) })).toBe('1 of 3 done');
+    // As after Finish and as the coach reads it: three sets were asked, three were done.
     const full = (l: SessionExercise[]) => swapped(mark(l, 0), 0, 'Dips');
-    expect(said({ assignments: [pair], active: underWay(pair, full) })).toBe('0 of 3 done');
+    expect(said({ assignments: [pair], active: underWay(pair, full) })).toBe('1 of 3 done');
     expect(said({ assignments: [pair], active: underWay(pair, (l) => mark(full(l), 1)) })).toBe('1 of 3 done');
     // The new one taken out again.
-    expect(said({ assignments: [pair], active: underWay(pair, (l) => full(l).filter((_, i) => i !== 1)) })).toBe('0 of 3 done');
+    expect(said({ assignments: [pair], active: underWay(pair, (l) => full(l).filter((_, i) => i !== 1)) })).toBe('1 of 3 done');
+    expect(said({ assignments: [pair], active: underWay(pair, (l) => part(l).filter((_, i) => i !== 1)) })).toBe('0 of 3 done');
   });
 });
 
@@ -195,6 +197,9 @@ describe('finished: the number does not move on its way to the server', () => {
   const a = given('a1', 8);
   const dips = (l: SessionExercise[], at: number) => swapExercise(l, at, lift('Dips'), begin(a));
   const curl = (l: SessionExercise[]) => addExercise(l, lift('Leg Curl'), begin(a));
+  const less = (l: SessionExercise[], at: number, n = 1) => l.map((e, i) => (i === at ? { ...e, sets: e.sets.slice(n) } : e));
+  /** The coach's own exercise from further down, picked while its row still waits there. */
+  const waits = (l: SessionExercise[], at: number, from: number) => swapExercise(l, at, lift(begin(a)[from].exerciseName), begin(a));
   const cases: [string, ClientWorkoutAssignmentWithPlan, (l: SessionExercise[]) => SessionExercise[], string][] = [
     ['all done', a, (l) => markAll(l, [0, 1, 2, 3, 4, 5, 6, 7]), '8 of 8 done'],
     ['finished with five', a, (l) => markAll(l, [0, 1, 2, 3, 4]), '5 of 8 done'],
@@ -209,6 +214,14 @@ describe('finished: the number does not move on its way to the server', () => {
     ['one taken out, and one added', a, (l) => mark(curl(l.slice(0, 7)), 7), '0 of 8 done'],
     ['one swapped and left, and one added and moved before it', a, (l) => mark(moveExercise(curl(dips(l, 7)), 8, -1), 7), '0 of 8 done'],
     ['one taken out and added again', a, (l) => mark(addExercise(l.slice(1), lift(l[0].exerciseName), begin(a)), 7), '1 of 8 done'],
+    ['a set of one taken away, nothing of it done, the next one swapped and done', a, (l) => mark(dips(less(l, 2), 3), 3), '1 of 8 done'],
+    ['swapped after a set, the new one moved on past another, both done', a, (l) => markAll(moveExercise(dips(mark(l, 2, 1), 2), 3, 1), [3, 4]), '2 of 8 done'],
+    ['swapped with all its sets done, the new one left and moved before it', a, (l) => moveExercise(dips(mark(l, 2), 2), 3, -1), '1 of 8 done'],
+    ['swapped after a set, that set taken away, one more of the new one', a, (l) => mark(less(dips(mark(l, 2, 1), 2).map((e, i) => (i === 3 ? { ...e, sets: [...e.sets, e.sets[0]] } : e)), 2), 3), '1 of 8 done'],
+    ['in a superset with every round done, the new one left', given('a1', [{ superset: 'x' }, { superset: 'x' }, {}]), (l) => swapExercise(mark(l, 0), 0, lift('Dips'), l), '1 of 3 done'],
+    ['swapped for one that waits further down, and done there', a, (l) => mark(waits(l, 2, 5), 2), '1 of 8 done'],
+    ['swapped for one that waits further down, both done', a, (l) => markAll(waits(l, 2, 5), [2, 5]), '2 of 8 done'],
+    ['added while it waits, and the added one done', a, (l) => mark(addExercise(l, lift(l[5].exerciseName), begin(a)), 8), '1 of 8 done'],
     ['rows with a plan-row id', given('a1', [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }]), (l) => markAll(l, [0, 2]), '2 of 3 done'],
   ];
   it.each(cases)('%s', (_name, plan, change, words) => {

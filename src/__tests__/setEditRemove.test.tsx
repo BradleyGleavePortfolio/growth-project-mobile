@@ -398,6 +398,24 @@ describe('live workout, coach-assigned', () => {
     expect(rows.filter((e) => e.sets.every((s) => s.status === 'skipped'))).toEqual([]);
   });
 
+  it('added a second time and done there, the first one left: both saves have it as the coach\'s row', async () => {
+    mockGetAllExercises.mockResolvedValue([{ id: 'e2', name: 'Seated Row', muscle: 'back', equipment: 'Cable', imageUrl: null }]);
+    const view = await openLive();
+    await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+    await waitFor(() => expect(view.getAllByText('Seated Row').length).toBeGreaterThan(1));
+    await act(async () => { const all = view.getAllByText('Seated Row'); fireEvent.press(all[all.length - 1]); await flush(); });
+    await pressId(view, 'exercise-waiting-2');
+    // The coach's one set of 80 lb, as on its first card.
+    await pressId(view, 'set-done-2-0');
+    const { post, completion } = await finish(view);
+    expect(post.exercises).toEqual([logged('Seated Row', 'back', [[80, 10]], { plan_assignment_id: 'asg-1', plan_order: 1 })]);
+    expect((completion as { exercises: unknown[] }).exercises).toEqual([
+      expect.objectContaining({ exerciseName: 'Bench Press', plan_order: 0 }),
+      { exerciseName: 'Seated Row', workoutPlanExerciseId: null, sets: [{ ...ONE, status: 'skipped', actual_weight_lbs: 80 }] },
+      { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', plan_order: 1, asked_sets: 1, sets: [{ ...ONE, status: 'completed', actual_weight_lbs: 80 }] },
+    ]);
+  });
+
   // LS-LINE-MENU-SAVE-M-1: "Skipped" is never said of an exercise that was done, whatever the order of the taps.
   describe('the coach\'s own exercise done in another place of the workout is not told as skipped too', () => {
     const PICKS = ['Bench Press', 'Seated Row'].map((name, i) => ({ id: `pick-${i}`, name, muscle: 'back', equipment: 'Cable', imageUrl: null }));
