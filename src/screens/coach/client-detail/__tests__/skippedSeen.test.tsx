@@ -371,7 +371,7 @@ describe('the Timeline', () => {
 
 // The four phones of the coach's pages, and the narrowest one.
 it.each([[412, 915], [360, 780], [393, 852], [440, 956], [320, 693]].flatMap(([width, height]) => [1, 1.3, 2].map((fontScale) => [width, height, fontScale])))(
-  'on a phone %s x %s with text at %s "Skipped" is whole, beside a long name, and "17 of 24" stands on one line in its third', async (width, height, fontScale) => {
+  'on a phone %s x %s with text at %s "Skipped" is whole, beside a long name, and the three numbers stand on one line each, in one size', async (width, height, fontScale) => {
     mockWindow = { width, height, scale: 2, fontScale };
     const long = 'Single Leg Romanian Deadlift With Dumbbells And A Slow Way Down';
     const rows = PAYLOAD.map((e) => (e.exerciseName === 'Plank' ? { ...e, exerciseName: long } : e));
