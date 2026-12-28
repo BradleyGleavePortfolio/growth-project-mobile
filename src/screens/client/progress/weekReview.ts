@@ -66,7 +66,7 @@ export async function loadWeekReview(userId: string, week: ReviewWeek): Promise<
     .filter((r): r is WeightLog => r !== null && r.date <= week.end);
   const counts = habits.data.habits.reduce((sum, h) => ({ done: sum.done + h.done, planned: sum.planned + h.planned }),
     { done: 0, planned: 0 });
-  // Each night as Home's Sleep dial reads it: the watch first, the daily check-in's hours second.
+  // Each night as Home's Sleep tile reads it: the watch first, the daily check-in's hours second.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const nights = Array.from({ length: 7 }, (_, i) => dayAt(P.dayX(week.start) + i * DAY)).flatMap((day) => {
     const watch = lastNightSleep(health, localAt(day, 0, 12), timeZone).asleepMin;

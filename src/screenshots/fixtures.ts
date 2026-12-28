@@ -356,11 +356,19 @@ export const DEMO_AUTH_ME = {
   profile: DEMO_USER.profile,
 };
 
+// Today's workout: the one the workout frame opens with, and the coach's plan for today (doing.ts), so Home's Movements ring
+// and the frame of the workout itself speak of the same eight exercises.
 export const DEMO_WORKOUT_PARAMS = {
   routineName: 'Upper body',
   exercises: JSON.stringify([
     { exerciseId: 'bench', exerciseName: 'Bench press', sets: 3, reps: 8, weightLbs: 135, restSec: 90 },
     { exerciseId: 'row', exerciseName: 'Seated row', sets: 3, reps: 10, weightLbs: 100, restSec: 90 },
+    { exerciseId: 'overhead', exerciseName: 'Overhead press', sets: 3, reps: 8, weightLbs: 75, restSec: 90 },
+    { exerciseId: 'pulldown', exerciseName: 'Lat pulldown', sets: 3, reps: 10, weightLbs: 110, restSec: 90 },
+    { exerciseId: 'incline', exerciseName: 'Incline dumbbell press', sets: 3, reps: 10, weightLbs: 40, restSec: 90 },
+    { exerciseId: 'facepull', exerciseName: 'Face pull', sets: 3, reps: 12, weightLbs: 35, restSec: 60 },
+    { exerciseId: 'pushdown', exerciseName: 'Triceps pushdown', sets: 3, reps: 12, weightLbs: 45, restSec: 60 },
+    { exerciseId: 'curl', exerciseName: 'Dumbbell curl', sets: 3, reps: 12, weightLbs: 25, restSec: 60 },
   ]),
 };
 
@@ -379,13 +387,37 @@ export const DEMO_EXERCISES = {
     id: 'row', name: 'Seated row', bodyPart: 'back', equipment: 'cable', target: 'upper back',
     secondaryMuscles: ['lats', 'biceps'], instructions: [], gifUrl: '',
   },
+  overhead: {
+    id: 'overhead', name: 'Overhead press', bodyPart: 'shoulders', equipment: 'barbell', target: 'delts',
+    secondaryMuscles: ['triceps'], instructions: [], gifUrl: '',
+  },
+  pulldown: {
+    id: 'pulldown', name: 'Lat pulldown', bodyPart: 'back', equipment: 'cable', target: 'lats',
+    secondaryMuscles: ['biceps'], instructions: [], gifUrl: '',
+  },
+  incline: {
+    id: 'incline', name: 'Incline dumbbell press', bodyPart: 'chest', equipment: 'dumbbell', target: 'pectorals',
+    secondaryMuscles: ['triceps', 'delts'], instructions: [], gifUrl: '',
+  },
+  facepull: {
+    id: 'facepull', name: 'Face pull', bodyPart: 'shoulders', equipment: 'cable', target: 'delts',
+    secondaryMuscles: ['upper back'], instructions: [], gifUrl: '',
+  },
+  pushdown: {
+    id: 'pushdown', name: 'Triceps pushdown', bodyPart: 'upper arms', equipment: 'cable', target: 'triceps',
+    secondaryMuscles: [], instructions: [], gifUrl: '',
+  },
+  curl: {
+    id: 'curl', name: 'Dumbbell curl', bodyPart: 'upper arms', equipment: 'dumbbell', target: 'biceps',
+    secondaryMuscles: ['forearms'], instructions: [], gifUrl: '',
+  },
 } satisfies Record<string, Exercise>;
 
 // ─── GET /workouts ───────────────────────────────────────────────────────────
 // The client's last saved session of the same routine, three days ago (newest
 // first, as the API answers). The workout frame's "previous" sets come from it
 // (previousSets), so today's 135 lb bench reads against last time's 130 lb.
-// Home reads the same list: nothing was logged today, so its line is unchanged.
+// Home reads the same list: nothing was logged today, so its Movements ring counts the plan alone.
 // Its row types (the live workout's and Home's) are checked in
 // screenshotClientHome.test.tsx; naming them here would put this file in the
 // workout day rule's class (workoutDayRule.test.ts IN_CLASS).
@@ -402,13 +434,25 @@ export const DEMO_WORKOUT_HISTORY = (() => {
         reps_per_set: [8, 8, 7], weight_per_set: [130, 130, 130] },
       { exercise_name: 'Seated row', muscle_group: 'back', sets_completed: 3,
         reps_per_set: [10, 10, 10], weight_per_set: [95, 95, 95] },
+      { exercise_name: 'Overhead press', muscle_group: 'shoulders', sets_completed: 3,
+        reps_per_set: [8, 8, 7], weight_per_set: [70, 70, 70] },
+      { exercise_name: 'Lat pulldown', muscle_group: 'back', sets_completed: 3,
+        reps_per_set: [10, 10, 9], weight_per_set: [105, 105, 105] },
+      { exercise_name: 'Incline dumbbell press', muscle_group: 'chest', sets_completed: 3,
+        reps_per_set: [10, 10, 10], weight_per_set: [35, 35, 35] },
+      { exercise_name: 'Face pull', muscle_group: 'shoulders', sets_completed: 3,
+        reps_per_set: [12, 12, 12], weight_per_set: [30, 30, 30] },
+      { exercise_name: 'Triceps pushdown', muscle_group: 'triceps', sets_completed: 3,
+        reps_per_set: [12, 12, 11], weight_per_set: [40, 40, 40] },
+      { exercise_name: 'Dumbbell curl', muscle_group: 'biceps', sets_completed: 3,
+        reps_per_set: [12, 12, 12], weight_per_set: [20, 20, 20] },
     ],
   }];
 })();
 
 // ─── GET /v1/wearables/connections and /v1/wearables/samples ────────────────
 // Read by Home's rings layout (clientHomeRings) for the Steps tile and the Sleep
-// dial. One Apple Health connection (the store frames are iPhone frames), with
+// tile. One Apple Health connection (the store frames are iPhone frames), with
 // today's steps and last night's sleep, so neither reads "Connect".
 
 export const DEMO_WEARABLE_CONNECTIONS = [{

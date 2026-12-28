@@ -467,9 +467,9 @@ describe('point 8: the client tab Challenges', () => {
     await screen.findByTestId('community-home-list');
     await quiet();
   };
-  it.each<[string, unknown]>([['there is none to show', { challenges: [], next_cursor: null }], ['it is not known', 500]])('is not there while %s, and with Home alone there is no switch', async (_case, answer) => {
+  it.each<[string, unknown]>([['there is none to show', { challenges: [], next_cursor: null }], ['it is not known', 500]])('is not there while %s: Home and Activity stand alone (CLIENT-COMMUNITY-HOME-M)', async (_case, answer) => {
     await open(answer);
-    expect(screen.queryAllByRole('tab')).toEqual([]);
+    expect(screen.getAllByRole('tab').map((t) => t.props.accessibilityLabel)).toEqual(['Home', 'Activity']);
     expect(words()).not.toMatch(/Challenges/);
   });
   it('is there with one to show, and opens the list', async () => {

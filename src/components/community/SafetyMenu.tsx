@@ -134,6 +134,10 @@ export interface SafetyMenuHandle {
   open: (to?: 'menu' | 'reasons') => boolean;
   /** Block's own confirm, where the sheet offers Block. */
   block: () => boolean;
+  /** CHAT-LOOK-M: Delete's own confirm, where the sheet offers Delete. */
+  delete: () => boolean;
+  /** CHAT-LOOK-M: the sheet at Remove for everyone's question, where the sheet offers it. */
+  remove: () => boolean;
 }
 
 type Step = 'menu' | 'reasons' | 'confirm-remove';
@@ -196,6 +200,8 @@ export default function SafetyMenu({
   useImperativeHandle(ref, () => ({
     open: (to) => door.current?.open(to) ?? false,
     block: () => door.current?.block() ?? false,
+    delete: () => door.current?.delete() ?? false,
+    remove: () => door.current?.remove() ?? false,
   }), []);
 
   const isOwn = !!viewerUserId && !!authorUserId && viewerUserId === authorUserId;
@@ -318,6 +324,18 @@ export default function SafetyMenu({
     block: () => {
       if (isOwn || !canBlock) return false;
       confirmBlock();
+      return true;
+    },
+    delete: () => {
+      if (!onDelete) return false;
+      confirmDelete();
+      return true;
+    },
+    remove: () => {
+      if (isOwn || !onRemove) return false;
+      shownRef.current = true;
+      setStep('confirm-remove');
+      setOpen(true);
       return true;
     },
   };
