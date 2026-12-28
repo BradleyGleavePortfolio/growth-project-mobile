@@ -2,7 +2,7 @@
  * RingsHomeScreen — UI-1 client Home, "rings and tiles" (owner 10-09; V1_1_UI_SPEC UI-1),
  * rendered by HomeScreen when featureFlags.clientHomeRings is on. HomeScreen keeps the
  * day and workout reads; this layout shows the coach row and bell (coachless: Roman
- * locked), the date, three dials (each its own number and screen), Join a coach for a
+ * locked), the date, three dials (calories, protein and today's movements, RINGS-TODAY-M; sleep is a tile), Join a coach for a
  * coachless client (m#654), Roman's line (coachless: locked), the day's one forest
  * button, the tiles and the one notice slot (today's Home notices, most urgent first, one at
  * a time); an ended plan's "Renew now" banner sits above the dials (RENEWAL3 B1) and a failed
@@ -26,8 +26,6 @@ import { useWearableConnections } from '../../../hooks/useWearableConnections';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useDeviceHealthOnOpen } from '../../../hooks/useDeviceHealthOnOpen';
 import { bucketDateLocal } from '../../../utils/date';
-import type { WorkoutRowLike } from '../../../utils/workout/workoutDoneToday';
-import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { PrimaryButton } from '../../../ui';
 import { StyleCMasthead, StyleCPaper } from '../../../ui/layout/StyleCPage';
@@ -35,7 +33,10 @@ import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
 import CoachlessHomeSlot from '../../../components/coachless/CoachlessHomeSlot';
 import HomeDial, { DIAL_SIZE, TRACK_ALPHA } from '../../../components/home/rings/HomeDial';
 import { SkeletonList } from '../../../ui/skeletons/Skeleton';
-import { foodDial, lastNightSleep, noHealthSource, sleepDial, trainDial, type DialView, type ReadState } from '../../../components/home/rings/homeRings';
+import { foodDial, lastNightSleep, noHealthSource, proteinDial, type DialView } from '../../../components/home/rings/homeRings';
+import { sleepTile, type ReadState } from '../../../components/home/rings/homeTiles';
+import { movementsDial } from '../../../components/home/rings/movements';
+import type { WorkoutOffer, WorkoutsToday } from '../../../components/home/rings/useWorkoutsToday';
 import HomeRomanLine from '../../../components/home/rings/HomeRomanLine';
 import TourTip from '../../../components/tour/TourTip';
 import HomeTiles, { type HomeTilesProps } from '../../../components/home/rings/HomeTiles';
@@ -55,25 +56,20 @@ import { emitTutorialSignal } from '../../../tutorial/tutorialEvents';
 import { useTutorialStore } from '../../../tutorial/tutorialStore';
 import { homeDateLine } from '../homeDate';
 
-/** The raw workout reads behind the Train dial (null = that read failed). */
-export interface RingsWorkoutReads {
-  history: WorkoutRowLike[] | null;
-  assignments: ClientWorkoutAssignmentWithPlan[] | null;
-}
-
 export interface RingsHomeScreenProps {
   day: HomeTilesProps['day'] & {
-    error: string | null; retrying: boolean; calories: number | undefined; calorieTarget: number | undefined; carbsTarget?: number; fatTarget?: number;
+    error: string | null; retrying: boolean; calories: number | undefined; calorieTarget: number | undefined; protein?: number; proteinTarget?: number;
   };
-  workout: RingsWorkoutReads & { exists: boolean | 'loading'; label: string; hint: string; onContinue: () => void; hasCoachPlan: boolean };
+  workout: Omit<WorkoutsToday, 'settled'> & Pick<WorkoutOffer, 'exists' | 'hasCoachPlan'> & { label: string; hint: string; onContinue: () => void };
   refreshing: boolean;
   onRefresh: () => Promise<void>;
 }
 
 const readState = (q: { isSuccess: boolean; isError: boolean }): ReadState => (q.isSuccess ? 'ok' : q.isError ? 'failed' : 'pending');
 
-const dialLabel = (name: string, v: DialView): string =>
-  [name, `${v.value}${v.unit ? ` ${v.unit}` : ''}`, v.sub].filter(Boolean).join(', ');
+/** A screen reader passes over a lone dash: "Movements, — done" would be heard as "Movements, done". */
+const dialLabel = (name: string, v: DialView, opens: string): string =>
+  `${[name, v.value === '—' ? 'not loaded' : `${v.value} ${v.unit}`, v.sub].filter(Boolean).join(', ')}. Opens ${opens}`;
 
 /** Home's one green, as drawn (the owner's pick, 12-22), and StyleCMasthead's own (it gives the top strip the same):
  *  everything on this page that is or matches it reads this line. */
@@ -96,7 +92,7 @@ export function RingsHomeWaiting() {
         <View style={styles.waitingActions}><View style={[styles.waitingBar, { backgroundColor: quiet }]} /></View>
         <View style={[styles.waitingBar, { backgroundColor: quiet }]} />
         <View style={styles.waitingDials}>
-          {['food', 'train', 'sleep'].map((dial) => (
+          {['calories', 'protein', 'movements'].map((dial) => (
             <View key={dial} style={styles.waitingDial}><View style={[styles.waitingRing, { borderColor: withAlpha(sc.textOnAccent, TRACK_ALPHA) }]} /></View>
           ))}
         </View>
@@ -111,7 +107,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
   const pageArea = useRef<ScrollView>(null);
-  // TOUR-STEP5-M: the tour's targets step points at the Food dial here (the older Home has its targets card).
+  // TOUR-STEP5-M: the tour's targets step points at the Calories dial here (the older Home has its targets card).
   const tourTargets = useTutorialStore((s) =>
     featureFlags.clientTutorial && s.tutorial.status === 'active' && currentGate(s.tutorial)?.target === 'macro-card');
   // One window per local day (last 7 days through tomorrow's midnight), so the query key is
@@ -135,21 +131,20 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   }, [onRefresh, refetchSleep, refetchCheckIn, refetchConnections]);
 
   // Refresh on open: Home's reads again on each refocus and return to the foreground; Health on this phone
-  // on first open and on each return to the app, so last night reaches the Sleep dial without opening Health.
+  // on first open and on each return to the app, so last night reaches the Sleep tile without opening Health.
   useDeviceHealthOnOpen(connections.data);
   useRefreshOnOpen(() => {
     void refetchSleep(); void refetchCheckIn(); void refetchConnections();
   });
 
-  const food = foodDial({ ready: day.ready && !day.error, eaten: day.calories, target: day.calorieTarget });
-  const train = trainDial({
-    now: new Date(), assignments: workout.assignments, history: workout.history,
-    daysPerWeek: currentUser?.profile?.workout_days_per_week, loading: workout.exists === 'loading',
-  });
+  const dayRead = day.ready && !day.error;
+  const calories = foodDial({ ready: dayRead, eaten: day.calories, target: day.calorieTarget });
+  const protein = proteinDial({ ready: dayRead, eaten: day.protein, target: day.proteinTarget });
+  const movements = movementsDial({ ...workout, today });
   // #RINGS-CONNECT: Connections only when the client's connections list none connected and Health has no
-  // number for last night; every other state opens Recovery. Both sit in the Home stack, so Back lands on Home.
+  // number for last night; every other state opens Recovery (HomeTiles). Both sit in the Home stack, so Back lands on Home.
   const noSource = noHealthSource(connections);
-  const sleep = sleepDial({
+  const sleep = sleepTile({
     ...lastNightSleep(sleepRead.data, now, timeZone),
     checkInHours: Number((checkIn.data as { sleep_hours?: number | string | null } | null | undefined)?.sleep_hours) || null,
     reads: { health: readState(sleepRead), checkIn: readState(checkIn) },
@@ -185,15 +180,14 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
           <View style={styles.dials} testID="home-dials">
             {/* Behind the dial and only during that step, so the dial keeps its tap and Home its layout. */}
             {tourTargets ? (
-              <TutorialTarget id="macro-card" style={styles.foodSpot}><View testID="home-dial-food-spot" /></TutorialTarget>
+              <TutorialTarget id="macro-card" style={styles.caloriesSpot}><View testID="home-dial-calories-spot" /></TutorialTarget>
             ) : null}
-            <HomeDial label="Food" view={food} testID="home-dial-food" accessibilityLabel={dialLabel('Food', food)}
+            <HomeDial label="Calories" view={calories} testID="home-dial-calories" accessibilityLabel={dialLabel('Calories', calories, 'Food')}
               onPress={() => { emitTutorialSignal('macro_card_opened'); navigation.navigate('Log'); }} />
-            <HomeDial label="Train" view={train} testID="home-dial-train" accessibilityLabel={dialLabel('Train', train)}
+            <HomeDial label="Protein" view={protein} testID="home-dial-protein" accessibilityLabel={dialLabel('Protein', protein, 'Food')}
+              onPress={() => navigation.navigate('Log')} />
+            <HomeDial label="Movements" view={movements} testID="home-dial-movements" accessibilityLabel={dialLabel('Movements', movements, 'Train')}
               onPress={() => openTrain(navigation)} />
-            <HomeDial label="Sleep" view={sleep} testID="home-dial-sleep" prompt={sleep.source === 'none'}
-              accessibilityLabel={dialLabel('Sleep', sleep)}
-              onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />
           </View>
         </HomeMasthead>
         <View style={styles.page} testID="home-page"><StyleCPaper scrolls style={styles.paper}>
@@ -213,7 +207,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => navigation.navigate('Log')} testID="home-explore-cta" />
             )}
           </View>
-          <HomeTiles day={{ ...day, ready: day.ready && !day.error }} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
+          <HomeTiles day={{ ...day, ready: dayRead }} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>
             <PendingInviteBanner />
@@ -240,7 +234,7 @@ const styles = StyleSheet.create({
   date: { marginBottom: 7 }, // with the dials' 11: 18 from the date to the dials when there is no banner
   renew: { marginTop: 7, marginBottom: 0 },
   dials: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 11 },
-  foodSpot: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '33%' }, // the Food dial's own box (HomeDial)
+  caloriesSpot: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '33%' }, // the Calories dial's own box (HomeDial)
   cta: { marginTop: 20 },
   pay: { marginTop: 24, marginBottom: 0, paddingTop: 0, paddingBottom: 0, borderTopWidth: 0 }, // the page's own top edge stands for its rule; the Roman line or the button below brings its own gap
   notices: { marginTop: layout.sectionGap },

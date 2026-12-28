@@ -1,19 +1,17 @@
-import { checkInTile, habitsTile, plannedToday, proteinTile, stepsTile, waterTile, weightTile } from '../homeTiles';
+import { carbsTile, checkInTile, habitsTile, plannedToday, stepsTile, waterTile, weightTile } from '../homeTiles';
 import type { WeightLog } from '../../../../types';
 
 const log = (date: string, weight: number): WeightLog =>
   ({ id: date, userId: 'u1', coachId: '', date, weight, unit: 'lbs', notes: '', createdAt: date });
 
-describe('proteinTile', () => {
-  it('shows grams against the target with carbs and fat; simple mode drops carbs and fat', () => {
-    expect(proteinTile({ ready: true, protein: 73.4, carbs: 100, fat: 38, target: 150, simple: false }))
-      .toEqual({ value: '73 g', small: 'of 150', sub: 'Carbs 100 g\nFat 38 g', progress: 73 / 150 });
-    expect(proteinTile({ ready: true, protein: 73, target: 150, simple: true }).sub).toBe('');
+describe('carbsTile', () => {
+  it('shows grams against the target, with the fat against its own under it', () => {
+    expect(carbsTile({ ready: true, carbs: 131.6, fat: 23.2, target: 230, fatTarget: 70 })).toEqual({ value: '132 g', small: 'of 230', sub: 'Fat 23 g of 70', progress: 132 / 230 });
+    expect(carbsTile({ ready: true, carbs: 260, fat: 23, target: 230 })).toMatchObject({ value: '260 g', sub: 'Fat 23 g', progress: 1 });
   });
   it('dashes while the day is pending and draws no bar without a target', () => {
-    expect(proteinTile({ ready: false, protein: 73, target: 150, simple: false }))
-      .toEqual({ value: '—', small: 'of 150', sub: '', progress: null });
-    expect(proteinTile({ ready: true, protein: 20, simple: true })).toEqual({ value: '20 g', small: '', sub: '', progress: null });
+    expect(carbsTile({ ready: false, carbs: 132, target: 230 })).toEqual({ value: '\u2014', small: 'of 230', sub: '', progress: null });
+    expect(carbsTile({ ready: true, carbs: 20 })).toEqual({ value: '20 g', small: '', sub: 'Fat 0 g', progress: null });
   });
 });
 

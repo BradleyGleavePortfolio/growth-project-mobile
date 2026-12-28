@@ -1,6 +1,6 @@
 /**
  * Refresh on open, Home's own reads (rings Home): today and the workouts re-read on a refocus and on a
- * return to the foreground, quietly, keeping the verified Train dial and button meanwhile. Flag off,
+ * return to the foreground, quietly, keeping the verified ring and button meanwhile. Flag off,
  * today's Home is unchanged.
  */
 import React from 'react';
@@ -78,7 +78,7 @@ beforeEach(() => {
   mockAssignments.mockResolvedValue([{ id: 'a2', scheduled_for: getTodayString(), completed_at: null, workout_plan: { name: 'Full Body A' } }]);
 });
 
-it('a refocus and a return to the foreground re-read today and the workouts, keeping the Train dial and button meanwhile', async () => {
+it('a refocus and a return to the foreground re-read today and the workouts, keeping the ring and button meanwhile', async () => {
   await render(<HomeScreen />);
   await waitFor(() => expect(lastWorkout().exists).toBe(true));
   expect(lastWorkout().hasCoachPlan).toBe(true);

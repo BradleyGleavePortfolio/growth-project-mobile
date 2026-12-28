@@ -27,6 +27,7 @@
  *   - Moderator hides a post -> confirmation modal -> hide mutation fires (Hide
  *     is the only moderation decision; the no-network Approve stub was removed).
  *   - Moderation post row taps through to the post-detail surface.
+ *   - COACH-REPORTS-M (k06): a report stands closed, so the moderation cases open it first (coachReportsPage.test.tsx).
  *
  * useTheme is mocked to return the real light tokens so semanticColors keys
  * resolve without standing up the full ThemeProvider.
@@ -70,7 +71,8 @@ jest.mock('react-native-safe-area-context', () => {
 const mockNavigate = jest.fn();
 const mockRouteParams: { current: Record<string, unknown> } = { current: {} };
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({ navigate: mockNavigate, setOptions: () => undefined }),
+  useFocusEffect: () => undefined,
   useRoute: () => ({ params: mockRouteParams.current }),
 }));
 
@@ -836,6 +838,7 @@ describe('Coach mutations — create / invite / remove / ack / hide', () => {
       refetch: jest.fn(),
     };
     const { getByTestId, queryByTestId } = await render(<CoachCommunityModerationScreen />);
+    await fireEvent.press(getByTestId('coach-community-flagged-open-cccccccc-cccc-cccc-cccc-cccccccccccc'));
     await fireEvent.press(
       getByTestId('coach-community-flagged-hide-cccccccc-cccc-cccc-cccc-cccccccccccc'),
     );
@@ -870,6 +873,7 @@ describe('Coach mutations — create / invite / remove / ack / hide', () => {
         refetch: jest.fn(),
       };
       const { getByTestId } = await render(<CoachCommunityModerationScreen />);
+      await fireEvent.press(getByTestId('coach-community-flagged-open-cccccccc-cccc-cccc-cccc-cccccccccccc'));
       await fireEvent.press(
         getByTestId(`coach-community-flagged-${action}-cccccccc-cccc-cccc-cccc-cccccccccccc`),
       );
@@ -904,6 +908,7 @@ describe('Coach mutations — create / invite / remove / ack / hide', () => {
       const { getByTestId, findByText, queryByText } = await render(
         <CoachCommunityModerationScreen />,
       );
+      await fireEvent.press(getByTestId('coach-community-flagged-open-cccccccc-cccc-cccc-cccc-cccccccccccc'));
       await fireEvent.press(
         getByTestId(`coach-community-flagged-${action}-cccccccc-cccc-cccc-cccc-cccccccccccc`),
       );
@@ -928,6 +933,7 @@ describe('Coach mutations — create / invite / remove / ack / hide', () => {
       refetch: jest.fn(),
     };
     const { getByTestId } = await render(<CoachCommunityModerationScreen />);
+    await fireEvent.press(getByTestId('coach-community-flagged-open-cccccccc-cccc-cccc-cccc-cccccccccccc'));
     await fireEvent.press(
       getByTestId('coach-community-flagged-hide-cccccccc-cccc-cccc-cccc-cccccccccccc'),
     );
@@ -943,7 +949,8 @@ describe('Coach mutations — create / invite / remove / ack / hide', () => {
       isRefetching: false,
       refetch: jest.fn(),
     };
-    const { queryByTestId } = await render(<CoachCommunityModerationScreen />);
+    const { getByTestId, queryByTestId } = await render(<CoachCommunityModerationScreen />);
+    await fireEvent.press(getByTestId('coach-community-flagged-open-cccccccc-cccc-cccc-cccc-cccccccccccc'));
     expect(
       queryByTestId('coach-community-flagged-approve-cccccccc-cccc-cccc-cccc-cccccccccccc'),
     ).toBeNull();
@@ -958,6 +965,7 @@ describe('Coach mutations — create / invite / remove / ack / hide', () => {
       refetch: jest.fn(),
     };
     const { getByTestId } = await render(<CoachCommunityModerationScreen />);
+    await fireEvent.press(getByTestId('coach-community-flagged-open-cccccccc-cccc-cccc-cccc-cccccccccccc'));
     await fireEvent.press(
       getByTestId('coach-community-flagged-content-cccccccc-cccc-cccc-cccc-cccccccccccc'),
     );
@@ -992,11 +1000,13 @@ describe('Coach mutations — create / invite / remove / ack / hide', () => {
     };
     const { getByTestId, getByText } = await render(<CoachCommunityModerationScreen />);
     const id = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+    await fireEvent.press(getByTestId(`coach-community-flagged-open-${id}`));
     expect(getByTestId(`coach-community-flagged-player-${id}`)).toBeTruthy();
     expect(getByTestId(`coach-community-flagged-due-${id}`).props.children).toBe(
       'Review within 5h',
     );
-    expect(getByText('Spring block · voice note · Spam or scams')).toBeTruthy();
+    expect(getByText('Reported for: Spam or scams')).toBeTruthy();
+    expect(getByText('Reported in Spring block')).toBeTruthy();
     // Opening a decision names the voice note, not a raw enum.
     await fireEvent.press(getByTestId(`coach-community-flagged-hide-${id}`));
     expect(getByText(/Hide this voice note from Bob\?/)).toBeTruthy();
@@ -1028,11 +1038,14 @@ describe('Coach mutations — create / invite / remove / ack / hide', () => {
     const { getByTestId, getByText, queryByTestId } = await render(
       <CoachCommunityModerationScreen />,
     );
-    expect(getByText('Spring block · win · Spam or scams')).toBeTruthy();
+    await fireEvent.press(getByTestId('coach-community-flagged-open-cccccccc-cccc-cccc-cccc-ccccccccccc1'));
+    expect(getByText('Best week')).toBeTruthy();
     expect(
       getByTestId('coach-community-flagged-due-cccccccc-cccc-cccc-cccc-ccccccccccc1').props
         .children,
     ).toBe('Past 24 hours, review now');
+    await fireEvent.press(getByTestId('coach-community-flagged-open-cccccccc-cccc-cccc-cccc-ccccccccccc2'));
+    expect(getByText('Removed')).toBeTruthy();
     expect(
       queryByTestId('coach-community-flagged-player-cccccccc-cccc-cccc-cccc-ccccccccccc2'),
     ).toBeNull();
