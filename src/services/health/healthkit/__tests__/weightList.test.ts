@@ -391,6 +391,73 @@ describe('2. what Health has and this phone never handed over goes through the i
     expect(inTgp()).not.toContain(180);
   });
 
+  describe('a weight that a list handed over is known to this phone like any other', () => {
+    /** Older than 30 days, so the ingest never sends the right one: the list does. */
+    const old = morning(40);
+    const say = async (kg: number) => {
+      health = health.map((w) => (w.at === old.at ? { ...w, kg } : w));
+      now += HOUR;
+      await open();
+    };
+
+    it('2. corrected, and then deleted: it goes', async () => {
+      await mayaSinceYesterday();
+      await say(90);
+      expect(server.get(old.at)).toBe(90);
+      remove(40);
+      now += HOUR;
+      await open();
+      expect(server.has(old.at)).toBe(false);
+      expect(server.size).toBe(45);
+    });
+
+    it('2. corrected twice: the last one stands', async () => {
+      await mayaSinceYesterday();
+      await say(90);
+      await say(85);
+      expect(server.get(old.at)).toBe(85);
+      expect(server.size).toBe(46);
+    });
+
+    it('2. corrected, missing in Health for a while, and there again: it is in TGP again', async () => {
+      await mayaSinceYesterday();
+      await say(90);
+      const right = health;
+      health = right.filter((w) => ![43, 42, 41, 40].some((d) => w.at === morning(d).at));
+      now += HOUR;
+      await open();
+      expect(server.has(old.at)).toBe(false);
+      health = right;
+      now += HOUR;
+      await open();
+      expect(server.get(old.at)).toBe(90);
+      expect(server.size).toBe(46);
+    });
+  });
+
+  it('1. one that a list took is back after 90 days: no list reaches back to it over weights the phone has forgotten', async () => {
+    now = NOON - 60 * DAY;
+    health = mornings(90, 61);
+    await connect();
+    await open();
+    remove(88);
+    now += HOUR;
+    await open();
+    expect(server.has(morning(88).at)).toBe(false);
+    now = NOON + 4 * DAY; // 86 days before today is 90 days ago: all older ones are forgotten
+    const whole = [...mornings(90, 61), { at: now - HOUR, kg: 79 }];
+    health = whole;
+    remove(88);
+    await open();
+    health = whole;
+    remove(87, 86, 85, 84, 83, 82); // the nearest to 85 would be 88, over 87 and 86
+    now += HOUR;
+    await open();
+    health = whole;
+    for (let i = 0; i < 2; i += 1) { now += HOUR; await open(); }
+    expect(whole.filter((w) => server.get(w.at) !== w.kg)).toEqual([]);
+  });
+
   it('2. another Connect begins again: what was handed over before it counts for nothing', async () => {
     await mayaSinceYesterday(mornings(45, 1));
     health = [{ at: now - HOUR, kg: 79 }]; // a new phone that took over what the app had kept
