@@ -19,14 +19,17 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import type { WeightLog } from '../../../types';
 
 const NOT_SAVED = 'That did not save. Check your connection, then try again.';
+const NO_DAY_YET = 'The day cannot be changed yet. The number and the note can.';
 type Held = { log: WeightLog; owner: Promise<QueuedSendOwner> };
 type Answer = { response?: { status?: number; data?: { message?: unknown } } } | null;
 
 const statusOf = (err: unknown) => (err as Answer)?.response?.status;
-/** What the server says about a day it does not take; it sends one sentence, or a list with the same one twice. */
+/** What the server says of a day it does not take is written for a person ("A weigh-in cannot lie in the future."); its check of a field is not. */
 function wordsOf(err: unknown): string {
   const said = [(err as Answer)?.response?.data?.message].flat()[0];
-  return statusOf(err) === 400 && typeof said === 'string' ? said : NOT_SAVED;
+  if (statusOf(err) !== 400 || typeof said !== 'string') return NOT_SAVED;
+  if (said === 'property date should not exist') return NO_DAY_YET; // a server from before growth-project-backend#1436
+  return said.startsWith('A weigh-in ') ? said : NOT_SAVED;
 }
 async function ownerNow(): Promise<QueuedSendOwner> {
   const session = sessionGeneration(); // of the press, before anything is awaited
