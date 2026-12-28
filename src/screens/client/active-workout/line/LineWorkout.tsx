@@ -13,11 +13,12 @@ import { nextSet } from '../supersetRounds';
 import { LineDone } from './LineDone';
 import { LineList } from './LineList';
 import { LineMenu } from './LineMenu';
-import { LineNow } from './LineNow';
+import { LineNow, type LineSetProps } from './LineNow';
 import { LinePair } from './LinePair';
 import { LineRest } from './LineRest';
 import { lastDone, nextAt, pairAt, type Cursor, type LineEngine } from './lineModel';
 import { lineColors } from './lineRules';
+import type { NumberField, Zeros } from './LitNumbers';
 
 /** The first name of the coach who set this workout, as today's last page reads it; "your coach" without one. */
 function useCoachName(assignmentId?: string): string {
@@ -38,6 +39,15 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   };
   const cursor = picked && exercises[picked.exercise]?.exerciseId === picked.id ? picked : null;
   const at = nextAt(exercises, cursor);
+  const [typed0, setTyped0] = useState<Record<string, readonly NumberField[]>>({});
+  const placeOf = ({ exercise, set }: Cursor) => `${exercises[exercise].exerciseId}-${set}`;
+  const zeros: Zeros = {
+    of: (one) => typed0[placeOf(one)] ?? [],
+    keep: (one, fields) => setTyped0((was) => ({ ...was, [placeOf(one)]: fields })),
+  };
+  // One clip for the page in front, asked for once here: on Rest `at` is what comes next, so a set and its rest keep the same one,
+  // and behind the dots none plays unseen. LINE-CLIPS-M: useClipSlot(ready && at && !finished.open && !behind ? exercises[at.exercise] : null).
+  const clip: LineSetProps['clip'] = null;
 
   // A workout that comes back with every set done, but was never sent, opens on its last page. Once: Back from there is Back.
   const looked = useRef(false);
@@ -50,23 +60,26 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   useEffect(() => { if (finished.open) { setPicked(null); setBehind(null); } }, [finished.open]);
 
   // Android's Back closes what stands behind the dots, or goes back from a picked set, before it asks about the workout.
+  // The engine is new with each second of the clock: hung on it, this Back would come before one that a page in the menu added.
+  const inFront = useRef(engine.inFront);
+  useEffect(() => { inFront.current = engine.inFront; });
   const over = !finished.open && (behind !== null || cursor !== null);
   useEffect(() => {
     if (!over) return undefined;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!engine.inFront()) return false;
+      if (!inFront.current()) return false;
       if (behind) setBehind(null); else setPicked(null);
       return true;
     });
     return () => back.remove();
-  }, [over, behind, engine]);
+  }, [over, behind]);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: lineColors.light.page }} testID="line-waiting" />;
   if (finished.open) return <LineDone engine={engine} coach={coach} />;
   if (behind === 'list' || !at) return <LineList engine={engine} onPick={pick} onClose={behind ? () => setBehind(null) : engine.leave} />;
   if (behind === 'menu') return <LineMenu engine={engine} at={at} onList={() => setBehind('list')} onPick={pick} onClose={() => setBehind(null)} />;
   const onMore = () => setBehind('menu');
-  if (rest.on && !cursor) return <LineRest engine={engine} at={at} last={lastDone(exercises)} onPick={pick} onMore={onMore} />;
+  if (rest.on && !cursor) return <LineRest engine={engine} at={at} last={lastDone(exercises)} onPick={pick} onMore={onMore} zeros={zeros} clip={clip} />;
   // Done: the set is marked, unless it was only opened again to look or to change it, and the workout goes on. What is saved
   // is what the set holds, so a blank takes last time's number, which the page shows in its place (as SetLogger does).
   const onDone = (typed: ReadonlyArray<'weight' | 'reps'> = []) => {
@@ -83,5 +96,5 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     engine.toggle(at.exercise, at.set);
   };
   const Page = pairAt(exercises, at).length > 1 ? LinePair : LineNow;
-  return <Page engine={engine} at={at} onDone={onDone} onMore={onMore} />;
+  return <Page engine={engine} at={at} onDone={onDone} onMore={onMore} zeros={zeros} clip={clip} />;
 }
