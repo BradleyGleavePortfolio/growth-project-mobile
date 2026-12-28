@@ -1,0 +1,14 @@
+src/screens/coach/session/__tests__/lsPick.test.tsx
+src/screens/coach/session/__tests__/lsPush.test.tsx
+src/screens/coach/session/__tests__/lsKeys.test.tsx
+src/screens/coach/session/__tests__/lsAttack.test.tsx
+src/screens/coach/session/__tests__/coachSession.test.tsx
+src/screens/coach/session/__tests__/coachSessionOnPhone.test.tsx
+src/calendar/__tests__/coachSessionTime.test.ts
+src/navigation/__tests__/coachLanding.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/navigation/__tests__/incomingLinks.test.ts
+src/navigation/__tests__/payoutAlertLinks.test.ts
+src/__tests__/keyboardCoachPages.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/schemePanels994.test.tsx
