@@ -97,6 +97,7 @@ describe('buildTimeline', () => {
     const ahead = slot('d', 'Dinner', [log('3', 'dinner', 'Dinner meal', '2026-10-12T21:00:00.000')]);
     expect(on([b, l, ahead], [snack], 16 * 60)).toEqual(['b', 'l', 'x:x', 'now', 'd']);
     expect(on([b, slot('l', 'Lunch'), slot('d', 'Dinner')], [], 9 * 60)).toEqual(['b', 'now', 'l', 'd']);
+    expect(order(buildTimeline({ day: day([b, slot('l', 'Lunch')]), nowMin: 9 * 60, workout: { name: 'Full body A', time: '11:00' } }))).toEqual(['b', 'now', 'l', 'workout']);
   });
 
   it('a plan meal with no time never passes a later meal of the plan that has one', () => {
