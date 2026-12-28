@@ -149,14 +149,14 @@ it('a client who does not share workouts: no card and none of the words', async 
   expect(v.queryByText(/How hard|Note for the coach/)).toBeNull();
 });
 
-it('Sets is the number the client did; it is "2/3" only while a logged set stands open', async () => {
+it('"so a coach can tell he assigned something and you did not do it": Sets is the number the client did, "2 of 3" while a logged set stands open', async () => {
   const left = { weight: 185, reps: 5, completed: false };
   const v = await openFile([
     workout('some', [lift('d', { sets_data: [{ ...left, completed: true }, { ...left, completed: true }, left] })]),
     workout('all', [lift('d')]),
   ]);
   const sets = (id: string) => { const all = spoken(v, id); return all[all.indexOf('Sets') - 1]; };
-  expect([sets('some'), sets('all')]).toEqual(['2/3', '3']);
+  expect([sets('some'), sets('all')]).toEqual(['2 of 3', '3']);
 });
 
 it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width, fontScale])))(
