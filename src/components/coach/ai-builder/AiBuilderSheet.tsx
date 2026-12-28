@@ -120,7 +120,7 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
           <View testID="ai-builder-head" style={styles.row}>
             <RomanFace size={40} />
             <View style={styles.grow}>
-              <Text accessibilityRole="header" maxFontSizeMultiplier={1.7} style={[typography.h2, { color: sc.textPrimary }]}>Ask Roman</Text>
+              <Text maxFontSizeMultiplier={1.7} accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>Ask Roman</Text>
               <Text style={[typography.caption, { color: sc.textMuted }]}>AI assistant</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close Ask Roman" onPress={close} disabled={ai.phase === 'applying'} hitSlop={12} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
