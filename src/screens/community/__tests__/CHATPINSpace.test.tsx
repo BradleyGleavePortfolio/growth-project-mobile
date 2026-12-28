@@ -175,6 +175,11 @@ const press = async (r: R, id: string) => { await fireEvent(r.getByTestId(`space
 const pinRow = (r: R) => r.queryByTestId('space-chat-sheet-pin');
 const label = (r: R, id: string) => within(r.getByTestId(`space-chat-row-${id}`)).getByLabelText(/, (Coach, )?\d+:\d\d [ap]m/).props;
 const lit = (r: R, id: string) => css(r.getByTestId(`space-chat-row-${id}`)).backgroundColor === voiceShades.leafWash;
+/** The same for a row the list has not drawn (far up): what the page would draw for it now. */
+const litFar = (r: R, id: string) => {
+  const { data, renderItem } = r.getByTestId('space-chat-list').props;
+  return renderItem({ item: data.find((x: { key: string }) => x.key === id) }).props.held as boolean;
+};
 const reads = () => mockApi.get.mock.calls.filter(([u]) => /cohorts\/[^/]+\/messages$/.test(String(u))).map(([, c]) => c?.params?.before as string | undefined);
 const settle = () => act(async () => { await new Promise((go) => setTimeout(go, 0)); });
 /** A promise answered by hand, for what is on its way. */
@@ -270,16 +275,61 @@ describe('a tap on the line', () => {
 
   it('further back than ten pages: the oldest row read so far, and the next tap reads on', async () => {
     all = [...Array.from({ length: 60 }, (_, i) => row(`m${i}`, BEN, 100 - i)), notice(20)];
-    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
     const r = await open();
     toIndex.mockClear();
     await fireEvent.press(line(r)!);
-    await waitFor(() => expect(toEnd).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(toIndex).toHaveBeenCalledTimes(1));
     expect(reads()).toHaveLength(11);
-    expect(toIndex).not.toHaveBeenCalled();
+    const rows = r.getByTestId('space-chat-list').props.data as { key: string }[];
+    expect(toIndex.mock.calls[0][0].index).toBe(rows.length - 1);
+    expect(rows.some((x) => x.key === 'notice')).toBe(false);
     await fireEvent.press(line(r)!);
     await waitFor(() => expect(toIndex).toHaveBeenCalledWith(expect.objectContaining({ index: at0(r) })));
-    toEnd.mockRestore();
+    expect(litFar(r, 'notice')).toBe(true);
+  });
+
+  // The list knows a row's place only once it has drawn the rows before it: until then a scroll to it fails, and the page
+  // scrolls as far as it can and asks again.
+  const drawnTo = (r: R, start: number, more: number) => {
+    let known = start;
+    toIndex.mockReset().mockImplementation(({ index }: { index: number }) => {
+      if (known >= index) return;
+      r.getByTestId('space-chat-list').props.onScrollToIndexFailed({ index, averageItemLength: 80, highestMeasuredFrameIndex: known });
+      known += more;
+    });
+  };
+
+  it('many rows not drawn yet: it goes on until it is there, and lights the message then', async () => {
+    all = [...Array.from({ length: 24 }, (_, i) => row(`m${i}`, BEN, 50 - i)), notice(20)];
+    const r = await open();
+    drawnTo(r, 3, 3);
+    await fireEvent.press(line(r)!);
+    await waitFor(() => expect(toIndex.mock.calls.length).toBeGreaterThan(7), { timeout: 5000 });
+    const calls = toIndex.mock.calls.length;
+    await act(async () => { await new Promise((go) => setTimeout(go, 300)); });
+    expect(toIndex).toHaveBeenCalledTimes(calls);
+    expect(toIndex.mock.calls.at(-1)![0].index).toBe(at0(r));
+    expect(litFar(r, 'notice')).toBe(true);
+  });
+
+  it('a list that gets no nearer: it stops asking; a finger on the list stops it at once', async () => {
+    all = [...Array.from({ length: 24 }, (_, i) => row(`m${i}`, BEN, 50 - i)), notice(20)];
+    const r = await open();
+    drawnTo(r, 3, 0);
+    await fireEvent.press(line(r)!);
+    await waitFor(() => expect(toIndex.mock.calls.length).toBeGreaterThan(3), { timeout: 5000 });
+    await act(async () => { await new Promise((go) => setTimeout(go, 1200)); });
+    const calls = toIndex.mock.calls.length;
+    expect(calls).toBeLessThan(10);
+    await act(async () => { await new Promise((go) => setTimeout(go, 300)); });
+    expect(toIndex).toHaveBeenCalledTimes(calls);
+    drawnTo(r, 3, 1);
+    await fireEvent.press(line(r)!);
+    await waitFor(() => expect(toIndex.mock.calls.length).toBeGreaterThan(1));
+    await fireEvent(r.getByTestId('space-chat-list'), 'scrollBeginDrag');
+    const then = toIndex.mock.calls.length;
+    await act(async () => { await new Promise((go) => setTimeout(go, 300)); });
+    expect(toIndex).toHaveBeenCalledTimes(then);
   });
 
   it('a finger on the list while it reads: the person goes on, the page stays where it is', async () => {

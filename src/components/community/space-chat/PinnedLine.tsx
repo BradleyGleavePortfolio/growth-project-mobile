@@ -59,20 +59,25 @@ export function useWayToPinned({ list, jump, onFar }: {
   jump: (id: string) => void;
   onFar: () => void;
 }) {
-  const [way, setWay] = useState<{ id: string; there: boolean } | null>(null);
+  const [way, setWay] = useState<{ id: string; end: 'there' | 'far' | null } | null>(null);
   const [failure, setFailure] = useState<SpaceFailure | null>(null);
   const walk = useRef<object | null>(null);
   const stop = useCallback(() => { walk.current = null; setWay(null); }, []);
   useEffect(() => stop, [stop]);
-  // Once the page holds it, and not before: `jump` finds its place in the rows as drawn.
-  useEffect(() => { if (way?.there) { stop(); jump(way.id); } }, [way, jump, stop]);
+  // Once the page has drawn what was read, and not before: both ways out look up a place in its rows.
+  useEffect(() => {
+    if (!way?.end) return;
+    stop();
+    if (way.end === 'there') jump(way.id);
+    else onFar();
+  }, [way, jump, onFar, stop]);
   const go = async (id: string): Promise<void> => {
     const mine = {};
     walk.current = mine;
     setFailure(null);
     let there = holds(list.data, id);
     let more = list.hasNextPage;
-    setWay({ id, there });
+    setWay({ id, end: there ? 'there' : null });
     for (let n = 0; !there && more && n < PAGES_A_TAP; n += 1) {
       const read = await list.fetchNextPage();
       if (walk.current !== mine) return;
@@ -84,13 +89,10 @@ export function useWayToPinned({ list, jump, onFar }: {
       there = holds(read.data, id);
       more = read.hasNextPage;
     }
-    if (there) setWay({ id, there });
-    else {
-      stop();
-      if (more) onFar();
-    }
+    if (there || more) setWay({ id, end: there ? 'there' : 'far' });
+    else stop();
   };
-  return { busy: !!way && !way.there, go, stop, failure, clearFailure: useCallback(() => setFailure(null), []) };
+  return { busy: !!way && !way.end, go, stop, failure, clearFailure: useCallback(() => setFailure(null), []) };
 }
 
 const s = StyleSheet.create({

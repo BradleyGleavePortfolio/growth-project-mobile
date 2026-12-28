@@ -121,6 +121,8 @@ type Item =
   | { type: 'photo'; key: string; p: SpacePhotoRow }
   | { type: 'day'; key: string; label: string }
   | { type: 'new'; key: string };
+/** A scroll to a row on its way: the message it lights, how far the list was drawn, how often it got no nearer or failed. */
+type Jump = { index: number; id?: string; near: number; still: number; failed: number };
 /** LEAVE-MUTE-M: the stream as drawn, with the leave and thread lines (leaveMute.ts weaveStream). */
 type Row = Item | StreamExtra;
 
@@ -236,17 +238,31 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   // The row to open at, tried again (a few frames at most) while the rows around it have not measured yet; SC-M3: the
   // row a quote scrolls to, while that scroll is on its way. FIX-945R4 (LS-945 B1): both are this visit's, the link the
   // page opened at; a new message asked for here starts the visit over, and a timer of the last one moves nothing.
-  const visit = useRef({ messageId, tries: 0, jumping: null as number | null });
+  const visit = useRef({ messageId, tries: 0, jumping: null as Jump | null });
   const placedRef = useRef(false);
   placedRef.current = placed;
   const toRow = useCallback((index: number) => listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: false }), []);
-  const onPlaceFailed = useCallback((info: { index: number; averageItemLength: number }) => {
+  // The row whose sheet is open is `held`; this is the one a quote or the pinned line just went to, lit for a moment.
+  const [lit, setLit] = useState<{ id: string } | null>(null);
+  const onPlaceFailed = useCallback((info: { index: number; averageItemLength: number; highestMeasuredFrameIndex: number }) => {
     const v = visit.current;
     listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
-    // SC-M3: a quote's message far off screen: once more, once the guess has brought its rows in.
-    if (v.jumping === info.index) {
-      v.jumping = null;
-      setTimeout(() => { if (visit.current === v) listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: true }); }, 100);
+    // SC-M3, CHAT-PIN-M: a message far off screen: again once the guess has brought more rows in, for as long as the list gets
+    // nearer (it knows a place only once the rows before it are drawn), and lit when it is there.
+    const j = v.jumping;
+    if (j && j.index === info.index) {
+      j.failed += 1;
+      j.still = info.highestMeasuredFrameIndex > j.near ? 0 : j.still + 1;
+      j.near = Math.max(j.near, info.highestMeasuredFrameIndex);
+      if (j.still > 5) { v.jumping = null; return; }
+      setTimeout(() => {
+        if (visit.current !== v || v.jumping !== j) return;
+        const { failed } = j;
+        listRef.current?.scrollToIndex({ index: j.index, viewPosition: 0.5, animated: true });
+        if (j.failed !== failed) return;
+        v.jumping = null;
+        if (j.id) setLit({ id: j.id });
+      }, 100);
       return;
     }
     if (v.tries >= 5) return;
@@ -307,7 +323,6 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const { reply, setReply, held, setHeld } = chat;
   // SPACE-REPLIES-OFF-CHAT-M: a read that turns replies off ends reply mode (and the composer cannot set it, below).
   useEffect(() => { if (!repliesOn && reply) setReply(null); }, [repliesOn, reply, setReply]);
-  const [lit, setLit] = useState<string | null>(null);
   useEffect(() => {
     if (!lit) return undefined;
     const t = setTimeout(() => setLit(null), 1500);
@@ -366,17 +381,17 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
     if (now?.body) void Clipboard.setStringAsync(now.title ? `${now.title}\n${now.body}` : now.body).then(() => HapticService.success(), () => undefined);
   } : undefined), [readable]);
   const loaded = useMemo(() => new Set(stream.map((i) => i.key)), [stream]);
-  const jump = useCallback((id: string) => {
-    const index = stream.findIndex((i) => i.key === id);
+  const goTo = useCallback((index: number, id?: string) => {
     if (index < 0) return;
-    visit.current.jumping = index;
+    visit.current.jumping = { index, id, near: -1, still: 0, failed: 0 };
     listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
-    setLit(id);
-  }, [stream]);
+    if (id) setLit({ id });
+  }, []);
+  const jump = useCallback((id: string) => goTo(stream.findIndex((i) => i.key === id), id), [stream, goTo]);
   // CHAT-PIN-M: the notice on top of the space, of a kind this page draws; a tap is this page's own way to a message. It is
   // the person's choice of place, so an opening still on its way ends there, as their scroll ends it.
   const pin = chat.pin && kindDrawn(chat.pin) ? chat.pin : null;
-  const toOldest = useCallback(() => listRef.current?.scrollToEnd({ animated: true }), []);
+  const toOldest = useCallback(() => goTo(stream.length - 1), [stream, goTo]);
   const way = useWayToPinned({ list: chat.list, jump, onFar: toOldest });
   const endWay = way.stop;
   useEffect(() => endWay, [messageId, chat.noAccess, endWay]);
@@ -468,7 +483,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         removed={spaceRemovedLine(m, client?.id)} onSafety={safetyRoute ? () => navigation.navigate('CommunitySafety') : undefined}
         quote={quoteOf(m.parent ?? null, parentTitle)} onQuote={parentId ? () => jump(parentId) : undefined}
         onHold={offers ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
-        onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
+        onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit?.id === m.id}
         mentions={featureFlags.communitySpaceMentions ? m.mentions : undefined}
         reactions={m.reactions} onReaction={canReact ? (sign) => { void HapticService.selection(); react(m.id, sign); } : undefined}
       />
@@ -656,7 +671,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             keyExtractor={(i) => i.key}
             renderItem={renderItem}
             viewabilityConfigCallbackPairs={viewPairs}
-            onScrollBeginDrag={() => { setPlaced(true); way.stop(); }}
+            onScrollBeginDrag={() => { setPlaced(true); way.stop(); visit.current.jumping = null; }}
             keyboardShouldPersistTaps="handled"
             onEndReached={() => { if (chat.list.hasNextPage && !chat.list.isFetchingNextPage) void chat.list.fetchNextPage(); }}
             onEndReachedThreshold={0.4}
