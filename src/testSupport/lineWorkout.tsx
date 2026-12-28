@@ -13,7 +13,7 @@ import type { PersistedActiveWorkoutSession } from '../storage/activeWorkoutSess
 import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout';
 
 jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: true }));
-const mockWorld: { clip: LineDraw | null; history: unknown[]; saved: unknown; params: Record<string, unknown> } = { clip: null, history: [], saved: null, params: {} };
+const mockWorld: { clip: LineDraw | null; history: unknown[]; saved: unknown; params: Record<string, unknown>; catalog: unknown[] } = { clip: null, history: [], saved: null, params: {}, catalog: [] };
 /** The clip of the exercise in front, handed to the page as LineWorkout will. A declaration: the app is loaded before this file's constants. */
 function mockWithClip(page: string) {
   const real = jest.requireActual(`../screens/client/active-workout/line/${page}`) as Record<string, React.ComponentType<object>>;
@@ -45,7 +45,7 @@ jest.mock('../storage/activeWorkoutSession', () => ({
   clearActiveWorkoutSession: jest.fn(async () => undefined),
 }));
 jest.mock('../components/share/ShareSheet', () => ({ __esModule: true, default: () => null, ShareLink: () => null }));
-jest.mock('../db/workoutDb', () => ({ getAllExercises: jest.fn(async () => []) }));
+jest.mock('../db/workoutDb', () => ({ getAllExercises: jest.fn(async () => mockWorld.catalog) }));
 jest.mock('../hooks/useApi', () => ({ useCreateWorkout: () => ({ isPending: false, mutate: jest.fn() }) }));
 jest.mock('../api/workoutBuilderApi', () => ({
   workoutBuilderApi: { completeMyAssignment: jest.fn(async () => ({})), listMyAssignments: jest.fn(async () => [{ id: 'asg-line', assigned_by_coach_id: 'coach-sam' }]) },
@@ -80,7 +80,7 @@ import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 export const SQUAT = { id: 'seed:legs-001', name: 'Goblet Squat', weight: 35 };
 export const ROW = { id: 'seed:pull-004', name: 'Dumbbell Row', weight: 40 };
 export const PUSH = { id: 'seed:push-003', name: 'Push-up', weight: 0 };
-export interface LineRow { id: string; name: string; weight?: number | null; sets?: number; reps?: number; rest?: number; unit?: 'seconds'; note?: string }
+export interface LineRow { id: string; name: string; weight?: number | null; sets?: number; reps?: number; rest?: number; unit?: 'seconds'; note?: string; superset?: string }
 
 /** A stand-in: every exercise has a clip, unless a test takes it away. */
 const CLIP: LineDraw = { kind: 'clip', draw: () => null };
@@ -97,7 +97,7 @@ let app: Array<(state: AppStateStatus) => void> = [];
 export function begin(library: Library): void {
   lib = library;
   jest.clearAllMocks();
-  Object.assign(mockWorld, { clip: CLIP, history: [], saved: null, params: {} });
+  Object.assign(mockWorld, { clip: CLIP, history: [], saved: null, params: {}, catalog: [] });
   app = [];
   day += 86_400_000;
   const window = { width: 393, height: 852, scale: 3, fontScale: 1 };
@@ -117,12 +117,13 @@ export async function end(): Promise<void> {
   jest.useRealTimers();
 }
 
-export async function open(rows: LineRow[]): Promise<void> {
+/** `own`: a workout of the client's own, or a Quick Workout; no coach assigned it. */
+export async function open(rows: LineRow[], own = false): Promise<void> {
   const exercises = buildActiveWorkoutExercises({ exercises: rows.map((r, i) => ({
     exercise_external_id: r.id, order: i + 1, sets: r.sets ?? 2, reps_or_duration_seconds: r.reps ?? 10, unit: r.unit, weight_lbs: r.weight ?? null,
-    rest_seconds: r.rest ?? 0, superset_group_id: null, notes: r.note ?? null,
-  })) as never }).map((e, i) => ({ ...e, exerciseName: rows[i].name, ...(rows[i].unit ? { unit: rows[i].unit } : {}) }));
-  mockWorld.params = { routineName: 'Session A', assignmentId: 'asg-line', exercises: JSON.stringify(exercises) };
+    rest_seconds: r.rest ?? 0, superset_group_id: r.superset ?? null, notes: r.note ?? null,
+  })) as never }).map((e, i) => ({ ...e, exerciseName: rows[i].name, ...(rows[i].unit ? { unit: rows[i].unit } : {}), ...(own ? { planOrder: undefined } : {}) }));
+  mockWorld.params = { routineName: 'Session A', assignmentId: own ? undefined : 'asg-line', exercises: JSON.stringify(exercises) };
   await lib.render(<QueryClientProvider client={qc}><ActiveWorkoutScreen /></QueryClientProvider>);
   await lib.waitFor(() => expect(lib.screen.queryByTestId('line-waiting')).toBeNull());
   await wait(20);
@@ -140,7 +141,24 @@ export const move = (state: AppStateStatus) => lib.act(async () => { [...app].fo
 export const away = (ms: number) => { jest.setSystemTime(Date.now() + ms); };
 
 export const button = () => lib.screen.getByTestId('line-button').props.accessibilityLabel as string;
-export const page = () => ['now', 'pair', 'rest', 'done', 'menu', 'list'].filter((name) => lib.screen.queryByTestId(`line-${name}`)).join();
+export const page = () => ['now', 'pair', 'rest', 'done', 'menu', 'list', 'sets', 'notes'].filter((name) => lib.screen.queryByTestId(`line-${name}`)).join();
+/** Answers the question that was asked last. */
+export const answer = (text: string) => lib.act(async () => {
+  const [, , buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1) as [string, string, Array<{ text: string; onPress?: () => void }>];
+  buttons.find((one) => one.text === text)!.onPress?.();
+});
+/** Every question so far, by its title. */
+export const asked = () => (Alert.alert as jest.Mock).mock.calls.map(([title]) => title as string);
+/** One of the list of exercises. */
+export const choose = async (name: string) => { await wait(20); await lib.fireEvent.press(lib.screen.getByText(name)); await wait(20); };
+/** The app is closed, and the workout opened again from what this phone kept of it. */
+export async function reopen(rows: LineRow[], own = false): Promise<void> {
+  await wait(600);
+  const kept = mockSave.mock.calls.at(-1)![1] as object;
+  await lib.cleanup();
+  mockWorld.saved = { isStale: false, session: { ...(JSON.parse(JSON.stringify(kept)) as object), version: 1, updatedAtMs: Date.now() } };
+  await open(rows, own);
+}
 /** The number fields that were told to come into use, in order; `props` are what each holds now. */
 export const told = () => (TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype.focus.mock.instances as Array<{ props: { testID: string; value: string } }>;
 export const focused = () => told().map((field) => field.props.testID);
