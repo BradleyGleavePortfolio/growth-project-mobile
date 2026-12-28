@@ -6,7 +6,7 @@
  * knowing. Every online save from the sheet takes it (search, Recent, Frequent, Quick add, Repeat), it follows the
  * sheet's meal choice, and a sheet that closes with it unused says one line (`closeMealPhoto`).
  */
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { deleteAsync, getInfoAsync } from 'expo-file-system/legacy';
 import { mealPhotoApi, MEAL_PHOTO_MAX_BYTES, MEAL_PHOTO_MAX_SIDE, type MealPhotoLink } from '../../api/mealPhotoApi';
@@ -15,6 +15,12 @@ import { authEvents } from '../authEvents';
 import { dayForNewLog } from '../logDay';
 
 export type MealPhotoSource = 'camera' | 'library';
+
+/**
+ * Whether "Photo of a meal" stands anywhere on this phone: the iPhone. Android's picker copies the source's EXIF location
+ * into its re-encoded file (R3), so there no page offers it.
+ */
+export const mealPhotoOffered = (): boolean => Platform.OS === 'ios';
 
 /**
  * R3: a still photo, unedited, written as a new JPEG at 0.8 from its pixels (quality under 1 is what makes iOS re-encode
