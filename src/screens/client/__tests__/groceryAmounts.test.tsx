@@ -40,6 +40,7 @@ it('says each amount once: ten foods, two amounts each, as the meal\'s own page 
   for (const at of [0, 5, 10, 15]) expect(await words(groceryItems(null, lines.slice(at, at + 5)))).toEqual(ingredientRows(null, lines.slice(at, at + 5)).map((r) => r.amount));
 });
 
-it('any other row reads as before', async () => {
-  expect(await words([{ quantity: 2, unit: 'litres' }, { quantity: 1, unit: 'can' }, { quantity: 2, unit: '6 oz' }, { quantity: 3 }, {}])).toEqual(['2 litres', '1 can', '2 6 oz', '3 unit', '']);
+// GROCERY-PAGE-M, point 1: "unit" is no word for a shop; the number stands alone.
+it('any other row reads as before, and "unit" is never said', async () => {
+  expect(await words([{ quantity: 2, unit: 'litres' }, { quantity: 1, unit: 'can' }, { quantity: 2, unit: '6 oz' }, { quantity: 3 }, {}])).toEqual(['2 litres', '1 can', '2 6 oz', '3', '']);
 });
