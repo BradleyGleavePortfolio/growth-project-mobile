@@ -338,18 +338,20 @@ describe('CreateAccountScreen, #306 fix round 5', () => {
       mockGetSignupPolicy.mockResolvedValue({ data: { invite_code_required: false, providers: ['email'] } });
     });
 
-    it('client title is neutral and the code is optional', async () => {
+    it('the client title says client, and the code is a closed line (#DYN-E87: "put the account info first")', async () => {
       const utils = await renderScreen();
-      expect(utils.getByText('Create your account.')).toBeTruthy();
-      expect(utils.getByText('INVITE CODE (OPTIONAL)')).toBeTruthy();
+      expect(utils.getByText('Create a client account.')).toBeTruthy();
+      expect(utils.getByText('Have a coach code? You can add it now or later.')).toBeTruthy();
+      expect(utils.queryByText('INVITE CODE (OPTIONAL)')).toBeNull();
       expect(utils.queryByText('Join your coach')).toBeNull();
     });
 
     it('the coach path never asks for a code', async () => {
       mockGetSignupPolicy.mockResolvedValue({ data: COACH_POLICY });
       const utils = await renderScreen(undefined, 'coach');
-      expect(utils.getByText('Create your coach account.')).toBeTruthy();
+      expect(utils.getByText('Create a coach account.')).toBeTruthy();
       expect(utils.queryByTestId('invite-code-input')).toBeNull();
+      expect(utils.queryByTestId('invite-code-open')).toBeNull();
     });
 
     it('flag off (no role_choice): clean client-only signup, no role UI, no intended_role', async () => {
@@ -466,6 +468,7 @@ describe('CreateAccountScreen, #306 fix round 5', () => {
         user: { id: 'u1', email: 'pat@mail.test', role: 'student', coach_id: 'coach-A' },
       });
       const utils = await renderScreen();
+      await fireEvent.press(utils.getByTestId('invite-code-open'));
       await fireEvent.changeText(utils.getByTestId('invite-code-input'), 'GP-TEST1');
       await fireEvent.press(await utils.findByText('Continue with Google'));
       await waitFor(() =>

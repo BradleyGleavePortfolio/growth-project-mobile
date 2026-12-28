@@ -15,15 +15,22 @@
  *
  * Leaving another way (Cancel and the swipe on an iPhone, Android's Back) asks first while something moved is not saved, and waits while
  * Done saves; then the row options and the foot are off too (FIX-CELM-1). A page over this one that leaves past it (New space
- * goes to the Home once a public space is made) comes back here instead, with every move kept. Dragging, its grips and its hint line are
- * COACH-LAYOUT-DRAG-M's. The first read with nothing cached is a still skeleton; a failed read says so with Try again.
+ * goes to the Home once a public space is made) comes back here instead, with every move kept. The first read with nothing
+ * cached is a still skeleton; a failed read says so with Try again.
+ *
+ * COACH-LAYOUT-DRAG-M (l2): each row ends in six dots. Held, the row goes with the finger as a white card with a forest edge, a
+ * leaf line shows where it lands and a dark strip over the foot says it; let go, it is there in the draft (coachLayoutDrag.ts).
+ * Everything still works without a drag: for a screen reader the dots open the Move sheet and move up and down.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import {
+  AccessibilityInfo, Alert, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StackActions, useNavigation, usePreventRemove } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import HapticPressable from '../../components/HapticPressable';
 import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
@@ -34,14 +41,15 @@ import { useNextWindow } from '../../hooks/useNextWindow';
 import { communityApi } from '../../api/communityApi';
 import { coachCommunityApi, type CoachCohort } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
-import { brand, forestPop as fp, layout, radius, typography, voiceShades } from '../../theme/tokens';
+import { brand, forestPop as fp, layout, radius, shadows, typography, voiceShades } from '../../theme/tokens';
 import type { CoachCommunityNav, CoachCommunityStackParamList } from './coachCommunityNavTypes';
 import { Sign, SpaceTag, tagOf, type SignName } from './CoachSpaceTag';
 import CoachMoveSheet from './CoachMoveSheet';
-import { INDENT, MAX_LEVEL, isSection, showsTag, visibleRows } from './coachSpaceTree';
+import { INDENT, MAX_LEVEL, isSection, showsTag } from './coachSpaceTree';
 import {
   canMoveBy, draftOf, draftRows, layoutChanges, moveBy, moveInto, moveTargets, parentOf, placeWords, reconcile, type LayoutDraft,
 } from './coachLayout';
+import { DOTS, useLayoutDrag } from './coachLayoutDrag';
 
 /**
  * The server's layout refusals (b#1272). FIX-CELM-1 (OPERATOR RULING 7420864780, LO C1 = LS C4): unknown_space and
@@ -52,6 +60,7 @@ const LAYOUT_SHOWN = 'This changed while you were looking at it. The latest layo
 const CHANGED_CODES = ['community.layout.unknown_space', 'community.layout.invalid_parent'];
 const TOO_DEEP = 'community.layout.too_deep';
 const DEPTH_LINE = 'Spaces can sit up to 3 levels deep.';
+const WAY = { up: -1, down: 1 } as const;
 type NewSpaceParams = NonNullable<CoachCommunityStackParamList['CoachCommunityNewSpace']>;
 
 export default function CoachEditLayoutScreen(): React.ReactElement {
@@ -81,8 +90,8 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   // before it has gone. Nothing opens while Done saves.
   const menu = useNextWindow<CoachCohort>();
   const sheet = useNextWindow<CoachCohort>();
-  const openMenu = (c: CoachCohort) => {
-    const next = () => { if (!sending.current) menu.open(c); };
+  const openIn = (window: typeof menu, c: CoachCohort) => {
+    const next = () => { if (!sending.current) window.open(c); };
     if (menu.there && !menu.visible) menu.close(next);
     else sheet.close(next);
   };
@@ -103,12 +112,17 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
     toSay.current = placeWords(list, d, id);
   };
   const step = (id: string, by: -1 | 1) => move(id, (d) => moveBy(d, id, by));
-  const into = (id: string, parent: string | null) => {
-    move(id, (d) => moveInto(d, id, parent));
-    // The section it went to opens, with those above it, so the coach sees where it is.
+  // The section a space went to opens, with those above it, so the coach sees where it is.
+  const unfold = (parent: string | null) => {
     const open = [parent, ...(rows.find((r) => r.cohort.id === parent)?.ancestors ?? [])];
     setFolded((f) => new Set([...f].filter((x) => !open.includes(x))));
   };
+  const into = (id: string, parent: string | null) => { move(id, (d) => moveInto(d, id, parent)); unfold(parent); };
+  const drag = useLayoutDrag({ list, draft, rows, folded, off: saving, onDrop: (id, next, parent) => { move(id, () => next); unfold(parent); say(); } });
+  const held = drag.drag?.held ? drag.drag : null;
+  // Done saves, or a finger holds a row: whatever else would change the list or leave the page from its bar (Done, the options,
+  // the folds, the foot) rests on this one value.
+  const busy = saving || !!held;
 
   // Leaving with moves that are not saved asks first, in the words the app's other drafts have; while Done saves, Back waits
   // for its answer. A good save lets go of the hold first (leaving), then the page goes back once, so nothing asks.
@@ -219,14 +233,28 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   // Side by side each button takes half the line; stacked, each the full width (a flex: 1 wrapper in a column would collapse).
   // LS C3 (FIX-CELM-1): while Done saves both are off.
   const add = (label: string, sign: SignName, params: NewSpaceParams, testID: string) => (
-    <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityNewSpace', params)} disabled={saving} accessibilityRole="button"
+    <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityNewSpace', params)} disabled={busy} accessibilityRole="button"
       accessibilityLabel={label} accessibilityState={{ disabled: saving }} containerStyle={stack ? undefined : s.fill} style={[s.add, saving && s.off]} testID={testID}>
       <Sign name={sign} />
       <Text style={[s.button, s.shrink]}>{label}</Text>
     </HapticPressable>
   );
+  // The dots without a drag: a screen reader's tap opens the Move sheet, its actions move the row by one. Android tells the tap as
+  // the action `activate`, an iPhone only through onAccessibilityTap.
+  const actions = (id: string) => [
+    { name: 'activate', label: 'Move to' },
+    ...(['up', 'down'] as const).filter((way) => draft && canMoveBy(draft, id, WAY[way])).map((way) => ({ name: way, label: `Move ${way}` })),
+  ];
+  const act = (c: CoachCohort, name: string) => {
+    if (busy) return;
+    if (name === 'activate') openIn(sheet, c);
+    if (name !== 'up' && name !== 'down') return;
+    step(c.id, WAY[name]);
+    say();
+  };
   const footer = (
     <View style={[s.foot, stack && s.stacked]}>
+      {held?.words ? <View pointerEvents="none" style={s.moving} onLayout={(e) => drag.measureStrip(e.nativeEvent.layout.height + 8)} testID="edit-layout-moving"><Text style={s.movingText}>{held.words}</Text></View> : null}
       {add('New section', 'layers', { kind: 'section', levels }, 'edit-layout-new-section')}
       {add('New space', 'plus', { levels }, 'edit-layout-new-space')}
     </View>
@@ -255,11 +283,12 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
       </View>
     );
   } else {
-    body = visibleRows(rows, folded).map((r) => {
+    const drawn = drag.shown.map((r) => {
       const c = r.cohort;
+      const isHeld = held?.id === c.id;
       const tag = showsTag(r) ? tagOf(c) : null;
       const label = [c.name, tag?.label].filter(Boolean).join(', ');
-      const left = { paddingLeft: 16 + INDENT * (Math.min(r.level, MAX_LEVEL) - 1) };
+      const left = { paddingLeft: 16 + INDENT * (Math.min((isHeld && held.level) || r.level, MAX_LEVEL) - 1) };
       const shut = folded.has(c.id);
       const words = (style: object) => (
         <View style={s.words}>
@@ -268,9 +297,9 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
         </View>
       );
       const what = isSection(c) ? (
-        <HapticPressable intent="light" onPress={() => fold(c.id)} accessibilityRole="button" accessibilityLabel={label}
+        <HapticPressable intent="light" onPress={() => { if (!held) fold(c.id); }} accessibilityRole="button" accessibilityLabel={label}
           accessibilityState={{ expanded: !shut }} containerStyle={s.fill} style={[s.what, left]} testID={`edit-layout-section-${c.id}`}>
-          <View style={s.chevron}><Sign name={shut ? 'shut' : 'open'} size={14} color={brand[500]} weight={2.2} /></View>
+          <View style={s.chevron}><Sign name={shut || isHeld ? 'shut' : 'open'} size={14} color={brand[500]} weight={2.2} /></View>
           {words(s.sectionName)}
         </HapticPressable>
       ) : (
@@ -280,16 +309,37 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
         </View>
       );
       return (
-        <View key={c.id} style={s.row} testID={`edit-layout-row-${c.id}`}>
-          {what}
-          <HapticPressable intent="light" onPress={() => openMenu(c)} disabled={saving} accessibilityRole="button"
-            accessibilityLabel={`Options for ${c.name}`} accessibilityState={{ disabled: saving }} style={[s.options, saving && s.off]}
-            testID={`edit-layout-options-${c.id}`}>
-            <Sign name="more" size={22} />
-          </HapticPressable>
-        </View>
+        <Animated.View key={c.id} onLayout={(e) => { if (!isHeld) drag.measure(c.id, e.nativeEvent.layout.height); }} testID={`edit-layout-row-${c.id}`}
+          style={[drag.drag?.id === c.id && s.over, isHeld && { height: drag.tall(c.id) }, { transform: [{ translateY: drag.slideOf(c.id) }] }]}>
+          <View style={[s.row, isHeld && s.held, isHeld && !drag.reduce && shadows.lg]} testID={isHeld ? 'edit-layout-held' : undefined}>
+            {what}
+            <HapticPressable intent="light" onPress={() => openIn(menu, c)} disabled={busy} accessibilityRole="button"
+              accessibilityLabel={`Options for ${c.name}`} accessibilityState={{ disabled: saving }} style={[s.options, saving && s.off]}
+              testID={`edit-layout-options-${c.id}`}>
+              <Sign name="more" size={22} />
+            </HapticPressable>
+            <GestureDetector gesture={drag.gestureOf(c.id)}>
+              <View collapsable={false} accessible accessibilityLabel={`Drag ${c.name}`} accessibilityState={{ disabled: saving }}
+                accessibilityActions={actions(c.id)} onAccessibilityAction={(e) => act(c, e.nativeEvent.actionName)} onAccessibilityTap={() => act(c, 'activate')}
+                style={[s.options, s.grip, saving && s.off]} testID={`edit-layout-grip-${c.id}`}>
+                <Sign name="grip" size={22} weight={4.3} />
+              </View>
+            </GestureDetector>
+          </View>
+        </Animated.View>
       );
     });
+    body = (
+      <>
+        <Text style={s.hint}>Drag to reorder. Drop a space on a section to put it inside.</Text>
+        <View onLayout={(e) => { drag.area.list = e.nativeEvent.layout.y; }} style={{ minHeight: drag.length }} testID="edit-layout-rows">
+          {drawn}
+          {held?.line === undefined ? null : (
+            <View pointerEvents="none" style={[s.line, { top: held.line + 1, left: 24 + INDENT * ((held.level ?? 1) - 1) }]} testID="edit-layout-drop-line" />
+          )}
+        </View>
+      </>
+    );
   }
 
   const item = (label: string, sign: SignName, enabled: boolean, onPress: () => void, testID: string) => (
@@ -304,8 +354,15 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   const closeMenu = () => menu.close();
 
   return (
-    <View style={s.fill} onAccessibilityEscape={() => navigation.goBack()} testID="edit-layout-page">
-      <Screen header={header} footer={footer} contentStyle={s.content} testID="edit-layout">{body}</Screen>
+    // Round what scrolls: on Android the six dots and the list's own scroll know of each other only so.
+    <GestureHandlerRootView style={s.fill} onAccessibilityEscape={() => navigation.goBack()} testID="edit-layout-page">
+      <Screen header={header} footer={footer} scroll={false} contentStyle={s.content} testID="edit-layout">
+        <ScrollView ref={drag.scroll} scrollEnabled={!held} contentContainerStyle={[s.list, { paddingBottom: drag.strip + 8 }]} showsVerticalScrollIndicator={false} testID="edit-layout-list"
+          onLayout={(e) => { drag.area.height = e.nativeEvent.layout.height; }}
+          onScroll={(e) => { drag.area.y = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16}>
+          {body}
+        </ScrollView>
+      </Screen>
       {/* The row's menu, in the look of the sheet behind the community's name (CoachHomeSheets). */}
       <Modal key={`menu-${menu.opening}`} visible={menu.visible} transparent animationType="slide" statusBarTranslucent onRequestClose={closeMenu} onDismiss={menu.onGone}>
         <View style={s.room}>
@@ -326,7 +383,7 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
           canUp={canMoveBy(draft, moving.id, -1)} canDown={canMoveBy(draft, moving.id, 1)} onUp={() => { step(moving.id, -1); say(); }}
           onDown={() => { step(moving.id, 1); say(); }} onMove={(parent) => { into(moving.id, parent); sheet.close(); }} onClose={() => sheet.close()} onGone={sheet.onGone} />
       ) : null}
-    </View>
+    </GestureHandlerRootView>
   );
 }
 
@@ -335,7 +392,9 @@ const s = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1, textAlign: 'center' },
   off: { opacity: 0.4 },
-  content: { paddingHorizontal: 0 },
+  content: { paddingHorizontal: 0, paddingBottom: 0 },
+  list: { flexGrow: 1 },
+  hint: { paddingHorizontal: 16, paddingBottom: 6, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700 },
   // Straight under the clock, as drawn: the 52 hold the breathing room that Screen adds above a header.
   bar: { minHeight: 52, marginTop: -layout.statusBarGap, flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 2, paddingHorizontal: 8, paddingBottom: 6 },
   side: { width: layout.touchMin },
@@ -351,6 +410,13 @@ const s = StyleSheet.create({
   spaceName: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 20, color: fp.ink },
   sectionName: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: brand[500], textTransform: 'uppercase' },
   options: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  grip: { width: DOTS, height: DOTS, marginLeft: 8 },
+  // l2: the held row, the leaf line where it lands (under the held row, so its name can always be read) and the strip that says it.
+  over: { zIndex: 2 },
+  held: { marginHorizontal: 8, marginVertical: -1.5, borderWidth: 1.5, borderRadius: 12, borderColor: fp.forest, backgroundColor: fp.surface },
+  line: { position: 'absolute', right: 16, zIndex: 1, height: 5, borderWidth: 1, borderRadius: 3, borderColor: fp.moss, backgroundColor: fp.leaf },
+  moving: { position: 'absolute', left: 16, right: 16, bottom: '100%', marginBottom: 8, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: fp.deep },
+  movingText: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: fp.onDeep },
   // The foot: a line over two outlined buttons, 16 from the edges (l1; Screen's own footer stands 24 and 12 away).
   foot: {
     flexDirection: 'row', gap: 8, marginHorizontal: -layout.gutter, marginTop: -layout.footerTopGap, padding: 16, paddingBottom: 16 - layout.footerBottomGap,
