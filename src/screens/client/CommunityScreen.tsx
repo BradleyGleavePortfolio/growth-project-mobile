@@ -524,7 +524,7 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'flex-end',
     },
     modalSheet: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderTopLeftRadius: 4,
       borderTopRightRadius: 4,
       padding: 20,

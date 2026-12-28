@@ -26,7 +26,7 @@ jest.mock('../../hooks/useCoachRoleType', () => ({ useCoachTeamStatus: () => ({ 
 jest.mock('../../theme/ThemeProvider', () => ({
   useTheme: () => ({
     semanticColors: jest.requireActual('../../theme/tokens').lightTokens,
-    colors: { ...jest.requireActual('../../constants/colors').Colors, textOnPrimary: '#F7EED9' },
+    colors: { ...jest.requireActual('../../constants/colors').Colors, textOnPrimary: '#FFFDF8' },
   }),
   LightTheme: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -116,6 +116,7 @@ const GREEN_BARS: [tab: string, screen: string, bar: Record<string, unknown>][] 
   ['ClientsStack', 'ClientConsultation', { title: 'Consultation', ...BACK }],
   ['ClientsStack', 'FeaturedCoachEditor', { title: 'Featured coach', ...BACK }],
   ['ClientsStack', 'CoachBroadcasts', { title: 'Broadcasts', ...BACK }],
+  ['ClientsStack', 'ProgramAssign', { title: 'Assign program', ...BACK }],
   ['ClientsStack', 'CoachCommunityModeration', { title: 'Community reports', ...BACK }],
   ['ClientsStack', 'CoachCommunityPostDetail', { title: 'Reported post', ...BACK }],
   ['Messages', 'CoachBroadcasts', { title: 'Broadcasts', ...BACK }],
@@ -266,7 +267,7 @@ it.each([
   expect(Object.entries(words).filter(([, word]) => routeNames.includes(String(word)))).toEqual([]);
 });
 
-it('the clock is light on an empty Inbox and dark again after a tap on a tab with a sand strip', async () => {
+it('the clock is light on an empty Inbox and dark again after a tap on a tab with a white strip', async () => {
   mockRealInbox = true;
   const clock = () => NativeModules.StatusBarManager.setStyle.mock.lastCall[0];
   const view = await mount();

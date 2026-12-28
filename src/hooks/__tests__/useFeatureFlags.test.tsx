@@ -187,10 +187,13 @@ describe('useFeatureFlags — server resolution', () => {
   });
 
   it('2: `data` tells an answer without roman_crisis_alert from no answer, also after a failed refresh (ROMAN-QUIET-M)', async () => {
-    api.getFeatureFlags.mockResolvedValueOnce(resp({ messaging_core_v2: true })).mockRejectedValue(new Error('offline'));
+    // Held back until the case has seen that there is no answer yet: one that comes by itself can be there before the first look.
+    let answer!: (map: FeatureFlagsResponse) => void;
+    api.getFeatureFlags.mockReturnValueOnce(new Promise((done) => { answer = done; })).mockRejectedValue(new Error('offline'));
     const { Wrapper } = makeWrapper();
     const { result } = await renderHook(() => useFeatureFlags(), { wrapper: Wrapper });
     expect(result.current.data).toBeUndefined();
+    await act(async () => answer(resp({ messaging_core_v2: true })));
     await waitFor(() => expect(result.current.data?.flags).toEqual({ messaging_core_v2: true }));
 
     await act(async () => {

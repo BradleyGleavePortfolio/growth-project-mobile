@@ -38,7 +38,7 @@ startClientTutorial(completeResponse.data); // body of POST /me/onboarding/compl
 | 2 | plan (48-49) | tap Train, then open the plan's next day from the pinned plan card ("Next: Day 1, ...", or the coach workouts list) | route `WorkoutMain`; route `WorkoutAssignmentDetail` or `ClientWorkoutViewer` |
 | 3 | first_exercise (50-51) | the first exercise row is spotlit; Continue (nothing is started) | button |
 | 4 | first_meal (52-54, teach-back) | tap Food, then save a food entry (Add food is spotlit) | `meal_logged`: `POST /log/food` 2xx, or an entry the offline queue accepts |
-| 5 | macros (55-56) | tap Home, then: on the older Home open "How to use these numbers" on the targets card; on the new Home (`clientHomeRings`), which has no targets card, the Food dial is spotlit and the client taps Continue or the dial (where the card with the whole line would cover the dial, at large text on a small phone, it uses the gate's `shortLine`) | route `HomeMain`; `macro_card_opened`, or the button (`cta`) |
+| 5 | macros (55-56) | tap Home, then: on the older Home open "How to use these numbers" on the targets card; on the new Home (`clientHomeRings`), which has no targets card, the Calories dial is spotlit and the client taps Continue or the dial (where the card with the whole line would cover the dial, at large text on a small phone, it uses the gate's `shortLine`) | route `HomeMain`; `macro_card_opened`, or the button (`cta`) |
 | 6 | first_message (57-59, coach linked) | open the coach thread from Home, then send; **Later** on either gate (Tutorial 4: freely skippable) | route `Messages`; `message_sent`: `POST /messages` 2xx. Never RomanChat; nothing is sent for the client. |
 | 6 | roman (no coach, `romanChat` on) | the You tab is spotlit; Continue | button |
 | 7 | complete (60) | Got it | button |
@@ -65,7 +65,7 @@ startClientTutorial(completeResponse.data); // body of POST /me/onboarding/compl
 - `tutorialMachine.ts`: the pure reducer (gating, pending/unavailable, defer, pause/resume, persistence parsing).
 - `tutorialStore.ts`: a zustand store. Holds `startClientTutorial()`, hydration, haptics, done lines and spotlight targets.
 - `tutorialStorage.ts`: AsyncStorage key `tgp.clientTutorial.v1:<userId>`, one per user: the place in the tour. That it was skipped or seen to its end is the account's (`src/tour`).
-- `tutorialEvents.ts`: a dependency-free signal bus. Emit points: `services/api.ts` (`logApi.logFood`, `messagesApi.send`), `api/messagesApi.ts` (`sendReply`), `services/foodLogQueue.ts` (`enqueue`), the two explanation cards, the Food dial on the new Home (`RingsHomeScreen`, `macro_card_opened`). `ConnectProviderSheet` and `CalendarBookScreen` still emit `wearable_connected` / `welcome_call_booked`; no beat listens to them now.
+- `tutorialEvents.ts`: a dependency-free signal bus. Emit points: `services/api.ts` (`logApi.logFood`, `messagesApi.send`), `api/messagesApi.ts` (`sendReply`), `services/foodLogQueue.ts` (`enqueue`), the two explanation cards, the Calories dial on the new Home (`RingsHomeScreen`, `macro_card_opened`). `ConnectProviderSheet` and `CalendarBookScreen` still emit `wearable_connected` / `welcome_call_booked`; no beat listens to them now.
 - `pushPriming.ts`: the single push ask after the completion (61-62).
 - `navigationFocus.ts`: the focused route path from the tab navigator's `state` event.
 - `onboardingPayload.ts`: defensive parsing of the complete payload and `/me/macros/current`.

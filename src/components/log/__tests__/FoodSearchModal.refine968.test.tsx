@@ -246,32 +246,22 @@ describe('the drawn parts (C_add.html)', () => {
     expect(glyph.props).toMatchObject({ width: 22, height: 22, strokeWidth: 1.6 });
   });
 
-  it('the tools: .c-big2 :121 three equal columns, gap 8, 12 above and below, with main\'s one tile in the first', async () => {
-    const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 });
+  // FOOD-C2-MATCH-M: the tools that work share the width in the drawing's order; the two empty places are gone.
+  it('the tools: .c-big2 :121 one row, gap 8, 12 above and below, Photo of a meal first and Quick add last, also past 100% text', async () => {
+    expect(Dimensions.get('window').fontScale).toBeGreaterThan(1); // the jest window reads a larger text size
     await show();
-    dims.mockRestore();
     const grid = screen.getByTestId('food-tools');
     expect(flat(grid)).toMatchObject({ flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 12 });
     const cells = kids(grid);
-    expect(cells).toHaveLength(3);
-    expect(cells.map((c) => flat(c).flex)).toEqual([1, 1, 1]);
-    const tile = screen.getByRole('button', { name: 'Quick add, enter a food manually' });
-    expect(tile.parent).toBe(cells[0]);
-    // MEAL-PHOTO-M's Photo of a meal fills column 2; column 3 holds its place for a later barcode tile: empty.
-    expect(cells.slice(1).map((c) => c.children.length)).toEqual([1, 0]);
-  });
-
-  it('past 100% text the row keeps the drawn three equal columns while Photo of a meal shows (MEAL-PHOTO-M R1)', async () => {
-    expect(Dimensions.get('window').fontScale).toBeGreaterThan(1); // the jest window reads a larger text size
-    await show();
-    expect(kids(screen.getByTestId('food-tools')).map((c) => flat(c).flex)).toEqual([1, 1, 1]);
+    expect(cells.map((c) => flat(c).flex)).toEqual([1, 1]);
+    expect(cells.map((c) => c.queryAll((x) => x.props.accessibilityRole === 'button')[0].props.accessibilityLabel)).toEqual(['Photo of a meal', 'Quick add, enter a food manually']);
   });
 
   it('main\'s manual tile in the drawn shape: .c-big2 a :122 1 pt forest border, corner 16, 72 tall, glyph 24 above the label, Inter 500 15/19 forest', async () => {
     await show();
     const tile = screen.getByRole('button', { name: 'Quick add, enter a food manually' });
     expect(flat(tile)).toMatchObject({ borderWidth: 1, borderColor: lightTokens.accent, borderRadius: radius.card, minHeight: 72,
-      gap: 6, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'flex-start', justifyContent: 'center' });
+      gap: 6, paddingVertical: 10.5, paddingHorizontal: 12, alignItems: 'flex-start' });
     const inside = kids(tile);
     expect(inside[0].props).toMatchObject({ svgKind: 'Svg', width: 24, height: 24, stroke: lightTokens.accentText, strokeWidth: 1.6 });
     expect(svgsIn(inside[0], 'Path').map((p) => p.props.d)).toEqual(['M13 3.5L6 13h5l-1 7.5 7-9.5h-5z']);

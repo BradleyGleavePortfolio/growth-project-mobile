@@ -87,7 +87,7 @@ describe('Settings uses this account’s retained Day-1 check-in choice', () => 
     await fireEvent.changeText(view.getByLabelText('New password'), 'Test-passw0rd');
     await fireEvent.changeText(view.getByLabelText('Confirm new password'), 'Test-passw0rd');
     await fireEvent.press(view.getByLabelText('Update password'));
-    expect(updateSupabasePassword).toHaveBeenCalledWith('Test-passw0rd');
+    expect(updateSupabasePassword).toHaveBeenCalledWith('Test-passw0rd', expect.anything());
     // PROFILE-CACHE-M: client Settings has no "Redo profile setup" row, and nothing here marks setup undone.
     expect(view.queryByText('Redo profile setup')).toBeNull();
     expect(profileApi.update).not.toHaveBeenCalledWith({ onboardingCompleted: false });

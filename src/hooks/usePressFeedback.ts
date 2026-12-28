@@ -16,7 +16,7 @@
 
 import { useRef, useCallback } from 'react';
 import { Animated, GestureResponderEvent } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { HapticService } from '../ui/haptics/haptics.service';
 
 export type HapticIntent = 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error';
 
@@ -43,32 +43,9 @@ export interface UsePressFeedbackResult {
   };
 }
 
-async function fireHaptic(intent: HapticIntent): Promise<void> {
-  try {
-    switch (intent) {
-      case 'light':
-        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        break;
-      case 'medium':
-        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        break;
-      case 'heavy':
-        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-        break;
-      case 'success':
-        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        break;
-      case 'warning':
-        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        break;
-      case 'error':
-        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        break;
-    }
-  } catch {
-    // Silently ignore — web or unsupported hardware
-  }
-}
+const PLAYS = {
+  light: 'softImpact', medium: 'mediumImpact', heavy: 'heavyImpact', success: 'success', warning: 'warning', error: 'error',
+} as const;
 
 export function usePressFeedback({
   intent = 'light',
@@ -123,7 +100,7 @@ export function usePressFeedback({
 
   const handlePress = useCallback(
     (e: GestureResponderEvent) => {
-      fireHaptic(intent);
+      void HapticService[PLAYS[intent]]();
       onPress?.(e);
     },
     [intent, onPress],

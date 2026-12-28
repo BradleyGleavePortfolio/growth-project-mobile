@@ -5,7 +5,9 @@ Phase 11 / Track 3 — Typed haptic feedback singleton for The Growth Project mo
 ## Overview
 
 `HapticService` wraps `expo-haptics` with a consistent typed API and respects the
-user's `Haptics enabled` preference stored in `gp_client_settings` via AsyncStorage.
+"Haptics" switch of the pages that are open: the coach's on a coach's pages, the client's
+everywhere else. It is the only file that calls `expo-haptics`; `src/__tests__/hapticsByRole.test.tsx`
+refuses another one.
 
 ## Usage
 
@@ -45,10 +47,16 @@ HapticService.error();
 
 ## Preference
 
-The user controls haptics via **Settings > App Preferences > Haptics enabled**.
-The preference is persisted in `gp_client_settings` (AsyncStorage key) via `useSettings`.
+There is one switch per role, and a person who is both keeps the two apart.
 
-When the toggle changes:
+| Pages | Switch | Kept on the phone | In the service |
+|---|---|---|---|
+| Coach and owner (`RootNavigator` state `coach` or `coach_wizard`) | Coach Settings > App preferences > Haptics | `gp_coach_settings_<user id>` (stays at sign-out) | `followCoachHaptics(id)` when the pages open, `setCoachHapticsEnabled(v)` at the tap |
+| All others | Client Settings > App Preferences > Haptics enabled | `gp_client_settings` via `useSettings` (removed at sign-out) | `refreshEnabled()` at the start, `setHapticsEnabled(v)` at the tap |
+
+A switch that was never set, or cannot be read, is on.
+
+When the client's toggle changes:
 1. `useSettings.updateSetting('hapticsEnabled', v)` persists to AsyncStorage.
 2. `setHapticsEnabled(v)` updates the in-memory flag in `HapticService` synchronously.
 3. All subsequent calls are silently no-oped until re-enabled.
@@ -106,12 +114,13 @@ When the toggle changes:
 | `CourseLessonScreen` (`learnCourses` on) | `success()` / `error()` | The server saved the completion / the save failed (the sentence stays above the button); the c06 footer's Next is a `PrimaryButton` (`softImpact()`) and adds none |
 | `CourseHomeScreen` / `CourseWeekScreen` week done (`useWeekMoment`, `learnCourses` on) | `success()` | A week turns done and its Week done page (c08) opens; when that week finishes the course, the course record (c10) opens with it instead |
 | `CourseHomeScreen` week not open yet (`learnCourses` on) | `selection()` | Its sheet (c09) opens: when it opens, why, its lesson titles, OK and Message {coach} (OK is a `PrimaryButton`: `softImpact()`; Message, a text action, adds none, as Learn's) |
-| `HomeDial` (rings Home, flag `clientHomeRings`) | `selection()` | Food, Train or Sleep dial opens its screen |
+| `HomeDial` (rings Home, flag `clientHomeRings`) | `selection()` | Calories or Protein dial opens Food, Movements dial opens Train |
 | `habits/ring/HabitsRing` (HB-B1, HB-B1b, HB-B1c, `habitsRing` off by default) | `softImpact()`; `success()`; `selection()`; `mediumImpact()`; `error()` | A tick (the part draws); the tick that completes the day's ring, instead; an untick, a strip day up to today, Previous week or Next week, or the Check-in tab; an idea tile on the first run (success when the server creates it); a tick or an idea the server refuses. None for a future day: its quiet line only |
 | `RingsHomeScreen` | `softImpact()` (PrimaryButton) | The day's one forest button |
 | `HomeTile` (rings Home) | `selection()` | A tile opens its screen |
 | `HomeTiles` water chip | `success()` / `error()` | One glass of water saved, or not saved |
 | `purchase/PlanActiveMoment` (`clientBillingV2` on) | `success()` | Once, when the plan-is-active moment appears after a confirmed purchase |
+| `client/LeaderboardScreen` (LEADERBOARD-M) | `mediumImpact()` / `softImpact()` | "Share my place" (the page's one filled button), and as holding a row asks to block / "How the score works", "Show the full board" |
 | `MoneyAIPool` (Money page) | `mediumImpact()` / `softImpact()` | "Buy more credits" pressed (filled button / quiet text while the Stripe setup card shows) |
 | `copilot/SuggestionCard` (Path Copilot) | `success()` / `error()` | The change reached the coach, or did not |
 | `coach/copilot/PathChangeDraftCard` | `success()` / `error()` / `selection()` | Approve, Edit or Decline saved, or refused; each day step in Edit |
@@ -129,7 +138,11 @@ src/
         haptics.service.test.ts   # Jest tests (mock expo-haptics)
 src/
   hooks/
-    useSettings.ts                # Updated: calls setHapticsEnabled on toggle
+    useSettings.ts                # Client: calls setHapticsEnabled on toggle
+  navigation/
+    RootNavigator.tsx             # followCoachHaptics(id) on a coach's pages, null elsewhere
+  screens/coach/
+    SettingsScreen.tsx            # Coach: calls setCoachHapticsEnabled on toggle
 ```
 
 ## Testing
@@ -144,3 +157,4 @@ Tests cover:
 - `setHapticsEnabled()` overrides synchronously.
 - `refreshEnabled()` reads from AsyncStorage.
 - Defaults to enabled when AsyncStorage returns null.
+- A coach's pages follow the coach's own switch; a late read changes neither the next coach's nor a newer choice.

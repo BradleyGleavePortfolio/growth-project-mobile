@@ -154,7 +154,7 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
   const size = Math.min(32, Math.floor((width / 2 - layout.gutter - NUMBER_GAP)
     / (Math.max(active?.length ?? 1, mrr?.length ?? 1) * 0.5 * fontScale)));
   // The green top (shared Masthead) owns the room under the status bar and is the head of the list: it is there from the
-  // first moment and scrolls away with the page. A pull shows green above it, never a gap of sand.
+  // first moment and scrolls away with the page. A pull shows green above it, never a gap of the page.
   return (
     <Screen edges={[]} scroll={false} contentStyle={styles.body} testID="coach-package-subscribers">
       <FlatList
@@ -319,7 +319,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     rowMeta: { ...typography.bodySmall, color: colors.graphite },
     pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip },
     pillOk: { backgroundColor: tokens.brand[50] },
-    // On the sand these two need an edge to stand out.
+    // On the page these two need an edge to stand out.
     pillAttention: { backgroundColor: tokens.semantic.warning.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: tokens.semantic.warning.border },
     pillMuted: { backgroundColor: semanticColors.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: semanticColors.border },
     pillText: { ...typography.caption, letterSpacing: 0.5, textTransform: 'uppercase', color: colors.graphite },

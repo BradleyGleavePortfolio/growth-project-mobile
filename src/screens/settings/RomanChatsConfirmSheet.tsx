@@ -106,7 +106,7 @@ function makeStyles(colors: ThemeColors) {
       backgroundColor: withAlpha(tokenColors.ink, 0.4),
     },
     sheet: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderTopLeftRadius: 4,
       borderTopRightRadius: 4,
       padding: 24,
