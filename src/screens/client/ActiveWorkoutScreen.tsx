@@ -95,6 +95,7 @@ import { ExercisePicker } from './active-workout/ExercisePicker';
 import { LineWorkout } from './active-workout/line/LineWorkout';
 import type { LineEngine } from './active-workout/line/lineModel';
 import { LINE_PAGES } from './active-workout/line/lineSwitch';
+import { lineWords } from './active-workout/line/lineWords';
 import { RestBand } from './active-workout/RestBand';
 import { closesRound, nextSet, roundOf, sessionBlocks, withoutLone } from './active-workout/supersetRounds';
 import { blockLetter } from './active-workout/blockLetter';
@@ -1333,9 +1334,12 @@ export default function ActiveWorkoutScreen() {
                   Alert.alert(REFUSAL_COPY.title, refusalLines(refusal, REFUSAL_COPY).join('\n\n'));
                   return;
                 }
+                // LINE-DONE-M: on the "Line by line" pages Done leads back to the last page once every set is done; with
+                // sets left it marks the next one, and the way back is Finish workout behind the dots.
+                const button = !LINE_PAGES ? 'Finish' : nextSet(sessionExercises) ? lineWords.finish : lineWords.done;
                 Alert.alert(
                   'Workout not saved yet',
-                  `${reason.replace(/\.?$/, '.')} The sets stay on this screen. Check the connection, then tap Finish again.`,
+                  `${reason.replace(/\.?$/, '.')} The sets stay on this screen. Check the connection, then tap ${button} again.`,
                 );
               },
             },
@@ -1597,7 +1601,8 @@ export default function ActiveWorkoutScreen() {
   const sendFromSummary = (again: boolean) => {
     if (sendTapRef.current || saving) return;
     sendTapRef.current = true;
-    if (!again) sentRatingRef.current = coachRatingInput(effort, coachNote);
+    // Without a coach the "Line by line" page shows no answer and no words for one, so none go out.
+    if (!again) sentRatingRef.current = LINE_PAGES && romanLocked ? {} : coachRatingInput(effort, coachNote);
     setNotSent(false);
     finishWorkout(true, sentRatingRef.current);
   };
@@ -1612,7 +1617,9 @@ export default function ActiveWorkoutScreen() {
     // The coach's sets that were taken out count here too, as in what Finish saves.
     const { done: completedSets, sets: totalSets } = countedSets(assignedWork(sessionExercises, defaultSessionExercises));
     const engine: LineEngine = {
-      ready: hydrated, name: routineName, assignmentId, exercises: sessionExercises, blocks, history, historyState, bodyWeight,
+      // As today's page (summaryFirst): without a coach nothing speaks of one. The day is still marked done.
+      assignmentId: romanLocked ? undefined : assignmentId,
+      ready: hydrated, name: routineName, exercises: sessionExercises, blocks, history, historyState, bodyWeight,
       totals: { done: completedSets, sets: totalSets }, clock: formatTime(timer), minutes: summaryMinutes ?? Math.round(timer / 60),
       rest: { on: restActive, seconds: restSeconds, total: restTotalRef.current, add: addRest, end: endRest },
       finished: {

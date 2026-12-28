@@ -11,6 +11,8 @@ import { lightTokens } from '../theme/tokens';
 import { getLeaderboard, setLeaderboardOptIn, type LeaderboardResponse } from '../services/leaderboardApi';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '../services/queryClient';
 
 const mockTheme = { semanticColors: lightTokens };
 jest.mock('../theme/ThemeProvider', () => ({ useTheme: () => mockTheme }));
@@ -85,17 +87,24 @@ it('the board: any other failure to share keeps the generic words, and nothing i
   expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
 });
 
+// LEADERBOARD-SETTINGS-M, "I picked mockups for leaderboards/challenges" (#DYN-E103): the picked page saves a name when the field is left, with no button.
+const openSettings = () => {
+  Object.assign(jest.requireMock('@react-navigation/native'), { usePreventRemove: () => {} });
+  return render(<QueryClientProvider client={queryClient}><LeaderboardSettingsScreen /></QueryClientProvider>);
+};
+const leaveField = () => fireEvent(screen.getByTestId('leaderboard-settings-name-input'), 'blur');
+
 it('settings: a refused name shows the reason and keeps the typed name for editing', async () => {
   api.save.mockRejectedValueOnce(rejectedName());
-  await render(<LeaderboardSettingsScreen />);
+  await openSettings();
   await fireEvent.changeText(await screen.findByTestId('leaderboard-settings-name-input'), 'kys');
-  await fireEvent.press(screen.getByTestId('leaderboard-settings-save-name'));
+  await leaveField();
   expect(await screen.findByText(REJECTED)).toBeTruthy();
   expect(screen.getByTestId('leaderboard-settings-name-input').props.value).toBe('kys');
 });
 
 it('settings: turning back on with a refused name reverts the switch and says why', async () => {
-  await render(<LeaderboardSettingsScreen />);
+  await openSettings();
   await fireEvent.changeText(await screen.findByTestId('leaderboard-settings-name-input'), 'kys');
   await fireEvent(screen.getByTestId('leaderboard-opt-in-switch'), 'change', { nativeEvent: { value: false } });
   await waitFor(() => expect(api.save).toHaveBeenLastCalledWith({ enabled: false, displayName: undefined }));
@@ -109,8 +118,8 @@ it('settings: turning back on with a refused name reverts the switch and says wh
 
 it('any other failure keeps the generic retry copy', async () => {
   api.save.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500, data: {} } }));
-  await render(<LeaderboardSettingsScreen />);
+  await openSettings();
   await fireEvent.changeText(await screen.findByTestId('leaderboard-settings-name-input'), 'Dana T.');
-  await fireEvent.press(screen.getByTestId('leaderboard-settings-save-name'));
+  await leaveField();
   expect(await screen.findByText('Could not save your display name. Try again.')).toBeTruthy();
 });
