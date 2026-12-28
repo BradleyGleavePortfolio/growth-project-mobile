@@ -2,7 +2,7 @@
 import type { AiBuilderChange } from '../../../../api/aiBuilderApi';
 import { own } from '../../../../testSupport/romanBeside';
 import { comingWords, doneWords, fullWords, outWords } from '../aiBuilderCopy';
-import { countIn, placeChanges, rowWith, sentOf, wasWords } from '../romanDraft';
+import { countIn, placeChanges, refsAfter, rowWith, savedRefs, sentOf, wasWords } from '../romanDraft';
 
 type Row = NonNullable<AiBuilderChange['after']>;
 const row = (id: string, order: number, more: Partial<Row> = {}): Row => ({ exercise_external_id: id, order, sets: 3, reps_or_duration_seconds: 10, rest_seconds: 60, weight_lbs: null, superset_group_id: null, notes: null, ...more });
@@ -37,6 +37,18 @@ describe('where a change stands', () => {
     expect(draft.over.map((c) => c.change_id)).toEqual(['c0', 'c1']);
     expect(draft.orders.c1).toEqual({ was: ['squat', 'bench', 'row'], now: ['row', 'squat', 'bench'] });
     expect(placeChanges(rows, [order('c0', ['z1', 'legacy-0', 'legacy-1'])]).orders.c0).toBeNull();
+  });
+  it('"was" is the workout as the coach has it: what Roman adds, swaps or takes out in the same draft is not in it', () => {
+    const changes = [edit('c0', 'legacy-0', row('squat', 0), { exercise_external_id: 'goblet' }), remove('c1', { ...row('bench', 1), client_ref: 'legacy-1' }), add('c2', 'n0', 2), order('c3', ['n0', 'legacy-2', 'legacy-0'])];
+    expect(placeChanges(rows, changes).orders.c3).toEqual({ was: ['squat', 'bench', 'row'], now: ['ex-n0', 'row', 'goblet'] });
+  });
+  it('after an Apply the rows keep the names of that draft: a new order is told by them, and by none that the phone does not know', () => {
+    const first = [remove('c0', { ...row('squat', 0), client_ref: 'legacy-0' }), add('c1', 'ai-1', 2), order('c2', ['ai-1', 'legacy-2', 'legacy-1'])];
+    const refs = refsAfter(savedRefs(3), first);
+    expect([refs, refsAfter(savedRefs(3), first.slice(0, 2))]).toEqual([['ai-1', 'legacy-2', 'legacy-1'], ['legacy-1', 'legacy-2', 'ai-1']]);
+    const page = [own('x', 'ex-ai-1'), own('c', 'row'), own('b', 'bench')];
+    const next = [order('c0', ['legacy-1', 'ai-1', 'legacy-2'])];
+    expect([placeChanges(page, next, refs).orders.c0, placeChanges(page, next, null).orders.c0]).toEqual([{ was: ['ex-ai-1', 'row', 'bench'], now: ['bench', 'ex-ai-1', 'row'] }, null]);
   });
 });
 

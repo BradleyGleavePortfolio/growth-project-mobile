@@ -1,0 +1,8 @@
+src/__tests__/aiRefusalCoachSurfaces.test.tsx
+src/__tests__/draftFound.test.tsx
+src/components/coach/ai-builder/__tests__/romanDraft.test.ts
+src/components/coach/ai-builder/__tests__/romanStrip.test.tsx
+src/components/coach/ai-entry/__tests__/adjustForClient.test.tsx
+src/components/coach/ai-entry/__tests__/coachSheets133.test.tsx
+src/navigation/__tests__/aiDraftEditsKept.test.tsx
+src/screens/coach/__tests__/builderTop.test.tsx
