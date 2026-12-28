@@ -65,7 +65,7 @@ function shortDate(iso: string | null): string | null {
 }
 const membersLine = (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`;
 
-/** A remove that failed: the shared community words (alertCoachFailure's), as the K2 cohort page. */
+/** A remove that failed: the shared community words (alertCoachFailure's). */
 function alertRemoveFailure(err: unknown): void {
   const f = describeCommunityFailure(err, 'moderate');
   Alert.alert(f.title, f.message);
@@ -228,7 +228,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
           visible={adding.visible} onClose={() => adding.close()} onGone={adding.onGone} onAnswer={onAnswer} />
       ) : null}
       {/* The row menu: Remove only, then the confirm (no one-tap remove). The scrim is a plain Pressable filling the
-          modal, as the K2 cohort page's sheet. */}
+          modal. */}
       <Modal key={menu.opening} visible={menu.visible} transparent animationType="fade" onRequestClose={() => menu.close()}
         onDismiss={menu.onGone} testID="space-access-menu">
         <View style={[s.sheetRoot, { paddingBottom: 16 + bottom }]}>

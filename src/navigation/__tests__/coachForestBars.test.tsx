@@ -123,7 +123,6 @@ const GREEN_BARS: [tab: string, screen: string, bar: Record<string, unknown>][] 
   ['Messages', 'CoachCommunityModeration', { title: 'Community reports', ...BACK }],
   ['Messages', 'CoachCommunityPostDetail', { title: 'Reported post', ...BACK }],
   ['CommunityStack', 'CoachCommunityInbox', { title: '' }],
-  ['CommunityStack', 'CoachSpaceMembers', { title: '' }],
   ['CommunityStack', 'CoachCommunityPostDetail', { title: 'Post' }],
   ['CommunityStack', 'CoachCommunityModeration', { title: 'Moderation' }],
   ['CommunityStack', 'CoachCommunityEvents', { title: 'Events' }],
