@@ -6,6 +6,7 @@ import React from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { allAnswered } from '../../../../testSupport/answers';
 import { ClientCopyBar } from '../ClientCopyBar';
 
 const mockPost = jest.fn();
@@ -32,13 +33,15 @@ const os = Platform.OS;
 beforeEach(() => { jest.clearAllMocks(); mockPost.mockReset(); say.mockImplementation(() => undefined); });
 afterEach(() => { Object.defineProperty(Platform, 'OS', { configurable: true, value: os }); });
 
+let client: QueryClient;
+beforeEach(() => { client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: Infinity } } }); });
 const open = () => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: Infinity } } })}>
+  <QueryClientProvider client={client}>
     <ClientCopyBar planId="copy-1" clientId="omar" firstName="Omar" prepare={async () => ({ ok: true, content: 'as it is' })} />
   </QueryClientProvider>,
 );
 const button = () => screen.getByTestId('client-copy-assign');
-const tap = () => act(async () => { fireEvent.press(button()); await new Promise((r) => setTimeout(r, 0)); });
+const tap = async () => { await act(async () => { fireEvent.press(button()); }); await allAnswered(client); };
 const note = () => screen.queryByTestId('client-copy-note')?.props.children;
 const keys = () => mockPost.mock.calls.map(([, , config]) => config.headers['Idempotency-Key']);
 async function refused(err: unknown) {
