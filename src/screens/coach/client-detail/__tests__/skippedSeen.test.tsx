@@ -7,7 +7,7 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, waitFor, within } from '@testing-library/react-native';
+import { act, render, waitFor, within } from '@testing-library/react-native';
 import { exerciseLibraryApi } from '../../../../api/exerciseLibraryApi';
 import { coachApi } from '../../../../services/api';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
@@ -53,7 +53,7 @@ const workout = (id: string, exercises: unknown[], extra: Extra = {}) => ({
   notes: '', post_rpe: null, post_notes: null, exercises, ...extra,
 });
 const day = (exercises: unknown, extra: Extra = {}) => ({ id: 'd', workout_plan_id: 'plan', completion_payload: { exercises }, ...extra });
-const missing = (plan_order: number, done_sets: number, exercise_external_id: string, asked_sets = 3) => (
+const missing = (plan_order: number, done_sets: number, exercise_external_id = 'seed:core-001', asked_sets = 3) => (
   { plan_order, exercise_external_id, asked_sets, done_sets });
 
 const LOGGED = NAMES.flatMap((name, i) => (DONE[i] ? [lift(name, i + 1, DONE[i])] : []));
@@ -350,21 +350,29 @@ describe('not known: today\'s card, word for word', () => {
 });
 
 describe('an exercise whose sets were all taken out in Edit workout stays in the workout with none', () => {
-  const emptied = (extra: Extra = {}) => [lift('Back Squat', 1, 3), { ...lift('Plank', 5, 0), notes: 'Ticked by mistake', ...extra }];
+  const emptied = [lift('Back Squat', 1, 3), lift('Plank', 5, 0, { notes: 'Ticked by mistake', asked_sets: 3 })];
   const card5 = ['1 of 2', 'Exercises', '3 of 6', 'Sets', '1050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`, 'Plank', '3 sets', 'Skipped', 'Client note: Ticked by mistake'];
 
   it('it is the skipped one, not one more, and keeps the client\'s note; its own name needs no question', async () => {
-    const v = await openFile([workout('w', emptied(), { not_done: [missing(5, 0, '3f0a73fa-3d3a-4f6d-bf30-532511b0fb75')] })]);
+    const v = await openFile([workout('w', emptied, { not_done: [missing(5, 0, '3f0a73fa-3d3a-4f6d-bf30-532511b0fb75')] })]);
     expect(card(v)).toEqual(card5);
     expect(getById).not.toHaveBeenCalled();
   });
 
-  it('done in a second workout of that day, or not known: its line stands as today', async () => {
-    const today = ['2', 'Exercises', '3', 'Sets', '1050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`, 'Plank', '0 sets', 'Client note: Ticked by mistake'];
-    for (const not_done of [[], null]) {
-      expect(card(await openFile([workout('w', emptied(), { not_done })]))).toEqual(today);
-      await cleanup();
-    }
+  it.each([
+    ['all of it done in a second workout of that day', { not_done: [] }, '2', '3', '0 sets'],
+    ['some of it done in a second workout of that day', { not_done: [missing(5, 1)] }, '2', '3 of 5', '0 sets'],
+    ['another one is skipped', { not_done: [missing(8, 0, 'seed:bw-087')] }, '2 of 3', '3 of 6', '0 sets'],
+    ['the server does not know', { not_done: null }, '2', '3', '0 sets'],
+    ['the server of today, that has only the asked sets', {}, '2', '3', '0 of 3 sets'],
+  ])('%s: its line and its note stay', async (_, extra, exercises, sets, its) => {
+    const v = await openFile([workout('w', emptied, extra)], [], true);
+    expect(card(v).slice(0, 11)).toEqual([exercises, 'Exercises', sets, 'Sets', '1050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`, 'Plank', its, 'Client note: Ticked by mistake']);
+  });
+
+  it('sets that are there are never taken off the card, whatever the list says', async () => {
+    const v = await openFile([workout('w', [lift('Back Squat', 1, 3), lift('Plank', 5, 2)], { not_done: [missing(5, 0)] })], [], true);
+    expect(card(v).slice(6, 10)).toEqual(['Back Squat', `3 sets · ${line(3)}`, 'Plank', `2 sets · ${line(2)}`]);
   });
 });
 
