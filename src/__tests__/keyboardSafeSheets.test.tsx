@@ -206,7 +206,7 @@ const KEYBOARD_SAFE: Array<[RegExp, Phone[]]> = [
 /** Modals with a text field that need no keyboard handling, and why (file:first line of the Modal). */
 const NOT_NEEDED: Record<string, string> = {
   'components/community/SpaceDrawer.tsx': 'search field sits at the top of the drawer',
-  'screens/client/ActiveWorkoutScreen.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
+  'screens/client/active-workout/ExercisePicker.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
   'screens/client/RoutineBuilderScreen.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
 };
 /** Files with a Modal and a text field where no Modal draws the field itself, and why. */
