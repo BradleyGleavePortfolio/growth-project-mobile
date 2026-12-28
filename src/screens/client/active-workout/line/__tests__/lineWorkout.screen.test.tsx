@@ -22,7 +22,8 @@ jest.mock('../../../../../config/featureFlags', () => ({ featureFlags: { romanCh
 const mockUser = { id: 'client-line', role: 'student', coach_id: 'coach-sam' };
 jest.mock('../../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
-jest.mock('../../../../../components/coachless/JoinCoachState', () => ({ useClientNeedsCoach: () => false }));
+let mockNeedsCoach = false;
+jest.mock('../../../../../components/coachless/JoinCoachState', () => ({ useClientNeedsCoach: () => mockNeedsCoach }));
 let mockParams: Record<string, unknown> = {};
 let mockInFront = true;
 const mockNavigation = {
@@ -105,7 +106,7 @@ let back: Array<() => boolean> = [];
 
 beforeEach(() => {
   jest.clearAllMocks();
-  [mockSaved, mockHistory, mockInFront, back] = [null, [], true, []];
+  [mockSaved, mockHistory, mockInFront, mockNeedsCoach, back] = [null, [], true, false, []];
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   jest.spyOn(Date, 'now').mockImplementation(() => clock);
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -266,6 +267,17 @@ describe('the doors into the engine that the next pages use', () => {
     await use((engine) => engine.addSet(0));
     expect(mockEngine.exercises.map((e) => e.sets.length)).toEqual([3]);
     expect(mockEngine.totals).toEqual({ done: 1, sets: 6 });
+  });
+
+  it.each([['with the coach', false], ['whose coach has left', true]])('LINE-MENU-M: a client %s: which exercises are the coach\'s is read from the exercise itself', async (_, left) => {
+    mockNeedsCoach = left;
+    await doors([SQUAT, { ...ROW, superset: undefined }]);
+    const pick = async (name: string) => { const found = await screen.findByText(name); await act(async () => { fireEvent.press(found); }); };
+    await use((engine) => engine.swap(1));
+    await pick('Bench Dip');
+    await use((engine) => engine.add());
+    await pick('Cable Row');
+    expect(mockEngine.exercises.map((e) => [e.exerciseName, e.planOrder ?? e.insteadOf])).toEqual([['Goblet Squat', 1], ['Bench Dip', 2], ['Cable Row', null]]);
   });
 
   it('a swap can begin with the muscle of the exercise', async () => {
