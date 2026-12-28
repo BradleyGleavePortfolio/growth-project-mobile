@@ -18,7 +18,7 @@ export function RomanBeside({ ai, rows, clientFirst, wide = false }: { ai: AiBui
   const [names] = useState(createFoundNames);
   const draft = ai.proposal ? placeChanges(rows, ai.proposal.changes) : null;
   return (
-    <KeyboardAvoidingView behavior="padding">
+    <KeyboardAvoidingView>
       <RomanStrip ai={ai} wish={wish} blank={rows.length === 0} prompt={rows.length ? 'Ask Roman to change this workout' : 'Ask Roman to build this workout'} busy={false} off={false}
         onOpen={() => wish.setOpen(true)} done={null} undoOff={false} onUndo={() => undefined} wide={wide} />
       <UnderRoman ai={ai} wish={wish} />
