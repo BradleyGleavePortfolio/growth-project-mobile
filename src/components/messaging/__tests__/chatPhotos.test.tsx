@@ -23,7 +23,7 @@ import MessageBubble from '../MessageBubble';
 import { bubbleV2Fields, readThreadV2Fields } from '../threadV2';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { featureFlags } from '../../../config/featureFlags';
-import { colors, radius, withAlpha } from '../../../theme/tokens';
+import { colors, forestPop, radius, withAlpha } from '../../../theme/tokens';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { reached, type Drawn } from '../../../testSupport/voiceOver';
 
@@ -156,13 +156,14 @@ describe.each([320, 375, 390])('how it stands on a phone %i wide', (width) => {
 
   it.each([[1, true], [1, false], [3, true], [3, false]])("%i with a short word under them, own %s: Roman's mark stands at the bubble as it does without photos", async (n, isMe) => {
     jest.replaceProperty(featureFlags, 'romanDraftMark', true);
-    const stand = async (raw: Record<string, unknown>) => {
-      const u = await draw({ ...raw, body: 'Yes.', ai_draft_id: 'd' }, { isMe, draftContext: { coach: 'Sam', client: 'Jordan', isSender: isMe } });
+    const stand = async (raw: Record<string, unknown>, groupEnd: boolean) => {
+      const u = await draw({ ...raw, body: 'Yes.', ai_draft_id: 'd' }, { isMe, groupEnd, draftContext: { coach: 'Sam', client: 'Jordan', isSender: isMe } });
       const { photos, bubble, id } = places(u, width);
       const ring = id('roman-draft-ring');
       return { photos, bubble, ring, from: [ring.x - bubble.x, ring.y - bubble.y] };
     };
-    const [plain, under] = [await stand(row(null, { card: null })), await stand(row(some(n)))];
+    // COACH-CHAT-WHITE-M: a last message without photos has its time inside its bubble; the one beside it here has none.
+    const [plain, under] = [await stand(row(null, { card: null }), false), await stand(row(some(n)), true)];
     under.from.forEach((v, i) => near(v, plain.from[i]));
     near(under.ring.x, plain.ring.x);
     near(under.bubble.y - under.photos[0].end, 4);
@@ -177,10 +178,10 @@ describe.each([320, 375, 390])('how it stands on a phone %i wide', (width) => {
   });
 });
 
-it('a photo has round corners of 16, no edge and no bubble, and is cut to fill; a cream shape waits under it', async () => {
+it('a photo has round corners of 16, no edge and no bubble, and is cut to fill; a sage shape waits under it', async () => {
   const u = await draw(silent(some(1)));
   const look = StyleSheet.flatten(u.getByTestId('chat-photo-m1-0').props.style);
-  expect([look.borderRadius, look.borderWidth, look.overflow, look.backgroundColor]).toEqual([radius.card, undefined, 'hidden', colors.cream]);
+  expect([look.borderRadius, look.borderWidth, look.overflow, look.backgroundColor]).toEqual([radius.card, undefined, 'hidden', forestPop.sage]);
   const picture = u.getByTestId('chat-photo-image-m1-0');
   expect([picture.props.resizeMode, picture.props.source]).toEqual(['cover', { uri: some(1)[0].url }]);
 });

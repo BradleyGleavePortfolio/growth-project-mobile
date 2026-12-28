@@ -101,13 +101,16 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
   const [full, setFull] = useState(false);
 
   const asked = useRef(0);
-  /** One read of the board. Undefined: it was asked again since, and that answer counts. */
+  const inSettings = useRef(false);
+  /** One read of the board; the newest ends the wait. Undefined: it was asked again since, or Board settings is open and the way
+   * back asks again. */
   const read = useCallback(async () => {
     asked.current += 1;
     const mine = asked.current;
     const answer = await getLeaderboard().catch(() => null);
-    if (mine !== asked.current) return undefined;
-    if (answer) setData(answer);
+    if (mine !== asked.current || inSettings.current) return undefined;
+    setLoading(false);
+    if (answer) { setData(answer); setFailed(false); }
     if (answer && !answer.viewer.is_opted_in) setFull(false); // who shares again starts with the two beside them
     return answer;
   }, []);
@@ -115,10 +118,7 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
     setFailed(false);
     setProblem(null);
     if (!silent) setLoading(true);
-    const answer = await read();
-    if (answer === undefined) return;
-    setFailed(!answer);
-    setLoading(false);
+    if (await read() === null) setFailed(true);
   }, [read]);
   useEffect(() => {
     void load();
@@ -126,10 +126,10 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
   }, [load]);
 
   // Back from the settings page (shared, stopped, another name) shows the new state. The board that stood here may be the
-  // one the person has just left, so it goes: once that page covers it (a swipe back uncovers what lies under it), or at the
-  // latest on the way back. The three still rows wait for the answer. A change of tab stays silent.
+  // one the person has just left, and the private card may offer to share what is shared by now, so it goes: once that page
+  // covers it (a swipe back uncovers what lies under it), or at the latest on the way back. The three still rows wait for
+  // the answer. A change of tab stays silent.
   const away = useRef(false);
-  const inSettings = useRef(false);
   const toSettings = (...at: Array<{ at: 'what-counts' }>) => {
     inSettings.current = true;
     navigation?.navigate('LeaderboardSettings', ...at);
@@ -138,7 +138,8 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
     if (!navigation) return undefined;
     const dropOld = () => {
       if (!inSettings.current) return;
-      setData((old) => (old?.viewer.is_opted_in ? null : old));
+      setData(null);
+      setLoading(true);
       setFull(false);
     };
     const offs = [
@@ -201,7 +202,7 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
     [data, blocked],
   );
 
-  if (failed) {
+  if (failed || (!loading && !data)) {
     return page(<CommunityDidNotLoad words="Unable to load the leaderboard. Check your connection and try again."
       retryLabel="Retry loading leaderboard" onRetry={() => void load()} testID="leaderboard-error" />);
   }

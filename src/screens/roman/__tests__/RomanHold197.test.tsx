@@ -8,10 +8,11 @@
  * (the iOS native sheet is MessageActionSheet.test's).
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, Platform } from 'react-native';
+import { AccessibilityInfo, Alert, Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { UseRomanChatResult } from '../useRomanChat';
 import type { RomanMessage } from '../../../api/romanApi';
+import { colors as palette, forestPop } from '../../../theme/tokens';
 
 jest.mock('../../../storage/mmkv', () => ({
   ...jest.requireActual('../../../storage/mmkv'),
@@ -97,6 +98,8 @@ describe.each(['client'] as const)('%s: hold a Roman reply', (surface) => {
     await hold(r);
     await act(async () => { fireEvent.press(r.getByLabelText('Reply')); });
     expect(r.getByText('Replying to Roman')).toBeTruthy();
+    // COACH-CHAT-BOX-M: "every page white" (#DYN-E101); the strip was cream here too.
+    expect(StyleSheet.flatten(r.getByLabelText('Replying to Roman').props.style)).toMatchObject({ backgroundColor: palette.bone, borderTopWidth: 1, borderTopColor: forestPop.sageLine });
     expect(r.queryByTestId('roman-quick-starts')).toBeNull();
     await fireEvent.changeText(r.getByTestId(INPUT), 'Can I do it indoors?');
     await act(async () => { fireEvent.press(r.getByTestId('roman-composer-send')); });

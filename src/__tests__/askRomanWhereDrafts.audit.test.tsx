@@ -36,33 +36,32 @@ jest.mock('@react-navigation/native', () => ({
 import CoachAiSection from '../components/coach/CoachAiSection';
 import PendingAiDraftsScreen from '../screens/coach/PendingAiDraftsScreen';
 import { featureFlags } from '../config/featureFlags';
-
-const tick = (ms = 30) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+import { allAnswered } from '../testSupport/answers';
 
 it('the waiting line sends the coach to a place that holds the program', async () => {
   jest.replaceProperty(featureFlags, 'clientPathCopilot', false);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const summary = <CoachAiSection clientId="c1" clientName="Maya Lee" />;
   const first = await render(summary);
-  await tick();
+  await allAnswered(client);
   await fireEvent.press(first.getByTestId('coach-ai-cta-workout'));
   await act(async () => { void fireEvent.press(first.getByText('Generate')); });
   await fireEvent.press(first.getByRole('button', { name: 'Close' }));
   await first.unmount(); // another tab of the client's file
   const back = await render(summary); // and back
-  await tick();
+  await allAnswered(client);
   const line = String(back.getByText(/^Still generating/).props.children);
   mockLists.summary = [PROGRAM]; // the server has written it
 
   await fireEvent.press(back.getByRole('button', { name: 'View pending drafts' }));
-  await tick();
+  await allAnswered(client);
   const onSummary = back.queryByText('Workout program') !== null;
   await back.unmount();
 
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const home = await render(<QueryClientProvider client={qc}><PendingAiDraftsScreen /></QueryClientProvider>); // Home: "Approve Roman's drafts"
+  const home = await render(<QueryClientProvider client={client}><PendingAiDraftsScreen /></QueryClientProvider>); // Home: "Approve Roman's drafts"
   await waitFor(() => expect(home.queryByTestId('pending-ai-drafts-loading')).toBeNull());
   const onHome = home.queryByText('No pending drafts') === null;
-  qc.clear();
+  client.clear();
 
   // Coach Home's button to the drafts page carries a name; a line that uses that name alone points there.
   const homeSays = fs.readFileSync(path.resolve(__dirname, '../screens/coach/home-v11/CoachHomeV11.tsx'), 'utf8').match(/"Approve ([^\\"]+)\\u00a0/)?.[1] ?? '';
