@@ -16,7 +16,7 @@ const mockPost = jest.fn();
 const mockGet = jest.fn();
 jest.mock('../services/api', () => ({
   __esModule: true,
-  default: { post: (...a: unknown[]) => mockPost(...a), get: (...a: unknown[]) => mockGet(...a), delete: jest.fn() },
+  default: { post: (...a: unknown[]) => mockPost(...a), patch: (...a: unknown[]) => mockPost(...a), get: (...a: unknown[]) => mockGet(...a), delete: jest.fn() },
 }));
 const mockDisk = new Map<string, string>();
 jest.mock('../storage/mmkv', () => {
@@ -47,6 +47,7 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual('react-nati
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../components/SkeletonLoader', () => ({ SkeletonCard: () => null }));
 
+import CommunityNameSheet from '../components/community/coach/CommunityNameSheet';
 import CommunityTermsGate from '../components/community/CommunityTermsGate';
 import { FormerCoachSheet } from '../components/community/FormerCoach';
 import SafetyMenu from '../components/community/SafetyMenu';
@@ -137,6 +138,13 @@ const PLACES: [place: string, text: string, open: () => Promise<View>, line: (v:
     await press(v.getByTestId('wins-submit'));
     return v;
   }, (v) => v.findByTestId('wins-post-error')],
+  ['the sheet Community name', `${LINE}\n\n${REFUSED}`, async () => {
+    await signIn(COACH);
+    const standing = { of: { text: 'Northside', named: false }, opening: 1, visible: true, there: true, open: noop, close: noop, onGone: noop };
+    const v = await draw(<CommunityNameSheet sheet={standing} workspaceId="ws-1" />);
+    await press(v.getByTestId('community-name-save'));
+    return v;
+  }, (v) => v.findByTestId('community-name-why')],
 ];
 
 /** What stands after the line and reaches over its own edge. Only these two have it, and crisisLineReach.test.tsx measures both. */
