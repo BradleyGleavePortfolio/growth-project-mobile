@@ -23,7 +23,7 @@ import MessageBubble from '../MessageBubble';
 import { bubbleV2Fields, readThreadV2Fields } from '../threadV2';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { featureFlags } from '../../../config/featureFlags';
-import { colors, radius, withAlpha } from '../../../theme/tokens';
+import { colors, forestPop, radius, withAlpha } from '../../../theme/tokens';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { reached, type Drawn } from '../../../testSupport/voiceOver';
 
@@ -178,10 +178,10 @@ describe.each([320, 375, 390])('how it stands on a phone %i wide', (width) => {
   });
 });
 
-it('a photo has round corners of 16, no edge and no bubble, and is cut to fill; a cream shape waits under it', async () => {
+it('a photo has round corners of 16, no edge and no bubble, and is cut to fill; a sage shape waits under it', async () => {
   const u = await draw(silent(some(1)));
   const look = StyleSheet.flatten(u.getByTestId('chat-photo-m1-0').props.style);
-  expect([look.borderRadius, look.borderWidth, look.overflow, look.backgroundColor]).toEqual([radius.card, undefined, 'hidden', colors.cream]);
+  expect([look.borderRadius, look.borderWidth, look.overflow, look.backgroundColor]).toEqual([radius.card, undefined, 'hidden', forestPop.sage]);
   const picture = u.getByTestId('chat-photo-image-m1-0');
   expect([picture.props.resizeMode, picture.props.source]).toEqual(['cover', { uri: some(1)[0].url }]);
 });
