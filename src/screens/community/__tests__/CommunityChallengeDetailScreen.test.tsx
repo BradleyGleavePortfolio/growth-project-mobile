@@ -887,9 +887,11 @@ describe('REMOVED-BY-M3: a challenge comment a coach removed (backend #1176 cont
 // As a client says it: "One look: 7 of 12, 5 to go. Whether others see me is my choice."
 describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', () => {
   const SAM = { first_name: 'Sam', is_coach: true };
+  /** A moment on the phone's own clock, October 1 being (10, 1): a coach's challenge begins at a midnight of the phone, wherever this machine stands. */
+  const here = (month: number, day: number, hour = 0, minute = 0, second = 0) => new Date(2026, month - 1, day, hour, minute, second);
   const october = (over: Partial<CommunityChallenge> = {}) => challenge({
     title: '12 sessions in October', description: 'Train 12 times before Halloween. Any session from your plan counts.',
-    starts_at: '2026-10-01T00:00:00Z', ends_at: '2026-10-31T23:59:59Z', metric_key: null, target_value: 12, unit: 'sessions',
+    starts_at: here(10, 1).toISOString(), ends_at: here(10, 31, 23, 59, 59).toISOString(), metric_key: null, target_value: 12, unit: 'sessions',
     leaderboard_enabled: true, created_by: SAM, sharing_count: 4, ...over,
   });
   /** What the live server sends today: none of the newer view's keys. */
@@ -899,7 +901,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
   /** Six share; Dana (me) stands third. */
   const SIX = [person('ben', 1, 10, 'Ben O.'), person('kim', 2, 8, 'Kim R.'), person('me-1', 3, 7, 'Dana C.'), person('maya', 4, 6, 'Maya L.'), person('jo', 5, 4, 'Jordan P.'), person('ann', 6, 2, 'Ann T.')];
   const note = (over: Partial<CommunityChallengeComment> = {}): CommunityChallengeComment => ({
-    id: 'cm-1', challenge_id: 'ch-1', author_user_id: 'coach-1', body: 'Halfway point is Thursday.', created_at: '2026-10-15T15:00:00Z', ...over,
+    id: 'cm-1', challenge_id: 'ch-1', author_user_id: 'coach-1', body: 'Halfway point is Thursday.', created_at: here(10, 15, 11).toISOString(), ...over,
   });
   const open = async (c: CommunityChallenge, mine: CommunityChallengeParticipation | null) => {
     api.getChallenge.mockResolvedValue({ challenge: c, participation: mine });
@@ -912,7 +914,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
   const press = async (target: Parameters<typeof fireEvent.press>[0]) => { await fireEvent.press(target); };
 
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date('2026-10-17T16:00:00Z'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate',
+    jest.useFakeTimers({ now: here(10, 17, 12), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate',
       'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
   });
   afterEach(() => { jest.useRealTimers(); });
@@ -949,7 +951,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       expect(screen.getByText('14 days left')).toBeTruthy();
     });
     it('ended: "Ended Oct 31" in place of the days, the result stays, and nothing is left to log or to go', async () => {
-      jest.setSystemTime(new Date('2026-11-02T16:00:00Z'));
+      jest.setSystemTime(here(11, 2, 12));
       await open(october(), seven());
       expect(screen.getByText('Ended Oct 31')).toBeTruthy();
       expect(screen.getByText('7')).toBeTruthy();
@@ -962,7 +964,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       expect(screen.queryByText(/Ended/)).toBeNull();
     });
     it('before its first day: when it starts, and nothing to log yet', async () => {
-      jest.setSystemTime(new Date('2026-09-28T16:00:00Z'));
+      jest.setSystemTime(here(9, 28, 12));
       await open(october(), seven({ progress_value: 0 }));
       expect(screen.getByText('12 to go · Starts Oct 1')).toBeTruthy();
       expect(screen.queryByTestId('community-challenge-primary-action')).toBeNull();
@@ -1029,7 +1031,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       expect(screen.queryByTestId('community-challenge-details-sheet')).toBeNull();
     });
     it('before it starts the i has its last day too, in the words the page had', async () => {
-      jest.setSystemTime(new Date('2026-09-28T16:00:00Z'));
+      jest.setSystemTime(here(9, 28, 12));
       await open(october(), null);
       await press(screen.getByLabelText('Challenge details'));
       const sheet = within(screen.getByTestId('community-challenge-details-sheet'));
