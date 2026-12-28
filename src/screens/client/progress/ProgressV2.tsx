@@ -278,9 +278,9 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
       <LogWeightSheetV2 visible={sheet} unit={unit} today={today} lastLog={logs?.[logs.length - 1] ?? null} coachName={coachName}
         onClose={() => setSheet(false)} onSaved={logged} userId={user?.id} change={chosen} onRemove={remove}
         onChange={async (log, data) => {
-          const words = await change(log, data);
-          if (words === null) setSaved((now) => (now?.log?.id === log.id ? null : now));
-          return words;
+          const not = await change(log, data);
+          if (!not) setSaved((now) => (now?.log?.id === log.id ? null : now));
+          return not;
         }} />
       {line ? (
         <View style={s.line} pointerEvents="box-none"><SpaceToast {...line} key={line.key} stack={!!line.action && fontScale > 1.3} testID="weigh-in-line" /></View>

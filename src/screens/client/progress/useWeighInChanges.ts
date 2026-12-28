@@ -17,19 +17,22 @@ import { sendQueued, type QueuedSendOwner } from '../../../services/saveKeys';
 import { sessionGeneration } from '../../../services/sessionFence';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import type { WeightLog } from '../../../types';
+import { holdsRemovals, removalSent } from './removalFirst';
 
-const NOT_SAVED = 'That did not save. Check your connection, then try again.';
+/** Why a change is not saved: the words for the sheet, and if the day is what the server did not take. */
+export type NotSaved = { words: string; day: boolean };
+const NOT_SAVED: NotSaved = { words: 'That did not save. Check your connection, then try again.', day: false };
 const NO_DAY_YET = 'The day cannot be changed yet. The number and the note can.';
 type Held = { log: WeightLog; owner: Promise<QueuedSendOwner> };
 type Answer = { response?: { status?: number; data?: { message?: unknown } } } | null;
 
 const statusOf = (err: unknown) => (err as Answer)?.response?.status;
 /** What the server says of a day it does not take is written for a person ("A weigh-in cannot lie in the future."); its check of a field is not. */
-function wordsOf(err: unknown): string {
+function whyNot(err: unknown): NotSaved {
   const said = [(err as Answer)?.response?.data?.message].flat()[0];
   if (statusOf(err) !== 400 || typeof said !== 'string') return NOT_SAVED;
-  if (said === 'property date should not exist') return NO_DAY_YET; // a server from before growth-project-backend#1436
-  return said.startsWith('A weigh-in ') ? said : NOT_SAVED;
+  if (said === 'property date should not exist') return { words: NO_DAY_YET, day: true }; // a server from before growth-project-backend#1436
+  return said.startsWith('A weigh-in ') ? { words: said, day: true } : NOT_SAVED;
 }
 async function ownerNow(): Promise<QueuedSendOwner> {
   const session = sessionGeneration(); // of the press, before anything is awaited
@@ -92,12 +95,13 @@ export function useWeighInChanges(onRows: (change: (rows: WeightLog[]) => Weight
   }, []);
   const sendHeld = useCallback(() => {
     const item = take();
-    if (item) void send(item);
+    if (item) removalSent(send(item));
   }, [take, send]);
   // Always the newest, by a function that stays the same: a page that draws itself anew neither sends nor starts the time again.
   const now = useRef({ sendHeld, reread });
   useLayoutEffect(() => { now.current = { sendHeld, reread }; });
   const over = useCallback(() => now.current.sendHeld(), []);
+  useEffect(() => holdsRemovals(over), [over]);
   const left = useRef(false);
   useFocusEffect(useCallback(() => {
     setHere(true);
@@ -127,16 +131,16 @@ export function useWeighInChanges(onRows: (change: (rows: WeightLog[]) => Weight
   const again = () => {
     setFailed([]);
     setGone((all) => [...all, ...failed]);
-    failed.forEach((log) => { void send({ log, owner: ownerNow() }); });
+    failed.forEach((log) => removalSent(send({ log, owner: ownerNow() })));
   };
-  /** Null when it is done and the sheet may close; else the words that stand in the sheet. */
-  const change = async (log: WeightLog, data: WeighInChange): Promise<string | null> => {
+  /** Null when it is done and the sheet may close. */
+  const change = async (log: WeightLog, data: WeighInChange): Promise<NotSaved | null> => {
     try {
       const by = await ownerNow();
       await sendQueued(by, () => weightApi.change(log.id, data));
     } catch (err) {
       void HapticService.error();
-      if (statusOf(err) !== 404) return wordsOf(err);
+      if (statusOf(err) !== 404) return whyNot(err);
       setGone((all) => [...all, log]);
       setNote('This weigh-in was removed already.');
       await forget(log);
