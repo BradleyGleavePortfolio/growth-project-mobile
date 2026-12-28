@@ -347,6 +347,34 @@ describe('LEADERBOARD-M: a share whose answer is lost', () => {
     expect(screen.queryByTestId('leaderboard-error')).toBeNull();
   });
 
+  // DECISION on #1317, 7 (LS C1 of #1307's step look): that look overtakes a read that shows the three still rows.
+  describe.each([['nothing pressed', false], ['Try again pressed', true]])('a pull down failed while the share was on its way, %s', (_what, again) => {
+    it.each([
+      ['shared', () => Promise.resolve(shared(3)), 'leaderboard-self-hero'],
+      ['private', () => Promise.resolve(priv()), 'leaderboard-opt-in-card'],
+      ['no answer', () => Promise.reject(new Error('offline')), again ? 'leaderboard-opt-in-card' : 'leaderboard-error'],
+    ] as const)('the look says %s: nobody waits for ever', async (_says, look, stands) => {
+      let fail: (e: Error) => void = () => {};
+      board.save.mockReturnValueOnce(new Promise((_yes, no) => { fail = no; }));
+      await press();
+      board.get.mockRejectedValueOnce(new Error('offline'));
+      await act(async () => { await screen.getByTestId('leaderboard-list').props.refreshControl.props.onRefresh(); });
+      let late: (r: LeaderboardResponse) => void = () => {};
+      if (again) {
+        board.get.mockReturnValueOnce(new Promise((yes) => { late = yes; }));
+        await fireEvent.press(screen.getByLabelText('Retry loading leaderboard'));
+        expect(screen.getByTestId('leaderboard-loading')).toBeTruthy();
+      }
+      board.get.mockImplementationOnce(look);
+      await act(async () => { fail(new Error('timeout')); });
+      expect(screen.queryByTestId('leaderboard-loading')).toBeNull();
+      expect(screen.getByTestId(stands)).toBeTruthy();
+      if (stands === 'leaderboard-opt-in-card') expect(screen.getByText(FAILED)).toBeTruthy();
+      await act(async () => { late(priv(2)); }); // the overtaken read is as old as the board it would bring
+      expect(screen.getByTestId(stands)).toBeTruthy();
+    });
+  });
+
   it('a refused name is an answer: no second look', async () => {
     board.save.mockRejectedValueOnce(Object.assign(new Error('422'), {
       isAxiosError: true, response: { status: 422, data: { code: 'community.content.rejected', message: 'Choose another name.' } },
@@ -447,7 +475,18 @@ describe('LEADERBOARD-M: the way back from Board settings', () => {
     expect(rowNames()).toHaveLength(3);
   });
 
-  it('nothing blinks where nothing can be old: another tab and back keeps the board, and a private card stands', async () => {
+  it('shared here, there and back, and neither the save nor the look after it answers: the error page, no endless wait', async () => {
+    let fail: (e: Error) => void = () => {};
+    board.save.mockReturnValueOnce(new Promise((_yes, no) => { fail = no; }));
+    await open();
+    await fireEvent.press(await screen.findByTestId('leaderboard-opt-in-button'));
+    await back(); // that read has no answer yet, and the look after the failed share overtakes it
+    board.get.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { fail(new Error('timeout')); });
+    expect(screen.getByTestId('leaderboard-error')).toBeTruthy();
+  });
+
+  it('nothing blinks where nothing can be old: another tab and back keeps the board', async () => {
     board.get.mockResolvedValueOnce(shared(3));
     await open();
     await fireEvent.press(await screen.findByTestId('leaderboard-full-link'));
@@ -455,14 +494,47 @@ describe('LEADERBOARD-M: the way back from Board settings', () => {
     await act(async () => { mockListeners.blur(); mockListeners.focus(); });
     expect(screen.queryByTestId('leaderboard-loading')).toBeNull();
     expect(rowNames()).toHaveLength(7);
-    await screen.unmount();
+  });
 
-    board.get.mockResolvedValueOnce(priv());
+  // DECISION on #1317, 7 (LO C3): shared there with a chosen name, the old card's button would share again without it.
+  it('a private card goes too: no "Share my place" stands between sharing there and the answer', async () => {
     await open();
     await screen.findByTestId('leaderboard-opt-in-card');
-    await back();
-    expect(screen.queryByTestId('leaderboard-loading')).toBeNull();
+    const answer = await back();
+    expect(screen.getByTestId('leaderboard-loading')).toBeTruthy();
+    expect(screen.queryByTestId('leaderboard-opt-in-button')).toBeNull();
+    await answer(shared(3));
+    expect(screen.getByTestId('leaderboard-self-hero')).toBeTruthy();
+  });
+
+  // DECISION on #1317, 7 (LO C2, LS C2): an answer that comes while that page is open is as old as the board was.
+  it.each(['the first read', 'a pull down', 'a share'])('%s is still on its way when the sliders are pressed: its answer brings no name back under that page', async (what) => {
+    let settle: (r: LeaderboardResponse) => void = () => {};
+    const slow = () => board.get.mockReturnValueOnce(new Promise((yes) => { settle = yes; }));
+    let saved: (r: { success: boolean; enabled: boolean }) => void = () => {};
+    if (what === 'the first read') slow();
+    else board.get.mockResolvedValueOnce(what === 'a share' ? priv() : shared(3));
+    await open();
+    if (what === 'a pull down') {
+      await screen.findByTestId('leaderboard-self-hero');
+      slow();
+      await act(async () => { void screen.getByTestId('leaderboard-list').props.refreshControl.props.onRefresh(); });
+    }
+    if (what === 'a share') {
+      board.save.mockReturnValueOnce(new Promise((yes) => { saved = yes; }));
+      await fireEvent.press(await screen.findByTestId('leaderboard-opt-in-button'));
+      slow();
+    }
+    await fireEvent.press(screen.getByTestId('leaderboard-settings-link'));
+    await act(async () => { mockListeners.blur(); mockListeners.transitionEnd(); });
+    await act(async () => { saved({ success: true, enabled: true }); });
+    await act(async () => { settle(shared(3)); });
+    nobody();
+    expect(screen.getByTestId('leaderboard-loading')).toBeTruthy(); // a swipe back uncovers the still rows
+    board.get.mockResolvedValueOnce(priv());
+    await act(async () => { mockListeners.focus(); });
     expect(screen.getByTestId('leaderboard-opt-in-card')).toBeTruthy();
+    expect(screen.getByTestId('leaderboard-opt-in-button').props.accessibilityState).toMatchObject({ busy: false });
   });
 });
 
@@ -688,18 +760,21 @@ describe('LeaderboardSettingsScreen — source guards', () => {
     expect(SETTINGS_SRC).toMatch(/testID="leaderboard-opt-in-switch"/);
   });
 
-  it('explains what is measured in plain English (four habit signals)', () => {
-    expect(SETTINGS_SRC).toMatch(/Check-in consistency/);
-    expect(SETTINGS_SRC).toMatch(/Workouts logged/);
-    expect(SETTINGS_SRC).toMatch(/Meals logged/);
-    expect(SETTINGS_SRC).toMatch(/Coach engagement/);
+  // LEADERBOARD-SETTINGS-M (#DYN-E103): the same parts in the one line of the picked page.
+  it('"I picked mockups for leaderboards/challenges": says what counts in plain English', () => {
+    expect(SETTINGS_SRC).toMatch(/Check-ins/);
+    expect(SETTINGS_SRC).toMatch(/workouts logged/);
+    expect(SETTINGS_SRC).toMatch(/meals logged/);
+    expect(SETTINGS_SRC).toMatch(/messages with/);
+    expect(SETTINGS_SRC).toMatch(/check-in streak/);
   });
 
-  it('explicitly states what is never shared', () => {
-    expect(SETTINGS_SRC).toMatch(/never surfaced/i);
+  it('"I picked mockups for leaderboards/challenges": explicitly states what is never shown', () => {
+    expect(SETTINGS_SRC).toMatch(/Never shown/);
     // Must mention weight and finance as excluded categories
     expect(SETTINGS_SRC).toMatch(/body weight/i);
-    expect(SETTINGS_SRC).toMatch(/financial/i);
+    expect(SETTINGS_SRC).toMatch(/money/i);
+    expect(SETTINGS_SRC).toMatch(/health data you have not shared/);
   });
 
   it('caps display name at 40 chars', () => {

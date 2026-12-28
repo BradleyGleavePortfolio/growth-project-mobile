@@ -169,18 +169,25 @@ const dismissOf = (r: R, testID: string) => {
   if (!node) throw new Error('no Modal onDismiss');
   return node.props.onDismiss as () => void;
 };
-type Door = 'dots' | 'hold';
-/** The words on a row's Block by one door (its three-dots menu, or a press and hold), or null where there is none; Report must be there. */
+// CHAT-LOOK-M (the owner, 12-27: no dots on a message): the hold sheet, and a screen reader's actions on the row itself.
+type Door = 'screen reader' | 'hold';
+const actionsOn = (r: R, id: string) => within(r.getByTestId(`space-chat-row-${id}`)).getAllByLabelText(/./)
+  .find((n) => n.props.accessibilityActions) as unknown as { props: { accessibilityActions: Array<{ name: string; label: string }> } };
+/** The words on a row's Block by one door (a screen reader's action on it, or a press and hold), or null where there is none; Report must be there. */
 const blockWords = async (r: R, id: string, door: Door): Promise<string | null> => {
-  const at = door === 'dots' ? `space-chat-menu-${id}` : 'space-chat-sheet';
-  if (door === 'dots') await fireEvent.press(r.getByTestId(at));
-  else await fireEvent(r.getByTestId(`space-chat-row-${id}`), 'longPress');
-  const sheet = within(r.getByTestId(door === 'dots' ? `${at}-sheet` : at));
+  if (door === 'screen reader') {
+    const { accessibilityActions } = actionsOn(r, id).props;
+    expect(accessibilityActions).toContainEqual({ name: 'report', label: 'Report this content' });
+    return accessibilityActions.find((a) => a.name === 'block')?.label ?? null;
+  }
+  const at = 'space-chat-sheet';
+  await fireEvent(r.getByTestId(`space-chat-row-${id}`), 'longPress');
+  const sheet = within(r.getByTestId(at));
   expect(sheet.getByLabelText('Report this content')).toBeTruthy();
   const row = sheet.queryByTestId(`${at}-block`);
   const words = row ? (row.props.accessibilityLabel as string) : null;
   if (words) expect(sheet.getByText(words)).toBeTruthy();
-  await fireEvent.press(sheet.getByTestId(door === 'dots' ? `${at}-close` : `${at}-cancel`));
+  await fireEvent.press(sheet.getByTestId(`${at}-cancel`));
   return words;
 };
 /** What Jo's reply quotes (screen readers hear it in the row's label, so the chip is hidden from them). */
@@ -205,16 +212,15 @@ const answer = async (word: string) => {
 };
 /** Block on a row, up to its question, by one door. */
 const askBlock = async (r: R, id: string, door: Door) => {
-  if (door === 'dots') {
-    await fireEvent.press(r.getByTestId(`space-chat-menu-${id}`));
-    await fireEvent.press(r.getByTestId(`space-chat-menu-${id}-block`));
+  if (door === 'screen reader') {
+    await fireEvent(actionsOn(r, id) as never, 'accessibilityAction', { nativeEvent: { actionName: 'block' } });
     return;
   }
   await fireEvent(r.getByTestId(`space-chat-row-${id}`), 'longPress');
   await fireEvent.press(r.getByTestId('space-chat-sheet-block'));
 };
 
-const DOORS: readonly Door[] = ['dots', 'hold'];
+const DOORS: readonly Door[] = ['screen reader', 'hold'];
 const each = <T extends readonly unknown[]>(rows: readonly T[]) => rows.flatMap((x) => DOORS.map((d) => [d, ...x] as const));
 
 describe('BS1: Block on the space\'s coach, for a member whose own coach is someone else', () => {
@@ -262,15 +268,17 @@ it('BS2: the rule alone: never on the viewer\'s own message, nor on one with no 
   expect(canBlockInSpace(mockUser, msg('b', '2026-10-22T08:00:00.000Z', { id: '', name: '' }))).toBe(false);
 });
 
+// CHAT-LOOK-M: a row draws no menu of its own any more; it offers what its screen hands it, and nothing else.
 describe('BS2: a row drawn without the rule', () => {
-  it.each([[true, null], [false, 'Block Kim Lee']] as const)('BS2: coach %s: the menu reads %s', async (isCoach, words) => {
+  it.each([[true, false], [false, false], [false, true]] as const)('BS2: coach %s, a Block handed to it %s: the row offers exactly that', async (isCoach, given) => {
     client = new QueryClient();
+    const onBlock = jest.fn();
     const r = await render(
       <QueryClientProvider client={client}>
-        <Row id="x" name="Kim Lee" isCoach={isCoach} createdAt="2026-10-22T08:00:00.000Z" body="Hello" authorId="coach-2" viewerUserId="me-1" viewerCoachId="coach-1" offline={false} />
+        <Row id="x" name="Kim Lee" isCoach={isCoach} createdAt="2026-10-22T08:00:00.000Z" body="Hello" authorId="coach-2" viewerUserId="me-1" offline={false} onReport={jest.fn()} onBlock={given ? onBlock : undefined} />
       </QueryClientProvider>,
     );
-    expect(await blockWords(r, 'x', 'dots')).toBe(words);
+    expect(await blockWords(r, 'x', 'screen reader')).toBe(given ? 'Block Kim Lee' : null);
   });
 });
 
@@ -342,7 +350,7 @@ describe('BS4: the block itself, in the menu\'s own words and call', () => {
     refuse = { status: 403, data: { error: 'forbidden', code: 'community.block.workspace_coach',
       message: 'You cannot block your coach. You can report a message or post, or email the safety contact in Community safety.' } };
     const r = await open();
-    await askBlock(r, 'kim-text', 'dots');
+    await askBlock(r, 'kim-text', 'screen reader');
     await answer('Block');
     expect(alert).toHaveBeenLastCalledWith('Not blocked', expect.stringMatching(/^You cannot block your coach\./));
     expect(r.getByTestId('space-chat-row-kim-text')).toBeTruthy();
@@ -353,7 +361,7 @@ describe('BS4: the block itself, in the menu\'s own words and call', () => {
 describe('BS5: the way back', () => {
   it('BS5: Community safety lists the blocked coach; Unblock sends one unblock and their messages are back', async () => {
     const r = await open();
-    await askBlock(r, 'kim-text', 'dots');
+    await askBlock(r, 'kim-text', 'screen reader');
     await answer('Block');
     await waitFor(() => expect(r.queryByTestId('space-chat-row-kim-text')).toBeNull());
     await r.rerender(<QueryClientProvider client={client}><Safety /></QueryClientProvider>);

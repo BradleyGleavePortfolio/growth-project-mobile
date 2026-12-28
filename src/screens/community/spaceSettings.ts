@@ -5,10 +5,12 @@
  *     not send reads as absent, so its part is not drawn (never a guess).
  *   - The two COACH-SPACE-SETTINGS-BE fields (the stored default-space flag; the Replies in threads switch) are named
  *     here only (DEFAULT_SPACE_FIELD, REPLIES_FIELD), under b#1275 CONTRACT 7360258456's names (ruling 7360514962).
+ *     Space settings itself draws no default-space tag (#DYN-E88); the coach's first day still reads the flag.
  *   - Members messaging each other is an app default, not the coach's (owner 203-D80): nothing here reads the community.
  *   - The words of each row value are the drawings' (S2_k03_rename, S2_k05_posting) and today's app (New space v2).
  */
 import type { CoachCohortDetail } from '../../api/coachCommunityApi';
+import type { AddCame } from '../../hooks/useCoachSpaceSettings';
 
 /** COACH-SPACE-SETTINGS-BE (1): Announcements and Everyone, both made at setup, read as default spaces. */
 export const DEFAULT_SPACE_FIELD = 'is_default_space';
@@ -25,7 +27,6 @@ export type SpaceSettings = {
   id: string;
   name: string;
   description: string;
-  defaultSpace: boolean;
   visibility: string | null;
   postingPolicy: PostingPolicy;
   /** null: the server sends no switch, so Posting draws no Threads part. */
@@ -43,7 +44,6 @@ export function readSpaceSettings(detail: CoachCohortDetail): SpaceSettings {
     id: detail.cohort.id,
     name: detail.cohort.name,
     description: str(c.description) ?? '',
-    defaultSpace: c[DEFAULT_SPACE_FIELD] === true,
     visibility: str(c.visibility),
     postingPolicy: c.posting_policy === 'coach' ? 'coach' : 'all',
     replies: typeof replies === 'boolean' ? replies : null,
@@ -64,6 +64,13 @@ export const postingLabel = (p: PostingPolicy): string => (p === 'coach' ? 'Only
 /** The line under Only you (203-D72 op 1, owner-approved words): it follows Replies in threads; no switch reads as on. */
 export const onlyYouLine = (replies: boolean | null): string =>
   replies === false ? 'Only you post. Members react.' : 'Only you post. Members react and reply in threads.';
+
+/** What came of Add a client (useAddClient). A client who left comes back only by their own Join (Spaces you left). */
+export function addedLine(client: string, space: string, came: AddCame): string {
+  if (came === 'in') return `${client} is in ${space}.`;
+  if (came === 'left') return `${client} left ${space}. Ask them to tap Join to come back.`;
+  return came === 'package' ? `${client} is not in yet. ${space} opens with its package.` : `${client} is not in yet.`;
+}
 
 export const clientsLabel = (n: number): string => `${n} ${n === 1 ? 'client' : 'clients'}`;
 
