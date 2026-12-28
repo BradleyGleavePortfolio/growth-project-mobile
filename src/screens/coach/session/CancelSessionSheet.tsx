@@ -94,7 +94,7 @@ export function CancelSessionSheet({ session, visible, onKeep, onRead, onCancell
             {notice ? (
               <WhiteCard style={s.card}>
                 <Text style={[s.head, cardStyles.grey]}>{`${atStart} gets`}</Text>
-                <Text style={[typography.bodySmall, { color: sc.textPrimary }]}><Text style={s.strong}>Session cancelled.</Text>{` ${notice}`}</Text>
+                <Text style={[typography.bodySmall, { color: sc.textPrimary }]} testID="cancel-notice"><Text style={s.strong}>Session cancelled.</Text>{` ${notice}`}</Text>
               </WhiteCard>
             ) : <Text style={small}>{`${atStart} will be told.`}</Text>}
             <View style={[s.note, { backgroundColor: sc.surface.sage }]}>

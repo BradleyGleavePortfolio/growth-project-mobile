@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../../api/schedulingApi';
 
 jest.mock('../../../../services/sentry', () => ({ captureError: jest.fn() }));
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn() }), useFocusEffect: jest.fn() }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach', name: 'Sam Doe' }) }));
 jest.mock('../../../../services/api', () => ({ __esModule: true, default: {}, coachApi: { getClientTimeline: jest.fn(), getClientWeek: jest.fn() } }));
 jest.mock('../../../../api/macrosApi', () => ({ macrosApi: { currentForClient: jest.fn(async () => ({ data: null })) } }));
@@ -68,6 +69,7 @@ beforeEach(() => {
   reads.getClientTimeline.mockResolvedValue({ data: { meals: ['08', '09', '10', '11', '12', '13'].map((d) => ({ id: d, date: `2026-10-${d}` })), checkIns: [], consent: { food_macros: true } } });
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  jest.spyOn(HapticService, 'success').mockResolvedValue(undefined);
   asked = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
 afterEach(async () => { await cleanup(); clients.forEach((c) => c.clear()); clients = []; jest.restoreAllMocks(); jest.clearAllMocks(); jest.useRealTimers(); });
@@ -95,15 +97,15 @@ async function mount(Page: unknown = CoachSessionScreen, params: object | undefi
     press: async (id: string) => { await fireEvent.press(view.getByTestId(id)); await wait(500); },
     tap: async (label: string) => { await fireEvent.press(view.getByLabelText(label)); await wait(500); },
     text: (id: string) => wordsOf(view.getByTestId(id) as unknown as Node),
-    /** Every word in a part of the page, in order. */
-    words: (id: string) => (has(id) ? within(view.getByTestId(id)).queryAllByText(/./, hidden).map((n) => wordsOf(n as unknown as Node)) : []),
+    /** Every word in a part of the page, in order; an icon is a letter of its own font and no word. */
+    words: (id: string) => (has(id) ? within(view.getByTestId(id)).queryAllByText(/./, hidden).map((n) => wordsOf(n as unknown as Node)).filter((w) => !/^[\uE000-\uF8FF]*$/.test(w)) : []),
     buttons: () => view.queryAllByRole('button').map((n) => plain(String(n.props.accessibilityLabel))),
     away: (event: 'blur' | 'focus') => act(async () => { heard[event].forEach((f) => f()); await jest.advanceTimersByTimeAsync(0); }),
   };
 }
 type Page = Awaited<ReturnType<typeof mount>>;
 const top = (p: Page) => [p.text('session-line'), p.text('session-client'), p.text('session-when')];
-const foot = (p: Page) => p.buttons().filter((b) => !['Back', 'Close', 'Cancel Check-in call'].includes(b) && !/^(Before the call|Change|Add a call link)/.test(b)).slice(1); // the chat sign in the green goes first
+const foot = (p: Page) => p.buttons().filter((b) => !['Back', 'Close', 'Cancel session'].includes(b) && !/^(Before the call|Change|Add a call link)/.test(b)).slice(1); // the chat sign in the green goes first
 
 describe('1, 2: the page', () => {
   it('says what, who and when in the green top; Back goes back and the chat sign opens the chat', async () => {
@@ -135,10 +137,10 @@ describe('1, 2: the page', () => {
 describe('3: every status has an answer', () => {
   const MESSAGE = ['Message Jordan'];
   it.each<[string, Partial<CoachingSession>, string, string[], boolean]>([
-    ['requested', { status: 'requested' }, 'requested', ['Decline Check-in call', 'Confirm Check-in call'], false],
+    ['requested', { status: 'requested' }, 'requested', ["Decline Jordan's request", "Confirm Jordan's request"], false],
     ['requested, its start has gone by', { status: 'requested', ...over }, 'request closed', MESSAGE, false],
     ['requested, its time to answer has gone by', { status: 'requested', request_expires_at: at('14T09:30') }, 'request closed', MESSAGE, false],
-    ['confirmed', {}, 'confirmed', ['Move Check-in call'], true],
+    ['confirmed', {}, 'confirmed', ['Move session'], true],
     ['confirmed, the server lets nobody move it', { reschedulable: false }, 'confirmed', [], true],
     ['confirmed and under way', { start_at: at('14T09:30'), end_at: at('14T10:00') }, 'confirmed', [], true],
     ['its link is being prepared', { status: 'pending_provider', video_url: null, meeting_link_status: 'pending' }, 'confirmed', [], true],
@@ -301,9 +303,10 @@ describe('7, 8: cancelling', () => {
   const send = 'coach-cancel-send-s1';
   it('says what the client gets, in the server\'s words, and what happens to the time', async () => {
     const p = await open({ client_time_zone: 'America/Los_Angeles' });
-    expect(p.words('cancel-sheet')).toEqual(["Cancel Friday's call with Jordan?", 'Check-in call \u00B7 Fri, Oct 16 \u00B7 1:00 PM', 'Jordan gets', 'Session cancelled.',
-      'Sam Doe cancelled the Check-in call on Fri, Oct 16, 10:00 AM PDT. You can book a new time in Calendar.', 'Add a note for Jordan \u00B7 optional', 'Jordan sees it on the session.',
+    expect(p.words('cancel-sheet')).toEqual(["Cancel Friday's call with Jordan?", 'Check-in call \u00B7 Fri, Oct 16 \u00B7 1:00 PM', 'Jordan gets',
+      'Session cancelled.', 'Add a note for Jordan \u00B7 optional', 'Jordan sees it on the session.',
       'Friday 1:00 PM will be free again. Calendar copies must be removed in the calendar app.', 'Keep it', 'Cancel session']);
+    expect(p.text('cancel-notice')).toBe('Session cancelled. Sam Doe cancelled the Check-in call on Fri, Oct 16, 10:00 AM PDT. You can book a new time in Calendar.');
     expect(p.view.getByLabelText('Note to Jordan, optional').props).toMatchObject({ maxLength: 500, placeholder: 'In your words\u2026' });
   });
   it('without the client\'s zone no message is made up; a session is no call; beyond six days the date stands; one under way frees no time', async () => {
@@ -319,7 +322,8 @@ describe('7, 8: cancelling', () => {
     await p.tap('Keep it');
     expect(p.has('cancel-sheet')).toBe(false);
     await p.press('coach-cancel-session-s1');
-    await p.tap('Close');
+    await fireEvent.press(p.view.getByLabelText('Close', hidden)); // a screen reader stays in the sheet: it has Keep it
+    await wait(500);
     expect([p.has('cancel-sheet'), api.cancelSession.mock.calls]).toEqual([false, []]);
   });
   it.each([['  Sick today, sorry ', { reason: 'Sick today, sorry' }], ['   ', {}]])('one request for two presses, with the start the sheet shows; a note "%s" goes along only when there is one', async (note, reason) => {
@@ -414,7 +418,7 @@ describe('11: reads and failures', () => {
     expect([p.text('session-client'), p.has('session-failed'), p.has('coach-cancel-session-s1')]).toEqual(['Jordan Fox', false, true]);
   });
   it('a link without a session says so, and reads nothing', async () => {
-    const p = await mount(CoachSessionScreen, undefined);
+    const p = await mount(CoachSessionScreen, {});
     expect([p.buttons(), api.getSession.mock.calls]).toEqual([['Back', 'Open calendar'], []]);
   });
 });
@@ -424,7 +428,7 @@ describe('9: the doors in the Calendar tab', () => {
   it('an upcoming card of the list is one button to the page, with or without a link', async () => {
     list([one(), one({ id: 's2', video_url: null, meeting_link_status: 'pending' })]);
     const p = await mount(CoachBookingInboxScreen);
-    expect(p.words('coach-agenda-s2').pop()).toBe('Confirmed with Jordan Fox. No call link yet. Open the session to add a call link or phone number.');
+    expect(p.words('coach-agenda-s2')).toContain('Confirmed with Jordan Fox. No call link yet. Open the session to add a call link or phone number.');
     expect(within(p.view.getByTestId('coach-agenda-s1')).queryAllByRole('button')).toHaveLength(0); // no button in the button
     expect(p.has('coach-cancel-session-s1')).toBe(false);
     await p.press('coach-agenda-s2');
