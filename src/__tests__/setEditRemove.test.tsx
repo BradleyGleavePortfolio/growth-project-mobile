@@ -338,9 +338,9 @@ describe('live workout, coach-assigned', () => {
     ] }));
   });
 
-  const pick = async (view: Awaited<ReturnType<typeof render>>) => {
-    await waitFor(() => expect(view.getByText('Incline Press')).toBeTruthy());
-    await act(async () => { fireEvent.press(view.getByText('Incline Press')); await flush(); });
+  const pick = async (view: Awaited<ReturnType<typeof render>>, name = 'Incline Press') => {
+    await waitFor(() => expect(view.getByText(name)).toBeTruthy());
+    await act(async () => { fireEvent.press(view.getByText(name)); await flush(); });
   };
   const ONE = { set_index: 1, actual_reps: 10 };
 
@@ -354,6 +354,22 @@ describe('live workout, coach-assigned', () => {
     expect((completion as { exercises: unknown[] }).exercises).toEqual([
       expect.objectContaining({ exerciseName: 'Bench Press', plan_order: 0, asked_sets: 3 }),
       { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', plan_order: 1, asked_sets: 1, sets: [{ ...ONE, status: 'skipped', actual_weight_lbs: 80 }] },
+    ]);
+  });
+
+  it('put in the bin and added again: it is the coach\'s row in both saves, done and not skipped', async () => {
+    mockGetAllExercises.mockResolvedValue([{ id: 'e2', name: 'Seated Row', muscle: 'back', equipment: 'Cable', imageUrl: null }]);
+    const view = await openLive();
+    await pressId(view, 'exercise-waiting-1');
+    await press(view, 'Remove Seated Row');
+    await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+    await pick(view, 'Seated Row');
+    await pressId(view, 'set-done-1-0');
+    const { post, completion } = await finish(view);
+    expect(post.exercises).toEqual([logged('Seated Row', 'back', [[80, 10]], { plan_assignment_id: 'asg-1', plan_order: 1 })]);
+    expect((completion as { exercises: unknown[] }).exercises).toEqual([
+      expect.objectContaining({ exerciseName: 'Bench Press', plan_order: 0 }),
+      { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', plan_order: 1, asked_sets: 1, sets: [{ ...ONE, status: 'completed', actual_weight_lbs: 80 }] },
     ]);
   });
 
