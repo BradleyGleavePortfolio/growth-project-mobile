@@ -10,7 +10,7 @@ import { Platform, TextInput } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -102,6 +102,14 @@ let http: Record<string, unknown> = {};
 const ref = createNavigationContainerRef<ParamListBase>();
 const Root = createNativeStackNavigator();
 type View = Awaited<ReturnType<typeof render>>;
+/** Every read is answered and drawn: it counts turns, not time, as `allAnswered` of #1337 does; two still ones in a row are the end. */
+async function allAnswered(client: QueryClient) {
+  for (let turn = 1, still = 0; still < 2; turn += 1) {
+    if (turn > 1000) throw new Error('A read is never answered.');
+    await act(() => new Promise<void>((told) => { notifyManager.schedule(() => told()); }));
+    still = client.isFetching() ? 0 : still + 1;
+  }
+}
 async function open(params?: { challengeId: string }): Promise<View> {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   const view = await render(
@@ -114,7 +122,7 @@ async function open(params?: { challengeId: string }): Promise<View> {
   await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachChallengeEdit', params }); });
   await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachChallengeEdit'));
   await waitFor(() => expect(view.queryByTestId('challenge-loading')).toBeNull());
-  await act(async () => { await new Promise((done) => { setTimeout(done, 20); }); }); // the spaces are there
+  await allAnswered(qc); // the spaces are there
   return view;
 }
 const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
