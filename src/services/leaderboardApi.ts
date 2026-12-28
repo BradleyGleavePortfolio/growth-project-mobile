@@ -37,6 +37,8 @@ export interface LeaderboardResponse {
   selfRank: number | null;
   /** Explicit viewer state — always present. Use this for opt-in checks, not entries membership. */
   viewer: LeaderboardViewer;
+  /** How many share, counted by the server without anybody the viewer may not see. Missing on a server that does not count. */
+  sharing_count?: number;
 }
 
 export interface OptInPayload {
@@ -50,13 +52,15 @@ export interface OptInResponse {
   enabled: boolean;
 }
 
+/** Asks for `sharing_count`. With it a person who does not share gets the number and no row; an older server ignores it. */
+const BOARD_VIEW = { headers: { 'x-client-challenge-view': '2' } };
+
 /**
  * Fetches the leaderboard for the authenticated user's coach roster.
- * Only opted-in peers appear in the ranked list.
- * The requesting user's entry is always present (flagged `isRequester: true`).
+ * Only opted-in peers appear in the ranked list; a person who shares finds their own row flagged `isRequester: true`.
  */
 export async function getLeaderboard(): Promise<LeaderboardResponse> {
-  const { data } = await api.get<LeaderboardResponse>('/me/leaderboard');
+  const { data } = await api.get<LeaderboardResponse>('/me/leaderboard', BOARD_VIEW);
   return { ...data, entries: data.entries.map((e) => ({ ...e, displayName: memberName(e.displayName) })) };
 }
 
