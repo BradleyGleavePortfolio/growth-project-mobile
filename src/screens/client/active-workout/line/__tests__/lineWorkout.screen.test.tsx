@@ -258,6 +258,16 @@ describe('the doors into the engine that the next pages use', () => {
     expect([mockEngine.exercises[2].notes, mockEngine.notes]).toEqual(['Slow', 'All of it']);
   });
 
+  it('LINE-MENU-M: the count holds the sets that were taken out of the coach\'s workout, as the coach reads it', async () => {
+    await doors([SQUAT, { ...ROW, sets: 3 }]);
+    await use((engine) => engine.toggle(0, 0));
+    expect(mockEngine.totals).toEqual({ done: 1, sets: 5 });
+    await use((engine) => engine.remove(1));
+    await use((engine) => engine.addSet(0));
+    expect(mockEngine.exercises.map((e) => e.sets.length)).toEqual([3]);
+    expect(mockEngine.totals).toEqual({ done: 1, sets: 6 });
+  });
+
   it('a swap can begin with the muscle of the exercise', async () => {
     await doors([SQUAT]);
     await use((engine) => engine.swap(0, 'back'));
