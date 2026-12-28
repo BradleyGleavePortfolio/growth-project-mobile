@@ -13,7 +13,7 @@ import type { PersistedActiveWorkoutSession } from '../storage/activeWorkoutSess
 import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout';
 
 jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: true }));
-const mockWorld: { clip: LineDraw | null; history: unknown[]; saved: unknown; params: Record<string, unknown>; catalog: unknown[] } = { clip: null, history: [], saved: null, params: {}, catalog: [] };
+const mockWorld: { clip: LineDraw | null; history: unknown[]; saved: unknown; params: Record<string, unknown>; catalog: unknown[]; needsCoach: boolean } = { clip: null, history: [], saved: null, params: {}, catalog: [], needsCoach: false };
 /** The clip of the exercise in front, handed to the page as LineWorkout will. A declaration: the app is loaded before this file's constants. */
 function mockWithClip(page: string) {
   const real = jest.requireActual(`../screens/client/active-workout/line/${page}`) as Record<string, React.ComponentType<object>>;
@@ -26,7 +26,7 @@ jest.mock('../config/featureFlags', () => ({ featureFlags: { romanChat: false, s
 const mockUser = { id: 'client-line', role: 'student', coach_id: 'coach-sam' };
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
-jest.mock('../components/coachless/JoinCoachState', () => ({ useClientNeedsCoach: () => false }));
+jest.mock('../components/coachless/JoinCoachState', () => ({ useClientNeedsCoach: () => mockWorld.needsCoach }));
 const mockNavigation = { navigate: jest.fn(), goBack: jest.fn(), dispatch: jest.fn(), setParams: jest.fn(), isFocused: () => true, addListener: () => () => undefined };
 jest.mock('@react-navigation/native', () => {
   const ReactLib = jest.requireActual('react');
@@ -97,7 +97,7 @@ let app: Array<(state: AppStateStatus) => void> = [];
 export function begin(library: Library): void {
   lib = library;
   jest.clearAllMocks();
-  Object.assign(mockWorld, { clip: CLIP, history: [], saved: null, params: {}, catalog: [] });
+  Object.assign(mockWorld, { clip: CLIP, history: [], saved: null, params: {}, catalog: [], needsCoach: false });
   app = [];
   day += 86_400_000;
   const window = { width: 393, height: 852, scale: 3, fontScale: 1 };

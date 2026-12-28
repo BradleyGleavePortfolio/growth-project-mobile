@@ -14,7 +14,9 @@
  */
 import React from 'react';
 import { Alert, AppState, type AppStateStatus } from 'react-native';
-import { render, act, waitFor, fireEvent } from '@testing-library/react-native';
+import * as library from '@testing-library/react-native';
+import { render, act, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   loadActiveWorkoutSession,
@@ -49,6 +51,7 @@ jest.mock('../offline', () => ({
 }));
 
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
+import { loggerOf } from '../testSupport/logger';
 
 const HOUR = 60 * 60 * 1000;
 const PUSH = {
@@ -79,33 +82,28 @@ beforeEach(async () => {
     }),
   ];
 });
-afterEach(() => spies.forEach((s) => s.mockRestore()));
+afterEach(async () => { await library.cleanup(); qc.clear(); spies.forEach((s) => s.mockRestore()); });
 
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+const { soFar, note, more, finish } = loggerOf(library, flush);
+const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 /** The app goes to the background: the screen writes its latest state at once. */
 const background = () => act(async () => { [...listeners].forEach((l) => l('background')); await flush(); });
 
 async function open(params: Record<string, unknown>, exerciseName: string) {
   mockRouteParams = params;
-  const view = await render(<ActiveWorkoutScreen />);
+  const view = await render(<QueryClientProvider client={qc}><ActiveWorkoutScreen /></QueryClientProvider>);
   await waitFor(() => expect(view.getByText(exerciseName)).toBeTruthy());
   await act(flush);
   return view;
 }
 
-/** Every elapsed-time readout on the screen (live clock and finish summary), in seconds. */
-function shownSeconds(view: Awaited<ReturnType<typeof render>>): number[] {
-  return view.getAllByText(/^\d+:\d{2}(:\d{2})?$/).map((node) =>
-    String(node.props.children).split(':').map(Number).reduce((total, part) => total * 60 + part, 0),
-  );
-}
-function expectClockNear(view: Awaited<ReturnType<typeof render>>, seconds: number) {
-  const shown = shownSeconds(view);
-  expect(shown.length).toBeGreaterThan(0);
-  for (const s of shown) {
-    expect(s).toBeGreaterThanOrEqual(seconds);
-    expect(s).toBeLessThan(seconds + 120);
-  }
+/** The clock behind the dots, in seconds. */
+async function expectClockNear(seconds: number) {
+  const [clock] = await soFar();
+  const shown = clock.split(':').map(Number).reduce((total, part) => total * 60 + part, 0);
+  expect(shown).toBeGreaterThanOrEqual(seconds);
+  expect(shown).toBeLessThan(seconds + 120);
 }
 
 /** One hour of training (one set ticked) that started 30 hours ago, last changed 29 hours ago. */
@@ -123,10 +121,10 @@ describe('a workout reopened more than 12 hours after its last change', () => {
   it('counts the clock only up to that change, and Finish sends that duration', async () => {
     const now = Date.now();
     await saveYesterdaysWorkout(now);
-    const view = await open({ ...PUSH, resume: true }, 'Bench Press');
-    expectClockNear(view, 3600);
+    await open({ ...PUSH, resume: true }, 'Bench Press');
+    await expectClockNear(3600);
 
-    await act(async () => { await fireEvent.press(view.getByTestId('finish-workout')); await flush(); });
+    await finish();
     await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
     const queued = mockQueueWorkout.mock.calls[0][0] as { clientKey: string; durationMinutes: number; payload: { duration_minutes: number } };
     expect(queued.payload.duration_minutes).toBe(60);
@@ -153,8 +151,8 @@ describe('a workout reopened more than 12 hours after its last change', () => {
     expect(saved?.isStale).toBe(false);
     expect(saved?.session.startedAtMs).toBe(now - 30 * HOUR);
 
-    const again = await open({ ...PUSH, resume: true }, 'Bench Press');
-    expectClockNear(again, 3600);
+    await open({ ...PUSH, resume: true }, 'Bench Press');
+    await expectClockNear(3600);
   });
 
   it('a workout reopened within 12 hours still counts from its start', async () => {
@@ -166,7 +164,8 @@ describe('a workout reopened more than 12 hours after its last change', () => {
       idempotencyKey: 'k-2',
       sessionExercises: [{ exerciseId: 'ex-1', exerciseName: 'Bench Press', restSec: 90, sets: [set(true), set(false)] }],
     }, now - 5 * 60_000);
-    expectClockNear(await open({ ...PUSH, resume: true }, 'Bench Press'), 40 * 60);
+    await open({ ...PUSH, resume: true }, 'Bench Press');
+    await expectClockNear(40 * 60);
   });
 });
 
@@ -201,13 +200,14 @@ describe('the phone closed the app before anything was entered', () => {
 
   it('a saved workout with notes but no ticked set still reopens when another workout is opened', async () => {
     const first = await open(PUSH, 'Bench Press');
-    await act(async () => { fireEvent.changeText(first.getByLabelText('Workout notes'), 'Left shoulder tight'); await flush(); });
+    await note('Left shoulder tight');
     await background();
     await first.unmount();
 
     const next = await open(LEGS, 'Bench Press');
-    expect(next.getByLabelText('Workout notes').props.value).toBe('Left shoulder tight');
     expect(next.queryByText('Back Squat')).toBeNull();
+    await more('line-notes-row');
+    expect(next.getByTestId('line-note-field').props.value).toBe('Left shoulder tight');
     expect(mockSetParams).toHaveBeenCalledWith(expect.objectContaining({ routineName: 'Push Day' }));
   });
 });

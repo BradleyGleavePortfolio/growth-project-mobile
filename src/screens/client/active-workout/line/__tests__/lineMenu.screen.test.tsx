@@ -292,6 +292,21 @@ describe('one exercise', () => {
     expect(field().props.value).toBe('Left knee');
   });
 
+  it('LINE-ON-M: words written on the last page while no coach was there stand under Notes once there is one', async () => {
+    world.needsCoach = true;
+    await open([{ ...SQUAT, sets: 1 }]);
+    await tap('line-button');
+    expect([page(), button()]).toEqual(['done', 'Finish workout']);
+    await fireEvent.changeText(screen.getByPlaceholderText('Add your own words'), 'Slept badly');
+    world.needsCoach = false; // joined, before the workout was sent
+    await reopen([{ ...SQUAT, sets: 1 }]);
+    expect([page(), button()]).toEqual(['done', 'Send to Sam']);
+    await tap('line-cross');
+    await answer('Keep training');
+    await more('line-notes-row');
+    expect(screen.getByTestId('line-note-field').props.value).toBe('Slept badly');
+  });
+
   it('Swap opens the list on the muscle of the exercise, with that chip beside All; the new one stands in front where it was picked', async () => {
     world.catalog = catalog;
     await open([three(SQUAT), { id: 'seed:arms-002', name: 'Dumbbell Curl', weight: 20, sets: 3 }]);
