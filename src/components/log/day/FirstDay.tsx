@@ -17,7 +17,7 @@ import type { FoodDayViewProps, Styles } from '../FoodDayView';
 import DayTools from './DayTools';
 import DayTotalsLine from './DayTotalsLine';
 import MealTile from './MealTile';
-import { Mark, extraRow, foodRows, head, n, nowRow, offlineLine, workoutRow } from './dayRows';
+import { Mark, foodRows, head, n, nowRow, offlineLine, workoutRow } from './dayRows';
 
 // C_first: the three meals of a first day, each one tap from the search sheet. GOAL-930-M (D2): `word` is what
 // C_first writes in the time gutter beside the meal while it has nothing logged (GOAL930-W1 to W3).
@@ -44,9 +44,12 @@ type Props = Pick<FoodDayViewProps, 'problem' | 'notes' | 'water' | 'totals' | '
   workout: { name: string; time: string | null } | null;
   drawn: boolean;
   reduced: boolean;
+  /** FOOD-PHOTO-M: the client's photo of these foods, for the place beside or under their row; and a food in no meal with its own. */
+  photo: (logs: FoodLog[], of: string) => React.ReactElement | null;
+  extra: (log: FoodLog, plan: boolean) => React.ReactElement;
 };
 
-export default function FirstDay({ s, masthead, leftLine, isToday, failed, notice, counted, refused, nowMin, workout, drawn, reduced, ...p }: Props) {
+export default function FirstDay({ s, masthead, leftLine, isToday, failed, notice, counted, refused, nowMin, workout, drawn, reduced, photo, extra, ...p }: Props) {
   const { semanticColors: sc } = useTheme();
   const [open, setOpen] = useState<MealType | null>(null);
   const next = nextFirst(counted);
@@ -88,6 +91,7 @@ export default function FirstDay({ s, masthead, leftLine, isToday, failed, notic
           </View>
           {mine.length && drawn ? <MealTile logs={mine} /> : null}
         </HapticPressable>
+        {photo(mine, label)}
         {expanded ? foodRows(s, mine, p.onEditFood) : null}
       </View>
     );
@@ -117,7 +121,7 @@ export default function FirstDay({ s, masthead, leftLine, isToday, failed, notic
         </HapticPressable>
         <View style={s.timeline}>
           {items.map((it) => (it.kind === 'now' ? nowRow(s, it.min, () => p.onSomethingElse(next))
-            : it.kind === 'extra' ? extraRow(s, it.log, reduced, p.onEditFood, false)
+            : it.kind === 'extra' ? extra(it.log, false)
               : it.kind === 'workout' ? workoutRow(s, it.name, it.min) : meal(it.slot, it.min)))}
         </View>
         {failed ? null : (
