@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LogScreen from '../LogScreen';
 import { useClientStore } from '../../../store/clientStore';
+import { runSessionWrite } from '../../../services/sessionFence';
 import { submitManualLogOnlineWithId } from '../../../utils/log/logSubmit';
 import { addDays, getTodayString } from '../../../utils/date';
 
@@ -178,6 +179,32 @@ describe('B1: the server took it, the day could not be read again', () => {
     expect(page()).toContain('Logged as planned');
     expect(page()).toContain('1,800 kcal and 135 g protein left.');
     expect(within(screen.getByTestId('food-day-next')).getByText('Chicken, rice, greens')).toBeTruthy();
+  });
+
+  it('a Remove that fails after a sign-out: the food never stands in the day of the next person', async () => {
+    days[today] = [stored('row0', today, 'breakfast', 'Oats with berries', { plan_slot_id: 'b' })];
+    const view = await open();
+    let fail: (e: Error) => void = () => undefined;
+    mockDelete.mockImplementation(() => new Promise((_, no) => { fail = no; }));
+    await press('food-day-slot-b');
+    await act(async () => { fireEvent.press(screen.getAllByText('Oats with berries').at(-1) as never); });
+    await act(async () => { fireEvent.press(within(await screen.findByTestId('log-edit-sheet')).getByText('Delete entry')); });
+    const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? [];
+    let removing: unknown;
+    await act(async () => { removing = buttons.find((b) => b.text === 'Delete')?.onPress?.(); });
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+    // Signed out while it waits, and another person signs in on this phone; their day cannot be read.
+    view.unmount();
+    await runSessionWrite(undefined, async () => undefined);
+    useClientStore.getState().reset();
+    mockUser = { id: 'next' };
+    days = {};
+    down = true;
+    await open();
+    await waitFor(() => expect(said()).toBe(true));
+    await act(async () => { fail(noAnswer()); await removing; });
+    expect(useClientStore.getState().answeredFoods).toEqual([]);
+    expect(page()).not.toContain('Oats');
   });
 
   it('a food from the search sheet, for a plan meal: that meal is eaten too', async () => {

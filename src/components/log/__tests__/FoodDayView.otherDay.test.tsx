@@ -197,6 +197,21 @@ describe('yesterday, with no plan and no usual day', () => {
     expect(page().indexOf('LUNCH')).toBeLessThan(page().indexOf('DINNER'));
     expect(says('7:30 am')).toEqual([]);
   });
+
+  it('an afternoon snack stands before the dinner, eaten or not: a meal with no time is in its own part of the day', async () => {
+    const snack = entry(yesterday, 'snack', 'Flat white', 120, 8, '15:10');
+    const inOrder = () => ['LUNCH', '3:10 pm', 'Evening'].map((w) => page().indexOf(w));
+    days = { [yesterday]: [...twoMeals(yesterday), snack] };
+    await open(yesterday);
+    expect(words(screen.getByTestId('food-day-first-dinner'))).toBe('EveningDINNERNothing yet');
+    expect(inOrder()).toEqual([...inOrder()].sort((a, b) => a - b));
+    // The dinner is written down this morning.
+    days[yesterday].push(entry(yesterday, 'dinner', 'Salmon and potatoes', 640, 42, `${today}T07:30:00`));
+    await act(() => useClientStore.getState().loadDayData('client', yesterday));
+    await waitFor(() => expect(page()).toContain('Salmon and potatoes'));
+    expect(inOrder()).not.toContain(-1);
+    expect(inOrder()).toEqual([...inOrder()].sort((a, b) => a - b));
+  });
 });
 
 it('tomorrow opens on the same page and takes a food', async () => {
