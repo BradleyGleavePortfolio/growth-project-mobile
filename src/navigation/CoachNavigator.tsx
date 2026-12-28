@@ -145,7 +145,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
-import { chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
+import { chatOpensSpaces, CoachUnread, onMessagesTap, onUnreadWanted } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
@@ -863,11 +863,14 @@ export function useCoachUnreadPolling(): number | undefined {
   coachId.current = useCurrentUser()?.id;
   useEffect(() => {
     let mounted = true;
+    let [turn, shown, wanted] = [0, 0, 0]; // reads sent, the newest one answered, the last call from outside (ms)
     const refresh = async () => {
+      const mine = ++turn;
       try {
         const asked = coachId.current;
         const res = await coachApi.getUnreadCounts();
-        if (!mounted) return;
+        if (!mounted || mine < shown) return; // a slow older answer never takes a newer one's place
+        shown = mine;
         rememberUnreadCounts(asked ?? coachId.current, res);
         setTotal(Number(res.data?.total ?? 0));
       } catch (err) {
@@ -877,12 +880,20 @@ export function useCoachUnreadPolling(): number | undefined {
       }
     };
     refresh();
+    // The spaces home came to the front or was pulled (readUnreadAgain); two within a second are one read.
+    const again = () => {
+      if (Math.abs(Date.now() - wanted) < 1000) return;
+      wanted = Date.now();
+      refresh();
+    };
+    onUnreadWanted.add(again);
     const id = setInterval(refresh, 30000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
     return () => {
       mounted = false;
+      onUnreadWanted.delete(again);
       clearInterval(id);
       sub.remove();
     };
@@ -1132,7 +1143,11 @@ export default function CoachNavigator() {
             ),
             // FIN-871R6 (m#879 Opus B2 / Sol B879-2): the space chat is full screen (GOAL 05b), as on the member side;
             // the bar steps aside so the composer sits at the bottom edge (EntryTabBar reads the open route's style).
-            ...(getFocusedRouteNameFromRoute(route) === 'CommunitySpaceChat' ? { tabBarStyle: { display: 'none' as const } } : {}),
+            // COACH-EDIT-LAYOUT-M (#ALM-E202): and in a thread and on the forms; Home, Direct messages, Inbox and Events keep it.
+            ...([
+              'CommunitySpaceChat', 'CommunitySpaceThread', 'CoachAnnounce', 'CoachCommunityNewSpace', 'CoachCommunityEditLayout',
+              'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch',
+            ].includes(getFocusedRouteNameFromRoute(route) ?? '') ? { tabBarStyle: { display: 'none' as const } } : {}),
           })}
         />
       )}

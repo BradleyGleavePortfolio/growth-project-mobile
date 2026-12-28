@@ -108,9 +108,11 @@ export function useCoachChatLast(coachId: string | null | undefined): UseQueryRe
   });
 }
 
-export function useCommunityMe(): UseQueryResult<CommunityMeResponse> {
+/** `ask` false: only listens to the answer another reader asks for, with no read and no timer of its own. */
+export function useCommunityMe(ask = true): UseQueryResult<CommunityMeResponse> {
   return useQuery({
     queryKey: communityKeys.me(),
+    enabled: ask,
     queryFn: (read) => refusalStands(read, () => communityApi.getMe()),
     // REST poll floor (60s) is the best-effort fallback below realtime — the
     // backend doctrine forbids removing it just because realtime exists.
@@ -131,7 +133,7 @@ export function useCommunityCohorts(enabled = true): UseQueryResult<CommunityCoh
   return useQuery({
     queryKey: communityKeys.cohorts(),
     // LEAVE-MUTE-M: the one list read keeps the spaces she left (left_at set); readers split them (leaveMute.ts).
-    queryFn: () => communityApi.getCohorts({ includeLeft: true }),
+    queryFn: (read) => refusalStands(read, () => communityApi.getCohorts({ includeLeft: true })),
     staleTime: 60_000,
     enabled,
   });

@@ -12,13 +12,16 @@
  * downstream write is not corrupted with empty ids.
  *
  * CLIENT-SEES-CHANGE-M: what the coach changed on the day reads here as on Train; each exercise of a superset has its own mark.
+ *
+ * LINE-START-M: with the "Line by line" pages on (LINE_PAGES), a workout that is open and loaded is LineStart, from the same
+ * read and the same prescription. Every other state stays as it is here.
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
-import { Headline, Lede, Overline, PrimaryButton, QuietTextButton, Screen } from '../../ui';
+import { Headline, Lede, Overline, PrimaryButton, QuietTextButton, Screen, type ScreenEdge } from '../../ui';
 import { StyleCMastText } from '../../ui/layout/StyleCPage';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { featureFlags } from '../../config/featureFlags';
@@ -46,6 +49,8 @@ import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/wo
 import { countWord } from '../../utils/workout/exerciseUnit';
 import { CoachNoteCard } from './train/CoachNoteCard';
 import { blocksOf, coachFirstName, dayTitle, roundsOf, rowChange, TRAIN_COPY, type StartParams } from './train/TrainToday';
+import { LineStartWithClip } from './active-workout/line/LineStart';
+import { LINE_PAGES } from './active-workout/line/lineSwitch';
 import { longestRest } from './active-workout/supersetRounds';
 import { firstTry, useWorkoutStart } from './train/useWorkoutStart';
 import { WorkoutBar, WorkoutMasthead, mast, sectionHead, useCoachItalic, workoutContent, wsc } from './workouts/workoutStyleC';
@@ -125,10 +130,12 @@ export default function WorkoutAssignmentDetailScreen() {
   // WORKOUT-C-M: the green top with Back in every state; a workout that does not load is no dead end.
   const back = () => navigation.goBack();
   const { pointsHere, backAlone } = useTourNeedsRoom();
+  // LINE-START-M: with no tab bar under it the page keeps clear of the phone's own buttons itself.
+  const edges: ScreenEdge[] = LINE_PAGES ? ['top', 'bottom'] : ['top'];
 
   if (isLoading && !none.current) {
     return (
-      <Screen edges={['top']} scroll={false} header={<WorkoutBar onBack={back} foot={backAlone} />} contentStyle={workoutContent(sc)}>
+      <Screen edges={edges} scroll={false} header={<WorkoutBar onBack={back} foot={backAlone} />} contentStyle={workoutContent(sc)}>
         {backAlone ? null : <WorkoutMasthead loading />}
         <View style={styles.loading}><SkeletonScreen count={5} /></View>
       </Screen>
@@ -137,7 +144,7 @@ export default function WorkoutAssignmentDetailScreen() {
 
   if (gone) {
     return (
-      <Screen edges={['top']} centerContent testID="assignment-gone" header={<WorkoutBar onBack={back} foot />}>
+      <Screen edges={edges} centerContent testID="assignment-gone" header={<WorkoutBar onBack={back} foot />}>
         <Headline level="h2">This workout is no longer on your plan.</Headline>
       </Screen>
     );
@@ -147,7 +154,7 @@ export default function WorkoutAssignmentDetailScreen() {
     // The old copy said "Pull to retry" on a screen that cannot be pulled.
     // It scrolls: at the largest text the words are taller than the page, and centred they ran over Back.
     return (
-      <Screen edges={['top']} centerContent header={<WorkoutBar onBack={back} foot />}>
+      <Screen edges={edges} centerContent header={<WorkoutBar onBack={back} foot />}>
         <Headline level="h2">This workout did not load.</Headline>
         <Lede>Check the connection, then try again.</Lede>
         <QuietTextButton
@@ -171,23 +178,29 @@ export default function WorkoutAssignmentDetailScreen() {
   const takenOut = clientTakenOutLine(changes.removed, by, known, plan.exercises.map((e) => e.exercise_external_id));
   const isCompleted = !!workout.completed_at;
   const actionLabel = resume ? 'Resume workout' : 'Start workout';
+  const pull = <RefreshControl refreshing={pulled} onRefresh={onRefresh} tintColor={mast.ink} />;
+
+  if (LINE_PAGES && !isCompleted) {
+    return (
+      <LineStartWithClip
+        key={workout.id} plan={plan} nameOf={nameFor} knownName={known} note={note} author={coach(changes.noteBy)}
+        by={by} since={changedSince ? clientStartedLine(by) : null} takenOut={takenOut}
+        resume={resume} loading={namesLoading} waiting={waiting} onStart={() => { start(); }}
+        onBack={back} refreshControl={pull} tour={{ pointsHere, backAlone }}
+      />
+    );
+  }
 
   // REDO-LIVE-133, restyled to C1 Style C v2 (STYLE-WORKOUTS-M, C2_today and C2_adjusted): overline, serif title,
   // lettered hairline rows, a coach-changed row on the scheme's cream card, and the one forest action pinned at the bottom.
   return (
     <Screen
-      edges={['top']}
+      edges={edges}
       keyboardAware={false}
       testID="assignment-detail"
       header={<WorkoutBar onBack={back} foot={backAlone} />}
       contentStyle={workoutContent(sc)}
-      refreshControl={
-        <RefreshControl
-          refreshing={pulled}
-          onRefresh={onRefresh}
-          tintColor={mast.ink}
-        />
-      }
+      refreshControl={pull}
       footer={
         isCompleted ? undefined : (
           <PrimaryButton

@@ -718,19 +718,18 @@ describe('H5: a past conversation with Roman (R4)', () => {
 // ─── WALK: every SafetyMenu host binds the one hold helper ─────────────────────────────────────────────────────────
 describe('WALK: every file that draws SafetyMenu binds the shared hold on the same item', () => {
   const SRC = path.resolve(__dirname, '..');
-  // SpaceChatRow's hold is the screen's sheet (SC1); the space chat screen's own SafetyMenu is the report menu that
-  // sheet opens (no •••, SC7). The DM thread's header menu (DM3) sits in a file that binds the hold on its messages.
-  const NAMED = new Set(['components/community/space-chat/SpaceChatRow.tsx', 'screens/community/CommunitySpaceChatScreen.tsx']);
+  // The space chat screen's own SafetyMenu is the one its hold sheet opens (no •••, SC1, SC7). The DM thread's header menu (DM3) sits in a file that binds the hold on its messages.
+  const NAMED = new Set(['screens/community/CommunitySpaceChatScreen.tsx']);
   const DEFINES = new Set(['components/community/SafetyMenu.tsx', 'components/community/SafetyHold.tsx']);
   const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
     const p = path.join(dir, d.name);
     if (d.isDirectory()) return d.name === '__tests__' || d.name === 'node_modules' ? [] : walk(p);
     return /\.tsx?$/.test(d.name) && !/\.test\.tsx?$/.test(d.name) ? [p] : [];
   });
-  it('each one uses useSafetyHolds, binds the hold and hands each SafetyMenu its handle, or is one of the two named exceptions', () => {
+  it('each one uses useSafetyHolds, binds the hold and hands each SafetyMenu its handle, or is the one named exception', () => {
     const hosts = walk(SRC).map((f) => [path.relative(SRC, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')] as const)
       .filter(([rel, text]) => !DEFINES.has(rel) && /<SafetyMenu\b/.test(text));
-    expect(hosts.length).toBeGreaterThanOrEqual(10);
+    expect(hosts.length).toBeGreaterThanOrEqual(9); // CHAT-LOOK-M: a space's message has no dots, so its row draws no menu
     // The helper, each menu's handle and the hold itself on the item (a SafetyHold or the item's own pressable).
     const binds = (text: string) => /useSafetyHolds\(\)/.test(text) && /\bholds\.hold\(/.test(text)
       && /<SafetyMenu[^>]*\bref=\{holds\.menu\(/.test(text.replace(/\n\s*/g, ' '));
