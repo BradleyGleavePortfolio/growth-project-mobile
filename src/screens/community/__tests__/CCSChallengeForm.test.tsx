@@ -282,6 +282,9 @@ describe('the goal', () => {
   it('typed: whole numbers only; while the field holds none the button waits, and left empty the number before comes back', async () => {
     const view = await open();
     await press(view, 'challenge-goal');
+    // By the command: a box that comes with autoFocus does not mark its old number on an iPhone, so 12 and a typed 5 would be 125.
+    expect(carets()).toEqual(['challenge-goal-field']);
+    expect(view.getByTestId('challenge-goal-field').props.selectTextOnFocus).toBe(true);
     await type(view, 'challenge-goal-field', '1.5x');
     expect(view.getByTestId('challenge-goal-field').props.value).toBe('15');
     await type(view, 'challenge-goal-field', '0');

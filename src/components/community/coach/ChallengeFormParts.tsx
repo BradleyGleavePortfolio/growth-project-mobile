@@ -154,6 +154,10 @@ export function GoalRow({ goal, onGoal, onBlank, unit, own, onOwn, fixed, asked,
   const [typed, setTyped] = useState<string | null>(null);
   const [inUse, setInUse] = useState(false);
   const field = useRef<TextInput>(null);
+  const number = useRef<TextInput>(null);
+  const typing = typed !== null;
+  // By the command, never autoFocus: only so an iPhone marks the old number, and the first digit takes its place.
+  useEffect(() => { if (typing) number.current?.focus(); }, [typing]);
   useEffect(() => { if (asked > 0) field.current?.focus(); }, [asked]);
   const done = () => { setTyped(null); onBlank(false); };
   const type = (v: string) => {
@@ -175,14 +179,14 @@ export function GoalRow({ goal, onGoal, onBlank, unit, own, onOwn, fixed, asked,
     <View>
       <Text style={s.label} nativeID="challenge-goal-label">Goal for each person</Text>
       <View style={s.two}>
-        <View style={[s.box, s.stepper, typed !== null && s.boxOn]}>
+        <View style={[s.box, s.stepper, typing && s.boxOn]}>
           {step('less', 'One less', stepDown(goal))}
           {typed === null ? (
             <Pressable onPress={() => setTyped(count(goal))} accessibilityRole="button" accessibilityLabel={`Goal for each person, ${now.text}`} style={s.numberRoom} testID="challenge-goal">
               <FitText room={room} style={[s.number, { width: room, maxWidth: room }]}>{count(goal)}</FitText>
             </Pressable>
           ) : (
-            <TextInput value={typed} onChangeText={type} onBlur={done} autoFocus selectTextOnFocus keyboardType="number-pad" accessibilityLabel="Goal for each person" maxFontSizeMultiplier={1.1}
+            <TextInput ref={number} value={typed} onChangeText={type} onBlur={done} selectTextOnFocus keyboardType="number-pad" accessibilityLabel="Goal for each person" maxFontSizeMultiplier={1.1}
               style={[s.number, s.numberField]} testID="challenge-goal-field" />
           )}
           {step('more', 'One more', stepUp(goal))}
