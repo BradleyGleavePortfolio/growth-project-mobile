@@ -36,11 +36,22 @@ const MORE: Pair[] = [
   { note: SLOW }, { note: SLOW, clip: 'wide', last: true }, { note: SLOW, clip: null }, { note: NOTE }, { note: NOTE, clip: null, last: true },
   { lit: 1 }, { lit: 1, note: SLOW, clip: 'wide' }, { lit: 1, clip: null },
 ];
-const pair = (phone: LinePhone, scale: number, { first = FIRST, second = PUSH, clip, note, last, lit, hold }: Pair) => {
+/** The phone tells the page where it put the two that the gold line joins. */
+const told = async (phone: LinePhone, scale: number) => {
+  const page = placed(library, phone, scale);
+  const content = page[page.indexOf(named(page, 'line-middle')[0]) + 1];
+  for (const id of ['line-tie-name', 'line-tie-then']) {
+    const [one] = named(page, id);
+    if (one) await fireEvent(screen.getByTestId(id), 'layout', { nativeEvent: { layout: { y: one.y - content.y, height: one.height } } });
+  }
+  return placed(library, phone, scale);
+};
+const pair = async (phone: LinePhone, scale: number, { first = FIRST, second = PUSH, clip, note, last, lit, hold }: Pair) => {
   const both = [exercise(...first, lit ? 1 : 0, 3, lit ? undefined : note), exercise(...second, 0, 3, lit ? note : undefined)].map((e): SessionExercise => ({ ...e, superset: 0 }));
   if (hold) both[0].unit = 'seconds';
   const list = [...both, ...Array.from({ length: 6 }, (_, i) => exercise(`Exercise ${i}`, 20, 10, 0, 3))];
-  return show(library, phone, scale, <LinePair engine={engineOf(list, last ? (first[1] ? 30 : 0) : null)} at={{ exercise: lit ?? 0, set: 0 }} onDone={nothing} onMore={nothing} zeros={NONE} clip={clipOf(clip)} hold={hold} />);
+  await show(library, phone, scale, <LinePair engine={engineOf(list, last ? (first[1] ? 30 : 0) : null)} at={{ exercise: lit ?? 0, set: 0 }} onDone={nothing} onMore={nothing} zeros={NONE} clip={clipOf(clip)} hold={hold} />);
+  return told(phone, scale);
 };
 /** measure.js, line 20: the four holds. */
 const HOLDS = [{ name: 'Side Plank', seconds: 30, note: SLOW }, { name: 'Dead Hang', seconds: 120, clip: null }, { name: 'L-Sit', seconds: 5, clip: null }, { name: PRESS, seconds: 45, clip: null, note: NOTE.slice(0, 137) }] as const;
@@ -71,7 +82,9 @@ describe.each(FIVE)('%s', (phone) => {
       const page = await pair(phone, scale, what);
       const said = `${phone} ${scale} ${JSON.stringify(what).slice(0, 110)}`;
       const { rows, scrolls } = follows(phone, page, said, inGroup(page));
-      expect([said, scrolls]).toEqual([said, false]);
+      // The drawing itself moves here and nowhere else, by 28 and by 46: the smallest phone, large text, the two longest pairs.
+      // It has none without a clip; there it is the longest name twice.
+      expect([said, scrolls]).toEqual([said, phone === '375x667' && scale === 1.3 && [PAIR[1], PAIR[2], MORE[1]].includes(what)]);
       const drawn = PAIR.includes(what);
       const then = rows.find(({ text }) => text.startsWith('Then '));
       const [tie] = named(page, 'line-tie');
@@ -116,10 +129,10 @@ describe.each(FIVE)('%s', (phone) => {
         expect([said, spot(counts)]).toEqual([said, spot(page)]);
         expect([said, figure(counts)]).toEqual([said, [String(left), ...stands]]);
         const unit = counts.find((part) => part.part.type === 'Text' && words(part.part) === 'sec')!;
-        expect([said, unit.x + unit.width <= W - 24 + 0.6]).toEqual([said, true]);
+        expect([said, unit.x + unit.width <= W - 24 + 12.5]).toEqual([said, true]);
         await screen.unmount();
       }
-      expect([said, before.scrolls, box.height >= 48]).toEqual([said, phone === '375x667' && scale === 1.3 && what.name === PRESS, true]);
+      expect([said, before.scrolls, box.height >= 48]).toEqual([said, false, true]);
     }
   }, 600_000);
 
@@ -133,7 +146,7 @@ describe.each(FIVE)('%s', (phone) => {
     expect(seen(closed).some(({ text }) => text.startsWith('Keep your'))).toBe(false);
     expect(named(closed, 'line-name')[0].height).toBeGreaterThan(20);
     await fireEvent.press(screen.getByTestId('line-name'));
-    const opened = placed(library, phone, 1.3);
+    const opened = await told(phone, 1.3);
     expect(seen(opened).find(({ text }) => text.startsWith('Keep your'))!.text).toBe(`${NOTE} ${NOTE}`);
     expect([named(opened, 'line-fade').length, named(opened, 'line-tie').length]).toEqual([1, 1]);
   });

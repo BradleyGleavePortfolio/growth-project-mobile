@@ -19,6 +19,7 @@ import { LineRest } from './LineRest';
 import { lastDone, nextAt, pairAt, type Cursor, type LineEngine } from './lineModel';
 import { lineColors } from './lineRules';
 import type { NumberField, Zeros } from './LitNumbers';
+import { useHold } from './useHold';
 
 /** The first name of the coach who set this workout, as today's last page reads it; "your coach" without one. */
 function useCoachName(assignmentId?: string): string {
@@ -49,6 +50,8 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     of: (one) => typed0[placeOf(one)] ?? [],
     keep: (one, fields) => setTyped0((was) => ({ ...was, [placeOf(one)]: fields })),
   };
+  // A hold belongs to the set in front, so the dots do not stop it.
+  const hold = useHold(at && !finished.open ? placeOf(at) : null);
   // One clip for the page in front, asked for once here: on Rest `at` is what comes next, so a set and its rest keep the same one,
   // and behind the dots none plays unseen. LINE-CLIPS-M: useClipSlot(ready && at && !finished.open && !behind ? exercises[at.exercise] : null).
   const clip: LineSetProps['clip'] = null;
@@ -100,5 +103,5 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     engine.toggle(at.exercise, at.set);
   };
   const Page = pairAt(exercises, at).length > 1 ? LinePair : LineNow;
-  return <Page engine={engine} at={at} onDone={onDone} onMore={onMore} zeros={zeros} clip={clip} />;
+  return <Page engine={engine} at={at} onDone={onDone} onMore={onMore} zeros={zeros} clip={clip} hold={hold} />;
 }

@@ -3,6 +3,7 @@ import React from 'react';
 import { LinePage, type LineDraw } from './LinePage';
 import { barParts, setLabel, type Cursor, type LineEngine } from './lineModel';
 import { useLitNumbers, type NumberField, type Zeros } from './LitNumbers';
+import type { Hold } from './useHold';
 
 export interface LineSetProps {
   engine: LineEngine;
@@ -10,7 +11,7 @@ export interface LineSetProps {
   at: Cursor;
   /**
    * The big button: marks the set and goes on; one that is done stays done. A blank takes last time's number first, as the
-   * page shows it; `typed` names the fields that hold the client's own 0.
+   * page shows it; `typed` names the fields that hold the client's own 0, or the seconds of a hold.
    */
   onDone: (typed?: ReadonlyArray<NumberField>) => void;
   /** The dots. */
@@ -18,12 +19,14 @@ export interface LineSetProps {
   zeros: Zeros;
   /** The clip of this exercise. None: the numbers take its place. LINE-CLIPS-M hands it over; until then there is none. */
   clip?: Pick<LineDraw, 'shape' | 'sidesMayGo' | 'draw'> | null;
+  /** Counts the seconds of a timed set. */
+  hold?: Hold;
 }
 
-export function LineNow({ engine, at, onDone, onMore, zeros, clip }: LineSetProps): React.ReactElement {
+export function LineNow({ engine, at, onDone, onMore, zeros, clip, hold }: LineSetProps): React.ReactElement {
   const { exercises } = engine;
   const exercise = exercises[at.exercise];
-  const { pieces, typing, button } = useLitNumbers({ engine, at, large: !clip, onDone, zeros });
+  const { pieces, typing, button } = useLitNumbers({ engine, at, large: !clip, onDone, zeros, hold });
   // The clip's group stands there without a clip too: one that comes or goes leaves a field in use where it is.
   const groups: LineDraw[][] = [
     clip ? [{ ...clip, kind: 'clip' }] : [],

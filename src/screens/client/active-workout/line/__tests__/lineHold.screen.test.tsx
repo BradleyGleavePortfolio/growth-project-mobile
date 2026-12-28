@@ -5,10 +5,10 @@
 import { StyleSheet } from 'react-native';
 import * as library from '@testing-library/react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import {
   SQUAT, away, begin, button, end, lastTime, move, onThisPhone, open, page, tap, typeIn, wait, world, writes, type LineRow,
 } from '../../../../../testSupport/lineWorkout';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { HapticService } from '../../../../../ui/haptics/haptics.service';
 
 let mockClose: () => void;
@@ -110,7 +110,7 @@ describe('the phone counts', () => {
     await open([PLANK]);
     await tap('line-button');
     await wait(5_000);
-    await tap('line-dots');
+    await tap('line-dots'); // a second later
     expect(screen.queryByTestId('line-now')).toBeNull();
     await wait(10_000);
     await act(async () => { mockClose(); });

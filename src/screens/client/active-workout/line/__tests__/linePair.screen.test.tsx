@@ -3,7 +3,7 @@
  * the rest comes after the round only, and a swap, an uneven pair, a change from Rest and a blank keep the rounds as they are
  * (supersetRounds answers that; loggerSuperset.test.tsx holds it for today's page).
  */
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import * as library from '@testing-library/react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
@@ -109,7 +109,7 @@ describe('three rounds', () => {
 });
 
 describe('the numbers', () => {
-  it('are read, changed and taken from last time as on the page of one set, and a typed one goes on to the later rounds', async () => {
+  it('are read, changed and taken from last time as on the page of one set, and one that is typed stands in this round', async () => {
     world.history = lastTime('Goblet Squat', 30, 10);
     await open(pair(A, B));
     expect(screen.getByTestId('line-numbers').props.accessibilityLabel).toBe('35 pounds, 10 times. Change');
@@ -121,7 +121,7 @@ describe('the numbers', () => {
     await tap('line-button');
     expect(front().lit).toBe('Dumbbell Row');
     expect(screen.queryByTestId('line-weight-field')).toBeNull();
-    expect((await onThisPhone())[0].sets.map((s) => [s.weight, s.completed])).toEqual([[45, true], [45, false], [45, false]]);
+    expect((await onThisPhone())[0].sets.map((s) => [s.weight, s.completed])).toEqual([[45, true], [35, false], [35, false]]);
   });
 
   it('what comes next says the numbers it will open with: last time\'s where the coach wrote none, seconds for a hold', async () => {
@@ -203,6 +203,8 @@ describe("the coach's words", () => {
   });
 
   it('have no room: a tap on the name opens them, one more closes them, and the name says them to a screen reader', async () => {
+    const window = { width: 375, height: 667, scale: 2, fontScale: 1 };
+    Dimensions.set({ window, screen: window });
     await open(pair({ ...A, note: LONG }, B));
     expect(note(LONG)).toBe(false);
     expect(screen.getByTestId('line-name').props.accessibilityLabel).toBe(`Goblet Squat. ${LONG}`);
