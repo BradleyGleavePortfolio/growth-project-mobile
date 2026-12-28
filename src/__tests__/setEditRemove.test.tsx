@@ -398,10 +398,11 @@ describe('live workout, coach-assigned', () => {
         }
       }
     };
+    /** The exercises the coach reads as "Skipped": none of their sets was done. */
     const left = (completion: unknown) => (completion as { exercises: Array<{ exerciseName: string; sets: Array<{ status: string }> }> }).exercises
-      .filter((e) => e.sets.some((s) => s.status === 'skipped')).map((e) => e.exerciseName);
+      .filter((e) => e.sets.every((s) => s.status === 'skipped')).map((e) => e.exerciseName);
 
-    it('the two exercises swapped for each other, both done: nothing was skipped', async () => {
+    it('the two exercises swapped for each other, both done: neither is told as skipped', async () => {
       mockGetAllExercises.mockResolvedValue(PICKS);
       const view = await openLive();
       await pressId(view, 'exercise-waiting-1');
