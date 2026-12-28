@@ -2,7 +2,7 @@
  * COACH-AI-CONSENT (owner ruling op 2): a coach's own Roman grant in every state (never asked,
  * declined, granted, withdrawn, the server's typed refusal) on the one-time sheet, the Roman
  * screen, the Settings switch and AI refusals; the pinned words, their sha256 and the routes.
- * A refusal in the real coach room keeps the room and the draft; both builder sheets show CAC-5.
+ * A refusal in the real coach room keeps the room and the draft; the builder and the week show CAC-5.
  */
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -35,7 +35,7 @@ jest.mock('../../../ui/skeletons/Skeleton', () => ({ Skeleton: () => null }));
 import AiRefusalNotice, { type AiRefusalNoticeProps } from '../AiRefusalNotice';
 import RomanConsentGate from '../../roman/RomanConsentGate';
 import RomanChatScreen from '../../../screens/roman/RomanChatScreen';
-import AiBuilderSheet from '../../coach/ai-builder/AiBuilderSheet';
+import { own, RomanBeside } from '../../../testSupport/romanBeside';
 import { useAiBuilder } from '../../coach/ai-builder/useAiBuilder';
 import WeekAiSheet from '../../coach/ai-entry/WeekAiSheet';
 import { RomanApiError } from '../../../api/romanApi';
@@ -255,28 +255,30 @@ describe('the coach Roman room keeps the room and the draft through the typed re
   });
 });
 
-// Opus 6225592099 B2 / LS-760 COACH-AI-BUILDER-RECOVERY: both builder sheets show CAC-5, keep the ask, resume after Allow.
+// Opus 6225592099 B2 / LS-760 COACH-AI-BUILDER-RECOVERY: the builder and the week show CAC-5, keep the ask, resume after Allow.
 describe('workout builder Ask AI', () => {
   const STATUS: AiBuilderStatus = { state: 'on', create: true, edit: true, label: 'AI-suggested, coach-approved', credits: { remaining_pct: 50, resets_at: null } };
   const PROPOSAL: AiBuilderProposal = { draft_id: 'd1', summary: 'Day 1 progressed.', changes: [], dropped: [], context_used: [], screening_flag: false };
   const DAY: ProgramDay = { week_index: 0, day_index: 0, plan_id: 'plan-0', name: 'Push', type: 'strength', duration_estimate_minutes: null, exercise_count: 4, updated_at: '2026-10-16T00:00:00Z' };
+  const ROWS = [own('r0', 'seed:back-squat')];
   function Builder() {
     const ai = useAiBuilder({ planId: 'plan-0', isBlank: false, prepare: async () => ({ ok: true }), onApplied: () => undefined });
-    return <AiBuilderSheet open onClose={() => undefined} ai={ai} isBlank={false} sc={lightTokens} />;
+    return <RomanBeside ai={ai} rows={ROWS} />;
   }
   beforeEach(() => {
     jest.spyOn(aiBuilderApi, 'getStatus').mockResolvedValue(STATUS);
     jest.spyOn(coachAiConsentApi, 'grant').mockResolvedValue(ok('granted'));
   });
 
-  it('the builder sheet: CAC-5 with Turn on Roman, the instruction kept, asked again after Allow', async () => {
+  it('the builder: CAC-5 with Turn on Roman under the strip, the instruction kept, asked again after Allow', async () => {
     const propose = jest.spyOn(aiBuilderApi, 'propose').mockRejectedValueOnce(TYPED_403).mockResolvedValue(PROPOSAL);
     const r = await render(<Builder />);
+    await fireEvent.press(await r.findByTestId('ai-prompt-bar'));
     await fireEvent.changeText(await r.findByTestId('ai-builder-input'), 'swap squats');
     await fireEvent.press(r.getByTestId('ai-builder-send'));
     expect(await r.findByText('Roman is off')).toBeTruthy();
     expect(r.queryByTestId('ai-builder-error')).toBeNull();
-    expect(r.getByTestId('ai-builder-input').props.value).toBe('swap squats');
+    expect(r.getByTestId('ai-prompt-bar').props.accessibilityLabel).toBe('Ask Roman to change this workout. swap squats');
     await fireEvent.press(r.getByTestId('ai-builder-roman-off-turn-on'));
     await fireEvent.press(await r.findByTestId('ai-builder-roman-off-coach-sheet-allow'));
     expect(await r.findByTestId('ai-builder-review')).toBeTruthy();

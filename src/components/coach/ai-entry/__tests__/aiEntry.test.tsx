@@ -5,7 +5,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { lightTokens } from '../../../../theme/tokens';
 import WeekAiSheet from '../WeekAiSheet';
-import RevisionHistorySheet from '../RevisionHistorySheet';
+import RevisionHistorySheet, { revisionLine } from '../RevisionHistorySheet';
 import { useAiEntryStatus } from '../useAiEntryStatus';
 import { WorkoutsTab } from '../../../../screens/coach/client-detail/WorkoutsTab';
 import type { ProgramDay } from '../../../../api/programsApi';
@@ -98,8 +98,15 @@ describe('RevisionHistorySheet', () => {
     const s = await render(<RevisionHistorySheet planId="plan-1" onClose={jest.fn()} sc={lightTokens} />);
     await waitFor(() => expect(s.getByTestId('revision-2')).toBeTruthy());
     expect(mockApi.get).toHaveBeenCalledWith('/workout-plans/plan-1/revisions', { params: { limit: 20 } });
-    expect(s.getByTestId('revision-2')).toHaveTextContent(/^AI-suggested, coach-approved/);
+    // ASK-ROMAN-BESIDE-M: the chip says who, the line what, without the server's label; also to a screen reader.
+    expect(s.getByTestId('revision-2')).toHaveTextContent(/^Roman.*Edited: 2 changed\. 5 exercises\.$/);
+    expect(s.getByTestId('revision-2').props.accessibilityLabel).toMatch(/^Roman, .*\. Edited: 2 changed\. 5 exercises\.$/);
     expect(s.getByTestId('revision-1')).toHaveTextContent(/^Coach/);
+  });
+
+  it('the first version Roman made has no list of changes: the count stays', () => {
+    expect(revisionLine({ cause: 'ai_apply', summary: 'AI-suggested, coach-approved. 6 exercises.' })).toBe('Edited. 6 exercises.');
+    expect(revisionLine({ cause: 'undo', summary: 'Restored an earlier version. 5 exercises.' })).toBe('Restored an earlier version. 5 exercises.');
   });
 
   it('a backend without the route says so instead of an empty list', async () => {
