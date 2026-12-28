@@ -17,7 +17,10 @@ const mockRecipe = { id: 'r1', title: 'Slow Cooker Butter Chicken with Basmati R
   ingredient_lines: Array.from({ length: 16 }, (_, i) => (i < 15 ? LINE : { name: 'a line of eighty three letters that nobody could take apart', amount: null, note: 'it stands here whole now' })),
   instructions: Array(8).fill('Heat the oil in a large pan over medium-high heat. Cook the onion for 7 to 10 minutes.'), allergens: ['peanuts', 'tree_nuts', 'dairy', 'eggs', 'fish', 'shellfish', 'soy', 'sesame', 'gluten'],
   allergens_may_contain: ['sesame', 'gluten', 'soy'], allergens_declared: true, source_name: 'One-Pot Meals, November 2022, US Department of Veterans Affairs' };
-jest.mock('../../../services/api', () => ({ __esModule: true, default: {}, recipesApi: { getById: async () => ({ data: mockRecipe }) }, listsApi: {}, foodApi: { create: async () => ({ data: { id: 'f' } }) }, logApi: { logFood: async () => { throw new Error('down'); } } }));
+/** The words that take the most room among the 92 recipes of the library, all in one. */
+const LONGEST = { title: 'White Fish with Cucumber and Capers', description: 'Crisp under the broiler, cauliflower hidden inside.', allergens: ['peanuts', 'tree_nuts', 'dairy', 'eggs', 'fish', 'soy', 'sesame', 'gluten'], allergens_may_contain: ['peanuts', 'soy', 'sesame'] };
+let mockNow: object = mockRecipe;
+jest.mock('../../../services/api', () => ({ __esModule: true, default: {}, recipesApi: { getById: async () => ({ data: mockNow }) }, listsApi: {}, foodApi: { create: async () => ({ data: { id: 'f' } }) }, logApi: { logFood: async () => { throw new Error('down'); } } }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: () => undefined }), useRoute: () => ({ params: { recipeId: 'r1' } }), useFocusEffect: () => undefined, useIsFocused: () => true }));
 
@@ -88,4 +91,14 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
     expect(count.x).toBeGreaterThanOrEqual(less.x + less.width);
     expect(more.x).toBeGreaterThanOrEqual(count.x + count.width);
   });
+});
+
+it.each([[360, 780, 28, 24], [390, 844, 47, 34], [412, 915, 28, 24]] as const)('the allergens stand in the first view at %i by %i, before a scroll, with the longest words of the library', async (...phone) => {
+  mockNow = { ...mockRecipe, ...LONGEST };
+  await open([...phone, 1]);
+  const all = laid([...phone, 1]);
+  const said = all.filter((p) => ['Contains tree nuts, dairy, eggs, fish and gluten. May contain peanuts, soy and sesame.', 'Brands differ. Read the labels before you cook.'].includes(words(p)));
+  expect(said).toHaveLength(2);
+  expect(Math.max(...said.map(end))).toBeLessThanOrEqual(byId(all, 'recipe-foot').y);
+  mockNow = mockRecipe;
 });
