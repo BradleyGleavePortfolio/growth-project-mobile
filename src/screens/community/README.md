@@ -272,9 +272,9 @@ draft. Step 2 is three round choices: All my clients creates from there, Include
 Next; a section cannot be public, because nobody could join it from a link. Inside a package section Next opens the packages
 with that section's own picked; they stay in that section, from the first frame in which the list no longer has it. A picked
 card is sage with a 2 px forest edge. Change visibility (`edit`) has none of the new parts and keeps its package button.
-Every step opens at its top, and the button at the foot does nothing for the first 400 ms after a step change: it stands where
-the last step's button was, and the second tap of a double tap must not make a space. "You can change this later." is not said
-while Public is picked, because the app has no way to change a public space.
+Every step opens at its top, and the button at the foot does nothing until 400 ms after the step is drawn: it stands where the
+last step's button was, and the second tap of a double tap must not make a space. "You can change this later." is not said while
+Public is picked or for a Section, because the app has no page that changes either.
 Tests: `CSLLayers.test.tsx`, `D10CNewSpace.test.tsx`, `CSAMChangeVisibility.test.tsx`, `CoachPublicSpace.test.tsx`.
 
 ## Start and change a challenge (COACH-CHALLENGE-START-M, part 1)

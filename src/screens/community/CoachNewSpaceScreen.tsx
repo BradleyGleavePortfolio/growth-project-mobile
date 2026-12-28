@@ -25,7 +25,7 @@
  * back with the entries kept, and so do Android's Back and the iPhone edge swipe: usePreventRemove holds them (native-stack
  * passes preventNativeDismiss to the native screen only for it; ClientNavigator.tsx's m#521 note). A Create leaves once,
  * with nothing held. Nothing is saved to the phone. Every word draws whole at 320 pt and 130% text. Every step opens at its
- * top, and its foot button does nothing for its first 400 ms, so a double tap never goes through two steps.
+ * top, and its foot button does nothing until 400 ms after it is drawn, so a double tap never goes through two steps.
  *
  * COACH-SPACE-ACCESS-M: with the route's `edit` (Who has access, Change visibility) the page is Change visibility for that
  * space: no name, kind or Inside. It opens on v2 titled "Change visibility" with Back and no step counter, the space's
@@ -103,10 +103,12 @@ function Option({ icon, title, line, on, opens = false, onPress, testID }: {
   );
 }
 
-/** The step on the page, and when it took another one's place (performance.now; never, for the step the page opened on). */
+/** The step on the page, and since when it is drawn (performance.now): Infinity until it is, -Infinity for the one the page
+ * opened on. */
 type Shown = { step: Step; since: number };
 /** The button of the next step stands where the last one was tapped: this soon after a step change a tap on it is still the
- * second one of a double tap, and it does nothing (a public space cannot be taken back in the app). */
+ * second one of a double tap, and it does nothing (a public space cannot be taken back in the app). A busy phone handles that
+ * second tap late, so the time runs from the first drawing of the step. */
 const SECOND_TAP_MS = 400;
 
 /** The one button at the foot (GOAL 13): 52 tall, corner 12, 16 from the sides and above the phone's edge (Screen's footer
@@ -164,7 +166,9 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   const area = useRef<ScrollView>(null);
   useLayoutEffect(() => {
     if (shown.current.step === step) return;
-    shown.current = { step, since: performance.now() };
+    const now: Shown = { step, since: Infinity };
+    shown.current = now;
+    requestAnimationFrame(() => setTimeout(() => { now.since = performance.now(); }, 0));
     area.current?.scrollTo({ y: 0, animated: false });
   }, [step]);
   const stepBack = () => setStep(step === 'packages' || step === 'public' ? 'who' : 'name');
@@ -353,7 +357,7 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
               onPress={() => choose('public')} testID="new-space-public" />}
           </View>
         )}
-        {edit || whoNow === 'public' ? null : <Text style={s.small}>You can change this later.</Text>}
+        {edit || kind === 'section' || whoNow === 'public' ? null : <Text style={s.small}>You can change this later.</Text>}
       </>
     );
   } else if (step === 'public') {

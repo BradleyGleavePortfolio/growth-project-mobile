@@ -184,10 +184,11 @@ async function openNewSpace(): Promise<View> {
   await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
   return view;
 }
-/** The page's clock stands still but for the taps: each comes a second after the one before, as a person's does. (The button at the
- * foot waits 400 ms after a step change, DECISION 8132037401 of mobile#1316; CSLLayers has the cases of that wait.) */
+/** The page's clock stands still but for the taps: each comes a second after the page was drawn, as a person's does. (The button at
+ * the foot waits 400 ms from the first drawing of a step, mobile#1316; CSLLayers has the cases of that wait.) */
 let clock = 0;
-const press = (view: View, id: string) => act(async () => { clock += 1000; fireEvent.press(view.getByTestId(id)); });
+const drawn = () => new Promise<void>((resolve) => { requestAnimationFrame(() => setTimeout(resolve, 0)); });
+const press = (view: View, id: string) => act(async () => { await drawn(); clock += 1000; fireEvent.press(view.getByTestId(id)); });
 const flat = (node: { props: { style?: unknown } }) => (StyleSheet.flatten(node.props.style as never) ?? {}) as Record<string, unknown>;
 const sign = (scope: Parameters<typeof within>[0], name: string) => within(scope).queryByTestId(`glyph-${name}`, { includeHiddenElements: true });
 const title = (view: View) => view.getByTestId('new-space-title').props.children;
@@ -732,6 +733,7 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
     await toPicks(view, 13);
     expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
     await act(async () => {
+      await drawn();
       http['/community/cohorts'] = { cohorts: rows };
       notifyManager.setScheduler((run) => run());
       try {
@@ -777,6 +779,7 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
       mockCreateCommit = () => undefined;
     }
     await waitFor(() => expect(ticked(view)).toEqual([]));
+    await act(drawn);
     clock += 1000;
     for (const tap of reachable) await act(async () => { tap(); });
     expect(mockPost.mock.calls.map(([, body]) => body)).toEqual([]);
@@ -965,13 +968,12 @@ describe('COACH-NEW-SPACE-M: the page as drawn (coach_5, coach_6)', () => {
 describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
   /** The one button at the foot, whatever step is open: the place under the coach's thumb, not a name. */
   const foot = (view: View) => within(view.getByTestId('coach-new-space-footer')).getByRole('button');
-  const tapFoot = (view: View) => act(async () => { fireEvent.press(foot(view)); });
+  /** A tap on it, `after` ms after the page was drawn. */
+  const tapFoot = (view: View, after = 1000) => act(async () => { await drawn(); clock += after; fireEvent.press(foot(view)); });
   /** Two taps on the same spot, the second `after` ms after the first one's page is drawn. */
   async function twoTaps(view: View, after = 150) {
-    clock += 1000;
     await tapFoot(view);
-    clock += after;
-    await tapFoot(view);
+    await tapFoot(view, after);
   }
   const name = (view: View, to = 'Food on the go') => act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), to); });
   /** What was made. (After a public space the Home asks for its invite link too, a call of its own.) */
@@ -986,7 +988,6 @@ describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
     await twoTaps(view);
     expect(bodies()).toEqual([]);
     expect(view.getByText('Before Morning Mobility two goes public')).toBeTruthy();
-    clock += 1000;
     await tapFoot(view);
     expect(bodies()).toEqual([{ name: 'Morning Mobility two', kind: 'chat', visibility: 'public' }]);
   });
@@ -998,7 +999,6 @@ describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
     await twoTaps(view);
     expect(bodies()).toEqual([]);
     expect(view.getByText('Who can join Food on the go?')).toBeTruthy();
-    clock += 1000;
     await tapFoot(view);
     expect(bodies()).toEqual([{ name: 'Food on the go', kind: 'chat', visibility: 'clients' }]);
   });
@@ -1011,7 +1011,6 @@ describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
     await twoTaps(view);
     expect(bodies()).toEqual([]);
     expect(title(view)).toBe('Included with a package');
-    clock += 1000;
     await tapFoot(view);
     expect(bodies()).toEqual([{ name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-spring'], parent_id: uuid(13) }]);
   });
@@ -1023,23 +1022,20 @@ describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
     await twoTaps(view, 399);
     expect([title(view), bodies()]).toEqual(['Visibility', []]);
     await press(view, 'new-space-public');
-    await tapFoot(view); // straight after the card: no step has changed, so Next goes on
+    await tapFoot(view, 0); // straight after the card: no step has changed, so Next goes on
     expect(title(view)).toBe('Public on TGP');
     await press(view, 'new-space-back');
-    clock += 399;
-    await tapFoot(view);
+    await tapFoot(view, 399);
     expect(title(view)).toBe('Visibility');
     await press(view, 'new-space-back');
-    clock += 399;
-    await tapFoot(view);
+    await tapFoot(view, 399);
     expect(title(view)).toBe('New space');
-    clock += 1;
-    await tapFoot(view);
+    await tapFoot(view, 1);
     expect(title(view)).toBe('Visibility');
     expect(bodies()).toEqual([]);
   });
 
-  it('T5: "You can change this later." is not said while Public is picked: a public space cannot be changed in the app', async () => {
+  it('T5: "You can change this later." is said only where the app can change it: not while Public is picked, not for a Section', async () => {
     serve();
     const view = await openNewSpace();
     await name(view);
@@ -1050,10 +1046,16 @@ describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
     expect(later()).toBe(false);
     await press(view, 'new-space-package');
     expect(later()).toBe(true);
-    // A Section cannot be public: the picked Public falls back to All my clients, and the line is true again.
+    // A picked Public falls back to All my clients for a Section, which has no page for its name or access yet.
     await press(view, 'new-space-public');
     await press(view, 'new-space-back');
     await press(view, 'new-space-kind-section');
+    await press(view, 'new-space-next');
+    expect(later()).toBe(false);
+    await press(view, 'new-space-package');
+    expect(later()).toBe(false);
+    await press(view, 'new-space-back');
+    await press(view, 'new-space-kind-announcement');
     await press(view, 'new-space-next');
     expect(later()).toBe(true);
   });
@@ -1074,5 +1076,31 @@ describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
     expect(await from('new-space-back')).toBe(0);
     expect(await from('new-space-back')).toBe(0);
     expect(title(view)).toBe('New space');
+  });
+
+  // LS C1 of round 2 (DECISION 8134961250): the second touch of a double tap waits in line while the phone is busy, and is
+  // handled late. The step was not on the glass yet when the finger came down, so the 400 ms begin with its first drawing.
+  it.each([
+    ['"Next: visibility"', 'Visibility', async () => undefined],
+    ['Next with Public picked', 'Public on TGP', async (view: View) => { await press(view, 'new-space-next'); await press(view, 'new-space-public'); }],
+  ])('T7: two quick taps on %s on a phone that is busy for 600 ms before it draws the step: %s opens, nothing is made', async (_what, opens, first) => {
+    serve();
+    const view = await openNewSpace();
+    await name(view);
+    await first(view);
+    await act(drawn);
+    const frames: FrameRequestCallback[] = [];
+    const hold = jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+    const tapNow = (after: number) => act(async () => { clock += after; fireEvent.press(foot(view)); });
+    await tapNow(1000);
+    expect(title(view)).toBe(opens);
+    await tapNow(600);
+    expect(bodies()).toEqual([]);
+    hold.mockRestore();
+    await act(async () => { frames.forEach((frame) => frame(0)); });
+    await tapFoot(view, 399);
+    expect([title(view), bodies()]).toEqual([opens, []]);
+    await tapFoot(view, 1);
+    expect(bodies()).toHaveLength(1);
   });
 });
