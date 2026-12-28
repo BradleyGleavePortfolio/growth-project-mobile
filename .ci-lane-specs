@@ -1,0 +1,4 @@
+src/screens/client/active-workout/line/__tests__/lineNow.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/lineNow.phone.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/lineNow.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineRest.screen.test.tsx
