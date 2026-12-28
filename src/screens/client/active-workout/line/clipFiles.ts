@@ -1,6 +1,6 @@
 /**
- * LINE-CLIPS-M: the clips of a workout as files on the phone, so they play in a gym without a signal. OFF: nothing is written
- * to a phone until the seller of the clips has said in writing that a copy may be kept there (KEEP_CLIPS).
+ * LINE-CLIPS-M: the clips of a workout as files on the phone, loaded ahead, so they play in a gym without a signal. OFF: a job
+ * of its own turns it on (KEEP_CLIPS). Until then the player's own copy (clipFilms.ts) lasts for one workout.
  */
 import { Directory, File, Paths } from 'expo-file-system';
 import { authEvents } from '../../../../utils/authEvents';
