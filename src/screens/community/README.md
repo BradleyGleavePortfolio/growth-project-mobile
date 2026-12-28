@@ -156,7 +156,8 @@ tags and no tiles. A screen reader hears the tags in the message's label and fin
 CHAT-PIN-M: while the space has a pinned message, one sage line stands under the bar (`PinnedLine`: "Pinned" and the
 message's title, or its first words). A tap goes to the message and lights it; the older pages are read first
 (`useWayToPinned`, ten pages at most for each tap). A message with a `title` shows it over its text, and a reply quotes it
-by its title. The coach's hold sheet has "Pin to the top" ("Unpin" on the pinned one) on a first message, sent by
+by its title; when the message is not on the phone, that title comes with the quote (growth-project-backend#1475), and an older
+server's quote says the first words. The coach's hold sheet has "Pin to the top" ("Unpin" on the pinned one) on a first message, sent by
 `useSpaceChat.setPin` to `/community/cohorts/:id/pin`; a new pin takes the place of the last one. The line goes at once when
 its message is removed or its author is blocked. While the server sends no `pinned` (before growth-project-backend#1467 is
 live) there is no line and no Pin row.
