@@ -6,7 +6,7 @@
  * in the room the app has between its bars on three phones, with the text as large as a person can set it.
  */
 import React from 'react';
-import { AccessibilityInfo, Dimensions } from 'react-native';
+import { AccessibilityInfo, DeviceEventEmitter, Dimensions, Platform, View } from 'react-native';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -86,6 +86,11 @@ const fits = (all: Placed[], width: number) => {
   expect(buttons(all).filter((b) => b.height + slop(b) < 44 || b.width < 44).map((b) => [b.part.props.accessibilityLabel, b.width, b.height])).toEqual([]);
   expect(all.filter((p) => p.part.type === 'Text' && (p.x < 0 || p.x + p.width > width + 0.5)).map((p) => [p.part.children, p.x, p.width])).toEqual([]);
 };
+/** How high the words of a refusal in the sheet are, and how much of them stands in sight. */
+const refusal = (all: Placed[]) => {
+  const words = named(all, 'cancel-refused');
+  return [words.height, all.filter((p) => /ScrollView/.test(p.part.type) && within(all, p).includes(words)).slice(-1)[0].height];
+};
 /** The room the scroll area has for what does not stand still. */
 const scroll = (all: Placed[]) => all.find((p) => /ScrollView/.test(p.part.type))!;
 
@@ -125,7 +130,33 @@ describe.each(SIZES)('%s', (_name, phone, fontScale) => {
     expect(look()).toBeGreaterThan(150);
     api.cancelSession.mockRejectedValue(Object.assign(new Error('409'), { isAxiosError: true, response: { status: 409, data: { code: 'SESSION_MOVED' } } }));
     await p.press('coach-cancel-send-s1');
-    expect(p.view.queryByTestId('cancel-refused')).toBeTruthy();
     expect(look()).toBeGreaterThan(80);
+    const [words, room] = refusal(p.lay());
+    expect(room).toBeCloseTo(Math.min(words, p.size.height * 0.3), 0); // whole; at 200 percent as much as it may have, and it scrolls
+    if (fontScale < 2) expect(words).toBeLessThanOrEqual(p.size.height * 0.3);
+  });
+
+  it('the sheet: back in the note under a refusal, with the keyboard up, the line that is typed and the buttons stay in sight', async () => {
+    const os = Object.getOwnPropertyDescriptor(Platform, 'OS')!;
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
+    try {
+      const p = await mount(one(), phone, fontScale, true);
+      jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, p.size.width, p.size.height, 0, 0));
+      await p.press('coach-cancel-session-s1');
+      api.cancelSession.mockRejectedValue(Object.assign(new Error('409'), { isAxiosError: true, response: { status: 409, data: { code: 'SESSION_MOVED' } } }));
+      await p.press('coach-cancel-send-s1');
+      await fireEvent(p.view.getByTestId('cancel-note'), 'focus');
+      const keys = p.size.height * 0.42;
+      await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: p.size.height - keys, width: p.size.width, height: keys }, duration: 0, easing: 'keyboard' }); });
+      const all = p.lay();
+      const send = named(all, 'coach-cancel-send-s1');
+      expect(scroll(within(all, named(all, 'cancel-sheet'))).height).toBeGreaterThan(63); // a line of the note at 200 percent is 50 high
+      expect(refusal(all)[1]).toBeGreaterThan(30);
+      expect(send.y + send.height).toBeLessThanOrEqual(p.size.height - keys);
+      await fireEvent(p.view.getByTestId('cancel-note'), 'blur');
+      await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { screenX: 0, screenY: p.size.height, width: p.size.width, height: 0 }, duration: 0, easing: 'keyboard' }); });
+      const [words, room] = refusal(p.lay());
+      expect(room).toBeCloseTo(Math.min(words, p.size.height * 0.3), 0);
+    } finally { Object.defineProperty(Platform, 'OS', os); }
   });
 });

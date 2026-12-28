@@ -6,7 +6,7 @@
  * The pages are the real ones; only the server is a stand-in. The number at the head of a case is the point of the order it holds.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert } from 'react-native';
+import { AccessibilityInfo, Alert, Keyboard } from 'react-native';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../../api/schedulingApi';
@@ -186,6 +186,62 @@ describe('3: every status has an answer', () => {
     expect([p.text('session-line'), p.text('session-said')]).toEqual(['Check-in call \u00B7 not accepted', 'Declined. Jordan sees the request as not accepted and can pick another time.']);
   });
 
+  it.each([['approve', 'Check-in call \u00B7 confirmed', /^Confirmed\. /], ['decline', 'Check-in call \u00B7 not accepted', /^Declined\. /]])('%s: the answer stands on the page before the read behind it has come', async (press, line, said) => {
+    take({ status: 'requested' });
+    const p = await mount();
+    api.getSession.mockImplementation(() => new Promise(() => undefined));
+    await p.press(`coach-${press}-s1`);
+    expect(p.text('session-line')).toBe(line);
+    expect(p.text('session-said')).toMatch(said);
+  });
+
+  describe('what was said in the foot is of the session as it stood: it goes when the status changes, whoever changed it', () => {
+    const confirm = async (answer: Partial<CoachingSession> = {}) => {
+      take({ status: 'requested' });
+      api.approveSession.mockImplementationOnce(async () => take({ status: 'scheduled', ...answer }));
+      const p = await mount();
+      await p.press('coach-approve-s1');
+      expect(p.text('session-said')).toMatch(/^Confirmed\. /);
+      return p;
+    };
+    const cancel = async (p: Page) => { await p.press('coach-cancel-session-s1'); await p.press('coach-cancel-send-s1'); };
+    it('Confirm, then the coach cancels', async () => {
+      const p = await confirm();
+      await cancel(p);
+      expect([p.text('session-line'), p.has('session-told'), p.has('session-said')]).toEqual(['Cancelled by you \u00B7 today 9:41 AM', true, false]);
+    });
+    it('a move, then the coach cancels', async () => {
+      const p = await mount();
+      api.rescheduleSession.mockImplementation(async (_id, { start_at, end_at }) => take({ start_at, end_at }));
+      await p.press('coach-move-session-s1');
+      await p.press(`time-${at('15T10:00')}`);
+      await p.press('coach-move-send-s1');
+      expect(p.text('session-said')).toBe('Moved to Thu, Oct 15, 10:00 AM.');
+      await cancel(p);
+      expect([p.has('session-told'), p.has('session-said')]).toEqual([true, false]);
+    });
+    it('Confirm, then the client cancels and the page reads it', async () => {
+      const p = await confirm();
+      take({ status: 'canceled', ended_at: NOW.toISOString() });
+      await wait(61_000);
+      expect([p.text('session-line'), p.has('session-said'), foot(p)]).toEqual(['Cancelled \u00B7 today 9:41 AM', false, MESSAGE]);
+    });
+    it('a refusal, once the read behind it shows what the session has become', async () => {
+      take({ status: 'requested' });
+      const p = await mount();
+      api.approveSession.mockRejectedValueOnce(refused(409, 'SESSION_STATE_CHANGED'));
+      take({ status: 'canceled', ended_at: NOW.toISOString() });
+      await p.press('coach-approve-s1');
+      expect([p.text('session-line'), p.has('session-said')]).toEqual(['Cancelled \u00B7 today 9:41 AM', false]);
+    });
+    it('a call link that is still being prepared and then is there changes nothing for the coach: the words stay', async () => {
+      const p = await confirm({ status: 'pending_provider', video_url: null });
+      take({ status: 'scheduled', video_url: LINK });
+      await wait(61_000);
+      expect([p.words('session-call-link')[0], p.text('session-said')]).toEqual(['Call link added', "Confirmed. Check-in call is now in your Calendar and in Jordan's."]);
+    });
+  });
+
   it('Mark done and Mark missed are the list\'s own; the page follows at once', async () => {
     take(over);
     const p = await mount();
@@ -338,6 +394,13 @@ describe('7, 8: cancelling', () => {
     await wait(500);
     expect(api.cancelSession.mock.calls).toEqual([['s1', { ...reason, expected_start_at: at('16T13:00') }]]);
   });
+  it('the press takes the keyboard down: what came of it needs the room', async () => {
+    const p = await open();
+    const down = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    api.cancelSession.mockRejectedValueOnce(offline());
+    await p.press(send);
+    expect([down.mock.calls.length, p.has('cancel-refused')]).toEqual([1, true]);
+  });
   it('while the cancel is on its way nothing closes the sheet; the answer does', async () => {
     const p = await open();
     let done = (_s: CoachingSession) => undefined as void;
@@ -460,6 +523,7 @@ describe('9: the doors in the Calendar tab', () => {
     const p = await mount(CoachBookingInboxScreen);
     expect(p.words('coach-agenda-s2')).toContain('Confirmed with Jordan Fox. No call link yet. Open the session to add a call link or phone number.');
     expect(within(p.view.getByTestId('coach-agenda-s1')).queryAllByRole('button')).toHaveLength(0); // no button in the button
+    expect(plain(p.view.getByTestId('coach-agenda-s1').props.accessibilityLabel)).toBe('Check-in call. Friday, October 16 at 1:00 PM. Confirmed with Jordan Fox. Call link ready.');
     expect(p.has('coach-cancel-session-s1')).toBe(false);
     await p.press('coach-agenda-s2');
     expect(p.navigation.navigate.mock.calls).toEqual([['CoachSession', { sessionId: 's2' }]]);
