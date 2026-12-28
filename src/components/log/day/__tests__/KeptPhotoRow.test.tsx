@@ -122,6 +122,20 @@ it('the row stays while a food is searched, where the tools are away', async () 
   expect([StyleSheet.flatten(row()!.props.style).marginBottom, box.marginTop]).toEqual([0, 12]);
 });
 
+it('the words are said once for a photo, not again when the row comes back from Quick add; a new photo is said again', async () => {
+  const view = await render(<FoodSearchModal {...base} />);
+  await pick();
+  for (let i = 0; i < 2; i += 1) {
+    await view.rerender(<FoodSearchModal {...base} manualMode />);
+    expect(row()).toBeNull();
+    await view.rerender(<FoodSearchModal {...base} />);
+    expect(row()).toBeTruthy();
+  }
+  expect(spoken.mock.calls).toEqual([[WORDS]]);
+  await pick(FILE2);
+  expect(spoken.mock.calls).toEqual([[WORDS], [WORDS]]);
+});
+
 it('Remove takes it away without a question; the file goes, the next food sends no photo, and closing says nothing', async () => {
   const view = await render(<FoodSearchModal {...base} />);
   await pick();

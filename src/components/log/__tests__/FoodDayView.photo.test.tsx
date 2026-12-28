@@ -181,6 +181,7 @@ describe('a link that ran out, or a picture that does not load', () => {
     await fails();
     await settle();
     expect(picture()).toBeNull();
+    expect(reads()).toBe(1);
     expect(screen.queryByText('Classic food log')).toBeNull();
     await again([entry('1', 'breakfast', 'Greek yogurt', '08:05', { photo: photo(link('k1', 'c')) })]);
     expect(shown()).toBe(link('k1', 'c'));
@@ -236,19 +237,72 @@ describe('large', () => {
     expect(screen.getByTestId('chat-photo-viewer')).toBeTruthy();
   });
 
-  it('after 15 minutes on the page a tap asks for a new link and shows the photo with it', async () => {
-    let answer: (v: unknown) => void = () => undefined;
-    mockDaily.mockImplementation((d: string) => (d === today ? new Promise((r) => { answer = r; }) : Promise.resolve({ data: { entries: [] } })));
-    const food = entry('1', 'breakfast', 'Greek yogurt', '08:05', { photo: photo(link('k1')) });
+  const food = entry('1', 'breakfast', 'Greek yogurt', '08:05', { photo: photo(link('k1')) });
+  const renewed = (over: Partial<DailyLogEntry> = { photo: photo(link('k1', 'b'), 31) }) => ({ data: { entries: [{ ...food, ...over }] } });
+  /** The read of this day waits until the test answers it; `lost` is a read without signal. */
+  let answer: (v: unknown) => void; let lost: () => void;
+  /** The day stood open for 16 minutes, so the link the page was read with ran out; then a tap on the photo. */
+  const openedLate = async () => {
+    mockDaily.mockImplementation((d: string) => (d === today ? new Promise((yes, no) => { answer = yes; lost = () => no(new Error('Network Error')); })
+      : Promise.resolve({ data: { entries: [] } })));
     const { again } = await show([food]);
     jest.setSystemTime(T0 + 16 * 60_000);
     await again([food]);
     await fireEvent.press(button('Breakfast')!);
+  };
+  /** What the window shows: the photo, the app's loading sign, the sign of a missing photo. */
+  const large = () => {
+    const there = within(screen.getByTestId('chat-photo-viewer'));
+    return { photo: (there.queryByTestId('chat-photo-full-0')?.props.source as { uri: string } | undefined)?.uri ?? null,
+      loads: !!there.queryByTestId('chat-photo-loading-0'), missing: !!there.queryByTestId('icon-image-outline') };
+  };
+
+  it('after 15 minutes on the page a tap asks for a new link: it loads, without the sign of a missing photo, and then shows the photo', async () => {
+    await openedLate();
     expect(reads()).toBe(1);
-    expect(screen.queryByTestId('chat-photo-full-0')).toBeNull();
-    await act(async () => { answer({ data: { entries: [{ ...food, photo: photo(link('k1', 'b'), 31) }] } }); });
-    await waitFor(() => expect(screen.getByTestId('chat-photo-full-0').props.source).toEqual({ uri: link('k1', 'b') }));
+    expect(large()).toEqual({ photo: null, loads: true, missing: false });
+    await act(async () => { answer(renewed()); });
+    await waitFor(() => expect(large()).toEqual({ photo: link('k1', 'b'), loads: true, missing: false }));
+    await act(async () => { screen.getByTestId('chat-photo-full-0').props.onLoad(); });
+    expect(large()).toEqual({ photo: link('k1', 'b'), loads: false, missing: false });
     // The picture on the page did not go away meanwhile.
     expect(shown()).toBe(link('k1'));
+  });
+
+  it('closed and opened again while the link is still asked for: it loads, and the day is asked for once', async () => {
+    await openedLate();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close photo' }));
+    await fireEvent.press(button('Breakfast')!);
+    expect(large()).toEqual({ photo: null, loads: true, missing: false });
+    expect(reads()).toBe(1);
+    await act(async () => { answer(renewed()); });
+    await waitFor(() => expect(large().photo).toBe(link('k1', 'b')));
+  });
+
+  it('no signal at the tap: the sign of a missing photo; opened again at once with signal back, it asks again and shows the photo', async () => {
+    await openedLate();
+    await act(async () => { lost(); });
+    await settle();
+    expect(large()).toEqual({ photo: null, loads: false, missing: true });
+    expect(reads()).toBe(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close photo' }));
+    await fireEvent.press(button('Breakfast')!);
+    expect(reads()).toBe(2);
+    expect(large()).toEqual({ photo: null, loads: true, missing: false });
+    await act(async () => { answer(renewed()); });
+    await waitFor(() => expect(large().photo).toBe(link('k1', 'b')));
+  });
+
+  it('it never loads without end: a read that brings no link, and a new link that does not load, end in the sign', async () => {
+    await openedLate();
+    await act(async () => { answer(renewed({ photo: null })); });
+    await settle();
+    expect(large()).toEqual({ photo: null, loads: false, missing: true });
+    await act(async () => { photoArrived('1', photo(link('k1', 'c'), 31)); });
+    expect(large()).toMatchObject({ photo: link('k1', 'c'), missing: false });
+    await act(async () => { screen.getByTestId('chat-photo-full-0').props.onError(); });
+    await settle();
+    expect(large()).toEqual({ photo: null, loads: false, missing: true });
+    expect(reads()).toBe(1);
   });
 });
