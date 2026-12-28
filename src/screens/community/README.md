@@ -238,14 +238,34 @@ view and the sections a new space can go in. `coachCommunityApi.saveLayout` save
 numbers and the layers; the K2 Cohorts page, which opens only with both switches off, says "{n} unread" from the
 number. Tests: `coachSpaceTree.test.ts`, `api/coachCommunityApi.test.ts`, `hooks/__tests__/coachSpaceData.test.tsx`.
 
+## Space settings and Posting (COACH-SPACE-SETTINGS-M)
+
+`CoachSpaceSettingsScreen.tsx` (the owner's picture coach_7_settings over C6CHAT-S-V2
+k03; the info button in a coach's space opens it) has the space's name and
+description and one row each for Visibility, Who can post and Members, and Invite
+link for a public space. No "Default space" tag and no Notifications row (the bell in
+the space does that). `CoachSpacePostingScreen.tsx` (k05) is behind Who can post. Both
+save only what changed, once per tap. The bar, the button and the drawn signs of these
+pages are in `components/community/coach/SpaceFormParts.tsx`; the bottom bar steps
+aside on all three (`CoachNavigator`). Tests: `CSSMSpaceSettings.test.tsx`.
+
 ## Who has access and Change visibility (COACH-SPACE-ACCESS-M)
 
 `CoachSpaceAccessScreen.tsx` (C6CHAT-S-V2 k04, route `CoachSpaceAccess { cohortId,
-cohortName? }`, registered with the S v2 Home; Space settings' Visibility row opens
-it) shows a space's current choice (Included with a package and its packages, All
-my clients, or Public on TGP), Change visibility, and every member but the coach
-with why she is in (a package member: "{package} · until {date}" from the roster's
-access). Remove sits in each removable row's menu and goes through the confirm.
+cohortName? }`, registered with the S v2 Home; Space settings' Visibility and
+Members rows both open it, so there is one list) shows a space's current choice
+(Included with a package and its packages, All my clients, or Public on TGP) on
+k04's sage card, Change visibility, and every member but the coach, by name, with why
+they are in (a package member: "{package} · until {date}" from the roster's access).
+Remove sits in each removable row's menu and goes through the confirm; a person whom
+the space's rule lets in without a row of their own has no menu.
+Last stands Add a client, except in a public space: `AddClientSheet.tsx` lists the
+coach's own clients who are not in, and a tap sends their `user_id` (`useAddClient`;
+nobody is sent anything). It is also the way back for someone who was removed. The
+page then reads the list again before it says who is in, because a package space
+still asks for its package and a person who left comes back only by their own Join; in
+a package space it reads who left (`spaceLeaveMuteApi.listLeft`) before it names one of
+the two. That line is the end of the page, and the page goes to it. The question before a removal says of a public space that its link still works.
 A person in my block store leaves the list at once (a KT-2 REGISTRY row). Change
 visibility opens `CoachNewSpaceScreen.tsx` with `edit`: v2 and v3 for that space
 with its current choice, "Save changes" sends PATCH /community/cohorts/:id with
@@ -279,9 +299,9 @@ yet a member sees, then Create public space, which sends `{ name, kind, visibili
 The sheet (`components/community/coach/PublicInviteSheet.tsx`, p1) shows the
 space's one link (the public site's `/s/<token>`, from `coachInviteLinksApi`),
 how many people joined from it, Copy link, Share link and Reset link (the old link
-stops working). A public space's Public tag on the Home opens the same sheet, and
-its row offers it as a VoiceOver action. The token is read on each open and never
-written to disk. Tests: `CoachPublicSpace.test.tsx`,
+stops working). Invite link in a public space's settings opens the same sheet, and so
+does a press and hold on its row of the Home, which is a screen reader action there
+too. The token is read on each open and never written to disk. Tests: `CoachPublicSpace.test.tsx`,
 `api/__tests__/CoachInviteLinksApi.test.ts`.
 
 Community reports (`CoachCommunityModerationScreen`, C6CHAT-S-V2 k06): a white page under its own white bar, with Apple's

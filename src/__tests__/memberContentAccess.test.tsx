@@ -331,6 +331,13 @@ const REGISTRY: Surface[] = [
       'KT-2: a client I block from another screen leaves the Inbox number on the Home at once, with no new inbox read',
       'KT-2: dropAuthorFromCoachInbox (a block or a ban) drops the rows of that author from the Inbox number on the Home before any re-read answers',
     ] } },
+  // COACH-SPACE-SETTINGS-M: after Add a client the hook asks who left the space (spaceLeaveMuteApi.listLeft).
+  { file: 'hooks/useCoachSpaceSettings.ts', kind: 'list', what: 'whether the one client the coach just added had left that package space, for the line under Add a client',
+    how: 'asked only after an add that did not get the client in, and nothing of the list is kept or handed on but that one answer; a client I block is not offered for an add, and a block takes the line at once; the server leaves blocked, banned and gone people out of GET .../left',
+    proof: { by: 'suite', file: 'screens/community/__tests__/CSAMAccess.test.tsx', titles: [
+      'who left is asked only after a miss, never when the client is in', 'KT-2: a client I blocked is not offered',
+      'KT-2: a client I block takes the line about them along',
+    ] }, exports: ['useAddClient', 'useSaveSpace'] },
   { file: 'screens/community/CoachCommunityPostDetailScreen.tsx', kind: 'list', what: 'a post and its comments, coach side', how: 'server read only',
     proof: cacheGap('coachCommunityKeys.post', 'coach-post-detail', 'the cached post detail keeps a blocked member\'s words until the next read') },
   // COACH-COMMUNITY-ACTIVITY-M: the coach Home's Activity tab and the number on its segment. The wire and the query hook
@@ -649,6 +656,7 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'screens/community/CoachCommunityEventsScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: event details; the coach\'s own events' },
   // COACH-SPACE-SETTINGS-M (CSSM-OP1, for the operator's grant, as D10C-OP2 for New space): Space settings' two text boxes.
   { file: 'screens/community/CoachSpaceSettingsScreen.tsx', kinds: ['composer'], why: 'coach admin: his own space\'s name and description' },
+  { file: 'components/community/coach/AddClientSheet.tsx', kinds: ['composer'], why: 'its only field searches the coach\'s own clients (a blocked one is left out); the tap sends a user id, no words' },
   { file: 'screens/settings/RomanChatsConfirmSheet.tsx', kinds: ['composer'], why: 'Roman (the assistant), not a member' },
   { file: 'screens/community/CoachCommunityModerationScreen.tsx', kinds: ['list'], why: 'moderation: the coach must see reported words to remove them (the removal path itself)' },
   { file: 'screens/coach/CommunityReportsEntry.tsx', kinds: ['list'], why: 'moderation: the count of reports waiting' },
@@ -1607,6 +1615,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'components/community/space-chat/SpaceChatComposer.tsx': NO_WORDS('the @ list it draws: people\'s names and roles, none of their words'),
   'components/community/space-chat/SpaceInfoSheet.tsx': NO_WORDS('people\'s names and roles for Space info, none of their words'),
   'components/community/space-chat/spaceLeaveMuteApi.ts': NO_WORDS('the leave and mute wire; draws nothing'),
+  'hooks/useCoachSpaceSettings.ts': NO_WORDS('one client\'s name, which the coach just tapped, and whether they left; none of anyone\'s words'),
   'components/community/space-chat/useSpaceLeaveMute.ts': NO_WORDS('"{name} left" lines (people\'s names) and her own thread and notification settings, none of anyone\'s words'),
   'services/leaderboardApi.ts': NO_WORDS('the wire; draws nothing'),
   'screens/client/LeaderboardScreen.tsx': NO_WORDS('people\'s names (word-checked by the server) and scores, none of their words'),
