@@ -1,0 +1,9 @@
+src/__tests__/aiRefusalCoachSurfaces.test.tsx
+src/__tests__/askRomanWhereDrafts.audit.test.tsx
+src/__tests__/coachWorkoutBuilderUndo.test.tsx
+src/__tests__/draftFound.test.tsx
+src/components/coach/ai-builder/__tests__/aiBuilder.test.tsx
+src/components/coach/ai-entry/__tests__/adjustForClient.test.tsx
+src/components/coach/ai-entry/__tests__/aiEntry.test.tsx
+src/screens/coach/client-detail/__tests__/WearableInsightPanel.test.tsx
+src/screens/coach/programs/__tests__/programPageStyleC.test.tsx
