@@ -134,6 +134,7 @@ const LAYERS = (): Row[] => [
 ];
 const ORDER = [11, 12, 16, 13, 14, 15, 22, 23, 17, 18, 19, 20, 24];
 const H = 48;
+const ROOM = 8; // of the leaf line, as drawn
 const LIST_TOP = 26; // the line over the rows
 const AREA = 600;
 let served: Row[] = [];
@@ -171,7 +172,6 @@ async function laid(view: View) {
     layoutOf(view.getByTestId('edit-layout-list'), 0, AREA);
     layoutOf(view.getByTestId('edit-layout-rows'), LIST_TOP, rows(view).length * H);
     for (const r of view.getAllByTestId(/^edit-layout-row-/)) layoutOf(r, 0, H);
-    fireEvent(view.getByTestId('edit-layout-list'), 'contentSizeChange', 390, LIST_TOP + rows(view).length * H + 80);
   });
 }
 async function openEdit(): Promise<View> {
@@ -264,10 +264,11 @@ describe('a space held by its dots (l2)', () => {
     expect(strip(view)).toBe('Moving Week 3 into Top level, 3 of 3');
     // Five rows down: Spring, Program chat, Weekly check-ins, Week 1 and Week 2 step up; the card is where the finger is.
     await f.by(5 * H + 9);
-    expect(slid(view, 16)).toBe(5 * H + 9);
+    expect(slid(view, 16)).toBe(5 * H + 9 + ROOM);
     expect([13, 14, 15, 22, 23].map((n) => slid(view, n))).toEqual(Array(5).fill(-H));
-    expect([11, 12, 17, 18, 19, 20, 24].map((n) => slid(view, n))).toEqual(Array(7).fill(0));
-    expect(flat(line(view) as never)).toMatchObject({ backgroundColor: fp.leaf, left: 60, right: 16 });
+    expect([11, 12, 17, 18, 19, 20, 24].map((n) => slid(view, n))).toEqual([0, 0, ...Array(5).fill(ROOM)]); // the line has a room of its own
+    expect(flat(line(view) as never)).toMatchObject({ backgroundColor: fp.leaf, left: 60, right: 16, top: 7 * H + 1 });
+    expect(flat(line(view) as never).zIndex).toBeLessThan(flat(row(view, 16)).zIndex as number); // never through the held name
     expect(flat(what(view, 16)).paddingLeft).toBe(flat(what(view, 23)).paddingLeft); // stepped in to the level
     expect(strip(view)).toBe('Moving Week 3 into Weekly check-ins, 3 of 3');
     expect(mockHaptics.selection).toHaveBeenCalledTimes(2);
@@ -319,6 +320,7 @@ describe('a space held by its dots (l2)', () => {
     const f = finger(13);
     await f.hold();
     expect(rows(view)).toEqual([11, 12, 16, 13, 18, 19, 20, 24].map(uuid));
+    expect(flat(view.getByTestId('edit-layout-rows')).minHeight).toBe(ORDER.length * H); // the list keeps its length, so nothing jumps under the finger
     await f.by(2 * H);
     expect(strip(view)).toBe('Moving Spring 8-week program into Top level, 2 of 3');
     await f.up();
@@ -336,7 +338,7 @@ describe('what a drag never does', () => {
     for (let i = 0; i < 12; i += 1) { await f.by(-H); seen.add(strip(view)); }
     expect([...seen]).toEqual(['Moving Coaching corner into Top level, 2 of 3', 'Moving Coaching corner into Top level, 1 of 3']);
     // Over the spaces of the top level it stops at the first place under them.
-    expect(flat(line(view) as never).top).toBe(3 * H - 6);
+    expect(flat(line(view) as never).top).toBe(3 * H + 1);
     await f.up();
     expect(rows(view)).toEqual([11, 12, 16, 20, 24, 13, 14, 15, 22, 23, 17, 18, 19].map(uuid));
   });
@@ -448,7 +450,7 @@ describe('a long list', () => {
   it('D11: near either edge the list scrolls by itself under a finger that rests, and the place goes with it; at the end it stops', async () => {
     serve(THIRTY());
     const view = await openEdit();
-    const all = LIST_TOP + 30 * H + 80;
+    const all = LIST_TOP + 30 * H + 64;
     const f = finger(100);
     await f.hold();
     await f.by(H * 9);
@@ -472,6 +474,19 @@ describe('a long list', () => {
     await f.up();
     expect(rows(view)).toHaveLength(30);
   }, 60000);
+
+  it('D15: large words: the list ends above a strip of two lines, so its last place can be seen', async () => {
+    serve();
+    const view = await openEdit();
+    const room = () => (StyleSheet.flatten(view.getByTestId('edit-layout-list').props.contentContainerStyle) as { paddingBottom: number }).paddingBottom;
+    expect(room()).toBe(64);
+    const f = finger(16);
+    await f.hold();
+    await act(async () => { layoutOf(view.getByTestId('edit-layout-moving'), 0, 76); });
+    expect(room()).toBe(76 + 8 + 8);
+    await f.up();
+    expect(room()).toBe(76 + 8 + 8); // it stays, or the list would jump
+  });
 
   it('D12: thirty spaces, eight drags to anywhere: every space is there once, and Done saves what the page shows', async () => {
     serve(THIRTY());
