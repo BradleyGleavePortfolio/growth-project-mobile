@@ -347,6 +347,7 @@ describe('live workout, coach-assigned', () => {
   it('an exercise put in the bin: the coach reads it as skipped, whole; the POST never has an exercise without a set', async () => {
     const view = await openLive();
     await pressId(view, 'set-done-0-0');
+    await pressId(view, 'exercise-waiting-1');
     await press(view, 'Remove Seated Row');
     const { post, completion } = await finish(view);
     expect(post.exercises).toEqual([logged('Bench Press', 'chest', [[95, 8]], { plan_assignment_id: 'asg-1', plan_order: 0 })]);
@@ -358,7 +359,7 @@ describe('live workout, coach-assigned', () => {
 
   it('swapped before a set, then the app is closed and opened again: it still says in place of what, and the old one is not skipped', async () => {
     const view = await openLive();
-    await pressId(view, 'set-done-0-0');
+    await pressId(view, 'exercise-waiting-1');
     await press(view, 'Swap Seated Row');
     await pick(view);
     await press(view, 'Leave workout');
@@ -366,6 +367,7 @@ describe('live workout, coach-assigned', () => {
     await cleanup();
     mockLoadSession.mockResolvedValue({ isStale: false, session: { ...kept, version: 1, updatedAtMs: Date.now() } });
     const reopened = await openLive();
+    await pressId(reopened, 'set-done-0-0');
     const { post, completion } = await finish(reopened);
     expect(post.exercises).toHaveLength(1);
     expect((completion as { exercises: unknown[] }).exercises.slice(1)).toEqual([
