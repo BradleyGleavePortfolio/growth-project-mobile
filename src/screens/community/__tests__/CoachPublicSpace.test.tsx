@@ -188,10 +188,11 @@ async function mountHome(): Promise<View> {
   await waitFor(() => expect(view.getByTestId('coach-home-new-space')).toBeTruthy());
   return view;
 }
-/** The page's clock stands still but for the taps: each comes a second after the one before, as a person's does. (The button at the
- * foot waits 400 ms after a step change, DECISION 8132037401 of mobile#1316; CSLLayers has the cases of that wait.) */
+/** The page's clock stands still but for the taps: each comes a second after the page was drawn, as a person's does. (The button at
+ * the foot waits 400 ms from the first drawing of a step, mobile#1316; CSLLayers has the cases of that wait.) */
 let clock = 0;
-const press = (view: View, id: string) => act(async () => { clock += 1000; fireEvent.press(view.getByTestId(id)); });
+const drawn = () => new Promise<void>((resolve) => { requestAnimationFrame(() => setTimeout(resolve, 0)); });
+const press = (view: View, id: string) => act(async () => { await drawn(); clock += 1000; fireEvent.press(view.getByTestId(id)); });
 const title = (view: View) => view.getByTestId('new-space-title');
 async function toPublic(view: View, kind: 'chat' | 'announcement' = 'chat') {
   await press(view, 'coach-home-new-space');
@@ -301,7 +302,7 @@ describe('v4: Before {space} goes public', () => {
     const view = await mountHome();
     await toPublic(view, kind);
     // Two taps before the first answer: one create.
-    await act(async () => { clock += 1000; fireEvent.press(view.getByTestId('new-space-create')); fireEvent.press(view.getByTestId('new-space-create')); });
+    await act(async () => { await drawn(); clock += 1000; fireEvent.press(view.getByTestId('new-space-create')); fireEvent.press(view.getByTestId('new-space-create')); });
     const creates = calls(`/community/workspaces/${WS}/cohorts`);
     expect(creates).toHaveLength(1);
     expect(creates[0][1]).toStrictEqual({ name: 'Food on the go', kind, visibility: 'public' });
