@@ -354,7 +354,7 @@ describe('not read, or the read failed: a dash, never a zero', () => {
 
   it("the list this phone keeps, when the server's is not read: what it knows, and no zero for what it cannot", () => {
     const b = given('b1', 4);
-    const done = { ...a, completed_at: `${today}T18:00:00Z`, completion_payload: completion(underWay(a, (l) => markAll(l, [0, 1, 2, 3, 4])).sessionExercises) };
+    const done = { ...a, completed_at: `${today}T18:00:00Z`, completion_payload: completion(underWay(a, (l) => markAll(l, [0, 1, 2, 3, 4]))) };
     const kept = (list: ClientWorkoutAssignmentWithPlan[], sentSince: string[] | null = []) => ({ assignments: null, history: null, kept: { list, sentSince } });
     const session = underWay(a, (l) => markAll(l, [0, 1, 2]));
     expect(said(kept([a]))).toBe('0 of 8 done');
