@@ -16,6 +16,11 @@ export interface SessionExercise {
   unit?: ExerciseUnit;
   /** The row's order on the assignment (SET-ASKED plan_order). */
   planOrder?: number;
+  /**
+   * LINE-MENU-M: swapped in for the coach's row with this `planOrder`; null: the client's own, added in this workout. Absent on
+   * the rows it opened with, and on all of a workout begun in an app that did not write it.
+   */
+  insteadOf?: number | null;
   /** The assignment a logged exercise came from, as the server stored it. */
   planAssignmentId?: string;
   /** LOGGER-SUPERSET-M: rows next to each other with the same number are one superset (supersetRounds.ts). Saved, never sent. */

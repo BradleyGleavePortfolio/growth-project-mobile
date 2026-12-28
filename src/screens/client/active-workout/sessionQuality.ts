@@ -87,6 +87,7 @@ export function newSessionExercise(exercise: Exercise): SessionExercise {
     exerciseName: exercise.name,
     muscleGroup: toServerMuscleGroup(exercise.muscle),
     restSec: 60,
+    insteadOf: null,
     sets: Array.from({ length: 3 }, () => ({ weight: 0, reps: 10, completed: false })),
   };
 }
@@ -101,7 +102,8 @@ export function swapExercise(exercises: SessionExercise[], index: number, replac
   const sets = superset ? original.sets.map((s, i) => ({ ...s, round: roundOf(original, i) })) : original.sets;
   const open = sets.filter((s) => !s.completed);
   const remaining = open.length || !superset ? open : sets;
-  const next = { ...newSessionExercise(replacement), ...superset };
+  // Swapped again, it still stands for the coach's own exercise, not for the one between.
+  const next = { ...newSessionExercise(replacement), insteadOf: original.planOrder ?? original.insteadOf, ...superset };
   next.restSec = original.restSec ?? 60;
   if (remaining.length) {
     next.sets = remaining.map((s) => ({ reps: s.reps, weight: 0, completed: false, ...(superset ? { round: s.round } : {}) }));

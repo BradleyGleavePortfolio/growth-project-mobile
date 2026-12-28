@@ -101,6 +101,7 @@ import { blockLetter } from './active-workout/blockLetter';
 import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
+import { assignedWork, countedSets } from './active-workout/assignedWork';
 import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
@@ -1033,18 +1034,9 @@ export default function ActiveWorkoutScreen() {
             // TIMED-SETS-M: each exercise from the assignment names its plan row.
             exercises: completedExercises.map((e) => completedExercisePayload(e, assignmentId ?? undefined)),
           };
-          // Coach assignment completion (full exercise/set detail).
+          // Coach assignment completion: every exercise and set, also what was assigned and not done (LINE-MENU-M).
           const completionPayload = {
-            exercises: sessionExercises.map((ex) => ({
-              exerciseName: ex.exerciseName,
-              workoutPlanExerciseId: ex.workoutPlanExerciseId ?? null,
-              sets: ex.sets.map((s, i) => ({
-                set_index: i + 1,
-                status: s.completed ? 'completed' : 'skipped',
-                actual_reps: s.reps,
-                actual_weight_lbs: s.weight,
-              })),
-            })),
+            exercises: assignedWork(sessionExercises, defaultSessionExercises),
           };
           if (assignmentId) {
             idempotencyKeyRef.current = assignmentIdempotencyKey(idempotencyKeyRef.current);
@@ -1617,6 +1609,8 @@ export default function ActiveWorkoutScreen() {
     />
   );
   if (LINE_PAGES) {
+    // The coach's sets that were taken out count here too, as in what Finish saves.
+    const { done: completedSets, sets: totalSets } = countedSets(assignedWork(sessionExercises, defaultSessionExercises));
     const engine: LineEngine = {
       ready: hydrated, name: routineName, assignmentId, exercises: sessionExercises, blocks, history, historyState, bodyWeight,
       totals: { done: completedSets, sets: totalSets }, clock: formatTime(timer), minutes: summaryMinutes ?? Math.round(timer / 60),
