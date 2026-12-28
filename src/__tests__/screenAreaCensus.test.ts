@@ -73,6 +73,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/client/LeaderboardScreen.tsx': ['SCREEN', 1, 'the leaderboard'],
   'screens/client/LeaderboardSettingsScreen.tsx': ['SCREEN', 1, 'leaderboard settings'],
   'screens/client/WorkoutHistoryEditScreen.tsx': ['SCREEN', 1, 'edit a past workout'],
+  'screens/client/active-workout/line/LinePage.tsx': ['SCREEN', 1, 'the "Line by line" workout pages: numbers and notes are typed over their one button'],
   'screens/coach/CoachWorkoutBuilderScreen.tsx': ['SCREEN', 1, "the coach's workout builder"],
   'screens/coach/import-journey/ImportSetupView.tsx': ['SCREEN', 1, 'import setup (ImportDataScreen)'],
   'screens/coach/payments/CoachPackageEditScreen.tsx': ['SCREEN', 1, "the package editor's own column (not its preview Modal)"],
