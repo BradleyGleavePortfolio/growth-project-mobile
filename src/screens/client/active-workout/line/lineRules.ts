@@ -380,6 +380,10 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
   }
   if (!now.fits) { step = 7; now = attempt({ ...short, note: 4 }); }
   if (open) { now = attempt({ ...short, note: Infinity }); if (!now.fits) step = 7; }
+  // A pair is drawn without the coach's words: they stand there while they take nothing but room between the groups.
+  if (page === 'pair' && !open && step > 2 && all.some((piece) => piece.kind === 'coach')) {
+    return steps({ page, groups: groups.map((group) => group.filter((piece) => piece.kind !== 'coach')), typing, W, H, room, scale, italic });
+  }
   share(now.rows, room);
   now.rows.reduce((y, row) => { row.y = y; return y + row.height; }, 0);
   return { rows: now.rows, step };

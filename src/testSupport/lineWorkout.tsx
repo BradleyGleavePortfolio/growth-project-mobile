@@ -21,6 +21,7 @@ function mockWithClip(page: string) {
   return { ...real, [page]: (props: object) => createElement(real[page], { ...props, clip: mockWorld.clip } as object) };
 }
 jest.mock('../screens/client/active-workout/line/LineNow', () => mockWithClip('LineNow'));
+jest.mock('../screens/client/active-workout/line/LinePair', () => mockWithClip('LinePair'));
 jest.mock('../screens/client/active-workout/line/LineRest', () => mockWithClip('LineRest'));
 jest.mock('../config/featureFlags', () => ({ featureFlags: { romanChat: false, shareSheetV2: false, clientTrainV2: false } }));
 const mockUser = { id: 'client-line', role: 'student', coach_id: 'coach-sam' };

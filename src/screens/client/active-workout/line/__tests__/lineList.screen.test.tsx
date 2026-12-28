@@ -127,7 +127,11 @@ describe('a done exercise', () => {
     expect(screen.getAllByTestId('line-heading').map((one) => one.props.children)).toEqual(['Dumbbell Row', 'Push-up']);
     says('Set\u00a01, 40\u00a0lb, 10\u00a0times', 'Set\u00a01, 8\u00a0times');
     await tap('line-set-1-0');
-    says('Push-up');
+    says('Push-up', 'Not done');
+    expect(page()).toBe('pair');
+    await tap('line-not-done');
+    expect(screen.queryByText('Not done')).toBeNull();
+    expect((await onThisPhone()).map((one) => one.sets[0].completed)).toEqual([true, false, false]);
   });
 
   it('one that was swapped away after a set keeps its row and its sets', async () => {

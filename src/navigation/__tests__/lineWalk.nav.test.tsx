@@ -16,7 +16,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { clearUserCache, setUserCache } from '../../lib/userCache';
 import { countQueuedWorkouts, triggerSync } from '../../offline';
 import { __resetDatabaseForTests } from '../../offline/database';
-import { answerWith, type Answer } from '../../services/__fixtures__/phoneNetwork';
+import { answerWith, asked, type Answer } from '../../services/__fixtures__/phoneNetwork';
 import { queryClient } from '../../services/queryClient';
 import { loadActiveWorkoutSession } from '../../storage/activeWorkoutSession';
 import { drawn } from '../../testSupport/answers';
@@ -82,7 +82,7 @@ const day = () => ({
 /** The server: whether the phone reaches it, its one workout, and all that was saved there. */
 let signal: boolean;
 let today: ReturnType<typeof day>;
-type Saved = { idempotency_key?: string; post_rpe?: number; exercises?: Array<{ exercise_name: string; weight_per_set: number[] }> };
+type Saved = { idempotency_key?: string; post_rpe?: number; exercises?: Array<{ exercise_name: string; weight_per_set: number[]; reps_per_set: number[] }> };
 let posted: Saved[];
 let completed: Saved[];
 const reached = (answer: (body: unknown) => Answer) => (body: unknown) => (signal ? answer(body) : null);
@@ -156,12 +156,20 @@ it('Train, Start, a changed set, a pair and a hold, saved for later, the app clo
   await doneSet();
   await doneSet(); // both of the pair, back to back
   await at('now');
-  await doneSet(); // the hold is the last set: the last page opens
+  expect(button()).toBe('Start'); // the hold, and the last set
+  await tap('line-button');
+  jest.setSystemTime(Date.now() + 40_000); // the phone counts it down by the clock
+  await waitFor(() => expect(screen.getByTestId('line-numbers').props.accessibilityLabel).toBe('0 seconds'));
+  await tap('line-button');
   await at('done');
   await act(async () => { fireEvent.press(screen.getByRole('radio', { name: 'Just right' })); });
   await finish();
   await waitFor(() => expect(button()).toBe('Try again'));
+  expect(await countQueuedWorkouts(CLIENT)).toBe(1);
+  const tries = () => asked.filter((request) => request === 'POST /workouts').length;
+  const before = tries();
   await tap('line-button'); // still none
+  await waitFor(() => expect(tries()).toBeGreaterThan(before));
   await waitFor(() => expect(button()).toBe('Try again'));
   expect([posted, completed]).toEqual([[], []]);
   await tap('line-cross');
@@ -176,5 +184,5 @@ it('Train, Start, a changed set, a pair and a hold, saved for later, the app clo
   await settled();
   expect([posted.length, completed.length, await countQueuedWorkouts(CLIENT)]).toEqual([1, 1, 0]);
   expect(completed[0]).toMatchObject({ idempotency_key: key, post_rpe: 6 });
-  expect(posted[0].exercises?.map((one) => one.weight_per_set)).toEqual([[195, 185], [100], [100], [0]]);
+  expect(posted[0].exercises?.map((one) => [one.weight_per_set, one.reps_per_set])).toEqual([[[195, 185], [5, 5]], [[100], [8]], [[100], [8]], [[0], [30]]]);
 }, 60_000);
