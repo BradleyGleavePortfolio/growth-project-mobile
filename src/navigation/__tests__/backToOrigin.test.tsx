@@ -138,10 +138,11 @@ const Guidelines = real<{ default: React.ComponentType }>('../../screens/client/
 const PLAN = { id: 'a1', scheduled_for: `${getTodayString()}T12:00:00`, completed_at: null, skipped_at: null, snapshot: { plan_name: 'Full body A' }, workout_plan: { name: 'Full body A', exercises: [] } };
 const DAY = { coaches: [{ coach_id: 'k1', name: 'Sam', timezone: null }], sessions: [], workouts: [PLAN], checkIns: [], loading: false, failed: false, refreshing: false, offline: false, hasData: true };
 const WEEK = { id: 'w2', n: 2, title: 'Second week', note: '', open: false, opensOn: null, finishBy: null, lessons: [] };
-const SECTIONS = [{ key: 'dms', title: 'Direct messages', rows: [{ key: 'coach', label: 'Sam', icon: 'chatbubble-outline', badge: 0, target: { kind: 'coach' } }] }];
+const SECTIONS = [{ key: 'dms', title: 'Direct messages', rows: [{ key: 'coach', label: 'Sam', icon: 'chat', badge: 0, target: { kind: 'coach' } }] }];
 const nothing = () => undefined;
 const parts: Record<string, React.ComponentType> = {
-  tiles: () => <HomeTiles day={{ ready: true, protein: 0, simple: false, waterOz: 0 }} checkIn={null} refreshing={false} noSource={false} />,
+  tiles: () => <HomeTiles day={{ ready: true, carbs: 0, simple: false, waterOz: 0 }} sleep={{ value: '7.3 h', small: 'asleep', sub: '', progress: null, source: 'checkin' }}
+    checkIn={null} refreshing={false} noSource={false} />,
   roman: () => <HomeRomanLine coached />,
   romanLocked: () => <HomeRomanLine coached={false} />,
   top: () => <HomeHeaderActions />,
