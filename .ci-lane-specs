@@ -1,0 +1,7 @@
+src/screens/client/__tests__/EditProfile.styleC.test.tsx
+src/screens/client/__tests__/EditProfile.refusedOnPhone.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/EditProfile.birthDay.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/__tests__/profileOpenedAgain.test.tsx
+src/__tests__/keyboardPages.test.tsx

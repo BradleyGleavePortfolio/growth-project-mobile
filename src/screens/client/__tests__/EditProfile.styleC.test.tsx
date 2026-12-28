@@ -251,6 +251,23 @@ describe('height', () => {
     expect([box(FEET), box(INCHES)]).toEqual(['5', '11']);
   });
 
+  it('12: feet without inches: the example in the inches box is 0, the number that is saved', async () => {
+    await open({ height_cm: null });
+    const example = () => screen.getByLabelText(INCHES).props.placeholder;
+    expect(example()).toBe('10');
+    await types(FEET, '5');
+    expect([box(INCHES), example()]).toEqual(['', '0']);
+    await save();
+    expect(sent().map((body) => body.height_cm)).toEqual([152.4]);
+    await types(FEET, '');
+    expect(example()).toBe('10'); // two empty boxes show one whole example
+  });
+
+  it('9 and 10: a tap on a height box picks its number, so the next figure takes its place', async () => {
+    await open();
+    expect([FEET, INCHES].map((name) => [box(name), screen.getByLabelText(name).props.selectTextOnFocus])).toEqual([['5', true], ['10', true]]);
+  });
+
   it.each([[178, '5', '10'], [167.6, '5', '6'], [182.5, '6', '0'], [152, '5', '0'], [90, '2', '11'], [250, '8', '2']])('11: %s cm shows %s ft %s in, and untouched, or typed away and back, the same number is sent', async (cm, feet, inches) => {
     await open({ height_cm: cm });
     expect([box(FEET), box(INCHES)]).toEqual([feet, inches]);
