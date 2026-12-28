@@ -616,8 +616,9 @@ export default function EditProfileScreen() {
               {...field('height')}
               label="Height"
               boxes={[
-                { spoken: 'Height, feet', value: height.feet, unit: 'ft', placeholder: '5', keyboardType: 'number-pad', maxLength: 1, onChangeText: (t) => typeHeight({ feet: t.replace(/[^0-9]/g, '') }) },
-                { spoken: 'Height, inches', value: height.inches, unit: 'in', placeholder: '10', keyboardType: 'number-pad', maxLength: 2, onChangeText: (t) => typeHeight({ inches: t.replace(/[^0-9]/g, '') }) },
+                // Feet alone are saved with 0 inches, so the example beside them is 0. A tap picks the number: the next figure takes its place.
+                { spoken: 'Height, feet', value: height.feet, unit: 'ft', placeholder: '5', keyboardType: 'number-pad', maxLength: 1, selectTextOnFocus: true, onChangeText: (t) => typeHeight({ feet: t.replace(/[^0-9]/g, '') }) },
+                { spoken: 'Height, inches', value: height.inches, unit: 'in', placeholder: height.feet ? '0' : '10', keyboardType: 'number-pad', maxLength: 2, selectTextOnFocus: true, onChangeText: (t) => typeHeight({ inches: t.replace(/[^0-9]/g, '') }) },
               ]}
             />
           </StyleCGroup>
@@ -702,7 +703,7 @@ function Question({ label, hint, children }: { label: string; hint?: string; chi
   );
 }
 
-interface Box extends Pick<TextInputProps, 'value' | 'placeholder' | 'onChangeText' | 'maxLength' | 'keyboardType'> { spoken: string; unit?: string }
+interface Box extends Pick<TextInputProps, 'value' | 'placeholder' | 'onChangeText' | 'maxLength' | 'keyboardType' | 'selectTextOnFocus'> { spoken: string; unit?: string }
 
 /**
  * A field of C_profile: its small label, the value under it, the unit at the right on that line. The whole row opens the
