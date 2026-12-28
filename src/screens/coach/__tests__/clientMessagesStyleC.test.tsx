@@ -16,7 +16,7 @@ import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBan
 import { MuteBell } from '../../../components/messaging/ThreadV2Parts';
 import { THREAD_PAGE } from '../../../components/messaging/threadPage';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
-import { colors, gold, lightTokens as sc } from '../../../theme/tokens';
+import { colors, gold, lightTokens as sc, neutral } from '../../../theme/tokens';
 import ClientMessagesScreen from '../ClientMessagesScreen';
 
 const mockServer = { v2: true, rows: [] as object[], blocked: [] as object[], headers: {} as object, read: async (): Promise<void> => undefined, blocks: async (): Promise<void> => undefined };
@@ -188,15 +188,16 @@ describe('the messages', () => {
   const card = { card_type: 'share', snapshot: { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' } };
   const quote = { id: 'm1', sender_id: 'client-1', kind: 'text', preview: 'words of m1' };
   const KINDS: Array<[string, object, RegExp, string]> = [
-    ['plain, from the client', row('k', 'client'), /^Message: words of k\. Long press for actions\.$/, colors.cream],
+    ['plain, from the client', row('k', 'client'), /^Message: words of k\. Long press for actions\.$/, neutral[0]],
     ['plain, from the coach', row('k', 'coach', { read_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Long press for actions\.$/, sc.accent],
     ['edited', row('k', 'coach', { edited_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Edited\. Long press for actions\.$/, sc.accent],
-    ['pinned', row('k', 'client', { pinned_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Pinned\. Long press for actions\.$/, colors.cream],
-    ['deleted', row('k', 'client', { body: null, deleted: true }), /^Message deleted\.$/, colors.cream],
+    ['pinned', row('k', 'client', { pinned_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Pinned\. Long press for actions\.$/, neutral[0]],
+    ['deleted', row('k', 'client', { body: null, deleted: true }), /^Message deleted\.$/, neutral[0]],
     ['an answer to another', row('k', 'coach', { reply_to: quote }), /^Message: words of k\. Long press for actions\.$/, sc.accent],
-    ['a shared card', row('k', 'client', { body: '', card }), /^Shared progress: 14 days in a row.* Long press for actions\.$/, colors.cream],
+    ['a shared card', row('k', 'client', { body: '', card }), /^Shared progress: 14 days in a row.* Long press for actions\.$/, neutral[0]],
     ['written with Roman', row('k', 'coach', { ai_draft_id: 'd1' }), /^Message: words of k\. Long press for actions\.$/, sc.accent],
   ];
+  // COACH-CHAT-WHITE-M: "every page white" (#DYN-E101); the client's words stood on cream.
   it.each(KINDS)('%s: the shared bubble with its label and its time, and no Read or Sent line', async (name, message, label, ground) => {
     mockServer.rows = [message];
     const u = await chat();
@@ -204,17 +205,19 @@ describe('the messages', () => {
     const drawn = within(u.getByTestId('c3b-row-k'));
     expect(flat(drawn.getByLabelText(label)).backgroundColor).toBe(ground);
     expect(drawn.getByText(/^(Edited |Pinned )?\d{1,2}:\d\d (am|pm)$/)).toBeTruthy();
+    expect(!!within(drawn.getByLabelText(label)).queryByText(/ (am|pm)$/)).toBe(name !== 'a shared card'); // inside the bubble; a card has it under
     expect(drawn.queryByText(/Read|Sent/)).toBeNull();
     expect(!!drawn.queryByLabelText('Replying to: words of m1')).toBe(name === 'an answer to another');
     expect(!!drawn.queryByLabelText('Roman helped draft this message. You sent it.')).toBe(name === 'written with Roman');
   });
 
-  it('each day is named once, in the serif, over its first message', async () => {
+  // COACH-CHAT-WHITE-M: the day is small Inter on both sides of the chat, as drawn; it was in the serif.
+  it('each day is named once over its first message, in small Inter as drawn', async () => {
     mockServer.rows = [row('a', 'client'), row('b', 'coach'), row('c', 'coach', { created_at: '2026-12-25T19:20:00.000Z' })];
     const u = await chat();
     await settle();
     expect(u.getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), Dec \d\d$/).map((t) => [t.props.children, flat(t).fontFamily])).toEqual([
-      ['Wed, Dec 23', 'CormorantGaramond_400Regular'], ['Fri, Dec 25', 'CormorantGaramond_400Regular']]);
+      ['Wed, Dec 23', 'Inter_600SemiBold'], ['Fri, Dec 25', 'Inter_600SemiBold']]);
   });
 
   it('Load older: forest, 44 high, the same words', async () => {

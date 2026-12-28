@@ -70,15 +70,15 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/auth/LoginScreen.tsx': ['SCREEN', 1, 'sign in (the older layout)'],
   'components/OnboardingLayout.tsx': ['SCREEN', 1, 'the legacy onboarding steps'],
   'screens/day-one/CoachPairingScreen.tsx': ['SCREEN', 1, 'Day 1 coach code'],
-  'screens/client/LeaderboardScreen.tsx': ['SCREEN', 1, 'the leaderboard'],
   'screens/client/LeaderboardSettingsScreen.tsx': ['SCREEN', 1, 'leaderboard settings'],
   'screens/client/WorkoutHistoryEditScreen.tsx': ['SCREEN', 1, 'edit a past workout'],
+  'screens/client/active-workout/line/LinePage.tsx': ['SCREEN', 1, 'the "Line by line" workout pages: numbers and notes are typed over their one button'],
   'screens/coach/CoachWorkoutBuilderScreen.tsx': ['SCREEN', 1, "the coach's workout builder"],
   'screens/coach/import-journey/ImportSetupView.tsx': ['SCREEN', 1, 'import setup (ImportDataScreen)'],
   'screens/coach/payments/CoachPackageEditScreen.tsx': ['SCREEN', 1, "the package editor's own column (not its preview Modal)"],
   'screens/community/CommunityDmThreadScreen.tsx': ['SCREEN', 1, "a member DM thread (also inline on the locked page, JoinCoachState); m#1002 merged"],
   'screens/community/CommunitySpaceChatScreen.tsx': ['SCREEN', 1, 'space chat'],
-  'components/community/CommunityPage.tsx': ['SCREEN', 1, "a lesson, an event, a post with its reply box and a challenge with its comments' box: around the bar and the page"],
+  'components/community/CommunityPage.tsx': ['SCREEN', 1, "a lesson, an event, a post with its reply box, a challenge with its comments' box and the leaderboard: around the bar and the page"],
   'screens/consultation/components.tsx': ['SCREEN', 1, "a consultation page with buttons under it: the page and its buttons rise together"],
   'components/coach/workout-builder/BuilderMenu.tsx': ['MODAL', 1, '<Modal> around the sheet behind the three dots'],
   'components/coach/workout-builder/ExercisePicker.tsx': ['MODAL', 1, '<Modal> around the page that adds exercises'],
@@ -86,7 +86,10 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/SubCoachInviteModal.tsx': ['MODAL', 1, '<Modal>: the invite card (Team Mode)'],
   'screens/coach/ClientReassignModal.tsx': ['SHEET', 1, "the root stack's modal page (Team Mode)"],
   'components/coach/ai-execution/AskAiActionSheet.tsx': ['MODAL', 1, '<Modal> :183'],
+  'components/community/coach/AddClientSheet.tsx': ['MODAL', 1, '<Modal>: Add a client, its search box and the list under it'],
   'components/community/ChallengeProgressSheet.tsx': ['MODAL', 1, '<Modal> :234'],
+  'components/community/coach/CommunityNameSheet.tsx': ['MODAL', 1, '<Modal>: the coach names the community'],
+  'components/community/space-chat/SpaceInfoSheet.tsx': ['MODAL', 1, '<Modal>: who is in a space, with a search from 50 people on (CHAT-LOOK-M)'],
   'components/log/FoodSearchModal.tsx': ['MODAL', 1, '<Modal> :136'],
   'components/log/QuantityPickerModal.tsx': ['MODAL', 1, '<Modal> :59 (page sheet) around QuantityPickerBody'],
   'components/mealplan/LogPlannedMealButton.tsx': ['MODAL', 1, '<Modal> :203'],
@@ -115,6 +118,9 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/community/CoachCommunityEventsScreen.tsx': ['MODAL', 2, '<Modal> :437 and :711'],
   'screens/settings/RomanChatsConfirmSheet.tsx': ['MODAL', 1, '<Modal> :48'],
 };
+// LEADERBOARD-SETTINGS-M: Board settings stands in CommunityPage, whose row above is its keyboard view now. Taken out down here
+// because LEADERBOARD-M takes out the row next to it, and the two merge in either order; both lines can go after that.
+delete KEYBOARD['screens/client/LeaderboardSettingsScreen.tsx'];
 
 const CENSUS = 'src/__tests__/screenAreaCensus.test.ts';
 const kindsOf = ([kind, n]: KeyboardRow): Kind[] => (Array.isArray(kind) ? kind : Array<Kind>(n).fill(kind));
@@ -182,6 +188,7 @@ const MODAL_TOPS: Record<string, [ModalKind, RegExp, string]> = {
   'screens/coach/payments/CoachPackageEditScreen.tsx': ['MODAL-READS', /function PreviewBar[\s\S]*const insets = useWindowInsets\(\);/, "the buyer preview's bar (Android full screen); the editor's own bar keeps the area's"],
   'screens/coach/CoachCodesScreen.tsx': ['MODAL-READS', /function SmallWindow[\s\S]*const insets = useWindowInsets\(\);/, 'the Replace and QR windows: no higher than the clock; the other top reads are the page, outside both Modals'],
   'screens/coach/settings/SettingsSheet.tsx': ['MODAL-READS', /const \{ top, bottom \} = useWindowInsets\(\);/, 'both sheets grow no higher than the status bar, and end over the gesture bar'],
+  'components/community/coach/CommunityNameSheet.tsx': ['MODAL-READS', /const \{ top, bottom \} = useWindowInsets\(\);/, 'the sheet grows no higher than the clock, and ends over the strip at the foot'],
   'components/community/SpaceDrawer.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, "the space list drawer: the panel's top (insets.top + 12); m#944 merged (LS-OFFLINE-BAND-ROOT-M-1 B1)"],
   'components/workout/RefusedWorkoutCard.tsx': ['MODAL-READS', /const windowTop = useWindowInsets\(\)\.top;[\s\S]*paddingTop: windowTop \+ 8/, "the refusal sheet's scrim top (m#1000, merged); its bottom keeps the area's (the same)"],
   'screens/client/LogScreen.tsx': ['SCREEN-ONLY', /topForest, \{ height: insets\.top \+ layout\.statusBarGap \}/, "the top read is the page's own forest strip under the status bar, outside its Modal, which reads no top"],

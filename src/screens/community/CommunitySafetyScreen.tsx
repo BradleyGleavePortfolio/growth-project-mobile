@@ -201,8 +201,8 @@ export default function CommunitySafetyScreen(): React.ReactElement {
         <Text style={heading}>Report or block</Text>
         <View style={card}>
           <Text style={body}>
-            Every post, comment and message has a More button. Tap it to report the content (choose
-            a reason) or to block the person. Blocking hides their posts, comments, messages and
+            Every post, comment and direct message has a More button. Tap it, or press and hold a
+            message in a space, to report the content (choose a reason) or to block the person. Blocking hides their posts, comments, messages and
             voice notes from you and stops direct messages both ways. In a direct message they see that you blocked
             them; nobody else is told.
           </Text>

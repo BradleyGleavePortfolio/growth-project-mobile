@@ -20,10 +20,11 @@ export interface SafetyHoldBinding {
  * REPORT-ANY-M: the one hold helper. Each item's own SafetyMenu takes `menu(key)` as its ref; the element the finger
  * lands on takes `hold(key)`: spread onto a pressable the item already is (its own onLongPress; a tap keeps its own
  * job), else through SafetyHold. A hold opens that item's menu exactly as its ••• does; with no menu drawn, nothing.
+ * LEADERBOARD-M: `hold(key, 'block')` asks Block's own question at once, where a row is a name and nothing to report.
  */
 export function useSafetyHolds(): {
   menu: (key: string) => (handle: SafetyMenuHandle | null) => void;
-  hold: (key: string) => SafetyHoldBinding;
+  hold: (key: string, to?: 'block') => SafetyHoldBinding;
 } {
   const menus = useRef(new Map<string, SafetyMenuHandle>());
   return useMemo(() => ({
@@ -31,9 +32,10 @@ export function useSafetyHolds(): {
       if (handle) menus.current.set(key, handle);
       else menus.current.delete(key);
     },
-    hold: (key) => ({
+    hold: (key, to) => ({
       onLongPress: () => {
-        if (menus.current.get(key)?.open()) void HapticService.mediumImpact();
+        const menu = menus.current.get(key);
+        if (to === 'block' ? menu?.block() : menu?.open()) void HapticService.mediumImpact();
       },
       delayLongPress: 350,
     }),
