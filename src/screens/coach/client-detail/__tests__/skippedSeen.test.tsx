@@ -7,11 +7,12 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, waitFor, within } from '@testing-library/react-native';
+import { act, cleanup, render, waitFor, within } from '@testing-library/react-native';
 import { exerciseLibraryApi } from '../../../../api/exerciseLibraryApi';
 import { coachApi } from '../../../../services/api';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import { layout } from '../../../../theme/tokens';
+import { notDoneReader } from '../../../../utils/workout/notDone';
 import { testColors } from '../../../client/wearables/recoveryTestColors';
 import { WorkoutsTab } from '../WorkoutsTab';
 import { makeStyles } from '../styles';
@@ -305,6 +306,21 @@ describe('which exercise of the coach a swap replaced', () => {
     await waitFor(() => expect(card(v).slice(6)).toEqual(told('Sled Push')));
   });
 
+  it('swapped and swapped back, the coach\'s exercise known by its id alone: no line once its name is there', async () => {
+    getById.mockResolvedValue({ data: { id: UUID, name: 'sled push' } });
+    const swapped = [{ plan_order: 1, exercise_external_id: UUID, done_exercise_external_id: null }];
+    const v = await openFile([workout('w', [lift('Sled Push', null, 3), row], { not_done: [], swapped })], [day([saved('Sled Push', some(3, 3), { instead_of: 1 }), rowSaved])], true);
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    expect(getById).toHaveBeenCalled();
+    expect(card(v).slice(6)).toEqual(['Sled Push', ...plain.slice(1)]);
+  });
+
+  it('the same exercise by its id, under another name in the plan: no line', async () => {
+    const swapped = [{ plan_order: 1, exercise_external_id: SQUAT, done_exercise_external_id: SQUAT }];
+    const days = [day([saved('Back Squat', some(3, 3), { instead_of: 1, instead_of_name: 'Squat, heavy' }), rowSaved])];
+    expect(await lines({ not_done: [], swapped }, [lift('Back Squat', null, 3), row], days)).toEqual(['Back Squat', ...plain.slice(1)]);
+  });
+
   it('a name that does not come: no line, never the id', async () => {
     expect(await lines({ not_done: [], swapped: [swap(PRESS, UUID)] })).toEqual(plain);
   });
@@ -330,6 +346,47 @@ describe('not known: today\'s card, word for word', () => {
     ['a row without an exercise', [{ ...missing(5, 0, ''), exercise_external_id: null }]], ['a row of nothing', [null]], ['a good row beside a broken one', [missing(5, 0, 'seed:core-001'), null]], ['a number under 0', [missing(5, -1, 'seed:core-001')]],
   ])('the server\'s list holds %s', async (_case, not_done) => {
     expect(card(await openFile([workout('w', LOGGED, { not_done })], [day(PAYLOAD)]))).toEqual(TODAY);
+  });
+});
+
+describe('an exercise whose sets were all taken out in Edit workout stays in the workout with none', () => {
+  const emptied = (extra: Extra = {}) => [lift('Back Squat', 1, 3), { ...lift('Plank', 5, 0), notes: 'Ticked by mistake', ...extra }];
+  const card5 = ['1 of 2', 'Exercises', '3 of 6', 'Sets', '1050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`, 'Plank', '3 sets', 'Skipped', 'Client note: Ticked by mistake'];
+
+  it('it is the skipped one, not one more, and keeps the client\'s note; its own name needs no question', async () => {
+    const v = await openFile([workout('w', emptied(), { not_done: [missing(5, 0, '3f0a73fa-3d3a-4f6d-bf30-532511b0fb75')] })]);
+    expect(card(v)).toEqual(card5);
+    expect(getById).not.toHaveBeenCalled();
+  });
+
+  it('done in a second workout of that day, or not known: its line stands as today', async () => {
+    const today = ['2', 'Exercises', '3', 'Sets', '1050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`, 'Plank', '0 sets', 'Client note: Ticked by mistake'];
+    for (const not_done of [[], null]) {
+      expect(card(await openFile([workout('w', emptied(), { not_done })]))).toEqual(today);
+      await cleanup();
+    }
+  });
+});
+
+describe('the saved finish', () => {
+  /** Rows of a finish that count how often their number is asked for. */
+  const counting = (n: number) => {
+    let asked = 0;
+    const rows = Array.from({ length: n }, (_, i) => Object.defineProperty(saved(`Exercise ${i}`, some(0, 3), { asked_sets: 3 }), 'plan_order', { enumerable: true, get: () => { asked += 1; return i; } }));
+    return { rows, asked: () => asked };
+  };
+  const readOf = (rows: unknown[]) => notDoneReader([{ exercises: [lift('Exercise 0', 0, 3)] }], [day(rows)])({ exercises: [lift('Exercise 0', 0, 3)] });
+
+  it('is gone through once, not again for each of its rows', () => {
+    const { rows, asked } = counting(200);
+    expect(readOf(rows)?.rows).toHaveLength(199);
+    expect(asked()).toBe(200);
+  });
+
+  it('is not read when it is longer than any workout: not known, as before', () => {
+    const { rows, asked } = counting(201);
+    expect(readOf(rows)).toBeNull();
+    expect(asked()).toBe(0);
   });
 });
 
@@ -366,6 +423,8 @@ describe('the Timeline', () => {
     ['all done', { not_done: [] }, '6 exercises · 43 min'],
     ['not known', { not_done: null }, '6 exercises · 43 min'],
     ['a server without the list', {}, '6 exercises · 43 min'],
+    ['none done, each set taken out later', { not_done: FROM_SERVER.slice(1), exercises: [lift('Plank', 5, 0)] }, '0 of 2 exercises · 43 min'],
+    ['one skipped that stands there without a set', { not_done: FROM_SERVER.slice(1), exercises: [...LOGGED, lift('Plank', 5, 0)] }, '6 of 8 exercises · 43 min'],
     ['one of three', { not_done: FROM_SERVER.slice(1), exercises: LOGGED.slice(0, 1) }, '1 of 3 exercises · 43 min'],
   ])('%s', async (_case, extra, words) => {
     timeline.mockResolvedValue({ data: { workouts: [workout('w', LOGGED, extra)] } });
