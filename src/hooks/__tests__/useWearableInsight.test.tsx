@@ -10,7 +10,7 @@
  */
 
 import React from 'react';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.mock('../../api/wearableInsightsApi', () => {
@@ -87,7 +87,9 @@ afterEach(() => {
 
 describe('useCoachInsight', () => {
   it('transitions loading → success and returns the insight', async () => {
-    mockedFetch.mockResolvedValueOnce(coachInsight());
+    // Held back until the case has seen that it loads: an answer that comes by itself can be there before the first look.
+    let answer!: (insight: CoachInsight) => void;
+    mockedFetch.mockReturnValueOnce(new Promise((done) => { answer = done; }));
     const { Wrapper } = makeWrapper();
 
     const { result } = await renderHook(
@@ -96,6 +98,7 @@ describe('useCoachInsight', () => {
     );
 
     expect(result.current.isLoading).toBe(true);
+    await act(async () => answer(coachInsight()));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(coachInsight());
     expect(mockedFetch).toHaveBeenCalledTimes(1);

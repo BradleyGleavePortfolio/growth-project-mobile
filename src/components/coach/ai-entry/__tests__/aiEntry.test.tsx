@@ -5,7 +5,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { lightTokens } from '../../../../theme/tokens';
 import WeekAiSheet from '../WeekAiSheet';
-import RevisionHistorySheet from '../RevisionHistorySheet';
+import RevisionHistorySheet, { revisionLine } from '../RevisionHistorySheet';
 import { useAiEntryStatus } from '../useAiEntryStatus';
 import { WorkoutsTab } from '../../../../screens/coach/client-detail/WorkoutsTab';
 import type { ProgramDay } from '../../../../api/programsApi';
@@ -74,9 +74,15 @@ describe('WeekAiSheet', () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
+  it.each(['progress', 'deload'] as const)('%s: the head says that Roman is an AI, also while a day is asked for', async (action) => {
+    mockApi.post.mockReturnValue(new Promise(() => undefined));
+    const s = await render(<WeekAiSheet action={action} week={2} days={[day(0, 'Push')]} status={status('on')} onClose={jest.fn()} onApplied={jest.fn()} />);
+    expect([s.getByRole('header').props.children, s.getByTestId('week-ai-who').props.children]).toEqual([expect.stringMatching(/^Week 3: /), 'Roman, AI assistant']);
+  });
+
   it('paused: stays open with the paused copy and asks nothing', async () => {
     const s = await render(<WeekAiSheet action="deload" week={1} days={[day(0, 'Push')]} status={status('paused')} onClose={jest.fn()} onApplied={jest.fn()} />);
-    expect(s.getByTestId('week-ai-blocked')).toHaveTextContent('Ask AI is paused for maintenance. Your workouts are unchanged.');
+    expect(s.getByTestId('week-ai-blocked')).toHaveTextContent('Ask Roman is paused for maintenance. Your workouts are unchanged.');
     expect(mockApi.post).not.toHaveBeenCalled();
   });
 
@@ -98,8 +104,15 @@ describe('RevisionHistorySheet', () => {
     const s = await render(<RevisionHistorySheet planId="plan-1" onClose={jest.fn()} sc={lightTokens} />);
     await waitFor(() => expect(s.getByTestId('revision-2')).toBeTruthy());
     expect(mockApi.get).toHaveBeenCalledWith('/workout-plans/plan-1/revisions', { params: { limit: 20 } });
-    expect(s.getByTestId('revision-2')).toHaveTextContent(/^AI-suggested, coach-approved/);
+    // ASK-ROMAN-BESIDE-M: the chip says who, the line what, without the server's label; also to a screen reader.
+    expect(s.getByTestId('revision-2')).toHaveTextContent(/^Roman.*Edited: 2 changed\. 5 exercises\.$/);
+    expect(s.getByTestId('revision-2').props.accessibilityLabel).toMatch(/^Roman, .*\. Edited: 2 changed\. 5 exercises\.$/);
     expect(s.getByTestId('revision-1')).toHaveTextContent(/^Coach/);
+  });
+
+  it('the first version Roman made has no list of changes: the count stays', () => {
+    expect(revisionLine({ cause: 'ai_apply', summary: 'AI-suggested, coach-approved. 6 exercises.' })).toBe('Edited. 6 exercises.');
+    expect(revisionLine({ cause: 'undo', summary: 'Restored an earlier version. 5 exercises.' })).toBe('Restored an earlier version. 5 exercises.');
   });
 
   it('a backend without the route says so instead of an empty list', async () => {
@@ -125,7 +138,7 @@ describe('entry points', () => {
     await waitFor(() => expect(paused.getByTestId('probe')).toHaveTextContent('shown'));
   });
 
-  it('client Workouts tab offers a program built with AI for the client by first name', async () => {
+  it('client Workouts tab offers a program built with Roman for the client by first name', async () => {
     const onBuild = jest.fn();
     type TabProps = Parameters<typeof WorkoutsTab>[0];
     const fake = <T,>(v: unknown): T => v as T; // test seam: proxies stand in for theme colors and styles
@@ -133,7 +146,7 @@ describe('entry points', () => {
       <WorkoutsTab workoutSessions={[]} clientName="Sam Lee" onBuildWithAi={onBuild}
         colors={fake<TabProps['colors']>(new Proxy({}, { get: () => '#123456' }))} styles={fake<TabProps['styles']>(new Proxy({}, { get: () => ({}) }))} />,
     );
-    expect(s.getByText('Build a program for Sam with AI')).toBeTruthy();
+    expect(s.getByText('Build a program for Sam with Roman')).toBeTruthy();
     await press(s, 'workouts-build-with-ai');
     expect(onBuild).toHaveBeenCalledTimes(1);
   });

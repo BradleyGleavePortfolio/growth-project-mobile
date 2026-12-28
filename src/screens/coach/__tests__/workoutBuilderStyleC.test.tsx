@@ -181,12 +181,12 @@ it('what is read, and in which order: the bar, the name, the line, each exercise
   const v = await open('p1');
   const page = up(v.getByTestId('builder-top-bar')).find((n) => flat(n).paddingTop === IPHONE.top + UNDER_CLOCK) as Node;
   expect(spoken(page)).toEqual([
-    'Back', 'Edit workout plan', 'Undo last change', 'Workout actions', 'Plan name', 'Saved', '2 exercises \u00b7 about 55 min',
+    'Back', 'Edit workout plan', 'Undo last change', 'Workout actions', 'Plan name', 'Saved', 'Roman, AI assistant', 'Ask Roman to change this workout', '2 exercises \u00b7 about 55 min',
     'Reorder', 'A, Back Squat, 3 by 10, rest 1 minute. Pause one second at the bottom.', 'Reorder Back Squat', 'B, Bench Press, 3 by 10, rest 1 minute', 'Reorder Bench Press',
     'Add exercise',
   ]);
   await press(v.getByLabelText('Workout actions'));
-  expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Ask AI to change this workout', 'Rename', 'Type and minutes, Strength, 55 min', 'Link as superset', 'Redo', 'History']);
+  expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Ask Roman to change this workout', 'Rename', 'Type and minutes, Strength, 55 min', 'Link as superset', 'Redo', 'History']);
   await press(v.getByTestId('menu-minutes'));
   expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Type and minutes', 'Strength', 'Cardio', 'Mobility', 'Estimated duration (minutes, optional)', 'Estimated duration in minutes', 'Done']);
   await shutDots(v);
@@ -296,12 +296,13 @@ const ANDROID: Phone = { width: 360, height: 640, top: 24, bottom: 0 };
 const size = async (phone: Phone, fontScale: number) => { const w = { width: phone.width, height: phone.height, scale: 3, fontScale }; await act(async () => { Dimensions.set({ window: w, screen: w }); }); };
 
 describe('on the phone', () => {
-  it('first sight at 390 by 844 with the six tabs: the name, the save state, Undo and all four exercises whole', async () => {
+  it('first sight at 390 by 844 with the six tabs: the name, the save state, Undo, Roman, three exercises whole and the superset under them begun', async () => {
     await size(IPHONE, 1);
     mockEnv.exercises = DRAWN;
     const v = await open('p1');
     const { at } = await laid(v, IPHONE, 1, 94);
-    expect(end(at('row-3-header'))).toBeLessThanOrEqual(IPHONE.height - 94);
+    // ASK-ROMAN-BESIDE-M: Roman's strip takes 94 points over the rows, so the superset under these three only begins here.
+    expect([end(at('row-2-header')), at('block-10000000-0000-4000-8000-000000000003').y + 44].filter((y) => y > end(at('builder-page')))).toEqual([]);
     // Five exercises were four screens long; as rows they are not two.
     expect(at('builder-rows').height).toBeLessThan(at('builder-page').height);
   });
@@ -363,13 +364,13 @@ describe('on the phone', () => {
       expect(area.y).toBeGreaterThanOrEqual(end(at('builder-top-bar')) - 0.5);
       expect(area.height).toBeGreaterThan(phone.height * 0.6);
     });
-  it.each([[320, 1], [320, 1.3], [360, 2], [390, 1]] as const)('a new workout without exercises, %d wide, text times %d: Ask AI stands whole in its card, with room round its words', async (width, fontScale) => {
+  it.each([[320, 1], [320, 1.3], [360, 2], [390, 1]] as const)('a new workout without exercises, %d wide, text times %d: the field stands whole beside the face of Roman, with room round its words', async (width, fontScale) => {
       const phone = { ...IPHONE, width };
       await size(phone, fontScale);
       const { at, inside } = await laid(await open(undefined, phone), phone, fontScale);
       const bar = at('ai-prompt-bar');
-      const words = inside(bar).find((p) => p.part.type === 'Text' && said(p.part) === 'Ask AI to build this workout')!;
-      expect([bar.x, wide(bar)].map(Math.round)).toEqual([24 + 4 + 16, width - 24 - 16]); // the card has an edge of 4 at its left
+      const words = inside(bar).find((p) => p.part.type === 'Text' && said(p.part) === 'Ask Roman to build this workout')!;
+      expect([bar.x, wide(bar)].map(Math.round)).toEqual([24 + (width < 380 ? 40 : 56) + 12, width - 24]); // ASK-ROMAN-BESIDE-M: a smaller face on a narrow phone
       expect([words.x - bar.x > 12, wide(bar) - wide(words) > 12, words.y - bar.y > 8, end(bar) - end(words) > 8, bar.height >= 44]).toEqual([true, true, true, true, true]);
     });
 
