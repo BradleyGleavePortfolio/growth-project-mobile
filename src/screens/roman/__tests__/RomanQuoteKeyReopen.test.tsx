@@ -244,8 +244,9 @@ it('2. after "not ready yet" shows (LO-950R5 N4): Back, reopen: the strip and th
   const a = await open();
   await quotedSend(a);
   await waitFor(() => expect(a.getByText(ROMAN_HELD_NOT_READY)).toBeTruthy());
-  expect(quoting(a)).toBe(true);
-  expect(boxOf(a)).toBe(WORDS);
+  // ROMAN-CHAT-CLEAR-M (owner #DYN-E90): the message stands in the chat, not in the box; the card has its words and quote.
+  expect(quoting(a)).toBe(false);
+  expect(boxOf(a)).toBe('');
   const firstSend = sent(0);
   await a.unmount();
   const b = await open();
@@ -306,6 +307,8 @@ it('4. a plain send reopened while out replays its key (LS-953R2 B1); no strip a
 
 it('4. a chip beside a typed draft keeps its key aside across a reopen (LS-953 B2); the draft keeps its words', async () => {
   first = 'hold';
+  // A chat with no message of the client yet: the only one that shows suggestions (the owner: they "dont go away").
+  mockList.mockResolvedValue({ messages: page().messages.filter((m) => m.role === 'assistant'), nextCursor: null });
   const a = await open();
   await type(a, 'My separate unfinished question');
   await act(async () => { fireEvent.press(a.getByTestId('roman-quick-start-0')); });
@@ -382,10 +385,15 @@ it.each([
   ['another reply picked', '"not ready yet"', 'pending'],
 ] as const)('7. %s after %s that kept its key: the reopen draws no strip; Send: the bare words under a new key (R3)', async (action, _s, how) => {
   first = how;
-  const a = await open();
+  let a = await open();
   await quotedSend(a);
   await waitFor(() => expect(a.getByTestId('roman-send-retry')).toBeTruthy());
   const firstSend = sent(0);
+  if (how === 'pending') { // the card has the words and their quote: they are over the box after a Back (case 2)
+    await a.unmount();
+    a = await open();
+    await waitFor(() => expect(quoting(a)).toBe(true));
+  }
   if (action === 'Cancel reply') await cancelReply(a);
   else await pick(a, 'r-2');
   await a.unmount();

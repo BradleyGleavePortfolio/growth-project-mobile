@@ -8,7 +8,9 @@
  * already reads: "> excerpt", a blank line, then what the person wrote. The
  * person's bubble shows that line as a quote strip, not as raw "> " text.
  */
-import { ROMAN_MESSAGE_MAX_LENGTH } from '../../api/romanApi';
+import { ROMAN_MESSAGE_MAX_LENGTH, type RomanMessage } from '../../api/romanApi';
+import type { FailedSend, SentQuote } from '../../lib/chatDrafts';
+import { splitRomanQuote } from './romanQuoteSplit';
 
 /** The quoted excerpt is at most this many characters (a reminder, not a copy). */
 export const ROMAN_QUOTE_MAX = 200;
@@ -38,4 +40,24 @@ export function withRomanQuote(quoted: string, text: string): string {
   return `> ${excerpt}\n\n${body}`;
 }
 
-export { splitRomanQuote } from './romanQuoteSplit';
+/** The words of a kept send as they stood in the box: without the quote that went in front of them. */
+export function typedWords(sent: FailedSend): string {
+  return sent.quote ? splitRomanQuote(sent.text)?.body ?? sent.text : sent.text;
+}
+
+/** How often the chat shows these words as a message of the person. */
+export function timesInChat(messages: readonly RomanMessage[], words: string): number {
+  return messages.filter((m) => m.role === 'user' && m.content.trim() === words).length;
+}
+
+/** ROMAN-CHAT-CLEAR-M: the chat shows a kept send (the same words sent earlier are not it): the server has it. */
+export function isInChat(messages: readonly RomanMessage[], sent: FailedSend): boolean {
+  return sent.seen !== undefined && timesInChat(messages, sent.text) > sent.seen;
+}
+
+/** The reply of a kept quote, for the strip over the box. */
+export const quotedReply = (q: SentQuote): RomanMessage => ({
+  id: q.id, role: 'assistant', content: q.excerpt, interrupted: false, createdAt: '',
+});
+
+export { splitRomanQuote };
