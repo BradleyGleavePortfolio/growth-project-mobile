@@ -35,6 +35,7 @@ const HISTORY = { best: { date: LIFT.date, top_set: LIFT.top_set }, first: { dat
 /** What the server answers: the page, the history, and the exercise of our list with a new link. */
 let page: typeof PAGE;
 let again: () => Promise<unknown>;
+let history: () => Promise<unknown>;
 const asked = (part: string) => mockGet.mock.calls.filter(([url]) => String(url).startsWith(part)).length;
 
 type Drawn = { props: { testID?: string }; children: Array<Drawn | string> | null };
@@ -70,6 +71,18 @@ const picture = () => act(async () => { (views()[0].props.onFirstFrameRender as 
 /** The clip of the page is loaded and its first picture stands there. */
 const seen = async (at = 0) => { await players[at].loaded(); await picture(); };
 const clip = () => screen.getByTestId('clip');
+/** What stands on the page, from top to bottom. */
+const NAMED: Record<string, string> = { clip: 'the clip', 'exercise-detail-player': "a coach's video", 'exercise-detail-animation': 'the animation' };
+const PLACES = ['Goblet Squat', FAILED, 'Your history', 'MUSCLES', 'EQUIPMENT', 'HOW TO', ...Object.values(NAMED)];
+const order = () => {
+  const drawn: string[] = [];
+  const walk = (part: Drawn | string): void => {
+    if (typeof part === 'string') drawn.push(part);
+    else [NAMED[part.props.testID ?? ''] ?? '', ...(part.children ?? [])].forEach(walk);
+  };
+  [screen.toJSON() as unknown as Drawn].flat().forEach(walk);
+  return drawn.filter((word) => PLACES.includes(word));
+};
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -78,9 +91,10 @@ beforeEach(() => {
   nav = createNavigationContainerRef<Pages>();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   again = async () => ({ data: { id: GOBLET, name: 'Goblet Squat', video_url: NEXT } });
+  history = async () => ({ data: HISTORY });
   mockGet.mockReset().mockImplementation((url: string) => {
     if (url.startsWith('/exercise-catalog/')) return Promise.resolve({ data: page });
-    if (url.startsWith('/workouts/exercise-history')) return Promise.resolve({ data: HISTORY });
+    if (url.startsWith('/workouts/exercise-history')) return history();
     return again();
   });
   AppState.currentState = 'active';
@@ -166,18 +180,11 @@ describe('an exercise with a clip', () => {
     expect(loads).toHaveLength(1);
   });
 
-  it('is one thing for a screen reader; the title comes first, then the history, the clip and the muscles', async () => {
+  it('is one thing for a screen reader; the title comes first, then the clip, the history and the muscles', async () => {
     await open();
     await seen();
     expect(clip().props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Goblet Squat, how it goes', accessibilityHint: 'Opens full screen' });
-    const drawn: string[] = [];
-    const walk = (part: Drawn | string): void => {
-      if (typeof part === 'string') drawn.push(part);
-      else [part.props.testID === 'clip' ? 'the clip' : '', ...(part.children ?? [])].forEach(walk);
-    };
-    [screen.toJSON() as unknown as Drawn].flat().forEach(walk);
-    const order = ['Goblet Squat', 'Your history', 'the clip', 'MUSCLES', 'EQUIPMENT', 'HOW TO'];
-    expect(drawn.filter((word) => order.includes(word))).toEqual(order);
+    expect(order()).toEqual(['Goblet Squat', 'the clip', 'Your history', 'MUSCLES', 'EQUIPMENT', 'HOW TO']);
   });
 
   it('stands in a frame of its own shape, corners 16', async () => {
@@ -189,6 +196,55 @@ describe('an exercise with a clip', () => {
     await players[0].loaded(720, 720);
     await act(async () => authEvents.emit('nothing'));
     expect(1 / Number(frame().aspectRatio)).toBeCloseTo(0.905, 3);
+  });
+});
+
+describe("the clip stands above the client's history", () => {
+  const REST = ['MUSCLES', 'EQUIPMENT', 'HOW TO'];
+
+  it('while it loads, while it moves, and with a hundred workouts', async () => {
+    history = async () => ({ data: { ...HISTORY, sessions: Array.from({ length: 100 }, (_, i) => ({ ...LIFT, workout_id: `w${i}` })) } });
+    await open();
+    expect(order()).toEqual(['Goblet Squat', 'the clip', 'Your history', ...REST]);
+    await seen();
+    expect(screen.getByTestId('exercise-history-row-99')).toBeTruthy();
+    expect(order()).toEqual(['Goblet Squat', 'the clip', 'Your history', ...REST]);
+  });
+
+  it('a history that comes late goes under it, and the clip plays on', async () => {
+    let send: (answer: unknown) => void = () => undefined;
+    history = () => new Promise((done) => { send = done; });
+    await open();
+    await seen();
+    expect(order()).toEqual(['Goblet Squat', 'the clip', ...REST]);
+    await act(async () => send({ data: HISTORY }));
+    expect(order()).toEqual(['Goblet Squat', 'the clip', 'Your history', ...REST]);
+    expect(players).toHaveLength(1);
+    expect([players[0].playing, players[0].released]).toEqual([true, false]);
+  });
+
+  it('with reduced motion too', async () => {
+    mockStill = true;
+    await open();
+    await seen();
+    expect(order()).toEqual(['Goblet Squat', 'the clip', 'Your history', ...REST]);
+  });
+
+  it('and when it did not load, the line stands in its place', async () => {
+    again = async () => { throw new Error('no signal'); };
+    await open();
+    await players[0].fails();
+    await settle(2000);
+    expect(order()).toEqual(['Goblet Squat', FAILED, 'Your history', ...REST]);
+  });
+
+  it.each([
+    ["a coach's own video", { playbackUrl: STREAM }, ["a coach's video"]],
+    ['an animation', { playbackUrl: null, gifUrl: 'https://files.example/legs-027.gif' }, ['the animation']],
+    ['no clip', { playbackUrl: null }, []],
+  ])('%s keeps the place of today, under the history', async (_name, more, shown) => {
+    await open(more);
+    expect(order()).toEqual(['Goblet Squat', 'Your history', ...shown, ...REST]);
   });
 });
 

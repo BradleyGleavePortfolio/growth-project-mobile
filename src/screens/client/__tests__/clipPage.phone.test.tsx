@@ -1,7 +1,8 @@
 /**
  * CLIP-PAGE-M: the exercise's page with its clip, laid out by the phone's own engine with the app's own letters: a wide and a
  * square clip on five phones at 100 and 130 percent text. The clip is as wide as the words and as high as its shape says,
- * nothing is cut or lies over another, and full screen it fills the phone.
+ * nothing is cut or lies over another, the whole clip is on the first screen above a long history, and full screen it fills
+ * the phone.
  */
 import React from 'react';
 import { Dimensions } from 'react-native';
@@ -25,14 +26,22 @@ const PAGE = {
   equipment: ['dumbbell'], difficulty: '', playbackUrl: 'https://files.example/legs.mp4?token=1', gifUrl: null,
   instructions: ['Stand tall with a dumbbell in each hand, your feet as wide as your hips.', 'Push your hips back and let the dumbbells slide down along your legs.', 'Stop when your back would round, then stand up again.'],
 };
-/** The navigator's bar above the page: the phone's own edge and 56 points. */
-const BAR = 56;
+/** The navigator's bar above the page: the phone's own edge and 56 points. The tabs under it: 53 points and the phone's own edge. */
+const [BAR, TABS] = [56, 53];
+/** Forty workouts, newest first: the page draws them all. */
+const session = (n: number) => {
+  const top_set = { weight_lbs: 135 - n, reps: 10 };
+  return { workout_id: `w${n}`, date: new Date(Date.UTC(2026, 11, 20 - 3 * n)).toISOString().slice(0, 10), sets: 3, reps_per_set: [10, 10, 10], weight_per_set_lbs: [135 - n, 135 - n, 135 - n], rpe: null, top_set, est_1rm_lbs: null, volume_lbs: 30, coach_comments: [] };
+};
+const SESSIONS = Array.from({ length: 40 }, (_, n) => session(n));
+const point = ({ date, top_set }: (typeof SESSIONS)[number]) => ({ date, top_set });
+const LONG = { best: point(SESSIONS[0]), first: point(SESSIONS[39]), sessions: SESSIONS };
 const client = new QueryClient();
 
 beforeEach(() => {
   jest.useFakeTimers();
   forgetPlayers();
-  mockGet.mockImplementation((url: string) => (url.startsWith('/exercise-catalog/') ? Promise.resolve({ data: PAGE }) : new Promise(() => undefined)));
+  mockGet.mockImplementation((url: string) => (url.startsWith('/exercise-catalog/') ? Promise.resolve({ data: PAGE }) : Promise.resolve({ data: LONG })));
 });
 afterEach(async () => { await cleanup(); forgetFilms(); client.clear(); jest.useRealTimers(); });
 
@@ -70,7 +79,11 @@ it.each(cases)('%s, text %s, a %s clip', async (phone, scale, shape) => {
   // The film fills its frame, and with it on the page's first screen the name stands above it.
   const film = by(all, 'clip-view');
   expect([film.x, film.y, film.width, film.height]).toEqual([frame.x, frame.y, frame.width, frame.height]);
-  expect(frame.y + frame.height).toBeLessThanOrEqual(H - top - BAR);
+  expect(frame.y + frame.height).toBeLessThanOrEqual(H - top - BAR - bottom - TABS);
+  const rows = all.filter((one) => /^exercise-history-row-/.test(String(one.part.props.testID)));
+  expect(rows).toHaveLength(40);
+  const tiles = by(all, 'exercise-history-tiles');
+  expect(tiles.y - frame.y - frame.height).toBeCloseTo(18, 0); // as far as every section under it
   const texts = all.filter((one) => one.part.type === 'Text');
   expect(texts.map((one) => words(one.part)).slice(0, 2)).toEqual([PAGE.name, 'Legs · Dumbbell']);
   for (const one of texts) expect([words(one.part), one.y >= 0, one.x >= 23.5, one.x + one.width <= W - 23.5]).toEqual([words(one.part), true, true, true]);
