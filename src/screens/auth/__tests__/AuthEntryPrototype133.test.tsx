@@ -137,7 +137,7 @@ describe('Create account (prototype 02)', () => {
   it('a join link names the coach in the one line under the title and skips the role step', async () => {
     const ui = await renderRole(makeNav(), { invite_code: 'GP-BRAD' });
     expect(ui.queryByTestId('role-choice')).toBeNull();
-    expect(await ui.findByText('Joining Bradley')).toBeTruthy();
+    expect(await ui.findByText('You are joining Bradley Gleave.')).toBeTruthy();
     // Back from a link-opened form leaves the screen (no role step to return to).
     await fireEvent.press(ui.getByLabelText('Back'));
     expect(ui.nav.goBack).toHaveBeenCalledTimes(1);
