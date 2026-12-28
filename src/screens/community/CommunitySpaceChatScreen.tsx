@@ -73,6 +73,7 @@ import SpaceChatMic from '../../components/community/space-chat/SpaceChatMic';
 import SpaceChatSkeleton from '../../components/community/space-chat/SpaceChatSkeleton';
 import SpaceInfoSheet from '../../components/community/space-chat/SpaceInfoSheet';
 import SpaceMessageSheet from '../../components/community/space-chat/SpaceMessageSheet';
+import PinnedLine, { useWayToPinned } from '../../components/community/space-chat/PinnedLine';
 import SafetyMenu, { type SafetyMenuHandle } from '../../components/community/SafetyMenu';
 import { canBlockInSpace } from '../../components/community/space-chat/spaceBlock';
 import { markVoiceNoteReported, useReportedVoiceNotes } from '../../components/community/VoiceReportedFold';
@@ -106,7 +107,7 @@ import { SpaceBell } from '../../components/community/space-chat/SpaceBellMenu';
 import { SpaceToast, showLeftToast } from '../../components/community/space-chat/SpaceToast';
 import { FoldLine, FollowLink, LeftLine, MutedMark } from '../../components/community/space-chat/SpaceStreamLines';
 import { canLeave, isLeft, isReply, weaveStream, type StreamExtra } from '../../components/community/space-chat/leaveMute';
-import { useSpaceLeaveMute } from '../../components/community/space-chat/useSpaceLeaveMute';
+import { failureLine, useSpaceLeaveMute, type SpaceFailure } from '../../components/community/space-chat/useSpaceLeaveMute';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { colors, forestPop as fp, radius, spacing, typography, voiceShades } from '../../theme/tokens';
@@ -124,7 +125,7 @@ type Item =
 type Row = Item | StreamExtra;
 
 // The kinds this page draws (LS-938R2 B2: a photo too); a coach's removal draws in place whatever the kind.
-const kindDrawn = (m: SpaceMessage) => (m.kind === 'voice' ? featureFlags.communityVoiceNotes : m.kind === 'text' || m.kind === 'image');
+const kindDrawn = (m: Pick<SpaceMessage, 'kind'>) => (m.kind === 'voice' ? featureFlags.communityVoiceNotes : m.kind === 'text' || m.kind === 'image');
 const live = (m: SpaceMessage) =>
   kindDrawn(m) && !m.deleted && (m.kind === 'voice' ? !!m.voice_note : m.kind === 'image' || !!m.body);
 const drawable = (m: SpaceMessage) => live(m) || (kindDrawn(m) && isCoachRemoved(m));
@@ -330,14 +331,14 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const replyTo = useCallback((m: SpaceMessage): SpaceReplyTarget | null => {
     if (!admitted || left || !repliesOn || m.deleted) return null;
     if (m.parent || m.parent_message_id) {
-      const q = quoteOf(m.parent ?? null);
       const root = m.parent ? chat.messages.find((x) => x.id === m.parent?.id) : undefined;
+      const q = quoteOf(m.parent ?? null, root?.title);
       return m.parent && q && !q.gone
         ? { id: m.parent.id, authorLabel: q.name, body: q.text, authorId: root?.sender_user_id, at: root?.created_at } : null;
     }
     if (coachOnly && !isCoachViewer && !m.sender?.is_coach) return null;
     const body = m.kind === 'voice' ? voiceLine(m.voice_note?.duration_ms ?? 0)
-      : m.kind === 'image' ? photoLine(m.body) : firstLine(m.body);
+      : m.title ?? (m.kind === 'image' ? photoLine(m.body) : firstLine(m.body));
     return { id: m.id, authorLabel: m.sender?.name ?? '', body, authorId: m.sender_user_id, at: m.created_at };
   }, [admitted, left, repliesOn, coachOnly, isCoachViewer, chat.messages]);
   const { readable, react } = chat;
@@ -361,8 +362,8 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
     };
   }, [client, isCoachViewer, reportedIds]);
   const copyOf = useCallback((m: SpaceMessage) => (m.kind === 'text' && m.body && !m.deleted ? () => {
-    const body = readable(m.id)?.body;
-    if (body) void Clipboard.setStringAsync(body).then(() => HapticService.success(), () => undefined);
+    const now = readable(m.id);
+    if (now?.body) void Clipboard.setStringAsync(now.title ? `${now.title}\n${now.body}` : now.body).then(() => HapticService.success(), () => undefined);
   } : undefined), [readable]);
   const loaded = useMemo(() => new Set(stream.map((i) => i.key)), [stream]);
   const jump = useCallback((id: string) => {
@@ -372,6 +373,32 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
     listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
     setLit(id);
   }, [stream]);
+  // CHAT-PIN-M: the notice on top of the space, of a kind this page draws; a tap is this page's own way to a message. It is
+  // the person's choice of place, so an opening still on its way ends there, as their scroll ends it.
+  const pin = chat.pin && kindDrawn(chat.pin) ? chat.pin : null;
+  const toOldest = useCallback(() => listRef.current?.scrollToEnd({ animated: true }), []);
+  const way = useWayToPinned({ list: chat.list, jump, onFar: toOldest });
+  const endWay = way.stop;
+  useEffect(() => endWay, [messageId, chat.noAccess, endWay]);
+  const goToPinned = (id: string) => {
+    visit.current = { ...visit.current, tries: 0, jumping: null };
+    setTarget((t) => t ?? null);
+    setPlaced(true);
+    void way.go(id);
+  };
+  // The coach's Pin to the top and Unpin, on a first message (the server refuses a reply); none while the server sends no pin.
+  const [pinFailure, setPinFailure] = useState<SpaceFailure | null>(null);
+  const { setPin } = chat;
+  const mayPin = isCoachViewer && admitted && !left && chat.pin !== undefined;
+  const pinId = pin?.message_id;
+  const pinOf = useCallback((m: SpaceMessage) => {
+    const ask = (to: string | null) => {
+      setPinFailure(null);
+      setPin(to).catch((err: unknown) => setPinFailure({ message: failureLine(err), retry: () => ask(to) }));
+    };
+    const pinned = m.id === pinId;
+    return { pinned, onPin: mayPin && !isReply(m) ? () => ask(pinned ? null : m.id) : undefined };
+  }, [mayPin, pinId, setPin]);
 
   const renderItem = useCallback(({ item }: { item: Row }) => {
     if (item.type === 'day') return <DayLine label={item.label} />;
@@ -431,21 +458,22 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
     const offers = Object.values(ways).some(Boolean)
       || (!(m.voice_note && reportedIds.has(m.voice_note.id)) && (canReact || !!answer || !!copy || (admitted && !left && !isReply(m))));
     const parentId = m.parent && !m.parent.gone && loaded.has(m.parent.id) ? m.parent.id : null;
+    const parentTitle = parentId ? chat.messages.find((x) => x.id === parentId)?.title : undefined;
     return (
       <SpaceChatRow
         id={m.id} name={m.sender?.name ?? ''} avatarUrl={m.sender?.avatar_url} isCoach={!!m.sender?.is_coach}
-        createdAt={m.created_at} body={m.body} voice={m.voice_note} authorId={m.sender_user_id}
+        createdAt={m.created_at} title={m.title} body={m.body} voice={m.voice_note} authorId={m.sender_user_id}
         image={m.kind === 'image' ? m.image ?? null : undefined}
-        viewerUserId={client?.id} offline={!isOnline} {...ways}
+        viewerUserId={client?.id} offline={!isOnline} {...ways} {...pinOf(m)}
         removed={spaceRemovedLine(m, client?.id)} onSafety={safetyRoute ? () => navigation.navigate('CommunitySafety') : undefined}
-        quote={quoteOf(m.parent ?? null)} onQuote={parentId ? () => jump(parentId) : undefined}
+        quote={quoteOf(m.parent ?? null, parentTitle)} onQuote={parentId ? () => jump(parentId) : undefined}
         onHold={offers ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
         onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
         mentions={featureFlags.communitySpaceMentions ? m.mentions : undefined}
         reactions={m.reactions} onReaction={canReact ? (sign) => { void HapticService.selection(); react(m.id, sign); } : undefined}
       />
     );
-  }, [chat, client, isCoachViewer, isOnline, myName, voice, navigation, safetyRoute, replyTo, copyOf, loaded, jump, held, lit, setHeld, setReply, lm, waysOf, mayReact, react, reportedIds, admitted, left]);
+  }, [chat, client, isCoachViewer, isOnline, myName, voice, navigation, safetyRoute, replyTo, copyOf, loaded, jump, held, lit, setHeld, setReply, lm, waysOf, pinOf, mayReact, react, reportedIds, admitted, left]);
 
   const loading = chat.list.isLoading || cohorts.isLoading;
   // Offline with nothing kept: say so at once rather than spin through the retries.
@@ -544,6 +572,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       onLeaveThread: () => lm.thread(m.id, 'left', state !== 'left'),
     };
   };
+  const failed = lm.failure ?? (chat.noAccess ? null : pinFailure ?? way.failure);
   // Said once, as the closed bar is.
   useEffect(() => { if (left && admitted) AccessibilityInfo.announceForAccessibility?.(LEFT_LINE); }, [left, admitted]);
 
@@ -588,6 +617,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       <KeyboardAvoidingView style={s.flex} keyboardVerticalOffset={keyboardOffset}>
       {/* What rises with the keyboard: the New messages pill floats over this view's bottom, not over the keyboard's. */}
       <View style={s.flex}>
+        {pin && !failure ? <PinnedLine pin={pin} busy={way.busy} onPress={() => goToPinned(pin.message_id)} /> : null}
         {chat.noAccess ? (
           <View style={s.note} testID="space-chat-closed-note">
             <View style={s.noteDisc}><Ionicons name="chatbox-outline" size={26} color={fp.n700} /></View>
@@ -626,7 +656,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             keyExtractor={(i) => i.key}
             renderItem={renderItem}
             viewabilityConfigCallbackPairs={viewPairs}
-            onScrollBeginDrag={() => setPlaced(true)}
+            onScrollBeginDrag={() => { setPlaced(true); way.stop(); }}
             keyboardShouldPersistTaps="handled"
             onEndReached={() => { if (chat.list.hasNextPage && !chat.list.isFetchingNextPage) void chat.list.fetchNextPage(); }}
             onEndReachedThreshold={0.4}
@@ -644,7 +674,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             <Text style={s.pillText}>New messages</Text>
           </TouchableOpacity>
         ) : null}
-        {lm.failure ? <SpaceToast stack text={lm.failure.message} action="Try again" onAction={lm.failure.retry} onTimeout={lm.clearFailure} />
+        {failed ? <SpaceToast stack text={failed.message} action="Try again" onAction={failed.retry} onTimeout={() => { lm.clearFailure(); setPinFailure(null); way.clearFailure(); }} />
           : notice ? <SpaceToast text={notice.text} action="Undo" onAction={() => { setNotice(null); notice.undo(); }} onTimeout={hideNotice} />
             : null}
         {chat.noAccess ? (
@@ -695,7 +725,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       {heldNow ? (
         <SpaceMessageSheet onClose={() => setHeld(null)} onCopy={copyOf(heldNow)}
           onReply={heldReply ? () => setReply(heldReply) : undefined} {...waysOf(heldNow)}
-          reactions={heldNow.reactions} onReact={!heldFolded && mayReact(heldNow) ? (sign) => react(heldNow.id, sign) : undefined}
+          {...(heldFolded ? {} : pinOf(heldNow))} reactions={heldNow.reactions} onReact={!heldFolded && mayReact(heldNow) ? (sign) => react(heldNow.id, sign) : undefined}
           blockName={heldNow.sender?.name?.trim() || 'this member'} noun={heldNow.voice_note ? 'voice note' : 'message'}
           {...(heldFolded ? {} : threadRows(heldNow))} />
       ) : null}

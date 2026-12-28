@@ -10,16 +10,22 @@
  * REPORT-ANY-M (#200-S4, c04): Report and Block {name} after Copy, in c04's order.
  * CHAT-REACTIONS-M: c04's six tiles on top, then a line (only while the server sends reactions), and its words: "Reply in
  * thread", "Copy text", "Report this content". The sheet is taller by them, so on a short phone its rows scroll over Cancel.
+ * CHAT-PIN-M: the coach's "Pin to the top", or "Unpin" on the pinned one, after Copy text.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { PinGlyph } from './PinnedLine';
 import { ReactionTiles } from './SpaceReactions';
 import { SheetHairline } from './SpaceStreamLines';
 import type { SpaceReaction } from './spaceChatApi';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, forestPop as fp, radius, semantic, spacing, withAlpha } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+
+/** CHAT-PIN-M's two words, also the row's screen reader actions. */
+export const PIN = 'Pin to the top';
+export const UNPIN = 'Unpin';
 
 export interface SpaceMessageSheetProps {
   /** CHAT-REACTIONS-M: what stands under the held message, and a tap on one of the six; left out where nobody may react. */
@@ -33,6 +39,9 @@ export interface SpaceMessageSheetProps {
   onLeaveThread?: () => void;
   onReply?: () => void;
   onCopy?: () => void;
+  /** CHAT-PIN-M: the coach's Pin to the top, on a first message; Unpin where `pinned`. */
+  onPin?: () => void;
+  pinned?: boolean;
   /** REPORT-ANY-M: SafetyMenu's Report (its words, icon and spoken label), for another person's message. */
   onReport?: () => void;
   /** REPORT-ANY-M: SafetyMenu's Block {name}, where this person may be blocked (canBlockInSpace). */
@@ -48,7 +57,7 @@ export interface SpaceMessageSheetProps {
   onClose: () => void;
 }
 
-export default function SpaceMessageSheet({ reactions, onReact, onReply, onCopy, onReport, onBlock, blockName, onRemove, onDelete, noun = 'message', reported, onClose, thread, onMuteThread, onLeaveThread }: SpaceMessageSheetProps): React.ReactElement {
+export default function SpaceMessageSheet({ reactions, onReact, onReply, onCopy, onPin, pinned, onReport, onBlock, blockName, onRemove, onDelete, noun = 'message', reported, onClose, thread, onMuteThread, onLeaveThread }: SpaceMessageSheetProps): React.ReactElement {
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(true);
   const after = useRef<(() => void) | null>(null);
@@ -65,9 +74,9 @@ export default function SpaceMessageSheet({ reactions, onReact, onReply, onCopy,
     if (Platform.OS === 'ios') setOpen(false);
     else gone();
   };
-  const row = (icon: keyof typeof Ionicons.glyphMap, label: string, run: () => void, id: string, spoken = label, tint?: string) => (
+  const row = (icon: keyof typeof Ionicons.glyphMap | React.ReactElement, label: string, run: () => void, id: string, spoken = label, tint?: string) => (
     <TouchableOpacity onPress={() => close(run)} accessibilityRole="button" accessibilityLabel={spoken} style={s.row} testID={`space-chat-sheet-${id}`}>
-      <Ionicons name={icon} size={22} color={tint ?? fp.forest} />
+      {typeof icon === 'string' ? <Ionicons name={icon} size={22} color={tint ?? fp.forest} /> : icon}
       <Text style={[s.rowText, tint ? { color: tint } : null]}>{label}</Text>
     </TouchableOpacity>
   );
@@ -86,6 +95,7 @@ export default function SpaceMessageSheet({ reactions, onReact, onReply, onCopy,
             ) : null}
             {onReply ? row('return-up-back-outline', 'Reply in thread', onReply, 'reply') : null}
             {onCopy ? row('copy-outline', 'Copy text', onCopy, 'copy') : null}
+            {onPin ? row(<PinGlyph size={22} />, pinned ? UNPIN : PIN, onPin, 'pin') : null}
             {threadRows ? <SheetHairline /> : null}
             {onMuteThread ? (thread === 'muted' ? row('notifications-outline', 'Unmute thread', onMuteThread, 'unmute-thread')
               : row('notifications-off-outline', 'Mute thread', onMuteThread, 'mute-thread')) : null}

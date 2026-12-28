@@ -136,7 +136,8 @@ beforeEach(() => {
     if (url.endsWith('/read')) return { data: { last_read_at: null, last_read_message_id: null } };
     return readPage(config?.params?.before);
   });
-  mockApi.post.mockReset().mockImplementation(async () => ({ data: { ok: true } }));
+  mockApi.post.mockReset().mockImplementation(async (url: string, body?: { user_id: string }) => (url === '/community/blocks'
+    ? { data: { blocked_user_id: body!.user_id, blocked: true } } : { data: { ok: true } }));
   mockApi.put.mockReset().mockImplementation(async (_url: string, body: { message_id: string }) => { pin = body.message_id; return { data: pinned() }; });
   mockApi.delete.mockReset().mockImplementation(async (url: string) => {
     if (url.endsWith('/pin')) { pin = null; return { data: { pinned: null } }; }
@@ -267,6 +268,20 @@ describe('a tap on the line', () => {
     expect(r.queryByTestId('space-toast')).toBeNull();
   });
 
+  it('further back than ten pages: the oldest row read so far, and the next tap reads on', async () => {
+    all = [...Array.from({ length: 60 }, (_, i) => row(`m${i}`, BEN, 100 - i)), notice(20)];
+    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const r = await open();
+    toIndex.mockClear();
+    await fireEvent.press(line(r)!);
+    await waitFor(() => expect(toEnd).toHaveBeenCalledTimes(1));
+    expect(reads()).toHaveLength(11);
+    expect(toIndex).not.toHaveBeenCalled();
+    await fireEvent.press(line(r)!);
+    await waitFor(() => expect(toIndex).toHaveBeenCalledWith(expect.objectContaining({ index: at0(r) })));
+    toEnd.mockRestore();
+  });
+
   it('a finger on the list while it reads: the person goes on, the page stays where it is', async () => {
     all = [...Array.from({ length: 7 }, (_, i) => row(`m${i}`, BEN, 50 - i)), notice(20)];
     const r = await open();
@@ -289,13 +304,11 @@ describe('KT-2: the line goes with its message', () => {
     pin = 'ben';
     const r = await open();
     expect(said(r)).toBe('Pinned: A long story');
-    const list = later<unknown>();
     const serve = mockApi.get.getMockImplementation()!;
-    mockApi.get.mockImplementation((url: string, c?: { params?: { before?: string } }) => (/\/messages$/.test(url) ? list.wait : serve(url, c)));
+    mockApi.get.mockImplementation((url: string, c?: { params?: { before?: string } }) => (/\/messages$/.test(url) ? new Promise(() => undefined) : serve(url, c)));
     await press(r, 'ben');
     await fireEvent.press(r.getByTestId('space-chat-sheet-remove'));
-    const [, , buttons] = alert.mock.calls.at(-1)!;
-    await act(async () => { buttons.find((b: { style?: string }) => b.style === 'destructive').onPress(); });
+    await fireEvent.press(await r.findByTestId('space-chat-report-ben-remove-confirm'));
     await waitFor(() => expect(line(r)).toBeNull());
     expect(mockApi.delete).toHaveBeenCalledTimes(1);
   });
@@ -311,7 +324,7 @@ describe('KT-2: the line goes with its message', () => {
     expect(r.queryByText(TITLE, hidden)).toBeNull();
   });
 
-  it('its author is blocked: the line goes at once, also while the next read still holds it', async () => {
+  it('its author is blocked: the line goes at once, also while the read after the block still holds it', async () => {
     all = [row('mine', ME, 30), row('ben', BEN, 10, { body: 'A long story' })];
     pin = 'ben';
     const r = await open();
@@ -319,11 +332,22 @@ describe('KT-2: the line goes with its message', () => {
     await press(r, 'ben');
     await fireEvent.press(r.getByTestId('space-chat-sheet-block'));
     const [, , buttons] = alert.mock.calls.at(-1)!;
-    all = all.filter((m) => m.id !== 'ben');
-    pin = null;
     await act(async () => { buttons.find((b: { style?: string }) => b.style === 'destructive').onPress(); });
     await waitFor(() => expect(line(r)).toBeNull());
     expect(r.queryByText(/A long story/, hidden)).toBeNull();
+  });
+
+  it('a block also takes the pin of a message the phone never held, until the next read says whose it was', async () => {
+    all = [...Array.from({ length: 5 }, (_, i) => row(`m${i}`, BEN, 50 - i)), notice(20)];
+    const r = await open();
+    expect(said(r)).toBe(`Pinned: ${TITLE}`);
+    await press(r, 'm0');
+    await fireEvent.press(r.getByTestId('space-chat-sheet-block'));
+    const [, , buttons] = alert.mock.calls.at(-1)!;
+    await act(async () => { buttons.find((b: { style?: string }) => b.style === 'destructive').onPress(); });
+    await waitFor(() => expect(line(r)).toBeNull());
+    await act(async () => { await client.invalidateQueries({ queryKey: ['community', 'space-chat'] }); });
+    await waitFor(() => expect(said(r)).toBe(`Pinned: ${TITLE}`));
   });
 
   it('the server closes the space: no line', async () => {
@@ -362,9 +386,10 @@ describe('a title over the text', () => {
     expect(within(quote).getByText(TITLE, hidden)).toBeTruthy();
     expect(within(quote).queryByText(WORDS, hidden)).toBeNull();
     expect(label(r, 'answer').accessibilityLabel).toMatch(new RegExp(`^Replying to Sam Rivera: ${TITLE}\\. `));
+    const said = r.getAllByText(TITLE, hidden).length;
     await press(r, 'notice');
     await fireEvent.press(r.getByTestId('space-chat-sheet-reply'));
-    expect(r.getAllByText(TITLE, hidden).length).toBeGreaterThan(3);
+    expect(r.getAllByText(TITLE, hidden)).toHaveLength(said + 1);
   });
 
   it('a notice that is not on the phone is quoted as the server says it', async () => {
