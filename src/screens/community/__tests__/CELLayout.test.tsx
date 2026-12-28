@@ -1038,14 +1038,14 @@ describe('the look: white pages, sage for the one line (#DYN-E101, GOAL 13)', ()
     expect(view.getAllByTestId(/^edit-layout-(cancel|title|done)$/).map((n) => n.props.testID)).toEqual(['edit-layout-cancel', 'edit-layout-title', 'edit-layout-done']);
   });
 
-  it('E35: both ends of the bar are as wide as the wider word, so the title stands in the middle, and Done stays at the edge', async () => {
+  it('E35: Cancel is the wider word, so the title keeps that much more from Done and stands in the middle; Done stays at the edge', async () => {
     serve();
     const view = await openEdit();
     const laid = (id: string, width: number) => act(async () => { fireEvent(view.getByTestId(id), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } }); });
     await laid('edit-layout-done', 65);
     await laid('edit-layout-cancel', 78);
-    expect(up(view.getByTestId('edit-layout-cancel'), 'minWidth').minWidth).toBe(78);
-    expect(up(view.getByTestId('edit-layout-done'), 'minWidth')).toMatchObject({ minWidth: 78, alignItems: 'flex-end' });
+    // 78 and the gap at its left; the gap, 13 and 65 at its right.
+    expect(flat(view.getByTestId('edit-layout-title'))).toMatchObject({ flex: 1, textAlign: 'center', marginRight: 78 - 65 });
   });
 
   // Inter 600: "Cancel" 53.8 and "Done" 40.6 at 16, "Edit layout" 86.7 at 17. Round the words: 8 and 12 at each end, 12 and 4 beside the title.

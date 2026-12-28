@@ -282,11 +282,10 @@ client's list (`components/community/spaceLayers.ts`) draw it so; `coachLayout.t
 dots of a row give Move to, Move up and Move down; Move to opens `CoachMoveSheet.tsx` (l3), so everything works without a
 drag, and each move is told to a screen reader with the space's new place. Moves change a draft on the phone
 (`coachLayout.ts`). Done sends one PATCH /community/workspaces/:id/layout with only the rows that changed, then every page
-that reads `useCoachCohorts()` has the new order. Leaving with moves that are not saved asks first; while Done saves, Back
+that reads `useCoachCohorts()` has the new order. On an iPhone Cancel, at the left of the bar, is the way of Back. Leaving with moves that are not saved asks first; while Done saves, Back
 waits. When the server refuses a layout because a space or its section is gone, the page shows the latest one and says so. At
 most 3 levels, and a section never goes inside itself. New section and New space open New space with each section's level in
-the draft; a public space made there comes back to this page while moves are not saved (its invite waits on the Home). An iPhone
-has Cancel at the left of the bar, the way of Back; its words and the title stop growing where they would meet. Tests:
+the draft; a public space made there comes back to this page while moves are not saved (its invite waits on the Home). Tests:
 `CELLayout.test.tsx`, the seats' `CELLayout.btestLO1`, `btestLO1318` and `btestLS1`, `coachLayout.test.ts`,
 `CoachSpaceTag.test.tsx`.
 
