@@ -19,6 +19,8 @@ jest.mock('../../../../theme/ThemeProvider', () => ({ useTheme: () => ({ semanti
 /** As the server's filter sends it (backend src/filters/http-exception.filter.ts). */
 const no = (status: number, message: string, error = 'Forbidden') =>
   Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: { statusCode: status, message, error, request_id: 'r-12345678' } } });
+const coded = (status: number, code: string, message: string) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: { statusCode: status, code, message } } });
+const page = (status: number) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: '<html><body>Not Found</body></html>' } });
 /** One client who is archived, who left or moved; and one whose account is gone (workout-builder.service.ts, assertMayGiveTo). */
 const NOT_ON_THE_LIST = no(403, 'Client does not belong to this coach');
 const NO_ACCOUNT = no(404, 'Client not found', 'Not Found');
@@ -54,6 +56,13 @@ describe('1. a refusal says its reason, never the connection', () => {
     ['a refusal nobody has words for', no(400, 'scheduled_for must be a day', 'Bad Request'), 'Something went wrong. Not given.'],
     ['no right that has nothing to do with the client', no(403, 'Coach role required'), 'Something went wrong. Not given.'],
   ])('%s', async (_who, err, line) => { expect(await refused(err)).toBe(line); });
+  // Only "Workout plan not found" means that the workout is gone; of a 404 in other words the reason is not known.
+  it.each([
+    ['the account is gone, from a server that sends a code with it', coded(404, 'client_not_found', 'This client account no longer exists.')],
+    ['the same words with a full stop', no(404, 'Client not found.', 'Not Found')],
+    ['no such route', no(404, 'Cannot POST /v1/workout-plans/copy-1/assignments', 'Not Found')],
+    ['a page of a gateway', page(404)],
+  ])('a 404 in other words, %s: not told as archived', async (_who, err) => { expect(await refused(err)).toBe('Something went wrong. Not given.'); });
 });
 
 describe('2. what is no refusal of this client', () => {

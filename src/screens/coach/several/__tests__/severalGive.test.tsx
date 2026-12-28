@@ -463,6 +463,13 @@ describe('5: a workout', () => {
     await settle();
     expect(people()).toEqual([['ben', 'Ben Carter, This workout was archived.']]);
   });
+  it('5: GIVE-REASON-M: a 404 in other words is not told as archived', async () => {
+    mockPost.mockRejectedValue({ response: { status: 404, data: { message: 'Cannot POST /v1/workout-plans/w1/assignments/several' } } });
+    await open('GiveWorkout', { planId: 'w1', name: 'Upper body', clientIds: ['ben'] });
+    await press('give-submit');
+    await settle();
+    expect(people()).toEqual([['ben', 'Ben Carter, Something went wrong. Not given.']]);
+  });
 });
 
 describe('7 to 10: who got it', () => {
