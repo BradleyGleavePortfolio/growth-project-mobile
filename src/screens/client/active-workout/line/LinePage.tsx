@@ -289,7 +289,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
           <ScrollView
             ref={scroll}
             style={styles.fill}
-            contentContainerStyle={[styles.content, groups ? styles.shared : null]}
+            contentContainerStyle={styles.content}
             onLayout={(e) => setLaid(e.nativeEvent.layout.height)}
             onContentSizeChange={(_width, height) => setContent(height)}
             alwaysBounceVertical={!!refreshControl}
@@ -321,8 +321,7 @@ const styles = StyleSheet.create({
   part: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden' },
   partDone: { height: 4, borderRadius: 2 },
   middle: { flex: 1, minHeight: 0 },
-  content: { paddingHorizontal: GUTTER },
-  shared: { flexGrow: 1 },
+  content: { paddingHorizontal: GUTTER, flexGrow: 1 },
   clip: { borderRadius: radius.card, overflow: 'hidden', alignItems: 'center' },
   film: { flex: 1 },
   figure: { flexDirection: 'row', alignItems: 'flex-start' },

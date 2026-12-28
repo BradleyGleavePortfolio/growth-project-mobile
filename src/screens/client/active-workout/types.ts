@@ -31,6 +31,8 @@ export interface SessionExercise {
   ownRestSec?: number;
   /** Another exercise took its place in the superset: only the sets that were done with it are left. */
   swappedAway?: true;
+  /** LINE-MENU-M: the client skipped it, until it is brought back. Kept with the workout on the phone, never sent: what was not done says it. */
+  skipped?: true;
 }
 
 export interface SessionSet {

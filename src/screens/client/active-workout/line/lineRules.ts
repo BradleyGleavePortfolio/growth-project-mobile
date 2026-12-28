@@ -59,6 +59,8 @@ export function sizes(W: number, H: number, scale = 1) {
   };
 }
 export type LineSizes = ReturnType<typeof sizes>;
+/** An exercise in the list behind the dots: its name, and the small words under it and beside it. */
+export const entrySizes = (scale = 1) => ({ entry: Math.round(26 * scale), small: Math.round(14 * Math.min(scale, 1.5)) });
 
 /** The line height of a serif text (`tight`: 1.05 a title, 1.13 a name on two lines), of Inter 1.3, of own words 1.5. */
 export const serifLine = (size: number, ratio = 1.25): number => up(size * ratio);

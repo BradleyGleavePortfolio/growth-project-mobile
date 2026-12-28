@@ -2,6 +2,7 @@
 import React from 'react';
 import { LinePage, type LineDraw } from './LinePage';
 import { barParts, setLabel, type Cursor, type LineEngine } from './lineModel';
+import { notDone } from './LineRows';
 import { useLitNumbers, type NumberField, type Zeros } from './LitNumbers';
 
 export interface LineSetProps {
@@ -24,10 +25,11 @@ export function LineNow({ engine, at, onDone, onMore, zeros, clip }: LineSetProp
   const { exercises } = engine;
   const exercise = exercises[at.exercise];
   const { pieces, typing, button } = useLitNumbers({ engine, at, large: !clip, onDone, zeros });
+  const undo = notDone(engine, at);
   // The clip's group stands there without a clip too: one that comes or goes leaves a field in use where it is.
   const groups: LineDraw[][] = [
     clip ? [{ ...clip, kind: 'clip' }] : [],
-    [{ kind: 'label', text: setLabel(exercises, at) }, { kind: 'name', text: exercise.exerciseName }, ...pieces],
+    [{ kind: 'label', text: setLabel(exercises, at) }, { kind: 'name', text: exercise.exerciseName }, ...pieces, ...(undo ? [undo] : [])],
   ];
   if (exercise.coachNote) groups.push([{ kind: 'coach', text: exercise.coachNote }]);
   return <LinePage page="now" top="dots" onTop={onMore} bar={barParts(exercises)} groups={groups} typing={typing} button={button} testID="line-now" />;
