@@ -45,7 +45,8 @@ jest.mock('../../../../theme/ThemeProvider', () => {
 });
 
 const netinfo = jest.requireMock('@react-native-community/netinfo') as { __setState: (s: object) => void; __reset: () => void };
-const day = { ready: true, protein: 0, simple: false, waterOz: 16 };
+const day = { ready: true, carbs: 0, simple: false, waterOz: 16 };
+const sleep = { value: '—', small: '', sub: '', progress: null, source: 'unknown' as const };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -56,7 +57,7 @@ beforeEach(() => {
 });
 
 it('W7: the water chip with no signal queues the glass and fires no error haptic', async () => {
-  const v = await render(<HomeTiles day={day} checkIn={null} refreshing={false} noSource={false} />);
+  const v = await render(<HomeTiles day={day} sleep={sleep} checkIn={null} refreshing={false} noSource={false} />);
   await act(async () => {
     netinfo.__setState({ isConnected: false, isInternetReachable: false });
   });
@@ -69,7 +70,7 @@ it('W7: the water chip with no signal queues the glass and fires no error haptic
 });
 
 it('W7: with a signal it is the online send, as main', async () => {
-  const v = await render(<HomeTiles day={day} checkIn={null} refreshing={false} noSource={false} />);
+  const v = await render(<HomeTiles day={day} sleep={sleep} checkIn={null} refreshing={false} noSource={false} />);
   await act(async () => {
     fireEvent.press(v.getByTestId('home-tile-water-add'));
   });
@@ -78,7 +79,7 @@ it('W7: with a signal it is the online send, as main', async () => {
 
 it('G1: a weigh-in saved with no signal counts on the weight tile at once', async () => {
   mockState.queuedWaterWeight = [{ id: 'pfl_g1', createdAt: 1, kind: 'weight', log: { date: today, weight_lbs: 190.4 } }];
-  const v = await render(<HomeTiles day={day} checkIn={null} refreshing={false} noSource={false} />);
+  const v = await render(<HomeTiles day={day} sleep={sleep} checkIn={null} refreshing={false} noSource={false} />);
   expect(v.getByTestId('home-tile-weight').props.accessibilityLabel).toMatch(/^Weight, 190\.4 lb/);
 });
 
@@ -86,7 +87,7 @@ it('G2: once the history row carries its key, the weigh-in counts once (the phon
   mockState.sentWaterWeight = [{ id: 'pfl_g1', createdAt: 1, sentAt: 2, kind: 'weight', log: { date: today, weight_lbs: 190.4 } }];
   mockWeight.data = { logs: [{ id: 'g-0', date: '2026-10-01T00:00:00.000Z', weight_lbs: 180 },
     { id: 'g-1', date: `${today}T00:00:00.000Z`, weight_lbs: 190.4, client_uuid: 'pfl_g1' } as never] };
-  const v = await render(<HomeTiles day={day} checkIn={null} refreshing={false} noSource={false} />);
+  const v = await render(<HomeTiles day={day} sleep={sleep} checkIn={null} refreshing={false} noSource={false} />);
   expect(v.getByTestId('home-tile-weight').props.accessibilityLabel).toMatch(/^Weight, 190\.4 lb/);
   // A sent weigh-in makes the tile read again, and the read holding its key settles it.
   expect(mockWeight.refetch).toHaveBeenCalled();

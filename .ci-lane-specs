@@ -1,0 +1,11 @@
+src/screens/community/__tests__/LS1311R2.local.test.tsx
+src/screens/community/__tests__/CSAMAccess.test.tsx
+src/screens/community/__tests__/CSSMSpaceSettings.test.tsx
+src/screens/community/__tests__/CoachPublicSpace.test.tsx
+src/screens/community/__tests__/LO1311R1.btest.test.tsx
+src/screens/community/__tests__/LS1311.btest.test.tsx
+src/screens/community/__tests__/removeAsks.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/memberContentAccess.test.tsx
+src/navigation/__tests__/chatCommunityM.test.tsx
