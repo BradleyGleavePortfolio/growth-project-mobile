@@ -69,9 +69,23 @@ export function layerSpaces<T extends Layered>(
   return { top, sections: layered };
 }
 
-/** What is new under a section, inner sections included (a folded section shows it, c01 "2 new"). */
+/** `row` right after the space `id`, in whichever section holds that space; null when none does (CLIENT-COMMUNITY-HOME-M). */
+export function placeUnder(sections: readonly SpaceSection[], id: string, row: SpaceRow): SpaceSection[] | null {
+  let found = false;
+  const put = (sec: SpaceSection): SpaceSection => ({ ...sec, rows: sec.rows.flatMap((item): SpaceItem[] => {
+    if (isSection(item)) return [put(item)];
+    if (item.key !== id) return [item];
+    found = true;
+    return [item, row];
+  }) });
+  const next = sections.map(put);
+  return found ? next : null;
+}
+
+/** What is new under a section, inner sections included (a folded section shows it, c01 "2 new"). A space on Mute all
+ *  adds nothing, as the server leaves it out of its own number. */
 export const foldCount = (sec: SpaceSection): number =>
-  sec.rows.reduce((n, item) => n + (isSection(item) ? foldCount(item) : item.badge ?? 0), 0);
+  sec.rows.reduce((n, item) => n + (isSection(item) ? foldCount(item) : item.muted ? 0 : item.badge ?? 0), 0);
 
 /** The drawer's Jump field: the rows whose name holds `query`, under the sections above them. A coach's section whose
  *  own name holds it keeps all of it; today's headers (Spaces, Direct messages) match by their rows only. */
