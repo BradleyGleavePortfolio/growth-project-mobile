@@ -13,7 +13,7 @@
  * next day.
  */
 import { assignmentDay } from '../utils/workout/workoutDay';
-import { trainDial } from '../components/home/rings/homeRings';
+import { movementsDial } from '../components/home/rings/movements';
 
 it('LO-917 B1: a package workout bought Monday 18:30 Pacific counts on Monday, as the coach week sees it', () => {
   expect(new Date('2026-10-27T01:30:00.000Z').getTimezoneOffset()).toBe(420);
@@ -25,10 +25,12 @@ it('LO-917 B1: a package workout bought Monday 18:30 Pacific counts on Monday, a
   expect(assignmentDay({ scheduled_for: '2026-10-27T01:30:00.000Z' })).toBe('2026-10-26');
 });
 
-it('LO-917 B1: Home weekly total keeps a package workout bought Sunday evening in that week', () => {
-  // Sunday 25 Oct 20:00 PDT; week Mon 19 .. Sun 25. Bought 19:00 PDT Sunday.
-  const now = new Date('2026-10-26T03:00:00.000Z');
-  const inWeek = trainDial({ now, assignments: [{ scheduled_for: '2026-10-25T00:00:00.000Z', completed_at: null }], history: [], daysPerWeek: 3, loading: false });
-  const bought = trainDial({ now, assignments: [{ scheduled_for: '2026-10-26T02:00:00.000Z', completed_at: null }], history: [], daysPerWeek: 3, loading: false });
-  expect(bought.value).toBe(inWeek.value);
+it('LO-917 B1: Home counts a package workout bought Sunday evening on that Sunday', () => {
+  // Sunday 25 Oct, bought 19:00 PDT = 26 Oct 02:00 UTC.
+  const rows = { snapshot_source: true, exercises: [{ exercise_external_id: 'bench-press', order: 1, sets: 3, reps_or_duration_seconds: 8 }] };
+  const home = (scheduled_for: string, today: string) =>
+    movementsDial({ today, assignments: [{ ...rows, id: 'a', scheduled_for, completed_at: null }] as never, history: [], active: null, unsent: [] }).value;
+  expect(home('2026-10-25T00:00:00.000Z', '2026-10-25')).toBe('0 of 1');
+  expect(home('2026-10-26T02:00:00.000Z', '2026-10-25')).toBe('0 of 1');
+  expect(home('2026-10-26T02:00:00.000Z', '2026-10-26')).toBe('0');
 });

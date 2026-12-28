@@ -158,7 +158,8 @@ const menu = async (u: Awaited<ReturnType<typeof render>>, target: RegExp, label
 };
 
 describe('client MessagesScreen with c3StyleB ON', () => {
-  it('draws Style B: coach header, serif day mark, forest and cream bubbles, "6:03 pm" times and "Read {time}"', async () => {
+  // COACH-CHAT-WHITE-M: it pinned the coach's bubble as cream.
+  it('draws Style B, "every page white" (#DYN-E101): coach header, day mark, forest and white bubbles, "6:03 pm" times and "Read {time}"', async () => {
     const u = await render(<App />);
     await u.findByLabelText(/Message: from the coach/);
     expect(await u.findByText('Your coach')).toBeTruthy();
@@ -168,7 +169,7 @@ describe('client MessagesScreen with c3StyleB ON', () => {
     expect(u.getByText(`Read ${timeB(readAt)}`)).toBeTruthy();
     expect(u.queryByText('Read')).toBeNull();
     expect(flat(u.getByLabelText(/Message: answer/))).toMatchObject({ backgroundColor: lightTokens.accent, minHeight: 44 });
-    expect(flat(u.getByLabelText(/Message: from the coach/)).backgroundColor).toBe('#F1E8D5');
+    expect(flat(u.getByLabelText(/Message: from the coach/)).backgroundColor).toBe('#FFFFFF');
     expect(flat(u.getByLabelText('Send message'))).toMatchObject({ width: 44, height: 44 });
   });
 
@@ -197,7 +198,7 @@ describe('client MessagesScreen with c3StyleB ON', () => {
       expect(flat(u.getAllByTestId('roman-draft-mark')[0])).toMatchObject({ width: 44, height: 44, right: 0 });
       await fireEvent.press(u.getAllByTestId('roman-draft-mark')[0]);
       expect(flat(u.getByText('Drafted by Roman'))).toMatchObject({ fontStyle: 'italic', textDecorationLine: 'underline' });
-      expect(u.getAllByText(timeB(recent)).length).toBeGreaterThan(0); // times stay under the bubbles, as on every Style B row
+      expect(u.getAllByText(timeB(recent)).length).toBeGreaterThan(0); // a drafted message keeps its time, as every Style B row
     } finally { Object.defineProperty(featureFlags, 'romanDraftMark', { value: false }); }
   });
 
@@ -275,7 +276,7 @@ describe('client MessagesScreen with c3StyleB ON', () => {
     const retry = await u.findByLabelText('Not sent. Tap to send again');
     expect(flat(retry).minHeight).toBe(44);
     expect(flat(u.getByText('Not sent. Tap to send again')).color).toBe(gold[800]);
-    expect(flat(u.getByLabelText(/Message: running late/))).toMatchObject({ borderColor: gold[700], backgroundColor: lightTokens.bgSurface });
+    expect(flat(u.getByLabelText(/Message: running late/))).toMatchObject({ borderColor: gold[700], backgroundColor: '#FFFFFF' });
     expect(HapticService.error).toHaveBeenCalledTimes(1);
     const sends = () => postMock.mock.calls.filter(([url]) => url === '/messages');
     const key = (sends()[0][1] as { client_message_id: string }).client_message_id;

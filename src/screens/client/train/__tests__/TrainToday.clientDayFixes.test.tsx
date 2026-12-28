@@ -111,7 +111,8 @@ describe("T-coach (U3): a coach's own name reads as typed on Train", () => {
 describe('T-class: each member goes through planDisplayName.ts', () => {
   const read = (file: string) => require('fs').readFileSync(require('path').join(__dirname, '../../../../..', file), 'utf8') as string;
   it.each([
-    ["HomeScreen.tsx: the day's row (rings Home: Train's day)", 'src/screens/client/HomeScreen.tsx', /homeBuilt\(\)\s*\?\s*dayAssignment\(assignments\.value\)/],
+    ["useWorkoutsToday.ts: the day's row (rings Home: Train's day)", 'src/components/home/rings/useWorkoutsToday.ts', /open = dayAssignment\(/],
+    ["useWorkoutsToday.ts: Start's name (rings Home)", 'src/components/home/rings/useWorkoutsToday.ts', /drawnPlanName\(assignmentPlanName\(open\)\?\.trim\(\), 'home'\)/],
     ["HomeScreen.tsx: Start's name", 'src/screens/client/HomeScreen.tsx', /drawnPlanName\(assignmentPlanName\(pending\)\?\.trim\(\), 'home'\)/],
     ["TrainToday.tsx: the day's heading", 'src/screens/client/train/TrainToday.tsx', /\{drawnPlanName\(plan\.name, 'train'\)\}<\/Text>/],
     ["TrainToday.tsx: Start's hint", 'src/screens/client/train/TrainToday.tsx', /`Opens \$\{drawnPlanName\(plan\.name, 'train'\)\} as a live workout`/],

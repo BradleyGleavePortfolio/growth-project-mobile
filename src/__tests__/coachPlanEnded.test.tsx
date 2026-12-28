@@ -236,6 +236,35 @@ describe('plan ended on the coach Home', () => {
   });
 });
 
+describe('plan ended: the open row (WHITE-REPAIRS-M)', () => {
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  const flat = (el: unknown) => StyleSheet.flatten((el as { props: { style?: unknown } }).props.style as never) as Record<string, unknown>;
+  const hidden = { includeHiddenElements: true };
+  it('has a quiet sage ground that shows on the white card, and its words read on it; a closed row has none', async () => {
+    const v = await renderHome();
+    await press(v, 'home-plan-ended', 'plan-ended-row-c3'); // the one a coach wrote to: it has every line a row can have
+    const row = v.getByTestId('plan-ended-row-c3');
+    const ground = flat(row.parent);
+    const card = flat(v.getByTestId('plan-ended-yesterday-card'));
+    expect([ground.backgroundColor, ground.borderRadius]).toEqual([forestPop.sage, card.borderRadius]);
+    expect(ratio(ground.backgroundColor as string, card.backgroundColor as string)).toBeGreaterThanOrEqual(1.15);
+    // Its initials stand on their own dark disc; an icon is no word.
+    const words = within(row).getAllByText(/./, hidden).filter((t) => typeof t.props.children === 'string' && t.props.children !== 'SO');
+    expect(words.map((t) => t.props.children)).toEqual(['Sam Okafor', 'Plan', 'ended', '1', 'day', 'ago ·', 'Monthly coaching', 'Messaged Oct 20']);
+    for (const t of words) expect(ratio(flat(t).color as string, ground.backgroundColor as string)).toBeGreaterThanOrEqual(4.5);
+    // What must not be lost: the two buttons, both inside the ground, and what a screen reader hears.
+    expect([within(row.parent!).getByTestId('plan-ended-ask'), within(row.parent!).getByTestId('plan-ended-message')].every(Boolean)).toBe(true);
+    expect(row.props.accessibilityState).toEqual({ expanded: true });
+    expect(flat(v.getByTestId('plan-ended-row-c1').parent).backgroundColor).toBeUndefined();
+    await press(v, 'plan-ended-row-c3');
+    expect(flat(v.getByTestId('plan-ended-row-c3').parent).backgroundColor).toBeUndefined();
+  });
+});
+
 describe('plan ended: blocked clients never show (b#1141; owner: hide all messaging)', () => {
   afterEach(() => act(() => { useBlockedUsersStore.setState({ blocked: [] }); }));
   const block = (id: string, displayName: string) => act(() => {
