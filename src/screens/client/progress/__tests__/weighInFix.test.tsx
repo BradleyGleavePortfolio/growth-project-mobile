@@ -46,7 +46,7 @@ let rows: Row[] = [];
 let sent: { is: string; body: unknown }[] = [];
 let down: 'no' | 'signal' | 'answer' | 400 | 500 = 'no'; // answer: the server does it, and the phone never hears
 let gate: Promise<void> | null = null;
-const MESSAGE = 'date must be a day that exists, in the form YYYY-MM-DD';
+let refusal: string | string[] = ''; // of a 400: one sentence, or the list of the field check
 const server = async (config: InternalAxiosRequestConfig) => {
   const [method, url] = [String(config.method).toUpperCase(), String(config.url)];
   const answer = (status: number, data: unknown = '') => {
@@ -59,7 +59,7 @@ const server = async (config: InternalAxiosRequestConfig) => {
   const body = config.data ? JSON.parse(config.data) : undefined;
   if (method !== 'GET') { sent.push({ is: `${method} ${url}`, body }); await gate; }
   if (down === 'signal') throw lost();
-  if (typeof down === 'number' && method !== 'GET') return answer(down, { message: [MESSAGE, MESSAGE], error: 'Bad Request' });
+  if (typeof down === 'number' && method !== 'GET') return answer(down, { message: refusal, error: 'Bad Request' });
   const at = rows.findIndex((r) => url === `/weight/${r.id}`);
   if (method === 'GET') return answer(200, { logs: rows.map((r) => ({ ...r, date: `${r.date}T00:00:00.000Z` })) });
   if (method === 'POST') {
@@ -337,13 +337,22 @@ describe('7: when it does not work', () => {
     await press('Save');
     expect([v.queryByText('Change weigh-in'), rows[1].weight_lbs]).toEqual([null, 146.4]);
   });
-  it('7: a day the server does not take: its own sentence, the first of the two', async () => {
+  it.each<[string, string | string[], string]>([
+    ['a sentence for a person stands as it is', 'A weigh-in cannot lie in the future.', 'A weigh-in cannot lie in the future.'],
+    ['one of a list, once', ['A weigh-in cannot be older than ten years.', 'A weigh-in cannot be older than ten years.'], 'A weigh-in cannot be older than ten years.'],
+    ['its check of a field is not shown', ['date must be a day that exists, in the form YYYY-MM-DD'], 'That did not save. Check your connection, then try again.'],
+    ['a server that takes no day yet', ['property date should not exist'], 'The day cannot be changed yet. The number and the note can.'],
+  ])('7: a day the server does not take: %s; all that was typed stays', async (_name, said, shown) => {
+    Platform.OS = 'ios';
     await open();
     await press(D22);
     await type(POUNDS, '146.4');
-    down = 400;
+    await press('Change the day');
+    await act(async () => v.getByTestId('weigh-in-day').props.onValueChange({}, new Date(2026, 11, 21, 12)));
+    await press('Done');
+    [down, refusal] = [400, said];
     await press('Save');
-    expect(v.getByRole('alert').children).toEqual([MESSAGE]);
+    expect([sent[0].body, v.getByRole('alert').children, v.getByLabelText(POUNDS).props.value]).toEqual([{ weight_lbs: 146.4, date: '2026-12-21' }, [shown], '146.4']);
   });
   it('7: no signal before the press: the sheet says so, Save and Remove wait', async () => {
     await open();
