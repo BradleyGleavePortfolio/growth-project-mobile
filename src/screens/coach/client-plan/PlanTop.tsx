@@ -32,7 +32,7 @@ interface PlanTopProps {
   onUndo: (() => void) | null;
   sending: boolean;
   /** The workout that gets a new day, and the day that is tapped. `week` and `data` are then those of the strip. */
-  move: { own: PlanDay; to: string | null; today: string } | null;
+  move?: { own: PlanDay; to: string | null; today: string };
 }
 
 export function PlanTop({ name, first, week, data, place, failed, last, onBack, onDay, onWeek, onUndo, sending, move }: PlanTopProps) {

@@ -3,14 +3,14 @@
  * changed here and sent with one tap; until then only this page knows. PLAN-DAY-DOORS-M: opened from the client's file.
  * PLAN-DAY-LATER-M: the same tap sends the change to later days too, once the coach has picked them.
  * PLAN-DAY-UNDO-M: one tap on the arrow at the top takes a sent change back, for as long as this page is open.
- * PLAN-DAY-MOVE-M: a workout goes to another day, tapped in the same strip while the workout stays in sight under it.
+ * PLAN-DAY-MOVE-M: a workout goes to another day; while the coach chooses it, MoveDay stands in the place of the day.
  * What was read is kept by client and by week, never on the phone's store; an unsent change is kept nowhere else.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, RefreshControl, type ScrollView } from 'react-native';
 import { useFocusEffect, useNavigation, usePreventRemove, useRoute, type RouteProp } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getPlanWeek, movePlanDay, savePlanDay, undoPlanDays } from '../../../api/clientPlanApi';
+import { savePlanDay, undoPlanDays } from '../../../api/clientPlanApi';
 import LoadFailedNotice from '../../../components/coach/LoadFailedNotice';
 import { ForestStatusBar } from '../../../components/StatusBarBand';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
@@ -32,8 +32,10 @@ import { PlanDayBody, type DayCard } from './PlanDayBody';
 import { addRow, blocksIn, canStepBack, openDraft, saveBody, stepBack, takenOut, wasOf, type PlanDraft } from './planDraft';
 import PlanExercisePage from './PlanExercisePage';
 import { laterChoices, tooManyAhead, type LaterChoice } from './planLater';
-import { askedFor, canGoTo, canMove, firstWeek, moveButton, noNotice, takenLine, TAP_THE_DAY, weekAfter } from './planMove';
+import { canMove, type MoveEnd } from './planMove';
+import { MoveDay } from './MoveDay';
 import PlanNotePage from './PlanNotePage';
+import { isRefused, NOT_ON_THE_PHONE, NOW, readNow, ROOT, weekOnScreen, whereIs } from './planRead';
 import { DID_NOT_SAVE, firstSavedWords, keyFor, refusalLine, refusedAs, sameChange, sentWords, stateLine, takenBackWords, unanswered, withDay, type OpenKeys } from './planSend';
 import { PlanTop } from './PlanTop';
 import type { PlanWeek, SaveAnswer, SaveBody, SentChange } from './planTypes';
@@ -43,22 +45,8 @@ import { sendLabel } from './planWords';
 export type ClientPlanParamList = { ClientPlan: { clientId: string; clientName: string; day?: string; workoutId?: string; /** Opens at its next open day; `day` is its last one. */ programId?: string } };
 type Params = ClientPlanParamList['ClientPlan'];
 
-const ROOT = 'coach-client-plan';
-/** Stands for the client's current week until the server has said which one that is. */
-const NOW = 'now';
-const NOT_ON_THE_PHONE = { meta: { persist: false } };
-/** A new day is being chosen for the open workout: the week the strip shows, and the tapped day of it. */
-type Choosing = { week: string; to: string | null };
-/** What stands over the page while one change is made: the page of an exercise (by its key), the note, the search, or the choosing. */
-type Over = { exercise: string } | 'note' | 'add' | Choosing;
-const isChoosing = (over: Over | null): over is Choosing => !!over && typeof over === 'object' && 'week' in over;
-/** The client is not the coach's any more, or was never. */
-const isRefused = (error: unknown) => [403, 404].includes(errorStatus(error) ?? 0);
-const READ = {
-  staleTime: 5_000, // a week that was seen shows at once and is read again behind it
-  retry: (count: number, error: unknown) => count < 2 && !((errorStatus(error) ?? 500) < 500),
-  ...NOT_ON_THE_PHONE,
-};
+/** What stands over the day while one change is made: the page of an exercise (by its key), the note, the search, or its new day. */
+type Over = { exercise: string } | 'note' | 'add' | 'move';
 
 export default function ClientPlanScreen() {
   const { params } = useRoute<RouteProp<ClientPlanParamList, 'ClientPlan'>>();
@@ -93,18 +81,10 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
     .find(({ data, error }) => data && !data.old && !isRefused(error) && mondayOf(data.today) === data.week_start);
 
   const read = useQuery({
-    queryKey: [ROOT, clientId, at.week],
-    queryFn: ({ signal }) => getPlanWeek(clientId, at.week === NOW ? undefined : at.week, signal),
+    ...weekOnScreen(clientId, at.week),
     ...(at.week === NOW && { gcTime: 0, initialData: () => seen()?.data, initialDataUpdatedAt: () => seen()?.dataUpdatedAt }),
-    ...READ,
   });
   const { refetch, isFetching } = read;
-  /** While a day is chosen the strip turns alone, and the page stays on the workout. */
-  const choosing = isChoosing(over) ? over : null;
-  const strip = useQuery({
-    queryKey: [choosing ? ROOT : 'no-week', clientId, choosing?.week], enabled: !!choosing,
-    queryFn: ({ signal }) => getPlanWeek(clientId, choosing?.week, signal), ...READ,
-  });
   // Then nothing that was read of the client stays in sight, in no week.
   const refused = read.isError && isRefused(read.error);
   const drop = useCallback(() => { setEdit(null); setOver(null); setSaid(null); setHeld(null); }, []);
@@ -155,7 +135,6 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
   const go = (to: { week: string } & Partial<Place>) => { setAt(to); drop(); toTop(); };
   const again = useCallback(() => refetch({ cancelRefetch: false }), [refetch]);
   useRefreshOnOpen(() => { void again(); });
-  useEffect(() => { if (isRefused(strip.error)) void again(); }, [strip.error, again]); // not the coach's client any more: the page says so
   const { pulling, onRefresh } = usePullToRefresh(again);
 
   const first = firstNameOrNull(clientName);
@@ -176,10 +155,6 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
   }, [canLater, data, draft, request, held]);
   const picked = (pick && choices.find((c) => c.kind === pick.kind && c.ids.join() === pick.ids.join())) || null;
   if (pick && !picked) setPick(null); // other days than the ones picked: just this day again, for good
-  const today = (strip.data ?? data)?.today ?? '';
-  /** The tapped day, while the workout can still go there: the client's day may have ended meanwhile. */
-  const goal = choosing?.to && draft && canGoTo(draft.day, today, choosing.to) ? choosing.to : null;
-  const taken = goal && draft && strip.data ? takenLine(strip.data, draft.day, goal, first) : null;
   const toUndo = open && data?.can.includes('undo') ? sentHere[open.id] : undefined;
   const ids = useMemo(() => (draft ? [...takenOut(draft), ...draft.day.exercises.map((r) => r.exercise_external_id), ...draft.rows.flatMap((r) => [r.exercise_external_id, wasOf(draft, r)?.exercise_external_id ?? r.exercise_external_id])] : []), [draft]);
   const { names, loading } = useExerciseNames(ids);
@@ -194,15 +169,16 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
   }, [coach?.id, drop]);
   useEffect(() => () => { visit.current += 1; }, []);
   // A page that comes to the front (a tapped notification) would open under what stands over this one.
-  useFocusEffect(useCallback(() => () => setOver(null), []));
+  // Only a workout that is on its way to another day waits for its answer.
+  useFocusEffect(useCallback(() => () => { if (!busy.current) setOver(null); }, []));
 
   const opened = useRef<PlanDraft | null>(null); // the day as it was when the page of an exercise opened
-  const begin = (what: Over, on = draft) => {
-    if (busy.current || !on || !place) return;
-    setAt({ ...place, id: on.day.id });
-    setEdit(on);
+  const begin = (what: Over) => {
+    if (busy.current || !draft || !place) return;
+    setAt({ ...place, id: draft.day.id });
+    setEdit(draft);
     setOver(what);
-    opened.current = typeof what === 'object' && 'exercise' in what ? on : null;
+    opened.current = typeof what === 'object' ? draft : null;
   };
   const change = (next: PlanDraft) => { setEdit(next); setSaid(null); };
   const added = useRef(false);
@@ -234,32 +210,8 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
       { text: 'Discard changes', style: 'destructive', onPress: () => { asked.current = 0; if (lost.current) readBehind(); then(); } },
     ]);
   };
-  /** Back out of the choosing: nothing has moved. Unless a tap had no answer; then the page goes where the workout stands. */
-  const stay = () => {
-    if (busy.current || !draft || !place) return;
-    const stands = whereIs(place.week, draft.day.id);
-    setOver(null);
-    setSaid(null);
-    if (stands) follow(stands);
-  };
-  usePreventRemove(!!body || !!choosing || sending, ({ data: held }) => { if (choosing) stay(); else leave(() => navigation.dispatch(held.action)); });
+  usePreventRemove(!!body || sending, ({ data: held }) => leave(() => navigation.dispatch(held.action)));
 
-  /** The week from the server, now: not from a read that began before the answer. */
-  const readNow = async (weekStart: string): Promise<'read' | 'refused' | 'failed'> => {
-    const queryKey = [ROOT, clientId, weekStart];
-    await cache.cancelQueries({ queryKey });
-    try {
-      await cache.fetchQuery({ queryKey, queryFn: ({ signal }) => getPlanWeek(clientId, weekStart, signal), staleTime: 0, retry: false, ...NOT_ON_THE_PHONE });
-      return 'read';
-    } catch (error) {
-      return isRefused(error) ? 'refused' : 'failed';
-    }
-  };
-  /** Where the week that was read last says that a workout stands now, in that week or later. */
-  const whereIs = (weekStart: string, id: string) => {
-    const { days = [], ahead = [] }: Partial<PlanWeek> = cache.getQueryData<PlanWeek>([ROOT, clientId, weekStart]) ?? {};
-    return [...days, ...ahead].find((d) => d.id === id);
-  };
   /** Later days were changed too, or may have been: the other weeks are read when they open. */
   const dropOthers = (all = canLater) => { if (all) cache.removeQueries({ queryKey: [ROOT, clientId], type: 'inactive' }); };
   const say = (card: DayCard, words: string) => { setSaid(card); AccessibilityInfo.announceForAccessibility(words); };
@@ -329,11 +281,11 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
       if (visit.current !== now) return;
       const line = refusalLine(error, first, workoutName(draft.day));
       if (line) { openKeys.current = {}; setHeld(null); dropOthers(); }
-      const read = line || isRefused(error) ? await readNow(place.week) : 'failed';
+      const read = line || isRefused(error) ? await readNow(cache, clientId, place.week) : 'failed';
       const state = cache.getQueryState<PlanWeek>([ROOT, clientId, place.week]);
       if (visit.current !== now || isRefused(state?.error)) return; // the page says itself that the client is gone
       if (line && read === 'read') {
-        const stands = whereIs(place.week, draft.day.id);
+        const stands = whereIs(cache, clientId, place.week, draft.day.id);
         if (stands) follow(stands);
         setEdit(null);
         lost.current = false;
@@ -361,18 +313,18 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
       const { back, stayed } = await undoPlanDays(clientId, sent);
       dropOthers(true);
       if (visit.current !== now) return;
-      const read = await readNow(place.week);
+      const read = await readNow(cache, clientId, place.week);
       if (visit.current !== now || read === 'refused') return;
       if (read === 'failed' && !back.length) throw new Error('plan-days: the day is not known');
       setSentHere((kept) => Object.fromEntries(Object.entries(kept).filter(([, other]) => other.change_id !== sent.change_id)));
-      const stands = whereIs(place.week, open.id);
+      const stands = whereIs(cache, clientId, place.week, open.id);
       if (stands) follow(stands);
       if (read === 'failed') void cache.resetQueries({ queryKey }); // the changed day must not stand under the words
       const line = back.length ? takenBackWords(stayed.length) : stateLine(!stands ? 'gone' : 'state' in stands ? stands.state : 'open', first, workoutName(open));
       say({ line }, line);
       if (back.length) void HapticService.success();
     } catch (error) {
-      const read = visit.current === now && isRefused(error) ? await readNow(place.week) : 'failed';
+      const read = visit.current === now && isRefused(error) ? await readNow(cache, clientId, place.week) : 'failed';
       if (visit.current !== now || read === 'refused') return;
       if (read === 'failed') readBehind(); // without an answer it may have gone back
       say({ line: DID_NOT_SAVE }, DID_NOT_SAVE);
@@ -382,81 +334,30 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
       toTop();
     }
   };
+  /** The workout as the client has it moves: an unsent change is asked about first. */
   const beginMove = () => leave(() => {
+    if (!fresh || !place) return;
     drop();
-    if (!fresh || !data) return;
-    begin({ week: firstWeek(fresh.day.day, data.today), to: null }, fresh);
-    say(null, TAP_THE_DAY);
-    toTop();
+    setAt({ ...place, id: fresh.day.id });
+    setEdit(fresh);
+    setOver('move');
   });
-  const chooseDay = (to: string) => {
-    if (busy.current || !draft || !strip.data) return;
-    setOver({ week: mondayOf(to), to });
-    setSaid(null);
-    const line = takenLine(strip.data, draft.day, to, first);
-    if (line) { say(null, line); toTop(); }
+  /** The choosing is over, and the page goes with the workout. A move takes its arrow away: it would look like the way back. */
+  const endMove = ({ stands, line, moved }: MoveEnd) => {
+    drop();
+    if (stands && moved) {
+      setAt({ week: mondayOf(stands.day), day: stands.day, id: stands.id });
+      setSentHere((kept) => Object.fromEntries(Object.entries(kept).filter(([id]) => id !== stands.id)));
+    } else if (stands) follow(stands);
+    if (line) say({ line }, line);
   };
-  /** Another week has no tapped day: what the button names is always in sight. */
-  const chooseWeek = (days: 7 | -7) => {
-    if (busy.current) return;
-    setOver((now) => (isChoosing(now) ? { week: weekAfter(now.week, days, today), to: null } : now));
-    setSaid(null);
-  };
-  /** The workout goes to the tapped day: one tap, one request, as with Send. */
-  const move = async () => {
-    if (busy.current || !draft || !place || !goal) return;
-    const { id, day: from } = draft.day;
-    const now = visit.current;
-    busy.current = true;
-    setSending(true);
-    setSaid(null);
-    try {
-      const body = { id, from, to: goal };
-      const day = await movePlanDay(clientId, body, keyFor(openKeys.current, id, body));
-      openKeys.current = {};
-      dropOthers(true);
-      if (visit.current !== now) return;
-      const week = mondayOf(day);
-      const read = await readNow(week);
-      if (visit.current !== now || read === 'refused') return;
-      const stands = (read === 'read' && whereIs(week, id)) || { id, day }; // the client may have moved it on
-      setAt({ week: mondayOf(stands.day), day: stands.day, id });
-      setOver(null);
-      setEdit(null);
-      setSentHere((kept) => Object.fromEntries(Object.entries(kept).filter(([of]) => of !== id))); // its arrow would look like the way back
-      cache.removeQueries({ queryKey: [ROOT, clientId], predicate: (q) => q.queryKey[2] !== week }); // they know it on its old day
-      if (read === 'failed') void cache.resetQueries({ queryKey: [ROOT, clientId, week] });
-      say({ line: noNotice(first) }, noNotice(first));
-      void HapticService.success();
-    } catch (error) {
-      if (visit.current !== now) return;
-      const line = refusalLine(error, first, workoutName(draft.day));
-      const read = line || isRefused(error) ? await readNow(place.week) : 'failed';
-      if (visit.current !== now || read === 'refused') return;
-      const stands = read === 'read' ? whereIs(place.week, id) : undefined;
-      const mine = !!stands && stands.day !== goal && askedFor(openKeys.current, id, stands.day); // an own tap whose answer was lost
-      if (line && read === 'read' && !mine) {
-        openKeys.current = {};
-        dropOthers(true);
-        setOver(null);
-        setEdit(null);
-        if (stands) follow(stands);
-        say({ line }, line);
-        return;
-      }
-      if (mine) setEdit({ ...draft, day: { ...draft.day, day: stands.day } }); // the next tap starts from there
-      void cache.invalidateQueries({ queryKey: [ROOT, clientId] }); // without an answer it may have moved
-      say({ line: DID_NOT_SAVE }, DID_NOT_SAVE);
-    } finally {
-      busy.current = false;
-      setSending(false);
-      toTop();
-    }
-  };
+  const name = nameOrNull(clientName) ?? 'Your client';
+  if (over === 'move' && draft && data) {
+    return <MoveDay clientId={clientId} name={name} first={first} names={names} open={data} workout={draft.day} busy={busy} visit={visit} onEnd={endMove} />;
+  }
   const sheet = over === 'add' && !!draft;
   /** "Changed for Jordan" stands only while the day can still be changed: done or left out, the day says that itself. */
   const told = said && typeof said === 'object' && 'sent' in said && !canChange ? null : said;
-  const chosen = [told && typeof told === 'object' && 'line' in told ? told.line : null, taken].filter(Boolean).join(' ');
   return (
     <Screen
       edges={[]} testID="plan-day" scrollRef={area}
@@ -464,29 +365,27 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={sc.accentText} colors={[sc.accentText]} />}
       header={(
         <PlanTop
-          name={nameOrNull(clientName) ?? 'Your client'} first={first} week={choosing?.week ?? week} data={choosing ? strip.data : data} place={place}
-          failed={choosing ? !strip.data && strip.isError : failed} last={last.current} move={choosing && draft && { own: draft.day, to: goal, today }}
-          onBack={() => navigation.goBack()} onWeek={(days) => { if (choosing) chooseWeek(days); else leave(() => turn(days)); }} sending={sending}
-          onDay={(d) => { if (choosing) chooseDay(d); else if (place && d === place.day && on.length < 2) { setAt(place); toTop(); } else leave(() => go({ week: mondayOf(d), day: d })); }}
-          onUndo={choosing ? null : draft && canStepBack(draft) ? () => { change(stepBack(draft)); if (lost.current) readBehind(); } : toUndo ? () => { void takeBack(toUndo); } : null}
+          name={name} first={first} week={week} data={data} place={place} failed={failed} last={last.current}
+          onBack={() => navigation.goBack()} onWeek={(days) => leave(() => turn(days))} sending={sending}
+          onDay={(d) => { if (place && d === place.day && on.length < 2) { setAt(place); toTop(); } else leave(() => go({ week: mondayOf(d), day: d })); }}
+          onUndo={draft && canStepBack(draft) ? () => { change(stepBack(draft)); if (lost.current) readBehind(); } : toUndo ? () => { void takeBack(toUndo); } : null}
         />
       )}
-      footer={choosing ? (goal && draft ? <PrimaryButton wrap {...moveButton(draft.day, goal)} loading={sending} onPress={() => { void move(); }} testID="plan-move" /> : undefined) : canChange && body ? <PrimaryButton wrap label={sendLabel(first)} loading={sending} onPress={() => { void send(); }} testID="plan-send" /> : undefined}
+      footer={canChange && body ? <PrimaryButton wrap label={sendLabel(first)} loading={sending} onPress={() => { void send(); }} testID="plan-send" /> : undefined}
     >
       <ForestStatusBar />
-      {choosing && !strip.data && strip.isError ? <LoadFailedNotice message="The plan did not load." onRetry={() => { void strip.refetch(); }} testID="plan-failed" /> : null}
       {data && place ? (
         <PlanDayBody
-          week={choosing && draft ? { ...data, days: [draft.day] } : data} day={choosing && draft ? draft.day.day : place.day} draft={draft} first={first} names={names} onOpen={(id) => leave(() => go({ ...place, id }))}
+          week={data} day={place.day} draft={draft} first={first} names={names} onOpen={(id) => leave(() => go({ ...place, id }))}
           later={{ choices, set: picked, tooMany: canLater && !!draft && tooManyAhead(data, draft), onPick: (choice) => { setPick(choice); setSaid(null); } }}
-          card={choosing ? (chosen ? { line: chosen } : null) : told ?? (canChange && body ? 'unsent' : null)} onMessage={() => openInboxChat(navigation, clientId, clientName)}
-          onMove={!choosing && draft && canMove(data, draft.day) ? beginMove : null} off={sending}
-          taps={canChange && !choosing ? { off: sending, onExercise: (key) => begin({ exercise: key }), onNote: () => begin('note'), onAdd: () => begin('add') } : null}
+          card={told ?? (canChange && body ? 'unsent' : null)} onMessage={() => openInboxChat(navigation, clientId, clientName)}
+          onMove={draft && canMove(data, draft.day) ? beginMove : null} off={sending}
+          taps={canChange ? { off: sending, onExercise: (key) => begin({ exercise: key }), onNote: () => begin('note'), onAdd: () => begin('add') } : null}
         />
       ) : null}
       {failed ? <LoadFailedNotice message="The plan did not load." onRetry={() => { void again(); }} testID="plan-failed" /> : null}
       {!data && !failed ? <StyleCLoadingLines label="Loading" /> : null}
-      {draft && over && typeof over === 'object' && 'exercise' in over ? (
+      {draft && over && typeof over === 'object' ? (
         <PlanExercisePage
           draft={draft} rowKey={over.exercise} title={workoutName(draft.day)} clientFirst={first} coachFirst={firstNameOrNull(coach?.name)}
           letter={letterAt(blocksIn(draft.rows).findIndex((block) => block.some((r) => r.key === over.exercise)))}

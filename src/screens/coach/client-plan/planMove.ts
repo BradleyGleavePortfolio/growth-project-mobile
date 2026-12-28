@@ -10,6 +10,11 @@ export const MOVE = 'Move to another day';
 export const TAP_THE_DAY = 'Tap the new day.';
 export const PUTS_BACK = 'Move it to put it back on the plan.';
 export const noNotice = (first: string | null): string => `${first ?? 'Your client'} gets no notice of this.`;
+/** The tapped day ended for the client while the page stood open, or it has ended there and not yet where the coach is. */
+export const overLine = (day: string, first: string | null): string => `${weekdayName(day)} is already over for ${first ?? 'your client'}. Tap another day.`;
+
+/** How the choosing ended: where the workout stands now, and the line about it. `moved`: on the coach's own tap. */
+export interface MoveEnd { stands?: { id: string; day: string }; line?: string; moved?: true }
 
 /** What a finished workout was stays where it was. */
 export const canMove = (w: PlanWeek, d: PlanDay): boolean => w.can.includes('move') && d.state !== 'done';
@@ -26,8 +31,9 @@ export const canGoTo = (own: PlanDay, today: string, day: string): boolean =>
 export const firstWeek = (day: string, today: string): string => mondayOf(day > today ? day : today);
 /** The week after an arrow; the same one where nothing further could be tapped. */
 export function weekAfter(week: string, days: 7 | -7, today: string): string {
-  const to = plusDays(week, days);
-  return to < mondayOf(today) || to > lastDay(today) ? week : to;
+  const at = firstWeek(week, today);
+  const to = plusDays(at, days);
+  return to < mondayOf(today) || to > lastDay(today) ? at : to;
 }
 
 export function moveTop({ program: p, day }: PlanDay, week: string, today: string): { program: string | null; small: string; large: string; quiet: null } {
