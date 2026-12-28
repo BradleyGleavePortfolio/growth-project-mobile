@@ -88,15 +88,15 @@ describe('Role (prototype 01)', () => {
       const coachTerms = (ui as unknown as { queryByTestId: (id: string) => unknown }).queryByTestId('create-account-coach-terms');
       if (coachTerms) await fireEvent.press(coachTerms as never);
     }
-    expect(ui.getByText('Create your coach account.')).toBeTruthy();
-    expect(ui.getByText('Joining as a coach')).toBeTruthy();
+    expect(ui.getByText('Create a coach account.')).toBeTruthy();
+    expect(ui.getByText('Are you a client? Create a client account')).toBeTruthy();
   });
 
   it('"I have an invite code" opens the client form with the code field focused', async () => {
     const ui = await renderRole();
     await fireEvent.press(ui.getByLabelText('I have an invite code'));
-    expect(ui.getByText('Create your account.')).toBeTruthy();
-    expect(ui.getByText('Joining as a client')).toBeTruthy();
+    expect(ui.getByText('Create a client account.')).toBeTruthy();
+    expect(ui.getByText('Are you a coach? Create a coach account')).toBeTruthy();
     expect(ui.getByTestId('invite-code-input').props.autoFocus).toBe(true);
   });
 
@@ -112,7 +112,7 @@ describe('Role (prototype 01)', () => {
 });
 
 describe('Create account (prototype 02)', () => {
-  it('providers come first, then "or", then the form; one filled action', async () => {
+  it('#DYN-E87 "put the account info first": the form, Create account, then "or", Apple and Google; one filled action', async () => {
     const ui = await renderRole();
     await fireEvent.press(ui.getByTestId('role-choice-client'));
     await fireEvent.press(ui.getByTestId('role-choice-continue'));
@@ -123,11 +123,10 @@ describe('Create account (prototype 02)', () => {
     }
     const tree = JSON.stringify(ui.toJSON());
     const at = (s: string) => tree.indexOf(s);
-    expect(at('Continue with Apple')).toBeGreaterThan(-1);
-    expect(at('Continue with Apple')).toBeLessThan(at('Continue with Google'));
-    expect(at('Continue with Google')).toBeLessThan(at('"or"'));
-    expect(at('"or"')).toBeLessThan(at('FULL NAME'));
-    expect(ui.getByText('INVITE CODE (OPTIONAL)')).toBeTruthy();
+    const order = ['FULL NAME', 'PHONE (OPTIONAL)', 'invite-code-open', 'create-account-submit', '"or"', 'Continue with Apple', 'Continue with Google'].map(at);
+    expect(order[0]).toBeGreaterThan(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(ui.queryByText('INVITE CODE (OPTIONAL)')).toBeNull();
     expect(ui.getByText('PHONE (OPTIONAL)')).toBeTruthy();
     const filled = ui
       .getAllByRole('button')
@@ -135,10 +134,10 @@ describe('Create account (prototype 02)', () => {
     expect(filled).toHaveLength(1);
   });
 
-  it('a join link names the coach by first name in the eyebrow and skips the role step', async () => {
+  it('a join link names the coach in the one line under the title and skips the role step', async () => {
     const ui = await renderRole(makeNav(), { invite_code: 'GP-BRAD' });
     expect(ui.queryByTestId('role-choice')).toBeNull();
-    expect(await ui.findByText('Joining Bradley')).toBeTruthy();
+    expect(await ui.findByText('You are joining Bradley Gleave.')).toBeTruthy();
     // Back from a link-opened form leaves the screen (no role step to return to).
     await fireEvent.press(ui.getByLabelText('Back'));
     expect(ui.nav.goBack).toHaveBeenCalledTimes(1);

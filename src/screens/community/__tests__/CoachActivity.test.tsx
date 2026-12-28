@@ -167,7 +167,7 @@ function serve(answers: Record<string, Answer>) {
     const key = url.split('?')[0];
     if (!(key in http)) throw axiosErr(404);
     const a = http[key];
-    const value = typeof a === 'function' ? (a as (c: Config) => unknown)(config) : a;
+    const value = await (typeof a === 'function' ? (a as (c: Config) => unknown)(config) : a);
     if (value instanceof Error) throw value;
     if (value === PENDING) return new Promise(() => undefined);
     return { data: value, headers: {} };
@@ -774,5 +774,32 @@ describe('FIX-CCAM-1 race: Back while the space chat\'s read mark is still on it
     await waitFor(() => expect(view.queryByTestId(`coach-activity-dot-${REPLY_MAYA.id}`, { includeHiddenElements: true })).toBeNull());
     expect(activityReads('all').length).toBeGreaterThan(afterFocus);
     expect(view.queryByTestId('coach-home-tab-activity-count')).toBeNull();
+  });
+});
+
+describe('CLIENT-COMMUNITY-HOME-M: the coach\'s Activity follows what is new while the page stands open, by the client\'s rule', () => {
+  it('a message in any space: the number and the rows rise with one read, and the wheel turns for a pull alone', async () => {
+    const count = (n: number) => ({ ...ME, unread: { cohort_messages: n, dm_messages: 0, mentions: 0 } });
+    serve(base(page([REPLY_MAYA]), { '/community/me': count(1) }));
+    const view = await mount();
+    await openActivity(view);
+    await waitFor(() => expect(qc.isFetching({ queryKey: ['community'] })).toBe(0));
+    const reads = activityReads().length;
+    let answer: (v: unknown) => void = () => undefined;
+    const slow = (items: unknown[]) => () => new Promise((r) => { answer = () => r(page(items)); });
+    const wheel = () => view.getByTestId('coach-activity-list').props.refreshControl.props as { refreshing: boolean; onRefresh: () => void };
+    http['/community/me'] = count(2);
+    http[ACTIVITY] = slow([MENTION_RILEY, REPLY_MAYA]);
+    await act(async () => { await qc.invalidateQueries({ queryKey: ['community', 'me'] }); });
+    await waitFor(() => expect(activityReads().length).toBe(reads + 1));
+    expect(wheel().refreshing).toBe(false);
+    await act(async () => { answer(null); });
+    await waitFor(() => expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity, 2 new'));
+    expect(rowIds(view)).toEqual([MENTION_RILEY.id, REPLY_MAYA.id]);
+    await act(async () => { wheel().onRefresh(); });
+    await waitFor(() => expect(wheel().refreshing).toBe(true));
+    await act(async () => { answer(null); });
+    await waitFor(() => expect(wheel().refreshing).toBe(false));
+    expect(activityReads().length).toBe(reads + 2);
   });
 });

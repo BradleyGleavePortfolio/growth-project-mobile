@@ -13,11 +13,12 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import type { FoodLog, MealType } from '../../../types';
 import { joinNames, type DaySlot } from '../../../utils/log/foodDay';
 import { buildTimeline, clockOf } from '../../../utils/log/foodTimeline';
+import type { FoundPhoto } from '../../../utils/log/mealPhotoLinks';
 import type { FoodDayViewProps, Styles } from '../FoodDayView';
 import DayTools from './DayTools';
 import DayTotalsLine from './DayTotalsLine';
 import MealTile from './MealTile';
-import { Mark, extraRow, foodRows, head, n, nowRow, offlineLine, workoutRow } from './dayRows';
+import { Mark, extraRow, foodRows, head, n, nowRow, offlineLine, photoRow, workoutRow } from './dayRows';
 
 // C_first: the three meals of a first day, each one tap from the search sheet. GOAL-930-M (D2): `word` is what
 // C_first writes in the time gutter beside the meal while it has nothing logged (GOAL930-W1 to W3).
@@ -46,9 +47,11 @@ type Props = Pick<FoodDayViewProps, 'problem' | 'notes' | 'water' | 'totals' | '
   workout: { name: string; time: string | null } | null;
   drawn: boolean;
   reduced: boolean;
+  /** FOOD-PHOTO-M: the client's photo of these foods (utils/log/mealPhotoLinks). */
+  photoOf: (logs: FoodLog[]) => FoundPhoto | null;
 };
 
-export default function FirstDay({ s, masthead, leftLine, isToday, failed, notice, counted, refused, nowMin, workout, drawn, reduced, ...p }: Props) {
+export default function FirstDay({ s, masthead, leftLine, isToday, failed, notice, counted, refused, nowMin, workout, drawn, reduced, photoOf, ...p }: Props) {
   const { semanticColors: sc } = useTheme();
   const [open, setOpen] = useState<MealType | null>(null);
   const next = failed && nowMin != null ? mealNow(nowMin) : nextFirst(counted);
@@ -90,6 +93,7 @@ export default function FirstDay({ s, masthead, leftLine, isToday, failed, notic
           </View>
           {mine.length && drawn ? <MealTile logs={mine} /> : null}
         </HapticPressable>
+        {photoRow(s, photoOf(mine), label, drawn)}
         {expanded ? foodRows(s, mine, p.onEditFood) : null}
       </View>
     );
@@ -119,7 +123,7 @@ export default function FirstDay({ s, masthead, leftLine, isToday, failed, notic
         </HapticPressable>
         <View style={s.timeline}>
           {items.map((it) => (it.kind === 'now' ? nowRow(s, it.min, () => p.onSomethingElse(next))
-            : it.kind === 'extra' ? extraRow(s, it.log, reduced, p.onEditFood, false)
+            : it.kind === 'extra' ? extraRow(s, it.log, reduced, p.onEditFood, false, photoOf([it.log]), drawn)
               : it.kind === 'workout' ? workoutRow(s, it.name, it.min) : meal(it.slot, it.min)))}
         </View>
         {failed ? null : (

@@ -9,7 +9,10 @@ import HapticPressable from '../../HapticPressable';
 import { colors as palette } from '../../../theme/tokens';
 import type { FoodLog } from '../../../types';
 import { clockOf, logMinutes } from '../../../utils/log/foodTimeline';
+import type { FoundPhoto } from '../../../utils/log/mealPhotoLinks';
 import type { Styles } from '../FoodDayView';
+import MealPhoto from './MealPhoto';
+import MealTile from './MealTile';
 
 export const n = (v: number) => Math.round(v).toLocaleString('en-US');
 /** FOOD-C2-MATCH-M: the number and its KCAL stay on one line together (a no-break space). */
@@ -99,26 +102,39 @@ export function workoutRow(s: Styles, name: string, min: number | null) {
   );
 }
 
-export function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: FoodLog) => void, plan: boolean) {
+/** FOOD-PHOTO-M: the client's photo of a meal over its drawing, or, where no drawing fits, on a line of its own under the words. */
+export const photoRow = (s: Styles, found: FoundPhoto | null, of: string, drawn: boolean) => (found ? (
+  <MealPhoto key={found.entryId} found={found} of={of} line={drawn ? undefined : (picture) => (
+    <View style={s.photoLine} testID="food-day-photo-line"><View style={[s.rail, s.nowRail]}><View style={s.line} /></View>{picture}</View>
+  )} />
+) : null);
+
+/** A food in no meal, with the client's photo of it. It has a drawing only under a photo: without one it stays as drawn (C_first, C_over). */
+export function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: FoodLog) => void, plan: boolean, found: FoundPhoto | null, drawn: boolean) {
+  const tile = drawn && found !== null;
   const min = logMinutes(l);
   // Main's OFFLINE-FOOD-M marks: a waiting food carries the offline line in place of its meal; a refused one
   // says so and shows no number (it counts in nothing).
   const mark = l.offline === 'refused' ? REFUSED : l.offline === 'waiting' ? offlineLine([l]) : null;
   return (
-    <HapticPressable key={l.id} intent="light" disableAnimation onPress={() => onEdit(l)} style={s.row}
-      testID={mark ? `food-day-offline-${l.id}` : `food-day-extra-${l.id}`} accessibilityRole="button"
-      accessibilityLabel={l.offline === 'refused' ? `${l.foodName}. ${REFUSED}`
-        : `${l.foodName}, logged to ${l.mealType}, ${n(l.calories)} kcal${mark ? '. Saved offline' : ''}`}>
-      <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
-      <View style={s.rail}><View style={s.line} /><Mark done={false} waiting={!!mark} reduced={reduced} style={s.mark} fill={s.markFill} /></View>
-      <View style={s.body}>
-        <Text style={s.eyebrowRow}>
-          <Text style={s.eyebrow}>{plan ? 'EXTRAS, NOT IN THE PLAN' : 'EXTRAS'}</Text>
-          {l.offline === 'refused' ? null : <Text style={s.kcal}>{` ${kcalText(l.calories)}`}</Text>}
-        </Text>
-        <Text style={s.sansName}>{l.foodName}</Text>
-        <Text style={s.meta}>{mark ?? `Logged to ${l.mealType}`}</Text>
-      </View>
-    </HapticPressable>
+    <View key={l.id}>
+      <HapticPressable intent="light" disableAnimation onPress={() => onEdit(l)} style={s.row}
+        testID={mark ? `food-day-offline-${l.id}` : `food-day-extra-${l.id}`} accessibilityRole="button"
+        accessibilityLabel={l.offline === 'refused' ? `${l.foodName}. ${REFUSED}`
+          : `${l.foodName}, logged to ${l.mealType}, ${n(l.calories)} kcal${mark ? '. Saved offline' : ''}`}>
+        <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
+        <View style={s.rail}><View style={s.line} /><Mark done={false} waiting={!!mark} reduced={reduced} style={s.mark} fill={s.markFill} /></View>
+        <View style={[s.body, tile && s.besideTile]}>
+          <Text style={s.eyebrowRow}>
+            <Text style={s.eyebrow}>{plan ? 'EXTRAS, NOT IN THE PLAN' : 'EXTRAS'}</Text>
+            {l.offline === 'refused' ? null : <Text style={s.kcal}>{` ${kcalText(l.calories)}`}</Text>}
+          </Text>
+          <Text style={s.sansName}>{l.foodName}</Text>
+          <Text style={s.meta}>{mark ?? `Logged to ${l.mealType}`}</Text>
+        </View>
+        {tile ? <MealTile logs={[l]} /> : null}
+      </HapticPressable>
+      {photoRow(s, found, l.foodName, drawn)}
+    </View>
   );
 }

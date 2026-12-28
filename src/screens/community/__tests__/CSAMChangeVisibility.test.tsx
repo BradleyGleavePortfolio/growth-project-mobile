@@ -12,7 +12,7 @@
  * the terms gate and the stack's other pages. Names, ids, packages and dates are made up.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
@@ -178,7 +178,11 @@ async function mount(): Promise<View> {
   await waitFor(() => expect(view.getByTestId('coach-home-new-space')).toBeTruthy());
   return view;
 }
-const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
+/** The page's clock stands still but for the taps: each comes a second after the page was drawn, as a person's does. (The button at
+ * the foot waits 400 ms from the first drawing of a step, mobile#1316; CSLLayers has the cases of that wait.) */
+let clock = 0;
+const drawn = () => new Promise<void>((resolve) => { requestAnimationFrame(() => setTimeout(resolve, 0)); });
+const press = (view: View, id: string) => act(async () => { await drawn(); clock += 1000; fireEvent.press(view.getByTestId(id)); });
 const disabled = (view: View, id: string) => view.getByTestId(id).props.accessibilityState?.disabled === true;
 const title = (view: View) => view.getByTestId('new-space-title');
 /** Who has access for SPACE, then Change visibility: step 2 of New space for it. */
@@ -190,8 +194,10 @@ async function openChange(): Promise<View> {
   await waitFor(() => expect(title(view).props.children).toBe('Change visibility'));
   return view;
 }
-async function toPackages(view: View) {
+/** The package card: in Change visibility a button that opens the packages; for a new space a round choice, then Next. */
+async function toPackages(view: View, isNew = false) {
   await press(view, 'new-space-package');
+  if (isNew) await press(view, 'new-space-next');
   await waitFor(() => expect(title(view).props.children).toBe('Included with a package'));
   await waitFor(() => expect(view.getByTestId('new-space-pkg-pkg-spring')).toBeTruthy());
 }
@@ -201,7 +207,7 @@ async function openCreateAtPackages(): Promise<View> {
   await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), 'Food on the go'); });
   await press(view, 'new-space-next');
   await waitFor(() => expect(title(view).props.children).toBe('Visibility'));
-  await toPackages(view);
+  await toPackages(view, true);
   return view;
 }
 
@@ -213,6 +219,7 @@ beforeEach(() => {
   mockDelete.mockReset();
   Object.values(mockHaptics).forEach((f) => f.mockReset());
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  jest.spyOn(performance, 'now').mockImplementation(() => clock);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -240,6 +247,8 @@ describe('V1 to V3: step 2 for a space opens on its current choice', () => {
     await press(view, 'new-space-clients');
     http[COHORT_URL] = cohort('clients');
     await act(async () => {
+      await drawn();
+      clock += 1000;
       fireEvent.press(view.getByTestId('new-space-save'));
       fireEvent.press(view.getByTestId('new-space-save'));
     });
@@ -369,6 +378,20 @@ describe('V7: "You can change this later." under step 2 of a new space', () => {
     await press(view, 'space-access-change');
     await waitFor(() => expect(title(view).props.children).toBe('Change visibility'));
     expect(view.queryByText('You can change this later.')).toBeNull();
+  });
+});
+
+describe('COACH-NEW-SPACE-M: Change visibility stays as it was beside the new page', () => {
+  it('V10: no name, no kind, no Inside and no Section; the package card stays a button that opens the packages; only the picked look changes', async () => {
+    serve();
+    const view = await openChange();
+    for (const id of ['new-space-name', 'new-space-inside', 'new-space-kind-chat', 'new-space-kind-section', 'new-space-next']) expect(view.queryByTestId(id)).toBeNull();
+    const pack = view.getByTestId('new-space-package');
+    expect(pack.props.accessibilityRole).toBe('button');
+    expect(StyleSheet.flatten(pack.props.style)).toEqual(expect.objectContaining({ backgroundColor: '#E0EBE4', borderWidth: 2 }));
+    await press(view, 'new-space-package');
+    expect(title(view).props.children).toBe('Included with a package');
+    expect(patched()).toEqual([]);
   });
 });
 

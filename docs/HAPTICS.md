@@ -114,15 +114,17 @@ When the client's toggle changes:
 | `CourseLessonScreen` (`learnCourses` on) | `success()` / `error()` | The server saved the completion / the save failed (the sentence stays above the button); the c06 footer's Next is a `PrimaryButton` (`softImpact()`) and adds none |
 | `CourseHomeScreen` / `CourseWeekScreen` week done (`useWeekMoment`, `learnCourses` on) | `success()` | A week turns done and its Week done page (c08) opens; when that week finishes the course, the course record (c10) opens with it instead |
 | `CourseHomeScreen` week not open yet (`learnCourses` on) | `selection()` | Its sheet (c09) opens: when it opens, why, its lesson titles, OK and Message {coach} (OK is a `PrimaryButton`: `softImpact()`; Message, a text action, adds none, as Learn's) |
-| `HomeDial` (rings Home, flag `clientHomeRings`) | `selection()` | Food, Train or Sleep dial opens its screen |
+| `HomeDial` (rings Home, flag `clientHomeRings`) | `selection()` | Calories or Protein dial opens Food, Movements dial opens Train |
 | `habits/ring/HabitsRing` (HB-B1, HB-B1b, HB-B1c, `habitsRing` off by default) | `softImpact()`; `success()`; `selection()`; `mediumImpact()`; `error()` | A tick (the part draws); the tick that completes the day's ring, instead; an untick, a strip day up to today, Previous week or Next week, or the Check-in tab; an idea tile on the first run (success when the server creates it); a tick or an idea the server refuses. None for a future day: its quiet line only |
 | `RingsHomeScreen` | `softImpact()` (PrimaryButton) | The day's one forest button |
 | `HomeTile` (rings Home) | `selection()` | A tile opens its screen |
 | `HomeTiles` water chip | `success()` / `error()` | One glass of water saved, or not saved |
 | `purchase/PlanActiveMoment` (`clientBillingV2` on) | `success()` | Once, when the plan-is-active moment appears after a confirmed purchase |
+| `client/LeaderboardScreen` (LEADERBOARD-M) | `mediumImpact()` / `softImpact()` | "Share my place" (the page's one filled button), and as holding a row asks to block / "How the score works", "Show the full board" |
 | `MoneyAIPool` (Money page) | `mediumImpact()` / `softImpact()` | "Buy more credits" pressed (filled button / quiet text while the Stripe setup card shows) |
 | `copilot/SuggestionCard` (Path Copilot) | `success()` / `error()` | The change reached the coach, or did not |
 | `coach/copilot/PathChangeDraftCard` | `success()` / `error()` / `selection()` | Approve, Edit or Decline saved, or refused; each day step in Edit |
+| `client/LeaderboardSettingsScreen` (LEADERBOARD-SETTINGS-M) | `selection()` | "Share my place" is turned on or off |
 | `renewal/RenewalHome`, `HouseCoachScreen` (RENEWAL-M, `FEATURE_PLAN_RENEWAL`) | `mediumImpact()` / `lightImpact()` | "View Coach {N}'s packages" (the one filled choice) / "Join TGP's Top Rated Coach", "Skip for now", Back and a house package row |
 | `HouseCoachConfirmScreen`, `HousePackageScreen` (SWITCH-CONFIRM-M) | `mediumImpact()` / `softImpact()` (HapticPressable `light`) | "Continue" and "Select this plan" (each page's one filled action) / "Not now" and Back |
 

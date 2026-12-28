@@ -6,13 +6,17 @@
  */
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
-import { render, waitFor, within } from '@testing-library/react-native';
+import { cleanup, render, waitFor, within } from '@testing-library/react-native';
 import { coachApi } from '../../../../services/api';
 import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
 import { testColors } from '../../../client/wearables/recoveryTestColors';
 import { WorkoutsTab } from '../WorkoutsTab';
 import { makeStyles } from '../styles';
 import { useClientDetailData } from '../useClientDetailData';
+
+/** The "Line by line" pages, which give the three answers; off in the app until LINE-ON-M. */
+let mockLinePages = false;
+jest.mock('../../../client/active-workout/line/lineSwitch', () => ({ get LINE_PAGES() { return mockLinePages; } }));
 
 jest.mock('../../../../theme/ThemeProvider', () => ({ useTheme: () => ({
   colors: jest.requireActual('../../../client/wearables/recoveryTestColors').testColors,
@@ -67,7 +71,7 @@ const said = (v: Opened, id: string) => {
   return all.slice(3, all.indexOf('Exercises') - 1);
 };
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { jest.clearAllMocks(); mockLinePages = false; });
 
 it('the coach reads how hard the workout was and the whole note, above the numbers, also with twenty days planned ahead', async () => {
   const v = await openFile([workout('w', [lift('d')], { post_rpe: 9, post_notes: KNEE })], AHEAD);
@@ -108,6 +112,18 @@ it.each<[string, unknown, unknown[] | undefined, string[]]>([
   expect(said(await openFile([row], days), 'w')).toEqual(lines);
 });
 
+// LINE-DONE-M: the "Line by line" page asks in three words. The coach reads them only once clients are asked that way: the
+// number a client tapped on today's page is never read back as a word that client did not choose.
+it.each<[number, string, string]>([
+  [3, '3 of 10', 'Easy'], [6, '6 of 10', 'Just right'], [9, '9 of 10', 'Hard'], [8, '8 of 10', '8 of 10'], [10, '10 of 10', '10 of 10'],
+])('a saved %s is "%s" today, and "%s" when the "Line by line" pages are on', async (post_rpe, today, on) => {
+  const file = async () => said(await openFile([workout('w', [lift('d')])], [planned('d', { post_rpe })]), 'w');
+  expect(await file()).toEqual([`How hard: ${today}`]);
+  await cleanup();
+  mockLinePages = true;
+  expect(await file()).toEqual([`How hard: ${on}`]);
+});
+
 it('without a rating and a note the card is as it was', async () => {
   const v = await openFile([workout('w', [lift(null)])], AHEAD);
   expect(spoken(v, 'w')).toEqual([...TOP, ...NUMBERS]);
@@ -133,14 +149,14 @@ it('a client who does not share workouts: no card and none of the words', async 
   expect(v.queryByText(/How hard|Note for the coach/)).toBeNull();
 });
 
-it('Sets is the number the client did; it is "2/3" only while a logged set stands open', async () => {
+it('"so a coach can tell he assigned something and you did not do it": Sets is the number the client did, "2 of 3" while a logged set stands open', async () => {
   const left = { weight: 185, reps: 5, completed: false };
   const v = await openFile([
     workout('some', [lift('d', { sets_data: [{ ...left, completed: true }, { ...left, completed: true }, left] })]),
     workout('all', [lift('d')]),
   ]);
   const sets = (id: string) => { const all = spoken(v, id); return all[all.indexOf('Sets') - 1]; };
-  expect([sets('some'), sets('all')]).toEqual(['2/3', '3']);
+  expect([sets('some'), sets('all')]).toEqual(['2 of 3', '3']);
 });
 
 it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width, fontScale])))(

@@ -20,7 +20,6 @@ import {
   Modal,
   Platform,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -55,11 +54,7 @@ import {
   clearIntent,
   type PackageCreateIntent,
 } from "../../../lib/coachSetup/packageCreateIntent";
-import {
-  describeError,
-  isSubCoachBillingBlocked,
-} from "../../../lib/coachSetup/errors";
-import { coachSetupApi } from "../../../api/coachSetupApi";
+import { describeError } from "../../../lib/coachSetup/errors";
 import { mediumTap, successTap, warningTap } from "../../../utils/haptics";
 import { track } from "../../../lib/analytics";
 import { useTheme } from "../../../theme/ThemeProvider";
@@ -87,19 +82,18 @@ import {
   trialErrorMessage,
 } from "../../../utils/packageTrial";
 import { signOut } from "../../../services/authActions";
-import {
-  buildPackageShareUrl,
-  isValidPackageShareToken,
-} from "../../../utils/packageShare";
 import { toAuthErrorDetail } from "../../../utils/authErrorDetail";
 import { nameOrNull } from "../../../utils/userName";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
+import { useNextWindow } from "../../../hooks/useNextWindow";
+import { useReducedMotion } from "../../../hooks/useReducedMotion";
 import { EVERY_PACKAGE_INCLUDES_COACHING } from "../../../constants/packageCoachingCopy";
 import PackageDetailSurface, {
   type PackageDetailViewModel,
 } from "../../client/packageDetail/PackageDetailSurface";
 import { useScreenAreaKeyboardOffset, useWindowInsets } from "../../../ui/layout/ScreenArea";
 import { KeyboardAvoidingView } from "../../../ui/layout/KeyboardAvoidingView";
+import { isShareable, ShareButtons, usePackageLink, usePayGate } from "./packageSharing";
 
 type ParamList = {
   CoachPackageEdit: {
@@ -126,13 +120,6 @@ export const SAVE_BEFORE_PUBLISH = "Save your changes before making this live.";
 /** ALM-D119 Option 1, approved by the owner (#ALM-E131): shown in place of Share until Get paid is finished. */
 export const FINISH_GET_PAID_TO_SHARE =
   "Finish Get paid setup to share this package.";
-
-/**
- * Can this coach take payments? From GET /coach/connect/status, read the way
- * the Get paid tick and Money read it (state "active"). "head_coach": a
- * sub-coach, whose money is the head coach's (403 sub_coach_billing_blocked).
- */
-type PayGate = "loading" | "ready" | "not_ready" | "error" | "head_coach";
 
 const INTERVAL_OPTIONS: Array<{
   label: string;
@@ -184,7 +171,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   const [saving, setSaving] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState("");
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const preview = useNextWindow<true>();
+  const reduced = useReducedMotion();
   // B-329-1 (B-COACH-5): a create from this editor is durable like the
   // wizard's. Its Idempotency-Key and body are on disk before the request
   // leaves; reopening the editor after a kill resumes that same create.
@@ -527,6 +515,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       } else if (isLivePackage(res.data)) {
         successTap();
         track("coach_package_published", { package_id: original.id });
+        // Share and QR code come in there, out of sight from this button.
+        scrollRef.current?.scrollTo({ y: 0, animated: !reduced });
         Alert.alert("Package is live", `${res.data.title} is live.`);
       } else {
         Alert.alert(
@@ -543,7 +533,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       publishInFlight.current = false;
       setPublishing(false);
     }
-  }, [original, unsaved, showSaveFailure]);
+  }, [original, unsaved, showSaveFailure, scrollRef, reduced]);
   handlePublishToggleRef.current = handlePublishToggle;
 
   const handleArchive = useCallback(() => {
@@ -590,91 +580,25 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     );
   }, [original]);
 
-  // SWITCH-ON-M (B), OR-DYN-16: Share link sells the saved package, so unsaved
-  // edits do not hold it back. A package with no token mints one
-  // (POST /v1/coach/packages/:id/share-link); the link is built only by
-  // buildPackageShareUrl from a token that passes isValidPackageShareToken, never
-  // from the reply's share_url. Every failure shows the one Alert line. A tap
-  // while a mint is in flight does nothing, so one tap makes one call.
-  const shareInFlight = useRef(false);
-  const handleShare = useCallback(async () => {
-    if (!original || shareInFlight.current) return;
-    shareInFlight.current = true;
-    mediumTap();
-    try {
-      let token: unknown = original.shareToken;
-      if (!isValidPackageShareToken(token)) {
-        try {
-          token = (await coachPackagesApi.mintShareLink(original.id)).data
-            .shareToken;
-        } catch {
-          token = null;
-        }
-        if (!isValidPackageShareToken(token)) {
-          Alert.alert(
-            "Could not share",
-            "The share link could not be made. Tap Share link to try again.",
-          );
-          return;
-        }
-        const minted = token;
-        setOriginal((o) =>
-          o && o.id === original.id ? { ...o, shareToken: minted } : o,
-        );
-      }
-      const url = buildPackageShareUrl(token);
-      try {
-        await Share.share({
-          message: `Join my coaching package: ${original.title}\n${url}`,
-          url,
-        });
-        track("coach_package_shared", { package_id: original.id });
-      } catch {
-        // User dismissed; non-actionable.
-      }
-    } finally {
-      shareInFlight.current = false;
-    }
-  }, [original]);
+  // SWITCH-ON-M (B), OR-DYN-16: Share and QR code sell the saved package, so
+  // unsaved edits do not hold them back. FIX-1085-2, ALM-D119 Option 1
+  // (#ALM-E131): they show only once the coach can take payments; until then
+  // the coach sees FINISH_GET_PAID_TO_SHARE and a Get paid button (FIX-1085-3,
+  // the picked drawing). While the read loads neither shows; a failed first
+  // read offers Try again. How each works: packageSharing.tsx.
+  const shareable = isEdit && !!original && isShareable(original);
+  const [payGate, askPayGate] = usePayGate(navigation, shareable);
+  const link = usePackageLink({
+    keep: (id, shareToken) => setOriginal((o) => (o && o.id === id ? { ...o, shareToken } : o)),
+    // An iPhone shows one window at a time: no code comes up over the preview.
+    inFront: () => !preview.visible && (navigation.isFocused?.() ?? true),
+    row: (id) => (original?.id === id ? original : undefined),
+    over: preview,
+  });
 
-  // FIX-1085-2, ALM-D119 Option 1 (#ALM-E131): Share shows only once the coach
-  // can take payments. Until then the coach sees FINISH_GET_PAID_TO_SHARE and a
-  // Get paid button (FIX-1085-3, the picked drawing). While the read loads neither shows; a failed first read
-  // offers Try again; a failed re-read keeps the last answer. The screen reads
-  // again on focus, so coming back from Get paid shows Share once it is ready.
-  const shareable =
-    isEdit &&
-    !!original &&
-    isLivePackage(original) &&
-    original.currency === "usd";
-  const [payGate, setPayGate] = useState<PayGate>("loading");
-  const payReading = useRef(false);
-  const readPayGate = useCallback(async () => {
-    if (payReading.current) return;
-    payReading.current = true;
-    try {
-      const view = await coachSetupApi.connectStatus();
-      setPayGate(view.state === "active" ? "ready" : "not_ready");
-    } catch (err) {
-      setPayGate((prev) =>
-        isSubCoachBillingBlocked(err)
-          ? "head_coach"
-          : prev === "ready" || prev === "not_ready"
-            ? prev
-            : "error",
-      );
-    } finally {
-      payReading.current = false;
-    }
-  }, []);
-  useEffect(() => {
-    if (!shareable) return;
-    void readPayGate();
-    return navigation.addListener?.("focus", () => void readPayGate());
-  }, [shareable, navigation, readPayGate]);
-
-  // Unpublish acts at once, so a tap aimed at a row that has just moved away may not land on it. Share link moves none
-  // (its place is kept while Stripe is asked); a sentence that comes in over Get paid does.
+  // Unpublish acts at once, so a tap aimed at a row that has just moved away may not land on it. Share and QR code, first on
+  // the page, move none (their place is kept while Stripe is asked); a sentence that comes in there over Get paid or Try
+  // again pushes the whole page down, the rows too, and their own onLayout says so.
   const rowsMovedAt = useRef(0);
   const handleUnpublish = () => {
     if (Date.now() - rowsMovedAt.current > ROWS_SETTLE_MS) void handlePublishToggle();
@@ -784,6 +708,58 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
         keyboardShouldPersistTaps="handled"
       >
         {top}
+        {/* First on the page (#DYN-E88): a package is shared more often than it is changed. */}
+        {shareable && (payGate === "ready" || payGate === "loading") ? (
+          <View style={styles.sharing}>
+            <ShareButtons
+              large
+              name={original.title}
+              room={width - 2 * layout.gutter}
+              shareLabel="Share package link"
+              still={payGate === "loading"}
+              busy={link.isMaking(original.id)}
+              onShare={() => void link.share(original)}
+              onCode={() => void link.showCode(original)}
+            />
+          </View>
+        ) : shareable && payGate === "not_ready" ? (
+          // The picked Option 1 drawing: a plain helper line, then a Get paid button.
+          <View testID="package-share-needs-get-paid">
+            <Text style={styles.resumedText}>
+              {FINISH_GET_PAID_TO_SHARE}
+            </Text>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              onPress={() =>
+                navigation.navigate("CoachSetup", { section: "get_paid" })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Get paid"
+              testID="package-share-get-paid"
+            >
+              <Ionicons
+                name="card-outline"
+                size={20}
+                color={semanticColors.accent}
+              />
+              <Text style={styles.secondaryBtnText}>Get paid</Text>
+            </TouchableOpacity>
+          </View>
+        ) : shareable && payGate === "error" ? (
+          <View testID="package-share-check-failed">
+            <Text style={styles.resumedText}>
+              This could not be checked just now.
+            </Text>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              onPress={askPayGate}
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+            >
+              <Text style={styles.secondaryBtnText}>Try again</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
         {archived ? (
           <View style={styles.archivedBanner}>
             <Ionicons
@@ -964,7 +940,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
 
         {isEdit && original ? (
           <>
-            {/* What the package asks for now: to go live, its link, or Get paid. */}
+            {/* What a draft asks for: to go live. */}
             {draft ? (
               <View testID="package-edit-draft">
                 <Text style={styles.resumedText}>
@@ -1001,80 +977,13 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               </View>
             ) : null}
 
-            {/* The buyer pages answer 404 for a draft, an archived or a non-USD package. */}
-            {shareable && payGate === "ready" ? (
-              <TouchableOpacity
-                style={styles.secondaryBtn}
-                onPress={handleShare}
-                accessibilityRole="button"
-                accessibilityLabel="Share package link"
-              >
-                <Ionicons
-                  name="share-outline"
-                  size={20}
-                  color={semanticColors.accent}
-                />
-                <Text style={styles.secondaryBtnText}>Share link</Text>
-              </TouchableOpacity>
-            ) : shareable && payGate === "loading" ? (
-              // The place of Share link, as tall as it is at this text size, so the rows under it stay under the thumb.
-              <View
-                style={[styles.secondaryBtn, styles.checking]}
-                testID="package-share-checking"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <Text style={styles.secondaryBtnText}> </Text>
-              </View>
-            ) : shareable && payGate === "not_ready" ? (
-              // The picked Option 1 drawing: a plain helper line, then a Get paid button.
-              <View testID="package-share-needs-get-paid">
-                <Text style={styles.resumedText}>
-                  {FINISH_GET_PAID_TO_SHARE}
-                </Text>
-                <TouchableOpacity
-                  style={styles.secondaryBtn}
-                  onPress={() =>
-                    navigation.navigate("CoachSetup", { section: "get_paid" })
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel="Get paid"
-                  testID="package-share-get-paid"
-                >
-                  <Ionicons
-                    name="card-outline"
-                    size={20}
-                    color={semanticColors.accent}
-                  />
-                  <Text style={styles.secondaryBtnText}>Get paid</Text>
-                </TouchableOpacity>
-              </View>
-            ) : shareable && payGate === "error" ? (
-              <View testID="package-share-check-failed">
-                <Text style={styles.resumedText}>
-                  This could not be checked just now.
-                </Text>
-                <TouchableOpacity
-                  style={styles.secondaryBtn}
-                  onPress={() => {
-                    setPayGate("loading");
-                    void readPayGate();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Try again"
-                >
-                  <Text style={styles.secondaryBtnText}>Try again</Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
             <View style={styles.rows} onLayout={() => { rowsMovedAt.current = Date.now(); }}>
               <ActionRow
                 styles={styles}
                 label="Preview as client"
                 onPress={() => {
                   mediumTap();
-                  setPreviewOpen(true);
+                  preview.open(true);
                 }}
               />
               {/* PR-17 M2 — entry point to the content-authoring screen. */}
@@ -1125,15 +1034,17 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       </ScrollView>
 
       <Modal
-        visible={previewOpen}
+        key={preview.opening}
+        visible={preview.visible}
+        onDismiss={preview.onGone}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setPreviewOpen(false)}
+        onRequestClose={() => preview.close()}
       >
         <View style={styles.container}>
           <PreviewBar styles={styles}>
             <TouchableOpacity
-              onPress={() => setPreviewOpen(false)}
+              onPress={() => preview.close()}
               style={styles.backBtn}
               accessibilityRole="button"
               accessibilityLabel="Close preview"
@@ -1156,6 +1067,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
           />
         </View>
       </Modal>
+      {link.page}
     </KeyboardAvoidingView>
   );
 }
@@ -1340,8 +1252,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
     primaryBtnText: { ...typography.bodyMd, lineHeight: 22, textAlign: "center", color: semanticColors.textOnAccent },
     secondaryBtn: { ...button, marginTop: 12, borderWidth: 1, borderColor: semanticColors.accent },
     secondaryBtnText: { ...typography.bodyMd, lineHeight: 22, flexShrink: 1, textAlign: "center", color: semanticColors.accent },
-    // The grey of the still rows: white with an edge it would look like an empty text box.
-    checking: { backgroundColor: semanticColors.data.trackLight, borderColor: semanticColors.data.trackLight },
+    sharing: { marginTop: 20 },
     rows: { ...line, marginTop: 28, borderBottomWidth: 0, borderTopWidth: StyleSheet.hairlineWidth },
     row: { ...line, minHeight: 60, flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 14 },
     rowWords: { flex: 1, gap: 2 },

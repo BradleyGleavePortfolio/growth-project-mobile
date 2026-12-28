@@ -29,7 +29,7 @@ import DayNotice from './day/DayNotice';
 import DayTotalsLine, { type DayTotals } from './day/DayTotalsLine';
 import FirstDay from './day/FirstDay';
 import MealTile, { TILE_ROOM, tileFits } from './day/MealTile';
-import { Mark, extraRow, foodRows, head, n, nowRow, offlineLine, workoutRow } from './day/dayRows';
+import { Mark, extraRow, foodRows, head, n, nowRow, offlineLine, photoRow, workoutRow } from './day/dayRows';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { PrimaryButton, useScreenInsets } from '../../ui';
@@ -42,6 +42,7 @@ import { addDays, formatDate, getTodayString } from '../../utils/date';
 import { assignmentDay } from '../../utils/workout/workoutDay';
 import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, type DaySlot, type PastDay } from '../../utils/log/foodDay';
 import { buildTimeline, clockOf, dayLeft, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
+import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
 import { hasParts } from '../../utils/log/mealFoods';
 import { countsInDay } from '../../utils/log/queuedDay';
@@ -140,6 +141,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const { messageCoach } = useEntitlement();
   const insets = useScreenInsets();
   const reduced = useReducedMotion();
+  const photoOf = useMealPhotos();
   const [italic] = useFonts({ CormorantGaramond_400Regular_Italic });
   const [open, setOpen] = useState<string | null>(null);
   const today = getTodayString();
@@ -274,7 +276,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   if (!day || !p.ready) {
     return (
       <FirstDay s={s} masthead={masthead} leftLine={leftLine} isToday={isToday} failed={!p.ready} problem={p.problem} notice={planNotice} counted={counted} refused={refused}
-        nowMin={nowMin} workout={workout} drawn={drawn} reduced={reduced} notes={p.notes} water={p.water} totals={p.totals}
+        nowMin={nowMin} workout={workout} drawn={drawn} reduced={reduced} notes={p.notes} water={p.water} totals={p.totals} photoOf={photoOf}
         onSomethingElse={p.onSomethingElse} onEditFood={p.onEditFood} onPhotoOfMeal={p.onPhotoOfMeal} />
     );
   }
@@ -345,6 +347,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
           </View>
           {isDone && drawn ? <MealTile logs={x.logs} /> : null}
         </HapticPressable>
+        {photoRow(s, photoOf(x.logs), x.label, drawn)}
         {door(x)}
         {expanded ? foodRows(s, x.logs, p.onEditFood) : null}
       </View>
@@ -385,7 +388,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
 
   const row = (it: TimelineItem) => {
     if (it.kind === 'now') return nowRow(s, it.min, () => p.onSomethingElse(next?.mealType ?? 'snack'));
-    if (it.kind === 'extra') return extraRow(s, it.log, reduced, p.onEditFood, isPlan);
+    if (it.kind === 'extra') return extraRow(s, it.log, reduced, p.onEditFood, isPlan, photoOf([it.log]), drawn);
     if (it.kind === 'workout') return workoutRow(s, it.name, it.min);
     return it.slot === next ? nextRow(it.slot, it.min) : slotRow(it.slot, it.min);
   };
@@ -590,6 +593,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   // pill (.c-tag: Inter 600 10/1.4, tracked 1, ink on gold, radius 999, padding 1 7, 6 after the label).
   linkRow: { flexDirection: 'row', paddingLeft: gutter, marginTop: -12 },
   linkStart: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  photoLine: { flexDirection: 'row', paddingLeft: gutter, marginTop: -4, paddingBottom: 12 },
   headRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   pill: { borderRadius: radius.chip, backgroundColor: gold[300], paddingHorizontal: 7, paddingVertical: 1 },
   pillText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 10, lineHeight: 14, letterSpacing: 1, color: palette.ink },

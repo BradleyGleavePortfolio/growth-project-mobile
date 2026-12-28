@@ -55,6 +55,7 @@ import WorkoutScreen from '../screens/client/WorkoutScreen';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import type { RouteParams as ActiveWorkoutRoutes } from '../screens/client/active-workout/types';
 import { workoutLeaveGuard } from './workoutLeaveGuard';
+import { chatHidesTabBar } from './chatTabBar';
 import { summaryHidesTabBar } from './workoutSummaryTabBar';
 import WorkoutHistoryEditScreen from '../screens/client/WorkoutHistoryEditScreen';
 import RoutineBuilderScreen from '../screens/client/RoutineBuilderScreen';
@@ -347,7 +348,7 @@ export type MoreStackParamList = {
   Timeline:    undefined;
   /** Phase 7C — Peer Leaderboard (opt-in) */
   Leaderboard:         undefined;
-  LeaderboardSettings: undefined;
+  LeaderboardSettings: { at?: 'what-counts' } | undefined;
   /** Bloodwork — client-entered labs (flag OFF by default) */
   Bloodwork:   undefined;
   /** Wave 11 — gated routes; screens render a preview-only empty state when flag is OFF. */
@@ -852,7 +853,8 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
             height: 64 + insets.bottom,
           },
           // FIX-974R1 (LS-974R1 B1): the workout summary is the whole screen (C2_summary_*), no bar under Send.
-          summaryHidesTabBar(route, navigation) && { display: 'none' },
+          // COACH-CHAT-BOX-M: so is the chat with the coach.
+          (summaryHidesTabBar(route, navigation) || chatHidesTabBar(route, navigation)) && { display: 'none' },
         ],
       })}
       screenListeners={({ navigation, route }) => ({

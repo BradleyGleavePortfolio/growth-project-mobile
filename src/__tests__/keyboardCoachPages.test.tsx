@@ -100,6 +100,7 @@ import { CoachSetupWizard } from '../navigation/CoachWizardNavigator';
 import { screenById } from '../lib/consultation/definitions';
 import K1Card from '../screens/coach/consultation/steps/K1Card';
 import { Screen } from '../ui/layout/Screen';
+import { allAnswered } from '../testSupport/answers';
 import QuestionScreen from '../screens/consultation/QuestionScreen';
 import AIWorkoutDraftScreen from '../screens/coach/AIWorkoutDraftScreen';
 import ClientReassignModal from '../screens/coach/ClientReassignModal';
@@ -218,7 +219,7 @@ const open = async (page: Page): Promise<Rendered> => {
   );
   await page.open?.(view);
   await waitFor(() => expect([find(view, page.field), find(view, page.reach)].every(Boolean)).toBe(true));
-  await act(async () => { for (let i = 0; i < 5 || client.isFetching(); i += 1) await new Promise((done) => setTimeout(done, 0)); }); // every answer is on the page
+  await allAnswered(client);
   await layOut(view, page.reach);
   return view;
 };

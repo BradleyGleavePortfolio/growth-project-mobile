@@ -181,7 +181,7 @@ interface HeroNumberProps {
 function HeroNumber({ label, value, sub, badge, testID, tone = 'light' }: HeroNumberProps) {
   const deep = tone === 'deep';
   return (
-    <View style={[heroStyles.container, deep && heroStyles.deepContainer]} testID={testID}>
+    <View style={[heroStyles.card, deep && heroStyles.deepContainer]} testID={testID}>
       <Text style={[heroStyles.label, deep && heroStyles.deepMuted]}>{label}</Text>
       <View style={heroStyles.valueRow}>
         {/* Half of coach Home less the card's padding, and less the RECORD badge beside it (24 pt and its word). */}
@@ -197,7 +197,7 @@ function HeroNumber({ label, value, sub, badge, testID, tone = 'light' }: HeroNu
 }
 
 const heroStyles = StyleSheet.create({
-  container: {
+  card: {
     flex: 1,
     backgroundColor: colors.cream,
     borderRadius: radius.lg,
