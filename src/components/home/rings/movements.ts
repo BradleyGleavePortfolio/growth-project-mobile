@@ -4,8 +4,8 @@
  * finished here and is not yet answered by the server, then the server's list. The number is the same on all three, so it
  * does not move while a finished workout is on its way.
  *
- * A planned exercise is done when all its sets are marked, the logger's own rule (ExerciseCard). One the client added
- * counts for nobody. One that was swapped in stands for the exercise it took the place of (sessionQuality swapExercise).
+ * A planned exercise is done when all its sets are marked, the logger's own rule (ExerciseCard), and none that the coach
+ * asked for was taken out (LINE-MENU-M). One the client added counts for nobody. One that was swapped in stands for the exercise it took the place of (sessionQuality swapExercise).
  */
 import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import type { UnsentCompletion } from '../../../offline';
@@ -20,8 +20,8 @@ import type { DialView } from './homeRings';
 
 /** An exercise as the coach planned it. */
 interface Row { name: string; sets: number; order?: number; id?: string }
-/** An exercise as it stands in a workout. `order`: its number on the plan, null when the client brought it; absent when the workout does not say. */
-interface Part { name: string; sets: number; marked: number; order?: number | null; id?: string | null; away?: boolean }
+/** An exercise as it stands in a workout. `order`: its number on the plan, null when the client brought it; absent when the workout does not say. `own`: the client added it. */
+interface Part { name: string; sets: number; marked: number; order?: number | null; id?: string | null; away?: boolean; own?: boolean }
 
 /** A workout this phone holds: under way, or finished and not wholly answered by the server. */
 interface PhoneWork {
@@ -41,10 +41,13 @@ const trained = (parts: readonly Part[] | null): Part[] => (parts ?? []).filter(
 /** completion_payload, as Finish writes it: every exercise of the workout with its sets. Null when it cannot be read. */
 function finishedParts(payload: unknown): Part[] | null {
   const list = (payload as { exercises?: unknown } | null | undefined)?.exercises as
-    { exerciseName?: string; workoutPlanExerciseId?: string | null; sets?: { status?: string }[] }[] | undefined;
+    { exerciseName?: string; workoutPlanExerciseId?: string | null; plan_order?: number; instead_of?: number; sets?: { status?: string }[] }[] | undefined;
   if (!Array.isArray(list) || list.length === 0 || !list.every((e) => Array.isArray(e?.sets))) return null;
+  // An app before LINE-MENU-M wrote no numbers of the plan, so it does not say whose an exercise is.
+  const ofPlan = (e: (typeof list)[number]) => (e.plan_order ?? e.instead_of ?? null) !== null;
+  const says = list.some(ofPlan);
   return list.map((e) => ({
-    name: e.exerciseName ?? '', id: e.workoutPlanExerciseId, sets: e.sets!.length, marked: e.sets!.filter((s) => s?.status === 'completed').length,
+    name: e.exerciseName ?? '', id: e.workoutPlanExerciseId, sets: e.sets!.length, marked: e.sets!.filter((s) => s?.status === 'completed').length, own: says && !ofPlan(e),
   }));
 }
 
@@ -63,7 +66,7 @@ function phoneWork(active: PersistedActiveWorkoutSession | null, unsent: readonl
     assignmentId: active.assignmentId ?? null, day: workoutSaveDay(active.startedAtMs, active.logDay), serverId: null,
     began: routineSessionExercises(active.exercisesJson).map((e) => ({ name: e.exerciseName, sets: e.sets.length, order: e.planOrder })),
     parts: active.sessionExercises.map((e) => ({
-      name: e.exerciseName, sets: e.sets.length, marked: e.sets.filter((s) => s.completed).length, order: e.planOrder ?? null, away: e.swappedAway,
+      name: e.exerciseName, sets: e.sets.length, marked: e.sets.filter((s) => s.completed).length, order: e.planOrder ?? null, away: e.swappedAway, own: e.insteadOf === null,
     })),
   }, ...finished];
 }
@@ -90,7 +93,7 @@ function rowsDone(rows: readonly Row[], parts: readonly Part[]): number {
       sets += last.sets;
       done = done && isDone(last);
     }
-    return done && !last.away;
+    return done && !last.away && sets >= asked;
   };
   let count = 0;
   for (const [part, row] of rowOf) if (movementDone(part, rows[row].sets)) count += 1;
@@ -111,7 +114,7 @@ function movementsOf(a: ClientWorkoutAssignmentWithPlan, phone: PhoneWork[], who
   if (!here && !a.completed_at) return whole ? { done: 0, of: rows.length } : null;
   const plan = here?.began?.length ? here.began : rows;
   const parts = here ? here.parts : finishedParts(a.completion_payload);
-  return { done: parts ? rowsDone(plan, parts) : plan.length, of: plan.length };
+  return { done: parts ? rowsDone(plan, parts.filter((p) => !p.own)) : plan.length, of: plan.length };
 }
 
 const count = (n: number): string => (n > 1 ? `${n} workouts` : '');
