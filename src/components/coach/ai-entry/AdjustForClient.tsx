@@ -114,7 +114,7 @@ function Entry({ firstName, onOpened }: EntryProps) {
         <RomanFace size={24} />
         <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{`Adjust a saved workout for ${firstName}`}</Text>
       </HapticPressable>
-      {/* The page it opens brings a sheet of its own (Ask AI), which an iPhone would refuse while this one still leaves. */}
+      {/* The page it opens has Roman's field open, the keyboard with it: it waits until this sheet has gone. */}
       {sheet.there ? <PickSheet key={sheet.opening} firstName={firstName} visible={sheet.visible} onClose={() => sheet.close()} onGone={sheet.onGone}
         onOpened={(id) => sheet.close(() => onOpened(id))} /> : null}
     </>
