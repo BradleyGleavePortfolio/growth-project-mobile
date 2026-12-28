@@ -305,8 +305,8 @@ describe('never twice', () => {
   });
 
   it('the cross closes the keyboard too', async () => {
-    const down = jest.spyOn(Keyboard, 'dismiss');
     await done();
+    const down = jest.spyOn(Keyboard, 'dismiss'); // from here on: the sets before close the keyboard too
     await act(async () => { fireEvent(field(), 'focus'); });
     await tap('line-cross');
     expect(down).toHaveBeenCalledTimes(1);

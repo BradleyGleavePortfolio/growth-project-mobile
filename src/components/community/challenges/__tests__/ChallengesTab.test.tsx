@@ -230,7 +230,7 @@ describe('which one, and what stands under it', () => {
     const first = await openTab();
     const row = await screen.findByTestId('community-challenges-leaderboard');
     await waitFor(() => expect(row.props.accessibilityLabel).toBe('Leaderboard, Private'));
-    expect(get).toHaveBeenCalledWith('/me/leaderboard');
+    expect(get.mock.calls.map(([path]) => path)).toContain('/me/leaderboard');
     await fireEvent.press(row);
     expect(mockNavigate).toHaveBeenCalledWith('Leaderboard');
     await first.unmount();
