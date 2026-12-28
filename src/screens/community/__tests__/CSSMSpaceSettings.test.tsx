@@ -397,7 +397,8 @@ describe('K2: the rows open their pages, and none is a dead tap', () => {
     const { readFileSync } = jest.requireActual('fs');
     const { join } = jest.requireActual('path');
     const nav: string = readFileSync(join(__dirname, '..', '..', '..', 'navigation', 'CoachNavigator.tsx'), 'utf8');
-    const line = nav.split('\n').filter((l) => l.includes("'CommunitySpaceChat'") && l.includes("display: 'none'"));
+    // The list stands on several lines since COACH-EDIT-LAYOUT-M: read whole, from its bracket to the style it gives.
+    const line = nav.match(/\[[^\]]*'CommunitySpaceChat'[^\]]*\]\.includes\(.*display: 'none'/g) ?? [];
     expect(line).toHaveLength(1);
     for (const page of ['CommunitySpaceChat', 'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess']) expect(line[0]).toContain(`'${page}'`);
   });

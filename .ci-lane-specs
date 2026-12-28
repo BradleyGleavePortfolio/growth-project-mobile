@@ -1,0 +1,4 @@
+src/screens/community/__tests__/CSSMSpaceSettings.test.tsx
+src/navigation/__tests__/lineStart.nav.test.tsx
+src/navigation/__tests__/lineStart.noSignal.lo.test.tsx
+src/navigation/__tests__/lineStartNoSignal.ls.nav.test.tsx
