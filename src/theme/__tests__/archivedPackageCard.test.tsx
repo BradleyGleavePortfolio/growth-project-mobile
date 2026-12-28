@@ -37,8 +37,10 @@ const mockPackages = [
 ];
 
 jest.mock('../../api/packagesApi', () => ({
+  ...jest.requireActual('../../api/packagesApi'),
   coachPackagesApi: { list: jest.fn(() => Promise.resolve({ data: mockPackages })) },
 }));
+jest.mock('../../api/coachSetupApi', () => ({ coachSetupApi: { connectStatus: async () => ({ state: 'active' }) } }));
 // The green Masthead paints the status bar on focus; no navigator here (COACH-PACKAGES-C-M).
 jest.mock('../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../../lib/analytics', () => ({ track: jest.fn() }));
@@ -81,7 +83,7 @@ describe('GREY-ARCHIVED: archived package card', () => {
   it('marks the state with the ARCHIVED pill, and every word clears 4.5:1 on the card', async () => {
     const card = await renderList();
     expect(screen.getByText('Archived')).toBeTruthy();
-    const ground = flat(card).backgroundColor as string;
+    const ground = flat(card.parent!).backgroundColor as string; // the card; its upper part is what opens the package
     expect(ground).toBe(lightTokens.bgSurface);
     const words = texts(card);
     expect(words.length).toBeGreaterThanOrEqual(5);

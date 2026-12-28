@@ -1,6 +1,6 @@
 // B-TEST LO-1085-3 B1 (AUDIT LO round 3, m#1085). Owner decision ALM-D119 Option 1 (#ALM-E131: "share before get
 // paid is finished - stops you from sharing is correct") was picked from Picture 2 of the decision pack. Its Option 1
-// drawing ("Coach screen: Share waits until Get paid is finished") shows, in the place of Share link:
+// drawing ("Coach screen: Share waits until Get paid is finished") shows, in the place of Share:
 //   - the approved line "Finish Get paid setup to share this package." as a plain helper line, and under it
 //   - an outlined button "Get paid" (card icon) that opens Get paid.
 // #ALM-E116 waives before and after pictures only "if the built screens are exactly that". At c8f70a01 the line
@@ -102,7 +102,7 @@ describe("LO-1085-3 B1: a coach who cannot take payments yet sees the picked Opt
       expect(navigation.navigate).toHaveBeenCalledWith("CoachSetup", { section: "get_paid" });
       // Still no way to share.
       expect(s.queryByLabelText("Share package link")).toBeNull();
-      expect(s.queryByText("Share link")).toBeNull();
+      expect(s.queryByText("Share")).toBeNull();
       expect(mockPost).not.toHaveBeenCalled();
       expect(Share.share).not.toHaveBeenCalled();
     },
