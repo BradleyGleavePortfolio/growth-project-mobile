@@ -19,6 +19,7 @@ import { clearUserCache, setUserCache } from '../../../lib/userCache';
 import { queryClient as appClient } from '../../../services/queryClient';
 import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
+import { noAnswer } from '../../../testSupport/romanAnswers';
 import { as, freshPhone, phone as mockPhone } from '../../../testSupport/phoneWindows';
 import { lightTokens } from '../../../theme/tokens';
 import { authEvents } from '../../../utils/authEvents';
@@ -1019,6 +1020,84 @@ describe('Roman beside the plan (ASK-ROMAN-BESIDE-M)', () => {
     await type(v, 'Plan name', 'Legs');
     await wait(3_000);
     expect(mockWorld.plans.p2.name).toBe('Legs');
+  });
+  const moved = (id: string, ...refs: string[]) => ({ change_id: id, kind: 'moved', op: { ordered_client_refs: refs }, before: null, after: null, exercise: null, reason: 'The row goes first.', warnings: [] });
+  it('asked for a new order right after an Apply, and once more after a save: both orders stand there by name; the server calls the rows by Roman\'s names until that save', async () => {
+    const v = await open();
+    await type(v, 'Plan name', 'Legs');
+    await wait(3_000); // the page has a token of its own
+    await ask(v);
+    await press(v.getByTestId('ai-keep-c2'));
+    await press(v.getByTestId('ai-builder-apply'));
+    await wait(11_000);
+    const order = async (...refs: string[]) => {
+      mockRoman.propose.mockResolvedValue({ ...DRAFT, changes: [moved('c0', ...refs)] });
+      await ask(v, 'the row first');
+      const line = within(v.getByTestId('ai-change-c0'));
+      return [!!line.getByText('New order'), ...line.queryAllByText(/, /).map(wordsOf)];
+    };
+    const [now, was] = ['Dumbbell Row, Back Squat, Barbell Bench Press', 'was Back Squat, Barbell Bench Press, Dumbbell Row'];
+    expect(await order('n0', 'legacy-0', 'legacy-1')).toEqual([true, now, was]);
+    await press(v.getByTestId('ai-builder-discard'));
+    await type(v, 'Plan name', 'Legs and back');
+    await wait(3_000);
+    expect(await order('legacy-2', 'legacy-0', 'legacy-1')).toEqual([true, now, was]);
+  });
+  it('a workout that is opened again after an Apply: the phone does not know the names of its rows, so it tells no order, only why', async () => {
+    const v = await open();
+    await type(v, 'Plan name', 'Legs');
+    await wait(3_000);
+    await ask(v);
+    await press(v.getByTestId('ai-builder-apply'));
+    await wait(11_000);
+    await press(dayOf(v, 4)); await wait(1_000);
+    await press(dayOf(v, 2)); await wait(1_000);
+    mockRoman.propose.mockResolvedValue({ ...DRAFT, changes: [moved('c0', 'legacy-1', 'legacy-0', 'n0')] });
+    await ask(v, 'the bench first');
+    const line = within(v.getByTestId('ai-change-c0'));
+    expect([!!line.getByText('New order'), !!line.getByText('The row goes first.'), line.queryByText(/^was /)]).toEqual([true, true, null]);
+  });
+  it('the coach\'s own exercise keeps its name when the server has only a stand-in for it', async () => {
+    mockRoman.propose.mockResolvedValue({ ...DRAFT, changes: [{ ...CHANGES[0], exercise: { id: BENCH, name: 'Exercise in this workout', thumbnail_url: null } }] });
+    const v = await open();
+    await ask(v);
+    expect([!!within(v.getByTestId('ai-change-c0')).getByText('Barbell Bench Press'), v.queryByText('Exercise in this workout')]).toEqual([true, null]);
+    await press(v.getByTestId('ai-builder-discard'));
+    await wait(300);
+    expect(wordsOf(v.getByTestId('row-1-header'))).toContain('Barbell Bench Press');
+  });
+  it('an Apply without an answer: the three dots do not wipe "Tap Apply again", and Back says that the changes may stand', async () => {
+    mockRoman.apply.mockRejectedValue(noAnswer());
+    const v = await open();
+    await ask(v);
+    await press(v.getByTestId('ai-builder-apply'));
+    await wait(300);
+    const LOST = 'The answer did not arrive. Tap Apply again. Nothing is applied twice.';
+    const told = () => wordsOf(v.getByTestId('ai-builder-error'));
+    expect(told()).toBe(LOST);
+    await openMenu(v);
+    await act(async () => { await fireEvent(v.getByTestId('builder-menu'), 'requestClose'); }); await wait(800);
+    expect([v.queryByTestId('builder-menu'), told()]).toEqual([null, LOST]);
+    await press(v.getByLabelText('Back'));
+    await wait(300);
+    expect(asked.mock.calls.map(([title, line]) => [title, line])).toEqual([['Leave before the answer arrives?', "Roman's changes may already be in this workout."]]);
+    expect(buttonsOf(0).map((b) => b.text)).toEqual(['Keep looking', 'Leave']);
+  });
+  it('a strip taller than the page is not pinned, so that its last button can be reached; it stays so until that draft is gone', async () => {
+    mockRoman.propose.mockResolvedValue({ ...DRAFT, changes: [], draft_id: null, summary: 'Five big lifts first, then two small ones. '.repeat(6) });
+    const v = await open();
+    const lay = (n: unknown, height: number) => act(async () => { await fireEvent(n as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } }); });
+    await lay(page(v), 480);
+    await ask(v, 'explain it');
+    await lay(strip(v), 470);
+    expect([page(v).props.stickyHeaderIndices, wordsOf(v.getByTestId('ai-builder-discard'))]).toEqual([[1], 'Done']);
+    await lay(strip(v), 620);
+    expect(page(v).props.stickyHeaderIndices).toBeUndefined();
+    await lay(strip(v), 470);
+    expect(page(v).props.stickyHeaderIndices).toBeUndefined();
+    await press(v.getByTestId('ai-builder-discard'));
+    await press(v.getByTestId('ai-prompt-bar'));
+    expect(page(v).props.stickyHeaderIndices).toEqual([1]);
   });
   it('Undo beside Roman takes the workout back', async () => {
     const v = await open();

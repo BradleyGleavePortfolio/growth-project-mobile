@@ -19,8 +19,15 @@ export interface PlacedDraft {
 }
 
 const refOf = (c: AiBuilderChange) => c.op?.client_ref ?? c.after?.client_ref ?? c.before?.client_ref;
-/** The server's own word for a saved row, "legacy-3", while no draft was applied since the last save: its place, from 0. */
-const legacy = (ref: string) => Number(/^legacy-(\d+)$/.exec(ref)?.[1] ?? -1);
+/** What the server calls the rows of a workout that was saved since the last Apply: by their place, from 0. */
+export const savedRefs = (rows: number) => Array.from({ length: rows }, (_, i) => `legacy-${i}`);
+/** And once these changes are applied: each row keeps its name, one that Roman added has Roman's, until the next save. */
+export const refsAfter = (refs: string[], applied: AiBuilderChange[]) => applied.reduce((now, c) => {
+  const ref = refOf(c);
+  if (c.kind === 'moved') return c.op?.ordered_client_refs ?? now;
+  if (c.kind === 'added') return ref === undefined ? now : [...now, ref];
+  return c.kind === 'removed' ? now.filter((r) => r !== ref) : now;
+}, refs);
 const idAfter = (line: DraftLine) => line.changes.reduce((id, c) => c.after?.exercise_external_id ?? id, line.own?.exercise_external_id);
 
 const NO_ROW = { exercise_external_id: '', display_name: '', sets: 0, reps_or_duration_seconds: 0, rest_seconds: null, weight_lbs: null, superset_group_id: null, notes: null };
@@ -32,11 +39,13 @@ const stray = (c: AiBuilderChange): DraftLine => {
 
 /**
  * `order` counts in the workout as the changes before it have left it, so the list is gone through in turn. A row is taken only
- * when it holds the exercise the change names: another phone may have moved the workout on.
+ * when it holds the exercise the change names: another phone may have moved the workout on. `refs`: the server's names of the rows;
+ * null: the phone does not know them, and then it tells no order.
  */
-export function placeChanges(rows: DraftExerciseRow[], changes: AiBuilderChange[]): PlacedDraft {
+export function placeChanges(rows: DraftExerciseRow[], changes: AiBuilderChange[], refs: string[] | null = savedRefs(rows.length)): PlacedDraft {
   const lines: DraftLine[] = rows.map((own) => ({ key: own.clientId, own, changes: [] }));
   const byRef = new Map<string, DraftLine>();
+  const named = (ref: string) => lines[refs?.indexOf(ref) ?? -1];
   const draft: PlacedDraft = { over: [], lines, under: [], orders: {} };
   let now = [...lines];
   for (const c of changes) {
@@ -44,12 +53,11 @@ export function placeChanges(rows: DraftExerciseRow[], changes: AiBuilderChange[
     if (c.kind === 'meta') { draft.over.push(c); continue; }
     if (c.kind === 'moved') {
       draft.over.push(c);
-      const refs = c.op?.ordered_client_refs ?? [];
-      const next = refs.map((r) => byRef.get(r) ?? lines[legacy(r)]);
-      const inPlace = [...byRef].every(([r, line]) => legacy(r) < 0 || lines[legacy(r)] === line);
-      const known = inPlace && next.length === now.length && new Set(next).size === now.length && next.every((l) => now.includes(l));
-      const ids = (list: DraftLine[]) => list.map((l) => idAfter(l) ?? '');
-      draft.orders[c.change_id] = known ? { was: ids(now), now: ids(next) } : null;
+      const next = (c.op?.ordered_client_refs ?? []).map((r) => byRef.get(r) ?? named(r));
+      const inPlace = [...byRef].every(([r, line]) => !named(r) || named(r) === line);
+      const known = refs !== null && inPlace && next.length === now.length && new Set(next).size === now.length && next.every((l) => now.includes(l));
+      // "was" is the workout as the coach has it, without what Roman adds or swaps in the same draft.
+      draft.orders[c.change_id] = known ? { was: rows.map((r) => r.exercise_external_id), now: next.map((l) => idAfter(l) ?? '') } : null;
       now = known ? next : [];
       continue;
     }
