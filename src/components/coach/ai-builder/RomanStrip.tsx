@@ -105,7 +105,7 @@ export default function RomanStrip({ ai, wish, blank, prompt, hint, busy, off, o
   );
   const at = state === 'thinking' ? say('ai-builder-stop', 'Stop', () => void ai.discard())
     : state === 'done' && done?.undo ? say('ai-toast-undo', 'Undo', onUndo, undoOff, "Undo Roman's change")
-      : state === 'blocked' && ai.statusError ? say('ai-builder-retry', ai.checking ? 'Checking' : 'Try again', ai.retryStatus, ai.checking, 'Check again') : null;
+      : state === 'blocked' && ai.statusError ? say('ai-builder-retry', ai.checking ? 'Checking' : 'Try again', ai.retryStatus, ai.checking) : null;
 
   const works = phase !== 'idle';
   const field = state === 'asking' ? <OpenField wish={wish} prompt={prompt} narrow={narrow} /> : (

@@ -76,7 +76,7 @@ describe('WeekAiSheet', () => {
 
   it('paused: stays open with the paused copy and asks nothing', async () => {
     const s = await render(<WeekAiSheet action="deload" week={1} days={[day(0, 'Push')]} status={status('paused')} onClose={jest.fn()} onApplied={jest.fn()} />);
-    expect(s.getByTestId('week-ai-blocked')).toHaveTextContent('Roman is paused for maintenance. Your workouts are unchanged.');
+    expect(s.getByTestId('week-ai-blocked')).toHaveTextContent('Ask Roman is paused for maintenance. Your workouts are unchanged.');
     expect(mockApi.post).not.toHaveBeenCalled();
   });
 

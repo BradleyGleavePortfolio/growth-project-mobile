@@ -79,8 +79,8 @@ describe('aiBuilderApi + copy', () => {
 
 describe('each refusal, word for word (ASK-ROMAN-WORDS-M)', () => {
   it.each([
-    ['paused', 'Roman is paused for maintenance. Your workouts are unchanged.'],
-    ['not_available', 'Roman is paused for maintenance. Your workouts are unchanged.'],
+    ['paused', 'Ask Roman is paused for maintenance. Your workouts are unchanged.'],
+    ['not_available', 'Ask Roman is paused for maintenance. Your workouts are unchanged.'],
     ['forbidden', 'This account cannot use Ask Roman on this workout.'],
     ['contract', "Roman's answer arrived in a format this app version cannot read. Your workout is unchanged."],
     ['server', 'Roman did not answer. Your workout is unchanged. Ask again in a minute.'],
@@ -249,7 +249,7 @@ describe('the strip and the draft + useAiBuilder', () => {
   it.each(['paused', 'not_configured'])('status %s: paused copy, no prompt or chips, nothing proposed', async (state) => {
     mockApi.get.mockResolvedValueOnce({ data: { ...STATUS_ON, state } });
     const s = await render(<Harness />);
-    await waitFor(() => expect(s.getByTestId('ai-builder-blocked').props.children).toBe('Roman is paused for maintenance. Your workouts are unchanged.'));
+    await waitFor(() => expect(s.getByTestId('ai-builder-blocked').props.children).toBe('Ask Roman is paused for maintenance. Your workouts are unchanged.'));
     expect(s.queryByTestId('ai-prompt-bar') ?? s.queryByTestId('ai-builder-input') ?? s.queryByTestId('ai-chip-deload') ?? s.queryByTestId('ai-builder-retry')).toBeNull();
     expect(mockApi.post).not.toHaveBeenCalled();
   });
@@ -267,7 +267,7 @@ describe('the strip and the draft + useAiBuilder', () => {
     const s = await render(<Harness />);
     await waitFor(() => expect(s.getByTestId('ai-builder-blocked').props.children).toMatch(/^No connection\./));
     expect(s.queryByTestId('ai-prompt-bar')).toBeNull();
-    expect(s.getByTestId('ai-builder-retry').props.accessibilityLabel).toBe('Check again');
+    expect(within(s.getByRole('button', { name: 'Try again' })).getByText('Try again')).toBeTruthy(); // heard as it reads
     await press(s, 'ai-builder-retry');
     await waitFor(() => expect(s.getByTestId('ai-prompt-bar')).toBeTruthy());
     expect(mockApi.get).toHaveBeenCalledTimes(2);

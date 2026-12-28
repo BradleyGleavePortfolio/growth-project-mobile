@@ -10,7 +10,7 @@
  * don't have access". 503 ai_egress_blocked -> support path + reference.
  */
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AxiosResponse } from 'axios';
@@ -112,9 +112,11 @@ describe('CoachAiSection — R2b refusals', () => {
     await fireEvent.press(matches[matches.length - 1]);
   }
 
-  it("the part of a client's Summary page that drafts stands under Roman's name (ASK-ROMAN-BESIDE-M; owner: ask Roman, never ask AI)", async () => {
+  it("its head is Roman's: the face, \"Roman\" and \"AI assistant\" under it (owner: ask Roman, never ask AI)", async () => {
     const r = await openInsightForm();
-    expect([r.queryAllByText('Roman').length, r.queryByText('Coach AI')]).toEqual([1, null]);
+    const head = within(r.getByTestId('coach-ai-head'));
+    expect(head.getByTestId('roman-face', { includeHiddenElements: true })).toBeTruthy();
+    expect([head.getByRole('header').props.children, !!head.getByText('AI assistant'), r.queryByText('Coach AI')]).toEqual(['Roman', true, null]);
   });
 
   it('403 ai_consent_required: specific coach notice, Try again re-sends, no raw server string', async () => {

@@ -28,7 +28,7 @@ export const contextLine = (keys: string[], client?: string) => {
   const own = keys.filter((k) => !client || !CLIENT_KEYS.includes(k)).map(label);
   return `Using ${[...own, ...(theirs.length ? [`${client}'s ${theirs.join(', ')}`] : [])].join(', ')}`;
 };
-export const PAUSED_COPY = 'Roman is paused for maintenance. Your workouts are unchanged.';
+export const PAUSED_COPY = 'Ask Roman is paused for maintenance. Your workouts are unchanged.';
 // U3 (AIB-FINISH-127): Ask Roman on a new workout saves it first (name left blank -> NEW_WORKOUT_NAME), then opens the field.
 export const NEW_WORKOUT_PROMPT = 'Ask Roman to build this workout';
 export const CHANGE_WORKOUT_PROMPT = 'Ask Roman to change this workout';

@@ -827,7 +827,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
   });
 
   it.each([
-    ["paused", STATUS("paused"), /^Roman is paused for maintenance\. Your workouts are unchanged\.$/], ["not_configured", STATUS("not_configured"), /^Roman is paused/],
+    ["paused", STATUS("paused"), /^Ask Roman is paused for maintenance\. Your workouts are unchanged\.$/], ["not_configured", STATUS("not_configured"), /^Ask Roman is paused/],
     ["unreadable (network), with a retry", new Error("socket"), /^No connection\./],
   ])("status %s: Roman stands there and says so without a tap; no field, nothing proposed", async (_label, status, copy) => {
     const screen = await mount(status);
@@ -944,7 +944,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
 
   it("paused: the strip says so without a tap, there is no field, and nothing is saved", async () => {
     const screen = await mountNew({}, { ...ON, state: "paused" });
-    await waitFor(() => expect(screen.getByTestId("ai-builder-blocked").props.children).toMatch(/^Roman is paused/));
+    await waitFor(() => expect(screen.getByTestId("ai-builder-blocked").props.children).toMatch(/^Ask Roman is paused/));
     expect(screen.queryByTestId("ai-prompt-bar")).toBeNull();
     expect(mockCreateMutateAsync).not.toHaveBeenCalled();
   });

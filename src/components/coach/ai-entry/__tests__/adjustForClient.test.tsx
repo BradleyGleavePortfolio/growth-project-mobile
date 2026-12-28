@@ -7,6 +7,7 @@ import { copyWorkoutForClient } from '../AdjustForClient';
 import { ClientCopyBar } from '../ClientCopyBar';
 import { own, RomanBeside } from '../../../../testSupport/romanBeside';
 import { useAiBuilder } from '../../ai-builder/useAiBuilder';
+import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
 
 const mockApi = { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn() };
 jest.mock('../../../../services/api', () => ({
@@ -46,8 +47,8 @@ type Screen = Awaited<ReturnType<typeof render>>;
 const press = (s: Screen, id: string) => act(async () => { fireEvent.press(s.getByTestId(id)); });
 const fake = <T,>(v: unknown): T => v as T; // test seam: proxies stand in for theme colors and styles
 type TabProps = Parameters<typeof WorkoutsTab>[0];
-const renderTab = (onOpenClientCopy?: (id: string) => void) => render(
-  <WorkoutsTab workoutSessions={[]} clientName="Sam Lee" onOpenClientCopy={onOpenClientCopy}
+const renderTab = (onOpenClientCopy?: (id: string) => void, clientName = 'Sam Lee') => render(
+  <WorkoutsTab workoutSessions={[]} clientName={clientName} onOpenClientCopy={onOpenClientCopy}
     colors={fake<TabProps['colors']>(new Proxy({}, { get: () => '#123456' }))} styles={fake<TabProps['styles']>(new Proxy({}, { get: () => ({}) }))} />,
 );
 
@@ -106,6 +107,19 @@ describe('Adjust a saved workout for <first name>', () => {
     const s = await renderTab(jest.fn());
     await act(async () => {});
     expect(s.queryByTestId('workouts-adjust-with-ai')).toBeNull();
+  });
+});
+
+describe('the face and the words of the row', () => {
+  it.each([[320, 1], [320, 2], [360, 1], [360, 1.3], [393, 1.3], [393, 2]])('%i wide, text at %f: they stay inside the outline, for a long first name too', async (width, fontScale) => {
+    for (const clientName of ['Sam Lee', 'Christopher Lee', 'Maximiliana-Alexandra Lee']) {
+      const s = await renderTab(jest.fn(), clientName);
+      const room = width - 48;
+      const drawn = onPhone([(await s.findByTestId('workouts-adjust-with-ai') as unknown as { toJSON: () => Part }).toJSON()], { width: room, height: 500, fontScale });
+      const [face, words] = [drawn.find(({ part }) => part.props.testID === 'roman-face'), drawn.find(({ part }) => part.type === 'Text')];
+      expect([clientName, face!.x >= 12, words!.x + words!.width <= room - 12]).toEqual([clientName, true, true]);
+      await s.unmount();
+    }
   });
 });
 

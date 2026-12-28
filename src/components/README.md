@@ -80,7 +80,7 @@ No new read, write, draft lookup or permission change; the existing thread scope
 | File | What it does |
 | --- | --- |
 | `roman/RomanAvatar.tsx` | Roman's circular face avatar (neutral / smile / monogram fallback). |
-| `roman/RomanFace.tsx` | ASK-ROMAN-WORDS-M (owner #DYN-E88): Roman's neutral face in a button or line whose words name Roman already, 20 to 28 points. A screen reader passes over it. It took the place of the star sign on every coach page that asks Roman. |
+| `roman/RomanFace.tsx` | ASK-ROMAN-WORDS-M (owner #DYN-E88): Roman's neutral face in a button or line whose words name Roman already, 20 to 28 points, 40 in the head of Roman's part of a client's Summary page. A screen reader passes over it. It took the place of the star sign on every coach page that asks Roman. |
 | `roman/romanAvatarAssets.ts` | Resolves bundled Roman art: `romanFaceAsset(crop)` for avatars, `romanArtAsset('portrait' \| 'hero' \| 'welcome')` for onboarding, reveal and tutorial surfaces. |
 | `roman/__tests__/romanCanonicalAssets.test.ts` | Pins every file in `assets/roman/` by sha256. |
 | `roman/RomanMessageBubble.tsx`, `RomanTypingIndicator.tsx`, `useRomanReveal.ts` | Roman chat turns (B30): Roman's replies as serif reading text with no bubble (`romanBlocks` splits paragraphs and bullets, emphasis markers dropped), the client's turns as quiet right-aligned `radius.card` bubbles, and the reading fade for the reply that arrives after a send (240 ms per paragraph, Reduce Motion shows it at once). A reply that was cut off speaks its interrupted note as part of its accessible label. Room rules: `src/screens/roman/README.md`. |

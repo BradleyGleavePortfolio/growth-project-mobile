@@ -112,7 +112,7 @@ function Entry({ firstName, onOpened }: EntryProps) {
         accessibilityHint="Copies the workout for this client and opens Ask Roman. Nothing reaches the client until you assign it."
         onPress={() => sheet.open(firstName)} style={[styles.entry, { borderColor: sc.border }]}>
         <RomanFace size={24} />
-        <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{`Adjust a saved workout for ${firstName}`}</Text>
+        <Text style={[typography.bodyMd, styles.entryWords, { color: sc.textPrimary }]}>{`Adjust a saved workout for ${firstName}`}</Text>
       </HapticPressable>
       {/* The page it opens has Roman's field open, the keyboard with it: it waits until this sheet has gone. */}
       {sheet.there ? <PickSheet key={sheet.opening} firstName={firstName} visible={sheet.visible} onClose={() => sheet.close()} onGone={sheet.onGone}
@@ -130,5 +130,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   close: { minHeight: 44, justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.md, marginBottom: spacing.sm },
+  entryWords: { flexShrink: 1 }, // the phone does not shrink a text by itself: a long name pushed the face over the outline
   entry: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.button, padding: spacing.md, marginBottom: 12 },
 });
