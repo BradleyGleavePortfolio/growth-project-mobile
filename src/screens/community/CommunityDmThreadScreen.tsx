@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center' },
   stateText: { textAlign: 'center', paddingHorizontal: 24 },
   retry: { minHeight: 44, justifyContent: 'center' },
-  list: { paddingVertical: 8 },
+  list: { flexGrow: 1, justifyContent: 'flex-end', paddingVertical: 8 }, // turned over: its end is the top, where a short chat stands
   // REFINE-985: 05b's "•••" sits at the top of its message (B-05b-feed-1000_ios.html:130).
   messageRow: { flexDirection: 'row', alignItems: 'flex-start' },
   // S3_thread .sep: centred, 600 13, #3D3D3A, 6 above and 2 below.

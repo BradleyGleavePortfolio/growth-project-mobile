@@ -274,6 +274,9 @@ const REGISTRY: Surface[] = [
     how: 'a person in my block store counts as no row at once (a useBlockedUsersStore filter at render); the server leaves out the rest',
     proof: { by: 'suite', file: 'screens/community/__tests__/ClientCommunityHome.test.tsx', titles: ['nothing new: one line; a person I blocked leaves it empty too'] },
     report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx'] } },
+  { file: 'components/community/challenges/ChallengesTab.tsx', kind: 'list', what: 'the name and the days of the challenge\'s space (useCommunityCohorts), my own spaces as the coach made them',
+    how: 'a ban or a departure (the server refuses the challenges) draws "Challenges did not load" and none of what was saved',
+    proof: { by: 'suite', file: 'components/community/challenges/__tests__/ChallengesTab.test.tsx', titles: ['a community that is closed to the client shows none of what was saved'] } },
   { file: 'navigation/CoachNavigator.tsx', kind: 'list', what: 'the coach bell count',
     how: 'useCoachNotificationUnreadCount re-reads on a block or unblock (its effect depends on the block store)', proof: { by: 'state', id: 'coach-bell-source' } },
   { file: 'screens/community/CommunityDmThreadScreen.tsx', kind: 'list', what: 'the DM messages',
@@ -319,8 +322,11 @@ const REGISTRY: Surface[] = [
   { file: 'screens/community/CommunityVoiceNoteDetail.tsx', kind: 'list', what: 'one voice note page', how: 'server read only',
     proof: cacheGap('voiceKeys.note', 'voice-note', 'the cached note of a person I just blocked still opens and plays from the cache') },
   { file: 'screens/community/CommunityChallengeDetailScreen.tsx', kind: 'list', what: 'challenge notes and the leaderboard',
-    how: 'closed (ban, departure, challenge gone) hides the notes; a blocked person\'s cached notes are not dropped',
-    proof: cacheGap('[\'community\', \'challenge\', id, \'comments\']', 'challenge-notes', 'cached challenge notes keep a blocked author\'s rows until the next read') },
+    how: 'closed (ban, departure, challenge gone) hides the notes; the page draws neither the notes nor the place of a person I blocked, though the cache keeps the notes',
+    proof: cacheGap('[\'community\', \'challenge\', id, \'comments\']', 'challenge-notes', 'cached challenge notes keep a blocked author\'s rows until the next read; the page leaves them out (CHALLENGE-PAGE-M)') },
+  { file: 'components/community/challenges/ChallengeNotes.tsx', kind: 'list', what: 'the notes of a challenge as its page gives them (CHALLENGE-PAGE-M)',
+    how: 'drawn only by the challenge\'s page, which leaves out the notes of a person I blocked and gives none once the space is closed to me',
+    proof: { by: 'host', host: 'screens/community/CommunityChallengeDetailScreen.tsx' } },
   { file: 'screens/community/CoachCommunityInboxScreen.tsx', kind: 'list', what: 'the coach community inbox rows',
     how: 'filters my blocks from the block store at render (blockedIds)', proof: { by: 'state', id: 'coach-community-inbox-source' } },
   // FIX-D10C-1 (D10C-OP1, the operator's grant): the coach's S v2 Community Home reads two counts and his own community's name.
@@ -459,6 +465,13 @@ const REGISTRY: Surface[] = [
       { file: 'components/community/space-chat/useSpaceChat.ts', kind: 'list', what: 'one space\'s messages (text, voice, photo, quotes) and its read line',
         how: 'the server leaves out blocks (both ways), bans and departed authors; my block (dropAuthor) takes the author\'s rows and every quote of them (held this visit, or by who wrote it) from every kept list, reply mode and a waiting reply at once; a read or send refused with 403 / 404 closes the space, mid-visit too (noAccess: nothing readable, no sheet, no reply)',
         proof: { by: 'suite', file, titles: [BLOCK, BLOCK_UNHELD, READ, READ_HELD, SEND] } },
+      // CHAT-REACTIONS-M: a reaction holds no words, but it is written to a member's message, so it has its own row.
+      { file: 'components/community/space-chat/useSpaceChat.ts', kind: 'composer', what: 'one\'s own reaction to a space\'s message (react)',
+        how: 'taken only for a message the open space still holds and only for the sign-in it was tapped in; offered to nobody in a space they left; the server refuses a stranger, a ban and a block (404)',
+        proof: { by: 'suite', file: 'screens/community/__tests__/CHATREACTIONSSpace.test.tsx', titles: [
+          'KT-2: a tap still waiting is never sent once its message or its space is gone: %s',
+          'KT-2: a space this person left: the tags are read, nothing is sent and the sheet has no tiles',
+        ] } },
       // FIX-942 (LO-942 N2): the row claims only what SEND proves; the account binding is proven in
       // spaceChatOutbox.account.test.ts and LO938R2SameAccountLogin, the sign-out in LO942 / LS942SpaceSignOut.
       { file: 'components/community/space-chat/spaceChatOutbox.ts', kind: 'composer', what: 'the space chat text outbox (texts queued on the phone, sent one at a time; a chat key with no prefix is a space, a dm: / cc: key goes to its 1:1 chat\'s registered transport and waits until one is registered)',
@@ -674,6 +687,10 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'screens/community/CommunityClassroomScreen.tsx', kinds: ['list'], why: 'coach-made lessons' },
   { file: 'screens/community/CommunityWearablePromptsScreen.tsx', kinds: ['list'], why: 'coach-only prompts the server drafts from a client\'s own opted-in wearable insights' },
   { file: 'screens/roman/RomanChatScreen.tsx', kinds: ['list', 'composer'], why: 'Roman (the assistant), not a member' },
+  // CTM-OP1 (the operator's grant, 12-27, for CHALLENGES-TAB-M): the third tab opens the sheet with one number box. Its limit is
+  // the case "CTM-OP1" at the end of this file.
+  { file: 'components/community/challenges/ChallengesTab.tsx', kinds: ['composer'],
+    why: 'my own number in a challenge (ChallengeProgressSheet): a number, no words; others see it only on the board, when I share' },
   // FR-911R2 (F1): a services/api call whose path the scan cannot read fails closed; the ones in src/ today, each with why.
   { file: 'services/health/ingestBatching.ts', kinds: ['composer'], exports: ['postIngestBatches'],
     why: 'my own health samples to WEARABLES_INGEST_PATH (/v1/wearables/samples/ingest), through a post seam whose path is a parameter; no member words' },
@@ -793,6 +810,7 @@ const NOT_CONTENT: Record<string, string> = {
   communityWearablePromptsApi: 'coach-only prompts the server drafts from a client\'s own opted-in wearable insights: no other member\'s words',
   communitySafetyApi: 'my own safety notices and the people I blocked (that list exists to unblock them); a report or block goes to the safety team, never to the person',
   'communityChallengesApi.listChallenges': 'coach-made challenges of a space (title, goal); the notes and leaderboard are the registered challenge screen',
+  'communityChallengesApi.getChallenge': 'one coach-made challenge and my own progress in it (CHALLENGES-TAB-M): no other member\'s words or rows',
   'coachApi.getCard': 'the coach\'s own bio, read on their Settings: no member\'s words',
   'coachApi.saveCard': 'the coach\'s own bio, saved from their Settings: it goes to no thread and no space',
   'coachCommunityApi.getDashboard': 'the coach\'s own spaces and totals, no row, name or words of a member; the rows behind them are the registered coach community inbox',
@@ -1593,6 +1611,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
     'screens/client/MessagesScreen.tsx', 'screens/community/CommunityDmThreadScreen.tsx', 'screens/community/CommunityThreadScreen.tsx',
     'screens/community/CommunitySpaceChatScreen.tsx'] },
   // Parts drawn only inside a surface above.
+  'components/community/challenges/ChallengeNotes.tsx': { by: 'host', host: 'screens/community/CommunityChallengeDetailScreen.tsx' },
   'components/community/space-chat/useSpaceChat.ts': { by: 'host', host: 'screens/community/CommunitySpaceChatScreen.tsx' },
   'components/community/space-chat/SpaceVoiceNote.tsx': { by: 'host', host: 'screens/community/CommunitySpaceChatScreen.tsx' },
   // No one's words, photo or voice.
@@ -1602,6 +1621,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'navigation/ClientNavigator.tsx': NO_WORDS('the Community tab badge, a count'),
   'screens/community/CommunityTabScreen.tsx': NO_WORDS('the Community tab badge, a count'),
   'components/community/SpaceTree.tsx': NO_WORDS('the coach row\'s unread count'),
+  'components/community/challenges/ChallengesTab.tsx': NO_WORDS('a challenge and the name of its space, both the coach\'s own, and my own number'),
   'navigation/CoachNavigator.tsx': NO_WORDS('the coach bell count'),
   'screens/community/CommunityComposerScreen.tsx': NO_WORDS('reads only to decide open or closed'),
   'screens/community/CoachSpacesHomeScreen.tsx': NO_WORDS('the Reports and Inbox counts, his community\'s name and his own spaces\' names; no member\'s words'),
@@ -2470,5 +2490,40 @@ describe('ROMAN-HOLD-M2: the RomanChatScreen composer exemption stops only Roman
       `composer ${roman}`, 'composer screenshots/ScreenshotNavigator.tsx',
     ]);
     expect(unnamed(scanCtx())).toEqual([]);
+  });
+});
+
+// CTM-OP1 (the operator's grant): ChallengesTab's EXEMPT row stands for one number box, never for a box with words.
+describe('CTM-OP1: the ChallengesTab composer exemption stands for the progress number alone', () => {
+  const tab = 'components/community/challenges/ChallengesTab.tsx';
+  /** What the tab sends: whether words of a member can go out (the folder rule off, so a number box alone is no reason),
+   * and each method it reaches that writes to the server, through any part or hook. */
+  const sends = (text: string) => {
+    const ctx = scanCtx({ [tab]: text }, { byPlace: false });
+    const words = classify(tab, text, ctx).composer;
+    const writes = new Set<string>();
+    for (const key of ctx.memo.keys()) {
+      const [mod, name] = key.split('|')[0].split(':');
+      if (/\bapi\s*\.\s*(post|put|patch|request)\b/.test(infoOf(ctx, mod).decls.get(name)?.getText() ?? '')) writes.add(name);
+    }
+    return { words, writes: [...writes].sort() };
+  };
+  const number = { words: false, writes: ['communityChallengesApi.join', 'communityChallengesApi.updateProgress'] };
+  it('one row stands for the file; it sends my place and my number, and a note, a comment or a post beside them is seen', () => {
+    expect(EXEMPT.filter((e) => e.file === tab)).toEqual([{ file: tab, kinds: ['composer'],
+      why: 'my own number in a challenge (ChallengeProgressSheet): a number, no words; others see it only on the board, when I share' }]);
+    expect(REGISTRY.filter((r) => r.file === tab).map((r) => r.kind)).toEqual(['list']);
+    const text = read(tab);
+    expect(classify(tab, text).composer).toBe(true); // the number box itself
+    expect(sends(text)).toEqual(number);
+    // made-up tabs: the same file, and it sends words too
+    const with_ = (imp: string, body: string) => `${text}\n${imp}\nexport function Words() {\n  ${body}\n}\n`;
+    const note = sends(with_("import { communityChallengesApi as wire } from '../../../api/communityChallengesApi';", "return wire.addComment('c', 'words');"));
+    expect(note).toEqual({ words: true, writes: ['communityChallengesApi.addComment', ...number.writes] });
+    expect(sends(with_("import { useAddComment as useSay } from '../../../hooks/useCommunity';", "return useSay('p');")).words).toBe(true);
+    expect(sends(with_("import raw from '../../../services/api';", "return raw.post('/community/posts', { body: 'words' });")).words).toBe(true);
+    // and the row stops this file only: another page with the same sheet is still named
+    const peek = 'screens/client/CtmOp1Peek.tsx';
+    expect(classify(peek, "import React from 'react';\nimport Sheet from '../../components/community/ChallengeProgressSheet';\nexport default () => <Sheet />;\n").composer).toBe(true);
   });
 });

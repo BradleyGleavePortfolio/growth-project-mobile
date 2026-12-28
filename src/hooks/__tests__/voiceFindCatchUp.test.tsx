@@ -113,6 +113,7 @@ jest.mock('../../api/communitySearchApi', () => {
 
 import CommunityFindScreen from '../../screens/community/CommunityFindScreen';
 import { resetReportedVoiceNotes } from '../../components/community/VoiceReportedFold';
+import { drawn } from '../../testSupport/answers';
 import { communityKeys, useCommunityBadge } from '../useCommunity';
 import { VOICE_CATCH_UP_MS } from '../useVoiceFeed';
 
@@ -142,8 +143,11 @@ const POST_HIT = hit('p-1', 'post', POSTED);
 const results = (...rows: unknown[]) => ({ version: 1, query: 'press', results: rows, nextCursor: null, tookMs: 3 });
 const ME = { workspace_id: 'ws-1', membership: { role: 'client' }, unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 } };
 
+const clients: QueryClient[] = [];
 function newClient(retry: false | ((n: number) => boolean) = false) {
-  return new QueryClient({ defaultOptions: { queries: { retry, retryDelay: 0 } } });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry, retryDelay: 0 } } });
+  clients.push(qc);
+  return qc;
 }
 
 // The navigation the screen sits in: Back from the voice note page fires 'focus' on Find.
@@ -162,9 +166,7 @@ let appListeners: Array<(s: AppStateStatus) => void> = [];
 const realAdd = AppState.addEventListener;
 const app = async (s: AppStateStatus) => act(async () => appListeners.forEach((cb) => cb(s)));
 const focus = async () => act(async () => focusListeners.forEach((cb) => cb()));
-const settle = async () => {
-  for (let i = 0; i < 5; i++) await act(async () => new Promise((r) => setTimeout(r, 10)));
-};
+const settle = () => drawn(...clients);
 
 // The private channel and a ping through the real fan-out.
 const userChannels = (userId = 'u-me') => mockChannels.filter((c) => c.topic === `community:user:${userId}`);
@@ -219,6 +221,7 @@ beforeEach(() => {
   mockTrack.mockReset();
   mockRemoveChannel.mockClear();
   mockChannels.length = 0; // each test's own joins (every earlier one left with its last host)
+  clients.length = 0;
   focusListeners = [];
   appListeners = [];
   hostMounts = 0;
