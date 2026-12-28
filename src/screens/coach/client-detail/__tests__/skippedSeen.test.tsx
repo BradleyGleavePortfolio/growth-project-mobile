@@ -244,6 +244,12 @@ describe('which exercise of the coach a swap replaced', () => {
     expect(await lines({ not_done: [], swapped: [swap()] })).toEqual(told('Back Squat'));
   });
 
+  it('from the saved finish alone, swapped before a set: the one in its place has its name, done or not', async () => {
+    const days = (done: number) => [day([saved('Leg Press', some(done, 3), { instead_of: 1, instead_of_name: 'Back Squat', asked_sets: 3 }), rowSaved])];
+    expect(await lines({}, [press, row], days(3))).toEqual(told('Back Squat'));
+    expect(await lines({}, [row], days(0))).toEqual([...plain.slice(2), 'Back Squat', '3 sets', 'Skipped']);
+  });
+
   it('is read as one sentence', async () => {
     const v = await openFile([workout('w', [press, row], { not_done: [], swapped: [swap()] })], [], true);
     await waitFor(() => expect(v.getByLabelText(`Leg Press, in place of Back Squat, 3 sets · ${line(3)}`).props.accessible).toBe(true));
