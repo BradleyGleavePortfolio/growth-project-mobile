@@ -3,7 +3,7 @@
  * (GOAL-927-M, OPERATOR RULING 4) so the loader and the meal plan's eaten marks read one map; the
  * loader's day becomes the `day` parameter. Pure.
  */
-import type { FoodLog } from '../../types';
+import type { FoodLog, FoodPhoto } from '../../types';
 import { mapFoodItem, type RawFoodItem } from './mapFoodItem';
 
 // Wire shape returned by /v1/log/daily.
@@ -21,6 +21,7 @@ export interface DailyLogEntry {
   plan_slot_id?: string | null;
   fills_usual_meal?: boolean;
   client_uuid?: string | null;
+  photo?: FoodPhoto | null;
 }
 
 // The existing mapping intentionally writes both `foodName` (the
@@ -65,6 +66,7 @@ export function foodLogFromDailyEntry(e: DailyLogEntry, day: string): FoodLog {
     planSlotId: e.plan_slot_id || undefined,
     fillsUsualMeal: e.fills_usual_meal === true || undefined,
     clientUuid: e.client_uuid || undefined,
+    photo: e.photo || undefined,
     coachId: '',
     createdAt: e.logged_at || e.created_at || new Date().toISOString(),
   } as FoodLog & { name: string });

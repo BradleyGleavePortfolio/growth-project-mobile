@@ -69,10 +69,12 @@ jest.mock('../../../hooks/useCommunity', () => {
   };
 });
 jest.mock('../../../components/community/SafetyMenu', () => {
-  const { Text } = jest.requireActual('react-native');
-  return (p: { testID: string; authorUserId: string; onBlocked?: (id: string) => void }) => (
-    <Text testID={p.testID} accessibilityLabel="Report or block" onPress={() => p.onBlocked?.(p.authorUserId)}>menu</Text>
-  );
+  // CHAT-LOOK-M: no ••• of its own; the page runs the Block a hold or a screen reader chose through its handle.
+  const { forwardRef, useImperativeHandle } = jest.requireActual('react');
+  return forwardRef((p: { authorUserId: string; onBlocked?: (id: string) => void }, ref: unknown) => {
+    useImperativeHandle(ref, () => ({ open: () => true, block: () => { p.onBlocked?.(p.authorUserId); return true; } }));
+    return null;
+  });
 });
 // The realtime channel stands in: the ping handler useCommunityBadge subscribes is kept for L11 to call.
 const mockPing: { current: ((p?: { event: string }) => void) | null } = { current: null };
@@ -402,9 +404,9 @@ describe('LEAVE-MUTE-M "{name} left" (D2d op 2)', () => {
     await act(async () => { await client.invalidateQueries(); });
     await r.findByText('body m4', HIDDEN);
     expect(r.getByText('Riley Park left')).toBeTruthy();
-    // A block of Riley (the row's menu): her rows and her line go at once, before any read.
+    // A block of Riley (the row's own Block): her rows and her line go at once, before any read.
     mockApi.get.mockImplementation(() => new Promise(() => undefined));
-    await fireEvent.press(r.getByTestId('space-chat-menu-m2'));
+    await fireEvent(r.getByLabelText(/body m2$/), 'accessibilityAction', { nativeEvent: { actionName: 'block' } });
     await waitFor(() => expect(r.queryByText('Riley Park left')).toBeNull());
     expect(r.queryByText('body m2', HIDDEN)).toBeNull();
     expect(r.getByText('Jo Lane left')).toBeTruthy();

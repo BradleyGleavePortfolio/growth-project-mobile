@@ -23,6 +23,7 @@ import { calcMacros } from '../../utils/log/macros';
 import { labelServingFacts } from '../../utils/log/labelServing';
 import { SheetGlyph } from './AddSheetGlyphs';
 import DayTools from './day/DayTools';
+import KeptPhotoRow from './day/KeptPhotoRow';
 import { MealArt } from '../../screens/client/mealplan/planStyleC';
 import type { PlanMealSheet } from '../../screens/client/mealplan/planMeal';
 import OpenFoodFactsCredit from './OpenFoodFactsCredit';
@@ -237,6 +238,7 @@ export default function FoodSearchView({
           { label: 'Quick add', glyph: 'bolt', onPress: () => onEnterManualMode(), spoken: 'Quick add, enter a food manually' },
         ]} />
       ) : null}
+      {onMealPhoto ? <KeptPhotoRow alone={searchingNow} /> : null}
       <View style={[styles.searchBar, (searchingNow || !onEnterManualMode) && styles.searchBarAlone]} testID="food-search-line">
         <SheetGlyph name="search" size={22} color={sc.textMuted} />
         <TextInput

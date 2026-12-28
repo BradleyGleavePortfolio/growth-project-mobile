@@ -503,6 +503,29 @@ describe('coachCommunityApi — mutations carry Idempotency-Key + no coachId', (
     });
   });
 
+  describe('COACH-COMMUNITY-NAME-M: renameWorkspace, PATCH /community/workspaces/:id (b#1460)', () => {
+    const url = `/community/workspaces/${WORKSPACE_ID}`;
+    const saved = { feature_flag_state: 'enabled', id: WORKSPACE_ID, name: 'Northside', access: 'owner', named: true, suggested_name: null };
+
+    it('sends the name alone, once, and gives back the community as a read would', async () => {
+      api.patch.mockResolvedValueOnce({ data: saved });
+      await expect(coachCommunityApi.renameWorkspace(WORKSPACE_ID, 'Northside')).resolves.toEqual(saved);
+      expect(api.patch.mock.calls).toEqual([[url, { name: 'Northside' }, IDEM]]);
+      expect(api.get).not.toHaveBeenCalled();
+    });
+
+    it('the crisis flag of an answer is never handed on', async () => {
+      api.patch.mockResolvedValueOnce({ data: { ...saved, crisis_flag: true } });
+      await expect(coachCommunityApi.renameWorkspace(WORKSPACE_ID, 'Northside')).resolves.toEqual(saved);
+    });
+
+    it('a refused name is an error that keeps its cause', async () => {
+      const refused = axiosError(422);
+      api.patch.mockRejectedValueOnce(refused);
+      await expect(coachCommunityApi.renameWorkspace(WORKSPACE_ID, 'Northside')).rejects.toMatchObject({ status: 422, cause: refused });
+    });
+  });
+
   it('createCohort with no workspace fails without posting', async () => {
     serveGets({ '/community/me': { workspace_id: null } });
     await expect(coachCommunityApi.createCohort({ name: 'Winter' })).rejects.toMatchObject({
