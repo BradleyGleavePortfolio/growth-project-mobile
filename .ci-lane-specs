@@ -1,0 +1,4 @@
+src/screens/client/__tests__/lineStartOff.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/lineStartFoot.lo.test.tsx
+src/navigation/__tests__/lineStartHand.lo.test.tsx
+src/navigation/__tests__/lineStart.noSignal.lo.test.tsx
