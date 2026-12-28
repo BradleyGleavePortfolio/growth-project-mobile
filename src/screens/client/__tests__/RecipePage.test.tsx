@@ -66,6 +66,16 @@ it('1: the hour turns while the page stands: the button keeps its word and does 
   await screen.findByText("Added to today's breakfast.");
   expect(mockApi.log.mock.calls[0][0]).toMatchObject({ date: '2026-12-05', meal_type: 'breakfast' });
 });
+it('1: the page stands open over midnight: what was logged before it is no longer called today', async () => {
+  jest.setSystemTime(new Date(2026, 11, 4, 23, 59, 59, 900));
+  await open();
+  await fireEvent.press(screen.getByText("Add 1 serving to today's snacks"));
+  await screen.findByText("Added to today's snacks.");
+  clock(0, 0, 5);
+  await screen.findByText("Added to yesterday's snacks.");
+  await fireEvent.press(screen.getByText('Undo'));
+  expect(await screen.findByText("Removed from yesterday's snacks.")).toBeTruthy();
+});
 it('2: "Another meal or amount" opens the sheet with the servings', async () => {
   await open();
   await fireEvent.press(screen.getByRole('button', { name: 'Another meal or amount' }));
@@ -122,7 +132,7 @@ it.each([
   await open(null);
   expect(await screen.findByText(words)).toBeTruthy();
   expect(screen.queryByText('Try again') !== null).toBe(again);
-  expect([screen.queryByTestId('recipe-foot'), screen.queryByText(/Add 1 serving|Another meal/)]).toEqual([null, null]);
+  expect([screen.queryByTestId('recipe-foot') === null, screen.queryByText(/Add 1 serving|Another meal/) === null]).toEqual([true, true]);
 });
 it('11: loading: nothing to log yet', async () => {
   mockApi.recipe.mockReturnValue(new Promise(() => undefined));
@@ -135,5 +145,5 @@ it('11: an allergy saved elsewhere while the page is open: back in view the reci
   mockApi.recipe.mockRejectedValue(refused('RECIPE_HIDDEN_FOR_ALLERGENS'));
   await come();
   expect(await screen.findByText('This recipe is hidden because it lists an allergen saved on your profile.')).toBeTruthy();
-  expect([screen.queryByTestId('recipe-foot'), screen.queryByText('Skillet')]).toEqual([null, null]);
+  expect([screen.queryByTestId('recipe-foot') === null, screen.queryByText('Skillet') === null]).toEqual([true, true]);
 });
