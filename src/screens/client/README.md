@@ -22,6 +22,13 @@ except two eating-disorder safety fixes that ship to everyone: no BMI category
 word on Progress, and Report colours a gain like a loss. Tests:
 `progress/__tests__/ProgressV2.test.tsx`.
 
+WEIGH-IN-FIX-M: a row of Recent weigh-ins opens the same sheet as "Change weigh-in" (`change`): day, number, note, only
+what changed is sent. `progress/useWeighInChanges.ts` holds a removal back until the time for Undo is over and sends it once;
+nothing is ever posted again. A weigh-in that is on the phone alone cannot be opened yet. A server from before
+growth-project-backend#1436 takes no day; the sheet says so, puts the old day back and stays. The sheet is filled when it
+opens; once touched, no read, answer or removal fills it anew. Timeline and the report let a removal go first
+(`progress/removalFirst.ts`). Tests: `weighInFix*.test.tsx`, `logWeightTyped.test.tsx`.
+
 Chart contract (PEAKCHARTS): Health & Fitness, Sleep & Recovery, metric detail
 and Progress use lines or daily-total bars, never area fills, gradients or
 glow. Shared chart fixes cover the client screens and coach health embeds;
