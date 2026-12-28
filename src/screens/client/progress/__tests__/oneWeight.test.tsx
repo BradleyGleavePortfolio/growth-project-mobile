@@ -8,7 +8,7 @@
  * handed. The phone stands in Los Angeles. The number in a name is the point of the order it holds.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, AppState, Platform } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Platform, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider, dehydrate, hydrate } from '@tanstack/react-query';
@@ -17,6 +17,7 @@ import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 const mockFocus = new Set<{ leave: () => void; back: () => void }>();
 const mockNavigate = jest.fn();
 const mockChart = jest.fn();
+const mockSpark = jest.fn();
 let mockParams: Record<string, unknown> = {};
 let mockUnit = 'lb';
 let mockLinked: object[] = [];
@@ -40,6 +41,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../../wearables/components/useReduceMotion', () => ({ useReduceMotion: () => true }));
 jest.mock('../../../../components/progress/WeightTrendChartDark', () => (props: object) => { mockChart(props); return null; });
+jest.mock('../../../../ui/charts/TgpSparkline', () => (props: { data: object[] }) => { mockSpark(props.data.length); return null; });
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null }));
 
 import api from '../../../../services/api';
@@ -59,23 +61,29 @@ let scale: Reading[] = [];
 let asked: { url: string; params: Record<string, string> }[] = [];
 let sent: { is: string; body: unknown }[] = [];
 let down: 'no' | 'all' | 'typed' | 'scale' = 'no';
+let lastDelete = false; // the signal goes right after the server took a weigh-in away
 let hold: Promise<void> | null = null; // of the readings of a device
+let front: ((state: string) => void)[] = [];
 const server = async (config: InternalAxiosRequestConfig) => {
   const [method, url] = [String(config.method).toUpperCase(), String(config.url)];
   const p = (config.params ?? {}) as Record<string, string>;
   const answer = (status: number, data: unknown = '') => ({ status, data, statusText: '', headers: {}, config });
   const samples = url.startsWith('/v1/wearables/samples');
-  if (down === 'all' || down === (samples ? 'scale' : url.startsWith('/weight') ? 'typed' : '')) throw new AxiosError('Network Error', 'ERR_NETWORK', config, {});
+  const weights = samples && p.metric === 'BODY_WEIGHT_KG'; // the question of the line; the page around the card asks its own
+  if (down === 'all' || down === (weights ? 'scale' : url.startsWith('/weight') ? 'typed' : '')) throw new AxiosError('Network Error', 'ERR_NETWORK', config, {});
   if (method === 'GET') asked.push({ url, params: p }); else sent.push({ is: `${method} ${url}`, body: config.data && JSON.parse(config.data) });
   if (samples) {
-    await hold;
+    if (weights) await hold;
     const [from, to] = [Date.parse(p.from), Date.parse(p.to)];
     if (to - from > 90 * DAY) throw new AxiosError('HTTP 400', 'ERR', config, {});
-    const found = p.metric === 'RESTING_HEART_RATE_BPM' ? [] : scale.filter((r) => Date.parse(r.at) < to && Date.parse(r.at) > from);
-    const sources = [...new Set(found.map((r) => r.provider ?? 'APPLE_HEALTHKIT'))];
+    const inTime = p.metric === 'RESTING_HEART_RATE_BPM' ? [] : scale.filter((r) => Date.parse(r.at) < to && Date.parse(r.at) > from);
+    const by = (r: Reading) => r.provider ?? 'APPLE_HEALTHKIT';
+    // Unless every source is asked for, the server takes the one with the newest reading.
+    const seen = String(p.preferredOnly) === 'false' ? inTime : inTime.filter((r) => by(r) === by(inTime[inTime.length - 1]));
+    const sources = [...new Set(seen.map(by))];
     return answer(200, { version: 1, user_id: 'u1', bucket: p.bucket, window: { from: p.from, to: p.to }, freshness: { providers: [] },
-      series: found.length ? [{ metric: 'BODY_WEIGHT_KG', unit: 'kg', provider_used: sources.length === 1 ? sources[0] : null, sample_count: found.length,
-        samples: found.map((r) => ({ start_at: r.at, end_at: r.at, value: r.lbs * KG, provider: r.provider ?? 'APPLE_HEALTHKIT' })) }] : [] });
+      series: seen.length ? [{ metric: 'BODY_WEIGHT_KG', unit: 'kg', provider_used: sources.length === 1 ? sources[0] : null, sample_count: seen.length,
+        samples: seen.map((r) => ({ start_at: r.at, end_at: r.at, value: r.lbs * KG, provider: by(r) })) }] : [] });
   }
   if (!url.startsWith('/weight')) return answer(200, []);
   if (method === 'GET') return answer(200, { logs: rows.map((r) => ({ ...r, date: `${r.date}T00:00:00.000Z` })) });
@@ -84,6 +92,7 @@ const server = async (config: InternalAxiosRequestConfig) => {
   const at = rows.findIndex((r) => url === `/weight/${r.id}`);
   if (method === 'PATCH') { Object.assign(rows[at], body); return answer(200, rows[at]); }
   rows.splice(at, 1);
+  if (lastDelete) down = 'all';
   return answer(204);
 };
 
@@ -97,21 +106,24 @@ const net = jest.requireMock('@react-native-community/netinfo') as { __setState:
 const signal = async (on: boolean) => { down = on ? 'no' : 'all'; await act(async () => { net.__setState({ isConnected: on, isInternetReachable: on }); }); await wait(20); };
 const WEIGHT = { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS' };
 const PAGES: Record<string, () => React.ReactElement> = { Progress: () => <ProgressV2 />, Health: () => <MetricDetailScreen />, Tab: () => <HealthFitnessTab /> };
+const tree = (names: string[]) => <QueryClientProvider client={cache}>{names.map((n) => <React.Fragment key={n}>{PAGES[n]()}</React.Fragment>)}</QueryClientProvider>;
 const open = async (...names: string[]) => {
   mockParams = { ...WEIGHT, ...mockParams };
   mockChart.mockClear();
-  v = await render(<QueryClientProvider client={cache}>{names.map((n) => <React.Fragment key={n}>{PAGES[n]()}</React.Fragment>)}</QueryClientProvider>);
+  v = await render(tree(names));
   await wait(60);
 };
 const press = async (name: string) => { await act(async () => { fireEvent.press(v.getByRole('button', { name })); }); await wait(20); };
+const pull = async (id: string) => { await act(async () => { (v.getByTestId(id).props.refreshControl as React.ReactElement<{ onRefresh: () => void }>).props.onRefresh(); }); await wait(60); };
 const day = (x: number) => new Date(x).toISOString().slice(5, 10);
 /** The line as the chart gets it: "12-18 171.0". */
 const line = () => (mockChart.mock.calls.at(-1)?.[0] as { data: { x: number; y: number; pending?: boolean }[] } | undefined)?.data
   .map((d) => `${day(d.x)} ${d.y.toFixed(1)}${d.pending ? ' waits' : ''}`);
 type Node_ = { props: Record<string, unknown>; children: (Node_ | string)[] };
 const words = (n: Node_): string[] => n.children.flatMap((c) => (typeof c === 'string' ? [c] : words(c)));
-const says = () => words(v.root as unknown as Node_).join(' ');
-const list = () => words(v.getByTestId('progress-weigh-ins') as unknown as Node_).join(' ');
+const text = (n: unknown) => words(n as Node_).join(' ').replace(/[\s\uE000-\uF8FF]+/g, ' ').trim(); // without the icons
+const says = () => text(v.container);
+const list = () => text(v.getByTestId('progress-weigh-ins'));
 const APPLE = 'These weights come from Apple Health. To change or remove one, open the Health app.';
 const MARKED = 'The weights marked Apple Health come from there. To change or remove one, open the Health app.';
 const os = Platform.OS;
@@ -133,16 +145,18 @@ beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(2026, 11, 23, 9, 0), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
   await AsyncStorage.clear();
   net.__reset();
-  [asked, sent, down, hold, mockParams, mockUnit, mockLinked] = [[], [], 'no', null, {}, 'lb', []];
+  [asked, sent, down, hold, lastDelete, mockParams, mockUnit, mockLinked] = [[], [], 'no', null, false, {}, 'lb', []];
   both();
   api.defaults.adapter = server as never;
   useClientStore.getState().reset();
   mockNavigate.mockClear();
+  mockSpark.mockClear();
   cache = newCache();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-  jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }) as never);
+  front = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, to) => { front.push(to as never); return { remove: () => { front = front.filter((f) => f !== to); } } as never; });
 });
 afterEach(async () => { await cleanup(); Platform.OS = os; jest.restoreAllMocks(); jest.useRealTimers(); });
 
@@ -187,11 +201,15 @@ describe('1: Body weight on Health, without a device', () => {
     await open('Health');
     expect(says()).toMatch(/77\.9 kg trend/);
     expect(mockChart.mock.calls.at(-1)?.[0]).toMatchObject({ unit: 'kg' });
+    await v.unmount();
+    await open('Tab');
+    expect(v.getByText('77.2 kg')).toBeTruthy();
   });
 
   it('1: Health and sleep has the door: the card shows the typed weight and opens the page, also before the first one', async () => {
     await open('Tab');
     expect(v.getByText('170.2 lb')).toBeTruthy();
+    expect(mockSpark).toHaveBeenLastCalledWith(3);
     await press('Body');
     expect(mockNavigate).toHaveBeenLastCalledWith('WearableMetricDetail', WEIGHT);
     await v.unmount();
@@ -201,6 +219,16 @@ describe('1: Body weight on Health, without a device', () => {
     await press('Body');
     expect(mockNavigate).toHaveBeenCalledTimes(2);
   });
+});
+
+it('1: the green of the page goes on into the chart, and ends round without one', async () => {
+  const foot = () => (StyleSheet.flatten(v.getByTestId('metric-masthead').props.style) as { borderBottomLeftRadius: number }).borderBottomLeftRadius;
+  await open('Health');
+  expect(foot()).toBe(0);
+  await v.unmount();
+  [rows, scale, cache] = [[], [], newCache()];
+  await open('Health');
+  expect(foot()).toBeGreaterThan(0);
 });
 
 describe('2: one line, not two', () => {
@@ -217,9 +245,11 @@ describe('2: one line, not two', () => {
   });
 
   it('2: the card of Health and sleep names the newest weight of that line', async () => {
-    scale.push({ at: '2026-12-23T15:00:00.000Z', lbs: 169.4 });
+    // This second, by the clock of a scale that is a little ahead of the phone.
+    scale.push({ at: '2026-12-23T17:00:40.000Z', lbs: 169.4 }, { at: '2026-11-01T15:00:00.000Z', lbs: 176 });
     await open('Tab');
     expect(v.getByText('169.4 lb')).toBeTruthy();
+    expect(mockSpark).toHaveBeenLastCalledWith(6); // its little line is of 30 days
   });
 
   it('2: a day both know: the typed one counts and the reading of the scale is nowhere', async () => {
@@ -248,6 +278,12 @@ describe('2: one line, not two', () => {
     await open('Health');
     expect(line()?.[1]).toBe('12-16 171.2');
     expect(v.getByLabelText('Preferred data source')).toBeTruthy();
+    await v.unmount();
+    scale[scale.length - 1].at = '2026-11-01T15:00:00.000Z'; // not in the last 30 days: nothing to choose between
+    cache = newCache();
+    await open('Health');
+    expect(line()?.[0]).toBe('11-01 171.2');
+    expect(v.queryByTestId('metric-sources')).toBeNull();
   });
 
   it('2: older readings are read too, 90 days at a time, over a pause, and the asking ends', async () => {
@@ -264,11 +300,12 @@ describe('2: one line, not two', () => {
   it('2: no number is said before both have answered', async () => {
     let let_go: () => void = () => undefined;
     hold = new Promise((r) => { let_go = r; });
-    await open('Progress');
-    expect(says()).not.toMatch(/trend|No weigh-ins/);
+    await open('Progress', 'Tab');
+    expect(says()).not.toMatch(/trend|No weigh-ins|\d lb/);
     await act(async () => { let_go(); });
     await wait(60);
     expect(line()).toEqual(ONE_LINE);
+    expect(says()).toMatch(/170\.2 lb Latest weight/);
   });
 
   it('2: a weight that Apple Health brings or takes back while the page is open is on it at once', async () => {
@@ -279,13 +316,46 @@ describe('2: one line, not two', () => {
     expect(line()).toEqual(['12-14 172.0', '12-16 171.6', '12-18 171.0', '12-22 170.2']);
   });
 
+  it('2: a page left open reads the devices again when the app comes back, and not within the minute', async () => {
+    await open('Health');
+    scale.push({ at: '2026-12-23T16:58:00.000Z', lbs: 169.4 });
+    const back = async (ms: number) => { await wait(ms); await act(async () => { front.forEach((f) => f('active')); }); await wait(60); };
+    await back(10_000);
+    expect(line()).toEqual(ONE_LINE);
+    await back(60_000);
+    expect(line()?.at(-1)).toBe('12-23 169.4');
+  });
+
+  it('2: coming back from another page reads both again', async () => {
+    await open('Health');
+    await act(async () => { mockFocus.forEach((f) => f.leave()); });
+    rows.push({ id: 'd', date: '2026-12-19', weight_lbs: 170.9, notes: null });
+    scale.push({ at: '2026-12-23T16:58:00.000Z', lbs: 169.4 });
+    await act(async () => { mockFocus.forEach((f) => f.back()); });
+    await wait(60);
+    expect(line()?.slice(3)).toEqual(['12-19 170.9', '12-20 170.6', '12-22 170.2', '12-23 169.4']);
+  });
+
+  it.each(['Health', 'Tab'])('2: a removal that Progress still holds for Undo goes out before %s reads', async (page) => {
+    await open('Progress');
+    await press('December 22, 170.2 pounds');
+    await press('Remove weigh-in');
+    expect(sent).toEqual([]);
+    cache.removeQueries({ queryKey: ['weight', 'history'] }); // what was kept says nothing about what is read
+    await v.rerender(tree(['Progress', page]));
+    await wait(60);
+    expect(sent.map((x) => x.is)).toEqual(['DELETE /weight/c']);
+    expect(line()).toEqual(ONE_LINE.slice(0, 4));
+    if (page === 'Tab') expect(says()).toMatch(/170\.6 lb Latest weight/);
+  });
+
   it('2: logged on Body weight, it is on the card of Health and sleep that lies under it', async () => {
     await open('Tab', 'Health');
     await press('Log weight');
     await act(async () => { fireEvent.changeText(v.getByLabelText('Weight in pounds'), '169'); });
     await press('Save weight log entry');
     await wait(60);
-    expect(v.getByText('169.0 lb')).toBeTruthy();
+    expect(text(v.getByTestId('health-fitness-tab'))).toMatch(/169\.0 lb Latest weight/);
   });
 });
 
@@ -323,8 +393,8 @@ describe('3: which weights come from Apple Health', () => {
 });
 
 describe('4: without a signal', () => {
-  /** The app was closed: what the phone wrote down of its answers is all there is. */
-  const again = () => { const kept = JSON.parse(JSON.stringify(dehydrate(cache))); cache = newCache(); hydrate(cache, kept); };
+  /** The app was closed: what the phone wrote down of its answers is all there is (queryClient.ts, hasAnswer). */
+  const again = () => { const kept = JSON.parse(JSON.stringify(dehydrate(cache, { shouldDehydrateQuery: (q) => q.state.status !== 'pending' }))); cache = newCache(); hydrate(cache, kept); };
 
   it.each(['Progress', 'Health'])('4: %s opens with the line it had, and says so', async (page) => {
     await open('Progress');
@@ -346,8 +416,8 @@ describe('4: without a signal', () => {
     expect(v.getByText('Updated December 23')).toBeTruthy();
   });
 
-  it('4: a weigh-in typed on Health without a signal waits on the phone and is on the line', async () => {
-    await open('Health');
+  it('4: a weigh-in typed on Health without a signal waits on the phone and is on the line, and on the card', async () => {
+    await open('Tab', 'Health');
     await signal(false);
     await press('Log weight');
     await act(async () => { fireEvent.changeText(v.getByLabelText('Weight in pounds'), '169'); });
@@ -356,29 +426,50 @@ describe('4: without a signal', () => {
     await wait(20);
     expect(line()?.at(-1)).toBe('12-23 169.0 waits');
     expect(mockChart.mock.calls.at(-1)?.[0]).toMatchObject({ phoneLine: 'On this phone. Goes to Kim when you are back online.' });
+    expect(text(v.getByTestId('health-fitness-tab'))).toMatch(/169\.0 lb Latest weight/);
   });
 
   it.each(['Progress', 'Health'])('4: %s, never read before: it did not load, and Try again reads both', async (page) => {
     down = 'all';
     await open(page);
     expect(v.getByText('The weight chart did not load. Pull down to try again.')).toBeTruthy();
-    expect(says()).not.toMatch(/No weigh-ins/);
+    expect(says()).not.toMatch(/No weigh-ins|Connect a source/);
     down = 'no';
     await press('Try again');
     await wait(60);
     expect(line()).toEqual(ONE_LINE);
   });
 
-  it('4: only the readings of the device do not come: the typed line stands and the page says what is missing', async () => {
+  it('4: only the readings of the device do not come: the typed line stands at the first failed try and the page says what is missing', async () => {
     down = 'scale';
+    cache = new QueryClient();
     await open('Health');
     expect(line()).toEqual(['12-14 172.0', '12-18 171.0', '12-22 170.2']);
     expect(v.getByText('Weights from a connected device did not load. Pull down to try again.')).toBeTruthy();
+    down = 'no';
+    await pull('metric-detail-scroll');
+    expect(line()).toEqual(ONE_LINE);
+    expect(says()).not.toMatch(/did not load/);
+    down = 'scale';
     await v.unmount();
     [rows, cache] = [[], newCache()];
     await open('Health');
     expect(v.getByText('The weight chart did not load. Pull down to try again.')).toBeTruthy();
     expect(says()).not.toMatch(/No weigh-ins/);
+    await v.unmount();
+    await open('Tab');
+    expect(says()).not.toMatch(/No weigh-ins/);
+  });
+
+  it('4: without a signal the card on top says it all: not a word about a device that this client may not have', async () => {
+    down = 'scale';
+    await open('Health');
+    await v.unmount();
+    again();
+    await signal(false);
+    await open('Health');
+    expect(line()).toEqual(['12-14 172.0', '12-18 171.0', '12-22 170.2']);
+    expect(says()).not.toMatch(/connected device/);
   });
 
   it('4: only the typed ones do not come: no number of half a line', async () => {
@@ -388,7 +479,22 @@ describe('4: without a signal', () => {
     expect(v.getByText('The weight chart did not load. Pull down to try again.')).toBeTruthy();
   });
 
-  it('4: a weigh-in that was taken away is not in what the phone keeps', async () => {
+  it('4: the card of Health and sleep, when the typed ones do not come: what the device has, as before', async () => {
+    down = 'typed';
+    await open('Tab');
+    expect(v.getByText('170.6 lb')).toBeTruthy();
+    expect(says()).not.toMatch(/No weigh-ins/);
+  });
+
+  it.each(['Health', 'Tab'])('4: the phone keeps both answers of %s for a day', async (page) => {
+    await open(page);
+    const kept = cache.getQueryCache().findAll().filter(({ queryKey: [a, , c] }) => a === 'weight' || (a === 'wearables' && !!(c as { weightsOf?: string })?.weightsOf));
+    expect(kept.map((q) => [q.queryKey[0], q.gcTime])).toEqual(expect.arrayContaining([['weight', DAY], ['wearables', DAY]]));
+    expect(kept.length).toBe(2);
+  });
+
+  it('4: a weigh-in that was taken away is not in what the phone keeps, also when the signal goes in that moment', async () => {
+    lastDelete = true;
     await open('Health');
     await press('December 22, 170.2 pounds');
     await press('Remove weigh-in');
