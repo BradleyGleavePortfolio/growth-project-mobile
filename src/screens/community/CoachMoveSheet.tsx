@@ -4,7 +4,7 @@
  * space's section now is picked first and marked "(now)"; Top level and each section it may move into follow, a top-level
  * section level with Top level and each level 18 further in. Position holds Move up and Move down, which act at once among
  * its siblings; the sage line says its visibility stays; Move here puts it last in the picked section and closes. The
- * scrim, Android's Back and the screen reader's escape close it with nothing moved. It reads the area's bottom inset only
+ * scrim, Android's Back and the screen reader's escape close it and leave the picked section alone. It reads the area's bottom inset only
  * (screenAreaCensus.test.ts lists Modals that read a top).
  *
  * FIX-CELM-1 (OPERATOR RULING 7420864780): on iOS the page keeps the sheet while it slides away (`open` false) until
