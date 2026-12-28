@@ -72,6 +72,7 @@ export const KIND_MARKS: Readonly<Record<string, IoniconName>> = {
   ...each(COMMUNITY, 'people-outline'), // reply_post, space_reply, space_unread, long_space, high_alert
   fasting_complete: 'time-outline', // fasting, offline (data type; the phone's own alert)
   meal_plan_assigned: 'restaurant-outline', // mealplan
+  coach_request_waiting: 'document-text-outline', // a client's request, in the drafts
 };
 export const NEUTRAL_MARK: IoniconName = 'notifications-outline';
 export const markOf = (kind: string | undefined): IoniconName =>

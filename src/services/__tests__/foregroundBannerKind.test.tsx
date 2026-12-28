@@ -71,6 +71,8 @@ const ROWS: Row[] = [
   ['fasting, offline', { type: 'fasting_complete' }, 'fasting_complete', 'time-outline'],
   // meal_plan_assigned (notification-kind.ts:75): no sender until MEAL-PLAN-NOTICE-BE; a template push's kind (:717).
   ['mealplan', { kind: 'meal_plan_assigned' }, 'meal_plan_assigned', 'restaurant-outline'],
+  // COACH-REQUEST-PUSH-M: a client's request waits among the drafts (backend CopilotService.send).
+  ['no frame: coach_request_waiting', { actionScreen: 'NotificationCenter', deepLink: 'tgp://coach/roman-drafts', kind: 'coach_request_waiting' }, 'coach_request_waiting', 'document-text-outline'],
   // Neutral: every other sender (PLAN 6836470005 section 7), one row each.
   ['safety (its own look)', { actionScreen: 'CoachSafetyAlert', deepLink: `tgp://coach/clients/${ID}`, actionParams: { alertId: ID }, kind: 'coach_alert' }, 'coach_alert', 'warning-outline'],
   ['no frame: staff community alert', { actionScreen: 'NotificationCenter', kind: 'coach_alert' }, 'coach_alert', NEUTRAL_MARK],

@@ -44,3 +44,9 @@ it('says each amount once: ten foods, two amounts each, as the meal\'s own page 
 it('any other row reads as before, and "unit" is never said', async () => {
   expect(await words([{ quantity: 2, unit: 'litres' }, { quantity: 1, unit: 'can' }, { quantity: 2, unit: '6 oz' }, { quantity: 3 }, {}])).toEqual(['2 litres', '1 can', '2 6 oz', '3', '']);
 });
+
+it("an amount in words that begins with a fraction sign or with About is said once, without the list's own 1", async () => {
+  const said = ['\u00BD cup (43 g)', '\u2153 cup', 'About 12 chips'];
+  expect(await words(said.map((unit) => ({ unit })))).toEqual(said);
+  expect(await words([{ quantity: 2, unit: '\u00BD cup' }, { unit: 'cup' }])).toEqual(['2 \u00BD cup', '1 cup']);
+});
