@@ -252,10 +252,10 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [requireInviteCode, setRequireInviteCode] = useState(
     () => (getLastKnownSignupPolicy() ?? UNKNOWN_SIGNUP_POLICY).inviteCodeRequired,
   );
-  const codeOpen = codeOpened !== null || hasTypedCode || arrivedWithCode || codeFirst || requireInviteCode;
+  const codeOpen = codeOpened !== null || arrivedWithCode || codeFirst || requireInviteCode;
   // The line that was tapped is gone: a screen reader goes on at the field. No keyboard, which would cover Paste code.
   useEffect(() => {
-    if (codeOpened === 'tap' && codeRef.current) AccessibilityInfo.sendAccessibilityEvent?.(codeRef.current, 'focus');
+    if (codeOpened === 'typed' && codeRef.current) AccessibilityInfo.sendAccessibilityEvent?.(codeRef.current, 'focus');
   }, [codeOpened]);
   const pairsLater = !arrivedWithCode && !requireInviteCode;
   const roleStep = stepAt(0, pairsLater && roleDraft !== 'coach');
@@ -1315,12 +1315,10 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
       : requireInviteCode && !arrivedWithCode ? 'Enter the invite code your coach shared to begin.' : null;
   const openOtherForm = () => {
     // Never change the role while a signup request is in flight.
-    if (attemptRef.current) return;
     const other: IntendedRole = isCoachSignup ? 'client' : 'coach';
     setIntendedRole(other);
     setRoleDraft(other);
-    // What was typed stays; an answer to the form that is left does not.
-    setError('');
+    setPhone('');
     setErrorSupport(false);
     setSignupIssue(null);
   };
@@ -1353,14 +1351,14 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         <View style={styles.formHeader}>
           <Headline>{isCoachSignup ? 'Create a coach account.' : 'Create a client account.'}</Headline>
           {offersSwap ? (
-            <Text style={styles.formLine} accessibilityRole="button" testID="role-choice-change" onPress={openOtherForm} disabled={loading}>
+            <Text style={styles.formLine} accessibilityRole="button" testID="role-choice-change" onPress={openOtherForm}>
               {isCoachSignup ? 'Are you a client? ' : 'Are you a coach? '}
               <Text style={styles.legalLink}>{isCoachSignup ? 'Create a client account' : 'Create a coach account'}</Text>
             </Text>
           ) : line ? (
             <Text style={styles.formLine} testID={meansClient ? 'invite-code-means-client' : undefined}>{line}</Text>
           ) : arrivedWithCode ? (
-            <View style={styles.formLineRoom} />
+            null
           ) : null}
         </View>
 
@@ -1693,7 +1691,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
               // Pressable, not TouchableOpacity: a disabled state there would also block the tap that shows the box.
               <Pressable
                 style={({ pressed }) => [styles.googleButton, pressed && styles.googlePressed]}
-                onPress={coachTermsMissing ? showCoachTerms : handleGoogleSignup}
+                onPress={handleGoogleSignup}
                 accessibilityRole="button"
                 accessibilityLabel="Continue with Google"
                 accessibilityState={{ disabled: coachTermsMissing }}

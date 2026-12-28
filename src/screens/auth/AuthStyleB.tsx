@@ -172,7 +172,7 @@ const s = StyleSheet.create({
   bars: { flex: 1, flexDirection: 'row', gap: 4, paddingRight: 8 },
   bar: { flex: 1, height: 4, borderRadius: radius.chip },
   pill: { alignSelf: 'flex-start', borderRadius: radius.chip, paddingHorizontal: 12, paddingVertical: 6, marginBottom: 12 },
-  pillInRow: { alignSelf: 'center', flexShrink: 1, marginBottom: 0, marginRight: 8 },
+  pillInRow: { alignSelf: 'center', marginBottom: 0, marginRight: 8 },
   pillText: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold', fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
