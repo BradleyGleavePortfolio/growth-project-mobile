@@ -18,7 +18,8 @@
  */
 import React from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react-native';
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // ── Theme: real light tokens, no ThemeProvider ───────────────────────────────
@@ -89,6 +90,7 @@ import { ROMAN_COMMUNITY_LINES } from '../../../components/community/romanVoice'
 import CommunityChallengeDetailScreen from '../CommunityChallengeDetailScreen';
 import wire from '../../../services/api';
 import { CommunityApiError } from '../../../api/communityApi';
+import { createIdentityPersistence, persisterKeyForUser } from '../../../services/queryClient';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { forestPop as fp } from '../../../theme/tokens';
 
@@ -1025,6 +1027,21 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       await press(screen.getByLabelText('Close'));
       expect(screen.queryByTestId('community-challenge-details-sheet')).toBeNull();
     });
+    it('before it starts the i has its last day too, in the words the page had', async () => {
+      jest.setSystemTime(new Date('2026-09-28T16:00:00Z'));
+      await open(october(), null);
+      await press(screen.getByLabelText('Challenge details'));
+      const sheet = within(screen.getByTestId('community-challenge-details-sheet'));
+      expect(sheet.getByText('Starts Oct 1')).toBeTruthy();
+      expect(sheet.getByText('Ends Oct 31')).toBeTruthy();
+    });
+    it('a coach without a saved name (the server says "Member"): no "Set by", and nobody reads "Member\'s clients"', async () => {
+      await open(october({ created_by: { first_name: 'Member', is_coach: true } }), seven());
+      expect(screen.getByText('Oct 1 to Oct 31')).toBeTruthy();
+      expect(screen.getByText('4 of your coach\'s clients share here. Share yours to see where you stand.')).toBeTruthy();
+      await press(screen.getByLabelText('Challenge details'));
+      expect(screen.queryByText(/Set by|Member/)).toBeNull();
+    });
     it('a challenge with no days and no name has the title alone and still its i', async () => {
       await open(older({ starts_at: null, ends_at: null, target_value: null }), seven({ target_value: null }));
       expect(screen.queryByText(/Set by|Starts|Ends/)).toBeNull();
@@ -1128,6 +1145,139 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       await screen.unmount();
       await open(october({ cohort_id: null, sharing_count: 0 }), seven());
       expect(screen.getByText('Share my progress')).toBeTruthy();
+    });
+  });
+
+  // Round 1 of the reviews. The cases A1, A2, B1, B2, B4, B5, E1 and C2 are the LS seat's own.
+  describe('whether others see me, when an answer is late or lost', () => {
+    const offline = () => new CommunityApiError('network', 0, 'timeout of 30000ms exceeded');
+    const later = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+    /** A server of one person: what it holds, whether or not its answer reaches the phone. */
+    let server: { shares: boolean };
+    let phone: QueryClient;
+    const start = async (shares: boolean, on = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })) => {
+      server = { shares };
+      phone = on;
+      api.getChallenge.mockImplementation(async () => ({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares }) }));
+      api.getLeaderboard.mockImplementation(async () => (server.shares
+        ? { available: true, opted_in: true, rows: SIX, next_cursor: null } : { available: false, opted_in: false, rows: [], next_cursor: null }));
+      await render(<QueryClientProvider client={phone}><CommunityChallengeDetailScreen /></QueryClientProvider>);
+      await screen.findByText('12 sessions in October');
+      if (shares) await waitFor(() => expect(onBoard()).toEqual(['me-1', 'kim', 'maya']));
+    };
+    const stop = async () => {
+      await press(screen.getByLabelText('Challenge details'));
+      await press(screen.getByText('Stop sharing'));
+    };
+    const said = () => !!screen.queryByText('Sharing did not change. Try again.');
+
+    it.each(['taken', 'taken, its answer lost', 'refused'])('Stop tapped while Share is on its way is never lost (Share is %s)', async (how) => {
+      await start(false);
+      let answer: () => void = () => undefined;
+      api.setLeaderboardOptIn.mockImplementationOnce(() => new Promise((ok, no) => {
+        answer = () => { server.shares = how !== 'refused'; if (how === 'taken') ok(seven({ leaderboard_opted_in: true })); else no(offline()); };
+      }));
+      api.setLeaderboardOptIn.mockImplementation(async (_id, next) => { server.shares = next; return seven({ leaderboard_opted_in: next }); });
+      await press(screen.getByTestId('community-challenge-optin'));
+      await waitFor(() => expect(screen.queryByText('Sharing is off')).toBeNull());
+      await stop();
+      expect(screen.getByText('Sharing is off')).toBeTruthy(); // the last tap shows at once
+      expect(onBoard()).toEqual([]);
+      await act(async () => { answer(); });
+      await later(50);
+      expect(api.setLeaderboardOptIn.mock.calls.map((c) => c[1])).toEqual([true, false]);
+      expect({ server: server.shares, off: !!screen.queryByText('Sharing is off'), said: said() }).toEqual({ server: false, off: true, said: false });
+      expect(api.getLeaderboard).not.toHaveBeenCalled();
+    });
+    it('a log whose answer lands while Stop is on its way does not bring the others back', async () => {
+      await start(true);
+      let logged: () => void = () => undefined;
+      api.updateProgress.mockImplementation(() => new Promise((ok) => { logged = () => ok(seven({ progress_value: 8, leaderboard_opted_in: true })); }));
+      api.setLeaderboardOptIn.mockReturnValue(new Promise(() => undefined));
+      await press(screen.getByTestId('community-challenge-primary-action'));
+      await fireEvent.changeText(await screen.findByTestId('community-challenge-progress-sheet-input'), '8');
+      await press(screen.getByTestId('community-challenge-progress-sheet-submit'));
+      await press(screen.getByTestId('community-challenge-progress-sheet-close'));
+      await stop();
+      expect(onBoard()).toEqual([]);
+      await act(async () => { logged(); });
+      expect(onBoard()).toEqual([]);
+      expect(screen.getByText('Sharing is off')).toBeTruthy();
+    });
+    it.each([[true, 'Stop'], [false, 'Share']])('taken, its answer lost (shared before: %s): the page reads what is true, and %s is not said to have failed', async (before) => {
+      await start(before);
+      api.setLeaderboardOptIn.mockImplementation(async (_id, next) => { server.shares = next; throw offline(); });
+      if (before) await stop(); else await press(screen.getByTestId('community-challenge-optin'));
+      await later(50);
+      expect(said()).toBe(false);
+      expect(!!screen.queryByText('Sharing is off')).toBe(before);
+      expect(onBoard()).toEqual(before ? [] : ['me-1', 'kim', 'maya']);
+    });
+    it('Stop fails and what is true cannot be read: still shown as shared, with the sentence; the next read that knows better takes both away', async () => {
+      await start(true);
+      api.setLeaderboardOptIn.mockImplementation(async () => { server.shares = false; throw offline(); });
+      api.getChallenge.mockRejectedValue(offline());
+      await stop();
+      await waitFor(() => expect(said()).toBe(true));
+      expect(screen.queryByText('Sharing is off')).toBeNull(); // the way out stays behind the i
+      api.getChallenge.mockImplementation(async () => ({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares }) }));
+      await act(async () => { await phone.invalidateQueries({ queryKey: ['community', 'challenge', 'ch-1'] }); });
+      expect(await screen.findByText('Sharing is off')).toBeTruthy();
+      expect(said()).toBe(false);
+    });
+    it('sharing again shows nobody else before the server has said yes, and nobody after a refusal', async () => {
+      await start(true);
+      api.setLeaderboardOptIn.mockImplementationOnce(async () => { server.shares = false; return seven(); });
+      await stop();
+      await later(50);
+      let refuse: () => void = () => undefined;
+      api.setLeaderboardOptIn.mockReturnValue(new Promise((_ok, no) => { refuse = () => no(offline()); }));
+      await press(screen.getByTestId('community-challenge-optin'));
+      await waitFor(() => expect(screen.queryByText('Sharing is off')).toBeNull());
+      expect(onBoard()).toEqual(['me-1']);
+      expect(screen.getByTestId('community-challenge-lb-loading')).toBeTruthy();
+      await act(async () => { refuse(); });
+      expect(await screen.findByText('Sharing is off')).toBeTruthy();
+      expect(onBoard()).toEqual([]);
+      expect(said()).toBe(true);
+    });
+    it('the others are never in the phone\'s store: not while shared, not after Stop, not after a new start of the app', async () => {
+      await AsyncStorage.clear();
+      const key = persisterKeyForUser('me-1');
+      const first = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+      const saved = createIdentityPersistence('me-1', { client: first });
+      await saved.restore();
+      await start(true, first);
+      await later(1100); // the store is written once a second
+      expect(await AsyncStorage.getItem(key)).toContain('12 sessions in October'); // the page itself is kept, so this reads the right place
+      expect(await AsyncStorage.getItem(key)).not.toMatch(/Kim R\.|Maya L\./);
+      api.setLeaderboardOptIn.mockImplementation(async (_id, next) => { server.shares = next; return seven({ leaderboard_opted_in: next }); });
+      await stop();
+      await later(1100);
+      expect(await AsyncStorage.getItem(key)).toContain('"leaderboard_opted_in":false');
+      expect(await AsyncStorage.getItem(key)).not.toMatch(/Kim R\.|Maya L\./);
+      expect(JSON.stringify(first.getQueriesData({}))).not.toMatch(/Kim R\.|Maya L\./); // nor in memory
+      await screen.unmount();
+      saved.retire();
+      await saved.drain();
+      const again = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+      const next = createIdentityPersistence('me-1', { client: again });
+      expect(await next.restore()).toBe('restored');
+      expect(JSON.stringify(again.getQueriesData({}))).not.toMatch(/Kim R\.|Maya L\./);
+      api.getLeaderboard.mockClear();
+      await render(<QueryClientProvider client={again}><CommunityChallengeDetailScreen /></QueryClientProvider>);
+      expect(await screen.findByText('Sharing is off')).toBeTruthy();
+      expect(onBoard()).toEqual([]);
+      expect(api.getLeaderboard).not.toHaveBeenCalled();
+      next.retire();
+      await next.drain();
+    });
+    it('the coach on the board: a screen reader is not offered a Block that does nothing', async () => {
+      board([person('coach-1', 1, 9, 'Sam'), person('me-1', 2, 7, 'Dana C.'), person('maya', 3, 6, 'Maya L.')]);
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      await waitFor(() => expect(onBoard()).toEqual(['me-1', 'coach-1', 'maya']));
+      expect(screen.getByTestId('community-challenge-lb-coach-1').props.accessibilityActions ?? []).toEqual([]);
+      expect(screen.getByTestId('community-challenge-lb-maya').props.accessibilityActions).toEqual([{ name: 'block', label: 'Block Maya L.' }]);
     });
   });
 
