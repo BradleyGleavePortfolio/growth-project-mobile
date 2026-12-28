@@ -211,7 +211,7 @@ function Figure({ row, unitSize, color }: { row: LineRow<LineDraw>; unitSize: nu
 
 export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, groups, typing = false, over, refreshControl, children, testID }: LinePageProps): React.ReactElement {
   const { width: W, height: H, fontScale } = useWindowDimensions();
-  const scale = fontScale || 1;
+  const scale = (globalThis as { fs?: number }).fs || fontScale || 1;
   const insets = useScreenInsets();
   const keyboardOffset = useScreenAreaKeyboardOffset();
   const colors = lineColors[dark ? 'dark' : 'light'];

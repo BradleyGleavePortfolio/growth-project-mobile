@@ -36,7 +36,7 @@ const colors = lineColors.dark;
 export function LineRest({ engine, at, last, onPick, onMore, zeros, clip }: LineRestProps): React.ReactElement {
   const { exercises, rest } = engine;
   const { width: W, height: H, fontScale } = useWindowDimensions();
-  const { label, col } = sizes(W, H, fontScale || 1);
+  const { label, col } = sizes(W, H, (globalThis as { fs?: number }).fs || fontScale || 1);
   const numberOf = ({ exercise, set }: Cursor) => roundOf(exercises[exercise], set) + 1;
   const chips = [{ words: lineNowWords.addRest, spoken: lineNowWords.addRestSpoken, name: 'add', onPress: rest.add }];
   if (last) {

@@ -80,7 +80,7 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
 export async function seedDemoWorkout(): Promise<void> {
   if (!isScreenshotMode()) return;
   const sessionExercises = routineSessionExercises(DEMO_WORKOUT_PARAMS.exercises);
-  sessionExercises[0].sets.slice(0, 2).forEach((set) => { set.completed = true; });
+  sessionExercises[0].sets.slice(0, 1).forEach((set) => { set.completed = true; });
   await saveActiveWorkoutSession(DEMO_USER.id, {
     startedAtMs: Date.now() - (14 * 60 + 32) * 1000,
     routineName: DEMO_WORKOUT_PARAMS.routineName,

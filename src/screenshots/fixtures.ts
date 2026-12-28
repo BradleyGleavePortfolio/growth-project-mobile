@@ -359,8 +359,8 @@ export const DEMO_AUTH_ME = {
 export const DEMO_WORKOUT_PARAMS = {
   routineName: 'Upper body',
   exercises: JSON.stringify([
-    { exerciseId: 'bench', exerciseName: 'Bench press', sets: 3, reps: 8, weightLbs: 135, restSec: 90 },
-    { exerciseId: 'row', exerciseName: 'Seated row', sets: 3, reps: 10, weightLbs: 100, restSec: 90 },
+    { exerciseId: 'bench', exerciseName: 'Goblet Squat', sets: 3, reps: 10, weightLbs: 35, restSec: 60, coachNote: 'Slow on the way down.' },
+    { exerciseId: 'row', exerciseName: 'Smith Machine Incline Bench Press', sets: 2, reps: 12, weightLbs: 225, restSec: 60, coachNote: 'Keep your shoulder blades back and down the whole time, touch low on the chest, and stop the set as soon as your elbows start to flare out.' },
   ]),
 };
 
@@ -398,8 +398,8 @@ export const DEMO_WORKOUT_HISTORY = (() => {
     id: 'demo-workout-1', workout_name: 'Upper body', notes: null, duration_minutes: 48,
     date: bucketDateLocal(d), created_at: d.toISOString(), completed: true,
     exercises: [
-      { exercise_name: 'Bench press', muscle_group: 'chest', sets_completed: 3,
-        reps_per_set: [8, 8, 7], weight_per_set: [130, 130, 130] },
+      { exercise_name: 'Goblet Squat', muscle_group: 'chest', sets_completed: 3,
+        reps_per_set: [12, 12, 12], weight_per_set: [30, 30, 30] },
       { exercise_name: 'Seated row', muscle_group: 'back', sets_completed: 3,
         reps_per_set: [10, 10, 10], weight_per_set: [95, 95, 95] },
     ],
