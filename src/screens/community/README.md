@@ -285,7 +285,8 @@ drag, and each move is told to a screen reader with the space's new place. Moves
 that reads `useCoachCohorts()` has the new order. Leaving with moves that are not saved asks first; while Done saves, Back
 waits. When the server refuses a layout because a space or its section is gone, the page shows the latest one and says so. At
 most 3 levels, and a section never goes inside itself. New section and New space open New space with each section's level in
-the draft; a public space made there comes back to this page while moves are not saved (its invite waits on the Home). Tests:
+the draft; a public space made there comes back to this page while moves are not saved (its invite waits on the Home). An iPhone
+has Cancel at the left of the bar, the way of Back; its words and the title stop growing where they would meet. Tests:
 `CELLayout.test.tsx`, the seats' `CELLayout.btestLO1`, `btestLO1318` and `btestLS1`, `coachLayout.test.ts`,
 `CoachSpaceTag.test.tsx`.
 
@@ -306,8 +307,8 @@ page then reads the list again before it says who is in, because a package space
 still asks for its package and a person who left comes back only by their own Join; in
 a package space it reads who left (`spaceLeaveMuteApi.listLeft`) before it names one of
 the two. That line is the end of the page, and the page goes to it. The question before a removal says of a public space that its link still works.
-A person in my block store leaves the list at once (a KT-2 REGISTRY row). Change
-visibility opens `CoachNewSpaceScreen.tsx` with `edit`: v2 and v3 for that space
+A person the coach blocked keeps their row, with Remove, and it says "Blocked" (#ALM-E243).
+Change visibility opens `CoachNewSpaceScreen.tsx` with `edit`: v2 and v3 for that space
 with its current choice, "Save changes" sends PATCH /community/cohorts/:id with
 exactly `{ visibility: 'clients' }` or `{ visibility: 'package', package_ids }`
 (`useUpdateCohortAccess`). New space also says "You can change this later." on v2

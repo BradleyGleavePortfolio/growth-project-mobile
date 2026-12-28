@@ -13,7 +13,7 @@
  * the layout changed elsewhere reads the spaces again and shows the server's layout; too_deep keeps the draft and says the
  * depth line; any other failure keeps the draft, says why and reads the list again. The server keeps each space's visibility.
  *
- * Leaving another way (the iPhone's swipe, Android's Back) asks first while something moved is not saved, and waits while
+ * Leaving another way (Cancel and the swipe on an iPhone, Android's Back) asks first while something moved is not saved, and waits while
  * Done saves; then the row options and the foot are off too (FIX-CELM-1). A page over this one that leaves past it (New space
  * goes to the Home once a public space is made) comes back here instead, with every move kept. Dragging, its grips and its hint line are
  * COACH-LAYOUT-DRAG-M's. The first read with nothing cached is a still skeleton; a failed read says so with Try again.
@@ -189,15 +189,25 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   };
 
   // GOAL 13: the title in the middle on an iPhone, at the left on Android, where l1 leaves the room of a Back button free.
+  // There an iPhone has Cancel (#ALM-E245), Done's twin and the way of Back; the bar's words stop growing where they would meet.
   const ios = Platform.OS === 'ios';
+  const busy = saving; // Cancel and Done rest together
+  const grows = ios ? (width - 72) / 196 : undefined;
   const header = (
     <View style={s.bar}>
-      <View style={[s.side, ios && { minWidth: side }]} />
-      <Text style={[s.title, ios ? s.middle : s.left]} accessibilityRole="header" testID="edit-layout-title">Edit layout</Text>
-      <View onLayout={fitSide}>
-        <HapticPressable intent="light" onPress={() => void done()} disabled={saving} accessibilityRole="button" accessibilityLabel="Done"
+      <View onLayout={ios ? fitSide : undefined} style={ios ? { minWidth: side } : s.side}>
+        {ios ? (
+          <HapticPressable intent="light" onPress={() => navigation.goBack()} disabled={busy} accessibilityRole="button" accessibilityLabel="Cancel"
+            accessibilityState={{ disabled: saving }} style={[s.done, saving && s.off]} testID="edit-layout-cancel">
+            <Text style={s.button} maxFontSizeMultiplier={grows}>Cancel</Text>
+          </HapticPressable>
+        ) : null}
+      </View>
+      <Text style={[s.title, ios ? s.middle : s.left]} maxFontSizeMultiplier={grows} accessibilityRole="header" testID="edit-layout-title">Edit layout</Text>
+      <View onLayout={fitSide} style={ios && { minWidth: side, alignItems: 'flex-end' }}>
+        <HapticPressable intent="light" onPress={() => void done()} disabled={busy} accessibilityRole="button" accessibilityLabel="Done"
           accessibilityState={{ disabled: saving, busy: saving }} style={[s.done, saving && s.off]} testID="edit-layout-done">
-          <Text style={s.button}>Done</Text>
+          <Text style={s.button} maxFontSizeMultiplier={grows}>Done</Text>
         </HapticPressable>
       </View>
     </View>
