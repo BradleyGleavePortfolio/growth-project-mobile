@@ -169,7 +169,11 @@ describe('the step count on Check your inbox says what comes after it', () => {
     }
     await view.findByTestId('create-account-register');
     expect(count(view)).toBe(account);
-    if (path.code) await fireEvent.changeText(view.getByTestId('invite-code-input'), 'GP-TEST1');
+    if (path.code) {
+      const closed = view.queryByTestId('invite-code-open'); // open from the start when the rules ask for a code
+      if (closed) await fireEvent.press(closed);
+      await fireEvent.changeText(view.getByTestId('invite-code-input'), 'GP-TEST1');
+    }
     expect(count(view)).toBe(account); // it never changes while a code is typed
     await fillAndSend(view);
     await view.findByTestId('create-account-verify');
@@ -195,11 +199,19 @@ describe('the step count on Check your inbox says what comes after it', () => {
     await fireEvent.press(await view.findByTestId('role-choice-coach'));
     await fireEvent.press(view.getByTestId('role-choice-continue'));
     expect(count(view)).toBe('2 of 3');
-    await fireEvent.press(view.getByTestId('role-choice-change'));
+    await fireEvent.press(view.getByLabelText('Back'));
     expect(count(view)).toBe('1 of 3');
     await fireEvent.press(view.getByTestId('role-choice-client'));
     expect(count(view)).toBe('1 of 4');
     await fireEvent.press(view.getByTestId('role-choice-continue'));
+    expect(count(view)).toBe('2 of 4');
+  });
+
+  it('a coach who opens the other form with its link is counted as a client at once', async () => {
+    const view = await render(<CreateAccountScreen navigation={nav as never} />);
+    await fireEvent.press(await view.findByTestId('role-choice-coach'));
+    await fireEvent.press(view.getByTestId('role-choice-continue'));
+    await fireEvent.press(view.getByTestId('role-choice-change'));
     expect(count(view)).toBe('2 of 4');
   });
 });

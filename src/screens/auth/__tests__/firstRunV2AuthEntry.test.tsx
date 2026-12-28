@@ -292,15 +292,15 @@ const fill = async (view: Awaited<ReturnType<typeof create>>) => {
   await fireEvent.press(view.getByTestId('create-account-submit'));
 };
 
-it('Create account, code optional: no role-step code action; the optional code field shows; no code sends register', async () => {
+it('Create account, code optional: no role-step code action; the optional code is a closed line (#DYN-E87); no code sends register', async () => {
   const view = await create(nav());
   await fireEvent.press(await view.findByTestId('role-choice-client'));
   expect(HapticService.selection).toHaveBeenCalledTimes(1);
   expect(view.queryByTestId('role-choice-invite-code')).toBeNull();
   expect(view.getByText('No coach code yet? You can add one after you sign up.')).toBeTruthy();
   await fireEvent.press(view.getByTestId('role-choice-continue'));
-  expect(view.getByTestId('invite-code-input').props.value).toBe('');
-  expect(view.getByText('INVITE CODE (OPTIONAL)')).toBeTruthy();
+  expect(view.queryByTestId('invite-code-input')).toBeNull();
+  expect(view.getByTestId('invite-code-open')).toBeTruthy();
   expect(view.getByText('Minimum 8 characters, 1 uppercase, 1 number, 1 special')).toBeTruthy();
   await fill(view);
   await waitFor(() =>
@@ -314,6 +314,7 @@ it('Create account, code optional: a typed code submits today\'s signup-with-cod
   const view = await create(nav());
   await fireEvent.press(await view.findByTestId('role-choice-client'));
   await fireEvent.press(view.getByTestId('role-choice-continue'));
+  await fireEvent.press(view.getByTestId('invite-code-open'));
   await fireEvent.changeText(view.getByTestId('invite-code-input'), ' TGP-R8N3VW5 ');
   await fill(view);
   await waitFor(() => expect(mockApi.signupWithCode).toHaveBeenCalledTimes(1));
@@ -329,13 +330,13 @@ it('Create account keeps the code field when the policy requires it', async () =
   expect(view.getByText('INVITE CODE')).toBeTruthy();
 });
 
-it('Create account keeps the code action and field when the policy does not answer', async () => {
+it('Create account keeps the code action and line when the policy does not answer', async () => {
   mockApi.getSignupPolicy.mockRejectedValue(new Error('offline'));
   const view = await create(nav());
   await fireEvent.press(await view.findByTestId('role-choice-client'));
   expect(view.getByTestId('role-choice-invite-code')).toBeTruthy();
   await fireEvent.press(view.getByTestId('role-choice-continue'));
-  expect(view.getByTestId('invite-code-input')).toBeTruthy();
+  expect(view.getByTestId('invite-code-open')).toBeTruthy();
 });
 
 it('Create account from a join link keeps the code and today\'s signup-with-code request', async () => {
