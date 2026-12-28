@@ -34,7 +34,7 @@ import type { SafetyHoldBinding } from '../SafetyHold';
 import { formatDuration } from '../voiceFormat';
 import SpaceVoiceNote from './SpaceVoiceNote';
 import SpaceRemovedPlaceholder, { type SpaceRemovedLine } from './removed/SpaceRemovedPlaceholder';
-import { PinGlyph } from './PinnedLine';
+import { PIN, PinGlyph, UNPIN } from './PinnedLine';
 import { ReactionTags, spokenReactions } from './SpaceReactions';
 import SpaceReplyQuote, { PHOTO_WORD, photoLine, spokenQuote, type SpaceQuote } from './SpaceReplyQuote';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -241,7 +241,7 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
     react: ['React', open && p.onReaction ? p.onHold : undefined],
     reply: ['Reply', open ? p.onReply : undefined],
     copy: ['Copy', open ? p.onCopy : undefined],
-    pin: [p.pinned ? 'Unpin' : 'Pin to the top', open ? p.onPin : undefined],
+    pin: [p.pinned ? UNPIN : PIN, open ? p.onPin : undefined],
     quote: ['Go to message', open ? p.onQuote : undefined],
     report: ['Report this content', live ? p.onReport : undefined],
     block: [`Block ${p.name.trim() || 'this member'}`, live ? p.onBlock : undefined],

@@ -15,17 +15,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { PinGlyph } from './PinnedLine';
+import { PIN, PinGlyph, UNPIN } from './PinnedLine';
 import { ReactionTiles } from './SpaceReactions';
 import { SheetHairline } from './SpaceStreamLines';
 import type { SpaceReaction } from './spaceChatApi';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, forestPop as fp, radius, semantic, spacing, withAlpha } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-
-/** CHAT-PIN-M's two words, also the row's screen reader actions. */
-export const PIN = 'Pin to the top';
-export const UNPIN = 'Unpin';
 
 export interface SpaceMessageSheetProps {
   /** CHAT-REACTIONS-M: what stands under the held message, and a tap on one of the six; left out where nobody may react. */

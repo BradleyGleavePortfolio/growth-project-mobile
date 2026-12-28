@@ -13,6 +13,10 @@ import type { SpaceMessagePage, SpacePin } from './spaceChatApi';
 import { firstLine, photoLine } from './SpaceReplyQuote';
 import { failureLine, type SpaceFailure } from './useSpaceLeaveMute';
 
+/** The coach's two words, in the hold sheet and among a screen reader's actions on the message. */
+export const PIN = 'Pin to the top';
+export const UNPIN = 'Unpin';
+
 /** The picked drawing's own pin (a 24 grid, round ends, no fill); a reader never hears it, the word beside it says it. */
 export function PinGlyph({ size, color = fp.forest }: { size: number; color?: string }): React.ReactElement {
   return (
