@@ -151,6 +151,8 @@ const row = (n: number, kind: string, actor: { id: string; name: string; is_coac
 const REPLY_MAYA = row(1, 'reply', { id: MAYA, name: 'Maya' }, { excerpt: 'Cottage cheese with fruit. Very filling.' });
 const REPLY_NOAH = row(2, 'reply', { id: NOAH, name: 'Noah' }, { unread: false, created_at: new Date(Date.now() - 3 * 86_400_000).toISOString() });
 const MENTION_RILEY = row(3, 'mention', { id: RILEY, name: 'Riley' }, { excerpt: 'What did you add to the oats?' });
+/** A row's time as drawn: without "am" and "pm". */
+const drawnTime = (iso: string): string => inboxRowTime(iso).replace(/ [ap]m$/, '');
 const POST_SAM = row(4, 'announcement', { id: 'coach-sam', name: 'Sam', is_coach: true }, { cohort_id: uuid(11), cohort_name: 'Announcements', excerpt: 'Week 3 starts Monday' });
 const page = (items: unknown[], extra: Record<string, unknown> = {}) => ({ filter: 'all', items, next_before: null, unread_count: items.filter((i) => (i as { unread: boolean }).unread).length, ...extra });
 
@@ -308,8 +310,8 @@ describe('A3: the rows (c11)', () => {
     expect(within(r(REPLY_MAYA)).getByText('Cottage cheese with fruit. Very filling.')).toBeTruthy();
     expect(within(r(REPLY_MAYA)).getByText('M', { includeHiddenElements: true })).toBeTruthy();
     expect(within(r(MENTION_RILEY)).getByText('R', { includeHiddenElements: true })).toBeTruthy();
-    expect(within(r(REPLY_MAYA)).getByText(inboxRowTime(REPLY_MAYA.created_at))).toBeTruthy();
-    expect(within(r(REPLY_NOAH)).getByText(inboxRowTime(REPLY_NOAH.created_at))).toBeTruthy();
+    expect(within(r(REPLY_MAYA)).getByText(drawnTime(REPLY_MAYA.created_at))).toBeTruthy();
+    expect(within(r(REPLY_NOAH)).getByText(drawnTime(REPLY_NOAH.created_at))).toBeTruthy();
     for (const it of [MENTION_RILEY, POST_SAM, REPLY_MAYA]) {
       const dot = within(r(it)).getByTestId(`coach-activity-dot-${it.id}`, { includeHiddenElements: true });
       expect(flat(dot)).toEqual(expect.objectContaining({ backgroundColor: fp.leaf, borderColor: fp.moss }));
@@ -338,6 +340,73 @@ describe('A3: the rows (c11)', () => {
     const r = view.getByTestId(`coach-activity-row-${VOICE.id}`);
     expect(r.props.accessibilityLabel).toBe(`Riley replied in a thread you are in, ${inboxRowTime(VOICE.created_at, new Date(), true)}, new`);
     expect(within(r).queryByText(/Words of row/)).toBeNull();
+  });
+});
+
+describe('A3b: as the goal picture coach_3_activity draws them (COMMUNITY-GOAL, Settled 11; today a read row is as heavy as a new one)', () => {
+  it('a new row is bold and a read one is not; line 15 on 20, excerpt 14 on 20, time 13 on 18, tile 36, dot 10 in its edge, the time at the right', async () => {
+    serve(base(page([MENTION_RILEY, REPLY_NOAH])));
+    const view = await mount();
+    await openActivity(view);
+    const title = (it: { id: string }, text: string) => flat(within(view.getByTestId(`coach-activity-row-${it.id}`)).getByText(text));
+    expect(title(MENTION_RILEY, 'Riley mentioned you in Everyone')).toEqual(expect.objectContaining({ fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20 }));
+    expect(title(REPLY_NOAH, 'Noah replied in a thread you are in')).toEqual(expect.objectContaining({ fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20 }));
+    const said = within(view.getByTestId(`coach-activity-row-${MENTION_RILEY.id}`)).getByText('\u201cWhat did you add to the oats?\u201d');
+    expect(flat(said)).toEqual(expect.objectContaining({ fontSize: 14, lineHeight: 20, color: fp.n700 }));
+    expect(said.props.numberOfLines).toBe(2);
+    expect(title(REPLY_NOAH, 'Words of row 2').fontSize).toBe(14); // only a mention is quoted
+    expect(title(REPLY_NOAH, drawnTime(REPLY_NOAH.created_at))).toEqual(expect.objectContaining({ fontSize: 13, lineHeight: 18 }));
+    const row = view.getByTestId(`coach-activity-row-${MENTION_RILEY.id}`);
+    expect(flat(row)).toEqual(expect.objectContaining({ paddingVertical: 10, paddingHorizontal: 20, gap: 10 }));
+    expect(flat(within(row).getByTestId(`coach-activity-dot-${MENTION_RILEY.id}`, { includeHiddenElements: true }))).toEqual(expect.objectContaining({ width: 12, height: 12, borderWidth: 1 })); // 10 inside the edge, as drawn
+    expect(flat(within(row).getByText('R', { includeHiddenElements: true })).fontSize).toBe(15);
+    // The time closes the row; it is no line of the words beside it.
+    const parts = row.children as { props: { children?: unknown } }[];
+    expect(parts[parts.length - 1].props.children).toBe(drawnTime(MENTION_RILEY.created_at));
+  });
+
+  it('a time of today reads "9:20" and "7:05", as drawn; a screen reader hears "9:20 am" and "7:05 pm"', async () => {
+    const today = (h: number, m: number) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
+    serve(base(page([{ ...MENTION_RILEY, created_at: today(19, 5) }, { ...REPLY_NOAH, created_at: today(9, 20) }])));
+    const view = await mount();
+    await openActivity(view);
+    const riley = view.getByTestId(`coach-activity-row-${MENTION_RILEY.id}`);
+    const noah = view.getByTestId(`coach-activity-row-${REPLY_NOAH.id}`);
+    expect(within(riley).getByText('7:05')).toBeTruthy();
+    expect(riley.props.accessibilityLabel).toMatch(/, 7:05 pm, new$/);
+    expect(within(noah).getByText('9:20')).toBeTruthy();
+    expect(noah.props.accessibilityLabel).toMatch(/, 9:20 am$/);
+  });
+
+  it('the chips are 34 high in a target of 44, 14 at 600, white with a thin line until picked', async () => {
+    serve(base(page([REPLY_MAYA])));
+    const view = await mount();
+    await openActivity(view);
+    expect(flat(view.getByTestId('coach-activity-chip-replies')).minHeight).toBeGreaterThanOrEqual(44);
+    expect(flat(view.getByTestId('coach-activity-chip-replies-pill'))).toEqual(expect.objectContaining({ minHeight: 34, paddingHorizontal: 13, borderRadius: 12, borderWidth: 1, backgroundColor: '#FFFFFF' }));
+    expect(flat(within(view.getByTestId('coach-activity-chip-replies')).getByText('Replies'))).toEqual(expect.objectContaining({ fontFamily: 'Inter_600SemiBold', fontSize: 14 }));
+  });
+
+  it('nothing in it: "Nothing new", and no button', async () => {
+    serve(base(page([])));
+    const view = await mount();
+    await openActivity(view);
+    expect(view.getByText('Nothing new')).toBeTruthy();
+    expect(view.queryByTestId('coach-activity-mark-all')).toBeNull();
+    http[ACTIVITY] = page([REPLY_MAYA]);
+    await act(async () => { await view.getByTestId('coach-activity-list').props.refreshControl.props.onRefresh(); });
+    await waitFor(() => expect(rowIds(view)).toEqual([REPLY_MAYA.id]));
+    expect(view.queryByText('Nothing new')).toBeNull();
+  });
+
+  it('the two tabs as drawn: words of 14 on 19, 44 high, the number 24 round 6 after the word', async () => {
+    serve(base(page([REPLY_MAYA])));
+    const view = await mount();
+    await ready(view);
+    const count = await waitFor(() => view.getByTestId('coach-home-tab-activity-count'));
+    expect(flat(count)).toEqual(expect.objectContaining({ minWidth: 24, minHeight: 24, borderRadius: 12, paddingHorizontal: 6 }));
+    expect(flat(view.getByTestId('coach-home-tab-activity'))).toEqual(expect.objectContaining({ minHeight: 44, gap: 6 }));
+    expect(flat(within(view.getByTestId('coach-home-tab-activity')).getByText('Activity'))).toEqual(expect.objectContaining({ fontSize: 14, lineHeight: 19 }));
   });
 });
 
@@ -394,6 +463,40 @@ describe('A5: a tap opens the space chat at the message', () => {
     await openActivity(view);
     await act(async () => { fireEvent.press(view.getByTestId(`coach-activity-row-${REPLY_MAYA.id}`)); });
     expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachCommunityCohortDetail', params: { cohortId: uuid(12), cohortName: 'Everyone' } }));
+  });
+});
+
+describe('A5b: a row about a reply opens the thread it is in (point 6 of the order; the server names the thread, thread_message_id)', () => {
+  it('while the stack has no page for a thread: the space at the message, as before', async () => {
+    serve(base(page([REPLY_MAYA])));
+    const view = await mount();
+    await openActivity(view);
+    expect(ref.getRootState().routes.find((r) => r.name === 'CommunityStack')?.state?.routeNames).not.toContain('CommunitySpaceThread');
+    await act(async () => { fireEvent.press(view.getByTestId(`coach-activity-row-${REPLY_MAYA.id}`)); });
+    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpaceChat', params: { cohortId: uuid(12), messageId: REPLY_MAYA.id } }));
+  });
+
+  it.each([
+    ['a reply: the thread at that reply', REPLY_MAYA, 'CommunitySpaceThread', { cohortId: uuid(12), threadId: uuid(401), messageId: uuid(201) }],
+    ['a mention outside a thread: the space at the message', MENTION_RILEY, 'CommunitySpaceChat', { cohortId: uuid(12), messageId: uuid(203) }],
+  ])('once it has one (CHAT-THREAD-M): %s', async (_, item, name, params) => {
+    serve(base(page([item])));
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: Infinity } } });
+    const Tab = require('../CoachActivityTab').default;
+    const view = await render(
+      <QueryClientProvider client={qc}>
+        <NavigationContainer ref={ref}>
+          <Root.Navigator screenOptions={{ headerShown: false }}>
+            <Root.Screen name="Home" component={Tab} />
+            <Root.Screen name="CommunitySpaceChat">{() => <Probe label="the space" />}</Root.Screen>
+            <Root.Screen name="CommunitySpaceThread">{() => <Probe label="the thread" />}</Root.Screen>
+          </Root.Navigator>
+        </NavigationContainer>
+      </QueryClientProvider>,
+    );
+    const row = await waitFor(() => view.getByTestId(`coach-activity-row-${item.id}`));
+    await act(async () => { fireEvent.press(row); });
+    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name, params }));
   });
 });
 

@@ -98,7 +98,7 @@ describe('BEAUTY-930: the Style C day at its drawing', () => {
     await show();
     const card = screen.getByTestId('food-day-primary').parent;
     let node: typeof card | null = card;
-    while (node && flat(node).backgroundColor !== palette.cream) node = node.parent;
+    while (node && flat(node).backgroundColor !== palette.nextCard) node = node.parent;
     expect(node).toBeTruthy();
     expect(flat(node as NonNullable<typeof card>).marginLeft ?? 0).toBe(margin);
   });

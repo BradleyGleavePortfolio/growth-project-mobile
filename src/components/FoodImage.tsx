@@ -17,11 +17,13 @@ interface Props {
   drawn?: boolean;
   /** FOOD-IMAGES-M (#192-E6): the food group's drawing on that tile; read only with drawn, absent the bowl. */
   drawing?: FoodDrawingKind;
+  /** FOOD-C2-MATCH-M: the drawing's own size on that tile (C_day .c-th: 36 of 52); absent, 30 of 48. */
+  drawingSize?: number;
 }
 
 // OFF-PHOTO-M: no brand logo overlay; its logo host no longer serves logos (LO-FOOD C12), so the tile is
 // the photo or the letter alone, as it always ended up. `brand` stays in the props for its callers.
-export default function FoodImage({ name, size = 48, drawn, drawing }: Props) {
+export default function FoodImage({ name, size = 48, drawn, drawing, drawingSize }: Props) {
   const [failed, setFailed] = useState(false);
 
   // STYLEC-916: the C2 image tile corner is 12 at every size.
@@ -37,7 +39,7 @@ export default function FoodImage({ name, size = 48, drawn, drawing }: Props) {
     // C_add.html :120 (.c-li .ph): 48 tile, corner 12, the drawing 30 of 48. Decorative: the row names the food.
     <View testID="food-tile-drawing" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[styles.drawn, { width: size, height: size, borderRadius: radius.input }]}>
-      <FoodDrawing kind={drawing ?? 'bowl'} size={size * 0.625} />
+      <FoodDrawing kind={drawing ?? 'bowl'} size={drawingSize ?? size * 0.625} />
     </View>
   ) : (
     <View style={[styles.fallback, { width: size, height: size, borderRadius: radius.input }]}>

@@ -23,7 +23,8 @@
  *
  * PACKAGE-DAYS-M: a "text" is a message or a check-in. It goes into the chat on a day of the client's plan or on a date,
  * at an hour of the client's own clock, with the client's first name in it. The rules of the name are messageWords.ts,
- * those of the day and the hour planWords.ts.
+ * those of the day and the hour planWords.ts. CHECKIN-ASKS-M: what a check-in asks is picked on a page of its own
+ * (CheckInAsksSheet.tsx) and goes along with every time.
  *
  * This form is mode-agnostic: passing an existing `content` puts it in edit
  * mode (it seeds the fields and the parent routes submit → patch); omitting it
@@ -55,6 +56,7 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   AttachContentBody,
   CadenceKind,
+  CheckInAsks,
   ContentAssetType,
   PackageContent,
   PatchContentBody,
@@ -64,8 +66,10 @@ import { colors, typography } from '../../../../theme/tokens';
 import { mediumTap, warningTap } from '../../../../utils/haptics';
 import { featureFlags } from '../../../../config/featureFlags';
 import ProgramAssetPicker from '../../programs/ProgramAssetPicker';
+import CheckInAsksSheet, { asksInWords, LEFT_OUT } from './CheckInAsksSheet';
 import MediaAssetPicker from './MediaAssetPicker';
 import PickPill from './PickPill';
+import { quickTaps } from './QuestionSheet';
 import SheetTop, { usePickerLook, useSheetStyles } from './SheetTop';
 import { useToday } from '../../../../hooks/useToday';
 import { useCoachClients } from '../../../../hooks/useApi';
@@ -132,6 +136,9 @@ function whenOf(content: PackageContent): When {
     own: true,
   };
 }
+
+/** What a saved check-in asks; undefined while its coach has picked nothing. */
+const asksOf = (content?: PackageContent | null) => content?.cadence_payload?.check_in as CheckInAsks | undefined;
 
 const READY = [
   {
@@ -220,6 +227,13 @@ export default function ContentAttachForm({
     cursor.current = { start: next.at, end: next.at };
     setForced(cursor.current);
   };
+  const [asks, setAsks] = useState(() => asksOf(content));
+  const [asking, setAsking] = useState(false); // the page "What it asks" is open
+  const [{ changed, settled }] = useState(quickTaps);
+  const leaveAsks = () => {
+    changed();
+    setAsking(false);
+  };
   const [error, setError] = useState('');
 
   const writeTitle = (words: string) => setTitle({ text: words, own: words.trim() !== '' });
@@ -239,6 +253,7 @@ export default function ContentAttachForm({
     setError('');
   };
   const kind = kindOf(assetType, assetId);
+  const isCheckIn = kind?.id === CHECK_IN;
   const changeKind = (to: (typeof KINDS)[number]) => {
     if (to === kind) return;
     setOpening((n) => n + 1);
@@ -275,6 +290,8 @@ export default function ContentAttachForm({
       setCaption('');
       writeMessage('');
     }
+    setAsks(asksOf(content));
+    setAsking(false);
     setError('');
     setOpening((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -287,6 +304,7 @@ export default function ContentAttachForm({
   const ownKind = content?.cadence_kind;
   const times = TIMES.filter((o) => isSent(o.value) || o.value === when.kind || o.value === ownKind);
   const unsent = !isSent(when.kind);
+  const hasHour = when.kind === 'relative_to_purchase' || when.kind === 'fixed_calendar';
 
   /**
    * What is saved for the timing, or the sentence that says why it cannot be (error-prevention, UI Bible). A key this form
@@ -304,7 +322,9 @@ export default function ContentAttachForm({
     }
     return { payload: saved ?? (unsent ? null : {}), wrong: NOT_SENT };
   };
-  const { payload, wrong } = planned();
+  const { payload: timing, wrong } = planned();
+  const withAsks = ({ check_in: _saved, ...rest }: Record<string, unknown>) => (isCheckIn && asks ? { ...rest, check_in: asks } : rest);
+  const payload = timing && withAsks(timing);
   const says = payload && sentenceOf({ asset_type: assetType, cadence_kind: when.kind, cadence_payload: payload });
 
   const handleSubmit = () => {
@@ -374,7 +394,7 @@ export default function ContentAttachForm({
           onLayout={(e) => setSheetTop(Math.max(0, windowHeight - e.nativeEvent.layout.height))}
           testID="content-attach-sheet"
         />
-        <SheetTop title={isEdit ? 'Edit content' : 'Add content'} onClose={onCancel} closeLabel="Cancel" />
+        <SheetTop title={isEdit ? 'Edit content' : 'Add content'} onClose={settled(onCancel)} closeLabel="Cancel" />
 
         <ScrollView
           ref={scroll}
@@ -497,10 +517,8 @@ export default function ContentAttachForm({
                 </View>
               </>
             ) : null}
-            {kind?.id === CHECK_IN ? (
-              <Text style={sheet.small}>
-                Your client gets these words with a Check in button. It is not sent on a day the client has already checked in.
-              </Text>
+            {isCheckIn ? (
+              <Text style={sheet.small}>{`Your client gets these words with a Check in button.${asks?.when_done === 'send' ? '' : ` ${LEFT_OUT}`}`}</Text>
             ) : null}
           </View>
 
@@ -567,8 +585,12 @@ export default function ContentAttachForm({
                   </View>
                 ) : null}
 
-                {isMessage && (when.kind === 'relative_to_purchase' || when.kind === 'fixed_calendar') ? (
-                  <HourField at={when.at} onPick={(at) => plan({ at })} last={!says} />
+                {isMessage && (hasHour || isCheckIn) ? (
+                  <View>
+                    {hasHour ? <HourField at={when.at} onPick={(at) => plan({ at })} last={!says && !isCheckIn} /> : <View style={sheet.line} />}
+                    {isCheckIn ? <AsksRow value={asksInWords(asks)} disabled={saving} onPress={() => { Keyboard.dismiss(); setAsking(true); }} /> : null}
+                    {isCheckIn && says ? <View style={sheet.line} /> : null}
+                  </View>
                 ) : null}
                 {unsent ? <Text style={sheet.small}>{NOT_SENT}</Text> : null}
                 {!unsent && when.kind === 'on_completion' && rowBefore ? (
@@ -587,7 +609,7 @@ export default function ContentAttachForm({
           </View>
 
           {isEdit && isMessage ? (
-            <Text style={sheet.small}>New words go to everyone who has not had this yet. A new day or time counts for new clients.</Text>
+            <Text style={sheet.small}>{`New words${isCheckIn ? ' and questions' : ''} go to everyone who has not had this yet. A new day or time counts for new clients.`}</Text>
           ) : null}
 
           <View style={styles.end}>
@@ -599,7 +621,7 @@ export default function ContentAttachForm({
             ) : null}
             <TouchableOpacity
               style={[sheet.button, saving && styles.saving]}
-              onPress={handleSubmit}
+              onPress={settled(handleSubmit)}
               disabled={saving}
               accessibilityRole="button"
               accessibilityLabel={isEdit ? 'Save content' : 'Add content'}
@@ -613,6 +635,15 @@ export default function ContentAttachForm({
             </TouchableOpacity>
           </View>
         </ScrollView>
+        <CheckInAsksSheet
+          visible={asking}
+          asks={asks}
+          onDone={(picked) => {
+            setAsks(picked);
+            leaveAsks();
+          }}
+          onClose={leaveAsks}
+        />
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -670,6 +701,25 @@ function HourField({ at, onPick, last }: { at: string; onPick: (at: string) => v
       {quiet ? <Text style={[sheet.small, styles.quiet]}>{quiet}</Text> : null}
       {last ? null : <View style={sheet.line} />}
     </View>
+  );
+}
+
+/**
+ * What a check-in asks, in one value: beside its words while both have room, else under them. A tap opens the page of its
+ * own; not while a save is on its way: the answer closes the form, and an iPhone then keeps a page that nobody can close.
+ */
+function AsksRow({ value, disabled, onPress }: { value: string; disabled: boolean; onPress: () => void }) {
+  const sheet = useSheetStyles();
+  const { fontScale } = useWindowDimensions();
+  return (
+    <TouchableOpacity style={styles.asksRow} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={`What it asks, ${value}`} testID="content-attach-asks">
+      <Text style={sheet.strong}>What it asks</Text>
+      <View style={[styles.asksValue, { flexBasis: 120 * fontScale }]}>
+        {/* 'a line' and '2 own' stay on one line. */}
+        <Text style={[sheet.words, styles.hour]}>{value.replace(/(\ba|\d) (?=line|own)/gi, '$1\u00a0')}</Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.graphite} />
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -764,6 +814,8 @@ const styles = StyleSheet.create({
   day: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   hourRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },
   hour: { flex: 1, textAlign: 'right' },
+  asksRow: { minHeight: 52, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingVertical: 8 },
+  asksValue: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 8 },
   quiet: { paddingBottom: 14 },
   window: { position: 'absolute' }, // Android draws its own window: nothing on the page moves
   end: { gap: 12 },
