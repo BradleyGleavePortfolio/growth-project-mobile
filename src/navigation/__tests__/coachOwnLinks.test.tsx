@@ -27,7 +27,7 @@ jest.mock('../../services/authActions', () => ({ signOut: jest.fn() }));
 jest.mock('../../services/api', () => ({
   __esModule: true, default: { get: async () => ({ data: { is_complete: true } }) }, authApi: { me: async () => ({ data: mockUser }) },
 }));
-jest.mock('../../utils/authEvents', () => ({ authEvents: { onAuthChange: () => () => {} } }));
+jest.mock('../../utils/authEvents', () => ({ authEvents: { onAuthChange: () => () => {}, on: () => () => {} } }));
 jest.mock('react-native/Libraries/Linking/Linking', () => ({
   __esModule: true,
   default: {
