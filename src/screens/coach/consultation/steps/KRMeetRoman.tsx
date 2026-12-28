@@ -7,14 +7,13 @@
 import React from 'react';
 import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Headline, PrimaryButton, TextLink } from '../../../../ui';
-import { ScreenTopBar, footerBottomPadding, useScreenInsets } from '../../../../ui/layout/Screen';
+import { Headline, PrimaryButton } from '../../../../ui';
+import { footerBottomPadding, useScreenInsets } from '../../../../ui/layout/Screen';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { layout, radius, spacing, typography, withAlpha } from '../../../../theme/tokens';
-import { segmentFill } from '../../../../lib/coachConsultation/flow';
-import type { CoachProgress } from '../../../../lib/coachConsultation/types';
+import { layout, radius, spacing, typography } from '../../../../theme/tokens';
 import { romanArtAsset } from '../../../../components/roman/romanAvatarAssets';
 import { useStatusBarBandWhile } from '../../../../components/StatusBarBand';
+import { STEP_TOP_HEIGHT, StepTop } from './StepTop';
 import type { CoachStepProps } from '../types';
 
 export const ROMAN_DOES = [
@@ -32,7 +31,7 @@ const DRAWN = [
   { page: 412, scale: 0.74, middle: 440, top: 52 },
   { page: 440, scale: 0.79, middle: 440, top: 80 },
 ];
-const BAR = 2;
+/** The least room between the bars and the hair. */
 const CLEAR = 8;
 
 /** The nearest drawing at this width. No side edge comes inside the page, and under a high clock the hair stays under the bars. */
@@ -45,43 +44,20 @@ function placeHero(width: number, barsEnd: number) {
   return { picture: { ...size, left, top }, faceEnd: top + HERO.beard * scale };
 }
 
-function CreamBars({ progress }: { progress: CoachProgress }) {
-  const cream = useTheme().semanticColors.textOnAccent;
-  return (
-    <View style={styles.bars} accessible accessibilityRole="progressbar" accessibilityLabel="Practice setup progress"
-      accessibilityValue={{ min: 0, max: progress.total, now: progress.chapter, text: `Step ${progress.chapter} of ${progress.total}` }} testID="coach-consult-progress">
-      {segmentFill(progress).map((w, i) => (
-        <View key={i} style={[styles.bar, { backgroundColor: withAlpha(cream, 0.25) }]}>
-          <View style={{ height: BAR, width: `${Math.round(w * 100)}%`, backgroundColor: cream }} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
 export default function KRMeetRoman({ onNext, onBack, onFinishLater, progress }: CoachStepProps) {
   const { semanticColors: sc } = useTheme();
   const insets = useScreenInsets();
   // The setup is no navigator screen: the strip behind the clock is this page's for as long as it is drawn.
   useStatusBarBandWhile('transparent', true);
   const row = insets.top + layout.statusBarGap;
-  const { picture, faceEnd } = placeHero(useWindowDimensions().width, row + layout.touchMin + spacing.xs + BAR);
+  const { picture, faceEnd } = placeHero(useWindowDimensions().width, row + STEP_TOP_HEIGHT);
   return (
     <View style={[styles.page, { paddingTop: row, backgroundColor: sc.bgPrimary }]} testID="coach-step-KR">
       <View style={styles.behind} accessible accessibilityRole="image" accessibilityLabel="Roman, with a silver tray">
         <Image source={romanArtAsset('hero')} style={[styles.picture, picture]} fadeDuration={0} testID="kr-picture" />
         <LinearGradient colors={HERO.firstLine} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.above, { height: picture.top + 1 }]} testID="kr-above" />
       </View>
-      <ScreenTopBar
-        onDark
-        onBack={onBack ?? undefined}
-        trailing={
-          <TextLink label="Finish later" size="small" tone="onForest" onPress={onFinishLater}
-            accessibilityHint="Saves your answers so you can continue later" testID="coach-consult-finish-later" />
-        }
-        testID="coach-consult-topbar"
-      />
-      {progress ? <CreamBars progress={progress} /> : null}
+      <StepTop light progress={progress} onBack={onBack} onFinishLater={onFinishLater} />
       {/* It grows upward with the text, never over the face; from there on its words scroll and the button stays. */}
       <View style={[styles.under, { top: faceEnd }]} pointerEvents="box-none">
         <View style={[styles.lower, { backgroundColor: sc.bgPrimary }]} testID="kr-lower">
@@ -108,8 +84,6 @@ const styles = StyleSheet.create({
   behind: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden', backgroundColor: HERO.firstLine[1] },
   picture: { position: 'absolute' },
   above: { position: 'absolute', top: 0, right: 0, left: 0 },
-  bars: { flexDirection: 'row', gap: spacing.xs, paddingHorizontal: layout.gutter, marginTop: spacing.xs },
-  bar: { flex: 1, height: BAR, overflow: 'hidden' },
   under: { position: 'absolute', right: 0, bottom: 0, left: 0, justifyContent: 'flex-end' },
   lower: { flexShrink: 1, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: 'hidden' },
   words: { flexGrow: 0 },

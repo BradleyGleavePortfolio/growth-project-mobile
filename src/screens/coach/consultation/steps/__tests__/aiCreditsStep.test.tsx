@@ -5,7 +5,7 @@
  * a head coach's pool.
  */
 import React from 'react';
-import { Dimensions, Modal, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -179,7 +179,7 @@ describe('How credits work', () => {
   it.each<[string, (ui: Ui) => unknown]>([
     ['Close', (ui) => fireEvent.press(ui.getByTestId('how-credits-work-close'))],
     ['a tap on the dim page', (ui) => fireEvent.press(ui.getByTestId('how-credits-work-scrim', { includeHiddenElements: true }))],
-    ["Android's Back", (ui) => fireEvent(ui.UNSAFE_getByType(Modal), 'requestClose')],
+    ["Android's Back", (ui) => fireEvent(ui.getByTestId('how-credits-work'), 'requestClose')],
   ])('%s closes it, and the page is still there', async (_name, close) => {
     const p = props();
     const ui = await render(<KCAICredits {...p} />);
@@ -217,8 +217,10 @@ describe('on a phone', () => {
     expect(foot(how)).toBeLessThanOrEqual(go.y - 12);
     expect(how.height).toBeGreaterThanOrEqual(44 - PIXEL);
     expect(by('kc-amount').height).toBeGreaterThanOrEqual(124 * 1.25 * Math.min(phone.text, 1.1) - 1); // the foot of the dollar sign
-    const [over, under] = [by('kc-amount').y - foot(title), go.y - foot(how)];
-    expect(Math.abs(over - under)).toBeLessThan(40);
+    const [room, amount] = [by('kc-room'), by('kc-amount')];
+    expect(room.y).toBeGreaterThanOrEqual(foot(title) - PIXEL);
+    // 15 of the number's line are taken out of the room over it.
+    expect(Math.abs(amount.y + 15 - room.y - (foot(room) - foot(how)))).toBeLessThan(2);
   });
 
   it('a longer amount stays on one line and gets smaller', async () => {

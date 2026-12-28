@@ -196,6 +196,20 @@ describe('"Meet Roman." in the flow (ROMAN-MEET-M)', () => {
     expect(getByTestId('coach-step-KR')).toBeTruthy();
   });
 
+  // The app asks for the credits when the setup opens, so they are never there when the place is chosen (as for KC).
+  it('after a restart in the app the credits come later than the draft: "Your personal link." opens and one tap leads to Roman', async () => {
+    await seed('KR', ANSWERS);
+    let answer: (v: null) => void = () => undefined;
+    const api = makeApi({ load: jest.fn(() => new Promise<null>((done) => { answer = done; })) });
+    const flow = (own: typeof credits | null) => <CoachConsultationFlow userId="c1" user={USER} api={api} onComplete={jest.fn()} steps={steps} credits={own} />;
+    const ui = await render(flow(null));
+    await ui.rerender(flow(credits));
+    await act(async () => answer(null));
+    await waitFor(() => expect(ui.getByTestId('coach-step-K6')).toBeTruthy());
+    await fireEvent.press(ui.getByTestId('k6-later'));
+    expect(ui.getByTestId('coach-step-KR')).toBeTruthy();
+  });
+
   it('the Back of an Android phone leads to the page before', async () => {
     let back: (() => boolean | null | undefined) | undefined;
     jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_e, cb) => ((back = cb), { remove: jest.fn() }));
