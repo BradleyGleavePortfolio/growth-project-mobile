@@ -18,7 +18,9 @@ export const clientCopyCopy = (first: string) => ({
   failed: `The workout was not assigned to ${first}. Check your connection and try again.`,
 });
 
-export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
+export function ClientCopyBar({ planId, clientId, firstName, prepare, off = false }: {
+  /** Roman works on the copy, or a draft waits: it is not assigned meanwhile. */
+  off?: boolean;
   planId: string; clientId: string; firstName: string; prepare: () => Promise<{ ok: boolean; content?: string }>;
 }) {
   const { semanticColors: sc } = useTheme();
@@ -27,8 +29,9 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
   const [done, setDone] = useState(false);
   const copy = clientCopyCopy(firstName);
   const busy = assign.isPending;
+  const still = busy || done || off;
   const onAssign = async () => {
-    if (busy || done) return;
+    if (still) return;
     setNote(null);
     const { ok, content } = await prepare();
     if (!ok) return setNote(copy.saving);
@@ -49,9 +52,9 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
       {/* REDO-COACH-133: an outlined forest action; the builder's Save is the
           screen's one filled button. The press haptic comes from HapticPressable. */}
       <HapticPressable intent="medium" testID="client-copy-assign" accessibilityRole="button" accessibilityLabel={copy.assign}
-        accessibilityState={{ disabled: busy || done, busy }} disabled={busy || done} onPress={() => void onAssign()}
-        style={[styles.button, { borderColor: busy || done ? sc.border : sc.accentText }]}>
-        <Text style={[typography.bodyMd, { color: busy || done ? sc.textMuted : sc.accentText }]}>
+        accessibilityState={{ disabled: still, busy }} disabled={still} onPress={() => void onAssign()}
+        style={[styles.button, { borderColor: still ? sc.border : sc.accentText }]}>
+        <Text style={[typography.bodyMd, { color: still ? sc.textMuted : sc.accentText }]}>
           {done ? 'Assigned' : busy ? 'Assigning' : copy.assign}
         </Text>
       </HapticPressable>

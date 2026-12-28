@@ -732,7 +732,7 @@ export default function ProgramEditorScreen({
           onApplied={(changes, days) => {
             setAiNotice({
               week: weekAi.week,
-              text: `Applied ${plural(changes, "change", "changes")} across ${plural(days, "day", "days")} in week ${weekAi.week + 1}. AI-suggested, coach-approved.`,
+              text: `Applied ${plural(changes, "change", "changes")} across ${plural(days, "day", "days")} in week ${weekAi.week + 1}.`,
             });
             setCopied(null); // a workout of the copy may be another one now
             void program.refetch();
