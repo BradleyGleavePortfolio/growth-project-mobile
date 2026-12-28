@@ -15,6 +15,7 @@ import {
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as fs from 'fs';
 import * as path from 'path';
+import { inBuild } from '../../testSupport/storeBuild';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 // romanChat on registers RomanChat, so the UI-2 Home's Ask Roman entry (flag-gated) lands too.
@@ -288,7 +289,7 @@ it.each(OUT)('%s > %s: not registered; a notice lands on Notifications, a saved 
 // Flag off (real coaches land on Clients) behaves the same as today.
 const SRC = path.join(__dirname, '..', '..');
 const SOURCES = fs.readdirSync(SRC, { encoding: 'utf8', recursive: true })
-  .filter((file) => /\.tsx?$/.test(file) && !file.includes('__tests__'))
+  .filter((file) => /\.tsx?$/.test(file) && inBuild.has(`src/${file.split(path.sep).join('/')}`)) // HIDDEN-OUT-M: a page out of the build has no jump
   .map((file) => [path.basename(file), fs.readFileSync(path.join(SRC, file), 'utf8')] as const);
 const jumps = new Map<string, string>();
 for (const [file, source] of SOURCES) {

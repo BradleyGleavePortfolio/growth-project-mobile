@@ -23,7 +23,6 @@ jest.mock('../../../../hooks/useWearableConnections', () => ({
   useStartOauth: () => ({ mutateAsync: (p: unknown) => mockStart(p), isPending: false }),
   useInvalidateWearableConnections: () => jest.fn(),
 }));
-jest.mock('../../../../hooks/useConnectableCloudProviders', () => ({ useConnectableCloudProviders: () => new Set(['OURA', 'GARMIN']) }));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => false }));
 jest.mock('../../../../hooks/useWearablePreference', () => ({
   useWearablePreference: () => ({ mutate: jest.fn(), isPending: false }),
@@ -118,7 +117,7 @@ const band = () => flat(screen.getByTestId('status-bar-band')).backgroundColor;
 
 beforeEach(() => {
   mockSamples.mockReturnValue(read({ data: series('BODY_WEIGHT_KG', 'kg', [81, 80.6, 80.2]) }));
-  mockConnections.mockReturnValue(read({ data: [row('OURA', 'connected'), row('GARMIN', 'expired')] }));
+  mockConnections.mockReturnValue(read({ data: [row('HEALTH_CONNECT', 'connected')] }));
 });
 
 describe('Metric detail without a daily goal', () => {
@@ -279,7 +278,7 @@ describe('Connected devices', () => {
       const cards = all(screen.getByTestId(id)).filter((n) => flat(n).backgroundColor === lightTokens.bgSurface && flat(n).borderRadius === radius.card);
       expect(cards).toHaveLength(1);
     }
-    for (const [name, letter, label] of [['OURA', 'O', 'Disconnect Oura'], ['GARMIN', 'G', 'Reconnect Garmin']]) {
+    for (const [name, letter, label] of [['HEALTH_CONNECT', 'H', 'Disconnect Health Connect'], ['APPLE_HEALTHKIT', 'A', 'Connect Apple Health']]) {
       const line = within(screen.getByTestId(`connection-row-${name}`));
       expect(line.queryByText(letter)).toBeNull();
       const tile = line.getByText(letter, { includeHiddenElements: true });
@@ -335,7 +334,7 @@ describe('a row of Connected devices to a screen reader', () => {
   it.each(SIZES)('%i wide, text at %f: the name, the state, then the button', async (width, fontScale) => {
     Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
     await open('Connections');
-    for (const [id, name, state, label] of [['OURA', 'Oura', 'Connected', 'Disconnect Oura'], ['GARMIN', 'Garmin', 'Expired', 'Reconnect Garmin'], ['APPLE_HEALTHKIT', 'Apple Health', 'Not connected', 'Connect Apple Health']]) {
+    for (const [id, name, state, label] of [['HEALTH_CONNECT', 'Health Connect', 'Connected', 'Disconnect Health Connect'], ['SAMSUNG_HEALTH', 'Samsung Health', 'Connected', 'Disconnect Samsung Health'], ['APPLE_HEALTHKIT', 'Apple Health', 'Not connected', 'Connect Apple Health']]) {
       const line = screen.getByTestId(`connection-row-${id}`) as unknown as Host;
       const met = stops(line);
       expect(met.map((s) => s.props.accessibilityLabel)).toEqual([expect.stringMatching(new RegExp(`^${name}, ${state}\\b`)), label]);
@@ -351,12 +350,12 @@ describe('a row of Connected devices to a screen reader', () => {
 
   it('says it all in the longer rows: not syncing on this phone, no sync yet, Samsung Health', async () => {
     Dimensions.set({ window: { width: 390, height: 800, scale: 2, fontScale: 1 } });
-    mockConnections.mockReturnValue(read({ data: [row('APPLE_HEALTHKIT', 'connected'), { ...row('OURA', 'connected'), last_synced_at: null }] }));
+    mockConnections.mockReturnValue(read({ data: [row('APPLE_HEALTHKIT', 'connected'), { ...row('HEALTH_CONNECT', 'connected'), last_synced_at: null }] }));
     mockLocal.mockReturnValue({ connectionId: null });
     await open('Connections');
     const said = (id: string) => String(stops(screen.getByTestId(`connection-row-${id}`) as unknown as Host)[0].props.accessibilityLabel);
     expect(said('APPLE_HEALTHKIT')).toMatch(/^Apple Health, Not syncing here, Last synced .+\. Apple Health is not syncing on this phone\. Tap Reconnect to continue\.$/);
-    expect(said('OURA')).toBe('Oura, Connected, No sync yet. Sleep, readiness and heart rate from your Oura ring.');
+    expect(said('HEALTH_CONNECT')).toBe('Health Connect, Connected, No sync yet.');
   });
 
   it('Samsung Health says where its data comes from, with one full stop between two lines', async () => {
@@ -372,17 +371,17 @@ describe('a row of Connected devices to a screen reader', () => {
   });
 
   it('the button is still one button, and it says it is busy while it disconnects', async () => {
-    mockDisconnect.mockReturnValue({ isPending: true, variables: 'OURA' });
+    mockDisconnect.mockReturnValue({ isPending: true, variables: 'HEALTH_CONNECT' });
     await open('Connections');
-    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).sort()).toEqual(['Back', 'Connect Apple Health', 'Disconnect Oura', 'Reconnect Garmin']);
-    expect(screen.getByLabelText('Disconnect Oura').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
-    expect(screen.getByLabelText('Reconnect Garmin').props.accessibilityState).toMatchObject({ busy: false, disabled: false });
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).sort()).toEqual(['Back', 'Connect Apple Health', 'Disconnect Health Connect', 'Disconnect Samsung Health']);
+    expect(screen.getByLabelText('Disconnect Health Connect').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    expect(screen.getByLabelText('Disconnect Samsung Health').props.accessibilityState).toMatchObject({ busy: false, disabled: false });
   });
 
   it.each([[360, 1], [390, 1], [390, 1.15], [430, 1]])('%i wide, text at %f: the button beside the name lies on the place kept for it, and that place is not seen', async (width, fontScale) => {
     Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
     await open('Connections');
-    for (const [id, name, label] of [['OURA', 'Oura', 'Disconnect Oura'], ['GARMIN', 'Garmin', 'Reconnect Garmin'], ['APPLE_HEALTHKIT', 'Apple Health', 'Connect Apple Health']]) {
+    for (const [id, name, label] of [['HEALTH_CONNECT', 'Health Connect', 'Disconnect Health Connect'], ['SAMSUNG_HEALTH', 'Samsung Health', 'Disconnect Samsung Health'], ['APPLE_HEALTHKIT', 'Apple Health', 'Connect Apple Health']]) {
       // The row in its card (24 pt margin, 16 pt inside), laid out by the phone's own engine.
       const line = screen.getByTestId(`connection-row-${id}`) as unknown as Part;
       const all = onPhone([line], { width: width - 2 * (layout.gutter + 16), height: 800, fontScale });
@@ -401,8 +400,9 @@ describe('a row of Connected devices to a screen reader', () => {
 
   it.each([[320, 1, true], [359, 1, true], [360, 1, false], [390, 1.15, false], [390, 1.3, true], [390, 2, true]])('%i wide, text at %f: the button goes under the words: %s', async (width, fontScale, under) => {
     Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
+    mockConnections.mockReturnValue(read({ data: [row('HEALTH_CONNECT', 'expired')] }));
     await open('Connections');
-    const button = flat(screen.getByLabelText('Reconnect Garmin'));
+    const button = flat(screen.getByLabelText('Reconnect Health Connect'));
     expect([button.alignSelf, button.marginTop]).toEqual(under ? ['flex-start', 8] : [undefined, undefined]);
   });
 });

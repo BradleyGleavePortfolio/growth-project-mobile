@@ -429,8 +429,8 @@ describe('case 10, the navigator half: Open Kitchen\'s call never leaves two Kit
     const ref = await start([['MoreTab', { screen: 'Kitchen', initial: false }]]);
     await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'Kitchen']));
   });
-  it('from Recipes over the Kitchen: Recipes goes, the one Kitchen shows', async () => {
-    const ref = await start([['MoreTab', { screen: 'Kitchen', initial: false }], ['MoreTab', { screen: 'Recipes' }]]);
+  it('from the grocery list over the Kitchen: the list goes, the one Kitchen shows', async () => {
+    const ref = await start([['MoreTab', { screen: 'Kitchen', initial: false }], ['MoreTab', { screen: 'GroceryList' }]]);
     await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'Kitchen']));
   });
 });

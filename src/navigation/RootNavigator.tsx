@@ -96,6 +96,7 @@ import {
   setPushSession,
 } from '../services/pushTapRouter';
 import { isValidPackageShareToken } from '../utils/packageShare';
+import { RECIPES_READY } from '../config/recipesAvailability';
 import { extractJoinPathCode, writePendingInviteCode } from '../lib/pendingInviteCode';
 import {
   hasOnboardingDoneMark, keepOnboardingDone, noteOnboardingShown, profileOnboardingCompleted, refreshCachedProfile,
@@ -301,7 +302,7 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
           ...(isScreenshotMode()
             ? {
                 ClientDailyMealPlan: 'plan',
-                Recipes: 'recipes',
+                ...(RECIPES_READY ? { Recipes: 'recipes' } : {}),
                 Progress: 'progress',
                 Fast: 'fast',
               }

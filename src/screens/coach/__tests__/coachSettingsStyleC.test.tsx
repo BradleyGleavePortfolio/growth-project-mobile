@@ -118,7 +118,7 @@ beforeEach(async () => {
     'GET /profile': says({ bio: 'the old place' }),
     'PUT /profile': refuses(409),
     'GET /coach/clients': says([{ id: 'a' }, { id: 'b' }]),
-    'GET /coach/practice': says({ practice_type: 'both' }),
+    'GET /coach/practice': says({ practice_type: 'both' }), // HIDDEN-OUT-M: such a coach sees the same rows
     'GET /me/delete-account/status': says({ state: 'none' }),
     'GET /me/ai-consent/coach': says({ state: 'granted', granted: true }),
   };

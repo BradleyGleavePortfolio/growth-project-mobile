@@ -20,7 +20,6 @@ import {
   notificationsApi,
   deletionApi,
   AccountStatus,
-  practiceTypeApi,
 } from '../../services/api';
 import { helpUrl } from '../../config/env';
 import { featureFlags } from '../../config/featureFlags';
@@ -81,29 +80,6 @@ export default function SettingsScreen() {
   // The server keeps no bio for a sub-coach.
   const hasBio = currentUser?.role !== 'sub_coach';
   const bio = useCoachBio(userId, hasBio, navigation);
-  const [bothPillars, setBothPillars] = useState(false);
-
-  // Read again on every return. The last answer stands until the next one: a row that left and came back took the page's
-  // place in the scroll with it (COACH-SETTINGS-C-M).
-  useEffect(() => {
-    let alive = true;
-    const loadPractice = async () => {
-      if (!userId) return;
-      try {
-        const { data } = await practiceTypeApi.get();
-        if (alive) setBothPillars(data.practice_type === 'both');
-      } catch {
-        // Unknown practice: do not offer a route that may be unavailable.
-      }
-    };
-    void loadPractice();
-    const unsubscribe = navigation.addListener?.('focus', loadPractice);
-    return () => {
-      alive = false;
-      setBothPillars(false);
-      if (typeof unsubscribe === 'function') unsubscribe();
-    };
-  }, [userId, navigation]);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -482,16 +458,6 @@ export default function SettingsScreen() {
             ) : null}
           </StyleCGroup>
         </StyleCSection>
-
-        {bothPillars ? (
-          <StyleCSection title="Cross-pillar practice">
-            <StyleCGroup>
-              <StyleCRow icon="git-merge-outline" label="Both pillars view" detail="Unified roster · universal search · holistic insights"
-                accessibilityHint="Unified Body and Wealth roster, universal search, and cross-pillar insights"
-                onPress={() => navigation.navigate('BothPillars')} />
-            </StyleCGroup>
-          </StyleCSection>
-        ) : null}
 
         <DangerZone
           accountStatus={accountStatus}

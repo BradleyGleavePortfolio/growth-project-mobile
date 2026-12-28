@@ -1,18 +1,17 @@
 /**
  * ConnectionsScreen — the Connections Hub (Agent 1 §3.1 / §3.6).
  *
- * "Where users see and manage every health data source." One identical row
- * pattern for all 20+ providers (Agent 1 §3.6 provider-parity rule; the
- * webhook-vs-poll mechanics are absorbed server-side per Tesler's Law and never
- * surfaced here). Per the locked build decisions the bucket-segmented switcher
+ * One identical row pattern for the three sources the app shows: Apple Health,
+ * Health Connect and Samsung Health (`SHOWN_PROVIDERS`, HIDDEN-OUT-M). The server
+ * cannot add a row. Per the locked build decisions the bucket-segmented switcher
  * lives ONLY on the Health destination tabs (PR-HK-3a/3b); the Connections Hub
- * is a FLAT list showing ALL providers (both buckets together).
+ * is a FLAT list (both buckets together).
  *
  * HEALTH-C-M (Style C, MOCKUP3/C9/style-c C_devices): the Health pages' green
  * top (healthStyleC.tsx), then two white cards, "In use" (connected and
  * needs-attention sources) and "Available to connect". Each row shows, beside
  * the source's letter tile:
- *   • the provider name and, for cloud trackers, what it brings in,
+ *   • the provider name,
  *   • its status as a word with a small mark (forest = connected, warm =
  *     sync stopped), and the real last sync ("Last synced 12m ago"; a
  *     connected source with no sync yet says "No sync yet"),
@@ -22,23 +21,19 @@
  * Data comes from `useWearableConnections` (cache key ['wearable-connections']).
  * The list is the join of the user's existing connections with the sources
  * this phone can connect (AUDIT-11-125: Apple Health on iPhone, Health Connect
- * and Samsung Health on Android) plus the cloud trackers the server lists as
- * connectable (B-WEARLIST-125, `useConnectableCloudProviders`), so those
- * appear with a Connect button even before a first connect. Tapping Connect / Reconnect opens
+ * and Samsung Health on Android). Tapping Connect / Reconnect opens
  * `ConnectProviderSheet`; Disconnect asks first (DisconnectConfirmDialog, S14 round 4b) and then calls the soft-disconnect mutation.
  *
  * States: loading skeleton, error-with-retry, and a per-row pending state on
  * disconnect. Every interactive element carries an accessibilityLabel + role.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/native';
 import {
   configFor,
-  isOnDeviceProvider,
-  returnTicketClaimed,
-  WEARABLE_PROVIDERS,
+  SHOWN_PROVIDERS,
   type WearableConnection,
   type WearableProvider,
 } from '../../../api/wearablesConnectionsApi';
@@ -62,9 +57,7 @@ import { notSyncingHereCopy } from './onDeviceCopy';
 import DisconnectConfirmDialog from './DisconnectConfirmDialog';
 import { disconnectFailureMessage } from './disconnectCopy';
 import { isOnDeviceStop } from '../../../services/health/sessionFence';
-import { useConnectableCloudProviders } from '../../../hooks/useConnectableCloudProviders';
 import { useCoachlessClient } from '../../../hooks/useCoachlessClient';
-import { cloudBenefit } from './cloudCopy';
 
 // ─── Status presentation ──────────────────────────────────────────────────────
 
@@ -166,28 +159,17 @@ interface ProviderRow {
 /**
  * AUDIT-11-125: true when this phone can connect the provider itself: Apple
  * Health on an iPhone, Health Connect (and Samsung Health, which shares
- * through it) on Android. The cloud services in the catalog (Garmin, Oura,
- * WHOOP, ...) are not switched on for launch, so offering Connect for them, or
- * for the other platform's store, only ever ended in "isn't switched on yet".
+ * through it) on Android.
  */
-function connectableHere(
-  provider: WearableProvider,
-  here: WearableProvider | null,
-  cloud: ReadonlySet<WearableProvider>,
-): boolean {
-  // B-WEARLIST-125: a cloud tracker is offered once the server lists it as
-  // connectable (switch on, keys set); an older server lists none.
-  if (cloud.has(provider)) return true;
+function connectableHere(provider: WearableProvider, here: WearableProvider | null): boolean {
   if (here == null) return false;
   if (provider === here) return true;
   return here === 'HEALTH_CONNECT' && provider === 'SAMSUNG_HEALTH';
 }
 
-const NO_CLOUD: ReadonlySet<WearableProvider> = new Set<WearableProvider>();
-
 /**
- * Build the flat row list: the sources this phone can connect, plus any other
- * provider the person already has a connection for (so it can still be
+ * Build the flat row list: the sources this phone can connect, plus another of
+ * the three the person already has a connection for (so it can still be
  * reconnected or disconnected), enriched with the connection status.
  * Connected/expired/error rows sort first (they need attention or are
  * active); not-connected rows follow. Within a tier, alphabetical by display
@@ -197,7 +179,6 @@ export function buildRows(
   connections: WearableConnection[],
   local?: { provider: WearableProvider; connectionId: string | null } | null,
   here: WearableProvider | null = deviceSourceForPlatform(),
-  cloud: ReadonlySet<WearableProvider> = NO_CLOUD,
 ): ProviderRow[] {
   const byProvider = new Map<WearableProvider, WearableConnection>();
   for (const c of connections) {
@@ -230,9 +211,9 @@ export function buildRows(
   // Health Connect), so its row mirrors the Health Connect row: the same
   // status, sync time and action. A stored SAMSUNG_HEALTH row is never shown
   // as an active source.
-  const rows: ProviderRow[] = WEARABLE_PROVIDERS.map((provider) =>
+  const rows: ProviderRow[] = SHOWN_PROVIDERS.map((provider) =>
     provider === 'SAMSUNG_HEALTH' ? { ...rowFor('HEALTH_CONNECT'), provider } : rowFor(provider),
-  ).filter((row) => row.status !== 'disconnected' || connectableHere(row.provider, here, cloud));
+  ).filter((row) => row.status !== 'disconnected' || connectableHere(row.provider, here));
 
   const tier = (s: BadgeTone): number =>
     s === 'connected' ? 0 : s === 'error' || s === 'expired' || s === 'notSyncing' ? 1 : 2;
@@ -259,8 +240,8 @@ interface ConnectionRowProps {
 
 /**
  * One row of the card: the source name with its one action, an outlined button
- * and never a filled box; under them, over the full width, what it brings in,
- * its status as a word and when it last synced. On a narrow phone or with
+ * and never a filled box; under them, over the full width, its status as a word
+ * and when it last synced. On a narrow phone or with
  * large text the button goes under the words.
  *
  * To a screen reader the words are one stop (the name, the state, the rest) and
@@ -282,7 +263,6 @@ function ConnectionRow({
   const status = STATUS_TEXT[row.status];
   const action = rowAction(row.status);
   const synced = relativeTime(row.lastSyncedAt);
-  const benefit = cloudBenefit(row.provider);
   // A connected source that has not synced yet says so (it has no time to show).
   const syncLine =
     synced != null ? `Last synced ${synced}` : row.status === 'connected' ? 'No sync yet' : null;
@@ -296,8 +276,7 @@ function ConnectionRow({
     ...(row.status === 'notSyncing' ? [notSyncingHereCopy(config.displayName)] : []),
     ...(row.provider === 'SAMSUNG_HEALTH' ? [SAMSUNG_NOTE] : []),
   ];
-  const spoken = [[config.displayName, status.label, syncLine].filter(Boolean).join(', '), benefit, ...notes]
-    .filter((line): line is string => !!line)
+  const spoken = [[config.displayName, status.label, syncLine].filter(Boolean).join(', '), ...notes]
     .map((line) => line.replace(/\.?$/, '.'))
     .join(' ');
 
@@ -339,7 +318,6 @@ function ConnectionRow({
             <Text style={[styles.rowName, { color: sc.textPrimary }]}>{config.displayName}</Text>
             {stacked ? null : <View {...UNSEEN} style={[styles.action, styles.unseen]}>{face}</View>}
           </View>
-          {benefit != null && <Text style={healthText.small}>{benefit}</Text>}
           <View style={styles.rowMeta}>
             {row.status !== 'disconnected' && (
               <View
@@ -388,23 +366,6 @@ export default function ConnectionsScreen() {
     null,
   );
   const [sheetVisible, setSheetVisible] = useState(false);
-  const [returnTicket, setReturnTicket] = useState<string | null>(null);
-
-  // A6 (AUTHB-05): a cloud tracker's return link opened the app here (Android
-  // can hand it to the app instead of the sign-in window, also after a
-  // restart): open that tracker's sheet, which finishes the link.
-  const route = React.useContext(NavigationRouteContext);
-  const returned = route?.params as { ticket?: string; provider?: string } | undefined;
-  useEffect(() => {
-    const ticket = returned?.ticket;
-    const provider = WEARABLE_PROVIDERS.find((p) => p === returned?.provider);
-    if (!ticket) return;
-    navigation?.setParams({ ticket: undefined, provider: undefined, status: undefined });
-    if (provider == null || isOnDeviceProvider(provider) || returnTicketClaimed(ticket)) return;
-    setSheetProvider(provider);
-    setSheetVisible(true);
-    setReturnTicket(ticket);
-  }, [returned?.ticket, returned?.provider, navigation]);
 
   // S14 B-317-5: app storage only (no health store read) — does THIS phone
   // sync the platform source for the signed-in person?
@@ -417,12 +378,11 @@ export default function ConnectionsScreen() {
         : null,
     [deviceSource, localAuth.data],
   );
-  const cloud = useConnectableCloudProviders();
   // FW-BODY U10: the Connect and Disconnect lines name a coach only when there is one.
   const coachless = useCoachlessClient();
   const rows = useMemo(
-    () => buildRows(data ?? [], local, deviceSource, cloud),
-    [data, local, deviceSource, cloud],
+    () => buildRows(data ?? [], local, deviceSource),
+    [data, local, deviceSource],
   );
   // REDO-DEVICES-133: sources in use first, then the ones this phone can add.
   const inUse = useMemo(() => rows.filter((r) => r.status !== 'disconnected'), [rows]);
@@ -436,7 +396,6 @@ export default function ConnectionsScreen() {
   const closeSheet = useCallback(() => {
     setSheetVisible(false);
     setSheetProvider(null);
-    setReturnTicket(null);
   }, []);
 
   // S14 round 4b (C-317-4): Disconnect asks first. Cancel is the default;
@@ -570,7 +529,6 @@ export default function ConnectionsScreen() {
         onClose={closeSheet}
         onConnected={closeSheet}
         coachless={coachless}
-        returnTicket={returnTicket}
       />
       <DisconnectConfirmDialog
         provider={confirmProvider}

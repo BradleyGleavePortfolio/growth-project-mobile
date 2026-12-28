@@ -80,7 +80,7 @@ jest.mock('expo-notifications', () => ({
   cancelScheduledNotificationAsync: jest.fn(async () => undefined), SchedulableTriggerInputTypes: { TIME_INTERVAL: 'timeInterval' }, setNotificationHandler: jest.fn(),
 }));
 
-const REAL = /\/(ActiveWorkoutScreen|ExerciseDetailScreen|WorkoutHistoryEditScreen|CoachGuidelinesScreen)$/;
+const REAL = /\/(ActiveWorkoutScreen|ExerciseDetailScreen|WorkoutHistoryEditScreen)$/;
 const navSource = fs.readFileSync(path.join(__dirname, '..', 'ClientNavigator.tsx'), 'utf8');
 for (const [, modulePath] of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   if (REAL.test(modulePath)) continue;
@@ -356,32 +356,5 @@ describe('Edit workout', () => {
     const again = jest.spyOn(qc, 'invalidateQueries');
     await press(view, 'Save workout changes');
     expect(again.mock.calls).toEqual(Array(reads).fill([{ queryKey: ['workouts'] }]));
-  });
-});
-
-describe("the coach's guidelines", () => {
-  const plan = Object.assign(new Error('402'), { response: { status: 402, data: { error: 'CLIENT_ENTITLEMENT_REQUIRED' } } });
-  it.each<[string, () => Promise<unknown>, string | null]>([
-    ['loading', () => new Promise(() => undefined), null],
-    ['a text', async () => ({ data: { title: 'Training notes', description: 'Use a steady pace.' } }), 'Use a steady pace.'],
-    ['none', async () => ({ data: null }), 'No guidelines yet'],
-    ['could not load', () => Promise.reject(new Error('Network Error')), 'Could not load guidelines'],
-    ['plan ended', () => Promise.reject(plan), 'Guidelines open with an active plan'],
-  ])('%s: Back on the green, the serif title under it, then the page as it was', async (_state, answer, words) => {
-    mockGuidelines.mockImplementation(answer);
-    const here = await app();
-    const { view, train, page } = here;
-    await train('CoachGuidelines');
-    if (words) await waitFor(() => expect(view.getByText(words)).toBeTruthy());
-    else expect(view.getByTestId('placeholder-rows')).toBeTruthy();
-    greenBar(here, PHONES[0].insets, 'Back');
-    const mast = view.getByTestId('workout-masthead');
-    expect(within(mast).getAllByText(/./).map((t) => t.children.join(''))).toEqual(['Coach guidelines']);
-    const title = within(mast).getByRole('header');
-    expect([flat(title).fontFamily, flat(title).color]).toEqual([typography.h1.fontFamily, INK]);
-    expect(flat(mast.children[0] as never).backgroundColor).toBe(GREEN);
-    if (words) expect(within(mast).queryByText(words)).toBeNull();
-    await press(view, 'Back');
-    expect(page()).toBe('WorkoutMain');
   });
 });

@@ -37,11 +37,6 @@ export type CoachCommunityStackParamList = {
   /** COACH-COMMUNITY-SEARCH-M: Search across the community (c10); registered with the S v2 Home and communitySearch. */
   CoachCommunitySearch: undefined;
   /**
-   * COACH-ONLY wearable coaching prompts for a single client (v3-4).
-   * Registered only behind `featureFlags.communityWearablePrompts`.
-   */
-  CoachCommunityWearablePrompts: { clientId: string; clientName?: string };
-  /**
    * A client's voice note, opened from its inbox row (VOICE-INBOX, #167-4).
    * Registered only behind `featureFlags.communityVoiceNotes`.
    */

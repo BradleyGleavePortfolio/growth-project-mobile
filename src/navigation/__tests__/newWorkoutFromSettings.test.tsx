@@ -37,7 +37,7 @@ jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c
 jest.mock('../../services/api', () => {
   const quiet = new Proxy({}, { get: () => async () => ({ data: {} }) });
   return {
-    __esModule: true, profileApi: quiet, notificationsApi: quiet, deletionApi: quiet, practiceTypeApi: quiet, usersApi: quiet,
+    __esModule: true, profileApi: quiet, notificationsApi: quiet, deletionApi: quiet, usersApi: quiet,
     coachApi: { getUnreadCounts: async () => ({ data: { total: 0, by_client: {} } }), getClients: async () => ({ data: [] }) },
     default: {
       get: async (url: string) => ({ data: url.startsWith('/workout-plans/') ? mockPlan(url.split('/')[2]) : url.endsWith('/programs/prog') ? mockProgram : { items: [], next_cursor: null, goal_tags: [] } }),
