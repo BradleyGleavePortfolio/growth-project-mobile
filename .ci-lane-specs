@@ -1,0 +1,16 @@
+src/__tests__/zz_again_LO.test.tsx
+src/__tests__/fixedWait.guard.test.ts
+src/config/__tests__/declaredDependencies.test.ts
+src/__tests__/keyboardCoachPages.test.tsx
+src/__tests__/newMessageLateAnswer.test.tsx
+src/__tests__/whatClientsRead.test.tsx
+src/hooks/__tests__/useWearableInsight.test.tsx
+src/hooks/__tests__/voiceFindCatchUp.test.tsx
+src/navigation/__tests__/bookPickFromCalendar.test.tsx
+src/screens/client/__tests__/checkInKept.lo1268.btest.test.tsx
+src/screens/client/__tests__/checkInKept.lo1268r2.btest.test.tsx
+src/screens/client/__tests__/checkInKept.ls1268.btest.test.tsx
+src/screens/client/__tests__/checkInKept.ls1268r2.btest.test.tsx
+src/screens/client/__tests__/checkInKept.test.tsx
+src/screens/client/__tests__/workoutListsReadAgain.test.tsx
+src/services/__tests__/sweepMealPlans.B2.resumeRereadsPlan.test.tsx
