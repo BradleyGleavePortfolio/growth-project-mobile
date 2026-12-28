@@ -1369,7 +1369,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         <View style={styles.formHeader}>
           <Headline>{isCoachSignup ? 'Create a coach account.' : 'Create a client account.'}</Headline>
           {offersSwap ? (
-            <Text style={[styles.formLine, styles.formLink]} accessibilityRole="button" testID="role-choice-change" onPress={openOtherForm} disabled={loading}>
+            <Text style={styles.formLine} accessibilityRole="button" testID="role-choice-change" onPress={openOtherForm} disabled={loading}>
               {isCoachSignup ? 'Are you a client? ' : 'Are you a coach? '}
               <Text style={styles.legalLink}>{isCoachSignup ? 'Create a client account' : 'Create a coach account'}</Text>
             </Text>
@@ -1745,8 +1745,8 @@ const makeStyles = (colors: SemanticTokens) =>
   roleNote: { ...typography.bodySmall, color: colors.textMuted, marginTop: Spacing.md },
   subtitle: { ...typography.bodySmall, color: colors.textMuted },
   formHeader: { marginTop: Spacing.md, marginBottom: Spacing.md },
-  formLine: { ...typography.bodySmall, color: colors.textMuted, minHeight: 44, paddingVertical: 11 },
-  formLink: { alignSelf: 'flex-start' }, // as wide as its words: a tap beside them puts the keyboard away and turns no form
+  // As wide as its words: a tap beside the link puts the keyboard away and turns no form.
+  formLine: { ...typography.bodySmall, color: colors.textMuted, minHeight: 44, paddingVertical: 11, alignSelf: 'flex-start' },
   formLineRoom: { height: 44 }, // while the coach of a link is read, so that the fields do not jump
   codeLine: {
     minHeight: 52,

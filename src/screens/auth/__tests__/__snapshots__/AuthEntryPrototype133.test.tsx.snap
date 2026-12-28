@@ -161,6 +161,7 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
           onPress={[Function]}
           style={
             {
+              "alignSelf": "flex-start",
               "color": "#6B675F",
               "fontFamily": "Inter_400Regular",
               "fontSize": 14,
@@ -1660,6 +1661,7 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
           onPress={[Function]}
           style={
             {
+              "alignSelf": "flex-start",
               "color": "#6B675F",
               "fontFamily": "Inter_400Regular",
               "fontSize": 14,
