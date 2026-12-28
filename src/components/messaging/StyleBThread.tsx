@@ -67,7 +67,7 @@ export const boxB = StyleSheet.create({
   },
   // The one part of the row that shrinks: a round button may stand at its left.
   field: {
-    ...typography.body, flex: 1, alignSelf: 'stretch', minWidth: 0, minHeight: layout.touchMin, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, lineHeight: LINE,
+    ...typography.body, flex: 1, minWidth: 0, minHeight: layout.touchMin, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, lineHeight: LINE,
     color: c.ink, backgroundColor: c.theirs, borderWidth: 1, borderColor: c.line, borderRadius: layout.touchMin / 2,
   },
   send: { width: layout.touchMin, height: layout.touchMin, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: c.mine },
