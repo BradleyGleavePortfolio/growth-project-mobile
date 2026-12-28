@@ -273,6 +273,20 @@ the last step's button was, and the second tap of a double tap must not make a s
 while Public is picked, because the app has no way to change a public space.
 Tests: `CSLLayers.test.tsx`, `D10CNewSpace.test.tsx`, `CSAMChangeVisibility.test.tsx`, `CoachPublicSpace.test.tsx`.
 
+## Start and change a challenge (COACH-CHALLENGE-START-M, part 1)
+
+`CoachChallengeEditScreen.tsx` ("coach starts challenge - style B", pages B2, B3 and B7; route `CoachChallengeEdit { challengeId? }`,
+registered with the S v2 Home while `communityChallenges` is on) starts a challenge, and with an id changes that one. Nothing
+leads to it yet: the row in the menu behind the community's name comes with part 2. Its parts and the arithmetic of goal, days
+and name are in `components/community/coach/ChallengeFormParts.tsx`. Five ready tiles fill in goal and unit; the name writes
+itself until the coach types one, and the ready sentence stands only while it is 12 sessions. A challenge runs from 0:00 of
+its first day to 0:00 after its last, of the coach's phone. The month is this one while 14 days of it are left, else the next.
+It opens on the space Everyone (the default space where all can post); a public space has no board, so no Leaderboard row.
+Start sends once (`lib/sendOnce`), then the space's chat stands in the form's place. Change reads the challenge anew first,
+keeps what that read said as its start, and sends only what is different. The unit can change only while the server says that
+nobody has joined (`joined_count` 0): a server that does not say it leaves the unit as it is. Once it has begun, only the last
+day moves. Wire: `coachChallengesApi.ts`, `useCoachChallenges.ts`. Tests: `CCSChallengeForm.test.tsx`.
+
 ## Public on TGP, the coach's half (COACH-PUBLIC-SPACE-M)
 
 New space's step 2 has a third card, Public on TGP (C6CHAT-S-V2 v2). It opens

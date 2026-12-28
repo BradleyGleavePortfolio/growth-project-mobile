@@ -603,12 +603,17 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'hooks/useVoiceFeed.ts', kinds: ['list'], why: 'voice read hooks of the registered voice lists', passes: true },
   { file: 'hooks/useCommunitySearch.ts', kinds: ['list'], why: 'search hook of the registered search screen', passes: true },
   { file: 'hooks/useCoachCommunity.ts', kinds: ['list'], why: 'coach community read hooks of the registered coach screens', passes: true },
+  { file: 'api/coachChallengesApi.ts', kinds: ['list'], why: "wire wrapper: the coach's own challenge, no member's words", passes: true },
+  { file: 'hooks/useCoachChallenges.ts', kinds: ['list'], why: "read hook of the coach's own challenge form", passes: true },
   { file: 'hooks/useInboxTriage.ts', kinds: ['list'], why: 'triage hook of the registered coach community inbox', passes: true },
   { file: 'hooks/useCoachChatClosed.ts', kinds: ['list'], why: 'the closed gate itself (reads only the closed header)' },
   { file: 'hooks/useNotifications.ts', kinds: ['list'], why: 'first payment notice only (money, no member words)', exports: ['useFirstPaymentNotification'] },
   { file: 'components/messaging/ConversationClosed.tsx', kinds: ['list'], why: 'the closed gate itself (reads the coaching row)' },
   { file: 'components/messaging/ReportMessageSheet.tsx', kinds: ['composer'], why: 'a report to the safety team, never to the person' },
   { file: 'components/community/coach/CommunityNameSheet.tsx', kinds: ['composer'], why: 'coach admin: the name of the coach\'s own community (COACH-COMMUNITY-NAME-M)' },
+  // COACH-CHALLENGE-START-M: the coach's own challenge form. It types to nobody and shows nobody's words but the coach's.
+  { file: 'components/community/coach/ChallengeFormParts.tsx', kinds: ['composer'], why: "coach admin: a challenge's name, goal, unit and words" },
+  { file: 'screens/community/CoachChallengeEditScreen.tsx', kinds: ['composer', 'list'], why: "coach admin: starts and changes the coach's own challenge; reads that one, never who takes part" },
   { file: 'components/community/SearchBar.tsx', kinds: ['composer'], why: 'a search field; sends nothing to anyone' },
   // SPLIT-938C: the file's one export is SpaceListButton (it has no default export and no export named like the file),
   // so the row stopped nothing until it named it: the space chat, the first new screen to draw the button, was named for the field.

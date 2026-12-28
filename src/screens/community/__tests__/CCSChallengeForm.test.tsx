@@ -6,7 +6,7 @@
  * October 1, 2026 unless a case says otherwise; every day is a day of the phone.
  */
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, TextInput } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -60,7 +60,9 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({ __esModul
     const modulePath = match[1] as string;
     if (modulePath.endsWith('/CoachChallengeEditScreen')) continue;
     const label = modulePath.split('/').pop() as string;
-    jest.doMock(`../../../${modulePath}`, () => ({ __esModule: true, default: function Screen() { return require('react').createElement(require('react-native').Text, null, label); } }));
+    // The form takes its "24 members" from the K2 Cohorts page.
+    const named = label === 'CoachCommunityInboxScreen' ? () => ({ membersLabel: jest.requireActual('../CoachCommunityInboxScreen').membersLabel }) : () => ({});
+    jest.doMock(`../../../${modulePath}`, () => ({ __esModule: true, ...named(), default: function Screen() { return require('react').createElement(require('react-native').Text, null, label); } }));
   }
 }
 
@@ -112,6 +114,7 @@ async function open(params?: { challengeId: string }): Promise<View> {
   await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachChallengeEdit', params }); });
   await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachChallengeEdit'));
   await waitFor(() => expect(view.queryByTestId('challenge-loading')).toBeNull());
+  await act(async () => { await new Promise((done) => { setTimeout(done, 20); }); }); // the spaces are there
   return view;
 }
 const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
@@ -125,6 +128,8 @@ const dates = (view: View) => view.getByTestId('challenge-dates').props.accessib
 const pick = async (view: View, day: Date) => {
   await act(async () => { view.getByTestId('challenge-picker').props.onPicked(day); view.getByTestId('challenge-picker').props.onClose(); });
 };
+/** The fields that were asked to take the caret. */
+const carets = () => (TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype.focus.mock.instances.map((f) => (f as { props: { testID: string } }).props.testID);
 const STARTED = `/community/workspaces/${WS}/challenges`;
 const sent = () => { expect(mockPost).toHaveBeenCalledTimes(1); expect(mockPost.mock.calls[0][0]).toBe(STARTED); return mockPost.mock.calls[0][1]; };
 const changed = () => { expect(mockPatch).toHaveBeenCalledTimes(1); expect(mockPatch.mock.calls[0][0]).toBe(`/community/challenges/${CHALLENGE}`); return mockPatch.mock.calls[0][1]; };
@@ -148,6 +153,7 @@ beforeEach(() => {
   });
   mockPost.mockReset().mockResolvedValue({ data: { challenge: running(), participation: null } });
   mockPatch.mockReset().mockResolvedValue({ data: { challenge: running(), participation: null } });
+  (TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype.focus.mockClear();
   Object.values(mockHaptics).forEach((f) => f.mockReset());
 });
 afterEach(() => jest.restoreAllMocks());
@@ -208,8 +214,8 @@ describe('B2, the ready ones', () => {
   it('B3, "Your own": the unit is a field with the caret in it, at most 40 letters; the button waits for a word', async () => {
     const view = await open();
     await press(view, 'challenge-tile-own');
-    const field = view.getByTestId('challenge-unit-field');
-    expect(field.props.maxLength).toBe(40);
+    expect(view.getByTestId('challenge-unit-field').props.maxLength).toBe(40);
+    expect(carets()).toEqual(['challenge-unit-field']);
     expect(off(view, 'challenge-send')).toBe(true);
     await press(view, 'challenge-goal');
     await type(view, 'challenge-goal-field', '500');
@@ -231,6 +237,18 @@ describe('B2, the ready ones', () => {
     expect(name(view)).toBe('12 meals at home in October');
     // Not one of the ready ones: 12, not 25.
     expect(checked(view, 'challenge-tile-meals at home')).toBe(false);
+  });
+
+  it('Your own from that sheet: the caret goes in once the phone says the sheet has gone, or an iPhone would lose the keyboard', async () => {
+    const view = await open();
+    await press(view, 'challenge-unit');
+    let modal = view.getByTestId('challenge-sheet').parent as { props: { onDismiss?: () => void }; parent: unknown } | null;
+    while (modal && !modal.props.onDismiss) modal = modal.parent as typeof modal;
+    await press(view, 'challenge-pick-own');
+    expect(view.getByTestId('challenge-unit-field')).toBeTruthy();
+    expect(carets()).toEqual([]);
+    await act(async () => { modal?.props.onDismiss?.(); });
+    expect(carets()).toEqual(['challenge-unit-field']);
   });
 });
 
@@ -458,11 +476,11 @@ describe('Start', () => {
   });
 
   it.each([
-    [refused(400, 'community.challenge.invalid_window'), 'Pick a last day after the first day.'],
-    [refused(403), 'The challenge did not start. Try again.'],
-    [refused(404, 'community.challenge.not_found'), 'This is no longer available. It may have been removed or hidden. Go back and refresh.'],
-  ])('%s says "%s"', async (error, words) => {
-    mockPost.mockRejectedValueOnce(error);
+    [400, 'community.challenge.invalid_window', 'Pick a last day after the first day.'],
+    [403, 'community.challenge.not_coach', 'The challenge did not start. Try again.'],
+    [404, 'community.challenge.not_found', 'This is no longer available. It may have been removed or hidden. Go back and refresh.'],
+  ])('%i %s says "%s"', async (status, code, words) => {
+    mockPost.mockRejectedValueOnce(refused(status, code));
     const view = await open();
     await press(view, 'challenge-send');
     await waitFor(() => expect(view.getByTestId('challenge-failed').props.children).toBe(words));

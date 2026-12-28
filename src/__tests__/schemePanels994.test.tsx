@@ -278,6 +278,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/ThreadHeader.tsx', 2, 'avatar tile, comment'],
   ['components/community/coach/CoachHomeSheets.tsx', 1, 'sheet grab'],
   ['components/community/coach/CommunityNameSheet.tsx', 2, 'sheet grab, hairline on a white field'],
+  ['components/community/coach/ChallengeFormParts.tsx', 6, 'sheet grab, hairline on a white tile, the drawn picked tile, hairline on a white field, hairline round the white lengths, switch track'],
   ['components/community/coach/PublicInviteSheet.tsx', 4, 'sheet grab, hairline on a white field (the link), skeleton, hairline (the rule above Reset link)'],
   ['components/community/space-chat/SpaceInfoSheet.tsx', 1, 'sheet grab (m#944, Space info)'],
   ['components/community/space-chat/SpaceMessageSheet.tsx', 1, 'sheet grab'],
@@ -332,6 +333,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/CoachMoveSheet.tsx', 3, 'sheet grab, the one line on visibility as drawn (l3, order of 12-27), comment'],
   // COACH-NEW-SPACE-M: New space's picked cards and boxes are sage as coach_5, coach_6, v3 and v4 draw them (#ALM-E202 "goal
   // pics approved"), in place of the cream card.
+  ['screens/community/CoachChallengeEditScreen.tsx', 1, 'skeleton'],
   ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab'],
   ['screens/community/CoachNewSpaceScreen.tsx', 7, 'hairline on a white field, comment, hairline on a white card (an unpicked kind, visibility or package card), the drawn picked card, icon tile, skeleton, the drawn total box'],
   ['screens/community/NewSpacePublic.tsx', 2, 'comment, the drawn second card of Public on TGP'],

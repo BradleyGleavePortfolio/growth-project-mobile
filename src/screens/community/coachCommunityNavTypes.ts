@@ -61,6 +61,11 @@ export type CoachCommunityStackParamList = {
    * coach's draft.
    */
   CoachCommunityNewSpace: { edit?: SpaceAccessEdit; kind?: 'section'; levels?: Record<string, number> } | undefined;
+  /**
+   * COACH-CHALLENGE-START-M: Start a challenge; with `challengeId`, Change challenge for that one. Registered with the S v2
+   * Home and communityChallenges only.
+   */
+  CoachChallengeEdit: { challengeId?: string } | undefined;
   /** COACH-SPACE-ACCESS-M: Who has access (k04) for one space; registered with the S v2 Home only. */
   CoachSpaceAccess: { cohortId: string; cohortName?: string };
 };
