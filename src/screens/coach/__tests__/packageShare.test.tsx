@@ -4,7 +4,7 @@
  * The real pages in the real tab bar and stack under a 47 pt notch; only the server's answers are stood in.
  */
 import React from 'react';
-import { Alert, Dimensions, Platform, Share, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Alert, Dimensions, Platform, ScrollView, Share, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -18,6 +18,7 @@ import { qrMatrix, qrPath } from '../../../lib/qrMatrix';
 import { lightTokens } from '../../../theme/tokens';
 import { buildPackageShareUrl } from '../../../utils/packageShare';
 
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('expo-status-bar', () => ({ StatusBar: ({ style }: { style: string }) =>
   jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, `icons-${style}`) }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, ...rest }: { name: string }) =>
@@ -198,6 +199,45 @@ describe('the card of a package', () => {
     expect(mockApi.mintShareLink).toHaveBeenCalledTimes(1);
     expect(sheet()).toHaveBeenCalledTimes(1);
   });
+
+  // A gym with a weak signal: one link that takes half a minute holds its own card, no other one.
+  describe('two packages, both without a link', () => {
+    const TWO = 'Nutrition coaching';
+    const answers: Record<string, { ok: (token: string) => void; fail: () => void }> = {};
+    const answer = (id: string) => act(async () => { answers[id].ok(`tok_${id}_new`); });
+    const both = async () => {
+      mockApi.mintShareLink.mockImplementation((id: string) => new Promise((ok, no) => { answers[id] = { ok: (shareToken) => ok({ data: { shareToken } }), fail: () => no(offline()) }; }));
+      const view = await LIST(NEW, pkg({ id: 'p9', title: TWO, shareToken: null }));
+      await fireEvent.press(await view.findByLabelText(CODE));
+      await fireEvent.press(view.getByLabelText(`QR code for ${TWO}`));
+      return view;
+    };
+    const busy = (view: RenderResult) => [CODE, `Share ${TWO}`].map((l) => (view.getByLabelText(l).props.accessibilityState as { busy: boolean }).busy);
+
+    it('each card waits for its own; the one tapped last opens, the late one is kept and opens nothing', async () => {
+      const view = await both();
+      expect(busy(view)).toEqual([true, true]);
+      expect(mockApi.mintShareLink.mock.calls).toEqual([['p1'], ['p9']]);
+      await answer('p1');
+      expect(busy(view)).toEqual([false, true]);
+      expect(view.queryByTestId('package-code-page')).toBeNull();
+      await answer('p9');
+      expect(drawnCode(view.getByTestId('coach-code-qr'))).toBe(codeOf('tok_p9_new'));
+      await fireEvent.press(view.getByLabelText('Close'));
+      await fireEvent.press(view.getByLabelText(CODE));
+      expect(drawnCode(view.getByTestId('coach-code-qr'))).toBe(codeOf('tok_p1_new'));
+      expect(mockApi.mintShareLink).toHaveBeenCalledTimes(2);
+    });
+
+    it('a late link that fails says nothing over the code of the other one; the one tapped last does', async () => {
+      const view = await both();
+      await act(async () => { answers.p1.fail(); });
+      expect(alerts()).toEqual([]);
+      await act(async () => { answers.p9.fail(); });
+      expect(alerts().map(([title]) => title)).toEqual(['Could not show the code']);
+      expect(busy(view)).toEqual([false, false]);
+    });
+  });
 });
 
 describe('Get paid, asked once for the whole list', () => {
@@ -354,6 +394,73 @@ describe('the page with the code', () => {
   });
 });
 
+describe('the code page shows the package as it is now', () => {
+  let read: (...items: CoachPackage[]) => Promise<void>;
+  /** The coach was on Edit and is back: the code is open before the list has been read again. */
+  const stale = async () => {
+    const view = await LIST(pkg());
+    await fireEvent.press(await view.findByLabelText('Edit Strength, 12 weeks'));
+    mockApi.list.mockImplementation(() => new Promise((ok) => { read = (...items) => act(async () => { ok({ data: items }); }); }));
+    await act(async () => { nav.goBack(); });
+    await fireEvent.press(view.getByLabelText(CODE));
+    expect(within(view.getByTestId('package-code-page')).getByText('$180.00 / mo')).toBeTruthy();
+    return view;
+  };
+
+  it('a new name, price and link: the page and its Share have them', async () => {
+    const view = await stale();
+    await read(pkg({ title: 'Strength', priceCents: 25000, shareToken: 'tok_1b' }));
+    const page = within(view.getByTestId('package-code-page'));
+    expect(page.getByRole('header', { name: 'Strength' })).toBeTruthy();
+    expect(page.getByText('$250.00 / mo')).toBeTruthy();
+    expect(drawnCode(page.getByTestId('coach-code-qr'))).toBe(codeOf('tok_1b'));
+    await fireEvent.press(page.getByLabelText('Share Strength'));
+    const url = buildPackageShareUrl('tok_1b');
+    expect(sheet().mock.calls).toEqual([[{ message: `Join my coaching package: Strength\n${url}`, url }]]);
+  });
+
+  it.each([['off sale', [DRAFT, pkg({ status: 'draft', publishedAt: null })]], ['archived', [OLD, pkg({ status: 'archived', archivedAt: DAY })]], ['gone from the list', [DRAFT]]] as [string, CoachPackage[]][])(
+    '%s: the page goes, and no code is left', async (_n, items) => {
+      const view = await stale();
+      await read(...items);
+      expect(view.queryByTestId('package-code')).toBeNull();
+      expect(view.queryByLabelText(CODE)).toBeNull();
+    });
+
+  it('a list that cannot be read takes nothing away: the page stays', async () => {
+    const view = await LIST(pkg());
+    await fireEvent.press(await view.findByLabelText('Edit Strength, 12 weeks'));
+    mockApi.list.mockRejectedValue(offline());
+    await act(async () => { nav.goBack(); });
+    await fireEvent.press(view.getByLabelText(CODE));
+    expect(view.getByTestId('package-code-page')).toBeTruthy();
+  });
+
+  it('Edit: Unpublish, and QR code before its answer: the page goes with the answer', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    mockApi.unpublish.mockImplementation(() => new Promise((ok) => { answer = ok; }));
+    const view = await EDIT();
+    await view.findByLabelText(CODE);
+    await fireEvent.press(view.getByLabelText('Unpublish package'));
+    await fireEvent.press(view.getByLabelText(CODE));
+    expect(view.getByTestId('package-code-page')).toBeTruthy();
+    await act(async () => { answer({ data: pkg({ status: 'draft', publishedAt: null }) }); });
+    expect(view.queryByTestId('package-code')).toBeNull();
+  });
+
+  it('Share, a slow link, and the package goes off sale meanwhile: no share sheet and no alert about it', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    mockApi.mintShareLink.mockImplementation(() => new Promise((ok) => { answer = ok; }));
+    mockApi.unpublish.mockResolvedValue({ data: pkg({ status: 'draft', publishedAt: null, shareToken: null }) });
+    const view = await EDIT({ shareToken: null });
+    await fireEvent.press(await view.findByLabelText('Share package link'));
+    await fireEvent.press(view.getByLabelText('Unpublish package'));
+    await act(async () => { answer({ data: { shareToken: 'tok_new' } }); });
+    expect(sheet()).not.toHaveBeenCalled();
+    expect(alerts().map(([title]) => title)).toEqual(['Package unpublished']);
+  });
+});
+
 describe('Edit package', () => {
   it('Share and QR code come first on the page, over the note about the price, and only once', async () => {
     const view = await EDIT({ pricingLocked: true });
@@ -404,6 +511,28 @@ describe('Edit package', () => {
     await fireEvent.press(view.getByLabelText('Close preview'));
     await fireEvent.press(view.getByLabelText(CODE));
     expect(view.getByTestId('package-code-page')).toBeTruthy();
+  });
+
+  it.each([
+    ['worked', { data: pkg() }, 'Package is live', [{ y: 0, animated: true }]],
+    ['was not confirmed', { data: pkg({ status: 'draft', publishedAt: null }) }, 'Still a draft', []],
+  ] as [string, object, string, object[]][])('"Make live" %s: %s; only a package that is live brings the page to its top, where Share and QR code stand', async (_n, answer, title, scrolls) => {
+    const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined).mockClear();
+    mockApi.publish.mockResolvedValue(answer);
+    const view = await EDIT({ status: 'draft', publishedAt: null });
+    await fireEvent.press(view.getByLabelText('Make Strength, 12 weeks live'));
+    expect(alerts().map(([said]) => said)).toEqual([title]);
+    expect(to.mock.calls.flat()).toEqual(scrolls);
+    expect(view.queryByLabelText('Share package link') !== null).toBe(scrolls.length > 0);
+  });
+
+  it('less motion: the page stands at its top at once', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined).mockClear();
+    mockApi.publish.mockResolvedValue({ data: pkg() });
+    const view = await EDIT({ status: 'draft', publishedAt: null });
+    await fireEvent.press(view.getByLabelText('Make Strength, 12 weeks live'));
+    expect(to.mock.calls.flat()).toEqual([{ y: 0, animated: false }]);
   });
 
   // Unpublish acts at once. The block over the rows grows when the answer on Get paid comes in and pushes them down.

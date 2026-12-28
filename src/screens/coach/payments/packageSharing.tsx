@@ -9,6 +9,7 @@ import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 
 import { coachSetupApi } from '../../../api/coachSetupApi';
 import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../../api/packagesApi';
+import { useNextWindow } from '../../../hooks/useNextWindow';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { track } from '../../../lib/analytics';
 import { isSubCoachBillingBlocked } from '../../../lib/coachSetup/errors';
@@ -64,58 +65,105 @@ export function usePayGate(navigation: NavigationProp<ParamListBase>, asked: boo
   return [gate, () => { setGate('loading'); void read(); }];
 }
 
+type PhoneWindow = Pick<ReturnType<typeof useNextWindow>, 'there' | 'visible' | 'close'>;
+type Code = { pkg: CoachPackage; token: string };
+const NO_WORD_MS = 1000;
+
 /**
  * The link of a package (SWITCH-ON-M B, OR-DYN-16): its own token, else the server is asked once and `keep` puts the new one
  * in the page. The address is built only from a token that passes isValidPackageShareToken, never from the reply's share_url.
- * One thing at a time: a tap while a link is made or a share sheet is open does nothing. `inFront`: is the page still the one
- * the coach looks at? A link that comes after it was left is kept, and opens nothing over the other page.
+ * A slow link holds only its own package: the package tapped last counts, and a link that comes late for another one is kept
+ * and opens nothing. The same when the page has another one over it by then (`inFront`), or when the package is off sale.
+ * `row`: the package as it is now; `over`: the page's own window, which may still be on its way out.
  */
-export function usePackageLink({ keep, inFront }: { keep: (id: string, token: string) => void; inFront: () => boolean }) {
-  const inFlight = useRef(false);
-  const latest = useRef({ keep, inFront });
-  latest.current = { keep, inFront };
-  const [making, setMaking] = useState<string | null>(null); // the package whose link is being made
-  const [code, setCode] = useState<{ pkg: CoachPackage; token: string } | null>(null);
+export function usePackageLink({ keep, inFront, row, over }: {
+  keep: (id: string, token: string) => void;
+  inFront: () => boolean;
+  row: (id: string) => CoachPackage | undefined;
+  over?: PhoneWindow;
+}) {
+  const w = useNextWindow<Code>();
+  const latest = useRef({ keep, inFront, row, windows: [w, over] });
+  latest.current = { keep, inFront, row, windows: [w, over] };
+  const newest = useRef('');
+  const sheetIsOpen = useRef(false);
+  const asked = useRef<readonly string[]>([]); // the packages whose link is being made
+  const [making, setMaking] = useState(asked.current);
   const still = useReducedMotion();
 
-  const withLink = async (pkg: CoachPackage, failed: [title: string, line: string], use: (token: string) => unknown) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+  const withLink = async (tapped: CoachPackage, failed: [title: string, line: string], use: (pkg: CoachPackage, token: string) => unknown) => {
+    const { id } = tapped;
+    if (sheetIsOpen.current) return;
+    newest.current = id;
+    if (asked.current.includes(id)) return;
     mediumTap();
-    try {
-      let token: unknown = pkg.shareToken;
-      if (!isValidPackageShareToken(token)) {
-        setMaking(pkg.id);
-        token = await coachPackagesApi.mintShareLink(pkg.id).then((res) => res.data.shareToken, () => null);
-        setMaking(null);
-        if (isValidPackageShareToken(token)) latest.current.keep(pkg.id, token);
-        if (!latest.current.inFront()) return;
-      }
-      if (isValidPackageShareToken(token)) await use(token);
-      else Alert.alert(...failed);
-    } finally {
-      inFlight.current = false;
+    let pkg: CoachPackage | undefined = tapped;
+    let token: unknown = tapped.shareToken;
+    if (!isValidPackageShareToken(token)) {
+      setMaking((asked.current = [...asked.current, id]));
+      token = await coachPackagesApi.mintShareLink(id).then((res) => res.data.shareToken, () => null);
+      setMaking((asked.current = asked.current.filter((one) => one !== id)));
+      if (isValidPackageShareToken(token)) latest.current.keep(id, token);
+      pkg = latest.current.row(id);
+      if (newest.current !== id || !latest.current.inFront() || !pkg || !isShareable(pkg)) return;
     }
+    if (isValidPackageShareToken(token)) await use(pkg, token);
+    else Alert.alert(...failed);
   };
-  const share = (pkg: CoachPackage) =>
-    withLink(pkg, ['Could not share', 'The share link could not be made. Tap Share to try again.'], async (token) => {
+  const share = (tapped: CoachPackage) =>
+    withLink(tapped, ['Could not share', 'The share link could not be made. Tap Share to try again.'], async (pkg, token) => {
       const url = buildPackageShareUrl(token);
+      sheetIsOpen.current = true;
       try {
         await Share.share({ message: `Join my coaching package: ${pkg.title}\n${url}`, url });
         track('coach_package_shared', { package_id: pkg.id });
       } catch {
         // User dismissed; non-actionable.
+      } finally {
+        sheetIsOpen.current = false;
       }
     });
-  const showCode = (pkg: CoachPackage) =>
-    withLink(pkg, ['Could not show the code', 'The QR code could not be made. Tap QR code to try again.'], (token) => setCode({ pkg, token }));
 
-  const words = code && priceWords(code.pkg);
-  const page = code && words ? (
-    <PackageCodePage name={code.pkg.title} price={words.price + words.per} url={buildPackageShareUrl(code.token)} still={still}
-      onShare={() => void share({ ...code.pkg, shareToken: code.token })} onClose={() => setCode(null)} />
+  // An iPhone refuses a window that is asked for while another one leaves. So the code waits for the phone's word that it is
+  // gone, and of two taps meanwhile the newest counts. If the word does not come in a second, the next tap opens at once.
+  const waits = useRef<{ code: Code; since: number } | null>(null);
+  const stands = useRef(false); // opened after that word, so nothing can have refused it
+  const openCode = (code: Code) => {
+    if (stands.current) return;
+    const now = performance.now();
+    const since = waits.current?.since ?? now;
+    const leaving = latest.current.windows.find((one) => one?.there && !one.visible);
+    waits.current = leaving && now - since < NO_WORD_MS ? { code, since } : null;
+    if (!waits.current) return w.open(code);
+    leaving?.close(() => {
+      const next = waits.current;
+      waits.current = null;
+      if (!next || !latest.current.inFront()) return;
+      stands.current = true;
+      w.open(next.code);
+    });
+  };
+  const closeCode = () => {
+    stands.current = false;
+    w.close();
+  };
+  const showCode = (tapped: CoachPackage) =>
+    withLink(tapped, ['Could not show the code', 'The QR code could not be made. Tap QR code to try again.'], (pkg, token) => openCode({ pkg, token }));
+
+  // The page draws the package as it is now, a new price or link too. Off sale its link opens nothing, so the page goes.
+  const code = w.there ? w.of : null;
+  const pkg = code && row(code.pkg.id);
+  const offSale = w.visible && !(pkg && isShareable(pkg));
+  useEffect(() => {
+    if (offSale) closeCode();
+  }, [offSale]); // eslint-disable-line react-hooks/exhaustive-deps -- closeCode is made anew on each draw
+  const drawn = code && { ...(pkg ?? code.pkg), shareToken: isValidPackageShareToken(pkg?.shareToken) ? pkg.shareToken : code.token };
+  const words = drawn && priceWords(drawn);
+  const page = drawn && words ? (
+    <PackageCodePage key={w.opening} visible={w.visible} onGone={w.onGone} name={drawn.title} price={words.price + words.per}
+      url={buildPackageShareUrl(drawn.shareToken)} still={still} onShare={() => void share(drawn)} onClose={closeCode} />
   ) : null;
-  return { share, showCode, making, page };
+  return { share, showCode, isMaking: (id: string) => making.includes(id), page };
 }
 
 // The width of each word at 1 pt in Inter SemiBold, from the font and a hair more.

@@ -23,6 +23,9 @@ interface Props {
   still: boolean;
   onShare: () => void;
   onClose: () => void;
+  /** False while it leaves; `onGone` is an iPhone's word that it is gone (useNextWindow). */
+  visible?: boolean;
+  onGone?: () => void;
 }
 
 const SIDE = 20;
@@ -30,17 +33,17 @@ const AROUND = 8;
 /** As large as the phone allows, so that another phone reads it across a table. */
 const codeSize = (width: number) => (width > 400 ? 320 : width > 380 ? 304 : Math.min(288, width - 2 * (SIDE + AROUND)));
 
-export default function PackageCodePage({ name, price, url, still, onShare, onClose }: Props) {
+export default function PackageCodePage({ name, price, url, still, onShare, onClose, visible: wanted = true, onGone }: Props) {
   const { semanticColors: sc } = useTheme();
   const { top, bottom } = useWindowInsets(); // a Modal draws from the window's top
   const { width } = useWindowDimensions();
   // Dark figures on white; the green page under it has its light ones back when this one goes. An Android window takes the
   // clock's colour of the page under it once, as it opens, so there the dark clock goes up a frame before the page.
-  const { visible } = useSandSheet(true);
+  const { visible } = useSandSheet(wanted);
   return (
     <>
-      <StatusBar style="dark" />
-      <Modal visible={visible} animationType={still ? 'none' : 'slide'} presentationStyle="fullScreen" statusBarTranslucent
+      {wanted ? <StatusBar style="dark" /> : null}
+      <Modal visible={visible} onDismiss={onGone} animationType={still ? 'none' : 'slide'} presentationStyle="fullScreen" statusBarTranslucent
         backdropColor={sc.bgPrimary} onRequestClose={onClose} testID="package-code">
         <View style={[s.page, { backgroundColor: sc.bgPrimary, paddingTop: top, paddingBottom: footerBottomPadding(bottom) }]} testID="package-code-page">
           <TouchableOpacity onPress={onClose} style={s.close} accessibilityRole="button" accessibilityLabel="Close">

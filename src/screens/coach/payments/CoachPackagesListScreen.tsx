@@ -130,6 +130,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
   const link = usePackageLink({
     keep: (id, shareToken) => setItems((now) => now.map((p) => (p.id === id ? { ...p, shareToken } : p))),
     inFront: () => navigation.isFocused?.() ?? true,
+    row: (id) => items.find((p) => p.id === id),
   });
 
   const handleCreate = () => {
@@ -270,7 +271,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
                   name={item.title}
                   room={room}
                   still={payGate === 'loading'}
-                  busy={link.making === item.id}
+                  busy={link.isMaking(item.id)}
                   onShare={() => void link.share(item)}
                   onCode={() => void link.showCode(item)}
                 />

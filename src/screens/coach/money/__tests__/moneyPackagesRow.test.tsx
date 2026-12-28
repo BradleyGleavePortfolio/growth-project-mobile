@@ -55,10 +55,12 @@ const TOTALS = { gross_cents: 10000, processing_cents: 320, platform_fee_cents: 
 
 let packages: () => unknown;
 let member = false;
+let stripe: () => unknown;
 beforeEach(() => {
   jest.clearAllMocks();
   packages = () => ({ packages: MIX });
   member = false;
+  stripe = () => ({ account_id: "acct_1", state: "active", charges_enabled: true, payouts_enabled: true });
   mockGet.mockImplementation(async (url: string, cfg?: { params?: Record<string, string> }) => {
     if (url === LIST) return { data: await packages() };
     if (member) throw refused(403, { kind: "sub_coach_billing_blocked" });
@@ -69,7 +71,7 @@ beforeEach(() => {
           recurring: { mrr_cents: 0, paying_clients: 1, churned_30d: 0, new_clients_30d: 0 }, attention_count: 0, held_from_next_sale_cents: 0, generated_at: DAY,
         },
       };
-    if (url === "/coach/connect/status") return { data: { account_id: "acct_1", state: "active", charges_enabled: true, payouts_enabled: true } };
+    if (url === "/coach/connect/status") return { data: await stripe() };
     throw refused(404);
   });
 });
@@ -116,6 +118,25 @@ it.each([
   const line = within(view.getByTestId("money-packages"));
   expect(line.getByText("Packages and prices")).toBeTruthy();
   expect(line.queryByText(/selling/)).toBeNull();
+  expect(view.getByTestId("money-packages").props.accessibilityLabel).toBe("Packages and prices");
+  await fireEvent.press(view.getByTestId("money-packages"));
+  expect(mockNavigate).toHaveBeenCalledWith("CoachPackagesList");
+});
+
+// "2 selling" beside "Get paid with Stripe" would not be true: clients cannot buy yet.
+it.each([
+  ["has not begun", () => ({ account_id: null, state: "not_started", charges_enabled: false, payouts_enabled: false })],
+  ["is half done", () => ({ account_id: "acct_1", state: "details_needed", charges_enabled: false, payouts_enabled: false })],
+  ["is being checked", () => ({ account_id: "acct_1", state: "pending_verification", charges_enabled: false, payouts_enabled: false })],
+  ["is held by Stripe", () => ({ account_id: "acct_1", state: "restricted", charges_enabled: false, payouts_enabled: false })],
+  ["is still asked", () => new Promise(() => undefined)],
+  ["cannot be read", () => Promise.reject(refused(500))],
+])("no number while Get paid %s, and the row still opens the list", async (_n, answer) => {
+  stripe = answer;
+  const view = await open();
+  await act(async () => undefined);
+  expect(reads()).toBe(1);
+  expect(view.queryByText(/selling/)).toBeNull();
   expect(view.getByTestId("money-packages").props.accessibilityLabel).toBe("Packages and prices");
   await fireEvent.press(view.getByTestId("money-packages"));
   expect(mockNavigate).toHaveBeenCalledWith("CoachPackagesList");

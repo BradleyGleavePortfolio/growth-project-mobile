@@ -242,7 +242,11 @@ export default function MoneyScreen({
     "count your packages",
     [],
   );
-  const selling = packages.data ? `${packages.data} selling` : null;
+  // Before Get paid is finished clients cannot buy, so nothing is selling.
+  const selling =
+    packages.data && connect.data?.state === "active"
+      ? `${packages.data} selling`
+      : null;
   // The same query as the Coach Home meter, so a bought pack (checkout
   // invalidates it) shows here on return.
   const isFocused = useIsFocused();
