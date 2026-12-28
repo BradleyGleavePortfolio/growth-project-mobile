@@ -85,6 +85,8 @@ import { signOut } from "../../../services/authActions";
 import { toAuthErrorDetail } from "../../../utils/authErrorDetail";
 import { nameOrNull } from "../../../utils/userName";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
+import { useNextWindow } from "../../../hooks/useNextWindow";
+import { useReducedMotion } from "../../../hooks/useReducedMotion";
 import { EVERY_PACKAGE_INCLUDES_COACHING } from "../../../constants/packageCoachingCopy";
 import PackageDetailSurface, {
   type PackageDetailViewModel,
@@ -169,7 +171,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   const [saving, setSaving] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState("");
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const preview = useNextWindow<true>();
+  const reduced = useReducedMotion();
   // B-329-1 (B-COACH-5): a create from this editor is durable like the
   // wizard's. Its Idempotency-Key and body are on disk before the request
   // leaves; reopening the editor after a kill resumes that same create.
@@ -512,6 +515,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       } else if (isLivePackage(res.data)) {
         successTap();
         track("coach_package_published", { package_id: original.id });
+        // Share and QR code come in there, out of sight from this button.
+        scrollRef.current?.scrollTo({ y: 0, animated: !reduced });
         Alert.alert("Package is live", `${res.data.title} is live.`);
       } else {
         Alert.alert(
@@ -528,7 +533,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       publishInFlight.current = false;
       setPublishing(false);
     }
-  }, [original, unsaved, showSaveFailure]);
+  }, [original, unsaved, showSaveFailure, scrollRef, reduced]);
   handlePublishToggleRef.current = handlePublishToggle;
 
   const handleArchive = useCallback(() => {
@@ -586,7 +591,9 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   const link = usePackageLink({
     keep: (id, shareToken) => setOriginal((o) => (o && o.id === id ? { ...o, shareToken } : o)),
     // An iPhone shows one window at a time: no code comes up over the preview.
-    inFront: () => !previewOpen && (navigation.isFocused?.() ?? true),
+    inFront: () => !preview.visible && (navigation.isFocused?.() ?? true),
+    row: (id) => (original?.id === id ? original : undefined),
+    over: preview,
   });
 
   // Unpublish acts at once, so a tap aimed at a row that has just moved away may not land on it. Share and QR code, first on
@@ -710,7 +717,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               room={width - 2 * layout.gutter}
               shareLabel="Share package link"
               still={payGate === "loading"}
-              busy={link.making !== null}
+              busy={link.isMaking(original.id)}
               onShare={() => void link.share(original)}
               onCode={() => void link.showCode(original)}
             />
@@ -976,7 +983,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                 label="Preview as client"
                 onPress={() => {
                   mediumTap();
-                  setPreviewOpen(true);
+                  preview.open(true);
                 }}
               />
               {/* PR-17 M2 — entry point to the content-authoring screen. */}
@@ -1027,15 +1034,17 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       </ScrollView>
 
       <Modal
-        visible={previewOpen}
+        key={preview.opening}
+        visible={preview.visible}
+        onDismiss={preview.onGone}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setPreviewOpen(false)}
+        onRequestClose={() => preview.close()}
       >
         <View style={styles.container}>
           <PreviewBar styles={styles}>
             <TouchableOpacity
-              onPress={() => setPreviewOpen(false)}
+              onPress={() => preview.close()}
               style={styles.backBtn}
               accessibilityRole="button"
               accessibilityLabel="Close preview"
