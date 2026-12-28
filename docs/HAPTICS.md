@@ -120,6 +120,7 @@ When the client's toggle changes:
 | `HomeTile` (rings Home) | `selection()` | A tile opens its screen |
 | `HomeTiles` water chip | `success()` / `error()` | One glass of water saved, or not saved |
 | `purchase/PlanActiveMoment` (`clientBillingV2` on) | `success()` | Once, when the plan-is-active moment appears after a confirmed purchase |
+| `client/LeaderboardScreen` (LEADERBOARD-M) | `mediumImpact()` / `softImpact()` | "Share my place" (the page's one filled button), and as holding a row asks to block / "How the score works", "Show the full board" |
 | `MoneyAIPool` (Money page) | `mediumImpact()` / `softImpact()` | "Buy more credits" pressed (filled button / quiet text while the Stripe setup card shows) |
 | `copilot/SuggestionCard` (Path Copilot) | `success()` / `error()` | The change reached the coach, or did not |
 | `coach/copilot/PathChangeDraftCard` | `success()` / `error()` / `selection()` | Approve, Edit or Decline saved, or refused; each day step in Edit |
