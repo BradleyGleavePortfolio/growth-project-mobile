@@ -1,0 +1,9 @@
+--globalSetup=./lo-tz.js
+src/components/log/__tests__/lo1328.evening.test.tsx
+src/components/log/__tests__/lo1328.today.test.tsx
+src/components/log/__tests__/FoodDayView.otherDay.test.tsx
+src/utils/log/__tests__/foodTimeline.test.ts
+src/components/log/day/__tests__/WaterRow.test.tsx
+src/components/log/__tests__/FoodDayView.styleC.test.tsx
+src/components/log/__tests__/FoodDayView.test.tsx
+src/components/log/__tests__/FoodDayView.match.test.tsx
