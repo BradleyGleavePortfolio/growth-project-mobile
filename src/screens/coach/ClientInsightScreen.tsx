@@ -362,7 +362,7 @@ const makeStyles = (colors: ThemeColors) =>
     footer: {
       borderTopWidth: 1,
       borderTopColor: colors.border,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       paddingHorizontal: layout.gutter,
       paddingVertical: 12,
       flexDirection: 'row',

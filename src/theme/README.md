@@ -120,6 +120,9 @@ WCAG 2.x pairs, locked by `__tests__/contrastStyleC.test.ts` in both schemes (te
 | Food limits note, words (`colors.limitsBg` #F6E9C6, this note alone: an allergy has to be seen) | `colors.ink` on `colors.limitsBg` | 14.43 | 14.43 | text 4.5 |
 | Food limits note, icon | `colors.warningInk` on `colors.limitsBg` | 4.16 | 4.16 | mark 3 |
 | Food limits note, Try again | `accentText` on `colors.limitsBg` | 8.13 | light only | text 4.5 |
+| Up-next card of the Food day, words (`colors.nextCard`: this card alone, never a page) | `colors.charcoal` on `colors.nextCard` | 9.52 | light only | text 4.5 |
+| Up-next card, before a workout | `textMuted` on `colors.nextCard` | 4.92 | light only | text 4.5 |
+| Up-next card, links | `accentText` on `colors.nextCard` | 8.57 | light only | text 4.5 |
 | Effort 3-4 fill on the masthead | `data.fern` on `surface.masthead` | 5.00 | 5.00 | mark 3 |
 | Rest band text | `textOnAccent` on `surface.forestBand` | 9.19 | 9.19 | text 4.5 |
 | Rest band secondary text | `textOnMastheadMuted` on `surface.forestBand` | 5.81 | 5.81 | text 4.5 |
@@ -141,17 +144,17 @@ WCAG 2.x pairs, locked by `__tests__/contrastStyleC.test.ts` in both schemes (te
 | Effort 9-10 | `textOnAccent` on `data.deep` | 13.14 | 13.14 | text 4.5 |
 | Progress bar fill | `data.forest` on `data.trackLight` | 7.41 | 3.25 | mark 3 |
 | Loading, disabled Start | `textOnDisabled` on `disabledBg` | 5.90 | 4.99 | text 4.5 |
-| Missed number on the page | `data.missed` on `bgPrimary` / `bgSurface` | 4.92 / 5.54 | 6.84 / 6.29 | text 4.5 |
-| Done arcs, selected ring | `data.forest` on `bgPrimary` / `bgSurface` | 8.57 / 9.65 | 3.87 / 3.56 | mark 3 |
-| Moss lines, dots, chip edges | `data.moss` on `bgPrimary` / `bgSurface` | 4.39 / 4.94 | 3.75 / 3.45 | mark 3 |
-| Planned arcs, unfilled chips | `data.planned` on `bgPrimary` / `bgSurface` | 3.47 / 3.91 | 4.75 / 4.37 | mark 3 |
-| Star outline | `data.peakInk` on `bgPrimary` / `bgSurface` | 6.65 / 7.49 | 9.84 / 9.05 | mark 3 |
-| 2/4 label, next set row, today and planned number | `textPrimary` on `bgPrimary` / `bgSurface` | 15.23 / 17.15 | 15.18 / 13.97 | text 4.5 |
-| Skip placeholder, rest number | `textMuted` on `bgPrimary` / `bgSurface` | 4.92 / 5.54 | 6.84 / 6.29 | text 4.5 |
-| Legend and history labels | `colors.charcoal` on `bgPrimary` | 9.52 | light only | text 4.5 |
-| Effort 9-10 fill on the page | `data.deep` on `bgPrimary` | 12.26 | light only | mark 3 |
+| Missed number on the page | `data.missed` on `bgPrimary` / `bgSurface` | 5.54 / 5.54 | 6.84 / 6.29 | text 4.5 |
+| Done arcs, selected ring | `data.forest` on `bgPrimary` / `bgSurface` | 9.65 / 9.65 | 3.87 / 3.56 | mark 3 |
+| Moss lines, dots, chip edges | `data.moss` on `bgPrimary` / `bgSurface` | 4.94 / 4.94 | 3.75 / 3.45 | mark 3 |
+| Planned arcs, unfilled chips | `data.planned` on `bgPrimary` / `bgSurface` | 3.91 / 3.91 | 4.75 / 4.37 | mark 3 |
+| Star outline | `data.peakInk` on `bgPrimary` / `bgSurface` | 7.49 / 7.49 | 9.84 / 9.05 | mark 3 |
+| 2/4 label, next set row, today and planned number | `textPrimary` on `bgPrimary` / `bgSurface` | 17.15 / 17.15 | 15.18 / 13.97 | text 4.5 |
+| Skip placeholder, rest number | `textMuted` on `bgPrimary` / `bgSurface` | 5.54 / 5.54 | 6.84 / 6.29 | text 4.5 |
+| Legend and history labels | `colors.charcoal` on `bgPrimary` | 10.72 | light only | text 4.5 |
+| Effort 9-10 fill on the page | `data.deep` on `bgPrimary` | 13.80 | light only | mark 3 |
 
-Decorative, no ratio needed: `surface.sageLine`, `data.trackLight`, and the gold star fill on bone (1.68; the outline carries it).
+Decorative, no ratio needed: `surface.sageLine`, `data.trackLight`, and the gold star fill on bone (1.89; the outline carries it).
 
 ## Forest Pop community colours (C6CHAT-S-V2)
 
@@ -179,7 +182,7 @@ and frame marks, in both schemes. The range band is decorative and repeated in w
 
 ## App-store / deep-link dependencies
 
-- Splash background and android adaptive icon background must match `bone` (`#F7EED9`). Both are declared in `app.json` (`expo.splash.backgroundColor` and `expo.android.adaptiveIcon.backgroundColor`).
+- Every page is `bone` (`#FFFDF8`), the same white as `bgSurface`: a white card, row, chip or field on a page needs its outline (`border` at hairline or 1). The splash background and the Android adaptive icon background are declared in `app.json` and keep the page colour before this one until the next app build (`src/__tests__/boneSwapGuard.test.ts`).
 - Listing screenshots are taken on the active palette; if the palette changes, the screenshots in the Play / App Store listing have to be regenerated.
 
 ## Security and tenancy

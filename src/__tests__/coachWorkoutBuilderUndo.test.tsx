@@ -107,10 +107,14 @@ const mockReplace = jest.fn();
 const mockAddListener = jest.fn(() => jest.fn());
 let mockRouteParams: { planId?: string; openAi?: boolean; clientId?: string; clientName?: string } = { planId: "plan-1" }; // AIB-FINISH-127: new-workout cases
 jest.mock("@react-navigation/native", () => ({
+  ...jest.requireActual("@react-navigation/routers"), // StackActions and CommonActions
   __esModule: true,
   usePreventRemove: jest.fn(),
   useRoute: () => ({ name: "CoachWorkoutBuilder", params: mockRouteParams }),
-  useNavigation: () => ({ goBack: mockGoBack, replace: mockReplace, addListener: mockAddListener }),
+  useNavigation: () => ({
+    goBack: mockGoBack, addListener: mockAddListener, getState: () => ({ key: "stack" }),
+    dispatch: (to: { type: string; payload: { name: string; params: object } }) => (to.type === "REPLACE" ? mockReplace(to.payload.name, to.payload.params) : mockGoBack()),
+  }),
 }));
 
 // The workout-builder query/mutation hooks — deterministic stand-ins.

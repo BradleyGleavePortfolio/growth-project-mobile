@@ -162,7 +162,7 @@ export default function CommunityLessonDetailScreen(): React.ReactElement {
   return (
     <CommunityPage title="Lesson" headerTestID="community-lesson-header">
       <ScrollView contentContainerStyle={styles.content} testID="community-lesson-scroll">
-        {/* iOS overscroll above the title stays the bar's green, never a strip of sand. */}
+        {/* iOS overscroll above the title stays the bar's green, never a strip of the page. */}
         <View style={[styles.over, green]} importantForAccessibility="no" accessibilityElementsHidden pointerEvents="none" />
         <StyleCMastheadView title={post.title} compact foot="round" style={[styles.mast, green]}>
           {locked ? <View style={styles.lock}><LessonReleaseLockBadge releaseAt={post.release_at} testID="community-lesson-lock" /></View> : null}

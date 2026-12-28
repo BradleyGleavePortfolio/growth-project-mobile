@@ -115,7 +115,7 @@ describe('i. R5: with drawn absent FoodImage draws exactly what it draws at main
     expect(picker.match(/<FoodImage\b[^>]*\/>/g)).toEqual(['<FoodImage name={f.name} brand={f.brand ?? undefined} size={44} />']);
   });
 
-  it('the add sheet (FoodThumb) is the only caller that passes drawn (a source read: who may pass the prop)', () => {
+  it('the add sheet (FoodThumb) and the tile of the Food day (MealTile, FOOD-C2-MATCH-M) are the only callers that pass drawn (a source read: who may pass the prop)', () => {
     const src = path.join(__dirname, '..', '..');
     const callers: string[] = [];
     const walk = (dir: string) => {
@@ -127,6 +127,6 @@ describe('i. R5: with drawn absent FoodImage draws exactly what it draws at main
       }
     };
     walk(src);
-    expect(callers).toEqual([path.join('components', 'log', 'FoodSearchView.tsx')]);
+    expect(callers.sort()).toEqual([path.join('components', 'log', 'FoodSearchView.tsx'), path.join('components', 'log', 'day', 'MealTile.tsx')]);
   });
 });
