@@ -1,0 +1,10 @@
+src/screens/roman/__tests__/RomanChatClear.test.tsx
+src/screens/roman/__tests__/RomanSendOnce.test.tsx
+src/screens/roman/__tests__/RomanHeldCard.test.tsx
+src/screens/roman/__tests__/RomanChatRoom133.test.tsx
+src/components/ai/__tests__/coachAiConsent152.test.tsx
+src/__tests__/askRoman.guard.test.ts
+src/__tests__/aiRefusalCoachSurfaces.test.tsx
+src/components/coach/ai-builder/__tests__/aiBuilder.test.tsx
+src/components/coach/ai-builder/__tests__/romanStrip.test.tsx
+src/screens/coach/__tests__/builderTop.test.tsx
