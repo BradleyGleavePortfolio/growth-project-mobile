@@ -438,6 +438,66 @@ describe('the numbers stay true while the page stands open (a coach leaves it op
     await act(async () => { answer(withNew(7)); });
     await waitFor(() => expect(wheel().refreshing).toBe(false));
   });
+
+  // AUDIT LO C1 and LS C2 of #1314: the spaces rose while Inbox's number behind the name stayed.
+  it.each([
+    ['the community\'s own count moves', async () => { http['/community/me'] = count(34); await askCount(); }],
+    ['the app comes back to the front', () => app('inactive', 'background', 'inactive', 'active')],
+    ['the coach comes back from another page', async () => {
+      await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
+      await act(async () => { ref.goBack(); });
+    }],
+    ['the coach comes back from another tab', async () => {
+      await act(async () => { ref.dispatch(StackActions.push('Messages')); });
+      await act(async () => { ref.goBack(); });
+    }],
+  ])('Inbox, behind the name, is read with the spaces: %s: one read of each, and the number rises with no pull', async (_what, happens) => {
+    const { view, before } = await open();
+    const inboxBefore = inboxReads();
+    http[INBOX_URL] = THREE;
+    await happens();
+    await settle();
+    await press(view, 'coach-home-name');
+    await waitFor(() => expect(inboxNumber(view)).toBe('3'));
+    expect([cohortReads(), inboxReads()]).toEqual([before + 1, inboxBefore + 1]);
+  });
+
+  it('Inbox is not read while another page is in front, or for a glance at the phone\'s own panels', async () => {
+    await open();
+    const inboxBefore = inboxReads();
+    await app('inactive', 'active');
+    await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
+    http['/community/me'] = count(34);
+    await askCount();
+    await app('background', 'active');
+    await settle();
+    expect(inboxReads()).toBe(inboxBefore);
+  });
+
+  it('with Activity open, a read of the page\'s own never turns the wheel at its top; a pull does', async () => {
+    const ACTIVITY_URL = '/community/me/activity';
+    const news = (n: number) => ({ filter: 'all', items: [], next_before: null, unread_count: n });
+    const activityReads = () => mockGet.mock.calls.filter(([url]) => url === ACTIVITY_URL).length;
+    serve(base({ [ACTIVITY_URL]: news(1) }));
+    const view = await mount();
+    await ready(view);
+    await press(view, 'coach-home-tab-activity');
+    await settle();
+    const wheel = () => view.getByTestId('coach-activity-list').props.refreshControl.props as { refreshing: boolean; onRefresh: () => void };
+    let answer: (v: unknown) => void = () => undefined;
+    const before = activityReads();
+    await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
+    http[ACTIVITY_URL] = () => new Promise((r) => { answer = r; });
+    await act(async () => { ref.goBack(); });
+    await settle();
+    expect([activityReads(), wheel().refreshing]).toEqual([before + 1, false]);
+    await act(async () => { answer(news(2)); });
+    await act(async () => { wheel().onRefresh(); });
+    await waitFor(() => expect(wheel().refreshing).toBe(true));
+    await act(async () => { answer(news(3)); });
+    await waitFor(() => expect(wheel().refreshing).toBe(false));
+    expect(words(view.getByTestId('coach-home-tab-activity'))).toEqual(['Activity', '3']);
+  });
 });
 
 describe('the coach\'s own sections (goal picture coach_1_home)', () => {
@@ -621,7 +681,7 @@ describe('H3: Reports: on the page only while one waits or the number could not 
 });
 
 describe('the sheet behind the community\'s name (goal picture coach_8_menu)', () => {
-  it('the tile, the name and the small chevron are one button; it lists Inbox, Direct messages, Events and Reports, each with an icon of 22 in a row of 50', async () => {
+  it('the tile, the name and the small chevron are one button; it lists Inbox, Direct messages, Events, Reports and Edit layout, each with an icon of 22 in a row of 50', async () => {
     serve(base({ [WS_URL]: { name: NAME }, [INBOX_URL]: THREE, [FLAGGED_URL]: reports(1) }));
     const view = await mount();
     await ready(view);
@@ -631,10 +691,10 @@ describe('the sheet behind the community\'s name (goal picture coach_8_menu)', (
     expect(iconsIn(name)).toEqual(['down']);
     expect(within(name).getByTestId('glyph-down', { includeHiddenElements: true }).props).toMatchObject({ width: 16, height: 16 });
     await openMenu(view);
-    // Edit layout has no page yet (COACH-EDIT-LAYOUT-M adds it): a row that leads nowhere is not drawn.
-    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports']);
+    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports', 'layout']);
     expect(view.getAllByTestId(/^coach-home-menu-(?!scrim$|window$)[a-z]+$/).map((r) => [words(r), iconsIn(r)])).toEqual([
       [['Inbox', '3'], ['mail']], [['Direct messages'], ['chat']], [['Events'], ['calendar']], [['Reports', '1'], ['flag']],
+      [['Edit layout'], ['layers']],
     ]);
     for (const row of view.getAllByTestId(/^coach-home-menu-(?!scrim$|window$)[a-z]+$/)) {
       expect(flat(row).minHeight).toBeGreaterThanOrEqual(50);
@@ -651,7 +711,7 @@ describe('the sheet behind the community\'s name (goal picture coach_8_menu)', (
     expect(homeMenu(all, { inbox: 0, reports: 0 }).map((r: { words: string }) => r.words)).toEqual(['Inbox', 'Direct messages', 'Events', 'Reports', 'Edit layout']);
   });
 
-  it.each([['inbox', 'CoachCommunityInbox'], ['dms', 'CoachCommunityDmList'], ['events', 'CoachCommunityEvents'], ['reports', 'CoachCommunityModeration']])('%s opens %s, and the sheet has gone', async (key, name) => {
+  it.each([['inbox', 'CoachCommunityInbox'], ['dms', 'CoachCommunityDmList'], ['events', 'CoachCommunityEvents'], ['reports', 'CoachCommunityModeration'], ['layout', 'CoachCommunityEditLayout']])('%s opens %s, and the sheet has gone', async (key, name) => {
     serve(base());
     const view = await mount();
     await ready(view);
@@ -667,7 +727,7 @@ describe('the sheet behind the community\'s name (goal picture coach_8_menu)', (
     const view = await mount();
     await ready(view);
     await openMenu(view);
-    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports'].filter((k) => k !== key));
+    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports', 'layout'].filter((k) => k !== key));
   });
 
   it('the page beside it closes it: the scrim is a button named Close', async () => {
@@ -804,7 +864,7 @@ describe('H6 name: the community\'s name in the masthead', () => {
     expect(view.getByTestId('coach-home-name-loading', { includeHiddenElements: true })).toBeTruthy();
     expect(letterTiles(view)).toEqual(['']);
     await openMenu(view); // Inbox and Reports do not wait for the name
-    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports']);
+    expect(menuKeys(view)).toEqual(['inbox', 'dms', 'events', 'reports', 'layout']);
   });
   it('H6: "Community" and the letter tile with no letter when the workspace read fails (203-D70 (3))', async () => {
     serve(base({ [WS_URL]: axiosErr(503) }));
@@ -865,6 +925,17 @@ describe('H6 name: the community\'s name in the masthead', () => {
       // Sides 20, tile 44 and 12, chevron 6 and 16, search 12 and 44.
       expect(fitShare(width - 174, 1, [[NAME, { fontFamily: name.fontFamily, fontSize: name.points }]])).toBeGreaterThan(0.999);
     });
+    // LS C1 of mobile#1324: the page took 242 pt for 238 and drew one line, so the end became dots.
+    it.each([
+      [412, '\u{1F525} Lift Heavy Crew \u{1F525}'], [393, '\u{1F525} Lift Heavy Crew \u{1F525}'], [412, "\u{1F4AA} Sam's Strength Club \u{1F4AA}"], [393, "\u{1F4AA} Sam's Strength Club \u{1F4AA}"],
+    ])('at %i wide "%s" is never cut: it fits its line with each picture as wide as it is drawn, or takes a second one', async (width, name) => {
+      const { lineWidth } = jest.requireActual('../../../ui/text/FitText');
+      const { points, lines, fontFamily } = await at(width, 1, name);
+      const letters = lineWidth([[name.replace(/[^\x20-\x7E]/gu, ''), { fontFamily, fontSize: points }]]);
+      expect(points).toBeGreaterThanOrEqual(21.999);
+      if (lines === 1) expect(letters + 2 * 1.245 * points).toBeLessThanOrEqual(width - 174);
+      else expect(lines).toBeUndefined();
+    });
     it('with room it has the drawn size, 28 on 36', async () => {
       expect(await at(440, 1, 'Strength Club')).toMatchObject({ fontSize: 28, lineHeight: 36, lines: 1 });
     });
@@ -886,7 +957,7 @@ describe('H6 reads: a failed count or name read never blanks the page', () => {
     expect(view.getByRole('button', { name: 'Community, more' })).toBeTruthy();
     expect(view.queryByTestId('coach-home-error')).toBeNull();
     await openMenu(view);
-    expect(view.getAllByTestId(/^coach-home-menu-(?!scrim$|window$)[a-z]+$/).map((r) => words(r))).toEqual([['Inbox'], ['Direct messages'], ['Events'], ['Reports']]);
+    expect(view.getAllByTestId(/^coach-home-menu-(?!scrim$|window$)[a-z]+$/).map((r) => words(r))).toEqual([['Inbox'], ['Direct messages'], ['Events'], ['Reports'], ['Edit layout']]);
   });
 });
 

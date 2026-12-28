@@ -1,6 +1,6 @@
 /**
  * SMALL-TRUTHS-2-M, point 2: on Sign in, Create account, Reset password and Set a new password the button stands in a
- * foot that stays and its answer in the part that scrolls. Each page is laid out by the phone's own engine (phoneScreen),
+ * foot that stays and its answer in the part that scrolls (on Create account the button rolls too, #DYN-E87). Each page is laid out by the phone's own engine (phoneScreen),
  * with the keyboard down and up, before and after the press; the page scrolls here as a phone scrolls it.
  */
 import React from 'react';
@@ -52,7 +52,7 @@ type Phone = (typeof PHONES)[keyof typeof PHONES];
 type Drawn = Awaited<ReturnType<typeof render>>;
 type Box = { top: number; bottom: number; height: number };
 /** The phone in the hand: the page on it, how far that is rolled, and what the page asked for. */
-let hand: { view: Drawn; phone: Phone; text: number; y: number; went: { y: number; animated: boolean }[]; hides: boolean };
+let hand: { view: Drawn; phone: Phone; text: number; y: number; went: { y: number; animated: boolean }[]; hides: boolean; keysUp: boolean };
 
 const said = (part: Part): string => (part.children ?? []).map((c) => (typeof c === 'string' ? c : said(c))).join('');
 const all = (part: Part): Part[] => [part, ...(part.children ?? []).flatMap((c) => (typeof c === 'string' ? [] : all(c)))];
@@ -69,7 +69,10 @@ function glass() {
     return { ...box(p), rolls: rolls.has(p.part) };
   };
   const [inner] = laid.filter(({ part }) => part === room.part.children?.[0]);
-  return { laid, area: box(room), content: box(inner), at };
+  // An iPhone's page that lifts itself keeps its size and rolls on by what the keyboard covers (RCTScrollViewComponentView.mm).
+  const area = box(room);
+  const covered = hand.keysUp && phone.os === 'ios' && room.part.props.automaticallyAdjustKeyboardInsets ? Math.max(0, area.bottom - (phone.height - phone.keys)) : 0;
+  return { laid, area: { ...area, bottom: area.bottom - covered, height: area.height - covered }, content: box(inner), at };
 }
 const roll = (y: number) => { const { content, area } = glass(); hand.y = Math.max(0, Math.min(y, content.height - area.height)); };
 /** Rolls the page just so far that this part is in sight: a phone does it for the field in use, a person for a button. */
@@ -85,11 +88,15 @@ const seen = (words: RegExp[], spare = 0) => {
 /** The keyboard comes or goes; the page's keyboard view is told its place as the phone tells it. */
 async function keyboard(up: boolean) {
   const { phone } = hand;
-  const lift = glass().laid.find(({ part }) => part.type === 'View' && typeof part.props.onLayout === 'function') as Placed;
-  jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, lift.width, lift.height, 0, lift.y));
-  await act(async () => {
-    (lift.part.props.onLayout as (e: object) => void)({ nativeEvent: { layout: { x: 0, y: lift.y, width: lift.width, height: lift.height } }, persist: () => undefined });
-  });
+  const itself = phone.os === 'ios' && !!glass().laid.find(({ part }) => part.props.automaticallyAdjustKeyboardInsets); // it has no keyboard view
+  if (!itself) {
+    const lift = glass().laid.find(({ part }) => part.type === 'View' && typeof part.props.onLayout === 'function') as Placed;
+    jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, lift.width, lift.height, 0, lift.y));
+    await act(async () => {
+      (lift.part.props.onLayout as (e: object) => void)({ nativeEvent: { layout: { x: 0, y: lift.y, width: lift.width, height: lift.height } }, persist: () => undefined });
+    });
+  }
+  hand.keysUp = up;
   const event = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: phone.height - (up ? phone.keys : 0), width: phone.width, height: phone.keys } };
   for (const moment of phone.os === 'ios' ? ['Will', 'Did'] : ['Did']) await act(async () => { DeviceEventEmitter.emit(`keyboard${moment}${up ? 'Show' : 'Hide'}`, event); });
   roll(hand.y);
@@ -109,6 +116,7 @@ const pickClient = async () => {
   await fireEvent.press(await hand.view.findByTestId('role-choice-client'));
   await fireEvent.press(hand.view.getByTestId('role-choice-continue'));
 };
+const openCode = async () => { await pickClient(); await fireEvent.press(hand.view.getByTestId('invite-code-open')); };
 const PAGES = {
   'Sign in, a wrong password': signIn('Not-it-1', [/^Invalid email or password$/, /^Check the email and password/]),
   'Sign in, nothing typed': signIn('', [/^Please enter email and password$/]),
@@ -122,7 +130,7 @@ const PAGES = {
     },
   },
   'Create account, Paste code with nothing to paste': {
-    draw: () => <CreateAccountScreen navigation={nav()} />, field: 'paste-invite-code', button: 'paste-invite-code', words: [/^No invite code was found on your clipboard/], fill: pickClient,
+    draw: () => <CreateAccountScreen navigation={nav()} />, field: 'paste-invite-code', button: 'paste-invite-code', words: [/^No invite code was found on your clipboard/], fill: openCode,
   },
   'Reset password, a mistyped email': reset('jane@gmail', [/^Enter a valid email address\.$/]),
   'Reset password, sent': reset('jordan@example.com', [/^Reset request submitted$/, /^Check your inbox and spam folder$/, /^The request for/]),
@@ -139,7 +147,7 @@ async function open(page: Page, phone: Phone, text = 1, keysUp = false) {
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => phone.os });
   const { top, bottom, width, height } = phone;
   const view = await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets: { top, bottom, left: 0, right: 0 } }}>{page.draw()}</SafeAreaProvider>);
-  hand = { view, phone, text, y: 0, went: [], hides: false };
+  hand = { view, phone, text, y: 0, went: [], hides: false, keysUp: false };
   await frame(); // the sign-up rules are read
   await page.fill();
   if (keysUp) await keyboard(true);
@@ -340,5 +348,24 @@ describe('once for each press', () => {
     expect(Alert.alert).toHaveBeenCalledTimes(1);
     expect(seen([/^Sign in with Google didn.t go through/])).toBe(true);
     expect(speak).not.toHaveBeenCalled();
+  });
+});
+
+describe('Create account with the keyboard up (#DYN-E87: nothing is fixed at the foot)', () => {
+  const FIELDS = ['Full name', 'Email', 'Password', 'Phone number, optional', 'Coach invite code'];
+  it.each(Object.keys(PHONES) as (keyof typeof PHONES)[])('%s: every field, the button and Google roll into sight above it, with text at 100, 130 and 200 percent', async (glassName) => {
+    const wrong: string[] = [];
+    for (const text of [1, 1.3, 2]) {
+      await open({ ...PAGES['Create account, the address has an account'], fill: openCode }, PHONES[glassName], text, true);
+      for (const id of [...FIELDS, 'paste-invite-code', 'create-account-submit', 'Continue with Google', 'Sign in']) {
+        roll(0);
+        reach(id);
+        const { area, at } = glass();
+        const part = at(id);
+        if (!part.rolls || part.top < area.top - 0.01 || part.bottom > area.bottom + 0.01) wrong.push(`text ${text * 100}: ${id}`);
+      }
+      await hand.view.unmount();
+    }
+    expect(wrong).toEqual([]);
   });
 });

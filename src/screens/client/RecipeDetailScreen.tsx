@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,15 +12,22 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { recipesApi } from '../../services/api';
+import { listsApi, recipesApi } from '../../services/api';
 import { errorStatus } from '../../types/common';
 import { RecipeAllergenFields, isHiddenForAllergens, recipeAllergenDetail } from '../../lib/recipeAllergens';
+import { useComeBack } from '../../hooks/useComeBack';
+import { startOfToday, useToday } from '../../hooks/useToday';
 
 import FadeInView from '../../components/FadeInView';
+import HapticPressable from '../../components/HapticPressable';
+import LogPlannedMealButton from '../../components/mealplan/LogPlannedMealButton';
+import { HapticService } from '../../ui/haptics/haptics.service';
 import { useTheme } from '../../theme/ThemeProvider';
 import { gold, typography, radius, SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen } from '../../ui';
-import { StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, StyleCSheet, useBottomInset, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { mealOfHour, mealWord } from './kitchen/kitchen';
+import { groceryOf } from './recipePage';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Recipe extends RecipeAllergenFields {
@@ -35,6 +42,8 @@ interface Recipe extends RecipeAllergenFields {
   carbs: number;
   fat: number;
   ingredients: string[];
+  /** The server's parts of each line (GET /recipes/:id); an older server and the list's copy send none. */
+  ingredient_lines?: unknown;
   instructions: string[];
   tags: string[];
   image_url?: string;
@@ -52,6 +61,71 @@ function MacroCard({ label, value, unit }: {
     <View style={styles.macroCard}>
       <Text style={styles.macroValue}>{Math.round(value).toLocaleString('en-US')} {unit}</Text>
       <Text style={styles.macroLabel}>{label}</Text>
+    </View>
+  );
+}
+
+/** The plan meal's request, sheet and words (PlanMealScreen): a second tap adds again only after the sheet is closed. */
+function GroceryLink({ recipe }: { recipe: Recipe }) {
+  const { semanticColors: colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const queryClient = useQueryClient();
+  const [sending, setSending] = useState(false);
+  const [added, setAdded] = useState<number | null>(null);
+  // Set at the tap itself: more taps can come before the page is drawn again.
+  const shut = useRef(false);
+  const items = groceryOf(recipe);
+  if (items.length === 0) return null;
+  const add = async () => {
+    if (shut.current) return;
+    shut.current = true;
+    setSending(true);
+    try {
+      const res = await listsApi.bulkAdd('grocery', items);
+      void HapticService.success();
+      void queryClient.invalidateQueries({ queryKey: ['lists', 'grocery'] });
+      setAdded(res.data?.added ?? items.length);
+    } catch {
+      shut.current = false;
+      Alert.alert('Could not add the ingredients', 'Nothing was added to your grocery list. Try again.');
+    } finally {
+      setSending(false);
+    }
+  };
+  const close = () => {
+    shut.current = false;
+    setAdded(null);
+  };
+  return (
+    <>
+      <HapticPressable intent="light" disableAnimation onPress={add} disabled={sending} accessibilityRole="button" accessibilityLabel="Add ingredients to grocery list"
+        accessibilityState={{ disabled: sending, busy: sending }} style={styles.groceryLink}>
+        <Text style={styles.linkText}>Add ingredients to grocery list</Text>
+      </HapticPressable>
+      <StyleCSheet visible={added !== null} icon="cart-outline" title="Added to Grocery List"
+        body={`${added === 1 ? '1 ingredient' : `${added ?? 0} ingredients`} added to your grocery list.`} action="View List"
+        onAction={() => { close(); navigation.navigate('GroceryList'); }} link="OK" onClose={close} />
+    </>
+  );
+}
+
+const readNow = () => ({ meal: mealOfHour(new Date().getHours() * 60 + new Date().getMinutes()), day: String(startOfToday().getTime()) });
+
+/** The foot: one serving to the meal of now, read when the page opens and each time it comes back into view. */
+function LogFoot({ recipe }: { recipe: Recipe }) {
+  const { semanticColors: colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const bottom = useBottomInset();
+  const [now, setNow] = useState(readNow);
+  useComeBack(useNavigation(), () => setNow(readNow()), { foreground: true });
+  useToday(); // drawn again when the day turns: "Added to today's snacks." is then yesterday's
+  return (
+    <View style={[styles.foot, { paddingBottom: bottom + 12 }]} testID="recipe-foot">
+      <LogPlannedMealButton slot={now.meal}
+        meal={{ name: recipe.title, calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat }}
+        own={{ button: `Add 1 serving to today's ${mealWord(now.meal)}`, link: 'Another meal or amount', source: 'recipe', day: now.day,
+          sheet: "Adds one entry to today's food log. The numbers follow the servings; change any that differ." }} />
     </View>
   );
 }
@@ -84,6 +158,8 @@ export default function RecipeDetailScreen() {
   });
 
   const recipe = data;
+  // An allergy may have been saved on another page or phone while this one was open: the server then hides the recipe.
+  useComeBack(navigation, () => { if (recipeId) void refetch(); }, { foreground: true });
 
   // undefined = the server has not said yet; the bookmark waits for it.
   const [isSaved, setIsSaved] = useState<boolean | undefined>(recipe?.isSaved);
@@ -149,7 +225,7 @@ export default function RecipeDetailScreen() {
 
   return (
     <Screen edges={['top']} scroll={false} {...page}>
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView testID="recipe-page" style={styles.page} contentContainerStyle={styles.content}>
       {/* C_recipe: back, save and the title on the masthead; the recipe on the paper. */}
       <StyleCMasthead compact title={recipe.title} onBack={() => navigation.goBack()} backLabel="Go back" trailing={
         <TouchableOpacity
@@ -223,12 +299,12 @@ export default function RecipeDetailScreen() {
         </View>
       </FadeInView>
 
-      {/* Allergens: only what the recipe's author declared, never guessed from the text */}
+      {/* Allergens: only what the recipe itself declares, never guessed from the text */}
       <FadeInView duration={250}>
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>ALLERGENS</Text>
           <Text style={styles.listItemText}>{recipeAllergenDetail(recipe)}</Text>
-          <Text style={styles.recipeDesc}>Check the ingredients below before you cook.</Text>
+          <Text style={styles.recipeDesc}>Brands differ. Read the labels before you cook.</Text>
         </View>
       </FadeInView>
 
@@ -244,6 +320,7 @@ export default function RecipeDetailScreen() {
               </View>
             ))}
           </View>
+          <GroceryLink recipe={recipe} />
         </View>
       </FadeInView>
 
@@ -263,6 +340,7 @@ export default function RecipeDetailScreen() {
       </FadeInView>
       </StyleCPaper>
     </ScrollView>
+    <LogFoot recipe={recipe} />
     </Screen>
   );
 }
@@ -328,6 +406,9 @@ const makeStyles = (colors: SemanticTokens) =>
   macroLabel: { ...typography.bodySmall, color: colors.textMuted },
 
   ingredientRow: { paddingVertical: 12, minHeight: 44, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  groceryLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  linkText: { ...typography.bodyMd, color: colors.accentText, textDecorationLine: 'underline' },
+  foot: { backgroundColor: colors.bgPrimary, paddingHorizontal: 24, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   listItemText: { ...typography.body, flex: 1, color: colors.textPrimary },
 
   stepItem: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },

@@ -1,10 +1,10 @@
 /**
  * CLIENT-POLISH-134 (agent 134, B13 B29; AUTH-ENTRY-133 optional items):
- *  - no lone "or" divider: it shows only under a real provider button (Apple
+ *  - no lone "or" divider: it shows only over a real provider button (Apple
  *    once this device offers it, Google when advertised), never on its own;
- *  - with the keyboard open on a 360x800 Android phone the pinned footer
- *    (sharing sentence, Create account, terms) moves to the end of the form,
- *    so it never covers the fields; it pins again when the keyboard closes.
+ *  - SIGN-UP-CHOICE-M: nothing is fixed at the foot; sharing sentence, Create
+ *    account and terms stand together at the end of the form, with the keyboard
+ *    up and down.
  */
 import React from 'react';
 import { Keyboard, Platform, StyleSheet } from 'react-native';
@@ -49,7 +49,6 @@ jest.mock('../../../theme/ThemeProvider', () => ({
 import CreateAccountScreen from '../CreateAccountScreen';
 import { __resetSignupPolicyCacheForTests } from '../../../lib/signupPolicy';
 import { footerBottomPadding } from '../../../ui';
-import { layout } from '../../../theme/tokens';
 
 const ANDROID_360 = { top: 24, bottom: 16, left: 0, right: 0 };
 const POLICY = (providers: string[]) => ({ data: { invite_code_required: false, providers, role_choice: false } });
@@ -100,22 +99,23 @@ describe('the "or" divider', () => {
     expect(ui.queryByText('or', HIDDEN)).toBeNull();
   });
 
-  it('iOS with Sign in with Apple: "or" under the Apple button', async () => {
+  it('iOS with Sign in with Apple: "or" between Create account and the Apple button', async () => {
     Platform.OS = 'ios';
     mockApple.available = true;
     const ui = await renderCreate(['email', 'apple']);
-    const providers = within(ui.getByTestId('create-account-providers'));
-    expect(providers.getByText('Continue with Apple')).toBeTruthy();
-    expect(providers.getByTestId('create-account-or', HIDDEN)).toBeTruthy();
+    expect(ui.getByText('Continue with Apple')).toBeTruthy();
+    const tree = JSON.stringify(ui.toJSON());
+    expect(tree.indexOf('create-account-submit')).toBeLessThan(tree.indexOf('create-account-or'));
+    expect(tree.indexOf('create-account-or')).toBeLessThan(tree.indexOf('Continue with Apple'));
   });
 
-  it('Android with Google: "or" under Google only (no Apple button)', async () => {
+  it('Android with Google: "or" over Google only (no Apple button)', async () => {
     Platform.OS = 'android';
     const ui = await renderCreate(['email', 'google', 'apple']);
     const tree = JSON.stringify(ui.toJSON());
     expect(tree).not.toContain('Continue with Apple');
-    expect(tree.indexOf('Continue with Google')).toBeGreaterThan(-1);
-    expect(tree.indexOf('Continue with Google')).toBeLessThan(tree.indexOf('create-account-or'));
+    expect(tree.indexOf('create-account-or')).toBeGreaterThan(-1);
+    expect(tree.indexOf('create-account-or')).toBeLessThan(tree.indexOf('Continue with Google'));
   });
 
   it('Android without Google: no providers block and no "or"', async () => {
@@ -126,47 +126,39 @@ describe('the "or" divider', () => {
   });
 });
 
-describe('the footer with the keyboard open (Android 360x800)', () => {
-  it('moves under the fields while typing and pins again when the keyboard closes', async () => {
+// #DYN-E87, "put the account info first": the button stands in the page with the two sentences beside it, so a keyboard
+// has nothing to push up over the fields.
+describe('the end of the form with the keyboard open (Android 360x800)', () => {
+  it('sentence, button and terms stand together in the page, keyboard up or down; nothing is fixed', async () => {
     Platform.OS = 'android';
     const ui = await renderCreate(['email']);
+    await fireEvent.press(ui.getByTestId('invite-code-open'));
     await fireEvent.changeText(ui.getByTestId('invite-code-input'), 'GP-BRADLEY');
-    const footer = () => ui.getByTestId('create-account-register-footer');
-    const scroll = () => within(ui.getByTestId('create-account-register-scroll'));
-
-    // Keyboard closed: sharing sentence, Create account and terms are pinned.
-    expect(within(footer()).getByTestId('coach-sharing-notice')).toBeTruthy();
-    expect(within(footer()).getByTestId('create-account-submit')).toBeTruthy();
-    expect(within(footer()).getByTestId('create-account-legal')).toBeTruthy();
-    expect(ui.queryByTestId('create-account-inline-footer')).toBeNull();
-
+    const together = () => {
+      expect(ui.queryByTestId('create-account-register-footer')).toBeNull();
+      const end = within(within(ui.getByTestId('create-account-register-scroll')).getByTestId('create-account-end'));
+      const read = JSON.stringify(ui.toJSON());
+      const places = ['coach-sharing-notice', 'create-account-submit', 'create-account-legal'].map((id) => { expect(end.getByTestId(id)).toBeTruthy(); return read.indexOf(`"${id}"`); });
+      expect(places).toEqual([...places].sort((a, b) => a - b));
+      expect(ui.getAllByTestId('create-account-submit')).toHaveLength(1);
+    };
+    together();
     await keyboard('keyboardDidShow');
-    // The pinned slot holds nothing but its own padding, so the fields keep
-    // the window above the keyboard: 800 - top - top bar - keyboard - slot.
-    expect(within(footer()).queryByTestId('create-account-submit')).toBeNull();
-    expect(within(footer()).queryByTestId('coach-sharing-notice')).toBeNull();
-    const slot = StyleSheet.flatten(footer().props.style);
-    const slotHeight = (slot.paddingTop as number) + (slot.paddingBottom as number);
-    expect(slotHeight).toBe(layout.footerTopGap + footerBottomPadding(ANDROID_360.bottom));
-    const KEYBOARD = 300; // a typical Android keyboard with its suggestion strip at 360 dp
-    const window = 800 - (ANDROID_360.top + layout.statusBarGap) - layout.touchMin - KEYBOARD - slotHeight;
-    expect(window).toBeGreaterThanOrEqual(3 * 80); // three labelled fields stay in view
-    // Everything still sits together at the end of the form: sentence, button, terms.
-    const inline = within(ui.getByTestId('create-account-inline-footer'));
-    expect(inline.getByTestId('coach-sharing-notice')).toBeTruthy();
-    expect(inline.getByTestId('create-account-submit')).toBeTruthy();
-    expect(inline.getByTestId('create-account-legal')).toBeTruthy();
-    expect(scroll().getByTestId('create-account-inline-footer')).toBeTruthy();
-    expect(ui.getAllByTestId('create-account-submit')).toHaveLength(1);
-
+    together();
     await keyboard('keyboardDidHide');
-    expect(within(footer()).getByTestId('create-account-submit')).toBeTruthy();
-    expect(ui.queryByTestId('create-account-inline-footer')).toBeNull();
+    together();
   });
 
-  it('keeps the field being typed in mounted (no remount when the footer moves)', async () => {
+  it('the page clears the bottom bar by itself, now that no foot does', async () => {
     Platform.OS = 'android';
     const ui = await renderCreate(['email']);
+    expect(StyleSheet.flatten(ui.getByTestId('create-account-register-scroll').props.contentContainerStyle).paddingBottom).toBe(footerBottomPadding(ANDROID_360.bottom));
+  });
+
+  it('keeps the field being typed in mounted (no remount when the keyboard comes)', async () => {
+    Platform.OS = 'android';
+    const ui = await renderCreate(['email']);
+    await fireEvent.press(ui.getByTestId('invite-code-open'));
     const before = ui.getByTestId('invite-code-input');
     await keyboard('keyboardDidShow');
     expect(ui.getByTestId('invite-code-input')).toBe(before);
