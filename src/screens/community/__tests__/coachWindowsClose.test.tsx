@@ -15,7 +15,7 @@ jest.mock('../../../theme/useTheme', () => ({ useTheme: () => ({ colorScheme: 'l
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null }));
-jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }) }));
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), setOptions: jest.fn() }), useFocusEffect: () => undefined }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me-1', name: 'Dana' }) }));
 jest.mock('../../../hooks/useCommunity', () => ({ useCommunityMe: () => ({ data: { workspace_id: 'ws-1' } }) }));
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => false }));
@@ -168,7 +168,8 @@ describe('an event and its question "Reflect and close this event?"', () => {
 
 describe('the questions of the moderation page', () => {
   const QUESTION = 'coach-community-moderation-hide-confirm';
-  const ask = async (view: RenderResult, action: string, id: string) => { await tap(view, `coach-community-flagged-${action}-${id}`); await later(600); expect(seen()).toBe(QUESTION); };
+  // COACH-REPORTS-M (k06): the choices stand on an open report, so the report is opened first.
+  const ask = async (view: RenderResult, action: string, id: string) => { await tap(view, `coach-community-flagged-open-${id}`); await tap(view, `coach-community-flagged-${action}-${id}`); await later(600); expect(seen()).toBe(QUESTION); };
   const says = (view: RenderResult, words: string) => { expect(seen()).toBe(QUESTION); expect(view.getByText(words)).toBeTruthy(); };
   it.each(['ios', 'android'])('%s: cancelled while the decision runs: its answer does not take the next question away, and that one still decides', async (os) => {
     as(os);
@@ -177,7 +178,7 @@ describe('the questions of the moderation page', () => {
     await tap(view, `${QUESTION}-cancel`); await later(600); expect(seen()).toBe('the page');
     await ask(view, 'ban', 'b');
     await say(() => { mockDecide.mock.calls[0][1].onSuccess(undefined); mockDecide.mock.calls[0][1].onSettled!(); }); await later(600);
-    says(view, 'Remove Ben from this community space and hide this message from Ben? They lose access to every room and message in the space.');
+    says(view, 'Remove Ben from this community space and hide this message from Ben? They lose access to every space in your community.');
     await tap(view, `${QUESTION}-confirm`);
     expect(mockDecide.mock.calls.map(([v]) => [v.item.id, v.action])).toEqual([['a', 'hide'], ['b', 'ban']]);
     await say(() => mockDecide.mock.calls[1][1].onSettled!()); await later(600);

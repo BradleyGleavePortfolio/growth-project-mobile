@@ -1,0 +1,6 @@
+src/__tests__/schemePanels994.test.tsx
+src/screens/community/__tests__/LOCNS3.probe.test.tsx
+src/screens/community/__tests__/CSLLayers.test.tsx
+src/screens/community/__tests__/D10CNewSpace.test.tsx
+src/screens/community/__tests__/CoachPublicSpace.test.tsx
+src/screens/community/__tests__/CSAMChangeVisibility.test.tsx
