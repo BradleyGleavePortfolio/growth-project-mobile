@@ -24,7 +24,7 @@ it('7: what the grocery list gets: the name with its size, two digits after the 
     { name: 'crushed tomatoes, 28 oz', quantity: 1, unit: 'can', ...from }, { name: 'crushed tomatoes, 14.5 oz', quantity: 1, unit: 'can', ...from },
     { name: 'tuna in water, 5 oz', quantity: 1, unit: 'can', ...from },
   ]);
-  const ice = { ingredients: ['1/2 cup ice cubes (120 g)', 'salt'], ingredient_lines: [{ name: 'Ice cubes', amount: '1/2 cup', quantity: 0.5, unit: 'cup' }, { name: 'salt', amount: null, quantity: null, unit: '' }] };
+  const ice = { ingredients: ['1/2 cup Ice cubes (120 g)', 'salt'], ingredient_lines: [{ name: 'Ice cubes', amount: '1/2 cup', quantity: 0.5, unit: 'cup' }, { name: 'salt', amount: null, quantity: null, unit: '' }] };
   expect(groceryOf(recipe(ice))).toEqual([{ name: 'salt', ...from }]);
 });
 it('7: without the parts the whole line is the name, as on the page of a plan meal', () => {

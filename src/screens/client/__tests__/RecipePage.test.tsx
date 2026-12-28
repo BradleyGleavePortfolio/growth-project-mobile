@@ -1,7 +1,7 @@
 /** RECIPE-PAGE-M: a recipe's own page. It is logged with one tap, its ingredients go to the grocery list, its allergens are said truly. */
 import React from 'react';
 import { Alert, AppState } from 'react-native';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RecipeDetailScreen from '../RecipeDetailScreen';
 
@@ -35,8 +35,10 @@ async function open(recipe: object | null = apps) {
 }
 const clock = (hour: number, minute = 0, day = 4) => jest.setSystemTime(new Date(2026, 11, day, hour, minute));
 const come = async () => act(async () => { [...mockOn.blur, ...mockOn.focus].forEach((run) => run()); });
+const mockFront = new Set<(state: 'active') => void>();
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((event: string, run: () => void) => { if (event === 'change') mockFront.add(run); return { remove: () => mockFront.delete(run) }; }) as never);
   clock(17, 42);
   mockApi.create.mockResolvedValue({ data: { id: 'food-1' } });
   mockApi.log.mockResolvedValue({ data: { id: 'entry-1' } });
@@ -53,18 +55,16 @@ it.each([[10, 29, 'breakfast', 'breakfast'], [10, 30, 'lunch', 'lunch'], [15, 0,
     expect(mockApi.log.mock.calls[0][0]).toMatchObject({ date: '2026-12-04', meal_type: meal, original_quantity: 1, original_unit: 'serving' });
   });
 it('1: the hour turns while the page stands: the button keeps its word and does what it says; back in view it reads the clock again', async () => {
-  const listen = jest.spyOn(AppState, 'addEventListener');
   await open();
   clock(21, 5);
   expect(screen.getByText("Add 1 serving to today's dinner")).toBeTruthy();
   await come();
   expect(screen.getByText("Add 1 serving to today's snacks")).toBeTruthy();
   clock(8, 0, 5);
-  await act(async () => { listen.mock.calls.filter(([event]) => event === 'change').forEach(([, run]) => run('active')); });
+  await act(async () => { [...mockFront].forEach((run) => run('active')); });
   await fireEvent.press(screen.getByText("Add 1 serving to today's breakfast"));
   await screen.findByText("Added to today's breakfast.");
   expect(mockApi.log.mock.calls[0][0]).toMatchObject({ date: '2026-12-05', meal_type: 'breakfast' });
-  listen.mockRestore();
 });
 it('2: "Another meal or amount" opens the sheet with the servings', async () => {
   await open();
@@ -76,7 +76,7 @@ it('2: "Another meal or amount" opens the sheet with the servings', async () => 
 it('7: the ingredients go to the grocery list once; a second tap adds again only after the sheet is closed; View List opens it', async () => {
   await open();
   const link = screen.getByRole('button', { name: 'Add ingredients to grocery list' });
-  await Promise.all(Array.from({ length: 10 }, () => fireEvent.press(link)));
+  await act(async () => { for (let i = 0; i < 10; i += 1) link.props.onClick({ stopPropagation: () => undefined, persist: () => undefined }); }); // before the page is drawn again
   await screen.findByText('3 ingredients added to your grocery list.');
   await fireEvent.press(link);
   expect(mockApi.bulk.mock.calls).toEqual([['grocery', [{ name: 'olive oil', quantity: 2, unit: 'tbsp', source_recipe_id: 'r1' }, { name: 'onion', quantity: 0.5, unit: 'cup', source_recipe_id: 'r1' },
