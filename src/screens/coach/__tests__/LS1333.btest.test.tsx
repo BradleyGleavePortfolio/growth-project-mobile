@@ -86,8 +86,16 @@ describe('one window after another', () => {
     // An iPhone may refuse this one; the next tap, two seconds later, must bring it.
     await tap(view, 'QR code for Nutrition'); await later(2000);
     const next = seen();
+    await tap(view, 'Close'); await later(2000);
     await tap(view, 'QR code for Strength'); await later(2000);
     expect([next, seen()]).toEqual(['package-code', 'package-code']);
+  });
+  it.each(['ios', 'android'])('%s: two fast taps on QR code open it once', async (os) => {
+    as(os);
+    mockApi.list.mockResolvedValue({ data: [pkg(), B] });
+    const view = await open('CoachPackagesList');
+    await tap(view, 'QR code for Strength'); await later(120); await tap(view, 'QR code for Strength'); await later(1500);
+    expect(seen()).toBe('package-code');
   });
   it('ios: the slow way round (one second between) works', async () => {
     mockApi.list.mockResolvedValue({ data: [pkg(), B] });
