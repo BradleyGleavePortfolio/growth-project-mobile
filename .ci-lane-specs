@@ -1,0 +1,7 @@
+src/screens/coach/client-detail/__tests__/coachSeesNote.test.tsx
+src/screens/coach/client-detail/__tests__/thisWeek.test.ts
+src/__tests__/fixedWait.guard.test.ts
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts
+src/__tests__/boneSwapGuard.test.ts
+src/__tests__/rowRoutes.test.tsx
