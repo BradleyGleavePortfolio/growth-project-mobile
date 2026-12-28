@@ -307,7 +307,7 @@ describe('which exercise of the coach a swap replaced', () => {
 describe('not known: today\'s card, word for word', () => {
   const TODAY = ['6', 'Exercises', '17', 'Sets', '5950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)];
   it.each<[string, unknown[], unknown[]]>([
-    ['a finish without the rows\' numbers', LOGGED, [day(PAYLOAD.map(({ plan_order: _o, asked_sets: _a, ...rest }) => rest))]],
+    ['a finish without the rows\' numbers', LOGGED, [day(PAYLOAD.map(({ plan_order: _o, asked_sets: _a, ...rest }: Extra) => rest))]],
     ['exercises of two planned days', LOGGED.map((e, i) => (i ? e : { ...e, plan_assignment_id: 'e', asked_sets: 3 })), [day(PAYLOAD), { ...day(PAYLOAD), id: 'e' }]],
     ['a planned day that is not in the answer', LOGGED, [{ ...day(PAYLOAD), id: 'other' }]],
     ['a workout that names no day', LOGGED.map((e) => ({ ...e, plan_assignment_id: null, plan_order: null })), [day(PAYLOAD)]],

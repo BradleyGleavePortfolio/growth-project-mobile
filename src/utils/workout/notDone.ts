@@ -44,7 +44,7 @@ export function plannedDayOf<T extends { id?: unknown }>(workout: LoggedWorkout,
   const day = dayIdOf(workout);
   return day && Array.isArray(plannedDays) ? (plannedDays as T[]).find((d) => d?.id === day) : undefined;
 }
-const savedIn = (day: { completion_payload?: unknown } | undefined) => listOf(fieldsOf(day?.completion_payload).exercises);
+const savedIn = (day: { id?: unknown; completion_payload?: unknown } | undefined) => listOf(fieldsOf(day?.completion_payload).exercises);
 /** The name the client saw for the coach's row. */
 const savedName = (saved: Fields[], order: number) => text(saved.find((e) => count(e.plan_order) === order)?.exerciseName);
 
