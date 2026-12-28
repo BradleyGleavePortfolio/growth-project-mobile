@@ -160,14 +160,6 @@ it.each(['MoneyStack', 'CalendarStack', 'Messages', 'ClientsStack', 'CommunitySt
   expect(green).toEqual([]);
 });
 
-it('with both community switches off the K2 Home, Cohorts and a cohort keep the page colour in the bar and the strip', async () => {
-  const view = await mount(0, { ...ON, communityHomeV2: false, communitySpaceChat: false });
-  for (const screen of ['CoachCommunityHome', 'CoachCommunityCohorts', 'CoachCommunityCohortDetail']) {
-    await go('CommunityStack', screen);
-    expect([bar(view).backgroundColor, strip(view)]).toEqual([STATUS_BAR_BONE, STATUS_BAR_BONE]);
-  }
-});
-
 it('a tab change while a green page is open, and a green page over a green page: the strip follows the page in front', async () => {
   const view = await mount();
   await go('ClientsStack', 'CoachCommunityModeration');

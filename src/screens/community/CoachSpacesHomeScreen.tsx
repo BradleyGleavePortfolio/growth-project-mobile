@@ -1,8 +1,7 @@
 /**
  * CoachSpacesHomeScreen (rebuilt by COACH-COMMUNITY-HOME-M to the goal pictures coach_1_home and coach_2_first_day, #ALM-E202,
  * after the owner's "slack looks sleek and amazing - this has tons of excess garbage going on specific to tgp", #DYN-E88):
- * the coach Community stack's first page while featureFlags.communityHomeV2 or communitySpaceChat is on (R1, the client
- * tab's own rule). With both off the stack keeps the K2 page (CoachCommunityHomeScreen).
+ * the coach Community stack's first page, whatever the client's switches say (COACH-OLD-PAGES-M).
  *
  * The masthead: the community's letter, its name and a small chevron are one button, and behind it slides up everything that
  * is not a space (CoachHomeSheets: Community name, Inbox, Direct messages, Events, Reports, Edit layout); Search

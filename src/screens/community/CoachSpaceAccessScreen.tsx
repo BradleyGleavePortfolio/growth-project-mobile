@@ -1,7 +1,7 @@
 /**
  * CoachSpaceAccessScreen (COACH-SPACE-ACCESS-M; C6CHAT-S-V2 k04): Who has access, for one space, in the shared Screen
  * wrapper (its top bar the header: Back and the space's name). Route CoachSpaceAccess { cohortId, cohortName? },
- * registered with the S v2 Home; Space settings' Visibility and Members rows both open it, so there is one list.
+ * Space settings' Visibility and Members rows both open it, so there is one list.
  *
  * Top to bottom: WHO HAS ACCESS; the current choice as k04's sage card: "Included with a
  * package" with the names of its packages and "Access ends on its own when a client's package ends.", "All my

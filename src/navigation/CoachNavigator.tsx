@@ -1128,7 +1128,7 @@ export default function CoachNavigator() {
         />
       )}
       {/* Community v1-6 — coach community tab. Registered ONLY when the
-          feature flag is true; when OFF the tab is absent and none of the six
+          feature flag is true; when OFF the tab is absent and none of the
           CoachCommunity routes register (the flag-OFF deep-link test asserts
           this). The coach lands on the existing home as today. */}
       {featureFlags.coachCommunity && (
