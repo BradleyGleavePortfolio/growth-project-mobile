@@ -281,7 +281,9 @@ describe('live workout, coach-assigned', () => {
     mockLoadSession.mockResolvedValue(null);
   });
 
-  it('cases 1, 5 and 8: an unticked set and a whole exercise\'s sets go; plan fields stay; the completion payload renumbers', async () => {
+  // LINE-MENU-M: "so a coach can tell he assigned something and you did not do it": a coach's set that was removed is in the
+  // completion as skipped, with the row's number and the sets that were asked for. The POST has only what was done.
+  it('cases 1, 5 and 8: an unticked set and a whole exercise\'s sets go; plan fields stay; the coach reads them as skipped', async () => {
     const view = await openLive();
     await pressId(view, 'set-done-0-0');
     await pressId(view, 'set-value-0-2');
@@ -301,15 +303,18 @@ describe('live workout, coach-assigned', () => {
       logged('Bench Press', 'chest', [[95, 8]], { plan_assignment_id: 'asg-1', plan_order: 0 }),
     ])));
     expect(json(completion)).toBe(json({ exercises: [
-      { exerciseName: 'Bench Press', workoutPlanExerciseId: 'wpe-1', sets: [
+      { exerciseName: 'Bench Press', workoutPlanExerciseId: 'wpe-1', plan_order: 0, asked_sets: 3, sets: [
         { set_index: 1, status: 'completed', actual_reps: 8, actual_weight_lbs: 95 },
         { set_index: 2, status: 'skipped', actual_reps: 8, actual_weight_lbs: 95 },
+        { set_index: 3, status: 'skipped', actual_reps: 8, actual_weight_lbs: 95 },
       ] },
-      { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', sets: [] },
+      { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', plan_order: 1, asked_sets: 1, sets: [
+        { set_index: 1, status: 'skipped', actual_reps: 10, actual_weight_lbs: 80 },
+      ] },
     ] }));
   });
 
-  it('case 2 coach-assigned: Remove on a ticked set takes it out of the POST and the completion payload', async () => {
+  it('case 2 coach-assigned: Remove on a ticked set takes it out of the POST; the coach reads one done of three', async () => {
     const view = await openLive();
     await act(async () => { fireEvent.changeText(view.getByTestId('set-weight-0-0'), '90'); await flush(); });
     await pressId(view, 'set-done-0-0');
@@ -322,14 +327,188 @@ describe('live workout, coach-assigned', () => {
       logged('Bench Press', 'chest', [[95, 8]], { plan_assignment_id: 'asg-1', plan_order: 0 }),
     ])));
     expect(json(completion)).toBe(json({ exercises: [
-      { exerciseName: 'Bench Press', workoutPlanExerciseId: 'wpe-1', sets: [
+      { exerciseName: 'Bench Press', workoutPlanExerciseId: 'wpe-1', plan_order: 0, asked_sets: 3, sets: [
         { set_index: 1, status: 'completed', actual_reps: 8, actual_weight_lbs: 95 },
         { set_index: 2, status: 'skipped', actual_reps: 8, actual_weight_lbs: 95 },
+        { set_index: 3, status: 'skipped', actual_reps: 8, actual_weight_lbs: 95 },
       ] },
-      { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', sets: [
+      { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', plan_order: 1, asked_sets: 1, sets: [
         { set_index: 1, status: 'skipped', actual_reps: 10, actual_weight_lbs: 80 },
       ] },
     ] }));
+  });
+
+  const pick = async (view: Awaited<ReturnType<typeof render>>, name = 'Incline Press') => {
+    await waitFor(() => expect(view.getByText(name)).toBeTruthy());
+    await act(async () => { fireEvent.press(view.getByText(name)); await flush(); });
+  };
+  const ONE = { set_index: 1, actual_reps: 10 };
+
+  it('an exercise put in the bin: the coach reads it as skipped, whole; the POST never has an exercise without a set', async () => {
+    const view = await openLive();
+    await pressId(view, 'set-done-0-0');
+    await pressId(view, 'exercise-waiting-1');
+    await press(view, 'Remove Seated Row');
+    const { post, completion } = await finish(view);
+    expect(post.exercises).toEqual([logged('Bench Press', 'chest', [[95, 8]], { plan_assignment_id: 'asg-1', plan_order: 0 })]);
+    expect((completion as { exercises: unknown[] }).exercises).toEqual([
+      expect.objectContaining({ exerciseName: 'Bench Press', plan_order: 0, asked_sets: 3 }),
+      { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', plan_order: 1, asked_sets: 1, sets: [{ ...ONE, status: 'skipped', actual_weight_lbs: 80 }] },
+    ]);
+  });
+
+  it('put in the bin and added again: it is the coach\'s row in both saves, done and not skipped', async () => {
+    mockGetAllExercises.mockResolvedValue([{ id: 'e2', name: 'Seated Row', muscle: 'back', equipment: 'Cable', imageUrl: null }]);
+    const view = await openLive();
+    await pressId(view, 'exercise-waiting-1');
+    await press(view, 'Remove Seated Row');
+    await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+    await pick(view, 'Seated Row');
+    await pressId(view, 'exercise-waiting-1');
+    await pressId(view, 'set-done-1-0');
+    const { post, completion } = await finish(view);
+    expect(post.exercises).toEqual([logged('Seated Row', 'back', [[80, 10]], { plan_assignment_id: 'asg-1', plan_order: 1 })]);
+    expect((completion as { exercises: unknown[] }).exercises).toEqual([
+      expect.objectContaining({ exerciseName: 'Bench Press', plan_order: 0 }),
+      { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', plan_order: 1, asked_sets: 1, sets: [{ ...ONE, status: 'completed', actual_weight_lbs: 80 }] },
+    ]);
+  });
+
+  // LO, round 1 of growth-project-mobile#1339.
+  it('added a second time and done there, the first one put in the bin: the coach does not read it as skipped', async () => {
+    mockGetAllExercises.mockResolvedValue([{ id: 'e2', name: 'Seated Row', muscle: 'back', equipment: 'Cable', imageUrl: null }]);
+    const view = await openLive();
+    await pressId(view, 'set-done-0-0');
+    await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+    await waitFor(() => expect(view.getAllByText('Seated Row').length).toBeGreaterThan(1));
+    await act(async () => { const all = view.getAllByText('Seated Row'); fireEvent.press(all[all.length - 1]); await flush(); });
+    // It is the second of two, or the coach's own again, should the app take that one.
+    const at = view.queryByTestId('exercise-waiting-2') ? 2 : 1;
+    await pressId(view, `exercise-waiting-${at}`);
+    if (view.queryByTestId(`set-value-${at}-0`)) await pressId(view, `set-value-${at}-0`);
+    await act(async () => { fireEvent.changeText(view.getByTestId(`set-weight-${at}-0`), '80'); await flush(); });
+    await pressId(view, `set-done-${at}-0`);
+    if (at === 2) {
+      await pressId(view, 'exercise-waiting-1');
+      await pressId(view, 'remove-exercise-1');
+    }
+    const { post, completion } = await finish(view);
+    expect((post.exercises as Array<{ exercise_name: string }>).map((e) => e.exercise_name)).toEqual(['Bench Press', 'Seated Row']);
+    const rows = (completion as { exercises: Array<{ exerciseName: string; sets: Array<{ status: string }> }> }).exercises.filter((e) => e.exerciseName === 'Seated Row');
+    expect(rows.filter((e) => e.sets.every((s) => s.status === 'skipped'))).toEqual([]);
+  });
+
+  it('added a second time and done there, the first one left: both saves have it as the coach\'s row', async () => {
+    mockGetAllExercises.mockResolvedValue([{ id: 'e2', name: 'Seated Row', muscle: 'back', equipment: 'Cable', imageUrl: null }]);
+    const view = await openLive();
+    await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+    await waitFor(() => expect(view.getAllByText('Seated Row').length).toBeGreaterThan(1));
+    await act(async () => { const all = view.getAllByText('Seated Row'); fireEvent.press(all[all.length - 1]); await flush(); });
+    await pressId(view, 'exercise-waiting-2');
+    // The coach's one set of 80 lb, as on its first card.
+    await pressId(view, 'set-done-2-0');
+    const { post, completion } = await finish(view);
+    expect(post.exercises).toEqual([logged('Seated Row', 'back', [[80, 10]], { plan_assignment_id: 'asg-1', plan_order: 1 })]);
+    expect((completion as { exercises: unknown[] }).exercises).toEqual([
+      expect.objectContaining({ exerciseName: 'Bench Press', plan_order: 0 }),
+      { exerciseName: 'Seated Row', workoutPlanExerciseId: null, sets: [{ ...ONE, status: 'skipped', actual_weight_lbs: 80 }] },
+      { exerciseName: 'Seated Row', workoutPlanExerciseId: 'wpe-2', plan_order: 1, asked_sets: 1, sets: [{ ...ONE, status: 'completed', actual_weight_lbs: 80 }] },
+    ]);
+  });
+
+  // LS-LINE-MENU-SAVE-M-1: "Skipped" is never said of an exercise that was done, whatever the order of the taps.
+  describe('the coach\'s own exercise done in another place of the workout is not told as skipped too', () => {
+    const PICKS = ['Bench Press', 'Seated Row'].map((name, i) => ({ id: `pick-${i}`, name, muscle: 'back', equipment: 'Cable', imageUrl: null }));
+    type Live = Awaited<ReturnType<typeof render>>;
+    /** The picker stands over the workout, so its row is the last one of that name. */
+    const pickLast = async (view: Live, name: string) => {
+      await waitFor(() => expect(view.getByPlaceholderText(/search/i)).toBeTruthy());
+      const all = view.getAllByText(name);
+      await act(async () => { fireEvent.press(all[all.length - 1]); await flush(); });
+    };
+    /** Every set on the page is marked. */
+    const doAll = async (view: Live, exercises: number) => {
+      for (let at = 0; at < exercises; at += 1) {
+        const waiting = view.queryByTestId(`exercise-waiting-${at}`);
+        if (waiting) await act(async () => { fireEvent.press(waiting); await flush(); });
+        for (let set_ = 0; set_ < 3; set_ += 1) {
+          // A set without a weight asks for one first (LOGGER-WEEK-ONE-M).
+          const weight = view.queryByTestId(`set-weight-${at}-${set_}`);
+          if (weight) await act(async () => { fireEvent.changeText(weight, '50'); await flush(); });
+          const box = view.queryByTestId(`set-done-${at}-${set_}`);
+          if (box && !box.props.accessibilityState?.checked) await act(async () => { fireEvent.press(box); await flush(); });
+        }
+      }
+    };
+    /** The exercises the coach reads as "Skipped": none of their sets was done. */
+    const left = (completion: unknown) => (completion as { exercises: Array<{ exerciseName: string; sets: Array<{ status: string }> }> }).exercises
+      .filter((e) => e.sets.every((s) => s.status === 'skipped')).map((e) => e.exerciseName);
+
+    it('the two exercises swapped for each other, both done: neither is told as skipped', async () => {
+      mockGetAllExercises.mockResolvedValue(PICKS);
+      const view = await openLive();
+      await pressId(view, 'exercise-waiting-1');
+      await press(view, 'Swap Seated Row');
+      await pickLast(view, 'Bench Press');
+      await act(async () => { fireEvent.press(view.getAllByLabelText('Swap Bench Press')[0]); await flush(); });
+      await pickLast(view, 'Seated Row');
+      await doAll(view, 2);
+      const { completion } = await finish(view);
+      expect(left(completion)).toEqual([]);
+    });
+
+    it('added once more at the end, the first one put in the bin, the second done: nothing was skipped', async () => {
+      mockGetAllExercises.mockResolvedValue(PICKS);
+      const view = await openLive();
+      await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+      await pickLast(view, 'Seated Row');
+      await pressId(view, 'exercise-waiting-1');
+      await act(async () => { fireEvent.press(view.getAllByLabelText('Remove Seated Row')[0]); await flush(); });
+      await doAll(view, 2);
+      const { completion } = await finish(view);
+      expect(left(completion)).toEqual([]);
+    });
+
+    it('swapped for a later one, that later one put in the bin: the one that was done is not the skipped one', async () => {
+      mockGetAllExercises.mockResolvedValue(PICKS);
+      const view = await openLive();
+      await act(async () => { fireEvent.press(view.getAllByLabelText('Swap Bench Press')[0]); await flush(); });
+      await pickLast(view, 'Seated Row');
+      await pressId(view, 'exercise-waiting-1');
+      await act(async () => { const bins = view.getAllByLabelText('Remove Seated Row'); fireEvent.press(bins[bins.length - 1]); await flush(); });
+      await doAll(view, 1);
+      const { completion } = await finish(view);
+      expect(left(completion)).toEqual(['Bench Press']);
+    });
+  });
+
+  it('swapped before a set, then the app is closed and opened again: it still says in place of what, and the old one is not skipped', async () => {
+    const view = await openLive();
+    await pressId(view, 'exercise-waiting-1');
+    await press(view, 'Swap Seated Row');
+    await pick(view);
+    await press(view, 'Leave workout');
+    const kept = JSON.parse(json(mockSaveSession.mock.calls[mockSaveSession.mock.calls.length - 1][1])) as Record<string, unknown>;
+    await cleanup();
+    mockLoadSession.mockResolvedValue({ isStale: false, session: { ...kept, version: 1, updatedAtMs: Date.now() } });
+    const reopened = await openLive();
+    await pressId(reopened, 'set-done-0-0');
+    const { post, completion } = await finish(reopened);
+    expect(post.exercises).toHaveLength(1);
+    expect((completion as { exercises: unknown[] }).exercises.slice(1)).toEqual([
+      { exerciseName: 'Incline Press', workoutPlanExerciseId: null, instead_of: 1, instead_of_name: 'Seated Row', asked_sets: 1, sets: [{ ...ONE, status: 'skipped', actual_weight_lbs: 0 }] },
+    ]);
+  });
+
+  it('an exercise the client added says nothing of the coach\'s plan', async () => {
+    const view = await openLive();
+    await pressId(view, 'set-done-0-0');
+    await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+    await pick(view);
+    const { completion } = await finish(view);
+    const all = (completion as { exercises: Array<Record<string, unknown>> }).exercises;
+    expect(all.map((e) => [e.exerciseName, e.plan_order])).toEqual([['Bench Press', 0], ['Seated Row', 1], ['Incline Press', undefined]]);
+    expect(Object.keys(all[2])).toEqual(['exerciseName', 'workoutPlanExerciseId', 'sets']);
   });
 });
 

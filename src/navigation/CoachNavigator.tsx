@@ -49,6 +49,7 @@ import { featureFlags } from '../config/featureFlags';
 // bottom-tab ONLY when `featureFlags.coachCommunity` is true; when the flag is
 // OFF the tab does not render and none of the six routes register.
 import CoachCommunityNavigator from './CoachCommunityNavigator';
+import { chatHidesTabBar } from './chatTabBar';
 // AUDIT-10-125 B-1: the community report queue is reachable from the coach
 // Messages header (CommunityReportsEntry) even while the coach Community tab
 // is off, so member reports always have a moderator screen (Apple 1.2).
@@ -994,14 +995,14 @@ export default function CoachNavigator() {
             {children}
           </FitText>
         ),
-        tabBarStyle: {
+        tabBarStyle: [{
           backgroundColor: sc.bgPrimary,
           borderTopColor: sc.border,
           borderTopWidth: StyleSheet.hairlineWidth,
           paddingBottom: 4 + insets.bottom,
           paddingTop: 4,
           height: 60 + insets.bottom,
-        },
+        }, chatHidesTabBar(route, navigation) && { display: 'none' }], // COACH-CHAT-BOX-M: a client's chat is the whole screen
       })}
       screenListeners={({ navigation, route }) => ({
         tabPress: () => {

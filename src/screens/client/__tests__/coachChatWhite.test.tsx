@@ -4,7 +4,7 @@
  * strip behind the clock beside it; only the server is stood in. Places are laid out by the phone's own engine (phoneScreen).
  */
 import React from 'react';
-import { Platform, StyleSheet, Text } from 'react-native';
+import { ActionSheetIOS, DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
 import { act, cleanup, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -12,6 +12,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import api from '../../../services/api';
 import { queryClient } from '../../../services/queryClient';
 import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBand';
+import MessageBubble from '../../../components/messaging/MessageBubble';
 import { StyleBBubble, StyleBLoading, StyleBQueued, dayB, timeB, type StyleBBubbleProps } from '../../../components/messaging/StyleBThread';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { colors, forestPop as fp, gold, neutral } from '../../../theme/tokens';
@@ -55,9 +56,9 @@ const CREAM = '#F1E8D5';
 const Stack = createNativeStackNavigator();
 const nav = createNavigationContainerRef<Record<string, object | undefined>>();
 const Pale = () => <Text>a page with a top of its own</Text>;
-const chat = (top = 47) => render(
+const chat = (top = 47, under = [{ name: 'Home' }]) => render(
   <SafeAreaInsetsContext.Provider value={{ top, bottom: 34, left: 0, right: 0 }}>
-    <NavigationContainer ref={nav} initialState={{ index: 1, routes: [{ name: 'Home' }, { name: 'Messages' }] }}>
+    <NavigationContainer ref={nav} initialState={{ index: under.length, routes: [...under, { name: 'Messages' }] }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Home" component={Pale} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
@@ -73,6 +74,12 @@ const flat = (node: Host) => StyleSheet.flatten(node.props.style as never) as Re
 const inkOf = (part: Host, icon: string) => flat(within(part as never).getByTestId(`icon-${icon}`)).color;
 const band = (u: RenderResult) => [flat(u.getByTestId('status-bar-band')).backgroundColor, !!u.queryByText('clock-light')];
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+/** Hold a message and choose Reply in the iPhone's own menu. */
+const answer = async (u: RenderResult, words: RegExp) => {
+  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((asked, press) => press(asked.options.indexOf('Reply')));
+  await fireEvent(u.getByLabelText(words), 'longPress');
+  await settle();
+};
 const corners = (node: Host) => {
   const f = flat(node);
   return ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((c) => f[`border${c}Radius`] ?? f.borderRadius);
@@ -106,7 +113,7 @@ const os = Platform.OS;
 const onA = (phone: 'ios' | 'android') => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => phone });
 beforeEach(() => {
   onA('ios');
-  Object.assign(mockWindow, { width: 390, fontScale: 1 });
+  Object.assign(mockWindow, { width: 390, height: 844, fontScale: 1 });
   Object.assign(mockServer, { rows: [row('a', 'coach'), row('b', 'client')], headers: {}, read: async () => undefined });
   (api.get as unknown as jest.Mock).mockImplementation(async (url: string) => (url === '/v1/clients/me/coach'
     ? { data: { id: 'coach-9', name: 'Sam Carter', avatar_url: null } } : { data: { items: [], next_cursor: null, total_unread: 0 } }));
@@ -125,6 +132,15 @@ describe('"every page white" (#DYN-E101): no cream in the chat', () => {
     await settle();
     expect(u.getAllByLabelText('Replying to: the words answered')).toHaveLength(2);
     expect(u.getByLabelText(/^Shared progress: /)).toBeTruthy();
+    expect(coloursOf(u)).not.toContain(CREAM);
+  });
+
+  // COACH-CHAT-BOX-M: the strip over the box stood on cream while a person wrote an answer.
+  it('writing an answer: the strip over the box is the page\'s white with a sage line', async () => {
+    const u = await chat();
+    await settle();
+    await answer(u, /^Message: words of a/);
+    expect(flat(u.getByLabelText(/^Replying to /))).toMatchObject({ backgroundColor: colors.bone, borderTopWidth: 1, borderTopColor: fp.sageLine });
     expect(coloursOf(u)).not.toContain(CREAM);
   });
 
@@ -151,6 +167,13 @@ describe('"every page white" (#DYN-E101): no cream in the chat', () => {
     expect(drawn(u).length).toBeGreaterThan(1);
     expect(coloursOf(u)).not.toContain(CREAM);
   });
+});
+
+it.each([true, false])('COACH-CHAT-BOX-M: a shared card in the older bubble is white with the sage line (own %s)', async (isMe) => {
+  const card = { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' };
+  const u = await render(<MessageBubble isMe={isMe} message={{ id: 'm1', body: '', created_at: at(-3), card } as never} onLongPress={jest.fn()} />);
+  const look = flat(u.getByLabelText(/days in a row/) as never);
+  expect(look).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderColor: fp.sageLine });
 });
 
 describe('green on top', () => {
@@ -286,6 +309,44 @@ describe('the chat "keeps its bubbles" (#203-E74)', () => {
 });
 
 describe('the days', () => {
+  // COACH-CHAT-BOX-M: as in the goal picture and on the coach's page; it stood at the foot.
+  it.each([[360, 780, 1.3], [412, 915, 1]])('a short chat stands at the top, right under the bar (%i by %i, text times %d)', async (width, height, fontScale) => {
+    const u = await chat(24);
+    await settle();
+    const laid = onPhone(page(u), { width, height, fontScale });
+    const place = (is: (p: Part) => boolean) => laid.find(({ part }) => is(part)) as Placed;
+    const bar = place((p) => p.props?.testID === 'c3b-header');
+    const day = place((p) => p.type === 'Text' && /^[A-Z][a-z]{2}, /.test((p.children ?? []).join('')));
+    expect(day.y - end(bar)).toBeGreaterThanOrEqual(0);
+    expect(day.y - end(bar)).toBeLessThan(48);
+  });
+
+  it('left open over midnight with no signal, "Today" turns to "Yesterday" by itself', async () => {
+    const late = new Date(); late.setHours(23, 50, 0, 0);
+    jest.useFakeTimers({ now: late });
+    const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    try {
+      mockServer.rows = [row('a', 'coach', { created_at: new Date(late.getTime() - 3_600_000).toISOString() })];
+      const u = await chat();
+      await pass(2_000);
+      mockServer.read = async () => { throw new Error('Network Error'); };
+      await pass(9 * 60_000); // the page has said that it cannot read, long before the day turns
+      expect(u.getByText('Today')).toBeTruthy();
+      await pass(60_000);
+      expect([!!u.queryByText('Yesterday'), !!u.queryByText('Today')]).toEqual([true, false]);
+      await cleanup();
+    } finally { jest.useRealTimers(); }
+  });
+
+  it('with no message yet the first card still fills the page, its words in the middle', async () => {
+    mockServer.rows = [];
+    const u = await chat(24);
+    await settle();
+    const first = onPhone(page(u), { width: 412, height: 915, fontScale: 1 }).find(({ part }) => part.props?.testID === 'c3b-first') as Placed;
+    expect(first.height).toBeGreaterThan(500);
+    expect(flat(u.getByTestId('c3b-first')).justifyContent).toBe('center');
+  });
+
   it('"Today" and "Yesterday" by name, an older one by its date, in small Inter', async () => {
     mockServer.rows = [row('a', 'coach', { created_at: at(-3) }), row('b', 'coach', { created_at: at(-1) }), row('c', 'client', { created_at: at(0) })];
     const u = await chat();
@@ -304,7 +365,7 @@ describe('the box and its button', () => {
     await settle();
     const box = u.getByLabelText('Message text');
     expect(flat(box)).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderColor: fp.sageLine, borderRadius: 22, fontSize: 15, lineHeight: 22, color: fp.ink });
-    expect(flat(box.parent as never)).toMatchObject({ borderTopWidth: 1, borderTopColor: fp.sageLine, paddingTop: 8, paddingBottom: 8 });
+    expect(flat(box.parent as never)).toMatchObject({ borderTopWidth: 1, borderTopColor: fp.sageLine, paddingTop: 8 });
     const send = () => [flat(u.getByLabelText('Send message')).backgroundColor, inkOf(u.getByLabelText('Send message'), 'arrow-up')];
     expect(send()).toEqual([fp.sage, fp.brand400]);
     await fireEvent.changeText(box, '   ');
@@ -312,6 +373,32 @@ describe('the box and its button', () => {
     await fireEvent.changeText(box, 'See you at 6');
     expect(send()).toEqual([fp.forest, fp.onDeep]);
     expect(flat(u.getByLabelText('Send message'))).toMatchObject({ width: 44, height: 44 });
+  });
+
+  // COACH-CHAT-BOX-M: the bottom bar is away in the chat (chatTabBar.ts), so the page itself keeps clear of the home line.
+  const foot = (u: RenderResult) => flat(u.getByLabelText('Message text').parent as never).paddingBottom;
+  const keys = (says: 'Show' | 'Hide') => act(async () => { DeviceEventEmitter.emit(`keyboardDid${says}`, { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: says === 'Show' ? 544 : 844, width: 390, height: says === 'Show' ? 300 : 0 } }); });
+  it('over another page the box stands 8 above the home line, and 8 above the keyboard while it is up', async () => {
+    const u = await chat();
+    await settle();
+    expect(foot(u)).toBe(8 + 34);
+    await keys('Show');
+    expect(foot(u)).toBe(8);
+    await keys('Hide');
+    expect(foot(u)).toBe(8 + 34);
+  });
+
+  it('as the first page of its tab the bar is under it and holds the home line: 8', async () => {
+    const u = await chat(47, []);
+    await settle();
+    expect(foot(u)).toBe(8);
+  });
+
+  it('closed: the line keeps clear of the home line too', async () => {
+    mockServer.headers = { 'x-conversation-closed': 'blocked_by_them' };
+    const u = await chat();
+    await settle();
+    expect(flat(u.getByTestId('messages-closed'))).toMatchObject({ paddingBottom: 12 + 34 });
   });
 
   it.each([[360, 1], [360, 1.3], [412, 1], [412, 2]])('%i wide, text times %d: one line is 44 (more with larger text), five lines all show, a sixth scrolls', async (width, text) => {
@@ -328,7 +415,22 @@ describe('the box and its button', () => {
     const line = 22 * text;
     const edges = 22; // 10 over and under the words, and the line around them
     const heights = [await lay(1), await lay(5), await lay(6)];
-    [line + edges, 5 * line + edges, 5 * line + edges].forEach((want, i) => expect(Math.abs(heights[i] - want)).toBeLessThan(1));
+    const five = Math.min(5 * line + edges, 844 / 4); // but never more than a quarter of the phone
+    [line + edges, five, five].forEach((want, i) => expect(Math.abs(heights[i] - want)).toBeLessThan(1));
     expect(Math.round(heights[0])).toBeGreaterThanOrEqual(44);
+  });
+
+  it('a small iPhone, text times 2, six lines in an answer: Send stays over the keyboard', async () => {
+    Object.assign(mockWindow, { width: 375, height: 667, fontScale: 2 });
+    mockServer.rows = [...Array.from({ length: 8 }, (_, i) => row(`old${i}`, 'coach')), row('a', 'coach', { body: 'words of a and a good deal more of them, so that the strip over the box has two lines to show' })];
+    const u = await chat(20);
+    await settle();
+    await answer(u, /^Message: words of a/);
+    await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
+    await keys('Show');
+    const left = 667 - 260; // the room over its keyboard
+    const laid = onPhone(page(u), { width: 375, height: left, fontScale: 2 });
+    const [strip, box, send] = [/^Replying to /, /^Message text$/, /^Send message$/].map((name) => laid.find(({ part }) => name.test(String(part.props?.accessibilityLabel))) as Placed);
+    expect([end(send) <= left, end(box) <= left, box.y >= end(strip), box.height >= 2 * 22 + 22]).toEqual([true, true, true, true]);
   });
 });

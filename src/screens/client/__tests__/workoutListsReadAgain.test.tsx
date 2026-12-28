@@ -25,6 +25,7 @@ jest.mock('../../../api/workoutBuilderApi', () => ({
 }));
 
 import ClientWorkoutViewerScreen from '../ClientWorkoutViewerScreen';
+import { drawn } from '../../../testSupport/answers';
 import YourWeeksScreen from '../workouts/YourWeeksScreen';
 
 const assigned = (name: string, day: string) => ({ id: name, workout_plan_id: 'p', client_id: 'c1', assigned_by_coach_id: 'coach', scheduled_for: `${day}T00:00:00.000Z`,
@@ -34,9 +35,9 @@ const assigned = (name: string, day: string) => ({ id: name, workout_plan_id: 'p
       rest_seconds: 90, superset_group_id: null, notes: null }] } });
 const EMPTY = 'No workouts assigned';
 const FAILED = 'Could not load your workouts. Pull to retry.';
-/** The query library tells the page one tick after an answer. */
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const settle = (step: () => void) => act(async () => { step(); await tick(); await tick(); });
+let client: QueryClient;
+/** A step, and the page after it: what was answered is drawn, a held read is still out. */
+const settle = async (step: () => void) => { await act(async () => step()); await drawn(client); };
 /** An answer that comes when the test says so. */
 function held() {
   let answer!: (rows: unknown[]) => void;
@@ -49,7 +50,7 @@ const Other = () => <Text>Other tab</Text>;
 async function open(Page: unknown) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const nav = createNavigationContainerRef<any>();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, gcTime: Infinity } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, gcTime: Infinity } } });
   const view = await render(
     <QueryClientProvider client={client}><NavigationContainer ref={nav}>
       <Tab.Navigator screenOptions={{ headerShown: false }}>
@@ -77,11 +78,11 @@ const Lists = () => (
 async function openMenu(phone?: unknown[], minutes = 0) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const nav = createNavigationContainerRef<any>();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, gcTime: Infinity } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, gcTime: Infinity } } });
   if (phone) client.setQueryData(['assignments', 'me'], phone, { updatedAt: Date.now() - minutes * 60_000 });
   const view = await render(<QueryClientProvider client={client}><NavigationContainer ref={nav}><Lists /></NavigationContainer></QueryClientProvider>);
   await waitFor(() => expect(nav.isReady()).toBe(true));
-  return { view, client, go: (page: string, params?: object) => settle(() => nav.navigate(page, params)), back: () => settle(() => nav.goBack()) };
+  return { view, go: (page: string, params?: object) => settle(() => nav.navigate(page, params)), back: () => settle(() => nav.goBack()) };
 }
 let toFront: () => Promise<void>;
 beforeEach(() => {
@@ -220,7 +221,7 @@ describe.each(['ClientWorkoutViewer', 'YourWeeks'])('%s, when it is opened', (pa
   it.each([['an earlier read failed too', 'before', 0], ['the read of the page itself fails', 'during', 6]])(
     'no connection, workouts on the phone (%s): the page opens with them and keeps them', async (_how, when, minutes) => {
       mockList.mockRejectedValue(new Error('no connection'));
-      const { view, client, go } = await openMenu([assigned('Upper body', '2026-11-19')], minutes);
+      const { view, go } = await openMenu([assigned('Upper body', '2026-11-19')], minutes);
       if (when === 'before') await act(async () => { await client.fetchQuery({ queryKey: ['assignments', 'me'], queryFn: () => mockList(), staleTime: 0 }).catch(() => undefined); });
       await go(page);
       await settle(() => undefined);

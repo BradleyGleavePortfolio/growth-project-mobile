@@ -22,6 +22,7 @@ export interface LineEngine {
   historyState: 'loading' | 'loaded' | 'unavailable';
   /** By exercise id: true reads "10 times", with no pounds. */
   bodyWeight: Record<string, boolean | undefined>;
+  /** Sets done, of all in the workout and the coach's that were taken out of it (assignedWork). */
   totals: { done: number; sets: number };
   /** The workout's clock ("24:18"), and its whole minutes as Send saves them. */
   clock: string;

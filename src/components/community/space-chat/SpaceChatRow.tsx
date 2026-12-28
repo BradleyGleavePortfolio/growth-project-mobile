@@ -23,6 +23,8 @@
  * each tag that fits the words as a forest pill (theme/mentionTag.ts), the reader's own name in the "you" look, and the
  * one label says each person named first ("mentions Jordan Lee", "mentions you"), then the words with each tag read as
  * its name. None, [] or a list that does not fit: the row draws and says exactly what it did.
+ * CHAT-REACTIONS-M: the tags under a live message (SpaceReactions), said once in the one label after the words; "React" is
+ * the first of the row's screen reader actions and opens the hold sheet, which has the six.
  */
 import React from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, TouchableOpacity, View, type AccessibilityActionEvent } from 'react-native';
@@ -32,6 +34,7 @@ import type { SafetyHoldBinding } from '../SafetyHold';
 import { formatDuration } from '../voiceFormat';
 import SpaceVoiceNote from './SpaceVoiceNote';
 import SpaceRemovedPlaceholder, { type SpaceRemovedLine } from './removed/SpaceRemovedPlaceholder';
+import { ReactionTags, spokenReactions } from './SpaceReactions';
 import SpaceReplyQuote, { PHOTO_WORD, photoLine, spokenQuote, type SpaceQuote } from './SpaceReplyQuote';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { brand, colors, forestPop as fp, neutral, radius, spacing, typography, voiceShades } from '../../../theme/tokens';
@@ -120,6 +123,10 @@ export interface SpaceChatRowProps {
   onCopy?: () => void;
   /** The row whose sheet is open, or the one a quote just scrolled to. */
   held?: boolean;
+  /** CHAT-REACTIONS-M: what stands under the message; `onReaction` adds or takes back one's own, left out where this person
+   * may only read them. */
+  reactions?: SpaceMessage['reactions'];
+  onReaction?: (sign: string) => void;
   /** COMMUNITY-MENTIONS-M: who this text names and where (only with communitySpaceMentions on). */
   mentions?: readonly ReadMention[] | null;
 }
@@ -203,12 +210,15 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   const reported = reportedIds.has(reportId);
   const said = p.removed ? p.removed.text : p.image !== undefined ? [PHOTO_WORD, p.body].filter(Boolean).join('. ') : p.body;
   const slots = p.removed ? '' : [p.card?.spoken, p.drafted?.spoken].filter(Boolean).map((x) => `. ${x}`).join('');
+  const live = !local && !p.removed;
+  const open = live && !(p.voice && reported);
+  const signs = open ? spokenReactions(p.reactions) : '';
   const marks = `${p.edited ? ' Edited.' : ''}${p.pinned ? ' Pinned.' : ''}`;
   // COMMUNITY-MENTIONS-M: a text row's tags; none fit (or none sent) and the row is today's, words and label alike.
   const pieces = p.body && !p.voice && !p.removed && p.image === undefined ? mentionPieces(p.body, p.mentions, p.viewerUserId) : null;
   const spoken = pieces ? spokenMentions(pieces) : null;
   const content = spoken ? `, ${spoken.named}${spoken.words ? `: ${spoken.words}` : ''}` : said ? `. ${said}` : '';
-  const label = `${p.quote && !p.removed ? spokenQuote(p.quote) : ''}${p.name}${p.isCoach ? ', Coach' : ''}, ${time}${content}${slots}${marks ? `.${marks}` : ''}`;
+  const label = `${p.quote && !p.removed ? spokenQuote(p.quote) : ''}${p.name}${p.isCoach ? ', Coach' : ''}, ${time}${content}${slots}${signs ? `. ${signs}` : ''}${marks ? `.${marks}` : ''}`;
   const noun = p.voice ? 'voice note' : 'message';
   const context = { name: p.name, detail: p.voice ? `voice note · ${formatDuration(p.voice.duration_ms)}` : p.image !== undefined ? photoLine(p.body) : (p.body ?? '') };
   const confirmDiscard = () => Alert.alert(`Delete this ${noun}?`, undefined, [
@@ -220,9 +230,8 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   // would only hide it on this phone). A removed row has nothing; a voice note folded for its reporter has nothing to
   // answer or copy, and keeps the rest.
   const mine = local && p.onDiscard && shown !== 'sending' && shown !== 'sent' ? confirmDiscard : undefined;
-  const live = !local && !p.removed;
-  const open = live && !(p.voice && reported);
   const acts: Record<string, [string, (() => void) | undefined]> = {
+    react: ['React', open && p.onReaction ? p.onHold : undefined],
     reply: ['Reply', open ? p.onReply : undefined],
     copy: ['Copy', open ? p.onCopy : undefined],
     quote: ['Go to message', open ? p.onQuote : undefined],
@@ -275,6 +284,7 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
             <MessageBody {...p} folded={reported && !local} pieces={pieces} hold={hold} />
             {p.card?.node ?? null}
             {p.drafted?.node ?? null}
+            {open ? <ReactionTags id={p.id} reactions={p.reactions} onPress={p.onReaction} hold={hold} /> : null}
             {p.state === 'failed' && (p.rejected || p.repliesOff) ? (
               <Text style={s.reason} testID={`space-chat-${p.rejected ? 'rejected' : 'replies-off'}-${p.id}`}>{p.rejected ? REJECTED_WORDS.message : REPLIES_OFF_LINE}</Text>
             ) : null}
