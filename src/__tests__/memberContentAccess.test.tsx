@@ -326,7 +326,7 @@ const REGISTRY: Surface[] = [
     how: 'filters my blocks from the block store at render (blockedIds)', proof: { by: 'state', id: 'coach-community-inbox-source' } },
   // FIX-D10C-1 (D10C-OP1, the operator's grant): the coach's S v2 Community Home reads two counts and his own community's name.
   { file: 'screens/community/CoachSpacesHomeScreen.tsx', kind: 'list',
-    what: 'the coach Home: the Reports count, the Inbox count of the first page, and the community\'s name',
+    what: 'the coach Home: the Reports count, the Inbox count of the first page (behind the name), each space\'s new messages as a number, and the community\'s name',
     how: 'the Inbox count leaves out my blocks at once by the Inbox page\'s rule (a useBlockedUsersStore filter) and drops a blocked or banned author\'s cached rows (dropAuthorFromCoachInbox); the Reports count is the moderation queue the coach must see, as CommunityReportsEntry\'s EXEMPT row; the name is his own community\'s',
     proof: { by: 'suite', file: 'screens/community/__tests__/D10CCoachHome.test.tsx', titles: [
       'KT-2: a client I block from another screen leaves the Inbox number on the Home at once, with no new inbox read',
@@ -383,8 +383,6 @@ const REGISTRY: Surface[] = [
       { file: `${dir}CoachDmListScreen.tsx`, kind: 'list', what: 'the coach\'s DM rows: roster name, last active',
         how: 'blockSync drops a blocked client\'s row from the cached list at once (communityKeys.dmThreads prefix); the server leaves out theirs, bans and departures',
         proof: { by: 'suite', file, titles: [BLOCK] } },
-      { file: `${dir}CoachDmEntryRow.tsx`, kind: 'list', what: '"{n} conversations" on the coach Community home',
-        how: 'counts the same cached list, so a block drops it at once', proof: { by: 'suite', file, titles: [BLOCK] } },
       { file: `${dir}coachDm.tsx`, kind: 'list', what: 'useCoachDms: the coach\'s DM list read (useDmThreads with ?limit=100)',
         how: 'the client\'s hook under the same key prefix, which blockSync filters; the row stops nothing (exports: []), so each caller is named on its own', proof: { by: 'suite', file, titles: [BLOCK] }, exports: [] },
       { file: `${dir}CoachDmNewScreen.tsx`, kind: 'composer', what: 'New message: opens a DM with one client (communityApi.openDmThread); sends no words',
@@ -1582,7 +1580,6 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'components/community/challenges/ChallengesTab.tsx': NO_WORDS('a challenge and the name of its space, both the coach\'s own, and my own number'),
   'navigation/CoachNavigator.tsx': NO_WORDS('the coach bell count'),
   'screens/community/CommunityComposerScreen.tsx': NO_WORDS('reads only to decide open or closed'),
-  'screens/community/coach-dm/CoachDmEntryRow.tsx': NO_WORDS('"{n} conversations", a count'),
   'screens/community/CoachSpacesHomeScreen.tsx': NO_WORDS('the Reports and Inbox counts, his community\'s name and his own spaces\' names; no member\'s words'),
   'screens/community/coach-dm/coachDm.tsx': NO_WORDS('the DM list read hook'),
   'screens/coach/cross-pillar/CrossPillarMessagesScreen.tsx': NO_WORDS('a total unread count'),
