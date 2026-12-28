@@ -374,6 +374,71 @@ describe('live workout, coach-assigned', () => {
     ]);
   });
 
+  // LS-LINE-MENU-SAVE-M-1: "Skipped" is never said of an exercise that was done, whatever the order of the taps.
+  describe('the coach\'s own exercise done in another place of the workout is not told as skipped too', () => {
+    const PICKS = ['Bench Press', 'Seated Row'].map((name, i) => ({ id: `pick-${i}`, name, muscle: 'back', equipment: 'Cable', imageUrl: null }));
+    type Live = Awaited<ReturnType<typeof render>>;
+    /** The picker stands over the workout, so its row is the last one of that name. */
+    const pickLast = async (view: Live, name: string) => {
+      await waitFor(() => expect(view.getByPlaceholderText(/search/i)).toBeTruthy());
+      const all = view.getAllByText(name);
+      await act(async () => { fireEvent.press(all[all.length - 1]); await flush(); });
+    };
+    /** Every set on the page is marked. */
+    const doAll = async (view: Live, exercises: number) => {
+      for (let at = 0; at < exercises; at += 1) {
+        const waiting = view.queryByTestId(`exercise-waiting-${at}`);
+        if (waiting) await act(async () => { fireEvent.press(waiting); await flush(); });
+        for (let set_ = 0; set_ < 3; set_ += 1) {
+          // A set without a weight asks for one first (LOGGER-WEEK-ONE-M).
+          const weight = view.queryByTestId(`set-weight-${at}-${set_}`);
+          if (weight) await act(async () => { fireEvent.changeText(weight, '50'); await flush(); });
+          const box = view.queryByTestId(`set-done-${at}-${set_}`);
+          if (box && !box.props.accessibilityState?.checked) await act(async () => { fireEvent.press(box); await flush(); });
+        }
+      }
+    };
+    const left = (completion: unknown) => (completion as { exercises: Array<{ exerciseName: string; sets: Array<{ status: string }> }> }).exercises
+      .filter((e) => e.sets.some((s) => s.status === 'skipped')).map((e) => e.exerciseName);
+
+    it('the two exercises swapped for each other, both done: nothing was skipped', async () => {
+      mockGetAllExercises.mockResolvedValue(PICKS);
+      const view = await openLive();
+      await pressId(view, 'exercise-waiting-1');
+      await press(view, 'Swap Seated Row');
+      await pickLast(view, 'Bench Press');
+      await act(async () => { fireEvent.press(view.getAllByLabelText('Swap Bench Press')[0]); await flush(); });
+      await pickLast(view, 'Seated Row');
+      await doAll(view, 2);
+      const { completion } = await finish(view);
+      expect(left(completion)).toEqual([]);
+    });
+
+    it('added once more at the end, the first one put in the bin, the second done: nothing was skipped', async () => {
+      mockGetAllExercises.mockResolvedValue(PICKS);
+      const view = await openLive();
+      await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+      await pickLast(view, 'Seated Row');
+      await pressId(view, 'exercise-waiting-1');
+      await act(async () => { fireEvent.press(view.getAllByLabelText('Remove Seated Row')[0]); await flush(); });
+      await doAll(view, 2);
+      const { completion } = await finish(view);
+      expect(left(completion)).toEqual([]);
+    });
+
+    it('swapped for a later one, that later one put in the bin: the one that was done is not the skipped one', async () => {
+      mockGetAllExercises.mockResolvedValue(PICKS);
+      const view = await openLive();
+      await act(async () => { fireEvent.press(view.getAllByLabelText('Swap Bench Press')[0]); await flush(); });
+      await pickLast(view, 'Seated Row');
+      await pressId(view, 'exercise-waiting-1');
+      await act(async () => { const bins = view.getAllByLabelText('Remove Seated Row'); fireEvent.press(bins[bins.length - 1]); await flush(); });
+      await doAll(view, 1);
+      const { completion } = await finish(view);
+      expect(left(completion)).toEqual(['Bench Press']);
+    });
+  });
+
   it('swapped before a set, then the app is closed and opened again: it still says in place of what, and the old one is not skipped', async () => {
     const view = await openLive();
     await pressId(view, 'exercise-waiting-1');
