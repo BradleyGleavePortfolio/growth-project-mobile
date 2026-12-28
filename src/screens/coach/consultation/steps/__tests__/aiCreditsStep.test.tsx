@@ -153,7 +153,7 @@ describe('How credits work', () => {
     await fireEvent.press(ui.getByTestId('kc-how'));
     const sheet = within(ui.getByTestId('how-credits-work'));
     expect(sheet.getByRole('header')).toHaveTextContent('How credits work');
-    expect(sheet.getByTestId('credit-rows').children.map((row) => (row as { props: { testID: string } }).props.testID)).toEqual(['month', 'uses', 'runOut', 'add'].map((key) => `credit-rows-${key}`));
+    expect(sheet.getAllByTestId(/^credit-rows-/).map((row) => row.props.testID)).toEqual(['month', 'uses', 'runOut', 'add'].map((key) => `credit-rows-${key}`));
     expect(label(ui, 'month')).toBe('Every month. The full $125 is there again on the first. What is left of the free part does not carry over.');
     expect(label(ui, 'uses')).toBe('What uses them. Roman and AI features, for you and your clients.');
     expect(label(ui, 'runOut')).toBe('If they run out. Roman and AI features pause for you and your clients until they renew. Everything else keeps working.');
