@@ -12,6 +12,7 @@ import { AppState, Text, type AppStateStatus } from 'react-native';
 import { createNavigationContainerRef, NavigationContainer, StackActions, type NavigationState, type ParamListBase } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { drawn as answersDrawn } from '../../testSupport/answers';
 
 jest.mock('../../config/featureFlags', () => ({
   featureFlags: { clientCalendar: true, clientCalendarV2: true, communityTab: true, youTabV2: true, romanChat: false },
@@ -394,7 +395,7 @@ describe('what stays as it was', () => {
 });
 
 /** What a page was just told is drawn a moment later; a check that something stays must wait for that. */
-const drawn = () => act(async () => { await new Promise((r) => { setTimeout(r, 20); }); });
+const drawn = () => answersDrawn(...clients);
 /** A call whose answers wait until they are given. */
 function held(call: jest.Mock) {
   const waiting: { resolve: (v: unknown) => void; reject: (e: unknown) => void }[] = [];
@@ -945,7 +946,7 @@ describe('a type the server refused, opened again by the coach', () => {
     await road.tapBook();
     await fireEvent.press(await choiceIn(road, 'Form review, 45 minutes'));
     await waitFor(() => road.page().getByText(GONE));
-    for (let i = 0; i < 10; i += 1) await drawn();
+    await drawn();
     expect(road.page().getByText(GONE)).toBeTruthy();
     expect(api.getOpenSlots.mock.calls.length).toBeLessThanOrEqual(2);
     expect(road.page().getByRole('button', { name: 'Check-in call, 30 minutes' })).toBeTruthy();
