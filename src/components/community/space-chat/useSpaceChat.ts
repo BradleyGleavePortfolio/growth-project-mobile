@@ -36,11 +36,6 @@ export type { PendingRow, PendingState } from './spaceChatOutbox';
 
 export const spaceChatKey = (userId: string, cohortId: string) => ['community', 'space-chat', userId, cohortId] as const;
 
-/** CHAT-REACTIONS-M: `asking` is when a page's read began, on the clock below: a page asked for before a tap was answered may
- *  still hold the count from before it. One clock for the visit, for the pages outlive a closed space. */
-type Page = SpaceMessagePage & { asking: number };
-type Pages = InfiniteData<Page>;
-let clock = 0;
 /** CHAT-REACTIONS-M: for one message, each sign tapped and whether this person wants it there. */
 type Asked = ReadonlyMap<string, boolean>;
 const isMine = (rows: readonly SpaceReaction[], emoji: string) => rows.some((r) => r.emoji === emoji && r.reacted_by_me);
@@ -64,11 +59,8 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
     queryKey: key,
     enabled: !!userId && !!cohortId,
     initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }): Promise<Page> => {
-      const asking = (clock += 1);
-      return { ...await spaceChatApi.list(cohortId, pageParam), asking };
-    },
-    getNextPageParam: (last: Page) => last.next_before ?? undefined,
+    queryFn: ({ pageParam }) => spaceChatApi.list(cohortId, pageParam),
+    getNextPageParam: (last: SpaceMessagePage) => last.next_before ?? undefined,
     refetchInterval: focused ? 10_000 : false,
     retry: (n, err) => !isNoAccess(err) && n < 2,
   });
@@ -129,62 +121,62 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
   // COMMUNITY-MENTIONS-M: a text's tags (only with communitySpaceMentions on) ride the outbox with it.
   const send = useCallback((body: string, reply?: SpaceReplyTarget, mentions?: readonly SentMention[]) => spaceOutbox.add(cohortId, body, reply, mentions), [cohortId]);
 
-  // CHAT-REACTIONS-M: the taps the server has not answered, by message. The ref is what the sender reads (a second tap may come
-  // before the page draws the first); the state is its copy for the page.
+  // CHAT-REACTIONS-M: what this person tapped, by message, until the server has it. The ref is what the sender reads (a second
+  // tap may come before the page draws the first); the state is its copy for the page.
   const taps = useRef(new Map<string, Map<string, boolean>>());
-  const answers = useRef(new Map<string, { at: number; reactions: SpaceReaction[] }>());
-  const standing = useCallback((page: Page, m: SpaceMessage) => {
-    const a = answers.current.get(m.id);
-    return a && m.reactions && a.at > page.asking ? a.reactions : m.reactions;
-  }, []);
   const [asked, setAsked] = useState<ReadonlyMap<string, Asked>>(() => new Map());
   const react = useCallback((id: string, emoji: string) => {
-    const rowsOf = () => {
-      if (!now.current(id)) return undefined; // gone, removed, or the space closed: nothing more is sent
-      for (const page of qc.getQueryData<Pages>(key)?.pages ?? []) {
-        const m = page.messages.find((x) => x.id === id);
-        if (m) return standing(page, m);
-      }
-      return undefined;
+    // None once the message is gone or removed, or the space closed: nothing more is sent, and no answer opens it again.
+    const rowsOf = () => (!now.current(id) || isNoAccess(qc.getQueryState(key)?.error) ? undefined
+      : qc.getQueryData<InfiniteData<SpaceMessagePage>>(key)?.pages.flatMap((p) => p.messages).find((m) => m.id === id)?.reactions);
+    const write = (to: (rows: SpaceReaction[]) => SpaceReaction[]) => {
+      if (!rowsOf()) return;
+      qc.setQueryData<InfiniteData<SpaceMessagePage>>(key, (data) => data && {
+        ...data, pages: data.pages.map((p) => ({ ...p, messages: p.messages.map((m) => (m.id === id && m.reactions ? { ...m, reactions: to(m.reactions) } : m)) })),
+      });
     };
     const draw = () => setAsked(new Map([...taps.current].map(([m, signs]) => [m, new Map(signs)])));
     const rows = rowsOf();
     if (!rows) return;
-    const waiting = taps.current.get(id);
-    const signs = waiting ?? new Map<string, boolean>();
+    const running = taps.current.get(id);
+    const signs = running ?? new Map<string, boolean>();
     signs.set(emoji, !isMine(withAsked(rows, signs), emoji));
     taps.current.set(id, signs);
     draw();
-    if (waiting) return; // the one on its way sends the rest
+    if (running) return; // the one on its way sends the rest
     const session = sessionGeneration();
     void (async () => {
+      const sent = new Map<string, boolean>();
+      let late = false;
       for (;;) {
-        const [sign, on] = signs.entries().next().value ?? [];
         const held = rowsOf();
-        if (sign === undefined || on === undefined || !held || session !== sessionGeneration()) break;
-        if (isMine(held, sign) !== on) {
+        if (!held || session !== sessionGeneration()) break;
+        const next = [...signs].find(([sign, on]) => (sent.get(sign) ?? isMine(held, sign)) !== on);
+        if (next) {
+          const [sign, on] = next;
           try {
-            const reactions = await spaceChatApi.react(id, sign, on, session) ?? withAsked(held, new Map([[sign, on]]));
-            if (!now.current(id)) break; // an answer never opens a space that closed meanwhile
-            answers.current.set(id, { at: (clock += 1), reactions });
-            qc.setQueryData<Pages>(key, (data) => data && {
-              ...data, pages: data.pages.map((p) => ({ ...p, messages: p.messages.map((m) => (m.id === id && m.reactions ? { ...m, reactions } : m)) })),
-            });
+            const answer = await spaceChatApi.react(id, sign, on, session);
+            sent.set(sign, on);
+            write((was) => answer ?? withAsked(was, new Map([next])));
+            late ||= qc.isFetching({ queryKey: key }) > 0;
           } catch {
             if (session !== sessionGeneration()) break;
             // Refused, or no answer: as the server had it, one error tick, and the space is read again for what stands.
-            if (signs.get(sign) === on) void HapticService.error();
-            signs.delete(sign);
+            if (signs.get(sign) === on) { signs.delete(sign); void HapticService.error(); }
             void qc.invalidateQueries({ queryKey: key });
           }
-        }
-        if (signs.get(sign) === on) signs.delete(sign);
-        draw();
+          draw();
+        } else if (late) {
+          // A read was on its way when an answer came, and may bring the count from before it: what was sent stands over it.
+          late = false;
+          if (qc.isFetching({ queryKey: key })) await qc.refetchQueries({ queryKey: key }, { cancelRefetch: false });
+          write((was) => withAsked(was, sent));
+        } else break;
       }
       taps.current.delete(id);
       draw();
     })();
-  }, [qc, key, standing]);
+  }, [qc, key]);
 
   const messages: SpaceMessage[] = useMemo(() => {
     const seen = new Set<string>();
@@ -193,13 +185,12 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
       for (const m of page.messages) {
         if (seen.has(m.id)) continue;
         seen.add(m.id);
-        const rows = standing(page, m);
         const mine = asked.get(m.id);
-        out.push(rows && (mine || rows !== m.reactions) ? { ...m, reactions: withAsked(rows, mine ?? new Map()) } : m);
+        out.push(mine && m.reactions ? { ...m, reactions: withAsked(m.reactions, mine) } : m);
       }
     }
     return out;
-  }, [list.data, asked, standing]);
+  }, [list.data, asked]);
 
   // A sent row leaves the outbox once the server list carries it.
   useEffect(() => spaceOutbox.settle(new Set(messages.map((m) => m.id))), [messages]);
