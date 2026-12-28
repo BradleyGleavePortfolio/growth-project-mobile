@@ -51,9 +51,9 @@ for (const match of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/sc
 // Her tree, as useSpaceTree builds it: a space Sam picks for, a section a package opens, and Sam's row.
 const SAM = 'Sam';
 const SECTIONS: SpaceSection[] = [
-  { key: 'spaces', title: 'Spaces', rows: [{ key: 'l-calls', label: 'Coaching calls', icon: '#', lock: { coach: SAM, by: 'coach' }, target: { kind: 'coach' } }] },
+  { key: 'spaces', title: 'Spaces', rows: [{ key: 'l-calls', label: 'Coaching calls', icon: 'hash', lock: { coach: SAM, by: 'coach' }, target: { kind: 'coach' } }] },
   { key: 'l-summer', title: 'Summer Cut', rows: [], layer: true, lock: { coach: SAM, by: 'package', pkg: '12-week cut plan' } },
-  { key: 'dms', title: 'Direct messages', rows: [{ key: 'coach', label: SAM, meta: 'Your coach', icon: 'chatbubble-outline', badge: 0, target: { kind: 'coach' } }] },
+  { key: 'dms', title: 'Direct messages', rows: [{ key: 'coach', label: SAM, meta: 'Your coach', icon: 'chat', badge: 0, target: { kind: 'coach' } }] },
 ];
 let mockDrawer = false;
 // The Community tab: the real SpaceTree with her tree, opened by the real opener (Home's, or the drawer's).
