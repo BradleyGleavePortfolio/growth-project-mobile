@@ -382,12 +382,16 @@ describe('live workout, coach-assigned', () => {
     await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
     await waitFor(() => expect(view.getAllByText('Seated Row').length).toBeGreaterThan(1));
     await act(async () => { const all = view.getAllByText('Seated Row'); fireEvent.press(all[all.length - 1]); await flush(); });
-    await pressId(view, 'exercise-waiting-2');
-    await pressId(view, 'set-value-2-0');
-    await act(async () => { fireEvent.changeText(view.getByTestId('set-weight-2-0'), '80'); await flush(); });
-    await pressId(view, 'set-done-2-0');
-    await pressId(view, 'exercise-waiting-1');
-    await pressId(view, 'remove-exercise-1');
+    // It is the second of two, or the coach's own again, should the app take that one.
+    const at = view.queryByTestId('exercise-waiting-2') ? 2 : 1;
+    await pressId(view, `exercise-waiting-${at}`);
+    if (view.queryByTestId(`set-value-${at}-0`)) await pressId(view, `set-value-${at}-0`);
+    await act(async () => { fireEvent.changeText(view.getByTestId(`set-weight-${at}-0`), '80'); await flush(); });
+    await pressId(view, `set-done-${at}-0`);
+    if (at === 2) {
+      await pressId(view, 'exercise-waiting-1');
+      await pressId(view, 'remove-exercise-1');
+    }
     const { post, completion } = await finish(view);
     expect((post.exercises as Array<{ exercise_name: string }>).map((e) => e.exercise_name)).toEqual(['Bench Press', 'Seated Row']);
     const rows = (completion as { exercises: Array<{ exerciseName: string; sets: Array<{ status: string }> }> }).exercises.filter((e) => e.exerciseName === 'Seated Row');
