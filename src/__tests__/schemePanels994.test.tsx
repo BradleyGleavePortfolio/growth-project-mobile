@@ -327,6 +327,8 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/lookup/ClientPeekSheet.tsx', 4, 'hairline, comment'],
   ['screens/coach/payments/CoachPackageSubscribersScreen.tsx', 1, 'chip'],
   ['screens/coach/payments/CoachPackagesListScreen.tsx', 1, 'chip'],
+  ['screens/coach/payments/PackageCodePage.tsx', 1, 'hairline (the edge of the white box around the code)'],
+  ['screens/coach/payments/packageSharing.tsx', 1, 'hairline (the edge of Share and QR code on a card)'],
   ['screens/coach/programs/CopyWeekSheet.tsx', 1, 'state tint (the chosen answer), as drawn on sheet 43'],
   ['screens/coach/programs/ProgramAssignScreen.tsx', 3, 'avatar tile, comment'],
   ['screens/coach/programs/ProgramEditorScreen.tsx', 1, 'the quiet line after a copy, as drawn on sheet 43 (approved 12-24)'],

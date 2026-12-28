@@ -144,12 +144,15 @@ export function ShareButtons({ name, room, large = false, still = false, busy = 
   const { semanticColors: sc } = useTheme();
   const { fontScale } = useWindowDimensions();
   const [size, icon] = large ? [16, 20] : [15, 19];
+  const needs = PAIR.map(({ em }) => Math.ceil(em * size * fontScale) + icon + PAIR_GAP + 2 * (PAIR_SIDE + 1));
+  const beside = needs[0] + PAIR_GAP + needs[1] <= room;
+  // Counted here, not left to minWidth: the phone's engine adds what is left over to it, so the two would never be even.
+  const even = 2 * Math.max(...needs) + PAIR_GAP <= room;
   return (
-    <View style={styles.pair}>
-      {PAIR.map(({ word, em, icon: sign }, i) => {
-        const need = Math.ceil(em * size * fontScale) + icon + PAIR_GAP + 2 * (PAIR_SIDE + 1);
-        const box = [styles.button, {
-          minWidth: Math.min(need, room), minHeight: large ? layout.buttonHeight : layout.touchMin,
+    <View style={[styles.pair, beside && styles.beside]}>
+      {PAIR.map(({ word, icon: sign }, i) => {
+        const box = [styles.button, beside && { flexGrow: 1, flexShrink: 1, flexBasis: even ? 0 : needs[i] }, {
+          minHeight: large ? layout.buttonHeight : layout.touchMin,
           backgroundColor: sc.bgSurface, borderColor: large ? sc.accent : sc.surface.sageLine,
         }];
         const inside = (
@@ -176,9 +179,10 @@ export function ShareButtons({ name, room, large = false, still = false, busy = 
 }
 
 const styles = StyleSheet.create({
-  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: PAIR_GAP },
+  pair: { gap: PAIR_GAP },
+  beside: { flexDirection: 'row' },
   button: {
-    flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: PAIR_GAP,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: PAIR_GAP,
     paddingHorizontal: PAIR_SIDE, paddingVertical: 7, borderWidth: 1, borderRadius: radius.button,
   },
   busy: { opacity: 0.6 },

@@ -1,7 +1,8 @@
 /**
  * COACH-PACKAGES-C-M round 1: the coach's packages laid out by the phone's own engine (testSupport/phoneScreen.ts).
  * - The price keeps its forest line and its rule over the keyboard while it is typed, on seven phones.
- * - No row of the editor moves when Stripe answers that the package can be shared.
+ * - No row of the editor and no card of the list moves when Stripe answers that a package can be shared.
+ * - Share and QR code stand beside each other, whole, wherever both fit; the page with the code keeps Share in sight.
  * - No word of a package's name, of the clients page's green or of the preview's bar is cut at large text.
  * - The note that the price is locked is in sight when a sold package opens, and no year stands alone under a client.
  */
@@ -27,6 +28,7 @@ jest.mock('../../../api/coachSetupApi', () => ({ coachSetupApi: { connectStatus:
 import CoachPackagesListScreen from '../payments/CoachPackagesListScreen';
 import CoachPackageEditScreen from '../payments/CoachPackageEditScreen';
 import CoachPackageSubscribersScreen from '../payments/CoachPackageSubscribersScreen';
+import PackageCodePage from '../payments/PackageCodePage';
 
 jest.setTimeout(300000);
 const [realOS, realWindow] = [Platform.OS, Dimensions.get('window')];
@@ -209,15 +211,71 @@ describe('a package on sale while Stripe is asked', () => {
     const view = await show(editor({}), size);
     const rows = () => { const all = layOut(tree(view), size); return ROWS.map((r) => Math.round(all.find((a) => a.part.props.accessibilityLabel === r)!.y)); };
     const before = rows();
-    expect(view.queryByText('Share link')).toBeNull();
-    const still = () => view.queryByTestId('package-share-checking', { includeHiddenElements: true });
-    const spoken = still()?.props;
+    expect(view.queryByText('Share')).toBeNull();
+    const still = () => view.queryAllByTestId('package-share-checking', { includeHiddenElements: true });
+    const spoken = still().map((s) => s.props);
+    expect(spoken).toHaveLength(2);
     await act(async () => { answer({ state: 'active' }); });
-    expect(view.getByText('Share link')).toBeTruthy();
+    expect(view.getByText('Share')).toBeTruthy();
     expect(rows()).toEqual(before);
-    expect(spoken).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
-    expect(still()).toBeNull();
+    for (const s of spoken) expect(s).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
+    expect(still()).toHaveLength(0);
   });
+});
+
+describe('Share and QR code', () => {
+  const NAME = '12-week transformation';
+  const spokenAs = (all: Placed[], label: string) => all.find((a) => a.part.props.accessibilityLabel === label)!;
+  const texts = (all: Placed[], word: string) => all.filter((a) => a.part.type === 'Text' && said(a.part) === word);
+
+  // As drawn: at 360 and 130 percent both still fit beside each other. At 320 the card has 230 inside, and at 130 percent the two take 258.
+  it.each([[440, 1, true], [412, 1, true], [393, 1.3, true], [360, 1, true], [360, 1.3, true], [320, 1.3, false], [360, 2, false], [320, 2, false]])(
+    '%i wide, text at %f, on a card: beside each other %s, whole, 44 high at least, and nothing moves when Stripe answers', async (width, fontScale, beside) => {
+      let answer: (v: unknown) => void = () => undefined;
+      mockConnect.mockImplementation(() => new Promise((ok) => { answer = ok; }));
+      mockList.mockResolvedValue({ data: [pkg({ id: 'a' }), pkg({ id: 'b', title: 'Run' })] });
+      const size = { width, height: 844, fontScale };
+      const view = await show(<CoachPackagesListScreen navigation={nav as never} />, size);
+      const next = () => Math.round(spokenAs(layOut(tree(view), size), 'Edit Run').y);
+      const before = next();
+      await act(async () => { answer({ state: 'active' }); });
+      const all = layOut(tree(view), size);
+      expect(next()).toBe(before);
+      const [upper, share, code] = [`Edit ${NAME}`, `Share ${NAME}`, `QR code for ${NAME}`].map((l) => spokenAs(all, l));
+      const inside = 24 + StyleSheet.hairlineWidth + 20; // the page's side, the card's edge and its room
+      const near = (at: number, to: number) => expect(Math.abs(at - to)).toBeLessThan(0.7); // the engine sets edges on thirds
+      near(share.x, inside);
+      near(share.y, ends(upper)); // the 14 over them are in the upper part, so no strip is dead
+      expect(Math.min(share.height, code.height)).toBeGreaterThanOrEqual(44);
+      if (beside) {
+        expect(code.y).toBe(share.y);
+        near(code.x, share.x + share.width + 8);
+        near(code.x + code.width, width - inside);
+      } else {
+        near(code.y, ends(share) + 8);
+        for (const one of [share, code]) near(one.width, width - 2 * inside);
+      }
+      if (fontScale === 1) expect(Math.abs(share.width - code.width)).toBeLessThan(1);
+      for (const word of ['Share', 'QR code']) for (const t of texts(all, word)) expect([word, cutWords(t, size), Math.round(t.height)]).toEqual([word, [], Math.round(20 * fontScale)]);
+    });
+
+  it.each([[412, 915, 1, 24, 320], [440, 956, 1, 34, 320], [393, 852, 1, 34, 304], [360, 780, 1, 48, 288], [360, 780, 1.3, 48, 288], [320, 568, 1, 0, 264], [320, 568, 2, 0, 264]])(
+    '%i by %i, text at %f, bar %i: the page with the code: Share is 54 high in sight over the bar, the code is %i and whole', async (width, height, fontScale, bar, code) => {
+      const size = { width, height, fontScale };
+      Dimensions.set({ window: { width, height, scale: 3, fontScale } });
+      const view = await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets: { top: 24, bottom: bar, left: 0, right: 0 } }}>
+        <PackageCodePage name={NAME} price="$180.00 / mo" url="https://example.com/p/tok_1" still onShare={() => undefined} onClose={() => undefined} /></SafeAreaProvider>);
+      const all = layOut(tree(view), size);
+      const share = spokenAs(all, `Share ${NAME}`);
+      expect(share.height).toBeGreaterThanOrEqual(54);
+      expect(ends(share)).toBeLessThanOrEqual(height - Math.max(bar, 16));
+      expect(spokenAs(all, 'Close')).toMatchObject({ x: 8, y: 26, width: 44, height: 44 });
+      const box = all.find((a) => a.part.props.testID === 'coach-code-qr')!;
+      expect([box.width, box.height]).toEqual([code, code]);
+      expect(Math.abs(box.x - (width - code) / 2)).toBeLessThan(0.5);
+      // On the phones it is drawn on nothing scrolls: the whole code stands over Share when the page opens.
+      if (height > 700) expect(ends(box) + 8).toBeLessThanOrEqual(share.y);
+    });
 });
 
 describe('large text', () => {
