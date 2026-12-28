@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Modal,
-  Platform,
   Pressable,
   Animated,
   useWindowDimensions,
@@ -29,7 +28,7 @@ import ManualFoodEntryForm, { ManualFields } from './ManualFoodEntryForm';
 import SheetGrip from './SheetGrip';
 import { SheetGlyph } from './AddSheetGlyphs';
 import { ActionMenu } from '../messaging/ActionMenu';
-import { chooseMealPhoto, closeMealPhoto, mealPhotoBusy, mealPhotoFollows, type MealPhotoSource } from '../../utils/log/mealPhoto';
+import { chooseMealPhoto, closeMealPhoto, mealPhotoBusy, mealPhotoFollows, mealPhotoOffered, type MealPhotoSource } from '../../utils/log/mealPhoto';
 
 // MEAL-PHOTO-M (R2): the app's ActionMenu (iOS draws its own action sheet, with its own Cancel).
 const PHOTO_ROWS = [
@@ -64,6 +63,8 @@ interface Props {
   /** FOOD-PAGES-WEEK-ONE-M: LogScreen decides when the search box takes the keyboard by itself. */
   searchBox?: React.Ref<TextInput>;
   onShow?: () => void;
+  /** FOOD-C2-MATCH-M: opened from the day's "Photo of a meal": the photo choice comes up as soon as the sheet stands. */
+  photoFirst?: boolean;
   onTouched?: () => void;
 
   onSelectFood: (food: SearchResult) => void;
@@ -161,12 +162,11 @@ export default function FoodSearchModal(props: Props) {
   const at = props.savesToday?.() ? clockOf(now) : null;
   const title = at ? `Add at ${at}` : `Add to ${meal}`;
   // MEAL-PHOTO-M: a photo kept by this sheet is let go when it closes or unmounts (R7), with one line when no food took
-  // it, and it follows the meal choice (FIX-992R2). The tile is iOS only: Android's picker copies the source's EXIF
-  // location into its re-encoded file (R3), so that part is stopped.
+  // it, and it follows the meal choice (FIX-992R2). Where the tile stands: mealPhotoOffered.
   useEffect(() => (visible ? closeMealPhoto : undefined), [visible]);
   useEffect(() => { mealPhotoFollows(activeMealType); }, [activeMealType]);
   const [photoMenu, setPhotoMenu] = useState(false);
-  const onMealPhoto = Platform.OS === 'ios' ? () => { if (!mealPhotoBusy()) setPhotoMenu(true); } : undefined;
+  const onMealPhoto = mealPhotoOffered() ? () => { if (!mealPhotoBusy()) setPhotoMenu(true); } : undefined;
 
   // PLAN-SWAPS-M (R4, C_something): a plan meal's Something else has its own title and no meal line.
   const head = props.planMeal ? 'Something else' : title;
@@ -180,7 +180,8 @@ export default function FoodSearchModal(props: Props) {
     </>
   );
   return (
-    <Modal testID="food-search-sheet" visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose} onShow={props.onShow}>
+    <Modal testID="food-search-sheet" visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}
+      onShow={() => { props.onShow?.(); if (props.photoFirst) onMealPhoto?.(); }}>
       <KeyboardAvoidingView
         style={[styles.over, { paddingTop: insets.top }]}
       >
