@@ -50,8 +50,10 @@ const insets = { top: 24, bottom: 24, left: 0, right: 0 };
 const nav = () => ({ navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), canGoBack: () => true });
 type Drawn = Awaited<ReturnType<typeof render>>;
 
-async function open(params?: { invite_code: string }, policy: object = POLICY): Promise<Drawn> {
-  mockApi.getSignupPolicy.mockResolvedValue({ data: policy });
+/** `policy` null: the rules of sign-up could not be read, as without a signal. */
+async function open(params?: { invite_code: string }, policy: object | null = POLICY): Promise<Drawn> {
+  if (policy) mockApi.getSignupPolicy.mockResolvedValue({ data: policy });
+  else mockApi.getSignupPolicy.mockRejectedValue(new Error('Network Error'));
   const view = await render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 412, height: 915 }, insets }}>
       <CreateAccountScreen navigation={nav() as never} route={params ? { params } : undefined} />
@@ -212,7 +214,7 @@ describe('the coach code of a client', () => {
     expect(view.getByTestId('role-choice-change')).toBeTruthy();
   });
   it('a code is never hidden behind the closed line: after Back and the tile it stands in its open field, and the field stays when it is emptied', async () => {
-    const view = await open();
+    const view = await open(undefined, null); // the first page offers "I have an invite code" then
     await fireEvent.press(view.getByTestId('role-choice-invite-code'));
     await fireEvent.changeText(view.getByTestId('invite-code-input'), 'GP-TEST1');
     await fireEvent.press(view.getByLabelText('Back'));
@@ -298,6 +300,14 @@ describe('on the wrong form', () => {
     expect(await view.findByTestId('signup-issue-email_exists')).toBeTruthy();
     await fireEvent.press(view.getByTestId('role-choice-change'));
     expect(view.queryByTestId('signup-issue-email_exists')).toBeNull();
+    await view.unmount();
+
+    mockGoogle.mockResolvedValue({ success: false, error: 'Google did not answer.' });
+    const second = await form('client');
+    await fireEvent.press(second.getByLabelText('Continue with Google'));
+    expect(await second.findByTestId('signup-error')).toBeTruthy();
+    await fireEvent.press(second.getByTestId('role-choice-change'));
+    expect(second.queryByTestId('signup-error')).toBeNull();
   });
   it('while a request runs the link does nothing', async () => {
     let answer: (v: unknown) => void = () => undefined;
