@@ -254,8 +254,11 @@ the draft; a public space made there comes back to this page while moves are not
 
 A row held by its six dots goes with the finger (l2, COACH-LAYOUT-DRAG-M). `coachLayoutDrag.ts` has the sums (where a row may
 land: the places Move to offers, spaces first at the top level) and the hold (200 ms, the list scrolls along near its edges).
-The leaf line stands only at a place that takes the row; a finger gone 40 points left steps out one level; let go over the
-title or the foot, all is as it was. To leave the drag out of a build: that file, its two tests, and what the page takes from it.
+The leaf line stands only at a place that takes the row. A space laid on the name of a folded or empty section goes inside it,
+from above and from below. A finger gone 40 points left steps out one level; gone 16 points right, a section goes inside the
+section above it (from the dots to the edge of the screen there are only 26). Let go over the title or the foot, all is as it
+was. A new order, space, section, name or tag ends the hold, new numbers do not. While a row is held, whatever else would change
+the list rests on one value of the page, `busy`, as while Done saves. To leave the drag out of a build: that file, its two tests, and what the page takes from it.
 For a screen reader the dots open the Move sheet and move the row up and down. Tests: `CELDrag.test.tsx`,
 `coachLayoutDrag.test.ts`, `CELLayout.test.tsx`, the seats' `CELLayout.btestLO1`, `btestLO1318` and `btestLS1`, `coachLayout.test.ts`,
 `CoachSpaceTag.test.tsx`.

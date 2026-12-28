@@ -8,7 +8,7 @@
  * spaces stand first and sections after them (coachLayout), so what may not be is refused before the finger lets go. Nothing is
  * in the draft until it lets go, and nothing is saved before Done.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, useWindowDimensions, type ScrollView } from 'react-native';
 import { Gesture, type PanGesture } from 'react-native-gesture-handler';
 import type { CoachCohort } from '../../api/coachCommunityApi';
@@ -17,8 +17,9 @@ import { useReduceMotion } from '../client/wearables/components/useReduceMotion'
 import { draftRows, moveTargets, parentOf, type LayoutDraft } from './coachLayout';
 import { isSection, visibleRows, type TreeRow } from './coachSpaceTree';
 
-/** A section's id (null: the top level), the place in it counted without the held row, and the level there. */
-export type Place = { parent: string | null; index: number; level: number };
+/** A section's id (null: the top level), the place in it counted without the held row, and the level there; `name`: right under
+ * the name of a section that shows no rows, folded or empty, so a space laid on that name goes there. */
+export type Place = { parent: string | null; index: number; level: number; name?: true };
 
 /** The rows a held row lands between: the drawn ones but it and what is inside it. */
 export const dropRows = (shown: readonly TreeRow[], id: string): TreeRow[] =>
@@ -46,6 +47,7 @@ export function landings(
     if (!above) return place(null, 0);
     const c = above.cohort;
     const found = isSection(c) ? place(c.id, folded.has(c.id) ? inside(c.id).length : 0) : [];
+    if (found[0] && !others[gap]?.ancestors.includes(c.id)) found[0].name = true;
     for (const x of [c.id, ...[...above.ancestors].reverse()]) {
       if (others[gap]?.ancestors.includes(x)) break; // its rows go on under the gap
       const parent = parentOf(draft, x);
@@ -56,19 +58,28 @@ export function landings(
 }
 
 const sum = (heights: readonly number[], to = heights.length): number => heights.slice(0, to).reduce((a, h) => a + h, 0);
-const OUT = 40; // a finger this far left steps out one level; the dots stand at the right edge, so a little to the right steps in
-const IN = 16;
+const OUT = 40; // a finger this far left steps out one level
+const IN = 16; // and this far right in one: from the dots to the edge of the screen there are only 26
+const ROOM = 8; // the leaf line's own, between the rows
 
 /** What a hold knows of the list: the places, the rows' heights, the gap the row was lifted from. */
 export type Field = { spots: Place[][]; heights: number[]; from: number; own: Place; section: boolean };
 
-/** The place under a row brought `dy` down and `dx` right: over the gap it was lifted from it is its own. */
-export function landing({ spots, heights, from, own, section }: Field, dy: number, dx: number): { gap: number; place: Place } {
+/**
+ * The place under a row brought `dy` down and `dx` right: over the gap it was lifted from it is its own. A space that comes up
+ * onto the name of a section that shows no rows (`was`: the gap before this step, still under it) goes inside until it has
+ * passed the name; only over its own old place it is back there. From above the nearest gap does the same.
+ */
+export function landing({ spots, heights, from, own, section }: Field, dy: number, dx: number, was = from): { gap: number; place: Place } {
   const top = sum(heights, from) + dy;
   const far = spots.map((places, k) => (places.length ? Math.abs(sum(heights, k) - top) : Infinity));
-  const gap = far.indexOf(Math.min(...far));
+  const on = section ? 0 : heights.map((h, i) => {
+    const name = sum(heights, i);
+    return !!spots[i + 1][0]?.name && i !== from && was > i && top <= name + h / 2 && top >= name - h / 4 - ROOM;
+  }).lastIndexOf(true) + 1;
+  const gap = on || far.indexOf(Math.min(...far));
   const places = spots[gap];
-  const start = gap === from ? places.findIndex((p) => p.parent === own.parent) : section ? places.findIndex((p) => p.level <= own.level) : 0;
+  const start = !on && gap === from ? places.findIndex((p) => p.parent === own.parent) : section ? places.findIndex((p) => p.level <= own.level) : 0;
   const steps = dx < 0 ? Math.floor(-dx / OUT) : -Math.floor(dx / IN);
   return { gap, place: places[Math.min(places.length - 1, Math.max(0, (start < 0 ? places.length - 1 : start) + steps))] };
 }
@@ -97,7 +108,6 @@ const HOLD_MS = 200; // a finger that moves before is a swipe, and the list's
 const GLIDE_MS = 200;
 const EDGE = 60; // this near the edge of the list it scrolls along, the nearer the faster
 const STRIP = 56; // the strip with one line lies over the foot of the list
-const ROOM = 8; // the leaf line's own, between the rows
 const NEAR = 8; // the finger has gone this far toward that edge since the lift: one that rests moves nothing
 const FASTEST = 12; // points a step
 const STEP_MS = 16;
@@ -105,7 +115,7 @@ const STEP_MS = 16;
 /** On the screen: where the finger went down (`at`, `x`) and where it is; in the scroll area: `start`; in the list: the row's `top`. */
 interface Hold extends Field {
   id: string; tall: number; at: number; x: number; finger: number; dx: number; start: number; top: number; scrolled: number;
-  now: string; place: Place | null; stop: () => void;
+  gap: number; now: string; place: Place | null; stop: () => void;
 }
 interface Told { absoluteX: number; absoluteY: number; y: number }
 /** The row on screen: held or on its way home, the level it stands at, and the leaf line and the words of a place that takes it. */
@@ -141,7 +151,12 @@ export function useLayoutDrag({ list, draft, rows, folded, off, onDrop }: {
   const all = visibleRows(rows, folded);
   const shown = drag?.held ? all.filter((r) => !r.ancestors.includes(drag.id)) : all;
   const high = (r: TreeRow) => heights.get(r.cohort.id) ?? 0;
-  const glide = (slide: Animated.Value, to: number) => {
+  /** Where each row stands or glides to: a step of the drag moves only the rows whose place it changes. */
+  const goals = useRef(new Map<string, number>());
+  const glide = (id: string, to: number) => {
+    if ((goals.current.get(id) ?? 0) === to) return;
+    goals.current.set(id, to);
+    const slide = slideOf(id);
     slide.stopAnimation();
     if (reduce) slide.setValue(to);
     else Animated.timing(slide, { toValue: to, duration: GLIDE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
@@ -151,13 +166,13 @@ export function useLayoutDrag({ list, draft, rows, folded, off, onDrop }: {
   /** Other rows, or an other order: each starts where it is seen and glides home. */
   const redraw = (was: readonly TreeRow[], next: readonly TreeRow[]) => {
     const [before, after] = [tops(was), tops(next)];
-    const fresh = new Map([...after].map(([id, top]) => {
+    goals.current = new Map([...after].map(([id, top]) => {
       const seen = before.get(id);
-      return [id, new Animated.Value(reduce || seen === undefined ? 0 : seen + standing(id) - top)];
+      return [id, reduce || seen === undefined ? 0 : seen + standing(id) - top];
     }));
-    drawn.current = fresh;
-    setSlides(fresh);
-    if (!reduce) fresh.forEach((slide) => glide(slide, 0));
+    drawn.current = new Map([...goals.current].map(([id, off]) => [id, new Animated.Value(off)]));
+    setSlides(drawn.current);
+    after.forEach((_top, id) => glide(id, 0));
   };
 
   /** The held row goes with the finger and the list; the others make room at the place that takes it. */
@@ -166,15 +181,16 @@ export function useLayoutDrag({ list, draft, rows, folded, off, onDrop }: {
     if (!h || !draft) return;
     const gone = h.finger - h.at;
     const from = sum(h.heights, h.from);
-    const at = Math.min(sum(h.heights), Math.max(0, h.top + gone + area.y - h.scrolled));
-    slideOf(h.id).setValue(at - from + ROOM);
+    const at = h.top + gone + area.y - h.scrolled;
+    slideOf(h.id).setValue(Math.min(sum(h.heights), Math.max(0, at)) - from + ROOM); // the card stays over the list
     const outside = h.start + gone < 0 || h.start + gone > area.height; // over the title or the foot: nothing takes it
-    const to = outside ? null : landing(h, at - from, h.dx);
+    const to = outside ? null : landing(h, at - from, h.dx, h.gap);
+    h.gap = to?.gap ?? h.gap;
     const now = to ? `${to.gap} ${to.place.parent} ${to.place.index}` : '';
     if (now === h.now) return;
     h.now = now;
     h.place = to?.place ?? null;
-    dropRows(shown, h.id).forEach((r, j) => glide(slideOf(r.cohort.id), (j >= (to?.gap ?? h.from) ? h.tall + (to ? ROOM : 0) : 0) - (j >= h.from ? h.tall : 0)));
+    dropRows(shown, h.id).forEach((r, j) => glide(r.cohort.id, (j >= (to?.gap ?? h.from) ? h.tall + (to ? ROOM : 0) : 0) - (j >= h.from ? h.tall : 0)));
     if (!to) { setDrag({ id: h.id, held: true }); return; }
     const words = movingLine(moveToPlace(draft, h.id, to.place), rows, h.id);
     void HapticService.selection();
@@ -207,7 +223,7 @@ export function useLayoutDrag({ list, draft, rows, folded, off, onDrop }: {
     hold.current = {
       id, from, tall: high(all[from]), spots: landings(rows, draft, others, id, folded), heights: others.map(high), own: ownPlace(rows, draft, id), section: draft.has(id),
       at: absoluteY, x: absoluteX, dx: 0, finger: absoluteY, start: area.list + top + (high(all[from]) - DOTS) / 2 + y - area.y,
-      top: top + standing(id), scrolled: area.y, now: 'lifted', place: null, stop: () => { clearInterval(timer); away.remove(); },
+      top: top + standing(id), scrolled: area.y, gap: from, now: 'lifted', place: null, stop: () => { clearInterval(timer); away.remove(); },
     };
     redraw(all, all.filter((r) => !r.ancestors.includes(id)));
     follow();
@@ -249,8 +265,10 @@ export function useLayoutDrag({ list, draft, rows, folded, off, onDrop }: {
     return known;
   };
 
+  // Another space, order, section, name or tag ends the hold; a new number of unread messages or members does not.
+  const order = useMemo(() => JSON.stringify(rows.map(({ cohort: c, ancestors }) => [c.id, ancestors.at(-1), c.name, c.kind, c.visibility])), [rows]);
   const { width, fontScale } = useWindowDimensions();
-  useEffect(() => () => now.current.end(false), [rows, folded, off, width, fontScale]);
+  useEffect(() => () => now.current.end(false), [order, folded, off, width, fontScale]);
   useEffect(() => () => clearTimeout(resting.current), []);
   const measure = useCallback((id: string, height: number) => { heights.set(id, height); }, [heights]);
   const measureStrip = useCallback((height: number) => setStrip((was) => Math.max(was, height)), []);

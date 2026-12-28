@@ -120,7 +120,9 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   const into = (id: string, parent: string | null) => { move(id, (d) => moveInto(d, id, parent)); unfold(parent); };
   const drag = useLayoutDrag({ list, draft, rows, folded, off: saving, onDrop: (id, next, parent) => { move(id, () => next); unfold(parent); say(); } });
   const held = drag.drag?.held ? drag.drag : null;
-  const busy = saving || !!held; // one finger holds a row: whatever else would change the list waits
+  // Done saves, or a finger holds a row: whatever else would change the list or leave the page from its bar (Done, the options,
+  // the folds, the foot) rests on this one value.
+  const busy = saving || !!held;
 
   // Leaving with moves that are not saved asks first, in the words the app's other drafts have; while Done saves, Back waits
   // for its answer. A good save lets go of the hold first (leaving), then the page goes back once, so nothing asks.
@@ -224,9 +226,10 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
       <Text style={[s.button, s.shrink]}>{label}</Text>
     </HapticPressable>
   );
-  // The dots without a drag: a screen reader's tap opens the Move sheet, its actions move the row by one.
+  // The dots without a drag: a screen reader's tap opens the Move sheet, its actions move the row by one. Android tells the tap as
+  // the action `activate`, an iPhone only through onAccessibilityTap.
   const actions = (id: string) => [
-    { name: 'activate' },
+    { name: 'activate', label: 'Move to' },
     ...(['up', 'down'] as const).filter((way) => draft && canMoveBy(draft, id, WAY[way])).map((way) => ({ name: way, label: `Move ${way}` })),
   ];
   const act = (c: CoachCohort, name: string) => {
@@ -304,7 +307,7 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
             </HapticPressable>
             <GestureDetector gesture={drag.gestureOf(c.id)}>
               <View collapsable={false} accessible accessibilityLabel={`Drag ${c.name}`} accessibilityState={{ disabled: saving }}
-                accessibilityActions={actions(c.id)} onAccessibilityAction={(e) => act(c, e.nativeEvent.actionName)}
+                accessibilityActions={actions(c.id)} onAccessibilityAction={(e) => act(c, e.nativeEvent.actionName)} onAccessibilityTap={() => act(c, 'activate')}
                 style={[s.options, s.grip, saving && s.off]} testID={`edit-layout-grip-${c.id}`}>
                 <Sign name="grip" size={22} weight={4.3} />
               </View>

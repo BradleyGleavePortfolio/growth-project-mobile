@@ -12,7 +12,7 @@
 import type { SpaceItem } from '../../../components/community/SpaceTree';
 import { isSection as isLayer, layerSpaces } from '../../../components/community/spaceLayers';
 import type { CoachCohort } from '../../../api/coachCommunityApi';
-import { applyDraft, draftOf, draftRows, type LayoutDraft } from '../coachLayout';
+import { applyDraft, draftOf, draftRows, moveTargets, type LayoutDraft } from '../coachLayout';
 import { dropRows, landing, landings, moveToPlace, movingLine, ownPlace } from '../coachLayoutDrag';
 import { visibleRows } from '../coachSpaceTree';
 
@@ -260,7 +260,8 @@ describe('D-U8: a space laid on the name of a folded or an empty section goes in
   it('a section is not caught by a name: Open to all brought up over a folded Spring keeps its level', () => {
     expect(from(18, new Set([uuid(13)]), [3 * H])).toEqual([[null, 3]]);
   });
-  it('60 communities: every folded or empty section takes every space laid on its name', () => {
+  it('60 communities: every folded or empty section that Move to offers takes a space laid on its name', () => {
+    let laid = 0;
     communities(60, (list) => {
       const d = draftOf(list);
       const folded = new Set(list.filter((c, i) => c.kind === 'section' && i % 2 === 0).map((c) => c.id));
@@ -269,13 +270,16 @@ describe('D-U8: a space laid on the name of a folded or an empty section goes in
       for (const r of shown.filter((x) => x.cohort.kind !== 'section')) {
         const id = r.cohort.id;
         const at0 = shown.indexOf(r);
+        const open = new Set(moveTargets(rows, id).map((x) => x.cohort.id));
         dropRows(shown, id).forEach((o, i, others) => {
           const c = o.cohort;
-          if (c.kind !== 'section' || others[i + 1]?.ancestors.includes(c.id)) return;
+          if (!open.has(c.id) || others[i + 1]?.ancestors.includes(c.id)) return;
           const goal = at0 > i ? i * H : (i + 1) * H; // where the name stands before anything is held
           expect([c.name, brought(list, d, id, folded, [goal])[0][0]]).toEqual([c.name, c.id]);
+          laid += 1;
         });
       }
     });
+    expect(laid).toBeGreaterThan(500);
   });
 });
