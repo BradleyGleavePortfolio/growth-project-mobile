@@ -109,14 +109,14 @@ export function MoveDay({ clientId, name, first, names, open, workout, busy, vis
       const read = answer ? await readNow(cache, clientId, ownWeek) : 'failed';
       if (visit.current !== now || read === 'refused') return;
       const stands = read === 'read' ? whereIs(cache, clientId, ownWeek, id) : undefined;
-      const mine = !!stands && stands.day !== goal && askedFor(keys.current, id, stands.day); // an own tap whose answer was lost
+      const mine = !!stands && askedFor(keys.current, id, stands.day); // an own tap whose answer was lost
       const refusal = refusalLine(error, first, workoutName(own));
       if (refusal && read === 'read' && !mine) {
         cache.removeQueries({ queryKey: [ROOT, clientId], type: 'inactive' });
         onEnd({ stands, line: refusal });
         return;
       }
-      if (mine) { keys.current = {}; setOwn({ ...own, day: stands.day }); } // the next tap starts from there
+      if (mine) setOwn({ ...own, day: stands.day }); // the next tap starts from there
       void cache.invalidateQueries({ queryKey: [ROOT, clientId] }); // without an answer it may have moved
       if (goal < (cache.getQueryData<PlanWeek>([ROOT, clientId, ownWeek])?.today ?? today)) return; // over: the page says that
       setLost(true);

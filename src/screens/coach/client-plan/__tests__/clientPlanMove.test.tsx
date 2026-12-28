@@ -50,7 +50,7 @@ const LOST = Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'EC
 const [get, put, post] = [api.get, api.put, api.post] as jest.Mock[];
 /** The server moves the workout as it is told to. */
 const moves = async (_url: string, { id, to }: { id: string; to: string }) => {
-  days = days.map((d) => (d.id === id ? { ...d, day: to, ...(d.state === 'left_out' && { state: 'open', can_change: true }) } : d)).sort((a, b) => a.day.localeCompare(b.day));
+  days = days.map((d) => (d.id === id ? { ...d, day: to, ...(d.state === 'left_out' && { state: 'open' as const, can_change: true }) } : d)).sort((a, b) => a.day.localeCompare(b.day));
   return { data: { moved: [{ id, day: to }], stayed: [] } };
 };
 
@@ -178,11 +178,34 @@ describe('the whole way', () => {
     expect(button()).toHaveTextContent('Move to Sun, Nov 1');
     await go();
     expect([asked()[0].body.to, screen.queryAllByText('Sun, Nov 1').length, kept()]).toEqual(['2026-11-01', 1, ['2026-10-26']]);
+    expect(get.mock.calls.filter(([, config]) => config.params.week === '2026-10-26').length).toBe(2); // for the strip and after the move, not once more for the page
     expect(card()).toHaveTextContent('Your client gets no notice of this.');
     await tap('Previous week');
     await tap('Previous week');
     await tick();
     expect(strip(1).props.accessibilityLabel).toBe('Tuesday 13, today, rest day');
+  });
+  it.each<[string, () => unknown, string]>([
+    ['it stood there already, by the client\'s hand: the same words', () => ({ data: { moved: [], stayed: [] } }), 'Wed, Oct 14'],
+    ['the client moves it on in the same moment: the page goes to where it stands', () => { days = days.map((d) => (d.id === 'tue' ? { ...d, day: '2026-10-17' } : d)); return { data: { moved: [{ id: 'tue', day: '2026-10-14' }], stayed: [] } }; }, 'Sat, Oct 17'],
+  ])('%s', async (_, answer, stands) => {
+    await show();
+    await choose();
+    await pick(2);
+    post.mockImplementationOnce(async (url, body) => { await moves(url, body); return answer(); });
+    await go();
+    expect([choosing(), screen.queryAllByText(stands).length]).toEqual([false, 1]);
+    expect(card()).toHaveTextContent(NO_NOTICE);
+  });
+  it('one of two on a day: the other one is not in sight while the day is chosen, and stays where it is', async () => {
+    days = [TUE, day('core', '2026-10-13', 'Core')];
+    await show({ workoutId: 'tue' });
+    expect(screen.queryAllByLabelText('Also on this day: Core').length).toBe(1);
+    await choose();
+    expect(screen.queryAllByLabelText('Also on this day: Core').length).toBe(0);
+    await pick(2);
+    await go();
+    expect([asked()[0].body.id, strip(1).props.accessibilityLabel]).toEqual(['tue', 'Tuesday 13, today, Core']);
   });
   it('one that the client left out can go back on its own day', async () => {
     await show({ day: '2026-10-16' });
@@ -255,18 +278,20 @@ describe('refused, or no answer', () => {
   ])('%s: the week is read again, the line stands, the choosing is over', async (_, error, now, line, date) => {
     await show();
     await choose();
+    await tap('Next week');
+    await tap('Previous week');
     await pick(2);
     days = now();
     post.mockRejectedValueOnce(error);
     await go();
-    expect([choosing(), screen.queryAllByText(date).length, spoken().pop()]).toEqual([false, 1, line]);
+    expect([choosing(), screen.queryAllByText(date).length, spoken().pop(), kept()]).toEqual([false, 1, line, ['2026-10-12']]);
     expect(card()).toHaveTextContent(line);
   });
   it('no answer: the day stays picked, the same day is the same request, another day a new one', async () => {
     await show();
     await choose();
     await pick(3);
-    post.mockRejectedValueOnce(LOST).mockRejectedValueOnce(refusal(500)).mockRejectedValueOnce(LOST).mockRejectedValueOnce(LOST);
+    post.mockRejectedValueOnce(LOST).mockResolvedValueOnce({ data: '' }).mockRejectedValueOnce(refusal(500)).mockRejectedValueOnce(LOST);
     for (let i = 0; i < 2; i += 1) {
       await go();
       expect(button()).toHaveTextContent('Move to Thursday');
@@ -336,6 +361,25 @@ describe('refused, or no answer', () => {
     expect(card()).toHaveTextContent(OVER);
     await tap('Next week');
     expect(card()).toBeNull();
+  });
+  it('no answer, and then the day is over: only that is said', async () => {
+    await show();
+    await tap('Thursday 15, planned, Push day');
+    await choose();
+    await pick(1);
+    itIs('2026-10-14');
+    post.mockRejectedValueOnce(LOST);
+    await go();
+    await tick();
+    expect(card()).toHaveTextContent(OVER);
+  });
+  it('a workout of a later week: the day that ended since the page was read is off in the client\'s own week', async () => {
+    await show({ day: '2026-10-20' });
+    await choose();
+    itIs('2026-10-14');
+    await tap('Previous week');
+    await tick();
+    expect([off(1), off(2)]).toEqual([true, false]);
   });
   it('the week ended with the day: the strip goes on to the client\'s new week, and one arrow is one week from there', async () => {
     days = [day('sun', '2026-10-18', 'Long run'), NEXT];

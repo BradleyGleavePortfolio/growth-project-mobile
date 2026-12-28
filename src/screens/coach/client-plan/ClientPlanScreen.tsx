@@ -336,9 +336,7 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
   };
   /** The workout as the client has it moves: an unsent change is asked about first. */
   const beginMove = () => leave(() => {
-    if (!fresh || !place) return;
     drop();
-    setAt({ ...place, id: fresh.day.id });
     setEdit(fresh);
     setOver('move');
   });
