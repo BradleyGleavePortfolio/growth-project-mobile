@@ -112,6 +112,11 @@ describe('CoachAiSection — R2b refusals', () => {
     await fireEvent.press(matches[matches.length - 1]);
   }
 
+  it("the part of a client's Summary page that drafts stands under Roman's name (ASK-ROMAN-BESIDE-M; owner: ask Roman, never ask AI)", async () => {
+    const r = await openInsightForm();
+    expect([r.queryAllByText('Roman').length, r.queryByText('Coach AI')]).toEqual([1, null]);
+  });
+
   it('403 ai_consent_required: specific coach notice, Try again re-sends, no raw server string', async () => {
     mockedPost.mockRejectedValueOnce(consentError());
     const r = await openInsightForm();
