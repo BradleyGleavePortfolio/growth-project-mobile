@@ -1,0 +1,4 @@
+src/screens/auth/__tests__/signUpChoice.phone.test.tsx
+src/screens/auth/__tests__/CreateAccountScreen.test.tsx
+src/screens/auth/__tests__/answerInSight.phone.test.tsx
+src/screens/auth/__tests__/createAccountFooterKeyboard134.test.tsx
