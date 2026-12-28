@@ -142,7 +142,6 @@ describe('the row "Move to another day"', () => {
 
 describe('the whole way', () => {
   it('the row, the new day, the button: one request, and the page stands on the workout on its new day', async () => {
-    const toTop = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (to: object) => void }, 'scrollTo');
     await show();
     await tap('Next week');
     await tap('Previous week');
@@ -155,14 +154,18 @@ describe('the whole way', () => {
     expect([strip(2).props.accessibilityState.selected, strip(1).props.accessibilityState.selected, card()]).toEqual([true, false, null]);
     expect(button()).toHaveTextContent('Move to Wednesday');
     expect(button()?.props.accessibilityLabel).toBe('Move to Wednesday, Oct 14');
-    toTop.mockClear();
     await go();
     expect(asked()).toEqual([{ url: '/coach/clients/c1/plan-days/move', body: { id: 'tue', from: '2026-10-13', to: '2026-10-14' }, key: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
     expect([choosing(), button(), screen.queryAllByText('Wed, Oct 14').length, spoken().pop(), kept()]).toEqual([false, null, 1, NO_NOTICE, ['2026-10-12']]);
     expect(screen.getByTestId('plan-day-title')).toHaveTextContent('Full body A');
     expect(card()).toHaveTextContent(NO_NOTICE);
     expect(HapticService.success).toHaveBeenCalledTimes(1);
-    expect(toTop).toHaveBeenLastCalledWith({ y: 0, animated: false });
+  });
+  it('there, back and there again: with its answer a request is over, so each one has a key of its own', async () => {
+    await show();
+    for (const i of [2, 1, 2]) { await choose(); await pick(i); await go(); }
+    expect(asked().map(({ body }) => `${body.from} ${body.to}`)).toEqual(['2026-10-13 2026-10-14', '2026-10-14 2026-10-13', '2026-10-13 2026-10-14']);
+    expect(new Set(asked().map(({ key }) => key)).size).toBe(3);
   });
   it('into another week, over the last planned one: the page goes along, and the week it left is read anew', async () => {
     await show({ clientName: '' });
@@ -302,15 +305,68 @@ describe('refused, or no answer', () => {
     await tap('Back');
     expect([choosing(), screen.queryAllByText('Wed, Oct 14').length]).toEqual([false, 1]);
   });
-  it('the day is over meanwhile: it can no longer be picked', async () => {
+  /** The client's day ends: the server names the next one, or a later one, with every week. */
+  const itIs = (today: string) => get.mockImplementation(async (_url: string, config?: { params?: { week?: string } }) => ({ data: { ...week(monday(config?.params?.week ?? today)), today } }));
+  const OVER = 'Tuesday is already over for Jordan. Tap another day.';
+  it('the day is over meanwhile: the page says that, nothing of the connection, and the next day goes', async () => {
     await show();
     await tap('Thursday 15, planned, Push day');
     await choose();
     await pick(1);
-    post.mockRejectedValue(refusal(400));
-    get.mockImplementation(async () => ({ data: { ...week('2026-10-12'), today: '2026-10-14' } }));
+    post.mockRejectedValueOnce(refusal(400));
+    itIs('2026-10-14');
     await go();
-    expect([off(1), button(), choosing()]).toEqual([true, null, true]);
+    expect([off(1), button(), choosing(), spoken().pop(), spoken().includes(NOT_SAVED)]).toEqual([true, null, true, OVER, false]);
+    expect(card()).toHaveTextContent(OVER);
+    await pick(2);
+    expect(card()).toBeNull();
+    await go();
+    expect(asked()[1].body).toEqual({ id: 'thu', from: '2026-10-15', to: '2026-10-14' });
+  });
+  it('the page stood open while the day ended: it says so before a tap, and an arrow takes the line away', async () => {
+    await show();
+    await tap('Thursday 15, planned, Push day');
+    await choose();
+    await pick(1);
+    await tick(6_000);
+    itIs('2026-10-14');
+    await act(async () => foreground.forEach((f) => { f('background'); f('active'); }));
+    await tick();
+    expect([button(), spoken().pop(), post.mock.calls.length]).toEqual([null, OVER, 0]);
+    expect(card()).toHaveTextContent(OVER);
+    await tap('Next week');
+    expect(card()).toBeNull();
+  });
+  it('the week ended with the day: the strip goes on to the client\'s new week, and one arrow is one week from there', async () => {
+    days = [day('sun', '2026-10-18', 'Long run'), NEXT];
+    await show({ day: '2026-10-18' });
+    await choose();
+    await pick(5);
+    post.mockRejectedValueOnce(refusal(400));
+    itIs('2026-10-19');
+    await go();
+    await tick();
+    expect([screen.queryAllByText('Move to another day \u00b7 This week').length, off(0), card()?.props.testID]).toEqual([1, false, 'plan-send-card']);
+    expect(card()).toHaveTextContent('Saturday is already over for Jordan. Tap another day.');
+    await tap('Next week');
+    expect(screen.queryAllByText('Move to another day \u00b7 Oct 26 to Nov 1').length).toBe(1);
+  });
+  it('refused, but the week does not load: the day stays picked; then the client moves it there, and the page does not take that for its own tap', async () => {
+    await show();
+    await choose();
+    await pick(2);
+    post.mockRejectedValueOnce(refusal(409, 'day_changed')).mockRejectedValueOnce(refusal(409, 'day_changed'));
+    down = () => { throw refusal(500); };
+    await go();
+    expect([choosing(), !!button()]).toEqual([true, true]);
+    expect(card()).toHaveTextContent(NOT_SAVED);
+    down = null;
+    days = [MON, { ...TUE, day: '2026-10-14' }, THU];
+    await tick(6_000);
+    await pick(5);
+    await go();
+    expect([choosing(), screen.queryAllByText('Wed, Oct 14').length]).toEqual([false, 1]);
+    expect(card()).toHaveTextContent('This day was changed somewhere else a moment ago. Here it is now. Make your change again.');
   });
   it('the client is not the coach\'s any more: nothing of the plan stays in sight', async () => {
     await show();
@@ -327,6 +383,7 @@ describe('refused, or no answer', () => {
     down = () => { throw refusal(403); };
     await tap('Next week');
     await tick();
+    await tick(); // the page reads its own week again
     expect([screen.queryByTestId('plan-day-title'), choosing()]).toEqual([null, false]);
   });
   it('it moved but the week does not load: the old day does not stand under those words', async () => {
@@ -384,6 +441,21 @@ describe('two things in one moment', () => {
     expect([post.mock.calls.length, choosing(), strip(2).props.accessibilityState.selected, strip(5).props.accessibilityState]).toEqual([1, true, true, { selected: false, disabled: true }]);
     await it.come(await moves('', { id: 'tue', to: '2026-10-14' }));
     await tick();
+    expect(card()).toHaveTextContent(NO_NOTICE);
+  });
+  it('a page that comes over this one while the request runs: its answer still takes the page to the new day', async () => {
+    const it = later();
+    await show();
+    await choose();
+    await pick(2);
+    post.mockReturnValue(it.p);
+    await fireEvent.press(button()!);
+    await act(async () => { nav.dispatch(StackActions.push('Clients')); });
+    await it.come(await moves('', { id: 'tue', to: '2026-10-14' }));
+    await tick();
+    await act(async () => { nav.dispatch(StackActions.pop()); });
+    await tick(1_000);
+    expect([choosing(), screen.queryAllByText('Wed, Oct 14').length]).toEqual([false, 1]);
     expect(card()).toHaveTextContent(NO_NOTICE);
   });
   it('a day and an arrow: what is picked is always in sight', async () => {

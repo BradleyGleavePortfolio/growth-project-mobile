@@ -4,7 +4,7 @@
  * PLAN-DAY-MOVE-M: which days a workout can go to, and the words of the move. The coach's phone is in Los Angeles here;
  * every day is the client's, as the server gives it.
  */
-import { canGoTo, canMove, firstWeek, lastDay, moveButton, moveTop, takenLine } from '../planMove';
+import { canGoTo, canMove, firstWeek, lastDay, moveButton, moveTop, overLine, takenLine, weekAfter } from '../planMove';
 import type { PlanDay, PlanWeek } from '../planTypes';
 
 const day = (date: string, name = 'Full body A', more: Partial<PlanDay> = {}): PlanDay => ({
@@ -41,6 +41,21 @@ it.each<[string, PlanDay, string, string, boolean]>([
 it('the choosing begins in the week of the workout, for one of a week that is over in the client\'s own', () => {
   expect([firstWeek('2026-10-27', '2026-10-13'), firstWeek('2026-10-18', '2026-10-13'), firstWeek('2026-10-11', '2026-10-13')]).toEqual(['2026-10-26', '2026-10-12', '2026-10-12']);
   expect(lastDay('2026-12-31')).toBe('2027-12-31');
+});
+
+it.each<[string, string, 7 | -7, string, string]>([
+  ['forward', '2026-10-12', 7, '2026-10-13', '2026-10-19'],
+  ['back', '2026-10-26', -7, '2026-10-13', '2026-10-19'],
+  ['not before the client\'s week', '2026-10-12', -7, '2026-10-13', '2026-10-12'],
+  ['into the week of the last day', '2027-10-04', 7, '2026-10-13', '2027-10-11'],
+  ['no further', '2027-10-11', 7, '2026-10-13', '2027-10-11'],
+  ['forward from a week that ended meanwhile', '2026-10-12', 7, '2026-10-19', '2026-10-26'],
+])('an arrow, %s', (_, week_, days, today, then) => {
+  expect(weekAfter(week_, days, today)).toBe(then);
+});
+
+it('a tapped day that has ended is named, and whose day it is', () => {
+  expect([overLine('2026-10-13', 'Jordan'), overLine('2026-10-13', null)]).toEqual(['Tuesday is already over for Jordan. Tap another day.', 'Tuesday is already over for your client. Tap another day.']);
 });
 
 it('the top says what moves and, in another week than its own, which week it shows', () => {
