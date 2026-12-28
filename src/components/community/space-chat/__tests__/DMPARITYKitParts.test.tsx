@@ -6,7 +6,7 @@
  * - SpaceVoiceNote: `source` loads the note and tells it heard, in place of the community routes.
  * - SafetyMenu: `place` picks the app's existing 1:1 words (owner item 7 interim: useThreadV2.ts:101, ContactView.tsx:78-80,
  *   ReportMessageSheet.tsx:159-161); `transport` reports and blocks; `refreshAfterBlock` replaces the community refresh.
- * - SpaceChatRow: `menu` draws in place of the •••; `edited` / `pinned` ("Edited", "Pinned", StyleBThread.tsx:131,
+ * - SpaceChatRow: `menu` draws a 1:1 chat's own ••• (a space's row has none, CHAT-LOOK-M); `edited` / `pinned` ("Edited", "Pinned", StyleBThread.tsx:131,
  *   :141-144) are drawn and spoken; `card` / `drafted` slots are drawn under the message and spoken; `voiceKey` keys the
  *   reported-voice fold. Made-up ids and links; the slot fixtures' words are test fixtures, not app words.
  */
@@ -259,7 +259,7 @@ describe('DM-PARITY KIT-PROPS: the row', () => {
   const AT = '2026-12-02T18:03:00.000Z';
   const BASE = { id: 'm-1', name: 'Ana', isCoach: false, createdAt: AT, authorId: 'u-ana', viewerUserId: 'u-me', viewerCoachId: 'u-coach', offline: false, body: 'Morning all' };
 
-  it('menu draws in place of the ••• and hears whose row it is, what to show, and how to mark it reported', async () => {
+  it('menu draws at the row\'s right and hears whose row it is, what to show, and how to mark it reported', async () => {
     const menu = jest.fn(({ testID }: { testID: string }) => <Text testID={testID}>fixture menu</Text>);
     const r = await render(wrap(<SpaceChatRow {...BASE} menu={menu} />));
     expect(r.getByTestId('space-chat-menu-m-1').props.children).toBe('fixture menu');
@@ -272,9 +272,11 @@ describe('DM-PARITY KIT-PROPS: the row', () => {
     await r.unmount();
   });
 
-  it('with no menu the row still draws the SafetyMenu', async () => {
-    const r = await render(wrap(<SpaceChatRow {...BASE} />));
-    expect(r.getByLabelText('Report or block Ana')).toBeTruthy();
+  it('CHAT-LOOK-M (the owner, 12-27: no dots on a message): with no menu the row draws none; what it is handed is its screen reader actions', async () => {
+    const r = await render(wrap(<SpaceChatRow {...BASE} onReport={jest.fn()} onBlock={jest.fn()} />));
+    expect(r.queryByLabelText('Report or block Ana')).toBeNull();
+    expect(r.queryByTestId('space-chat-menu-m-1')).toBeNull();
+    expect(r.getByLabelText(/^Ana, /).props.accessibilityActions.map((a: { label: string }) => a.label)).toEqual(['Report this content', 'Block Ana']);
     await r.unmount();
   });
 

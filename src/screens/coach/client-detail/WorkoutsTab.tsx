@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 import { useTheme, type ThemeColors } from '../../../theme/ThemeProvider';
 import { ClientPlanNow, type ClientPlan } from './ClientPlanNow';
@@ -9,8 +9,15 @@ import { formatCoachSessionSets } from '../../../utils/workout/workoutLogging';
 import { dayStart, instantDay } from '../../../utils/workout/workoutDay';
 import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { setVolume } from '../../../utils/workout/exerciseUnit';
+import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
+import { libraryExerciseId } from '../../../utils/workout/exerciseId';
+import type { Replaced } from '../../../utils/workout/notDone';
+import { useExerciseNames } from '../../../hooks/useExerciseNames';
+import { fitShare } from '../../../ui/text/FitText';
 import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
 import { spacing, typography } from '../../../theme/tokens';
+import { LINE_PAGES } from '../../client/active-workout/line/lineSwitch';
+import { lineWords } from '../../client/active-workout/line/lineWords';
 
 export function WorkoutsTab({
   workoutSessions,
@@ -32,6 +39,7 @@ export function WorkoutsTab({
   styles: ClientDetailStyles;
 }) {
   const { semanticColors: sc } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
   const parseExercises = (json: string): (SessionExercise & { rpe?: number | null; unit?: string })[] => {
     try { return JSON.parse(json); } catch { return []; }
   };
@@ -107,6 +115,18 @@ export function WorkoutsTab({
           const totalSets = exList.reduce((s, e) => s + e.sets.length, 0);
           const completedSets = exList.reduce((s, e) => s + e.sets.filter((st) => st.completed).length, 0);
           const duration = formatDuration(session);
+          // SKIPPED-SEEN-M: what stands on this card, of that and what the coach assigned besides. Not known: only the first.
+          const left = session.notDone;
+          const skipped = (left ?? []).filter((r) => r.done === 0);
+          const allSets = left ? completedSets + left.reduce((n, r) => n + r.asked - r.done, 0) : totalSets;
+          const volume = Math.round(exList.reduce((s, e) => s + e.sets.reduce((ss, st) => ss + (st.completed ? setVolume(st.weight, st.reps, e.unit) : 0), 0), 0));
+          const numbers = [
+            ['Exercises', ofAll(exList.length, exList.length + skipped.length)], ['Sets', ofAll(completedSets, allSets)], ['Volume (lb)', `${volume}`],
+          ];
+          // Each number stands whole in its third of the row; the three keep one size.
+          const room = (width - 2 * styles.scrollContent.paddingHorizontal - 2 * styles.sessionStats.gap) / numbers.length - 2 * styles.sessionStat.padding;
+          const share = Math.min(...numbers.map(([, n]) => fitShare(room, fontScale, [[n, heading]])));
+          const number = { ...heading, fontSize: heading.fontSize * share, letterSpacing: heading.letterSpacing * share };
           return (
             <View key={session.id} testID={`coach-session-${session.id}`} style={[rule, { backgroundColor: sc.bgPrimary, paddingVertical: spacing.xl }]}>
               <View style={styles.sessionTop}>
@@ -130,7 +150,7 @@ export function WorkoutsTab({
               {/* COACH-SEES-NOTE-M: what the client said about the whole workout when it ended. */}
               {session.howHard || session.coachNote ? (
                 <View style={{ gap: spacing.xs, marginBottom: spacing.md }}>
-                  {session.howHard ? <Text style={meta}>{`How hard: ${session.howHard} of 10`}</Text> : null}
+                  {session.howHard ? <Text style={meta}>{`How hard: ${(LINE_PAGES && lineWords.feltAs(session.howHard)) || `${session.howHard} of 10`}`}</Text> : null}
                   {session.coachNote ? (
                     <Text style={[body, { color: sc.textPrimary }]}>{`Note for the coach: ${session.coachNote}`}</Text>
                   ) : null}
@@ -138,34 +158,34 @@ export function WorkoutsTab({
               ) : null}
               {/* Exercise breakdown */}
               <View style={styles.sessionStats}>
-                <View style={styles.sessionStat}>
-                  <Text style={heading}>{exList.length}</Text>
-                  <Text style={meta}>Exercises</Text>
-                </View>
-                <View style={styles.sessionStat}>
-                  {/* Logged sets only: the plan's number is not known here, so "3/3" would read as a whole plan done. */}
-                  <Text style={heading}>{completedSets === totalSets ? completedSets : `${completedSets}/${totalSets}`}</Text>
-                  <Text style={meta}>Sets</Text>
-                </View>
-                <View style={styles.sessionStat}>
-                  <Text style={heading}>
-                    {Math.round(exList.reduce((s, e) => s + e.sets.reduce((ss, st) => ss + (st.completed ? setVolume(st.weight, st.reps, e.unit) : 0), 0), 0))}
-                  </Text>
-                  <Text style={meta}>Volume (lb)</Text>
-                </View>
+                {numbers.map(([label, n]) => (
+                  <View key={label} style={styles.sessionStat}>
+                    <Text numberOfLines={1} style={number}>{n}</Text>
+                    <Text style={meta}>{label}</Text>
+                  </View>
+                ))}
               </View>
               {/* FU-WORKLOG2-126: the coach used to see only counts and a
                   list of names. Each exercise now shows the weight and reps
                   of every set, and the notes the client wrote. */}
               {exList.map((e, i) => (
                 <View key={`${e.exerciseId}-${i}`} style={{ marginTop: i === 0 ? 0 : 8 }} testID={`coach-session-${session.id}-exercise-${i}`}>
-                  <Text style={[body, { color: sc.textPrimary }]}>{e.exerciseName}</Text>
-                  <Text style={body}>{formatCoachSessionSets(e.sets, e.unit)}</Text>
+                  <NameOf {...e.inPlaceOf}>
+                    {(old) => <DoneRow name={e.exerciseName} old={old} sets={formatCoachSessionSets(e.sets, e.unit, e.askedSets)} look={body} color={sc.textPrimary} />}
+                  </NameOf>
                   {typeof e.rpe === 'number' ? <Text style={meta}>{`RPE ${e.rpe}`}</Text> : null}
                   {e.notes ? (
                     <Text style={body}>Client note: {e.notes}</Text>
                   ) : null}
                 </View>
+              ))}
+              {skipped.map((r) => (
+                <React.Fragment key={r.planOrder}>
+                  <NameOf name={r.name} exerciseId={r.exerciseId}>
+                    {(name, waits) => (waits ? null : <SkippedRow name={name ?? 'Exercise'} sets={r.asked} look={body} />)}
+                  </NameOf>
+                  {r.note ? <Text style={body}>Client note: {r.note}</Text> : null}
+                </React.Fragment>
               ))}
               {session.notes && session.notes !== session.routineName ? (
                 <Text style={[body, { marginTop: spacing.md }]} testID={`coach-session-${session.id}-note`}>
@@ -192,6 +212,48 @@ export function WorkoutsTab({
         </View>
       ) : null}
     </>
+  );
+}
+
+const ofAll = (n: number, all: number) => (all > n ? `${n} of ${all}` : `${n}`);
+
+type NameProps = Replaced & { children: (name: string | null, waits: boolean) => React.ReactElement | null };
+
+/** SKIPPED-SEEN-M: the name of an exercise of the coach. Only one that is known by its id alone is looked up. */
+function NameOf({ name, exerciseId, children }: NameProps) {
+  return name || !exerciseId ? children(name ?? null, false) : <LookUpName exerciseId={exerciseId}>{children}</LookUpName>;
+}
+
+function LookUpName({ exerciseId, children }: NameProps & { exerciseId: string }) {
+  const { names, loading } = useExerciseNames([exerciseId]);
+  // An id that holds no words is never shown.
+  const words = libraryExerciseId(exerciseId) || /^exr_/i.test(exerciseId) ? 'Exercise' : prettifyExerciseName(exerciseId);
+  return children(names[exerciseId] ?? (loading || words === 'Exercise' ? null : words), !names[exerciseId] && loading);
+}
+
+/** An exercise the client did. One done in place of another of the coach's says so, and is read as one sentence then. */
+function DoneRow({ name, old: planned, sets, look, color }: { name: string; old: string | null; sets: string; look: TextStyle; color: string }) {
+  const old = planned && exerciseNameKey(planned) !== exerciseNameKey(name) ? planned : null; // Swapped away and back: the same one.
+  return (
+    <View {...(old ? { accessible: true, accessibilityLabel: `${name}, in place of ${old}, ${sets}` } : {})}>
+      <Text style={[look, { color }]}>{name}</Text>
+      {old ? <Text style={look}>{`In place of ${old}`}</Text> : null}
+      <Text style={look}>{sets}</Text>
+    </View>
+  );
+}
+
+/** Assigned, and not one set done: read as one sentence. */
+function SkippedRow({ name, sets, look }: { name: string; sets: number; look: TextStyle }) {
+  const asked = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
+  return (
+    <View accessible accessibilityLabel={`${name}, skipped, ${asked}`} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginTop: 8 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={look}>{name}</Text>
+        <Text style={look}>{asked}</Text>
+      </View>
+      <Text style={look}>Skipped</Text>
+    </View>
   );
 }
 

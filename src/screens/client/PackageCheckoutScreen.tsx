@@ -47,8 +47,9 @@ import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
 import { isCurrentPlan, planTerms, purchasableFromPublicPackage, sameTerms } from '../../lib/planTerms';
 import { track } from '../../lib/analytics';
 import { useTheme } from '../../theme/ThemeProvider';
-import { radius, type SemanticTokens, type Tokens } from '../../theme/tokens';
+import { layout, radius, type SemanticTokens, type Tokens } from '../../theme/tokens';
 import { Screen, type ScreenEdge } from '../../ui';
+import { ForestStatusBar } from '../../components/StatusBarBand';
 import { nameOrNull } from '../../utils/userName';
 
 // Presented as a modal: on iOS a page sheet that already starts below the
@@ -279,9 +280,12 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
   // FR-1TO1 (LS B2): with the package shown, the bar joins the C5 Style C deep-forest masthead below.
   const onMast = !!pkg && !loading && !error;
   const barInk = onMast ? semanticColors.textOnAccent : semanticColors.textPrimary;
+  // Where the page takes the top inset (MODAL_EDGES), the green bar reaches up to the strip behind the clock, green too.
+  const underClock = onMast && Platform.OS !== 'ios';
   return (
     <Screen edges={MODAL_EDGES} scroll={false} contentStyle={styles.bare}>
-      <View style={[styles.topBar, onMast && { backgroundColor: semanticColors.surface.masthead }]}>
+      {underClock ? <ForestStatusBar /> : null}
+      <View style={[styles.topBar, onMast && { backgroundColor: semanticColors.surface.masthead }, underClock && styles.underClock]}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           style={styles.backBtn}
@@ -369,6 +373,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       paddingTop: Platform.OS === 'ios' ? 12 : 0,
       paddingBottom: 12,
     },
+    underClock: { marginTop: -layout.statusBarGap, paddingTop: layout.statusBarGap }, // over Screen's own gap
     backBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
     topTitle: {
       fontFamily: tokens.typography.eyebrow.fontFamily,

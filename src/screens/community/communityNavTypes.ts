@@ -33,7 +33,7 @@ export type CommunityStackParamList = {
   /** Opt-in roster leaderboard (the client's coach roster only). */
   Leaderboard: undefined;
   /** Leaderboard opt-in, display name and what is measured. */
-  LeaderboardSettings: undefined;
+  LeaderboardSettings: { at?: 'what-counts' } | undefined;
   /** Single DM conversation. */
   CommunityDmThread: { recipientId: string; participantLabel?: string };
   /** Compose a post (or, with a recipient, a DM). */

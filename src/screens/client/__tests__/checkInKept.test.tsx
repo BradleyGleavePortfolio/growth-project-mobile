@@ -32,6 +32,7 @@ jest.mock('@expo/vector-icons', () => {
   return { Ionicons: ({ size, name }: { size: number; name: string }) => <Box testID={`icon-${name}`} style={{ width: size, height: size }} /> };
 });
 
+import { allAnswered, drawn } from '../../../testSupport/answers';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { ENERGY_LABELS, MOOD_LABELS } from '../habits/constants';
 import HabitsScreen from '../HabitsScreen';
@@ -119,19 +120,21 @@ afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 const page = (ask?: string) => <QueryClientProvider client={client}><HabitsScreen initialTab="checkin" opening={{}} {...(ask ? { ask } : {})} /></QueryClientProvider>;
 async function open(ask?: string) {
   const view = await render(page(ask));
-  await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
   await still();
+  expect(view.getByTestId('checkin-save')).toBeTruthy();
   return view;
 }
 type View_ = Awaited<ReturnType<typeof open>>;
+/** What was answered is drawn; a request that a case holds back may still be out. */
+const moment = () => drawn(client);
 /** Every request is answered and drawn. */
-const still = async () => { await waitFor(() => expect(client.isFetching()).toBe(0)); await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
+const still = () => allAnswered(client);
 async function reopen(view: View_, ask?: string) { await view.unmount(); client.clear(); return open(ask); }
 /** "Open today's check-in", from the calendar or tgp://checkin/today, over the page that is open: it names no message. */
 async function link(view: View_) {
   await view.rerender(page());
-  await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
   await still();
+  expect(view.getByTestId('checkin-save')).toBeTruthy();
 }
 const wait = async () => { await act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); }); await still(); };
 async function on(day: string) {
@@ -657,7 +660,8 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     await write(view, 'Check-in notes', 'Half a sent');
     keep({ date: WED, ask: { id: 'wed', own: [{ id: 'q-scale', value: 4 }] } });
     mockAsk.mockImplementation((message?: string) => (message ? new Promise(() => undefined) : Promise.resolve(asks())));
-    await act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); await new Promise((r) => setTimeout(r, 5)); });
+    await act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); });
+    await moment();
     expect([!!view.queryByTestId('checkin-loading'), paper(view).slice(0, 2), field(view, 'Check-in notes')]).toEqual([false, ['Kim asks', Q.yes.text], 'Half a sent']);
   });
 
@@ -699,7 +703,7 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     mockAsk.mockImplementation((message?: string) => (message ? new Promise((done) => { compared = () => done(asks(message)); }) : Promise.resolve(asks())));
     const view = await render(page());
     await waitFor(() => expect(mockAsk).toHaveBeenCalledWith('wed'));
-    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    await moment();
     expect([!!view.queryByTestId('checkin-loading'), seen(view, Q.words.text)]).toEqual([true, false]);
     await act(async () => compared());
     await still();
@@ -816,7 +820,7 @@ describe('fix 3 and 4: a read that failed', () => {
     const view = await open();
     expect(paper(view)).toEqual([SAVED, FAILED, 'Try again', ...TODAYS]);
     await tap(view, 'Try again');
-    await still();
+    await still(); // two reads: the newer one, then the one it is held against
     expect(paper(view).slice(0, 2)).toEqual(['Kim asks', Q.yes.text]);
   });
 
@@ -928,7 +932,6 @@ describe('10 and 12: on the glass', () => {
 
 describe('round 2: the page is open as the day turns: each answer goes to the day of the question it answers', () => {
   const thursdays = (own: Question[]): Card => ({ ...card('thu', own), sent_at: `${THU}T07:00:00.000Z` });
-  const moment = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
   /** Midnight with a request still on its way. */
   const turn = async () => { mockDay = THU; await act(async () => { [...front].forEach((say) => say('active')); }); await moment(); };
 

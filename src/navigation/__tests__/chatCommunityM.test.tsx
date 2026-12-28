@@ -452,8 +452,7 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     beforeEach(() => Object.assign(mockFlags, { communityDm: true, communityEvents: true, communitySearch: true }));
     const PAGES: [string, object][] = [
       ['CommunityDmThread', { recipientId: DANA.id }], ['CoachCommunityDmList', {}], ['CoachCommunityInbox', {}],
-      ['CoachCommunityModeration', {}], ['CoachCommunityEvents', {}], ['CoachCommunitySearch', {}],
-      ['CoachCommunityCohortDetail', { cohortId: DANA.id }],
+      ['CoachCommunityEvents', {}],
     ];
 
     it.each(PAGES)('on %s: a tap on the selected tab', async (page, params) => {
@@ -465,6 +464,22 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect(view.getByTestId('coach-home')).toBeTruthy();
       expect(stackOf('Messages')).toBeUndefined(); // still never the Messages list
     });
+
+    // The approved goal of 12-27 (#ALM-E202, "goal pics approved"): the bar is "hidden in a chat, a thread and on forms". Search,
+    // reports and a space's own pages had a tab to tap until then; now Back brings the bar, and the tap lands as before.
+    it.each(['CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch', 'CoachCommunityEditLayout'])(
+      'on %s: no bar ("hidden [...] on forms", 12-27); Back brings it, then a tap', async (page) => {
+        const view = await mount();
+        await openIn('CommunityStack', page, { cohortId: DANA.id });
+        expect(view.queryAllByRole('tab', { name: /, tab, \d of 6$/ })).toHaveLength(0);
+        await act(async () => ref.goBack());
+        await settle();
+        expect(barTabs(view)).toHaveLength(6);
+        await tapChatTab(view);
+        expect(community()).toEqual(SPACES_HOME);
+        expect(view.getByTestId('coach-home')).toBeTruthy();
+      },
+    );
 
     it.each(['Overview, tab, 1 of 6', 'Programs, tab, 2 of 6', 'Money, tab, 3 of 6', 'Calendar, tab, 4 of 6', 'Clients, tab, 6 of 6'])(
       'a direct message left open two pages deep, then %s, then the chat tab', async (other) => {
@@ -494,11 +509,15 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       await act(async () => routePushTap('Messages', { clientId: DANA.id, clientName: DANA.name }, 'space-chat-left-open'));
       await settle();
       expect(where()).toEqual(DANAS_CHAT);
+      expect(view.queryAllByRole('tab', { name: /, tab, \d of 6$/ })).toHaveLength(0); // COACH-CHAT-BOX-M: no bar in the client's chat either; Back is the list, which has it
+      await act(async () => ref.goBack());
+      await settle();
+      expect(stackOf('Messages')).toEqual(['MessagesInbox']);
+      expect(barTabs(view)).toHaveLength(6);
       await tapChatTab(view);
       detach();
       expect(community()).toEqual(SPACES_HOME);
       expect(barTabs(view)).toHaveLength(6);
-      expect(stackOf('Messages')).toEqual(['MessagesInbox', 'ClientMessages']); // the client's chat stays where it was
     });
 
     it('control: a tap on the selected Clients tab goes back to its first page, the rule the chat tab now follows', async () => {
@@ -553,17 +572,21 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
   });
 
   describe("t8: nothing unsent is lost without the page's own rule", () => {
-    it.each([['on the page', null], ['from another tab', 'Clients, tab, 6 of 6']])('New space, %s: its hold on Back is asked first, the entries stay', async (_, other) => {
+    // 12-27 ("hidden in a chat, a thread and on forms"): New space has no bar any more, so a link takes the coach away from it.
+    it('New space, left by a link, then the chat tab: its hold on Back is asked first, the entries stay', async () => {
       const view = await mount();
+      const byLink = async () => { await act(async () => ref.navigate('ClientsStack')); await settle(); };
       await openIn('CommunityStack', 'CoachCommunityNewSpace');
       await fireEvent.changeText(view.getByTestId('new-space-name'), 'Early lifters');
       await fireEvent.press(view.getByTestId('new-space-next'));
       await settle();
       expect(view.queryByTestId('new-space-name')).toBeNull(); // step 2, who can see it: the page holds its Back
-      if (other) await tapTab(view, other);
+      expect(view.queryAllByRole('tab', { name: /, tab, \d of 6$/ })).toHaveLength(0);
+      await byLink();
       await tapChatTab(view);
       expect(community()).toEqual(['CommunityStack', ['CoachCommunityHome', 'CoachCommunityNewSpace']]);
       expect(view.getByTestId('new-space-name').props.value).toBe('Early lifters'); // back one step, as its own Back does
+      await byLink();
       await tapChatTab(view); // step 1 holds nothing: its Close leaves too
       expect(community()).toEqual(SPACES_HOME);
     });
@@ -742,15 +765,19 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect(half(view)).toEqual(HOME);
     });
 
-    it('New space over Activity holds its typed words first; the next tap shows the spaces', async () => {
+    // 12-27: no bar on New space ("hidden in a chat, a thread and on forms"), so a link leaves it first.
+    it('New space over Activity, left by a link, holds its typed words first; the next tap shows the spaces', async () => {
       const view = await lookAtActivity();
+      const byLink = async () => { await act(async () => ref.navigate('ClientsStack')); await settle(); };
       await openIn('CommunityStack', 'CoachCommunityNewSpace');
       await fireEvent.changeText(view.getByTestId('new-space-name'), 'Early lifters');
       await fireEvent.press(view.getByTestId('new-space-next'));
       await settle();
+      await byLink();
       await tapChatTab(view);
       expect(top()).toBe('CoachCommunityNewSpace');
       expect(view.getByTestId('new-space-name').props.value).toBe('Early lifters');
+      await byLink();
       await tapChatTab(view);
       expect(community()).toEqual(SPACES_HOME);
       expect(half(view)).toEqual(HOME);
@@ -898,7 +925,9 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       await push('row-2');
       await waitFor(() => expect(where()).toEqual(DANAS_CHAT));
       detach();
-      await tapMessages(view);
+      await act(async () => ref.navigate('CommunityStack', { screen: 'CoachCommunityHome' })); // no bar in the chat (COACH-CHAT-BOX-M): another push leads away
+      await settle();
+      expect(stackOf('Messages')).toEqual(['MessagesInbox', 'ClientMessages']); // the client's chat stays where it was
       await tapRow(view);
       expect([focusedTab(), stackOf('Messages')]).toEqual(['Messages', ['MessagesInbox']]);
       await back();
@@ -1074,13 +1103,15 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
         expect(shown(view)).toEqual(NAME_ALONE);
       });
 
-      it('point 2: the Messages tab, from a chat left open: the number is read again', async () => {
+      it('point 2: the Messages tab, from the list a chat was left for: the number is read again', async () => {
         server(1);
         const view = await openHome();
         pause();
         await tapRow(view);
         await openDana(view);
         server(0);
+        expect(view.queryByRole('tab', { name: /, tab, 5 of 6$/ })).toBeNull(); // COACH-CHAT-BOX-M: no bar in the chat, the list has it
+        await back();
         await tapMessages(view);
         expect(community()).toEqual(SPACES_HOME);
         expect(shown(view)).toEqual(NAME_ALONE);
