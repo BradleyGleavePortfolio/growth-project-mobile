@@ -1,8 +1,9 @@
 /**
- * COMMUNITY-C-M: a client in a space chat has a Back (DECISION 7961868379 on m#1132: no Back, no tab bar and no row for
- * Community home). First in the bar, 44 pt, one page back in the Community stack; with nothing beneath it, Community home.
- * The space list button and the coach's bar stay as they were, and the space's name still takes whole words.
- * The same Back on the three pages of this stack that had none (the routes table of m#1132): one lesson, one challenge and
+ * COMMUNITY-C-M gave a client in a space chat a Back (DECISION 7961868379 on m#1132: no Back, no tab bar and no row for
+ * Community home). CHAT-LOOK-M (the owner's goal picture client_3_chat, #ALM-E202 of 12-27): the space list button stands
+ * alone at the top left, as in the coach's bar, and the way out is the list's own first row, Home (CLIENT-COMMUNITY-HOME-M,
+ * which merges first), Android's Back and the iPhone's swipe. The space's name still takes whole words.
+ * The Back of COMMUNITY-C-M stays on the three pages of this stack that had none (the routes table of m#1132): one lesson, one challenge and
  * one event, in every state, under the shared deep bar.
  * Real: React Navigation (tabs and a native stack), the pages, the hooks, StatusBarBand. Stood in: HTTP, the theme, icons,
  * storage, realtime, the signed-in person. Fictional people.
@@ -175,8 +176,19 @@ beforeEach(() => {
 });
 afterEach(() => client.clear());
 
-describe('COMMUNITY-C-M A: a client in a space chat has a Back', () => {
+describe('CHAT-LOOK-M A: a client\'s bar in a space chat has the space list alone at its left', () => {
   const MESSAGES = `/community/cohorts/${SPACE}/messages`;
+  /** Open space list is the first button of the page, 44 by 44, on the green, and there is no Back; a tap opens the list. */
+  const expectList = async (view: View) => {
+    expect(band(view)).toBe(fp.deep);
+    expect(view.queryByLabelText('Back')).toBeNull();
+    const list = view.getByLabelText('Open space list');
+    expect(list.props.accessibilityRole).toBe('button');
+    expect(css(list)).toMatchObject({ width: 44, height: 44 });
+    expect(view.getAllByRole('button')[0].props.accessibilityLabel).toBe('Open space list');
+    await fireEvent.press(list);
+    expect(view.getByTestId('space-list')).toBeTruthy();
+  };
   it.each<[string, () => void, string]>([
     ['with messages', () => undefined, 'space-chat-list'],
     ['a new space, no message yet', () => { reads[MESSAGES] = () => ({ messages: [], next_before: null }); }, 'space-chat-empty'],
@@ -186,78 +198,54 @@ describe('COMMUNITY-C-M A: a client in a space chat has a Back', () => {
     ['the space list did not load', () => { reads['/community/cohorts'] = () => { throw failed(); }; }, 'space-chat-error'],
     ['closed to this person', () => { reads[MESSAGES] = () => { throw failed(403); }; }, 'space-chat-no-access'],
     ['a space this person left', () => { reads['/community/cohorts'] = () => ({ feature_flag_state: 'enabled', cohorts: [space({ left_at: '2026-12-01T10:00:00.000Z' })] }); }, 'space-chat-left'],
-  ])('A1 %s: Back returns to Community home', async (_name, arrange, reached) => {
+  ])('A1 %s: one button at the left, Open space list; it opens the list', async (_name, arrange, reached) => {
     arrange();
     const view = await mount();
     await go('CommunitySpaceChat', { cohortId: SPACE });
     expect(await view.findByTestId(reached, {}, { timeout: 20_000 })).toBeTruthy();
-    await expectBack(view, ['CommunityTab'], 'community-home');
+    await expectList(view);
   });
 
-  it('A2 opened from a search result: Back returns to the results', async () => {
+  it.each([['from Community home', [] as string[], 'community-home'], ['from a search result', ['CommunityFind'], 'search']])('A2 opened %s: the phone\'s own Back goes where it went before', async (_name, over, reached) => {
     const view = await mount();
-    await go('CommunityFind');
+    for (const name of over) await go(name);
     await go('CommunitySpaceChat', { cohortId: SPACE });
-    await expectBack(view, ['CommunityTab', 'CommunityFind'], 'search');
+    await act(async () => { nav.goBack(); }); // what Android's Back and the iPhone's swipe run
+    await settle();
+    expect(routes()).toEqual(['CommunityStack', 'CommunityTab', ...over]);
+    expect(view.getByTestId(reached)).toBeTruthy();
   });
 
-  it('A3 opened with nothing beneath it: Back goes to Community home, not to the last tab', async () => {
+  it('A3 opened with nothing beneath it (a push): the list button is there and opens the list', async () => {
     const view = await mount();
     await act(async () => {
       nav.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'CommunityStack', state: { index: 0, routes: [{ name: 'CommunitySpaceChat', params: { cohortId: SPACE } }] } }] }));
     });
     await settle();
-    await fireEvent.press(view.getByLabelText('Back'));
-    await settle();
-    expect(routes()).toEqual(['CommunityStack', 'CommunityTab']);
-    expect(view.getByTestId('community-home')).toBeTruthy();
+    await expectList(view);
   });
 
-  it.each([['from Community home', [] as string[]], ['from a search result', ['CommunityFind']]])('A4 two quick taps on Back, %s: one page back, never out of Community', async (_name, over) => {
-    const view = await mount();
-    for (const name of over) await go(name);
-    await go('CommunitySpaceChat', { cohortId: SPACE });
-    const back = view.getByLabelText('Back');
-    await act(async () => { back.props.onClick?.({ stopPropagation: () => undefined }); back.props.onClick?.({ stopPropagation: () => undefined }); });
-    await settle();
-    expect(routes()).toEqual(['CommunityStack', 'CommunityTab', ...over]);
-  });
-
-  it('A5 the space list button is still there, right after Back, and opens the list', async () => {
-    const view = await mount();
-    await go('CommunitySpaceChat', { cohortId: SPACE });
-    expect(view.getAllByRole('button').slice(0, 2).map((b) => b.props.accessibilityLabel)).toEqual(['Back', 'Open space list']);
-    await fireEvent.press(view.getByLabelText('Open space list'));
-    expect(view.getByTestId('space-list')).toBeTruthy();
-  });
-
-  it('A9 the space list button keeps its place in every state: the bell has its 44 pt beside it before it comes, and when it never does', async () => {
-    /** The 44 pt places between the button and the end of the bar, each held by a view of its own. */
-    const after = (view: View) => {
-      let node = view.getByTestId('space-list-open');
-      while (node.parent && node.parent.children.length === 1) node = node.parent;
-      const row = node.parent!.children as (typeof node)[];
-      return row.slice(row.indexOf(node) + 1).map((place) => css(place).width);
+  it('A9 the space list button keeps its place in every state: nothing stands before it, and the name begins at the same point', async () => {
+    /** The button's place among the bar's own parts: the one part that also holds the name is the bar. */
+    const before = (view: View) => {
+      const up = (id: ReturnType<View['getByTestId']>) => { const out = [id]; while (out[out.length - 1].parent) out.push(out[out.length - 1].parent!); return out; };
+      const list = up(view.getByTestId('space-list-open'));
+      const name = up(view.getAllByRole('header')[0]);
+      const bar = list.findIndex((n) => name.includes(n));
+      return (list[bar].children as typeof list).indexOf(list[bar - 1]);
     };
     const messages = held();
     reads[MESSAGES] = async () => { await messages.until; return { messages: [message], next_before: null }; };
     const view = await mount();
     await go('CommunitySpaceChat', { cohortId: SPACE });
     expect(view.queryByTestId('space-chat-bell')).toBeNull();
-    expect(after(view)).toEqual([44, 44]);
+    expect(before(view)).toBe(0);
     await messages.letGo();
     expect(view.getByTestId('space-chat-bell')).toBeTruthy();
-    expect(after(view)).toEqual([44, 44]);
-    await view.unmount();
-    client.clear();
-    reads['/community/cohorts'] = () => ({ feature_flag_state: 'enabled', cohorts: [space({ left_at: '2026-12-01T10:00:00.000Z' })] });
-    const left = await mount();
-    await go('CommunitySpaceChat', { cohortId: SPACE });
-    expect(left.queryByTestId('space-chat-bell')).toBeNull();
-    expect(after(left)).toEqual([44, 44]);
+    expect(before(view)).toBe(0);
   });
 
-  it('A6 the coach\'s bar is as it was: Open space list first, no second Back', async () => {
+  it('A6 the coach\'s bar is as it was: Open space list first, no Back', async () => {
     const view = await mount(CoachStack);
     await go('CommunitySpaceChat', { cohortId: SPACE });
     expect(view.queryByLabelText('Back')).toBeNull();
@@ -267,30 +255,31 @@ describe('COMMUNITY-C-M A: a client in a space chat has a Back', () => {
   });
 });
 
-describe('COMMUNITY-C-M A: the space\'s name beside Back takes whole words', () => {
+describe('COMMUNITY-C-M A: the space\'s name in the bar takes whole words', () => {
   // The widths of the longest word (or the longest pair that shares a line) in Inter SemiBold, in em, from the app's own font file.
   const names: [string, number][] = [['Announcements', 7.955], ['Everyone', 4.56], ['Weekly accountability', 6.877], ['Spring 8-week program', 7.11]];
-  /** The name as drawn, and the room the bar leaves it: the page less the bar's 6 pt sides, four 44 pt buttons, 8 pt of gaps and the hash. */
-  const drawn = async (name: string, width: number, fontScale: number) => {
+  /** The name as drawn, and the room the bar leaves it: the page less the bar's 6 pt sides, three 44 pt buttons, 14 pt of gaps and the sign. */
+  const drawn = async (name: string, width: number, fontScale: number, side: () => React.ReactElement = CommunityStack) => {
     client.clear();
     Object.assign(mockWindow, { width, fontScale });
     reads['/community/cohorts'] = () => ({ feature_flag_state: 'enabled', cohorts: [space({ name })] });
-    const view = await mount();
+    const view = await mount(side);
     await go('CommunitySpaceChat', { cohortId: SPACE });
-    expect(view.getByLabelText('Back')).toBeTruthy();
     const size = css(await view.findByText(name)).fontSize as number;
     const hash = view.queryByTestId('space-chat-hash', { includeHiddenElements: true });
     const { fontSize: members, lineHeight } = css(view.getByText('24 members')) as { fontSize: number; lineHeight: number };
     await view.unmount();
-    return { size, members, lineHeight, room: width - 12 - 4 * 44 - 8 - (hash ? 20 : 0) };
+    return { size, members, lineHeight, room: width - 12 - 3 * 44 - 14 - (hash ? 24 : 0) };
   };
   afterEach(() => { Object.assign(mockWindow, { width: 390, fontScale: 1 }); });
 
   it.each([[320, 1], [320, 1.3], [320, 3.1], [360, 1], [360, 1.3], [360, 2], [390, 1], [390, 1.3], [390, 3.1]])('A7 %d wide, text at %d: no word is broken, nothing is cut', async (width, scale) => {
     for (const [name, em] of names) {
-      const { size, room } = await drawn(name, width, scale);
-      expect(size * scale * em).toBeLessThanOrEqual(room);
-      expect(size * scale).toBeGreaterThanOrEqual(15); // still a title
+      for (const side of [CommunityStack, CoachStack]) {
+        const { size, room } = await drawn(name, width, scale, side);
+        expect(size * scale * em).toBeLessThanOrEqual(room);
+        expect(size * scale).toBeGreaterThanOrEqual(15); // still a title
+      }
     }
   });
   it('A8 where there is room the name keeps its 19 pt', async () => {
