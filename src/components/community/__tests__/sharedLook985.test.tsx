@@ -7,9 +7,11 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NavigationContainer } from '@react-navigation/native';
 
 jest.mock('../../../services/api', () => ({
   __esModule: true,
@@ -99,6 +101,7 @@ describe('REFINE-985: each shared piece with every new prop unset draws as at f9
 
 // COMMUNITY-C-3-M: the post page passes voiceB too, for its reply box (the drawn box, C6CHAT-S-V2 S2_c03).
 // CHALLENGES-TAB-M part 2: "All challenges" passes voiceB for its bar, the title with the space under it as the board draws it.
+// LEADERBOARD-M ("I picked mockups for leaderboards/challenges", #DYN-E103): CommunityPage passes it where a page gives the bar a second line or a button.
 describe('REFINE-985: no caller but the client\'s DM thread and the post page passes a new prop', () => {
   const SRC = path.resolve(__dirname, '../../..');
   const DEFINES = ['components/community/ThreadHeader.tsx', 'components/community/MessageBubble.tsx', 'components/community/ComposerInput.tsx',
@@ -109,9 +112,24 @@ describe('REFINE-985: no caller but the client\'s DM thread and the post page pa
     return /\.(tsx?|jsx?)$/.test(d.name) ? [p] : [];
   });
 
-  it('every file under src that names voiceB, triggerColor or triggerSize is a defining piece, CommunityDmThreadScreen, CommunityThreadScreen or CommunityChallengesScreen', () => {
+  it('every file under src that names voiceB, triggerColor or triggerSize is a defining piece, CommunityDmThreadScreen, CommunityThreadScreen or CommunityPage', () => {
     const users = files(SRC).filter((f) => /\b(voiceB|triggerColor|triggerSize)\b/.test(fs.readFileSync(f, 'utf8')))
       .map((f) => path.relative(SRC, f).split(path.sep).join('/')).sort();
-    expect(users).toEqual([...DEFINES, 'screens/community/CommunityChallengesScreen.tsx', 'screens/community/CommunityDmThreadScreen.tsx', 'screens/community/CommunityThreadScreen.tsx'].sort());
+    expect(users).toEqual([...DEFINES, 'components/community/CommunityPage.tsx', 'screens/community/CommunityChallengesScreen.tsx', 'screens/community/CommunityDmThreadScreen.tsx', 'screens/community/CommunityThreadScreen.tsx'].sort());
+  });
+
+  it('CommunityPage: a page that gives neither a second line nor a button keeps the bar it had; either one draws the chat\'s', async () => {
+    const CommunityPage = require('../CommunityPage').default;
+    const page = (props: object) => <SafeAreaProvider><NavigationContainer><CommunityPage title="Challenge" headerTestID="h" {...props}>{null}</CommunityPage></NavigationContainer></SafeAreaProvider>;
+    const plain = await render(page({}));
+    expect(css(plain.getByTestId('h'))).toMatchObject({ gap: spacing.xs, paddingHorizontal: spacing.xs, paddingVertical: spacing.sm });
+    expect(css(plain.getByTestId('h'))).not.toHaveProperty('paddingTop');
+    expect(css(plain.getByText('Challenge'))).toMatchObject({ fontSize: 20, lineHeight: 25 });
+    for (const props of [{ subtitle: 'Last 30 days' }, { trailing: <View testID="t" /> }]) {
+      const v = await render(page(props));
+      expect(css(v.getByText('Challenge'))).toMatchObject({ fontSize: 19, lineHeight: 23.75 });
+      expect(v.queryByText('Last 30 days') ?? v.queryByTestId('t')).toBeTruthy();
+      await v.unmount();
+    }
   });
 });
