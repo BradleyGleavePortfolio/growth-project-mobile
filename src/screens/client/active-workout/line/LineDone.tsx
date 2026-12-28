@@ -1,7 +1,8 @@
 /**
  * LINE-DONE-M: the last page. What went up (lineResult), how it felt in one tap, the client's own words, and the button that
  * sends it to the coach. Nothing is kept here: the answer and the words are the engine's, which fixes them at the first Send
- * and sends the same again on "Try again". A workout of the client's own has no chips, and its words are its note.
+ * and sends the same again on "Try again". Without a coach to send it to there are no chips, and the words are the workout's
+ * own note.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
@@ -45,6 +46,10 @@ export function LineDone({ engine, coach }: LineDoneProps): React.ReactElement {
   const [writes, setWrites] = useState(false);
   const typing = useKeyboardUp() && writes;
 
+  // A number of today's page, "1 to 10", that waited with the workout and that no chip shows, is no answer here.
+  const unseen = !shut && effort !== null && lineWords.feltAs(effort) === null;
+  useEffect(() => { if (unseen) setEffort(null); }, [unseen, setEffort]);
+
   const [title, safe] = lineWords.notSent(assignmentId ? coach : null);
   // Said once each time a send did not go out; the coach's name that arrives later does not say it again.
   useEffect(() => {
@@ -87,7 +92,7 @@ export function LineDone({ engine, coach }: LineDoneProps): React.ReactElement {
   return (
     <>
       <LinePage
-        page="done" top="cross" onTop={leave} bar={barParts(exercises)} typing={typing} testID="line-done"
+        page="done" top="cross" onTop={() => { Keyboard.dismiss(); leave(); }} bar={barParts(exercises)} typing={typing} testID="line-done"
         // Nothing was written and nothing can be any more: no field that asks for words.
         groups={[[{ kind: 'end', text: lineWords.allDone }, ...lines()], [...(assignmentId ? [chips] : []), ...(notSent && !words ? [] : [own])]]}
         button={{
@@ -117,12 +122,15 @@ function useKeyboardUp(): boolean {
 function Chips({ chosen, onChoose, shut, pale, size, col, colors }: {
   chosen: number | null; onChoose: (rpe: number | null) => void; shut: boolean; pale: boolean; size: number; col: number; colors: LineColors;
 }) {
-  const third = (col - (FELT.length - 1) * BESIDE) / FELT.length;
+  const room = col - (FELT.length - 1) * BESIDE;
+  const wide = FELT.map(([, word]) => Math.ceil(ems(word, 'inter') * size));
+  // 10 beside each word, and the outline; less where a narrow page with large text has less.
+  const air = Math.min(22, (room - wide.reduce((sum, one) => sum + one, 0)) / FELT.length);
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={lineWords.howHard} style={styles.chips}>
-      {FELT.map(([rpe, word]) => {
+      {FELT.map(([rpe, word], i) => {
         const checked = chosen === rpe;
-        const least = Math.ceil(ems(word, 'inter') * size) + 22; // 10 beside the word, and the outline
+        const least = wide[i] + air;
         return (
           <Pressable
             key={rpe}
@@ -134,7 +142,7 @@ function Chips({ chosen, onChoose, shut, pale, size, col, colors }: {
             // Each grows from its word to a third; a word that needs more at a large text size takes it from the others. (Not by
             // flexBasis: a phone passes over it in what scrolls.)
             style={({ pressed }) => [
-              styles.chip, { width: least, flexGrow: Math.max(0, third - least), borderColor: checked ? colors.fill : pale ? colors.track : colors.edge },
+              styles.chip, { width: least, flexGrow: Math.max(0, room / FELT.length - least), borderColor: checked ? colors.fill : pale ? colors.track : colors.edge },
               checked && { backgroundColor: colors.panel }, pressed && styles.pressed,
             ]}
           >
