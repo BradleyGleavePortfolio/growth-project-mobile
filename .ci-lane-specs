@@ -1,0 +1,10 @@
+src/screens/auth/__tests__/signUpChoice.phone.test.tsx
+src/screens/auth/__tests__/CreateAccountScreen.test.tsx
+src/screens/auth/__tests__/CreateAccountFixRound5.test.tsx
+src/screens/auth/__tests__/AuthEntryPrototype133.test.tsx
+src/screens/auth/__tests__/signInPagesTrue.test.tsx
+src/screens/auth/__tests__/answerInSight.phone.test.tsx
+src/screens/auth/__tests__/authGoal935.test.tsx
+src/screens/auth/__tests__/createAccountFooterKeyboard134.test.tsx
+src/screens/consultation/__tests__/consultationQuietLook.test.tsx
+src/screens/consultation/__tests__/fr913r2CheckboxFill.test.tsx

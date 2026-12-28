@@ -6,7 +6,7 @@
  * The pages are laid out by the phone's own engine (phoneScreen).
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, ScrollView, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Alert, Platform, ScrollView, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -40,6 +40,8 @@ import { featureFlags } from '../../../config/featureFlags';
 import { COACH_SIGNUP_UNAVAILABLE_MESSAGE } from '../../../lib/intendedRole';
 import { __resetSignupPolicyCacheForTests } from '../../../lib/signupPolicy';
 import { ROLE_CHOICE_OPTIONS } from '../../../components/auth/RoleChoice';
+import { lightTokens } from '../../../theme/tokens';
+import { HapticService } from '../../../ui/haptics/haptics.service';
 
 jest.replaceProperty(featureFlags, 'firstRunV2', true); // the look that ships
 jest.setTimeout(120_000);
@@ -89,8 +91,13 @@ const down = (view: Drawn, ...ids: string[]): string[] => {
 const buttons = (view: Drawn) => [view.getByTestId('create-account-submit'), view.getByTestId('apple-button'), view.getByLabelText('Continue with Google')];
 
 let scrollTo: jest.SpyInstance;
+/** The phone's clock: a tap a moment later is a new one, two in the same moment are a double tap. */
+let clock = 0;
+const aMomentLater = () => { clock += 1000; };
 beforeEach(async () => {
   jest.clearAllMocks();
+  clock = 1_800_000_000_000;
+  jest.spyOn(Date, 'now').mockImplementation(() => clock);
   __resetSignupPolicyCacheForTests();
   await AsyncStorage.clear();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -168,6 +175,25 @@ describe('the agreement stands above all three ways to make the account', () => 
       expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
     }
     expect([mockApi.register, mockApple, mockGoogle].map((sent) => sent.mock.calls.length)).toEqual([0, 0, 0]);
+  });
+  it.each([['Create account', 0], ['Apple', 1], ['Google', 2]])('a tap on %s without the tick draws the box with a forest edge, with the short tap of the phone, until it is ticked', async (_name, at) => {
+    const tap = jest.spyOn(HapticService, 'selection').mockResolvedValue(undefined);
+    const view = await form('coach');
+    const box = () => view.getByTestId('create-account-coach-terms');
+    const drawn = () => StyleSheet.flatten(box().props.style);
+    const quiet = drawn();
+    expect([quiet.borderColor, quiet.borderWidth]).toEqual([lightTokens.border, 1]);
+    tap.mockClear();
+    await fireEvent.press(buttons(view)[at]);
+    expect(tap).toHaveBeenCalledTimes(1);
+    expect([drawn().borderColor, drawn().borderWidth]).toEqual([lightTokens.accent, 2]);
+    expect(drawn().borderWidth + drawn().padding).toBe(quiet.borderWidth + quiet.padding); // no word moves
+    await type(view, 'Full name', 'Sam Rivera'); // it stays while the form is filled in
+    expect(drawn().borderWidth).toBe(2);
+    await fireEvent.press(box());
+    expect(drawn().borderWidth).toBe(1);
+    await fireEvent.press(box()); // unticked again, and nobody asked for it yet
+    expect([drawn().borderColor, drawn().borderWidth]).toEqual([lightTokens.border, 1]);
   });
   it.each<[string, number, jest.Mock]>([['Create account', 0, mockApi.register], ['Apple', 1, mockApple], ['Google', 2, mockGoogle]])('with the tick %s sends once, for a coach', async (_name, at, sent) => {
     const view = await form('coach');
@@ -252,6 +278,30 @@ describe('the coach code of a client', () => {
     expect(down(view).slice(0, 4)).toEqual(['Step 1 of 2', 'Create a client account.', line, 'FULL NAME']);
     expect(view.queryByTestId('role-choice-change')).toBeNull();
   });
+  it.each([['android', 1], ['ios', 0]] as const)('after "I have an invite code" the form opens at the code, once, on %s', async (os, rolls) => {
+    const was = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+    try {
+      const view = await open(undefined, null); // the rules could not be read: the first page offers the link
+      await fireEvent.press(view.getByTestId('role-choice-invite-code'));
+      const laid = { nativeEvent: { layout: { x: 0, y: 690, width: 364, height: 150 } } };
+      for (let i = 0; i < 2; i += 1) {
+        await fireEvent(view.getByTestId('invite-code-place'), 'layout', laid);
+        await act(async () => { await new Promise((done) => requestAnimationFrame(() => done(undefined))); });
+      }
+      expect(scrollTo.mock.calls).toEqual(Array.from({ length: rolls }, () => [{ y: 690 - 24, animated: false }]));
+      await view.unmount();
+
+      const second = await form('client'); // its own line opens the code where the finger is: nothing rolls
+      await fireEvent.press(second.getByTestId('invite-code-open'));
+      scrollTo.mockClear();
+      await fireEvent(second.getByTestId('invite-code-place'), 'layout', laid);
+      await act(async () => { await new Promise((done) => requestAnimationFrame(() => done(undefined))); });
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: was, configurable: true });
+    }
+  });
   it('while the coach of a link is read the line keeps its room, and the fields do not jump', async () => {
     let answer: (v: unknown) => void = () => undefined;
     mockApi.getInvitePreview.mockReturnValue(new Promise((done) => { answer = done; }));
@@ -278,11 +328,43 @@ describe('on the wrong form', () => {
     const view = await form('client');
     await fill(view);
     for (const [title, step] of [['Create a coach account.', 'Step 2 of 3'], ['Create a client account.', 'Step 2 of 4']]) {
+      aMomentLater();
       await fireEvent.press(view.getByTestId('role-choice-change'));
       expect(view.queryByTestId('role-choice')).toBeNull();
       expect(down(view).slice(0, 2)).toEqual([step, title]);
       for (const [label, words] of FIELDS) expect(view.getByLabelText(label).props.value).toBe(words);
     }
+  });
+  it.each([['client', 'Create a coach account.'], ['coach', 'Create a client account.']] as const)('two quick taps from the %s form end on the other one, and a tap after that turns it back', async (role, other) => {
+    const view = await form(role);
+    await fireEvent.press(view.getByTestId('role-choice-change'));
+    clock += 250;
+    await fireEvent.press(view.getByTestId('role-choice-change'));
+    expect(down(view)[1]).toBe(other);
+    aMomentLater();
+    await fireEvent.press(view.getByTestId('role-choice-change'));
+    expect(down(view)[1]).toBe(`Create a ${role} account.`);
+  });
+  it.each([['client', 100], ['coach', 100], ['client', 130], ['coach', 130]] as const)('from the %s form, text at %d percent: the link is as wide as its words, and 44 high', async (role, text) => {
+    const view = await form(role);
+    const laid = onPhone([view.toJSON() as unknown as Part], { width: 412, height: 915, fontScale: text / 100, insets });
+    const link = laid.find(({ part }) => part.props.testID === 'role-choice-change')!;
+    const field = laid.find(({ part }) => part.props.accessibilityLabel === 'Full name')!;
+    expect(link.x).toBeLessThan(field.x + 1);
+    expect(link.x + link.width).toBeLessThan(field.x + field.width - 30);
+    expect(link.height).toBeGreaterThanOrEqual(44);
+  });
+  it('the coach\'s own tick is kept over the client form and back, and the client\'s request carries nothing of it', async () => {
+    const view = await form('coach');
+    await fill(view);
+    await fireEvent.press(view.getByTestId('create-account-coach-terms'));
+    await fireEvent.press(view.getByTestId('role-choice-change'));
+    expect(view.queryByTestId('create-account-coach-terms')).toBeNull();
+    aMomentLater();
+    await fireEvent.press(view.getByTestId('role-choice-change'));
+    expect(view.getByTestId('create-account-coach-terms').props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(view.getByTestId('create-account-submit'));
+    expect(mockApi.register.mock.calls.map((call) => call[1])).toEqual(['coach']);
   });
   it('the other form signs up for the other role, and the coach\'s box starts empty there', async () => {
     const view = await form('client');
