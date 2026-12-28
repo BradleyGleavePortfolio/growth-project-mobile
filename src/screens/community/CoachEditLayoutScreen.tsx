@@ -1,0 +1,366 @@
+/**
+ * CoachEditLayoutScreen (COACH-EDIT-LAYOUT-M; C6CHAT-S-V2 l1 and l3): Edit layout, opened from the menu behind the
+ * community's name. Every space and section in the coach's own tree (coachSpaceTree: each level steps in 18, a section
+ * its name in capitals and its chevron, who sees it in a tag under the name); each row has "Options for {name}": Move to,
+ * Move up and Move down. Move up and Move down act at once among the row's siblings; Move to opens the Move sheet
+ * (CoachMoveSheet, l3), so nothing here needs a drag. A move is told aloud, and one into a folded section opens it. The top
+ * level is spaces first, then sections, as the Home and the client's list draw it (coachLayout.ts). New section and New space
+ * stand at the foot and open New space.
+ *
+ * Moves change a draft only (coachLayout.ts). Done saves the whole layout in one PATCH
+ * /community/workspaces/:id/layout (b#1272 CONTRACT 7325950774) with only the rows that changed, puts the saved
+ * order in the list every coach page reads and goes back; with nothing moved it goes back with no call. A refusal because
+ * the layout changed elsewhere reads the spaces again and shows the server's layout; too_deep keeps the draft and says the
+ * depth line; any other failure keeps the draft, says why and reads the list again. The server keeps each space's visibility.
+ *
+ * Leaving another way (the iPhone's swipe, Android's Back) asks first while something moved is not saved, and waits while
+ * Done saves; then the row options and the foot are off too (FIX-CELM-1). A page over this one that leaves past it (New space
+ * goes to the Home once a public space is made) comes back here instead, with every move kept. Dragging, its grips and its hint line are
+ * COACH-LAYOUT-DRAG-M's. The first read with nothing cached is a still skeleton; a failed read says so with Try again.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Alert, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { StackActions, useNavigation, usePreventRemove } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import HapticPressable from '../../components/HapticPressable';
+import { Screen } from '../../ui/layout/Screen';
+import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
+import { HapticService } from '../../ui/haptics/haptics.service';
+import { coachCommunityKeys, useCoachCohorts } from '../../hooks/useCoachCommunity';
+import { communityKeys } from '../../hooks/useCommunity';
+import { useNextWindow } from '../../hooks/useNextWindow';
+import { communityApi } from '../../api/communityApi';
+import { coachCommunityApi, type CoachCohort } from '../../api/coachCommunityApi';
+import { describeCommunityFailure } from '../../api/communityErrors';
+import { brand, forestPop as fp, layout, radius, typography, voiceShades } from '../../theme/tokens';
+import type { CoachCommunityNav, CoachCommunityStackParamList } from './coachCommunityNavTypes';
+import { Sign, SpaceTag, tagOf, type SignName } from './CoachSpaceTag';
+import CoachMoveSheet from './CoachMoveSheet';
+import { INDENT, MAX_LEVEL, isSection, showsTag, visibleRows } from './coachSpaceTree';
+import {
+  canMoveBy, draftOf, draftRows, layoutChanges, moveBy, moveInto, moveTargets, parentOf, placeWords, reconcile, type LayoutDraft,
+} from './coachLayout';
+
+/**
+ * The server's layout refusals (b#1272). FIX-CELM-1 (OPERATOR RULING 7420864780, LO C1 = LS C4): unknown_space and
+ * invalid_parent mean the layout changed elsewhere, so the page re-reads the spaces, starts the draft again from the
+ * server's layout and says so (the operator's words, #203-E15). LO C3: too_deep says New space's depth line (S2_v1_new).
+ */
+const LAYOUT_SHOWN = 'This changed while you were looking at it. The latest layout is shown now.';
+const CHANGED_CODES = ['community.layout.unknown_space', 'community.layout.invalid_parent'];
+const TOO_DEEP = 'community.layout.too_deep';
+const DEPTH_LINE = 'Spaces can sit up to 3 levels deep.';
+type NewSpaceParams = NonNullable<CoachCommunityStackParamList['CoachCommunityNewSpace']>;
+
+export default function CoachEditLayoutScreen(): React.ReactElement {
+  const navigation = useNavigation<CoachCommunityNav>();
+  const qc = useQueryClient();
+  const { bottom } = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const cohorts = useCoachCohorts();
+  const list = cohorts.data;
+  const [draft, setDraft] = useState<LayoutDraft | null>(() => (list ? draftOf(list) : null));
+  const latest = useRef(draft); // two quick taps: the second moves what the first left
+  const put = useCallback((d: LayoutDraft) => { latest.current = d; setDraft(d); }, []);
+  // A newer list (a space made from here, one deleted elsewhere) keeps every move made so far. With nothing moved here it
+  // stands as the server sent it: an order made on another phone is not this coach's change, to be asked about or sent back.
+  const seen = useRef(list);
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = list;
+    const d = latest.current;
+    if (list) put(d && was && layoutChanges(was, d).length > 0 ? reconcile(d, list) : draftOf(list));
+  }, [list, put]);
+  const rows = useMemo(() => (list && draft ? draftRows(list, draft) : []), [list, draft]);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [saving, setSaving] = useState(false);
+  const sending = useRef(false);
+  // An iPhone shows one window at a time (FIX-CELM-1, useNextWindow): the row's menu, then its Move sheet, each once the one
+  // before it has gone. Nothing opens while Done saves.
+  const menu = useNextWindow<CoachCohort>();
+  const sheet = useNextWindow<CoachCohort>();
+  const openMenu = (c: CoachCohort) => {
+    const next = () => { if (!sending.current) menu.open(c); };
+    if (menu.there && !menu.visible) menu.close(next);
+    else sheet.close(next);
+  };
+  // A move is told once, with its new place: in the open Move sheet at once, else when the window has gone, because a screen
+  // reader drops words said while one slides away.
+  const toSay = useRef<string | null>(null);
+  const say = useCallback(() => {
+    if (toSay.current) AccessibilityInfo.announceForAccessibility(toSay.current);
+    toSay.current = null;
+  }, []);
+  useEffect(say, [say, menu.there, sheet.there]);
+  const move = (id: string, next: (d: LayoutDraft) => LayoutDraft) => {
+    const was = latest.current;
+    if (sending.current || !was || !list) return;
+    const d = next(was);
+    if (d === was) return;
+    put(d);
+    toSay.current = placeWords(list, d, id);
+  };
+  const step = (id: string, by: -1 | 1) => move(id, (d) => moveBy(d, id, by));
+  const into = (id: string, parent: string | null) => {
+    move(id, (d) => moveInto(d, id, parent));
+    // The section it went to opens, with those above it, so the coach sees where it is.
+    const open = [parent, ...(rows.find((r) => r.cohort.id === parent)?.ancestors ?? [])];
+    setFolded((f) => new Set([...f].filter((x) => !open.includes(x))));
+  };
+
+  // Leaving with moves that are not saved asks first, in the words the app's other drafts have; while Done saves, Back waits
+  // for its answer. A good save lets go of the hold first (leaving), then the page goes back once, so nothing asks.
+  const dirty = !!list && !!draft && layoutChanges(list, draft).length > 0;
+  const [leaving, setLeaving] = useState(false);
+  usePreventRemove((dirty || saving) && !leaving, ({ data }) => {
+    if (navigation.getState().routes.at(-1)?.name !== 'CoachCommunityEditLayout') {
+      navigation.dispatch(StackActions.popTo('CoachCommunityEditLayout'));
+      return;
+    }
+    if (sending.current) return;
+    Alert.alert('Discard edits?', 'Changes that have not been saved will be removed.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+    ]);
+  });
+  useEffect(() => { if (leaving) navigation.goBack(); }, [leaving, navigation]);
+
+  const [side, setSide] = useState(0);
+  const fitSide = (e: LayoutChangeEvent) => { const w = e.nativeEvent.layout.width; setSide((v) => (w > v ? w : v)); };
+  // l1: side by side from 350 wide, New section over New space at 130 percent text. "New section" with its sign needs about
+  // 155 of its half (LS C1, FIX-CELM-1).
+  const stack = (width - 40) / 2 < 155 * fontScale;
+  const loading = cohorts.isLoading;
+  const failed = !loading && list === undefined;
+  // LO C3 (FIX-CELM-1): New section and New space get each section's level in the draft, so they offer only a parent with
+  // room there as well as on the server.
+  const levels = useMemo(() => Object.fromEntries(rows.filter((r) => isSection(r.cohort)).map((r) => [r.cohort.id, r.level])), [rows]);
+
+  const fold = (id: string) => setFolded((f) => { const n = new Set(f); if (!n.delete(id)) n.add(id); return n; });
+  const retry = async () => {
+    const r = await cohorts.refetch();
+    if (r.isError) void HapticService.error();
+  };
+
+  const done = async () => {
+    if (sending.current) return;
+    const changes = list && draft ? layoutChanges(list, draft) : [];
+    if (changes.length === 0) { navigation.goBack(); return; }
+    sending.current = true;
+    setSaving(true);
+    try {
+      const me = await qc.fetchQuery({ queryKey: communityKeys.me(), queryFn: () => communityApi.getMe(), staleTime: Infinity });
+      if (!me.workspace_id) throw new Error('No community workspace');
+      const saved = new Map((await coachCommunityApi.saveLayout(me.workspace_id, changes)).map((r) => [r.id, r]));
+      qc.setQueryData<CoachCohort[]>(coachCommunityKeys.cohorts(), (old) => old?.map((c) => {
+        const r = saved.get(c.id);
+        return r ? { ...c, parent_id: r.parent_id, sort_order: r.sort_order } : c;
+      }));
+      void qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
+      void HapticService.success();
+      if (navigation.isFocused()) setLeaving(true);
+    } catch (err) {
+      void HapticService.error();
+      const f = describeCommunityFailure(err, 'moderate');
+      if (f.code === TOO_DEEP) Alert.alert(f.title, DEPTH_LINE);
+      else if (f.code !== null && CHANGED_CODES.includes(f.code)) {
+        try {
+          await qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() }, { throwOnError: true });
+          const fresh = qc.getQueryData<CoachCohort[]>(coachCommunityKeys.cohorts());
+          if (fresh) put(draftOf(fresh));
+          Alert.alert(f.title, LAYOUT_SHOWN);
+        } catch (readErr) {
+          // The re-read failed too: the draft stays and the alert says why the read failed.
+          const r = describeCommunityFailure(readErr, 'moderate');
+          Alert.alert(r.title, r.message);
+        }
+      } else {
+        // The save may have landed and only its answer was lost: what the server has now, under the moves kept here.
+        void qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
+        Alert.alert(f.title, f.message);
+      }
+    } finally {
+      // LS C3 (FIX-CELM-1): however the save ends (back, refused, failed, or ended off this page), Done is ready again.
+      sending.current = false;
+      setSaving(false);
+    }
+  };
+
+  // GOAL 13: the title in the middle on an iPhone, at the left on Android, where l1 leaves the room of a Back button free.
+  const ios = Platform.OS === 'ios';
+  const header = (
+    <View style={s.bar}>
+      <View style={[s.side, ios && { minWidth: side }]} />
+      <Text style={[s.title, ios ? s.middle : s.left]} accessibilityRole="header" testID="edit-layout-title">Edit layout</Text>
+      <View onLayout={fitSide}>
+        <HapticPressable intent="light" onPress={() => void done()} disabled={saving} accessibilityRole="button" accessibilityLabel="Done"
+          accessibilityState={{ disabled: saving, busy: saving }} style={[s.done, saving && s.off]} testID="edit-layout-done">
+          <Text style={s.button}>Done</Text>
+        </HapticPressable>
+      </View>
+    </View>
+  );
+
+  // Side by side each button takes half the line; stacked, each the full width (a flex: 1 wrapper in a column would collapse).
+  // LS C3 (FIX-CELM-1): while Done saves both are off.
+  const add = (label: string, sign: SignName, params: NewSpaceParams, testID: string) => (
+    <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityNewSpace', params)} disabled={saving} accessibilityRole="button"
+      accessibilityLabel={label} accessibilityState={{ disabled: saving }} containerStyle={stack ? undefined : s.fill} style={[s.add, saving && s.off]} testID={testID}>
+      <Sign name={sign} />
+      <Text style={[s.button, s.shrink]}>{label}</Text>
+    </HapticPressable>
+  );
+  const footer = (
+    <View style={[s.foot, stack && s.stacked]}>
+      {add('New section', 'layers', { kind: 'section', levels }, 'edit-layout-new-section')}
+      {add('New space', 'plus', { levels }, 'edit-layout-new-space')}
+    </View>
+  );
+
+  let body: React.ReactNode;
+  if (loading) {
+    body = (
+      <View accessible accessibilityLabel="Loading your community" accessibilityState={{ busy: true }} testID="edit-layout-loading">
+        {[60, 78, 70, 86, 62, 74].map((pct) => (
+          <View key={pct} style={s.skRow}>
+            <View style={s.skIcon} />
+            <View style={[s.skBar, { width: `${pct}%` }]} />
+          </View>
+        ))}
+      </View>
+    );
+  } else if (failed) {
+    body = (
+      <View style={s.error} testID="edit-layout-error">
+        <View style={s.errorTile}>
+          <Ionicons name="cloud-offline-outline" size={30} color={fp.forest} />
+        </View>
+        <Text style={s.errorText}>Your community did not load. Check your connection, then try again.</Text>
+        <PrimaryButton label="Try again" onPress={() => void retry()} style={s.retry} testID="edit-layout-retry" />
+      </View>
+    );
+  } else {
+    body = visibleRows(rows, folded).map((r) => {
+      const c = r.cohort;
+      const tag = showsTag(r) ? tagOf(c) : null;
+      const label = [c.name, tag?.label].filter(Boolean).join(', ');
+      const left = { paddingLeft: 16 + INDENT * (Math.min(r.level, MAX_LEVEL) - 1) };
+      const shut = folded.has(c.id);
+      const words = (style: object) => (
+        <View style={s.words}>
+          <Text style={style}>{c.name}</Text>
+          {tag ? <SpaceTag tag={tag} /> : null}
+        </View>
+      );
+      const what = isSection(c) ? (
+        <HapticPressable intent="light" onPress={() => fold(c.id)} accessibilityRole="button" accessibilityLabel={label}
+          accessibilityState={{ expanded: !shut }} containerStyle={s.fill} style={[s.what, left]} testID={`edit-layout-section-${c.id}`}>
+          <View style={s.chevron}><Sign name={shut ? 'shut' : 'open'} size={14} color={brand[500]} weight={2.2} /></View>
+          {words(s.sectionName)}
+        </HapticPressable>
+      ) : (
+        <View accessible accessibilityLabel={label} style={[s.what, left]} testID={`edit-layout-space-${c.id}`}>
+          <Sign name={c.visibility === 'public' ? 'globe' : c.kind === 'announcement' ? 'speaker' : 'hash'} />
+          {words(s.spaceName)}
+        </View>
+      );
+      return (
+        <View key={c.id} style={s.row} testID={`edit-layout-row-${c.id}`}>
+          {what}
+          <HapticPressable intent="light" onPress={() => openMenu(c)} disabled={saving} accessibilityRole="button"
+            accessibilityLabel={`Options for ${c.name}`} accessibilityState={{ disabled: saving }} style={[s.options, saving && s.off]}
+            testID={`edit-layout-options-${c.id}`}>
+            <Sign name="more" size={22} />
+          </HapticPressable>
+        </View>
+      );
+    });
+  }
+
+  const item = (label: string, sign: SignName, enabled: boolean, onPress: () => void, testID: string) => (
+    <HapticPressable intent="light" onPress={onPress} disabled={!enabled} accessibilityRole="button" accessibilityLabel={label}
+      accessibilityState={{ disabled: !enabled }} style={[s.item, !enabled && s.off]} testID={testID}>
+      <Sign name={sign} size={22} />
+      <Text style={s.itemText}>{label}</Text>
+    </HapticPressable>
+  );
+  const asked = menu.of;
+  const moving = sheet.of;
+  const closeMenu = () => menu.close();
+
+  return (
+    <View style={s.fill} onAccessibilityEscape={() => navigation.goBack()} testID="edit-layout-page">
+      <Screen header={header} footer={footer} contentStyle={s.content} testID="edit-layout">{body}</Screen>
+      {/* The row's menu, in the look of the sheet behind the community's name (CoachHomeSheets). */}
+      <Modal key={`menu-${menu.opening}`} visible={menu.visible} transparent animationType="slide" statusBarTranslucent onRequestClose={closeMenu} onDismiss={menu.onGone}>
+        <View style={s.room}>
+          <Pressable onPress={closeMenu} accessibilityRole="button" accessibilityLabel="Close" style={[StyleSheet.absoluteFill, s.scrim]} testID="edit-layout-menu-scrim" />
+          {asked && draft ? (
+            <View style={[s.sheet, { paddingBottom: bottom + 8 }]} accessibilityViewIsModal onAccessibilityEscape={closeMenu} testID="edit-layout-menu">
+              <View style={s.handle} />
+              <Text style={s.menuTitle} accessibilityRole="header">{asked.name}</Text>
+              {item('Move to', 'folder', true, () => menu.close(() => sheet.open(asked)), 'edit-layout-menu-move-to')}
+              {item('Move up', 'up', canMoveBy(draft, asked.id, -1), () => { menu.close(); step(asked.id, -1); }, 'edit-layout-menu-up')}
+              {item('Move down', 'down', canMoveBy(draft, asked.id, 1), () => { menu.close(); step(asked.id, 1); }, 'edit-layout-menu-down')}
+            </View>
+          ) : null}
+        </View>
+      </Modal>
+      {sheet.there && moving && draft ? (
+        <CoachMoveSheet key={`sheet-${sheet.opening}`} open={sheet.visible} space={moving} now={parentOf(draft, moving.id)} targets={moveTargets(rows, moving.id)}
+          canUp={canMoveBy(draft, moving.id, -1)} canDown={canMoveBy(draft, moving.id, 1)} onUp={() => { step(moving.id, -1); say(); }}
+          onDown={() => { step(moving.id, 1); say(); }} onMove={(parent) => { into(moving.id, parent); sheet.close(); }} onClose={() => sheet.close()} onGone={sheet.onGone} />
+      ) : null}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  // HapticPressable lays its style out inside an animated wrapper; containerStyle gives the wrapper the row's room.
+  fill: { flex: 1 },
+  shrink: { flexShrink: 1, textAlign: 'center' },
+  off: { opacity: 0.4 },
+  content: { paddingHorizontal: 0 },
+  // Straight under the clock, as drawn: the 52 hold the breathing room that Screen adds above a header.
+  bar: { minHeight: 52, marginTop: -layout.statusBarGap, flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 2, paddingHorizontal: 8, paddingBottom: 6 },
+  side: { width: layout.touchMin },
+  title: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 17, lineHeight: 21, color: fp.ink },
+  middle: { textAlign: 'center' },
+  left: { textAlign: 'left', paddingLeft: 4 },
+  done: { minHeight: layout.touchMin, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 12 },
+  button: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.forest },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingRight: 4 },
+  what: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chevron: { width: 16, alignItems: 'center' },
+  words: { flex: 1, gap: 4, alignItems: 'flex-start' },
+  spaceName: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 20, color: fp.ink },
+  sectionName: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: brand[500], textTransform: 'uppercase' },
+  options: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  // The foot: a line over two outlined buttons, 16 from the edges (l1; Screen's own footer stands 24 and 12 away).
+  foot: {
+    flexDirection: 'row', gap: 8, marginHorizontal: -layout.gutter, marginTop: -layout.footerTopGap, padding: 16, paddingBottom: 16 - layout.footerBottomGap,
+    borderTopWidth: 1, borderTopColor: fp.sageLine,
+  },
+  stacked: { flexDirection: 'column' },
+  add: {
+    minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.button,
+    borderWidth: 1.5, borderColor: fp.forest, paddingHorizontal: 12, paddingVertical: 12,
+  },
+  room: { flex: 1, justifyContent: 'flex-end' },
+  scrim: { backgroundColor: voiceShades.scrim },
+  sheet: { paddingTop: 8, backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  handle: { width: 36, height: 5, borderRadius: 3, marginBottom: 8, alignSelf: 'center', backgroundColor: fp.sageLine },
+  menuTitle: { paddingHorizontal: 20, paddingBottom: 4, fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 19, color: fp.n700 },
+  item: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 20 },
+  itemText: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.ink },
+  // The Home's skeleton and its failed read.
+  skRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16 },
+  skIcon: { width: 20, height: 20, borderRadius: 6, backgroundColor: fp.sage },
+  skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },
+  error: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 40, gap: 16 },
+  errorTile: { width: 64, height: 64, borderRadius: 16, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center' },
+  errorText: { ...typography.body, color: fp.ink, textAlign: 'center' },
+  retry: { alignSelf: 'stretch' },
+});

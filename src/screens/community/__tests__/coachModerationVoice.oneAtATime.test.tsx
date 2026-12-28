@@ -1,6 +1,7 @@
 /**
- * BF-1 (LS-871X on m#871, VF-848B), in the coach's report queue: two reported voice notes. Play the first,
- * then the second: the first is paused, and shows Play with its place kept, before the second starts.
+ * BF-1 (LS-871X on m#871, VF-848B), in the coach's report queue: two reported voice notes never play at once.
+ * COACH-REPORTS-M (k06): one report is open at a time and a closed one has no player, so opening the second report
+ * ends the first note before the second one can start, and the first, opened again, starts from its beginning.
  */
 import React from 'react';
 import { act, render, within } from '@testing-library/react-native';
@@ -13,7 +14,10 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: jest.fn(), setOptions: () => undefined }),
+  useFocusEffect: () => undefined,
+}));
 jest.mock('../../../components/HapticPressable', () => {
   const ReactActual = jest.requireActual('react');
   return {
@@ -87,19 +91,23 @@ beforeEach(() => {
 });
 afterAll(() => registerVoicePlayback(null));
 
-it('moderation: Play the first reported note, then the second — the first is paused first and shows Play', async () => {
+it('reports: play the first reported note, then open the second: the first is let go before the second plays', async () => {
   const s = await render(<CoachCommunityModerationScreen />);
   const player = (id: string) => within(s.getByTestId(`coach-community-flagged-player-${id}`));
   const toggle = (id: string) => player(id).getByTestId('voice-player-toggle');
+  const openReport = (id: string) => act(async () => s.getByTestId(`coach-community-flagged-open-${id}`).props.onPress());
+  expect(s.queryByTestId('voice-player-toggle')).toBeNull();
 
+  await openReport(mockItem1);
   await act(async () => toggle(mockItem1).props.onPress());
   await act(async () => events.first.onProgress?.(12_000));
+  await openReport(mockItem2);
+  expect(s.queryByTestId(`coach-community-flagged-player-${mockItem1}`)).toBeNull();
   await act(async () => toggle(mockItem2).props.onPress());
 
-  expect(log).toEqual(['play first', 'pause first', 'play second']);
-  expect(toggle(mockItem1).props.accessibilityLabel).toBe('Play voice note, 0:30');
-  expect(player(mockItem1).getByTestId('voice-player-duration', { includeHiddenElements: true }).props.children).toBe(
-    '0:12 / 0:30',
-  );
+  expect(log).toEqual(['play first', 'unload first', 'play second']);
   expect(toggle(mockItem2).props.accessibilityLabel).toBe('Pause voice note');
+  await openReport(mockItem1);
+  expect(log).toEqual(['play first', 'unload first', 'play second', 'unload second']);
+  expect(toggle(mockItem1).props.accessibilityLabel).toBe('Play voice note, 0:30');
 });
