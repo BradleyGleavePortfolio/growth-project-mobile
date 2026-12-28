@@ -43,6 +43,7 @@ it('without a signal the file on the phone plays, and the server is not asked', 
   expect(result.current).not.toBeNull();
   await settle();
   expect(players[0].links).toEqual([FILE]);
+  expect(players[0].caching).toBe(false); // it lies on the phone already
   expect(result.current?.player).toBe(players[0]);
   expect(mockRead).not.toHaveBeenCalled();
 });
