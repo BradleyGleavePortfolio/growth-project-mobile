@@ -1,0 +1,1 @@
+--testPathPatterns=src/(__tests__|screens/community|components/community|services|api|hooks|navigation|theme|security)/
