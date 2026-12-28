@@ -295,6 +295,10 @@ describe('6: the call link', () => {
     await p.away('blur');
     await p.away('focus');
     expect(p.view.getByTestId('coach-call-link-s1').props.value).toBe(LINK);
+    await p.press('session-call-link-open');
+    expect(p.has('coach-call-link-s1')).toBe(false);
+    await p.press('session-call-link-open');
+    expect(p.view.getByTestId('coach-call-link-s1').props.value).toBe(LINK);
   });
 });
 
@@ -333,6 +337,25 @@ describe('7, 8: cancelling', () => {
     await act(async () => { void fireEvent.press(button); void fireEvent.press(button); });
     await wait(500);
     expect(api.cancelSession.mock.calls).toEqual([['s1', { ...reason, expected_start_at: at('16T13:00') }]]);
+  });
+  it('while the cancel is on its way nothing closes the sheet; the answer does', async () => {
+    const p = await open();
+    let done = (_s: CoachingSession) => undefined as void;
+    api.cancelSession.mockImplementationOnce(() => new Promise((ok) => { done = ok; }));
+    await p.press(send);
+    await fireEvent.press(p.view.getByLabelText('Close', hidden));
+    await p.tap('Keep it');
+    expect([p.has('cancel-sheet'), api.cancelSession.mock.calls.length]).toEqual([true, 1]);
+    await act(async () => { done(take({ status: 'canceled', ended_at: NOW.toISOString() })); await jest.advanceTimersByTimeAsync(0); });
+    expect([p.has('cancel-sheet'), p.text('session-line')]).toEqual([false, 'Cancelled by you \u00B7 today 9:41 AM']);
+  });
+  it('another page opens over this one (a push): the sheet does not lie over that one, and stands again with its note on the way back', async () => {
+    const p = await open();
+    await fireEvent.changeText(p.view.getByTestId('cancel-note'), 'Sick today');
+    await p.away('blur');
+    expect(p.has('cancel-sheet')).toBe(false);
+    await p.away('focus');
+    expect(p.view.getByTestId('cancel-note').props.value).toBe('Sick today');
   });
   it('8: cancelled here: by whom and when, the time struck through, what the client was told, the chat; the week in hand knows it', async () => {
     const p = await open();
@@ -409,6 +432,13 @@ describe('11: reads and failures', () => {
     expect([p.buttons(), p.has('session-client')]).toEqual([['Back', 'Open calendar'], false]);
     await p.tap('Open calendar');
     expect(p.navigation.popTo).toHaveBeenCalledWith('CoachBookingInbox');
+  });
+  it('is read again when the coach comes back from the chat', async () => {
+    const p = await mount();
+    await p.away('blur');
+    take({ start_at: at('16T15:00'), end_at: at('16T15:30') });
+    await p.away('focus');
+    expect(p.text('session-when')).toBe('Friday, October 16 \u00B7 3:00 to 3:30 PM');
   });
   it('a session read before stands at once, and stays with its buttons when the read behind it fails', async () => {
     const client = store();
