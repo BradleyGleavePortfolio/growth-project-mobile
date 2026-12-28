@@ -48,6 +48,8 @@ type SessionNavigation = Parameters<typeof openInboxChat>[0] & {
 interface Props { route: { params?: { sessionId?: string } }; navigation: SessionNavigation }
 
 const TICK = 30_000;
+/** "Thu 1:00 PM" never breaks in two. */
+const whole = (words: string) => words.replace(/ /g, '\u00A0');
 const WORDS: Partial<Record<string, string>> = { requested: 'request closed', expired: 'request closed', declined: 'not accepted', completed: 'completed', no_show: 'missed' };
 
 export default function CoachSessionScreen({ route, navigation }: Props): React.ReactElement {
@@ -199,8 +201,8 @@ function SessionPage({ session: is, navigation, inView, refetch }: { session: Co
   const from = is.moved_from_start_at && ['coach', 'client'].includes(is.moved_by_role ?? '') ? is.moved_from_start_at : null;
   const until = confirmed && notice !== undefined ? new Date(+start - notice * 3_600_000) : null;
   const facts = asks || confirmed ? [
-    from && (['moved', 'arrow-forward', `Moved by ${is.moved_by_role === 'coach' ? 'you' : who} from ${momentWords(from, now)}`] as const),
-    until && until > now && (['until', 'time-outline', `${atStart} can change it until ${momentWords(until, now)}`] as const),
+    from && (['moved', 'arrow-forward', `Moved by ${is.moved_by_role === 'coach' ? 'you' : who} from ${whole(momentWords(from, now))}`] as const),
+    until && until > now && (['until', 'time-outline', `${atStart} can change it until ${whole(momentWords(until, now))}`] as const),
   ].filter((f) => !!f) : [];
 
   const foot = asks ? (
@@ -248,7 +250,7 @@ function SessionPage({ session: is, navigation, inView, refetch }: { session: Co
 function BeforeTheCall({ read, file, onOpen }: { read: ThisWeekRead; file: string; onOpen: () => void }) {
   const { semanticColors: sc } = useTheme();
   if (read.kind === 'error' || (read.kind === 'ok' && !read.shares.workouts && !read.shares.food)) return null;
-  const head = <Text style={[s.eyebrow, cardStyles.grey]}>Before the call</Text>;
+  const head = <Text style={[s.eyebrow, s.head, cardStyles.grey]}>Before the call</Text>;
   if (read.kind === 'loading') {
     const pale = [s.ghost, { backgroundColor: sc.border }];
     return <View testID="session-before"><WhiteCard style={s.rows}>{head}<View style={pale} /><View style={pale} /></WhiteCard></View>;
@@ -280,7 +282,8 @@ const s = StyleSheet.create({
   eyebrow: { ...typography.eyebrow, letterSpacing: 1, lineHeight: 16, fontFamily: voiceFaces.semibold, fontWeight: '600' },
   struck: { textDecorationLine: 'line-through' },
   chat: { width: layout.touchMin, height: layout.touchMin, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  rows: { gap: 0 },
+  rows: { gap: 0, paddingVertical: spacing.xs },
+  head: { marginTop: spacing.md },
   line: { borderTopWidth: StyleSheet.hairlineWidth },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingVertical: spacing.sm },
   week: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, minHeight: layout.touchMin, paddingVertical: spacing.sm },

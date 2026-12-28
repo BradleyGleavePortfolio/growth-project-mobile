@@ -52,7 +52,7 @@ export function CallLinkRow({ session: s, answers, draft, onDraft, onSaved, onRe
   };
 
   return (
-    <View ref={box} collapsable={false} style={[styles.all, line && [styles.line, { borderTopColor: sc.border }]]} testID="session-call-link">
+    <View ref={box} collapsable={false} style={[styles.all, line && [styles.line, { borderTopColor: sc.border }], (draft.open || !!draft.said) && styles.below]} testID="session-call-link">
       <View style={styles.row}>
         <Ionicons name={link?.kind === 'phone' ? 'call-outline' : 'videocam-outline'} size={20} style={cardStyles.grey} />
         <View style={styles.words}>
@@ -82,6 +82,7 @@ export function CallLinkRow({ session: s, answers, draft, onDraft, onSaved, onRe
 const styles = StyleSheet.create({
   all: { gap: spacing.sm, paddingVertical: spacing.xs },
   line: { borderTopWidth: StyleSheet.hairlineWidth },
+  below: { paddingBottom: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: layout.touchMin },
   words: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   word: { minHeight: layout.touchMin, justifyContent: 'center' },

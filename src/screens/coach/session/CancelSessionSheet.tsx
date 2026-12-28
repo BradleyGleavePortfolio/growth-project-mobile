@@ -98,7 +98,7 @@ export function CancelSessionSheet({ session, visible, onKeep, onRead, onCancell
               </WhiteCard>
             ) : <Text style={small}>{`${atStart} will be told.`}</Text>}
             <View style={[s.note, { backgroundColor: sc.surface.sage }]}>
-              <Text style={[s.head, { color: sc.accentText }]}>{`Add a note for ${who}${DOT}optional`}</Text>
+              <Facts line={`Add a note for ${who}${DOT}optional`} letter={9.4} beside={2 * spacing.lg} style={[s.head, { color: sc.accentText }]} />
               <TextInput value={note} onChangeText={setNote} multiline maxLength={500} scrollEnabled={false} accessibilityLabel={`Note to ${who}, optional`}
                 placeholder={'In your words\u2026'} placeholderTextColor={sc.textMuted} style={[s.field, { color: sc.textPrimary }]} testID="cancel-note" />
             </View>
