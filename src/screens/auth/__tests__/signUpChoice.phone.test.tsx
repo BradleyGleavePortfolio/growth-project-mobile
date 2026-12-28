@@ -236,10 +236,21 @@ describe('the coach code of a client', () => {
     expect(down(view).slice(0, 4)).toEqual(['Step 1 of 2', 'Create a client account.', line, 'FULL NAME']);
     expect(view.queryByTestId('role-choice-change')).toBeNull();
   });
+  it('while the coach of a link is read the line keeps its room, and the fields do not jump', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    mockApi.getInvitePreview.mockReturnValue(new Promise((done) => { answer = done; }));
+    const view = await open({ invite_code: 'GP-TEST1' });
+    const field = () => onPhone([view.toJSON() as unknown as Part], { width: 412, height: 915, fontScale: 1, insets }).find(({ part }) => part.props.accessibilityLabel === 'Full name')!.y;
+    const before = field();
+    expect(down(view).slice(0, 3)).toEqual(['Step 1 of 2', 'Create a client account.', 'FULL NAME']);
+    await act(async () => answer({ data: { valid: true, coach_name: 'Maya Patel' } }));
+    expect(down(view)[2]).toBe('You are joining Maya Patel.');
+    expect(field()).toBe(before);
+  });
   it('by a link whose code is not known no coach is named, and the page says so at the code', async () => {
     mockApi.getInvitePreview.mockResolvedValue({ data: { valid: false } });
     const view = await open({ invite_code: 'GP-OLD' });
-    expect(down(view).join(' ')).not.toContain('You are joining');
+    expect(down(view)[2]).toBe('An invite code always means a client account.');
     expect(view.getByText('This code is not currently active.')).toBeTruthy();
   });
 });
