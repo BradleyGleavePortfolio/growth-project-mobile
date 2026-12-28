@@ -83,8 +83,10 @@ export default function ChallengeNotes({ head, notes, author, viewer, state, onE
         </SafetyHold>
         {/* One report entry for each note (C-314-1): the SafetyMenu, with the reason list and the 24-hour review copy. */}
         {mine || removed ? null : (
-          <SafetyMenu ref={holds.menu(item.id)} targetType="comment" targetId={item.id} authorUserId={item.author_user_id} authorName={name}
-            viewerUserId={viewer?.id} viewerCoachId={viewer?.coach_id} testID={`${testID}-safety`} />
+          <View style={s.more}>
+            <SafetyMenu ref={holds.menu(item.id)} targetType="comment" targetId={item.id} authorUserId={item.author_user_id} authorName={name}
+              viewerUserId={viewer?.id} viewerCoachId={viewer?.coach_id} testID={`${testID}-safety`} />
+          </View>
         )}
       </View>
     );
@@ -113,13 +115,15 @@ const s = StyleSheet.create({
   page: { paddingTop: 16, paddingBottom: 24 },
   foot: { paddingHorizontal: 20, paddingTop: 4, alignItems: 'flex-start' },
   quiet: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: fp.n700 },
-  note: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: 20, paddingRight: 8, paddingBottom: 16, columnGap: 12 },
+  note: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: 20, paddingRight: 16, paddingTop: 12, paddingBottom: 4, columnGap: 12 },
   // As a message of a space has them (SpaceChatRow): a tile of 40, the name, the mark, the time.
   tile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   letter: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20 },
   coachLetter: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 20, lineHeight: 26 },
   said: { flex: 1, minWidth: 0 },
-  who: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
+  // The three dots stand on the line of the name, so the words have the whole width, as drawn.
+  more: { position: 'absolute', top: 0, right: 4 },
+  who: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingRight: 32 },
   name: { flexShrink: 1, fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20, color: fp.ink },
   mark: { fontFamily: 'Inter_600SemiBold', fontSize: 11, lineHeight: 13, letterSpacing: 0.22, color: fp.gold, backgroundColor: fp.deep, borderRadius: radius.chip, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden' },
   day: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: fp.n700 },

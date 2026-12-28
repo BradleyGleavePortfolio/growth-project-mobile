@@ -551,13 +551,13 @@ const s = StyleSheet.create({
   wait: { padding: 16 },
   info: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   // Measured on the board, page 4, at 390 wide: the card 16 from the sides, 20 inside.
-  card: { marginHorizontal: 16, padding: 20, borderRadius: 20, backgroundColor: fp.deep },
+  card: { marginHorizontal: 16, padding: 20, paddingBottom: 18, borderRadius: 20, backgroundColor: fp.deep },
   title: { ...TITLE, fontSize: 26, lineHeight: 30, color: fp.onDeep },
   toJoin: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, color: fp.onDeep, marginTop: 8 },
   foot: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: fp.onDeepMuted, marginTop: 10 },
   main: { marginTop: 6, marginHorizontal: 16 },
   description: { fontFamily: 'Inter_400Regular', fontSize: 17, lineHeight: 28, color: fp.ink, marginTop: 16, marginHorizontal: 20 },
-  notes: { marginTop: 20, marginBottom: 14, marginHorizontal: 20 },
+  notes: { marginTop: 20, marginBottom: 2, marginHorizontal: 20 },
   banner: {
     minHeight: 48, flexDirection: 'row', alignItems: 'center', columnGap: 12, marginTop: 12, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 12,
     borderWidth: 1, borderColor: fp.sageLine, borderRadius: radius.input, backgroundColor: neutral[0],
