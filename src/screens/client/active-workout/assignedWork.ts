@@ -5,9 +5,11 @@
  * - An exercise of the coach has its number on the plan (`plan_order`) and the sets that were asked for (`asked_sets`): the
  *   client can add a set and leave it open, so counting the sets would say more.
  * - One that was swapped in says which exercise of the coach it was done in place of (`instead_of`, `instead_of_name`).
+ * - Which row an exercise is, `byRow` says: the coach's own, picked a second time and done there, is not skipped.
  * - A coach's set that is no longer in the workout is there as `skipped`, and so is a whole exercise.
  * - An exercise the client added has none of these.
  */
+import { byRow } from './sessionQuality';
 import type { SessionExercise, SessionSet } from './types';
 
 export interface SavedExercise {
@@ -24,7 +26,8 @@ const savedSet = ({ completed, reps, weight }: SessionSet, i: number): SavedExer
   { set_index: i + 1, status: completed ? 'completed' : 'skipped', actual_reps: reps, actual_weight_lbs: weight });
 
 /** `opened`: the exercises the workout began with (routineSessionExercises). */
-export function assignedWork(exercises: readonly SessionExercise[], opened: readonly SessionExercise[]): SavedExercise[] {
+export function assignedWork(all: readonly SessionExercise[], opened: readonly SessionExercise[]): SavedExercise[] {
+  const exercises = byRow(all, opened);
   // In a workout begun in an older app an exercise can stand there that was added or swapped in, and nobody can say which.
   // Then nothing is said about the plan, or a swapped exercise would be called skipped.
   const known = exercises.every((e) => e.planOrder !== undefined || e.insteadOf !== undefined);

@@ -102,7 +102,7 @@ import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
 import { assignedWork, countedSets } from './active-workout/assignedWork';
-import { addExercise, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
+import { addExercise, byRow, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
@@ -978,7 +978,7 @@ export default function ActiveWorkoutScreen() {
           pendingPersistPayloadRef.current = null;
           if (timerRef.current) clearInterval(timerRef.current);
           const durationMinutes = rating && summaryMinutes != null ? summaryMinutes : Math.round(timer / 60);
-          const completedExercises = sessionExercises.filter((e) =>
+          const completedExercises = byRow(sessionExercises, defaultSessionExercises).filter((e) =>
             e.sets.some((s) => s.completed),
           );
 

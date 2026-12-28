@@ -91,40 +91,95 @@ export function newSessionExercise(exercise: Exercise): SessionExercise {
   };
 }
 
+const begun = (e: SessionExercise): boolean => e.sets.some((s) => s.completed);
+/** One exercise: the same id, or the same name in our list. */
+const isSame = (e: SessionExercise, id: string, name: string) => e.exerciseId === id || exerciseNameKey(e.exerciseName) === exerciseNameKey(name);
+
+/** The coach's row an exercise is, or stands in place of; none: undefined, or null for the client's own. */
+const rowOf = (e: SessionExercise) => e.planOrder ?? e.insteadOf;
+
 /**
- * LINE-MENU-M: the coach's own exercise, picked again, is its row of the plan again, as it was opened. Else the coach would
- * read it as done and as skipped. Not while the row is in the workout, unless the swap is of that very row.
+ * LINE-MENU-M: which row of the coach each exercise is, for all that count or save a workout: no exercise is told as done and as
+ * skipped, whatever the order of the taps. While nothing is done of a row, nor in its place, the same exercise done elsewhere in
+ * the workout is that row, and the open one stands where that one stood. A row that is no longer there goes to the same exercise
+ * also when that is still open. The workout itself keeps what the client chose. `opened`: the exercises it began with.
+ */
+export function byRow(exercises: readonly SessionExercise[], opened: readonly SessionExercise[]): readonly SessionExercise[] {
+  const next = opened.reduce((list, row) => {
+    const { planOrder, workoutPlanExerciseId } = row;
+    const its = list.filter((e) => rowOf(e) === planOrder);
+    if (planOrder === undefined || its.some(begun)) return list;
+    const same = list.filter((e) => e.planOrder === undefined && e.insteadOf !== undefined && e.unit === row.unit && isSame(e, row.exerciseId, row.exerciseName));
+    const now = same.find(begun) ?? (its.length ? undefined : same[0]);
+    const was = its.find((e) => e.planOrder === planOrder);
+    return now ? list.map((e) => {
+      if (e === now) return { ...e, planOrder, workoutPlanExerciseId, insteadOf: undefined };
+      return e === was ? { ...e, planOrder: undefined, workoutPlanExerciseId: undefined, insteadOf: now.insteadOf } : e;
+    }) : list;
+  }, exercises);
+  // One that became its own row stands in place of another no more: that one is looked at again.
+  return next === exercises ? next : byRow(next, opened);
+}
+
+/**
+ * LINE-MENU-M: what the coach wrote for a picked exercise (`plan`), and the `row` of the plan it is again: the very one that is
+ * swapped out, else one that is not in the workout, nor anything in its place. No row: the coach did not plan it, or it is taken.
  */
 function coachRow(picked: Exercise, others: readonly SessionExercise[], opened: readonly SessionExercise[], swapped?: number | null) {
-  const rows = opened.filter((e) => e.planOrder !== undefined
-    && (e.exerciseId === picked.id || exerciseNameKey(e.exerciseName) === exerciseNameKey(picked.name)));
-  const row = rows.find((e) => e.planOrder === swapped) ?? rows.find((e) => others.every((o) => o.planOrder !== e.planOrder));
-  return row && withoutLone([row])[0];
+  const rows = opened.filter((e) => e.planOrder !== undefined && isSame(e, picked.id, picked.name));
+  const row = rows.find((r) => r.planOrder === swapped) ?? rows.find((r) => others.every((e) => rowOf(e) !== r.planOrder));
+  const [plan] = withoutLone(rows.length ? [row ?? { ...rows[0], planOrder: undefined, workoutPlanExerciseId: undefined }] : []);
+  return { row, plan: plan as SessionExercise | undefined };
+}
+
+/**
+ * LINE-MENU-M: `original` goes out for the exercise that its own row's exercise stands in place of, whole: the two are swapped for
+ * each other. That one is its own row again, with the coach's sets while nothing of it is done; done with fewer, it stays.
+ */
+function forEachOther(exercises: SessionExercise[], original: SessionExercise, picked: Exercise, opened: readonly SessionExercise[]): SessionExercise[] {
+  const out = opened.find((e) => e.planOrder !== undefined && e.planOrder === rowOf(original));
+  if (!out || begun(original)) return exercises;
+  const other = exercises.find((e) => isSame(e, out.exerciseId, out.exerciseName)
+    && opened.some((r) => r.planOrder === e.insteadOf && isSame(r, picked.id, picked.name) && exercises.every((x) => x.planOrder !== r.planOrder))
+    && (!begun(e) || e.sets.length >= out.sets.length));
+  return exercises.map((e) => (e !== other ? e : {
+    ...e, planOrder: out.planOrder, workoutPlanExerciseId: out.workoutPlanExerciseId, insteadOf: undefined,
+    sets: begun(e) ? e.sets : withoutLone([out])[0].sets,
+  }));
 }
 
 /** `opened`: the exercises the workout began with. In a coach's workout an added one is marked as the client's own. */
 export function addExercise(exercises: SessionExercise[], exercise: Exercise, opened: readonly SessionExercise[]): SessionExercise[] {
   const mark = opened.some((e) => e.planOrder !== undefined) ? { insteadOf: null } : {};
-  return [...exercises, coachRow(exercise, exercises, opened) ?? { ...newSessionExercise(exercise), ...mark }];
+  const { row, plan } = coachRow(exercise, exercises, opened);
+  return [...exercises, { ...(plan ?? newSessionExercise(exercise)), ...(row ? {} : mark) }];
 }
 
 /**
  * A swap affects unlogged work only; logged sets retain their real exercise identity. In a superset every set keeps its
  * round, so the new exercise goes on where the old one stopped; with nothing left to do it takes all its rounds again.
  */
-export function swapExercise(exercises: SessionExercise[], index: number, replacement: Exercise, opened: readonly SessionExercise[] = []) {
-  const original = exercises[index];
+export function swapExercise(list: SessionExercise[], index: number, replacement: Exercise, opened: readonly SessionExercise[] = []) {
+  const original = list[index];
+  const exercises = forEachOther(list, original, replacement, opened);
   const superset = original.superset === undefined ? null : { superset: original.superset, ownRestSec: original.ownRestSec };
   const sets = superset ? original.sets.map((s, i) => ({ ...s, round: roundOf(original, i) })) : original.sets;
   const open = sets.filter((s) => !s.completed);
   const remaining = open.length || !superset ? open : sets;
   // Swapped again, it still stands for the coach's own exercise, not for the one between.
-  const insteadOf = original.planOrder ?? original.insteadOf;
-  const row = coachRow(replacement, exercises.filter((_, i) => i !== index), opened, insteadOf);
-  const next: SessionExercise = { ...(row ?? { ...newSessionExercise(replacement), ...(insteadOf === undefined ? {} : { insteadOf }) }), ...superset };
-  next.restSec = original.restSec ?? 60;
-  if (remaining.length) {
-    next.sets = remaining.map((s) => ({ reps: s.reps, weight: 0, completed: false, ...(superset ? { round: s.round } : {}) }));
+  const insteadOf = rowOf(original);
+  const { row, plan } = coachRow(replacement, exercises.filter((_, i) => i !== index), opened, insteadOf);
+  const next: SessionExercise = { ...(plan ?? newSessionExercise(replacement)), ...(row || insteadOf === undefined ? {} : { insteadOf }), ...superset };
+  if (row && row.planOrder !== insteadOf) {
+    // Another row of the coach comes with its own sets and its own rest, in a superset from the round that is next.
+    if (superset) {
+      next.sets = next.sets.map((s, i) => ({ ...s, round: (remaining[0]?.round ?? 0) + i }));
+      [next.restSec, next.ownRestSec] = [original.restSec, next.restSec];
+    }
+  } else {
+    // As many sets as were left, with the coach's numbers where the coach wrote some for this exercise.
+    if (remaining.length) next.sets = remaining.map((s) => ({ ...(plan?.sets[0] ?? { reps: s.reps, weight: 0, completed: false }), ...(superset ? { round: s.round } : {}) }));
+    next.restSec = original.restSec ?? 60;
   }
   const result = [...exercises];
   const logged = sets.filter((s) => s.completed);

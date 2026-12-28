@@ -124,6 +124,12 @@ describe('during a workout', () => {
     expect(said({ assignments: [a], active: underWay(a, (l) => mark(adding(l.slice(0, 7)), 7)) })).toBe('0 of 8 done');
   });
 
+  it('a workout begun in an older app: what was added in this one stands for no exercise of the coach', () => {
+    const older = (l: SessionExercise[]) => [...adding(l.slice(0, 7)), newSessionExercise(lift('Dips'))];
+    expect(said({ assignments: [a], active: underWay(a, (l) => mark(older(l), 7)) })).toBe('0 of 8 done');
+    expect(said({ assignments: [a], active: underWay(a, (l) => mark(older(l), 8)) })).toBe('1 of 8 done');
+  });
+
   it('the coach changes the day meanwhile: the workout stands as it was begun, as on its own page', () => {
     const newer = given('a1', 10);
     expect(said({ assignments: [newer], active: underWay(a, (l) => markAll(l, [0, 1, 2])) })).toBe('3 of 8 done');

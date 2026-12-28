@@ -19,6 +19,7 @@ export interface SessionExercise {
   /**
    * LINE-MENU-M: swapped in for the coach's row with this `planOrder`; null: the client's own, added in this workout. Absent on
    * the coach's rows, in a workout without any, and on all of one begun in an app that did not write it.
+   * What the client chose; which row counts and saves take it for is said by `byRow` (sessionQuality.ts).
    * So a number here or in `planOrder` means: assigned by the coach. The workout's assignment does not say it, a coach may have left.
    */
   insteadOf?: number | null;

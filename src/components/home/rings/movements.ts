@@ -5,10 +5,12 @@
  * does not move while a finished workout is on its way.
  *
  * A planned exercise is done when all its sets are marked, the logger's own rule (ExerciseCard), and none that the coach
- * asked for was taken out (LINE-MENU-M). One the client added counts for nobody. One that was swapped in stands for the exercise it took the place of (sessionQuality swapExercise).
+ * asked for was taken out (LINE-MENU-M). One the client added counts for nobody. One that was swapped in stands for the exercise it took the place of (sessionQuality swapExercise),
+ * and for no other: the workout says which. In one of an app before LINE-MENU-M it does not, and the place in the workout tells.
  */
 import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import type { UnsentCompletion } from '../../../offline';
+import { byRow } from '../../../screens/client/active-workout/sessionQuality';
 import type { PersistedActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
 import { assignmentPrescription } from '../../../utils/workout/assignmentPrescription';
 import { buildActiveWorkoutExercises } from '../../../utils/workout/buildActiveWorkout';
@@ -20,8 +22,8 @@ import type { DialView } from './homeRings';
 
 /** An exercise as the coach planned it. */
 interface Row { name: string; sets: number; order?: number; id?: string }
-/** An exercise as it stands in a workout. `order`: its number on the plan, null when the client brought it; absent when the workout does not say. `own`: the client added it. */
-interface Part { name: string; sets: number; marked: number; order?: number | null; id?: string | null; away?: boolean; own?: boolean }
+/** An exercise as it stands in a workout. `order`: its number on the plan, null when the client brought it; absent when the workout does not say. `of`: the number of the row it is or stands for, null when the client added it; absent as `order`. */
+interface Part { name: string; sets: number; marked: number; order?: number | null; id?: string | null; away?: boolean; of?: number | null }
 
 /** A workout this phone holds: under way, or finished and not wholly answered by the server. */
 interface PhoneWork {
@@ -44,10 +46,11 @@ function finishedParts(payload: unknown): Part[] | null {
     { exerciseName?: string; workoutPlanExerciseId?: string | null; plan_order?: number; instead_of?: number; sets?: { status?: string }[] }[] | undefined;
   if (!Array.isArray(list) || list.length === 0 || !list.every((e) => Array.isArray(e?.sets))) return null;
   // An app before LINE-MENU-M wrote no numbers of the plan, so it does not say whose an exercise is.
-  const ofPlan = (e: (typeof list)[number]) => (e.plan_order ?? e.instead_of ?? null) !== null;
-  const says = list.some(ofPlan);
+  const of = (e: (typeof list)[number]) => e.plan_order ?? e.instead_of ?? null;
+  const says = list.some((e) => of(e) !== null);
   return list.map((e) => ({
-    name: e.exerciseName ?? '', id: e.workoutPlanExerciseId, sets: e.sets!.length, marked: e.sets!.filter((s) => s?.status === 'completed').length, own: says && !ofPlan(e),
+    name: e.exerciseName ?? '', id: e.workoutPlanExerciseId, sets: e.sets!.length, marked: e.sets!.filter((s) => s?.status === 'completed').length,
+    ...(says ? { order: e.plan_order ?? null, of: of(e) } : {}),
   }));
 }
 
@@ -62,17 +65,27 @@ function phoneWork(active: PersistedActiveWorkoutSession | null, unsent: readonl
     assignmentId: u.assignmentId, day: u.day, serverId: u.serverId, began: null, parts: u.assignmentId ? finishedParts(u.payload) : savedParts(u.exercises),
   }));
   if (!active) return finished;
+  const opened = routineSessionExercises(active.exercisesJson);
   return [{
     assignmentId: active.assignmentId ?? null, day: workoutSaveDay(active.startedAtMs, active.logDay), serverId: null,
-    began: routineSessionExercises(active.exercisesJson).map((e) => ({ name: e.exerciseName, sets: e.sets.length, order: e.planOrder })),
-    parts: active.sessionExercises.map((e) => ({
-      name: e.exerciseName, sets: e.sets.length, marked: e.sets.filter((s) => s.completed).length, order: e.planOrder ?? null, away: e.swappedAway, own: e.insteadOf === null,
+    began: opened.map((e) => ({ name: e.exerciseName, sets: e.sets.length, order: e.planOrder })),
+    parts: byRow(active.sessionExercises, opened).map((e) => ({
+      name: e.exerciseName, sets: e.sets.length, marked: e.sets.filter((s) => s.completed).length, order: e.planOrder ?? null, away: e.swappedAway, of: e.planOrder ?? e.insteadOf,
     })),
   }, ...finished];
 }
 
 /** How many rows of the plan are done. */
 function rowsDone(rows: readonly Row[], parts: readonly Part[]): number {
+  if (parts.every((p) => p.of !== undefined)) {
+    return rows.filter((row) => {
+      // The coach's own first; what was swapped in is asked for the sets that one does not have.
+      const its = parts.filter((p) => p.of === row.order && p.sets > 0).sort((a, b) => Number(a.order === null) - Number(b.order === null));
+      let sets = 0;
+      const done = its.every((p) => { const asked = sets < row.sets; sets += p.sets; return !asked || isDone(p); });
+      return done && sets >= row.sets;
+    }).length;
+  }
   // The row of each part: by its number, else by its id, else the first free row of that name.
   const rowOf = new Map<Part, number>();
   const free = (fits: (r: Row) => boolean): number => rows.findIndex((r, i) => fits(r) && ![...rowOf.values()].includes(i));
@@ -108,13 +121,13 @@ function rowsDone(rows: readonly Row[], parts: readonly Part[]): number {
 
 /** One of today's workouts, done of planned; null while nobody can say. `whole`: no finish of it can be missing here. */
 function movementsOf(a: ClientWorkoutAssignmentWithPlan, phone: PhoneWork[], whole: boolean): { done: number; of: number } | null {
-  const rows: Row[] = buildActiveWorkoutExercises(assignmentPrescription(a)).map((e) => ({ name: e.exerciseName, sets: e.sets, id: e.workoutPlanExerciseId }));
+  const rows: Row[] = buildActiveWorkoutExercises(assignmentPrescription(a)).map((e) => ({ name: e.exerciseName, sets: e.sets, order: e.planOrder, id: e.workoutPlanExerciseId }));
   // With nothing marked it knows no more than the server: opened again, it does not undo a finished one.
   const here = phone.find((w) => w.assignmentId === a.id && (!w.parts || trained(w.parts).length > 0));
   if (!here && !a.completed_at) return whole ? { done: 0, of: rows.length } : null;
   const plan = here?.began?.length ? here.began : rows;
   const parts = here ? here.parts : finishedParts(a.completion_payload);
-  return { done: parts ? rowsDone(plan, parts.filter((p) => !p.own)) : plan.length, of: plan.length };
+  return { done: parts ? rowsDone(plan, parts.filter((p) => p.of !== null)) : plan.length, of: plan.length };
 }
 
 const count = (n: number): string => (n > 1 ? `${n} workouts` : '');

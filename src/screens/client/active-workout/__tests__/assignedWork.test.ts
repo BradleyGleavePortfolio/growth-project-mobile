@@ -160,7 +160,8 @@ describe('the coach\'s own exercise, picked again, is that row of the plan again
     expect(lines(did(did(swapped, 0, 3), 1, 3))).toEqual(['Bench Press, plan_order 1, asked_sets 3, xxx', 'Back Squat, plan_order 0, asked_sets 3, xxx', PLANK]);
     // Three sets for two, and two for three: each has its own again.
     const uneven = swapExercise(swapExercise(opened, 2, picked('Back Squat'), opened), 0, picked('Plank'), opened);
-    expect(uneven.map((e) => [e.exerciseName, e.planOrder, e.sets])).toEqual([opened[2], opened[1], opened[0]].map((e) => [e.exerciseName, e.planOrder, e.sets]));
+    const marks = (e: SessionExercise) => [e.exerciseName, e.planOrder, e.workoutPlanExerciseId, e.insteadOf, e.sets];
+    expect(uneven.map(marks)).toEqual([opened[2], opened[1], opened[0]].map(marks));
     const on = without(swapExercise(addExercise(opened, picked('Back Squat'), opened), 0, picked('Bench Press'), opened), 1);
     expect(lines(did(did(on, 0, 3), 2, 3))).toEqual(['Bench Press, plan_order 1, asked_sets 3, xxx', PLANK, 'Back Squat, plan_order 0, asked_sets 3, xxx']);
     // Still open, the one that is left is the row too, and not one more beside it.
@@ -173,8 +174,10 @@ describe('the coach\'s own exercise, picked again, is that row of the plan again
     const TWO = 'Back Squat, instead_of 2, instead_of_name Plank, asked_sets 2, xx';
     // Two sets in place of the plank were done, then the plank for the squat, of which the coach asked for three.
     expect(all(swap(did(swap(opened, 2, 'Back Squat'), 2, 2), 0, 'Plank'))).toEqual(['Plank, instead_of 0, instead_of_name Back Squat, asked_sets 3, xxx', 'Bench Press, plan_order 1, asked_sets 3, xxx', TWO]);
-    // As many as the coach asked for: they are the rows.
-    expect(all(swap(did(swap(opened, 0, 'Bench Press'), 0, 1), 1, 'Back Squat')).slice(0, 2)).toEqual(['Bench Press, plan_order 1, asked_sets 3, xxx', 'Back Squat, plan_order 0, asked_sets 3, xxx']);
+    // As many as the coach asked for: they are the rows, and what was done stays done.
+    const even = swap(did(swap(opened, 0, 'Bench Press'), 0, 1), 1, 'Back Squat');
+    expect(lines(even)).toEqual(['Bench Press, plan_order 1, asked_sets 3, x--', SQUAT, PLANK]);
+    expect(all(even).slice(0, 2)).toEqual(['Bench Press, plan_order 1, asked_sets 3, xxx', 'Back Squat, plan_order 0, asked_sets 3, xxx']);
     // One set of the squat, its rest for the bench press, and that one's own row for the squat; and the row that goes out begun.
     expect(all(swap(swap(did(opened, 0, 1), 0, 'Bench Press'), 2, 'Back Squat')).slice(0, 3)).toEqual([
       'Back Squat, plan_order 0, asked_sets 3, x', 'Bench Press, instead_of 0, instead_of_name Back Squat, asked_sets 3, xx', 'Back Squat, instead_of 1, instead_of_name Bench Press, asked_sets 3, xxx',
@@ -247,8 +250,8 @@ describe('the coach\'s own exercise, picked again, is that row of the plan again
     expect(withoutLone(list.slice(0, 2))[1]).toEqual(day[2]);
     // Swapped for each other from outside: it keeps its place there, with its own two rounds.
     const [plank, , row] = swapExercise(swapExercise(day, 0, picked('Plank'), day), 2, picked('Row'), day);
-    expect(plank).toMatchObject({ planOrder: 3, superset: 0, sets: [{ round: 0 }, { round: 1 }] });
-    expect([plank.sets.length, row]).toEqual([2, withoutLone([day[0]])[0]]);
+    expect(plank).toMatchObject({ planOrder: 3, superset: 0 });
+    expect([plank.sets, row]).toEqual([day[2].sets, withoutLone([day[0]])[0]]);
   });
 
   it('planned twice: each comes back once', () => {
