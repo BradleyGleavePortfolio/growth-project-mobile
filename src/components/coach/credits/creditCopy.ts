@@ -3,7 +3,9 @@
  * (CREDITPLAN Concept 1) in the CREDIT-S look (S3 Concierge, words under
  * CREDIT-SW). Verbatim; recovered from the owner's shots and listed in the
  * CREDITBUILD PR body ("Approved wording (recovered)"). Change none of them
- * without the owner. Pure; tested alone.
+ * without the owner. The setup page's own words (CREDIT_FREE_COPY, howRows)
+ * are from the drawing the owner picked on 12-27 (CREDITS-CLEAR-M). Pure;
+ * tested alone.
  */
 import { formatCents, type CoachAIBudgetResponse } from '../../../api/types/coachAIBudget';
 import { renewalDay } from '../../../screens/coach/settings/AICreditsRow';
@@ -14,11 +16,22 @@ export const CREDIT_SETUP_COPY = {
   cta: 'Continue',
 } as const;
 
+/** The setup page says only what is free, and when it comes back: never what was used (owner #ALM-E210). */
+export const CREDIT_FREE_COPY = {
+  free: 'Free for you, every\u00a0month.',
+  how: 'How credits work',
+  close: 'Close',
+  monthLabel: 'Every month',
+} as const;
+
+/** "They come back on Nov 1." (the UTC day the period ends), or null when it cannot be read. */
+export function comeBackLine(periodEnd: string): string | null {
+  const day = renewalDay(periodEnd);
+  return day ? `They come back on ${day}.` : null;
+}
+
 /** The ink statement card: small label over the big amount. */
 export const CREDIT_USAGE_LABEL = 'AI Usage:';
-
-/** N7: shown only once backend #1016 (no daily Roman number for coaches) is live. */
-export const CREDIT_ROMAN_ASK = 'Ask me as often as you like. Every conversation uses your AI credits.';
 
 /** The explainer rows (label, then the line). */
 export const CREDIT_ROWS = {
@@ -53,7 +66,7 @@ export function renewsLine(periodEnd: string): string | null {
   return day ? `Renews ${day}.` : null;
 }
 
-export type CreditGuideRow = { key: 'uses' | 'runOut' | 'add' | 'find'; label: string; text: string };
+export type CreditGuideRow = { key: 'month' | 'uses' | 'runOut' | 'add' | 'find'; label: string; text: string };
 
 /** The three setup rows: the last one depends on whether this build sells packs. */
 export function setupRows(packsSold: boolean): CreditGuideRow[] {
@@ -64,6 +77,12 @@ export function setupRows(packsSold: boolean): CreditGuideRow[] {
       ? { key: 'add', label: CREDIT_ROWS.addLabel, text: CREDIT_ROWS.add }
       : { key: 'find', label: CREDIT_ROWS.findLabel, text: CREDIT_ROWS.find },
   ];
+}
+
+/** "How credits work": the free part of each month first, then the setup rows as they are. */
+export function howRows(baseCents: number, packsSold: boolean): CreditGuideRow[] {
+  const text = `The full ${formatCents(baseCents)} is there again on the first. What is left of the free part does not carry over.`;
+  return [{ key: 'month', label: CREDIT_FREE_COPY.monthLabel, text }, ...setupRows(packsSold)];
 }
 
 /** The 80 % and 100 % moments on the coach home (CREDIT-W, CREDIT-SW). */
