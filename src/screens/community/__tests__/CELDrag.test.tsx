@@ -363,6 +363,19 @@ describe('after round 1 (DECISION 8142258330)', () => {
     expect(rows(view)).toEqual([11, 12, 16, 13, 14, 15, 22, 23, 19, 17, 18, 20, 24].map(uuid));
   });
 
+  it('D20: with sections only, a space goes out above the first name once the finger has passed it, and the card stays over the list', async () => {
+    serve([space(13, 'Spring', { kind: 'section' }), space(14, 'Program chat', { parent_id: uuid(13) })]);
+    const view = await openEdit();
+    const f = finger(14);
+    await f.hold();
+    await f.by(-H - 15);
+    expect(strip(view)).toBe('Moving Program chat into Spring, 1 of 1');
+    await f.by(-10);
+    expect([strip(view), slid(view, 14)]).toEqual(['Moving Program chat into Top level, 1 of 1', ROOM - H]);
+    await f.up();
+    expect(rows(view)).toEqual([14, 13].map(uuid));
+  });
+
   it('D18: on an iPhone the double tap of a screen reader on the dots opens the Move sheet; its list of actions says "Move to"', async () => {
     serve();
     const view = await openEdit();
