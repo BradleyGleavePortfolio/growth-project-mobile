@@ -3,7 +3,7 @@
  * a wait of a few milliseconds is over before the page is drawn whenever the machine is slow. These two count turns and no time.
  * Give them every QueryClient that the page reads from.
  */
-import { act } from '@testing-library/react-native';
+import { act } from 'react'; // not the testing library's: this file stands beside the app's code (declaredDependencies.test.ts)
 import { notifyManager, type QueryClient } from '@tanstack/react-query';
 
 /**
