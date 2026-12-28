@@ -2,7 +2,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import { Alert, Linking, StyleSheet } from 'react-native';
 import type { CoachingSession } from '../../../api/schedulingApi';
-import { lightTokens } from '../../../theme/tokens';
+import { lightTokens, radius } from '../../../theme/tokens';
 import ClientUpcomingSessionsScreen from '../ClientUpcomingSessionsScreen';
 
 const mockMutate = jest.fn();
@@ -58,6 +58,30 @@ it('keeps Join, move, close and cancellation reachable, with one forest primary 
   open.mockRejectedValueOnce(new Error('No browser'));
   await fireEvent.press(r.getByLabelText('Join Training on manual'));
   expect(alert).toHaveBeenLastCalledWith('Could not open link', 'Open the session from Calendar or message your coach for the call link.');
+});
+
+// WHITE-REPAIRS-M: on the white page a button that is not filled was words alone.
+it('every button looks like one: the first Join is filled, each further one and Reschedule and Cancel have an edge', async () => {
+  const r = await render(<ClientUpcomingSessionsScreen />);
+  const look = (label: string) => StyleSheet.flatten(r.getByLabelText(label).props.style);
+  const [first, second] = [look('Join Training on manual'), look('Join Check-in on manual')];
+  expect(first.backgroundColor).toBe(lightTokens.accent);
+  expect(second).toMatchObject({ borderWidth: 1, borderColor: lightTokens.accent, backgroundColor: lightTokens.bgPrimary });
+  // The same box: only the fill tells the first from the rest.
+  expect({ ...second, backgroundColor: null }).toEqual({ ...first, backgroundColor: null });
+  expect(second.borderRadius).toBe(radius.lg);
+  for (const label of ['Reschedule Training', 'Cancel Training', 'Reschedule Check-in', 'Cancel Check-in']) {
+    expect(look(label)).toMatchObject({ borderWidth: 1, borderColor: lightTokens.border, borderRadius: radius.button, opacity: 1 });
+  }
+  for (const b of r.getAllByRole('button')) expect(StyleSheet.flatten(b.props.style).minHeight).toBeGreaterThanOrEqual(44);
+});
+
+it('a session that is locked keeps its buttons dimmed, edge and all', async () => {
+  mockData = [session({ cancellable: false })];
+  const r = await render(<ClientUpcomingSessionsScreen />);
+  const look = (label: string) => StyleSheet.flatten(r.getByLabelText(label).props.style);
+  expect([look('Reschedule Training').opacity, look('Cancel disabled for Training').opacity]).toEqual([0.5, 0.4]);
+  expect([look('Reschedule Training').borderColor, look('Cancel disabled for Training').borderColor]).toEqual([lightTokens.border, lightTokens.border]);
 });
 
 it('shows neutral server lockout copy without inventing a four-hour deadline', async () => {
