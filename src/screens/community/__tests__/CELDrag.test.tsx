@@ -468,11 +468,11 @@ describe('what a drag never does', () => {
   it('D9: while a row is held the list stays, and Done, the options, the folds and the foot wait; while Done saves no row is held', async () => {
     serve();
     const view = await openEdit();
-    const off = () => ['edit-layout-done', 'edit-layout-new-section', 'edit-layout-new-space', `edit-layout-options-${uuid(11)}`, `edit-layout-section-${uuid(18)}`]
+    const off = () => ['edit-layout-cancel', 'edit-layout-done', 'edit-layout-new-section', 'edit-layout-new-space', `edit-layout-options-${uuid(11)}`, `edit-layout-section-${uuid(18)}`]
       .map((id) => { fireEvent.press(view.getByTestId(id)); return [page(), view.queryByTestId('edit-layout-menu'), rows(view).length]; });
     const f = finger(16);
     await f.hold();
-    await act(async () => { expect(off()).toEqual(Array(5).fill(['CoachCommunityEditLayout', null, ORDER.length])); });
+    await act(async () => { expect(off()).toEqual(Array(6).fill(['CoachCommunityEditLayout', null, ORDER.length])); });
     expect(view.getByTestId('edit-layout-list').props.scrollEnabled).toBe(false);
     await f.by(-H);
     await f.up();
