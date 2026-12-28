@@ -79,7 +79,7 @@ export interface CopyContext {
   /** The Calendar and Community tabs are in this build (completion line). */
   calendarAvailable?: boolean;
   communityAvailable?: boolean;
-  /** The new Home (clientHomeRings) is this build's Home: its Food dial shows the targets, and it has no targets card. */
+  /** The new Home (clientHomeRings) is this build's Home: its Calories dial shows the target, and it has no targets card. */
   homeRings?: boolean;
   /** How each step of this tour ended so far (the closing line reads it). */
   outcomes?: Partial<Record<TutorialStepId, TutorialStepOutcome>>;
