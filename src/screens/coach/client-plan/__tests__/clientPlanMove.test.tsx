@@ -308,6 +308,16 @@ describe('refused, or no answer', () => {
     const [one, two, three, four] = asked().map((a) => a.key);
     expect([two, four, three === one]).toEqual([one, one, false]);
   });
+  it('an answer without its days is no answer: the day stays picked, and nothing is called moved', async () => {
+    post.mockResolvedValueOnce({ data: {} });
+    await show();
+    await choose();
+    await pick(2);
+    await go();
+    expect([choosing(), !!button(), spoken().includes(NO_NOTICE)]).toEqual([true, true, false]);
+    expect(card()).toHaveTextContent(NOT_SAVED);
+  });
+
   it('no answer, though it had moved, then another day: it goes there with the next tap, and nobody else is named', async () => {
     await show();
     await choose();
