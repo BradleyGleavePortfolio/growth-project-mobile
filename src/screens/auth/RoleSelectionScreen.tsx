@@ -49,14 +49,14 @@ type Props = {
 // RoleSelection: the last signup step, reached after a session exists.
 //
 // Who sees it:
-//   - Clients (chose "I'm here to train", or arrived with an invite / QR code
+//   - Clients (chose "I am a client", or arrived with an invite / QR code
 //     and are therefore always clients). They pair with a coach here: enter
 //     or paste a code, or continue without one when the live signup policy
 //     is codeless. This screen only ever selects the client ('student') role.
 //   - Retry: signup reported `invite_attached:false`, so the code is mandatory
 //     and the banner explains why (see inviteAttachError below).
 //   - A person whose signup role request did not end the way they chose
-//     (C13): they chose "I coach clients" but the server created a client
+//     (C13): they chose "I am a coach" but the server created a client
 //     account; or the Apple ID / Google account already existed so the
 //     choice did not apply; or Sign in with Apple / Google on the Login
 //     screen found no account and created a client one. The fact is shown
