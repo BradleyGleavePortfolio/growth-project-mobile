@@ -269,6 +269,11 @@ const REGISTRY: Surface[] = [
   { file: 'components/community/SpaceTree.tsx', kind: 'list', what: 'the coach row unread in the space tree (useSpaceTree, drawn by SpaceTree)',
     how: 'blockSync reads [\'community\', \'home\', \'coach-unread\'] again at once; useCoachChatClosed drops the coach row when the chat is closed', proof: { by: 'cache', id: 'badge-coach-unread' },
     exports: ['useSpaceTree', 'SpaceTree'] },
+  // CLIENT-COMMUNITY-HOME-M: the client's Home reads All activity itself only to know that nothing is in it ("Nothing new").
+  { file: 'screens/community/CommunityHomeScreen.tsx', kind: 'list', what: 'whether the client\'s Activity tab has a row to show (CoachActivityTab draws the rows and counts them)',
+    how: 'a person in my block store counts as no row at once (a useBlockedUsersStore filter at render); the server leaves out the rest',
+    proof: { by: 'suite', file: 'screens/community/__tests__/ClientCommunityHome.test.tsx', titles: ['nothing new: one line; a person I blocked leaves it empty too'] },
+    report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx'] } },
   { file: 'navigation/CoachNavigator.tsx', kind: 'list', what: 'the coach bell count',
     how: 'useCoachNotificationUnreadCount re-reads on a block or unblock (its effect depends on the block store)', proof: { by: 'state', id: 'coach-bell-source' } },
   { file: 'screens/community/CommunityDmThreadScreen.tsx', kind: 'list', what: 'the DM messages',
@@ -320,7 +325,7 @@ const REGISTRY: Surface[] = [
     how: 'filters my blocks from the block store at render (blockedIds)', proof: { by: 'state', id: 'coach-community-inbox-source' } },
   // FIX-D10C-1 (D10C-OP1, the operator's grant): the coach's S v2 Community Home reads two counts and his own community's name.
   { file: 'screens/community/CoachSpacesHomeScreen.tsx', kind: 'list',
-    what: 'the coach Home: the Reports count, the Inbox count of the first page, and the community\'s name',
+    what: 'the coach Home: the Reports count, the Inbox count of the first page (behind the name), each space\'s new messages as a number, and the community\'s name',
     how: 'the Inbox count leaves out my blocks at once by the Inbox page\'s rule (a useBlockedUsersStore filter) and drops a blocked or banned author\'s cached rows (dropAuthorFromCoachInbox); the Reports count is the moderation queue the coach must see, as CommunityReportsEntry\'s EXEMPT row; the name is his own community\'s',
     proof: { by: 'suite', file: 'screens/community/__tests__/D10CCoachHome.test.tsx', titles: [
       'KT-2: a client I block from another screen leaves the Inbox number on the Home at once, with no new inbox read',
@@ -377,8 +382,6 @@ const REGISTRY: Surface[] = [
       { file: `${dir}CoachDmListScreen.tsx`, kind: 'list', what: 'the coach\'s DM rows: roster name, last active',
         how: 'blockSync drops a blocked client\'s row from the cached list at once (communityKeys.dmThreads prefix); the server leaves out theirs, bans and departures',
         proof: { by: 'suite', file, titles: [BLOCK] } },
-      { file: `${dir}CoachDmEntryRow.tsx`, kind: 'list', what: '"{n} conversations" on the coach Community home',
-        how: 'counts the same cached list, so a block drops it at once', proof: { by: 'suite', file, titles: [BLOCK] } },
       { file: `${dir}coachDm.tsx`, kind: 'list', what: 'useCoachDms: the coach\'s DM list read (useDmThreads with ?limit=100)',
         how: 'the client\'s hook under the same key prefix, which blockSync filters; the row stops nothing (exports: []), so each caller is named on its own', proof: { by: 'suite', file, titles: [BLOCK] }, exports: [] },
       { file: `${dir}CoachDmNewScreen.tsx`, kind: 'composer', what: 'New message: opens a DM with one client (communityApi.openDmThread); sends no words',
@@ -502,6 +505,27 @@ const REGISTRY: Surface[] = [
         proof: { by: 'suite', file: 'screens/community/__tests__/CommunitySpaceChatScreen.test.tsx', titles: [
           'a space closed to them (403 on the chat): the sheet asks for no people and lists none',
         ] } },
+      // LEADERBOARD-M: the names and scores of the coach's clients who share. The read stops nothing (exports: []), so each
+      // page that takes it is named: the board leaves a blocked person out itself, the settings page draws the own row alone.
+      ...((): Surface[] => {
+        const LB = '__tests__/LeaderboardScreen.test.tsx';
+        return [
+          { file: 'services/leaderboardApi.ts', kind: 'list', what: 'the leaderboard read (names people chose to share, a score each)',
+            how: 'the server lists only those who share, under the same coach; kept in no cache and never on the disk',
+            proof: { by: 'suite', file: LB, titles: ['KT-2: leaves the board at once, with the count and the places of those below'] }, exports: [] },
+          { file: 'screens/client/LeaderboardScreen.tsx', kind: 'list', what: 'the board: the person, the two beside them, all who share',
+            how: 'private draws no other person; shared leaves a blocked person out at once (useBlockedUsersStore), with the count and the places, and waits for that list before it draws',
+            proof: { by: 'suite', file: LB, titles: [
+              'no name of another person anywhere, in words or for a screen reader, and one main button',
+              'KT-2: leaves the board at once, with the count and the places of those below',
+              'KT-2: is not counted for a private person either',
+              'KT-2: the board waits for the list of blocked people, so nobody shows and then goes',
+            ] } },
+          { file: 'screens/client/LeaderboardSettingsScreen.tsx', kind: 'list', what: 'the own row of the same read, for the name in the box',
+            how: 'takes the row that is the person\'s own and draws no other',
+            proof: { by: 'suite', file: LB, titles: ['KT-2: the settings page draws no other person of the answer'] } },
+        ];
+      })(),
       // LEAVE-MUTE-M (agent 203, b#1168): a space's left list ("{name} left"), her thread states and notification setting
       // (lists), and her own leave, join, thread and notification choices (no member words, but the scan counts a member
       // API's non-read methods as sends). The wire (spaceLeaveMuteApi) stops nothing, as spaceChatApi's row; the hook
@@ -726,6 +750,7 @@ const SEG = '(\\$\\{\\?\\}|[^/?$])+';
 const MEMBER_ROUTES = [
   'community', 'messages', 'nudges', 'coach/messages', `coach/clients/${SEG}/(messages|nudges)`, 'coach/command-center/inbox',
   'notifications(?!/(preferences|timezone)(/|\\?|$))',
+  'me/leaderboard', // LEADERBOARD-M: the names of the coach's clients who share
 ];
 const MEMBER_PATH = new RegExp(`^/(${MEMBER_ROUTES.join('|')})(/|\\?|$|\\$\\{)`);
 const WIRE_VERBS = new Set(['get', 'post', 'put', 'patch', 'delete']);
@@ -1569,7 +1594,6 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'components/community/SpaceTree.tsx': NO_WORDS('the coach row\'s unread count'),
   'navigation/CoachNavigator.tsx': NO_WORDS('the coach bell count'),
   'screens/community/CommunityComposerScreen.tsx': NO_WORDS('reads only to decide open or closed'),
-  'screens/community/coach-dm/CoachDmEntryRow.tsx': NO_WORDS('"{n} conversations", a count'),
   'screens/community/CoachSpacesHomeScreen.tsx': NO_WORDS('the Reports and Inbox counts, his community\'s name and his own spaces\' names; no member\'s words'),
   'screens/community/coach-dm/coachDm.tsx': NO_WORDS('the DM list read hook'),
   'screens/coach/cross-pillar/CrossPillarMessagesScreen.tsx': NO_WORDS('a total unread count'),
@@ -1584,6 +1608,9 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'components/community/space-chat/SpaceInfoSheet.tsx': NO_WORDS('people\'s names and roles for Space info, none of their words'),
   'components/community/space-chat/spaceLeaveMuteApi.ts': NO_WORDS('the leave and mute wire; draws nothing'),
   'components/community/space-chat/useSpaceLeaveMute.ts': NO_WORDS('"{name} left" lines (people\'s names) and her own thread and notification settings, none of anyone\'s words'),
+  'services/leaderboardApi.ts': NO_WORDS('the wire; draws nothing'),
+  'screens/client/LeaderboardScreen.tsx': NO_WORDS('people\'s names (word-checked by the server) and scores, none of their words'),
+  'screens/client/LeaderboardSettingsScreen.tsx': NO_WORDS('the person\'s own name'),
   // Navigators: their parts' own.
   'navigation/CommunityNavigator.tsx': { by: 'via' },
   'navigation/CoachCommunityNavigator.tsx': { by: 'via' },

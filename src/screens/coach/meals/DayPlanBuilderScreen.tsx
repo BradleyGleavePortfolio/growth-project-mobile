@@ -144,7 +144,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
                 <HapticPressable accessibilityRole="button" testID={`plan-meal-${i}`} containerStyle={ms.fill} style={styles.open}
                   accessibilityLabel={[slot, m.name, ...(m.archived_at ? ['archived', `opens Swap ${slot.toLowerCase()}`] : [`${num(m.calories_kcal)} kcal`, 'opens the meal'])].join(', ')}
                   onPress={m.archived_at ? swap : () => { void flush(); navigation.navigate('MealEditor', { mealId: m.id, from: { planId: p.id, kind: x.slot_label, slotId: x.id } }); }}>
-                  <View style={[styles.tile, { backgroundColor: sc.bgPrimary }]}><Ionicons name="restaurant-outline" size={22} color={sc.textPrimary} /></View>
+                  <View style={[styles.tile, { backgroundColor: sc.bgPrimary, borderColor: sc.border }]}><Ionicons name="restaurant-outline" size={22} color={sc.textPrimary} /></View>
                   <View style={ms.fill}>
                     <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{m.name}</Text>
                     <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{m.archived_at ? 'Archived meal. Clients see it until you swap it.' : unbroken(macroLine(m))}</Text>
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   // The card's own space is inside the two buttons, so the whole of it but the line between them can be tapped.
   meal: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 0, paddingRight: 12 },
   open: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingLeft: 12, minHeight: 64 },
-  tile: { width: 40, height: 40, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 40, height: 40, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 44, height: 44, marginTop: 10, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   add: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start' },
 });

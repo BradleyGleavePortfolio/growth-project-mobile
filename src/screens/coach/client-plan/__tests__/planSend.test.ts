@@ -1,5 +1,5 @@
 /** PLAN-DAY-SEND-M: which key goes with which request, what each refusal means, and the kept week after an answer. */
-import { keyFor, laterWords, refusalLine, sentWords, withDay, type OpenKeys } from '../planSend';
+import { firstSavedWords, keyFor, laterWords, refusalLine, sentWords, unanswered, withDay, type OpenKeys } from '../planSend';
 import type { PlanDay, PlanWeek } from '../planTypes';
 
 const refusal = (status: number, code?: unknown) => ({ response: { status, data: { code, message: 'words of the server' } } });
@@ -23,6 +23,13 @@ describe('one key for one request', () => {
     const keys = [body, { ...body, also: ['a'] }, { ...body, also: ['a', 'b'] }].map((b) => keyFor(open, 'tue', b));
     expect([new Set(keys).size, keyFor(open, 'tue', { ...body, also: ['a'] })]).toEqual([3, keys[1]]);
   });
+  it('a lost request with later days can be asked for: its own key and days, and a version that no day has', () => {
+    const open: OpenKeys = {};
+    const [lost, own] = [{ ...body, also: ['a'] }, { ...body, also: ['b'] }].map((b) => keyFor(open, 'tue', b));
+    keyFor(open, 'tue', body); // this day alone
+    keyFor(open, 'thu', { ...body, also: ['a'] });
+    expect(unanswered(open, 'tue', own)).toEqual([{ key: lost, body: { ...body, also: ['a'], version: 'asked' } }]);
+  });
   it('with nothing open the same words get a new key', () => {
     expect(keyFor({}, 'tue', body)).not.toBe(keyFor({}, 'tue', body));
   });
@@ -37,6 +44,10 @@ describe('what a refusal means', () => {
     [refusal(404), "This workout is no longer on Jordan's plan.", "This workout is no longer on your client's plan."],
   ])('%j ends the change, with its line', (error, named, nameless) => {
     expect([refusalLine(error, 'Jordan'), refusalLine(error, null)]).toEqual([named, nameless]);
+  });
+  it('a workout that is gone is named: another one may stand on that day (DECISION 8020845719 on #1176, point 3)', () => {
+    expect([refusalLine(refusal(404), 'Jordan', 'Full body A'), refusalLine(refusal(404), null, 'Full body A'), refusalLine(refusal(404), 'Jordan', '')])
+      .toEqual(["Full body A is no longer on Jordan's plan.", "Full body A is no longer on your client's plan.", "This workout is no longer on Jordan's plan."]);
   });
   it.each([
     ['no signal', new Error('Network Error')], ['no words', undefined], ['a page of a gateway', { response: { status: 409, data: '<html>' } }],
@@ -76,6 +87,15 @@ describe('the words about later days (PLAN-DAY-LATER-M)', () => {
   });
   it('a change of this day alone says what it said before', () => {
     expect(sentWords('Jordan')).toEqual(['Changed for Jordan', sees]);
+  });
+  it.each([
+    [3, 0, 'Your first change was saved on this day and 3 later ones. Now make the new change again.'],
+    [1, 0, 'Your first change was saved on this day and 1 later one. Now make the new change again.'],
+    [0, 0, 'Your first change was saved on this day. Now make the new change again.'],
+    [2, 1, 'Your first change was saved on this day and 2 later ones. 1 stays as it was. Now make the new change again.'],
+    [0, 3, 'Your first change was saved on this day. 3 stay as they were. Now make the new change again.'],
+  ])('a lost first tap that was saved, on %i later days with %i as they were, and more in the second', (later, stayed, line) => {
+    expect(firstSavedWords({ later, stayed })).toBe(line);
   });
   it('each choice has its name and its count', () => {
     const [name, some] = [(id: string) => `<${id}>`, { ids: ['a', 'b', 'c'], until: '2026-11-03' }];

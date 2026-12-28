@@ -3,7 +3,7 @@
  * paused, and the calm completion-problem state. Numbers and the program
  * come only from the server (POST /me/onboarding/complete); nothing here
  * computes macros on the device.
- * CONSULT-C-M (owner #ALM-E182, C7 Style B): your answers, paused and could not save are sand pages with a forest card
+ * CONSULT-C-M (owner #ALM-E182, C7 Style B): your answers, paused and could not save are light pages with a forest card
  * (B_offline, B_food1, B_under16); preparing, daily targets and your plan are forest to the edges (B_loading, B_plan).
  */
 import React, { useEffect, useRef, useState } from 'react';

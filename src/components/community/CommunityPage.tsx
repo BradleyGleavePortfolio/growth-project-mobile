@@ -17,8 +17,12 @@ import { forestPop as fp } from '../../theme/tokens';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 
-export default function CommunityPage({ title, headerTestID, testID, children }: {
+export default function CommunityPage({ title, subtitle, trailing, headerTestID, testID, children }: {
   title: string;
+  /** LEADERBOARD-M: a line under the title, and a button at the bar's right end. Either one draws the bar of a chat
+   * (ThreadHeader voiceB); with neither the bar is as it was. */
+  subtitle?: string;
+  trailing?: React.ReactNode;
   headerTestID: string;
   testID?: string;
   children: React.ReactNode;
@@ -30,7 +34,8 @@ export default function CommunityPage({ title, headerTestID, testID, children }:
     <SafeAreaView style={[styles.flex, { backgroundColor: fp.deep }]} edges={['top']} testID={testID}>
       <ForestStatusBar />
       <KeyboardAvoidingView style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]} keyboardVerticalOffset={keyboardOffset}>
-        <ThreadHeader tone="deep" title={title} onBack={() => communityBack(navigation)} testID={headerTestID} />
+        <ThreadHeader tone="deep" title={title} subtitle={subtitle} trailing={trailing} voiceB={!!(subtitle || trailing)}
+          onBack={() => communityBack(navigation)} testID={headerTestID} />
         {children}
       </KeyboardAvoidingView>
     </SafeAreaView>

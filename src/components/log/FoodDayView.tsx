@@ -24,6 +24,8 @@ import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import HapticPressable from '../HapticPressable';
 import PlanFoods from '../mealplan/PlanFoods';
+import DayTools from './day/DayTools';
+import MealTile, { TILE_ROOM, tileFits } from './day/MealTile';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { PrimaryButton, useScreenInsets } from '../../ui';
@@ -43,6 +45,8 @@ import { changeNote, firstName, mealDoor, updatedSlotIds } from '../../screens/c
 import { firstNameOrNull } from '../../utils/userName';
 
 const n = (v: number) => Math.round(v).toLocaleString('en-US');
+/** FOOD-C2-MATCH-M: the number and its KCAL stay on one line together (a no-break space). */
+const kcalText = (v: number) => `${n(v)}\u00A0KCAL`;
 // UI-3c board: each plan's own dot, newest plan first (gold, then forest; a third plan takes the dark gold).
 const DOTS = [gold[300], palette.cream, gold[700]].map((backgroundColor) => ({ backgroundColor }));
 const dotOf = (i = 0) => DOTS[i % DOTS.length];
@@ -89,6 +93,8 @@ export interface FoodDayViewProps {
    */
   onSomethingElse: (mealType: MealType, link?: PlanLink, manual?: boolean) => void;
   onEditFood: (log: FoodLog) => void;
+  /** FOOD-C2-MATCH-M: the first day's "Photo of a meal", for this meal; without it (Android, mealPhotoOffered) no button shows. */
+  onPhotoOfMeal?: (mealType: MealType) => void;
   /** MEAL-FOODS-EAT-M: opens the sheet of a plan meal's foods ("Only part of it"); without it no link shows. */
   onPartOf?: (slot: DaySlot) => void;
   /** PLAN-SWAPS-M (R7): opens a plan meal's own page ("Recipe and grocery list"); without it no link shows. */
@@ -150,9 +156,8 @@ export default function FoodDayView(p: FoodDayViewProps) {
   // On a narrow phone or at large text the up-next card takes the page's width under the gutter, so its
   // button keeps two lines at most ("Repeat yesterday's breakfast" at 320 wide, 130 percent).
   const wideCard = width - 2 * layout.gutter - gutter - RAIL - 8 < 215 * scale;
-  // GOAL-930-M (D1): C_first's three equal tool columns; when a third of the page cannot hold "manually" (about
-  // 66 pt of Inter 500 at 15 pt) inside its padding, the tile takes two shares, as the Add sheet's does (REFINE-968).
-  const wideTool = (width - 2 * layout.gutter - 16) / 3 - 26 < 66 * scale;
+  // FOOD-C2-MATCH-M: a logged meal's drawing, while the name beside it keeps its room (large text: the name has it all).
+  const drawn = tileFits(width - 2 * layout.gutter - gutter - RAIL - 8, scale);
   const s = useMemo(() => makeStyles(sc, gutter, wideCard), [sc, gutter, wideCard]);
   const { messageCoach } = useEntitlement();
   const insets = useScreenInsets();
@@ -300,6 +305,21 @@ export default function FoodDayView(p: FoodDayViewProps) {
     </HapticPressable>
   ));
 
+  // LS C1: the up-next card's head is its own stop; a row's head sits in the row's pressable, whose label says it.
+  const head = (label: string, kcal: number | null, marked?: string, own = false) => (marked ? (
+    // C_changed (style_c.py :85, :153): the gold "Updated" pill after the meal's label, before its calories.
+    <View style={s.headRow} accessible={own} accessibilityLabel={own ? `${label}, updated${kcal != null ? `, ${n(kcal)} kcal` : ''}` : undefined}>
+      <Text style={s.eyebrow}>{label.toUpperCase()}</Text>
+      <View style={s.pill} testID={`food-day-updated-${marked}`}><Text style={s.pillText}>UPDATED</Text></View>
+      {kcal != null ? <Text style={s.kcal}>{kcalText(kcal)}</Text> : null}
+    </View>
+  ) : (
+    <Text style={s.eyebrowRow}>
+      <Text style={s.eyebrow}>{label.toUpperCase()}</Text>
+      {kcal != null ? <Text style={s.kcal}>{` ${kcalText(kcal)}`}</Text> : null}
+    </Text>
+  ));
+
   if (!day) {
     // C_first (coachless, or coached with no plan, and no usual meal yet): no coach, no Roman.
     const logsOf = (t: MealType) => counted.filter((l) => l.mealType === t);
@@ -322,13 +342,14 @@ export default function FoodDayView(p: FoodDayViewProps) {
       // opens to one row per food, as a done plan meal does.
       const several = mine.length > 1;
       const expanded = several && open === `first-${m.type}`;
+      const kcal = mine.reduce((t, l) => t + l.calories, 0);
       return (
         <View key={m.type}>
           <HapticPressable intent="light" disableAnimation testID={`food-day-first-${m.type}`}
             onPress={() => (several ? setOpen(expanded ? null : `first-${m.type}`)
               : mine.length === 1 ? p.onEditFood(mine[0]) : p.onSomethingElse(m.type))}
             accessibilityState={several ? { expanded } : undefined}
-            accessibilityRole="button" accessibilityLabel={mine.length ? `${m.label}. ${joinNames(mine.map((l) => l.foodName))}${waiting.length ? `. ${offlineLine(waiting)}` : ''}` : `${m.label}. Nothing yet`}
+            accessibilityRole="button" accessibilityLabel={mine.length ? `${m.label}. ${joinNames(mine.map((l) => l.foodName))}. ${n(kcal)} kcal${waiting.length ? `. ${offlineLine(waiting)}` : ''}` : `${m.label}. Nothing yet`}
             style={s.row}>
             {/* GOAL-930-M (D2, C_first .c-e .tm): the meal's word until it has a log, then its log time (main). The row's own
                 label says the meal, so the word is not read twice. */}
@@ -336,12 +357,13 @@ export default function FoodDayView(p: FoodDayViewProps) {
               : <Text style={s.time} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{m.word}</Text>}
             <View style={s.rail}><View style={s.line} /><Mark done={mine.length > 0 && waiting.length === 0} waiting={waiting.length > 0} reduced={reduced}
               style={s.mark} fill={s.markFill} testID={waiting.length ? `food-day-waiting-${m.type}` : undefined} /></View>
-            <View style={s.body}>
-              <Text style={s.eyebrow}>{m.label.toUpperCase()}</Text>
-              {mine.length ? <Text style={s.sansName}>{joinNames(mine.map((l) => l.foodName))}</Text>
+            <View style={[s.body, mine.length > 0 && drawn && s.besideTile]}>
+              {head(m.label, mine.length ? kcal : null)}
+              {mine.length ? <Text style={s.serifName}>{joinNames(mine.map((l) => l.foodName))}</Text>
                 : <Text style={s.nothing}>Nothing yet</Text>}
               {waiting.length ? <Text style={s.meta}>{offlineLine(waiting)}</Text> : null}
             </View>
+            {mine.length && drawn ? <MealTile logs={mine} /> : null}
           </HapticPressable>
           {expanded ? foodRows(mine) : null}
         </View>
@@ -359,20 +381,10 @@ export default function FoodDayView(p: FoodDayViewProps) {
         <View style={s.paper} testID="food-day-page">
           {p.notes}
           <Text style={s.lead}>After a few days, this page builds your usual day from the meals you repeat.</Text>
-          {/* GOAL-930-M (D1, C_first.html :121-122 .c-big2): the drawn three columns, main's Enter manually in the first
-              (the drawing has it third; working tiles fill from the left). Columns 2 and 3 hold their place for MEAL-PHOTO-M's
-              Photo of a meal and, if the owner brings it to v1 (203-D22), Scan a barcode: never a dead tile. */}
-          <View style={s.tools} testID="food-day-first-tools">
-            <View style={[s.toolCell, wideTool && s.toolCellWide]} testID="food-day-first-tool-cell">
-              <HapticPressable intent="light" onPress={() => p.onSomethingElse(nextFirst(counted), undefined, true)} style={s.tool}
-                accessibilityRole="button" accessibilityLabel="Enter manually" testID="food-day-first-manual">
-                <Ionicons name="create-outline" size={24} color={sc.accentText} />
-                <Text style={s.toolText}>Enter manually</Text>
-              </HapticPressable>
-            </View>
-            <View style={s.toolCell} testID="food-day-first-tool-cell" />
-            <View style={s.toolCell} testID="food-day-first-tool-cell" />
-          </View>
+          <DayTools testID="food-day-first-tools" tools={[
+            ...(p.onPhotoOfMeal ? [{ label: 'Photo of a meal', glyph: 'camera' as const, onPress: () => p.onPhotoOfMeal?.(nextFirst(counted)) }] : []),
+            { label: 'Enter manually', glyph: 'pencil', onPress: () => p.onSomethingElse(nextFirst(counted), undefined, true), testID: 'food-day-first-manual' },
+          ]} />
           <HapticPressable intent="light" disableAnimation onPress={() => p.onSomethingElse(nextFirst(counted), undefined, false)} style={s.search}
             accessibilityRole="search" accessibilityLabel="Search foods..." testID="food-day-first-search">
             <Ionicons name="search-outline" size={22} color={sc.textMuted} />
@@ -428,20 +440,6 @@ export default function FoodDayView(p: FoodDayViewProps) {
       <Text style={s.tagText}>{x.plan}</Text>
     </View>
   ) : null);
-  // LS C1: the up-next card's head is its own stop; a row's head sits in the row's pressable, whose label says it.
-  const head = (label: string, kcal: number | null, marked?: string, own = false) => (marked ? (
-    // C_changed (style_c.py :85, :153): the gold "Updated" pill after the meal's label, before its calories.
-    <View style={s.headRow} accessible={own} accessibilityLabel={own ? `${label}, updated${kcal != null ? `, ${n(kcal)} kcal` : ''}` : undefined}>
-      <Text style={s.eyebrow}>{label.toUpperCase()}</Text>
-      <View style={s.pill} testID={`food-day-updated-${marked}`}><Text style={s.pillText}>UPDATED</Text></View>
-      {kcal != null ? <Text style={s.kcal}>{`${n(kcal)} KCAL`}</Text> : null}
-    </View>
-  ) : (
-    <Text style={s.eyebrowRow}>
-      <Text style={s.eyebrow}>{label.toUpperCase()}</Text>
-      {kcal != null ? <Text style={s.kcal}>{` ${n(kcal)} KCAL`}</Text> : null}
-    </Text>
-  ));
 
   const slotRow = (x: DaySlot, min: number | null) => {
     const isDone = x.logs.length > 0;
@@ -461,12 +459,13 @@ export default function FoodDayView(p: FoodDayViewProps) {
           <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
           <View style={s.rail}><View style={s.line} /><Mark done={isDone && waiting.length === 0} waiting={waiting.length > 0} reduced={reduced} style={s.mark} fill={s.markFill}
               testID={waiting.length > 0 ? `food-day-waiting-${x.key}` : undefined} /></View>
-          <View style={s.body}>
+          <View style={[s.body, isDone && drawn && s.besideTile]}>
             {head(x.label, kcal, marked ? x.key : undefined)}
             <Text style={s.serifName}>{name}</Text>
             {sub ? <Text style={s.meta}>{sub}</Text> : null}
             {tag(x)}
           </View>
+          {isDone && drawn ? <MealTile logs={x.logs} /> : null}
         </HapticPressable>
         {door(x)}
         {expanded ? foodRows(x.logs) : null}
@@ -635,7 +634,7 @@ function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: FoodLog) 
       <View style={s.body}>
         <Text style={s.eyebrowRow}>
           <Text style={s.eyebrow}>{plan ? 'EXTRAS, NOT IN THE PLAN' : 'EXTRAS'}</Text>
-          {l.offline === 'refused' ? null : <Text style={s.kcal}>{` ${n(l.calories)} KCAL`}</Text>}
+          {l.offline === 'refused' ? null : <Text style={s.kcal}>{` ${kcalText(l.calories)}`}</Text>}
         </Text>
         <Text style={s.sansName}>{l.foodName}</Text>
         <Text style={s.meta}>{mark ?? `Logged to ${l.mealType}`}</Text>
@@ -694,6 +693,8 @@ function DaySkeleton({ s, top }: { s: Styles; top: number }) {
 
 const MARK = 14;
 const RAIL = 26;
+// FOOD-C2-MATCH-M: the middle of every mark on the rail; the dotted line runs through it, and the gold rule starts there.
+const RAIL_MIDDLE = 8;
 const MARK_WAITING = { borderStyle: 'dashed' as const, borderColor: palette.charcoal };
 const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
@@ -730,7 +731,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   row: { flexDirection: 'row', alignItems: 'stretch', paddingTop: 6, paddingBottom: 12, minHeight: 56 },
   time: { ...typography.bodyMd, fontSize: 12, lineHeight: 16, letterSpacing: 0, width: gutter, textAlign: 'right', color: sc.textMuted, paddingTop: 4 },
   rail: { width: RAIL, marginLeft: 8, alignItems: 'flex-start' },
-  line: { position: 'absolute', left: 0, top: -6, bottom: -12, borderLeftWidth: 1.5, borderStyle: 'dotted', borderColor: palette.stone },
+  line: { position: 'absolute', left: RAIL_MIDDLE - 0.75, top: -6, bottom: -12, borderLeftWidth: 1.5, borderStyle: 'dotted', borderColor: palette.stone },
   mark: { width: MARK, height: MARK, borderRadius: MARK / 2, marginTop: 4, marginLeft: 1, borderWidth: 1.5, borderColor: sc.textMuted,
     backgroundColor: sc.bgPrimary, overflow: 'hidden' },
   markFill: { position: 'absolute', left: -2, top: -2, right: -2, bottom: -2, borderRadius: MARK, backgroundColor: palette.forest },
@@ -739,6 +740,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   ring: { width: MARK, height: MARK, borderRadius: MARK / 2, borderWidth: 2, borderColor: palette.forest, backgroundColor: sc.bgPrimary },
   workoutMark: { width: MARK, height: MARK, borderRadius: 3, marginTop: 4, marginLeft: 1, backgroundColor: gold[300] },
   body: { flex: 1, minWidth: 0 },
+  besideTile: { paddingRight: TILE_ROOM },
   eyebrowRow: { flexShrink: 1 },
   eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 14, letterSpacing: 1.3, color: sc.textMuted },
   kcal: { ...typography.bodyMd, fontSize: 13, lineHeight: 18, letterSpacing: 0, color: palette.charcoal, fontVariant: ['tabular-nums'] },
@@ -749,7 +751,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   food: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: layout.touchMin, paddingLeft: gutter, marginTop: -6, marginBottom: 6 },
   small: { ...typography.bodySmall, color: sc.textPrimary },
   smallMuted: { ...typography.bodySmall, color: sc.textMuted, fontVariant: ['tabular-nums'] },
-  card: { marginTop: 6, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 6, borderRadius: 16, backgroundColor: palette.cream, gap: 4,
+  card: { marginTop: 6, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 6, borderRadius: 16, backgroundColor: palette.nextCard, gap: 4,
     marginLeft: wideCard ? -(gutter + RAIL + 8) : 0 },
   cardText: { ...typography.bodySmall, lineHeight: 22, color: palette.charcoal },
   cardMeta: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: sc.textMuted },
@@ -771,18 +773,10 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   nowRow: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, marginTop: -4, marginBottom: 6 },
   nowTime: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 16, letterSpacing: 0, color: sc.accentText, paddingTop: 0 },
   nowRail: { alignSelf: 'stretch' },
-  nowDot: { position: 'absolute', left: -2, top: '50%', marginTop: -3.25, width: 8, height: 8, borderRadius: 4, backgroundColor: gold[300] },
-  nowRule: { flex: 1, height: 1.5, marginLeft: -RAIL, backgroundColor: gold[300] },
+  nowDot: { position: 'absolute', left: RAIL_MIDDLE - 4, top: '50%', marginTop: -3.25, width: 8, height: 8, borderRadius: 4, backgroundColor: gold[300] },
+  nowRule: { flex: 1, height: 1.5, marginLeft: RAIL_MIDDLE - RAIL, backgroundColor: gold[300] },
   nowAdd: { minHeight: layout.touchMin, minWidth: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center', paddingLeft: 12 },
-  // C_first's tool tiles (C_first.html :121-122 .c-big2: three equal columns, gap 8; each a 1 pt forest border, corner 16,
-  // at least 72 tall, the glyph above the label, gap 6, padding 8 12, Inter 500 15/18.75 forest) and the search field.
-  // Photo of a meal is MEAL-PHOTO-M's (203-D8 op 1); Scan a barcode waits on the owner's 203-D22 (v1.1 by #192-E2).
-  tools: { flexDirection: 'row', gap: 8 },
-  toolCell: { flex: 1 },
-  toolCellWide: { flex: 2 },
-  tool: { minHeight: 72, paddingVertical: 8, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start', justifyContent: 'center',
-    borderRadius: radius.card, borderWidth: 1, borderColor: palette.forest },
-  toolText: { ...typography.bodyMd, fontSize: 15, lineHeight: 19, letterSpacing: 0, color: sc.accentText },
+  // C_first's search field, under its tools.
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, marginTop: 12, marginBottom: 20,
     borderBottomWidth: 1.5, borderColor: sc.textPrimary },
   searchText: { ...typography.body, fontSize: 17, color: sc.textMuted },

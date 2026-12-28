@@ -16,13 +16,13 @@ import React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 
 const THEME_COLORS = {
-  background: '#F7EED9',
+  background: '#FFFDF8',
   surface: '#F1E8D5',
   primary: '#2C4A36',
   textPrimary: '#1A1A18',
   textSecondary: '#3D3D3A',
   textMuted: '#6B675F',
-  textOnPrimary: '#F7EED9',
+  textOnPrimary: '#FFFDF8',
   border: 'rgba(176,141,87,0.2)',
   divider: 'rgba(176,141,87,0.15)',
   success: '#2C4A36',
@@ -112,7 +112,7 @@ describe('ContentAttachForm — P1 #1 edit-form re-sync', () => {
     expect(getByTestId('content-attach-caption').props.value).toBe('Phase two');
     // Advanced cadence is disclosed because the row is non-immediate, and the
     // seeded relative-days value matches the row payload.
-    expect(getByTestId('content-attach-relative-days').props.value).toBe('14');
+    expect(getByTestId('content-attach-relative-days').props.value).toBe('15'); // offset 14 is Day 15
   });
 
   it('patch body reflects EDITED values, not stale/defaults', async () => {
@@ -237,13 +237,13 @@ describe('ContentAttachForm — P1 #2 valid cadence_payload per exposed kind', (
     );
     await fireEvent.press(getByTestId('pick-asset'));
     await openCadence(getByTestId);
-    await fireEvent.press(getByLabelText('After purchase'));
+    await fireEvent.press(getByLabelText('On a day'));
     await fireEvent.changeText(getByTestId('content-attach-relative-days'), '7');
     await fireEvent.press(getByTestId('content-attach-submit'));
     await waitFor(() => expect(onSubmitAttach).toHaveBeenCalledTimes(1));
     expect(onSubmitAttach.mock.calls[0][0]).toMatchObject({
       cadence_kind: 'relative_to_purchase',
-      cadence_payload: { offset_days: 7 },
+      cadence_payload: { offset_days: 6 }, // Day 7
     });
   });
 
