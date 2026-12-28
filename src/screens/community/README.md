@@ -239,7 +239,7 @@ yet a member sees, then Create public space, which sends `{ name, kind, visibili
 The sheet (`components/community/coach/PublicInviteSheet.tsx`, p1) shows the
 space's one link (the public site's `/s/<token>`, from `coachInviteLinksApi`),
 how many people joined from it, Copy link, Share link and Reset link (the old link
-stops working). A public space's Public tag on the Home and Invite link in its Space
-settings open the same sheet, and the Home's row offers it as a VoiceOver action. The token is read on each open and never
-written to disk. Tests: `CoachPublicSpace.test.tsx`,
+stops working). Invite link in a public space's settings opens the same sheet, and so
+does a press and hold on its row of the Home, which is a screen reader action there
+too. The token is read on each open and never written to disk. Tests: `CoachPublicSpace.test.tsx`,
 `api/__tests__/CoachInviteLinksApi.test.ts`.
