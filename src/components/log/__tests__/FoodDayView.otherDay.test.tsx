@@ -156,6 +156,15 @@ describe('yesterday, with no plan and no usual day', () => {
     expect(mockLog.mock.calls[1][0]).toMatchObject({ date: yesterday });
   });
 
+  it('a photo of yesterday\'s meal, and of a food in no meal, stand beside them as today\'s do (FOOD-PHOTO-M)', async () => {
+    const photo = (name: string) => ({ photo: { url: `https://storage.example.test/${name}.jpg`, width: 3024, height: 4032, expires_at: new Date(Date.now() + 15 * 60000).toISOString() } });
+    days = { [yesterday]: [entry(yesterday, 'breakfast', 'Greek yogurt with berries', 220, 20, '08:05', undefined, photo('k1')), entry(yesterday, 'snack', 'Flat white', 120, 8, '10:15', undefined, photo('k2'))] };
+    await open(yesterday);
+    expect(screen.getByRole('button', { name: 'Photo of Breakfast. Opens large' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Photo of Flat white. Opens large' })).toBeTruthy();
+    expect(screen.getAllByTestId('meal-photo-image', H).map((i) => i.props.source.uri)).toEqual(['k1', 'k2'].map((x) => `https://storage.example.test/${x}.jpg`));
+  });
+
   it('nothing logged: every meal says "Nothing yet" and opens the search for that meal and that day', async () => {
     days = {};
     await open(yesterday);

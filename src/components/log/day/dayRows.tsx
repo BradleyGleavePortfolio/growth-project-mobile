@@ -10,6 +10,7 @@ import { colors as palette } from '../../../theme/tokens';
 import type { FoodLog } from '../../../types';
 import { clockOf, logMinutes } from '../../../utils/log/foodTimeline';
 import type { Styles } from '../FoodDayView';
+import MealTile from './MealTile';
 
 export const n = (v: number) => Math.round(v).toLocaleString('en-US');
 /** FOOD-C2-MATCH-M: the number and its KCAL stay on one line together (a no-break space). */
@@ -99,19 +100,19 @@ export function workoutRow(s: Styles, name: string, min: number | null) {
   );
 }
 
-export function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: FoodLog) => void, plan: boolean) {
+export function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: FoodLog) => void, plan: boolean, tile: boolean) {
   const min = logMinutes(l);
   // Main's OFFLINE-FOOD-M marks: a waiting food carries the offline line in place of its meal; a refused one
   // says so and shows no number (it counts in nothing).
   const mark = l.offline === 'refused' ? REFUSED : l.offline === 'waiting' ? offlineLine([l]) : null;
   return (
-    <HapticPressable key={l.id} intent="light" disableAnimation onPress={() => onEdit(l)} style={s.row}
+    <HapticPressable intent="light" disableAnimation onPress={() => onEdit(l)} style={s.row}
       testID={mark ? `food-day-offline-${l.id}` : `food-day-extra-${l.id}`} accessibilityRole="button"
       accessibilityLabel={l.offline === 'refused' ? `${l.foodName}. ${REFUSED}`
         : `${l.foodName}, logged to ${l.mealType}, ${n(l.calories)} kcal${mark ? '. Saved offline' : ''}`}>
       <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
       <View style={s.rail}><View style={s.line} /><Mark done={false} waiting={!!mark} reduced={reduced} style={s.mark} fill={s.markFill} /></View>
-      <View style={s.body}>
+      <View style={[s.body, tile && s.besideTile]}>
         <Text style={s.eyebrowRow}>
           <Text style={s.eyebrow}>{plan ? 'EXTRAS, NOT IN THE PLAN' : 'EXTRAS'}</Text>
           {l.offline === 'refused' ? null : <Text style={s.kcal}>{` ${kcalText(l.calories)}`}</Text>}
@@ -119,6 +120,7 @@ export function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: Fo
         <Text style={s.sansName}>{l.foodName}</Text>
         <Text style={s.meta}>{mark ?? `Logged to ${l.mealType}`}</Text>
       </View>
+      {tile ? <MealTile logs={[l]} /> : null}
     </HapticPressable>
   );
 }
