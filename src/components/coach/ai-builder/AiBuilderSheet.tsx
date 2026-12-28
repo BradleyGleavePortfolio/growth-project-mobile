@@ -120,7 +120,7 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
           <View testID="ai-builder-head" style={styles.row}>
             <RomanFace size={40} />
             <View style={styles.grow}>
-              <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>Ask Roman</Text>
+              <Text accessibilityRole="header" maxFontSizeMultiplier={1.7} style={[typography.h2, { color: sc.textPrimary }]}>Ask Roman</Text>
               <Text style={[typography.caption, { color: sc.textMuted }]}>AI assistant</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close Ask Roman" onPress={close} disabled={ai.phase === 'applying'} hitSlop={12} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
@@ -130,7 +130,7 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.lg }}>
             {blocked ? line('ai-builder-blocked', blocked) : null}
             {ai.statusError ? (
-              <HapticPressable intent="light" testID="ai-builder-retry" accessibilityRole="button" accessibilityLabel="Check again" accessibilityState={{ disabled: ai.checking }}
+              <HapticPressable intent="light" testID="ai-builder-retry" accessibilityRole="button" accessibilityState={{ disabled: ai.checking }}
                 disabled={ai.checking} onPress={ai.retryStatus} style={[styles.button, styles.outline, { borderColor: sc.border }]}>
                 <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{ai.checking ? 'Checking' : 'Try again'}</Text>
               </HapticPressable>

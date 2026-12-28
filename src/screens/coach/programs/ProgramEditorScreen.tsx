@@ -602,7 +602,8 @@ export default function ProgramEditorScreen({
                 close={close}
                 tone="outline"
                 icon="copy-outline"
-                label={`Copy week ${at.week + 1}`}
+                label="Copy week"
+                spoken={`Copy week ${at.week + 1}`}
                 disabled={!!busy}
                 onPress={() => void lookForCopy(() => setCopyFrom(at.week))}
                 accessibilityHint="Copies its workouts into other weeks of this program"
