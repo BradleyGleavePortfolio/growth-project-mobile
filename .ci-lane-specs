@@ -1,0 +1,5 @@
+src/screens/coach/__tests__/loPackageShare2.lo.test.tsx
+src/screens/coach/__tests__/packageShare.test.tsx
+src/screens/coach/__tests__/packageCodeWindows.test.tsx
+src/screens/coach/__tests__/LS1333.btest.test.tsx
+src/screens/coach/money/__tests__/moneyPackagesRow.test.tsx
