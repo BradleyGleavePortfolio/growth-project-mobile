@@ -1,0 +1,5 @@
+src/__tests__/setEditRemove.test.tsx
+src/components/home/rings/__tests__/movements.test.ts
+src/screens/client/active-workout/__tests__/assignedWork.test.ts
+src/screens/client/active-workout/__tests__/plannedPickedTwice.lo1339.test.ts
+src/screens/client/active-workout/__tests__/zzPlays.test.ts
