@@ -278,6 +278,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/coach/AddClientSheet.tsx', 3, 'sheet grab, hairline on a white field (the search), icon tile (a client\'s letter)'],
   ['components/community/coach/CoachHomeSheets.tsx', 1, 'sheet grab'],
   ['components/community/coach/CommunityNameSheet.tsx', 2, 'sheet grab, hairline on a white field'],
+  ['components/community/coach/ChallengeFormParts.tsx', 5, 'hairline on a white tile, the drawn picked tile, hairline on a white field, hairline round the white lengths, switch track'],
   ['components/community/coach/FlaggedPhoto.tsx', 3, 'comment, hairline on a white field (a photo that cannot be shown, the edge of one that can)'],
   ['components/community/coach/PublicInviteSheet.tsx', 4, 'sheet grab, hairline on a white field (the link), skeleton, hairline (the rule above Reset link)'],
   ['components/community/leaderboard/BoardParts.tsx', 3, 'icon tile (the lock), hairline on a white card, the own row as drawn (LEADERBOARD-M: what others would see, and the place on the board)'],
@@ -341,6 +342,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/CoachEditLayoutScreen.tsx', 5, 'hairline (over the foot), sheet grab, skeleton, icon tile (the failed read)'],
   // COACH-NEW-SPACE-M: New space's picked cards and boxes are sage as coach_5, coach_6, v3 and v4 draw them (#ALM-E202 "goal
   // pics approved"), in place of the cream card.
+  ['screens/community/CoachChallengeEditScreen.tsx', 2, 'sheet grab, skeleton'],
   ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab'],
   ['screens/community/CoachMoveSheet.tsx', 3, 'sheet grab, the one line on visibility as drawn (l3, order of 12-27), comment'],
   ['screens/community/CoachNewSpaceScreen.tsx', 7, 'hairline on a white field, comment, hairline on a white card (an unpicked kind, visibility or package card), the drawn picked card, icon tile, skeleton, the drawn total box'],

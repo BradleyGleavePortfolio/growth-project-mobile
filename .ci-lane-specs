@@ -1,0 +1,8 @@
+src/screens/community/__tests__/CCSChallengeForm.test.tsx
+src/navigation/__tests__/D10CCoachHomeSwitch.test.tsx
+src/navigation/__tests__/coachOldPages.test.ts
+src/navigation/__tests__/communityFullScreen.test.tsx
+src/services/__tests__/pushTapStack.test.tsx
+src/screens/community/__tests__/LOCOPM1walk.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/memberContentAccess.test.tsx
