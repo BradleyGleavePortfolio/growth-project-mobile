@@ -602,6 +602,7 @@ const REGISTRY: Surface[] = [
   ...([
     ['screens/client/ProgressScreen.tsx', 'Share a progress card: ShareSheet ("Send to {coach}")', SHARE],
     ['screens/client/active-workout/WorkoutFinishSummary.tsx', 'Share a finished workout: ShareSheet ("Send to {coach}")', SHARE],
+    ['screens/client/active-workout/line/LineDone.tsx', 'Share a recent best from the last page: ShareSheet ("Send to {coach}")', SHARE],
     ['screens/client/wearables/MetricDetailV2.tsx', 'Share a metric card: ShareSheet ("Send to {coach}")', SHARE],
     ['navigation/CommunityNavigator.tsx', 'the voice note composer route', ['screens/community/CommunityVoiceComposerScreen.tsx']],
     ['navigation/ClientNavigator.tsx', 'the wins route (CommunityScreen)', ['screens/client/CommunityScreen.tsx']],
@@ -2381,7 +2382,7 @@ describe('FIX-911R4: a via row mutes its parts only at its root and in the expor
     return [s, `import React from 'react';\nimport { FIX911R4Wrap } from './${base}';\nexport default function FIX911R4Card() { return <FIX911R4Wrap />; }\n`] as const;
   };
   it('every via part is imported by a name the cases below draw', () => {
-    expect(cases.length).toBe(14);
+    expect(cases.length).toBe(15);
     expect(cases.filter(([, f, p]) => !localOf(f, p)).map(([k, f, p]) => `${k} ${f} ${p}`)).toEqual([]);
   });
   it.each(cases)('%s via %s: a new export drawing %s, drawn on a new screen, names that screen (the via file stays muted)', (kind, file, part) => {
