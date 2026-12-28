@@ -337,12 +337,12 @@ describe('7: when it does not work', () => {
     await press('Save');
     expect([v.queryByText('Change weigh-in'), rows[1].weight_lbs]).toEqual([null, 146.4]);
   });
-  it.each<[string, string | string[], string]>([
-    ['a sentence for a person stands as it is', 'A weigh-in cannot lie in the future.', 'A weigh-in cannot lie in the future.'],
-    ['one of a list, once', ['A weigh-in cannot be older than ten years.', 'A weigh-in cannot be older than ten years.'], 'A weigh-in cannot be older than ten years.'],
-    ['its check of a field is not shown', ['date must be a day that exists, in the form YYYY-MM-DD'], 'That did not save. Check your connection, then try again.'],
-    ['a server that takes no day yet', ['property date should not exist'], 'The day cannot be changed yet. The number and the note can.'],
-  ])('7: a day the server does not take: %s; all that was typed stays', async (_name, said, shown) => {
+  it.each<[string, string | string[], string, string, object]>([
+    ['a sentence for a person stands as it is', 'A weigh-in cannot lie in the future.', 'A weigh-in cannot lie in the future.', 'Yesterday, December 22', { weight_lbs: 146.4 }],
+    ['one of a list, once', ['A weigh-in cannot be older than ten years.', 'A weigh-in cannot be older than ten years.'], 'A weigh-in cannot be older than ten years.', 'Yesterday, December 22', { weight_lbs: 146.4 }],
+    ['a server that takes no day yet', ['property date should not exist'], 'The day cannot be changed yet. The number and the note can.', 'Yesterday, December 22', { weight_lbs: 146.4 }],
+    ['its check of a field is not shown, and what the sentence does not name stays', ['date must be a day that exists, in the form YYYY-MM-DD'], 'That did not save. Check your connection, then try again.', 'Monday, December 21', { weight_lbs: 146.4, date: '2026-12-21' }],
+  ])('7: a day the server does not take: %s; the number stays, the day goes back, and the next Save sends the number', async (_name, said, shown, after, next) => {
     Platform.OS = 'ios';
     await open();
     await press(D22);
@@ -352,7 +352,11 @@ describe('7: when it does not work', () => {
     await press('Done');
     [down, refusal] = [400, said];
     await press('Save');
-    expect([sent[0].body, v.getByRole('alert').children, v.getByLabelText(POUNDS).props.value]).toEqual([{ weight_lbs: 146.4, date: '2026-12-21' }, [shown], '146.4']);
+    expect([sent[0].body, v.getByRole('alert').children, v.getByLabelText(POUNDS).props.value, v.getByTestId('weigh-in-day-words').children])
+      .toEqual([{ weight_lbs: 146.4, date: '2026-12-21' }, [shown], '146.4', [after]]);
+    down = 'no';
+    await press('Save');
+    expect([sent[1].body, v.queryByText('Change weigh-in'), line()]).toEqual([next, null, 'Weigh-in changed.']);
   });
   it('7: no signal before the press: the sheet says so, Save and Remove wait', async () => {
     await open();
@@ -483,5 +487,74 @@ describe('8 to 11: what waits on the phone, right after logging, one answer at a
     await open();
     await press(D18);
     expect(words(v.container as unknown as Node_).join(' ')).not.toMatch(/\b(delete|wrong|error|bad|gain|loss)\b/i);
+  });
+});
+
+describe('fix round 1: what the client has touched in Log weight stays', () => {
+  const inSheet = () => [v.getByLabelText(POUNDS).props.value, v.getByLabelText('Enter optional notes').props.value];
+  /** Dec 23 is on its way out, so Log weight offers Dec 22; the removal fails, and Dec 23 is the last one again. */
+  const removedThenLog = async () => { await open(); await press(D23); await press('Remove weigh-in'); await press('Log weight'); down = 500; };
+  it('until it is touched it offers the last weigh-in, also when the page has read a newer one', async () => {
+    await removedThenLog();
+    expect(inSheet()).toEqual(['186.4', '']);
+    await wait(8100);
+    expect(inSheet()).toEqual(['147.9', '']);
+  });
+  it.each<[string, () => Promise<unknown>, string[]]>([
+    ['a step', () => press('0.1 lb more'), ['186.5', '']],
+    ['the note alone', () => type('Enter optional notes', 'Morning'), ['186.4', 'Morning']],
+    ['an emptied number', () => type(POUNDS, ''), ['', '']],
+    ['a finger in the number', () => act(async () => { fireEvent(v.getByLabelText(POUNDS), 'focus'); }), ['186.4', '']],
+    ['a finger in the note', () => act(async () => { fireEvent(v.getByLabelText('Enter optional notes'), 'focus'); }), ['186.4', '']],
+    ['a Save that failed', () => press('Save weight log entry'), ['186.4', '']],
+  ])('%s: the number and the note stay when the history changes', async (_name, touch, stays) => {
+    await removedThenLog();
+    await touch();
+    await wait(8100);
+    expect(line()).toMatch(/^That did not work/);
+    expect(inSheet()).toEqual(stays);
+  });
+  it('the app goes to the background and comes back: the removal is sent, the page reads, the number stays; the next sheet is filled anew', async () => {
+    await open();
+    await press(D23);
+    await press('Remove weigh-in');
+    await press('Log weight');
+    await type(POUNDS, '149.2');
+    await act(async () => away('background'));
+    await act(async () => away('active'));
+    await wait(500);
+    expect([sent.map((s) => s.is), inSheet()]).toEqual([['DELETE /weight/c'], ['149.2', '']]);
+    await press('Close log weight modal');
+    await press('Log weight');
+    expect(inSheet()).toEqual(['186.4', '']);
+  });
+  it('another sheet in its place (a link to Log weight while one is changed) is filled anew', async () => {
+    await open();
+    await press(D22);
+    await type(POUNDS, '146.4');
+    await v.rerender(<QueryClientProvider client={cache}><ProgressV2 logWeightAt={1} /></QueryClientProvider>);
+    await wait(20);
+    expect([v.queryByText('Change weigh-in'), inSheet()]).toEqual([null, ['147.9', '']]);
+  });
+  it('the unit of the account turns to kilograms: what was typed in pounds is saved in pounds; untouched it turns with it', async () => {
+    await open();
+    const turn = async (to: string) => { mockUnit = to; await v.rerender(<QueryClientProvider client={cache}><ProgressV2 /></QueryClientProvider>); await wait(20); };
+    await press('Log weight');
+    await turn('kg');
+    expect(v.getByLabelText('Weight in kilograms').props.value).toBe('67.1');
+    await turn('lb');
+    await type(POUNDS, '149.2');
+    await turn('kg');
+    expect(inSheet()).toEqual(['149.2', '']);
+    await press('Save weight log entry');
+    expect(sent).toMatchObject([{ is: 'POST /weight', body: { weight_lbs: 149.2 } }]);
+    await turn('lb');
+    Platform.OS = 'ios';
+    await press(D18);
+    await press('Change the day'); // the day alone is touched
+    await act(async () => v.getByTestId('weigh-in-day').props.onValueChange({}, new Date(2026, 11, 21, 12)));
+    await press('Done');
+    await turn('kg');
+    expect([v.getByTestId('weigh-in-day-words').children, inSheet()[0]]).toEqual([['Monday, December 21'], '164.8']);
   });
 });

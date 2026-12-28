@@ -27,7 +27,7 @@ afterEach(async () => { await cleanup(); Platform.OS = os; });
 const phone = (width: number, height: number, fontScale: number) => { const size = { width, height, scale: 2, fontScale }; Dimensions.set({ window: size, screen: size }); return size; };
 const inPhone = (ui: React.ReactElement) => render(<SafeAreaInsetsContext.Provider value={{ top: TOP, bottom: 0, left: 0, right: 0 }}>{ui}</SafeAreaInsetsContext.Provider>);
 const sheet = () => inPhone(<LogWeightSheetV2 visible unit="lb" today="2026-12-23" lastLog={LOG} coachName="Kim" onClose={jest.fn()} onSaved={jest.fn()}
-  change={LOG} onChange={async () => 'That did not save. Check your connection, then try again.'} onRemove={jest.fn()} />);
+  change={LOG} onChange={async () => ({ words: 'That did not save. Check your connection, then try again.', day: false })} onRemove={jest.fn()} />);
 type Drawn = Awaited<ReturnType<typeof render>>;
 const placed = (v: Drawn, size: ReturnType<typeof phone>) => {
   const all = onPhone([v.toJSON() as unknown as Part], size);
