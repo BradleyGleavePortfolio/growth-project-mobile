@@ -8,6 +8,7 @@ import {
   TextInput,
   Keyboard,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,7 +24,7 @@ import { subscribeToMessages } from '../../services/realtime';
 import { cacheStorage } from '../../storage/mmkv';
 import { useChatDraft } from '../../lib/chatDrafts';
 import { useThreadColors, type ThreadColors } from '../../components/messaging/thread/useThreadColors';
-import { typography, radius, layout, colors as palette } from '../../theme/tokens';
+import { typography, radius, layout, forestPop as fp, neutral } from '../../theme/tokens';
 import { Headline, Screen, ScreenTopBar, useScreenInsets } from '../../ui';
 import NoCoachCard from '../../components/coachless/NoCoachCard';
 import { errorStatus, errorCode } from '../../types/common';
@@ -155,6 +156,10 @@ export default function MessagesScreen() {
   return <ClientThread key={start} currentUser={person} />;
 }
 
+/** The Style B field grows to five lines of 22, as large as the phone's text, then scrolls; its padding and line stand around them. */
+const FIVE_LINES = 5 * 22;
+const FIELD_EDGES = 22;
+
 function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const keyboardOffset = useScreenAreaKeyboardOffset();
   const colors = useThreadColors();
@@ -172,6 +177,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const styleB = featureFlags.c3StyleB;
   const online = isEffectivelyOnline(useNetworkStatus());
   const reduceMotion = useReducedMotion();
+  const { fontScale } = useWindowDimensions();
   const [messages, setMessages] = useState<Message[]>([]);
   const onPage = useRef(messages);
   onPage.current = messages;
@@ -715,8 +721,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       canOpenContact={!!coachId}
       onBack={() => navigation.goBack()}
       onContact={openContactView}
-      right={withBell && thread.enabled ? <MuteBell muted={thread.muted} onPress={() => setMuteMenu(true)} /> : undefined}
-      topStyle={headerTop}
+      right={withBell && thread.enabled ? <MuteBell muted={thread.muted} onPress={() => setMuteMenu(true)} color={fp.onDeep} /> : undefined}
+      topStyle={{ paddingTop: insets.top + 2 }}
     />
   );
 
@@ -1061,9 +1067,9 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
 
       <View style={[styles.inputBar, styleB && styles.bInputBar]}>
         <TextInput
-          style={[styles.chatInput, styleB && styles.bChatInput]}
+          style={[styles.chatInput, styleB && [styles.bChatInput, { maxHeight: FIVE_LINES * fontScale + FIELD_EDGES }]]}
           placeholder={replyTarget ? 'Reply…' : 'Type a message...'}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={styleB ? fp.n700 : colors.textMuted}
           value={inputText}
           onChangeText={setInputText}
           multiline
@@ -1071,7 +1077,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           accessibilityLabel="Message text"
         />
         <TouchableOpacity
-          style={[styles.sendBtn, (!inputText.trim() || sending) && styles.sendBtnDisabled]}
+          style={[styles.sendBtn, (!inputText.trim() || sending) && (styleB ? styles.bSendBtnDisabled : styles.sendBtnDisabled)]}
           onPress={handleSend}
           disabled={!inputText.trim() || sending}
           accessibilityRole="button"
@@ -1079,9 +1085,9 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           accessibilityState={{ disabled: !inputText.trim() || sending, busy: sending }}
         >
           <Ionicons
-            name="send-outline"
-            size={20}
-            color={inputText.trim() && !sending ? colors.textOnPrimary : colors.textOnDisabled}
+            name={styleB ? 'arrow-up' : 'send-outline'}
+            size={styleB ? 22 : 20}
+            color={inputText.trim() && !sending ? colors.textOnPrimary : styleB ? fp.brand400 : colors.textOnDisabled}
           />
         </TouchableOpacity>
       </View>
@@ -1275,10 +1281,14 @@ const makeStyles = (colors: ThreadColors) => {
     alignItems: 'center',
   },
   sendBtnDisabled: { backgroundColor: colors.disabledBg },
-  // Style B (C3B-THREAD): no hairlines, a cream field on the bone page.
+  // Style B (C3B-THREAD), COACH-CHAT-WHITE-M: a white pill of 44 with a sage line, on a bar with one; Send is sage until there are words.
   bChatList: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 16 },
-  bInputBar: { borderTopWidth: 0, paddingTop: 8 },
+  bInputBar: { borderTopWidth: 1, borderTopColor: fp.sageLine, paddingTop: 8, paddingBottom: 8, paddingRight: 10, gap: 8 },
   closedBar: { paddingBottom: 36 },
-  bChatInput: { backgroundColor: palette.cream, borderWidth: 0 },
+  bChatInput: {
+    backgroundColor: neutral[0], borderWidth: 1, borderColor: fp.sageLine, borderRadius: layout.touchMin / 2,
+    paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, lineHeight: 22, color: fp.ink,
+  },
+  bSendBtnDisabled: { backgroundColor: fp.sage },
   });
 };
