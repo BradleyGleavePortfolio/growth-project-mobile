@@ -269,15 +269,28 @@ describe('the doors into the engine that the next pages use', () => {
     expect(mockEngine.totals).toEqual({ done: 1, sets: 6 });
   });
 
+  const pick = async (name: string) => { const found = await screen.findByText(name); await act(async () => { fireEvent.press(found); }); };
+  const places = () => mockEngine.exercises.map((e) => [e.exerciseName, e.planOrder ?? e.insteadOf]);
+
   it.each([['with the coach', false], ['whose coach has left', true]])('LINE-MENU-M: a client %s: which exercises are the coach\'s is read from the exercise itself', async (_, left) => {
     mockNeedsCoach = left;
     await doors([SQUAT, { ...ROW, superset: undefined }]);
-    const pick = async (name: string) => { const found = await screen.findByText(name); await act(async () => { fireEvent.press(found); }); };
     await use((engine) => engine.swap(1));
     await pick('Bench Dip');
     await use((engine) => engine.add());
     await pick('Cable Row');
-    expect(mockEngine.exercises.map((e) => [e.exerciseName, e.planOrder ?? e.insteadOf])).toEqual([['Goblet Squat', 1], ['Bench Dip', 2], ['Cable Row', null]]);
+    expect(places()).toEqual([['Goblet Squat', 1], ['Bench Dip', 2], ['Cable Row', null]]);
+  });
+
+  it('LINE-MENU-M: swapped and swapped back it is the coach\'s own again', async () => {
+    await doors([SQUAT, { id: 'dip', name: 'Bench Dip' }]);
+    await use((engine) => engine.swap(1));
+    await pick('Cable Row');
+    expect(mockEngine.exercises[1]).toMatchObject({ exerciseName: 'Cable Row', insteadOf: 2 });
+    await use((engine) => engine.swap(1));
+    await pick('Bench Dip');
+    expect(places()).toEqual([['Goblet Squat', 1], ['Bench Dip', 2]]);
+    expect(mockEngine.exercises[1]).not.toHaveProperty('insteadOf');
   });
 
   it('a swap can begin with the muscle of the exercise', async () => {

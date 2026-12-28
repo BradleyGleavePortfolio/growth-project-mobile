@@ -151,7 +151,7 @@ describe('the coach\'s own exercise, picked again, is that row of the plan again
   });
 
   it('known by its id where the coach gave it a name of their own', () => {
-    expect(addExercise([], { ...picked('Barbell Squat'), id: 'cat-0' }, opened)).toEqual([opened[0]]);
+    expect(addExercise([], { ...picked('Coach\'s own squat'), id: 'cat-0' }, opened)).toEqual([opened[0]]);
   });
 });
 
@@ -177,6 +177,8 @@ describe('nothing is claimed that is not known: as the app saved it before, word
     expect(assignedWork(quick, [])).toStrictEqual(asBefore(quick));
     const own = routineSessionExercises(JSON.stringify([{ ...planned('Back Squat', 0), planOrder: undefined }, { ...planned('Row', 1), planOrder: undefined }]));
     expect(assignedWork(own.slice(1), own)).toStrictEqual(asBefore(own.slice(1)));
+    // Nor does an exercise of the client's own routine come back as a coach's would.
+    expect(addExercise(own.slice(1), picked('Back Squat'), own)[1]).toStrictEqual(newSessionExercise(picked('Back Squat')));
   });
 });
 
