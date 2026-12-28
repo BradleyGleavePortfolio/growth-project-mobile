@@ -28,7 +28,11 @@ const stayWords = (n: number): string => (n === 1 ? '1 stays as it was.' : n ? `
 export const reachedWords = ({ later, stayed }: Reached): string => [
   later === 1 ? 'This day and 1 later one are changed.' : later ? `This day and ${later} later ones are changed.` : '', stayWords(stayed),
 ].filter(Boolean).join(' ');
-/** PLAN-DAY-UNDO-M: what the page says when a sent change went back. */
+/** PLAN-DAY-UNDO-M: the first tap had no answer but was saved, and the second one asked for more. */
+export const firstSavedWords = ({ later, stayed }: Reached): string => [
+  `Your first change was saved on this day${later ? ` and ${later} later ${later === 1 ? 'one' : 'ones'}` : ''}.`, stayWords(stayed), 'Now make the new change again.',
+].filter(Boolean).join(' ');
+/** What the page says when a sent change went back. */
 export const takenBackWords = (stayed: number): string => ['Your change is taken back.', stayWords(stayed)].filter(Boolean).join(' ');
 /** What the page says after a change reached the client: its large line and the sentences under it, those about later days first. */
 export const sentWords = (first: string | null, { later, stayed }: Reached = { later: 0, stayed: 0 }): string[] => [
@@ -58,17 +62,17 @@ export const unanswered = (open: OpenKeys, dayId: string, key: string): Array<{ 
   Object.entries(open).map(([request, its]) => ({ of: JSON.parse(request) as [string, SaveBody], key: its }))
     .filter(({ of: [id, body], key: its }) => id === dayId && body.also && its !== key)
     .map(({ of: [, body], key: its }) => ({ body: { ...body, version: 'asked' }, key: its }));
-/** Whether two requests change the day itself in the same way. */
-export const sameChange = (a: SaveBody, b: SaveBody): boolean => JSON.stringify([a.exercises, a.note]) === JSON.stringify([b.exercises, b.note]);
+/** Whether the lost first request did all that the second one asks: the same change of the day, and every later day of it. */
+export const sameChange = (did: SaveBody, all: SaveBody): boolean =>
+  JSON.stringify([did.exercises, did.note]) === JSON.stringify([all.exercises, all.note]) && (all.also ?? []).every((id) => did.also?.includes(id));
 
-export const AGAIN = 'Make your change again.';
 /** Why the open day stays as it is, by what it is now. */
 export function stateLine(state: PlanDay['state'] | 'gone', first: string | null, name?: string): string {
   switch (state) {
     case 'gone': return `${name || 'This workout'} is no longer on ${first ? `${first}'s` : "your client's"} plan.`;
     case 'done': return `${first ?? 'Your client'} has finished this workout, so it stays as it was.`;
     case 'left_out': return leftOutWords(first);
-    default: return 'This day was changed somewhere else a moment ago. Here it is now.';
+    default: return 'This day was changed somewhere else. Here it is now.';
   }
 }
 
@@ -81,7 +85,7 @@ export const refusedAs = (error: unknown): unknown =>
 export function refusalLine(error: unknown, first: string | null, name?: string): string | null {
   if (errorStatus(error) === 404) return stateLine('gone', first, name);
   switch (refusedAs(error)) {
-    case 'day_changed': return `${stateLine('open', first)} ${AGAIN}`;
+    case 'day_changed': return 'This day was changed somewhere else a moment ago. Here it is now. Make your change again.';
     case 'day_done': return stateLine('done', first);
     case 'day_left_out': return stateLine('left_out', first);
     default: return null;

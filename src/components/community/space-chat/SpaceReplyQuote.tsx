@@ -9,6 +9,7 @@
  */
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import type { SafetyHoldBinding } from '../SafetyHold';
 import { formatDuration } from '../voiceFormat';
 import { colors, forestPop as fp, neutral, radius, spacing, voiceShades } from '../../../theme/tokens';
 import type { SpaceReplyTarget } from './spaceChatOutbox';
@@ -44,7 +45,8 @@ export function spokenQuote(q: SpaceQuote): string {
   return `Replying to ${q.name}: ${q.voiceMs != null ? `voice note, ${formatDuration(q.voiceMs)}` : q.text}. `;
 }
 
-export default function SpaceReplyQuote({ id, quote, onPress }: { id: string; quote: SpaceQuote; onPress?: () => void }): React.ReactElement {
+/** `hold`: the row's press and hold (CHAT-LOOK-M B1, round 1), for the quote takes the touch from the row. */
+export default function SpaceReplyQuote({ id, quote, onPress, hold }: { id: string; quote: SpaceQuote; onPress?: () => void; hold?: SafetyHoldBinding }): React.ReactElement {
   const chip = (
     <View style={s.chip}>
       <View style={s.bar} />
@@ -60,7 +62,7 @@ export default function SpaceReplyQuote({ id, quote, onPress }: { id: string; qu
   );
   if (onPress && !quote.gone) {
     return (
-      <TouchableOpacity onPress={onPress} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.touch} testID={`space-chat-quote-${id}`}>
+      <TouchableOpacity {...hold} onPress={onPress} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.touch} testID={`space-chat-quote-${id}`}>
         {chip}
       </TouchableOpacity>
     );

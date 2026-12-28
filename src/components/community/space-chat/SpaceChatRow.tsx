@@ -1,20 +1,21 @@
 /**
- * SC-M1 (agent 168), FX-871 (agent 169): one Studio row of the space chat (mockup VOICE-B 05b). Rounded-square avatar
- * (members on the Studio greens, the coach deep with a gold initial), the name exactly as the server sends it, the Coach
- * mark (VN-M1) on the coach's rows, the time, then the content under the name. Each message kind draws in one place
+ * SC-M1 (agent 168), FX-871 (agent 169): one row of the space chat, as GOAL 9 draws it (CHAT-LOOK-M, the owner's goal
+ * pictures of 12-27). Rounded-square tile (members on the greens, the coach forest with a gold initial), the name exactly
+ * as the server sends it, level with the tile's top, the Coach mark (VN-M1) on the coach's rows, the time ("8:02"; a
+ * screen reader hears "8:02 am"), then the content 2 pt under the name. Each message kind draws in one place
  * (MessageBody): text unboxed, voice on m#848's player via SpaceVoiceNote (New / Played, SC-M2); a later kind adds a case.
  * Rows the viewer sent carry the send state beside the name (mockup 03 / 04): Sending..., and waiting offline the voice
  * card's two marks, the small circle and the struck wifi (owner 7 A, TEXT-PENDING-M), keep the text at full contrast
  * (FR-871 Sol B4: no fade); Not sent has Try again (the same Idempotency-Key)
- * and Delete. Report / Block / Delete go through SafetyMenu; a row still on the phone has its own ••• that only deletes
- * it from the phone (FR-871R5, m#879 Opus B3 / Sol B4), and a row on its way or already taken by the server has none
- * until the server row takes its place (FR-871R7, Sol B879-3). Metrics are 05b's CSS (FR-871 Sol B3 / Opus B1).
+ * and Delete. CHAT-LOOK-M: no dots on a message. A press and hold opens the screen's sheet, which has Report, Block, Delete
+ * and the coach's Remove; the same are the row's screen reader actions. A row still on the phone answers a hold by asking
+ * to delete it from the phone (FR-871R5, m#879 Opus B3 / Sol B4); one on its way or already taken by the server does not,
+ * until the server row takes its place (FR-871R7, Sol B879-3).
  * REMOVED-BY-M2 (agent 175): a row the coach removed keeps its head and draws SpaceRemovedPlaceholder's one line in
  * place of the content, with no menu (owner #174-4).
- * SC-M3 (agent 184): a reply carries its quote above its content (SpaceReplyQuote). A press and hold on a server row
- * opens the screen's sheet (Reply, Copy) and lights the row while it is open; screen readers get Reply, Copy and Go to
- * message as the row's actions, and hear the quote first in its one label.
- * DM-PARITY-KIT-PROPS-M (owner 203-D67): for the 1:1 chats, optional `menu` (drawn in place of the SafetyMenu •••),
+ * SC-M3 (agent 184): a reply carries its quote above its content (SpaceReplyQuote). The row is lit while its sheet is
+ * open; screen readers hear the quote first in its one label.
+ * DM-PARITY-KIT-PROPS-M (owner 203-D67): for the 1:1 chats, optional `menu` (their own •••, at the row's right),
  * `edited` / `pinned` (the Style B thread's "Pinned" and "Edited" by the time, spoken after the message), `card` /
  * `drafted` (slots under the message, said after it) and `voiceKey` (what a reported voice note is kept under). A space
  * passes none of them and draws and says exactly what it did.
@@ -22,15 +23,18 @@
  * each tag that fits the words as a forest pill (theme/mentionTag.ts), the reader's own name in the "you" look, and the
  * one label says each person named first ("mentions Jordan Lee", "mentions you"), then the words with each tag read as
  * its name. None, [] or a list that does not fit: the row draws and says exactly what it did.
+ * CHAT-REACTIONS-M: the tags under a live message (SpaceReactions), said once in the one label after the words; "React" is
+ * the first of the row's screen reader actions and opens the hold sheet, which has the six.
  */
-import React, { useState } from 'react';
+import React from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, TouchableOpacity, View, type AccessibilityActionEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import SafetyMenu from '../SafetyMenu';
 import VoiceReportedFold, { markVoiceNoteReported, useReportedVoiceNotes } from '../VoiceReportedFold';
+import type { SafetyHoldBinding } from '../SafetyHold';
 import { formatDuration } from '../voiceFormat';
 import SpaceVoiceNote from './SpaceVoiceNote';
 import SpaceRemovedPlaceholder, { type SpaceRemovedLine } from './removed/SpaceRemovedPlaceholder';
+import { ReactionTags, spokenReactions } from './SpaceReactions';
 import SpaceReplyQuote, { PHOTO_WORD, photoLine, spokenQuote, type SpaceQuote } from './SpaceReplyQuote';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { brand, colors, forestPop as fp, neutral, radius, spacing, typography, voiceShades } from '../../../theme/tokens';
@@ -39,10 +43,12 @@ import { REJECTED_WORDS, REPLIES_OFF_LINE, type PendingState } from './spaceChat
 import { mentionPieces, spokenMentions, type MentionPiece, type ReadMention } from './mentions';
 import { MENTION_TAG, MENTION_TAG_YOU } from '../../../theme/mentionTag';
 
-/** Owner #168-13 GREY-TEXT op 1: every small grey text on this page is #2C2C2C (12.1:1 on bone #F7EED9). */
+/** Owner #168-13 GREY-TEXT op 1: every small grey text on this page is #2C2C2C (13.7:1 on bone #FFFDF8). */
 export const SMALL_GREY = colors.graphite;
 /** Member tiles on the Studio greens (mockup 05b), picked per person; light initials, except ink on leaf with a moss edge. */
 type Tile = { bg: string; fg: string; edge?: string };
+/** GOAL 9 .mono: the coach's tile, forest with a gold serif letter and a thin edge. */
+export const COACH_TILE: Tile = { bg: fp.forest, fg: fp.gold, edge: brand[500] };
 const TILES: readonly Tile[] = [
   { bg: fp.moss, fg: fp.onDeep }, { bg: brand[500], fg: fp.onDeep }, { bg: fp.leaf, fg: fp.ink, edge: fp.moss }, { bg: fp.forest, fg: fp.onDeep },
 ];
@@ -87,15 +93,14 @@ export interface SpaceChatRowProps {
   onRetry?: () => void;
   onDiscard?: () => void;
   viewerUserId?: string | null;
-  viewerCoachId?: string | null;
-  /** BLOCK-SPACE-M: whether the row's three-dots menu offers Block (canBlockInSpace). Unset, no Block on a coach's row. */
-  blockable?: boolean;
   offline: boolean;
-  onDelete?: () => Promise<void>;
-  /** FR-871R6 (m#887 Opus B1): Remove for everyone, for the space's coach on someone else's row (owner #174-4). */
-  onRemove?: () => Promise<void>;
-  onBlocked?: (userId: string) => void;
-  /** DM-PARITY-KIT-PROPS-M: a 1:1 chat's own menu, drawn in place of the SafetyMenu (a space has none: the SafetyMenu). */
+  /** CHAT-LOOK-M: what the hold sheet offers on this message, for a screen reader's actions on the row itself: each opens
+   * SafetyMenu's own flow (its reasons, its confirms), so none of them acts at once. */
+  onReport?: () => void;
+  onBlock?: () => void;
+  onDelete?: () => void;
+  onRemove?: () => void;
+  /** DM-PARITY-KIT-PROPS-M: a 1:1 chat's own menu at the row's right (a space has none: its hold sheet). */
   menu?: (m: SpaceRowMenu) => React.ReactNode;
   /** DM-PARITY-KIT-PROPS-M: the Style B thread's marks by the time ("Pinned", "Edited"), said after the message. */
   edited?: boolean;
@@ -118,12 +123,16 @@ export interface SpaceChatRowProps {
   onCopy?: () => void;
   /** The row whose sheet is open, or the one a quote just scrolled to. */
   held?: boolean;
+  /** CHAT-REACTIONS-M: what stands under the message; `onReaction` adds or takes back one's own, left out where this person
+   * may only read them. */
+  reactions?: SpaceMessage['reactions'];
+  onReaction?: (sign: string) => void;
   /** COMMUNITY-MENTIONS-M: who this text names and where (only with communitySpaceMentions on). */
   mentions?: readonly ReadMention[] | null;
 }
 
 /** One place per message kind: voice, then text, and a photo with its caption (LS-938R2 B2). */
-function MessageBody(p: SpaceChatRowProps & { folded: boolean; pieces: MentionPiece[] | null }): React.ReactElement | null {
+function MessageBody(p: SpaceChatRowProps & { folded: boolean; pieces: MentionPiece[] | null; hold?: SafetyHoldBinding }): React.ReactElement | null {
   // GOAL B-06b / VN-07: a voice note this viewer reported folds to one line; the player goes.
   if (p.voice && p.folded) return <VoiceReportedFold testID={`space-chat-reported-${p.id}`} />;
   if (p.voice) {
@@ -131,7 +140,7 @@ function MessageBody(p: SpaceChatRowProps & { folded: boolean; pieces: MentionPi
     const send = p.state === 'waiting' && !p.offline ? 'sending' : p.state === 'sent' ? undefined : p.state;
     return (
       <SpaceVoiceNote voice={p.voice} coach={p.isCoach} mine={mine} offline={p.offline} localUri={p.localUri}
-        send={send} progress={p.progress} onRetry={p.onRetry} onDiscard={p.onDiscard} />
+        send={send} progress={p.progress} onRetry={p.onRetry} onDiscard={p.onDiscard} hold={p.hold} />
     );
   }
   const text = p.body ? <Text style={s.body} importantForAccessibility="no" accessibilityElementsHidden>{p.pieces ? <TagPieces id={p.id} pieces={p.pieces} /> : p.body}</Text> : null;
@@ -189,11 +198,10 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   const shown = p.state === 'waiting' && !p.offline ? 'sending' : p.state;
   // A voice note waiting offline says so in its card (GOAL 10a), so its header carries no word.
   const time = shown === 'waiting' && p.voice ? '' : shown && shown !== 'sent' ? STATE_WORD[shown] : spaceTime(p.createdAt);
+  const drawnTime = time.replace(/ (am|pm)$/, ''); // GOAL 9: "8:02"; the label below says it whole
   const initial = p.name.trim().charAt(0).toUpperCase();
   const isOwn = !!p.viewerUserId && p.authorId === p.viewerUserId;
-  const tile: Tile = p.isCoach ? { bg: fp.deep, fg: fp.gold } : tileFor(p.authorId);
-  // Name, chip and time grow (large text) or wrap: then the body starts below them, not tucked up.
-  const [wrapped, setWrapped] = useState(false);
+  const tile = p.isCoach ? COACH_TILE : tileFor(p.authorId);
   // FR-871R6 (m#879 Opus B4 / Sol B879-4): the report sheet shows what is reported (GOAL B-06a), and a report stays
   // done for this viewer (per account, across restarts: the voice unit's store, which keeps ids only). A reported
   // voice note folds (B-06b); a reported text keeps its place (a text fold needs words from the owner).
@@ -202,38 +210,53 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   const reported = reportedIds.has(reportId);
   const said = p.removed ? p.removed.text : p.image !== undefined ? [PHOTO_WORD, p.body].filter(Boolean).join('. ') : p.body;
   const slots = p.removed ? '' : [p.card?.spoken, p.drafted?.spoken].filter(Boolean).map((x) => `. ${x}`).join('');
+  const live = !local && !p.removed;
+  const open = live && !(p.voice && reported);
+  const signs = open ? spokenReactions(p.reactions) : '';
   const marks = `${p.edited ? ' Edited.' : ''}${p.pinned ? ' Pinned.' : ''}`;
   // COMMUNITY-MENTIONS-M: a text row's tags; none fit (or none sent) and the row is today's, words and label alike.
   const pieces = p.body && !p.voice && !p.removed && p.image === undefined ? mentionPieces(p.body, p.mentions, p.viewerUserId) : null;
   const spoken = pieces ? spokenMentions(pieces) : null;
   const content = spoken ? `, ${spoken.named}${spoken.words ? `: ${spoken.words}` : ''}` : said ? `. ${said}` : '';
-  const label = `${p.quote && !p.removed ? spokenQuote(p.quote) : ''}${p.name}${p.isCoach ? ', Coach' : ''}, ${time}${content}${slots}${marks ? `.${marks}` : ''}`;
-  // A row on the phone, a removed one or a voice note folded for its reporter has nothing to answer or copy.
-  const open = !local && !p.removed && !(p.voice && reported);
-  const acts = open ? { reply: p.onReply, copy: p.onCopy, quote: p.onQuote } : {};
-  const actions = ([['reply', 'Reply'], ['copy', 'Copy'], ['quote', 'Go to message']] as const)
-    .filter(([n]) => acts[n]).map(([name, l]) => ({ name, label: l }));
-  const act = (e: AccessibilityActionEvent) => acts[e.nativeEvent.actionName as keyof typeof acts]?.();
-  const hold = open && p.onHold ? () => { void HapticService.mediumImpact(); p.onHold?.(); } : undefined;
-  const Root = hold ? Pressable : View;
+  const label = `${p.quote && !p.removed ? spokenQuote(p.quote) : ''}${p.name}${p.isCoach ? ', Coach' : ''}, ${time}${content}${slots}${signs ? `. ${signs}` : ''}${marks ? `.${marks}` : ''}`;
   const noun = p.voice ? 'voice note' : 'message';
   const context = { name: p.name, detail: p.voice ? `voice note · ${formatDuration(p.voice.duration_ms)}` : p.image !== undefined ? photoLine(p.body) : (p.body ?? '') };
   const confirmDiscard = () => Alert.alert(`Delete this ${noun}?`, undefined, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Delete', style: 'destructive', onPress: p.onDiscard },
   ]);
+  // A row still on the phone can only be deleted from it, and not while it reads Sending… (its send cannot be called back;
+  // FR-871R6, m#879 Opus B3 / Sol B879-3) nor once the server took it (FR-871R7: it is there for everyone, so a Delete here
+  // would only hide it on this phone). A removed row has nothing; a voice note folded for its reporter has nothing to
+  // answer or copy, and keeps the rest.
+  const mine = local && p.onDiscard && shown !== 'sending' && shown !== 'sent' ? confirmDiscard : undefined;
+  const acts: Record<string, [string, (() => void) | undefined]> = {
+    react: ['React', open && p.onReaction ? p.onHold : undefined],
+    reply: ['Reply', open ? p.onReply : undefined],
+    copy: ['Copy', open ? p.onCopy : undefined],
+    quote: ['Go to message', open ? p.onQuote : undefined],
+    report: ['Report this content', live ? p.onReport : undefined],
+    block: [`Block ${p.name.trim() || 'this member'}`, live ? p.onBlock : undefined],
+    remove: ['Remove for everyone', live ? p.onRemove : undefined],
+    delete: [`Delete this ${noun}`, mine ?? (live ? p.onDelete : undefined)],
+  };
+  const actions = Object.keys(acts).filter((n) => acts[n][1]).map((n) => ({ name: n, label: acts[n][0] }));
+  const act = (e: AccessibilityActionEvent) => acts[e.nativeEvent.actionName]?.[1]?.();
+  const onHold = mine ?? (live ? p.onHold : undefined);
+  const hold = onHold ? { onLongPress: () => { void HapticService.mediumImpact(); onHold(); }, delayLongPress: 350 } : undefined;
+  const Root = hold ? Pressable : View;
   return (
-    <Root style={[s.row, p.held ? s.held : null]} testID={`space-chat-row-${p.id}`} {...(hold ? { onLongPress: hold, delayLongPress: 350, accessible: false } : {})}>
-      <View style={s.head}>
-        {p.avatarUrl ? (
-          <Image source={{ uri: p.avatarUrl }} style={[s.avatar, p.voice ? s.avatarSm : null]} accessibilityIgnoresInvertColors />
-        ) : (
-          <View style={[s.avatar, p.voice ? s.avatarSm : null, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-            <Text style={[p.isCoach ? s.coachInitial : s.initial, { color: tile.fg }]}>{initial}</Text>
-          </View>
-        )}
-        <View style={s.who} accessible accessibilityLabel={label} accessibilityActions={actions.length ? actions : undefined}
-          onAccessibilityAction={act} onLayout={(e) => setWrapped(e.nativeEvent.layout.height > 24)}>
+    <Root style={[s.row, p.held ? s.held : null]} testID={`space-chat-row-${p.id}`} {...(hold ? { ...hold, accessible: false } : {})}>
+      {p.avatarUrl ? (
+        <Image source={{ uri: p.avatarUrl }} style={s.avatar} accessibilityIgnoresInvertColors />
+      ) : (
+        <View style={[s.avatar, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="space-chat-tile">
+          <Text style={[p.isCoach ? s.coachInitial : s.initial, { color: tile.fg }]}>{initial}</Text>
+        </View>
+      )}
+      <View style={s.main}>
+        <View style={[s.who, p.menu && !local && !p.removed ? s.whoMenu : null]} accessible accessibilityLabel={label}
+          accessibilityActions={actions.length ? actions : undefined} onAccessibilityAction={act}>
           <Text style={s.name}>{p.name}</Text>
           {p.isCoach ? <Text style={s.mark}>Coach</Text> : null}
           {p.pinned ? <Text style={s.time}>Pinned</Text> : null}
@@ -248,68 +271,44 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
               </View>
             </View>
           ) : (
-            <Text style={s.time} testID={shown ? `space-chat-${shown}-${p.id}` : undefined}>{time}</Text>
+            <Text style={s.time} testID={shown ? `space-chat-${shown}-${p.id}` : undefined}>{drawnTime}</Text>
           )}
         </View>
-        {/* FR-871R6 (m#879 Opus B3 / Sol B879-3): no Delete while a row reads Sending…: its send cannot be called back.
-            FR-871R7 (Sol B879-3): nor once the server took it (sent, the list not refreshed yet): it is on the server for
-            everyone, so a Delete here would only hide it on this phone. The server row brings the real Delete. */}
-        {local && (shown === 'sending' || shown === 'sent') ? (
-          <View style={s.more} testID={`space-chat-local-busy-${p.id}`} />
-        ) : local ? (
-          <TouchableOpacity onPress={confirmDiscard} accessibilityRole="button" accessibilityLabel={`Delete this ${noun}`} hitSlop={8} style={s.more} testID={`space-chat-local-menu-${p.id}`}>
-            <Ionicons name="ellipsis-horizontal" size={18} color={SMALL_GREY} />
-          </TouchableOpacity>
-        ) : p.removed ? null : p.menu ? (
-          p.menu({ isOwn, reported, onReported: () => markVoiceNoteReported(reportId), context, testID: `space-chat-menu-${p.id}` })
+        {p.removed ? (
+          <View style={s.content} testID={`space-chat-content-${p.id}`}>
+            <SpaceRemovedPlaceholder id={p.id} line={p.removed} onSafety={p.onSafety} />
+          </View>
         ) : (
-          <SafetyMenu
-            targetType="message"
-            targetId={p.id}
-            authorUserId={p.authorId}
-            authorName={p.name}
-            viewerUserId={p.viewerUserId}
-            viewerCoachId={p.viewerCoachId}
-            blockable={p.blockable ?? !p.isCoach}
-            contentNoun={p.voice ? 'voice note' : 'message'}
-            context={context}
-            reported={reported}
-            onReported={() => markVoiceNoteReported(reportId)}
-            onDelete={isOwn ? p.onDelete : undefined}
-            onRemove={isOwn ? undefined : p.onRemove}
-            onBlocked={p.onBlocked}
-            testID={`space-chat-menu-${p.id}`}
-          />
+          <View style={[s.content, p.voice ? s.voiceCard : null]} testID={`space-chat-content-${p.id}`}>
+            {p.quote ? <SpaceReplyQuote id={p.id} quote={p.quote} onPress={p.onQuote} hold={hold} /> : null}
+            <MessageBody {...p} folded={reported && !local} pieces={pieces} hold={hold} />
+            {p.card?.node ?? null}
+            {p.drafted?.node ?? null}
+            {open ? <ReactionTags id={p.id} reactions={p.reactions} onPress={p.onReaction} hold={hold} /> : null}
+            {p.state === 'failed' && (p.rejected || p.repliesOff) ? (
+              <Text style={s.reason} testID={`space-chat-${p.rejected ? 'rejected' : 'replies-off'}-${p.id}`}>{p.rejected ? REJECTED_WORDS.message : REPLIES_OFF_LINE}</Text>
+            ) : null}
+            {p.state === 'failed' && !p.voice ? (
+              <View style={s.actions}>
+                {p.rejected || p.repliesOff ? null : (
+                  <TouchableOpacity onPress={p.onRetry} accessibilityRole="button" accessibilityLabel="Try again" style={s.again} testID={`space-chat-retry-${p.id}`}>
+                    <Ionicons name="refresh" size={16} color={fp.onDeep} />
+                    <Text style={s.againText}>Try again</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity onPress={p.onDiscard} accessibilityRole="button" accessibilityLabel="Delete" style={s.discard} testID={`space-chat-discard-${p.id}`}>
+                  <Text style={s.discardText}>Delete</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
         )}
       </View>
-      {p.removed ? (
-        <View style={[s.content, s.untucked]} testID={`space-chat-content-${p.id}`}>
-          <SpaceRemovedPlaceholder id={p.id} line={p.removed} onSafety={p.onSafety} />
+      {p.menu && !local && !p.removed ? (
+        <View style={s.menu}>
+          {p.menu({ isOwn, reported, onReported: () => markVoiceNoteReported(reportId), context, testID: `space-chat-menu-${p.id}` })}
         </View>
-      ) : (
-        <View style={[s.content, p.voice ? s.voiceCard : wrapped ? s.untucked : null]} testID={`space-chat-content-${p.id}`}>
-          {p.quote ? <SpaceReplyQuote id={p.id} quote={p.quote} onPress={p.onQuote} /> : null}
-          <MessageBody {...p} folded={reported && !local} pieces={pieces} />
-          {p.card?.node ?? null}
-          {p.drafted?.node ?? null}
-          {p.state === 'failed' && (p.rejected || p.repliesOff) ? (
-            <Text style={s.reason} testID={`space-chat-${p.rejected ? 'rejected' : 'replies-off'}-${p.id}`}>{p.rejected ? REJECTED_WORDS.message : REPLIES_OFF_LINE}</Text>
-          ) : null}
-          {p.state === 'failed' && !p.voice ? (
-            <View style={s.actions}>
-              {p.rejected || p.repliesOff ? null : (
-                <TouchableOpacity onPress={p.onRetry} accessibilityRole="button" accessibilityLabel="Try again" style={s.again} testID={`space-chat-retry-${p.id}`}>
-                  <Ionicons name="refresh" size={16} color={fp.onDeep} />
-                  <Text style={s.againText}>Try again</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity onPress={p.onDiscard} accessibilityRole="button" accessibilityLabel="Delete" style={s.discard} testID={`space-chat-discard-${p.id}`}>
-                <Text style={s.discardText}>Delete</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-        </View>
-      )}
+      ) : null}
     </Root>
   );
 }
@@ -342,31 +341,31 @@ export function NewMessagesLine(): React.ReactElement {
   );
 }
 
-// 05b (.msg / .av / .bcard): text rows have a 40 pt tile and the text under the name; voice rows a 32 pt tile, the card
-// below the 44 pt head at 62 pt from the edge (16 + 46).
+// GOAL 9 .msg / .av: 8 and 16 around, a 40 pt tile, 10 to the words, the name line (20) level with the tile's top, the
+// words 2 under it. A voice note stands on the same edges, its card 6 under the name.
 const AVATAR = 40;
 const GAP = 10;
 const s = StyleSheet.create({
-  row: { paddingLeft: spacing.lg, paddingRight: spacing.xs, paddingVertical: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: GAP, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   // SC-M3: the row a sheet or a quote points at, on the leaf wash (Slack lights the message its menu is for).
   held: { backgroundColor: voiceShades.leafWash },
-  head: { flexDirection: 'row', alignItems: 'center', gap: GAP, minHeight: 44 },
+  main: { flex: 1, minWidth: 0 },
   avatar: { width: AVATAR, height: AVATAR, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarSm: { width: 32, height: 32, borderRadius: 10 },
   initial: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontWeight: '600' },
-  coachInitial: { ...typography.h3, fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 18 },
-  who: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
+  coachInitial: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 23, lineHeight: 28 },
+  who: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, minHeight: 20 },
+  // DM-PARITY-KIT-PROPS-M: a 1:1 chat's own 44 pt menu, its mark level with the name.
+  whoMenu: { paddingRight: 32 },
+  menu: { position: 'absolute', right: spacing.xs, top: -spacing.xs },
   name: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 15, lineHeight: 20, color: fp.ink, flexShrink: 1 },
-  mark: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11, lineHeight: 13, letterSpacing: 0.22, color: fp.gold, backgroundColor: fp.deep, borderRadius: radius.chip, paddingHorizontal: spacing.sm, paddingVertical: 3, overflow: 'hidden' },
-  time: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: SMALL_GREY },
+  mark: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11, lineHeight: 14, letterSpacing: 0.22, color: fp.gold, backgroundColor: fp.deep, borderRadius: radius.chip, paddingHorizontal: spacing.sm, paddingVertical: 3, overflow: 'hidden' },
+  time: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'], color: SMALL_GREY },
   // TEXT-PENDING-M: a text waiting offline, the voice card's marks (SpaceVoiceNote.tsx :155, :165-166) in SMALL_GREY.
   waiting: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   wifiOff: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
   strike: { position: 'absolute', width: 22, height: 2, borderRadius: 1, transform: [{ rotate: '-45deg' }], backgroundColor: SMALL_GREY },
-  // Text: up under the name, 2 pt below it, as in 05b (the head row stays 44 pt for the menu's touch target).
-  content: { marginLeft: AVATAR + GAP, marginRight: spacing.md, marginTop: -10, gap: spacing.xs },
-  voiceCard: { marginLeft: 46, marginRight: spacing.sm, marginTop: 6 },
-  untucked: { marginTop: 0 },
+  content: { marginTop: 2, gap: spacing.xs },
+  voiceCard: { marginTop: 6 },
   body: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: fp.ink },
   // COMMUNITY-MENTIONS-M, ctx#678 style C (TC_F2, TC_F3): a full forest pill, 1 pt edge, 0 7 pt padding, 600 words.
   tag: {
@@ -380,7 +379,6 @@ const s = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.xs },
   again: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: radius.button, backgroundColor: fp.forest },
   againText: { ...typography.bodyMd, color: fp.onDeep },
-  more: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   discard: { minHeight: 44, minWidth: 44, paddingHorizontal: spacing.sm, justifyContent: 'center' },
   discardText: { ...typography.bodyMd, color: SMALL_GREY },
   reason: { ...typography.bodySmall, color: SMALL_GREY, marginTop: spacing.xs },
@@ -392,9 +390,9 @@ const s = StyleSheet.create({
   newText: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 15, color: fp.brand400 },
   newRule: { flex: 1, height: 2, borderRadius: 1, backgroundColor: fp.leaf },
   glyph: { width: 24, height: 24, justifyContent: 'center', gap: 3, paddingLeft: 3 }, bar: { height: 2, borderRadius: 1 },
-  hash: { width: 18, height: 18, marginRight: 6 },
-  hashH: { position: 'absolute', left: 3, width: 12, height: 1.7, borderRadius: 1 },
-  hashV: { position: 'absolute', top: 2.5, width: 1.7, height: 13, borderRadius: 1, transform: [{ rotate: '6deg' }] },
+  hash: { width: 18, height: 18 },
+  hashH: { position: 'absolute', left: 3, width: 12, height: 1.6, borderRadius: 1 },
+  hashV: { position: 'absolute', top: 2.5, width: 1.6, height: 13, borderRadius: 1, transform: [{ rotate: '7deg' }] },
 });
 
 /** 05b's drawer glyph (three round-capped bars, 18 / 18 / 12 pt; Opus B1 f) and the drawn hash before the space name. */
@@ -403,7 +401,7 @@ export const MenuGlyph = ({ color }: { color: string }): React.ReactElement => (
 );
 export const HashGlyph = ({ color }: { color: string }): React.ReactElement => (
   <View style={s.hash} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="space-chat-hash">
-    {[5.9, 10.4].map((top) => <View key={top} style={[s.hashH, { top, backgroundColor: color }]} />)}
-    {[6.1, 10.2].map((left) => <View key={left} style={[s.hashV, { left, backgroundColor: color }]} />)}
+    {[5.95, 10.45].map((top) => <View key={top} style={[s.hashH, { top, backgroundColor: color }]} />)}
+    {[5.95, 10.45].map((left) => <View key={left} style={[s.hashV, { left, backgroundColor: color }]} />)}
   </View>
 );

@@ -18,10 +18,15 @@
  *                                                       (production refuses the field until #1288 is live: the outbox sends
  *                                                       it only with communitySpaceMentions on). Reads carry `mentions`
  *                                                       [{ id, name, places }]; absent or malformed is none, never a failed page.
+ * CHAT-REACTIONS-M (growth-project-backend#1464): reads carry `reactions` [{ emoji, count, reacted_by_me }] on each message;
+ *   POST / DELETE community/messages/:id/reactions { emoji }   one's own, the same twice is one -> { reactions } as counted now
+ *                                                       A server that sends no `reactions` yet, or a shape this build cannot
+ *                                                       read: none, and the page offers no way to react.
  * FIX-944R3 (owner #ALM-E11): the phone no longer asks GET/POST community/voice-consent; the space chat's first-use
  * card is gone. The server keeps the routes.
  */
 import { z } from 'zod';
+import type { AxiosRequestConfig } from 'axios';
 import api, { type BoundRequestConfig } from '../../../services/api';
 import { call } from '../../../api/apiCall';
 import { boundRequestSignal, type AccountBinding } from '../../../services/accountBinding';
@@ -59,6 +64,11 @@ const LenientParent = z.custom<SpaceParent | null | undefined>(() => true).trans
 });
 /** COMMUNITY-MENTIONS-M: who a message names, per reader; a list this build cannot read is none (the row draws as today). */
 const LenientMentions = z.custom<ReadMention[] | undefined>(() => true).transform((v): ReadMention[] | undefined => cleanRead(v));
+/** CHAT-REACTIONS-M: one sign under a message, as this reader may count it. */
+export interface SpaceReaction { emoji: string; count: number; reacted_by_me: boolean }
+const ReactionsSchema = z.array(z.object({ emoji: z.string(), count: z.number(), reacted_by_me: z.boolean() }));
+const readReactions = (v: unknown): SpaceReaction[] | undefined => ReactionsSchema.safeParse(v).data?.filter((r) => r.count > 0);
+const LenientReactions = z.custom<SpaceReaction[] | undefined>(() => true).transform(readReactions);
 export const SpaceMessageSchema = z
   .object({
     id: z.string(),
@@ -79,6 +89,7 @@ export const SpaceMessageSchema = z
     removed_by: RemovedBySchema.nullish(),
     parent: LenientParent,
     mentions: LenientMentions,
+    reactions: LenientReactions,
   })
   .passthrough();
 export type SpaceMessage = z.infer<typeof SpaceMessageSchema>;
@@ -143,6 +154,14 @@ export const spaceChatApi = {
     return call(AnySchema, () => api.delete<unknown>(`/community/messages/${messageId}`), 'space_chat').then(
       () => undefined,
     );
+  },
+  /** CHAT-REACTIONS-M: adds or takes back one's own `emoji`, only for the sign-in it was tapped in (`session`); answers what
+   *  stands under the message now, or undefined when this build cannot read the answer. */
+  react(messageId: string, emoji: string, on: boolean, session: number): Promise<SpaceReaction[] | undefined> {
+    const url = `/community/messages/${messageId}/reactions`;
+    const config: AxiosRequestConfig & { _sessionGeneration: number } = { _sessionGeneration: session };
+    return call(AnySchema, () => (on ? api.post<unknown>(url, { emoji }, config) : api.delete<unknown>(url, { ...config, data: { emoji } })), 'space_chat')
+      .then((r) => readReactions((r as { reactions?: unknown } | null)?.reactions));
   },
   getRead(cohortId: string): Promise<SpaceRead> {
     return call(ReadSchema, () => api.get<unknown>(`/community/cohorts/${cohortId}/read`), 'space_chat');

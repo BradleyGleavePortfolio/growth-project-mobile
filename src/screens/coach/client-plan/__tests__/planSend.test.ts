@@ -1,5 +1,5 @@
 /** PLAN-DAY-SEND-M: which key goes with which request, what each refusal means, and the kept week after an answer. */
-import { keyFor, laterWords, refusalLine, sentWords, unanswered, withDay, type OpenKeys } from '../planSend';
+import { firstSavedWords, keyFor, laterWords, refusalLine, sentWords, unanswered, withDay, type OpenKeys } from '../planSend';
 import type { PlanDay, PlanWeek } from '../planTypes';
 
 const refusal = (status: number, code?: unknown) => ({ response: { status, data: { code, message: 'words of the server' } } });
@@ -87,6 +87,15 @@ describe('the words about later days (PLAN-DAY-LATER-M)', () => {
   });
   it('a change of this day alone says what it said before', () => {
     expect(sentWords('Jordan')).toEqual(['Changed for Jordan', sees]);
+  });
+  it.each([
+    [3, 0, 'Your first change was saved on this day and 3 later ones. Now make the new change again.'],
+    [1, 0, 'Your first change was saved on this day and 1 later one. Now make the new change again.'],
+    [0, 0, 'Your first change was saved on this day. Now make the new change again.'],
+    [2, 1, 'Your first change was saved on this day and 2 later ones. 1 stays as it was. Now make the new change again.'],
+    [0, 3, 'Your first change was saved on this day. 3 stay as they were. Now make the new change again.'],
+  ])('a lost first tap that was saved, on %i later days with %i as they were, and more in the second', (later, stayed, line) => {
+    expect(firstSavedWords({ later, stayed })).toBe(line);
   });
   it('each choice has its name and its count', () => {
     const [name, some] = [(id: string) => `<${id}>`, { ids: ['a', 'b', 'c'], until: '2026-11-03' }];

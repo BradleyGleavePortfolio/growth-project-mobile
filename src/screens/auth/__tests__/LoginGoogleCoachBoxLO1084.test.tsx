@@ -5,7 +5,7 @@
  * sign-up on Create account must (email, Apple and Google wait for it:
  * CreateAccountScreen.tsx coachTermsMissing, and handleGoogleSignup returns
  * while it is unticked). At d56a1d8e the Login role step shows no box, and
- * Continue after "I coach clients" makes the coach account at once.
+ * Continue after "I am a coach" makes the coach account at once.
  *
  * The box's words are the approved PERM-W4 text, as COACH_SIGNUP_AGREEMENT_LABEL
  * in CreateAccountScreen.tsx holds them (no new words).

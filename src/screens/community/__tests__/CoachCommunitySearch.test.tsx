@@ -263,7 +263,7 @@ describe('S1: the search button in the masthead opens Search', () => {
     const button = await waitFor(() => view.getByTestId('coach-home-search'));
     expect(button.props.accessibilityLabel).toBe('Search');
     expect(button.props.accessibilityRole).toBe('button');
-    expect(flat(button)).toEqual(expect.objectContaining({ width: 48, height: 48, borderRadius: 12, backgroundColor: fp.forest }));
+    expect(flat(button)).toEqual(expect.objectContaining({ width: 44, height: 44, borderRadius: 12, backgroundColor: fp.forest })); // goal picture coach_1_home
     await act(async () => { fireEvent.press(button); });
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunitySearch'));
     expect(view.getByText('Search')).toBeTruthy();

@@ -107,7 +107,7 @@ export default function DmRow({
         <View
           style={[
             styles.avatar,
-            { backgroundColor: semanticColors.bgSurface },
+            { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
           ]}
         >
           <Text style={[styles.avatarMark, { color: semanticColors.textMuted }]}>
@@ -151,6 +151,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
   },

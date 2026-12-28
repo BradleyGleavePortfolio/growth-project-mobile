@@ -1,0 +1,34 @@
+/** LINE-NOW-M: one set: its clip, "Set 2 of 3", the exercise, its numbers, last time, the coach's words, and one button. */
+import React from 'react';
+import { LinePage, type LineDraw } from './LinePage';
+import { barParts, setLabel, type Cursor, type LineEngine } from './lineModel';
+import { useLitNumbers, type NumberField, type Zeros } from './LitNumbers';
+
+export interface LineSetProps {
+  engine: LineEngine;
+  /** The set in front. */
+  at: Cursor;
+  /**
+   * The big button: marks the set and goes on; one that is done stays done. A blank takes last time's number first, as the
+   * page shows it; `typed` names the fields that hold the client's own 0.
+   */
+  onDone: (typed?: ReadonlyArray<NumberField>) => void;
+  /** The dots. */
+  onMore: () => void;
+  zeros: Zeros;
+  /** The clip of this exercise. None: the numbers take its place. LINE-CLIPS-M hands it over; until then there is none. */
+  clip?: Pick<LineDraw, 'shape' | 'sidesMayGo' | 'draw'> | null;
+}
+
+export function LineNow({ engine, at, onDone, onMore, zeros, clip }: LineSetProps): React.ReactElement {
+  const { exercises } = engine;
+  const exercise = exercises[at.exercise];
+  const { pieces, typing, button } = useLitNumbers({ engine, at, large: !clip, onDone, zeros });
+  // The clip's group stands there without a clip too: one that comes or goes leaves a field in use where it is.
+  const groups: LineDraw[][] = [
+    clip ? [{ ...clip, kind: 'clip' }] : [],
+    [{ kind: 'label', text: setLabel(exercises, at) }, { kind: 'name', text: exercise.exerciseName }, ...pieces],
+  ];
+  if (exercise.coachNote) groups.push([{ kind: 'coach', text: exercise.coachNote }]);
+  return <LinePage page="now" top="dots" onTop={onMore} bar={barParts(exercises)} groups={groups} typing={typing} button={button} testID="line-now" />;
+}

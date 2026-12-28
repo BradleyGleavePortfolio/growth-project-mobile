@@ -86,6 +86,7 @@ jest.mock('../../../services/api', () => ({
 }));
 jest.mock('../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: () => mockAssignments() } }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
+jest.mock('../../../offline', () => ({ listUnsentCompletions: async () => [], listSentAssignments: async () => [], workoutSyncEvents: { on: jest.fn(), off: jest.fn() } }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({
   HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), success: jest.fn(), error: jest.fn() },
@@ -105,14 +106,19 @@ jest.mock('../../../components/tutorial/TutorialHomeSlot', () => () => null);
 jest.mock('../../../components/PendingInviteBanner', () => () => null);
 jest.mock('../../../components/join/FinishJoining', () => () => null);
 import HomeScreen from '../HomeScreen';
+import { queryClient } from '../../../services/queryClient';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 
-const { start: weekStart } = require('../../../components/home/rings/homeRings').weekBounds(new Date());
+const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ exercise_external_id: `lift-${i}`, order: i + 1, sets: 3, reps_or_duration_seconds: 8 }));
+const today = getTodayString();
+/** A workout of the client's own, as the server stores it. */
+const OWN = { id: 'w1', date: today, exercises: [{ exercise_name: 'Squat', sets_completed: 3 }, { exercise_name: 'Lunge', sets_completed: 2 }] };
 
 beforeEach(() => {
   jest.clearAllMocks();
+  queryClient.clear(); // the list of workouts Home keeps lives on between the cases
   mockUserRead = true; mockBell = 0;
-  mockUser.coach_id = 'c1'; mockUser.profile = { workout_days_per_week: 3 };
+  mockUser.coach_id = 'c1'; mockUser.profile = {};
   mockRomanChat = true; mockSleepData = undefined; mockCheckIn = null; mockFitness = undefined;
   mockSleepRead = 'ok'; mockCheckInRead = 'ok';
   mockConnections = 'connected';
@@ -120,8 +126,8 @@ beforeEach(() => {
   mockInsights.mockReturnValue({ data: undefined });
   mockHistory.mockResolvedValue({ data: [] });
   mockAssignments.mockResolvedValue([
-    { id: 'a1', scheduled_for: weekStart, completed_at: 'done', workout_plan: { name: 'Lower A' } },
-    { id: 'a2', scheduled_for: weekStart, completed_at: null, workout_plan: { name: 'Full Body A' } },
+    { id: 'a1', scheduled_for: today, completed_at: 'done', workout_plan: { name: 'Lower A' }, exercises: rows(5) },
+    { id: 'a2', scheduled_for: today, completed_at: null, workout_plan: { name: 'Full Body A' }, exercises: rows(3) },
   ]);
 });
 
@@ -145,13 +151,14 @@ it('coached: three dials with their own numbers and one forest button', async ()
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Start Full Body A')).toBeTruthy();
   expect(screen.getByText('Message Jordan')).toBeTruthy();
-  expect(screen.getByLabelText('Food, 820 kcal left, 1,030 of 1,850')).toBeTruthy();
-  expect(screen.getByLabelText('Train, 1 of 2 workouts, This week')).toBeTruthy();
+  expect(screen.getByLabelText('Calories, 820 kcal left, 1,030 of 1,850. Opens Food')).toBeTruthy();
+  expect(screen.getByLabelText('Protein, 77 g left, 73 of 150 g. Opens Food')).toBeTruthy();
+  expect(screen.getByLabelText('Movements, 5 of 8 done, 2 workouts. Opens Train')).toBeTruthy();
   expect(screen.queryByText('Opens with a coach')).toBeNull();
   // The ring is a fixed 92 pt: its number and unit stop at 115% text; the label under it keeps growing.
   expect(screen.getByText('820').props.maxFontSizeMultiplier).toBe(1.15);
   expect(screen.getByText('kcal left').props.maxFontSizeMultiplier).toBe(1.15);
-  expect(screen.getByText('Food').props.maxFontSizeMultiplier).toBeUndefined();
+  expect(screen.getByText('Calories').props.maxFontSizeMultiplier).toBeUndefined();
   await fireEvent.press(screen.getByLabelText('Start Full Body A'));
   expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a2' });
 });
@@ -197,8 +204,9 @@ const CONNECTIONS = ['Connections'] as const;
 // a connected client with nothing for a dial or tile keeps "—" and opens Health (Recovery, or fitness for Steps).
 // [state, connections, what Health returned, check-in hours, check-in read, the dial's or tile's spoken label, where the tap lands]
 it.each([
-  ['Food', 'connected', 'nothing', null, 'ok', 'Food, 820 kcal left, 1,030 of 1,850', ['Log']],
-  ['Train', 'none', 'nothing', null, 'ok', 'Train, 1 of 2 workouts, This week', ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
+  ['Calories', 'connected', 'nothing', null, 'ok', 'Calories, 820 kcal left, 1,030 of 1,850. Opens Food', ['Log']],
+  ['Protein', 'connected', 'nothing', null, 'ok', 'Protein, 77 g left, 73 of 150 g. Opens Food', ['Log']],
+  ['Movements', 'none', 'nothing', null, 'ok', 'Movements, 5 of 8 done, 2 workouts. Opens Train', ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
   ['Sleep, connected, last night', 'connected', 'last night', null, 'ok', 'Sleep, 78% recovered, 7 h 20 m asleep', HEALTH],
   ['Sleep, connected, only an older night', 'connected', 'older night', null, 'ok', 'Sleep, —', HEALTH],
   ['Sleep, connected, no sleep in Health (steps only)', 'connected', 'steps today', null, 'ok', 'Sleep, —', HEALTH],
@@ -214,7 +222,7 @@ it.each([
   ['Sleep, no connection, check-in failed', 'none', 'nothing', null, 'failed', 'Sleep, —', CONNECTIONS],
   ['Sleep, connections loading', 'loading', 'nothing', null, 'ok', 'Sleep, —', HEALTH],
   ['Sleep, connections failed', 'failed', 'nothing', null, 'ok', 'Sleep, —', HEALTH],
-  ['Protein', 'connected', 'nothing', null, 'ok', 'Protein, 73 g of 150, Carbs 100 g, Fat 38 g', ['Log']],
+  ['Carbs', 'connected', 'nothing', null, 'ok', 'Carbs, 100 g of 200, Fat 38 g of 60', ['Log']],
   ['Water', 'connected', 'nothing', null, 'ok', 'Water, 48 of 100 oz', ['Log']],
   ['Weight', 'connected', 'nothing', null, 'ok', 'Weight, 168.4 lb, Down 1.2 lb in 30 days', ['Progress']],
   ['Habits', 'connected', 'nothing', null, 'ok', 'Habits, 2 of 3, Water and Steps done. Stretch open.', ['Habits']],
@@ -251,10 +259,10 @@ it.each([
   ['the live workout', ['WorkoutMain', 'ActiveWorkout'], ['WorkoutTab']],
   ['an exercise over the live workout', ['WorkoutMain', 'ActiveWorkout', 'ExerciseDetail'], ['WorkoutTab']],
   ['the chat', ['WorkoutMain', 'Messages'], ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
-])('Train, with %s open there', async (_, open, to) => {
+])('Movements, with %s open in Train', async (_, open, to) => {
   mockTabs = { index: 0, routes: [{ name: 'Home' }, { name: 'WorkoutTab', state: { index: open.length - 1, routes: open.map((name) => ({ name })) } }] };
   await render(<HomeScreen />);
-  await fireEvent.press(await screen.findByLabelText('Train, 1 of 2 workouts, This week'));
+  await fireEvent.press(await screen.findByLabelText('Movements, 5 of 8 done, 2 workouts. Opens Train'));
   expect(mockNavigate.mock.calls).toEqual([to]);
 });
 
@@ -265,45 +273,44 @@ it('opened from Home, Back lands on Home: the Home stack holds the same Health p
   expect(home.Health).toBe('WearablesShell');
 });
 
-it('Sleep with only an older night shows the existing dash, no number and no fill, never Connect', async () => {
+it('Sleep with only an older night shows the existing dash, no number, never Connect', async () => {
   mockSleepData = sleepData('2020-01-01');
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Sleep, —')).toBeTruthy();
   expect(screen.queryByText('78%')).toBeNull();
   expect(screen.queryByText('7 h 20 m asleep')).toBeNull();
-  expect(screen.queryByTestId('home-dial-sleep-fill')).toBeNull();
   expect(screen.queryByText('Connect')).toBeNull();
 });
 
-it('Sleep keeps the ring text limit (115%, so 130% never runs into the ring) and two-line supporting layout', async () => {
+it('a number in a ring keeps the text limit (115%, so 130% never runs into the ring); Sleep reads whole in its tile', async () => {
   mockSleepData = sleepData(getTodayString());
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Sleep, 78% recovered, 7 h 20 m asleep')).toHaveStyle({ minHeight: 44, width: '33%' });
-  expect(screen.getByText('78%').props.maxFontSizeMultiplier).toBe(1.15);
-  expect(screen.getByText('recovered').props.maxFontSizeMultiplier).toBe(1.15);
-  expect(screen.getByText('7 h 20 m asleep').props.numberOfLines).toBe(2);
+  expect(await screen.findByLabelText('Sleep, 78% recovered, 7 h 20 m asleep')).toBeTruthy();
+  expect(screen.getByTestId('home-dial-protein')).toHaveStyle({ minHeight: 44, width: '33%' });
+  for (const words of ['77 g', 'left']) expect(screen.getByText(words).props.maxFontSizeMultiplier).toBe(1.15);
+  expect(screen.getByText('77 g')).toHaveStyle({ fontVariant: ['lining-nums', 'tabular-nums'] });
 });
 
 it.each([
   ['history', () => mockHistory.mockRejectedValue(new Error('offline'))],
   ['assignments', () => mockAssignments.mockRejectedValue(new Error('offline'))],
-] as const)('Train shows "—", not a count, when the %s read failed', async (_, fail) => {
+] as const)('Movements shows "—", not a count, when the %s read failed', async (_, fail) => {
   mockAssignments.mockResolvedValue([]);
-  mockHistory.mockResolvedValue({ data: [{ date: weekStart }] });
+  mockHistory.mockResolvedValue({ data: [OWN] });
   fail();
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Train, — workouts, This week')).toBeTruthy();
+  expect(await screen.findByLabelText('Movements, not loaded. Opens Train')).toBeTruthy();
 });
 
 it('coachless: Roman locked in the header opens his lock screen, not a chat; Join a coach under the dials', async () => {
   mockUser.coach_id = '';
   mockAssignments.mockResolvedValue([]);
-  mockHistory.mockResolvedValue({ data: [{ date: weekStart }] });
+  mockHistory.mockResolvedValue({ data: [OWN] });
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Open Train')).toBeTruthy();
   expect(screen.getByLabelText('Roman. Opens with a coach')).toBeTruthy();
   expect(screen.getByText('coachless-slot-join')).toBeTruthy();
-  expect(screen.getByLabelText('Train, 1 of 3 workouts, This week')).toBeTruthy();
+  expect(screen.getByLabelText('Movements, 2 done. Opens Train')).toBeTruthy();
   expect(screen.queryByText('Ask Roman')).toBeNull();
   expect(screen.queryByLabelText('Chat with Roman')).toBeNull();
   expect(screen.queryByText(/^Message /)).toBeNull();
@@ -316,7 +323,7 @@ it('coachless: Roman locked in the header opens his lock screen, not a chat; Joi
 it('coachless with Roman chat off: no Roman at all, the same as a coached client, and no dead tap', async () => {
   mockUser.coach_id = ''; mockRomanChat = false;
   mockAssignments.mockResolvedValue([]);
-  mockHistory.mockResolvedValue({ data: [{ date: weekStart }] });
+  mockHistory.mockResolvedValue({ data: [OWN] });
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Open Train')).toBeTruthy();
   expect(screen.queryByLabelText('Roman. Opens with a coach')).toBeNull();
@@ -329,7 +336,7 @@ it('a failed day read shows the quiet error with Try again and dashes, not zero 
   mockDay.loadError = 'Today could not load. Try again.';
   await render(<HomeScreen />);
   expect(await screen.findByText('Today could not load. Try again.')).toBeTruthy();
-  expect(screen.getByLabelText('Food, — kcal left')).toBeTruthy();
+  expect(screen.getByLabelText('Calories, not loaded. Opens Food')).toBeTruthy();
   // Water is unknown, so its chip is off and looks off: no dead tap.
   const chip = screen.getByLabelText('Add 8 ounces of water');
   expect(chip.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
@@ -339,11 +346,11 @@ it('a failed day read shows the quiet error with Try again and dashes, not zero 
   expect(mockDay.loadDayData).toHaveBeenLastCalledWith('u1', getTodayString());
 });
 
-it('tiles show the real numbers: protein with carbs and fat, water to the Food log goal, weight, habits, check-in', async () => {
+it('tiles show the real numbers: carbs with fat, water to the Food log goal, weight, habits, check-in', async () => {
   mockCheckIn = { mood: 4, energy: 3, sleep_hours: 7.5 };
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Water, 48 of 100 oz')).toBeTruthy();
-  expect(screen.getByLabelText('Protein, 73 g of 150, Carbs 100 g, Fat 38 g')).toBeTruthy();
+  expect(screen.getByLabelText('Carbs, 100 g of 200, Fat 38 g of 60')).toBeTruthy();
   expect(screen.getByLabelText('Weight, 168.4 lb, Down 1.2 lb in 30 days')).toBeTruthy();
   expect(screen.getByTestId('home-tile-weight-trend')).toBeTruthy();
   expect(screen.getByLabelText('Habits, 2 of 3, Water and Steps done. Stretch open.')).toBeTruthy();
@@ -426,7 +433,7 @@ describe('the forest top of Style C', () => {
     expect(flat(screen.getByTestId('home-page').children[0] as never)).toMatchObject({ backgroundColor: sc.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24 });
   });
 
-  it('before the signed-in person is read the same green top stands there, so no sand flashes ahead of Home', async () => {
+  it('before the signed-in person is read the same green top stands there, so no page flashes ahead of Home', async () => {
     mockUserRead = false;
     await render(<SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 0, left: 0, right: 0 }}><StatusBarBand /><HomeScreen /></SafeAreaInsetsContext.Provider>);
     const waiting = screen.getByTestId('home-waiting', { includeHiddenElements: true });
@@ -466,7 +473,7 @@ describe('the forest top of Style C', () => {
       const words = within(screen.getByTestId('home-dials')).getAllByText(/./);
       expect(words.length).toBeGreaterThanOrEqual(6);
       for (const word of words) expect(onGreen(String(flat(word).color))).toBeGreaterThanOrEqual(4.5);
-      for (const dial of ['food', 'train', 'sleep']) {
+      for (const dial of ['calories', 'protein', 'movements']) {
         const track = screen.getByTestId(`home-dial-${dial}-track`).props.stroke;
         expect(onGreen(String(ringColor(track)))).toBeGreaterThanOrEqual(3);
       }
@@ -476,7 +483,7 @@ describe('the forest top of Style C', () => {
   it('the filled part of a ring is 3:1 on the green and on its own empty track', async () => {
     await render(<HomeScreen />);
     await screen.findByLabelText('Start Full Body A');
-    for (const dial of ['food', 'train']) {
+    for (const dial of ['calories', 'protein', 'movements']) {
       const [fill, track] = ['fill', 'track'].map((part) => onGreen(ringColor(screen.getByTestId(`home-dial-${dial}-${part}`).props.stroke)));
       expect(fill).toBeGreaterThanOrEqual(3);
       expect(fill / track).toBeGreaterThanOrEqual(3);
@@ -539,6 +546,6 @@ describe('the forest top of Style C', () => {
     await render(<HomeScreen />);
     await screen.findByLabelText('Water, 48 of 100 oz');
     const tiles = within(screen.getByTestId('home-tiles'));
-    for (const word of ['Protein', 'Water', 'Down 1.2 lb in 30 days']) expect(flat(tiles.getByText(word)).color).toBe(colors.graphite);
+    for (const word of ['Carbs', 'Water', 'Sleep', 'Down 1.2 lb in 30 days']) expect(flat(tiles.getByText(word)).color).toBe(colors.graphite);
   });
 });

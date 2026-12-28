@@ -87,6 +87,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '../../theme/useTheme';
 import type { ThemeColors } from '../../theme/ThemeProvider';
 import type { CoachTabParamList, ClientsStackParamList } from '../../navigation/CoachNavigator';
+import { openClientsList } from '../../navigation/coachInbox';
 import { useExtensionPairing, PAIRING_REASON_COPY } from '../../hooks/useExtensionPairing';
 import type { DecodedReadiness } from '../../types/extensionImport';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
@@ -134,7 +135,7 @@ export default function ExtensionPairingPanel({ platformId }: Props): React.Reac
 
   const openReview = useCallback(() => {
     track(AnalyticsEvents.IMPORT_REVIEW_OPENED, { platform: platformId });
-    navigation.navigate('ClientsStack', { screen: 'ClientsList', pop: true }); // LO-773 N4: no second list
+    openClientsList(navigation);
   }, [navigation, platformId]);
 
   // Auto-mint once on mount; the hook's single-flight guard makes this safe.

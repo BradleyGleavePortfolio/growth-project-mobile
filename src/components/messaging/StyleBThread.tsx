@@ -1,19 +1,20 @@
 /**
  * Style B "Focus" parts of the chat between a coach and a client (C3B-THREAD, behind featureFlags.c3StyleB; MOCK-C3
  * slice 1). The client's page draws with them; so does a coach's page that shows StyleBBubble, the others keep
- * MessageBubble. The reader's own bubbles are forest, the other person's cream. A failed send is warm (gold line, never red)
- * with a visible tap to send again; a message written offline has a dashed edge and waits. New messages slide in 250 ms
- * on the decel curve; with Reduce Motion they fade in 150 ms instead. A shared card (SHARE-B) sits on cream on both
- * sides, with the same edges while it waits or fails. Photos (CHAT-PHOTO-SEE-M) stand without a bubble, their words in one
- * right under them. A message that asks for a check-in (CHECKIN-BUTTON-M) has the button "Check in" under its words.
+ * MessageBubble. COACH-CHAT-WHITE-M (S2_c08_dm): green on top, white below. The bar is deep forest up behind the clock; the
+ * reader's own bubbles are forest, the other person's white with a sage line. The time stands inside the last bubble of a
+ * group; a photo, a card or a check-in button keeps it under it. A failed send is warm (gold line, never red) with a visible
+ * tap to send again; a message written offline has a dashed edge and waits. New messages slide in 250 ms on the decel curve;
+ * with Reduce Motion they fade in 150 ms instead. A shared card (SHARE-B) sits on white on both sides, with the same edges
+ * while it waits or fails. Photos (CHAT-PHOTO-SEE-M) stand without a bubble, their words in one right under them. A message
+ * that asks for a check-in (CHECKIN-BUTTON-M) has the button "Check in" under its words.
  */
-import React, { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, TouchableOpacity, View, type DimensionValue } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View, type DimensionValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { Skeleton } from '../../ui/skeletons/Skeleton';
-import { useTheme } from '../../theme/ThemeProvider';
-import { colors as palette, gold, layout, motion, radius, typography, withAlpha } from '../../theme/tokens';
+import { brand, colors as palette, forestPop as fp, gold, layout, motion, neutral, radius, typography, withAlpha } from '../../theme/tokens';
+import { ForestStatusBar } from '../StatusBarBand';
 import { CheckInGround, type BubbleMessage } from './MessageBubble';
 import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext } from './RomanDraftMark';
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
@@ -28,22 +29,55 @@ export function timeB(iso: string): string {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?(AM|PM)$/, (_m, p: string) => ` ${p.toLowerCase()}`);
 }
 
-/** Day mark text: main's date label, set as a Style B serif mark. */
+/** Day mark text: "Today" and "Yesterday" by name, an older day by its date ("Fri, May 1"). */
 export function dayB(iso: string): string {
+  const yesterday = new Date();
+  const today = yesterday.toDateString();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const day = new Date(iso).toDateString();
+  if (day === today) return 'Today';
+  if (day === yesterday.toDateString()) return 'Yesterday';
   return new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function useB() {
-  const { semanticColors: sc } = useTheme();
-  return useMemo(() => ({
-    page: sc.bgPrimary, surface: sc.bgSurface, ink: sc.textPrimary, muted: sc.textMuted,
-    mine: sc.accent, onMine: sc.textOnAccent, theirs: palette.cream,
-    // Warm, not red: gold 800 text (6.65:1 on bone) on a gold 700 edge.
-    warm: gold[800], warmEdge: gold[700],
-  }), [sc]);
-}
+/** The chat's colors, once. The app is always light. */
+const c = {
+  line: fp.sageLine, ink: fp.ink, muted: palette.graphite,
+  mine: fp.forest, onMine: fp.onDeep, onMineMuted: fp.onDeepMuted, theirs: neutral[0], quote: fp.sage,
+  // Warm, not red: gold 800 text (7.6:1 on white) on a gold 700 edge.
+  warm: gold[800], warmEdge: gold[700],
+} as const;
+
+/**
+ * The box to write in, on both sides: one line is 44 high, five lines show, a sixth scrolls. At very large text it is never more
+ * than a quarter of the phone; where the keyboard and an answer's strip leave less, it gives way, so Send is never under the keys.
+ */
+const LINE = 22;
+const EDGES = 22; // 10 over and under the words, and the line around them
+export const boxHeightB = ({ fontScale, height }: { fontScale: number; height: number }) => ({ maxHeight: Math.min(5 * LINE * fontScale + EDGES, height / 4) });
+/** The arrow of Send: green on sage, light on forest once there are words. */
+export const arrowB = (on: boolean) => ({ name: 'arrow-up', size: 22, color: on ? c.onMine : fp.brand400 }) as const;
+export const boxHintB = fp.n700;
+export const boxB = StyleSheet.create({
+  // The talk over the bar gives its room first (no height of its own), then the bar.
+  talk: { flex: 1 },
+  bar: {
+    flexShrink: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 8, paddingBottom: 8, paddingLeft: 16, paddingRight: 10,
+    backgroundColor: palette.bone, borderTopWidth: 1, borderTopColor: c.line,
+  },
+  // The one part of the row that shrinks: a round button may stand at its left.
+  field: {
+    ...typography.body, flex: 1, minWidth: 0, minHeight: layout.touchMin, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, lineHeight: LINE,
+    color: c.ink, backgroundColor: c.theirs, borderWidth: 1, borderColor: c.line, borderRadius: layout.touchMin / 2,
+  },
+  send: { width: layout.touchMin, height: layout.touchMin, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: c.mine },
+  sendOff: { backgroundColor: fp.sage },
+});
 
 const initialOf = (name: string) => name.trim().charAt(0).toUpperCase();
+
+/** One element that never changes: the strip behind the clock is asked for once, not at every draw of the bar. */
+const CLOCK = <ForestStatusBar />;
 
 export function StyleBHeader({ name, known, contactLabel, canOpenContact, onBack, onContact, right, topStyle }: {
   name: string;
@@ -55,11 +89,11 @@ export function StyleBHeader({ name, known, contactLabel, canOpenContact, onBack
   right?: React.ReactNode;
   topStyle: { paddingTop: number };
 }): React.ReactElement {
-  const c = useB();
   return (
-    <View style={[s.header, topStyle, { backgroundColor: c.page }]} testID="c3b-header">
+    <View style={[s.header, topStyle]} testID="c3b-header">
+      {CLOCK}
       <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Go back" style={s.icon}>
-        <Ionicons name="chevron-back" size={24} color={c.ink} />
+        <Ionicons name={Platform.OS === 'android' ? 'arrow-back' : 'chevron-back'} size={24} color={fp.onDeep} />
       </TouchableOpacity>
       <TouchableOpacity
         onPress={onContact}
@@ -69,13 +103,13 @@ export function StyleBHeader({ name, known, contactLabel, canOpenContact, onBack
         accessibilityLabel={contactLabel}
         style={s.who}
       >
-        <View style={[s.avatar, { backgroundColor: c.mine }]}>
-          {known ? <Text style={[s.avatarText, { color: c.onMine }]}>{initialOf(name)}</Text>
-            : <Ionicons name="person-outline" size={20} color={c.onMine} />}
+        <View style={s.avatar}>
+          {known ? <Text style={s.avatarText} maxFontSizeMultiplier={1.3}>{initialOf(name)}</Text>
+            : <Ionicons name="person-outline" size={20} color={fp.gold} />}
         </View>
         <View style={s.whoText}>
-          <Text style={[s.name, { color: c.ink }]} numberOfLines={1}>{name}</Text>
-          {known ? <Text style={[s.sub, { color: c.muted }]} numberOfLines={1}>Your coach</Text> : null}
+          <Text style={s.name} numberOfLines={1}>{name}</Text>
+          {known ? <Text style={s.sub} numberOfLines={1}>Your coach</Text> : null}
         </View>
       </TouchableOpacity>
       {right ?? <View style={s.icon} />}
@@ -84,8 +118,7 @@ export function StyleBHeader({ name, known, contactLabel, canOpenContact, onBack
 }
 
 export function StyleBDayMark({ label }: { label: string }): React.ReactElement {
-  const c = useB();
-  return <Text style={[s.day, { color: c.ink }]}>{label}</Text>;
+  return <Text style={s.day}>{label}</Text>;
 }
 
 export interface StyleBBubbleProps {
@@ -111,7 +144,6 @@ export interface StyleBBubbleProps {
 }
 
 export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent, animateIn, reduceMotion, onLongPress, onRetry, draftContext, onPhotoGone, onCheckIn }: StyleBBubbleProps): React.ReactElement {
-  const c = useB();
   const marked = romanMarked(message, draftContext);
   const longPress = () => {
     HapticService.selection();
@@ -140,7 +172,10 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
   const photosSaid = !photos ? '' : photos.items.length > 1 ? `${photos.items.length} photos.` : 'Photo.';
   const marks = `${message.edited ? ' Edited.' : ''}${message.pinned ? ' Pinned.' : ''} Long press for actions.`;
   const quoted = message.deleted ? undefined : message.parent?.body;
-  const meta = `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${groupEnd ? timeB(message.created_at) : ''}`.trim();
+  const time = groupEnd ? timeB(message.created_at) : '';
+  const meta = failed || waiting ? '' : `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${time}`.trim();
+  const metaInside = !!meta && !photos && !card && !checkIn;
+  const shape = isMe ? s.mine : s.theirs;
 
   const pictures = photos ? (
     <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} onLongPress={longPress} onGone={onPhotoGone} />
@@ -155,36 +190,44 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         ? 'Message deleted.'
         : `${photosSaid && `${photosSaid} `}${card ? sharedCardLabel(card) : `Message: ${message.body}.`}${marks}`}
       accessibilityHint="Long press for message actions."
+      accessibilityValue={metaInside && time ? { text: time } : undefined} // the label says the rest
       style={({ pressed }) => [
         s.bubble,
-        { backgroundColor: filled ? c.mine : isMe && !card ? c.surface : c.theirs },
+        shape,
+        filled ? { backgroundColor: c.mine } : !checkIn && s.edge,
         card && s.card,
-        failed && [s.edge, { borderColor: c.warmEdge }],
-        waiting && [s.edge, s.dashed, { borderColor: c.muted }],
-        filled && groupEnd && s.tail,
+        failed && { borderColor: c.warmEdge },
+        waiting && [s.dashed, { borderColor: c.muted }],
         marked && !checkIn && romanMarkedBubble,
         pressed && s.pressed,
       ]}
     >
       {quoted !== undefined ? (
-        <View accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, { backgroundColor: filled ? withAlpha(c.onMine, 0.14) : c.page }]}>
+        <View accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, { backgroundColor: filled ? withAlpha(c.onMine, 0.14) : c.quote }, waiting || failed ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : null]}>
           <Text numberOfLines={2} style={[s.quoteText, { color: filled ? c.onMine : c.muted }]}>{quoted}</Text>
         </View>
       ) : null}
       {message.deleted
         ? <Text style={[s.body, s.deleted, { color: filled ? c.onMine : c.muted }]}>Message deleted</Text>
         : card ? <SharedCard card={card} /> : <Text style={[s.body, { color: text }]}>{message.body}</Text>}
+      {metaInside ? (
+        <Text style={[s.time, { color: filled ? c.onMineMuted : c.muted }, isMe && s.timeMine, marked && (isMe ? s.markBefore : s.markAfter)]}>{meta}</Text>
+      ) : null}
     </Pressable>
   );
 
   return (
-    <Animated.View testID={`c3b-row-${message.id}`} style={[isMe ? s.right : s.left, { marginBottom: groupEnd ? 16 : 4, opacity: enter, transform: [{ translateY: lift }] }]}>
+    <Animated.View testID={`c3b-row-${message.id}`} style={[isMe ? s.right : s.left, { marginBottom: groupEnd ? 8 : 4, opacity: enter, transform: [{ translateY: lift }] }]}>
       {photos?.words ? <View style={s.overWords}>{pictures}</View> : null}
       <RomanDraftFrame marked={marked} isMe={isMe} context={draftContext} width={80} inset={16} onLongPress={longPress}>
-      {!photos || photos.words ? <CheckInGround color={c.theirs} inset={16} marked={marked} onCheckIn={checkIn}>{bubble}</CheckInGround> : (
+      {checkIn ? (
+        <View style={[s.edge, shape]}>
+          <CheckInGround color={c.theirs} inset={16} marked={marked} onCheckIn={checkIn}>{bubble}</CheckInGround>
+        </View>
+      ) : !photos || photos.words ? bubble : (
         <View style={[s.withPhotos, isMe && s.right]}>
           {quoted !== undefined ? (
-            <Pressable onLongPress={longPress} delayLongPress={350} accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, s.quoteAlone, { backgroundColor: c.theirs }]}>
+            <Pressable onLongPress={longPress} delayLongPress={350} accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, s.quoteAlone, s.edge]}>
               <Text numberOfLines={2} style={[s.quoteText, { color: c.muted }]}>{quoted}</Text>
             </Pressable>
           ) : null}
@@ -192,7 +235,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         </View>
       )}
       </RomanDraftFrame>
-      {!failed && !waiting && meta ? <Text style={[s.meta, { color: c.muted }]}>{meta}</Text> : null}
+      {meta && !metaInside ? <Text style={[s.meta, { color: c.muted }]}>{meta}</Text> : null}
       {waiting ? (
         <View style={s.status}>
           <Ionicons name="time-outline" size={14} color={c.muted} />
@@ -213,10 +256,9 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
 
 /** Offline with two or more waiting: C3-S-58 under them (a single one says "Waiting to send" on its own). */
 export function StyleBQueued({ count }: { count: number }): React.ReactElement | null {
-  const c = useB();
   if (count < 2) return null;
   return (
-    <View style={[s.queued, { backgroundColor: c.theirs }]}>
+    <View style={[s.queued, s.edge]}>
       <Text style={[s.meta, { color: c.ink, marginTop: 0 }]}>{`${count} messages send when you reconnect.`}</Text>
     </View>
   );
@@ -224,7 +266,6 @@ export function StyleBQueued({ count }: { count: number }): React.ReactElement |
 
 /** First message: one deep-forest hero card, then main's prompt. */
 export function StyleBFirstCard({ coachName }: { coachName: string }): React.ReactElement {
-  const c = useB();
   const fade = useRef(new Animated.Value(0)).current; // index section 5: the first card fades in (no movement)
   useEffect(() => {
     Animated.timing(fade, { toValue: 1, duration: 250, easing: Easing.bezier(...motion.easing.decel), useNativeDriver: true }).start();
@@ -236,7 +277,7 @@ export function StyleBFirstCard({ coachName }: { coachName: string }): React.Rea
           <View style={[s.heroAvatar, { backgroundColor: c.onMine }]}>
             <Text style={[s.heroInitial, { color: c.mine }]}>{initialOf(coachName)}</Text>
           </View>
-          <Text style={[s.overline, { color: palette.cream }]}>Your coach</Text>
+          <Text style={[s.overline, { color: c.onMineMuted }]}>Your coach</Text>
         </View>
         <Text accessibilityRole="header" style={[s.heroTitle, { color: c.onMine }]}>{`Say hello to ${coachName}`}</Text>
       </View>
@@ -249,41 +290,45 @@ const SKELETON: ReadonlyArray<readonly ['flex-start' | 'flex-end', DimensionValu
   ['flex-start', '58%', 44], ['flex-end', '52%', 92], ['flex-start', '66%', 60], ['flex-end', '46%', 44], ['flex-start', '62%', 52],
 ];
 
-/** Loading: bubble-shaped placeholders; the pulse holds still under Reduce Motion (Skeleton). */
+/** Loading: still shapes of the bubbles to come, the coach's at the left and the reader's own at the right. */
 export function StyleBLoading(): React.ReactElement {
   return (
     <View style={s.loading} accessible accessibilityRole="progressbar" accessibilityLabel="Loading your messages" testID="c3b-loading">
       {SKELETON.map(([side, width, height], i) => (
-        <View key={i} style={{ alignItems: side, marginBottom: 12 }}>
-          <Skeleton width={width} height={height} borderRadius={radius.card} />
-        </View>
+        <View key={i} style={[side === 'flex-end' ? [s.mine, { backgroundColor: fp.sage }] : [s.theirs, s.edge], { alignSelf: side, width, height, marginBottom: 12 }]} />
       ))}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 8, gap: 4 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 10, gap: 4, backgroundColor: fp.deep },
   icon: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
-  who: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 40, height: 40, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { ...typography.h3, fontFamily: 'CormorantGaramond_400Regular', fontWeight: '400' },
+  who: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  avatar: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: brand[500], backgroundColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: 'CormorantGaramond_600SemiBold', fontWeight: '600', fontSize: 21, lineHeight: 25, color: fp.gold },
   whoText: { flex: 1 },
-  name: { ...typography.h4 },
-  sub: { ...typography.bodySmall, lineHeight: 20 },
-  day: { ...typography.h3, fontFamily: 'CormorantGaramond_400Regular', fontWeight: '400', textAlign: 'center', marginTop: 8, marginBottom: 16 },
+  name: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 17, lineHeight: 21, color: fp.onDeep },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: fp.onDeepMuted },
+  day: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 13, lineHeight: 18, color: c.muted, textAlign: 'center', marginTop: 8, marginBottom: 12 },
   right: { alignItems: 'flex-end' },
   left: { alignItems: 'flex-start' },
   withPhotos: { alignItems: 'flex-start', gap: 4 },
   overWords: { maxWidth: '80%', marginBottom: 4 }, // as wide as a bubble may be; Roman's mark belongs to the words under them
   // 44 x 44 pt at least: a one-letter reply ("k") is still a full tap and long-press target. Width: RomanDraftFrame.
-  bubble: { minWidth: layout.touchMin, minHeight: layout.touchMin, borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'center' },
-  tail: { borderBottomRightRadius: radius.control },
+  bubble: { minWidth: layout.touchMin, minHeight: layout.touchMin, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'center' },
+  mine: { borderRadius: 18, borderBottomRightRadius: radius.control },
+  theirs: { borderRadius: 18, borderBottomLeftRadius: radius.control },
   card: { width: 288, maxWidth: '100%', padding: 12 },
-  edge: { borderWidth: 1 },
+  edge: { borderWidth: 1, borderColor: c.line, backgroundColor: c.theirs },
   dashed: { borderStyle: 'dashed' },
   pressed: { opacity: 0.85 },
-  body: { ...typography.body },
+  body: { ...typography.body, fontSize: 15, lineHeight: 22 },
+  time: { ...typography.bodySmall, fontSize: 11.5, lineHeight: 16, marginTop: 4, fontVariant: ['tabular-nums'] },
+  timeMine: { textAlign: 'right' },
+  // Roman's mark lies over the bottom inner corner: the time stands beside it, in the room romanMarkedBubble leaves for it.
+  markBefore: { marginLeft: 14, marginBottom: -16 },
+  markAfter: { marginRight: 14, marginBottom: -16 },
   deleted: { fontStyle: 'italic' },
   quote: { borderRadius: radius.control, paddingVertical: 6, paddingHorizontal: 10, marginBottom: 6 },
   quoteAlone: { marginBottom: 0 },

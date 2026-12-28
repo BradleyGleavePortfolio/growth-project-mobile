@@ -87,7 +87,7 @@ const later = () => { const it: { come: (a: unknown) => Promise<void> } = {} as 
 const tick = (ms = 100) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 
 const BACK = 'Your change is taken back.';
-const ELSEWHERE = 'This day was changed somewhere else a moment ago. Here it is now.';
+const ELSEWHERE = 'This day was changed somewhere else. Here it is now.';
 const NOT_SAVED = 'That did not save. Check your connection, then try again.';
 
 beforeEach(() => {
@@ -279,7 +279,7 @@ describe('while it runs', () => {
   });
   it.each<[string, () => Promise<unknown>]>([
     ['opened another client', async () => { await act(async () => nav.setParams({ clientId: 'c2', clientName: 'Riley Stone' } as never)); await titled('Legs'); }],
-    ['left the page', () => act(async () => { nav.dispatch(StackActions.popToTop()); })],
+    ['lost the page with the whole app behind it', async () => { await screen.unmount(); }], // Back waits (clientPlanUndoStays.test.tsx)
   ])('an answer after the coach has %s says nothing there, and no old week is left', async (_, go) => {
     const it = later();
     await sent();
@@ -290,6 +290,18 @@ describe('while it runs', () => {
     const reads = get.mock.calls.length;
     await it.come(back(['tue']));
     expect([card(), arrow(), spoken().includes(BACK), kept(), get.mock.calls.length]).toEqual([null, null, false, [], reads]);
+  });
+  it('another client opens while the week is read after the answer: nothing is said there', async () => {
+    const it = later();
+    await sent();
+    post.mockResolvedValue(back(['tue']));
+    read = (_week, who) => (who === 'c2' ? week([{ ...TUE, name: 'Legs' }]) : it.p);
+    await undo();
+    await act(async () => nav.setParams({ clientId: 'c2', clientName: 'Riley Stone' } as never));
+    await titled('Legs');
+    await it.come(week());
+    await tick();
+    expect([card(), arrow(), spoken().includes(BACK)]).toEqual([null, null, false]);
   });
 });
 
@@ -332,6 +344,24 @@ describe('what can be taken back', () => {
     await change([at(TUE, 12), THU], answer(at(TUE, 12), ['tue'], [], 'second'));
     await undo();
     expect(asked()[1].body.change_id).toBe('second');
+  });
+  it('a change of another workout keeps its own arrow: before, during and after the undo of this one', async () => {
+    await show();
+    await tap('Thursday 15, planned, Lower body');
+    await titled('Lower body');
+    await change([TUE, at(THU)], answer(at(THU), ['thu'], [], 'thursday'));
+    await tap('Tuesday 13, today, Full body A');
+    await change([at(TUE), at(THU)], answer(at(TUE), ['tue'], [], 'tuesday')); // reaches Tuesday alone
+    post.mockResolvedValueOnce(back(['tue'])).mockResolvedValueOnce(back(['thu']));
+    read = () => week([TUE, at(THU)]);
+    await undo();
+    await tick();
+    expect([asked()[0].body, arrow()]).toEqual([{ change_id: 'tuesday', ids: ['tue'] }, null]);
+    await tap('Thursday 15, planned, Lower body');
+    expect(arrow()).not.toBeNull(); // that change can still go back
+    await undo();
+    await tick();
+    expect(asked()[1].body).toEqual({ change_id: 'thursday', ids: ['thu'] });
   });
   it('signed in as somebody else: it is gone', async () => {
     await sent();
@@ -377,8 +407,29 @@ describe('a first tap for later days whose answer was lost, then another tap', (
     put.mockRejectedValueOnce(refusal(409, 'day_changed')).mockResolvedValueOnce(answer(at(TUE), ['tue', ...TUESDAYS]));
     await send();
     await tick();
-    expect(card()).toHaveTextContent('This day and 3 later ones are changed. Make your change again.');
+    expect(card()).toHaveTextContent('Your first change was saved on this day and 3 later ones. Now make the new change again.');
     expect([reps(11), screen.queryByTestId('plan-send')]).toEqual([1, null]);
+  });
+  it('the second tap was for more days: the page also says that this is still to do', async () => {
+    await first();
+    await fireEvent.press(screen.getByTestId('plan-days-exercise'));
+    put.mockRejectedValueOnce(refusal(409, 'day_changed')).mockResolvedValueOnce(answer(at(TUE), ['tue', ...TUESDAYS]));
+    await send();
+    await tick();
+    expect(puts().map((p) => p.also)).toEqual([TUESDAYS, ['thu', ...TUESDAYS], TUESDAYS]);
+    expect(card()).toHaveTextContent('Your first change was saved on this day and 3 later ones. Now make the new change again.');
+    expect(HapticService.success).not.toHaveBeenCalled();
+  });
+  it('no answer to a tap is one request: only a refusal as changed is followed by the question', async () => {
+    await first();
+    await fireEvent.press(screen.getByTestId('plan-days-day'));
+    put.mockRejectedValueOnce(LOST);
+    await send();
+    await tick();
+    expect(puts().map((p) => p.also)).toEqual([TUESDAYS, undefined]);
+    put.mockResolvedValueOnce(answer());
+    await send();
+    expect(puts().map((p) => p.also)).toEqual([TUESDAYS, undefined, undefined]);
   });
   it('it had not: somebody else changed the day', async () => {
     await first();
@@ -386,7 +437,7 @@ describe('a first tap for later days whose answer was lost, then another tap', (
     put.mockRejectedValue(refusal(409, 'day_changed'));
     await send();
     expect([put.mock.calls.length, arrow()]).toEqual([3, null]);
-    expect(card()).toHaveTextContent(`${ELSEWHERE} Make your change again.`);
+    expect(card()).toHaveTextContent('This day was changed somewhere else a moment ago. Here it is now. Make your change again.');
   });
   it('no answer to the question: the change stays, and the next tap asks again', async () => {
     await first();
@@ -428,5 +479,16 @@ it.each(['Jordan Reyes', 'Christopher Reyes'])('on every phone and with every si
     await tick();
     look();
   }
-  expect(lines).toEqual(expect.arrayContaining([`${BACK} 2 stay as they were.`, ELSEWHERE]));
+  // The longest line of all: a lost first tap for later days, then a tap with more in it.
+  put.mockRejectedValueOnce(LOST).mockRejectedValueOnce(refusal(409, 'day_changed')).mockResolvedValueOnce(answer(at(TUE), ['tue', 'tue2', 'tue3'], ['tue4']));
+  await more();
+  await fireEvent.press(screen.getByTestId('plan-days-program'));
+  await send();
+  await tick();
+  await more();
+  await send();
+  await tick();
+  look();
+  const longest = 'Your first change was saved on this day and 2 later ones. 1 stays as it was. Now make the new change again.';
+  expect(lines).toEqual(expect.arrayContaining([`${BACK} 2 stay as they were.`, ELSEWHERE, longest]));
 }, 240_000);

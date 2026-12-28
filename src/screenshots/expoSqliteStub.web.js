@@ -4,9 +4,10 @@
  * The real expo-sqlite web build pulls in a WASM artefact via a Metro resolver
  * path that flakes when the dev server rebuilds (UnableToResolveError on
  * ./wa-sqlite/wa-sqlite.wasm). In screenshot mode we never call initDatabase()
- * (App.tsx gates that), and none of the marketing-target screens (Home, Log,
- * Plan, Recipes, Progress, Fast) read from SQLite — they go through the axios
- * mock adapter — so we can safely substitute a no-op here.
+ * (App.tsx gates that), and the marketing-target screens (Home, Log, Plan,
+ * Recipes, Progress, Fast) go through the axios mock adapter. The one read they
+ * make here, Home's finished workouts not sent yet (RINGS-TODAY-M), finds none,
+ * so we can safely substitute a no-op here.
  *
  * This file is referenced by metro.config.js via resolver.resolveRequest only
  * when EXPO_PUBLIC_SCREENSHOT_MODE=1 AND platform === 'web'.

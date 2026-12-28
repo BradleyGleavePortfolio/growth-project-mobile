@@ -2,11 +2,8 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
   View,
   Text,
-  ScrollView,
   TextInput,
   Alert,
-  Modal,
-  FlatList,
   AppState,
   AppStateStatus,
   BackHandler,
@@ -14,7 +11,7 @@ import {
   type AlertButton,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
-import { Headline, Overline, PrimaryButton, Screen } from '../../ui';
+import { Overline, PrimaryButton, Screen } from '../../ui';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp, NavigationProp, ParamListBase, StackActions } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -92,21 +89,25 @@ import type {
   SessionExercise,
   SessionSet,
 } from './active-workout/types';
-import { ExerciseImage, MUSCLES } from './active-workout/ExerciseImage';
 import { ExerciseCard, type ExerciseCardProps } from './active-workout/ExerciseCard';
 import { SupersetCard } from './active-workout/SupersetCard';
+import { ExercisePicker } from './active-workout/ExercisePicker';
+import { LineWorkout } from './active-workout/line/LineWorkout';
+import type { LineEngine } from './active-workout/line/lineModel';
+import { LINE_PAGES } from './active-workout/line/lineSwitch';
+import { lineWords } from './active-workout/line/lineWords';
 import { RestBand } from './active-workout/RestBand';
 import { closesRound, nextSet, roundOf, sessionBlocks, withoutLone } from './active-workout/supersetRounds';
 import { blockLetter } from './active-workout/blockLetter';
 import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
-import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
+import { assignedWork, countedSets } from './active-workout/assignedWork';
+import { addExercise, byRow, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
 import { useScreenStaysOn } from './active-workout/useScreenStaysOn';
-import { useSandSheet } from './active-workout/useSandSheet';
 import { getTodayString } from '../../utils/date';
 import { featureFlags } from '../../config/featureFlags';
 import { logger } from '../../utils/logger';
@@ -126,6 +127,8 @@ import { useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 // write keeps the storage layer cheap while never losing more than
 // ~500ms of state if the process is killed mid-set.
 const PERSIST_DEBOUNCE_MS = 500;
+/** The last page's answers as they are saved with the workout under way: nothing is written for one that was not given. */
+const lastPage = (effort: number | null, coachNote: string) => ({ ...(effort === null ? {} : { effort }), ...(coachNote ? { coachNote } : {}) });
 
 // The app always mounts a QueryClientProvider; a few host-wiring tests
 // render this screen without one. useContext runs on every render either
@@ -256,7 +259,6 @@ export default function ActiveWorkoutScreen() {
   const restEndsAtRef = useRef(0);
   const restTotalRef = useRef(0); // its whole length in seconds, for the ring (RestBand)
   const [showAddModal, setShowAddModal] = useState(false);
-  const sheet = useSandSheet(showAddModal);
   // True from the Finish confirmation until the server answers. Blocks a
   // second Finish (which logged the workout twice) and shows progress.
   const [saving, setSaving] = useState(false);
@@ -306,7 +308,8 @@ export default function ActiveWorkoutScreen() {
       if (!b) return;
       if (!seen.made.has(b.key) && madeByTap(b)) {
         seen.made.add(b.key);
-        AccessibilityInfo.announceForAccessibility(`${sessionExercises[i].exerciseName}. ${b.spoken}`);
+        // The "Line by line" pages show a best on their last page; until then nothing there speaks by itself.
+        if (!LINE_PAGES) AccessibilityInfo.announceForAccessibility(`${sessionExercises[i].exerciseName}. ${b.spoken}`);
       }
       seen.seen.add(b.key);
       weights.set(bestName(b), b.weight);
@@ -319,7 +322,8 @@ export default function ActiveWorkoutScreen() {
   // WORKOUT-SUMMARY-M (C1 Style C v2, frame C5): with clientTrainV2 on, a coach-set workout of a client with a coach
   // opens the summary page at Finish workout; nothing is saved until Send to {coach}, which runs the Finish body below
   // with the client's How hard and note in its one completion. Self-started or coachless: main's finish.
-  const summaryFirst = featureFlags.clientTrainV2 && !!assignmentId && !romanLocked;
+  // LINE-FRAME-M: on the "Line by line" pages every workout ends on its last page, with or without a coach.
+  const summaryFirst = LINE_PAGES || (featureFlags.clientTrainV2 && !!assignmentId && !romanLocked);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const summaryOpenRef = useRef(false);
   summaryOpenRef.current = summaryOpen;
@@ -406,6 +410,8 @@ export default function ActiveWorkoutScreen() {
       });
       setSessionExercises(session.sessionExercises);
       setWorkoutNotes(session.workoutNotes ?? '');
+      setEffort(typeof session.effort === 'number' ? session.effort : null);
+      setCoachNote(typeof session.coachNote === 'string' ? session.coachNote : '');
       const elapsedMs = Math.max(0, now - session.startedAtMs - pausedMsRef.current);
       lastKnownElapsedMsRef.current = elapsedMs;
       setTimer(Math.floor(elapsedMs / 1000));
@@ -424,6 +430,8 @@ export default function ActiveWorkoutScreen() {
     askedForRef.current = workout.assignmentId;
     setOwn(workout);
     setSessionExercises(routineSessionExercises(workout.exercisesJson));
+    setEffort(null);
+    setCoachNote('');
     recomputeElapsed();
   };
 
@@ -605,6 +613,7 @@ export default function ActiveWorkoutScreen() {
       idempotencyKey: idempotencyKeyRef.current,
       sessionExercises,
       workoutNotes,
+      ...lastPage(effort, coachNote),
     };
     pendingPersistPayloadRef.current = payload;
     if (persistDebounceRef.current) clearTimeout(persistDebounceRef.current);
@@ -619,7 +628,7 @@ export default function ActiveWorkoutScreen() {
         persistDebounceRef.current = null;
       }
     };
-  }, [hydrated, sessionExercises, workoutNotes, routineName, exercisesJson, assignmentId, logDay, userId]);
+  }, [hydrated, sessionExercises, workoutNotes, effort, coachNote, routineName, exercisesJson, assignmentId, logDay, userId]);
 
   // DES-R-127: one local rest-end alert, set when the app goes to the background during a rest and only
   // if notification permission is already granted (never prompts). Cancelled on return to the app, Skip,
@@ -759,7 +768,9 @@ export default function ActiveWorkoutScreen() {
       // Set just marked complete — start rest timer. In a superset the rest comes after the round; on to the next exercise of
       // the round, a rest that still runs is over.
       const rest = sessionExercises[exIdx].restSec ?? 0;
-      if (closesRound(sessionExercisesRef.current, exIdx, setIdx)) startRest(rest, exIdx);
+      // LINE-FRAME-M: after the last set of the workout there is nothing to rest for: the last page opens.
+      if (LINE_PAGES && !nextSet(sessionExercisesRef.current)) openSummary();
+      else if (closesRound(sessionExercisesRef.current, exIdx, setIdx)) startRest(rest, exIdx);
       else endRest();
     } else {
       // Toggling back to incomplete — cancel rest timer.
@@ -852,15 +863,15 @@ export default function ActiveWorkoutScreen() {
     });
   };
 
-  const openAddExercise = async (index: number | null = null) => {
+  const openAddExercise = async (index: number | null = null, muscle = 'All') => {
     setSwapIndex(index);
     setShowAddModal(true);
     setSearchQuery('');
-    setSelectedMuscle('All');
+    setSelectedMuscle(muscle);
     try {
       const all = await getAllExercises();
       setAllExercises(all);
-      setFilteredExercises(all);
+      setFilteredExercises(muscle === 'All' ? all : pickExercises(all, '', muscle));
     } catch {
       setShowAddModal(false);
       // FU-WORKLOG2-126: a failed Swap used to say "try Add Exercise again".
@@ -882,21 +893,21 @@ export default function ActiveWorkoutScreen() {
 
   const addExerciseToSession = (exercise: Exercise) => {
     setSessionExercises((prev) => swapIndex === null
-      ? [...prev, newSessionExercise(exercise)]
-      : swapExercise(prev, swapIndex, exercise));
+      ? addExercise(prev, exercise, defaultSessionExercises)
+      : swapExercise(prev, swapIndex, exercise, defaultSessionExercises));
     setShowAddModal(false);
     setSwapIndex(null);
   };
 
-  const requestSwap = (index: number) => {
+  const requestSwap = (index: number, muscle?: string) => {
     const exercise = sessionExercises[index];
     if (!exercise.sets.some((s) => s.completed)) {
-      void openAddExercise(index);
+      void openAddExercise(index, muscle);
       return;
     }
     Alert.alert('Swap remaining sets?', `Logged sets stay under ${exercise.exerciseName}. The replacement starts with unlogged sets.`, [
       { text: 'Keep exercise', style: 'cancel' },
-      { text: 'Choose replacement', onPress: () => { void openAddExercise(index); } },
+      { text: 'Choose replacement', onPress: () => { void openAddExercise(index, muscle); } },
     ]);
   };
 
@@ -909,6 +920,12 @@ export default function ActiveWorkoutScreen() {
     const below = pages[pages.findIndex((r) => r.key === route.key) - 1];
     return below?.name === 'WorkoutAssignmentDetail' && (below.params as { assignmentId?: string }).assignmentId !== askedForRef.current;
   };
+  const openSummary = () => {
+    setSummaryMinutes(Math.round(timer / 60));
+    // FIX-974R1 (LS-974R1 C2): a rest still running ends here, so no rest-over buzz or alert comes under the summary.
+    endRest();
+    setSummaryOpen(true);
+  };
   const finishWorkout = (confirmed = false, rating?: CoachRating) => {
     if (saving) return;
     const completedSets = sessionExercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0);
@@ -918,10 +935,7 @@ export default function ActiveWorkoutScreen() {
     }
     // C5: Finish workout and "Finish and log" open the summary; only its Send (with `rating`) saves.
     if (summaryFirst && !rating) {
-      setSummaryMinutes(Math.round(timer / 60));
-      // FIX-974R1 (LS-974R1 C2): a rest still running ends here, so no rest-over buzz or alert comes under the summary.
-      endRest();
-      setSummaryOpen(true);
+      openSummary();
       return;
     }
     const recordLines = summary.records.map((r) => `Recent best: ${r.name} · ${r.weight} lb`).join('\n');
@@ -965,7 +979,7 @@ export default function ActiveWorkoutScreen() {
           pendingPersistPayloadRef.current = null;
           if (timerRef.current) clearInterval(timerRef.current);
           const durationMinutes = rating && summaryMinutes != null ? summaryMinutes : Math.round(timer / 60);
-          const completedExercises = sessionExercises.filter((e) =>
+          const completedExercises = byRow(sessionExercises, defaultSessionExercises).filter((e) =>
             e.sets.some((s) => s.completed),
           );
 
@@ -1021,18 +1035,9 @@ export default function ActiveWorkoutScreen() {
             // TIMED-SETS-M: each exercise from the assignment names its plan row.
             exercises: completedExercises.map((e) => completedExercisePayload(e, assignmentId ?? undefined)),
           };
-          // Coach assignment completion (full exercise/set detail).
+          // Coach assignment completion: every exercise and set, also what was assigned and not done (LINE-MENU-M).
           const completionPayload = {
-            exercises: sessionExercises.map((ex) => ({
-              exerciseName: ex.exerciseName,
-              workoutPlanExerciseId: ex.workoutPlanExerciseId ?? null,
-              sets: ex.sets.map((s, i) => ({
-                set_index: i + 1,
-                status: s.completed ? 'completed' : 'skipped',
-                actual_reps: s.reps,
-                actual_weight_lbs: s.weight,
-              })),
-            })),
+            exercises: assignedWork(sessionExercises, defaultSessionExercises),
           };
           if (assignmentId) {
             idempotencyKeyRef.current = assignmentIdempotencyKey(idempotencyKeyRef.current);
@@ -1295,6 +1300,7 @@ export default function ActiveWorkoutScreen() {
                     idempotencyKey: idempotencyKeyRef.current,
                     sessionExercises,
                     workoutNotes,
+                    ...lastPage(effort, coachNote),
                   }).catch((error: unknown) => {
                     // Best-effort re-save so the session stays recoverable after
                     // a failed server save. Surfaced for diagnosis.
@@ -1328,9 +1334,12 @@ export default function ActiveWorkoutScreen() {
                   Alert.alert(REFUSAL_COPY.title, refusalLines(refusal, REFUSAL_COPY).join('\n\n'));
                   return;
                 }
+                // LINE-DONE-M: on the "Line by line" pages Done leads back to the last page once every set is done; with
+                // sets left it marks the next one, and the way back is Finish workout behind the dots.
+                const button = !LINE_PAGES ? 'Finish' : nextSet(sessionExercises) ? lineWords.finish : lineWords.done;
                 Alert.alert(
                   'Workout not saved yet',
-                  `${reason.replace(/\.?$/, '.')} The sets stay on this screen. Check the connection, then tap Finish again.`,
+                  `${reason.replace(/\.?$/, '.')} The sets stay on this screen. Check the connection, then tap ${button} again.`,
                 );
               },
             },
@@ -1397,6 +1406,15 @@ export default function ActiveWorkoutScreen() {
     way();
     answeredRef.current = false;
   };
+  // LOGGER-WEEK-ONE-M: a client who must stop now and go on later. The workout is written now with this moment, where its
+  // clock stops (finishingRef stays off: it would stop the saving), and the logger closes and its rest with it. An open
+  // logger would ask again on every tab. Resume or Start brings the workout back.
+  const saveForLater = (way: () => void) => {
+    const payload = pendingPersistPayloadRef.current;
+    if (payload) pendingPersistPayloadRef.current = { ...payload, savedForLaterAtMs: Date.now() };
+    flushPendingPersist();
+    answered(way);
+  };
   // `go`: the way the client took, back or to another tab. A tab press keeps the logger open; only Leave after a refusal
   // (ALM-D8) and Save for later close it first (`close`), with an exercise page that is open over it.
   const askBeforeLeaving = (go: () => void, fromTab = false) => {
@@ -1426,23 +1444,18 @@ export default function ActiveWorkoutScreen() {
     }
     const unfinished = sessionExercises.reduce((n, ex) => n + ex.sets.length, 0) > logged;
     const soFar = `${logged} ${logged === 1 ? 'set' : 'sets'} logged so far.`;
-    // LOGGER-WEEK-ONE-M: a client who must stop now and go on later. The workout is written now with this moment, where its
-    // clock stops (finishingRef stays off: it would stop the saving), and the logger closes and its rest with it; from a tab
-    // press the tab then opens. An open logger would ask again on every tab. Resume or Start brings the workout back.
-    const saveForLater = () => {
-      const payload = pendingPersistPayloadRef.current;
-      if (payload) pendingPersistPayloadRef.current = { ...payload, savedForLaterAtMs: Date.now() };
-      flushPendingPersist();
-      answered(fromTab ? close : leave);
-    };
+    // LINE-FRAME-M: asked over the last page, "Finish and log" sends as its button does, and "Keep training" goes back to the sets.
+    const overLast = LINE_PAGES && summaryOpen;
+    const finish = () => (overLast ? sendFromSummary(false) : finishWorkout(true));
+    const keep: AlertButton = { text: 'Keep training', style: 'cancel', ...(overLast ? { onPress: () => setSummaryOpen(false) } : {}) };
     if (!refusedParkedRef.current) {
       Alert.alert(
         'Log this workout?',
         `${soFar} Save for later to pick up where you left off, or finish now.${unfinished ? ' Finishing leaves out the sets you have not done.' : ''}`,
         [
-          { text: 'Keep training', style: 'cancel' },
-          { text: 'Save for later', onPress: saveForLater },
-          { text: 'Finish and log', onPress: () => finishWorkout(true) },
+          keep,
+          { text: 'Save for later', onPress: () => saveForLater(fromTab ? close : leave) }, // from a tab press that tab then opens
+          { text: 'Finish and log', onPress: finish },
         ],
       );
       return;
@@ -1451,8 +1464,8 @@ export default function ActiveWorkoutScreen() {
       'Log this workout?',
       `${soFar} Finish to save ${logged === 1 ? 'it' : 'them'}, or keep training.${unfinished ? ' Unfinished sets will not be saved.' : ''}`,
       [
-        { text: 'Keep training', style: 'cancel' },
-        { text: 'Finish and log', onPress: () => finishWorkout(true) },
+        keep,
+        { text: 'Finish and log', onPress: finish },
         // ALM-D8 (OPERATOR RULING 7209272454): after a coded refusal parked on this phone, Leave closes the logger and
         // ends the live session (its saved copy, timers and writes, as for an empty one); nothing is sent and the parked
         // workout stays for the Train tab's card. An Android alert shows three answers at most, so Save for later is not here.
@@ -1555,11 +1568,12 @@ export default function ActiveWorkoutScreen() {
 
   // REDO-LIVE-133: the rest timer sits in the pinned footer above Finish, so it
   // never covers a set row. Its handlers are unchanged (#474 rest alert).
+  const addRest = () => { restEndsAtRef.current += 30_000; restTotalRef.current += 30; cancelRestAlert(); refreshRest(); };
   const restRow = restActive ? (
     <RestBand
       time={formatTime(restSeconds)}
       left={Math.min(1, restSeconds / restTotalRef.current)}
-      onAdd={() => { restEndsAtRef.current += 30_000; restTotalRef.current += 30; cancelRestAlert(); refreshRest(); }}
+      onAdd={addRest}
       onSkip={endRest}
     />
   ) : null;
@@ -1578,14 +1592,56 @@ export default function ActiveWorkoutScreen() {
   const blockCount = blocks.length;
   const heroBlock = upNext?.block ?? blockCount - 1;
 
+  const moveInSession = (index: number, direction: -1 | 1) => setSessionExercises((prev) => moveExercise(prev, index, direction));
+  const changeNotes = (index: number, notes: string) => setSessionExercises((prev) => prev.map((e, i) => i === index ? { ...e, notes } : e));
+  const changeRest = (block: number[], restSec: number) =>
+    setSessionExercises((prev) => prev.map((e, i) => (block.includes(i) ? { ...e, restSec, ownRestSec: undefined } : e)));
+
   // C5: Send runs main's Finish body once (a second tap before it starts does nothing); Try again resends the same.
   const sendFromSummary = (again: boolean) => {
     if (sendTapRef.current || saving) return;
     sendTapRef.current = true;
-    if (!again) sentRatingRef.current = coachRatingInput(effort, coachNote);
+    // Without a coach the "Line by line" page shows no answer and no words for one, so none go out.
+    if (!again) sentRatingRef.current = LINE_PAGES && romanLocked ? {} : coachRatingInput(effort, coachNote);
     setNotSent(false);
     finishWorkout(true, sentRatingRef.current);
   };
+  const picker = (
+    <ExercisePicker
+      open={showAddModal} swapping={swapIndex !== null} onClose={() => setShowAddModal(false)} onPick={addExerciseToSession}
+      searchQuery={searchQuery} selectedMuscle={selectedMuscle} filteredExercises={filteredExercises}
+      onSearch={handleSearchChange} onMuscle={handleMuscleFilter} colors={colors} styles={styles}
+    />
+  );
+  if (LINE_PAGES) {
+    // The coach's sets that were taken out count here too, as in what Finish saves.
+    const { done: completedSets, sets: totalSets } = countedSets(assignedWork(sessionExercises, defaultSessionExercises));
+    const engine: LineEngine = {
+      // As today's page (summaryFirst): without a coach nothing speaks of one. The day is still marked done.
+      assignmentId: romanLocked ? undefined : assignmentId,
+      ready: hydrated, name: routineName, exercises: sessionExercises, blocks, history, historyState, bodyWeight,
+      totals: { done: completedSets, sets: totalSets }, clock: formatTime(timer), minutes: summaryMinutes ?? Math.round(timer / 60),
+      rest: { on: restActive, seconds: restSeconds, total: restTotalRef.current, add: addRest, end: endRest },
+      finished: {
+        open: summaryOpen, status: notSent ? 'notSent' : saving || sentByPhone ? 'sending' : 'open', records: summary.records,
+        effort, note: coachNote, setEffort, setNote: setCoachNote, close: () => { if (!summaryBusy && !notSent) setSummaryOpen(false); },
+      },
+      notes: workoutNotes, setNotes: setWorkoutNotes, needsWeight: (at) => needsWeight(sessionExercises[at]),
+      enter: updateSet, toggle: toggleSetComplete, addSet, removeSet, remove: removeExercise, move: moveInSession,
+      swap: requestSwap, add: () => { void openAddExercise(); }, setNote: changeNotes,
+      setRest: (at, restSec) => changeRest(blocks.find((block) => block.includes(at)) ?? [at], restSec),
+      howTo: (at) => openExerciseDetail(sessionExercises[at]),
+      finish: () => finishWorkout(), send: () => sendFromSummary(false), again: () => sendFromSummary(true),
+      leave: () => {
+        if (summaryBusy) return;
+        if (notSent) toTrain();
+        else askBeforeLeaving(() => navigation.goBack());
+      },
+      saveForLater: () => saveForLater(() => (overAnother() ? toTrain() : navigation.goBack())),
+      inFront: () => navigation.isFocused(),
+    };
+    return <><LineWorkout key={openedRef.current} engine={engine} />{picker}</>;
+  }
   if (summaryOpen && assignmentId) {
     return (
       <WorkoutFinishSummary
@@ -1692,7 +1748,7 @@ export default function ActiveWorkoutScreen() {
             notStarted: at !== upNext?.block && sets.length > 0 && !sets.some((set) => set.completed),
             foldable: !!upNext && !block.includes(lastTicked) && sets.length > 0 && sets.every((set) => set.completed),
           };
-          const changeRest = (restSec: number) => setSessionExercises((prev) => prev.map((e, i) => (block.includes(i) ? { ...e, restSec, ownRestSec: undefined } : e)));
+          const changeBlockRest = (restSec: number) => changeRest(block, restSec);
           const cards = block.map((exIdx): ExerciseCardProps => {
             const exercise = sessionExercises[exIdx];
             return {
@@ -1713,15 +1769,15 @@ export default function ActiveWorkoutScreen() {
               isFirst: moveExercise(sessionExercises, exIdx, -1) === sessionExercises,
               isLast: moveExercise(sessionExercises, exIdx, 1) === sessionExercises,
               disabled: saving,
-              onMove: (index, direction) => setSessionExercises((prev) => moveExercise(prev, index, direction)),
-              onSwap: requestSwap,
-              onChangeNotes: (index, notes) => setSessionExercises((prev) => prev.map((e, i) => i === index ? { ...e, notes } : e)),
-              onChangeRest: (_index, restSec) => changeRest(restSec),
+              onMove: moveInSession,
+              onSwap: (index) => requestSwap(index),
+              onChangeNotes: changeNotes,
+              onChangeRest: (_index, restSec) => changeBlockRest(restSec),
             };
           });
           const { exerciseId, superset } = sessionExercises[block[0]];
           return cards.length > 1
-            ? <SupersetCard key={`${openedRef.current}-superset-${superset}-${block[0]}`} {...state} cards={cards} next={upNext} onChangeRest={changeRest} />
+            ? <SupersetCard key={`${openedRef.current}-superset-${superset}-${block[0]}`} {...state} cards={cards} next={upNext} onChangeRest={changeBlockRest} />
             : <ExerciseCard key={`${openedRef.current}-${exerciseId}-${block[0]}`} {...cards[0]} {...state} />;
         })}
 
@@ -1736,96 +1792,7 @@ export default function ActiveWorkoutScreen() {
         {completedSets > 0 && <WorkoutFinishSummary summary={summary} styles={styles} historyState={historyState} elapsed={formatTime(timer)} />}
     </Screen>
 
-      {/* Add Exercise Modal */}
-      {sheet.clock}
-      <Modal visible={sheet.visible} animationType="slide" presentationStyle="pageSheet" statusBarTranslucent onRequestClose={() => setShowAddModal(false)}>
-        <View style={[styles.modalContainer, sheet.room]} testID="exercise-sheet">
-          <View style={styles.modalHeader}>
-            <HapticPressable intent="light" style={styles.modalClose} onPress={() => setShowAddModal(false)} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={24} color={colors.textPrimary} />
-            </HapticPressable>
-            <Headline level="h3">{swapIndex === null ? 'Add exercise' : 'Choose replacement'}</Headline>
-            <View style={styles.modalClose} />
-          </View>
-
-          <View style={styles.searchBar}>
-            <Ionicons name="search" size={18} color={colors.textMuted} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search exercises..."
-              placeholderTextColor={colors.textMuted}
-              value={searchQuery}
-              onChangeText={handleSearchChange}
-            />
-            {searchQuery.length > 0 && (
-              <HapticPressable intent="light" onPress={() => handleSearchChange('')}>
-                <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-              </HapticPressable>
-            )}
-          </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.muscleFilter}
-            contentContainerStyle={styles.muscleFilterContent}
-          >
-            {MUSCLES.map((m) => (
-              <HapticPressable
-                key={m}
-                intent="light"
-                style={[styles.muscleChip, selectedMuscle === m && styles.muscleChipActive]}
-                onPress={() => handleMuscleFilter(m)}
-              >
-                <Text style={[styles.muscleChipText, selectedMuscle === m && styles.muscleChipTextActive]}>
-                  {m === 'All' ? 'All' : m.charAt(0).toUpperCase() + m.slice(1)}
-                </Text>
-              </HapticPressable>
-            ))}
-          </ScrollView>
-
-          <FlatList
-            keyboardShouldPersistTaps="handled"
-            data={filteredExercises}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.exerciseList}
-            ListEmptyComponent={
-              <View style={styles.emptyState}>
-                <Ionicons name="barbell-outline" size={40} color={colors.textMuted} />
-                <Text style={styles.emptyStateText}>No exercises found</Text>
-                <Text style={styles.emptyStateSubtext}>
-                  {searchQuery.length > 0
-                    ? `No results for "${searchQuery}"`
-                    : selectedMuscle !== 'All'
-                    ? `No ${selectedMuscle} exercises`
-                    : 'Try a different search'}
-                </Text>
-              </View>
-            }
-            renderItem={({ item }) => (
-              <HapticPressable
-                intent="medium"
-                style={styles.exerciseListItem}
-                onPress={() => addExerciseToSession(item)}
-              >
-                <ExerciseImage muscle={item.muscle} size={80} />
-
-                {/* Info */}
-                <View style={styles.exerciseListInfo}>
-                  <Text style={styles.exerciseListName}>{item.name}</Text>
-
-                  {/* REDO-LIVE-133: muscle and equipment as one muted line (monochrome data, no colour-coded badge). */}
-                  <Text style={styles.exerciseListEquipment}>
-                    {[item.muscle.charAt(0).toUpperCase() + item.muscle.slice(1), item.equipment].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-
-                <Ionicons name="add-circle-outline" size={24} color={colors.primary} />
-              </HapticPressable>
-            )}
-          />
-        </View>
-      </Modal>
+      {picker}
 
     </>
   );

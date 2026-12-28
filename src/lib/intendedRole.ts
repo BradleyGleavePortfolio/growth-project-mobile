@@ -1,5 +1,5 @@
 /**
- * Signup role choice ("I'm here to train" / "I coach clients").
+ * Signup role choice ("I am a client" / "I am a coach").
  *
  * Contract (backend #597, C13): the optional body field
  * `intended_role: 'client' | 'coach'` on /auth/register, /auth/apple and
@@ -126,7 +126,7 @@ export function isServerCoach(user: { role?: unknown } | null | undefined): bool
 
 /** Copy for the CreateAccount error box when a coach signup was refused. */
 export const COACH_SIGNUP_UNAVAILABLE_MESSAGE =
-  'Coach sign-up is not available right now. No account was created. You can try again later, or choose "I\'m here to train" to create a client account.';
+  'Coach sign-up is not available right now. No account was created. You can try again later, or choose "I am a client" to create a client account.';
 
 
 /**
