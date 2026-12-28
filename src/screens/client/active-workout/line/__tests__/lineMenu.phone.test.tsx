@@ -57,7 +57,7 @@ function stands(all: Placed[], phone: LinePhone) {
   const rows = all.filter((one) => ['button', 'radio'].includes(String(one.part.props.accessibilityRole)) && one !== button);
   for (const { part, height, width } of rows) {
     const { testID, hitSlop } = part.props as { testID: string; hitSlop?: { top: number; bottom: number } };
-    const [high, wide] = /^line-(up|down)-/.test(testID) ? [44, 44] : [48, 44];
+    const [high, wide] = /^line-(up|down)-/.test(testID) ? [43.5, 43.5] : [47.5, 43.5]; // 44 and 48; a phone sets each edge on a pixel
     expect([testID, height + (hitSlop ? hitSlop.top + hitSlop.bottom : 0) >= high, width >= wide]).toEqual([testID, true, true]);
   }
   for (const row of all.filter((one) => /^line-(how|swap|order|all|rest-row)$/.test(String(one.part.props.testID)))) {
@@ -75,7 +75,7 @@ function stands(all: Placed[], phone: LinePhone) {
       expect([words(one.part), words(other.part), over]).toEqual([words(one.part), words(other.part), false]);
     }
   }
-  const foot = Math.max(...texts.map((one) => one.y + one.height));
+  const foot = Math.max(...[...texts, ...rows].map((one) => one.y + one.height));
   return { rows, texts, scrolls: foot > middle.y + middle.height + 0.5 };
 }
 beforeEach(() => jest.replaceProperty(Platform, 'OS', 'ios'));
