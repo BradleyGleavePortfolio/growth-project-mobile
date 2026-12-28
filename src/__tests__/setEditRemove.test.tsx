@@ -374,6 +374,26 @@ describe('live workout, coach-assigned', () => {
     ]);
   });
 
+  // LO, round 1 of growth-project-mobile#1339.
+  it('added a second time and done there, the first one put in the bin: the coach does not read it as skipped', async () => {
+    mockGetAllExercises.mockResolvedValue([{ id: 'e2', name: 'Seated Row', muscle: 'back', equipment: 'Cable', imageUrl: null }]);
+    const view = await openLive();
+    await pressId(view, 'set-done-0-0');
+    await act(async () => { fireEvent.press(view.getByText('Add exercise')); await flush(); });
+    await waitFor(() => expect(view.getAllByText('Seated Row').length).toBeGreaterThan(1));
+    await act(async () => { const all = view.getAllByText('Seated Row'); fireEvent.press(all[all.length - 1]); await flush(); });
+    await pressId(view, 'exercise-waiting-2');
+    await pressId(view, 'set-value-2-0');
+    await act(async () => { fireEvent.changeText(view.getByTestId('set-weight-2-0'), '80'); await flush(); });
+    await pressId(view, 'set-done-2-0');
+    await pressId(view, 'exercise-waiting-1');
+    await pressId(view, 'remove-exercise-1');
+    const { post, completion } = await finish(view);
+    expect((post.exercises as Array<{ exercise_name: string }>).map((e) => e.exercise_name)).toEqual(['Bench Press', 'Seated Row']);
+    const rows = (completion as { exercises: Array<{ exerciseName: string; sets: Array<{ status: string }> }> }).exercises.filter((e) => e.exerciseName === 'Seated Row');
+    expect(rows.filter((e) => e.sets.every((s) => s.status === 'skipped'))).toEqual([]);
+  });
+
   it('swapped before a set, then the app is closed and opened again: it still says in place of what, and the old one is not skipped', async () => {
     const view = await openLive();
     await pressId(view, 'exercise-waiting-1');
