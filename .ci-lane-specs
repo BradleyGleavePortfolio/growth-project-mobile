@@ -1,0 +1,12 @@
+src/screens/client/active-workout/line/__tests__/clipCache.test.tsx
+src/screens/client/active-workout/line/__tests__/clipPlayer.screen.test.tsx
+src/screens/client/active-workout/line_u01/__tests__/clipCache.test.tsx
+src/screens/client/active-workout/line_u01/__tests__/clipPlayer.screen.test.tsx
+src/screens/client/active-workout/line_u02/__tests__/clipCache.test.tsx
+src/screens/client/active-workout/line_u02/__tests__/clipPlayer.screen.test.tsx
+src/screens/client/active-workout/line_u24/__tests__/clipCache.test.tsx
+src/screens/client/active-workout/line_u24/__tests__/clipPlayer.screen.test.tsx
+src/screens/client/active-workout/line_u26/__tests__/clipCache.test.tsx
+src/screens/client/active-workout/line_u26/__tests__/clipPlayer.screen.test.tsx
+src/screens/client/active-workout/line_u27/__tests__/clipCache.test.tsx
+src/screens/client/active-workout/line_u27/__tests__/clipPlayer.screen.test.tsx
