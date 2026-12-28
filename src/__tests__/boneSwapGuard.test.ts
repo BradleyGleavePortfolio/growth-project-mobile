@@ -249,7 +249,7 @@ describe('no page, sheet, top or foot is cream', () => {
   // The cream of the cards (colors.cream) and its two older names. The Community pages' own `surface` (forestPop, fp) is
   // the page white.
   const CREAM = /backgroundColor: (?!fp\.|forestPop\.)\w+\.(cream|surface|surfaceElevated)\b(?!\.)/;
-  const GROUND = /^(page|screen|safe|root|\w*[sS]heet|topBar|header|headerStyle|chatHeader|foot|footer|inputBar|modal(Content|Card)|\w+ModalContent)$/;
+  const GROUND = /^(page|screen|container|safe|root|\w*[sS]heet|topBar|header|headerStyle|chatHeader|foot|footer|inputBar|modal(Content|Card)|\w+ModalContent)$/;
   // A cream panel over the message box, with its own outline, as the owner picked it. The page under it is white.
   const KEEPS_CREAM = ['components/community/space-chat/SpaceMentionList.tsx: sheet'];
 
@@ -321,7 +321,7 @@ describe('white on white keeps an edge', () => {
 
   // A track 3 to 6 points high has no room for an outline: it takes the colour of the app's other tracks.
   it.each([
-    ['a score in the leaderboard', 'screens/client/LeaderboardScreen.tsx', 'backgroundColor: sc.data.trackLight'],
+    ['a score in the leaderboard', 'components/community/leaderboard/BoardParts.tsx', 'backgroundColor: sc.data.trackLight'],
     ['a challenge card', 'components/community/ChallengeCard.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
     ['the progress sheet of a challenge', 'components/community/ChallengeProgressSheet.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
     ['a challenge', 'screens/community/CommunityChallengeDetailScreen.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],

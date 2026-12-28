@@ -1,0 +1,10 @@
+src/screens/client/active-workout/line/__tests__/lineStartFoot.lo.test.tsx
+src/navigation/__tests__/lineStartHand.lo.test.tsx
+src/navigation/__tests__/lineStart.noSignal.lo.test.tsx
+src/navigation/__tests__/lineStartNoSignal.ls.nav.test.tsx
+src/navigation/__tests__/lineStart.nav.test.tsx
+src/screens/client/active-workout/line/__tests__/lineStart.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineStart.phone.test.tsx
+src/__tests__/fontsLoaded.guard.test.ts
+src/navigation/__tests__/trainOneStart.nav.test.tsx
+src/screens/client/__tests__/clientFreshRead.test.tsx
