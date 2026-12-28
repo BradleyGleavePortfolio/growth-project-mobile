@@ -17,7 +17,7 @@ import { firstNameFor, YOUR_COACH } from '../../../utils/userName';
 import HapticPressable from '../../HapticPressable';
 import SafetyMenu from '../SafetyMenu';
 import { useSafetyHolds } from '../SafetyHold';
-import { amountWords, goalWords, Overline, spanWords, TITLE } from './ChallengeParts';
+import { amountWords, goalWords, lastDayWords, Overline, phaseOf, spanWords, TITLE } from './ChallengeParts';
 
 type Place = CommunityChallengeLeaderboardRow;
 type Viewer = CurrentUser | null | undefined;
@@ -99,7 +99,7 @@ function Places({ places, state, own, unit, viewer, more, busy, onMore, onRetry 
         <Row id={viewer?.id ?? 'me'} rank={mine?.rank} name={mine?.name ? memberName(mine.name) : firstNameFor(viewer) ?? 'You'} amount={amountWords(own, { target_value: null, unit })} own />
         {others.map((p) => {
           const name = memberName(p.name);
-          const hold = holds.hold(p.user_id, 'block');
+          const hold = p.user_id === viewer?.coach_id ? undefined : holds.hold(p.user_id, 'block'); // one's coach cannot be blocked
           return (
             <React.Fragment key={p.user_id}>
               <Row id={p.user_id} rank={p.rank} name={name} amount={amountWords(p.progress_value, { target_value: null, unit })} hold={hold} />
@@ -164,7 +164,9 @@ export function ChallengeDetails({ challenge, coach, onStop, onClose }: {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const still = useReducedMotion();
-  const lines = [spanWords(challenge, Date.now()), goalWords(challenge), coach ? `Set by ${coach}` : null].filter(Boolean);
+  const now = Date.now();
+  const ends = phaseOf(challenge, now) === 'soon' && challenge.ends_at ? `Ends ${lastDayWords(challenge.ends_at)}` : null; // the first day stands on the line before
+  const lines = [spanWords(challenge, now), ends, goalWords(challenge), coach ? `Set by ${coach}` : null].filter(Boolean);
   return (
     <Modal transparent visible animationType={still ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
       <View style={s.scrim}>

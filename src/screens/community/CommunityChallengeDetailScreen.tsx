@@ -48,7 +48,7 @@ import {
   type CommunityChallengeDetail,
   type CommunityChallengeParticipation,
 } from '../../api/communityChallengesApi';
-import { memberName } from '../../api/memberName';
+import { MEMBER, memberName } from '../../api/memberName';
 import { CommunityApiError } from '../../api/communityApi';
 import { contentRejectedMessage } from '../../api/communitySafetyApi';
 import { leadsWithCrisisLine } from '../../lib/communityCrisisLine';
@@ -105,6 +105,8 @@ const boardSpoken = (n: number) => (n ? `Leaderboard loaded, ${n} ${n === 1 ? 'r
 /** The server no longer lets this person read the challenge, so what was saved of it goes; any other failure keeps it. */
 const refused = (err: unknown): boolean => err instanceof CommunityApiError && (err.kind === 'forbidden' || err.kind === 'gone' || err.status === 404);
 
+const NOT_CHANGED = 'Sharing did not change. Try again.';
+
 /** The days of the card: "14 days left", "Starts Nov 1", "Ended Oct 31"; null when the coach gave none. */
 function whenWords(c: CommunityChallenge, now: number): string | null {
   const phase = phaseOf(c, now);
@@ -120,7 +122,8 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   const queryClient = useQueryClient();
 
   const page = usePageState();
-  const [sheetOpen, setSheetOpen] = useState(false);
+  /** The sheet keeps the number it was opened with, as on the tab, so its own "Goal reached" stays until it is closed. */
+  const [sheet, setSheet] = useState<{ open: boolean; mine: CommunityChallengeParticipation | null }>({ open: false, mine: null });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [pulled, setPulled] = useState(false);
   // A calm, surfaced banner for a failed write action (join / opt-in / report /
@@ -198,43 +201,40 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   // A refusal is the sheet's to tell (it keeps what was typed); after a 409 the re-read brings the true number.
   const writes = useChallengeWrites();
 
-  // ── Optimistic leaderboard opt-in / opt-out ──────────────────────────────
-  // Flipping the opt-in toggle updates the cached participation immediately so
-  // the leaderboard block reveals/hides without a round-trip. onError restores
-  // the snapshot (rollback) and surfaces+announces the failure; onSettled
-  // reconciles detail + leaderboard with the server.
-  const optInMutation = useMutation({
-    mutationFn: (next: boolean) =>
-      communityChallengesApi.setLeaderboardOptIn(challengeId, next),
-    onMutate: async (
-      next: boolean,
-    ): Promise<{ previous: DetailCache | undefined }> => {
-      setActionError(null);
-      await queryClient.cancelQueries({ queryKey: detailKey });
-      const previous = queryClient.getQueryData<DetailCache>(detailKey);
-      if (previous && previous.participation) {
-        queryClient.setQueryData<DetailCache>(detailKey, {
-          ...previous,
-          participation: {
-            ...previous.participation,
-            leaderboard_opted_in: next,
-          },
-        });
-      }
-      return { previous };
-    },
-    onError: (_err: unknown, _next, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData<DetailCache>(detailKey, context.previous);
-      }
-      setActionError('Sharing did not change. Try again.');
-    },
-    onSettled: () => { busy.current.share = false; readAgain(); },
-  });
-  const share = (next: boolean) => {
+  // ── Sharing ──────────────────────────────────────────────────────────────
+  // Whether others see a person is that person's choice, so the last tap counts. It shows at once; one write runs at a
+  // time, and a tap made meanwhile is sent right after it, whatever came back. Without a yes from the server the page reads
+  // what is true before it says anything; if that cannot be read either, it stands as before the tap.
+  const lastWish = useRef<boolean | null>(null);
+  const [wish, setWish] = useState<boolean | null>(null); // while it is on its way
+  const keepShared = (on: boolean) => queryClient.setQueryData<DetailCache>(detailKey, (was) => (
+    was?.participation ? { ...was, participation: { ...was.participation, leaderboard_opted_in: on } } : was));
+  /** Sends a wish, then a newer one if there is one; answers what is true after it. */
+  const send = async (on: boolean): Promise<boolean> => {
+    const newer = () => lastWish.current !== on;
+    let now = on;
+    try {
+      await communityChallengesApi.setLeaderboardOptIn(challengeId, on);
+    } catch {
+      if (!newer()) now = await communityChallengesApi.getChallenge(challengeId).then((d) => d.participation?.leaderboard_opted_in ?? false, () => !on);
+    }
+    return newer() ? send(!on) : now;
+  };
+  const share = async (next: boolean) => {
+    lastWish.current = next;
+    setWish(next);
+    setActionError(null);
+    keepShared(next);
+    // The others leave the phone's memory with the tap. They are read anew when the server has said yes.
+    if (!next) queryClient.removeQueries({ queryKey: [...detailKey, 'leaderboard'] });
     if (busy.current.share) return;
     busy.current.share = true;
-    optInMutation.mutate(next);
+    const now = await send(next);
+    busy.current.share = false;
+    keepShared(now);
+    setWish(null);
+    if (now !== lastWish.current) setActionError(NOT_CHANGED);
+    readAgain();
   };
 
   // Comments are cursor-paginated: the page limit is part of the key (a
@@ -279,8 +279,14 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
 
   const participation = detail.data?.participation ?? null;
   const joined = participation !== null;
-  const optedIn = participation?.leaderboard_opted_in ?? false;
+  const optedIn = wish ?? participation?.leaderboard_opted_in ?? false;
   const leaderboardEnabled = detail.data?.challenge.leaderboard_enabled ?? false;
+  /** The others are asked for and drawn only while the server itself says that this person shares. */
+  const seesBoard = leaderboardEnabled && optedIn && wish === null;
+  // A later read can show that a lost answer was a yes: then the sentence goes.
+  useEffect(() => {
+    if (optedIn === lastWish.current) setActionError((said) => (said === NOT_CHANGED ? null : said));
+  }, [optedIn]);
 
   // Leaderboard is fetched ONLY once the caller has opted in (and the coach
   // enabled it). Off by default — we never request standings without consent.
@@ -301,24 +307,20 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-    enabled:
-      !!challengeId &&
-      featureFlags.communityChallenges &&
-      leaderboardEnabled &&
-      optedIn &&
-      !optInMutation.isPending, // the server answers with the board once it has taken the yes
+    enabled: !!challengeId && featureFlags.communityChallenges && seesBoard,
+    meta: { persist: false }, // names of other people: never in the phone's store (queryClient.ts)
   });
 
   const places = useMemo(
     // Dedupe across pages on user_id (the row's stable key): an overlapping or
     // replayed cursor page must not draw a person twice. First occurrence wins,
     // preserving the server's rank order.
-    () => withoutBlocked(dedupeById(leaderboard.data?.pages.flatMap((p) => p.rows) ?? [], (row) => row.user_id), blocked),
-    [leaderboard.data, blocked],
+    () => (seesBoard ? withoutBlocked(dedupeById(leaderboard.data?.pages.flatMap((p) => p.rows) ?? [], (row) => row.user_id), blocked) : []),
+    [seesBoard, leaderboard.data, blocked],
   );
   // The own place leads the board, so a long one is read on until it is found.
   const { hasNextPage: morePlaces, isFetchingNextPage: readingPlaces, isError: placesFailed, fetchNextPage: readPlaces } = leaderboard;
-  const lookingForOwn = morePlaces && !places.some((p) => p.is_self);
+  const lookingForOwn = seesBoard && morePlaces && !places.some((p) => p.is_self);
   useEffect(() => {
     if (lookingForOwn && !readingPlaces && !placesFailed) void readPlaces();
   }, [lookingForOwn, readingPlaces, placesFailed, readPlaces]);
@@ -333,12 +335,13 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   }, [actionError]);
 
   useCountSpoken(comments.isSuccess, commentData.length, notesSpoken);
-  useCountSpoken(leaderboard.isSuccess, places.length, boardSpoken);
+  useCountSpoken(seesBoard && leaderboard.isSuccess, places.length, boardSpoken);
 
   // A note carries only its author's id. The coach is known from the challenge; anyone else is looked up among the space's
   // people, by the name the space's members see (the read Space info has). Not there: "Member", never an id.
   const setBy = detail.data?.challenge.created_by?.is_coach ? detail.data.challenge.created_by_user_id : null;
-  const setByName = setBy ? firstNameOrNull(detail.data?.challenge.created_by?.first_name) : null;
+  const saved = detail.data?.challenge.created_by?.first_name;
+  const setByName = setBy && saved !== MEMBER ? firstNameOrNull(saved) : null; // the server's word for no name is not one
   const cohortId = detail.data?.challenge.cohort_id ?? null;
   const strangers = commentData.filter((c) => c.author_user_id !== client?.id && !(setByName && c.author_user_id === setBy));
   const people = useSpaceMembers(cohortId ?? '', !!cohortId && !closed && strangers.length > 0);
@@ -392,7 +395,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
 
   const refresh = async () => {
     setPulled(true);
-    await Promise.all([detail.refetch(), comments.refetch(), optedIn && leaderboardEnabled ? leaderboard.refetch() : null]);
+    await Promise.all([detail.refetch(), comments.refetch(), seesBoard ? leaderboard.refetch() : null]);
     setPulled(false);
   };
 
@@ -424,10 +427,10 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   // The server before CHALLENGE-LIST-BE refuses sharing on a challenge for the whole community, and it sends no count.
   const canShare = challenge.cohort_id !== null || challenge.sharing_count != null;
   const mainAction = () => {
-    if (joined) { setSheetOpen(true); return; }
+    if (joined) { setSheet({ open: true, mine: participation }); return; }
     if (busy.current.join) return;
     busy.current.join = true;
-    joinMutation.mutate(undefined, { onSuccess: () => { if (phase === 'running') setSheetOpen(true); } });
+    joinMutation.mutate(undefined, { onSuccess: (mine) => { if (phase === 'running') setSheet({ open: true, mine }); } });
   };
 
   const head = (
@@ -453,10 +456,10 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
           shared={optedIn}
           count={challenge.sharing_count}
           coach={setByName}
-          onShare={() => share(true)}
-          sharing={optInMutation.isPending}
+          onShare={() => void share(true)}
+          sharing={wish !== null}
           places={places}
-          state={placesFailed ? 'failed' : !leaderboard.data || lookingForOwn ? 'waiting' : 'ready'}
+          state={!seesBoard ? 'waiting' : placesFailed ? 'failed' : !leaderboard.data || lookingForOwn ? 'waiting' : 'ready'}
           own={value}
           unit={challenge.unit}
           viewer={client}
@@ -529,17 +532,17 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
       />}
 
       <ChallengeProgressSheet
-        visible={sheetOpen}
+        visible={sheet.open}
         challenge={challenge}
-        participation={participation}
+        participation={sheet.mine}
         onSubmit={(next) => writes.log(challengeId, next)}
-        onClose={() => setSheetOpen(false)}
+        onClose={() => setSheet((was) => ({ ...was, open: false }))}
         submitting={writes.logging}
         testID="community-challenge-progress-sheet"
       />
       {detailsOpen ? (
         <ChallengeDetails challenge={challenge} coach={setByName} onClose={() => setDetailsOpen(false)}
-          onStop={optedIn ? () => { setDetailsOpen(false); share(false); } : undefined} />
+          onStop={optedIn ? () => { setDetailsOpen(false); void share(false); } : undefined} />
       ) : null}
     </CommunityPage>
   );

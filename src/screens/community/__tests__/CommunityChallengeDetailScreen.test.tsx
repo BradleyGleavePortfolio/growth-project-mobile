@@ -90,6 +90,7 @@ import { ROMAN_COMMUNITY_LINES } from '../../../components/community/romanVoice'
 import CommunityChallengeDetailScreen from '../CommunityChallengeDetailScreen';
 import wire from '../../../services/api';
 import { CommunityApiError } from '../../../api/communityApi';
+import { openCacheValue } from '../../../services/queryCacheCrypto';
 import { createIdentityPersistence, persisterKeyForUser } from '../../../services/queryClient';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { forestPop as fp } from '../../../theme/tokens';
@@ -1153,12 +1154,12 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
     const offline = () => new CommunityApiError('network', 0, 'timeout of 30000ms exceeded');
     const later = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
     /** A server of one person: what it holds, whether or not its answer reaches the phone. */
-    let server: { shares: boolean };
+    let server: { shares: boolean; value: number };
     let phone: QueryClient;
     const start = async (shares: boolean, on = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })) => {
-      server = { shares };
+      server = { shares, value: 7 };
       phone = on;
-      api.getChallenge.mockImplementation(async () => ({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares }) }));
+      api.getChallenge.mockImplementation(async () => ({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares, progress_value: server.value }) }));
       api.getLeaderboard.mockImplementation(async () => (server.shares
         ? { available: true, opted_in: true, rows: SIX, next_cursor: null } : { available: false, opted_in: false, rows: [], next_cursor: null }));
       await render(<QueryClientProvider client={phone}><CommunityChallengeDetailScreen /></QueryClientProvider>);
@@ -1192,7 +1193,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
     it('a log whose answer lands while Stop is on its way does not bring the others back', async () => {
       await start(true);
       let logged: () => void = () => undefined;
-      api.updateProgress.mockImplementation(() => new Promise((ok) => { logged = () => ok(seven({ progress_value: 8, leaderboard_opted_in: true })); }));
+      api.updateProgress.mockImplementation(() => new Promise((ok) => { logged = () => { server.value = 8; ok(seven({ progress_value: 8, leaderboard_opted_in: true })); }; }));
       api.setLeaderboardOptIn.mockReturnValue(new Promise(() => undefined));
       await press(screen.getByTestId('community-challenge-primary-action'));
       await fireEvent.changeText(await screen.findByTestId('community-challenge-progress-sheet-input'), '8');
@@ -1201,6 +1202,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       await stop();
       expect(onBoard()).toEqual([]);
       await act(async () => { logged(); });
+      expect(screen.getByText('8')).toBeTruthy(); // the log stands on the card
       expect(onBoard()).toEqual([]);
       expect(screen.getByText('Sharing is off')).toBeTruthy();
     });
@@ -1220,7 +1222,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       await stop();
       await waitFor(() => expect(said()).toBe(true));
       expect(screen.queryByText('Sharing is off')).toBeNull(); // the way out stays behind the i
-      api.getChallenge.mockImplementation(async () => ({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares }) }));
+      api.getChallenge.mockImplementation(async () => ({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares, progress_value: server.value }) }));
       await act(async () => { await phone.invalidateQueries({ queryKey: ['community', 'challenge', 'ch-1'] }); });
       expect(await screen.findByText('Sharing is off')).toBeTruthy();
       expect(said()).toBe(false);
@@ -1243,19 +1245,19 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
     });
     it('the others are never in the phone\'s store: not while shared, not after Stop, not after a new start of the app', async () => {
       await AsyncStorage.clear();
-      const key = persisterKeyForUser('me-1');
+      const store = async () => (await openCacheValue(await AsyncStorage.getItem(persisterKeyForUser('me-1')) ?? ''));
       const first = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
       const saved = createIdentityPersistence('me-1', { client: first });
       await saved.restore();
       await start(true, first);
       await later(1100); // the store is written once a second
-      expect(await AsyncStorage.getItem(key)).toContain('12 sessions in October'); // the page itself is kept, so this reads the right place
-      expect(await AsyncStorage.getItem(key)).not.toMatch(/Kim R\.|Maya L\./);
+      expect(await store()).toContain('12 sessions in October'); // the page itself is kept, so this reads the right place
+      expect(await store()).not.toMatch(/Kim R\.|Maya L\./);
       api.setLeaderboardOptIn.mockImplementation(async (_id, next) => { server.shares = next; return seven({ leaderboard_opted_in: next }); });
       await stop();
       await later(1100);
-      expect(await AsyncStorage.getItem(key)).toContain('"leaderboard_opted_in":false');
-      expect(await AsyncStorage.getItem(key)).not.toMatch(/Kim R\.|Maya L\./);
+      expect(await store()).toContain('"leaderboard_opted_in":false');
+      expect(await store()).not.toMatch(/Kim R\.|Maya L\./);
       expect(JSON.stringify(first.getQueriesData({}))).not.toMatch(/Kim R\.|Maya L\./); // nor in memory
       await screen.unmount();
       saved.retire();
