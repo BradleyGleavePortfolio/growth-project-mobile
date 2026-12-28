@@ -117,6 +117,9 @@ describe('the rows come into the plan', () => {
     for (const id of ['c0', 'c1', 'c2', 'c3', 'c4', 'c5']) await press(s, `ai-keep-${id}`);
     expect(s.getByText('Keep at least one change')).toBeTruthy();
     expect(s.getByTestId('ai-builder-apply').props.accessibilityState).toMatchObject({ disabled: true });
+    // The minutes alone are back: Roman counts changes then, not "None exercises".
+    await press(s, 'ai-keep-c5');
+    expect([words(s), !!s.getByText('Apply 1 change')]).toEqual(['Here is 1 change. Take out what you do not want.', true]);
   });
 });
 

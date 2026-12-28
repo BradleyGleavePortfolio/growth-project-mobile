@@ -171,7 +171,7 @@ describe('Assign the adjusted copy', () => {
 
   it('rests while Roman works on the copy or a draft waits (ASK-ROMAN-BESIDE-M)', async () => {
     const prepare = jest.fn(async () => ({ ok: true }));
-    const s = await render(<ClientCopyBar planId="copy-1" clientId="client-1" firstName="Sam" prepare={prepare} off />);
+    const s = await render(<ClientCopyBar planId="copy-1" clientId="client-1" firstName="Sam" prepare={prepare} rests />);
     expect(s.getByTestId('client-copy-assign').props.accessibilityState).toMatchObject({ disabled: true });
     await press(s, 'client-copy-assign');
     [expect(prepare).not.toHaveBeenCalled(), expect(s.getByText('Assign to Sam for today')).toBeTruthy()];
