@@ -207,7 +207,6 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   // There an iPhone has Cancel (#ALM-E245), Done's twin and the way of Back. It is the wider word, so the title keeps that much
   // from Done as well; the three words stop growing with the text setting where they would meet.
   const ios = Platform.OS === 'ios';
-  const busy = saving; // Cancel and Done rest together
   const grows = ios ? (width - 72) / 196 : undefined;
   const header = (
     <View style={s.bar}>
