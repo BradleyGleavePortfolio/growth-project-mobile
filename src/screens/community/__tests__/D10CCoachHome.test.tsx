@@ -925,6 +925,17 @@ describe('H6 name: the community\'s name in the masthead', () => {
       // Sides 20, tile 44 and 12, chevron 6 and 16, search 12 and 44.
       expect(fitShare(width - 174, 1, [[NAME, { fontFamily: name.fontFamily, fontSize: name.points }]])).toBeGreaterThan(0.999);
     });
+    // LS C1 of mobile#1324: the page took 242 pt for 238 and drew one line, so the end became dots.
+    it.each([
+      [412, '\u{1F525} Lift Heavy Crew \u{1F525}'], [393, '\u{1F525} Lift Heavy Crew \u{1F525}'], [412, "\u{1F4AA} Sam's Strength Club \u{1F4AA}"], [393, "\u{1F4AA} Sam's Strength Club \u{1F4AA}"],
+    ])('at %i wide "%s" is never cut: it fits its line with each picture as wide as it is drawn, or takes a second one', async (width, name) => {
+      const { lineWidth } = jest.requireActual('../../../ui/text/FitText');
+      const { points, lines, fontFamily } = await at(width, 1, name);
+      const letters = lineWidth([[name.replace(/[^\x20-\x7E]/gu, ''), { fontFamily, fontSize: points }]]);
+      expect(points).toBeGreaterThanOrEqual(21.999);
+      if (lines === 1) expect(letters + 2 * 1.245 * points).toBeLessThanOrEqual(width - 174);
+      else expect(lines).toBeUndefined();
+    });
     it('with room it has the drawn size, 28 on 36', async () => {
       expect(await at(440, 1, 'Strength Club')).toMatchObject({ fontSize: 28, lineHeight: 36, lines: 1 });
     });
