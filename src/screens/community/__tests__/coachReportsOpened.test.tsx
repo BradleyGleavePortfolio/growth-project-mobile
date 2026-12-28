@@ -11,6 +11,7 @@ import { Dimensions, FlatList, Platform, ScrollView, StyleSheet, View } from 're
 import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { drawn } from '../../../testSupport/answers';
 import { engine, findParts, pageLayout, type Part } from '../../../testSupport/pageLayout';
 
 const mockGet = jest.fn();
@@ -55,7 +56,7 @@ const PHONES = {
   '360 by 780, text at 130 percent': { width: 360, height: 780, top: 28, tabs: 88, text: 1.3 },
 };
 type Phone = (typeof PHONES)[keyof typeof PHONES];
-let hand: { view: RenderResult; phone: Phone; y: number };
+let hand: { view: RenderResult; client: QueryClient; phone: Phone; y: number };
 type Box = { top: number; bottom: number; height: number; left: number; right: number };
 
 /** The page as the phone lays it out now, rolled to where it is. */
@@ -106,7 +107,7 @@ async function open(phone: Phone = PHONES['412 by 915, text at 100 percent']) {
     </SafeAreaProvider>,
   );
   await waitFor(() => expect(view.queryAllByTestId(/^coach-community-flagged-row-/).length).toBeGreaterThan(0));
-  hand = { view, phone, y: 0 };
+  hand = { view, client, phone, y: 0 };
   return view;
 }
 const tap = async (n: number) => {
@@ -218,7 +219,7 @@ describe('a link lives 15 minutes', () => {
   const waiting = () => {
     const held = { yes: (_: unknown) => undefined as void, no: (_: unknown) => undefined as void };
     answer = () => new Promise((yes, no) => { Object.assign(held, { yes, no }); });
-    const then = (run: () => void) => act(async () => { run(); await new Promise((done) => setTimeout(done, 5)); });
+    const then = async (run: () => void) => { run(); await drawn(hand.client); };
     return {
       go: (...items: unknown[]) => then(() => held.yes({ data: { items } })),
       stop: () => then(() => held.no(Object.assign(new Error('Network Error'), { isAxiosError: true, config: {} }))),
@@ -287,7 +288,7 @@ describe('a link lives 15 minutes', () => {
     await open();
     later(minutes);
     await tap(1);
-    await rest(5);
+    await drawn(hand.client);
     expect(reads()).toBe(1);
   });
 
@@ -300,7 +301,7 @@ describe('a link lives 15 minutes', () => {
     await read.stop();
     expect(view.getByTestId(`${T('photo', 1)}-failed`)).toBeTruthy();
     expect([!!view.queryByText('Name 1'), !!view.queryByTestId(T('row', 2)), !!view.queryByTestId('coach-community-moderation-error')]).toEqual([true, true, false]);
-    await rest(20);
+    await drawn(hand.client);
     expect(reads()).toBe(2);
     // Pulled down, as the words say: the list stays while it is read (never "did not load" in between), then the new link is there.
     const again = waiting();

@@ -1,0 +1,12 @@
+src/screens/coach/calendar/__tests__/zzMonthOld.test.tsx
+src/screens/community/__tests__/zzReportsOld.test.tsx
+src/screens/client/__tests__/zzNightOld.test.tsx
+src/screens/community/__tests__/zzLayoutOld.test.tsx
+src/screens/community/__tests__/zzChallengeOld.test.tsx
+src/screens/coach/calendar/__tests__/zzMonthNew.test.tsx
+src/screens/community/__tests__/zzReportsNew.test.tsx
+src/screens/client/__tests__/zzNightNew.test.tsx
+src/screens/community/__tests__/zzLayoutNew.test.tsx
+src/screens/community/__tests__/zzChallengeNew.test.tsx
+src/hooks/__tests__/zzSpaceOld.test.tsx
+src/hooks/__tests__/zzSpaceNew.test.tsx
