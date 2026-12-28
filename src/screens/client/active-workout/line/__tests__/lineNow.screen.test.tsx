@@ -146,6 +146,31 @@ describe('the numbers', () => {
     expect(field1.props.value).toBe('40'); // a field that was made anew would leave this one at 35
   });
 
+  it.each([['goes', true], ['comes', false]])('a clip that %s while a number is typed leaves the field in use', async (_how, first) => {
+    const { clip } = world;
+    world.clip = first ? clip : null;
+    await open([SQUAT]);
+    await tap('line-weight');
+    const [field1] = told();
+    world.clip = first ? null : clip;
+    await typeIn('weight', '4');
+    await typeIn('weight', '40');
+    expect([told().length, field1.props.value]).toEqual([1, '40']); // a field made anew is not in use, and leaves this one behind
+  });
+
+  it('an emptied field of a set that is done says 0, which is what is saved', async () => {
+    world.history = lastTime('Goblet Squat', 30, 8);
+    await open([{ ...SQUAT, rest: 60 }]);
+    await wait(50);
+    await tap('line-button');
+    await tap('line-change');
+    await tap('line-weight');
+    await typeIn('weight', '');
+    expect(field('weight').props).toMatchObject({ value: '', placeholder: '0' });
+    await tap('line-button');
+    expect((await onThisPhone())[0].sets[0]).toMatchObject({ weight: 0, reps: 10, completed: true });
+  });
+
   it('Android\'s Back puts the keyboard away and leaves the field in use: the numbers close all the same, and keep what was typed', async () => {
     const heard: Array<[KeyboardEventName, (event: KeyboardEvent) => void]> = [];
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: KeyboardEventName, tell: (event: KeyboardEvent) => void) => {
@@ -229,6 +254,50 @@ describe('last time', () => {
     expect(numbers()).toBe('30 pounds, 8 times. Change');
   });
 
+  it('a tap gives only what the line names: the count stays, a typed 0 too; a weight stays when last time had none', async () => {
+    world.history = [...lastTime('Goblet Squat', 30, 12), ...lastTime('Dumbbell Row', 0, 9)];
+    await open([{ ...SQUAT, sets: 1 }, ROW]);
+    await wait(50);
+    await tap('line-reps');
+    await typeIn('reps', '0');
+    expect(screen.getByText('Last time 30\u00a0lb')).toBeTruthy();
+    await tap('line-last');
+    expect(numbers()).toBe('30 pounds, 0 times. Change');
+    await tap('line-button');
+    expect((await onThisPhone())[0].sets[0]).toMatchObject({ weight: 30, reps: 0, completed: true });
+    expect(screen.getByText('Last time 9\u00a0times')).toBeTruthy();
+    await tap('line-last');
+    expect(numbers()).toBe('40 pounds, 9 times. Change');
+  });
+
+  it('that comes late stands in an open field that is empty, as its placeholder, and is what Done saves', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { workoutApi } = jest.requireMock('../../../../../services/api') as { workoutApi: { getAll: jest.Mock } };
+    workoutApi.getAll.mockImplementationOnce(() => new Promise((yes) => { answer = yes; }));
+    await open([{ ...SQUAT, weight: null }]);
+    await tap('line-button');
+    await act(async () => { answer({ data: lastTime('Goblet Squat', 30, 10) }); });
+    await wait(50);
+    expect(field('weight').props).toMatchObject({ value: '', placeholder: '30' });
+    await tap('line-reps');
+    expect(field('weight').props.value).toBe('30');
+    await tap('line-button');
+    expect((await onThisPhone())[0].sets[0]).toMatchObject({ weight: 30, reps: 10, completed: true });
+  });
+
+  it('a typed 0 is of one set: the same exercise later in the workout has its own numbers', async () => {
+    world.history = lastTime('Goblet Squat', 30, 10);
+    await open([{ ...SQUAT, weight: null, sets: 1 }, { ...ROW, sets: 1 }, { ...SQUAT, weight: null, sets: 1 }]);
+    await wait(50);
+    await tap('line-weight');
+    await typeIn('weight', '0');
+    await tap('line-button');
+    await tap('line-button');
+    expect([!!screen.queryByText('Goblet Squat'), numbers()]).toEqual([true, '30 pounds, 10 times. Change']);
+    await tap('line-button');
+    expect((await onThisPhone()).map((e) => e.sets[0].weight)).toEqual([0, 40, 30]);
+  });
+
   it('body weight and seconds have their count; without a last time the line is not there', async () => {
     world.history = lastTime('Push-up', 0, 9);
     await open([PUSH, SQUAT]);
@@ -285,6 +354,19 @@ describe('a weight nobody knows', () => {
     await typeIn('weight', '55');
     await tap('line-button');
     expect((await onThisPhone())[0].sets[0]).toMatchObject({ weight: 55, completed: true });
+  });
+
+  it('is asked for once too when the coach\'s weight was deleted', async () => {
+    await open([{ ...SQUAT, sets: 1 }, ROW]);
+    await tap('line-weight');
+    expect(button()).toBe('Done');
+    await typeIn('weight', '');
+    expect(button()).toBe('Add weight');
+    await tap('line-button');
+    expect([field('weight').props.value, button()]).toEqual(['', 'Done']);
+    expect(await marks()).toEqual([[false], [false, false]]);
+    await tap('line-button');
+    expect((await onThisPhone())[0].sets[0]).toMatchObject({ weight: 0, completed: true });
   });
 
   it('is not asked for twice, and not for body weight; a load can still be added to it', async () => {

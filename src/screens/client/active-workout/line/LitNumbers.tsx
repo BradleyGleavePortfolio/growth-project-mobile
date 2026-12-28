@@ -18,6 +18,7 @@ import { ems, figureOf, leftEdge, lineColors, type LineRow } from './lineRules';
 import { lineWords, numbersLine, numbersSpoken } from './lineWords';
 
 export type NumberField = 'weight' | 'reps';
+const FIELDS: readonly NumberField[] = ['weight', 'reps'];
 /** One number: the figure that stands over the green line, and its unit. */
 interface Part { field: NumberField; figure: string; unit: string }
 
@@ -72,7 +73,7 @@ function OneLine({ row, parts, spoken, onOpen, field }: {
     const inner = (
       <>
         <View>
-          <Text allowFontScaling={false} numberOfLines={1} style={[letters, field && styles.unseen]} {...(field && HIDDEN)}>{part.figure || '0'}</Text>
+          <Text allowFontScaling={false} numberOfLines={1} style={[letters, field && styles.unseen]} {...(field && HIDDEN)}>{part.figure}</Text>
           <Mark left={0.02 * size} right={0.02 * size} height={3} />
           {field?.(part, letters)}
         </View>
@@ -95,8 +96,8 @@ function OneLine({ row, parts, spoken, onOpen, field }: {
  */
 export interface Zeros { of: (at: Cursor) => readonly NumberField[]; keep: (at: Cursor, fields: readonly NumberField[]) => void }
 
-/** What was opened, asked for and typed in one set. */
-interface Typing { here: string; open: NumberField | null; asked: boolean; text: Partial<Record<NumberField, string>> }
+/** What was opened, asked for and typed in one set. `blank`: the fields that had no number when they were opened. */
+interface Typing { here: string; open: NumberField | null; asked: boolean; text: Partial<Record<NumberField, string>>; blank: readonly NumberField[] }
 
 /** The numbers of the set in front as lines for a page, whether the keyboard is up for them, and what the page's button does. */
 export function useLitNumbers({ engine, at, large, onDone, zeros }: {
@@ -110,11 +111,11 @@ export function useLitNumbers({ engine, at, large, onDone, zeros }: {
   const exercise = engine.exercises[at.exercise];
   const set = exercise.sets[at.set];
   // One page goes from set to set: nothing of the last one stays.
-  const fresh: Typing = { here: `${at.exercise}-${at.set}`, open: null, asked: false, text: {} };
+  const fresh: Typing = { here: `${at.exercise}-${at.set}`, open: null, asked: false, text: {}, blank: [] };
   const [state, setState] = useState(fresh);
   const current = (was: Typing) => (was.here === fresh.here ? was : fresh);
   const change = (next: (was: Typing) => Partial<Typing>) => setState((was) => ({ ...current(was), ...next(current(was)) }));
-  const { here, open, asked, text } = current(state);
+  const { here, open, asked, text, blank } = current(state);
   const zero = zeros.of(at);
   const { numbers, last, asks } = numbersAt(engine, at, zero);
 
@@ -129,18 +130,23 @@ export function useLitNumbers({ engine, at, large, onDone, zeros }: {
   const stay = () => clearTimeout(leaving.current);
   useEffect(() => stay, []);
   const close = () => change(() => ({ open: null, text: {} }));
+  /** The set has this number, if only a 0 that somebody meant. */
+  const has = (field: NumberField) => numbers[field] > 0 || zero.includes(field) || (field === 'weight' && !!set.prescribedZero && !numbers.bw);
   const openField = (field: NumberField) => {
     if (justOpened()) return;
     stay();
-    change((was) => ({ open: field, text: {}, asked: was.asked || field === 'weight' }));
+    // A weight that was there when its field was opened, and is deleted then, has not been asked for yet.
+    change((was) => ({ open: field, text: {}, blank: FIELDS.filter((one) => !has(one)), asked: was.asked || (field === 'weight' && asks) }));
   };
-  // Android's Back puts the keyboard away and leaves the field in use.
+  // Android's Back puts the keyboard away and leaves the field in use. It tells of its keyboard when that comes and when it
+  // goes, not when it stays for the next field: this listens for as long as any field is open.
+  const typing = open !== null;
   useEffect(() => {
-    if (!open) return undefined;
+    if (!typing) return undefined;
     let up = false;
     const heard = [Keyboard.addListener('keyboardDidShow', () => { up = true; }), Keyboard.addListener('keyboardDidHide', () => { if (up) close(); })];
     return () => heard.forEach((one) => one.remove());
-  }, [open, here]); // eslint-disable-line react-hooks/exhaustive-deps -- `close` only sets the state of `here`
+  }, [typing, here]); // eslint-disable-line react-hooks/exhaustive-deps -- `close` only sets the state of `here`
 
   const type = (field: NumberField, raw: string) => {
     const words = field === 'weight' ? sanitizeWeightText(raw) : sanitizeRepsText(raw);
@@ -149,27 +155,28 @@ export function useLitNumbers({ engine, at, large, onDone, zeros }: {
     zeros.keep(at, [...zero.filter((one) => one !== field), ...(words && !value ? [field] : [])]);
     engine.enter(at.exercise, at.set, field, value);
   };
-  /** The client's own text while it is typed; before that the number the set shows. */
-  const inField = (field: NumberField): string => text[field]
-    ?? (numbers[field] > 0 || zero.includes(field) || (field === 'weight' && !!set.prescribedZero && !numbers.bw) ? String(numbers[field]) : '');
+  /** The client's own text while it is typed; before that the number the set had when the field was opened. */
+  const inField = (field: NumberField): string => text[field] ?? (has(field) && !blank.includes(field) ? String(numbers[field]) : '');
+  /** What an empty field says is what "Done" saves: last time's number while the set is not done, else 0. */
+  const inPlace = (field: NumberField): string => String(numbers[field]);
 
   const spoken = lineNowWords.change(numbersSpoken(numbers));
   const words = numbersLine(numbers);
   const pieces: LineDraw[] = [];
   if (open) {
     // Both, whatever the set shows: a load can be added to body weight.
-    const parts = partsOf(numbersLine({ ...numbers, weight: 1, reps: parseRepsText(inField('reps')), bw: false })).map((part) => ({ ...part, figure: inField(part.field) }));
+    const parts = partsOf(numbersLine({ ...numbers, weight: 1, bw: false })).map((part) => ({ ...part, figure: inField(part.field) || inPlace(part.field) }));
     const number = roundOf(exercise, at.set) + 1;
-    const field = ({ field: name, figure }: Part, { lineHeight, paddingVertical: _none, marginTop, marginBottom: _foot, ...letters }: TextStyle) => (
+    const field = ({ field: name }: Part, { lineHeight, paddingVertical: _none, marginTop, marginBottom: _foot, ...letters }: TextStyle) => (
       <>
         <TextInput
           ref={name === 'weight' ? weight : reps}
-          value={figure}
+          value={inField(name)}
           onChangeText={(raw) => type(name, raw)}
           onFocus={() => { stay(); if (open !== name) openField(name); }}
           onBlur={() => { stay(); leaving.current = setTimeout(close, LET_GO_MS); }}
           keyboardType={name === 'weight' ? 'decimal-pad' : 'number-pad'}
-          placeholder="0"
+          placeholder={inPlace(name)}
           placeholderTextColor={colors.soft}
           selectTextOnFocus
           // Behind the letters on Android; the cursor itself on an iPhone.
@@ -184,7 +191,7 @@ export function useLitNumbers({ engine, at, large, onDone, zeros }: {
       </>
     );
     pieces.push({
-      kind: 'lead', text: parts.map(({ figure, unit }) => `${figure || '0'}\u00a0${unit}`).join(', '),
+      kind: 'lead', text: parts.map(({ figure, unit }) => `${figure}\u00a0${unit}`).join(', '),
       draw: (row) => <OneLine row={row} parts={parts} spoken={spoken} onOpen={openField} field={field} />,
     });
   } else if (!large) {
@@ -206,22 +213,22 @@ export function useLitNumbers({ engine, at, large, onDone, zeros }: {
     })));
   }
   if (last && !set.completed) {
+    const { names, ...said } = lastTimeWords(last, numbers);
     const take = () => {
       void HapticService.softImpact();
       stay();
       Keyboard.dismiss();
       close();
-      zeros.keep(at, []);
-      engine.enter(at.exercise, at.set, 'weight', last.weight);
-      engine.enter(at.exercise, at.set, 'reps', last.reps);
+      zeros.keep(at, zero.filter((one) => !names.includes(one)));
+      names.forEach((one) => engine.enter(at.exercise, at.set, one, last[one]));
     };
-    pieces.push({ kind: 'last', ...lastTimeWords(last, numbers), onPress: take });
+    pieces.push({ kind: 'last', ...said, onPress: take });
   }
   // A weight that nobody knows is asked for once; the next tap is Done.
   const button: LineButton = asks && !asked
     ? { label: lineWords.addWeight, onPress: () => openField('weight') }
     : { label: lineWords.done, onPress: () => { if (!justOpened()) { Keyboard.dismiss(); onDone(zero); } } };
-  return { pieces, typing: open !== null, button };
+  return { pieces, typing, button };
 }
 
 const styles = StyleSheet.create({

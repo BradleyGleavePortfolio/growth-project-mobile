@@ -24,8 +24,11 @@ export function LineNow({ engine, at, onDone, onMore, zeros, clip }: LineSetProp
   const { exercises } = engine;
   const exercise = exercises[at.exercise];
   const { pieces, typing, button } = useLitNumbers({ engine, at, large: !clip, onDone, zeros });
-  const groups: LineDraw[][] = [[{ kind: 'label', text: setLabel(exercises, at) }, { kind: 'name', text: exercise.exerciseName }, ...pieces]];
-  if (clip) groups.unshift([{ ...clip, kind: 'clip' }]);
+  // The clip's group stands there without a clip too: one that comes or goes leaves a field in use where it is.
+  const groups: LineDraw[][] = [
+    clip ? [{ ...clip, kind: 'clip' }] : [],
+    [{ kind: 'label', text: setLabel(exercises, at) }, { kind: 'name', text: exercise.exerciseName }, ...pieces],
+  ];
   if (exercise.coachNote) groups.push([{ kind: 'coach', text: exercise.coachNote }]);
   return <LinePage page="now" top="dots" onTop={onMore} bar={barParts(exercises)} groups={groups} typing={typing} button={button} testID="line-now" />;
 }

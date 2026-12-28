@@ -40,7 +40,11 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   const cursor = picked && exercises[picked.exercise]?.exerciseId === picked.id ? picked : null;
   const at = nextAt(exercises, cursor);
   const [typed0, setTyped0] = useState<Record<string, readonly NumberField[]>>({});
-  const placeOf = ({ exercise, set }: Cursor) => `${exercises[exercise].exerciseId}-${set}`;
+  // The same exercise can stand in a workout twice: each has 0s of its own.
+  const placeOf = ({ exercise, set }: Cursor) => {
+    const { exerciseId } = exercises[exercise];
+    return `${exerciseId}-${exercises.slice(0, exercise).filter((one) => one.exerciseId === exerciseId).length}-${set}`;
+  };
   const zeros: Zeros = {
     of: (one) => typed0[placeOf(one)] ?? [],
     keep: (one, fields) => setTyped0((was) => ({ ...was, [placeOf(one)]: fields })),
