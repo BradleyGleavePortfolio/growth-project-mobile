@@ -17,7 +17,7 @@
  */
 
 import { useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { refreshSavedWorkouts } from './usePrograms';
 import {
@@ -174,6 +174,17 @@ function forgetAssignment(qc: ReturnType<typeof useQueryClient>, assignmentId: s
   const list = cache.find<ClientWorkoutAssignmentWithPlan[]>({ queryKey: ['assignments', 'me'] });
   // Its state alone, so the list stays as old as it is.
   if (list?.state.data) list.setState({ data: list.state.data.filter((a) => a.id !== assignmentId) });
+}
+
+/**
+ * LINE-START-M: the page of one workout gets the row the list holds, before Train opens it: Start there needs no second answer
+ * (no signal in the gym). The row stays as old as its list, so a newer copy the page has is kept, and the page reads it again.
+ */
+export function handListedAssignment(qc: QueryClient | undefined, assignmentId: string) {
+  const list = qc?.getQueryState<ClientWorkoutAssignmentWithPlan[]>(['assignments', 'me']);
+  const row = list?.data?.find((a) => a.id === assignmentId);
+  const key = ['assignments', assignmentId];
+  if (qc && list && row && (qc.getQueryState(key)?.dataUpdatedAt ?? 0) < list.dataUpdatedAt) qc.setQueryData(key, row, { updatedAt: list.dataUpdatedAt });
 }
 
 export function useMyWorkoutAssignment(assignmentId: string | undefined) {

@@ -25,6 +25,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import HapticPressable from '../HapticPressable';
 import PlanFoods from '../mealplan/PlanFoods';
 import DayTools from './day/DayTools';
+import MealPhoto from './day/MealPhoto';
 import MealTile, { TILE_ROOM, tileFits } from './day/MealTile';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -38,6 +39,7 @@ import { addDays, formatDate, getTodayString } from '../../utils/date';
 import { assignmentDay } from '../../utils/workout/workoutDay';
 import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, type DaySlot, type FoodDay, type PastDay } from '../../utils/log/foodDay';
 import { buildTimeline, clockOf, dayLeft, logMinutes, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
+import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
 import { hasParts } from '../../utils/log/mealFoods';
 import { countsInDay } from '../../utils/log/queuedDay';
@@ -162,6 +164,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const { messageCoach } = useEntitlement();
   const insets = useScreenInsets();
   const reduced = useReducedMotion();
+  const photoOf = useMealPhotos();
   const [italic] = useFonts({ CormorantGaramond_400Regular_Italic });
   const [open, setOpen] = useState<string | null>(null);
   const today = getTodayString();
@@ -305,6 +308,21 @@ export default function FoodDayView(p: FoodDayViewProps) {
     </HapticPressable>
   ));
 
+  // FOOD-PHOTO-M: the client's photo of a meal over its drawing, or, where no drawing fits, on a line of its own under the
+  // words. A food beside the meals has a drawing only under a photo: without one it stays as drawn (C_first, C_over).
+  const photo = (logs: FoodLog[], of: string) => {
+    const found = photoOf(logs);
+    return found ? (
+      <MealPhoto key={found.entryId} found={found} of={of} line={drawn ? undefined : (picture) => (
+        <View style={s.photoLine} testID="food-day-photo-line"><View style={[s.rail, s.nowRail]}><View style={s.line} /></View>{picture}</View>
+      )} />
+    ) : null;
+  };
+  const extra = (l: FoodLog, plan: boolean) => {
+    const picture = photo([l], l.foodName);
+    return <View key={l.id}>{extraRow(s, l, reduced, p.onEditFood, plan, drawn && picture !== null)}{picture}</View>;
+  };
+
   // LS C1: the up-next card's head is its own stop; a row's head sits in the row's pressable, whose label says it.
   const head = (label: string, kcal: number | null, marked?: string, own = false) => (marked ? (
     // C_changed (style_c.py :85, :153): the gold "Updated" pill after the meal's label, before its calories.
@@ -365,6 +383,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
             </View>
             {mine.length && drawn ? <MealTile logs={mine} /> : null}
           </HapticPressable>
+          {photo(mine, m.label)}
           {expanded ? foodRows(mine) : null}
         </View>
       );
@@ -392,7 +411,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
           </HapticPressable>
           <View style={s.timeline}>
             {firstItems.map((it) => (it.kind === 'now' ? nowRow(s, it.min, () => p.onSomethingElse(nextFirst(counted)))
-              : it.kind === 'extra' ? extraRow(s, it.log, reduced, p.onEditFood, false)
+              : it.kind === 'extra' ? extra(it.log, false)
                 : it.kind === 'workout' ? workoutRow(s, it.name, it.min) : firstMeal(it.slot, it.min)))}
           </View>
           <View style={s.water}>{p.water}</View>
@@ -467,6 +486,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
           </View>
           {isDone && drawn ? <MealTile logs={x.logs} /> : null}
         </HapticPressable>
+        {photo(x.logs, x.label)}
         {door(x)}
         {expanded ? foodRows(x.logs) : null}
       </View>
@@ -507,7 +527,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
 
   const row = (it: TimelineItem) => {
     if (it.kind === 'now') return nowRow(s, it.min, () => p.onSomethingElse(next?.mealType ?? 'snack'));
-    if (it.kind === 'extra') return extraRow(s, it.log, reduced, p.onEditFood, isPlan);
+    if (it.kind === 'extra') return extra(it.log, isPlan);
     if (it.kind === 'workout') return workoutRow(s, it.name, it.min);
     return it.slot === next ? nextRow(it.slot, it.min) : slotRow(it.slot, it.min);
   };
@@ -619,19 +639,19 @@ function workoutRow(s: Styles, name: string, min: number | null) {
   );
 }
 
-function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: FoodLog) => void, plan: boolean) {
+function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: FoodLog) => void, plan: boolean, tile: boolean) {
   const min = logMinutes(l);
   // Main's OFFLINE-FOOD-M marks: a waiting food carries the offline line in place of its meal; a refused one
   // says so and shows no number (it counts in nothing).
   const mark = l.offline === 'refused' ? REFUSED : l.offline === 'waiting' ? offlineLine([l]) : null;
   return (
-    <HapticPressable key={l.id} intent="light" disableAnimation onPress={() => onEdit(l)} style={s.row}
+    <HapticPressable intent="light" disableAnimation onPress={() => onEdit(l)} style={s.row}
       testID={mark ? `food-day-offline-${l.id}` : `food-day-extra-${l.id}`} accessibilityRole="button"
       accessibilityLabel={l.offline === 'refused' ? `${l.foodName}. ${REFUSED}`
         : `${l.foodName}, logged to ${l.mealType}, ${n(l.calories)} kcal${mark ? '. Saved offline' : ''}`}>
       <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
       <View style={s.rail}><View style={s.line} /><Mark done={false} waiting={!!mark} reduced={reduced} style={s.mark} fill={s.markFill} /></View>
-      <View style={s.body}>
+      <View style={[s.body, tile && s.besideTile]}>
         <Text style={s.eyebrowRow}>
           <Text style={s.eyebrow}>{plan ? 'EXTRAS, NOT IN THE PLAN' : 'EXTRAS'}</Text>
           {l.offline === 'refused' ? null : <Text style={s.kcal}>{` ${kcalText(l.calories)}`}</Text>}
@@ -639,6 +659,7 @@ function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: FoodLog) 
         <Text style={s.sansName}>{l.foodName}</Text>
         <Text style={s.meta}>{mark ?? `Logged to ${l.mealType}`}</Text>
       </View>
+      {tile ? <MealTile logs={[l]} /> : null}
     </HapticPressable>
   );
 }
@@ -767,6 +788,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   // pill (.c-tag: Inter 600 10/1.4, tracked 1, ink on gold, radius 999, padding 1 7, 6 after the label).
   linkRow: { flexDirection: 'row', paddingLeft: gutter, marginTop: -12 },
   linkStart: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  photoLine: { flexDirection: 'row', paddingLeft: gutter, marginTop: -4, paddingBottom: 12 },
   headRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   pill: { borderRadius: radius.chip, backgroundColor: gold[300], paddingHorizontal: 7, paddingVertical: 1 },
   pillText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 10, lineHeight: 14, letterSpacing: 1, color: palette.ink },

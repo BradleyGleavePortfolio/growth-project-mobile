@@ -6,6 +6,7 @@ import { getLeaderboard, setLeaderboardOptIn, type LeaderboardResponse } from '.
 import { queryClient } from '../services/queryClient';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
+import { forestPop } from '../theme/tokens';
 
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
@@ -81,20 +82,23 @@ it('keeps retry reachable after a leaderboard load failure', async () => {
   expect(await screen.findByTestId('leaderboard-self-hero')).toBeTruthy();
   expect(api.get).toHaveBeenCalledTimes(2);
 });
-it.each([lightTokens, darkTokens])('uses the active settings palette and preserves name saving and opt-out', async (palette) => {
+// LEADERBOARD-SETTINGS-M, "I picked mockups for leaderboards/challenges" (#DYN-E103): the picked page has no "Save name" button, a name is saved when
+// the field is left; it says "private" where it said "Hidden", and its greens are the community's own in either palette.
+it.each([lightTokens, darkTokens])('"I picked mockups for leaderboards/challenges": Board settings keeps its greens in either palette, and preserves name saving and opt-out', async (palette) => {
   mockTheme.semanticColors = palette;
-  await render(<LeaderboardSettingsScreen />);
+  Object.assign(jest.requireMock('@react-navigation/native'), { usePreventRemove: () => {} });
+  await render(<QueryClientProvider client={queryClient}><LeaderboardSettingsScreen /></QueryClientProvider>);
   const toggle = await screen.findByTestId('leaderboard-opt-in-switch');
-  expect(toggle.props.onTintColor).toBe(palette.accent);
-  expect(toggle.props.tintColor).toBe(palette.border);
-  expect(screen.queryByText('Hidden from this leaderboard.')).toBeNull();
+  expect(toggle.props.onTintColor).toBe(forestPop.forest);
+  expect(toggle.props.tintColor).toBe(forestPop.sageLine);
+  expect(screen.queryByText('Nothing. You are private.')).toBeNull();
   await fireEvent.changeText(screen.getByTestId('leaderboard-settings-name-input'), 'Dana T.');
-  await fireEvent.press(screen.getByTestId('leaderboard-settings-save-name'));
+  await fireEvent(screen.getByTestId('leaderboard-settings-name-input'), 'blur');
   await waitFor(() => expect(api.save).toHaveBeenCalledWith({ enabled: true, displayName: 'Dana T.' }));
   await waitFor(() => expect(screen.getByTestId('leaderboard-opt-in-switch').props.disabled).toBe(false));
   await fireEvent(screen.getByTestId('leaderboard-opt-in-switch'), 'change', { nativeEvent: { value: false } });
   await waitFor(() => expect(api.save).toHaveBeenLastCalledWith({ enabled: false, displayName: undefined }));
-  expect(screen.getByText('Hidden from this leaderboard.')).toBeTruthy();
+  expect(await screen.findByText('Nothing. You are private.')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('leaderboard-settings-back'));
   expect(mockBack).toHaveBeenCalled();
 });

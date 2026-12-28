@@ -43,8 +43,10 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the coach text r
   style={
     [
       {
-        "paddingLeft": 16,
-        "paddingRight": 4,
+        "alignItems": "flex-start",
+        "flexDirection": "row",
+        "gap": 10,
+        "paddingHorizontal": 16,
         "paddingVertical": 8,
       },
       null,
@@ -53,69 +55,69 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the coach text r
   testID="space-chat-row-m-coach"
 >
   <View
+    accessibilityElementsHidden={true}
+    importantForAccessibility="no-hide-descendants"
+    style={
+      [
+        {
+          "alignItems": "center",
+          "borderRadius": 12,
+          "height": 40,
+          "justifyContent": "center",
+          "overflow": "hidden",
+          "width": 40,
+        },
+        {
+          "backgroundColor": "#2C4A36",
+        },
+        {
+          "borderColor": "#3A5C46",
+          "borderWidth": 1,
+        },
+      ]
+    }
+    testID="space-chat-tile"
+  >
+    <Text
+      style={
+        [
+          {
+            "fontFamily": "CormorantGaramond_600SemiBold",
+            "fontSize": 23,
+            "lineHeight": 28,
+          },
+          {
+            "color": "#D4B96B",
+          },
+        ]
+      }
+    >
+      C
+    </Text>
+  </View>
+  <View
     style={
       {
-        "alignItems": "center",
-        "flexDirection": "row",
-        "gap": 10,
-        "minHeight": 44,
+        "flex": 1,
+        "minWidth": 0,
       }
     }
   >
     <View
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no-hide-descendants"
+      accessibilityLabel="Coach Lee, Coach, . Nice work"
+      accessible={true}
+      onAccessibilityAction={[Function]}
       style={
         [
           {
             "alignItems": "center",
-            "borderRadius": 12,
-            "height": 40,
-            "justifyContent": "center",
-            "overflow": "hidden",
-            "width": 40,
-          },
-          null,
-          {
-            "backgroundColor": "#1C3023",
+            "columnGap": 6,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "minHeight": 20,
           },
           null,
         ]
-      }
-    >
-      <Text
-        style={
-          [
-            {
-              "fontFamily": "CormorantGaramond_600SemiBold",
-              "fontSize": 18,
-              "fontWeight": "500",
-              "letterSpacing": 0.4,
-              "lineHeight": 25,
-            },
-            {
-              "color": "#D4B96B",
-            },
-          ]
-        }
-      >
-        C
-      </Text>
-    </View>
-    <View
-      accessibilityLabel="Coach Lee, Coach, . Nice work"
-      accessible={true}
-      onAccessibilityAction={[Function]}
-      onLayout={[Function]}
-      style={
-        {
-          "alignItems": "center",
-          "columnGap": 6,
-          "flex": 1,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "minWidth": 0,
-        }
       }
     >
       <Text
@@ -142,7 +144,7 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the coach text r
             "fontSize": 11,
             "fontWeight": "600",
             "letterSpacing": 0.22,
-            "lineHeight": 13,
+            "lineHeight": 14,
             "overflow": "hidden",
             "paddingHorizontal": 8,
             "paddingVertical": 3,
@@ -157,94 +159,41 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the coach text r
             "color": "#2C2C2C",
             "fontFamily": "Inter_400Regular",
             "fontSize": 13,
+            "fontVariant": [
+              "tabular-nums",
+            ],
             "lineHeight": 18,
           }
         }
       />
     </View>
     <View
-      accessibilityState={
-        {
-          "busy": undefined,
-          "checked": undefined,
-          "disabled": undefined,
-          "expanded": undefined,
-          "selected": undefined,
-        }
+      style={
+        [
+          {
+            "gap": 4,
+            "marginTop": 2,
+          },
+          null,
+        ]
       }
-      accessibilityValue={
-        {
-          "max": undefined,
-          "min": undefined,
-          "now": undefined,
-          "text": undefined,
-        }
-      }
-      accessible={true}
-      collapsable={false}
-      focusable={true}
-      onBlur={[Function]}
-      onClick={[Function]}
-      onFocus={[Function]}
-      onResponderGrant={[Function]}
-      onResponderMove={[Function]}
-      onResponderRelease={[Function]}
-      onResponderTerminate={[Function]}
-      onResponderTerminationRequest={[Function]}
-      onStartShouldSetResponder={[Function]}
-      testID="space-chat-menu-m-coach"
+      testID="space-chat-content-m-coach"
     >
       <Text
-        allowFontScaling={false}
-        selectable={false}
+        accessibilityElementsHidden={true}
+        importantForAccessibility="no"
         style={
-          [
-            {
-              "color": "#6B675F",
-              "fontSize": 18,
-            },
-            undefined,
-            {
-              "fontFamily": "ionicons",
-              "fontStyle": "normal",
-              "fontWeight": "normal",
-            },
-            {},
-          ]
+          {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 15,
+            "lineHeight": 22,
+          }
         }
       >
-        
+        Nice work
       </Text>
     </View>
-  </View>
-  <View
-    style={
-      [
-        {
-          "gap": 4,
-          "marginLeft": 50,
-          "marginRight": 12,
-          "marginTop": -10,
-        },
-        null,
-      ]
-    }
-    testID="space-chat-content-m-coach"
-  >
-    <Text
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no"
-      style={
-        {
-          "color": "#1A1A18",
-          "fontFamily": "Inter_400Regular",
-          "fontSize": 15,
-          "lineHeight": 22,
-        }
-      }
-    >
-      Nice work
-    </Text>
   </View>
 </View>
 `;
@@ -254,8 +203,10 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the my own text 
   style={
     [
       {
-        "paddingLeft": 16,
-        "paddingRight": 4,
+        "alignItems": "flex-start",
+        "flexDirection": "row",
+        "gap": 10,
+        "paddingHorizontal": 16,
         "paddingVertical": 8,
       },
       null,
@@ -264,69 +215,76 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the my own text 
   testID="space-chat-row-m-own"
 >
   <View
+    accessibilityElementsHidden={true}
+    importantForAccessibility="no-hide-descendants"
+    style={
+      [
+        {
+          "alignItems": "center",
+          "borderRadius": 12,
+          "height": 40,
+          "justifyContent": "center",
+          "overflow": "hidden",
+          "width": 40,
+        },
+        {
+          "backgroundColor": "#4E7A3F",
+        },
+        null,
+      ]
+    }
+    testID="space-chat-tile"
+  >
+    <Text
+      style={
+        [
+          {
+            "fontFamily": "Inter_600SemiBold",
+            "fontSize": 16,
+            "fontWeight": "600",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+          {
+            "color": "#FBF7F0",
+          },
+        ]
+      }
+    >
+      M
+    </Text>
+  </View>
+  <View
     style={
       {
-        "alignItems": "center",
-        "flexDirection": "row",
-        "gap": 10,
-        "minHeight": 44,
+        "flex": 1,
+        "minWidth": 0,
       }
     }
   >
     <View
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no-hide-descendants"
+      accessibilityActions={
+        [
+          {
+            "label": "Delete this message",
+            "name": "delete",
+          },
+        ]
+      }
+      accessibilityLabel="Me, . Thanks"
+      accessible={true}
+      onAccessibilityAction={[Function]}
       style={
         [
           {
             "alignItems": "center",
-            "borderRadius": 12,
-            "height": 40,
-            "justifyContent": "center",
-            "overflow": "hidden",
-            "width": 40,
-          },
-          null,
-          {
-            "backgroundColor": "#4E7A3F",
+            "columnGap": 6,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "minHeight": 20,
           },
           null,
         ]
-      }
-    >
-      <Text
-        style={
-          [
-            {
-              "fontFamily": "Inter_600SemiBold",
-              "fontSize": 16,
-              "fontWeight": "600",
-              "letterSpacing": -0.16,
-              "lineHeight": 26,
-            },
-            {
-              "color": "#FBF7F0",
-            },
-          ]
-        }
-      >
-        M
-      </Text>
-    </View>
-    <View
-      accessibilityLabel="Me, . Thanks"
-      accessible={true}
-      onAccessibilityAction={[Function]}
-      onLayout={[Function]}
-      style={
-        {
-          "alignItems": "center",
-          "columnGap": 6,
-          "flex": 1,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "minWidth": 0,
-        }
       }
     >
       <Text
@@ -349,105 +307,83 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the my own text 
             "color": "#2C2C2C",
             "fontFamily": "Inter_400Regular",
             "fontSize": 13,
+            "fontVariant": [
+              "tabular-nums",
+            ],
             "lineHeight": 18,
           }
         }
       />
     </View>
     <View
-      accessibilityState={
-        {
-          "busy": undefined,
-          "checked": undefined,
-          "disabled": undefined,
-          "expanded": undefined,
-          "selected": undefined,
-        }
+      style={
+        [
+          {
+            "gap": 4,
+            "marginTop": 2,
+          },
+          null,
+        ]
       }
-      accessibilityValue={
-        {
-          "max": undefined,
-          "min": undefined,
-          "now": undefined,
-          "text": undefined,
-        }
-      }
-      accessible={true}
-      collapsable={false}
-      focusable={true}
-      onBlur={[Function]}
-      onClick={[Function]}
-      onFocus={[Function]}
-      onResponderGrant={[Function]}
-      onResponderMove={[Function]}
-      onResponderRelease={[Function]}
-      onResponderTerminate={[Function]}
-      onResponderTerminationRequest={[Function]}
-      onStartShouldSetResponder={[Function]}
-      testID="space-chat-menu-m-own"
+      testID="space-chat-content-m-own"
     >
       <Text
-        allowFontScaling={false}
-        selectable={false}
+        accessibilityElementsHidden={true}
+        importantForAccessibility="no"
         style={
-          [
-            {
-              "color": "#6B675F",
-              "fontSize": 18,
-            },
-            undefined,
-            {
-              "fontFamily": "ionicons",
-              "fontStyle": "normal",
-              "fontWeight": "normal",
-            },
-            {},
-          ]
+          {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 15,
+            "lineHeight": 22,
+          }
         }
       >
-        
+        Thanks
       </Text>
     </View>
-  </View>
-  <View
-    style={
-      [
-        {
-          "gap": 4,
-          "marginLeft": 50,
-          "marginRight": 12,
-          "marginTop": -10,
-        },
-        null,
-      ]
-    }
-    testID="space-chat-content-m-own"
-  >
-    <Text
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no"
-      style={
-        {
-          "color": "#1A1A18",
-          "fontFamily": "Inter_400Regular",
-          "fontSize": 15,
-          "lineHeight": 22,
-        }
-      }
-    >
-      Thanks
-    </Text>
   </View>
 </View>
 `;
 
 exports[`DM-PARITY space unchanged: the rows as main draws them the pending, Not sent row 1`] = `
 <View
+  accessibilityState={
+    {
+      "busy": undefined,
+      "checked": undefined,
+      "disabled": undefined,
+      "expanded": undefined,
+      "selected": undefined,
+    }
+  }
+  accessibilityValue={
+    {
+      "max": undefined,
+      "min": undefined,
+      "now": undefined,
+      "text": undefined,
+    }
+  }
+  accessible={false}
+  collapsable={false}
+  focusable={true}
+  onBlur={[Function]}
+  onClick={[Function]}
+  onFocus={[Function]}
+  onResponderGrant={[Function]}
+  onResponderMove={[Function]}
+  onResponderRelease={[Function]}
+  onResponderTerminate={[Function]}
+  onResponderTerminationRequest={[Function]}
+  onStartShouldSetResponder={[Function]}
   style={
     [
       {
-        "paddingLeft": 16,
-        "paddingRight": 4,
+        "alignItems": "flex-start",
+        "flexDirection": "row",
+        "gap": 10,
+        "paddingHorizontal": 16,
         "paddingVertical": 8,
       },
       null,
@@ -456,69 +392,76 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, Not
   testID="space-chat-row-l-fail"
 >
   <View
+    accessibilityElementsHidden={true}
+    importantForAccessibility="no-hide-descendants"
+    style={
+      [
+        {
+          "alignItems": "center",
+          "borderRadius": 12,
+          "height": 40,
+          "justifyContent": "center",
+          "overflow": "hidden",
+          "width": 40,
+        },
+        {
+          "backgroundColor": "#4E7A3F",
+        },
+        null,
+      ]
+    }
+    testID="space-chat-tile"
+  >
+    <Text
+      style={
+        [
+          {
+            "fontFamily": "Inter_600SemiBold",
+            "fontSize": 16,
+            "fontWeight": "600",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+          {
+            "color": "#FBF7F0",
+          },
+        ]
+      }
+    >
+      M
+    </Text>
+  </View>
+  <View
     style={
       {
-        "alignItems": "center",
-        "flexDirection": "row",
-        "gap": 10,
-        "minHeight": 44,
+        "flex": 1,
+        "minWidth": 0,
       }
     }
   >
     <View
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no-hide-descendants"
+      accessibilityActions={
+        [
+          {
+            "label": "Delete this message",
+            "name": "delete",
+          },
+        ]
+      }
+      accessibilityLabel="Me, Not sent. Try me"
+      accessible={true}
+      onAccessibilityAction={[Function]}
       style={
         [
           {
             "alignItems": "center",
-            "borderRadius": 12,
-            "height": 40,
-            "justifyContent": "center",
-            "overflow": "hidden",
-            "width": 40,
-          },
-          null,
-          {
-            "backgroundColor": "#4E7A3F",
+            "columnGap": 6,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "minHeight": 20,
           },
           null,
         ]
-      }
-    >
-      <Text
-        style={
-          [
-            {
-              "fontFamily": "Inter_600SemiBold",
-              "fontSize": 16,
-              "fontWeight": "600",
-              "letterSpacing": -0.16,
-              "lineHeight": 26,
-            },
-            {
-              "color": "#FBF7F0",
-            },
-          ]
-        }
-      >
-        M
-      </Text>
-    </View>
-    <View
-      accessibilityLabel="Me, Not sent. Try me"
-      accessible={true}
-      onAccessibilityAction={[Function]}
-      onLayout={[Function]}
-      style={
-        {
-          "alignItems": "center",
-          "columnGap": 6,
-          "flex": 1,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "minWidth": 0,
-        }
       }
     >
       <Text
@@ -541,6 +484,9 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, Not
             "color": "#2C2C2C",
             "fontFamily": "Inter_400Regular",
             "fontSize": 13,
+            "fontVariant": [
+              "tabular-nums",
+            ],
             "lineHeight": 18,
           }
         }
@@ -550,243 +496,177 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, Not
       </Text>
     </View>
     <View
-      accessibilityLabel="Delete this message"
-      accessibilityRole="button"
-      accessibilityState={
-        {
-          "busy": undefined,
-          "checked": undefined,
-          "disabled": undefined,
-          "expanded": undefined,
-          "selected": undefined,
-        }
-      }
-      accessibilityValue={
-        {
-          "max": undefined,
-          "min": undefined,
-          "now": undefined,
-          "text": undefined,
-        }
-      }
-      accessible={true}
-      collapsable={false}
-      focusable={true}
-      hitSlop={8}
-      onClick={[Function]}
-      onResponderGrant={[Function]}
-      onResponderMove={[Function]}
-      onResponderRelease={[Function]}
-      onResponderTerminate={[Function]}
-      onResponderTerminationRequest={[Function]}
-      onStartShouldSetResponder={[Function]}
       style={
-        {
-          "alignItems": "center",
-          "justifyContent": "center",
-          "minHeight": 44,
-          "minWidth": 44,
-          "opacity": 1,
-        }
+        [
+          {
+            "gap": 4,
+            "marginTop": 2,
+          },
+          null,
+        ]
       }
-      testID="space-chat-local-menu-l-fail"
+      testID="space-chat-content-l-fail"
     >
       <Text
-        allowFontScaling={false}
-        selectable={false}
+        accessibilityElementsHidden={true}
+        importantForAccessibility="no"
         style={
-          [
-            {
-              "color": "#2C2C2C",
-              "fontSize": 18,
-            },
-            undefined,
-            {
-              "fontFamily": "ionicons",
-              "fontStyle": "normal",
-              "fontWeight": "normal",
-            },
-            {},
-          ]
+          {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 15,
+            "lineHeight": 22,
+          }
         }
       >
-        
+        Try me
       </Text>
-    </View>
-  </View>
-  <View
-    style={
-      [
-        {
-          "gap": 4,
-          "marginLeft": 50,
-          "marginRight": 12,
-          "marginTop": -10,
-        },
-        null,
-      ]
-    }
-    testID="space-chat-content-l-fail"
-  >
-    <Text
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no"
-      style={
-        {
-          "color": "#1A1A18",
-          "fontFamily": "Inter_400Regular",
-          "fontSize": 15,
-          "lineHeight": 22,
-        }
-      }
-    >
-      Try me
-    </Text>
-    <View
-      style={
-        {
-          "alignItems": "center",
-          "flexDirection": "row",
-          "gap": 12,
-          "marginTop": 4,
-        }
-      }
-    >
       <View
-        accessibilityLabel="Try again"
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onClick={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
         style={
           {
             "alignItems": "center",
-            "backgroundColor": "#2C4A36",
-            "borderRadius": 12,
             "flexDirection": "row",
-            "gap": 4,
-            "minHeight": 44,
-            "opacity": 1,
-            "paddingHorizontal": 16,
+            "gap": 12,
+            "marginTop": 4,
           }
         }
-        testID="space-chat-retry-l-fail"
       >
-        <Text
-          allowFontScaling={false}
-          selectable={false}
+        <View
+          accessibilityLabel="Try again"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onClick={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
           style={
-            [
+            {
+              "alignItems": "center",
+              "backgroundColor": "#2C4A36",
+              "borderRadius": 12,
+              "flexDirection": "row",
+              "gap": 4,
+              "minHeight": 44,
+              "opacity": 1,
+              "paddingHorizontal": 16,
+            }
+          }
+          testID="space-chat-retry-l-fail"
+        >
+          <Text
+            allowFontScaling={false}
+            selectable={false}
+            style={
+              [
+                {
+                  "color": "#FBF7F0",
+                  "fontSize": 16,
+                },
+                undefined,
+                {
+                  "fontFamily": "ionicons",
+                  "fontStyle": "normal",
+                  "fontWeight": "normal",
+                },
+                {},
+              ]
+            }
+          >
+            
+          </Text>
+          <Text
+            style={
               {
                 "color": "#FBF7F0",
+                "fontFamily": "Inter_500Medium",
                 "fontSize": 16,
-              },
-              undefined,
+                "fontWeight": "500",
+                "letterSpacing": -0.16,
+                "lineHeight": 26,
+              }
+            }
+          >
+            Try again
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Delete"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onClick={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            {
+              "justifyContent": "center",
+              "minHeight": 44,
+              "minWidth": 44,
+              "opacity": 1,
+              "paddingHorizontal": 8,
+            }
+          }
+          testID="space-chat-discard-l-fail"
+        >
+          <Text
+            style={
               {
-                "fontFamily": "ionicons",
-                "fontStyle": "normal",
-                "fontWeight": "normal",
-              },
-              {},
-            ]
-          }
-        >
-          
-        </Text>
-        <Text
-          style={
-            {
-              "color": "#FBF7F0",
-              "fontFamily": "Inter_500Medium",
-              "fontSize": 16,
-              "fontWeight": "500",
-              "letterSpacing": -0.16,
-              "lineHeight": 26,
+                "color": "#2C2C2C",
+                "fontFamily": "Inter_500Medium",
+                "fontSize": 16,
+                "fontWeight": "500",
+                "letterSpacing": -0.16,
+                "lineHeight": 26,
+              }
             }
-          }
-        >
-          Try again
-        </Text>
-      </View>
-      <View
-        accessibilityLabel="Delete"
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onClick={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
-        style={
-          {
-            "justifyContent": "center",
-            "minHeight": 44,
-            "minWidth": 44,
-            "opacity": 1,
-            "paddingHorizontal": 8,
-          }
-        }
-        testID="space-chat-discard-l-fail"
-      >
-        <Text
-          style={
-            {
-              "color": "#2C2C2C",
-              "fontFamily": "Inter_500Medium",
-              "fontSize": 16,
-              "fontWeight": "500",
-              "letterSpacing": -0.16,
-              "lineHeight": 26,
-            }
-          }
-        >
-          Delete
-        </Text>
+          >
+            Delete
+          </Text>
+        </View>
       </View>
     </View>
   </View>
@@ -798,8 +678,10 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, wai
   style={
     [
       {
-        "paddingLeft": 16,
-        "paddingRight": 4,
+        "alignItems": "flex-start",
+        "flexDirection": "row",
+        "gap": 10,
+        "paddingHorizontal": 16,
         "paddingVertical": 8,
       },
       null,
@@ -808,69 +690,68 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, wai
   testID="space-chat-row-l-wait"
 >
   <View
+    accessibilityElementsHidden={true}
+    importantForAccessibility="no-hide-descendants"
+    style={
+      [
+        {
+          "alignItems": "center",
+          "borderRadius": 12,
+          "height": 40,
+          "justifyContent": "center",
+          "overflow": "hidden",
+          "width": 40,
+        },
+        {
+          "backgroundColor": "#4E7A3F",
+        },
+        null,
+      ]
+    }
+    testID="space-chat-tile"
+  >
+    <Text
+      style={
+        [
+          {
+            "fontFamily": "Inter_600SemiBold",
+            "fontSize": 16,
+            "fontWeight": "600",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+          {
+            "color": "#FBF7F0",
+          },
+        ]
+      }
+    >
+      M
+    </Text>
+  </View>
+  <View
     style={
       {
-        "alignItems": "center",
-        "flexDirection": "row",
-        "gap": 10,
-        "minHeight": 44,
+        "flex": 1,
+        "minWidth": 0,
       }
     }
   >
     <View
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no-hide-descendants"
+      accessibilityLabel="Me, Waiting to send. On my way"
+      accessible={true}
+      onAccessibilityAction={[Function]}
       style={
         [
           {
             "alignItems": "center",
-            "borderRadius": 12,
-            "height": 40,
-            "justifyContent": "center",
-            "overflow": "hidden",
-            "width": 40,
-          },
-          null,
-          {
-            "backgroundColor": "#4E7A3F",
+            "columnGap": 6,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "minHeight": 20,
           },
           null,
         ]
-      }
-    >
-      <Text
-        style={
-          [
-            {
-              "fontFamily": "Inter_600SemiBold",
-              "fontSize": 16,
-              "fontWeight": "600",
-              "letterSpacing": -0.16,
-              "lineHeight": 26,
-            },
-            {
-              "color": "#FBF7F0",
-            },
-          ]
-        }
-      >
-        M
-      </Text>
-    </View>
-    <View
-      accessibilityLabel="Me, Waiting to send. On my way"
-      accessible={true}
-      onAccessibilityAction={[Function]}
-      onLayout={[Function]}
-      style={
-        {
-          "alignItems": "center",
-          "columnGap": 6,
-          "flex": 1,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "minWidth": 0,
-        }
       }
     >
       <Text
@@ -956,98 +837,32 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, wai
       </View>
     </View>
     <View
-      accessibilityLabel="Delete this message"
-      accessibilityRole="button"
-      accessibilityState={
-        {
-          "busy": undefined,
-          "checked": undefined,
-          "disabled": undefined,
-          "expanded": undefined,
-          "selected": undefined,
-        }
-      }
-      accessibilityValue={
-        {
-          "max": undefined,
-          "min": undefined,
-          "now": undefined,
-          "text": undefined,
-        }
-      }
-      accessible={true}
-      collapsable={false}
-      focusable={true}
-      hitSlop={8}
-      onClick={[Function]}
-      onResponderGrant={[Function]}
-      onResponderMove={[Function]}
-      onResponderRelease={[Function]}
-      onResponderTerminate={[Function]}
-      onResponderTerminationRequest={[Function]}
-      onStartShouldSetResponder={[Function]}
       style={
-        {
-          "alignItems": "center",
-          "justifyContent": "center",
-          "minHeight": 44,
-          "minWidth": 44,
-          "opacity": 1,
-        }
+        [
+          {
+            "gap": 4,
+            "marginTop": 2,
+          },
+          null,
+        ]
       }
-      testID="space-chat-local-menu-l-wait"
+      testID="space-chat-content-l-wait"
     >
       <Text
-        allowFontScaling={false}
-        selectable={false}
+        accessibilityElementsHidden={true}
+        importantForAccessibility="no"
         style={
-          [
-            {
-              "color": "#2C2C2C",
-              "fontSize": 18,
-            },
-            undefined,
-            {
-              "fontFamily": "ionicons",
-              "fontStyle": "normal",
-              "fontWeight": "normal",
-            },
-            {},
-          ]
+          {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 15,
+            "lineHeight": 22,
+          }
         }
       >
-        
+        On my way
       </Text>
     </View>
-  </View>
-  <View
-    style={
-      [
-        {
-          "gap": 4,
-          "marginLeft": 50,
-          "marginRight": 12,
-          "marginTop": -10,
-        },
-        null,
-      ]
-    }
-    testID="space-chat-content-l-wait"
-  >
-    <Text
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no"
-      style={
-        {
-          "color": "#1A1A18",
-          "fontFamily": "Inter_400Regular",
-          "fontSize": 15,
-          "lineHeight": 22,
-        }
-      }
-    >
-      On my way
-    </Text>
   </View>
 </View>
 `;
@@ -1057,8 +872,10 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the photo row 1`
   style={
     [
       {
-        "paddingLeft": 16,
-        "paddingRight": 4,
+        "alignItems": "flex-start",
+        "flexDirection": "row",
+        "gap": 10,
+        "paddingHorizontal": 16,
         "paddingVertical": 8,
       },
       null,
@@ -1067,69 +884,68 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the photo row 1`
   testID="space-chat-row-m-photo"
 >
   <View
+    accessibilityElementsHidden={true}
+    importantForAccessibility="no-hide-descendants"
+    style={
+      [
+        {
+          "alignItems": "center",
+          "borderRadius": 12,
+          "height": 40,
+          "justifyContent": "center",
+          "overflow": "hidden",
+          "width": 40,
+        },
+        {
+          "backgroundColor": "#4E7A3F",
+        },
+        null,
+      ]
+    }
+    testID="space-chat-tile"
+  >
+    <Text
+      style={
+        [
+          {
+            "fontFamily": "Inter_600SemiBold",
+            "fontSize": 16,
+            "fontWeight": "600",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+          {
+            "color": "#FBF7F0",
+          },
+        ]
+      }
+    >
+      A
+    </Text>
+  </View>
+  <View
     style={
       {
-        "alignItems": "center",
-        "flexDirection": "row",
-        "gap": 10,
-        "minHeight": 44,
+        "flex": 1,
+        "minWidth": 0,
       }
     }
   >
     <View
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no-hide-descendants"
+      accessibilityLabel="Ana, . Photo. Lunch"
+      accessible={true}
+      onAccessibilityAction={[Function]}
       style={
         [
           {
             "alignItems": "center",
-            "borderRadius": 12,
-            "height": 40,
-            "justifyContent": "center",
-            "overflow": "hidden",
-            "width": 40,
-          },
-          null,
-          {
-            "backgroundColor": "#4E7A3F",
+            "columnGap": 6,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "minHeight": 20,
           },
           null,
         ]
-      }
-    >
-      <Text
-        style={
-          [
-            {
-              "fontFamily": "Inter_600SemiBold",
-              "fontSize": 16,
-              "fontWeight": "600",
-              "letterSpacing": -0.16,
-              "lineHeight": 26,
-            },
-            {
-              "color": "#FBF7F0",
-            },
-          ]
-        }
-      >
-        A
-      </Text>
-    </View>
-    <View
-      accessibilityLabel="Ana, . Photo. Lunch"
-      accessible={true}
-      onAccessibilityAction={[Function]}
-      onLayout={[Function]}
-      style={
-        {
-          "alignItems": "center",
-          "columnGap": 6,
-          "flex": 1,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "minWidth": 0,
-        }
       }
     >
       <Text
@@ -1152,137 +968,84 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the photo row 1`
             "color": "#2C2C2C",
             "fontFamily": "Inter_400Regular",
             "fontSize": 13,
+            "fontVariant": [
+              "tabular-nums",
+            ],
             "lineHeight": 18,
           }
         }
       />
     </View>
     <View
-      accessibilityState={
-        {
-          "busy": undefined,
-          "checked": undefined,
-          "disabled": undefined,
-          "expanded": undefined,
-          "selected": undefined,
-        }
-      }
-      accessibilityValue={
-        {
-          "max": undefined,
-          "min": undefined,
-          "now": undefined,
-          "text": undefined,
-        }
-      }
-      accessible={true}
-      collapsable={false}
-      focusable={true}
-      onBlur={[Function]}
-      onClick={[Function]}
-      onFocus={[Function]}
-      onResponderGrant={[Function]}
-      onResponderMove={[Function]}
-      onResponderRelease={[Function]}
-      onResponderTerminate={[Function]}
-      onResponderTerminationRequest={[Function]}
-      onStartShouldSetResponder={[Function]}
-      testID="space-chat-menu-m-photo"
-    >
-      <Text
-        allowFontScaling={false}
-        selectable={false}
-        style={
-          [
-            {
-              "color": "#6B675F",
-              "fontSize": 18,
-            },
-            undefined,
-            {
-              "fontFamily": "ionicons",
-              "fontStyle": "normal",
-              "fontWeight": "normal",
-            },
-            {},
-          ]
-        }
-      >
-        
-      </Text>
-    </View>
-  </View>
-  <View
-    style={
-      [
-        {
-          "gap": 4,
-          "marginLeft": 50,
-          "marginRight": 12,
-          "marginTop": -10,
-        },
-        null,
-      ]
-    }
-    testID="space-chat-content-m-photo"
-  >
-    <View
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no-hide-descendants"
       style={
         [
           {
-            "alignItems": "center",
-            "backgroundColor": "#EFEFED",
-            "borderColor": "#E2E6E1",
-            "borderRadius": 16,
-            "borderWidth": 1,
-            "justifyContent": "center",
-            "maxWidth": 280,
-            "overflow": "hidden",
-            "width": "100%",
+            "gap": 4,
+            "marginTop": 2,
           },
-          {
-            "aspectRatio": 1.7777777777777777,
-          },
+          null,
         ]
       }
-      testID="space-chat-photo-m-photo"
+      testID="space-chat-content-m-photo"
     >
-      <Image
-        accessibilityIgnoresInvertColors={true}
-        resizeMode="cover"
-        source={
-          {
-            "uri": "https://signed.example/p.jpg",
-          }
+      <View
+        accessibilityElementsHidden={true}
+        importantForAccessibility="no-hide-descendants"
+        style={
+          [
+            {
+              "alignItems": "center",
+              "backgroundColor": "#EFEFED",
+              "borderColor": "#E2E6E1",
+              "borderRadius": 16,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "maxWidth": 280,
+              "overflow": "hidden",
+              "width": "100%",
+            },
+            {
+              "aspectRatio": 1.7777777777777777,
+            },
+          ]
         }
+        testID="space-chat-photo-m-photo"
+      >
+        <Image
+          accessibilityIgnoresInvertColors={true}
+          resizeMode="cover"
+          source={
+            {
+              "uri": "https://signed.example/p.jpg",
+            }
+          }
+          style={
+            {
+              "bottom": 0,
+              "left": 0,
+              "position": "absolute",
+              "right": 0,
+              "top": 0,
+            }
+          }
+          testID="space-chat-photo-image-m-photo"
+        />
+      </View>
+      <Text
+        accessibilityElementsHidden={true}
+        importantForAccessibility="no"
         style={
           {
-            "bottom": 0,
-            "left": 0,
-            "position": "absolute",
-            "right": 0,
-            "top": 0,
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 15,
+            "lineHeight": 22,
           }
         }
-        testID="space-chat-photo-image-m-photo"
-      />
+      >
+        Lunch
+      </Text>
     </View>
-    <Text
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no"
-      style={
-        {
-          "color": "#1A1A18",
-          "fontFamily": "Inter_400Regular",
-          "fontSize": 15,
-          "lineHeight": 22,
-        }
-      }
-    >
-      Lunch
-    </Text>
   </View>
 </View>
 `;
@@ -1292,8 +1055,10 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the text row 1`]
   style={
     [
       {
-        "paddingLeft": 16,
-        "paddingRight": 4,
+        "alignItems": "flex-start",
+        "flexDirection": "row",
+        "gap": 10,
+        "paddingHorizontal": 16,
         "paddingVertical": 8,
       },
       null,
@@ -1302,69 +1067,68 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the text row 1`]
   testID="space-chat-row-m-text"
 >
   <View
+    accessibilityElementsHidden={true}
+    importantForAccessibility="no-hide-descendants"
+    style={
+      [
+        {
+          "alignItems": "center",
+          "borderRadius": 12,
+          "height": 40,
+          "justifyContent": "center",
+          "overflow": "hidden",
+          "width": 40,
+        },
+        {
+          "backgroundColor": "#4E7A3F",
+        },
+        null,
+      ]
+    }
+    testID="space-chat-tile"
+  >
+    <Text
+      style={
+        [
+          {
+            "fontFamily": "Inter_600SemiBold",
+            "fontSize": 16,
+            "fontWeight": "600",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+          {
+            "color": "#FBF7F0",
+          },
+        ]
+      }
+    >
+      A
+    </Text>
+  </View>
+  <View
     style={
       {
-        "alignItems": "center",
-        "flexDirection": "row",
-        "gap": 10,
-        "minHeight": 44,
+        "flex": 1,
+        "minWidth": 0,
       }
     }
   >
     <View
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no-hide-descendants"
+      accessibilityLabel="Ana, . Morning all"
+      accessible={true}
+      onAccessibilityAction={[Function]}
       style={
         [
           {
             "alignItems": "center",
-            "borderRadius": 12,
-            "height": 40,
-            "justifyContent": "center",
-            "overflow": "hidden",
-            "width": 40,
-          },
-          null,
-          {
-            "backgroundColor": "#4E7A3F",
+            "columnGap": 6,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "minHeight": 20,
           },
           null,
         ]
-      }
-    >
-      <Text
-        style={
-          [
-            {
-              "fontFamily": "Inter_600SemiBold",
-              "fontSize": 16,
-              "fontWeight": "600",
-              "letterSpacing": -0.16,
-              "lineHeight": 26,
-            },
-            {
-              "color": "#FBF7F0",
-            },
-          ]
-        }
-      >
-        A
-      </Text>
-    </View>
-    <View
-      accessibilityLabel="Ana, . Morning all"
-      accessible={true}
-      onAccessibilityAction={[Function]}
-      onLayout={[Function]}
-      style={
-        {
-          "alignItems": "center",
-          "columnGap": 6,
-          "flex": 1,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "minWidth": 0,
-        }
       }
     >
       <Text
@@ -1387,94 +1151,41 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the text row 1`]
             "color": "#2C2C2C",
             "fontFamily": "Inter_400Regular",
             "fontSize": 13,
+            "fontVariant": [
+              "tabular-nums",
+            ],
             "lineHeight": 18,
           }
         }
       />
     </View>
     <View
-      accessibilityState={
-        {
-          "busy": undefined,
-          "checked": undefined,
-          "disabled": undefined,
-          "expanded": undefined,
-          "selected": undefined,
-        }
+      style={
+        [
+          {
+            "gap": 4,
+            "marginTop": 2,
+          },
+          null,
+        ]
       }
-      accessibilityValue={
-        {
-          "max": undefined,
-          "min": undefined,
-          "now": undefined,
-          "text": undefined,
-        }
-      }
-      accessible={true}
-      collapsable={false}
-      focusable={true}
-      onBlur={[Function]}
-      onClick={[Function]}
-      onFocus={[Function]}
-      onResponderGrant={[Function]}
-      onResponderMove={[Function]}
-      onResponderRelease={[Function]}
-      onResponderTerminate={[Function]}
-      onResponderTerminationRequest={[Function]}
-      onStartShouldSetResponder={[Function]}
-      testID="space-chat-menu-m-text"
+      testID="space-chat-content-m-text"
     >
       <Text
-        allowFontScaling={false}
-        selectable={false}
+        accessibilityElementsHidden={true}
+        importantForAccessibility="no"
         style={
-          [
-            {
-              "color": "#6B675F",
-              "fontSize": 18,
-            },
-            undefined,
-            {
-              "fontFamily": "ionicons",
-              "fontStyle": "normal",
-              "fontWeight": "normal",
-            },
-            {},
-          ]
+          {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 15,
+            "lineHeight": 22,
+          }
         }
       >
-        
+        Morning all
       </Text>
     </View>
-  </View>
-  <View
-    style={
-      [
-        {
-          "gap": 4,
-          "marginLeft": 50,
-          "marginRight": 12,
-          "marginTop": -10,
-        },
-        null,
-      ]
-    }
-    testID="space-chat-content-m-text"
-  >
-    <Text
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no"
-      style={
-        {
-          "color": "#1A1A18",
-          "fontFamily": "Inter_400Regular",
-          "fontSize": 15,
-          "lineHeight": 22,
-        }
-      }
-    >
-      Morning all
-    </Text>
   </View>
 </View>
 `;
@@ -1484,8 +1195,10 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the voice row 1`
   style={
     [
       {
-        "paddingLeft": 16,
-        "paddingRight": 4,
+        "alignItems": "flex-start",
+        "flexDirection": "row",
+        "gap": 10,
+        "paddingHorizontal": 16,
         "paddingVertical": 8,
       },
       null,
@@ -1494,73 +1207,68 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the voice row 1`
   testID="space-chat-row-m-voice"
 >
   <View
+    accessibilityElementsHidden={true}
+    importantForAccessibility="no-hide-descendants"
+    style={
+      [
+        {
+          "alignItems": "center",
+          "borderRadius": 12,
+          "height": 40,
+          "justifyContent": "center",
+          "overflow": "hidden",
+          "width": 40,
+        },
+        {
+          "backgroundColor": "#4E7A3F",
+        },
+        null,
+      ]
+    }
+    testID="space-chat-tile"
+  >
+    <Text
+      style={
+        [
+          {
+            "fontFamily": "Inter_600SemiBold",
+            "fontSize": 16,
+            "fontWeight": "600",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+          {
+            "color": "#FBF7F0",
+          },
+        ]
+      }
+    >
+      A
+    </Text>
+  </View>
+  <View
     style={
       {
-        "alignItems": "center",
-        "flexDirection": "row",
-        "gap": 10,
-        "minHeight": 44,
+        "flex": 1,
+        "minWidth": 0,
       }
     }
   >
     <View
-      accessibilityElementsHidden={true}
-      importantForAccessibility="no-hide-descendants"
+      accessibilityLabel="Ana, "
+      accessible={true}
+      onAccessibilityAction={[Function]}
       style={
         [
           {
             "alignItems": "center",
-            "borderRadius": 12,
-            "height": 40,
-            "justifyContent": "center",
-            "overflow": "hidden",
-            "width": 40,
-          },
-          {
-            "borderRadius": 10,
-            "height": 32,
-            "width": 32,
-          },
-          {
-            "backgroundColor": "#4E7A3F",
+            "columnGap": 6,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "minHeight": 20,
           },
           null,
         ]
-      }
-    >
-      <Text
-        style={
-          [
-            {
-              "fontFamily": "Inter_600SemiBold",
-              "fontSize": 16,
-              "fontWeight": "600",
-              "letterSpacing": -0.16,
-              "lineHeight": 26,
-            },
-            {
-              "color": "#FBF7F0",
-            },
-          ]
-        }
-      >
-        A
-      </Text>
-    </View>
-    <View
-      accessibilityLabel="Ana, "
-      accessible={true}
-      onAccessibilityAction={[Function]}
-      onLayout={[Function]}
-      style={
-        {
-          "alignItems": "center",
-          "columnGap": 6,
-          "flex": 1,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "minWidth": 0,
-        }
       }
     >
       <Text
@@ -1583,1160 +1291,1105 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the voice row 1`
             "color": "#2C2C2C",
             "fontFamily": "Inter_400Regular",
             "fontSize": 13,
+            "fontVariant": [
+              "tabular-nums",
+            ],
             "lineHeight": 18,
           }
         }
       />
     </View>
     <View
-      accessibilityState={
-        {
-          "busy": undefined,
-          "checked": undefined,
-          "disabled": undefined,
-          "expanded": undefined,
-          "selected": undefined,
-        }
-      }
-      accessibilityValue={
-        {
-          "max": undefined,
-          "min": undefined,
-          "now": undefined,
-          "text": undefined,
-        }
-      }
-      accessible={true}
-      collapsable={false}
-      focusable={true}
-      onBlur={[Function]}
-      onClick={[Function]}
-      onFocus={[Function]}
-      onResponderGrant={[Function]}
-      onResponderMove={[Function]}
-      onResponderRelease={[Function]}
-      onResponderTerminate={[Function]}
-      onResponderTerminationRequest={[Function]}
-      onStartShouldSetResponder={[Function]}
-      testID="space-chat-menu-m-voice"
-    >
-      <Text
-        allowFontScaling={false}
-        selectable={false}
-        style={
-          [
-            {
-              "color": "#6B675F",
-              "fontSize": 18,
-            },
-            undefined,
-            {
-              "fontFamily": "ionicons",
-              "fontStyle": "normal",
-              "fontWeight": "normal",
-            },
-            {},
-          ]
-        }
-      >
-        
-      </Text>
-    </View>
-  </View>
-  <View
-    style={
-      [
-        {
-          "gap": 4,
-          "marginLeft": 50,
-          "marginRight": 12,
-          "marginTop": -10,
-        },
-        {
-          "marginLeft": 46,
-          "marginRight": 8,
-          "marginTop": 6,
-        },
-      ]
-    }
-    testID="space-chat-content-m-voice"
-  >
-    <View
       style={
         [
           {
-            "borderRadius": 16,
-            "borderWidth": 1,
-            "paddingBottom": 8,
-            "paddingLeft": 12,
-            "paddingRight": 10,
-            "paddingTop": 10,
+            "gap": 4,
+            "marginTop": 2,
           },
-          [
-            {
-              "elevation": 1,
-              "shadowColor": "#1A1A18",
-              "shadowOffset": {
-                "height": 2,
-                "width": 0,
-              },
-              "shadowOpacity": 0.05,
-              "shadowRadius": 4,
-            },
-            {
-              "backgroundColor": "#FFFFFF",
-              "borderColor": "#E2E6E1",
-            },
-          ],
+          {
+            "marginTop": 6,
+          },
         ]
       }
-      testID="space-chat-voice-v-1"
+      testID="space-chat-content-m-voice"
     >
       <View
         style={
-          {
-            "alignItems": "center",
-            "flexDirection": "row",
-            "gap": 12,
-          }
-        }
-      >
-        <View
-          accessibilityState={
+          [
             {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          testID="voice-player-toggle"
-        >
-          <Text
-            allowFontScaling={false}
-            selectable={false}
-            style={
-              [
-                {
-                  "color": "#C9D0CA",
-                  "fontSize": 22,
-                },
-                undefined,
-                {
-                  "fontFamily": "ionicons",
-                  "fontStyle": "normal",
-                  "fontWeight": "normal",
-                },
-                {},
-              ]
-            }
-          >
-            
-          </Text>
-        </View>
-        <View
-          accessibilityActions={
+              "borderRadius": 16,
+              "borderWidth": 1,
+              "paddingBottom": 8,
+              "paddingLeft": 12,
+              "paddingRight": 10,
+              "paddingTop": 10,
+            },
             [
               {
-                "name": "increment",
+                "elevation": 1,
+                "shadowColor": "#1A1A18",
+                "shadowOffset": {
+                  "height": 2,
+                  "width": 0,
+                },
+                "shadowOpacity": 0.05,
+                "shadowRadius": 4,
               },
               {
-                "name": "decrement",
+                "backgroundColor": "#FFFFFF",
+                "borderColor": "#E2E6E1",
               },
-            ]
-          }
-          accessibilityLabel="Voice note position"
-          accessibilityRole="adjustable"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": true,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": "0:00 of 0:12",
-            }
-          }
-          accessible={false}
-          collapsable={false}
-          focusable={true}
-          onAccessibilityAction={[Function]}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onLayout={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
+            ],
+          ]
+        }
+        testID="space-chat-voice-v-1"
+      >
+        <View
           style={
             {
               "alignItems": "center",
-              "flex": 1,
               "flexDirection": "row",
-              "minHeight": 44,
-              "pointerEvents": "box-only",
+              "gap": 12,
             }
           }
-          testID="voice-player-seek"
         >
           <View
-            accessibilityElementsHidden={true}
-            importantForAccessibility="no-hide-descendants"
-            onLayout={[Function]}
-            style={
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            testID="voice-player-toggle"
+          >
+            <Text
+              allowFontScaling={false}
+              selectable={false}
+              style={
+                [
+                  {
+                    "color": "#C9D0CA",
+                    "fontSize": 22,
+                  },
+                  undefined,
+                  {
+                    "fontFamily": "ionicons",
+                    "fontStyle": "normal",
+                    "fontWeight": "normal",
+                  },
+                  {},
+                ]
+              }
+            >
+              
+            </Text>
+          </View>
+          <View
+            accessibilityActions={
               [
                 {
-                  "alignItems": "center",
-                  "flexDirection": "row",
-                  "gap": 3,
-                  "justifyContent": "space-between",
+                  "name": "increment",
                 },
                 {
-                  "gap": 2,
-                  "height": 34,
-                },
-                {
-                  "flex": 1,
-                  "overflow": "hidden",
+                  "name": "decrement",
                 },
               ]
             }
-            testID="voice-waveform"
+            accessibilityLabel="Voice note position"
+            accessibilityRole="adjustable"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": true,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": "0:00 of 0:12",
+              }
+            }
+            accessible={false}
+            collapsable={false}
+            focusable={true}
+            onAccessibilityAction={[Function]}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onLayout={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "flex": 1,
+                "flexDirection": "row",
+                "minHeight": 44,
+                "pointerEvents": "box-only",
+              }
+            }
+            testID="voice-player-seek"
           >
             <View
+              accessibilityElementsHidden={true}
+              importantForAccessibility="no-hide-descendants"
+              onLayout={[Function]}
               style={
                 [
                   {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
+                    "alignItems": "center",
+                    "flexDirection": "row",
+                    "gap": 3,
+                    "justifyContent": "space-between",
                   },
-                  false,
                   {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
+                    "gap": 2,
+                    "height": 34,
+                  },
+                  {
+                    "flex": 1,
+                    "overflow": "hidden",
                   },
                 ]
               }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 10,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 4,
-                  },
-                ]
-              }
-            />
-            <View
-              style={
-                [
-                  {
-                    "borderRadius": 3,
-                    "borderWidth": 1,
-                    "flex": 1,
-                    "maxWidth": 6,
-                  },
-                  false,
-                  {
-                    "backgroundColor": "#A3C46A",
-                    "borderColor": "#4E7A3F",
-                    "height": 19,
-                  },
-                ]
-              }
-            />
+              testID="voice-waveform"
+            >
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 10,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 4,
+                    },
+                  ]
+                }
+              />
+              <View
+                style={
+                  [
+                    {
+                      "borderRadius": 3,
+                      "borderWidth": 1,
+                      "flex": 1,
+                      "maxWidth": 6,
+                    },
+                    false,
+                    {
+                      "backgroundColor": "#A3C46A",
+                      "borderColor": "#4E7A3F",
+                      "height": 19,
+                    },
+                  ]
+                }
+              />
+            </View>
           </View>
         </View>
-      </View>
-      <View
-        style={
-          {
-            "alignItems": "center",
-            "flexDirection": "row",
-            "flexWrap": "wrap",
-            "gap": 8,
-            "justifyContent": "space-between",
-            "marginTop": 6,
-            "minHeight": 20,
-            "paddingLeft": 64,
-          }
-        }
-      >
-        <Text
-          accessibilityElementsHidden={true}
+        <View
           style={
-            [
-              {
-                "fontFamily": "Inter_600SemiBold",
-                "fontSize": 14,
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-                "fontWeight": "600",
-                "lineHeight": 17,
-              },
-              {
-                "color": "#1A1A18",
-              },
-            ]
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": 8,
+              "justifyContent": "space-between",
+              "marginTop": 6,
+              "minHeight": 20,
+              "paddingLeft": 64,
+            }
           }
-          testID="voice-player-duration"
         >
-          —:—
-        </Text>
+          <Text
+            accessibilityElementsHidden={true}
+            style={
+              [
+                {
+                  "fontFamily": "Inter_600SemiBold",
+                  "fontSize": 14,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "600",
+                  "lineHeight": 17,
+                },
+                {
+                  "color": "#1A1A18",
+                },
+              ]
+            }
+            testID="voice-player-duration"
+          >
+            —:—
+          </Text>
+        </View>
       </View>
     </View>
   </View>

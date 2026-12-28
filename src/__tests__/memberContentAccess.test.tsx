@@ -331,6 +331,13 @@ const REGISTRY: Surface[] = [
       'KT-2: a client I block from another screen leaves the Inbox number on the Home at once, with no new inbox read',
       'KT-2: dropAuthorFromCoachInbox (a block or a ban) drops the rows of that author from the Inbox number on the Home before any re-read answers',
     ] } },
+  // COACH-SPACE-SETTINGS-M: after Add a client the hook asks who left the space (spaceLeaveMuteApi.listLeft).
+  { file: 'hooks/useCoachSpaceSettings.ts', kind: 'list', what: 'whether the one client the coach just added had left that package space, for the line under Add a client',
+    how: 'asked only after an add that did not get the client in, and nothing of the list is kept or handed on but that one answer; a client I block is not offered for an add, and a block takes the line at once; the server leaves blocked, banned and gone people out of GET .../left',
+    proof: { by: 'suite', file: 'screens/community/__tests__/CSAMAccess.test.tsx', titles: [
+      'who left is asked only after a miss, never when the client is in', 'KT-2: a client I blocked is not offered',
+      'KT-2: a client I block takes the line about them along',
+    ] }, exports: ['useAddClient', 'useSaveSpace'] },
   { file: 'screens/community/CoachCommunityPostDetailScreen.tsx', kind: 'list', what: 'a post and its comments, coach side', how: 'server read only',
     proof: cacheGap('coachCommunityKeys.post', 'coach-post-detail', 'the cached post detail keeps a blocked member\'s words until the next read') },
   // COACH-COMMUNITY-ACTIVITY-M: the coach Home's Activity tab and the number on its segment. The wire and the query hook
@@ -595,6 +602,7 @@ const REGISTRY: Surface[] = [
   ...([
     ['screens/client/ProgressScreen.tsx', 'Share a progress card: ShareSheet ("Send to {coach}")', SHARE],
     ['screens/client/active-workout/WorkoutFinishSummary.tsx', 'Share a finished workout: ShareSheet ("Send to {coach}")', SHARE],
+    ['screens/client/active-workout/line/LineDone.tsx', 'Share a recent best from the last page: ShareSheet ("Send to {coach}")', SHARE],
     ['screens/client/wearables/MetricDetailV2.tsx', 'Share a metric card: ShareSheet ("Send to {coach}")', SHARE],
     ['navigation/CommunityNavigator.tsx', 'the voice note composer route', ['screens/community/CommunityVoiceComposerScreen.tsx']],
     ['navigation/ClientNavigator.tsx', 'the wins route (CommunityScreen)', ['screens/client/CommunityScreen.tsx']],
@@ -634,6 +642,7 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'hooks/useNotifications.ts', kinds: ['list'], why: 'first payment notice only (money, no member words)', exports: ['useFirstPaymentNotification'] },
   { file: 'components/messaging/ConversationClosed.tsx', kinds: ['list'], why: 'the closed gate itself (reads the coaching row)' },
   { file: 'components/messaging/ReportMessageSheet.tsx', kinds: ['composer'], why: 'a report to the safety team, never to the person' },
+  { file: 'components/community/coach/CommunityNameSheet.tsx', kinds: ['composer'], why: 'coach admin: the name of the coach\'s own community (COACH-COMMUNITY-NAME-M)' },
   { file: 'components/community/SearchBar.tsx', kinds: ['composer'], why: 'a search field; sends nothing to anyone' },
   // SPLIT-938C: the file's one export is SpaceListButton (it has no default export and no export named like the file),
   // so the row stopped nothing until it named it: the space chat, the first new screen to draw the button, was named for the field.
@@ -649,6 +658,7 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'screens/community/CoachCommunityEventsScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: event details; the coach\'s own events' },
   // COACH-SPACE-SETTINGS-M (CSSM-OP1, for the operator's grant, as D10C-OP2 for New space): Space settings' two text boxes.
   { file: 'screens/community/CoachSpaceSettingsScreen.tsx', kinds: ['composer'], why: 'coach admin: his own space\'s name and description' },
+  { file: 'components/community/coach/AddClientSheet.tsx', kinds: ['composer'], why: 'its only field searches the coach\'s own clients (a blocked one is left out); the tap sends a user id, no words' },
   { file: 'screens/settings/RomanChatsConfirmSheet.tsx', kinds: ['composer'], why: 'Roman (the assistant), not a member' },
   { file: 'screens/community/CoachCommunityModerationScreen.tsx', kinds: ['list'], why: 'moderation: the coach must see reported words to remove them (the removal path itself)' },
   { file: 'screens/coach/CommunityReportsEntry.tsx', kinds: ['list'], why: 'moderation: the count of reports waiting' },
@@ -1607,6 +1617,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'components/community/space-chat/SpaceChatComposer.tsx': NO_WORDS('the @ list it draws: people\'s names and roles, none of their words'),
   'components/community/space-chat/SpaceInfoSheet.tsx': NO_WORDS('people\'s names and roles for Space info, none of their words'),
   'components/community/space-chat/spaceLeaveMuteApi.ts': NO_WORDS('the leave and mute wire; draws nothing'),
+  'hooks/useCoachSpaceSettings.ts': NO_WORDS('one client\'s name, which the coach just tapped, and whether they left; none of anyone\'s words'),
   'components/community/space-chat/useSpaceLeaveMute.ts': NO_WORDS('"{name} left" lines (people\'s names) and her own thread and notification settings, none of anyone\'s words'),
   'services/leaderboardApi.ts': NO_WORDS('the wire; draws nothing'),
   'screens/client/LeaderboardScreen.tsx': NO_WORDS('people\'s names (word-checked by the server) and scores, none of their words'),
@@ -2371,7 +2382,7 @@ describe('FIX-911R4: a via row mutes its parts only at its root and in the expor
     return [s, `import React from 'react';\nimport { FIX911R4Wrap } from './${base}';\nexport default function FIX911R4Card() { return <FIX911R4Wrap />; }\n`] as const;
   };
   it('every via part is imported by a name the cases below draw', () => {
-    expect(cases.length).toBe(14);
+    expect(cases.length).toBe(15);
     expect(cases.filter(([, f, p]) => !localOf(f, p)).map(([k, f, p]) => `${k} ${f} ${p}`)).toEqual([]);
   });
   it.each(cases)('%s via %s: a new export drawing %s, drawn on a new screen, names that screen (the via file stays muted)', (kind, file, part) => {
