@@ -274,7 +274,6 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     expect([focusedTab(), top()]).toEqual(['CommunityStack', 'CoachCommunityHome']);
     expect(view.getByTestId('coach-home')).toBeTruthy();
     expect(view.getByText('CoachSpacesHomeScreen')).toBeTruthy();
-    expect(view.queryByText('CoachCommunityHomeScreen')).toBeNull();
   });
 
   it('t2: the chat tab keeps its name, its chat bubble and its place, and stays selected on the spaces home', async () => {
@@ -317,19 +316,19 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     expect(view.queryByTestId('coach-home')).toBeNull();
   });
 
-  it('t3: with both spaces switches off the chat tab never opens the older Community page; it opens the Messages list', async () => {
+  it('t3: with both spaces switches off the chat tab opens the Messages list, not Community', async () => {
     Object.assign(mockFlags, { communityHomeV2: false, communitySpaceChat: false });
     const view = await mount();
     await tapChatTab(view);
     expect([focusedTab(), top()]).toEqual(['Messages', 'MessagesInbox']);
-    expect(view.queryByText('CoachCommunityHomeScreen')).toBeNull();
+    expect(view.queryByTestId('coach-home')).toBeNull();
   });
 
   // Main's tab, by each switch the rule reads: [switches off, the tab's route then page, Community open from the list].
   it.each([
     [['coachTabsV2'], ['Messages', 'Messages'], 'its own tab'],
     [['coachCommunity'], ['Messages', 'MessagesInbox'], 'none'],
-    [['communityHomeV2', 'communitySpaceChat'], ['Messages', 'MessagesInbox'], 'the older page'],
+    [['communityHomeV2', 'communitySpaceChat'], ['Messages', 'MessagesInbox'], 'from the list'],
   ] as const)('t4: %j off: the chat tab opens %j, the Messages list, as on main', async (off, list, community) => {
     for (const k of off) mockFlags[k] = false;
     const view = await mount();
@@ -349,7 +348,7 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     await fireEvent.press(view.getByTestId('messages-community-entry'));
     await settle();
     expect([focusedTab(), top()]).toEqual(['CommunityStack', 'CoachCommunityHome']);
-    expect(view.getByText('CoachCommunityHomeScreen')).toBeTruthy();
+    expect(view.getByText('CoachSpacesHomeScreen')).toBeTruthy(); // the one page (COACH-OLD-PAGES-M)
     expect(chatTab(view)).toBeSelected();
     await tapChatTab(view);
     expect([focusedTab(), top()]).toEqual(['Messages', 'MessagesInbox']);
