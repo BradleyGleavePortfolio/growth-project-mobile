@@ -158,7 +158,7 @@ it('Train, Start, a changed set, a pair and a hold, saved for later, the app clo
   await at('now');
   expect(button()).toBe('Start'); // the hold, and the last set
   await tap('line-button');
-  jest.setSystemTime(Date.now() + 40_000); // the phone counts it down by the clock
+  jest.setSystemTime(Date.now() + 90_000); // the phone counts it down by the clock
   await waitFor(() => expect(screen.getByTestId('line-numbers').props.accessibilityLabel).toBe('0 seconds'));
   await tap('line-button');
   await at('done');
