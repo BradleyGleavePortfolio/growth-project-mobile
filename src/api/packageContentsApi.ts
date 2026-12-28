@@ -46,6 +46,19 @@ export type CadenceKind =
   | 'on_completion'
   | 'on_milestone';
 
+// What a check-in asks (CHECKIN-ASKS-M): `check_in` in its cadence_payload. Left out, it asks the four of every day.
+export type QuestionKind = 'words' | 'scale' | 'yes_no' | 'number';
+export interface OwnQuestion {
+  id?: string; // the server gives it; a new question has none, and one whose kind was changed goes without it
+  kind: QuestionKind;
+  text: string;
+}
+export interface CheckInAsks {
+  ask: Array<'mood' | 'energy' | 'sleep' | 'note'>;
+  own: OwnQuestion[];
+  when_done?: 'send'; // it goes out on a day the client has checked in already, too
+}
+
 // A CoachPackageContent row as returned by the backend (snake_case verbatim).
 export interface PackageContent {
   id: string;
