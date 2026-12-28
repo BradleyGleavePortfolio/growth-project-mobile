@@ -3,9 +3,10 @@
  * stands for its own row (`instead_of`, the coach's row, also after a second swap): nothing was replaced, so no line says so.
  */
 import React from 'react';
-import { act, render, within } from '@testing-library/react-native';
+import { render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { exerciseLibraryApi } from '../../../../api/exerciseLibraryApi';
+import { allAnswered } from '../../../../testSupport/answers';
 import { mapCoachWorkoutSessions } from '../../../../utils/workout/workoutLogging';
 import { testColors } from '../../../client/wearables/recoveryTestColors';
 import { WorkoutsTab } from '../WorkoutsTab';
@@ -36,7 +37,7 @@ describe('swapped, and swapped back to the coach\'s own exercise', () => {
     client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
     const sessions = mapCoachWorkoutSessions([row], days) as unknown as WorkoutSession[];
     const v = await render(<QueryClientProvider client={client}><WorkoutsTab colors={testColors} styles={makeStyles(testColors)} clientName="Jordan Reyes" workoutSessions={sessions} /></QueryClientProvider>);
-    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    await allAnswered(client);
     return within(v.getByTestId('coach-session-w'));
   };
   beforeEach(() => { (exerciseLibraryApi.getById as jest.Mock).mockRejectedValue(Object.assign(new Error('none'), { response: { status: 404 } })); });
