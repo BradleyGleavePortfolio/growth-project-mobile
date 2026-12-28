@@ -27,6 +27,7 @@ jest.mock('../services/api', () => ({
   coachApi: { getClients: jest.fn(() => (mockHold ? new Promise((done) => { mockRoster = { resolve: () => done({ data: mockPeople }) }; }) : Promise.resolve({ data: mockPeople }))) },
 }));
 import CoachDmNewScreen from '../screens/community/coach-dm/CoachDmNewScreen';
+import { drawn } from '../testSupport/answers';
 
 const Stack = createNativeStackNavigator<Record<string, object | undefined>>();
 const page = (name: string) => function Page({ route }: { route: { params?: object } }) { return <Text testID={`page-${name}`}>{JSON.stringify(route.params ?? null)}</Text>; };
@@ -48,7 +49,7 @@ function App() {
     </NavigationContainer>
   );
 }
-const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0)); });
+const settle = () => drawn(client);
 const names = () => ref.getRootState().routes.map((r) => (r.params ? `${r.name}:${(r.params as { name?: string }).name ?? ''}` : r.name));
 const realOS = Platform.OS;
 const answerAs = (os: typeof Platform.OS) => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
