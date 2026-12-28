@@ -42,6 +42,8 @@ export const lineWords = {
   howHard: 'How hard',
   /** The word a saved number was given with; null for the numbers between, which only today's page saves. */
   feltAs: (rpe: number | null | undefined): string | null => FELT.find(([saved]) => saved === rpe)?.[1] ?? null,
+  /** The same on a finished workout, for its client: "How hard: Just right"; a number that no word was given for stays "RPE 7". */
+  felt: (rpe: number): string => (lineWords.feltAs(rpe) ? `${lineWords.howHard}: ${lineWords.feltAs(rpe)}` : `RPE ${rpe}`),
   ownWords: 'Add your own words',
   /** What happened, and that nothing is lost. Null: a workout of the client's own, which goes to no coach. */
   notSent: (coach: string | null): [title: string, safe: string] => [

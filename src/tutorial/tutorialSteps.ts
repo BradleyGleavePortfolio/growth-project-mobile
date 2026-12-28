@@ -243,8 +243,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
         line: (c) => `${assigned(c)} Tap your first day on the card to see it.`,
       },
     ],
-    doneLine: (c) =>
-      `This is your first day. Each move lists its sets, reps and a short cue${c.coachLinked ? ` from ${c.coachName}` : ''}.`,
+    doneLine: () => 'This is your first day, with its first move. The three dots list every move with its sets and reps.',
     pendingLine: (c) =>
       `${c.coachLinked ? `${c.coachName} is still setting up your first plan.` : 'Your first plan is still being set up.'} It will appear on Train once it is ready. For now, the tour carries on with Food.`,
   },
@@ -259,7 +258,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
         target: 'first-exercise',
         cta: 'Continue',
         line: () =>
-          'Start with the first move. When you are ready to train, tap Start workout. There is no need to do that now.',
+          'Start with the first move. When you are ready to train, tap Start. There is no need to do that now.',
       },
     ],
   },
