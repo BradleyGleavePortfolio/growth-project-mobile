@@ -3,7 +3,7 @@
  * @jest-environment-options {"tz": "America/New_York"}
  *
  * COACH-SESSION-C-M: the page of one session and the sheet that cancels it, laid out as a phone lays them out (testSupport/phoneScreen.ts):
- * on the two smallest rooms the app has between its bars, with the text as large as a person can set it.
+ * in the room the app has between its bars on three phones, with the text as large as a person can set it.
  */
 import React from 'react';
 import { AccessibilityInfo, Dimensions } from 'react-native';
@@ -50,6 +50,7 @@ afterEach(async () => { await cleanup(); client.clear(); jest.restoreAllMocks();
 
 /** The room between the top of the phone and its tabs, and the whole phone, on which the sheet stands. */
 const PHONES = [
+  { name: 'Android 360 x 640', room: { width: 360, height: 580 }, whole: { width: 360, height: 640 }, insets: { top: 24, bottom: 0, left: 0, right: 0 } },
   { name: 'iPhone SE', room: { width: 375, height: 607 }, whole: { width: 375, height: 667 }, insets: { top: 20, bottom: 0, left: 0, right: 0 } },
   { name: 'iPhone 14', room: { width: 390, height: 750 }, whole: { width: 390, height: 844 }, insets: { top: 47, bottom: 34, left: 0, right: 0 } },
 ];

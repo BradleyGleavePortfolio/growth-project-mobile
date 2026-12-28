@@ -315,7 +315,7 @@ describe('7, 8: cancelling', () => {
     await cleanup();
     const q = await open({ session_type: null, client_name: null, start_at: at('14T09:30'), end_at: at('14T10:00') });
     expect(q.words('cancel-sheet')).toEqual(["Cancel Wednesday's call with your client?", 'Check-in call \u00B7 Wed, Oct 14 \u00B7 9:30 AM', 'Your client will be told.',
-      'Add a note for your client \u00B7 optional', 'Your client sees it on the session.', 'Calendar copies must be removed in the calendar app.', 'Keep it', 'Cancel session']);
+      'Add a note for your client | optional', 'Your client sees it on the session.', 'Calendar copies must be removed in the calendar app.', 'Keep it', 'Cancel session']);
   });
   it('Keep it and the ground behind the sheet close it, and nothing is sent', async () => {
     const p = await open();
