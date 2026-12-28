@@ -10,7 +10,7 @@
  *   - incoming messages align left on the page, without a bubble fill
  *   - replies render a quoted parent stub above the bubble body
  *   - the long-press hold triggers a selection haptic
- *   - a shared card (SHARE-B) draws on cream on either side, the coach's view of a client's Send to {coach}
+ *   - a shared card (SHARE-B) draws on white with a sage line on either side, the coach's view of a client's Send to {coach}
  *   - a message that asks for a check-in (CHECKIN-BUTTON-M) has the button "Check in" under its words, where the page opens one
  */
 import React, { useMemo } from 'react';
@@ -18,7 +18,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useThreadColors, type ThreadColors } from './thread/useThreadColors';
-import { colors as palette, layout, typography, radius } from '../../theme/tokens';
+import { forestPop, layout, neutral, typography, radius } from '../../theme/tokens';
 import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext } from './RomanDraftMark';
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
@@ -211,7 +211,7 @@ const makeStyles = (colors: ThreadColors) =>
     bubbleThem: {
       backgroundColor: colors.background,
     },
-    bubbleCard: { backgroundColor: palette.cream, width: 288, maxWidth: '100%', padding: 12 },
+    bubbleCard: { backgroundColor: neutral[0], borderWidth: 1, borderColor: forestPop.sageLine, width: 288, maxWidth: '100%', padding: 12 },
     bubblePressed: { opacity: 0.85 },
 
     body: { ...typography.body, color: colors.textPrimary },
