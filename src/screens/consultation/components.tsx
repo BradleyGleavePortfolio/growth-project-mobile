@@ -560,6 +560,7 @@ export function Checkbox({
   detail,
   variant = 'default',
   small = false,
+  asked = false,
   boxRef,
 }: {
   checked: boolean;
@@ -575,6 +576,8 @@ export function Checkbox({
   variant?: 'default' | 'tan';
   /** The same row, drawn smaller: the optional box under the agreement (RENEWAL-BOX-M). */
   small?: boolean;
+  /** A button that waits for this tick was tapped: a forest edge until the box is ticked (SIGN-UP-CHOICE-M). */
+  asked?: boolean;
   /** The row itself, for a screen that moves screen-reader focus to it (coach Create account, LO-E4 B2). */
   boxRef?: React.Ref<View>;
 }) {
@@ -592,7 +595,7 @@ export function Checkbox({
       accessibilityHint={hint ?? detail}
       accessibilityState={disabled ? { checked, disabled: true, busy: true } : { checked }}
       testID={testID}
-      style={({ pressed }) => [s.checkRow, small && s.checkRowSmall, variant === 'tan' && s.checkTan, checked && s.rowSel, filled && s.checkFilled, pressed && s.pressed, disabled && s.checkDisabled]}
+      style={({ pressed }) => [s.checkRow, small && s.checkRowSmall, variant === 'tan' && s.checkTan, checked && s.rowSel, asked && !checked && s.checkAsked, filled && s.checkFilled, pressed && s.pressed, disabled && s.checkDisabled]}
     >
       <View style={[s.box, small && s.boxSmall, checked && s.boxOn, filled && s.boxOnFilled]}>
         {checked ? <Ionicons name="checkmark" size={small ? 14 : 16} color={filled ? palette.accent : palette.onAccent} /> : null}
@@ -922,6 +925,7 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   },
   checkTan: { backgroundColor: colors.cream },
   checkFilled: { backgroundColor: palette.accent, borderColor: palette.accent },
+  checkAsked: { borderColor: palette.accent, borderWidth: 2, padding: spacing.lg - 1 }, // the words stay where they are
   boxOnFilled: { backgroundColor: palette.onAccent, borderColor: palette.onAccent },
   onFilled: { color: palette.onAccent },
   // LS-E4R2 B1: each P0 disclosure paragraph in a cream radius-16 card (C7 Style B).
