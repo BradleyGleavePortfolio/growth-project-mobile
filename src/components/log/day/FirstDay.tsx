@@ -27,6 +27,8 @@ const FIRST_MEALS: Array<{ type: MealType; label: string; word: string }> = [
 ];
 /** C_first: the meal a search or a now-line Add goes to, the first of the three with nothing logged. */
 const nextFirst = (logs: FoodLog[]): MealType => FIRST_MEALS.find((m) => !logs.some((l) => l.mealType === m.type))?.type ?? 'snack';
+/** Today when it was not read: which meals have something is not known, so the clock chooses. Morning to 11, midday to 4 pm, then evening. */
+const mealNow = (min: number): MealType => (min < 11 * 60 ? 'breakfast' : min < 16 * 60 ? 'lunch' : 'dinner');
 
 type Props = Pick<FoodDayViewProps, 'problem' | 'notes' | 'water' | 'totals' | 'onSomethingElse' | 'onEditFood' | 'onPhotoOfMeal'> & {
   s: Styles;
@@ -49,7 +51,7 @@ type Props = Pick<FoodDayViewProps, 'problem' | 'notes' | 'water' | 'totals' | '
 export default function FirstDay({ s, masthead, leftLine, isToday, failed, notice, counted, refused, nowMin, workout, drawn, reduced, ...p }: Props) {
   const { semanticColors: sc } = useTheme();
   const [open, setOpen] = useState<MealType | null>(null);
-  const next = nextFirst(counted);
+  const next = failed && nowMin != null ? mealNow(nowMin) : nextFirst(counted);
   const others = [...counted.filter((l) => !FIRST_MEALS.some((m) => m.type === l.mealType)), ...refused];
   // FIX-930R2 (LO-930R2 B2 = LS-930R2 B1): the first day is the same clock-order timeline as every other day
   // (buildTimeline): a meal eaten before now sits above the now line at its log time, a meal with nothing yet

@@ -3,7 +3,7 @@
  * the words opens the whole water card of the older food log (WaterTracker: the bar, the third amount, each glass with
  * Remove, the starter goal), so the row leaves nothing out. While a glass waits on this phone, or was refused, the second
  * line says so in the card's own words. FOOD-DAY-ONE-M: a refused glass is said until the next one is saved; then the total is
- * back, and the refused glass stays marked on the card.
+ * back, and the refused glass stays marked on the card. A glass that was not saved at all is said the same way.
  */
 import React, { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -15,31 +15,41 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
 import type { ShownWaterEntry } from '../../../utils/log/queuedDay';
 
+/** A glass that waits on this phone (or was sent and not read back) and was added after the refusal: both times are the phone's own. */
+const waitsAfter = (e: ShownWaterEntry, refused: ShownWaterEntry): boolean =>
+  e.offline === 'waiting' && Date.parse(e.logged_at) > Date.parse(refused.refused_at ?? '');
+
 /**
- * True while a refused glass is the last word on the day's water: no glass was added after it. A glass came after it when it
- * was not there as the refused one first showed, or, on a page opened later, when it was logged a minute or more after the
- * refusal (glasses sent together with it are not after it).
+ * True while a refused glass is the last word on the day's water: no glass was saved after it. The server gives a glass its day
+ * and no hour (midnight UTC), so no time of a saved glass is read. The row goes by what comes while it stands here: a saved
+ * glass that was not there is a later one, unless it is a glass from before the refusal that has just left the phone (sent
+ * together with it). On a page opened later the day's saved glasses speak, and the card keeps the mark.
  */
 function useRefusedGlass(entries: ShownWaterEntry[]): boolean {
-  const there = useRef(new Map<string, Set<string>>()).current;
-  const at = (iso?: string) => (iso ? Date.parse(iso) : NaN);
-  return entries.filter((e) => e.offline === 'refused').reduce((told, refused) => {
-    const before = there.get(refused.id) ?? new Set(entries.map((e) => e.id));
-    there.set(refused.id, before);
-    const after = entries.some((e) => e.offline !== 'refused' && ((!before.has(e.id) && !(at(e.logged_at) < at(refused.logged_at)))
-      || at(e.logged_at) > at(refused.refused_at) + 60 * 1000));
-    return told || !after;
-  }, false);
+  const seen = useRef<{ entries: ShownWaterEntry[]; over: Set<string> }>({ entries: [], over: new Set() }).current;
+  const opened = useRef(true);
+  const refused = entries.filter((e) => e.offline === 'refused');
+  const had = (e: ShownWaterEntry) => seen.entries.some((x) => x.id === e.id && x.offline === e.offline);
+  const came = entries.filter((e) => !e.offline && !had(e)).length;
+  const left = seen.entries.filter((e) => e.offline === 'waiting' && !entries.some((x) => x.id === e.id));
+  for (const r of refused) {
+    if ((opened.current || had(r)) && came > left.filter((e) => !waitsAfter(e, r)).length) seen.over.add(r.id);
+  }
+  seen.entries = entries;
+  opened.current = false;
+  return refused.some((r) => !seen.over.has(r.id) && !entries.some((e) => waitsAfter(e, r)));
 }
 
-export default function WaterRow({ today, ...water }: WaterTrackerProps & { today: boolean }) {
+/** `notSaved`: the last glass got no yes from the server and is nowhere (the page's message says it too), until the next is saved. */
+export default function WaterRow({ today, notSaved = false, ...water }: WaterTrackerProps & { today: boolean; notSaved?: boolean }) {
   const { semanticColors: sc } = useTheme();
   const { fontScale, width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const { metric, unit, spokenUnit, current, target, amounts, toOz } = useWaterNumbers(water.currentOz, water.targetOz);
   const entries = water.entries ?? [];
   const waiting = entries.filter((e) => e.offline === 'waiting');
-  const mark = useRefusedGlass(entries) ? 'refused' : waiting.length > 0 ? 'waiting' : undefined;
+  const refused = useRefusedGlass(entries);
+  const mark = refused || notSaved ? 'refused' : waiting.length > 0 ? 'waiting' : undefined;
   const offline = waterOfflineLine(mark, waiting.reduce((ml, e) => ml + e.amount_ml, 0), metric);
   const spoken = [`Water, ${metric ? 'about ' : ''}${current} of ${target} ${spokenUnit}`, offline?.replace(/\.$/, ''), `Show ${today ? "today's" : "this day's"} water`]
     .filter(Boolean).join('. ');

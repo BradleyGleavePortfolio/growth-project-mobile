@@ -72,6 +72,8 @@ export interface FoodDayViewProps {
   /** Minutes after midnight for the now line; the phone's clock by default (tests and renders pass one). */
   nowMin?: number;
   onDateChange: (date: string) => void;
+  /** Given while the day shown was opened as today: called with each minute of the clock, so the page can move on at midnight. */
+  onMinute?: () => void;
   onLogPlanned: (slot: DaySlot) => void;
   /** Usual day: logs the slot's usual meal again with the same foods and portions. */
   onRepeat: (slot: DaySlot) => void;
@@ -98,13 +100,15 @@ export function FoodDayGate({ on, known = true, children, ...p }: FoodDayViewPro
   return known ? <FoodDayView {...p} /> : <DaySkeleton isToday={p.selectedDate === getTodayString()} />;
 }
 
-/** The phone's clock in minutes, moved on each minute while the day shown is today. */
-function useClock(enabled: boolean): number {
+/** The phone's clock in minutes, moved on each minute while the day shown is today, or was when it was opened (`onMinute`). */
+function useClock(enabled: boolean, onMinute?: () => void): number {
   const [now, setNow] = useState(nowMinutes);
+  const told = useRef(onMinute);
+  told.current = onMinute;
   useEffect(() => {
     if (!enabled) return undefined;
     setNow(nowMinutes());
-    const id = setInterval(() => setNow(nowMinutes()), 60 * 1000);
+    const id = setInterval(() => { told.current?.(); setNow(nowMinutes()); }, 60 * 1000);
     return () => clearInterval(id);
   }, [enabled]);
   return now;
@@ -140,7 +144,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const [open, setOpen] = useState<string | null>(null);
   const today = getTodayString();
   const isToday = p.selectedDate === today;
-  const clock = useClock(isToday && p.nowMin == null);
+  const clock = useClock((isToday || !!p.onMinute) && p.nowMin == null, p.onMinute);
   const nowMin = isToday ? p.nowMin ?? clock : null;
   const top = insets.top + layout.statusBarGap;
 

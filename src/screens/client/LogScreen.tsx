@@ -58,7 +58,8 @@ import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
 import { mealPhotoOffered } from '../../utils/log/mealPhoto';
 import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal } from '../../utils/log/quickLog';
 import { dropQueued } from '../../services/foodLogQueue';
-import { countsInDay, type ShownWaterEntry } from '../../utils/log/queuedDay';
+import { countAnswered } from '../../utils/log/answeredFood';
+import { countsInDay, isWaterNotSaved, type ShownWaterEntry } from '../../utils/log/queuedDay';
 import type { PlanLink } from '../../utils/log/planLink';
 import { addDays, getTodayString } from '../../utils/date';
 import { dayForNewLog } from '../../utils/logDay';
@@ -231,6 +232,11 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   };
   const takeLogDayRef = useRef(takeLogDay);
   takeLogDayRef.current = takeLogDay;
+  // FOOD-DAY-ONE-M (LO C4): a page left on today and not touched moves to the new today with the minute clock of the day, not under
+  // an open sheet or a save (their tap takes the day by the same rule). A day the client chose stays.
+  const moveOn = () => {
+    if (!modalVisible && !editLog && !partOf && !foodSaving && !editSaving) takeLogDay();
+  };
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') takeLogDayRef.current();
@@ -264,7 +270,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   // FOOD-C2-MATCH-M: this open of the sheet starts at its photo choice (the first day's "Photo of a meal").
   const [photoFirst, setPhotoFirst] = useState(false);
   // PLAN-SWAPS-M (R4): the plan meal a "Something else" was opened for, read from the Food day's own plan and coach
-  // answers in the cache (FoodDayView.tsx:159-170, the same keys) without asking the server: the sheet adds no request.
+  // answers in the cache (the same keys as FoodDayView's two reads) without asking the server: the sheet adds no request.
   const cache = React.useContext(contextOf(ReactQuery.QueryClientContext)) as ReactQuery.QueryClient | undefined;
   const sheetPlanSlot = sheetLink?.planSlotId
     ? findPlanSlot(cache?.getQueryData<ClientTodayResponse>(['meal-plan', 'today', selectedDate]), sheetLink.planSlotId)?.slot : undefined;
@@ -777,6 +783,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           } catch (err) {
             console.error('LogScreen: handleDeleteFood failed', err);
             Alert.alert("Couldn't remove food", errorMessage(err, `${log.foodName} is still in the log. Check the connection and try again.`));
+            // FOOD-DAY-ONE-M (B1): back in its day now, not only once the reload has an answer, so its meal is not offered again.
+            countAnswered([log]);
           }
           // FIX-MPF-1 (B1 a): the day's other readers re-read only after a Remove the server took.
           refreshShownDay(currentUser.id, selectedDate, removed);
@@ -867,6 +875,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const amountFit = Math.min(1, (editRoom - 6 - Math.min(editRoom * 0.4, editUnit.length * 9 * textScale)) / digitsWidth);
   const editNumbers = editLog ? portionNumbers(editLog, editAmount, editUnit) : null;
 
+  // FOOD-DAY-ONE-M (LS N1): a day that was not read shows no totals, so its notes name none.
+  const [andTotals, orTotals] = hasLoadedDay ? [' and its totals', ' or its totals'] : ['', ''];
   const notesNode = (
     <>
       {/* Not in the first frame, before the account is known. */}
@@ -874,22 +884,22 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       {pendingElsewhere > 0 ? (
         <Note accessibilityLiveRegion="polite" testID="log-offline-pending">
           {pendingElsewhere === 1
-            ? `1 food saved offline is not in this log or its totals yet. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
-            : `${pendingElsewhere} foods saved offline are not in this log or its totals yet. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
+            ? `1 food saved offline is not in this log${orTotals} yet. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
+            : `${pendingElsewhere} foods saved offline are not in this log${orTotals} yet. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
         </Note>
       ) : pendingInDay > 0 ? (
         // OFFLINE-FOOD-M W1 (proposed words, behind featureFlags.offlineFoodInDay; waits on the owner).
         <Note accessibilityLiveRegion="polite" testID="log-offline-pending-in-day">
           {pendingInDay === 1
-            ? `1 food saved offline is in this log and its totals. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
-            : `${pendingInDay} foods saved offline are in this log and its totals. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
+            ? `1 food saved offline is in this log${andTotals}. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
+            : `${pendingInDay} foods saved offline are in this log${andTotals}. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
         </Note>
       ) : null}
       {waterElsewhere > 0 ? (
         <Note accessibilityLiveRegion="polite" testID="log-offline-pending-water">
           {waterElsewhere === 1
-            ? `1 water entry saved offline is not in this log or its totals yet. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
-            : `${waterElsewhere} water entries saved offline are not in this log or its totals yet. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
+            ? `1 water entry saved offline is not in this log${orTotals} yet. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
+            : `${waterElsewhere} water entries saved offline are not in this log${orTotals} yet. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
         </Note>
       ) : null}
       {savedMessage ? (
@@ -942,8 +952,10 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           dayLoading={showDayLoading}
           saving={foodSaving}
           notes={notesNode}
-          water={<WaterRow {...water} today={selectedDate === getTodayString()} />}
+          // LS C2: a glass that was not saved is said at the row too; the message may stand above the top of the screen.
+          water={<WaterRow {...water} notSaved={isWaterNotSaved(loadError)} today={selectedDate === getTodayString()} />}
           onDateChange={handleDateChange}
+          onMinute={selectedDate === selectedOn ? moveOn : undefined}
           onLogPlanned={(slot) => void logPlanned(slot)}
           onPartOf={(slot) => { setPartFailure(null); setPartOf(slot); }}
           onRepeat={(slot) => void repeatMealTo(slot.usual?.meal ?? null, slot.mealType, { fillsUsualMeal: true })}
@@ -1089,7 +1101,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
             onUnitChange={setSelectedUnit}
             onConfirm={() => { addSheetAfterLog.current = styleCDay ? 'close' : 'classic'; void handleConfirmLog(); }}
             saving={foodSaving}
-            dayLeft={styleCDay && macroTargets && macroTargets.calories > 0
+            // What is left is known only of a day that was read (LO C3).
+            dayLeft={styleCDay && hasLoadedDay && macroTargets && macroTargets.calories > 0
               ? { kcal: macroTargets.calories - dailyTotals.calories, protein: macroTargets.protein - dailyTotals.protein } : undefined}
             onAddAnother={styleCDay ? () => { addSheetAfterLog.current = 'keep'; void handleConfirmLog(); } : undefined}
             saveFailure={saveFailure}
