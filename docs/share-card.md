@@ -11,7 +11,7 @@ client's thread outbox (`services/messageOutbox` `sendCardViaOutbox`, SHARE-B). 
 use the unavailable path.
 
 SHARE-B (same flag): thread rows carry `card` (`readShareCard` keeps a `share` card it can draw). Both threads draw it
-as the same forest card under "Shared progress" on cream (`SharedCard`), the client's on the right and the coach's
+as the same forest card under "Shared progress" on white with a sage line (`SharedCard`), the client's on the right and the coach's
 view on the left; the coach inbox, and the client's, say "Shared a card" when the newest message is one. The sheet
 sends through the client's thread outbox in either thread style (`outboxOn`: `c3StyleB` or `shareSendV1`), so offline
 the card waits in the thread ("Waiting to send") and sends on reconnect, thread open or not; a failed one says "Not

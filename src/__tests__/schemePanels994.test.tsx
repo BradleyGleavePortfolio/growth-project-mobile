@@ -196,19 +196,15 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the meal plan note card', 'screens/coach/meals/DayPlanBuilderScreen.tsx', '[ms.card, styles.noteCard, schemeCard]', 'PANEL'],
   ['the history edit exercise card', 'screens/client/WorkoutHistoryEditScreen.tsx', 'borderWidth: 1, borderBottomWidth: 1, ...schemeCardOutline, ...schemeCard,', 'PANEL'],
   ['the card of a workout with no exercise', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.card, schemeCardOutline, schemeCard]', 'PANEL'],
-  // D10-BUILD-COMMUNITY (R5): a selected kind or visibility card and a picked package row. The Direct messages row and its band
-  // are plain rows since COACH-COMMUNITY-HOME-M (goal approval #ALM-E202).
-  ['a selected kind or visibility card in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.card, on && s.cardOn, on && schemeCard]}', 'PANEL'],
-  ['a picked package row in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.pkg, on && s.cardOn, on && schemeCard]}', 'PANEL'],
-  // COACH-SPACE-ACCESS-M: the total line on Pick packages and a space's current choice on Who has access.
-  ['the total line on Pick packages', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.total, schemeCard]}', 'PANEL'],
-  ['the current choice on Who has access', 'screens/community/CoachSpaceAccessScreen.tsx', 'style={[s.choice, schemeCard]}', 'PANEL'],
+  // D10-BUILD-COMMUNITY (R5) has no row left: the Direct messages row and its band are plain rows since COACH-COMMUNITY-HOME-M,
+  // the picked cards of New space are sage since COACH-NEW-SPACE-M (goal approval #ALM-E202).
+  // COACH-SPACE-ACCESS-M has no row left: the total line on Pick packages is sage since COACH-NEW-SPACE-M, a space's current
+  // choice on Who has access is k04's sage card since COACH-SPACE-SETTINGS-M, a row of the census below.
   ['the card of the exercise in progress', 'screens/client/active-workout/ExerciseCard.tsx', 'borderWidth: 1,\n    ...schemeCardOutline,\n    ...schemeCard,', 'PANEL'],
   // MERGEUP-994 (operator ruling, Almalfi): the two panels main added after this PR's base (m#986, m#989).
   ['the Since week 1 tile on an exercise\'s history', 'screens/client/workouts/exerciseHistoryStyleC.tsx', '[s.tile, schemeCard]} testID="exercise-history-since"', 'PANEL'],
   ["the client's check-in box on Roman's draft sheet", 'screens/coach/client-detail/CheckInDraftSheet.tsx', '...(light ? schemeCard : { backgroundColor: sem.bgSurface })', 'PANEL'],
   // COACH-PUBLIC-SPACE-M: v4's second card ("Members see first names only.") is a panel (C6CHAT-S-V2 drew it on sage).
-  ['the first names card on Before {space} goes public', 'screens/community/NewSpacePublic.tsx', 'card: { ...schemeCard, borderRadius: 24,', 'PANEL'],
   ['the completion toast', 'components/community/CompletionToast.tsx', 'backgroundColor: schemeBar.fill,', 'SUCCESS MESSAGE'],
   ['the completion toast words', 'components/community/CompletionToast.tsx', '{ color: schemeBar.text }', 'SUCCESS MESSAGE'],
   ['the saved state of the autosave pill', 'components/workout/AutosaveStatusPill.tsx', "icon: 'checkmark-circle-outline',\n          fg: schemeBar.text,\n          bg: schemeBar.fill,\n          border: schemeBar.border,", 'SUCCESS MESSAGE'],
@@ -280,7 +276,13 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/LessonReleaseLockBadge.tsx', 1, 'chip (a lesson that opens later)'],
   ['components/community/CommunityStates.tsx', 3, 'skeleton (the three still rows), hairline on a white card, icon tile (what did not load)'],
   ['components/community/ThreadHeader.tsx', 2, 'avatar tile, comment'],
+  ['components/community/challenges/ChallengeParts.tsx', 2, 'the open pieces of a number, hairline on a white card (CHALLENGES-TAB-M)'],
+  ['components/community/challenges/ChallengesTab.tsx', 2, 'hairline between two rows, hairline of the white chip "Private" (CHALLENGES-TAB-M)'],
+  ['components/community/challenges/ChallengeBoard.tsx', 3, 'the board of a challenge as the owner picked it ("this board design is chefs kiss"), its still rows, sheet grab (CHALLENGE-PAGE-M)'],
+  ['screens/community/CommunityChallengeDetailScreen.tsx', 1, 'hairline of the white banner (CHALLENGE-PAGE-M)'],
+  ['components/community/coach/AddClientSheet.tsx', 3, 'sheet grab, hairline on a white field (the search), icon tile (a client\'s letter)'],
   ['components/community/coach/CoachHomeSheets.tsx', 1, 'sheet grab'],
+  ['components/community/coach/CommunityNameSheet.tsx', 2, 'sheet grab, hairline on a white field'],
   ['components/community/coach/FlaggedPhoto.tsx', 3, 'comment, hairline on a white field (a photo that cannot be shown, the edge of one that can)'],
   ['components/community/coach/PublicInviteSheet.tsx', 4, 'sheet grab, hairline on a white field (the link), skeleton, hairline (the rule above Reset link)'],
   ['components/community/leaderboard/BoardParts.tsx', 3, 'icon tile (the lock), hairline on a white card, the own row as drawn (LEADERBOARD-M: what others would see, and the place on the board)'],
@@ -292,8 +294,12 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/space-chat/SpaceReactions.tsx', 4, "control (CHAT-REACTIONS-M, the owner's goal pictures: a tag's thin edge, one's own tag, the six tiles), comment"],
   ['components/community/space-chat/SpaceChatPlus.tsx', 1, 'sheet grab (SC-M4, Add to your message)'],
   ['components/log/FoodDayView.tsx', 1, 'icon circle'],
+  ['components/messaging/ChatPhotos.tsx', 1, 'skeleton (the shape under a photo that loads)'],
   ['components/messaging/ConversationClosed.tsx', 2, 'hairline, comment'],
   ['components/messaging/MessageActionSheet.tsx', 2, 'sheet grab, comment'],
+  ['components/messaging/MessageBubble.tsx', 2, 'hairline on a white card, comment'],
+  ['components/messaging/ReplyComposer.tsx', 2, 'hairline over the strip of an answer, comment'],
+  ['components/messaging/StyleBThread.tsx', 6, 'hairline on a white bubble and the white field, a quote, skeleton (the still bubbles), the Send disc (a control), comment'],
   ['components/renewal/HouseMasthead.tsx', 2, 'hairline on a white card'],
   ['components/roman/CompetencePill.tsx', 1, 'comment'],
   ['components/trust/SignoffStatusChip.tsx', 2, 'chip'],
@@ -305,6 +311,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/client/HouseCoachConfirmScreen.tsx', 2, 'hairline, step dot'],
   ['screens/client/HouseCoachScreen.tsx', 4, 'hairline on a white card, step dot'],
   ['screens/client/HousePackageScreen.tsx', 1, 'hairline'],
+  ['screens/client/LeaderboardSettingsScreen.tsx', 4, 'switch track, hairline on a white card, the own row as the board draws it (LEADERBOARD-SETTINGS-M: what others see), hairline on a white field'],
   ['screens/client/PrepGuideScreen.tsx', 2, 'remapped to the page colour: not a pale green on screen'],
   ['screens/client/WorkoutHistoryEditScreen.tsx', 4, 'hairline on a white field'],
   ['screens/client/YouScreen.tsx', 2, 'hairline on a white card'],
@@ -332,16 +339,25 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/lookup/ClientPeekSheet.tsx', 4, 'hairline, comment'],
   ['screens/coach/payments/CoachPackageSubscribersScreen.tsx', 1, 'chip'],
   ['screens/coach/payments/CoachPackagesListScreen.tsx', 1, 'chip'],
+  ['screens/coach/payments/PackageCodePage.tsx', 1, 'hairline (the edge of the white box around the code)'],
+  ['screens/coach/payments/packageSharing.tsx', 1, 'hairline (the edge of Share and QR code on a card)'],
   ['screens/coach/programs/CopyWeekSheet.tsx', 1, 'state tint (the chosen answer), as drawn on sheet 43'],
   ['screens/coach/programs/ProgramAssignScreen.tsx', 3, 'avatar tile, comment'],
   ['screens/coach/programs/ProgramEditorScreen.tsx', 1, 'the quiet line after a copy, as drawn on sheet 43 (approved 12-24)'],
   ['screens/coach/programs/ProgramsLibraryScreen.tsx', 1, 'icon tile (the disc of a saved workout)'],
   ['screens/coach/several/PeopleRows.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/coach/several/SelectClientsScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
-  ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
   // COACH-REPORTS-M (C6CHAT-S-V2 k06): the held words and what an open report says stand on sage as drawn; no scheme panel.
   ['screens/community/CoachCommunityModerationScreen.tsx', 4, 'chip (how long there is), the drawn box of a report, hairline on a white card, hairline on a white button'],
-  ['screens/community/CoachSpaceAccessScreen.tsx', 4, 'icon tile (a member\'s letter, the failed state\'s cloud), skeleton'],
+  ['screens/community/CoachEditLayoutScreen.tsx', 5, 'hairline (over the foot), sheet grab, skeleton, icon tile (the failed read)'],
+  // COACH-NEW-SPACE-M: New space's picked cards and boxes are sage as coach_5, coach_6, v3 and v4 draw them (#ALM-E202 "goal
+  // pics approved"), in place of the cream card.
+  ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab'],
+  ['screens/community/CoachMoveSheet.tsx', 3, 'sheet grab, the one line on visibility as drawn (l3, order of 12-27), comment'],
+  ['screens/community/CoachNewSpaceScreen.tsx', 7, 'hairline on a white field, comment, hairline on a white card (an unpicked kind, visibility or package card), the drawn picked card, icon tile, skeleton, the drawn total box'],
+  ['screens/community/NewSpacePublic.tsx', 2, 'comment, the drawn second card of Public on TGP'],
+  ['screens/community/CoachSpaceAccessScreen.tsx', 6, 'the current choice as k04 draws it (the owner\'s pick, in place of the cream card), icon tile (a member\'s letter, the failed state\'s cloud), skeleton, comment'],
+  ['screens/community/CoachSpaceTag.tsx', 2, 'chip (the Clients and Package tags, l1)'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 3, 'icon tile (the failed read), skeleton'],
   ['screens/community/CoachActivityTab.tsx', 5, 'chip (an unpicked filter chip\'s outline), icon tile (a person\'s letter, the failed read), skeleton'],
   ['screens/community/CommunityClassroomScreen.tsx', 1, 'hairline on a white card'],
@@ -356,7 +372,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/coach-dm/CoachDmNewScreen.tsx', 1, 'avatar tile'],
   ['screens/community/coach-dm/coachDm.tsx', 1, 'hairline'],
   ['screens/community/CoachSpacePostingScreen.tsx', 1, 'track (a switch that is off)'],
-  ['screens/community/CoachSpaceSettingsScreen.tsx', 3, 'chip (the Default space tag), hairline on a white field, hairline (the rule above the rows)'],
+  ['screens/community/CoachSpaceSettingsScreen.tsx', 2, 'hairline on a white field, hairline (the rule above the rows)'],
   ['screens/day-one/NotificationsScreen.tsx', 1, 'icon circle'],
   ['theme/ThemeProvider.tsx', 1, 'token type'],
   ['theme/index.ts', 3, 'token alias'],
@@ -417,7 +433,7 @@ describe('census of the pale green family under src/', () => {
     'screens/coach/meals/DayPlanBuilderScreen.tsx', 'screens/community/coach-dm/CoachDmEntryRow.tsx',
     'screens/client/active-workout/ExerciseCard.tsx', 'components/community/CompletionToast.tsx',
     'components/workout/AutosaveStatusPill.tsx', 'screens/client/workouts/exerciseHistoryStyleC.tsx',
-    'screens/coach/client-detail/CheckInDraftSheet.tsx', 'screens/community/NewSpacePublic.tsx',
+    'screens/coach/client-detail/CheckInDraftSheet.tsx',
   ])('%s holds no family name at all', (file) => {
     expect(found.has(file)).toBe(false);
   });

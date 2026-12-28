@@ -13,7 +13,8 @@ jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => n
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../utils/haptics', () => ({ mediumTap: jest.fn() }));
 const mockList = jest.fn();
-jest.mock('../../../api/packagesApi', () => ({ coachPackagesApi: { list: () => mockList() } }));
+jest.mock('../../../api/packagesApi', () => ({ ...jest.requireActual('../../../api/packagesApi'), coachPackagesApi: { list: () => mockList() } }));
+jest.mock('../../../api/coachSetupApi', () => ({ coachSetupApi: { connectStatus: async () => ({ state: 'active' }) } }));
 
 import CoachPackagesListScreen from '../payments/CoachPackagesListScreen';
 
@@ -27,9 +28,12 @@ const later = () => {
   return { read, answer, lose };
 };
 
-let focus: () => void;
+// The list and the question about Get paid each listen for the return.
+let onFocus: (() => void)[];
+const focus = () => onFocus.forEach((cb) => cb());
 async function open() {
-  const navigation = { goBack: jest.fn(), navigate: jest.fn(), addListener: (_e: string, cb: () => void) => { focus = cb; return () => undefined; } };
+  onFocus = [];
+  const navigation = { goBack: jest.fn(), navigate: jest.fn(), addListener: (_e: string, cb: () => void) => { onFocus.push(cb); return () => undefined; } };
   const page = await render(<CoachPackagesListScreen navigation={navigation as never} />);
   return page;
 }
