@@ -8,7 +8,7 @@
 import React from 'react';
 import { AccessibilityInfo, Alert, ScrollView, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 
@@ -293,7 +293,7 @@ describe('on the wrong form', () => {
     const view = await form('client');
     await fill(view);
     const pressing = fireEvent.press(view.getByTestId('create-account-submit'));
-    await act(async () => undefined);
+    await waitFor(() => expect(mockApi.register).toHaveBeenCalledTimes(1));
     await fireEvent.press(view.getByTestId('role-choice-change'));
     expect(down(view)[1]).toBe('Create a client account.');
     await act(async () => answer({ data: { requires_verification: true } }));

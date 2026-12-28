@@ -19,774 +19,334 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
   testID="create-account-register"
 >
   <View
-    onLayout={[Function]}
     style={
-      [
-        {
-          "flex": 1,
-        },
-        {
-          "paddingBottom": 0,
-        },
-      ]
+      {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "justifyContent": "space-between",
+        "minHeight": 44,
+        "paddingHorizontal": 16,
+      }
     }
+    testID="create-account-back"
   >
     <View
-      style={
+      accessibilityLabel="Back"
+      accessibilityRole="button"
+      accessibilityState={
         {
-          "alignItems": "center",
-          "flexDirection": "row",
-          "justifyContent": "space-between",
-          "minHeight": 44,
-          "paddingHorizontal": 16,
+          "busy": undefined,
+          "checked": undefined,
+          "disabled": undefined,
+          "expanded": undefined,
+          "selected": undefined,
         }
       }
-      testID="create-account-back"
+      accessibilityValue={
+        {
+          "max": undefined,
+          "min": undefined,
+          "now": undefined,
+          "text": undefined,
+        }
+      }
+      accessible={true}
+      collapsable={false}
+      focusable={true}
+      hitSlop={8}
+      onBlur={[Function]}
+      onClick={[Function]}
+      onFocus={[Function]}
+      onResponderGrant={[Function]}
+      onResponderMove={[Function]}
+      onResponderRelease={[Function]}
+      onResponderTerminate={[Function]}
+      onResponderTerminationRequest={[Function]}
+      onStartShouldSetResponder={[Function]}
+      style={
+        [
+          {
+            "height": 44,
+            "justifyContent": "center",
+            "paddingLeft": 6,
+            "width": 44,
+          },
+          false,
+        ]
+      }
+      testID="create-account-back-back"
     >
-      <View
-        accessibilityLabel="Back"
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        hitSlop={8}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
+      <Text
+        allowFontScaling={false}
+        selectable={false}
         style={
           [
             {
-              "height": 44,
-              "justifyContent": "center",
-              "paddingLeft": 6,
-              "width": 44,
+              "color": "#1A1A18",
+              "fontSize": 22,
             },
-            false,
+            undefined,
+            {
+              "fontFamily": "ionicons",
+              "fontStyle": "normal",
+              "fontWeight": "normal",
+            },
+            {},
           ]
         }
-        testID="create-account-back-back"
+      >
+        
+      </Text>
+    </View>
+  </View>
+  <RCTScrollView
+    automaticallyAdjustKeyboardInsets={true}
+    contentContainerStyle={
+      [
+        {
+          "flexGrow": 1,
+          "paddingHorizontal": 24,
+        },
+        false,
+        {
+          "paddingBottom": 24,
+        },
+        undefined,
+      ]
+    }
+    keyboardDismissMode="interactive"
+    keyboardShouldPersistTaps="handled"
+    showsVerticalScrollIndicator={false}
+    style={
+      {
+        "flex": 1,
+      }
+    }
+    testID="create-account-register-scroll"
+  >
+    <View>
+      <View
+        style={
+          {
+            "marginBottom": 16,
+            "marginTop": 16,
+          }
+        }
       >
         <Text
-          allowFontScaling={false}
-          selectable={false}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.4}
           style={
             [
               {
+                "fontFamily": "CormorantGaramond_400Regular",
+                "fontSize": 32,
+                "fontWeight": "400",
+                "letterSpacing": 0.6,
+                "lineHeight": 40,
+              },
+              {
                 "color": "#1A1A18",
-                "fontSize": 22,
+                "textAlign": "left",
               },
               undefined,
-              {
-                "fontFamily": "ionicons",
-                "fontStyle": "normal",
-                "fontWeight": "normal",
-              },
-              {},
             ]
           }
         >
-          
+          Create a client account.
         </Text>
-      </View>
-    </View>
-    <RCTScrollView
-      contentContainerStyle={
-        [
-          {
-            "flexGrow": 1,
-            "paddingHorizontal": 24,
-          },
-          false,
-          {
-            "paddingBottom": 24,
-          },
-          undefined,
-        ]
-      }
-      keyboardDismissMode="interactive"
-      keyboardShouldPersistTaps="handled"
-      onContentSizeChange={[Function]}
-      onLayout={[Function]}
-      onScroll={[Function]}
-      scrollEventThrottle={16}
-      showsVerticalScrollIndicator={false}
-      style={
-        {
-          "flex": 1,
-        }
-      }
-      testID="create-account-register-scroll"
-    >
-      <View>
-        <View
+        <Text
+          accessibilityRole="button"
+          disabled={false}
+          onPress={[Function]}
           style={
             {
-              "marginBottom": 32,
-              "marginTop": 24,
+              "color": "#6B675F",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+              "minHeight": 44,
+              "paddingVertical": 11,
             }
           }
+          testID="role-choice-change"
         >
+          Are you a coach? 
           <Text
-            style={
-              [
-                {
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 11,
-                  "fontWeight": "500",
-                  "letterSpacing": 1.98,
-                  "lineHeight": 13,
-                  "marginBottom": 6,
-                  "textTransform": "uppercase",
-                },
-                {
-                  "color": "#6B675F",
-                },
-                {
-                  "color": "#6B675F",
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 11,
-                  "fontWeight": "500",
-                  "letterSpacing": 1.98,
-                  "lineHeight": 13,
-                  "marginBottom": 8,
-                  "textTransform": "uppercase",
-                },
-              ]
-            }
-            testID="create-account-eyebrow"
-          >
-            Joining as a client
-          </Text>
-          <Text
-            accessibilityRole="header"
-            maxFontSizeMultiplier={1.4}
-            style={
-              [
-                {
-                  "fontFamily": "CormorantGaramond_400Regular",
-                  "fontSize": 32,
-                  "fontWeight": "400",
-                  "letterSpacing": 0.6,
-                  "lineHeight": 40,
-                },
-                {
-                  "color": "#1A1A18",
-                  "textAlign": "left",
-                },
-                {
-                  "marginBottom": 8,
-                },
-              ]
-            }
-          >
-            Create your account.
-          </Text>
-          <Text
-            accessibilityLabel="Change how you will use the app"
-            accessibilityRole="button"
-            disabled={false}
-            onPress={[Function]}
             style={
               {
                 "color": "#2C4A36",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 14,
-                "fontWeight": "400",
-                "letterSpacing": 0,
-                "lineHeight": 22,
-                "marginTop": 8,
-                "minHeight": 44,
-                "paddingVertical": 8,
+                "textDecorationLine": "underline",
               }
             }
-            testID="role-choice-change"
           >
-            Coach clients instead?
+            Create a coach account
           </Text>
-        </View>
-        <View
-          style={
-            [
-              {
-                "gap": 8,
-              },
-              false,
-            ]
+        </Text>
+      </View>
+      <View
+        style={
+          {
+            "marginBottom": 24,
           }
-          testID="create-account-providers"
-        >
-          <Text>
-            Continue with Apple
-          </Text>
-          <View
-            accessibilityLabel="Continue with Google"
-            accessibilityRole="button"
-            accessibilityState={
-              {
-                "busy": undefined,
-                "checked": undefined,
-                "disabled": false,
-                "expanded": undefined,
-                "selected": undefined,
-              }
-            }
-            accessibilityValue={
-              {
-                "max": undefined,
-                "min": undefined,
-                "now": undefined,
-                "text": undefined,
-              }
-            }
-            accessible={true}
-            collapsable={false}
-            focusable={true}
-            onBlur={[Function]}
-            onClick={[Function]}
-            onFocus={[Function]}
-            onResponderGrant={[Function]}
-            onResponderMove={[Function]}
-            onResponderRelease={[Function]}
-            onResponderTerminate={[Function]}
-            onResponderTerminationRequest={[Function]}
-            onStartShouldSetResponder={[Function]}
-            style={
-              [
-                {
-                  "alignItems": "center",
-                  "borderColor": "#1A1A18",
-                  "borderRadius": 12,
-                  "borderWidth": 0.5,
-                  "flexDirection": "row",
-                  "justifyContent": "center",
-                  "minHeight": 48,
-                  "paddingHorizontal": 16,
-                },
-                false,
-              ]
-            }
-          >
-            <Text
-              style={
-                {
-                  "color": "#1A1A18",
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 16,
-                  "fontWeight": "500",
-                  "letterSpacing": -0.16,
-                  "lineHeight": 26,
-                  "marginRight": 8,
-                }
-              }
-            >
-              G
-            </Text>
-            <Text
-              style={
-                {
-                  "color": "#1A1A18",
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 16,
-                  "fontWeight": "500",
-                  "letterSpacing": -0.16,
-                  "lineHeight": 26,
-                }
-              }
-            >
-              Continue with Google
-            </Text>
-          </View>
-          <View
-            accessibilityElementsHidden={true}
-            importantForAccessibility="no-hide-descendants"
-            style={
-              {
-                "alignItems": "center",
-                "flexDirection": "row",
-                "marginVertical": 24,
-              }
-            }
-            testID="create-account-or"
-          >
-            <View
-              style={
-                {
-                  "backgroundColor": "#DCD5CC",
-                  "flex": 1,
-                  "height": 0.5,
-                }
-              }
-            />
-            <Text
-              style={
-                {
-                  "color": "#6B675F",
-                  "fontFamily": "Inter_400Regular",
-                  "fontSize": 14,
-                  "fontWeight": "400",
-                  "letterSpacing": 0,
-                  "lineHeight": 22,
-                  "marginHorizontal": 8,
-                }
-              }
-            >
-              or
-            </Text>
-            <View
-              style={
-                {
-                  "backgroundColor": "#DCD5CC",
-                  "flex": 1,
-                  "height": 0.5,
-                }
-              }
-            />
-          </View>
-        </View>
-        <View
+        }
+      >
+        <Text
           style={
             {
-              "marginBottom": 24,
+              "color": "#6B675F",
+              "fontFamily": "Inter_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 1.98,
+              "lineHeight": 13,
+              "marginBottom": 4,
+              "textTransform": "uppercase",
             }
           }
         >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            INVITE CODE (OPTIONAL)
-          </Text>
-          <TextInput
-            accessibilityLabel="Coach invite code"
-            autoCapitalize="characters"
-            autoCorrect={false}
-            autoFocus={false}
-            onBlur={[Function]}
-            onChangeText={[Function]}
-            placeholder="From your coach"
-            placeholderTextColor="#6B675F"
-            style={
-              {
-                "borderBottomWidth": 0.5,
-                "borderColor": "#DCD5CC",
-                "color": "#1A1A18",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 16,
-                "fontWeight": "400",
-                "letterSpacing": -0.16,
-                "lineHeight": 26,
-                "minHeight": 52,
-                "paddingVertical": 8,
-              }
-            }
-            testID="invite-code-input"
-            value=""
-          />
-          <View
-            accessibilityHint="Pastes an invite code or join link you copied"
-            accessibilityLabel="Paste code"
-            accessibilityRole="button"
-            accessibilityState={
-              {
-                "busy": undefined,
-                "checked": undefined,
-                "disabled": false,
-                "expanded": undefined,
-                "selected": undefined,
-              }
-            }
-            accessibilityValue={
-              {
-                "max": undefined,
-                "min": undefined,
-                "now": undefined,
-                "text": undefined,
-              }
-            }
-            accessible={true}
-            collapsable={false}
-            focusable={true}
-            hitSlop={8}
-            onBlur={[Function]}
-            onClick={[Function]}
-            onFocus={[Function]}
-            onResponderGrant={[Function]}
-            onResponderMove={[Function]}
-            onResponderRelease={[Function]}
-            onResponderTerminate={[Function]}
-            onResponderTerminationRequest={[Function]}
-            onStartShouldSetResponder={[Function]}
-            style={
-              [
-                {
-                  "justifyContent": "center",
-                  "minHeight": 44,
-                  "paddingHorizontal": 4,
-                },
-                {
-                  "alignSelf": "flex-start",
-                },
-                false,
-                {
-                  "paddingHorizontal": 0,
-                },
-              ]
-            }
-            testID="paste-invite-code"
-          >
-            <Text
-              style={
-                [
-                  {
-                    "fontFamily": "Inter_400Regular",
-                    "fontSize": 16,
-                    "fontWeight": "400",
-                    "letterSpacing": -0.16,
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#2C4A36",
-                  },
-                  false,
-                ]
-              }
-            >
-              Paste code
-            </Text>
-          </View>
-        </View>
-        <View
+          FULL NAME
+        </Text>
+        <TextInput
+          accessibilityLabel="Full name"
+          autoCapitalize="words"
+          onChangeText={[Function]}
+          placeholder="Your full name"
+          placeholderTextColor="#6B675F"
           style={
             {
-              "marginBottom": 24,
+              "borderBottomWidth": 0.5,
+              "borderColor": "#DCD5CC",
+              "color": "#1A1A18",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 16,
+              "fontWeight": "400",
+              "letterSpacing": -0.16,
+              "lineHeight": 26,
+              "minHeight": 52,
+              "paddingVertical": 8,
             }
           }
-        >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            FULL NAME
-          </Text>
-          <TextInput
-            accessibilityLabel="Full name"
-            autoCapitalize="words"
-            onChangeText={[Function]}
-            placeholder="Your full name"
-            placeholderTextColor="#6B675F"
-            style={
-              {
-                "borderBottomWidth": 0.5,
-                "borderColor": "#DCD5CC",
-                "color": "#1A1A18",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 16,
-                "fontWeight": "400",
-                "letterSpacing": -0.16,
-                "lineHeight": 26,
-                "minHeight": 52,
-                "paddingVertical": 8,
-              }
-            }
-            textContentType="name"
-            value=""
-          />
-        </View>
-        <View
+          textContentType="name"
+          value=""
+        />
+      </View>
+      <View
+        style={
+          {
+            "marginBottom": 24,
+          }
+        }
+      >
+        <Text
           style={
             {
-              "marginBottom": 24,
+              "color": "#6B675F",
+              "fontFamily": "Inter_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 1.98,
+              "lineHeight": 13,
+              "marginBottom": 4,
+              "textTransform": "uppercase",
             }
           }
         >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            EMAIL
-          </Text>
-          <TextInput
-            accessibilityLabel="Email"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            onChangeText={[Function]}
-            placeholder="you@email.com"
-            placeholderTextColor="#6B675F"
-            style={
-              {
-                "borderBottomWidth": 0.5,
-                "borderColor": "#DCD5CC",
-                "color": "#1A1A18",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 16,
-                "fontWeight": "400",
-                "letterSpacing": -0.16,
-                "lineHeight": 26,
-                "minHeight": 52,
-                "paddingVertical": 8,
-              }
-            }
-            textContentType="emailAddress"
-            value=""
-          />
-        </View>
-        <View
+          EMAIL
+        </Text>
+        <TextInput
+          accessibilityLabel="Email"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          onChangeText={[Function]}
+          placeholder="you@email.com"
+          placeholderTextColor="#6B675F"
           style={
             {
-              "marginBottom": 24,
+              "borderBottomWidth": 0.5,
+              "borderColor": "#DCD5CC",
+              "color": "#1A1A18",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 16,
+              "fontWeight": "400",
+              "letterSpacing": -0.16,
+              "lineHeight": 26,
+              "minHeight": 52,
+              "paddingVertical": 8,
             }
           }
-        >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            PASSWORD
-          </Text>
-          <View
-            style={
-              {
-                "alignItems": "center",
-                "flexDirection": "row",
-              }
-            }
-          >
-            <TextInput
-              accessibilityHint="Minimum 8 characters, 1 uppercase, 1 number, 1 special"
-              accessibilityLabel="Password"
-              autoCapitalize="none"
-              autoCorrect={false}
-              onChangeText={[Function]}
-              placeholder="Min 8 chars, 1 upper, 1 number, 1 special"
-              placeholderTextColor="#6B675F"
-              secureTextEntry={true}
-              style={
-                [
-                  {
-                    "borderBottomWidth": 0.5,
-                    "borderColor": "#DCD5CC",
-                    "color": "#1A1A18",
-                    "fontFamily": "Inter_400Regular",
-                    "fontSize": 16,
-                    "fontWeight": "400",
-                    "letterSpacing": -0.16,
-                    "lineHeight": 26,
-                    "minHeight": 52,
-                    "paddingVertical": 8,
-                  },
-                  {
-                    "flex": 1,
-                  },
-                ]
-              }
-              textContentType="newPassword"
-              value=""
-            />
-            <View
-              accessibilityLabel="Show password"
-              accessibilityRole="button"
-              accessibilityState={
-                {
-                  "busy": undefined,
-                  "checked": undefined,
-                  "disabled": undefined,
-                  "expanded": undefined,
-                  "selected": undefined,
-                }
-              }
-              accessibilityValue={
-                {
-                  "max": undefined,
-                  "min": undefined,
-                  "now": undefined,
-                  "text": undefined,
-                }
-              }
-              accessible={true}
-              collapsable={false}
-              focusable={true}
-              onClick={[Function]}
-              onResponderGrant={[Function]}
-              onResponderMove={[Function]}
-              onResponderRelease={[Function]}
-              onResponderTerminate={[Function]}
-              onResponderTerminationRequest={[Function]}
-              onStartShouldSetResponder={[Function]}
-              style={
-                {
-                  "alignItems": "center",
-                  "justifyContent": "center",
-                  "minHeight": 44,
-                  "minWidth": 44,
-                  "opacity": 1,
-                }
-              }
-              testID="create-account-password-visibility"
-            >
-              <Text
-                allowFontScaling={false}
-                selectable={false}
-                style={
-                  [
-                    {
-                      "color": "#6B675F",
-                      "fontSize": 20,
-                    },
-                    undefined,
-                    {
-                      "fontFamily": "ionicons",
-                      "fontStyle": "normal",
-                      "fontWeight": "normal",
-                    },
-                    {},
-                  ]
-                }
-              >
-                
-              </Text>
-            </View>
-          </View>
-        </View>
-        <View
+          textContentType="emailAddress"
+          value=""
+        />
+      </View>
+      <View
+        style={
+          {
+            "marginBottom": 24,
+          }
+        }
+      >
+        <Text
           style={
             {
-              "marginBottom": 24,
+              "color": "#6B675F",
+              "fontFamily": "Inter_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 1.98,
+              "lineHeight": 13,
+              "marginBottom": 4,
+              "textTransform": "uppercase",
             }
           }
         >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            PHONE (OPTIONAL)
-          </Text>
-          <TextInput
-            accessibilityLabel="Phone number, optional"
-            keyboardType="phone-pad"
-            onChangeText={[Function]}
-            placeholder="Your phone number"
-            placeholderTextColor="#6B675F"
-            style={
-              {
-                "borderBottomWidth": 0.5,
-                "borderColor": "#DCD5CC",
-                "color": "#1A1A18",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 16,
-                "fontWeight": "400",
-                "letterSpacing": -0.16,
-                "lineHeight": 26,
-                "minHeight": 52,
-                "paddingVertical": 8,
-              }
-            }
-            textContentType="telephoneNumber"
-            value=""
-          />
-        </View>
+          PASSWORD
+        </Text>
         <View
           style={
             {
               "alignItems": "center",
               "flexDirection": "row",
-              "flexWrap": "wrap",
-              "justifyContent": "center",
-              "marginBottom": 32,
-              "marginTop": 32,
             }
           }
         >
-          <Text
+          <TextInput
+            accessibilityHint="Minimum 8 characters, 1 uppercase, 1 number, 1 special"
+            accessibilityLabel="Password"
+            autoCapitalize="none"
+            autoCorrect={false}
+            onChangeText={[Function]}
+            placeholder="Min 8 chars, 1 upper, 1 number, 1 special"
+            placeholderTextColor="#6B675F"
+            secureTextEntry={true}
             style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 14,
-                "fontWeight": "400",
-                "letterSpacing": 0,
-                "lineHeight": 22,
-              }
+              [
+                {
+                  "borderBottomWidth": 0.5,
+                  "borderColor": "#DCD5CC",
+                  "color": "#1A1A18",
+                  "fontFamily": "Inter_400Regular",
+                  "fontSize": 16,
+                  "fontWeight": "400",
+                  "letterSpacing": -0.16,
+                  "lineHeight": 26,
+                  "minHeight": 52,
+                  "paddingVertical": 8,
+                },
+                {
+                  "flex": 1,
+                },
+              ]
             }
-          >
-            Already have an account? 
-          </Text>
+            textContentType="newPassword"
+            value=""
+          />
           <View
-            accessibilityLabel="Sign in"
-            accessibilityRole="link"
+            accessibilityLabel="Show password"
+            accessibilityRole="button"
             accessibilityState={
               {
                 "busy": undefined,
@@ -816,55 +376,95 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
             onStartShouldSetResponder={[Function]}
             style={
               {
+                "alignItems": "center",
                 "justifyContent": "center",
                 "minHeight": 44,
+                "minWidth": 44,
                 "opacity": 1,
-                "paddingHorizontal": 8,
               }
             }
+            testID="create-account-password-visibility"
           >
             <Text
+              allowFontScaling={false}
+              selectable={false}
               style={
-                {
-                  "color": "#2C4A36",
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 16,
-                  "fontWeight": "500",
-                  "letterSpacing": -0.16,
-                  "lineHeight": 26,
-                }
+                [
+                  {
+                    "color": "#6B675F",
+                    "fontSize": 20,
+                  },
+                  undefined,
+                  {
+                    "fontFamily": "ionicons",
+                    "fontStyle": "normal",
+                    "fontWeight": "normal",
+                  },
+                  {},
+                ]
               }
             >
-              Sign in
+              
             </Text>
           </View>
         </View>
       </View>
-    </RCTScrollView>
-    <View
-      style={
-        [
-          {
-            "gap": 8,
-            "paddingHorizontal": 24,
-            "paddingTop": 12,
-          },
-          {
-            "paddingBottom": 24,
-          },
-        ]
-      }
-      testID="create-account-register-footer"
-    >
       <View
-        accessibilityLabel="Create account"
+        style={
+          {
+            "marginBottom": 24,
+          }
+        }
+      >
+        <Text
+          style={
+            {
+              "color": "#6B675F",
+              "fontFamily": "Inter_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 1.98,
+              "lineHeight": 13,
+              "marginBottom": 4,
+              "textTransform": "uppercase",
+            }
+          }
+        >
+          PHONE (OPTIONAL)
+        </Text>
+        <TextInput
+          accessibilityLabel="Phone number, optional"
+          keyboardType="phone-pad"
+          onChangeText={[Function]}
+          placeholder="Your phone number"
+          placeholderTextColor="#6B675F"
+          style={
+            {
+              "borderBottomWidth": 0.5,
+              "borderColor": "#DCD5CC",
+              "color": "#1A1A18",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 16,
+              "fontWeight": "400",
+              "letterSpacing": -0.16,
+              "lineHeight": 26,
+              "minHeight": 52,
+              "paddingVertical": 8,
+            }
+          }
+          textContentType="telephoneNumber"
+          value=""
+        />
+      </View>
+      <View
+        accessibilityLabel="Have a coach code? You can add it now or later."
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": false,
+            "busy": undefined,
             "checked": undefined,
-            "disabled": false,
-            "expanded": undefined,
+            "disabled": undefined,
+            "expanded": false,
             "selected": undefined,
           }
         }
@@ -892,91 +492,407 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
           [
             {
               "alignItems": "center",
-              "alignSelf": "stretch",
-              "borderRadius": 12,
-              "justifyContent": "center",
-              "minHeight": 54,
-              "overflow": "hidden",
-              "paddingHorizontal": 24,
+              "borderBottomWidth": 0.5,
+              "borderColor": "#DCD5CC",
+              "borderTopWidth": 0.5,
+              "flexDirection": "row",
+              "gap": 8,
+              "marginBottom": 12,
+              "minHeight": 52,
+              "paddingVertical": 8,
             },
-            {
-              "backgroundColor": "#2C4A36",
-            },
-            undefined,
+            false,
           ]
         }
-        testID="create-account-submit"
+        testID="invite-code-open"
       >
         <Text
-          maxFontSizeMultiplier={1.6}
-          numberOfLines={1}
+          style={
+            {
+              "color": "#2C4A36",
+              "flex": 1,
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+            }
+          }
+        >
+          Have a coach code? You can add it now or later.
+        </Text>
+        <Text
+          allowFontScaling={false}
+          selectable={false}
           style={
             [
               {
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 16,
-                "fontWeight": "500",
-                "letterSpacing": 0.1,
-                "lineHeight": 22,
-                "textAlign": "center",
+                "color": "#2C4A36",
+                "fontSize": 18,
               },
+              undefined,
               {
-                "color": "#FBF7F0",
+                "fontFamily": "ionicons",
+                "fontStyle": "normal",
+                "fontWeight": "normal",
               },
+              {},
             ]
           }
         >
-          Create account
+          
         </Text>
       </View>
-      <Text
+      <View
         style={
           {
-            "color": "#6B675F",
-            "fontFamily": "Inter_400Regular",
-            "fontSize": 14,
-            "fontWeight": "400",
-            "letterSpacing": 0,
-            "lineHeight": 22,
+            "gap": 8,
           }
         }
-        testID="create-account-legal"
+        testID="create-account-end"
       >
-        By continuing, you agree to the
-         
-        <Text
-          accessibilityRole="link"
-          onPress={[Function]}
-          style={
+        <View
+          accessibilityLabel="Create account"
+          accessibilityRole="button"
+          accessibilityState={
             {
-              "color": "#2C4A36",
-              "textDecorationLine": "underline",
+              "busy": false,
+              "checked": undefined,
+              "disabled": false,
+              "expanded": undefined,
+              "selected": undefined,
             }
           }
-          testID="create-account-terms-link"
-        >
-          Terms of Service
-        </Text>
-         
-        and the
-         
-        <Text
-          accessibilityRole="link"
-          onPress={[Function]}
-          style={
+          accessibilityValue={
             {
-              "color": "#2C4A36",
-              "textDecorationLine": "underline",
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
             }
           }
-          testID="create-account-privacy-link"
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "alignSelf": "stretch",
+                "borderRadius": 12,
+                "justifyContent": "center",
+                "minHeight": 54,
+                "overflow": "hidden",
+                "paddingHorizontal": 24,
+              },
+              {
+                "backgroundColor": "#2C4A36",
+              },
+              undefined,
+            ]
+          }
+          testID="create-account-submit"
         >
-          Privacy Policy
+          <Text
+            maxFontSizeMultiplier={1.6}
+            numberOfLines={1}
+            style={
+              [
+                {
+                  "fontFamily": "Inter_500Medium",
+                  "fontSize": 16,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.1,
+                  "lineHeight": 22,
+                  "textAlign": "center",
+                },
+                {
+                  "color": "#FBF7F0",
+                },
+              ]
+            }
+          >
+            Create account
+          </Text>
+        </View>
+        <Text
+          style={
+            {
+              "color": "#6B675F",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+            }
+          }
+          testID="create-account-legal"
+        >
+          By continuing, you agree to the
+           
+          <Text
+            accessibilityRole="link"
+            onPress={[Function]}
+            style={
+              {
+                "color": "#2C4A36",
+                "textDecorationLine": "underline",
+              }
+            }
+            testID="create-account-terms-link"
+          >
+            Terms of Service
+          </Text>
+           
+          and the
+           
+          <Text
+            accessibilityRole="link"
+            onPress={[Function]}
+            style={
+              {
+                "color": "#2C4A36",
+                "textDecorationLine": "underline",
+              }
+            }
+            testID="create-account-privacy-link"
+          >
+            Privacy Policy
+          </Text>
+          .
         </Text>
-        .
-      </Text>
+      </View>
+      <View
+        accessibilityElementsHidden={true}
+        importantForAccessibility="no-hide-descendants"
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "marginVertical": 24,
+          }
+        }
+        testID="create-account-or"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "#DCD5CC",
+              "flex": 1,
+              "height": 0.5,
+            }
+          }
+        />
+        <Text
+          style={
+            {
+              "color": "#6B675F",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+              "marginHorizontal": 8,
+            }
+          }
+        >
+          or
+        </Text>
+        <View
+          style={
+            {
+              "backgroundColor": "#DCD5CC",
+              "flex": 1,
+              "height": 0.5,
+            }
+          }
+        />
+      </View>
+      <View
+        style={
+          [
+            {
+              "gap": 8,
+            },
+            false,
+          ]
+        }
+        testID="create-account-providers"
+      >
+        <Text>
+          Continue with Apple
+        </Text>
+        <View
+          accessibilityLabel="Continue with Google"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": false,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "borderColor": "#1A1A18",
+                "borderRadius": 12,
+                "borderWidth": 0.5,
+                "flexDirection": "row",
+                "justifyContent": "center",
+                "minHeight": 48,
+                "paddingHorizontal": 16,
+              },
+              false,
+            ]
+          }
+        >
+          <Text
+            style={
+              {
+                "color": "#1A1A18",
+                "fontFamily": "Inter_500Medium",
+                "fontSize": 16,
+                "fontWeight": "500",
+                "letterSpacing": -0.16,
+                "lineHeight": 26,
+                "marginRight": 8,
+              }
+            }
+          >
+            G
+          </Text>
+          <Text
+            style={
+              {
+                "color": "#1A1A18",
+                "fontFamily": "Inter_500Medium",
+                "fontSize": 16,
+                "fontWeight": "500",
+                "letterSpacing": -0.16,
+                "lineHeight": 26,
+              }
+            }
+          >
+            Continue with Google
+          </Text>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "justifyContent": "center",
+            "marginBottom": 8,
+            "marginTop": 24,
+          }
+        }
+      >
+        <Text
+          style={
+            {
+              "color": "#6B675F",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+            }
+          }
+        >
+          Already have an account? 
+        </Text>
+        <View
+          accessibilityLabel="Sign in"
+          accessibilityRole="link"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onClick={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            {
+              "justifyContent": "center",
+              "minHeight": 44,
+              "opacity": 1,
+              "paddingHorizontal": 8,
+            }
+          }
+        >
+          <Text
+            style={
+              {
+                "color": "#2C4A36",
+                "fontFamily": "Inter_500Medium",
+                "fontSize": 16,
+                "fontWeight": "500",
+                "letterSpacing": -0.16,
+                "lineHeight": 26,
+              }
+            }
+          >
+            Sign in
+          </Text>
+        </View>
+      </View>
     </View>
-  </View>
+  </RCTScrollView>
 </View>
 `;
 
@@ -1200,7 +1116,7 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
         >
           <View
             accessibilityHint="A plan, daily targets and a coach who knows you."
-            accessibilityLabel="I'm here to train"
+            accessibilityLabel="I am a client"
             accessibilityRole="radio"
             accessibilityState={
               {
@@ -1267,7 +1183,7 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
                   ]
                 }
               >
-                I'm here to train
+                I am a client
               </Text>
               <Text
                 style={
@@ -1309,7 +1225,7 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
           </View>
           <View
             accessibilityHint="Your practice in one place: clients, programs and messages."
-            accessibilityLabel="I coach clients"
+            accessibilityLabel="I am a coach"
             accessibilityRole="radio"
             accessibilityState={
               {
@@ -1376,7 +1292,7 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
                   ]
                 }
               >
-                I coach clients
+                I am a coach
               </Text>
               <Text
                 style={
@@ -1602,774 +1518,334 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
   testID="create-account-register"
 >
   <View
-    onLayout={[Function]}
     style={
-      [
-        {
-          "flex": 1,
-        },
-        {
-          "paddingBottom": 0,
-        },
-      ]
+      {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "justifyContent": "space-between",
+        "minHeight": 44,
+        "paddingHorizontal": 16,
+      }
     }
+    testID="create-account-back"
   >
     <View
-      style={
+      accessibilityLabel="Back"
+      accessibilityRole="button"
+      accessibilityState={
         {
-          "alignItems": "center",
-          "flexDirection": "row",
-          "justifyContent": "space-between",
-          "minHeight": 44,
-          "paddingHorizontal": 16,
+          "busy": undefined,
+          "checked": undefined,
+          "disabled": undefined,
+          "expanded": undefined,
+          "selected": undefined,
         }
       }
-      testID="create-account-back"
+      accessibilityValue={
+        {
+          "max": undefined,
+          "min": undefined,
+          "now": undefined,
+          "text": undefined,
+        }
+      }
+      accessible={true}
+      collapsable={false}
+      focusable={true}
+      hitSlop={8}
+      onBlur={[Function]}
+      onClick={[Function]}
+      onFocus={[Function]}
+      onResponderGrant={[Function]}
+      onResponderMove={[Function]}
+      onResponderRelease={[Function]}
+      onResponderTerminate={[Function]}
+      onResponderTerminationRequest={[Function]}
+      onStartShouldSetResponder={[Function]}
+      style={
+        [
+          {
+            "height": 44,
+            "justifyContent": "center",
+            "paddingLeft": 6,
+            "width": 44,
+          },
+          false,
+        ]
+      }
+      testID="create-account-back-back"
     >
-      <View
-        accessibilityLabel="Back"
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        hitSlop={8}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
+      <Text
+        allowFontScaling={false}
+        selectable={false}
         style={
           [
             {
-              "height": 44,
-              "justifyContent": "center",
-              "paddingLeft": 6,
-              "width": 44,
+              "color": "#1A1A18",
+              "fontSize": 22,
             },
-            false,
+            undefined,
+            {
+              "fontFamily": "ionicons",
+              "fontStyle": "normal",
+              "fontWeight": "normal",
+            },
+            {},
           ]
         }
-        testID="create-account-back-back"
+      >
+        
+      </Text>
+    </View>
+  </View>
+  <RCTScrollView
+    automaticallyAdjustKeyboardInsets={true}
+    contentContainerStyle={
+      [
+        {
+          "flexGrow": 1,
+          "paddingHorizontal": 24,
+        },
+        false,
+        {
+          "paddingBottom": 42,
+        },
+        undefined,
+      ]
+    }
+    keyboardDismissMode="interactive"
+    keyboardShouldPersistTaps="handled"
+    showsVerticalScrollIndicator={false}
+    style={
+      {
+        "flex": 1,
+      }
+    }
+    testID="create-account-register-scroll"
+  >
+    <View>
+      <View
+        style={
+          {
+            "marginBottom": 16,
+            "marginTop": 16,
+          }
+        }
       >
         <Text
-          allowFontScaling={false}
-          selectable={false}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.4}
           style={
             [
               {
+                "fontFamily": "CormorantGaramond_400Regular",
+                "fontSize": 32,
+                "fontWeight": "400",
+                "letterSpacing": 0.6,
+                "lineHeight": 40,
+              },
+              {
                 "color": "#1A1A18",
-                "fontSize": 22,
+                "textAlign": "left",
               },
               undefined,
-              {
-                "fontFamily": "ionicons",
-                "fontStyle": "normal",
-                "fontWeight": "normal",
-              },
-              {},
             ]
           }
         >
-          
+          Create a client account.
         </Text>
-      </View>
-    </View>
-    <RCTScrollView
-      contentContainerStyle={
-        [
-          {
-            "flexGrow": 1,
-            "paddingHorizontal": 24,
-          },
-          false,
-          {
-            "paddingBottom": 24,
-          },
-          undefined,
-        ]
-      }
-      keyboardDismissMode="interactive"
-      keyboardShouldPersistTaps="handled"
-      onContentSizeChange={[Function]}
-      onLayout={[Function]}
-      onScroll={[Function]}
-      scrollEventThrottle={16}
-      showsVerticalScrollIndicator={false}
-      style={
-        {
-          "flex": 1,
-        }
-      }
-      testID="create-account-register-scroll"
-    >
-      <View>
-        <View
+        <Text
+          accessibilityRole="button"
+          disabled={false}
+          onPress={[Function]}
           style={
             {
-              "marginBottom": 32,
-              "marginTop": 24,
+              "color": "#6B675F",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+              "minHeight": 44,
+              "paddingVertical": 11,
             }
           }
+          testID="role-choice-change"
         >
+          Are you a coach? 
           <Text
-            style={
-              [
-                {
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 11,
-                  "fontWeight": "500",
-                  "letterSpacing": 1.98,
-                  "lineHeight": 13,
-                  "marginBottom": 6,
-                  "textTransform": "uppercase",
-                },
-                {
-                  "color": "#6B675F",
-                },
-                {
-                  "color": "#6B675F",
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 11,
-                  "fontWeight": "500",
-                  "letterSpacing": 1.98,
-                  "lineHeight": 13,
-                  "marginBottom": 8,
-                  "textTransform": "uppercase",
-                },
-              ]
-            }
-            testID="create-account-eyebrow"
-          >
-            Joining as a client
-          </Text>
-          <Text
-            accessibilityRole="header"
-            maxFontSizeMultiplier={1.4}
-            style={
-              [
-                {
-                  "fontFamily": "CormorantGaramond_400Regular",
-                  "fontSize": 32,
-                  "fontWeight": "400",
-                  "letterSpacing": 0.6,
-                  "lineHeight": 40,
-                },
-                {
-                  "color": "#1A1A18",
-                  "textAlign": "left",
-                },
-                {
-                  "marginBottom": 8,
-                },
-              ]
-            }
-          >
-            Create your account.
-          </Text>
-          <Text
-            accessibilityLabel="Change how you will use the app"
-            accessibilityRole="button"
-            disabled={false}
-            onPress={[Function]}
             style={
               {
                 "color": "#2C4A36",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 14,
-                "fontWeight": "400",
-                "letterSpacing": 0,
-                "lineHeight": 22,
-                "marginTop": 8,
-                "minHeight": 44,
-                "paddingVertical": 8,
+                "textDecorationLine": "underline",
               }
             }
-            testID="role-choice-change"
           >
-            Coach clients instead?
+            Create a coach account
           </Text>
-        </View>
-        <View
-          style={
-            [
-              {
-                "gap": 8,
-              },
-              false,
-            ]
+        </Text>
+      </View>
+      <View
+        style={
+          {
+            "marginBottom": 24,
           }
-          testID="create-account-providers"
-        >
-          <Text>
-            Continue with Apple
-          </Text>
-          <View
-            accessibilityLabel="Continue with Google"
-            accessibilityRole="button"
-            accessibilityState={
-              {
-                "busy": undefined,
-                "checked": undefined,
-                "disabled": false,
-                "expanded": undefined,
-                "selected": undefined,
-              }
-            }
-            accessibilityValue={
-              {
-                "max": undefined,
-                "min": undefined,
-                "now": undefined,
-                "text": undefined,
-              }
-            }
-            accessible={true}
-            collapsable={false}
-            focusable={true}
-            onBlur={[Function]}
-            onClick={[Function]}
-            onFocus={[Function]}
-            onResponderGrant={[Function]}
-            onResponderMove={[Function]}
-            onResponderRelease={[Function]}
-            onResponderTerminate={[Function]}
-            onResponderTerminationRequest={[Function]}
-            onStartShouldSetResponder={[Function]}
-            style={
-              [
-                {
-                  "alignItems": "center",
-                  "borderColor": "#1A1A18",
-                  "borderRadius": 12,
-                  "borderWidth": 0.5,
-                  "flexDirection": "row",
-                  "justifyContent": "center",
-                  "minHeight": 48,
-                  "paddingHorizontal": 16,
-                },
-                false,
-              ]
-            }
-          >
-            <Text
-              style={
-                {
-                  "color": "#1A1A18",
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 16,
-                  "fontWeight": "500",
-                  "letterSpacing": -0.16,
-                  "lineHeight": 26,
-                  "marginRight": 8,
-                }
-              }
-            >
-              G
-            </Text>
-            <Text
-              style={
-                {
-                  "color": "#1A1A18",
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 16,
-                  "fontWeight": "500",
-                  "letterSpacing": -0.16,
-                  "lineHeight": 26,
-                }
-              }
-            >
-              Continue with Google
-            </Text>
-          </View>
-          <View
-            accessibilityElementsHidden={true}
-            importantForAccessibility="no-hide-descendants"
-            style={
-              {
-                "alignItems": "center",
-                "flexDirection": "row",
-                "marginVertical": 24,
-              }
-            }
-            testID="create-account-or"
-          >
-            <View
-              style={
-                {
-                  "backgroundColor": "#DCD5CC",
-                  "flex": 1,
-                  "height": 0.5,
-                }
-              }
-            />
-            <Text
-              style={
-                {
-                  "color": "#6B675F",
-                  "fontFamily": "Inter_400Regular",
-                  "fontSize": 14,
-                  "fontWeight": "400",
-                  "letterSpacing": 0,
-                  "lineHeight": 22,
-                  "marginHorizontal": 8,
-                }
-              }
-            >
-              or
-            </Text>
-            <View
-              style={
-                {
-                  "backgroundColor": "#DCD5CC",
-                  "flex": 1,
-                  "height": 0.5,
-                }
-              }
-            />
-          </View>
-        </View>
-        <View
+        }
+      >
+        <Text
           style={
             {
-              "marginBottom": 24,
+              "color": "#6B675F",
+              "fontFamily": "Inter_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 1.98,
+              "lineHeight": 13,
+              "marginBottom": 4,
+              "textTransform": "uppercase",
             }
           }
         >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            INVITE CODE (OPTIONAL)
-          </Text>
-          <TextInput
-            accessibilityLabel="Coach invite code"
-            autoCapitalize="characters"
-            autoCorrect={false}
-            autoFocus={false}
-            onBlur={[Function]}
-            onChangeText={[Function]}
-            placeholder="From your coach"
-            placeholderTextColor="#6B675F"
-            style={
-              {
-                "borderBottomWidth": 0.5,
-                "borderColor": "#DCD5CC",
-                "color": "#1A1A18",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 16,
-                "fontWeight": "400",
-                "letterSpacing": -0.16,
-                "lineHeight": 26,
-                "minHeight": 52,
-                "paddingVertical": 8,
-              }
-            }
-            testID="invite-code-input"
-            value=""
-          />
-          <View
-            accessibilityHint="Pastes an invite code or join link you copied"
-            accessibilityLabel="Paste code"
-            accessibilityRole="button"
-            accessibilityState={
-              {
-                "busy": undefined,
-                "checked": undefined,
-                "disabled": false,
-                "expanded": undefined,
-                "selected": undefined,
-              }
-            }
-            accessibilityValue={
-              {
-                "max": undefined,
-                "min": undefined,
-                "now": undefined,
-                "text": undefined,
-              }
-            }
-            accessible={true}
-            collapsable={false}
-            focusable={true}
-            hitSlop={8}
-            onBlur={[Function]}
-            onClick={[Function]}
-            onFocus={[Function]}
-            onResponderGrant={[Function]}
-            onResponderMove={[Function]}
-            onResponderRelease={[Function]}
-            onResponderTerminate={[Function]}
-            onResponderTerminationRequest={[Function]}
-            onStartShouldSetResponder={[Function]}
-            style={
-              [
-                {
-                  "justifyContent": "center",
-                  "minHeight": 44,
-                  "paddingHorizontal": 4,
-                },
-                {
-                  "alignSelf": "flex-start",
-                },
-                false,
-                {
-                  "paddingHorizontal": 0,
-                },
-              ]
-            }
-            testID="paste-invite-code"
-          >
-            <Text
-              style={
-                [
-                  {
-                    "fontFamily": "Inter_400Regular",
-                    "fontSize": 16,
-                    "fontWeight": "400",
-                    "letterSpacing": -0.16,
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#2C4A36",
-                  },
-                  false,
-                ]
-              }
-            >
-              Paste code
-            </Text>
-          </View>
-        </View>
-        <View
+          FULL NAME
+        </Text>
+        <TextInput
+          accessibilityLabel="Full name"
+          autoCapitalize="words"
+          onChangeText={[Function]}
+          placeholder="Your full name"
+          placeholderTextColor="#6B675F"
           style={
             {
-              "marginBottom": 24,
+              "borderBottomWidth": 0.5,
+              "borderColor": "#DCD5CC",
+              "color": "#1A1A18",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 16,
+              "fontWeight": "400",
+              "letterSpacing": -0.16,
+              "lineHeight": 26,
+              "minHeight": 52,
+              "paddingVertical": 8,
             }
           }
-        >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            FULL NAME
-          </Text>
-          <TextInput
-            accessibilityLabel="Full name"
-            autoCapitalize="words"
-            onChangeText={[Function]}
-            placeholder="Your full name"
-            placeholderTextColor="#6B675F"
-            style={
-              {
-                "borderBottomWidth": 0.5,
-                "borderColor": "#DCD5CC",
-                "color": "#1A1A18",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 16,
-                "fontWeight": "400",
-                "letterSpacing": -0.16,
-                "lineHeight": 26,
-                "minHeight": 52,
-                "paddingVertical": 8,
-              }
-            }
-            textContentType="name"
-            value=""
-          />
-        </View>
-        <View
+          textContentType="name"
+          value=""
+        />
+      </View>
+      <View
+        style={
+          {
+            "marginBottom": 24,
+          }
+        }
+      >
+        <Text
           style={
             {
-              "marginBottom": 24,
+              "color": "#6B675F",
+              "fontFamily": "Inter_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 1.98,
+              "lineHeight": 13,
+              "marginBottom": 4,
+              "textTransform": "uppercase",
             }
           }
         >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            EMAIL
-          </Text>
-          <TextInput
-            accessibilityLabel="Email"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            onChangeText={[Function]}
-            placeholder="you@email.com"
-            placeholderTextColor="#6B675F"
-            style={
-              {
-                "borderBottomWidth": 0.5,
-                "borderColor": "#DCD5CC",
-                "color": "#1A1A18",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 16,
-                "fontWeight": "400",
-                "letterSpacing": -0.16,
-                "lineHeight": 26,
-                "minHeight": 52,
-                "paddingVertical": 8,
-              }
-            }
-            textContentType="emailAddress"
-            value=""
-          />
-        </View>
-        <View
+          EMAIL
+        </Text>
+        <TextInput
+          accessibilityLabel="Email"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          onChangeText={[Function]}
+          placeholder="you@email.com"
+          placeholderTextColor="#6B675F"
           style={
             {
-              "marginBottom": 24,
+              "borderBottomWidth": 0.5,
+              "borderColor": "#DCD5CC",
+              "color": "#1A1A18",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 16,
+              "fontWeight": "400",
+              "letterSpacing": -0.16,
+              "lineHeight": 26,
+              "minHeight": 52,
+              "paddingVertical": 8,
             }
           }
-        >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            PASSWORD
-          </Text>
-          <View
-            style={
-              {
-                "alignItems": "center",
-                "flexDirection": "row",
-              }
-            }
-          >
-            <TextInput
-              accessibilityHint="Minimum 8 characters, 1 uppercase, 1 number, 1 special"
-              accessibilityLabel="Password"
-              autoCapitalize="none"
-              autoCorrect={false}
-              onChangeText={[Function]}
-              placeholder="Min 8 chars, 1 upper, 1 number, 1 special"
-              placeholderTextColor="#6B675F"
-              secureTextEntry={true}
-              style={
-                [
-                  {
-                    "borderBottomWidth": 0.5,
-                    "borderColor": "#DCD5CC",
-                    "color": "#1A1A18",
-                    "fontFamily": "Inter_400Regular",
-                    "fontSize": 16,
-                    "fontWeight": "400",
-                    "letterSpacing": -0.16,
-                    "lineHeight": 26,
-                    "minHeight": 52,
-                    "paddingVertical": 8,
-                  },
-                  {
-                    "flex": 1,
-                  },
-                ]
-              }
-              textContentType="newPassword"
-              value=""
-            />
-            <View
-              accessibilityLabel="Show password"
-              accessibilityRole="button"
-              accessibilityState={
-                {
-                  "busy": undefined,
-                  "checked": undefined,
-                  "disabled": undefined,
-                  "expanded": undefined,
-                  "selected": undefined,
-                }
-              }
-              accessibilityValue={
-                {
-                  "max": undefined,
-                  "min": undefined,
-                  "now": undefined,
-                  "text": undefined,
-                }
-              }
-              accessible={true}
-              collapsable={false}
-              focusable={true}
-              onClick={[Function]}
-              onResponderGrant={[Function]}
-              onResponderMove={[Function]}
-              onResponderRelease={[Function]}
-              onResponderTerminate={[Function]}
-              onResponderTerminationRequest={[Function]}
-              onStartShouldSetResponder={[Function]}
-              style={
-                {
-                  "alignItems": "center",
-                  "justifyContent": "center",
-                  "minHeight": 44,
-                  "minWidth": 44,
-                  "opacity": 1,
-                }
-              }
-              testID="create-account-password-visibility"
-            >
-              <Text
-                allowFontScaling={false}
-                selectable={false}
-                style={
-                  [
-                    {
-                      "color": "#6B675F",
-                      "fontSize": 20,
-                    },
-                    undefined,
-                    {
-                      "fontFamily": "ionicons",
-                      "fontStyle": "normal",
-                      "fontWeight": "normal",
-                    },
-                    {},
-                  ]
-                }
-              >
-                
-              </Text>
-            </View>
-          </View>
-        </View>
-        <View
+          textContentType="emailAddress"
+          value=""
+        />
+      </View>
+      <View
+        style={
+          {
+            "marginBottom": 24,
+          }
+        }
+      >
+        <Text
           style={
             {
-              "marginBottom": 24,
+              "color": "#6B675F",
+              "fontFamily": "Inter_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 1.98,
+              "lineHeight": 13,
+              "marginBottom": 4,
+              "textTransform": "uppercase",
             }
           }
         >
-          <Text
-            style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 4,
-                "textTransform": "uppercase",
-              }
-            }
-          >
-            PHONE (OPTIONAL)
-          </Text>
-          <TextInput
-            accessibilityLabel="Phone number, optional"
-            keyboardType="phone-pad"
-            onChangeText={[Function]}
-            placeholder="Your phone number"
-            placeholderTextColor="#6B675F"
-            style={
-              {
-                "borderBottomWidth": 0.5,
-                "borderColor": "#DCD5CC",
-                "color": "#1A1A18",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 16,
-                "fontWeight": "400",
-                "letterSpacing": -0.16,
-                "lineHeight": 26,
-                "minHeight": 52,
-                "paddingVertical": 8,
-              }
-            }
-            textContentType="telephoneNumber"
-            value=""
-          />
-        </View>
+          PASSWORD
+        </Text>
         <View
           style={
             {
               "alignItems": "center",
               "flexDirection": "row",
-              "flexWrap": "wrap",
-              "justifyContent": "center",
-              "marginBottom": 32,
-              "marginTop": 32,
             }
           }
         >
-          <Text
+          <TextInput
+            accessibilityHint="Minimum 8 characters, 1 uppercase, 1 number, 1 special"
+            accessibilityLabel="Password"
+            autoCapitalize="none"
+            autoCorrect={false}
+            onChangeText={[Function]}
+            placeholder="Min 8 chars, 1 upper, 1 number, 1 special"
+            placeholderTextColor="#6B675F"
+            secureTextEntry={true}
             style={
-              {
-                "color": "#6B675F",
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 14,
-                "fontWeight": "400",
-                "letterSpacing": 0,
-                "lineHeight": 22,
-              }
+              [
+                {
+                  "borderBottomWidth": 0.5,
+                  "borderColor": "#DCD5CC",
+                  "color": "#1A1A18",
+                  "fontFamily": "Inter_400Regular",
+                  "fontSize": 16,
+                  "fontWeight": "400",
+                  "letterSpacing": -0.16,
+                  "lineHeight": 26,
+                  "minHeight": 52,
+                  "paddingVertical": 8,
+                },
+                {
+                  "flex": 1,
+                },
+              ]
             }
-          >
-            Already have an account? 
-          </Text>
+            textContentType="newPassword"
+            value=""
+          />
           <View
-            accessibilityLabel="Sign in"
-            accessibilityRole="link"
+            accessibilityLabel="Show password"
+            accessibilityRole="button"
             accessibilityState={
               {
                 "busy": undefined,
@@ -2399,55 +1875,95 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
             onStartShouldSetResponder={[Function]}
             style={
               {
+                "alignItems": "center",
                 "justifyContent": "center",
                 "minHeight": 44,
+                "minWidth": 44,
                 "opacity": 1,
-                "paddingHorizontal": 8,
               }
             }
+            testID="create-account-password-visibility"
           >
             <Text
+              allowFontScaling={false}
+              selectable={false}
               style={
-                {
-                  "color": "#2C4A36",
-                  "fontFamily": "Inter_500Medium",
-                  "fontSize": 16,
-                  "fontWeight": "500",
-                  "letterSpacing": -0.16,
-                  "lineHeight": 26,
-                }
+                [
+                  {
+                    "color": "#6B675F",
+                    "fontSize": 20,
+                  },
+                  undefined,
+                  {
+                    "fontFamily": "ionicons",
+                    "fontStyle": "normal",
+                    "fontWeight": "normal",
+                  },
+                  {},
+                ]
               }
             >
-              Sign in
+              
             </Text>
           </View>
         </View>
       </View>
-    </RCTScrollView>
-    <View
-      style={
-        [
-          {
-            "gap": 8,
-            "paddingHorizontal": 24,
-            "paddingTop": 12,
-          },
-          {
-            "paddingBottom": 42,
-          },
-        ]
-      }
-      testID="create-account-register-footer"
-    >
       <View
-        accessibilityLabel="Create account"
+        style={
+          {
+            "marginBottom": 24,
+          }
+        }
+      >
+        <Text
+          style={
+            {
+              "color": "#6B675F",
+              "fontFamily": "Inter_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 1.98,
+              "lineHeight": 13,
+              "marginBottom": 4,
+              "textTransform": "uppercase",
+            }
+          }
+        >
+          PHONE (OPTIONAL)
+        </Text>
+        <TextInput
+          accessibilityLabel="Phone number, optional"
+          keyboardType="phone-pad"
+          onChangeText={[Function]}
+          placeholder="Your phone number"
+          placeholderTextColor="#6B675F"
+          style={
+            {
+              "borderBottomWidth": 0.5,
+              "borderColor": "#DCD5CC",
+              "color": "#1A1A18",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 16,
+              "fontWeight": "400",
+              "letterSpacing": -0.16,
+              "lineHeight": 26,
+              "minHeight": 52,
+              "paddingVertical": 8,
+            }
+          }
+          textContentType="telephoneNumber"
+          value=""
+        />
+      </View>
+      <View
+        accessibilityLabel="Have a coach code? You can add it now or later."
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": false,
+            "busy": undefined,
             "checked": undefined,
-            "disabled": false,
-            "expanded": undefined,
+            "disabled": undefined,
+            "expanded": false,
             "selected": undefined,
           }
         }
@@ -2475,91 +1991,407 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
           [
             {
               "alignItems": "center",
-              "alignSelf": "stretch",
-              "borderRadius": 12,
-              "justifyContent": "center",
-              "minHeight": 54,
-              "overflow": "hidden",
-              "paddingHorizontal": 24,
+              "borderBottomWidth": 0.5,
+              "borderColor": "#DCD5CC",
+              "borderTopWidth": 0.5,
+              "flexDirection": "row",
+              "gap": 8,
+              "marginBottom": 12,
+              "minHeight": 52,
+              "paddingVertical": 8,
             },
-            {
-              "backgroundColor": "#2C4A36",
-            },
-            undefined,
+            false,
           ]
         }
-        testID="create-account-submit"
+        testID="invite-code-open"
       >
         <Text
-          maxFontSizeMultiplier={1.6}
-          numberOfLines={1}
+          style={
+            {
+              "color": "#2C4A36",
+              "flex": 1,
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+            }
+          }
+        >
+          Have a coach code? You can add it now or later.
+        </Text>
+        <Text
+          allowFontScaling={false}
+          selectable={false}
           style={
             [
               {
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 16,
-                "fontWeight": "500",
-                "letterSpacing": 0.1,
-                "lineHeight": 22,
-                "textAlign": "center",
+                "color": "#2C4A36",
+                "fontSize": 18,
               },
+              undefined,
               {
-                "color": "#FBF7F0",
+                "fontFamily": "ionicons",
+                "fontStyle": "normal",
+                "fontWeight": "normal",
               },
+              {},
             ]
           }
         >
-          Create account
+          
         </Text>
       </View>
-      <Text
+      <View
         style={
           {
-            "color": "#6B675F",
-            "fontFamily": "Inter_400Regular",
-            "fontSize": 14,
-            "fontWeight": "400",
-            "letterSpacing": 0,
-            "lineHeight": 22,
+            "gap": 8,
           }
         }
-        testID="create-account-legal"
+        testID="create-account-end"
       >
-        By continuing, you agree to the
-         
-        <Text
-          accessibilityRole="link"
-          onPress={[Function]}
-          style={
+        <View
+          accessibilityLabel="Create account"
+          accessibilityRole="button"
+          accessibilityState={
             {
-              "color": "#2C4A36",
-              "textDecorationLine": "underline",
+              "busy": false,
+              "checked": undefined,
+              "disabled": false,
+              "expanded": undefined,
+              "selected": undefined,
             }
           }
-          testID="create-account-terms-link"
-        >
-          Terms of Service
-        </Text>
-         
-        and the
-         
-        <Text
-          accessibilityRole="link"
-          onPress={[Function]}
-          style={
+          accessibilityValue={
             {
-              "color": "#2C4A36",
-              "textDecorationLine": "underline",
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
             }
           }
-          testID="create-account-privacy-link"
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "alignSelf": "stretch",
+                "borderRadius": 12,
+                "justifyContent": "center",
+                "minHeight": 54,
+                "overflow": "hidden",
+                "paddingHorizontal": 24,
+              },
+              {
+                "backgroundColor": "#2C4A36",
+              },
+              undefined,
+            ]
+          }
+          testID="create-account-submit"
         >
-          Privacy Policy
+          <Text
+            maxFontSizeMultiplier={1.6}
+            numberOfLines={1}
+            style={
+              [
+                {
+                  "fontFamily": "Inter_500Medium",
+                  "fontSize": 16,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.1,
+                  "lineHeight": 22,
+                  "textAlign": "center",
+                },
+                {
+                  "color": "#FBF7F0",
+                },
+              ]
+            }
+          >
+            Create account
+          </Text>
+        </View>
+        <Text
+          style={
+            {
+              "color": "#6B675F",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+            }
+          }
+          testID="create-account-legal"
+        >
+          By continuing, you agree to the
+           
+          <Text
+            accessibilityRole="link"
+            onPress={[Function]}
+            style={
+              {
+                "color": "#2C4A36",
+                "textDecorationLine": "underline",
+              }
+            }
+            testID="create-account-terms-link"
+          >
+            Terms of Service
+          </Text>
+           
+          and the
+           
+          <Text
+            accessibilityRole="link"
+            onPress={[Function]}
+            style={
+              {
+                "color": "#2C4A36",
+                "textDecorationLine": "underline",
+              }
+            }
+            testID="create-account-privacy-link"
+          >
+            Privacy Policy
+          </Text>
+          .
         </Text>
-        .
-      </Text>
+      </View>
+      <View
+        accessibilityElementsHidden={true}
+        importantForAccessibility="no-hide-descendants"
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "marginVertical": 24,
+          }
+        }
+        testID="create-account-or"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "#DCD5CC",
+              "flex": 1,
+              "height": 0.5,
+            }
+          }
+        />
+        <Text
+          style={
+            {
+              "color": "#6B675F",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+              "marginHorizontal": 8,
+            }
+          }
+        >
+          or
+        </Text>
+        <View
+          style={
+            {
+              "backgroundColor": "#DCD5CC",
+              "flex": 1,
+              "height": 0.5,
+            }
+          }
+        />
+      </View>
+      <View
+        style={
+          [
+            {
+              "gap": 8,
+            },
+            false,
+          ]
+        }
+        testID="create-account-providers"
+      >
+        <Text>
+          Continue with Apple
+        </Text>
+        <View
+          accessibilityLabel="Continue with Google"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": false,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "borderColor": "#1A1A18",
+                "borderRadius": 12,
+                "borderWidth": 0.5,
+                "flexDirection": "row",
+                "justifyContent": "center",
+                "minHeight": 48,
+                "paddingHorizontal": 16,
+              },
+              false,
+            ]
+          }
+        >
+          <Text
+            style={
+              {
+                "color": "#1A1A18",
+                "fontFamily": "Inter_500Medium",
+                "fontSize": 16,
+                "fontWeight": "500",
+                "letterSpacing": -0.16,
+                "lineHeight": 26,
+                "marginRight": 8,
+              }
+            }
+          >
+            G
+          </Text>
+          <Text
+            style={
+              {
+                "color": "#1A1A18",
+                "fontFamily": "Inter_500Medium",
+                "fontSize": 16,
+                "fontWeight": "500",
+                "letterSpacing": -0.16,
+                "lineHeight": 26,
+              }
+            }
+          >
+            Continue with Google
+          </Text>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "justifyContent": "center",
+            "marginBottom": 8,
+            "marginTop": 24,
+          }
+        }
+      >
+        <Text
+          style={
+            {
+              "color": "#6B675F",
+              "fontFamily": "Inter_400Regular",
+              "fontSize": 14,
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 22,
+            }
+          }
+        >
+          Already have an account? 
+        </Text>
+        <View
+          accessibilityLabel="Sign in"
+          accessibilityRole="link"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onClick={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            {
+              "justifyContent": "center",
+              "minHeight": 44,
+              "opacity": 1,
+              "paddingHorizontal": 8,
+            }
+          }
+        >
+          <Text
+            style={
+              {
+                "color": "#2C4A36",
+                "fontFamily": "Inter_500Medium",
+                "fontSize": 16,
+                "fontWeight": "500",
+                "letterSpacing": -0.16,
+                "lineHeight": 26,
+              }
+            }
+          >
+            Sign in
+          </Text>
+        </View>
+      </View>
     </View>
-  </View>
+  </RCTScrollView>
 </View>
 `;
 
@@ -2783,7 +2615,7 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
         >
           <View
             accessibilityHint="A plan, daily targets and a coach who knows you."
-            accessibilityLabel="I'm here to train"
+            accessibilityLabel="I am a client"
             accessibilityRole="radio"
             accessibilityState={
               {
@@ -2850,7 +2682,7 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
                   ]
                 }
               >
-                I'm here to train
+                I am a client
               </Text>
               <Text
                 style={
@@ -2892,7 +2724,7 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
           </View>
           <View
             accessibilityHint="Your practice in one place: clients, programs and messages."
-            accessibilityLabel="I coach clients"
+            accessibilityLabel="I am a coach"
             accessibilityRole="radio"
             accessibilityState={
               {
@@ -2959,7 +2791,7 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
                   ]
                 }
               >
-                I coach clients
+                I am a coach
               </Text>
               <Text
                 style={
