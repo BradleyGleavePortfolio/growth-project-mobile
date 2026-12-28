@@ -195,11 +195,21 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the meal builder first card', 'screens/coach/meals/mealUi.tsx', '[s.card, schemeCard]', 'PANEL'],
   ['the meal plan note card', 'screens/coach/meals/DayPlanBuilderScreen.tsx', '[ms.card, styles.noteCard, schemeCard]', 'PANEL'],
   ['the history edit exercise card', 'screens/client/WorkoutHistoryEditScreen.tsx', 'borderWidth: 1, borderBottomWidth: 1, ...schemeCardOutline, ...schemeCard,', 'PANEL'],
+<<<<<<< f0cc9d67ce2ea9e393f2fbe8ea9e1fe4983b79fd
   ['the card of a workout with no exercise', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.card, schemeCardOutline, schemeCard]', 'PANEL'],
   // D10-BUILD-COMMUNITY (R5) has no row left: the Direct messages row and its band are plain rows since COACH-COMMUNITY-HOME-M,
   // the picked cards of New space are sage since COACH-NEW-SPACE-M (goal approval #ALM-E202).
   // COACH-SPACE-ACCESS-M has no row left: the total line on Pick packages is sage since COACH-NEW-SPACE-M, a space's current
   // choice on Who has access is k04's sage card since COACH-SPACE-SETTINGS-M, a row of the census below.
+=======
+  // D10-BUILD-COMMUNITY (R5): a selected kind or visibility card and a picked package row. The Direct messages row and its band
+  // are plain rows since COACH-COMMUNITY-HOME-M (goal approval #ALM-E202).
+  ['a selected kind or visibility card in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.card, on && s.cardOn, on && schemeCard]}', 'PANEL'],
+  ['a picked package row in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.pkg, on && s.cardOn, on && schemeCard]}', 'PANEL'],
+  // COACH-SPACE-ACCESS-M: the total line on Pick packages and a space's current choice on Who has access.
+  ['the total line on Pick packages', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.total, schemeCard]}', 'PANEL'],
+  ['the current choice on Who has access', 'screens/community/CoachSpaceAccessScreen.tsx', 'style={[s.choice, schemeCard]}', 'PANEL'],
+>>>>>>> 360a4cec1821b26965552b756b40a38894ce05d0
   ['the card of the exercise in progress', 'screens/client/active-workout/ExerciseCard.tsx', 'borderWidth: 1,\n    ...schemeCardOutline,\n    ...schemeCard,', 'PANEL'],
   // MERGEUP-994 (operator ruling, Almalfi): the two panels main added after this PR's base (m#986, m#989).
   ['the Since week 1 tile on an exercise\'s history', 'screens/client/workouts/exerciseHistoryStyleC.tsx', '[s.tile, schemeCard]} testID="exercise-history-since"', 'PANEL'],
@@ -264,6 +274,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/anticipation/CountdownTile.tsx', 1, 'not mounted by any screen'],
   ['components/coach/CoachAiSection.tsx', 3, 'button, button, and the "draft is ready" banner (could not place: the operator rules)'],
   ['components/coach/ai-budget/AIBudgetTutorialModal.tsx', 1, 'icon circle'],
+  ['components/coach/ai-builder/RomanDraftRows.tsx', 3, 'hairline between the rows of a draft, and the still rows while Roman chooses (ASK-ROMAN-BESIDE-M)'],
   ['components/coach/workout-builder/StepperField.tsx', 1, 'hairline between the stepper lines'],
   ['components/coach/workout-builder/drawnPanel.ts', 2, '#203-E194, D104: the builder as drawn'],
   ['components/community/ComposerInput.tsx', 7, 'hairline on a white field, the Send disc (a control), comment'],

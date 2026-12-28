@@ -187,17 +187,17 @@ export function AskAiActionSheet({
       transparent
       testID="ask-ai-action-sheet"
     >
-      {/* The sheet rises above the keyboard; the form scrolls so Send to AI is never hidden (as LogPlannedMealButton). */}
+      {/* The sheet rises above the keyboard; the form scrolls so Send to Roman is never hidden (as LogPlannedMealButton). */}
       <KeyboardAvoidingView style={styles.scrim} testID="ask-ai-keyboard-avoider">
         <Pressable style={styles.scrimPress} onPress={handleClose} />
         <View style={styles.sheet}>
           <View style={styles.headerRow}>
-            <Text style={styles.heading}>Ask AI</Text>
+            <Text style={styles.heading}>Ask Roman</Text>
             <Pressable
               onPress={handleClose}
               hitSlop={12}
               accessibilityRole="button"
-              accessibilityLabel="Close Ask AI sheet"
+              accessibilityLabel="Close Ask Roman"
               testID="ask-ai-close"
             >
               <Ionicons name="close" size={22} color={colors.textPrimary} />
@@ -254,7 +254,7 @@ export function AskAiActionSheet({
             phase.kind === 'error' ||
             phase.kind === 'refused') && (
             <View style={styles.promptBody}>
-              {/* The fields scroll; the error and Send to AI stay pinned under them, above the keyboard. */}
+              {/* The fields scroll; the error and Send to Roman stay pinned under them, above the keyboard. */}
               <ScrollView
                 ref={formRef}
                 keyboardShouldPersistTaps="handled"
@@ -294,7 +294,7 @@ export function AskAiActionSheet({
                 </Text>
 
                 <Text style={[styles.promptLabel, styles.promptLabelGap]}>
-                  Prompt to the AI
+                  Prompt to Roman
                 </Text>
                 <TextInput
                   value={prompt}
@@ -307,7 +307,7 @@ export function AskAiActionSheet({
                   style={styles.promptInput}
                   textAlignVertical="top"
                   testID="ask-ai-prompt-input"
-                  accessibilityLabel="AI prompt"
+                  accessibilityLabel="Prompt to Roman"
                 />
                 <Text style={styles.promptCounter}>
                   {prompt.length} / {PROMPT_MAX}
@@ -347,11 +347,11 @@ export function AskAiActionSheet({
                 onPress={handleSubmit}
                 disabled={phase.kind === 'submitting'}
                 accessibilityRole="button"
-                accessibilityLabel="Send to AI"
+                accessibilityLabel="Send to Roman"
                 testID="ask-ai-submit"
               >
                 <Text style={styles.submitBtnText}>
-                  {phase.kind === 'submitting' ? 'Sending…' : 'Send to AI'}
+                  {phase.kind === 'submitting' ? 'Sending…' : 'Send to Roman'}
                 </Text>
               </Pressable>
             </View>

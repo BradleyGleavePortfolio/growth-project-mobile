@@ -567,14 +567,14 @@ describe('while Create plan runs, and after it', () => {
     mockEnv.saves = how;
     await tapDots(v, 'ai');
     await pass(10_000);
-    const words = [/so Ask AI did not open/, 'This workout is not saved yet. Check your connection and try again.'];
+    const words = [/so Ask Roman did not open/, 'This workout is not saved yet. Check your connection and try again.'];
     expect(words.map((one) => !!v.queryByText(one))).toEqual([true, true]);
     const put = jest.spyOn(jest.requireMock('../../../services/api').default, 'put');
     mockEnv.saves = 'work';
     await press(v.getByLabelText('Try again'));
     await pass(3_000);
     // Its exercises are sent, it opens as the saved one, and Ask AI does not open by itself.
-    expect([nav.getCurrentRoute()?.params, mockEnv.made, put.mock.calls.length]).toEqual([{ planId: 'made', y: 0 }, 1, 1]);
+    expect([nav.getCurrentRoute()?.params, mockEnv.made, put.mock.calls.length]).toEqual([{ planId: 'made', y: 0, roman: expect.objectContaining({ state: 'on' }) }, 1, 1]);
     expect(JSON.stringify(put.mock.calls[0])).toContain('"rows":[{"exercise_external_id":"seed:legs-001","order":1,');
     expect([...words, 'Try again'].map((one) => v.queryByText(one))).toEqual([null, null, null]);
     await headerBack(v);
@@ -589,7 +589,12 @@ describe('while Create plan runs, and after it', () => {
     await tapDots(v, 'ai');
     await pass(2_000);
     onPage();
-    expect(nav.getCurrentRoute()?.params).toEqual({ planId: 'made', openAi: true });
+    expect(nav.getCurrentRoute()?.params).toEqual({ planId: 'made', openAi: true, roman: expect.objectContaining({ state: 'on' }) });
+    // ASK-ROMAN-BESIDE-M: Roman's field stands open on the page; the first Back shuts it, as it shut the sheet.
+    expect(!!v.queryByTestId('ai-builder-input')).toBe(true);
+    await pressAndroidBack();
+    onPage();
+    expect(v.queryByTestId('ai-builder-input')).toBeNull();
     await pressAndroidBack();
     atList();
     expect(alerts()).toHaveLength(0);
