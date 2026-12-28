@@ -142,7 +142,7 @@ export class WeightList {
         || (startOf(s) >= now - IMPORT_MS && (unansweredAt || !(idOf(s) in weights.records))));
       if (unsent.length > 0) {
         // One that is back after 90 days is not kept again: with it, a list could reach back over weights that are forgotten.
-        Object.assign(weights.records, timesById(unsent.filter((s) => startOf(s) >= now - KEPT_MS)));
+        Object.assign(weights.records, timesById(unsent));
         weights.unansweredAt = new Date(now).toISOString();
         await this.keep();
         const { inserted } = await postIngestBatches(unsent, { pacer, beforeEachRequest: () => this.assertOn() });
