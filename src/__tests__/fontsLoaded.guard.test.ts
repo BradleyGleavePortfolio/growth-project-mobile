@@ -42,6 +42,7 @@ const KNOWN = [
   'src/screens/client/workouts/workoutStyleC.tsx CormorantGaramond_400Regular_Italic', // :77, its own loader :79
   'src/screens/client/workouts/workoutStyleC.tsx CormorantGaramond_500Medium_Italic', // LINE-FRAME-M: the same loader, for the "Line by line" pages
   'src/screens/client/active-workout/line/LinePage.tsx CormorantGaramond_500Medium_Italic', // asks that loader for it
+  'src/screens/client/active-workout/line/LineStartList.tsx CormorantGaramond_500Medium_Italic', // LINE-START-M: the same
   'src/screens/consultation/components.tsx CormorantGaramond_400Regular_Italic', // :127, its own useFonts :130
   'src/screens/coach/cross-pillar/PracticeSelectionScreen.tsx Inter_700Bold', // :251, loaded nowhere
 ];

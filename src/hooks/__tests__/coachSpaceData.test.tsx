@@ -104,7 +104,9 @@ describe('a space the coach just made', () => {
 
   it('sits in its section at once, under its provisional id, then as the server\'s row', async () => {
     const { result, answer } = await make();
-    expect(result.current.list.data?.[0]).toMatchObject({ id: 'optimistic:Food questions', parent_id: SPRING, unread_count: 0 });
+    // The list tells the screen on React Query's next tick, so the row is waited for (COACH-NEW-SPACE-M: read at once, this
+    // case was red now and then on a busy machine).
+    await waitFor(() => expect(result.current.list.data?.[0]).toMatchObject({ id: 'optimistic:Food questions', parent_id: SPRING, unread_count: 0 }));
     const placed = [['Everyone', 1], ['Spring plan', 1], ['Program chat', 2], ['Food questions', 2]];
     expect(tree(result.current.list.data)).toEqual(placed);
     await act(async () => answer.ok());
@@ -138,6 +140,30 @@ describe('usePackageReach: how many clients a set of packages opens a space to',
     await waitFor(() => expect(result.current.data).toBe(36));
     await rerender(['pkg-a', 'pkg-b']);
     expect(gets(REACH)).toEqual([[REACH, { params: { package_ids: 'pkg-a,pkg-b' } }]]);
+  });
+
+  // COACH-NEW-SPACE-M (review of mobile#1305, C2): "36 clients get access now" is said of the picked packages only.
+  it("while the count of a set is not known there is no number, never another set's; also when it is read again after a lost connection", async () => {
+    qc.setQueryData(communityKeys.me(), ME);
+    const base = mockGet.getMockImplementation() as (url: string, config?: unknown) => Promise<unknown>;
+    let answerB: () => Promise<unknown> = () => new Promise(() => undefined);
+    mockGet.mockImplementation((url: string, config?: { params?: { package_ids?: string } }) =>
+      (url === REACH && config?.params?.package_ids === 'pkg-b' ? answerB() : base(url, config)));
+    const seen: { id: string; count?: number }[] = [];
+    // As the page does, the render reads the number and whether the read failed (React Query draws again for what is read).
+    const useRead = (ids: string[]) => { const q = usePackageReach(ids); seen.push({ id: ids[0], count: q.data }); return { count: q.data, failed: q.isError, refetch: q.refetch }; };
+    const { result, rerender } = await renderHook(useRead, { wrapper, initialProps: ['pkg-a'] });
+    await waitFor(() => expect(result.current.count).toBe(36));
+    answerB = async () => { throw Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }); };
+    await rerender(['pkg-b']);
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    let say: (v: unknown) => void = () => undefined;
+    answerB = () => new Promise((resolve) => { say = resolve; });
+    await act(async () => { void result.current.refetch(); });
+    expect(result.current.count).toBeUndefined();
+    await act(async () => { say({ data: { client_count: 2 } }); });
+    await waitFor(() => expect(result.current.count).toBe(2));
+    expect([...new Set(seen.filter((x) => x.id === 'pkg-b').map((x) => x.count))]).toEqual([undefined, 2]);
   });
 
   it('the count is never saved to the phone', async () => {
