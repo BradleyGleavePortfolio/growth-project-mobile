@@ -49,6 +49,7 @@ import { featureFlags } from '../config/featureFlags';
 // bottom-tab ONLY when `featureFlags.coachCommunity` is true; when the flag is
 // OFF the tab does not render and none of the six routes register.
 import CoachCommunityNavigator from './CoachCommunityNavigator';
+import { chatHidesTabBar } from './chatTabBar';
 // AUDIT-10-125 B-1: the community report queue is reachable from the coach
 // Messages header (CommunityReportsEntry) even while the coach Community tab
 // is off, so member reports always have a moderator screen (Apple 1.2).
@@ -166,7 +167,6 @@ import { rememberUnreadCounts } from '../store/closedClientsStore';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { CoachTeamEntryContext } from './coachTeamEntry';
 import { forestBar, forestBarLayout } from './forestBar';
-import { chatHidesTabBar } from './chatTabBar';
 
 // Match ClientNavigator: reclaim the tab button's 5 pt inset for one-line labels.
 const TAB_BUTTON_PADDING = 5;
