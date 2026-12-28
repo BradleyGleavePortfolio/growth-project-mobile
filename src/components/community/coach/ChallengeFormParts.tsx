@@ -6,16 +6,14 @@
  * last, so an end at midnight belongs to the day before.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputProps } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputProps } from 'react-native';
 import HapticPressable from '../../HapticPressable';
 import CoachGlyph, { type CoachGlyphName } from './CoachGlyph';
-import { RoundChoice, Sign } from '../../../screens/community/CoachInsideSheet';
+import { Sign } from '../../../screens/community/CoachInsideSheet';
 import { PhonePicker } from '../../../ui/pickers/PhonePicker';
 import { FitText } from '../../../ui/text/FitText';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import type { useNextWindow } from '../../../hooks/useNextWindow';
-import { brand, colors, forestPop as fp, layout, lightTokens, neutral, radius, withAlpha } from '../../../theme/tokens';
+import { brand, colors, forestPop as fp, layout, lightTokens, neutral, radius } from '../../../theme/tokens';
 
 // ─── The goal ────────────────────────────────────────────────────────────────
 /** The ready ones, a tile each; `short` is what a tile has room for. */
@@ -64,7 +62,10 @@ export const lengthWords = (length: Length, from: Date): string =>
 export const nameOf = (goal: number, unit: string, length: Length | null, from: Date): string =>
   [count(goal), unit, length && `in ${lengthWords(length, from)}`].filter(Boolean).join(' ');
 
-// ─── The page's frame: bar, foot and sheet as New space has them ──────────────
+/** The small words over a group, here and in the page's sheets. */
+export const EYEBROW = { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase', color: brand[500] } as const;
+
+// ─── The page's frame: bar and foot as New space has them ─────────────────────
 export function FormBar({ title, onClose }: { title: string; onClose: () => void }): React.ReactElement {
   const ios = Platform.OS === 'ios';
   return (
@@ -91,36 +92,6 @@ export function FormFoot({ label, waits, busy, failed, onPress }: { label: strin
   );
 }
 
-export type Choice = { key: string; name: string; icon?: CoachGlyphName };
-/** One of several, in a sheet; `onPick` closes it, with what comes after it if anything does. */
-export function ChoiceSheet({ sheet, title, choices, value, onPick }: {
-  sheet: ReturnType<typeof useNextWindow<true>>; title: string; choices: readonly Choice[]; value: string | null; onPick: (key: string) => void;
-}): React.ReactElement {
-  const insets = useSafeAreaInsets();
-  const close = () => sheet.close();
-  return (
-    <Modal key={sheet.opening} visible={sheet.visible} onDismiss={sheet.onGone} transparent animationType="slide" statusBarTranslucent onRequestClose={close}>
-      <View style={s.scrim}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" testID="challenge-sheet-scrim" />
-        <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal onAccessibilityEscape={close} testID="challenge-sheet">
-          <View style={s.grab} />
-          <Text style={s.eyebrow} accessibilityRole="header">{title}</Text>
-          <ScrollView style={s.choices} accessibilityRole="radiogroup">
-            {choices.map((c) => (
-              <HapticPressable key={c.key} intent="light" accessibilityRole="radio" accessibilityState={{ checked: c.key === value }} accessibilityLabel={c.name}
-                onPress={() => { void HapticService.selection(); onPick(c.key); }} style={s.choice} testID={`challenge-pick-${c.key}`}>
-                {c.icon ? <CoachGlyph name={c.icon} color={fp.forest} /> : null}
-                <Text style={s.choiceName} numberOfLines={2}>{c.name}</Text>
-                <RoundChoice on={c.key === value} />
-              </HapticPressable>
-            ))}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 /** A field that opens where its words stood, with the caret in it, and closes when it is left. */
 function TypedInPlace({ start, onLeave, onChangeText, ...rest }: Omit<TextInputProps, 'value'> & { start: string; onLeave: () => void; onChangeText: (v: string) => void }): React.ReactElement {
   const [typed, setTyped] = useState(start);
@@ -143,7 +114,7 @@ export function ReadyTiles({ goal, unit, onReady, onOwn }: { goal: number; unit:
     <Text style={s.tileNumber}>{'short' in t ? t.short : t.goal}</Text>, t.unit, () => onReady(t.goal, t.unit));
   return (
     <>
-      <Text style={s.eyebrow} accessibilityRole="header">Ready to start</Text>
+      <Text style={EYEBROW} accessibilityRole="header">Ready to start</Text>
       <View accessibilityRole="radiogroup" style={s.tiles}>
         <View style={s.tileLine}>{READY.slice(0, 3).map(ready)}</View>
         <View style={s.tileLine}>
@@ -261,20 +232,21 @@ export function DaysRow({ days, on, names, can, today, firstMoves, onDays, onLen
   };
   return (
     <View>
-      <View style={s.daysLine}>
-        <Text style={[s.label, s.daysLabel]}>How long</Text>
-        <HapticPressable intent="light" onPress={() => show(open ? null : firstMoves ? 'first' : 'last')} accessibilityRole="button" accessibilityLabel={last ? `Pick dates, ${words}` : words}
-          accessibilityState={{ expanded: open !== null }} style={s.dates} testID="challenge-dates">
-          <Text style={s.datesText}>{words}</Text>
-          <CoachGlyph name="right" size={16} weight={2} color={fp.brand400} />
-        </HapticPressable>
+      {/* One block: the phone's calendar keeps what stands right before it in sight, and that is the button that was tapped. */}
+      <View>
+        <View style={s.daysLine}>
+          <Text style={[s.label, s.daysLabel]}>How long</Text>
+          <HapticPressable intent="light" onPress={() => show(open ? null : firstMoves ? 'first' : 'last')} accessibilityRole="button" accessibilityLabel={last ? `Pick dates, ${words}` : words}
+            accessibilityState={{ expanded: open !== null }} style={s.dates} testID="challenge-dates">
+            <Text style={s.datesText}>{words}</Text>
+            <CoachGlyph name="right" size={16} weight={2} color={fp.brand400} />
+          </HapticPressable>
+        </View>
+        {open ? <Text style={s.label} accessibilityLiveRegion="polite">{open === 'first' ? 'First day' : 'Last day'}</Text> : null}
       </View>
       {open ? (
-        <View>
-          <Text style={s.label} accessibilityLiveRegion="polite">{open === 'first' ? 'First day' : 'Last day'}</Text>
-          <PhonePicker key={open} mode="day" value={value < min ? min : value} minDay={min} onClose={close} testID="challenge-picker"
-            onPicked={(at) => { answered.current = true; onDays(open === 'first' ? { first: dayOf(at), last } : { first, last: dayOf(at) }); }} />
-        </View>
+        <PhonePicker key={open} mode="day" value={value < min ? min : value} minDay={min} onClose={close} testID="challenge-picker"
+          onPicked={(at) => { answered.current = true; onDays(open === 'first' ? { first: dayOf(at), last } : { first, last: dayOf(at) }); }} />
       ) : null}
       <View accessibilityRole="radiogroup" accessibilityLabel="How long" style={s.lengths}>
         {LENGTHS.map((length) => (
@@ -348,13 +320,6 @@ const s = StyleSheet.create({
   buttonOff: { backgroundColor: lightTokens.disabledBg },
   buttonText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.onDeep, textAlign: 'center' },
   buttonTextOff: { color: lightTokens.textOnDisabled },
-  scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.ink, 0.45) },
-  sheet: { maxHeight: '80%', backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 20, paddingTop: 8 },
-  grab: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 14, backgroundColor: fp.sageLine },
-  eyebrow: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase', color: brand[500] },
-  choices: { flexGrow: 0, marginTop: 2 },
-  choice: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  choiceName: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.ink },
   tiles: { gap: 8, marginTop: 8 },
   tileLine: { flexDirection: 'row', gap: 8 },
   tileRoom: { flex: 1 },

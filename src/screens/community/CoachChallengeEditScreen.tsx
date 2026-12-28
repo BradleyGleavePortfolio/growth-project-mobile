@@ -15,12 +15,15 @@
  * it has begun, only the last day can move.
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { Keyboard, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StackActions, useNavigation, useRoute } from '@react-navigation/native';
 import {
-  addDays, BoardRow, ChoiceSheet, dayOf, DaysRow, daysOf, FormBar, FormFoot, FormRow, GOAL_MOST, GoalRow, lastDayOf, LENGTHS, lengthWords, NameLine, nameOf, OWN, READY,
+  addDays, BoardRow, dayOf, DaysRow, daysOf, EYEBROW, FormBar, FormFoot, FormRow, GOAL_MOST, GoalRow, lastDayOf, LENGTHS, lengthWords, NameLine, nameOf, OWN, READY,
   ReadyTiles, readyWords, sameDay, SIDE, SmallWords, WordsRow, type Days, type Length,
 } from '../../components/community/coach/ChallengeFormParts';
+import CoachGlyph, { type CoachGlyphName } from '../../components/community/coach/CoachGlyph';
+import HapticPressable from '../../components/HapticPressable';
 import { featureFlags } from '../../config/featureFlags';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { challengeFailure, LAST_AFTER_FIRST, UNIT_STAYS, type ChallengeFields, type CoachChallenge } from '../../api/coachChallengesApi';
@@ -29,17 +32,20 @@ import { useChangeChallenge, useCoachChallenge, useStartChallenge } from '../../
 import { useCoachCohorts } from '../../hooks/useCoachCommunity';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { useDraftSendKey } from '../../lib/sendOnce';
-import { colors, forestPop as fp, radius } from '../../theme/tokens';
+import { colors, forestPop as fp, radius, withAlpha } from '../../theme/tokens';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { Screen } from '../../ui/layout/Screen';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
 import { homeTree } from './coachHomeList';
+import { RoundChoice } from './CoachInsideSheet';
 import { isSection } from './coachSpaceTree';
 
 /** The space every client is in, made with the community; it can be renamed, so its name says nothing. */
 const isEveryone = (c: CoachCohort): boolean => c.is_default_space === true && c.kind === 'chat' && c.posting_policy === 'all';
+/** The sign a space has on the coach's Home. */
+const iconOf = (c?: CoachCohort): CoachGlyphName => (c?.kind === 'announcement' ? 'speaker' : c?.visibility === 'public' ? 'globe' : 'hash');
 const isReady = (unit: string): boolean => READY.some((r) => r.unit === unit);
 
 /** What the challenge said when it was read, in the form's own terms. */
@@ -139,13 +145,14 @@ function ChallengeForm({ challenge }: { challenge?: CoachChallenge }): React.Rea
   const draft = useDraftSendKey();
   const sending = useRef(false);
   const busy = start.isPending || change.isPending;
-  const waits = blank || !daysStand || (was ? Object.keys(changes).length === 0 || (unit === '' && was.unit !== '') : unit === '' || !space);
+  const waits = blank || !daysStand || (was ? unit === '' && was.unit !== '' : unit === '' || !space);
   const leave = () => {
     if (was || !space || !featureFlags.communitySpaceChat) navigation.goBack();
     else navigation.dispatch(StackActions.replace('CommunitySpaceChat', { cohortId: space.id }));
   };
   const send = () => {
     if (sending.current || busy || waits) return;
+    if (was && Object.keys(changes).length === 0) return leave(); // nothing to save
     sending.current = true;
     Keyboard.dismiss();
     setFailed(null);
@@ -160,6 +167,8 @@ function ChallengeForm({ challenge }: { challenge?: CoachChallenge }): React.Rea
   };
   /** Every entry goes through here: what the last tap was refused for may be mended by it. */
   const entry = <A extends unknown[]>(set: (...a: A) => void) => (...a: A) => { setFailed(null); set(...a); };
+  /** The same for a tap that changes what a field may stand open on: the field closes first, or it would keep its old words. */
+  const tapped = <A extends unknown[]>(set: (...a: A) => void) => entry((...a: A) => { Keyboard.dismiss(); set(...a); });
   const askOwn = entry(() => { setReady(null); setAsked((n) => n + 1); });
   const openSheet = (sheet: typeof units) => { Keyboard.dismiss(); sheet.open(true); };
 
@@ -170,7 +179,7 @@ function ChallengeForm({ challenge }: { challenge?: CoachChallenge }): React.Rea
       footer={<FormFoot label={was ? 'Save changes' : 'Start challenge'} waits={waits} busy={busy} failed={shownFailure} onPress={send} />}>
       {was ? null : (
         <View style={{ marginBottom: gap - 4 }}>
-          <ReadyTiles goal={goal} unit={ready} onOwn={askOwn} onReady={entry((n: number, u: string) => { setGoal(n); setBlank(false); setReady(u); })} />
+          <ReadyTiles goal={goal} unit={ready} onOwn={askOwn} onReady={tapped((n: number, u: string) => { setGoal(n); setBlank(false); setReady(u); })} />
         </View>
       )}
       <NameLine name={title} onName={entry((v: string) => setNamed(v.trim() ? v : null))} />
@@ -179,11 +188,11 @@ function ChallengeForm({ challenge }: { challenge?: CoachChallenge }): React.Rea
       {challenge?.joined_count ? <SmallWords>{UNIT_STAYS}</SmallWords> : null}
       <View style={{ height: gap - 8 }} />
       <DaysRow days={days} on={length} names={{ two: lengthWords('two', from), four: lengthWords('four', from), month: lengthWords('month', from) }} can={canPick} today={today} firstMoves={!begun}
-        onDays={entry((d: Days) => { setDays(d); setLength(null); })} onLength={entry((l: Length) => { setDays(daysOf(l, from)); setLength(l); })} />
+        onDays={entry((d: Days) => { setDays(d); setLength(null); })} onLength={tapped((l: Length) => { setDays(daysOf(l, from)); setLength(l); })} />
       {daysStand ? null : <SmallWords>{LAST_AFTER_FIRST}</SmallWords>}
       <View style={{ height: gap - 4 }} />
       {was ? null : (
-        <FormRow icon={space?.kind === 'announcement' ? 'speaker' : space?.visibility === 'public' ? 'globe' : 'hash'} quiet={!space} testID="challenge-space"
+        <FormRow icon={iconOf(space)} quiet={!space} testID="challenge-space"
           words={space?.name ?? (lost ? 'Your community did not load. Check your connection, then try again.' : 'Where')} end={space ? membersLabel(space.member_count) : ''}
           label={space ? `Where, ${space.name}, ${membersLabel(space.member_count)}` : undefined} onPress={() => { if (lost) void cohorts.refetch(); else openSheet(places); }} />
       )}
@@ -196,13 +205,49 @@ function ChallengeForm({ challenge }: { challenge?: CoachChallenge }): React.Rea
           units.close(key === 'own' ? () => setAsked((n) => n + 1) : undefined); // the caret once the sheet has gone
         }} />
       <ChoiceSheet sheet={places} title="Where" value={space?.id ?? null} onPick={(key) => { entry(setSpaceId)(key); places.close(); }}
-        choices={spaces.map((c) => ({ key: c.id, name: c.name, icon: c.kind === 'announcement' ? 'speaker' : c.visibility === 'public' ? 'globe' : 'hash' }))} />
+        choices={spaces.map((c) => ({ key: c.id, name: c.name, icon: iconOf(c) }))} />
     </Screen>
+  );
+}
+
+type Choice = { key: string; name: string; icon?: CoachGlyphName };
+/** One of several, in a sheet; `onPick` closes it, with what comes after it if anything does. */
+function ChoiceSheet({ sheet, title, choices, value, onPick }: {
+  sheet: ReturnType<typeof useNextWindow<true>>; title: string; choices: readonly Choice[]; value: string | null; onPick: (key: string) => void;
+}): React.ReactElement {
+  const insets = useSafeAreaInsets();
+  const close = () => sheet.close();
+  return (
+    <Modal key={sheet.opening} visible={sheet.visible} onDismiss={sheet.onGone} transparent animationType="slide" statusBarTranslucent onRequestClose={close}>
+      <View style={s.scrim}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" testID="challenge-sheet-scrim" />
+        <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal onAccessibilityEscape={close} testID="challenge-sheet">
+          <View style={s.grab} />
+          <Text style={EYEBROW} accessibilityRole="header">{title}</Text>
+          <ScrollView style={s.choices} accessibilityRole="radiogroup">
+            {choices.map((c) => (
+              <HapticPressable key={c.key} intent="light" accessibilityRole="radio" accessibilityState={{ checked: c.key === value }} accessibilityLabel={c.name}
+                onPress={() => { void HapticService.selection(); onPick(c.key); }} style={s.choice} testID={`challenge-pick-${c.key}`}>
+                {c.icon ? <CoachGlyph name={c.icon} color={fp.forest} /> : null}
+                <Text style={s.choiceName} numberOfLines={2}>{c.name}</Text>
+                <RoundChoice on={c.key === value} />
+              </HapticPressable>
+            ))}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
 const s = StyleSheet.create({
   content: { paddingHorizontal: SIDE, paddingTop: SIDE },
+  scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.ink, 0.45) },
+  sheet: { maxHeight: '80%', backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 20, paddingTop: 8 },
+  grab: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 14, backgroundColor: fp.sageLine },
+  choices: { flexGrow: 0, marginTop: 2 },
+  choice: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  choiceName: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.ink },
   problem: { gap: 12 },
   problemTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.ink },
   problemWords: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: colors.charcoal },

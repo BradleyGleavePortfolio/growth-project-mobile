@@ -493,7 +493,7 @@ describe('B7, Change challenge', () => {
     return open({ challengeId: CHALLENGE });
   };
 
-  it('reads the challenge first, with the header; no tiles and no space; Save waits until something moved, and sends only that', async () => {
+  it('reads the challenge first, with the header; no tiles and no space; Save sends only what moved', async () => {
     jest.setSystemTime(new Date(2026, 9, 17, 9));
     const view = await change();
     expect(mockGet).toHaveBeenCalledWith(`/community/challenges/${CHALLENGE}`, { headers: { 'x-client-challenge-view': '2' } });
@@ -502,21 +502,27 @@ describe('B7, Change challenge', () => {
     expect(view.queryByTestId('challenge-tile-sessions')).toBeNull();
     expect(view.queryByTestId('challenge-space')).toBeNull();
     expect(checked(view, 'challenge-length-month')).toBe(true);
-    expect(off(view, 'challenge-send')).toBe(true);
     await press(view, 'challenge-board');
     await press(view, 'challenge-send');
     expect(changed()).toEqual({ leaderboard_enabled: true });
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
   });
 
-  it('a new goal takes the name the page wrote and its ready sentence along; back where it was, nothing is left to send', async () => {
+  it('a new goal takes the name the page wrote and its ready sentence along', async () => {
     const view = await change();
-    await press(view, 'challenge-more');
-    await press(view, 'challenge-less');
-    expect(off(view, 'challenge-send')).toBe(true);
     await press(view, 'challenge-more');
     await press(view, 'challenge-send');
     expect(changed()).toEqual({ title: '13 sessions in October', target_value: 13, description: '' });
+  });
+
+  it('back where it was, nothing is left to send: the button is as drawn, and a tap closes the page', async () => {
+    const view = await change();
+    await press(view, 'challenge-more');
+    await press(view, 'challenge-less');
+    expect(off(view, 'challenge-send')).toBe(false);
+    await press(view, 'challenge-send');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   it('a name the coach typed stays with a new goal', async () => {
