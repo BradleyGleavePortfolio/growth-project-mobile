@@ -104,7 +104,7 @@ export function useBack(on: boolean, engine: LineEngine, go: () => void): void {
 
 const styles = StyleSheet.create({
   heading: { marginTop: 14, marginBottom: 8 },
-  row: { minHeight: ROW, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
+  row: { minHeight: ROW, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
   pressed: { opacity: 0.6 },
   chips: { flexDirection: 'row', gap: 8 },
   rest: { minHeight: 40, minWidth: ROW, paddingHorizontal: 12, borderRadius: radius.chip, borderWidth: 1, borderColor: c.edge, alignItems: 'center', justifyContent: 'center' },

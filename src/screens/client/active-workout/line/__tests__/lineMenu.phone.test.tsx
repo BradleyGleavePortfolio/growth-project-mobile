@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { Dimensions, Platform, StyleSheet, type TextStyle } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PHONES, type LinePhone } from '../../../../../testSupport/linePages';
 import { onPhone, type Part, type Placed } from '../../../../../testSupport/phoneScreen';
@@ -37,7 +37,7 @@ const menu = (exercises: SessionExercise[], clock?: string) => (
 const list = (exercises: SessionExercise[]) => <LineList engine={engineOf(exercises)} zeros={zeros} onPick={nothing} onClose={nothing} />;
 
 const FIVE = Object.keys(PHONES) as LinePhone[];
-async function lay(phone: LinePhone, scale: number, node: React.ReactElement, then?: () => void): Promise<Placed[]> {
+async function lay(phone: LinePhone, scale: number, node: React.ReactElement, then?: () => Promise<unknown>): Promise<Placed[]> {
   const [width, height, top, bottom] = PHONES[phone];
   const window = { width, height, scale: 3, fontScale: scale };
   Dimensions.set({ window, screen: window });
@@ -53,11 +53,18 @@ const has = (all: Placed[], testID: string) => all.find((one) => one.part.props.
 function stands(all: Placed[], phone: LinePhone) {
   const [W] = PHONES[phone];
   const [middle, button] = [has(all, 'line-middle')!, has(all, 'line-button')];
+  const texts0 = all.filter((one) => one.part.type === 'Text');
   const rows = all.filter((one) => ['button', 'radio'].includes(String(one.part.props.accessibilityRole)) && one !== button);
   for (const { part, height, width } of rows) {
     const { testID, hitSlop } = part.props as { testID: string; hitSlop?: { top: number; bottom: number } };
     const [high, wide] = /^line-(up|down)-/.test(testID) ? [44, 44] : [48, 44];
     expect([testID, height + (hitSlop ? hitSlop.top + hitSlop.bottom : 0) >= high, width >= wide]).toEqual([testID, true, true]);
+  }
+  for (const row of all.filter((one) => /^line-(how|swap|order|all|rest-row)$/.test(String(one.part.props.testID)))) {
+    const inside = texts0.filter((one) => one.y >= row.y - 1 && one.y + one.height <= row.y + row.height + 1 && one.x >= row.x);
+    const top = Math.min(...inside.map((one) => one.y));
+    const end = Math.max(...inside.map((one) => one.y + one.height));
+    expect([row.part.props.testID, Math.abs(top - row.y - (row.y + row.height - end)) < 1.5]).toEqual([row.part.props.testID, true]); // in the middle of it
   }
   const texts = all.filter((one) => one.part.type === 'Text' && (!button || one.y < button.y));
   for (const one of texts) {
@@ -95,16 +102,16 @@ describe.each(FIVE.flatMap((phone) => [1, 1.3].map((scale) => [phone, scale] as 
     expect(rows.filter((one) => /^line-entry-/.test(String(one.part.props.testID)))).toHaveLength(exercises === DAY ? 7 : 20);
     if (scale === 1 && exercises === DAY && ['MEDIUM', 'LARGE', '412x915'].includes(phone)) expect(scrolls).toBe(false);
     if (exercises === TWENTY) expect(scrolls).toBe(true);
-    screen.unmount();
-    const order = stands(await lay(phone, scale, list(exercises), () => fireEvent.press(screen.getByTestId('line-order'))), phone);
+    await cleanup();
+    const order = stands(await lay(phone, scale, list(exercises), async () => fireEvent.press(screen.getByTestId('line-order'))), phone);
     expect(order.rows.filter((one) => /^line-(up|down)-/.test(String(one.part.props.testID)))).toHaveLength(exercises === DAY ? 14 : 40);
   });
 
   it('the sets of a done one, and a page for a note', async () => {
     const done = [exercise(LONG, 135, 12, 12), ...DAY];
-    const { rows } = stands(await lay(phone, scale, list(done), () => fireEvent.press(screen.getByTestId('line-entry-0'))), phone);
+    const { rows } = stands(await lay(phone, scale, list(done), async () => fireEvent.press(screen.getByTestId('line-entry-0'))), phone);
     expect(rows.filter((one) => /^line-set-/.test(String(one.part.props.testID)))).toHaveLength(12);
-    screen.unmount();
+    await cleanup();
     const all = await lay(phone, scale, <LineNotes engine={engineOf(done)} of={0} onClose={nothing} />);
     stands(all, phone);
     // However long the note is, the field ends over the button and the keyboard (they take less than half of any of the phones).

@@ -230,7 +230,7 @@ const inside = (over: PieceKind, under: PieceKind): Gap => {
   if (under === 'last') return [16, 0.94, 0];
   if (over === 'end') return [18, 0.8, 0];
   if (over === 'clip') return [16, 0.8, 0];
-  if (under === 'figure') return [20, 0.8, 0];
+  if (under === 'figure' || (under === 'box' && ['lead', 'figure', 'last'].includes(over))) return [20, 0.8, 0];
   if (under === 'lead' || under === 'result') return [14, 0.8, 0];
   return [over === 'coach' || over === 'box' ? 12 : 10, 0.8, 0];
 };

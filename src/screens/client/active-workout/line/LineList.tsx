@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   words: { flex: 1, minWidth: 0 },
   facts: { marginTop: 2 },
-  arrows: { flexDirection: 'row' },
+  arrows: { flexDirection: 'row', marginRight: -12 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   empty: { minHeight: ROW },
   rest: { flexGrow: 1 },

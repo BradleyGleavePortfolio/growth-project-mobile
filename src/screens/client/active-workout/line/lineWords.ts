@@ -70,7 +70,7 @@ export const lineWords = {
   move: (names: string, up: boolean) => `Move ${names} ${up ? 'up' : 'down'}`,
   pair: (names: readonly string[]) => names.join(', then '),
   /** "3 sets, 35 lb"; "1 set, 6 times" with no weight. */
-  entry: (sets: number, numbers: SetNumbers) => `${joined(sets, sets === 1 ? 'set' : 'sets')}, ${numbersLine(numbers).split(', ')[0]}`,
+  entry: (sets: number, numbers: SetNumbers) => `${joined(sets, sets === 1 ? 'set' : 'sets')}, ${numbersLine({ ...numbers, bw: !numbers.weight }).split(', ')[0]}`,
   rounds: (rounds: number) => joined(rounds, rounds === 1 ? 'round' : 'rounds'),
   some: (done: number, of: number) => joined(done, 'of', of),
   skipped: 'Skipped',

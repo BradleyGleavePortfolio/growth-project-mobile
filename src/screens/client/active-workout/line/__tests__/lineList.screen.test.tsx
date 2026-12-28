@@ -94,7 +94,7 @@ describe('a done exercise', () => {
     await tap('line-button');
     await go(0);
     expect(page()).toBe('sets');
-    says('Goblet Squat', 'Set\u00a01, 40\u00a0lb, 10\u00a0times', 'Set\u00a02, 40\u00a0lb, 10\u00a0times');
+    says('Goblet Squat', 'Set\u00a01, 40\u00a0lb, 10\u00a0times', 'Set\u00a02, 35\u00a0lb, 10\u00a0times');
     await tap('line-cross');
     expect(page()).toBe('list');
     await tap('line-entry-0');

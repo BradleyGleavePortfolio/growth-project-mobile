@@ -27,8 +27,8 @@ const says = (...words: string[]) => words.forEach((one) => expect(screen.getByT
 /** The dots, and one row behind them. */
 const more = async (row: string) => { await tap('line-dots'); await tap(row); };
 /** What the coach is told of each exercise. */
-const sent = () => (writes.queued.mock.calls[0][0] as { assignment: { completionPayload: { exercises: Array<{ exerciseName: string; plan_order?: number; asked_sets?: number; sets: Array<{ status: string }> }> } } })
-  .assignment.completionPayload.exercises.map((e) => [e.exerciseName, e.plan_order, e.asked_sets, e.sets.map((s) => s.status[0]).join('')]);
+const sent = () => (writes.queued.mock.calls[0][0] as { assignment: { input: { completion_payload: { exercises: Array<{ exerciseName: string; plan_order?: number; asked_sets?: number; sets: Array<{ status: string }> }> } } } })
+  .assignment.input.completion_payload.exercises.map((e) => [e.exerciseName, e.plan_order, e.asked_sets, e.sets.map((s) => s.status[0]).join('')]);
 
 it('every row in the drawn order, for the exercise in front and then for the workout', async () => {
   await open([three(SQUAT), three(ROW)]);
@@ -155,6 +155,7 @@ describe('Skip on what the coach assigned, Remove on what the client added', () 
     await tap('line-dots');
     expect(rows()[4]).toBe('Skip'); // one set: none to remove
     await tap('line-swap');
+    await choose('All');
     await choose('Cable Row');
     await tap('line-dots');
     expect([heading(), rows()[4]]).toEqual(['Cable Row', 'Skip']);
@@ -238,18 +239,26 @@ describe('one exercise', () => {
 
   it('a 0 that was typed goes with its set when the one before it is removed', async () => {
     world.history = [{ id: 'last', exercises: [{ exercise_name: 'Goblet Squat', muscle_group: 'legs', sets_completed: 3, weight_per_set: [30, 30, 30], reps_per_set: [8, 8, 8] }] }];
-    await open([{ ...SQUAT, weight: null, sets: 3 }]);
-    await more('line-all');
-    await tap('line-entry-0');
-    const zero = async () => { await tap('line-weight'); await typeIn('weight', '0'); };
+    await open([{ ...SQUAT, weight: null, sets: 3 }, ROW]);
+    await wait(50);
+    const numbers = () => screen.getByTestId('line-numbers').props.accessibilityLabel as string;
     await tap('line-button'); // set 1, 30 lb
-    await zero(); // set 2
-    await tap('line-cross').catch(() => undefined);
-    await more('line-all');
-    await tap('line-entry-0');
-    says('Set 2 of 3', '0 lb, 10 times');
-    await more('line-remove-set'); // the set with the 0 is gone, and its 0 with it
-    says('Set 2 of 2', '30 lb, 10 times');
+    await tap('line-weight');
+    await typeIn('weight', '0');
+    await tap('line-button'); // set 2, 0 lb
+    await tap('line-button'); // set 3, 30 lb
+    const set = async (n: number) => { await more('line-all'); await tap('line-entry-0'); await tap(`line-set-0-${n}`); };
+    await set(0);
+    await more('line-remove-set');
+    await answer('Remove');
+    await set(0);
+    await tap('line-not-done');
+    expect(numbers()).toBe('0 pounds, 10 times. Change'); // open again, it is still the 0 and no blank for last time's 30
+    await tap('line-button');
+    await set(1);
+    await tap('line-not-done');
+    expect(numbers()).toBe('30 pounds, 10 times. Change');
+    expect((await onThisPhone())[0].sets.map((s) => s.weight)).toEqual([0, 30]);
   });
 
   it('Rest: three to choose from, and the coach\'s own number stays while the page is open; for both of a superset', async () => {
@@ -292,11 +301,8 @@ describe('one exercise', () => {
     await wait(20);
     expect([screen.getByText('Choose replacement'), screen.getByText('Barbell Curl')]).toHaveLength(2);
     expect(screen.queryByText('Cable Row')).toBeNull();
-    const chip = (name: string) => screen.getAllByText(name)[0];
-    const order = JSON.stringify(screen.toJSON());
-    expect(order.indexOf('"All"')).toBeLessThan(order.indexOf('"Biceps"'));
-    expect(order.indexOf('"Biceps"')).toBeLessThan(order.indexOf('"Chest"'));
-    await fireEvent.press(chip('All'));
+    expect(screen.getAllByText(/^(All|Biceps|Chest|Back)$/).map((one) => one.props.children)).toEqual(['All', 'Biceps', 'Chest', 'Back']);
+    await choose('All');
     await choose('Cable Row');
     expect(page()).toBe('now');
     says('Cable Row', 'Set 1 of 3'); // not back to the first exercise
