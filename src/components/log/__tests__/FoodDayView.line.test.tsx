@@ -187,15 +187,22 @@ it.each([[412, 1], [360, 1], [360, 1.3], [320, 2]])('%s wide at %sx text: the ca
   await show('first', { selectedDate: day, foodLogs: [], totals: { carbs: 140, fat: 110, targets: { carbs: 230, fat: 170 }, mode: 'full' } });
   const end = screen.getByTestId('food-day-end');
   const frames = framesOf(end);
-  const line = frames.get(within(end).getByText('Carbs 140 of 230 g. Fat 110 of 170 g.'))!;
+  const amounts = within(end).getByText('Carbs 140 of 230 g. Fat 110 of 170 g.');
+  const line = frames.get(amounts)!;
+  const over = Number(styleOf(amounts).paddingVertical ?? 0);
   const add = frames.get(within(end).getByRole('button', { name: 'Add' }))!;
   const gutter = Math.round(56 * Math.min(fontScale, 1.6));
   expect(line.x).toBeCloseTo(gutter + 8 + 26, 0);
   expect(line.x + line.width).toBeLessThanOrEqual(roomOf() + 0.01);
   expect(add.x + add.width).toBeCloseTo(roomOf(), 0);
   expect(add.height).toBeGreaterThanOrEqual(44);
-  // Beside the line while it has the room, else under it: they never lie over each other.
-  expect(add.x >= line.x + line.width || add.y >= line.y + line.height - 0.5).toBe(true);
+  // It is never squeezed by the "Add": one line for each amount at most, and at 2x, where an amount has no room at all, two.
+  expect(line.height - 2 * over).toBeLessThanOrEqual((fontScale > 1.3 ? 4 : 2) * 18 * fontScale + 1);
+  // And the letters keep off the meal's words above, also when they take two lines (the row itself starts 9 up).
+  expect(line.y + over).toBeGreaterThanOrEqual(-1);
+  // Beside the line while the longer amount has its room there, else under it: they never lie over each other.
+  expect(add.y >= line.y + line.height - 0.5).toBe(fontScale > 1);
+  expect(fontScale > 1 || add.x >= line.x + line.width).toBe(true);
   // On today the now line has the "Add": here stands the line alone, in the middle of a row as high as with it.
   await screen.unmount();
   await show('first', { totals: { carbs: 140, fat: 110, targets: null, mode: 'full' } });
