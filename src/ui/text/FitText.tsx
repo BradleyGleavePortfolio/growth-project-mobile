@@ -28,6 +28,7 @@ export type Part = readonly [text: string, style: StyleProp<TextStyle>];
 /** True once the app's own letters are given up (App.tsx): the phone draws its own then, wider than the serif and no wider than the sans. */
 let phoneLetters = false;
 export const setPhoneLetters = (on: boolean): void => { phoneLetters = on; };
+export const usesPhoneLetters = (): boolean => phoneLetters;
 
 /** How wide these stand beside each other on one line, in pt, at 100% text. */
 export function lineWidth(parts: readonly Part[]): number {

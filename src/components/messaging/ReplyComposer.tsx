@@ -28,8 +28,8 @@ export function ReplyComposer({ target, onCancel }: ReplyComposerProps): React.R
   const styles = useMemo(() => makeStyles(colors), [colors]);
   if (!target) return null;
   return (
-    <View style={styles.container} accessibilityLabel={`Replying to ${target.authorLabel}`}>
-      <View style={styles.bar} />
+    <View style={styles.bar} accessibilityLabel={`Replying to ${target.authorLabel}`}>
+      <View style={styles.mark} />
       <View style={styles.body}>
         <Text style={styles.author} numberOfLines={1}>
           Replying to {target.authorLabel}
@@ -53,7 +53,7 @@ export function ReplyComposer({ target, onCancel }: ReplyComposerProps): React.R
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    container: {
+    bar: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
@@ -63,7 +63,7 @@ const makeStyles = (colors: ThemeColors) =>
       borderTopWidth: 1,
       borderTopColor: colors.border,
     },
-    bar: {
+    mark: {
       width: 3,
       alignSelf: 'stretch',
       backgroundColor: colors.primary,

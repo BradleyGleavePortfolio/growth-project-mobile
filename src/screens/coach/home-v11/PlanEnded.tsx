@@ -168,7 +168,7 @@ export function PlanEndedList({ page, loading, error, onReload, onClose, onAsk, 
           const open = openId === r.client_id;
           const messaged = r.last_coach_message_at ? messagedLine(r.last_coach_message_at, page.time_zone) : null;
           return (
-            <View key={r.client_id} style={[i > 0 && cs.rowLine, open && { backgroundColor: sc.bgPrimary }]}>
+            <View key={r.client_id} style={[i > 0 && cs.rowLine, open && (light ? ls.openRow : { backgroundColor: sc.bgPrimary })]}>
               <Pressable
                 style={({ pressed }) => [cs.row, ls.row, pressed && ls.pressed]}
                 onPress={() => { void HapticService.selection(); setOpenId(open ? null : r.client_id); }}
@@ -280,6 +280,7 @@ const ls = StyleSheet.create({
   badge: { minWidth: 24, borderRadius: radius.chip, paddingHorizontal: 9, paddingVertical: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: forestPop.deep },
   badgeText: { fontFamily: SEMI, fontSize: 12, lineHeight: 16, color: forestPop.leaf },
   row: { minHeight: 72, paddingVertical: 10, paddingHorizontal: 14 },
+  openRow: { backgroundColor: forestPop.sage, borderRadius: radius.card }, // 1.22:1 on the white card (WHITE-REPAIRS-M)
   mono: { width: 40, height: 40, borderRadius: 20, backgroundColor: forestPop.deep, alignItems: 'center', justifyContent: 'center' },
   monoText: { fontFamily: SEMI, fontSize: 14, lineHeight: 18, color: forestPop.leaf },
   name: { fontFamily: SEMI, fontSize: 15.5, lineHeight: 20 },

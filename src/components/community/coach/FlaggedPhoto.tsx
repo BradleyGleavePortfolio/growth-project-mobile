@@ -17,10 +17,12 @@
  * the row reads "Removed" like any removed item. A failed load never refetches
  * on its own (no loop); pulling down mints a fresh link and the tile retries.
  *
+ * COACH-REPORTS-M: drawn on the sage box of an open report, never wider than that box on a small phone.
  * Tokens only (no raw hex), line Ionicons, radius 12, 44 pt targets.
  */
 import React, { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Modal,
   ScrollView,
@@ -33,8 +35,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useWindowInsets } from '../../../ui/layout/ScreenArea';
 import { z } from 'zod';
 import HapticPressable from '../../HapticPressable';
-import { useTheme } from '../../../theme/useTheme';
-import { colors, radius, spacing, withAlpha } from '../../../theme/tokens';
+import { colors, forestPop as fp, neutral, radius, spacing, withAlpha } from '../../../theme/tokens';
 
 /** The `image` a photo item carries (same shape as the chat row's photo). */
 export const FlaggedPhotoImageSchema = z
@@ -96,16 +97,18 @@ export const PHOTO_FAILED =
 
 export interface FlaggedPhotoProps {
   image: FlaggedPhotoImage;
+  /** A new link is on its way: the tile stands in its place, and the old link is not asked for. */
+  waits?: boolean;
   authorName: string;
   testID: string;
 }
 
 export default function FlaggedPhoto({
   image,
+  waits = false,
   authorName,
   testID,
 }: FlaggedPhotoProps): React.ReactElement {
-  const { semanticColors } = useTheme();
   // OFFLINE-BAND-ROOT-M: a Modal draws from the window's top, over the band: the window's insets, not the area's.
   const insets = useWindowInsets();
   const window = useWindowDimensions();
@@ -122,27 +125,37 @@ export default function FlaggedPhoto({
   }, [url]);
   const close = useCallback(() => setOpen(false), []);
 
+  const size = thumbnailSize(image);
+  if (waits) {
+    return (
+      <View style={styles.wrap} testID={testID}>
+        <View
+          style={[styles.thumb, styles.waits, size]}
+          accessible
+          accessibilityLabel={`Photo from ${authorName}, loading`}
+          testID={`${testID}-waits`}
+        >
+          <ActivityIndicator color={fp.forest} />
+        </View>
+        <Text style={styles.help}>{PHOTO_HELP}</Text>
+      </View>
+    );
+  }
   if (failed) {
     return (
       <View
-        style={[
-          styles.failed,
-          { backgroundColor: semanticColors.bgPrimary, borderColor: semanticColors.border },
-        ]}
+        style={styles.failed}
         accessible
         accessibilityRole="text"
         accessibilityLabel={`Photo from ${authorName}. ${PHOTO_FAILED}`}
         testID={`${testID}-failed`}
       >
-        <Ionicons name="image-outline" size={20} color={semanticColors.textMuted} />
-        <Text style={[styles.failedText, { color: semanticColors.textMuted }]}>
-          {PHOTO_FAILED}
-        </Text>
+        <Ionicons name="image-outline" size={20} color={fp.n700} />
+        <Text style={styles.failedText}>{PHOTO_FAILED}</Text>
       </View>
     );
   }
 
-  const size = thumbnailSize(image);
   return (
     <View style={styles.wrap} testID={testID}>
       <HapticPressable
@@ -152,11 +165,7 @@ export default function FlaggedPhoto({
         accessibilityLabel={`Photo from ${authorName}`}
         accessibilityHint="Opens the photo full size"
         testID={`${testID}-thumb`}
-        style={[
-          styles.thumb,
-          size,
-          { backgroundColor: semanticColors.bgPrimary, borderColor: semanticColors.border },
-        ]}
+        style={[styles.thumb, size]}
       >
         <Image
           source={{ uri: url }}
@@ -170,7 +179,7 @@ export default function FlaggedPhoto({
           <Ionicons name="expand-outline" size={16} color={colors.bone} />
         </View>
       </HapticPressable>
-      <Text style={[styles.help, { color: semanticColors.textMuted }]}>{PHOTO_HELP}</Text>
+      <Text style={styles.help}>{PHOTO_HELP}</Text>
 
       <Modal
         visible={open}
@@ -231,9 +240,16 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   thumb: {
+    maxWidth: '100%',
     borderRadius: radius.input,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    borderColor: fp.sageLine,
+    backgroundColor: fp.surface,
     overflow: 'hidden',
+  },
+  waits: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   expand: {
     position: 'absolute',
@@ -247,7 +263,10 @@ const styles = StyleSheet.create({
     backgroundColor: withAlpha(colors.ink, 0.6),
   },
   help: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    color: fp.n700,
   },
   failed: {
     flexDirection: 'row',
@@ -258,12 +277,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     borderRadius: radius.input,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    borderColor: fp.sageLine,
+    backgroundColor: neutral[0],
   },
   failedText: {
     flex: 1,
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
+    color: fp.n700,
   },
   viewer: {
     flex: 1,
