@@ -397,11 +397,8 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   };
 
   // Every state is the same page, and its bar keeps its height: the end of the bar is held until the i stands there.
-  const pageOf = (body: React.ReactNode, subtitle?: string, trailing: React.ReactNode = <View />) => (
-    <CommunityPage title="Challenge" subtitle={subtitle} trailing={trailing} headerTestID="community-challenge-header" testID="community-challenge-detail-screen">
-      {body}
-    </CommunityPage>
-  );
+  const bar = { title: 'Challenge', headerTestID: 'community-challenge-header', testID: 'community-challenge-detail-screen' } as const;
+  const pageOf = (body: React.ReactNode) => <CommunityPage {...bar} trailing={<View />}>{body}</CommunityPage>;
   // ── Flag-off defense-in-depth ────────────────────────────────────────────
   if (!featureFlags.communityChallenges) {
     return pageOf(<View style={s.off}><Text style={s.words}>Challenges are not available right now.</Text></View>);
@@ -473,8 +470,16 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
     </View>
   );
 
-  return pageOf(
-    <>
+  const details = (
+    <HapticPressable intent="light" onPress={() => setDetailsOpen(true)} accessibilityRole="button" accessibilityLabel="Challenge details"
+      style={s.info} testID="community-challenge-details">
+      <Ionicons name="information-circle-outline" size={24} color={fp.onDeep} />
+    </HapticPressable>
+  );
+
+  return (
+    <CommunityPage {...bar} trailing={details}
+      subtitle={[spanWords(challenge, now), setByName ? `Set by ${setByName}` : null].filter(Boolean).join(' · ') || undefined}>
       {actionError ? (
         <HapticPressable
           intent="light"
@@ -536,12 +541,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         <ChallengeDetails challenge={challenge} coach={setByName} onClose={() => setDetailsOpen(false)}
           onStop={optedIn ? () => { setDetailsOpen(false); share(false); } : undefined} />
       ) : null}
-    </>,
-    [spanWords(challenge, now), setByName ? `Set by ${setByName}` : null].filter(Boolean).join(' · ') || undefined,
-    <HapticPressable intent="light" onPress={() => setDetailsOpen(true)} accessibilityRole="button" accessibilityLabel="Challenge details"
-      style={s.info} testID="community-challenge-details">
-      <Ionicons name="information-circle-outline" size={24} color={fp.onDeep} />
-    </HapticPressable>,
+    </CommunityPage>
   );
 }
 
