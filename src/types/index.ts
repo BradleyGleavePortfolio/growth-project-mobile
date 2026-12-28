@@ -95,6 +95,16 @@ export interface FoodLog {
   // OFFLINE-FOOD-M: set only on a food saved offline and still on this phone: 'waiting' to send, or
   // 'refused' by the server (shown, not counted).
   offline?: 'waiting' | 'refused';
+  /** FOOD-PHOTO-M: the client's photo of this food. */
+  photo?: FoodPhoto;
+}
+
+/** FOOD-PHOTO-M: a photo of a meal as the server sends it. The link runs out at `expires_at` (15 minutes); null when none could be made. */
+export interface FoodPhoto {
+  url: string | null;
+  width: number;
+  height: number;
+  expires_at: string;
 }
 
 export interface WeightLog {

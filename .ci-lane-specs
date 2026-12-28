@@ -1,0 +1,9 @@
+src/components/log/__tests__/FoodDayView.photo.test.tsx
+src/components/log/__tests__/FoodDayView.otherDay.test.tsx
+src/components/log/__tests__/FoodDayView.line.test.tsx
+src/components/log/__tests__/FoodDayView.match.test.tsx
+src/components/log/__tests__/LogScreen.photoOfMeal.test.tsx
+src/components/log/day/__tests__/KeptPhotoRow.test.tsx
+src/components/log/day/__tests__/WaterRow.test.tsx
+src/components/log/__tests__/FoodDayView.styleC.test.tsx
+src/components/log/__tests__/FoodDayView.test.tsx
