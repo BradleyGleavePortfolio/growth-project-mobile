@@ -9,9 +9,11 @@ import {
   NavigationContainer,
   type ParamListBase,
 } from '@react-navigation/native';
+import * as library from '@testing-library/react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadActiveWorkoutSession, saveActiveWorkoutSession } from '../../storage/activeWorkoutSession';
+import { loggerOf } from '../../testSupport/logger';
 import { getTodayString } from '../../utils/date';
 import type { EntitlementStatus } from '../../entitlements/EntitlementProvider';
 
@@ -57,6 +59,7 @@ jest.mock('../../hooks/useWorkoutBuilder', () => ({
   useMyWorkoutAssignment: () => ({
     data: mockDetail, isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(),
   }),
+  useMyWorkoutAssignments: () => ({ data: undefined }),
 }));
 jest.mock('../../hooks/useExerciseNames', () => ({
   useExerciseNames: () => ({ names: { push: 'Push-up' }, loading: false }),
@@ -112,6 +115,9 @@ jest.doMock('../CommunityNavigator', () => ({
   __esModule: true, default: function Community() { return null; },
 }));
 const ClientNavigator = require('../ClientNavigator').default;
+// LINE-ON-M: the page before a workout and the workout itself are the new pages; there the phone's own Back leaves.
+const { page, button, tap, note, more, doneSet, finish } = loggerOf(library);
+const at = (name: string, words?: string) => waitFor(() => { expect(page() || (library.screen.queryByTestId('line-start') && 'start')).toBe(name); if (words) expect(library.screen.getByText(words)).toBeTruthy(); });
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -146,8 +152,8 @@ it('Resume → discard the untouched session by leaving → Train opens the work
   expect(navigation.getRootState().routes.find((route) => route.name === 'WorkoutTab')?.state).toBeUndefined();
 
   await fireEvent.press(await view.findByLabelText('Resume workout'));
-  expect(await view.findByTestId('live-set-count')).toBeTruthy(); // FR-917R3: C1 v2 header, no workout name
-  await fireEvent.press(await view.findByLabelText('Leave workout'));
+  await at('list', 'No exercises yet. Add the first one below.');
+  await tap('line-cross');
   await waitFor(async () => expect(await loadActiveWorkoutSession(mockUser.id)).toBeNull());
   await fireEvent.press(view.getByLabelText('Train'));
 
@@ -155,7 +161,7 @@ it('Resume → discard the untouched session by leaving → Train opens the work
     navigation.getRootState().routes.find((route) => route.name === 'WorkoutTab')?.state?.routes.map((route) => route.name),
   ).toEqual(['WorkoutMain']));
   expect(await view.findByText('../screens/client/WorkoutScreen')).toBeTruthy();
-  expect(view.queryByLabelText('Leave workout')).toBeNull();
+  expect(page()).toBe('');
 });
 
 it('Start → Back → You retains the unopened You menu below the assignment', async () => {
@@ -167,7 +173,7 @@ it('Start → Back → You retains the unopened You menu below the assignment', 
   expect(navigation.getRootState().routes.find((route) => route.name === 'MoreTab')?.state).toBeUndefined();
 
   await fireEvent.press(await view.findByLabelText('Start Foundations'));
-  expect(await view.findByTestId('assignment-start')).toBeTruthy();
+  await at('start');
   await act(async () => navigation.goBack()); // Native Back/gesture uses this same router action.
   await fireEvent.press(view.getByLabelText('Profile and more'));
 
@@ -175,7 +181,7 @@ it('Start → Back → You retains the unopened You menu below the assignment', 
     navigation.getRootState().routes.find((route) => route.name === 'MoreTab')?.state?.routes.map((route) => route.name),
   ).toEqual(['MoreIndex']));
   expect(await view.findByText('../screens/client/MoreScreen')).toBeTruthy();
-  expect(view.queryByTestId('assignment-start')).toBeNull();
+  expect(view.queryByTestId('line-start')).toBeNull();
 });
 
 it('K3FIX-SNAPSHOT: Home names the frozen workout, not a later rename of the plan', async () => {
@@ -193,9 +199,10 @@ it('Home Start → real assignment Start → Leave → Train opens the workout l
   expect(navigation.getRootState().routes.find((route) => route.name === 'WorkoutTab')?.state).toBeUndefined();
 
   await fireEvent.press(await view.findByLabelText('Start Foundations'));
-  await fireEvent.press(await view.findByTestId('assignment-start'));
-  expect(await view.findByText('Push-up')).toBeTruthy();
-  await fireEvent.press(view.getByLabelText('Leave workout'));
+  await at('start');
+  await tap('line-button');
+  await at('now', 'Push-up');
+  await act(async () => navigation.goBack());
   await waitFor(async () => expect(await loadActiveWorkoutSession(mockUser.id)).toBeNull());
   await fireEvent.press(view.getByLabelText('Train'));
 
@@ -203,7 +210,7 @@ it('Home Start → real assignment Start → Leave → Train opens the workout l
     navigation.getRootState().routes.find((route) => route.name === 'WorkoutTab')?.state?.routes.map((route) => route.name),
   ).toEqual(['WorkoutMain']));
   expect(await view.findByText('../screens/client/WorkoutScreen')).toBeTruthy();
-  expect(view.queryByLabelText('Leave workout')).toBeNull();
+  expect(page()).toBe('');
 });
 
 // BACK-TO-ORIGIN-M: the page closes behind its workout, so no tab is left on a Start of a workout that is done by then.
@@ -213,8 +220,9 @@ it.each(['Home', 'CalendarTab', 'MoreTab'])('Start on the page opened in %s: the
   const stackOf = (name: string) => navigation.getRootState().routes.find((route) => route.name === name)?.state?.routes.map((route) => route.name);
   await act(async () => { navigation.navigate(tab, { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'pending-assignment' }, initial: false }); });
   expect(stackOf(tab)).toHaveLength(2);
-  await fireEvent.press(await view.findByTestId('assignment-start'));
-  expect(await view.findByLabelText('Leave workout')).toBeTruthy();
+  await at('start');
+  await tap('line-button');
+  await at('now');
   expect(stackOf('WorkoutTab')).toEqual(['WorkoutMain', 'ActiveWorkout']);
   expect(stackOf(tab)).toEqual([{ Home: 'HomeMain', CalendarTab: 'CalendarHome', MoreTab: 'MoreIndex' }[tab]]);
 });
@@ -225,17 +233,20 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
   const coachHas = (sets: number) => { mockDetail = dayOf(sets); mockAssignments.mockResolvedValue([mockDetail]); };
   const saved = async () => (await loadActiveWorkoutSession(mockUser.id))?.session;
   const navigation = createNavigationContainerRef<ParamListBase>();
-  /** The day with three sets is opened from Home, and left by the Home tab while the coach makes it `sets`. */
-  const openAndLeave = async (sets: number, note = '') => {
+  /** A notice or a link leads to Home while the logger stands open: there is no tab bar on the workout's pages. */
+  const home = () => act(async () => { navigation.navigate('Home'); });
+  /** The day with three sets is opened from Home, and left for Home while the coach makes it `sets`. */
+  const openAndLeave = async (sets: number, words = '') => {
     coachHas(3);
     const view = await render(<NavigationContainer ref={navigation}><ClientNavigator /></NavigationContainer>);
     await fireEvent.press(await view.findByLabelText('Start Foundations'));
-    await fireEvent.press(await view.findByTestId('assignment-start'));
-    expect(await view.findByLabelText('0 of 3 sets done')).toBeTruthy();
-    if (note) await fireEvent.changeText(view.getByLabelText('Workout notes'), note);
-    await waitFor(async () => expect((await saved())?.workoutNotes).toBe(note), { timeout: 3000 });
+    await at('start');
+    await tap('line-button');
+    await at('now', 'Set 1 of 3');
+    if (words) await note(words);
+    await waitFor(async () => expect((await saved())?.workoutNotes).toBe(words), { timeout: 3000 });
     coachHas(sets);
-    await fireEvent.press(view.getByLabelText('Home'));
+    await home();
     return view;
   };
   const setsSaved = async () => {
@@ -243,11 +254,11 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
     return { began: JSON.parse(s?.exercisesJson ?? '[]').map((e: { sets: number }) => e.sets), rows: s?.sessionExercises.map((e) => e.sets.length) };
   };
   /** To the page and its button, as from Home or the Calendar. */
-  const pressOnPage = async (view: Awaited<ReturnType<typeof render>>, label: string) => {
+  const pressOnPage = async (label: string) => {
     await act(async () => { navigation.navigate('MoreTab', { screen: 'WorkoutAssignmentDetail', initial: false, params: { assignmentId: 'pending-assignment' } }); });
-    const button = await view.findByTestId('assignment-start');
-    await waitFor(() => expect(button.props.accessibilityLabel).toBe(label));
-    await fireEvent.press(view.getByTestId('assignment-start'));
+    await at('start');
+    await waitFor(() => expect(button()).toBe(label));
+    await tap('line-button');
   };
 
   it('nothing entered: Home offers the day again, and Start brings the new exercises on a new clock and a new send key', async () => {
@@ -256,8 +267,8 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
     expect(key).toBeTruthy();
     expect(await view.findByLabelText('Start Foundations')).toBeTruthy();
     expect(view.queryByLabelText('Resume workout')).toBeNull();
-    await pressOnPage(view, 'Start workout');
-    expect(await view.findByLabelText('0 of 2 sets done')).toBeTruthy();
+    await pressOnPage('Start');
+    await at('now', 'Set 1 of 2');
     await waitFor(async () => expect(await setsSaved()).toEqual({ began: [2], rows: [2] }), { timeout: 3000 });
     expect((await saved())?.startedAtMs).toBeGreaterThan(before);
     expect((await saved())?.idempotencyKey).toBeTruthy();
@@ -270,8 +281,8 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
     const params = { routineName: 'Foundations', exercises, assignmentId: 'pending-assignment', logDay: '2026-11-23' };
     await act(async () => { navigation.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, params }); });
     await waitFor(async () => expect((await saved())?.logDay).toBe('2026-11-23'), { timeout: 3000 });
-    await pressOnPage(view, 'Start workout');
-    expect(await view.findByLabelText('0 of 2 sets done')).toBeTruthy();
+    await pressOnPage('Start');
+    await at('now', 'Set 1 of 2');
     await waitFor(async () => expect(await setsSaved()).toEqual({ began: [2], rows: [2] }), { timeout: 3000 });
     expect((await saved())?.logDay).toBeUndefined();
   });
@@ -279,14 +290,14 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
   it('while Finish is being sent a Start changes nothing: the same workout is sent, and kept if it was not', async () => {
     const view = await openAndLeave(2, 'Knee felt fine');
     const before = await saved();
-    await pressOnPage(view, 'Resume workout');
-    await fireEvent.press((await view.findAllByLabelText(/mark set 1 done$/i))[0]);
+    await pressOnPage('Resume workout');
+    await at('now');
+    await doneSet();
     const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    await fireEvent.press(view.getByLabelText('Finish workout'));
-    await act(async () => { ask.mock.calls[0][2]?.find((b) => b.text === 'Finish')?.onPress?.(); });
+    await finish();
     await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
     await act(async () => { navigation.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, params: { routineName: 'Leg day', exercises: '[]', assignmentId: 'other' } }); });
-    expect(view.getByText('Push-up')).toBeTruthy();
+    expect(page()).toBe('done');
     const [sent, answer] = mockSend.mock.calls[0];
     expect(sent).toMatchObject({ workout_name: 'Foundations', notes: 'Knee felt fine' });
     await act(async () => { answer.onError(new Error('no connection')); });
@@ -299,18 +310,18 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
     const view = await openAndLeave(3);
     const before = await saved();
     await fireEvent.press(await view.findByLabelText('Resume workout'));
-    expect(await view.findByLabelText('0 of 3 sets done')).toBeTruthy();
+    await at('now', 'Set 1 of 3');
     expect(await saved()).toMatchObject({ startedAtMs: before?.startedAtMs, idempotencyKey: before?.idempotencyKey });
   });
 
   it('something entered: Resume opens the exercises it began with, also the second time', async () => {
     const view = await openAndLeave(2, 'Knee felt fine');
     for (let time = 0; time < 2; time += 1) {
-      await pressOnPage(view, 'Resume workout');
-      expect(await view.findByLabelText('0 of 3 sets done')).toBeTruthy();
+      await pressOnPage('Resume workout');
+      await at('now', 'Set 1 of 3');
       await new Promise((r) => { setTimeout(r, 600); }); // the logger saves half a second after a change
       expect(await setsSaved()).toEqual({ began: [3], rows: [3] });
-      await fireEvent.press(view.getByLabelText('Home'));
+      await home();
     }
   });
 
@@ -319,7 +330,8 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
     const began = await saved();
     const params = { routineName: 'Foundations', exercises: began?.exercisesJson, assignmentId: 'pending-assignment', resume: true, logDay: '2026-11-23' };
     await act(async () => { navigation.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, params }); });
-    await fireEvent.changeText(await view.findByLabelText('Workout notes'), 'Knee felt fine.');
+    await at('now');
+    await note('Knee felt fine.');
     await waitFor(async () => expect((await saved())?.workoutNotes).toBe('Knee felt fine.'), { timeout: 3000 });
     expect(await saved()).toMatchObject({ logDay: '2026-11-23', startedAtMs: began?.startedAtMs, idempotencyKey: began?.idempotencyKey });
   });
@@ -328,7 +340,7 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
     const view = await openAndLeave(2, 'Knee felt fine');
     const before = await saved();
     await act(async () => { navigation.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, params: { routineName: 'Quick workout', exercises: '[]' } }); });
-    expect(await view.findByLabelText('0 of 3 sets done')).toBeTruthy();
+    await at('now', 'Set 1 of 3');
     await act(async () => { await new Promise((r) => { setTimeout(r, 600); }); });
     expect(await saved()).toMatchObject({
       routineName: 'Foundations', assignmentId: 'pending-assignment', exercisesJson: before?.exercisesJson, workoutNotes: 'Knee felt fine',
@@ -379,7 +391,7 @@ describe('"Open Train" on Home, when the workout of today is done', () => {
     unread.mockRestore();
     expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', 'ActiveWorkout']);
     expect(navigation.getCurrentRoute()?.name).toBe('ActiveWorkout');
-    expect(view.getByLabelText('Leave workout')).toBeTruthy();
+    expect(page()).toBe('now');
   });
 
   it.each(['RoutineBuilder', 'WorkoutHistoryEdit'])('keeps what is half typed on %s, which has no copy of it anywhere else', async (page) => {
@@ -395,9 +407,10 @@ it.each([['Home', ['HomeMain', 'Progress']], ['CalendarTab', ['CalendarHome', 'C
     await go(tab);
     for (const page of below.slice(1)) await go(tab, { screen: page });
     await go(tab, PAGE);
-    const start = await view.findByTestId('assignment-start');
+    await at('start');
+    const start = view.getByTestId('line-button');
     await act(async () => { fireEvent.press(start); fireEvent.press(start); });
-    expect(await view.findByLabelText('Leave workout')).toBeTruthy();
+    await at('now');
     expect(pages(navigation, tab)).toEqual(below);
     expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', 'ActiveWorkout']);
   });
@@ -405,9 +418,10 @@ it.each([['Home', ['HomeMain', 'Progress']], ['CalendarTab', ['CalendarHome', 'C
 it('Start on the page of a workout that was opened in Train keeps that page under the logger, and Leave leads back to it', async () => {
   const { navigation, view, go } = await app();
   await go('WorkoutTab', PAGE);
-  await fireEvent.press(await view.findByTestId('assignment-start'));
-  expect(await view.findByLabelText('Leave workout')).toBeTruthy();
+  await at('start');
+  await tap('line-button');
+  await at('now');
   expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail', 'ActiveWorkout']);
-  await fireEvent.press(view.getByLabelText('Leave workout'));
+  await act(async () => navigation.goBack());
   await waitFor(() => expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']));
 });
