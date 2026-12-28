@@ -78,6 +78,11 @@ export interface PersistedActiveWorkoutSession {
   // Working state.
   sessionExercises: SessionExercise[];
   workoutNotes?: string;
+  // LINE-FRAME-M: the last page's answers, not sent yet: how it felt, and the
+  // words for the coach. They are there again when the workout is opened
+  // again. Absent = not answered (an older app never writes them).
+  effort?: number;
+  coachNote?: string;
 }
 
 export interface ActiveWorkoutLoadResult {
