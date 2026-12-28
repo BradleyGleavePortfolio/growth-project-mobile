@@ -244,7 +244,8 @@ async function newSpace(view: View, name: string, isPublic: boolean) {
   await waitFor(() => expect(page()).toBe('CoachCommunityNewSpace'));
   await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), name); });
   await press(view, 'new-space-next');
-  if (isPublic) await press(view, 'new-space-public');
+  await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+  if (isPublic) { await press(view, 'new-space-public'); await press(view, 'new-space-next'); await act(async () => { await new Promise((r) => setTimeout(r, 450)); }); }
   await press(view, 'new-space-create');
   await waitFor(() => expect(mockPost).toHaveBeenCalled());
   await act(async () => { await new Promise((r) => setTimeout(r, 50)); });

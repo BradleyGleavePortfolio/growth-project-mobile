@@ -14,7 +14,7 @@ import { AccessibilityInfo, findNodeHandle, Keyboard, Modal, Platform, Pressable
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import { colors, forestPop as fp, neutral, radius, spacing, withAlpha } from '../../../theme/tokens';
+import { colors, forestPop as fp, radius, spacing, withAlpha } from '../../../theme/tokens';
 import { spacePhotoBusy } from './spaceChatPhotos';
 
 export interface SpaceChatPlusProps {
@@ -105,9 +105,9 @@ const s = StyleSheet.create({
   stroke: { position: 'absolute', borderRadius: 1, backgroundColor: fp.forest },
   across: { width: 16, height: 2 },
   down: { width: 2, height: 16 },
-  // SpaceMessageSheet's build: the scrim, the white sheet, its 24 pt corners and the grab.
+  // SpaceMessageSheet's build: the scrim, the sheet in the page's white, its 24 pt corners and the grab.
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.ink, 0.4) },
-  sheet: { backgroundColor: neutral[0], borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 20, paddingTop: 8 },
+  sheet: { backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 20, paddingTop: 8 },
   grab: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 10, backgroundColor: fp.sageLine },
   // c05 .stitle: 18 pt, padding 4 20 2 (20 is the sheet's own); the app's heaviest loaded face is 600 (no 700 is loaded).
   title: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 18, lineHeight: 24, color: fp.ink, paddingTop: 4, paddingBottom: 2 },

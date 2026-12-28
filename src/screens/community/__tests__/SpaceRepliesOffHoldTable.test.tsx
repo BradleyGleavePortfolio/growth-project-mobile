@@ -148,24 +148,25 @@ const open = async () => {
   return r;
 };
 // The sheet's rows as drawn, in order, or "nothing" when the hold opens no sheet.
-const SHEET_ROW = /^space-chat-sheet-(reply|copy|mute-thread|unmute-thread|leave-thread|follow-thread|report|block)$/;
+const SHEET_ROW = /^space-chat-sheet-(reply|copy|mute-thread|unmute-thread|leave-thread|follow-thread|report|block|delete|remove)$/;
 const opened = (r: Awaited<ReturnType<typeof open>>) => (r.queryByTestId('space-chat-sheet')
   ? r.queryAllByTestId(SHEET_ROW).map((n) => String(n.props.testID).replace('space-chat-sheet-', '')).join(' ') : 'nothing');
 
+// CHAT-LOOK-M (the owner, 12-27: no ••• on a message): the viewer's own rows open the sheet for Delete too, the ••• menu's before.
 // space | kind | author | place | live or removed | what the hold opens with replies on | with replies off
 const TABLE: Array<[Space, Kind, Author, Place, Life, string, string]> = [
-  ['open', 'text', 'own', 'top-level', 'live', 'reply copy mute-thread leave-thread', 'copy mute-thread leave-thread'],
+  ['open', 'text', 'own', 'top-level', 'live', 'reply copy mute-thread leave-thread delete', 'copy mute-thread leave-thread delete'],
   ['open', 'text', 'other', 'top-level', 'live', 'reply copy mute-thread leave-thread report block', 'copy mute-thread leave-thread report block'],
   // LO-1068 B1 = LS-1068 B1: the viewer's own photo and voice note keep Mute thread and Leave thread while replies are off.
-  ['open', 'photo', 'own', 'top-level', 'live', 'reply mute-thread leave-thread', 'mute-thread leave-thread'],
+  ['open', 'photo', 'own', 'top-level', 'live', 'reply mute-thread leave-thread delete', 'mute-thread leave-thread delete'],
   ['open', 'photo', 'other', 'top-level', 'live', 'reply mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
-  ['open', 'voice', 'own', 'top-level', 'live', 'reply mute-thread leave-thread', 'mute-thread leave-thread'],
+  ['open', 'voice', 'own', 'top-level', 'live', 'reply mute-thread leave-thread delete', 'mute-thread leave-thread delete'],
   ['open', 'voice', 'other', 'top-level', 'live', 'reply mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
-  ['open', 'text', 'own', 'reply', 'live', 'reply copy', 'copy'],
+  ['open', 'text', 'own', 'reply', 'live', 'reply copy delete', 'copy delete'],
   ['open', 'text', 'other', 'reply', 'live', 'reply copy report block', 'copy report block'],
-  ['open', 'photo', 'own', 'reply', 'live', 'reply', 'nothing'],
+  ['open', 'photo', 'own', 'reply', 'live', 'reply delete', 'delete'],
   ['open', 'photo', 'other', 'reply', 'live', 'reply report block', 'report block'],
-  ['open', 'voice', 'own', 'reply', 'live', 'reply', 'nothing'],
+  ['open', 'voice', 'own', 'reply', 'live', 'reply delete', 'delete'],
   ['open', 'voice', 'other', 'reply', 'live', 'reply report block', 'report block'],
   ['open', 'text', 'own', 'top-level', 'removed', 'nothing', 'nothing'],
   ['open', 'text', 'other', 'top-level', 'removed', 'nothing', 'nothing'],
@@ -181,18 +182,18 @@ const TABLE: Array<[Space, Kind, Author, Place, Life, string, string]> = [
   ['open', 'voice', 'other', 'reply', 'removed', 'nothing', 'nothing'],
   // A member in a space only the coach posts in: no Reply on a first message by a member, whatever the replies switch says.
   // Her own photo and voice post had no hold at 62bc4f89 (nor on main): the same gate as the B, closed by the same fix.
-  ['coach-only', 'text', 'own', 'top-level', 'live', 'copy mute-thread leave-thread', 'copy mute-thread leave-thread'],
+  ['coach-only', 'text', 'own', 'top-level', 'live', 'copy mute-thread leave-thread delete', 'copy mute-thread leave-thread delete'],
   ['coach-only', 'text', 'other', 'top-level', 'live', 'copy mute-thread leave-thread report block', 'copy mute-thread leave-thread report block'],
-  ['coach-only', 'photo', 'own', 'top-level', 'live', 'mute-thread leave-thread', 'mute-thread leave-thread'],
+  ['coach-only', 'photo', 'own', 'top-level', 'live', 'mute-thread leave-thread delete', 'mute-thread leave-thread delete'],
   ['coach-only', 'photo', 'other', 'top-level', 'live', 'mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
-  ['coach-only', 'voice', 'own', 'top-level', 'live', 'mute-thread leave-thread', 'mute-thread leave-thread'],
+  ['coach-only', 'voice', 'own', 'top-level', 'live', 'mute-thread leave-thread delete', 'mute-thread leave-thread delete'],
   ['coach-only', 'voice', 'other', 'top-level', 'live', 'mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
-  // A space she left (LEAVE-MUTE-M): readable, no Reply and no thread rows, as today; her own photo or voice post opens nothing.
-  ['left', 'text', 'own', 'top-level', 'live', 'copy', 'copy'],
+  // A space she left (LEAVE-MUTE-M): readable, no Reply and no thread rows, as today; her own photo or voice post opens Delete alone.
+  ['left', 'text', 'own', 'top-level', 'live', 'copy delete', 'copy delete'],
   ['left', 'text', 'other', 'top-level', 'live', 'copy report block', 'copy report block'],
-  ['left', 'photo', 'own', 'top-level', 'live', 'nothing', 'nothing'],
+  ['left', 'photo', 'own', 'top-level', 'live', 'delete', 'delete'],
   ['left', 'photo', 'other', 'top-level', 'live', 'report block', 'report block'],
-  ['left', 'voice', 'own', 'top-level', 'live', 'nothing', 'nothing'],
+  ['left', 'voice', 'own', 'top-level', 'live', 'delete', 'delete'],
   ['left', 'voice', 'other', 'top-level', 'live', 'report block', 'report block'],
 ];
 const CASES = TABLE.flatMap(([space, kind, author, place, life, on, off]) => [

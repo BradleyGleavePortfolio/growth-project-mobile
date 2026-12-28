@@ -200,18 +200,19 @@ describe('case 2: the chooser', () => {
     expect(mockPut).not.toHaveBeenCalled();
   });
 
-  it('while a pick or upload runs, a second tap starts nothing (KT-3)', async () => {
-    let finish: (v: unknown) => void = () => undefined;
-    mockUpload.mockImplementationOnce(() => new Promise((r) => { finish = r; }));
-    mockLibrary.mockResolvedValueOnce({ canceled: false, assets: [{ uri: FILE, width: 1200, height: 900, mimeType: 'image/jpeg' }] });
+  it('while the picker is up, a second tap starts nothing (KT-3); while the photo goes up, another one can take its place', async () => {
+    let picked: (v: unknown) => void = () => undefined;
+    const photo = { canceled: false, assets: [{ uri: FILE, width: 1200, height: 900, mimeType: 'image/jpeg' }] };
+    mockLibrary.mockImplementationOnce(() => new Promise((r) => { picked = r; }));
+    mockUpload.mockImplementationOnce(() => new Promise(() => undefined));
     await show();
     await fireEvent.press(screen.getByRole('button', { name: 'Photo of a meal' }));
     await act(async () => { choose(1); });
-    await settle();
     await fireEvent.press(screen.getByRole('button', { name: 'Photo of a meal' }));
     expect(sheet).toHaveBeenCalledTimes(1);
-    await act(async () => { finish({ status: 200, headers: {}, body: '' }); });
+    await act(async () => { picked(photo); });
     await settle();
+    expect(mockUpload).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Photo of a meal' }));
     expect(sheet).toHaveBeenCalledTimes(2);
   });

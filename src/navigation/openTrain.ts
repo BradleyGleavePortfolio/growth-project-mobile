@@ -5,7 +5,7 @@ type State = { routes: { name: string; state?: State }[] };
 type Navigation = { navigate: (tab: string, to?: object) => void; getParent?: () => { getState?: () => unknown } | undefined };
 
 /**
- * BACK-TO-ORIGIN-M-2: "Open Train" and the Train dial of Home lead to Train's first page, not to a chat or a page left
+ * BACK-TO-ORIGIN-M-2: "Open Train" and the Movements dial of Home lead to Train's first page, not to a chat or a page left
  * open over it. With work in hand there they lead to that work: opening the first page would close it without a question.
  */
 export function openTrain(navigation: Navigation): void {

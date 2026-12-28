@@ -1,6 +1,7 @@
 import React from 'react';
 import { FlatList } from 'react-native';
 import { act, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const { CommonActions, StackRouter } = jest.requireActual<typeof import('@react-navigation/native')>('@react-navigation/native');
 
 const mockFlags = { communitySpaceChat: true, communityVoiceNotes: true, communityTab: true, coachCommunity: true };
@@ -142,7 +143,8 @@ it.each([
   mockPurpose.kind = kind;
   try {
     expect(mockPurpose.current.length).toBeLessThanOrEqual(2000);
-    const r = await render(<Screen />);
+    // CHAT-LOOK-M: the line of a coach-only space reads the coach's name from the app's query cache, so the app's provider stands here.
+    const r = await render(<QueryClientProvider client={new QueryClient()}><Screen /></QueryClientProvider>);
     expect(r.getByText(mockPurpose.current.trim())).toBeTruthy();
     let stream = r.getByTestId('space-chat-start').parent;
     while (stream && !String(stream.type).includes('ScrollView')) stream = stream.parent;

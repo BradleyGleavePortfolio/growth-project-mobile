@@ -9,6 +9,9 @@ jest.mock('../../../../services/api', () => ({
   default: { get: jest.fn(), post: (...a: unknown[]) => mockPost(...a) },
 }));
 
+const mockTakesPhoto = jest.fn();
+jest.mock('../../../../utils/log/mealPhoto', () => ({ mealPhotoAfterSave: (...a: unknown[]) => mockTakesPhoto(...a) }));
+
 import { forgetSaveKeys } from '../../../../utils/log/saveKey';
 import { addSavedMeal } from '../kitchenAdd';
 
@@ -21,6 +24,7 @@ const keys = () => sent().map((c) => c[1].client_uuid);
 
 beforeEach(() => {
   mockPost.mockReset();
+  mockTakesPhoto.mockReset();
   forgetSaveKeys();
 });
 
@@ -33,6 +37,16 @@ describe('addSavedMeal: one intended save, one key, six outcomes', () => {
     expect(url).toBe('/me/foods/saved-meals/m1/log');
     expect(body).toEqual({ date: '2026-10-13', meal_type: 'breakfast', client_uuid: expect.stringMatching(/^pfl_/) });
     expect(config).toEqual({ headers: { 'Idempotency-Key': body.client_uuid } });
+  });
+
+  it('FOOD-PHOTO-M: the first food of the added meal takes the photo the Add sheet keeps; an answer that wrote nothing takes none', async () => {
+    mockPost.mockImplementationOnce(answer([{ id: 'n1' }, { id: 'n2' }]));
+    await addSavedMeal('m1', '2026-10-13', 'breakfast');
+    expect(mockTakesPhoto.mock.calls).toEqual([[{ date: '2026-10-13', meal_type: 'breakfast' }, 'n1']]);
+    mockPost.mockImplementationOnce(answer([])).mockImplementationOnce(lost);
+    await addSavedMeal('m1', '2026-10-13', 'breakfast');
+    await addSavedMeal('m1', '2026-10-13', 'breakfast');
+    expect(mockTakesPhoto).toHaveBeenCalledTimes(1);
   });
 
   it('empty: an answer of [] (or not a list) wrote nothing; the key is let go', async () => {
