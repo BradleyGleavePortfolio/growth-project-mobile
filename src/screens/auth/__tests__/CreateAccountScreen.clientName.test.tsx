@@ -1,8 +1,8 @@
 /**
  * CLIENT-NAME-M (t2, t3): Create account names the inviting coach from the invite preview's coach_name (the eyebrow
- * "Joining {first name}", "You will be paired with {coach}." and the coach-sharing sentence). The server sends the
+ * "You are joining {coach}.", "You will be paired with {coach}." and the coach-sharing sentence). The server sends the
  * coach's saved name, which can be the coach's email address (a Google or Apple sign-up with no name). An address is
- * never drawn: each line keeps its own no-name words ("Joining as a client", "your coach"); a business name still wins
+ * never drawn: each line keeps its own no-name words ("your coach"); a business name still wins
  * as before. A real name is unchanged. Harness: CreateAccountCoachSharing.test.tsx's. Made-up addresses on a reserved
  * example domain.
  */
@@ -71,11 +71,11 @@ beforeEach(async () => {
 });
 
 describe('t2: Create account never names the inviting coach by an address', () => {
-  it.each([ADDRESS, RELAY])('an invite from a coach saved as "%s": "your coach" and "Joining as a client"', async (name) => {
+  it.each([ADDRESS, RELAY])('an invite from a coach saved as "%s": "your coach" and "You are joining your coach."', async (name) => {
     const { utils, paired, notice } = await show({ coach_name: name });
     expect(paired).toBe('You will be paired with your coach.');
     expect(notice).toMatch(/ data you connect with your coach\. /);
-    expect(utils.getByText('Joining as a client')).toBeTruthy();
+    expect(utils.getByText('You are joining your coach.')).toBeTruthy();
     expect(JSON.stringify(utils.toJSON())).not.toMatch(/coach\.sam|x7k2q9/); // the form's own placeholder holds an at sign
   });
 
@@ -83,15 +83,15 @@ describe('t2: Create account never names the inviting coach by an address', () =
     const { utils, paired, notice } = await show({ coach_name: ADDRESS, business_name: 'Carter Strength' });
     expect(paired).toBe('You will be paired with Carter Strength.');
     expect(notice).toMatch(/ connect with Carter Strength\. /);
-    expect(utils.getByText('Joining Carter Strength')).toBeTruthy();
+    expect(utils.getByText('You are joining Carter Strength.')).toBeTruthy();
   });
 });
 
 describe('t3: a real coach name is unchanged', () => {
-  it('"Joining Sam" and "paired with Sam Carter"', async () => {
+  it('"You are joining Sam Carter." and "paired with Sam Carter"', async () => {
     const { utils, paired, notice } = await show({ coach_name: 'Sam Carter' });
     expect(paired).toBe('You will be paired with Sam Carter.');
     expect(notice).toMatch(/ connect with Sam Carter\. /);
-    expect(utils.getByText('Joining Sam')).toBeTruthy();
+    expect(utils.getByText('You are joining Sam Carter.')).toBeTruthy();
   });
 });
