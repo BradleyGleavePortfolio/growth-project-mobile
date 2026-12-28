@@ -278,7 +278,11 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       setAside(left);
     }
     if (roomOpen.current && !stripNow.current && backToBox(left.key, typed, keep)) return true;
-    if (!here) dropAside(left.key, { text: typed.trim(), key: generateIdempotencyKey(), held: true });
+    if (!here) {
+      const bare = typed.trim();
+      if (lastWords.current === sent.text) lastWords.current = bare; // the card's Send again sends these
+      dropAside(left.key, { text: bare, key: generateIdempotencyKey(), held: true });
+    }
     return false;
   }, [dropAside, setAside, backToBox]);
 
@@ -400,8 +404,11 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       : askAgainHint
         ? aside.find((f) => f.key === stored.current?.key)
         : aside.filter((f) => f.held).pop();
+  // The card also stands for words an earlier send left beside the box, once no newer line is there.
   const sendErrorCopy =
-    sendError == null || dailyCap
+    sendError == null
+      ? (waits?.held ? ROMAN_HELD_NOT_SENT_KEPT : null)
+      : dailyCap
       ? null
       : refusal
         ? (() => {
@@ -415,8 +422,6 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
             : sendError.turnStored
               ? (sendError.replyPending ? ROMAN_HELD_NOT_READY : ROMAN_HELD_NO_ANSWER)
               : waits?.held ? ROMAN_HELD_NOT_SENT_KEPT : ROMAN_HELD_NOT_SENT;
-  // The card also stands for words an earlier send left beside the box, once no newer line is there.
-  const cardLine = sendErrorCopy ?? (sendError == null && waits?.held ? ROMAN_HELD_NOT_SENT_KEPT : null);
 
   // Announce a send failure (and its remedy) to assistive tech the moment it
   // appears. The optimistic user turn was rolled back in useRomanChat, so the
@@ -425,15 +430,15 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   // the belt-and-braces guarantee on platforms that under-announce live
   // regions. Deduped by copy so a re-render does not repeat it (R3 P1-2).
   useEffect(() => {
-    if (cardLine == null) {
+    if (sendErrorCopy == null) {
       lastAnnouncedError.current = null;
       return;
     }
-    if (cardLine !== lastAnnouncedError.current) {
-      lastAnnouncedError.current = cardLine;
-      AccessibilityInfo.announceForAccessibility(cardLine);
+    if (sendErrorCopy !== lastAnnouncedError.current) {
+      lastAnnouncedError.current = sendErrorCopy;
+      AccessibilityInfo.announceForAccessibility(sendErrorCopy);
     }
-  }, [cardLine]);
+  }, [sendErrorCopy]);
 
   /** Sends the box's words, a chip's prompt, or (`how` a kept send) exactly the words Roman's card keeps. */
   const sendText = useCallback(
@@ -622,13 +627,13 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   // the end of the conversation (the list's footer, or under the greeting on an empty thread), so it scrolls with the
   // turns. Today's triggers bring it into view: the send's end (sending -> false, above) and the list's content size.
   const held =
-    cardLine != null && !refusal && !(askAgainHint && sendError == null) ? (
+    sendErrorCopy != null && !refusal && !(askAgainHint && sendError == null) ? (
       <RomanHeldCard
         testID="roman-send-error"
         accessibilityRole="alert"
         accessibilityLiveRegion="assertive"
-        line={cardLine}
-        pending={cardLine === ROMAN_HELD_NOT_READY}
+        line={sendErrorCopy}
+        pending={sendErrorCopy === ROMAN_HELD_NOT_READY}
         onSendAgain={waits?.held || (sendError?.kind !== 'rateLimited' && sendError?.kind !== 'poolEmpty') ? onRetrySend : undefined}
         sending={sending}
       />
