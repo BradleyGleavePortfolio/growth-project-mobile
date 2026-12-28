@@ -363,13 +363,13 @@ describe('on the phone', () => {
       expect(area.y).toBeGreaterThanOrEqual(end(at('builder-top-bar')) - 0.5);
       expect(area.height).toBeGreaterThan(phone.height * 0.6);
     });
-  it.each([[320, 1], [320, 1.3], [360, 2], [390, 1]] as const)('a new workout without exercises, %d wide, text times %d: Ask AI stands whole in its card, with room round its words', async (width, fontScale) => {
+  it.each([[320, 1], [320, 1.3], [360, 2], [390, 1]] as const)('a new workout without exercises, %d wide, text times %d: Roman's field stands whole beside the face, with room round its words', async (width, fontScale) => {
       const phone = { ...IPHONE, width };
       await size(phone, fontScale);
       const { at, inside } = await laid(await open(undefined, phone), phone, fontScale);
       const bar = at('ai-prompt-bar');
       const words = inside(bar).find((p) => p.part.type === 'Text' && said(p.part) === 'Ask Roman to build this workout')!;
-      expect([bar.x, wide(bar)].map(Math.round)).toEqual([24 + 4 + 16, width - 24 - 16]); // the card has an edge of 4 at its left
+      expect([bar.x, wide(bar)].map(Math.round)).toEqual([24 + (width < 380 ? 40 : 56) + 12, width - 24]); // ASK-ROMAN-BESIDE-M: a smaller face on a narrow phone
       expect([words.x - bar.x > 12, wide(bar) - wide(words) > 12, words.y - bar.y > 8, end(bar) - end(words) > 8, bar.height >= 44]).toEqual([true, true, true, true, true]);
     });
 

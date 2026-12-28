@@ -996,7 +996,7 @@ const countOf = (p: Page) => p.v.queryByText(/^\d+ exercises?( \u00b7 about \d+ 
 const shown = (p: Page) => ({
   name: p.planName(), count: countOf(p), page: !!p.v.queryByTestId('builder-exercise'), typed: !!p.v.queryByLabelText('Rest in seconds'),
   rows: rowsOf(p.v), type: p.v.queryAllByRole('radio', { checked: true }).length && p.v.getByRole('radio', { name: 'Strength' }).props.accessibilityState.checked,
-  picking: !!p.v.queryByTestId('exercise-picker'), sheet: !!p.v.queryByTestId('ai-builder-sheet'), undone: p.v.queryAllByText(/undone|again/i).some((t) => !/^Try again$|not saved yet/.test(String(t.props.children))),
+  picking: !!p.v.queryByTestId('exercise-picker'), sheet: !!p.v.queryByTestId('ai-builder-input'), undone: p.v.queryAllByText(/undone|again/i).some((t) => !/^Try again$|not saved yet/.test(String(t.props.children))),
 });
 const isOff = (el: any) => el.props.editable === false || el.props.accessibilityState?.disabled === true;
 const button = (name: string | RegExp, i = 0) => (p: Page) => p.v.getAllByRole('button', { name })[i];
@@ -1549,7 +1549,7 @@ describe('a new workout is made once, however often its first save is tried', ()
     await ask(); await pass(2_000);
     expect(!!p.v.queryByTestId('ai-save-error')).toBe(true);
     await ask(); await pass(2_000);
-    expect([made(), mockEnv.replaced]).toEqual([['made-1'], [{ planId: 'made-1', openAi: true }]]);
+    expect([made(), mockEnv.replaced]).toEqual([['made-1'], [{ planId: 'made-1', openAi: true, roman: mockEnv.ai }]]);
   });
 });
 

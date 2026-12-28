@@ -1497,7 +1497,8 @@ export default function CoachWorkoutBuilderScreen() {
         {romanHere && !wide ? <View style={styles.strip}>{strip}</View> : null}
         <UnderRoman ai={ai} wish={wish} />
 
-        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} off={romanWorks} /> : null}
+        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} off={romanWorks}
+          onSaid={(end) => { if (end > room.y + room.height) pageArea.current?.scrollTo({ y: end - room.height, animated: false }); }} /> : null}
         {planLoading ? (
           <View testID="mwb-plan-loading" accessibilityLiveRegion="polite" style={[styles.card, styles.unread]}>
             <Text style={[typography.body, { color: sc.textPrimary }]}>

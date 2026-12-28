@@ -18,9 +18,11 @@ export const clientCopyCopy = (first: string) => ({
   failed: `The workout was not assigned to ${first}. Check your connection and try again.`,
 });
 
-export function ClientCopyBar({ planId, clientId, firstName, prepare, off = false }: {
+export function ClientCopyBar({ planId, clientId, firstName, prepare, off = false, onSaid }: {
   /** Roman works on the copy, or a draft waits: it is not assigned meanwhile. */
   off?: boolean;
+  /** Where its answer ends on the page. */
+  onSaid?: (end: number) => void;
   planId: string; clientId: string; firstName: string; prepare: () => Promise<{ ok: boolean; content?: string }>;
 }) {
   const { semanticColors: sc } = useTheme();
@@ -47,7 +49,7 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare, off = fals
     }
   };
   return (
-    <View testID="client-copy-bar" style={styles.bar}>
+    <View testID="client-copy-bar" style={styles.bar} onLayout={({ nativeEvent: { layout: at } }) => { if (note) onSaid?.(at.y + at.height); }}>
       <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{copy.intro}</Text>
       {/* REDO-COACH-133: an outlined forest action; the builder's Save is the
           screen's one filled button. The press haptic comes from HapticPressable. */}

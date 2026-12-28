@@ -1,7 +1,6 @@
 /** ASK-ROMAN-BESIDE-M: how the draft comes into the plan and what Roman's strip shows of it: one after another, haptics, Reduce Motion, the sizes. */
 import React from 'react';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
-import * as RN from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { own, RomanBeside } from '../../../../testSupport/romanBeside';
@@ -40,7 +39,8 @@ const tick = async (ms: number) => { for (let at = 0; at <= ms; at += 50) await 
 const words = (s: Screen) => s.getByTestId('roman-words').props.children;
 const shownRows = (s: Screen) => s.getAllByTestId(/^ai-change-c\d$/, { includeHiddenElements: true }).map((r) => [r.props.testID, !!r.props.accessibilityElementsHidden]);
 const lights = () => (Haptics.impactAsync as jest.Mock).mock.calls.filter(([k]) => k === 'light').length;
-const size = (width: number) => jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width, height: 780, scale: 2, fontScale: 1 });
+const window0 = Dimensions.get('window');
+const size = (width: number) => { const w = { width, height: 780, scale: 2, fontScale: 1 }; Dimensions.set({ window: w, screen: w }); };
 async function ask(s: Screen, text = 'dumbbells only, about 45 minutes') {
   await tick(0);
   await press(s, 'ai-prompt-bar');
@@ -54,7 +54,7 @@ beforeEach(() => {
   [jest.clearAllMocks(), (mockReduceMotion = false), mockApi.get.mockResolvedValue({ data: STATUS_ON }), mockApi.post.mockResolvedValue({ data: PLAN })];
   size(412);
 });
-afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
+afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); Dimensions.set({ window: window0, screen: window0 }); });
 
 describe('the rows come into the plan', () => {
   it('one after another, 200 ms apart, the next one pale and not yet there for a screen reader; each of the first five is a light haptic, and no button stands before all are in', async () => {
