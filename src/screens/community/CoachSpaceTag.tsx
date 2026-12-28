@@ -25,6 +25,7 @@ const SIGNS = {
   open: 'M5 9l7 7 7-7',
   shut: 'M9 5l7 7-7 7',
   more: '',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', // six dots: drawn 4.3 thick
 } as const;
 export type SignName = keyof typeof SIGNS;
 

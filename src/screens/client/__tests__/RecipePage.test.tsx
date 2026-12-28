@@ -1,0 +1,149 @@
+/** RECIPE-PAGE-M: a recipe's own page. It is logged with one tap, its ingredients go to the grocery list, its allergens are said truly. */
+import React from 'react';
+import { Alert, AppState } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import RecipeDetailScreen from '../RecipeDetailScreen';
+
+const mockOn: Record<string, (() => void)[]> = { blur: [], focus: [] };
+const mockNav = { goBack: jest.fn(), navigate: jest.fn(), isFocused: () => true, addListener: (event: string, run: () => void) => { mockOn[event].push(run); return () => { mockOn[event] = mockOn[event].filter((own) => own !== run); }; } };
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNav, useRoute: () => ({ params: { recipeId: 'r1' } }), useFocusEffect: () => undefined, useIsFocused: () => true }));
+const mockApi = { recipe: jest.fn(), bulk: jest.fn(), create: jest.fn(), log: jest.fn() };
+jest.mock('../../../services/api', () => ({ __esModule: true, default: {}, recipesApi: { getById: () => mockApi.recipe(), save: jest.fn(), unsave: jest.fn() }, listsApi: { bulkAdd: (...a: unknown[]) => mockApi.bulk(...a) },
+  foodApi: { create: (...a: unknown[]) => mockApi.create(...a) }, logApi: { logFood: (...a: unknown[]) => mockApi.log(...a), deleteEntry: async () => ({ data: {} }) } }));
+jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
+jest.useFakeTimers({ now: new Date(2026, 11, 4, 17, 42), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime',
+  'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] }); // only Date is faked
+afterAll(() => jest.useRealTimers());
+
+const SOURCE = 'One-Pot Meals, November 2022, US Department of Veterans Affairs';
+const LINES = [
+  { name: 'olive oil', amount: '2 tbsp', note: null, size: null, grams: 27, quantity: 2, unit: 'tbsp' }, { name: 'onion', amount: '1/2 cup', note: 'diced', size: null, grams: 80, quantity: 0.5, unit: 'cup' },
+  { name: 'black beans', amount: '1 can', note: '15 oz, drained', size: '15 oz', grams: 250, quantity: 1, unit: 'can' }, { name: 'water', amount: '1/2 cup', note: null, size: null, grams: 120, quantity: 0.5, unit: 'cup' },
+];
+/** As an older server sends a recipe a coach wrote. */
+const coachs = { id: 'r1', title: 'Skillet', description: 'One pan.', prep_time_min: 20, cook_time_min: 25, servings: 4, calories: 511, protein: 35.9, carbs: 43.4, fat: 22.4, tags: ['dinner', 'high-protein'], isSaved: false,
+  ingredients: ['2 tbsp olive oil (27 g)', '1/2 cup onion (80 g), diced', '1 can black beans (250 g), 15 oz, drained', '1/2 cup water (120 g)'], instructions: ['Heat the oil.'], allergens: ['dairy'], allergens_declared: true, created_by_id: 'sam' };
+const apps = { ...coachs, library_key: 'tgp/skillet', created_by_id: null, fiber: 10, source_name: SOURCE, allergens: ['dairy', 'gluten'], allergens_may_contain: ['gluten'], ingredient_lines: LINES };
+
+let client: QueryClient;
+async function open(recipe: object | null = apps) {
+  if (recipe) mockApi.recipe.mockResolvedValue({ data: recipe });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  await render(<QueryClientProvider client={client}><RecipeDetailScreen /></QueryClientProvider>);
+  if (recipe) await screen.findByRole('header', { name: 'Skillet' });
+}
+const clock = (hour: number, minute = 0, day = 4) => jest.setSystemTime(new Date(2026, 11, day, hour, minute));
+const come = async () => act(async () => { [...mockOn.blur, ...mockOn.focus].forEach((run) => run()); });
+const mockFront = new Set<(state: 'active') => void>();
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((event: string, run: () => void) => { if (event === 'change') mockFront.add(run); return { remove: () => mockFront.delete(run) }; }) as never);
+  clock(17, 42);
+  mockApi.create.mockResolvedValue({ data: { id: 'food-1' } });
+  mockApi.log.mockResolvedValue({ data: { id: 'entry-1' } });
+  mockApi.bulk.mockImplementation(async (_type, items: unknown[]) => ({ data: { added: items.length } }));
+});
+
+it.each([[10, 29, 'breakfast', 'breakfast'], [10, 30, 'lunch', 'lunch'], [15, 0, 'snacks', 'snack'], [17, 0, 'dinner', 'dinner'], [21, 0, 'snacks', 'snack']])(
+  '1: at %i:%i the button names %s, and that is what is logged', async (hour, minute, words, meal) => {
+    clock(hour, minute);
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: `Add 1 serving to today's ${words}: Skillet` }));
+    await screen.findByText(`Added to today's ${words}.`);
+    expect(mockApi.create.mock.calls[0][0]).toMatchObject({ name: 'Skillet', calories: 511, protein_g: 35.9, carbs_g: 43.4, fat_g: 22.4 });
+    expect(mockApi.log.mock.calls[0][0]).toMatchObject({ date: '2026-12-04', meal_type: meal, original_quantity: 1, original_unit: 'serving' });
+  });
+it('1: the hour turns while the page stands: the button keeps its word and does what it says; back in view it reads the clock again', async () => {
+  await open();
+  clock(21, 5);
+  expect(screen.getByText("Add 1 serving to today's dinner")).toBeTruthy();
+  await come();
+  expect(screen.getByText("Add 1 serving to today's snacks")).toBeTruthy();
+  clock(8, 0, 5);
+  await act(async () => { [...mockFront].forEach((run) => run('active')); });
+  await fireEvent.press(screen.getByText("Add 1 serving to today's breakfast"));
+  await screen.findByText("Added to today's breakfast.");
+  expect(mockApi.log.mock.calls[0][0]).toMatchObject({ date: '2026-12-05', meal_type: 'breakfast' });
+});
+it('1: the page stands open over midnight: what was logged before it is no longer called today', async () => {
+  jest.setSystemTime(new Date(2026, 11, 4, 23, 59, 59, 900));
+  await open();
+  await fireEvent.press(screen.getByText("Add 1 serving to today's snacks"));
+  await screen.findByText("Added to today's snacks.");
+  clock(0, 0, 5);
+  await screen.findByText("Added to yesterday's snacks.");
+  await fireEvent.press(screen.getByText('Undo'));
+  expect(await screen.findByText("Removed from yesterday's snacks.")).toBeTruthy();
+});
+it('2: "Another meal or amount" opens the sheet with the servings', async () => {
+  await open();
+  await fireEvent.press(screen.getByRole('button', { name: 'Another meal or amount' }));
+  expect(screen.getByText("Adds one entry to today's food log. The numbers follow the servings; change any that differ.")).toBeTruthy();
+  expect(screen.getByText('Servings')).toBeTruthy();
+});
+
+it('7: the ingredients go to the grocery list once; a second tap adds again only after the sheet is closed; View List opens it', async () => {
+  await open();
+  const link = screen.getByRole('button', { name: 'Add ingredients to grocery list' });
+  await act(async () => { for (let i = 0; i < 10; i += 1) link.props.onClick({ stopPropagation: () => undefined, persist: () => undefined }); }); // before the page is drawn again
+  await screen.findByText('3 ingredients added to your grocery list.');
+  await fireEvent.press(link);
+  expect(mockApi.bulk.mock.calls).toEqual([['grocery', [{ name: 'olive oil', quantity: 2, unit: 'tbsp', source_recipe_id: 'r1' }, { name: 'onion', quantity: 0.5, unit: 'cup', source_recipe_id: 'r1' },
+    { name: 'black beans, 15 oz', quantity: 1, unit: 'can', source_recipe_id: 'r1' }]]]);
+  await fireEvent.press(screen.getByText('OK'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Add ingredients to grocery list' }));
+  await fireEvent.press(await screen.findByText('View List'));
+  expect(mockApi.bulk).toHaveBeenCalledTimes(2);
+  expect(mockNav.navigate).toHaveBeenCalledWith('GroceryList');
+});
+it('7: a refused add says so with the words of the plan meal, and the link works again', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  mockApi.bulk.mockRejectedValueOnce(new Error('down'));
+  await open();
+  await fireEvent.press(screen.getByRole('button', { name: 'Add ingredients to grocery list' }));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not add the ingredients', 'Nothing was added to your grocery list. Try again.'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Add ingredients to grocery list' }));
+  expect(await screen.findByText('Added to Grocery List')).toBeTruthy();
+});
+it("8: an app's recipe says what it contains and may contain; under every recipe stands to read the labels", async () => {
+  await open();
+  expect([screen.getByText('Contains dairy. May contain gluten.'), screen.getByText('Brands differ. Read the labels before you cook.')]).toHaveLength(2);
+  expect(screen.queryByText('Check the ingredients below before you cook.')).toBeNull();
+});
+it('11: an older server: whole lines as written, and it logs and adds to the grocery list all the same', async () => {
+  await open(coachs);
+  for (const line of coachs.ingredients) expect(screen.getByText(line)).toBeTruthy();
+  expect([screen.getByText('Contains dairy.'), screen.getByText('Brands differ. Read the labels before you cook.')]).toHaveLength(2);
+  await fireEvent.press(screen.getByRole('button', { name: 'Add ingredients to grocery list' }));
+  await screen.findByText('4 ingredients added to your grocery list.');
+  expect(mockApi.bulk.mock.calls[0][1]).toEqual(coachs.ingredients.map((name) => ({ name, source_recipe_id: 'r1' })));
+  await fireEvent.press(screen.getByText('OK'));
+  await fireEvent.press(screen.getByText("Add 1 serving to today's dinner"));
+  expect(await screen.findByText("Added to today's dinner.")).toBeTruthy();
+});
+
+const refused = (code?: string) => Object.assign(new Error('x'), { response: { status: 404, data: { error: code } } });
+it.each([
+  ['gone', refused(), 'This recipe is no longer available.', false], ['hidden', refused('RECIPE_HIDDEN_FOR_ALLERGENS'), 'This recipe is hidden because it lists an allergen saved on your profile.', false],
+  ['failed', new Error('Network Error'), 'Could not load this recipe. Check your connection and try again.', true],
+])('11: %s: the words of today and nothing to log', async (_, error, words, again) => {
+  mockApi.recipe.mockRejectedValue(error);
+  await open(null);
+  expect(await screen.findByText(words)).toBeTruthy();
+  expect(screen.queryByText('Try again') !== null).toBe(again);
+  expect([screen.queryByTestId('recipe-foot') === null, screen.queryByText(/Add 1 serving|Another meal/) === null]).toEqual([true, true]);
+});
+it('11: loading: nothing to log yet', async () => {
+  mockApi.recipe.mockReturnValue(new Promise(() => undefined));
+  await open(null);
+  expect(screen.getByLabelText('Loading')).toBeTruthy();
+  expect(screen.queryByTestId('recipe-foot')).toBeNull();
+});
+it('11: an allergy saved elsewhere while the page is open: back in view the recipe and its button are gone', async () => {
+  await open();
+  mockApi.recipe.mockRejectedValue(refused('RECIPE_HIDDEN_FOR_ALLERGENS'));
+  await come();
+  expect(await screen.findByText('This recipe is hidden because it lists an allergen saved on your profile.')).toBeTruthy();
+  expect([screen.queryByTestId('recipe-foot') === null, screen.queryByText('Skillet') === null]).toEqual([true, true]);
+});
