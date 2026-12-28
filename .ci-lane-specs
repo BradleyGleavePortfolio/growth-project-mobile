@@ -1,0 +1,15 @@
+src/screens/client/active-workout/line/__tests__/lineMenu.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineList.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineMenu.phone.test.tsx
+src/navigation/__tests__/lineMenu.nav.test.tsx
+src/screens/client/active-workout/line/__tests__/lineResult.test.ts
+src/screens/client/active-workout/line/__tests__/lineDoors.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/lineDone.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineDone.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineFrame.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineStart.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineNow.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineNow.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineWorkout.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineModel.test.ts
+src/screens/client/active-workout/line/__tests__/lineRest.screen.test.tsx
