@@ -236,8 +236,12 @@ export default function RecipesScreen() {
           value={search}
           onChangeText={setSearch}
           returnKeyType="search"
-          clearButtonMode="while-editing"
         />
+        {search !== '' ? (
+          <TouchableOpacity style={styles.clear} onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Ionicons name="close-circle" size={20} color={colors.textMuted} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Chips */}
@@ -335,16 +339,15 @@ export default function RecipesScreen() {
                 title="No saved recipes"
                 subtitle="Recipes you save from a recipe page appear here."
               />
+            ) : searching || chip !== ALL ? (
+              <>
+                <View style={(low || searching) && styles.emptyLow}>
+                  <StyleCEmpty icon="restaurant-outline" title="No matches" subtitle="Try a different search or filter." />
+                </View>
+                {all.length > 0 ? <PrimaryButton label="Show all" onPress={() => { setSearch(''); setChip(ALL); }} haptic={false} /> : null}
+              </>
             ) : (
-              <StyleCEmpty
-                icon="restaurant-outline"
-                title={searching || chip !== ALL ? 'No matches' : 'No recipes yet'}
-                subtitle={
-                  searching || chip !== ALL
-                    ? 'Try a different search or filter.'
-                    : 'Recipes available to this account appear here.'
-                }
-              />
+              <StyleCEmpty icon="restaurant-outline" title="No recipes yet" subtitle="Recipes available to this account appear here." />
             )
           }
         />
@@ -380,6 +383,7 @@ const makeStyles = (colors: SemanticTokens) =>
     minHeight: 48,
   },
   searchIcon: { marginRight: 10 },
+  clear: { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
   searchInput: { ...typography.body, fontSize: 17, flex: 1, color: colors.textPrimary, minHeight: 48 },
 
   chipRow: { minHeight: 44, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
@@ -405,7 +409,7 @@ const makeStyles = (colors: SemanticTokens) =>
   lineText: { ...typography.bodySmall, color: colors.textMuted },
   lineLink: { color: colors.accent, textDecorationLine: 'underline' },
 
-  // On a low phone the reason stands closer to the chips and to its button, so "Show all" is in sight without a scroll.
+  // On a low phone, or over the keyboard, the reason stands closer to the chips and to its button, so "Show all" is in sight.
   emptyLow: { marginTop: -42, marginBottom: -36 },
   errorBlock: { paddingTop: 24, gap: 16 },
   loadingContainer: { paddingHorizontal: 24, paddingTop: 24, gap: 16 },

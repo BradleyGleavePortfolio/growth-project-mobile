@@ -59,7 +59,7 @@ export const SAVED = 'Saved';
 export const CHIPS: readonly { label: string; tag?: string }[] = [
   { label: ALL }, { label: SAVED }, // not tags: everything, and GET /recipes/saved
   { label: 'Breakfast', tag: 'breakfast' }, { label: 'Lunch', tag: 'lunch' }, { label: 'Dinner', tag: 'dinner' }, { label: 'Snacks', tag: 'snack' },
-  { label: 'High protein', tag: 'high-protein' }, { label: 'Quick', tag: 'quick' }, { label: 'Cook ahead', tag: 'meal-prep' },
+  { label: 'High protein', tag: 'high-protein' }, { label: 'Low carb', tag: 'low-carb' }, { label: 'Quick', tag: 'quick' }, { label: 'Cook ahead', tag: 'meal-prep' },
   { label: 'Vegetarian', tag: 'vegetarian' }, { label: 'Vegan', tag: 'vegan' }, { label: 'Dairy free', tag: 'dairy-free' }, { label: 'Gluten free', tag: 'gluten-free' },
 ];
 
@@ -89,6 +89,7 @@ const JOINS = new RegExp(`^${AND}$`);
 /**
  * Every word asked for, in the title, the tags, the ingredients or the chips that hold the recipe. An ask to stay away from a
  * food is never answered by the food's own name: it takes the tag "x-free" for each, or a title that says the same as one phrase.
+ * A dish that has the words in its title stands before one that only holds the food.
  */
 export function withWords<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
   const away: { phrase: string; tags: string[] }[] = [];
@@ -99,12 +100,14 @@ export function withWords<T extends LibraryRecipe>(recipes: T[], search: string)
     return ' ';
   }).split(' ').filter(Boolean);
   if (asked.length === 0 && away.length === 0) return recipes;
-  return recipes.filter((recipe) => {
+  const found = recipes.filter((recipe) => {
     const own = (recipe.tags ?? []).map(fold);
     const chips = CHIPS.filter(({ tag }) => tag && own.includes(tag)).map(({ label }) => label);
     const text = plain([recipe.title, ...(recipe.tags ?? []), ...(recipe.ingredients ?? []), ...chips].join('\n'));
     return asked.every((word) => text.includes(word)) && away.every(({ phrase, tags }) => tags.every((tag) => own.includes(tag)) || spaced(recipe.title).includes(phrase));
   });
+  const named = (recipe: T) => asked.every((word) => plain(recipe.title).includes(word));
+  return [...found.filter(named), ...found.filter((recipe) => !named(recipe))];
 }
 
 /**
@@ -186,4 +189,20 @@ export function recipeRows<T extends LibraryRecipe>(recipes: T[], { coachId, coa
   const rest = recipes.filter((recipe) => !above.has(recipe));
   const part = (heading: string, list: T[]) => (list.length > 0 ? [{ id: `part ${heading}`, heading }, ...list.map(recipeRow)] : []);
   return above.size === 0 ? rest.map(recipeRow) : [...part(coachHeading, coachs), ...part(FOR_MEAL[meal], now), ...part('More recipes', rest)];
+}
+
+// The amounts of the Prep guide
+
+const PARTS: readonly (readonly [number, string])[] = [[1 / 8, '1/8'], [1 / 4, '1/4'], [1 / 3, '1/3'], [3 / 8, '3/8'], [1 / 2, '1/2'], [5 / 8, '5/8'], [2 / 3, '2/3'], [3 / 4, '3/4'], [7 / 8, '7/8']];
+const MANY: Record<string, string> = Object.fromEntries([
+  ...['cup', 'can', 'clove', 'slice', 'bag', 'block', 'packet', 'package', 'container', 'link', 'sheet'].map((one) => [one, `${one}s`]),
+  ...['pinch', 'pouch', 'bunch'].map((one) => [one, `${one}es`]),
+]);
+/** "1 1/2 cups", "2/3 cup", "3"; a sum that no spoon or cup has "0.8 cup". One of a thing without a unit says nothing: the server also writes a line without an amount so. */
+export function amountWords(quantity: number, unit?: string | null): string {
+  if (!(quantity > 0) || (quantity === 1 && !unit)) return '';
+  const whole = Math.floor(quantity + 0.01);
+  const part = PARTS.find(([size]) => Math.abs(quantity - whole - size) < 0.01); // the server keeps 1/3 as 0.33
+  const number = part || quantity - whole < 0.01 ? [whole || '', part?.[1]].filter(Boolean).join(' ') : String(Math.round(quantity * 10) / 10);
+  return unit ? `${number} ${quantity > 1 ? MANY[unit] ?? unit : unit}` : number;
 }

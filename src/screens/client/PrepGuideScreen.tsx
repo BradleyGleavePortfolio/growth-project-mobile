@@ -21,26 +21,14 @@ import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { colors as palette, typography, radius, gold, brand, withAlpha } from '../../theme/tokens';
 import { PrimaryButton, Screen } from '../../ui';
 import {
-  StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCMastText, StyleCNotice, StyleCPaper, StyleCSheet, StyleCThumb, useBottomInset, usePullToRefresh, useStyleCScreen,
+  StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCMastText, StyleCNotice, StyleCPaper, StyleCSheet, usePullToRefresh, useStyleCScreen,
 } from '../../ui/layout/StyleCPage';
 import { getLocalWeekStart } from '../../utils/date';
-import { RecipeAllergenFields, recipeAllergenSummary } from '../../lib/recipeAllergens';
+import { amountWords, type LibraryRecipe } from '../../lib/recipeLibrary';
+import RecipeRow from '../../components/recipes/RecipeRow';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-interface PrepRecipe extends RecipeAllergenFields {
-  id: string;
-  title: string;
-  prep_time_min: number;
-  cook_time_min: number;
-  servings: number;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  tags: string[];
-}
-
 interface AggregatedIngredient {
   name: string;
   quantity: number;
@@ -50,19 +38,18 @@ interface AggregatedIngredient {
 
 interface PrepGuideData {
   week_start: string;
-  recipes: PrepRecipe[];
+  recipes: LibraryRecipe[];
   aggregated_ingredients: AggregatedIngredient[];
   prep_day_suggestions: string[];
+  // 'saved' = the client's bookmarks; 'suggested' = three of the app's own to cook ahead, others each week (RECIPES-BE);
   // 'plan' = recipes from the client's assigned meal plan; 'library' = recipes the account can see, none
   // from a meal plan. Missing (a backend before NUTR-BE) = unknown: neutral copy, no plan claim either way.
-  source?: 'plan' | 'library';
+  source?: 'saved' | 'suggested' | 'plan' | 'library';
   // true only when the server filters recipes by week_start; NUTR-BE sends false for both sources.
   week_filter_applied?: boolean;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-// The app's kcal number (as copilot/pathChangeWords.ts kcalText, ProgressScreen): rounded, grouped "1,234" (ctx#457).
-const kcalText = (n: number) => Math.round(n).toLocaleString('en-US');
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 function formatWeekLabel(weekStart: string): string {
@@ -89,10 +76,7 @@ export default function PrepGuideScreen() {
   const [weekOffset, setWeekOffset] = useState(0);
   // The confirmation sheet after Add all (ctx#457 prep-added): how many were added, null when closed.
   const [added, setAdded] = useState<number | null>(null);
-  // At 130% text the tile is 52 pt and the kcal joins the meta line (ctx#457 android360 130%).
   const { fontScale } = useWindowDimensions();
-  const big = fontScale > 1.15;
-  const bottomInset = useBottomInset();
 
   const weekStart = getLocalWeekStart(weekOffset);
 
@@ -111,6 +95,8 @@ export default function PrepGuideScreen() {
   // The week arrows only change anything when the server filters by week; once off the current week
   // the selector stays so the client can always get back.
   const showWeek = data?.week_filter_applied === true || weekOffset !== 0;
+
+  const openRecipe = useCallback((recipeId: string) => navigation.navigate('RecipeDetail', { recipeId }), [navigation]);
 
   const addToGroceryMutation = useMutation({
     mutationFn: (ingredients: AggregatedIngredient[]) =>
@@ -170,9 +156,11 @@ export default function PrepGuideScreen() {
       <StyleCMasthead title="Prep guide" onBack={() => navigation.goBack()}>
         {shown ? (
           <StyleCMastText>
-            {plural(shown.recipes.length, 'recipe')} {fromPlan ? 'from your meal plan.' : 'available to this account.'}
+            {data?.source === 'suggested' ? `${shown.recipes.length} to cook ahead this week.`
+              : `${plural(shown.recipes.length, 'recipe')} ${fromPlan ? 'from your meal plan.' : data?.source === 'saved' ? 'you saved.' : 'available to this account.'}`}
           </StyleCMastText>
         ) : null}
+        {shown && data?.source === 'suggested' ? <StyleCMastText kind="muted">Save a recipe and it stands here instead.</StyleCMastText> : null}
         {shown && fromLibrary ? <StyleCMastText kind="muted">None of these come from a meal plan.</StyleCMastText> : null}
         {/* Week selector: only where the week is real (the server filters by it) */}
         {showWeek ? <View style={styles.weekSelector}>
@@ -242,31 +230,7 @@ export default function PrepGuideScreen() {
                   {fromPlan ? 'Recipes to prep' : 'Recipes'} ({data.recipes.length})
                 </Text>
                 {data.recipes.map((recipe) => (
-                  <TouchableOpacity
-                    key={recipe.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open ${recipe.title}`}
-                    style={styles.recipeRow}
-                    onPress={() => navigation.navigate('RecipeDetail', { recipeId: recipe.id })}
-                    activeOpacity={0.7}
-                  >
-                    <StyleCThumb size={big ? 52 : 64} />
-                    <View style={styles.recipeInfo}>
-                      <Text style={styles.recipeName}>{recipe.title}</Text>
-                      <Text style={styles.recipeMetaText}>
-                        {recipe.prep_time_min + recipe.cook_time_min} min · {recipe.servings} servings
-                        {big ? ` · ${kcalText(recipe.calories)}\u00a0kcal` : ''}
-                      </Text>
-                      <Text style={styles.recipeAllergens}>{recipeAllergenSummary(recipe)}</Text>
-                    </View>
-                    {/* The kcal at the right (ctx#457), in the meta line at 130%. */}
-                    {big ? null : (
-                      <View style={styles.kcal}>
-                        <Text style={styles.kcalNum}>{kcalText(recipe.calories)}</Text>
-                        <Text style={styles.kcalUnit}>kcal</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
+                  <RecipeRow key={recipe.id} recipe={recipe} second="servings" onPress={openRecipe} />
                 ))}
               </View>
             </FadeInView>
@@ -280,14 +244,10 @@ export default function PrepGuideScreen() {
                 {data.aggregated_ingredients.map((ingredient, i) => (
                   // Name, a dotted leader, the amount at the right (ctx#457 prep).
                   <View key={i} style={styles.ingredientRow}>
-                    <Text style={styles.ingredientName}>{ingredient.name}</Text>
+                    <Text style={styles.ingredientName}>{ingredient.name.charAt(0).toUpperCase() + ingredient.name.slice(1)}</Text>
                     <View style={styles.leader} />
                     <Text style={styles.ingredientAmount}>
-                      {ingredient.quantity > 0 && ingredient.unit
-                        ? `${Math.round(ingredient.quantity * 10) / 10} ${ingredient.unit}`
-                        : ingredient.quantity > 1
-                        ? `${Math.round(ingredient.quantity * 10) / 10}×`
-                        : ''}
+                      {amountWords(ingredient.quantity, ingredient.unit)}
                     </Text>
                   </View>
                 ))}
@@ -299,7 +259,7 @@ export default function PrepGuideScreen() {
       </ScrollView>
       {/* Add all: one full-width button pinned under the list (ctx#457), the same confirm and words as before. */}
       {shown ? (
-        <View style={[styles.foot, { backgroundColor: sc.bgPrimary, paddingBottom: bottomInset + 12 }]}>
+        <View style={styles.foot}>
           <TouchableOpacity
             accessibilityRole="button" accessibilityLabel="Add all ingredients"
             accessibilityState={{ disabled: addToGroceryMutation.isPending || shown.aggregated_ingredients.length === 0, busy: addToGroceryMutation.isPending }}
@@ -364,17 +324,8 @@ const makeStyles = (colors: Pick<ThemeColors, 'background' | 'surface' | 'primar
   prepDayBadge: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, paddingHorizontal: 14, minHeight: 36, borderRadius: radius.chip },
   prepDayText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', color: colors.textOnPrimary },
 
-  // The picture tile at the left of each row (C_kitchen), hairline between rows.
-  recipeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingVertical: 14, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  recipeInfo: { flex: 1 },
-  recipeName: { ...typography.h3, fontSize: 21, lineHeight: 26.25, letterSpacing: 0, color: colors.textPrimary },
-  recipeMetaText: { ...typography.bodySmall, lineHeight: 20.3, color: colors.textMuted, fontVariant: ['tabular-nums'], marginTop: 3 },
-  recipeAllergens: { ...typography.bodySmall, fontSize: 13, lineHeight: 18.85, marginTop: 1, color: colors.textMuted },
-  kcal: { alignItems: 'flex-end', paddingTop: 4 },
-  kcalNum: { fontSize: 17, fontFamily: 'Inter_600SemiBold', fontWeight: '600', letterSpacing: 0, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-  kcalUnit: { fontSize: 12, fontFamily: 'Inter_400Regular', letterSpacing: 0.4, color: colors.textMuted, fontVariant: ['tabular-nums'] },
-
-  foot: { paddingHorizontal: 24, paddingTop: 12 },
+  // 12 under the button, as drawn: the tab bar under it stands clear of the phone's edge by itself.
+  foot: { backgroundColor: colors.background, paddingHorizontal: 24, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   addToGroceryBtn: {
     minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     backgroundColor: colors.primary, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.card,

@@ -184,6 +184,7 @@ export default function RecipeDetailScreen() {
       // Reopening this recipe and the Saved filter both show the new state.
       queryClient.setQueryData<Recipe>(['recipe', recipe.id], (old) => (old ? { ...old, isSaved: next } : old));
       void queryClient.invalidateQueries({ queryKey: ['recipes', 'saved'] });
+      void queryClient.invalidateQueries({ queryKey: ['prep-guide'] }); // it stands on what is saved
     } catch {
       Alert.alert('Could not update saved recipe', 'The saved-recipe change could not be confirmed. Check your connection and tap the bookmark again.');
     } finally {
