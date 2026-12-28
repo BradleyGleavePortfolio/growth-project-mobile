@@ -11,7 +11,6 @@
  * coachId is ever threaded through these hooks.
  */
 import {
-  keepPreviousData,
   useQuery,
   useInfiniteQuery,
   useMutation,
@@ -452,7 +451,7 @@ export function useUpdateCohortAccess(
 
 /**
  * COACH-SPACE-ACCESS-M: the total line's number for the picked packages (the ids sorted, so a set is one read). None
- * picked reads nothing. While a new set is read the last number stays (placeholder); a failed read gives no number.
+ * picked reads nothing. The number is the picked set's own: none while a new set is read, none after a failed read.
  * The route names the coach's workspace: the one /community/me already holds for Spaces Home (same query, no new
  * read); until it is known, or with the community switched off, nothing is read and there is no number.
  * COACH-SPACE-DATA-M (from mobile#1053): the count is never saved to the phone, and it is read again once the phone is
@@ -467,7 +466,6 @@ export function usePackageReach(packageIds: readonly string[]): UseQueryResult<n
     queryKey: [...coachCommunityKeys.all, 'reach', workspaceId, ids.join(',')],
     queryFn: () => coachCommunityApi.getPackageReach(workspaceId as string, ids),
     enabled: on,
-    placeholderData: keepPreviousData,
     staleTime: 30_000,
     meta: { persist: false },
   });
