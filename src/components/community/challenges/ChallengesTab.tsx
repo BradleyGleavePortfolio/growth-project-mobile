@@ -11,13 +11,13 @@ import React, { useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
-import api from '../../../services/api';
 import type { CommunityChallenge } from '../../../api/communityChallengesApi';
 import { useCommunityCohorts } from '../../../hooks/useCommunity';
 import { useChallengeWrites, useMyChallenges, type MyChallenge } from '../../../hooks/useCommunityChallenges';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useToday } from '../../../hooks/useToday';
+import { getLeaderboard } from '../../../services/leaderboardApi';
 import type { CommunityNav } from '../../../screens/community/communityNavTypes';
 import { forestPop as fp } from '../../../theme/tokens';
 import { dateText } from '../../../utils/date';
@@ -44,8 +44,8 @@ function useSharesScore(coachId: string | null) {
     staleTime: 60_000,
     meta: { persist: false }, // never an old answer, so nobody who shares reads "Private"
     queryFn: async () => {
-      const on = (await api.get<{ viewer?: { is_opted_in?: unknown } }>('/me/leaderboard')).data?.viewer?.is_opted_in;
-      return typeof on === 'boolean' ? on : null;
+      const { viewer } = (await getLeaderboard()) as { viewer?: { is_opted_in?: unknown } }; // an older server sends none
+      return typeof viewer?.is_opted_in === 'boolean' ? viewer.is_opted_in : null;
     },
   });
 }
