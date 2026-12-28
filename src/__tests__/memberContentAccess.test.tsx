@@ -454,6 +454,15 @@ const REGISTRY: Surface[] = [
           'KT-2: a tap still waiting is never sent once its message or its space is gone: %s',
           'KT-2: a space this person left: the tags are read, nothing is sent and the sheet has no tiles',
         ] } },
+      // CHAT-PIN-M: the line under the bar shows a member's words outside their message, so it has its own row.
+      { file: 'components/community/space-chat/useSpaceChat.ts', kind: 'list', what: 'the space\'s pinned message on the line under the bar (its title, or its first words)',
+        how: 'the server leaves out a pin whose author this reader may not see; removed, deleted or its author blocked here, the line goes at once; a space closed mid-visit has none',
+        proof: { by: 'suite', file: 'screens/community/__tests__/CHATPINSpace.test.tsx', titles: [
+          'the coach removes it for everyone: the line and the title are gone at once',
+          'its author is blocked: the line goes at once, also while the read after the block still holds it',
+          'a block also takes the pin of a message the phone never held, until the next read says whose it was',
+          'the server closes the space: no line',
+        ] } },
       // FIX-942 (LO-942 N2): the row claims only what SEND proves; the account binding is proven in
       // spaceChatOutbox.account.test.ts and LO938R2SameAccountLogin, the sign-out in LO942 / LS942SpaceSignOut.
       { file: 'components/community/space-chat/spaceChatOutbox.ts', kind: 'composer', what: 'the space chat text outbox (texts queued on the phone, sent one at a time; a chat key with no prefix is a space, a dm: / cc: key goes to its 1:1 chat\'s registered transport and waits until one is registered)',

@@ -131,6 +131,13 @@ tiles (Like, Strong, Clap, Fire, Love, Celebrate), on one's own message and in A
 `SpaceReactions`. A tap shows at once and `useSpaceChat.react` sends it to `/community/messages/:id/reactions`; a refusal
 takes it back. While the server sends no `reactions` on a message (before growth-project-backend#1464 is live) there are no
 tags and no tiles. A screen reader hears the tags in the message's label and finds "React" among its actions.
+CHAT-PIN-M: while the space has a pinned message, one sage line stands under the bar (`PinnedLine`: "Pinned" and the
+message's title, or its first words). A tap goes to the message and lights it; the older pages are read first
+(`useWayToPinned`, ten pages at most for each tap). A message with a `title` shows it over its text, and a reply quotes it
+by its title. The coach's hold sheet has "Pin to the top" ("Unpin" on the pinned one) on a first message, sent by
+`useSpaceChat.setPin` to `/community/cohorts/:id/pin`; a new pin takes the place of the last one. The line goes at once when
+its message is removed or its author is blocked. While the server sends no `pinned` (before growth-project-backend#1467 is
+live) there is no line and no Pin row.
 The coach's info button opens the space's page. A member's opens
 `components/community/space-chat/SpaceInfoSheet` (FR-871R7): the name, the member count,
 the purpose the coach wrote (the space's `description` on GET /community/cohorts, shown
