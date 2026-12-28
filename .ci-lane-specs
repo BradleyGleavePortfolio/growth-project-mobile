@@ -1,0 +1,3 @@
+src/screens/coach/client-detail/__tests__/swappedBack.ls1331.test.tsx
+src/screens/community/__tests__/CommunityChallengeDetailScreen.goal.btest.test.tsx
+src/config/__tests__/declaredDependencies.test.ts

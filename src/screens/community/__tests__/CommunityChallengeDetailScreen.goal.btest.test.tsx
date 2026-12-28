@@ -59,7 +59,7 @@ it('the log that reaches the goal: the sheet says it is saved, and keeps saying 
   api.listComments.mockResolvedValue({ comments: [], next_cursor: null });
   api.getChallenge.mockResolvedValueOnce({ challenge, participation: mine({}) });
   api.getChallenge.mockImplementation(async () => { await later(200); return { challenge, participation: reached }; });
-  api.updateProgress.mockImplementation(async () => { await later(20); return reached; });
+  api.updateProgress.mockResolvedValue(reached);
   await render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <CommunityChallengeDetailScreen />
