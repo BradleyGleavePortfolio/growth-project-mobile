@@ -1,0 +1,8 @@
+src/screens/client/active-workout/line/__tests__/lineMenu.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineList.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineMenu.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineRules.test.ts
+src/screens/client/active-workout/line/__tests__/lineModel.test.ts
+src/screens/client/active-workout/line/__tests__/lineDone.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineDone.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineNow.phone.test.tsx
