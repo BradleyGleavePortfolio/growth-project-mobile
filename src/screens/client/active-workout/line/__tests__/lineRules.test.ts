@@ -215,7 +215,7 @@ describe('when space is short', () => {
   };
 
   it('a button under the numbers has the room to them that a figure has', () => {
-    const over = (piece: LinePiece) => steps({ page: 'now', groups: [[{ kind: 'label', text: 'Set 1 of 3' }, piece, { kind: 'box', height: 48 }]], W: 393, H: 852, room: 700 }).rows.at(-2)!.height;
+    const over = (piece: LinePiece) => steps({ page: 'now', groups: [[{ kind: 'label', text: 'Set 1 of 3' }, piece, { kind: 'box', height: 48 }]], W: 393, H: 852, room: 700 }).rows.at(-3)!.height; // over the button and the end of the page
     expect([lead('35 lb, 10 times'), { kind: 'figure' as const, text: '10\u00a0times' }, LAST, { kind: 'box' as const, height: 48 }].map(over)).toEqual([20, 20, 20, 12]);
   });
 

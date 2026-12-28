@@ -123,7 +123,20 @@ describe('Skip', () => {
     says('1\u00a0of\u00a04\u00a0sets');
   });
 
-  it('is not offered once every set is done, nor for one that is skipped; Add set or a mark taken back takes it in again', async () => {
+  it('a mark taken back on a skipped one takes it in again', async () => {
+    await open([{ ...SQUAT, sets: 1 }, three(ROW)]);
+    await tap('line-button');
+    await tap('line-button');
+    await more('line-skip');
+    await tap('line-cross');
+    await answer('Keep training'); // the set done last, of the skipped one
+    await tap('line-not-done');
+    says('Dumbbell Row', 'Set 1 of 3');
+    expect((await onThisPhone())[1]).toMatchObject({ skipped: undefined, sets: [{ completed: false }, { completed: false }, { completed: false }] });
+    expect(bar()).toBe(50);
+  });
+
+  it('is not offered once every set is done, nor for one that is skipped; Add set takes it in again', async () => {
     await open([{ ...SQUAT, sets: 1 }, three(ROW)]);
     await tap('line-button');
     await tap('line-button');
