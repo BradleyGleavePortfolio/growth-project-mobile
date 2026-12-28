@@ -1081,7 +1081,7 @@ describe('Roman beside the plan (ASK-ROMAN-BESIDE-M)', () => {
     await wait(600);
     expect([place(), (nav.getCurrentRoute()?.params as { roman?: { state: string } }).roman?.state, !!strip(v)]).toEqual(['p3', 'on', true]);
   });
-  it.each([['a short page', { ...IPHONE, width: 375, height: 667 }, 1, 0], ['large text', IPHONE, 1.3, 0], ['a long page', IPHONE, 1, 7]] as const)('%s: the days %# are in sight beside a draft where there is room', async (_what, phone, fontScale, seen) => {
+  it.each([['a short page: the head folds beside a draft, so that the rows have room', { ...IPHONE, width: 375, height: 667 }, 1, 0], ['large text: the same', IPHONE, 1.3, 0], ['a long page: the seven days stay in sight', IPHONE, 1, 7]] as const)('%s', async (_what, phone, fontScale, seen) => {
     await size(phone, fontScale);
     const v = await open({ planId: 'p2' }, phone);
     expect(days(v)).toHaveLength(7);

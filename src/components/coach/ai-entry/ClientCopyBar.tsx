@@ -66,6 +66,6 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare, off = fals
 }
 
 const styles = StyleSheet.create({
-  bar: { gap: spacing.md, marginBottom: spacing.md },
+  bar: { gap: spacing.md, marginTop: spacing.md, marginBottom: spacing.md },
   button: { alignItems: 'center', borderWidth: 1, borderRadius: radius.button, paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
 });

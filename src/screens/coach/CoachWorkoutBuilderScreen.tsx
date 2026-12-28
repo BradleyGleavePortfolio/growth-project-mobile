@@ -1520,16 +1520,16 @@ export default function CoachWorkoutBuilderScreen() {
         ) : null}
 
         {rows.length || draft?.lines.length ? (
-          <View style={[styles.overRows, width / fontScale < 170 && styles.stacked]}>
+          <View style={[styles.overRows, waits && styles.overDraft, width / fontScale < 170 && styles.stacked]}>
             <Overline style={styles.count} accessibilityRole="header">{draft && waits ? workoutLine(countIn(draft, ai.isIn), ai.full && ai.acceptedIds.length === proposal?.changes.length ? romanMinutes : '') : workoutLine(rows.length, duration)}</Overline>
-            {waits ? <Text style={styles.reorderWord}>{DRAFT_WORDS.draft}</Text> : rows.length > 1 && !romanWorks ? (
+            {waits ? <Text style={[styles.reorderWord, styles.reorderRoom]}>{DRAFT_WORDS.draft}</Text> : rows.length > 1 && !romanWorks ? (
               <HapticPressable testID="builder-reorder" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff }} disabled={buttonsOff} onPress={() => setWantsArrows(!arrows)}
                 containerStyle={styles.reorderRoom} style={[styles.reorder, editorLocked && styles.dim]}>
                 <Text style={styles.reorderWord}>{arrows ? 'Done' : 'Reorder'}</Text>
               </HapticPressable>
             ) : null}
           </View>
-        ) : <Overline style={styles.sectionHeading} accessibilityRole="header">Exercises</Overline>}
+        ) : <Overline style={[styles.sectionHeading, romanHere && styles.noRule]} accessibilityRole="header">Exercises</Overline>}
 
         <View testID="builder-list" onLayout={({ nativeEvent: { layout: at } }) => { rowsEnd.current = rows.length ? at.y + at.height : at.y; room.list = at.y; }}>
           {draft ? (
@@ -1631,6 +1631,8 @@ function makeStyles(sc: SemanticTokens) {
     scrolls: { flex: 1 },
     // The first row brings its own hairline. The count turns beside "Reorder"; without room for its longest word it stands over it.
     overRows: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md, minHeight: layout.touchMin, marginTop: 10, marginBottom: spacing.sm },
+    overDraft: { minHeight: 0, marginTop: 18, marginBottom: 14 },
+    noRule: { borderBottomWidth: 0 },
     stacked: { flexDirection: 'column', alignItems: 'stretch' },
     count: { color: sc.textMuted, marginBottom: 0, flexGrow: 1, flexShrink: 1 },
     reorderRoom: { flexShrink: 0 },

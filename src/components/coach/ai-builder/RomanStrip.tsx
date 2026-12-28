@@ -237,7 +237,7 @@ const s = StyleSheet.create({
   offWord: { color: lightTokens.textOnDisabled },
   column: { width: 252, flexGrow: 0, flexShrink: 0, backgroundColor: mast.field, borderTopRightRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
   columnIn: { flexGrow: 1, paddingVertical: spacing.xl, paddingHorizontal: 22 },
-  name: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: mast.ink, marginTop: 14 },
+  name: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 20, color: mast.ink, marginTop: 14 },
   wideWords: { fontSize: 23, lineHeight: 29, marginTop: 18 },
   columnFoot: { marginTop: 'auto', paddingTop: spacing.lg, gap: spacing.md },
   wideButtons: { flexDirection: 'column-reverse', marginTop: 0 },

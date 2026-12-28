@@ -62,6 +62,9 @@ describe('the rows come into the plan', () => {
     await ask(s);
     expect(Haptics.impactAsync).toHaveBeenCalledWith('medium');
     const before = lights();
+    const pale = within(s.getByTestId('ai-change-c1', { includeHiddenElements: true }));
+    // It comes in with its cross, not as one that was taken out, and waits for its turn.
+    expect([pale.queryByText('Put back', { includeHiddenElements: true }), pale.getByTestId('ai-keep-c1', { includeHiddenElements: true }).props.accessibilityState]).toEqual([null, { disabled: true }]);
     [expect(shownRows(s)).toEqual([['ai-change-c0', false], ['ai-change-c1', true]]), expect(words(s)).toBe('Here is your plan. One of five is in.')];
     await tick(400);
     [expect(words(s)).toBe('Here is your plan. Three of five are in.'), expect(s.queryByTestId('ai-builder-apply')).toBeNull()];

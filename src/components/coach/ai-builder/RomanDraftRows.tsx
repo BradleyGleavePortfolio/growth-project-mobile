@@ -44,7 +44,7 @@ export default function RomanDraftRows({ ai, draft, names, plan, clientFirst }: 
   const nameOf: NameOf = (id) => names.get(id) ?? exerciseById(id)?.name;
   const { isIn } = ai;
   const off = ai.phase === 'applying';
-  const side = (c: AiBuilderChange, name: string, whole: boolean) => <Side key={c.change_id} change={c} name={name} whole={whole} isIn={isIn(c.change_id)} off={off} onPress={() => ai.toggle(c.change_id)} />;
+  const side = (c: AiBuilderChange, name: string, whole: boolean) => <Side key={c.change_id} change={c} name={name} whole={whole} isIn={isIn(c.change_id) || !there.has(c.change_id)} off={off || !there.has(c.change_id)} onPress={() => ai.toggle(c.change_id)} />;
   // An added row that has not come yet: the next one is pale, the ones after it are not drawn.
   const drawn = draft.lines.filter((l) => l.own || there.has(l.key) || l.key === next).map((line) => {
     const row = rowWith(line, isIn);
@@ -52,7 +52,7 @@ export default function RomanDraftRows({ ai, draft, names, plan, clientFirst }: 
   });
   const nameRow = (r: DraftExerciseRow) => names.get(r.exercise_external_id) ?? (r.display_name !== r.exercise_external_id ? r.display_name : exerciseById(r.exercise_external_id)?.name ?? ownName(r.exercise_external_id));
   const rowOf = (line: DraftLine, row: DraftExerciseRow, letter: string | null, inner: boolean) => (
-    <DraftRow key={line.key} line={{ ...line, changes: line.changes.filter((c) => there.has(c.change_id) || c.change_id === next) }} row={row} name={nameRow(row)} letter={letter} inner={inner}
+    <DraftRow key={line.key} line={{ ...line, changes: line.changes.filter((c) => there.has(c.change_id) || (!line.own && c.change_id === next)) }} row={row} name={nameRow(row)} letter={letter} inner={inner}
       pale={!line.own && !there.has(line.key)} names={names} nameOf={nameOf} isIn={isIn} side={side} s={s} />
   );
   return (
@@ -85,8 +85,8 @@ function Side({ change, name, whole, isIn, off, onPress }: { change: AiBuilderCh
   const label = isIn ? (whole ? `Take out ${name}` : `Take out this change: ${name}`) : `${back}${whole ? ' ' : ': '}${name}`;
   return (
     <Pressable testID={`ai-keep-${change.change_id}`} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} disabled={off} onPress={onPress}
-      style={({ pressed }) => [isIn ? st.cross : st.back, pressed && st.pressed]}>
-      {isIn ? <Ionicons name="close" size={24} color={forestPop.forest} /> : <Text style={st.backWord}>{back}</Text>}
+      style={({ pressed }) => [isIn ? st.cross : st.back, !isIn && whole && st.beside, pressed && st.pressed]}>
+      {isIn ? <Ionicons name="close-outline" size={24} color={forestPop.forest} /> : <Text style={st.backWord}>{back}</Text>}
     </Pressable>
   );
 }
@@ -215,6 +215,7 @@ const st = StyleSheet.create({
   struck: { textDecorationLine: 'line-through', color: forestPop.n700 },
   cross: { width: layout.touchMin, height: layout.touchMin, marginTop: 5, marginRight: -spacing.md, alignItems: 'center', justifyContent: 'center' },
   back: { minWidth: layout.touchMin, minHeight: layout.touchMin, marginTop: 5, paddingLeft: spacing.sm, alignItems: 'flex-end', justifyContent: 'center' },
+  beside: { marginTop: 0 }, // its row is one line, and it stands in the middle of that
   backWord: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: forestPop.forest },
   own: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, marginTop: -spacing.sm, paddingLeft: 42 },
   warning: { borderLeftWidth: 3, borderLeftColor: forestPop.forest, paddingLeft: spacing.sm, marginTop: spacing.xs },
