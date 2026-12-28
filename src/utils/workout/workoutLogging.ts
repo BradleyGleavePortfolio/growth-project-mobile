@@ -7,7 +7,7 @@ import { libraryExerciseId, routineExerciseId } from './exerciseId';
 import { toServerMuscleGroup } from './muscleGroup';
 import { instantDay, workoutDay } from './workoutDay';
 import { unitField } from './exerciseUnit';
-import { notDoneReader, plannedDayOf, replacedReader, serverNotDone, setsOf } from './notDone';
+import { isEmptied, notDoneReader, plannedDayOf, replacedReader, serverNotDone, setsOf } from './notDone';
 import { supersetsIn } from '../../screens/client/active-workout/supersetRounds';
 import type { RoutineExercise, SessionExercise } from '../../screens/client/active-workout/types';
 
@@ -229,6 +229,8 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
   return list.map((s) => {
     const left = readNotDone(s);
     const replacedBy = readReplaced(s);
+    const rows = left?.whole ? left.rows : null;
+    const emptied = (s.exercises || []).filter((ex) => isEmptied(ex, rows));
     const finishedAt = s.completed_at || s.created_at || s.date || '';
     const finishedMs = new Date(finishedAt).getTime();
     const minutes = typeof s.duration_minutes === 'number' ? s.duration_minutes : null;
@@ -249,8 +251,11 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
       notes: typeof s.notes === 'string' ? s.notes.trim() : '',
       durationMinutes: minutes,
       ...clientSaid(s, plannedDays),
-      notDone: left?.whole ? left.rows : null,
-      exercises: JSON.stringify((s.exercises || []).map((ex) => {
+      notDone: rows && rows.map((r) => {
+        const ex = emptied.find((e) => e.plan_order === r.planOrder);
+        return ex ? { ...r, name: r.name ?? ex.exercise_name ?? ex.name, note: textOf(ex.notes).trim() } : r;
+      }),
+      exercises: JSON.stringify((s.exercises || []).filter((ex) => !emptied.includes(ex)).map((ex) => {
         const name = ex.exercise_name || ex.name || 'Exercise';
         const weights = Array.isArray(ex.weight_per_set) ? ex.weight_per_set : [];
         const reps = Array.isArray(ex.reps_per_set) ? ex.reps_per_set : [];
@@ -311,14 +316,15 @@ export function formatCoachSessionSets(
  * "6 of 8 exercises" when the server says that assigned ones were skipped.
  */
 export function workoutTimelineSubtitle(s: {
-  exercises?: unknown[] | null;
+  exercises?: CoachSessionExercise[] | null;
   duration_minutes?: number | null;
   not_done?: unknown;
 }): string {
-  const n = Array.isArray(s.exercises) ? s.exercises.length : 0;
-  const all = n + (serverNotDone(s.not_done) ?? []).filter((r) => r.done === 0).length;
+  const rows = serverNotDone(s.not_done) ?? [];
+  const n = Array.isArray(s.exercises) ? s.exercises.filter((e) => !isEmptied(e, rows)).length : 0;
+  const all = n + rows.filter((r) => r.done === 0).length;
   const parts: string[] = [];
-  if (n > 0) parts.push(`${all > n ? `${n} of ${all}` : n} ${all === 1 ? 'exercise' : 'exercises'}`);
+  if (all > 0) parts.push(`${all > n ? `${n} of ${all}` : n} ${all === 1 ? 'exercise' : 'exercises'}`);
   if (typeof s.duration_minutes === 'number' && s.duration_minutes > 0) {
     parts.push(`${s.duration_minutes} min`);
   }

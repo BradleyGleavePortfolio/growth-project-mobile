@@ -383,9 +383,9 @@ describe('the saved finish', () => {
     expect(asked()).toBe(200);
   });
 
-  it('is not read when it is longer than any workout: not known, as before', () => {
+  it('is not read when it is longer than any workout: nothing is said of the rest of the day, as before', () => {
     const { rows, asked } = counting(201);
-    expect(readOf(rows)).toBeNull();
+    expect(readOf(rows)).toEqual({ rows: [], whole: false });
     expect(asked()).toBe(0);
   });
 });

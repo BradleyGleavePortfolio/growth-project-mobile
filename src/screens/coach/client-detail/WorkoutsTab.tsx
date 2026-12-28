@@ -178,9 +178,12 @@ export function WorkoutsTab({
                 </View>
               ))}
               {skipped.map((r) => (
-                <NameOf key={r.planOrder} name={r.name} exerciseId={r.exerciseId}>
-                  {(name, waits) => (waits ? null : <SkippedRow name={name ?? 'Exercise'} sets={r.asked} look={body} />)}
-                </NameOf>
+                <React.Fragment key={r.planOrder}>
+                  <NameOf name={r.name} exerciseId={r.exerciseId}>
+                    {(name, waits) => (waits ? null : <SkippedRow name={name ?? 'Exercise'} sets={r.asked} look={body} />)}
+                  </NameOf>
+                  {r.note ? <Text style={body}>Client note: {r.note}</Text> : null}
+                </React.Fragment>
               ))}
               {session.notes && session.notes !== session.routineName ? (
                 <Text style={[body, { marginTop: spacing.md }]} testID={`coach-session-${session.id}-note`}>
@@ -226,8 +229,9 @@ function LookUpName({ exerciseId, children }: NameProps & { exerciseId: string }
   return children(names[exerciseId] ?? (loading || words === 'Exercise' ? null : words), !names[exerciseId] && loading);
 }
 
-/** An exercise the client did. One done in place of the coach's says so, and is read as one sentence then. */
-function DoneRow({ name, old, sets, look, color }: { name: string; old: string | null; sets: string; look: TextStyle; color: string }) {
+/** An exercise the client did. One done in place of another of the coach's says so, and is read as one sentence then. */
+function DoneRow({ name, old: planned, sets, look, color }: { name: string; old: string | null; sets: string; look: TextStyle; color: string }) {
+  const old = planned && exerciseNameKey(planned) !== exerciseNameKey(name) ? planned : null; // Swapped away and back: the same one.
   return (
     <View {...(old ? { accessible: true, accessibilityLabel: `${name}, in place of ${old}, ${sets}` } : {})}>
       <Text style={[look, { color }]}>{name}</Text>

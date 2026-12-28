@@ -19,13 +19,15 @@ export interface NotDoneRow {
   asked: number;
   /** Sets done for this row, whichever exercise and whichever workout of that day they are in; 0: skipped. */
   done: number;
+  /** The client's note on it, when its sets were taken out after the finish. */
+  note?: string;
 }
 export interface NotDone { rows: NotDoneRow[]; whole: boolean }
 
 type Fields = Record<string, unknown>;
 type LoggedExercise = {
   exercise_name?: string; name?: string; sets_completed?: number; weight_per_set?: unknown; reps_per_set?: unknown;
-  plan_assignment_id?: string | null; plan_order?: number | null; asked_sets?: number | null;
+  plan_assignment_id?: string | null; plan_order?: number | null; asked_sets?: number | null; notes?: string | null;
 };
 export type LoggedWorkout = { not_done?: unknown; swapped?: unknown; exercises?: LoggedExercise[] };
 
@@ -37,6 +39,9 @@ const sizeOf = (v: unknown) => (Array.isArray(v) ? v.length : 0);
 
 /** The sets the coach's card lists for a logged exercise. */
 export const setsOf = (e: LoggedExercise): number => Math.max(sizeOf(e.weight_per_set), sizeOf(e.reps_per_set), e.sets_completed ?? 0);
+/** An exercise whose sets were all taken out in Edit workout stays in the workout, with none: it is the skipped one, not one more. */
+export const isEmptied = (e: LoggedExercise, rows?: readonly NotDoneRow[] | null): boolean =>
+  setsOf(e) === 0 && !!rows?.some((r) => r.done === 0 && r.planOrder === e.plan_order);
 const inPlanOrder = (rows: NotDoneRow[]) => rows.filter((r) => r.done < r.asked).sort((a, b) => a.planOrder - b.planOrder);
 
 /** The planned day a workout's exercises name, by its id; none when they name no day or two. */
@@ -44,10 +49,25 @@ export function plannedDayOf<T extends { id?: unknown }>(workout: LoggedWorkout,
   const day = dayIdOf(workout);
   return day && Array.isArray(plannedDays) ? (plannedDays as T[]).find((d) => d?.id === day) : undefined;
 }
-const savedIn = (day: { id?: unknown; completion_payload?: unknown } | undefined) => listOf(fieldsOf(day?.completion_payload).exercises);
+
+/** The saved finish by the coach's rows: the entries that are the row (`own`), and those done in place of it. */
+interface Saved { own: Map<number, Fields[]>; instead: Map<number, Fields[]> }
+/** No workout has more exercises; a longer list is not read. */
+const MOST_ENTRIES = 200;
+/** Goes through the finish once. */
+function savedIn(day: { id?: unknown; completion_payload?: unknown } | undefined): Saved {
+  const saved: Saved = { own: new Map(), instead: new Map() };
+  const entries = fieldsOf(day?.completion_payload).exercises;
+  const put = (rows: Map<number, Fields[]>, order: number | null, e: Fields) => {
+    if (order !== null) rows.set(order, rows.get(order) ?? []).get(order)?.push(e);
+  };
+  if (sizeOf(entries) <= MOST_ENTRIES) {
+    listOf(entries).forEach((e) => { put(saved.own, count(e.plan_order), e); put(saved.instead, count(e.instead_of), e); });
+  }
+  return saved;
+}
 /** The name the client saw for the coach's row; swapped before its first set, only the one in its place knows it (LINE-MENU-M). */
-const savedName = (saved: Fields[], order: number) => text(saved.find((e) => count(e.plan_order) === order)?.exerciseName)
-  ?? text(saved.find((e) => count(e.instead_of) === order)?.instead_of_name);
+const savedName = (saved: Saved, order: number) => text(saved.own.get(order)?.[0].exerciseName) ?? text(saved.instead.get(order)?.[0].instead_of_name);
 
 function dayIdOf({ exercises }: LoggedWorkout): string | null {
   const days = new Set((exercises ?? []).flatMap((e) => e.plan_assignment_id || []));
@@ -66,22 +86,20 @@ export function serverNotDone(value: unknown): NotDoneRow[] | null {
 }
 
 /** The finish as the phone saved it on the planned day (active-workout, `completion_payload`); null when it has no row numbers. */
-function savedNotDone(entries: Fields[], workout: LoggedWorkout, logged: (order: number) => number): NotDoneRow[] | null {
-  const orders = new Set(entries.flatMap((e) => count(e.plan_order) ?? []));
-  if (!orders.size) return null;
-  entries.forEach((e) => { const old = count(e.instead_of); if (old !== null) orders.add(old); });
+function savedNotDone(saved: Saved, workout: LoggedWorkout, logged: (order: number) => number): NotDoneRow[] | null {
+  if (!saved.own.size) return null;
+  const orders = new Set([...saved.own.keys(), ...saved.instead.keys()]);
   // A number the finish does not have: another version of the day was trained.
   if ((workout.exercises ?? []).some((e) => typeof e.plan_order === 'number' && !orders.has(e.plan_order))) return null;
   const doneIn = (some: Fields[]) => some.flatMap((e) => listOf(e.sets)).filter((s) => s.status === 'completed').length;
   const rows = [...orders].map((planOrder) => {
-    const own = entries.filter((e) => count(e.plan_order) === planOrder);
-    const instead = entries.filter((e) => count(e.instead_of) === planOrder);
+    const [own, instead] = [saved.own.get(planOrder) ?? [], saved.instead.get(planOrder) ?? []];
     const done = Math.max(doneIn(own), logged(planOrder)) + doneIn(instead);
     const all = [...own, ...instead];
     // The number of its sets is not what the coach asked for: the client can add one. Without one left open nothing is missing.
     const asked = all.map((e) => count(e.asked_sets, 1)).find((n) => n !== null)
       ?? (doneIn(all) === all.flatMap((e) => listOf(e.sets)).length ? done : null);
-    return { planOrder, name: savedName(entries, planOrder), asked, done };
+    return { planOrder, name: savedName(saved, planOrder), asked, done };
   });
   return rows.every((r) => r.asked !== null) ? inPlanOrder(rows as NotDoneRow[]) : null;
 }
@@ -132,19 +150,22 @@ export function replacedReader(workouts: readonly LoggedWorkout[], plannedDays: 
     const day = dayIdOf(workout);
     const free = workouts.filter((w) => w === workout || (day && dayIdOf(w) === day)).flatMap(onNoRow);
     const saved = savedIn(plannedDayOf(workout, plannedDays));
-    const inSave = saved.map((e) => ({ order: count(e.instead_of), exerciseId: undefined as string | undefined, did: text(e.exerciseName) }));
-    const swaps = workout.swapped === undefined ? inSave : listOf(workout.swapped).flatMap((r) => {
-      const row = { order: count(r.plan_order), exerciseId: text(r.exercise_external_id) };
-      const did = exerciseById(text(r.done_exercise_external_id) ?? '')?.name;
-      // Our list does not hold the exercise the client did: the finish has its name.
-      return did ? [{ ...row, did }] : inSave.filter((s) => s.order === row.order).map((s) => ({ ...s, ...row }));
-    });
+    const didFor = (order: number) => (saved.instead.get(order) ?? []).map((e) => text(e.exerciseName));
+    const swaps = workout.swapped === undefined ? [...saved.instead.keys()].map((order) => ({ order, exerciseId: undefined, did: didFor(order) }))
+      : listOf(workout.swapped).flatMap((r) => {
+        const [order, exerciseId, didId] = [count(r.plan_order), text(r.exercise_external_id), text(r.done_exercise_external_id)];
+        // Swapped away and back: nothing was replaced.
+        if (order === null || (exerciseId && exerciseId === didId)) return [];
+        // Our list does not hold the exercise the client did: the finish has its name.
+        const did = exerciseById(didId ?? '')?.name;
+        return [{ order, exerciseId, did: did ? [did] : didFor(order) }];
+      });
     return (exercise) => {
       const key = keyOf(exercise);
       if (typeof exercise.plan_order === 'number' || free.filter((e) => keyOf(e) === key).length !== 1) return undefined;
-      const from = swaps.filter((s) => s.order !== null && s.did && exerciseNameKey(s.did) === key);
+      const from = swaps.filter((s) => s.did.some((name) => name && exerciseNameKey(name) === key));
       return new Set(from.map((s) => s.order)).size === 1
-        ? { name: savedName(saved, from[0].order as number), exerciseId: from[0].exerciseId }
+        ? { name: savedName(saved, from[0].order), exerciseId: from[0].exerciseId }
         : undefined;
     };
   };
