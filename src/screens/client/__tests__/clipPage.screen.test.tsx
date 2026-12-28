@@ -12,6 +12,7 @@ import { forgetPlayers, loads, players } from '../../../testSupport/fakeVideo';
 import { authEvents } from '../../../utils/authEvents';
 import { forgetFilms } from '../active-workout/line/clipFilms';
 import { useClipSlot } from '../active-workout/line/clipSlot';
+import ExerciseDetailScreen from '../ExerciseDetailScreen';
 
 jest.mock('expo-video', () => jest.requireActual('../../../testSupport/fakeVideo').fakeVideo());
 const mockGet = jest.fn();
@@ -19,9 +20,6 @@ jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: (.
 let mockStill = false;
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => mockStill }));
 jest.mock('../../../ui/skeletons/Skeleton', () => ({ SkeletonScreen: () => null }));
-
-// eslint-disable-next-line import/first
-import ExerciseDetailScreen from '../ExerciseDetailScreen';
 
 const GOBLET = 'seed:legs-027';
 const [LINK, NEXT] = [1, 2].map((n) => `https://files.example/legs-027.mp4?token=${n}`);

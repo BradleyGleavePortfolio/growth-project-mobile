@@ -1,5 +1,5 @@
 /**
- * ExerciseDetailScreen — exercise detail with optional Mux HLS player.
+ * ExerciseDetailScreen: an exercise's own page, with its clip, a coach's own video, an animation, or none of them.
  *
  * Backed by `GET /exercise-catalog/:idOrSlug` (PR
  * `feat/video-library-v1-backend`). The backend mints a signed Mux HLS
@@ -8,10 +8,12 @@
  * then says that no demonstration is available only when it has no
  * steps to read either.
  *
- * Player: `expo-video` (Expo SDK 53+; this app is SDK 55). HLS playback
- * is supported on iOS and Android out of the box. We rely on the
- * default native controls so the screen stays compact and accessible
- * — autoplay deferred to v2.
+ * CLIP-PAGE-M, two kinds of `playbackUrl`:
+ * - A clip: one MP4 file on an exercise of our own list. It moves by itself, over and over, without sound and next to the
+ *   client's music, as on the pages of the workout (active-workout/line/ClipPlayer.tsx, the same player for both). A tap
+ *   shows it full screen. With reduced motion its first picture stands still and full screen it runs once.
+ * - Anything else is a coach's own video (a Mux HLS stream): sound, the phone's own controls, full screen, picture in
+ *   picture, one run, and it starts by a tap.
  *
  * Mounted both as a regular stack screen (from ExerciseLibrary) and as
  * a modal from the in-workout flow. The presentation is owned by the
@@ -19,11 +21,12 @@
  *
  * REFINE-986: the screen sets its own bar as C2_detail draws it (rows 130-161), for every way in: no title and no
  * back label, and the drawn play control at the right only while a press has something to do (a tap scrolls to the
- * demonstration and starts a video; with an animation, only while the history sits above it). ClientNavigator.tsx
+ * demonstration and starts a coach's video; with an animation, only while the history sits above it; never with a clip,
+ * which moves already). ClientNavigator.tsx
  * gives the bar its green (WORKOUT-C-2-M) and this page the same green behind the phone's clock.
  */
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   type LayoutChangeEvent,
@@ -47,6 +50,10 @@ import { mast, MastheadBand, sectionHead } from './workouts/workoutStyleC';
 import { exerciseHistoryApi, type ExerciseHistory } from '../../api/exerciseHistoryApi';
 import { ExerciseHistoryStyleC, historyIsDrawn } from './workouts/exerciseHistoryStyleC';
 import { isBodyWeightExercise } from '../../utils/workout/bodyWeight';
+import { ClipPlayer } from './active-workout/line/ClipPlayer';
+import { howItGoes } from './active-workout/line/clipSlot';
+import { clipLimits, lineColors } from './active-workout/line/lineRules';
+import { clipSource, listIdOf, useClip, type ClipOf } from './active-workout/line/useClips';
 
 type Props = NativeStackScreenProps<WorkoutStackParamList, 'ExerciseDetail'>;
 
@@ -80,6 +87,49 @@ function PlayControl({ onPress, color, kind }: { onPress: () => void; color: str
 const playBox = StyleSheet.create({
   box: { minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** The clip of our own list, in a frame of its own shape and as wide as the words. It says when it did not load. */
+function ExerciseClip({ of, link, onFailed }: { of: ClipOf; link: string; onFailed: () => void }) {
+  const clip = useClip(of, link);
+  const lost = !clip;
+  useEffect(() => { if (lost) onFailed(); }, [lost, onFailed]);
+  if (!clip) return null;
+  return (
+    <View style={[clipFrame.box, { aspectRatio: 1 / clipLimits(clip.shape, false, 1).max }]} testID="exercise-detail-clip">
+      <ClipPlayer player={clip.player} spoken={howItGoes(of.exerciseName)} color={lineColors.light.panel} onFirstPicture={clip.onFirstPicture} fullScreen />
+    </View>
+  );
+}
+const clipFrame = StyleSheet.create({
+  box: { width: '100%', borderRadius: radius.card, overflow: 'hidden', backgroundColor: lineColors.light.panel },
+});
+
+/** A coach's own video. A part of its own, so that a page without one holds no player (the clips' copies wait for that). */
+function CoachVideo({ url, starts, onFailed, ...view }: {
+  url: string; starts: React.MutableRefObject<() => void>; onFailed: () => void;
+} & Pick<React.ComponentProps<typeof VideoView>, 'style' | 'onLayout'>) {
+  const player = useVideoPlayer(url, (instance) => {
+    // No autoplay: the client starts it, with the phone's own control or the one in the bar.
+    instance.loop = false;
+  });
+  useEffect(() => {
+    const subscription = player.addListener('statusChange', ({ status }) => {
+      if (status === 'error') onFailed();
+    });
+    return () => subscription.remove();
+  }, [player, onFailed]);
+  starts.current = () => player.play();
+  return (
+    <VideoView
+      {...view}
+      player={player}
+      // SDK 56: 'allowsFullscreen' was replaced with 'fullscreenOptions.enable'.
+      fullscreenOptions={{ enable: true }}
+      allowsPictureInPicture
+      testID="exercise-detail-player"
+    />
+  );
+}
 
 export default function ExerciseDetailScreen(props: Props) {
   return (
@@ -140,20 +190,13 @@ function ExercisePage({ route, navigation }: Props) {
     };
   }, [idOrSlug, attempt]);
 
-  // Always call useVideoPlayer (hook contract). We pass null when there is
-  // no URL — the player simply sits idle in that case.
+  const onFailed = useCallback(() => setMediaFailed(true), []);
   const playbackUrl = detail?.playbackUrl ?? null;
-  const player = useVideoPlayer(playbackUrl, (instance) => {
-    // Conservative defaults for v1: muted-off, no autoplay. The user taps
-    // the native play control to start the HLS stream.
-    instance.loop = false;
-  });
-  useEffect(() => {
-    const subscription = player.addListener('statusChange', ({ status }) => {
-      if (status === 'error') setMediaFailed(true);
-    });
-    return () => subscription.remove();
-  }, [player]);
+  // A clip is one file on an exercise our list knows; a stream is a coach's own video, also on such an exercise.
+  const clipOf = useMemo(() => {
+    const of = detail && clipSource({ video_url: detail.playbackUrl }) ? { exerciseId: detail.id, exerciseName: detail.name } : null;
+    return of && listIdOf(of) ? of : null;
+  }, [detail]);
 
   // The bar (C2_detail rows 130-161): no title (the page's own title is its spoken header) and a back with no label.
   // Mounted with no navigator bar (two of main's tests mount the page bare), there is no bar to set.
@@ -161,17 +204,18 @@ function ExercisePage({ route, navigation }: Props) {
     navigation.setOptions?.({ title: '', headerBackButtonDisplayMode: 'minimal' });
   }, [navigation]);
   // The play control: only while a press has something to do (never a dead tap); a tap scrolls the page to the
-  // demonstration and starts a video. A video always counts. An animation plays by itself, so it counts only while
+  // demonstration and starts a video. A coach's video always counts, a clip moves already. An animation plays by itself, so it counts only while
   // the history is drawn above it and a press brings it into view (REFINE-986R2; LS-986R2 B1). Unset otherwise.
   const scrollRef = useRef<ScrollView>(null);
   const demoY = useRef(0);
   const demo = !loading && !error && detail && !mediaFailed
-    ? (playbackUrl ? 'video' : detail.gifUrl && historyIsDrawn(history) ? 'animation' : null)
+    ? (clipOf ? null : playbackUrl ? 'video' : detail.gifUrl && historyIsDrawn(history) ? 'animation' : null)
     : null;
+  const starts = useRef<() => void>(() => undefined);
   const play = useRef<() => void>(() => undefined);
   play.current = () => {
     scrollRef.current?.scrollTo({ y: demoY.current, animated: true });
-    if (demo === 'video') player.play();
+    if (demo === 'video') starts.current();
   };
   useLayoutEffect(() => {
     navigation.setOptions?.({
@@ -226,16 +270,10 @@ function ExercisePage({ route, navigation }: Props) {
         <ExerciseHistoryStyleC history={history} bodyWeight={detail.equipment.some((equipment) => isBodyWeightExercise({ name: detail.name, equipment }))} />
       ) : null}
 
-      {playbackUrl && !mediaFailed ? (
-        <VideoView
-          style={styles.player}
-          player={player}
-          // SDK 56: 'allowsFullscreen' was replaced with 'fullscreenOptions.enable'.
-          fullscreenOptions={{ enable: true }}
-          allowsPictureInPicture
-          onLayout={onDemoLayout}
-          testID="exercise-detail-player"
-        />
+      {playbackUrl && clipOf && !mediaFailed ? (
+        <ExerciseClip of={clipOf} link={playbackUrl} onFailed={onFailed} />
+      ) : playbackUrl && !mediaFailed ? (
+        <CoachVideo url={playbackUrl} starts={starts} onFailed={onFailed} style={styles.player} onLayout={onDemoLayout} />
       ) : detail.gifUrl && !mediaFailed ? (
         <Image
           source={{ uri: detail.gifUrl }}

@@ -12,15 +12,13 @@ import { forgetPlayers, players } from '../../../testSupport/fakeVideo';
 import { PHONES, type LinePhone } from '../../../testSupport/linePages';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { forgetFilms } from '../active-workout/line/clipFilms';
+import ExerciseDetailScreen from '../ExerciseDetailScreen';
 
 jest.mock('expo-video', () => jest.requireActual('../../../testSupport/fakeVideo').fakeVideo());
 const mockGet = jest.fn();
 jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: (...asked: unknown[]) => mockGet(...asked), defaults: { baseURL: 'http://test.local' } } }));
 const mockNavigation = { isFocused: () => true, addListener: () => () => undefined, setOptions: () => undefined, navigate: () => undefined };
 jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => mockNavigation }));
-
-// eslint-disable-next-line import/first
-import ExerciseDetailScreen from '../ExerciseDetailScreen';
 
 const PAGE = {
   id: 'seed:legs-013', slug: 'seed:legs-013', name: 'Dumbbell Romanian Deadlift', category: 'legs', primaryMuscle: 'hamstrings', secondaryMuscles: ['glutes', 'lower back'],
