@@ -58,6 +58,7 @@ import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
 import { mealPhotoOffered } from '../../utils/log/mealPhoto';
 import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal } from '../../utils/log/quickLog';
 import { dropQueued } from '../../services/foodLogQueue';
+import { sessionGeneration } from '../../services/sessionFence';
 import { countAnswered } from '../../utils/log/answeredFood';
 import { countsInDay, isWaterNotSaved, type ShownWaterEntry } from '../../utils/log/queuedDay';
 import type { PlanLink } from '../../utils/log/planLink';
@@ -776,6 +777,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           // The row and the day's totals update at once; the reload below
           // brings the entry back if the server did not delete it.
           removeFoodLogLocally(log.id);
+          const session = sessionGeneration();
           let removed = false;
           try {
             await logApi.deleteEntry(log.id);
@@ -784,7 +786,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
             console.error('LogScreen: handleDeleteFood failed', err);
             Alert.alert("Couldn't remove food", errorMessage(err, `${log.foodName} is still in the log. Check the connection and try again.`));
             // FOOD-DAY-ONE-M (B1): back in its day now, not only once the reload has an answer, so its meal is not offered again.
-            countAnswered([log]);
+            // Not after a sign-out: the day on this phone may be the next person's.
+            if (sessionGeneration() === session) countAnswered([log]);
           }
           // FIX-MPF-1 (B1 a): the day's other readers re-read only after a Remove the server took.
           refreshShownDay(currentUser.id, selectedDate, removed);
