@@ -29,8 +29,8 @@ const WORDS: Record<PickedType, { choose: string; load: string; none: string }> 
   },
   workout_plan: {
     choose: "Choose a saved workout",
-    load: "load your programs",
-    none: "No saved workouts yet. Build one in Programs, Saved workouts.",
+    load: "load your workouts",
+    none: "No saved workouts with exercises yet. Build one in Programs, Saved workouts.",
   },
   meal_plan: {
     choose: "Choose a day plan",

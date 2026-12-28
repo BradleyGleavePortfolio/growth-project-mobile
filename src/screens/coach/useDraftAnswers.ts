@@ -3,8 +3,9 @@
  *
  * Each tap is one save in the app's mutation cache, by its draft's id: it runs while the coach answers another card, it
  * is still known when the page is left and opened again, and a sign-out empties it. A save that failed ends with its
- * sentence. One the server took, or had decided before, ends with the list read that began after it: until then the
- * card is still being answered, so it never stands there as if nobody had tapped.
+ * sentence. One the server took, or had decided before, ends with the list read that began after it. Taken, its card
+ * leaves the kept list at once; decided before, it is still being answered until that read, so it never stands there as
+ * if nobody had tapped.
  */
 import { useCallback, useEffect, useMemo } from 'react';
 import { hashKey, useMutation, useMutationState, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -51,14 +52,21 @@ export function useDraftAnswers(rows: readonly AiActionDraftRow[] | undefined) {
     gcTime: Infinity,
     mutationFn: async ({ id, decision }: Tap): Promise<string | null> => {
       let failed: string | null = null;
+      let taken = false;
       try {
         await (decision === 'approve' ? coachAiExecutionApi.approveDraft(id) : coachAiExecutionApi.rejectDraft(id));
+        taken = true;
       } catch (err) {
         failed = failureOf(err, decision);
       }
       const list = failed ? null : nextList(qc);
       // A read that began before this answer may still hold the draft: it is thrown away, also while the page is not in front.
       void qc.cancelQueries({ queryKey: LIST });
+      // The list keeps the time of its last read: this is no look of the page.
+      if (taken) {
+        qc.setQueryData<ListPendingResponse>(LIST, (old) => old?.drafts && { ...old, drafts: old.drafts.filter((d) => d.id !== id) },
+          { updatedAt: qc.getQueryState(LIST)?.dataUpdatedAt });
+      }
       void qc.invalidateQueries({ queryKey: LIST });
       if (!list) return failed;
       return (await list)?.drafts?.some((d) => d.id === id) ? NOT_WORKED : null;

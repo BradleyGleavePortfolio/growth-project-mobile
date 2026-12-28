@@ -537,7 +537,7 @@ function makeStyles(colors: ReturnType<typeof usePreferenceColors>) {
       paddingHorizontal: 16,
       paddingTop: 56,
       paddingBottom: 12,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },

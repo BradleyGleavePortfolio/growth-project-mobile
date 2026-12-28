@@ -31,7 +31,7 @@ import { QuietError, loadFailureMessage } from '../../../ui/states/QuietStates';
 import { StyleCLoadingLines, StyleCNotice, StyleCSheet, useBottomInset } from '../../../ui/layout/StyleCPage';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { gold, layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
+import { gold, layout, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { MastLine, mast, PaperPage, PlanMasthead, useCoachItalic } from './planStyleC';
 import { findPlanSlot, firstName, groceryItems, ingredientRows, perServingLine, SLOT_NAME, type GroceryItem, type IngredientRow } from './planMeal';
 
@@ -149,11 +149,9 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
     onError: () => Alert.alert('Could not add the ingredients', 'Nothing was added to your grocery list. Try again.'),
   });
 
-  const band = (
-    <View style={styles.band}>
-      <View style={styles.rule} />
-    </View>
-  );
+  // No meal to name (the plan failed, or the meal left the plan): the masthead without its title, so the strip behind the
+  // clock is green in every state and a screen reader meets no empty heading.
+  const band = <PlanMasthead title="" titleStyle={styles.untitled} testID="plan-meal-masthead" />;
   if (plan.isLoading) {
     return (
       <View style={styles.screen}>
@@ -302,9 +300,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: sc.bgPrimary },
   scroll: { flex: 1, backgroundColor: mast.ground },
   content: { flexGrow: 1, backgroundColor: sc.bgPrimary },
-  // A plain band where there is no meal to name (the plan failed, or the meal left the plan).
-  band: { backgroundColor: mast.ground, paddingHorizontal: layout.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xs + radius.sheet },
-  rule: { height: 1, backgroundColor: mast.rule, marginTop: spacing.md },
+  untitled: { display: 'none' },
   // C_recipe .q: Cormorant italic 19/1.35 in the light ink, 6 under the title; .sum: Inter 500 15/1.4, 10 under it.
   note: { ...typography.h2, fontSize: 19, lineHeight: 26, letterSpacing: 0, color: mast.ink, marginTop: 6 },
   perServing: { ...typography.bodyMd, fontSize: 15, lineHeight: 21, letterSpacing: 0, marginTop: 10, fontVariant: ['tabular-nums'] },
@@ -321,7 +317,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   leadName: { ...typography.body, color: sc.textPrimary, flexShrink: 1 },
   dots: { flex: 1, minWidth: 16, height: 2, marginTop: 6 },
   leadAmount: { ...typography.body, color: sc.textPrimary, fontVariant: ['tabular-nums'], flexShrink: 0, maxWidth: '45%', textAlign: 'right' },
-  // C_recipe's steps: a serif numeral in gold (gold 800 on the sand paper, as RecipeDetail), the step beside it.
+  // C_recipe's steps: a serif numeral in gold (gold 800 on the white paper, as RecipeDetail), the step beside it.
   step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 4 },
   stepNo: { ...typography.h3, fontSize: 24, lineHeight: 28, minWidth: 16, color: gold[800], fontVariant: ['lining-nums'] },
   // C_recipe .foot: the page's own ground, no rule above it.

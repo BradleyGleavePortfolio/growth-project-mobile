@@ -245,7 +245,7 @@ describe('the note', () => {
   it('hides the word it begins with, counts it, and gives it back', async () => {
     await open(five({ notes: 'REPS. Easy pace' }));
     const box = () => screen.getByLabelText('Note for your client').props;
-    expect([box().value, box().maxLength, box().placeholder]).toEqual(['Easy pace', 494, '1 mile, easy pace']);
+    expect([box().value, box().maxLength, box().placeholder]).toEqual(['Easy pace', 494, undefined]);
     await type('Note for your client', 'Easy ');
     expect([box().value, day.rows[0].notes]).toEqual(['Easy ', 'REPS. Easy']);
     await type('Note for your client', '');
@@ -267,12 +267,32 @@ describe('the note', () => {
   const line = 26 * Dimensions.get('window').fontScale;
   const BOX = { minHeight: line + 26, maxHeight: 8 * line + 26, padding: 12 }; // one line at rest, eight at most
   it('is in the voice of the coach from the first letter on, the example in the empty box is not, and the box stays as high', async () => {
-    await open(five());
+    await open(five({ exercise_external_id: 'seed:cardio-008' }));
     expect([letters(), heights(), screen.getByLabelText('Note for your client').props.placeholder]).toEqual([BODY, BOX, '1 mile, easy pace']);
     await type('Note for your client', 'S');
     expect([letters(), heights()]).toEqual([VOICE, BOX]);
     await type('Note for your client', '');
     expect([letters(), heights()]).toEqual([BODY, BOX]);
+  });
+  // The owner, #203-E194 D100: the example is for a run and for nothing else.
+  it.each([
+    ['Outdoor Run', 'seed:cardio-008', '1 mile, easy pace'], ['Treadmill Run', 'seed:cardio-001', '1 mile, easy pace'],
+    ['Bench Press', 'seed:chest-001', undefined], ['one the list does not know', 'nobody', undefined],
+  ])('the example in the empty box: %s; a written note stands as it is', async (_, id, example) => {
+    const box = () => screen.getByLabelText('Note for your client').props;
+    const view = await open(dayOf(row(1, id)));
+    expect([box().value, box().placeholder, heights()]).toEqual(['', example, BOX]);
+    await view.unmount();
+    await open(dayOf(row(1, id, { notes: 'Slow and even' })));
+    expect(box().value).toBe('Slow and even');
+  });
+  it('the example goes with the run: swapped for Bench Press the box is empty, with no example', async () => {
+    as('ios'); // the page still stands under the sheet that slides away
+    mockSearch.mockResolvedValue({ data: { items: [{ id: 'seed:chest-001', name: 'bench press', bodyPart: 'chest' }], nextCursor: null, total: 1 } });
+    await open(dayOf(row(1, 'seed:cardio-008')));
+    await press('Swap exercise'); await find('bench', 'Bench Press'); await press('Bench Press');
+    const { value, placeholder } = screen.getByLabelText('Note for your client').props;
+    expect([day.rows[0].exercise_external_id, value, placeholder]).toEqual(['seed:chest-001', '', undefined]);
   });
   it('stands in the type of the page until the italic is there, in a box of the same height', async () => {
     mockItalicIsThere = false;
