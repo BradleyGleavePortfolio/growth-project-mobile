@@ -186,6 +186,7 @@ const MODAL_TOPS: Record<string, [ModalKind, RegExp, string]> = {
   'screens/coach/client-detail/WearableInsightPanel.tsx': ['MODAL-READS', /const topInset = useWindowInsets\(\)\.top;/, "the insight review sheet's top margin"],
   'screens/community/CoachCommunityEventsScreen.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);[\s\S]*const insets = useWindowInsets\(\);/, 'both event overlays (:404 and :650 at 27fd81d1)'],
   'screens/coach/payments/CoachPackageEditScreen.tsx': ['MODAL-READS', /function PreviewBar[\s\S]*const insets = useWindowInsets\(\);/, "the buyer preview's bar (Android full screen); the editor's own bar keeps the area's"],
+  'screens/coach/payments/PackageCodePage.tsx': ['MODAL-READS', /const \{ top, bottom \} = useWindowInsets\(\);/, 'the full-screen page with a package\'s code: Close under the clock, Share over the gesture bar'],
   'screens/coach/CoachCodesScreen.tsx': ['MODAL-READS', /function SmallWindow[\s\S]*const insets = useWindowInsets\(\);/, 'the Replace and QR windows: no higher than the clock; the other top reads are the page, outside both Modals'],
   'screens/coach/settings/SettingsSheet.tsx': ['MODAL-READS', /const \{ top, bottom \} = useWindowInsets\(\);/, 'both sheets grow no higher than the status bar, and end over the gesture bar'],
   'components/community/coach/CommunityNameSheet.tsx': ['MODAL-READS', /const \{ top, bottom \} = useWindowInsets\(\);/, 'the sheet grows no higher than the clock, and ends over the strip at the foot'],
