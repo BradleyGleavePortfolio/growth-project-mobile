@@ -1,16 +1,13 @@
 /**
  * Contract-drift tests for communityChallengesApi.
  *
- * These pin that the response schemas mirror the backend DTO field-by-field:
- * a missing field, a non-uuid id, a non-datetime timestamp, or a non-positive
- * rank all fail validation and surface as a `contract` error
+ * These pin that the response schemas mirror the backend DTO field-by-field and
+ * are strict: an extra/unknown field, a non-uuid id, a non-datetime timestamp,
+ * or a non-positive rank all fail validation and surface as a `contract` error
  * (CommunityApiError kind 'contract'), never silently passing malformed data
  * into React state. The list, comments, and leaderboard reads carry a cursor
  * envelope (`next_cursor: uuid | null`); a missing cursor field is itself a
- * drift.
- * CHALLENGES-TAB-M: a key this phone does not know yet no longer stops a
- * challenge answer (the store build showed how a page dies of one); comments
- * stay strict. The list, one challenge and its board ask for the newer view.
+ * drift on these strict schemas.
  */
 import axios from 'axios';
 import { communityChallengesApi } from '../communityChallengesApi';
@@ -38,8 +35,6 @@ const WS = '11111111-1111-1111-1111-111111111111';
 const CID = '55555555-5555-5555-5555-555555555555';
 const UID = '22222222-2222-2222-2222-222222222222';
 const ISO = '2026-06-09T12:00:00.000Z';
-/** CHALLENGE-LIST-BE: the header that asks for the names, the space and the caller's own progress. */
-const VIEW = { headers: { 'x-client-challenge-view': '2' } };
 
 function validChallenge() {
   return {
@@ -94,7 +89,7 @@ describe('communityChallengesApi — happy-path parse', () => {
     // The default call sends a bounded page limit; no cursor on the first page.
     expect(api.get).toHaveBeenCalledWith(
       `/community/workspaces/${WS}/challenges`,
-      { params: { limit: '20' }, ...VIEW },
+      { params: { limit: '20' } },
     );
     expect(res.challenges[0].id).toBe(CID);
     expect(res.next_cursor).toBeNull();
@@ -118,7 +113,7 @@ describe('communityChallengesApi — happy-path parse', () => {
     });
     expect(api.get).toHaveBeenCalledWith(
       `/community/workspaces/${WS}/challenges`,
-      { params: { limit: '5', cursor: 'next-page-token' }, ...VIEW },
+      { params: { limit: '5', cursor: 'next-page-token' } },
     );
   });
 
@@ -129,7 +124,7 @@ describe('communityChallengesApi — happy-path parse', () => {
     await communityChallengesApi.getLeaderboard(CID);
     expect(api.get).toHaveBeenLastCalledWith(
       `/community/challenges/${CID}/leaderboard`,
-      { params: { limit: '20' }, ...VIEW },
+      { params: { limit: '20' } },
     );
     api.get.mockResolvedValueOnce({ data: { comments: [], next_cursor: null } });
     await communityChallengesApi.listComments(CID);
@@ -194,48 +189,27 @@ describe('communityChallengesApi — happy-path parse', () => {
       data: { challenge: validChallenge(), participation: validParticipation() },
     });
     const res = await communityChallengesApi.getChallenge(CID);
-    expect(api.get).toHaveBeenCalledWith(`/community/challenges/${CID}`, VIEW);
     expect(res.participation?.progress_value).toBe(25000);
   });
 });
 
-describe('communityChallengesApi — the newer view (CHALLENGE-LIST-BE), and "a key that is not there draws nothing"', () => {
-  it('keeps the own progress, who set it and the space of each challenge', async () => {
-    const named = {
-      ...validChallenge(),
-      my_participation: validParticipation(),
-      created_by: { first_name: 'Sam', is_coach: true },
-      space: { id: WS, name: 'Spring 8-week program' },
-    };
-    api.get.mockResolvedValueOnce({ data: { challenges: [named, { ...named, my_participation: null, space: null }], next_cursor: null } });
-    const { challenges } = await communityChallengesApi.listChallenges(WS);
-    expect(challenges[0]).toMatchObject({ my_participation: { progress_value: 25000 }, created_by: { first_name: 'Sam' }, space: { name: 'Spring 8-week program' } });
-    expect(challenges[1].my_participation).toBeNull();
-    expect(challenges[1].space).toBeNull();
-  });
-
-  it('an older server sends none of them, and "not sent" is not "not joined"', async () => {
-    api.get.mockResolvedValueOnce({ data: { challenges: [validChallenge()], next_cursor: null } });
-    const { challenges } = await communityChallengesApi.listChallenges(WS);
-    expect(challenges[0].my_participation).toBeUndefined();
-  });
-
-  it('a key nobody knows yet still opens the list, one challenge and its board', async () => {
-    api.get.mockResolvedValueOnce({ data: { challenges: [{ ...validChallenge(), new_key: 1 }], next_cursor: null, next_page: 'x' } });
-    await expect(communityChallengesApi.listChallenges(WS)).resolves.toMatchObject({ challenges: [{ id: CID }] });
-    api.get.mockResolvedValueOnce({ data: { challenge: { ...validChallenge(), sharing_count: 4 }, participation: { ...validParticipation(), new_key: 1 }, new_key: 1 } });
-    await expect(communityChallengesApi.getChallenge(CID)).resolves.toMatchObject({ participation: { progress_value: 25000 } });
-    api.get.mockResolvedValueOnce({
-      data: {
-        available: true, opted_in: true, sharing_count: 4, next_cursor: null, new_key: 1,
-        rows: [{ user_id: UID, rank: 1, progress_value: 10, is_self: true, name: 'Kim', avatar_url: null, new_key: 1 }],
-      },
+describe('communityChallengesApi — strict drift rejection', () => {
+  it('rejects an UNKNOWN extra field on a challenge (.strict, not .passthrough)', async () => {
+    const drifted = { ...validChallenge(), surprise_field: 'nope' };
+    api.get.mockResolvedValueOnce({ data: { challenges: [drifted] } });
+    await expect(communityChallengesApi.listChallenges(WS)).rejects.toMatchObject({
+      kind: 'contract',
     });
-    await expect(communityChallengesApi.getLeaderboard(CID)).resolves.toMatchObject({ sharing_count: 4, rows: [{ name: 'Kim' }] });
   });
-});
 
-describe('communityChallengesApi — drift rejection', () => {
+  it('rejects an UNKNOWN extra field on the list envelope', async () => {
+    api.get.mockResolvedValueOnce({
+      data: { challenges: [validChallenge()], next_cursor: null, next_page: 'x' },
+    });
+    await expect(communityChallengesApi.listChallenges(WS)).rejects.toMatchObject({
+      kind: 'contract',
+    });
+  });
 
   it('rejects a NON-datetime created_at timestamp', async () => {
     const drifted = { ...validChallenge(), created_at: 'March 1st 2026' };
@@ -267,20 +241,12 @@ describe('communityChallengesApi — drift rejection', () => {
     });
   });
 
-  it('rejects a participation response without its number, and takes one with a key more', async () => {
-    const { progress_value: _gone, ...drifted } = validParticipation();
+  it('rejects an extra field on a participation response', async () => {
+    const drifted = { ...validParticipation(), shadow_rank: 3 };
     api.put.mockResolvedValueOnce({ data: { participation: drifted } });
     await expect(
       communityChallengesApi.updateProgress(CID, 30000),
     ).rejects.toMatchObject({ kind: 'contract' });
-    api.put.mockResolvedValueOnce({ data: { participation: { ...validParticipation(), new_key: 3 } } });
-    await expect(communityChallengesApi.updateProgress(CID, 30000)).resolves.toMatchObject({ progress_value: 25000 });
-  });
-
-  it('comments stay strict: an UNKNOWN extra field on one is refused', async () => {
-    const comment = { id: CID, challenge_id: CID, author_user_id: UID, body: 'nice', created_at: ISO, surprise_field: 'nope' };
-    api.get.mockResolvedValueOnce({ data: { comments: [comment], next_cursor: null } });
-    await expect(communityChallengesApi.listComments(CID)).rejects.toMatchObject({ kind: 'contract' });
   });
 
   it('rejects a NON-datetime comment created_at', async () => {
@@ -304,8 +270,8 @@ describe('communityChallengesApi — drift rejection', () => {
   });
 
   it('a contract drift is a CommunityApiError instance', async () => {
-    const { title: _gone, ...drifted } = validChallenge();
-    api.get.mockResolvedValueOnce({ data: { challenges: [drifted], next_cursor: null } });
+    const drifted = { ...validChallenge(), extra: true };
+    api.get.mockResolvedValueOnce({ data: { challenges: [drifted] } });
     const e = await communityChallengesApi.listChallenges(WS).catch((x) => x);
     expect(e).toBeInstanceOf(CommunityApiError);
     expect(e.kind).toBe('contract');

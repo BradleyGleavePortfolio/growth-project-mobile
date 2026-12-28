@@ -35,7 +35,6 @@ jest.mock('../../../theme/useTheme', () => {
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
-  useFocusEffect: () => undefined,
 }));
 
 // ── Feature flags — overridden per test via the mutable holder ───────────────
@@ -66,11 +65,7 @@ const mockMeHolder: MeState = {
 };
 jest.mock('../../../hooks/useCommunity', () => ({
   useCommunityMe: () => mockMeHolder,
-  useCommunityCohorts: () => ({ data: { cohorts: [] }, isLoading: false }),
-  useMyCoachName: () => ({ name: null, settled: true }),
 }));
-jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me-1' }) }));
-jest.mock('../../../hooks/useCoachChatClosed', () => ({ useCoachChatClosed: () => ({ closed: false, known: true }) }));
 
 // ── API client mock ──────────────────────────────────────────────────────────
 jest.mock('../../../api/communityChallengesApi', () => ({
@@ -122,7 +117,6 @@ function page(
 }
 
 type ScreenProps = {
-  embedded?: boolean;
   workspaceId?: string | null;
   prerequisiteLoading?: boolean;
   prerequisiteError?: boolean;
@@ -161,18 +155,17 @@ beforeEach(() => {
   api.listChallenges.mockResolvedValue(page([]));
 });
 
-it('says the days and the goal on a card, and opens the same detail route', async () => {
-  api.listChallenges.mockResolvedValue(page([challenge({ starts_at: '2026-03-01T12:00:00Z', ends_at: '2026-03-31T12:00:00Z', my_participation: null })]));
+it('shows real dates in a challenge row and opens the same detail route', async () => {
+  api.listChallenges.mockResolvedValue(page([challenge({ starts_at: '2026-03-01T12:00:00Z', ends_at: '2026-03-31T12:00:00Z' })]));
   await renderScreen();
-  expect(await screen.findByText('Mar 1 to Mar 31')).toBeTruthy(); // long over by now, and never joined
-  expect(screen.queryByText(/^active$/)).toBeNull(); // CHALLENGES-TAB-M: the server's status word is no word for a client
+  expect(await screen.findByText(/^Starts /)).toHaveTextContent(/2026/);
+  expect(screen.getByText(/^Ends /)).toHaveTextContent(/2026/);
   await fireEvent.press(screen.getByTestId('community-challenge-card-ch-1'));
   expect(mockNavigate).toHaveBeenCalledWith('CommunityChallengeDetail', { challengeId: 'ch-1' });
 });
 it('does not invent dates, participant counts or a coach schedule', async () => {
   await renderScreen();
-  expect(await screen.findByText('No challenges yet')).toBeTruthy();
-  expect(screen.getByText('When your coach starts a challenge, it shows here.')).toBeTruthy(); // no name read, none said
+  expect(await screen.findByText('No challenges yet.')).toBeTruthy();
   expect(screen.queryByText(/Your coach will/)).toBeNull();
 });
 
@@ -260,7 +253,6 @@ describe('CommunityChallengesScreen — workspace prerequisite resolves before e
     // an indefinite loading state (50-failures #36, swallowed error).
     const onRetryPrerequisite = jest.fn();
     const { rerender } = await renderScreen({
-      embedded: true,
       workspaceId: null,
       prerequisiteLoading: false,
       prerequisiteError: true,
@@ -281,17 +273,16 @@ describe('CommunityChallengesScreen — workspace prerequisite resolves before e
 
     // After a successful refetch the parent rethreads a resolved id + cleared
     // prerequisite flags, and the challenges list renders.
-    api.listChallenges.mockResolvedValue(page([challenge({ id: 'ch-1', my_participation: null })]));
+    api.listChallenges.mockResolvedValue(page([challenge({ id: 'ch-1' })]));
     rerender(
       <ChallengesWithClient
-        embedded
         workspaceId="ws-resolved"
         prerequisiteLoading={false}
         prerequisiteError={false}
         onRetryPrerequisite={onRetryPrerequisite}
       />,
     );
-    expect(await screen.findByTestId('community-challenge-open')).toBeTruthy(); // CHALLENGES-TAB-M: the tab's one card
+    expect(await screen.findByTestId('community-challenge-card-ch-1')).toBeTruthy();
   });
 
   it('treats an explicit null workspaceId prop as a still-pending prerequisite, not an empty workspace', async () => {

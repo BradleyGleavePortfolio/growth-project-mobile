@@ -180,33 +180,13 @@ coachless accounts see no unavailable coach-message action. New post opens the
 existing composer only after an enabled Today response confirms a workspace and
 Hall is enabled. Event/challenge feature-off fallbacks are unchanged.
 
-`CommunityChallengesScreen.tsx` is two pages with one read. `embedded`, it is the third
-tab (CHALLENGES-TAB-M, `components/community/challenges/ChallengesTab.tsx`): the week of
-the challenge's space, one card with the joined challenge that runs and ends first
-(number, one piece for each session up to 31, else one bar; days left by the phone's own
-day), its Log button and sheet, or Join while none is joined, then All challenges and
-Leaderboard. Pushed, it is "All challenges" in Style B (`challenges/ChallengeRow.tsx`): the
-deep bar with the space's name when all belong to one space, then "You are in" on deep
-cards, "Open to join" with one Join on each, and "Finished"; an empty group is not drawn and
-a card opens the challenge detail. An older server is asked for each one's progress, but only
-while there are no more than five; one of which nothing is known has its days and no Join.
-Waiting, none yet, a failed read and "showing what was saved" are one for both; a refused
-read (a closed community) shows nothing that was saved. The challenge reads send
-`x-client-challenge-view: 2`; the progress, the names and the space's days (`starts_at`,
-`ends_at` on the cohorts) are optional keys, and one that is not there draws nothing.
-Tests: `components/community/challenges/__tests__`.
-`CommunityChallengeDetailScreen.tsx` is the page of one challenge as the owner's picked
-board draws it (CHALLENGE-PAGE-M): the own number on a deep card, one main button (Join,
-then Log progress), the coach's words, the board (`ChallengeBoard.tsx`), the notes
-(`ChallengeNotes.tsx`), and behind the i the days, the goal and Stop sharing. The screen
-keeps the reads, the writes and the states. The board is asked for only while the server
-says that the client shares, never stored, and dropped with Stop sharing; the last tap on
-sharing always reaches the server. The own place leads the board and a hold on another
-row asks to block. Who set the challenge, how many share and the names of the board come from the newer view; an older
-server's answer draws none of them ("Member" for a name). On such a server a challenge
-for the whole community has no board, since sharing there is refused. The names beside
-the notes are those of the space's people (`spaceMembers.ts`).
-Tests: `CommunityChallengesScreen.test.tsx`,
+`CommunityChallengesScreen.tsx` presents unfilled hairline rows with real start/end
+dates, status, title and description; each opens the same challenge detail.
+`CommunityChallengeDetailScreen.tsx` keeps Join/Log progress, sharing choices,
+progress sheet, encouragement composer, paging and safety controls. Own rank
+appears only from a returned self row; empty/error copy never invents standings
+or successful sends. The current challenge contract has no participant total,
+so no participant count is fabricated. Tests: `CommunityChallengesScreen.test.tsx`,
 `CommunityChallengeDetailScreen.test.tsx`.
 
 Tests: `CommunityTodayScreen.test.tsx`, `communityLeaderboardEntry.test.tsx`,
