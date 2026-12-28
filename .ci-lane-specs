@@ -1,0 +1,12 @@
+src/screens/auth/__tests__/signUpChoice.phone.test.tsx
+src/screens/auth/__tests__/CreateAccountScreen.test.tsx
+src/screens/auth/__tests__/AuthEntryPrototype133.test.tsx
+src/screens/auth/__tests__/CreateAccountFixRound5.test.tsx
+src/screens/auth/__tests__/CreateAccountScreen.clientName.test.tsx
+src/screens/auth/__tests__/LoginGoogleDirect.test.tsx
+src/screens/auth/__tests__/ProviderFailuresFixRound7.test.tsx
+src/screens/auth/__tests__/answerInSight.phone.test.tsx
+src/screens/auth/__tests__/createAccountFooterKeyboard134.test.tsx
+src/screens/auth/__tests__/firstRunV2AuthEntry.test.tsx
+src/screens/auth/__tests__/lsE4R2GoalSignupProgress.test.tsx
+src/screens/auth/__tests__/signInPagesTrue.test.tsx
