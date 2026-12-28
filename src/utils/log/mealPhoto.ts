@@ -7,7 +7,7 @@
  * sheet's meal choice, and a sheet that closes with it unused says one line (`closeMealPhoto`).
  */
 import { useSyncExternalStore } from 'react';
-import { Alert, Linking, Platform } from 'react-native';
+import { AccessibilityInfo, Alert, Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { deleteAsync, getInfoAsync } from 'expo-file-system/legacy';
 import { mealPhotoApi, MEAL_PHOTO_MAX_BYTES, MEAL_PHOTO_MAX_SIDE, type MealPhotoLink } from '../../api/mealPhotoApi';
@@ -65,6 +65,9 @@ const listen = (tell: () => void) => {
 };
 /** The file of the photo that waits for the next food, or null; it stands from the pick on, while the upload still runs. */
 export const useKeptMealPhoto = (): string | null => useSyncExternalStore(listen, () => kept?.uri ?? null);
+
+/** What the Add sheet says of the kept photo (KeptPhotoRow). An iPhone has no live region, so the pick says it, once. */
+export const PHOTO_READY = 'Photo ready. It goes with the next food you add.';
 
 /** Operator ruling (a), approved (operator, #203-E15): what a sheet that closes with an unused photo says. */
 const notKept = () => Alert.alert('Photo not saved — add a food to keep it');
@@ -175,6 +178,7 @@ export async function chooseMealPhoto(mealType: string, source: MealPhotoSource)
       link: mealPhotoApi.upload(asset.uri, size).catch(() => null),
     };
     keep(photo);
+    AccessibilityInfo.announceForAccessibility(PHOTO_READY);
   } finally {
     busy = false;
   }

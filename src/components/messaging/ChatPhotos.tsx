@@ -111,8 +111,10 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
 }
 
 /** The photos over the whole phone: a swipe goes to the next, two fingers zoom to three times, the clock is light. Also the Food day's (FOOD-PHOTO-M). */
-export function FullSize({ links, first, name, onFailed, onClose }: {
+export function FullSize({ links, asking = false, first, name, onFailed, onClose }: {
   links: (string | null)[];
+  /** The links that are missing are being asked for: their photos load, they are not lost. */
+  asking?: boolean;
   first: number;
   name: (i: number) => string;
   onFailed: (i: number, url: string) => void;
@@ -149,8 +151,8 @@ export function FullSize({ links, first, name, onFailed, onClose }: {
             showsHorizontalScrollIndicator={false}
             showsVerticalScrollIndicator={false}
           >
-            {url ? (
-              <FullPhoto url={url} i={i} size={{ width, height }} name={name(i)} onFailed={() => onFailed(i, url)} />
+            {url || asking ? (
+              <FullPhoto url={url} i={i} size={{ width, height }} name={name(i)} onFailed={(gone) => onFailed(i, gone)} />
             ) : <Ionicons name="image-outline" size={28} color={palette.bone} />}
           </ScrollView>
         ))}
@@ -176,13 +178,13 @@ export function FullSize({ links, first, name, onFailed, onClose }: {
   );
 }
 
-/** One photo at full size, with a small spinner until it is there. Under a new link the photo that is there stays. */
-function FullPhoto({ url, i, size, name, onFailed }: { url: string; i: number; size: { width: number; height: number }; name: string; onFailed: () => void }): React.ReactElement {
+/** One photo at full size, with a small spinner until it is there, also while its link is still asked for. Under a new link the photo that is there stays. */
+function FullPhoto({ url, i, size, name, onFailed }: { url: string | null; i: number; size: { width: number; height: number }; name: string; onFailed: (url: string) => void }): React.ReactElement {
   const [there, setThere] = useState(false);
   return (
-    <View>
-      <Image source={{ uri: url }} style={size} resizeMode="contain" onLoad={() => setThere(true)} onError={onFailed} accessible accessibilityLabel={name} accessibilityIgnoresInvertColors testID={`chat-photo-full-${i}`} />
-      {there ? null : <ActivityIndicator size="small" color={palette.bone} style={StyleSheet.absoluteFill} testID={`chat-photo-loading-${i}`} />}
+    <View style={size}>
+      {url ? <Image source={{ uri: url }} style={size} resizeMode="contain" onLoad={() => setThere(true)} onError={() => onFailed(url)} accessible accessibilityLabel={name} accessibilityIgnoresInvertColors testID={`chat-photo-full-${i}`} /> : null}
+      {url && there ? null : <ActivityIndicator size="small" color={palette.bone} style={StyleSheet.absoluteFill} testID={`chat-photo-loading-${i}`} />}
     </View>
   );
 }

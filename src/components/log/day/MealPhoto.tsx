@@ -13,19 +13,26 @@ import { renewPhotos, type FoundPhoto } from '../../../utils/log/mealPhotoLinks'
 import { TILE } from './MealTile';
 
 /** One picture's link. The first that is good is kept until it fails, so a new read of the day does not load the picture again. */
-function useLink({ photo, date }: FoundPhoto): { url: string | null; failed: () => void } {
+function useLink({ photo, date }: FoundPhoto): { url: string | null; asking: boolean; failed: () => void } {
   const [held, setHeld] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
+  const [asking, setAsking] = useState(true); // counts while there is no link: a new one is asked for, until that read is done
   const good = photo.url && photo.url !== bad && Date.parse(photo.expires_at) > Date.now() ? photo.url : null;
   if (!held && good) setHeld(good);
   const url = held ?? good;
-  useEffect(() => { if (!url) void renewPhotos(date); }, [url, date]);
-  return { url, failed: () => { setBad(url); setHeld(null); } };
+  useEffect(() => {
+    if (url) return undefined;
+    let here = true;
+    setAsking(true);
+    void renewPhotos(date).then(() => { if (here) setAsking(false); });
+    return () => { here = false; };
+  }, [url, date]);
+  return { url, asking, failed: () => { setBad(url); setHeld(null); } };
 }
 
 function Large({ found, name, onClose }: { found: FoundPhoto; name: string; onClose: () => void }): React.ReactElement {
-  const { url, failed } = useLink(found);
-  return <FullSize links={[url]} first={0} name={() => name} onFailed={failed} onClose={onClose} />;
+  const { url, asking, failed } = useLink(found);
+  return <FullSize links={[url]} asking={asking} first={0} name={() => name} onFailed={failed} onClose={onClose} />;
 }
 
 /** `of`: the meal, as its row names it. `line`: where no drawing stands (large text), what the photo stands on under the words. */

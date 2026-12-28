@@ -11,7 +11,7 @@ import type { DailyLogEntry } from './dailyEntry';
 
 const MINUTE = 60_000;
 const links = new Map<string, FoodPhoto>();
-const asked = new Map<string, number>(); // by day, when it was last read for its links
+const asked = new Map<string, { at: number; read: Promise<void> }>(); // by day, its last read for the links
 let account = 0;
 let version = 0;
 const told = new Set<() => void>();
@@ -37,20 +37,26 @@ export function photoArrived(entryId: string, photo: FoodPhoto | null | undefine
 }
 
 /**
- * New links for the photos of a day, once a minute at most. It says nothing and changes nothing else on the page: with no
- * answer the drawings stay, and the next read of the day brings the links too.
+ * New links for the photos of a day, once a minute at most; done when that read is, also for whoever asks meanwhile. It says
+ * nothing and changes nothing else on the page: with no answer the drawings stay, and the next read of the day brings the
+ * links too. A read that failed does not count for the minute: the next photo that is opened asks again.
  */
-export async function renewPhotos(date: string): Promise<void> {
-  if (Date.now() - (asked.get(date) ?? 0) < MINUTE) return;
-  asked.set(date, Date.now());
-  const mine = account;
+export function renewPhotos(date: string): Promise<void> {
+  const last = asked.get(date);
+  if (last && Date.now() - last.at < MINUTE) return last.read;
+  const read = readLinks(date, account);
+  asked.set(date, { at: Date.now(), read });
+  return read;
+}
+
+async function readLinks(date: string, mine: number): Promise<void> {
   try {
     const entries: unknown = (await logApi.getDaily(date)).data?.entries;
     if (account !== mine || !Array.isArray(entries)) return;
     (entries as DailyLogEntry[]).forEach((e) => { if (e?.photo) links.set(e.id, e.photo); });
     changed();
   } catch {
-    /* no signal: the drawing stays */
+    if (account === mine) asked.delete(date); // no signal: the drawing stays
   }
 }
 
