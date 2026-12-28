@@ -1036,6 +1036,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       let refuse: (e: Error) => void = () => undefined;
       api.setLeaderboardOptIn.mockReturnValue(new Promise((_ok, no) => { refuse = no; }));
       await press(screen.getByLabelText('Challenge details'));
+      expect(screen.queryByText(/stays private/)).toBeNull(); // not said to a person who shares
       await press(screen.getByText('Stop sharing'));
       expect(api.setLeaderboardOptIn).toHaveBeenCalledWith('ch-1', false);
       expect(screen.queryByTestId('community-challenge-details-sheet')).toBeNull();

@@ -179,8 +179,9 @@ export function ChallengeDetails({ challenge, coach, onStop, onClose }: {
           </View>
           <ScrollView style={s.scroll}>
             {lines.map((line) => <Text key={line} style={s.line}>{line}</Text>)}
-            <Text style={[s.words, s.private]}>Your progress stays private unless you share it.</Text>
-            {onStop ? <OutlineButton label="Stop sharing" onPress={onStop} testID="community-challenge-optout" /> : null}
+            {onStop
+              ? <OutlineButton label="Stop sharing" onPress={onStop} testID="community-challenge-optout" />
+              : <Text style={[s.words, s.private]}>Your progress stays private unless you share it.</Text>}
           </ScrollView>
         </View>
       </View>
