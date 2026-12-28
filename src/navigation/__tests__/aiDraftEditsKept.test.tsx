@@ -2,9 +2,12 @@
  * AI-DRAFT-EDITS-KEPT-M: every AI draft has a page of its own. A draft that comes while the coach works in another one
  * opens over it and never takes its place, so typed changes stay, and one draft never goes out with another's days.
  * The number in front of each case is the point of the order.
+ * DRAFT-JUMP-M (J, S): the ways from another tab to the list of clients ask as Back does, and words typed while a save is
+ * on its way outlive its answer.
  *
  * Real: CoachNavigator with its tabs and stacks, the push router, the Coach AI section of a client's file, the draft page,
- * the insight page and their api file. Made up: the server behind services/api, the phone's alert boxes, every other page.
+ * the insight page and their api file, Home's own calls, and the import page's "Review clients". Made up: the server behind
+ * services/api, the phone's alert boxes, the look of Home, every other page.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -18,7 +21,7 @@ configure({ defaultIncludeHiddenElements: true }); // a page under another one i
 const mockFlags: Record<string, boolean> = {
   clientCalendar: true, communityTab: true, communityEvents: true, coachCommunity: true, coachTabsV2: true,
   coachBrief: true, coachBriefGate: false, mwbPrograms: true, teamMode: true, clientTutorial: false,
-  clientTimelineV2: false, romanChat: false,
+  clientTimelineV2: false, romanChat: false, coachHomeV11: true, coachAiCredits: false, extensionImport: true,
 };
 const mockUser = { id: 'coach-1', role: 'coach', profile: {} };
 const mockGet = jest.fn();
@@ -43,6 +46,11 @@ jest.mock('../../ui/haptics/haptics.service', () => ({ HapticService: { selectio
 jest.mock('../../components/coach/ai-builder/useAiBuilder', () => ({ fireAiHaptic: jest.fn() }));
 jest.mock('../../services/notificationsApi', () => ({ fetchUnreadCount: async () => 0 }));
 jest.mock('../../services/commandCenterApi', () => ({ __USING_MOCK_DATA: false }));
+jest.mock('../../analytics/posthog.service', () => ({ track: jest.fn() }));
+jest.mock('../../hooks/useExtensionPairing', () => ({
+  ...jest.requireActual('../../hooks/useExtensionPairing'),
+  useExtensionPairing: () => ({ status: 'paired', code: null, start: jest.fn(), retry: jest.fn(), cancel: jest.fn() }),
+}));
 jest.mock('../../components/NotificationBadge', () => () => null);
 jest.mock('../../components/purchases/withNonP2PPurchaseGate', () => ({ withNonP2PPurchaseGate: (s: unknown) => s }));
 
@@ -52,20 +60,35 @@ function mockFile({ route }: { route: { params: { clientId: string; clientName: 
   const { clientId, clientName } = route.params;
   return <View testID={`file-${clientId}`}><Section clientId={clientId} clientName={clientName} /></View>;
 }
-const REAL = ['../screens/coach/AIWorkoutDraftScreen', '../screens/coach/ClientInsightScreen'];
+/** The end of an import: the real panel with "Review clients". */
+function mockImport() {
+  const Panel = require('../../components/coach/ExtensionPairingPanel').default;
+  return <Panel platformId="truecoach" />;
+}
+const REAL = ['../screens/coach/AIWorkoutDraftScreen', '../screens/coach/ClientInsightScreen', '../screens/coach/command-center/CommandCenterScreen'];
 {
   const source = fs.readFileSync(path.join(__dirname, '..', 'CoachNavigator.tsx'), 'utf8');
   for (const [, modulePath] of source.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
     if (REAL.includes(modulePath)) continue;
     const Leaf = modulePath.endsWith('/FirstPaymentWowHost') ? ({ children }: { children?: React.ReactNode }) => <>{children}</>
       : modulePath.endsWith('/ClientDetailScreen') ? mockFile
-        : () => <Text>{modulePath}</Text>;
+        : modulePath.endsWith('/ImportDataScreen') ? mockImport
+          : () => <Text>{modulePath}</Text>;
     jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: Leaf }));
   }
 }
 for (const stack of ['ProgramsStackNavigator', 'CoachCommunityNavigator']) {
   jest.doMock(`../${stack}`, () => ({ __esModule: true, default: () => <Text>{stack}</Text> }));
 }
+for (const part of ['OverviewScreen', 'AtRiskScreen', 'WinStreaksScreen', 'InboxScreen', 'ActionQueueScreen', 'CoachHomeCards']) {
+  jest.doMock(`../../screens/coach/command-center/${part}`, () => ({ __esModule: true, default: () => null }));
+}
+jest.doMock('../../screens/coach/home-v11/CoachHomeV11', () => ({
+  __esModule: true,
+  default: ({ onOpenClients, onOpenNeedsYou }: { onOpenClients: () => void; onOpenNeedsYou: () => void }) => (
+    <><Text onPress={onOpenClients}>Home: Clients</Text><Text onPress={onOpenNeedsYou}>Home: Needs you</Text></>
+  ),
+}));
 const CoachNavigator = require('../CoachNavigator').default;
 const push = require('../../services/pushTapRouter');
 const { authEvents } = require('../../utils/authEvents');
@@ -396,5 +419,160 @@ describe('8: "Discard edits?" is asked once for each page with changes', () => {
     await choose('Discard edits?', 'Discard');
     await choose('Discard edits?', 'Discard');
     expect([pages(), boxes().length]).toEqual([[LIST], 4]);
+  });
+});
+
+describe('J: from another tab to the list of clients, with a draft open in Clients', () => {
+  const tapIn = async (tab: string, params: object | undefined, label: string) => {
+    await act(async () => { nav.navigate(tab, params); });
+    await settle();
+    await fireEvent.press(screen.getByText(label));
+    await settle();
+  };
+  const WAYS: [string, () => Promise<void>, object | undefined][] = [
+    ['Home, "Clients"', () => tapIn('CommandCenter', undefined, 'Home: Clients'), undefined],
+    ['Home, "Needs you"', () => tapIn('CommandCenter', undefined, 'Home: Needs you'), { view: 'needs' }],
+    ['"Review clients" after an import', () => tapIn('SettingsStack', { screen: 'ImportData', initial: false }, 'Review clients'), undefined],
+  ];
+  const front = () => [nav.getRootState().routes[nav.getRootState().index].name, nav.getCurrentRoute()?.name];
+
+  it.each(WAYS)('J1: %s asks over the draft with changes; "Keep editing" keeps them, "Discard" opens the list', async (_, way, params) => {
+    write('older', B);
+    await toFile(B);
+    await openPending(B, 'older');
+    await type();
+    await way();
+    expect([boxes(), front(), pages(), typed()]).toEqual([['Discard edits?'], ['ClientsStack', 'AIWorkoutDraft'], [LIST, 'file of B', 'older'], TYPED]);
+    await choose('Discard edits?', 'Keep editing');
+    expect([front(), pages(), typed()]).toEqual([['ClientsStack', 'AIWorkoutDraft'], [LIST, 'file of B', 'older'], TYPED]);
+    await way();
+    await choose('Discard edits?', 'Discard');
+    expect([boxes().length, front(), pages(), nav.getCurrentRoute()?.params]).toEqual([2, ['ClientsStack', 'ClientsList'], [LIST], params]);
+    expect(sent()).toEqual([]);
+  });
+
+  it.each(WAYS)('J2: %s with two drafts with changes asks for each of them, and one "Keep editing" keeps both', async (_, way) => {
+    await inOlderDraftOf(B);
+    await type();
+    await newOne();
+    await type('4', 'hard');
+    await way();
+    await choose('Discard edits?', 'Discard');
+    expect(boxes().length).toBe(2);
+    await choose('Discard edits?', 'Keep editing');
+    expect([pages(), typed()]).toEqual([[LIST, 'file of B', 'older', 'new'], ['4', 'hard']]);
+    await back();
+    await choose('Discard edits?', 'Discard');
+    expect([pages(), typed()]).toEqual([[LIST, 'file of B', 'older'], TYPED]);
+  });
+
+  it.each(WAYS)('J3: %s asks also when the draft with changes lies under the file a push message opened', async (_, way) => {
+    write('older', B);
+    await toFile(B);
+    await openPending(B, 'older');
+    await type();
+    await pushOpens(A);
+    await way();
+    expect([boxes(), pages()]).toEqual([['Discard edits?'], [LIST, 'file of B', 'older', 'file of A']]);
+    await choose('Discard edits?', 'Discard');
+    expect([boxes().length, front(), pages()]).toEqual([1, ['ClientsStack', 'ClientsList'], [LIST]]);
+  });
+
+  it.each(WAYS)('J4: %s asks nothing when nothing was typed, and nothing with only the list open: there it is one list', async (_, way, params) => {
+    await way();
+    const atList = [[], ['ClientsStack', 'ClientsList'], [LIST], params];
+    expect([boxes(), front(), pages(), nav.getCurrentRoute()?.params]).toEqual(atList);
+    write('older', B);
+    await toFile(B);
+    await openPending(B, 'older');
+    await way();
+    expect([boxes(), front(), pages(), nav.getCurrentRoute()?.params]).toEqual(atList);
+  });
+});
+
+describe('S: typed on while a save is on its way', () => {
+  /** The next save of the draft waits; its answer holds the draft as it is stored then, or nothing. */
+  const holdSave = () => {
+    const save = later<{ data: object }>();
+    mockPost.mockReturnValueOnce(save.p);
+    return async (full: boolean) => {
+      const patch = mockPost.mock.calls[mockPost.mock.calls.length - 1][1].patch;
+      await act(async () => { save.yes({ data: full ? { draftId: 'older', type: PROGRAM, generatedPayload: { summary: 'Program older', ...patch } } : {} }); });
+      await settle();
+    };
+  };
+  const days = (sets: number) => daysOf('older', sets, { rir: null, rpe: null });
+  const edit = (sets: number, notes: string) => ['edit', 'older', { days: days(sets), week_notes: [{ week: 1, notes }] }];
+  const LATER = ['6', 'easy, then more'];
+  const openOlder = async () => {
+    write('older', B);
+    await toFile(B);
+    await openPending(B, 'older');
+    await type();
+  };
+
+  it.each([['the draft as it is stored', true], ['nothing of the draft', false]])('S1: "Save edits", its answer holds %s: the later words stay, are not called saved, and the next save sends them', async (_, full) => {
+    await openOlder();
+    const answers = holdSave();
+    await fireEvent.press(page().getByLabelText('Save edits'));
+    await type(...(LATER as [string, string]));
+    await answers(full);
+    expect([typed(), boxes()]).toEqual([LATER, ['Saved']]);
+    await back();
+    await choose('Discard edits?', 'Keep editing');
+    await fireEvent.press(page().getByLabelText('Save edits'));
+    await settle();
+    expect([sent(), typed()]).toEqual([[edit(5, 'easy'), edit(6, 'easy, then more')], LATER]);
+    await back();
+    expect([pages(), boxes()]).toEqual([[LIST, 'file of B'], ['Saved', 'Discard edits?', 'Saved']]);
+  });
+
+  it('S2: "Save and approve": nothing is approved without the later words, and Approve asks again', async () => {
+    await openOlder();
+    const answers = holdSave();
+    await fireEvent.press(page().getByLabelText('Approve draft'));
+    await act(async () => { alert.mock.calls[0][2]?.find((b) => b.text === 'Save and approve')?.onPress?.(); });
+    await type(...(LATER as [string, string]));
+    await answers(true);
+    expect([typed(), boxes(), sent()]).toEqual([LATER, ['Save edits first?', 'Saved'], [edit(5, 'easy')]]);
+    await fireEvent.press(page().getByLabelText('Approve draft'));
+    await choose('Save edits first?', 'Save and approve');
+    expect(sent()).toEqual([edit(5, 'easy'), edit(6, 'easy, then more'), ['approve', 'older']]);
+  });
+
+  it('S3: nothing typed meanwhile: the boxes show what is stored, and Back asks nothing', async () => {
+    await openOlder();
+    await type('500', 'easy'); // more than a plan can hold: the stored number stays
+    const answers = holdSave();
+    await fireEvent.press(page().getByLabelText('Save edits'));
+    await answers(true);
+    expect(typed()).toEqual(['3', 'easy']);
+    await back();
+    expect([pages(), boxes()]).toEqual([[LIST, 'file of B'], ['Saved']]);
+  });
+
+  it.each([['the draft as it is stored', true], ['nothing of the draft', false]])('S4: Approve waits while a save is on its way; once its answer, with %s, is there, one tap approves', async (_, full) => {
+    await openOlder();
+    const answers = holdSave();
+    await fireEvent.press(page().getByLabelText('Save edits'));
+    await fireEvent.press(page().getByLabelText('Approve draft'));
+    expect([boxes(), sent()]).toEqual([[], [edit(5, 'easy')]]);
+    await answers(full);
+    await fireEvent.press(page().getByLabelText('Approve draft'));
+    await settle();
+    expect([boxes().includes('Save edits first?'), sent()]).toEqual([false, [edit(5, 'easy'), ['approve', 'older']]]);
+  });
+
+  it('S5: both buttons in one moment, and the save is answered while "Save edits first?" stands: "Save and approve" approves, once', async () => {
+    await openOlder();
+    const answers = holdSave();
+    await act(async () => {
+      const both = ['Save edits', 'Approve draft'].map((label) => page().getByLabelText(label).props);
+      for (const { onClick } of both) onClick({ stopPropagation: () => undefined });
+    });
+    expect(boxes()).toEqual(['Save edits first?']);
+    await answers(true);
+    await choose('Save edits first?', 'Save and approve');
+    expect([sent(), typed()]).toEqual([[edit(5, 'easy'), edit(5, 'easy'), ['approve', 'older']], TYPED]);
   });
 });

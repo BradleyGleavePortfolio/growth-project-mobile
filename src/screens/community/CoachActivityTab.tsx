@@ -131,7 +131,7 @@ export default function CoachActivityTab(): React.ReactElement {
     const r = await feed.refetch();
     if (r.isError) void HapticService.error();
   };
-  // Only a pull turns the wheel: a read of the page's own never pushes the list down.
+  // Only a pull turns the wheel at the top: the list is also read by itself, at each new message (useActivityFeed).
   const [pulled, setPulled] = useState(false);
   const refresh = () => {
     setPulled(true);
