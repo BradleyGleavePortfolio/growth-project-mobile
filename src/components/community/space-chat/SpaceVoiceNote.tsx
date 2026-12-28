@@ -16,6 +16,7 @@ import React, { useMemo, useRef } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { SafetyHoldBinding } from '../SafetyHold';
 import VoiceNotePlayer from '../VoiceNotePlayer';
 import { resolveVoicePlayback, type VoicePlaybackPort } from '../voicePlaybackPort';
 import { communityVoiceApi, type VoiceNoteView } from '../../../api/communityVoiceApi';
@@ -50,6 +51,8 @@ export interface SpaceVoiceNoteProps {
   progress?: number;
   onRetry?: () => void;
   onDiscard?: () => void;
+  /** CHAT-LOOK-M (B1, round 1): the row's press and hold, on the player's own buttons too; a tap keeps its job. */
+  hold?: SafetyHoldBinding;
   /** Tests inject a port; defaults to the resolved adapter. */
   playback?: VoicePlaybackPort;
   /** DM-PARITY-KIT-PROPS-M: where the note is read and marked heard (a space's: the community voice routes). */
@@ -135,7 +138,7 @@ export default function SpaceVoiceNote(p: SpaceVoiceNoteProps): React.ReactEleme
       <View style={[s.fill, coach ? s.fillCoach : null, { width: `${pct}%` }]} />
     </View>
   ) : !localUri && note.isError && !note.isFetching ? (
-    <TouchableOpacity onPress={() => { void note.refetch(); }} accessibilityRole="button" accessibilityLabel="Try again" style={s.del} testID={`space-chat-voice-retry-${voice.id}`}>
+    <TouchableOpacity {...p.hold} onPress={() => { void note.refetch(); }} accessibilityRole="button" accessibilityLabel="Try again" style={s.del} testID={`space-chat-voice-retry-${voice.id}`}>
       <Text style={[s.actionText, { color: coach ? fp.onDeep : fp.n700 }]}>Try again</Text>
     </TouchableOpacity>
   ) : undefined;
@@ -151,6 +154,7 @@ export default function SpaceVoiceNote(p: SpaceVoiceNoteProps): React.ReactEleme
       onPlaybackError={localUri ? undefined : () => { void note.refetch(); }}
       trailing={trailing}
       footer={footer}
+      hold={p.hold}
       testID={`space-chat-voice-${voice.id}`}
     />
   );

@@ -13,7 +13,7 @@ export interface LineEngine {
   /** False until the workout saved on this phone has been read. */
   ready: boolean;
   name: string;
-  /** Absent: a workout of the client's own, with no coach to send it to. */
+  /** Absent: there is no coach to send it to. A workout of the client's own, or a client who has no coach any more. */
   assignmentId?: string;
   exercises: SessionExercise[];
   /** sessionBlocks: which exercises belong together. */
@@ -22,6 +22,7 @@ export interface LineEngine {
   historyState: 'loading' | 'loaded' | 'unavailable';
   /** By exercise id: true reads "10 times", with no pounds. */
   bodyWeight: Record<string, boolean | undefined>;
+  /** Sets done, of all in the workout and the coach's that were taken out of it (assignedWork). */
   totals: { done: number; sets: number };
   /** The workout's clock ("24:18"), and its whole minutes as Send saves them. */
   clock: string;

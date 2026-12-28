@@ -4,6 +4,8 @@
  * voice, and the pending rows: waiting offline and Not sent) and the SafetyMenu's space alerts (Delete, Block, Report
  * sent, the self-harm Report sent) exactly as main draws and says them. Space passes none of the new props, so every
  * tree and every word here must stay as it is: this file and its snapshot are never edited by the row.
+ * CHAT-LOOK-M: the owner's own change to the space (the goal pictures approved 12-27), so the row trees were read again
+ * after it; the SafetyMenu's words below did not change.
  * The rows carry an unreadable date (main draws no time for one), so the trees do not depend on the clock's zone.
  */
 import React from 'react';

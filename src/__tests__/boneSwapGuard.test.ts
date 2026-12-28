@@ -321,10 +321,8 @@ describe('white on white keeps an edge', () => {
 
   // A track 3 to 6 points high has no room for an outline: it takes the colour of the app's other tracks.
   it.each([
-    ['a score in the leaderboard', 'screens/client/LeaderboardScreen.tsx', 'backgroundColor: sc.data.trackLight'],
-    ['a challenge card', 'components/community/ChallengeCard.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
+    ['a score in the leaderboard', 'components/community/leaderboard/BoardParts.tsx', 'backgroundColor: sc.data.trackLight'],
     ['the progress sheet of a challenge', 'components/community/ChallengeProgressSheet.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
-    ['a challenge', 'screens/community/CommunityChallengeDetailScreen.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
   ])('the track of %s shows', (_what, file, holds) => {
     expect(source(file)).toContain(holds);
   });

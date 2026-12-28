@@ -7,14 +7,15 @@
  *     removals); a member's opens a read-only sheet with the space's name, member count, purpose and people
  *     (SpaceInfoSheet: FR-871R6 Opus B1, FR-871R7 Sol B871-1). STRIP-945-M (203-D59 op 1): while in front it owns the app's top strip
  *     (StatusBarBand) in the bar's own deep, light clock and icons, as the DM threads do, and gives it back when it is not.
- *     COMMUNITY-C-M: a member's bar has Back (communityBack) on the left, as every page of the stack: the tab bar steps
- *     aside here, so there was no way out. The space list button stands beside the bell; the name keeps its place.
- *   - Rows: Studio rows (SpaceChatRow), day lines (Style B's day format), voice rows when communityVoiceNotes is on, photo rows with their caption.
+ *     CHAT-LOOK-M (the owner's goal pictures, 12-27; #ALM-E202): the list button stands alone at the left for a member too.
+ *     The way out is the list's first row, Home (CLIENT-COMMUNITY-HOME-M), Android's Back and the iPhone's swipe; the Back
+ *     of COMMUNITY-C-M is gone with it. Before the name stands the space's own sign (SpaceSign).
+ *   - Rows: SpaceChatRow (GOAL 9), a short chat from the top down, day lines (Style B's day format), voice rows when communityVoiceNotes is on, photo rows with their caption.
  *   - Composer: SpaceChatComposer (pill field, slots for SC-M4's "+" and SC-M2's mic), shown only once the server let
  *     this person in on this visit (useServerAnswered: a page restored from the saved cache at a cold start does not
  *     count, FR-871R6 Opus B3), so a banned member never gets a box to type in (owner 10-22 ban ruling).
- *   - Announcements (a coach-posting space): members get no composer, only "Only your coach posts here."; the coach
- *     posts as usual. A member who chooses Reply on the coach's post gets the field until the reply is sent or cancelled.
+ *   - Announcements (a coach-posting space): members get no composer, only "Only Sam posts here." (CoachOnlyBand); the
+ *     coach posts as usual. A member who chooses Reply on the coach's post gets the field until the reply is sent or cancelled.
  *     SPACE-REPLIES-OFF-CHAT-M (203-D71 op 1): "Who can post" (posting_policy) decides, for every kind of space, as the
  *     server's assertCanPost does: an Announcements space set to All members gives members the composer. A server that
  *     sends no posting_policy keeps the kind's rule.
@@ -25,7 +26,9 @@
  *   - SC-M3 (agent 184, owner #167-5 TEXT-REPLIES): press and hold a row for SpaceMessageSheet (Reply, Copy, Report, Block).
  *     Reply puts ReplyComposer above the field (no mic while it is set) and the text goes with parent_message_id; a
  *     reply draws its quote (SpaceReplyQuote), which scrolls to the message when it is loaded here. REPORT-ANY-M: Report
- *     and Block run the row's own SafetyMenu flow once the sheet has gone; Delete and the coach's Remove stay on the •••.
+ *     and Block run SafetyMenu's own flow once the sheet has gone. CHAT-LOOK-M: a message has no •••, so the hold opens on
+ *     every live row and Delete and the coach's Remove for everyone are in it too, and all of them on the row for a screen
+ *     reader.
  *     FR-909: reply mode and the sheet follow the message (useSpaceChat): a removal, a delete, a block or a closed space
  *     ends reply mode and closes the sheet, Copy reads the message as it is when it runs, and a member's reply refused
  *     for its words in Announcements keeps the field until it is back in it (LO-909 B2).
@@ -36,8 +39,8 @@
  *     with Back to spaces under it (members: the space drawer; the coach: the coach's space list) and one quiet line in
  *     the body, "Messages in this space are hidden.". The keyboard goes down with the composer; the bar is said once.
  *   - Empty (s2_S3 / S4 / S5): a "This is the start of {space}." row at the top of the stream with the space's purpose and
- *     member count, for everyone in the space; a coach-only space draws its slot line in the d2 band, the scheme's
- *     cream card (203-D40 op 1, MERGEUP-945); the coach gets one suggestion that fills the box ("Welcome to {space}."),
+ *     member count, for everyone in the space; a coach-only space draws its slot line in the d2 band, sage (CHAT-LOOK-M);
+ *     the coach gets one suggestion that fills the box ("Welcome to {space}."),
  *     never sends it.
  *   - "New messages" line and pill from SC-BE2's read cursor; both hidden while the server has no read route. The page
  *     opens there (or at the message asked for), loading older pages until that row is loaded (FR-871 Sol B1), once the
@@ -61,11 +64,13 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { StackActions, useIsFocused, useNavigation, useRoute, type NavigationProp, type ParamListBase, type RouteProp } from '@react-navigation/native';
 import { useStatusBarBandWhile } from '../../components/StatusBarBand';
 import { SpaceListButton } from '../../components/community/SpaceDrawer';
 import SpaceChatComposer from '../../components/community/space-chat/SpaceChatComposer';
 import SpaceChatMic from '../../components/community/space-chat/SpaceChatMic';
+import SpaceChatSkeleton from '../../components/community/space-chat/SpaceChatSkeleton';
 import SpaceInfoSheet from '../../components/community/space-chat/SpaceInfoSheet';
 import SpaceMessageSheet from '../../components/community/space-chat/SpaceMessageSheet';
 import SafetyMenu, { type SafetyMenuHandle } from '../../components/community/SafetyMenu';
@@ -78,7 +83,8 @@ import * as Clipboard from 'expo-clipboard';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useSpaceVoiceOutbox } from '../../components/community/space-chat/useSpaceVoiceOutbox';
 import type { VoiceOutboxItem } from '../../hooks/useVoiceOutbox';
-import SpaceChatRow, { DayLine, HashGlyph, MenuGlyph, NewMessagesLine, SMALL_GREY, spaceDay } from '../../components/community/space-chat/SpaceChatRow';
+import SpaceChatRow, { DayLine, MenuGlyph, NewMessagesLine, SMALL_GREY, spaceDay } from '../../components/community/space-chat/SpaceChatRow';
+import SpaceSign from '../../components/community/space-chat/SpaceSign';
 import { isCoachRemoved, spaceRemovedLine } from '../../components/community/space-chat/removed/SpaceRemovedPlaceholder';
 import { useSpaceChat, type PendingRow } from '../../components/community/space-chat/useSpaceChat';
 import { sentAsRead, tagName } from '../../components/community/space-chat/mentions';
@@ -89,7 +95,10 @@ import { CLOSED_LINE, ConversationClosedLine, useServerAnswered } from '../../co
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { CommunityApiError } from '../../api/apiCall';
 import { memberName } from '../../api/memberName';
+import { membersCount } from '../../components/community/space-chat/spaceMembers';
+import { firstNameOrNull } from '../../utils/userName';
 import { useCommunityCohorts } from '../../hooks/useCommunity';
+import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { isEffectivelyOnline, useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { featureFlags } from '../../config/featureFlags';
@@ -100,9 +109,8 @@ import { canLeave, isLeft, isReply, weaveStream, type StreamExtra } from '../../
 import { useSpaceLeaveMute } from '../../components/community/space-chat/useSpaceLeaveMute';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
-import { colors, forestPop as fp, radius, schemeCard, schemeCardOutline, spacing, typography, voiceShades } from '../../theme/tokens';
+import { colors, forestPop as fp, radius, spacing, typography, voiceShades } from '../../theme/tokens';
 import { fitSpaceName } from '../../components/community/space-chat/fitSpaceName';
-import { communityBack } from './communityBack';
 
 type Params = { CommunitySpaceChat: { cohortId: string; messageId?: string } };
 type Item =
@@ -332,7 +340,26 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       : m.kind === 'image' ? photoLine(m.body) : firstLine(m.body);
     return { id: m.id, authorLabel: m.sender?.name ?? '', body, authorId: m.sender_user_id, at: m.created_at };
   }, [admitted, left, repliesOn, coachOnly, isCoachViewer, chat.messages]);
-  const { readable } = chat;
+  const { readable, react } = chat;
+  // CHAT-REACTIONS-M: whoever is in the space may react, also where only the coach posts; nobody while the server sends no
+  // reactions, for a tap would be gone at the next opening.
+  const mayReact = useCallback((m: SpaceMessage) => admitted && !left && !!m.reactions, [admitted, left]);
+  // CHAT-LOOK-M: what the held row's sheet and a screen reader's actions on the row offer, each run by SafetyMenu's own flow
+  // (the one below): Report until it is done, Block where this person may be blocked, Delete on one's own message, and
+  // the coach's Remove for everyone on another person's.
+  const reportedIds = useReportedVoiceNotes();
+  const [safety, setSafety] = useState<{ id: string; to: SafetyWay; n: number } | null>(null);
+  const waysOf = useCallback((m: SpaceMessage) => {
+    const to = (way: SafetyWay) => () => setSafety((was) => ({ id: m.id, to: way, n: (was?.n ?? 0) + 1 }));
+    if (m.sender_user_id === client?.id) return { onDelete: to('delete') };
+    const reported = reportedIds.has(reportIdOf(m));
+    return {
+      reported,
+      onReport: reported ? undefined : to('reasons'),
+      onBlock: canBlockInSpace(client, m) ? to('block') : undefined,
+      onRemove: isCoachViewer ? to('remove') : undefined,
+    };
+  }, [client, isCoachViewer, reportedIds]);
   const copyOf = useCallback((m: SpaceMessage) => (m.kind === 'text' && m.body && !m.deleted ? () => {
     const body = readable(m.id)?.body;
     if (body) void Clipboard.setStringAsync(body).then(() => HapticService.success(), () => undefined);
@@ -395,27 +422,30 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       );
     }
     const m = item.m;
-    // FIX-SROC-1 (LO-1068 B1 = LS-1068 B1): the hold also opens on a thread's first message (threadRows' own test), so
-    // the viewer's own photo or voice post keeps Mute thread and Leave thread while replies are off.
+    // CHAT-LOOK-M: every live row holds (its Delete, Report or Remove is there), as FIX-SROC-1 asked for a thread's first one.
     const answer = replyTo(m);
     const copy = copyOf(m);
+    const ways = waysOf(m);
+    const canReact = mayReact(m);
+    // A hold opens where its sheet has something to offer (a voice note folded for its reporter offers only the ways).
+    const offers = Object.values(ways).some(Boolean)
+      || (!(m.voice_note && reportedIds.has(m.voice_note.id)) && (canReact || !!answer || !!copy || (admitted && !left && !isReply(m))));
     const parentId = m.parent && !m.parent.gone && loaded.has(m.parent.id) ? m.parent.id : null;
     return (
       <SpaceChatRow
         id={m.id} name={m.sender?.name ?? ''} avatarUrl={m.sender?.avatar_url} isCoach={!!m.sender?.is_coach}
         createdAt={m.created_at} body={m.body} voice={m.voice_note} authorId={m.sender_user_id}
         image={m.kind === 'image' ? m.image ?? null : undefined}
-        viewerUserId={client?.id} viewerCoachId={client?.coach_id} blockable={canBlockInSpace(client, m)} offline={!isOnline}
-        onDelete={() => chat.remove(m.id, m.voice_note?.id)} onBlocked={chat.dropAuthor}
-        onRemove={isCoachViewer ? () => chat.removeForEveryone(m.id, m.voice_note?.id) : undefined}
+        viewerUserId={client?.id} offline={!isOnline} {...ways}
         removed={spaceRemovedLine(m, client?.id)} onSafety={safetyRoute ? () => navigation.navigate('CommunitySafety') : undefined}
         quote={quoteOf(m.parent ?? null)} onQuote={parentId ? () => jump(parentId) : undefined}
-        onHold={answer || copy || m.sender_user_id !== client?.id || (admitted && !left && !isReply(m) && !m.deleted) ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
+        onHold={offers ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
         onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
         mentions={featureFlags.communitySpaceMentions ? m.mentions : undefined}
+        reactions={m.reactions} onReaction={canReact ? (sign) => { void HapticService.selection(); react(m.id, sign); } : undefined}
       />
     );
-  }, [chat, client, isCoachViewer, isOnline, myName, voice, navigation, safetyRoute, replyTo, copyOf, loaded, jump, held, lit, setHeld, setReply, lm, admitted, left]);
+  }, [chat, client, isCoachViewer, isOnline, myName, voice, navigation, safetyRoute, replyTo, copyOf, loaded, jump, held, lit, setHeld, setReply, lm, waysOf, mayReact, react, reportedIds, admitted, left]);
 
   const loading = chat.list.isLoading || cohorts.isLoading;
   // Offline with nothing kept: say so at once rather than spin through the retries.
@@ -431,24 +461,22 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
     if (cohorts.isError) void cohorts.refetch();
     void chat.list.refetch();
   };
-  const members = cohort ? `${cohort.member_count.toLocaleString('en-US')} ${cohort.member_count === 1 ? 'member' : 'members'}` : '';
+  const members = cohort ? membersCount(cohort.member_count) : '';
+  const sign = (color: string, size?: number) => <SpaceSign kind={cohort?.kind} visibility={visibility} color={color} size={size} />;
   const [info, setInfo] = useState(false);
   const heldNow = held && live(held) ? held : undefined;
-  const heldReply = heldNow ? replyTo(heldNow) : null;
-  // REPORT-ANY-M (#200-S4, c04): the sheet's Report and Block run the held row's own SafetyMenu flows. gone() clears
-  // held before a row's action, so the message is kept here from the tap until another is chosen or it leaves (a block,
-  // a removal, a closed space), and one SafetyMenu with no •••, given the row's own props, runs them (SafetyMenu's way in).
-  const reportedIds = useReportedVoiceNotes();
-  const reportIdOf = (m: SpaceMessage) => (m.voice_note ? m.voice_note.id : m.id);
-  const heldTheirs = heldNow && heldNow.sender_user_id !== client?.id ? heldNow : undefined;
-  const [safety, setSafety] = useState<{ id: string; to: 'reasons' | 'block'; n: number } | null>(null);
+  // A voice note folded for its reporter has nothing to answer: its sheet keeps Block and Remove for everyone.
+  const heldFolded = !!heldNow?.voice_note && reportedIds.has(heldNow.voice_note.id);
+  const heldReply = heldNow && !heldFolded ? replyTo(heldNow) : null;
+  // REPORT-ANY-M (#200-S4, c04), CHAT-LOOK-M: gone() clears held before a row's action, so the message is kept here
+  // (`safety`) from the tap until another is chosen or it leaves (a block, a removal, a closed space), and one SafetyMenu
+  // with no ••• runs its flow (SafetyMenu's ways in).
   const safetyMenu = useRef<SafetyMenuHandle>(null);
-  const safetyOf = (m: SpaceMessage, to: 'reasons' | 'block') => () => setSafety((was) => ({ id: m.id, to, n: (was?.n ?? 0) + 1 }));
   const safetyFound = safety ? chat.messages.find((m) => m.id === safety.id) : undefined;
   const safetyNow = safetyFound && live(safetyFound) && !chat.noAccess ? safetyFound : undefined;
   useEffect(() => {
-    if (safety?.to === 'block') safetyMenu.current?.block();
-    else if (safety) safetyMenu.current?.open('reasons');
+    if (safety?.to === 'reasons') safetyMenu.current?.open('reasons');
+    else if (safety) safetyMenu.current?.[safety.to]();
   }, [safety]);
   // LO-909 B2: a member's reply refused for its words keeps the field (Announcements) until it is back in it.
   const refusedReply = chat.pending.some((r) => r.state === 'failed' && r.reason === 'rejected' && !!r.reply && !r.reply.gone);
@@ -473,7 +501,6 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
     return () => subs.forEach((sub) => sub.remove());
   }, []);
   const dockInset = keyboardUp ? 0 : insets.bottom;
-  const lineInset = dockInset ? { paddingBottom: spacing.lg + dockInset } : null;
   // SPACE-STATES-M (research section 3): the keyboard goes down with the composer, and the closed bar is said once.
   useEffect(() => {
     if (!chat.noAccess) return;
@@ -504,8 +531,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const hideNotice = useCallback(() => setNotice(null), []);
   const barRef = useRef<View>(null);
   const { width, fontScale } = useWindowDimensions();
-  // The coach's bar has one button fewer, so its name keeps its size.
-  const fit = coachStack ? { size: 19, hash: true } : fitSpaceName(cohort?.name ?? '', width, fontScale);
+  const fit = fitSpaceName(cohort?.name ?? '', width, fontScale);
   // D2b (the owner's default: rows on a thread's first message): Mute or Unmute thread, Leave or Follow thread, with the
   // first message's id; none on a reply, a removed row, or in a left or closed space.
   const threadRows = (m: SpaceMessage | undefined) => {
@@ -529,26 +555,20 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             <TouchableOpacity onPress={() => navigation.dispatch(StackActions.popTo('CoachCommunityHome'))} accessibilityRole="button" accessibilityLabel="Open space list" style={s.icon} testID="space-chat-spaces">
               <MenuGlyph color={fp.onDeep} />
             </TouchableOpacity>
-          ) : (
-            <TouchableOpacity onPress={() => communityBack(navigation)} accessibilityRole="button" accessibilityLabel="Back" style={s.icon} testID="space-chat-header-back">
-              <Ionicons name="chevron-back" size={24} color={fp.onDeep} />
-            </TouchableOpacity>
-          )}
+          ) : <SpaceListButton icon={<MenuGlyph color={fp.onDeep} />} />}
         </View>
-        <View style={[s.titles, coachStack ? null : s.namePlace]} accessible accessibilityRole="header">
+        <View style={s.titles} accessible accessibilityRole="header">
           <View style={s.titleRow}>
-            {cohort && fit.hash ? <HashGlyph color={fp.onDeepMuted} /> : null}
-            <Text style={[s.title, { fontSize: fit.size, lineHeight: (fit.size * 24) / 19 }, fit.hash ? null : s.noHash]} numberOfLines={2}>{cohort ? cohort.name : ' '}</Text>
+            {cohort && fit.hash ? sign(fp.onDeepMuted) : null}
+            <Text style={[s.title, { fontSize: fit.size, lineHeight: (fit.size * 24) / 19 }]} numberOfLines={2}>{cohort ? cohort.name : ' '}</Text>
           </View>
           {/* COMMUNITY-C-M: a name made smaller to fit takes this line down with it, so the count is never the larger one. */}
           {cohort ? <Text style={[s.sub, fit.size < 13 ? { fontSize: fit.size, lineHeight: (fit.size * 18) / 13 } : null]}>{members}</Text> : null}
         </View>
-        <View style={[s.actions, coachStack ? s.apart : null]}>
-        {coachStack ? null : <SpaceListButton icon={<MenuGlyph color={fp.onDeep} />} />}
-        {/* COMMUNITY-C-M: a member's bell has its place before it comes, so the space list button never moves under the finger. */}
+        <View style={s.actions}>
         {cohort && admitted && !left ? (
           <SpaceBell bar={barRef} notify={lm.notify} busy={lm.busy === 'bell' || lm.busy === 'leave'} canLeave={canLeave(cohort)} onAction={lm.bell} onLeave={confirmLeave} />
-        ) : coachStack ? null : <View style={s.icon} />}
+        ) : null}
         <View style={s.icon}>
           {cohort ? (
             <TouchableOpacity
@@ -582,17 +602,14 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             </TouchableOpacity>
           </View>
         ) : loading && items.length === 0 ? (
-          <View style={s.center} testID="space-chat-loading"><ActivityIndicator color={fp.forest} /></View>
+          <SpaceChatSkeleton testID="space-chat-loading" />
         ) : items.length === 0 ? (
           // FIX-945R4 (LS-945 B2, LO-945 C4): the start row scrolls, in the stream's own inset (GOAL .stream 8 pt), so a
           // long purpose and the count can always be reached; the box, the chip and the band stay outside it.
           <ScrollView style={s.flex} contentContainerStyle={s.stream} keyboardShouldPersistTaps="handled" testID="space-chat-empty">
             {cohort ? (
               <View style={s.start} accessible testID="space-chat-start">
-                <View style={s.startTile}>
-                  {cohort.kind === 'announcement' || coachOnly ? <Ionicons name="megaphone-outline" size={24} color={fp.onDeep} />
-                    : <HashGlyph color={fp.onDeep} />}
-                </View>
+                <View style={s.startTile}>{sign(fp.onDeep, 24)}</View>
                 <Text style={s.startTitle}>{startLine(cohort.name)}</Text>
                 {cohort.description?.trim() ? <Text style={s.startPurpose}>{cohort.description.trim()}</Text> : null}
                 <Text style={s.startCount}>{members}</Text>
@@ -614,7 +631,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             onEndReached={() => { if (chat.list.hasNextPage && !chat.list.isFetchingNextPage) void chat.list.fetchNextPage(); }}
             onEndReachedThreshold={0.4}
             onScrollToIndexFailed={onPlaceFailed}
-            contentContainerStyle={s.stream}
+            contentContainerStyle={[s.stream, s.fromTop]}
             testID="space-chat-list"
           />
         )}
@@ -664,24 +681,23 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             leading={Platform.OS === 'ios' && canPost ? (reply ? <View /> : <SpaceChatPlus onPick={photos.pick} />) : undefined}
           />
         ) : admitted ? (
-          <View style={[s.band, lineInset]} testID="space-chat-hint" accessible accessibilityRole="text" accessibilityLabel={COACH_ONLY_LINE}>
-            <Ionicons name="megaphone-outline" size={20} color={fp.forest} />
-            <Text style={s.bandText}>{COACH_ONLY_LINE}</Text>
-          </View>
+          // A space open to all can be another coach's: there the client's own is named once a message of theirs is read here.
+          <CoachOnlyBand inset={dockInset} more={repliesOn && chat.messages.some(mayReact) ? REACT_OR_REPLY : ''} coachId={visibility !== 'public' || chat.messages.some((m) => m.sender?.is_coach && m.sender_user_id === client?.coach_id) ? client?.coach_id : null} />
         ) : null}
       </View>
       </KeyboardAvoidingView>
       {info && cohort && !coachStack ? (
-        <SpaceInfoSheet cohortId={cohortId} name={cohort.name} members={members} description={cohort.description} viewerId={client?.id}
+        <SpaceInfoSheet cohortId={cohortId} name={cohort.name} members={members} count={cohort.member_count} sign={sign(SMALL_GREY)} description={cohort.description} viewerId={client?.id}
+          coachId={isCoachViewer ? null : client?.coach_id} onMessageCoach={!isCoachViewer && client?.coach_id ? () => navigation.navigate('Messages') : undefined}
           people={chat.noAccess ? 'closed' : admitted ? 'open' : chat.list.isError ? 'failed' : 'wait'}
           error={chat.list.error} onRetry={reload} retrying={chat.list.isFetching} offline={!isOnline} onClose={() => setInfo(false)} />
       ) : null}
       {heldNow ? (
         <SpaceMessageSheet onClose={() => setHeld(null)} onCopy={copyOf(heldNow)}
-          onReply={heldReply ? () => setReply(heldReply) : undefined}
-          onReport={heldTheirs && !reportedIds.has(reportIdOf(heldTheirs)) ? safetyOf(heldTheirs, 'reasons') : undefined}
-          onBlock={heldTheirs && canBlockInSpace(client, heldTheirs) ? safetyOf(heldTheirs, 'block') : undefined}
-          blockName={heldTheirs ? heldTheirs.sender?.name?.trim() || 'this member' : undefined} {...threadRows(heldNow)} />
+          onReply={heldReply ? () => setReply(heldReply) : undefined} {...waysOf(heldNow)}
+          reactions={heldNow.reactions} onReact={!heldFolded && mayReact(heldNow) ? (sign) => react(heldNow.id, sign) : undefined}
+          blockName={heldNow.sender?.name?.trim() || 'this member'} noun={heldNow.voice_note ? 'voice note' : 'message'}
+          {...(heldFolded ? {} : threadRows(heldNow))} />
       ) : null}
       {safety && safetyNow ? (
         <SafetyMenu
@@ -693,6 +709,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             : safetyNow.kind === 'image' ? photoLine(safetyNow.body) : (safetyNow.body ?? '') }}
           reported={reportedIds.has(reportIdOf(safetyNow))} onReported={() => markVoiceNoteReported(reportIdOf(safetyNow))}
           onRemove={isCoachViewer ? () => chat.removeForEveryone(safetyNow.id, safetyNow.voice_note?.id) : undefined}
+          onDelete={safetyNow.sender_user_id === client?.id ? () => chat.remove(safetyNow.id, safetyNow.voice_note?.id) : undefined}
           onBlocked={chat.dropAuthor} testID={`space-chat-report-${safetyNow.id}`}
         />
       ) : null}
@@ -704,6 +721,10 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
 const BACK_TO_SPACES = 'Back to spaces';
 const HIDDEN_LINE = 'Messages in this space are hidden.';
 const COACH_ONLY_LINE = 'Only your coach posts here.';
+const onlyPostsHere = (coach: string) => `Only ${coach} posts here.`;
+// CHAT-REACTIONS-M (d2_announce): what a client can do there, once the server sends reactions and while replies are on.
+const REACT_OR_REPLY = ' React, or reply in a thread.';
+type BandProps = { coachId: string | null | undefined; inset: number; more: string };
 const startLine = (space: string) => `This is the start of ${space}.`;
 const welcomeLine = (space: string) => `Welcome to ${space}.`;
 // LEAVE-MUTE-M words: LM-09, LM-10, LM-11, LM-14, LM-15, LM-07 (owner 10-25 21:21, "approve all wording").
@@ -714,30 +735,53 @@ const LEFT_LINE = 'You left this space.';
 const JOIN_AGAIN = 'Join again';
 const THREAD_MUTED = 'Thread muted.';
 
+type SafetyWay = 'reasons' | 'block' | 'delete' | 'remove';
+/** What a report is kept under: a voice note's own id, else the message's. */
+const reportIdOf = (m: SpaceMessage) => (m.voice_note ? m.voice_note.id : m.id);
+
+/**
+ * CHAT-LOOK-M (drawing d2_announce): where a client cannot post, in sage under one sage line. It names the client's own
+ * coach from Community Home's read when the phone has it (nothing is asked for here), and only while that coach's chat is
+ * open: a coach this client blocked, or who blocked them, is named nowhere (FR-880R2).
+ */
+function CoachOnlyBand({ coachId, inset, more }: BandProps): React.ReactElement {
+  const read = useQueryClient().getQueryData<unknown>(['community', 'home', 'coach-name', coachId]);
+  const first = coachId && typeof read === 'string' ? firstNameOrNull(read) : null;
+  return first ? <NamedBand coachId={coachId} first={first} inset={inset} more={more} /> : <Band line={COACH_ONLY_LINE + more} inset={inset} />;
+}
+function NamedBand({ coachId, first, inset, more }: BandProps & { first: string }): React.ReactElement {
+  const chat = useCoachChatClosed(coachId);
+  return <Band line={(chat.known && !chat.closed ? onlyPostsHere(first) : COACH_ONLY_LINE) + more} inset={inset} />;
+}
+const Band = ({ line, inset }: { line: string; inset: number }): React.ReactElement => (
+  <View style={[s.band, inset ? { paddingBottom: BAND_FOOT + inset } : null]} testID="space-chat-hint" accessible accessibilityRole="text" accessibilityLabel={line}>
+    <SpaceSign kind="announcement" size={20} color={fp.forest} />
+    <Text style={s.bandText}>{line}</Text>
+  </View>
+);
+const BAND_FOOT = 14;
+
 /** Seen: most of the row is on screen, or the row fills most of the screen (one taller than the screen). */
 const VIEWABLE = [{ itemVisiblePercentThreshold: 60 }, { viewAreaCoveragePercentThreshold: 60 }];
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: fp.deep },
   flex: { flex: 1, backgroundColor: colors.bone },
-  // 05b .mast: 2 6 10 padding, 2 pt gaps; a 19 pt semibold title after a drawn muted hash, a 13 pt count under it.
-  // STRIP-945-M (203-D59 op 1): the name 4 pt nearer the hash, its box at 76 pt as Style 2's s2_S2b and s2_S3 draw it, in
-  // every state (one bar: it never moves as the space closes or fills); the hash and the count keep 05b's place.
+  // GOAL 9 .chead (CHAT-LOOK-M): 2 6 10 padding, 2 pt gaps; an 18 pt muted sign, 6 pt, a 19 pt semibold name (80 pt from the
+  // edge, in every state), a 13 pt count under the sign.
   header: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 6, paddingTop: 2, paddingBottom: 10, backgroundColor: fp.deep },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   titles: { flex: 1, minWidth: 0, paddingHorizontal: spacing.xs },
-  titleRow: { flexDirection: 'row', alignItems: 'center' },
-  title: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 19, lineHeight: 24, color: fp.onDeep, flexShrink: 1, marginLeft: -4 },
-  noHash: { marginLeft: 0 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  title: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 19, lineHeight: 24, color: fp.onDeep, flexShrink: 1 },
   sub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: fp.onDeepMuted },
-  // COMMUNITY-C-M: a member's three buttons touch (each keeps its 44 pt), so the name has the room; the coach's stay 2 apart.
-  namePlace: { paddingRight: 0 },
-  actions: { flexDirection: 'row', alignItems: 'center' },
-  apart: { gap: 2 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
   muted: { ...typography.body, color: SMALL_GREY, textAlign: 'center' },
   retry: { minHeight: 44, paddingHorizontal: spacing.lg, justifyContent: 'center', borderRadius: radius.button, borderWidth: 1, borderColor: fp.deep },
   retryLabel: { ...typography.bodyMd, color: fp.deep },
   stream: { paddingVertical: spacing.sm },
+  // The list is upside down, so its end is the top: a few messages stand under the bar, as the goal pictures draw them.
+  fromTop: { flexGrow: 1, justifyContent: 'flex-end' },
   pill: {
     position: 'absolute', alignSelf: 'center', bottom: 88, flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
     minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: radius.chip, backgroundColor: fp.deep,
@@ -756,12 +800,12 @@ const s = StyleSheet.create({
   startTitle: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 17, lineHeight: 22, color: fp.ink },
   startPurpose: { ...typography.bodySmall, lineHeight: 21, color: colors.charcoal, marginTop: spacing.xs },
   startCount: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: fp.n700, marginTop: 6 },
+  // d2_announce .ro: sage under a 1 pt sage line, 12 16 14 padding, a 20 pt loudspeaker, 10 pt, 14 pt words.
   band: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: 20, paddingVertical: spacing.lg,
-    // MERGEUP-945 (203-D40 op 1, owner #203-E91): a panel, so the scheme's cream card; its 1 pt top line in the border colour.
-    borderTopWidth: 1, ...schemeCardOutline, ...schemeCard,
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: BAND_FOOT,
+    borderTopWidth: 1, borderTopColor: fp.sageLine, backgroundColor: fp.sage,
   },
-  bandText: { ...typography.bodySmall, color: colors.charcoal, textAlign: 'center', flexShrink: 1 },
+  bandText: { ...typography.bodySmall, fontSize: 14, lineHeight: 20, color: fp.ink, flexShrink: 1 },
   // LEAVE-MUTE-M (s1_L6): the left line, as the closed bar's (.cline: 15 / 22 charcoal, a 22 pt glyph, 8 pt gap, 36 pt).
   leftLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 36, alignSelf: 'stretch' },
   leftText: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: colors.charcoal, textAlign: 'center', flexShrink: 1 },
