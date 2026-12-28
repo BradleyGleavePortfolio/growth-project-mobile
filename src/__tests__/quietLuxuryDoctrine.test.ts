@@ -45,6 +45,9 @@ const ALLOWLIST_LEADERBOARD_REFERENCE: Set<string> = new Set([
   path.join(ROOT, 'components', 'community', 'SpaceTree.tsx'),
   path.join(ROOT, 'screens', 'community', '__tests__', 'CommunityHomeScreen.test.tsx'),
   path.join(ROOT, 'screens', 'community', '__tests__', 'ClientCommunityHome.test.tsx'),
+  // CHALLENGES-TAB-M: the same row on the Challenges tab, as the goal picture draws it.
+  path.join(ROOT, 'components', 'community', 'challenges', 'ChallengesTab.tsx'),
+  path.join(ROOT, 'components', 'community', 'challenges', '__tests__', 'ChallengesTab.test.tsx'),
 ]);
 
 function walk(dir: string): string[] {

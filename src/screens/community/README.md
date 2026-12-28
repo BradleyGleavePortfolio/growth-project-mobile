@@ -175,8 +175,18 @@ coachless accounts see no unavailable coach-message action. New post opens the
 existing composer only after an enabled Today response confirms a workspace and
 Hall is enabled. Event/challenge feature-off fallbacks are unchanged.
 
-`CommunityChallengesScreen.tsx` presents unfilled hairline rows with real start/end
-dates, status, title and description; each opens the same challenge detail.
+`CommunityChallengesScreen.tsx` is two pages with one read. `embedded`, it is the third
+tab (CHALLENGES-TAB-M, `components/community/challenges/ChallengesTab.tsx`): the week of
+the challenge's space, one card with the joined challenge that runs and ends first
+(number, one piece for each session up to 31, else one bar; days left by the phone's own
+day), its Log button and sheet, or Join while none is joined, then All challenges and
+Leaderboard. Pushed, it is the list of all of them: unfilled hairline rows with real
+start/end dates, status, title and description; each opens the challenge detail. Waiting,
+none yet, a failed read and "showing what was saved" are one for both; a refused read (a
+closed community) shows nothing that was saved. The challenge reads send
+`x-client-challenge-view: 2`; the progress, the names and the space's days (`starts_at`,
+`ends_at` on the cohorts) are optional keys, and one that is not there draws nothing.
+Tests: `components/community/challenges/__tests__`.
 `CommunityChallengeDetailScreen.tsx` keeps Join/Log progress, sharing choices,
 progress sheet, encouragement composer, paging and safety controls. Own rank
 appears only from a returned self row; empty/error copy never invents standings
