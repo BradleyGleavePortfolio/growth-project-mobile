@@ -462,6 +462,25 @@ describe('the numbers stay true while the page stands open (a coach leaves it op
     expect([cohortReads(), inboxReads()]).toEqual([before + 1, inboxBefore + 1]);
   });
 
+  it.each([
+    ['LS the count moves', async () => { http['/community/me'] = count(34); await askCount(); }, [1, 1, 1, 0, 0]],
+    ['LS the app is back', () => app('inactive', 'background', 'inactive', 'active'), [1, 1, 1, 1, 0]],
+    ['LS the page is back', async () => {
+      await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
+      await act(async () => { ref.goBack(); });
+    }, [1, 1, 1, 1, 0]],
+  ] as [string, () => Promise<unknown>, number[]][])('%s: one read of the spaces, Inbox and Activity', async (_what, happens, want) => {
+    await open();
+    await settle();
+    const n = (part: RegExp) => mockGet.mock.calls.filter(([url]) => part.test(String(url))).length;
+    const reads = () => [cohortReads(), inboxReads(), n(/^\/community\/me\/activity/), n(/^\/community\/moderation/), n(/^\/community\/workspaces/)];
+    const before = reads();
+    await happens();
+    await settle();
+    await settle();
+    expect(reads().map((r, i) => r - before[i])).toEqual(want);
+  });
+
   it('Inbox is not read while another page is in front, or for a glance at the phone\'s own panels', async () => {
     await open();
     const inboxBefore = inboxReads();

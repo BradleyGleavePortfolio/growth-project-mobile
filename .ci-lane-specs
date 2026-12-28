@@ -1,0 +1,16 @@
+src/screens/community/__tests__/D10CCoachHome.test.tsx
+src/screens/community/__tests__/ClientCommunityHome.test.tsx
+src/screens/community/__tests__/CoachActivity.test.tsx
+src/screens/community/__tests__/CommunityHomeScreen.test.tsx
+src/screens/community/__tests__/LOCHM1.staysTrue.btest.test.tsx
+src/screens/community/__tests__/LSCCH1.activityNumber.btest.test.tsx
+src/components/community/coach/__tests__/communityNameSheet.test.tsx
+src/components/community/coach/__tests__/lsNameAttack.btest.test.tsx
+src/components/community/coach/__tests__/coachHomeSheets.test.tsx
+src/components/community/__tests__/tileLetter.test.ts
+src/__tests__/crisisLineCall.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/coachFirstDay.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts

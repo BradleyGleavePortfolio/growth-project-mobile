@@ -269,6 +269,11 @@ const REGISTRY: Surface[] = [
   { file: 'components/community/SpaceTree.tsx', kind: 'list', what: 'the coach row unread in the space tree (useSpaceTree, drawn by SpaceTree)',
     how: 'blockSync reads [\'community\', \'home\', \'coach-unread\'] again at once; useCoachChatClosed drops the coach row when the chat is closed', proof: { by: 'cache', id: 'badge-coach-unread' },
     exports: ['useSpaceTree', 'SpaceTree'] },
+  // CLIENT-COMMUNITY-HOME-M: the client's Home reads All activity itself only to know that nothing is in it ("Nothing new").
+  { file: 'screens/community/CommunityHomeScreen.tsx', kind: 'list', what: 'whether the client\'s Activity tab has a row to show (CoachActivityTab draws the rows and counts them)',
+    how: 'a person in my block store counts as no row at once (a useBlockedUsersStore filter at render); the server leaves out the rest',
+    proof: { by: 'suite', file: 'screens/community/__tests__/ClientCommunityHome.test.tsx', titles: ['nothing new: one line; a person I blocked leaves it empty too'] },
+    report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx'] } },
   { file: 'navigation/CoachNavigator.tsx', kind: 'list', what: 'the coach bell count',
     how: 'useCoachNotificationUnreadCount re-reads on a block or unblock (its effect depends on the block store)', proof: { by: 'state', id: 'coach-bell-source' } },
   { file: 'screens/community/CommunityDmThreadScreen.tsx', kind: 'list', what: 'the DM messages',
