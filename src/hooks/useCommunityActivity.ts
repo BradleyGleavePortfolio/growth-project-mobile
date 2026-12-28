@@ -4,15 +4,18 @@
  *   never shows rows from before a block, a ban or a sign-out; it reads again when the phone comes back online.
  * - Mark all as read clears every dot and the count in every cached filter at once, puts them back if the server
  *   refuses, and reads again either way.
- * - FIX-CCAM-1 (LS-B1, ruling 7361380502): every focus of the page after its first reads the Activity again (the rows
- *   and the Home switch's number), so a space read in its chat loses its dots and its count on the way back with no
- *   pull. The first focus is the mount, which reads anyway. The space chat's read mark reads it again too when it
- *   settles (useSpaceChat markRead), for a Back pressed while that mark is still on its way.
+ * - One rule for the coach's Home and the client's (useReadAgain; FIX-CCAM-1, LS-B1, ruling 7361380502; mobile#1308
+ *   round 1): the Activity is read again, the rows and the number beside the tab, when the community's own count has moved,
+ *   up or down, when its page is back in front, and when the app is; one read for each cause, none while another page is in
+ *   front, no timer. So a mention counts while the page stands open, and a space read in its chat loses its dots and its
+ *   count with no pull. The space chat's read mark reads it again too when it settles (useSpaceChat markRead), for a Back
+ *   pressed while that mark is still on its way.
  */
-import { useCallback, useEffect, useRef } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useEffect, useRef } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { communityActivityApi, type ActivityFilter, type ActivityPage } from '../api/communityActivityApi';
+import { useReadAgain } from '../screens/community/coachHomeList';
+import { useCommunityMe } from './useCommunity';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
 
 export const activityKeys = {
@@ -30,22 +33,16 @@ function useRefetchOnReconnect(refetch: (o: { cancelRefetch: boolean }) => unkno
   }, [online, refetch]);
 }
 
-/** Reads every Activity query again on each focus of the page after its first (the first is the mount's own read). */
-function useReadAgainOnFocus(): void {
+/** Reads every Activity query again by the rule above. The count is the one each Home asks for: only listened to here. */
+function useActivityReadAgain(): void {
   const qc = useQueryClient();
-  const first = useRef(true);
-  useFocusEffect(useCallback(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    // cancelRefetch false: the hooks of one page each ask on the same focus, and they share one read.
-    void qc.invalidateQueries({ queryKey: activityKeys.all }, { cancelRefetch: false });
-  }, [qc]));
+  // cancelRefetch false: the hooks of one page each ask for the same cause, and they share one read.
+  const again = () => void qc.invalidateQueries({ queryKey: activityKeys.all }, { cancelRefetch: false });
+  useReadAgain(useCommunityMe(false).data?.unread?.cohort_messages, again, again);
 }
 
 export function useActivityFeed(filter: ActivityFilter) {
-  useReadAgainOnFocus();
+  useActivityReadAgain();
   const q = useInfiniteQuery({
     queryKey: activityKeys.feed(filter),
     queryFn: ({ pageParam }) => communityActivityApi.listActivity({ filter, before: pageParam }),

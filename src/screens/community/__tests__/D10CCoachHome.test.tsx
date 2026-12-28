@@ -103,7 +103,7 @@ const { coachCommunityKeys, dropAuthorFromCoachInbox } = require('../../../hooks
 const { communityKeys } = require('../../../hooks/useCommunity');
 const { coachCommunityApi } = require('../../../api/coachCommunityApi');
 const { useBlockedUsersStore } = require('../../../store/blockedUsersStore');
-const { brand, forestPop: fp } = require('../../../theme/tokens');
+const { brand, forestPop: fp, lightTokens, schemeCard } = require('../../../theme/tokens');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;

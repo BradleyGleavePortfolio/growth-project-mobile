@@ -7,6 +7,7 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import HapticPressable from '../HapticPressable';
+import SpaceGlyph from './SpaceGlyph';
 import { useJoinSpace } from './space-chat/useSpaceLeaveMute';
 import { colors, forestPop as fp, layout, neutral, typography } from '../../theme/tokens';
 
@@ -19,11 +20,9 @@ export function LeftSpaceRow({ id, label, deep, onOpen }: { id: string; label: s
   const tone = deep ? fp.onDeepMuted : fp.n700;
   return (
     <View>
-      <View style={s.row}>
-        <HapticPressable intent="light" onPress={onOpen} accessibilityRole="button" accessibilityLabel={label} style={s.open} containerStyle={s.openBox} testID={`space-row-${id}`}>
-          <View style={s.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={[s.hash, { color: tone }]}>#</Text>
-          </View>
+      <View style={[s.row, { paddingRight: deep ? 16 : 20 }]}>
+        <HapticPressable intent="light" onPress={onOpen} accessibilityRole="button" accessibilityLabel={label} style={[s.open, { paddingLeft: deep ? 16 : 20 }]} containerStyle={s.openBox} testID={`space-row-${id}`}>
+          <SpaceGlyph name="hash" color={tone} />
           <Text style={[s.label, { color: tone }]}>{label}</Text>
         </HapticPressable>
         <TouchableOpacity
@@ -43,19 +42,17 @@ export function LeftSpaceRow({ id, label, deep, onOpen }: { id: string; label: s
 }
 
 const s = StyleSheet.create({
-  // SpaceTree's row (minHeight 48, 16 pt sides, a 4 pt clear edge), with Join at the end.
-  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 16, borderLeftWidth: 4, borderLeftColor: 'transparent' },
+  // SpaceTree's row (46 high, 20 at the sides, 16 in the drawer), with Join at the end.
+  row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12 },
   // HapticPressable draws `style` inside its own container: the container takes the free width, so Join sits at the
   // row's end and a long name wraps before it (s1_L5, s1_L5d).
   openBox: { flex: 1, minWidth: 0 },
-  open: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingVertical: 8 },
-  icon: { width: 24, alignItems: 'center' },
-  hash: { fontFamily: 'Inter_400Regular', fontSize: 22, lineHeight: 26 },
-  label: { ...typography.h4, fontFamily: 'Inter_400Regular', flex: 1 },
+  open: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  label: { fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, flex: 1 },
   join: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: fp.forest, backgroundColor: neutral[0], alignItems: 'center', justifyContent: 'center' },
   joinDeep: { backgroundColor: 'transparent', borderColor: fp.onDeepMuted },
   joinText: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 14, lineHeight: 18, color: fp.forest },
   joinTextDeep: { color: fp.onDeep },
-  failed: { paddingLeft: 56, paddingRight: 16, paddingBottom: 8 },
+  failed: { paddingLeft: 52, paddingRight: 16, paddingBottom: 8 },
   failedText: { ...typography.bodySmall },
 });
