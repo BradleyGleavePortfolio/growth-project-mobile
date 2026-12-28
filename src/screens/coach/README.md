@@ -141,7 +141,7 @@ The coach can ask the AI to propose a side-effecting action (message, workout as
 
 2. **Review + decide** — `PendingAiDraftsScreen` renders a per-capability card with the appropriate preview. Approve calls `coachAiExecutionApi.approveDraft(id)` which the backend's `AiApprovalService` resolves to the right materialiser (inserts `CoachMessage` / `ClientWorkoutAssignment` / `DailyMealPlanAssignment` / `Notification` row + dispatches push). Reject calls `coachAiExecutionApi.rejectDraft(id)` and surfaces the audit reason on the gateway side.
 
-3. **Polling** — The inbox uses `usePendingAiDrafts` (`src/hooks/usePendingAiDrafts.ts`) with focus-gated 30-second refetch, mirroring Stream 1's `useAIBudget` pattern. Backgrounded app does not poll.
+3. **Polling** — The inbox uses `usePendingAiDrafts` (`src/hooks/usePendingAiDrafts.ts`) with focus-gated 30-second refetch, mirroring Stream 1's `useAIBudget` pattern. Backgrounded app does not poll. Opened from the push "Client request", it reads its lists at once (`src/services/draftsRefresh.ts`).
 
 **Backend dependency**: the four `draft.*` capabilities live on the AI gateway side of the backend (Stream 2 PR). Until that PR merges, the mobile `coachAiExecutionApi` falls back to an in-memory mock so end-to-end flows are testable. Set `EXPO_PUBLIC_AI_EXECUTION_MOCK=off` in staging once backend lands.
 
