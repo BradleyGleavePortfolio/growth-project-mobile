@@ -1,0 +1,16 @@
+src/screens/client/progress/__tests__/LSWIF1.B1.typedNumberStays.btest.test.tsx
+src/screens/client/progress/__tests__/lsAttack.test.tsx
+src/screens/client/progress/__tests__/weighInFix.test.tsx
+src/screens/client/progress/__tests__/weighInFix.phone.test.tsx
+src/components/progress/__tests__/WeightTrendChartDark.refine972.test.tsx
+src/components/progress/__tests__/WeightTrendChartDark.test.tsx
+src/screens/client/__tests__/ProgressScreen.weighInNull.refine972.test.tsx
+src/screens/client/__tests__/ReportScreen.weighInNull.refine972.test.tsx
+src/screens/client/progress/__tests__/ProgressV2.clientName.test.tsx
+src/screens/client/progress/__tests__/ProgressV2.offline.refine972.test.tsx
+src/screens/client/progress/__tests__/ProgressV2.offlineRing.ls972r1.test.tsx
+src/screens/client/progress/__tests__/ProgressV2.test.tsx
+src/screens/client/progress/__tests__/WeekInReview.test.tsx
+src/screens/client/progress/__tests__/offlineWeighIn.oww.test.tsx
+src/screens/client/progress/__tests__/progressStrengthUnit.test.tsx
+src/screens/client/progress/__tests__/strengthTileOldNames.test.tsx

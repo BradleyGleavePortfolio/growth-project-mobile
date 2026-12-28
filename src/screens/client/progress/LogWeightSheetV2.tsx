@@ -67,8 +67,10 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
   const area = useFieldInView();
   const top = useWindowInsets().top;
   const from = change ?? lastLog;
+  const touched = useRef(false);
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) { touched.current = false; return; }
+    if (touched.current) return;
     setText(from ? one(toUnit(from.weight, unit)) : '');
     setNotes(change?.notes ?? '');
     setPicking(false);
@@ -79,6 +81,7 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
   const value = parseFloat(text.replace(',', '.'));
   const step = (d: number) => {
     void HapticService.selection();
+    touched.current = true;
     setText(one(Math.min(hi, Math.max(lo, (Number.isNaN(value) ? toUnit(from?.weight ?? 0, unit) : value) + d))));
   };
   // What stands there is rounded: only a number that was changed counts as one.
@@ -195,7 +198,7 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
               <View style={s.row}>
                 {stepper(-0.1, 'remove', `0.1 ${unit} less`)}
                 <View style={[s.number, { borderBottomColor: sc.data.trend }]}>
-                  <TextInput value={text} onChangeText={setText} keyboardType="decimal-pad" maxFontSizeMultiplier={1}
+                  <TextInput value={text} onChangeText={(t) => { touched.current = true; setText(t); }} keyboardType="decimal-pad" maxFontSizeMultiplier={1}
                     accessibilityLabel={unit === 'kg' ? 'Weight in kilograms' : 'Weight in pounds'} testID="log-weight-input"
                     style={[s.value, { color: sc.textOnAccent, fontSize: size, lineHeight: size * 1.25, width: size * 0.5 * Math.max(4, text.length) }]} />
                   <Text style={[s.unit, muted]}>{unit}</Text>
@@ -207,7 +210,7 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
                   importantForAccessibility={moved ? 'auto' : 'no-hide-descendants'}>{`It was ${one(toUnit(change.weight, unit))} ${unit}`}</Text>
               ) : was ? <Text style={[s.small, s.center, muted]}>{was}</Text> : null}
             </View>
-            <TextInput value={notes} onChangeText={setNotes} placeholder="Notes (optional)" placeholderTextColor={sc.textMuted}
+            <TextInput value={notes} onChangeText={(t) => { touched.current = true; setNotes(t); }} placeholder="Notes (optional)" placeholderTextColor={sc.textMuted}
               maxLength={500} accessibilityLabel="Enter optional notes" testID="log-weight-notes"
               style={[s.notes, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgPrimary }]} />
             {coachName !== null ? (
