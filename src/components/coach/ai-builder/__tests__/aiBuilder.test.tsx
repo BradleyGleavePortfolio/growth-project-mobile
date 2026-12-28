@@ -9,6 +9,7 @@ import AiBuilderSheet from '../AiBuilderSheet';
 import { useAiBuilder } from '../useAiBuilder';
 import { describeAiBuilderError } from '../aiBuilderCopy';
 import { COACH_AI_CONSENT_COPY } from '../../../../lib/ai/coachAiConsentCopy';
+import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
 
 const mockApi = { get: jest.fn(), post: jest.fn(), patch: jest.fn() };
 jest.mock('../../../../services/api', () => ({
@@ -72,8 +73,8 @@ describe('aiBuilderApi + copy', () => {
 
 describe('each refusal, word for word (ASK-ROMAN-WORDS-M)', () => {
   it.each([
-    ['paused', 'Roman is paused for maintenance. Your workouts are unchanged.'],
-    ['not_available', 'Roman is paused for maintenance. Your workouts are unchanged.'],
+    ['paused', 'Ask Roman is paused for maintenance. Your workouts are unchanged.'],
+    ['not_available', 'Ask Roman is paused for maintenance. Your workouts are unchanged.'],
     ['forbidden', 'This account cannot use Ask Roman on this workout.'],
     ['contract', "Roman's answer arrived in a format this app version cannot read. Your workout is unchanged."],
     ['server', 'Roman did not answer. Your workout is unchanged. Ask again in a minute.'],
@@ -189,7 +190,7 @@ describe('AiBuilderSheet + useAiBuilder', () => {
   it.each(['paused', 'not_configured'])('status %s: paused copy, no prompt or chips, nothing proposed', async (state) => {
     mockApi.get.mockResolvedValueOnce({ data: { ...STATUS_ON, state } });
     const s = await render(<Harness />);
-    await waitFor(() => expect(s.getByTestId('ai-builder-blocked').props.children).toBe('Roman is paused for maintenance. Your workouts are unchanged.'));
+    await waitFor(() => expect(s.getByTestId('ai-builder-blocked').props.children).toBe('Ask Roman is paused for maintenance. Your workouts are unchanged.'));
     expect(s.queryByTestId('ai-builder-input') ?? s.queryByTestId('ai-chip-deload') ?? s.queryByTestId('ai-builder-retry')).toBeNull();
     expect(mockApi.post).not.toHaveBeenCalled();
   });
@@ -206,12 +207,24 @@ describe('AiBuilderSheet + useAiBuilder', () => {
     expect([!!s.getByLabelText('Close Ask Roman'), s.getByTestId('ai-builder-send').props.accessibilityLabel]).toEqual([true, 'Send to Roman']);
   });
 
+  it.each([[320, 1.3], [320, 1.9], [320, 2], [340, 2], [360, 2], [412, 2]])('%i wide, text at %f: no word of the head breaks, and all of it is inside the sheet', async (width, fontScale) => {
+    const s = await render(<Harness />);
+    await waitFor(() => expect(s.getByTestId('ai-builder-input')).toBeTruthy());
+    const head = (s.getByTestId('ai-builder-head') as unknown as { toJSON: () => Part }).toJSON();
+    const wide = (tree: Part, room: number) => onPhone([tree], { width: room, height: 500, fontScale }).filter(({ part }) => part.type === 'Text');
+    const alone = (part: Part, word: string) => wide({ type: 'View', props: { style: { alignItems: 'flex-start' } }, children: [{ ...part, children: [word] }] }, 2000)[0].width;
+    const room = width - 48;
+    const texts = wide(head, room).map((one) => ({ ...one, said: (one.part.children ?? []).join('') }));
+    expect(texts.map(({ said }) => said)).toEqual(['Ask Roman', 'AI assistant', 'Close']);
+    for (const one of texts) expect([one.said, one.x + one.width <= room + 0.5, one.said.split(' ').filter((word) => alone(one.part, word) > one.width + 0.5)]).toEqual([one.said, true, []]);
+  });
+
   it('status unreadable (network): specific copy and a retry; the prompt returns once status loads', async () => {
     mockApi.get.mockRejectedValueOnce(new Error('socket'));
     const s = await render(<Harness />);
     await waitFor(() => expect(s.getByTestId('ai-builder-blocked').props.children).toMatch(/^No connection\./));
     expect(s.queryByTestId('ai-builder-input')).toBeNull();
-    expect(s.getByTestId('ai-builder-retry').props.accessibilityLabel).toBe('Check again');
+    expect(within(s.getByRole('button', { name: 'Try again' })).getByText('Try again')).toBeTruthy(); // heard as it reads
     await press(s, 'ai-builder-retry');
     await waitFor(() => expect(s.getByTestId('ai-builder-input')).toBeTruthy());
     expect(mockApi.get).toHaveBeenCalledTimes(2);

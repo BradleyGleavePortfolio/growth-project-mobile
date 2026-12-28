@@ -53,8 +53,8 @@ jest.mock('../screens/coach/client-detail/NudgeModal', () => ({ NudgeModal: () =
 jest.mock('../components/coach/ai-execution/AskAiActionSheet', () => ({ AskAiActionSheet: () => null }));
 jest.mock('../components/coach/DisputePausedPlansCard', () => ({ DisputePausedPlansCard: () => null }));
 
-const LOOKING = 'Still generating. This can take up to 5 minutes. You can leave this page and find it under Roman\'s drafts later.';
-const NOTHING = 'No draft arrived. Look in Roman\'s drafts before you generate again.';
+const LOOKING = 'Still generating. This can take up to 5 minutes. You can leave this page. The draft waits here.';
+const NOTHING = 'No draft arrived. Tap View pending drafts before you generate again.';
 const UNREACHED = 'The service could not be reached. Check your connection and try again.';
 const HOUR = 3_600_000;
 

@@ -989,6 +989,24 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     for (const { y, height } of [back, next, ...marks]) expect(y + height).toBeLessThanOrEqual(green.y + green.height);
   });
 
+  it("Copy week says its number only to a screen reader, and stays beside Ask Roman from week 1 to 24", async () => {
+    mockServer.program = program({ weeks: 24 });
+    phone(390, 844);
+    await openProgram();
+    for (const week of [1, 9, 10, 24]) {
+      await toWeek(week);
+      const copy = screen.getByLabelText(`Copy week ${week}`);
+      expect(wordsIn(host(copy) as unknown as Part).map((one) => one.children)).toEqual([["Copy week"]]);
+      for (const [width, text] of [[320, 1.15], [360, 1.3], [393, 1.3], [412, 1.3]] as const) {
+        await act(async () => phone(width, 844, text));
+        const all = onPhone([upright(page().toJSON())], { width, height: 659, fontScale: text });
+        const [one, two] = [`Copy week ${week}`, "Ask Roman"].map((label) => all.find(({ part }) => part.props.accessibilityLabel === label) as Placed);
+        expect([week, width, text, two.y - one.y, one.height, two.height, two.x + two.width <= width - 24 + 0.5]).toEqual([week, width, text, 0, 44, 44, true]);
+      }
+      await act(async () => phone(390, 844));
+    }
+  });
+
   it.each([[320, 1.3], [320, 1.9], [320, 2], [360, 2], [390, 2]])("%i wide, text at %f: every button of the page and of an open day is inside its place with its whole label", async (width, text) => {
     phone(width, 844, text);
     await openProgram();
