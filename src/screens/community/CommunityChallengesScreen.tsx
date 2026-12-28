@@ -2,8 +2,8 @@
  * CommunityChallengesScreen — the client's community challenges (v3-1).
  * `embedded` it is the third tab of the community (CHALLENGES-TAB-M,
  * ChallengesTab): the one that runs, and how far the client is. On its own
- * route, behind "All challenges", it lists them all as dated rows; tapping a
- * row opens its detail.
+ * route, behind "All challenges", it lists them all in three groups
+ * (AllChallenges, ChallengeRow); tapping a card opens its detail.
  *
  * Loading / empty / error states are distinct, and the workspace prerequisite
  * (useCommunityMe) is resolved BEFORE any challenge empty state so
@@ -17,11 +17,12 @@
  * is true; a defense-in-depth guard renders a neutral "not available" state if
  * it is somehow reached with the flag off. Tokens only; line Ionicons only.
  */
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
   FlatList,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -29,21 +30,26 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, typography } from '../../theme/tokens';
+import { forestPop as fp, spacing, typography } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useCommunityMe, useMyCoachName } from '../../hooks/useCommunity';
-import { useCommunityChallenges } from '../../hooks/useCommunityChallenges';
+import { useChallengeWrites, useCommunityChallenges, useMyChallenges } from '../../hooks/useCommunityChallenges';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
+import { useToday } from '../../hooks/useToday';
 import { isRefused } from '../../lib/refusedRead';
 import { bucketDateLocal, dateTimeText } from '../../utils/date';
 import { dedupeById } from '../../utils/dedupeById';
 import { firstNameOrNull, YOUR_COACH } from '../../utils/userName';
-import HapticPressable from '../../components/HapticPressable';
 import { CommunityDidNotLoad, CommunityWait } from '../../components/community/CommunityStates';
+import ThreadHeader from '../../components/community/ThreadHeader';
+import ChallengeRow, { inGroups } from '../../components/community/challenges/ChallengeRow';
 import ChallengesTab from '../../components/community/challenges/ChallengesTab';
+import { ForestStatusBar } from '../../components/StatusBarBand';
 import { CommunityApiError } from '../../api/communityApi';
 import type { CommunityChallenge } from '../../api/communityChallengesApi';
+import { communityBack } from './communityBack';
 import type { CommunityNav } from './communityNavTypes';
 
 interface Props {
@@ -95,6 +101,62 @@ function savedWords(at: number, offline: boolean): string {
   return `${offline ? 'Offline. ' : ''}Showing what was saved ${today ? said.slice(said.indexOf(' at ') + 1) : `on ${said}`}.`;
 }
 
+/** "All challenges" (Style B): every one the client can see, in groups, a page at a time. */
+function AllChallenges({ challenges, onRead, saved, onEndReached, more }: {
+  challenges: readonly CommunityChallenge[];
+  /** Reads the list again. */
+  onRead: () => Promise<unknown>;
+  /** What is said above the list while it shows an earlier answer. */
+  saved: string | null;
+  onEndReached: () => void;
+  /** The next page is on its way. */
+  more: boolean;
+}): React.ReactElement {
+  const navigation = useNavigation<CommunityNav>();
+  const now = Date.now();
+  useToday(); // drawn again when the day turns
+  const { rows, asking, askAgain } = useMyChallenges(challenges, true);
+  const writes = useChallengeWrites();
+  const [asked, setAsked] = useState<string | null>(null); // the one Join was tapped on: a refusal is said on its card
+  const [pulled, setPulled] = useState(false);
+  const read = () => Promise.all([onRead(), askAgain()]);
+  useRefreshOnOpen(() => { void read(); }); // back from a challenge's own page, where it was joined or logged
+  const drawn = useRef(false); // a list that stands never goes back to waiting, so a next page keeps its place
+  if (asking && !drawn.current) return <View style={styles.wait}><CommunityWait label="Loading challenges" testID="community-challenges-asking" /></View>;
+  drawn.current = true;
+  return (
+    <FlatList
+      data={inGroups(rows, now)}
+      accessibilityRole="list"
+      accessibilityLabel={`Challenges, ${rows.length} ${rows.length === 1 ? 'item' : 'items'}`}
+      accessibilityLiveRegion="polite"
+      keyExtractor={(cell) => cell.challenge.id}
+      renderItem={({ item: cell, index }) => (
+        <ChallengeRow
+          cell={cell}
+          top={index === 0}
+          now={now}
+          joining={writes.joining ? (asked === cell.challenge.id ? 'this' : 'other') : null}
+          problem={asked === cell.challenge.id ? writes.problem : null}
+          onOpen={() => navigation.navigate('CommunityChallengeDetail', { challengeId: cell.challenge.id })}
+          onJoin={() => { setAsked(cell.challenge.id); writes.join(cell.challenge.id); }}
+        />
+      )}
+      contentContainerStyle={styles.list}
+      refreshControl={<RefreshControl refreshing={pulled} tintColor={fp.forest} onRefresh={() => { setPulled(true); void read().finally(() => setPulled(false)); }} />}
+      ListHeaderComponent={saved ? <Text style={styles.saved} accessibilityLiveRegion="polite" testID="community-challenges-saved">{saved}</Text> : null}
+      onEndReached={onEndReached}
+      onEndReachedThreshold={0.4}
+      ListFooterComponent={more ? (
+        <View style={styles.more} testID="community-challenges-load-more">
+          <ActivityIndicator color={fp.forest} accessibilityRole="progressbar" accessibilityLabel="Loading more challenges" />
+        </View>
+      ) : null}
+      testID="community-challenges-list"
+    />
+  );
+}
+
 export default function CommunityChallengesScreen({
   embedded,
   workspaceId: workspaceIdProp,
@@ -140,9 +202,6 @@ export default function CommunityChallengesScreen({
     () => dedupeById(challenges.data?.pages.flatMap((p) => p.challenges) ?? []),
     [challenges.data],
   );
-
-  const open = (challenge: CommunityChallenge) =>
-    navigation.navigate('CommunityChallengeDetail', { challengeId: challenge.id });
 
   const onEndReached = useCallback(() => {
     if (challenges.hasNextPage && !challenges.isFetchingNextPage) {
@@ -203,80 +262,28 @@ export default function CommunityChallengesScreen({
     body = <ChallengesTab challenges={data} onRead={() => challenges.refetch({ cancelRefetch: false })} saved={saved} />;
   } else {
     body = (
-      <FlatList
-        data={data}
-        accessibilityRole="list"
-        accessibilityLabel={
-          data.length > 0
-            ? `Challenges, ${data.length} ${data.length === 1 ? 'item' : 'items'}`
-            : 'Challenges, empty'
-        }
-        accessibilityLiveRegion="polite"
-        renderItem={({ item }) => (
-          // The outer wrapper carries `listitem` semantics so assistive tech
-          // receives the list structure, while the inner ChallengeCard keeps
-          // `button` (the tap target) without role collision. RN types the W3C
-          // `role` prop (not `accessibilityRole`) for list/listitem; this
-          // matches the EventCard precedent.
-          <View role="listitem" testID={`community-challenge-listitem-${item.id}`}>
-            <HapticPressable
-              intent="light"
-              onPress={() => open(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`Open challenge ${item.title}`}
-              testID={`community-challenge-card-${item.id}`}
-              style={[styles.challengeRow, { borderColor: semanticColors.border }]}
-            >
-              <Text style={[styles.status, { color: semanticColors.textMuted }]}>{item.status}</Text>
-              <Text style={[styles.title, { color: semanticColors.textPrimary }]}>{item.title}</Text>
-              {item.description ? <Text style={[styles.description, { color: semanticColors.textMuted }]}>{item.description}</Text> : null}
-              {item.starts_at ? <Text style={[styles.description, { color: semanticColors.textMuted }]}>Starts {new Date(item.starts_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</Text> : null}
-              {item.ends_at ? <Text style={[styles.description, { color: semanticColors.textMuted }]}>Ends {new Date(item.ends_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</Text> : null}
-              <Text style={[styles.description, { color: semanticColors.accentText }]}>View challenge</Text>
-            </HapticPressable>
-          </View>
-        )}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        onEndReached={onEndReached}
-        onEndReachedThreshold={0.4}
-        ListFooterComponent={
-          challenges.isFetchingNextPage ? (
-            <View style={styles.loadMore} testID="community-challenges-load-more">
-              <ActivityIndicator
-                color={semanticColors.accent}
-                accessibilityRole="progressbar"
-                accessibilityLabel="Loading more challenges"
-              />
-            </View>
-          ) : null
-        }
-        testID="community-challenges-list"
-      />
+      <AllChallenges challenges={data} onRead={() => challenges.refetch()} saved={saved} onEndReached={onEndReached} more={challenges.isFetchingNextPage} />
     );
   }
 
   if (embedded) return <View style={[styles.flex, { backgroundColor: semanticColors.bgSurface }]}>{body}</View>;
+  // Under the title the space, when all of them belong to one.
+  const spaces = new Set(data.map((c) => c.space?.name ?? ''));
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]} edges={['top']}>
-      <View testID="community-challenges-header" style={[styles.header, { borderColor: semanticColors.border }]}>
-        <Text accessibilityRole="header" style={[typography.h1, { color: semanticColors.textPrimary }]}>Challenges</Text>
-      </View>
-      {body}
+    <SafeAreaView style={[styles.flex, { backgroundColor: fp.deep }]} edges={['top']}>
+      <ForestStatusBar />
+      <ThreadHeader tone="deep" voiceB title="Challenges" subtitle={(spaces.size === 1 && [...spaces][0]) || undefined} onBack={() => communityBack(navigation)} testID="community-challenges-header" />
+      <View style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}>{body}</View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { padding: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth },
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl },
   words: { textAlign: 'center' },
   wait: { paddingTop: 16, paddingHorizontal: 20 },
-  listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
-  challengeRow: { minHeight: 48, paddingVertical: spacing.lg, gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
-  status: { fontFamily: typography.eyebrow.fontFamily, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
-  title: { fontFamily: typography.body.fontFamily, fontSize: 17, lineHeight: 24 },
-  description: { fontFamily: typography.body.fontFamily, fontSize: 13, lineHeight: 20, fontVariant: ['tabular-nums'] },
-  loadMore: { paddingVertical: spacing.lg, alignItems: 'center' },
+  list: { paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 },
+  saved: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: fp.n700, marginBottom: 12 },
+  more: { paddingVertical: 16, alignItems: 'center' },
 });
