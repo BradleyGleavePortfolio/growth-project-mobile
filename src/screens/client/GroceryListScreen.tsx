@@ -113,7 +113,7 @@ function Sources({ sources, titleOf, onTakeOff }: { sources: ReturnType<typeof s
     <View style={sourceStyles.block}>
       {folds ? (
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={sourceStyles.row}>
-          <Text style={[sourceStyles.title, { color: sc.textMuted }]}>{`From ${sourceWords(sources.map(({ id }) => id), titleOf)}`}</Text>
+          <Text style={[sourceStyles.title, sourceStyles.words, { color: sc.textMuted }]}>{`From ${sourceWords(sources.map(({ id }) => id), titleOf)}`}</Text>
           <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={sc.textMuted} />
         </Pressable>
       ) : null}
@@ -273,7 +273,9 @@ export default function GroceryListScreen() {
     );
   }, [checked.length, chosen, clearCheckedMutation, finishTakeOff]);
 
-  const renderLine = (line: GroceryLine) => (
+  const renderLine = (line: GroceryLine) => {
+    const from = sources.length > 1 && line.from.length > 0 ? capital(sourceWords(line.from, titleOf)) : null;
+    return (
     <View style={styles.itemRow}>
       <TouchableOpacity
         accessibilityRole="checkbox" accessibilityLabel={`${line.checked ? 'Uncheck' : 'Check'} ${line.name}`} accessibilityState={{ checked: line.checked }}
@@ -286,9 +288,9 @@ export default function GroceryListScreen() {
       </TouchableOpacity>
       {/* One hand in the shop: the name and the amount tick too. A screen reader has the ring for it and reads these as words. */}
       <Pressable accessible={false} onPress={() => handleToggle(line)} style={styles.itemContent}>
-        <Text style={[styles.itemName, line.checked && styles.itemNameChecked]}>{line.name}</Text>
-        {line.amount ? <Text style={styles.itemMeta}>{line.amount}</Text> : null}
-        {sources.length > 1 && line.from.length > 0 ? <Text style={styles.itemFrom}>{capital(sourceWords(line.from, titleOf))}</Text> : null}
+        <Text style={[styles.itemName, from ? styles.itemNameOver : null, line.checked && styles.itemNameChecked]}>{line.name}</Text>
+        {line.amount ? <Text style={[styles.itemMeta, from ? styles.itemMetaOver : null]}>{line.amount}</Text> : null}
+        {from ? <Text style={styles.itemFrom}>{from}</Text> : null}
       </Pressable>
       <TouchableOpacity
         accessibilityRole="button" accessibilityLabel={`Remove ${line.name}`}
@@ -300,7 +302,8 @@ export default function GroceryListScreen() {
         <Ionicons name="close" size={20} color={colors.textMuted} />
       </TouchableOpacity>
     </View>
-  );
+    );
+  };
 
   const listData: Array<GroceryLine | { type: 'header'; label: string; count: number }> = sectionsOf(lines)
     .flatMap((section) => [{ type: 'header' as const, label: section.title, count: section.lines.length }, ...section.lines]);
@@ -544,8 +547,10 @@ const makeStyles = (colors: Pick<ThemeColors, 'background' | 'surface' | 'primar
   itemName: { ...typography.h3, fontSize: 21, lineHeight: 26.25, letterSpacing: 0, paddingVertical: 10, color: colors.textPrimary, flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: '50%' },
   itemNameChecked: { textDecorationLine: 'line-through', color: colors.textMuted },
   itemMeta: { fontFamily: typography.body.fontFamily, fontSize: 15, letterSpacing: 0, color: colors.textMuted, fontVariant: ['tabular-nums'], textAlign: 'right', flexShrink: 0, marginLeft: 'auto' },
-  // Where it comes from, on a line of its own under the name.
-  itemFrom: { ...typography.bodySmall, fontSize: 13, lineHeight: 17, color: colors.textMuted, flexBasis: '100%', marginTop: -7, paddingBottom: 10 },
+  // Where it comes from, on a line of its own under the name (and under an amount that did not fit beside it).
+  itemNameOver: { paddingBottom: 2 },
+  itemMetaOver: { paddingTop: 8 },
+  itemFrom: { ...typography.bodySmall, fontSize: 13, lineHeight: 17, color: colors.textMuted, flexBasis: '100%', paddingBottom: 10 },
   // ctx#457 .rm: the 44 pt box ends at the gutter with the cross at its right edge, so the amount ends 50 pt in.
   deleteBtn: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
 
@@ -558,7 +563,7 @@ const sourceStyles = StyleSheet.create({
   block: { paddingTop: 14 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, gap: 12 },
   words: { flex: 1, paddingVertical: 6 },
-  title: { ...typography.body, fontSize: 15, lineHeight: 20, flexShrink: 1, flexGrow: 1 },
+  title: { ...typography.body, fontSize: 15, lineHeight: 20 },
   foods: { ...typography.bodySmall, fontSize: 13, lineHeight: 17 },
   takeOff: { minHeight: layout.touchMin, minWidth: layout.touchMin, justifyContent: 'center' },
   link: { textDecorationLine: 'underline' },
