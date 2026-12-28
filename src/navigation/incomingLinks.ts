@@ -139,6 +139,8 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
   }
   if (plain === 'coach/brief/today' && featureFlags.coachBrief) return nested('SettingsStack', 'CoachBrief');
   if (plain === 'coach/alerts') return { root: 'CommandCenter', params: { tab: 'action-queue' } };
+  // COACH-REQUEST-PUSH-M: a client's request waits for a yes among Roman's drafts.
+  if (plain === 'coach/roman-drafts') return nested('ClientsStack', 'PendingAiDrafts');
   // PAYOUT-ALERT-LINK-M (b#1304 LO C2): the server's coach money alert links open the Money screen each belongs to.
   if (plain === 'coach/billing/transfers' || plain === 'coach/money') return coachMoneyTarget('CoachMoney');
   if (plain === 'coach/billing/refunds') return coachMoneyTarget('CoachMoneyCharges', { filter: 'refunded' });
