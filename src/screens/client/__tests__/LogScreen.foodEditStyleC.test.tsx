@@ -312,13 +312,14 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     flags.foodPlanChecklist = on;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await render(<QueryClientProvider client={client}><LogScreen /></QueryClientProvider>);
-    await screen.findByTestId('food-log-masthead');
+    // FOOD-DAY-ONE-M: with the switch on this log is never drawn; the Food day's own masthead has the same two.
+    await screen.findByTestId(on ? 'food-day-masthead' : 'food-log-masthead');
     const forest = (node: Json | string | null): Flat[] => (!node || typeof node === 'string' ? [] : [
       ...(flat(node as { props: { style?: unknown } }).backgroundColor === sc.surface.forestBand ? [flat(node as { props: { style?: unknown } })] : []),
       ...(node.children ?? []).flatMap(forest),
     ]);
     const all = forest(screen.toJSON() as Json);
-    // Down to the masthead's first line: the Food day leaves its top inset empty over this log.
+    // Down to the masthead's first line.
     expect(all.some((s) => s.position === 'absolute' && s.top === -1000 && Number(s.height) >= 1012 && s.left === -24)).toBe(true);
     // With the switch off the page keeps its top inset while it scrolls: that strip is pinned, and forest.
     expect(all.some((s) => s.position === 'absolute' && s.top === 0 && Number(s.height) >= 12)).toBe(!on);
@@ -326,7 +327,7 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     expect(screen.getByTestId('log-screen-scroll').props.refreshControl.props.tintColor).toBe(sc.textOnAccent);
   });
 
-  it.each([['off', false], ['on', true]])('has light status bar icons on forest while this log is shown, and gives the bar back after: Food day %s', async (_, on) => {
+  it.each([['off', false], ['on', true]])('has light status bar icons on forest while Food is shown, and gives the bar back after: Food day %s', async (_, on) => {
     flags.foodPlanChecklist = on;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const nav = createNavigationContainerRef<{ Food: undefined; You: undefined }>();
@@ -345,7 +346,7 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
         </QueryClientProvider>
       </SafeAreaProvider>,
     );
-    await screen.findByTestId('food-log-masthead');
+    await screen.findByTestId(on ? 'food-day-masthead' : 'food-log-masthead');
     const band = () => screen.getByTestId('status-bar-band');
     // The band draws the light icons inside itself, and only while a page has asked for its colour.
     await waitFor(() => expect(flat(band())).toMatchObject({ height: 47, backgroundColor: sc.surface.forestBand }));
@@ -375,12 +376,4 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     await render(<LogScreen />);
     expect(flat(page().getByTestId('log-offline-pending'))).toMatchObject({ fontSize: 13, color: colors.graphite });
   });
-});
-
-it('the Food day hands its plan notice to a log that draws its own page, and draws it above any other', async () => {
-  const { FoodDayGate } = jest.requireActual('../../../components/log/FoodDayView');
-  const off = { on: false, coached: false, selectedDate: '2026-10-06', foodLogs: [], eaten: { calories: 0, protein: 0 }, targets: null };
-  await render(<FoodDayGate {...off}>{(notice: React.ReactNode) => <Text>{notice === null ? 'no notice' : 'notice'}</Text>}</FoodDayGate>);
-  expect(screen.getByText('no notice')).toBeTruthy();
-  await act(async () => undefined);
 });
