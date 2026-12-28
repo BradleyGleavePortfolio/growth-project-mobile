@@ -1,0 +1,16 @@
+// Scratch: a browser has no larger-text setting; this gives every Text and field the phone's.
+import { Dimensions, Text, TextInput, Animated, StyleSheet } from 'react-native';
+const F = Number(new URLSearchParams(window.location.search).get('font') ?? 1);
+if (F !== 1) {
+  const D = Dimensions as any; const get = D.get.bind(D); D.get = (k: string) => ({ ...get(k), fontScale: F });
+  const grow = (type: any, props: any) => {
+    if (!props || (type !== Text && type !== TextInput && type !== (Animated as any).Text)) return props;
+    const st: any = StyleSheet.flatten(props.style) ?? {}; const m = props.allowFontScaling === false ? 1 : Math.min(F, props.maxFontSizeMultiplier || F);
+    return { ...props, style: [props.style, { ...(st.fontSize ? { fontSize: st.fontSize * m } : {}), ...(st.lineHeight ? { lineHeight: st.lineHeight * m } : {}) }] };
+  };
+  for (const name of ['react/jsx-dev-runtime', 'react/jsx-runtime']) {
+    const R: any = name.includes('dev') ? require('react/jsx-dev-runtime') : require('react/jsx-runtime');
+    for (const fn of ['jsx', 'jsxs', 'jsxDEV']) if (R[fn]) { const o = R[fn]; R[fn] = (t: any, p: any, ...r: any[]) => o(t, grow(t, p), ...r); }
+  }
+  const React: any = require('react'); const c = React.createElement; React.createElement = (t: any, p: any, ...r: any[]) => c(t, grow(t, p), ...r);
+}

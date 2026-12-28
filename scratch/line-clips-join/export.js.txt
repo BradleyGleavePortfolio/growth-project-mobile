@@ -1,0 +1,8 @@
+// The switches of the store build, no network.
+const { execFileSync } = require('child_process'); const fs = require('fs');
+const [wt, out, tmp] = process.argv.slice(2);
+const eas = JSON.parse(fs.readFileSync(`${wt}/eas.json`)).build; const f = (n) => ({ ...(eas[n].extends ? f(eas[n].extends) : {}), ...eas[n].env });
+const env = { ...process.env, ...f('production'), CI: '1', EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1', EXPO_NO_DOTENV: '1', EXPO_PUBLIC_API_URL: 'http://127.0.0.1:9', EXPO_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:9', EXPO_PUBLIC_SUPABASE_ANON_KEY: 'screenshot-mode', TMPDIR: tmp, NODE_OPTIONS: '--max-old-space-size=4096' };
+for (const k of Object.keys(env)) if (/SENTRY/.test(k)) delete env[k];
+console.log(Object.keys(f('production')).join(' '));
+execFileSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', out], { cwd: wt, env, stdio: 'inherit' });

@@ -1,0 +1,40 @@
+// node shoot.js <web> <out> [filter]: walks through a workout as a client does and takes each page with its clip playing.
+const { chromium } = require('/opt/node22/lib/node_modules/playwright'); const http = require('http'); const fs = require('fs'); const path = require('path');
+const [root, out, only] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.ttf': 'font/ttf', '.jpg': 'image/jpeg' };
+const server = http.createServer((q, r) => { let p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(root, 'index.html'); r.setHeader('content-type', types[path.extname(p)] || 'application/octet-stream'); fs.createReadStream(p).pipe(r); });
+const SIZES = [[393, 852, 1], [440, 956, 1], [412, 915, 1], [360, 780, 1], [375, 667, 1], [393, 852, 1.3], [360, 780, 1.3]];
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); const port = server.address().port; const browser = await chromium.launch(); const seen = fs.existsSync(`${out}/seen.json`) ? JSON.parse(fs.readFileSync(`${out}/seen.json`)) : {};
+  for (const [w, h, t] of SIZES) for (const clip of ['wide', 'square', 'none']) {
+    const name = `${w}_${t}_${clip}`; if (only && !new RegExp(only).test(name)) continue;
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, timezoneId: 'America/New_York', locale: 'en-US' });
+    let asked = 0;
+    await ctx.route('https://clips.local/**', (r) => { asked += 1; r.fulfill({ path: `[workspace]/alm/LINE-CLIPS-M-files/clips/${/square/.test(r.request().url()) ? 'square' : 'wide'}.mp4`, contentType: 'video/mp4' }); });
+    const p = await ctx.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', (e) => console.log(name, 'pageerror', e.message.slice(0, 300)));
+    const q = `font=${t}${clip === 'none' ? '' : `&clip=${clip}`}`;
+    const balance = () => p.addStyleTag({ content: '[data-testid="line-middle"] [dir="auto"]{text-wrap:balance}' });
+    const shot = async (page) => {
+      await p.waitForTimeout(clip === 'none' ? 500 : 1500);
+      const s = await p.evaluate((id) => {
+        const on = [...document.querySelectorAll(`[data-testid="line-${id}"]`)].pop(); const f = on?.querySelector('[data-testid="line-clip"]'); const v = f?.querySelector('video');
+        const r = f?.getBoundingClientRect(), i = v?.getBoundingClientRect();
+        return { clip: r ? [r.top, r.height, i?.width ?? 0].map((x) => Math.round(x * 10) / 10) : null, plays: v ? !v.paused && v.currentTime > 0 : null, muted: v?.muted ?? null, loop: v?.loop ?? null, cover: !!f?.querySelector('[data-testid="clip-cover"]'), spoken: f?.querySelector('[aria-label]')?.getAttribute('aria-label') ?? null, videos: document.querySelectorAll('video').length };
+      }, page);
+      seen[`${w}_${t}_${page}_${clip}`] = { ...s, asked }; await p.screenshot({ path: `${out}/${w}_${t}_${page}_${clip}.png` });
+      console.log(`${w}_${t}_${page}_${clip}`, JSON.stringify(s), 'files asked', asked);
+    };
+    const tap = async () => { await p.waitForTimeout(700); await p.locator('[data-testid="line-button"]').last().click(); };
+    try {
+      await p.goto(`http://127.0.0.1:${port}/?${q}`); await balance();
+      await p.waitForSelector('[data-testid="line-start"]'); await p.waitForTimeout(1000);
+      const skip = p.getByText('Skip', { exact: true }); if (await skip.count()) { await skip.first().click(); await p.getByText('Skip tips', { exact: true }).click(); await p.waitForTimeout(1500); }
+      await shot('start'); await tap(); await p.waitForSelector('[data-testid="line-now"]');
+      await tap(); await p.getByText('Set 1 of 3', { exact: true }).last().waitFor(); await tap();
+      await p.waitForSelector('[data-testid="line-rest"]'); await p.getByText('0:42', { exact: true }).waitFor(); await p.waitForTimeout(0); await shot('rest');
+      await tap(); await p.getByText('Set 2 of 3', { exact: true }).last().waitFor(); await shot('now');
+    } catch (e) { console.log(name, 'FAILED', e.message.slice(0, 300)); await p.screenshot({ path: `${out}/${name}_FAILED.png` }); }
+    fs.writeFileSync(`${out}/seen.json`, JSON.stringify(seen)); await ctx.close();
+  }
+  await browser.close(); server.close();
+})().catch((e) => { console.error(e); process.exit(1); });

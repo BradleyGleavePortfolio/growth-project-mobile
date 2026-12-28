@@ -1,0 +1,12 @@
+// node sheet.js <spec.json>: one sheet, a row for each phone, the drawing at the left of each page.
+const { chromium } = require('/opt/node22/lib/node_modules/playwright'); const fs = require('fs');
+const F = '[workspace]/growth-project-mobile/node_modules/@expo-google-fonts/inter/';
+const face = (w, d) => `@font-face{font-family:Inter;font-weight:${w};src:url(data:font/ttf;base64,${fs.readFileSync(F + d).toString('base64')})}`;
+const css = face(400, '400Regular/Inter_400Regular.ttf') + face(600, '600SemiBold/Inter_600SemiBold.ttf') + `*{box-sizing:border-box}body{margin:0;background:#fff;font-family:Inter;color:#1C2E24;display:inline-block;padding:32px}h1{font-size:30px;font-weight:600;margin:0 0 8px}p{font-size:16px;color:#5d655f;margin:0 0 26px;line-height:1.5;max-width:1700px}h3{font-size:20px;font-weight:600;margin:0 0 10px;padding-top:14px;border-top:1px solid #cfcfc6}.r{display:flex;gap:12px;margin-bottom:30px}.r>div:nth-child(4n+1):not(:first-child){margin-left:26px}h2{font-size:14px;font-weight:600;margin:0 0 1px}.s{font-size:13px;color:#5d655f;margin:0 0 7px}img{display:block;border:1px solid #cfcfc6}`;
+(async () => {
+  const b = await chromium.launch(); const s = JSON.parse(fs.readFileSync(process.argv[2])); const K = Number(process.argv[3] || 1.5);
+  const wide = Math.max(...s.blocks.map((r) => r.row.reduce((a, c) => a + c.w + 12, -12) + 26 * 3));
+  const html = `<style>${css}</style><div style="width:${wide}px"><h1>${s.title}</h1><p>${s.note}</p>${s.blocks.map((r) => `<h3>${r.name}</h3><div class=r>${r.row.map((c) => `<div style="width:${c.w}px"><h2>${c.head}</h2><div class=s>${c.sub}</div><img src="data:image/png;base64,${fs.readFileSync(c.img).toString('base64')}" width=${c.w}></div>`).join('')}</div>`).join('')}</div>`;
+  const p = await b.newPage({ viewport: { width: wide + 64, height: 400 }, deviceScaleFactor: K }); await p.setContent(html); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
+  await p.screenshot({ path: s.out, fullPage: true }); console.log(s.out); await b.close();
+})();

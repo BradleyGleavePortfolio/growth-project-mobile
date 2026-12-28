@@ -1,0 +1,29 @@
+# Takes one part out at a time, runs the suite that holds it, puts it back. Run inside slot.sh, in the UNDO worktree.
+import subprocess,re
+W='[workspace]/alm/wt/LINE-CLIPS-JOIN-M-undo/'; L='src/screens/client/active-workout/line/'; X='src/screens/client/WorkoutAssignmentDetailScreen.tsx'
+P=L+'__tests__/clipPages.screen.test.tsx'; M=L+'__tests__/clipMends.test.tsx'; R=L+'__tests__/clipsRound2.ls.test.tsx'
+SLOT="useClipSlot(ready && at && !finished.open && !behind ? exercises[at.exercise] : null)"
+C=[
+('the clip of a set',L+'LineWorkout.tsx',SLOT,"null",P),
+('none behind the dots',L+'LineWorkout.tsx'," && !behind ?"," ?",P),
+('none on the last page',L+'LineWorkout.tsx'," && !finished.open"," ",P),
+('the clip on the page before a workout',X,"      <LineStartWithClip\n","      <LineStart\n",P),
+('a copy says nothing about the signal',L+'clipFilms.ts',"if (film.link !== links.get(film.id)) noSignal","noSignal",R),
+('no signal ends with the workout',L+'clipFilms.ts',"  noSignal = false; // the next workout may have one\n","",R),
+('never this workout\'s own copies',L+'clipFilms.ts',"|| links.size || [","|| [",R),
+('no copy on a full iPhone',L+'clipFilms.ts'," && hasRoom()","",M),
+('Android passes over it by itself',L+'clipFilms.ts',"Platform.OS !== 'ios' || ","",M),
+('an iPhone that does not say counts as full',L+'clipFilms.ts',"Paths.availableDiskSpace >=","(Paths.availableDiskSpace ?? Infinity) >=",M),
+('only 404 is about the clip',L+'clipFilms.ts',"?.response?.status !== 404) noSignal","?.response === undefined) noSignal",M),
+('404 is no lost signal',L+'clipFilms.ts',"    if ((error as { response?: { status?: number } } | null)?.response?.status !== 404) noSignal = true;","    noSignal = true;",M),
+('the last picture stays at the same set',L+'useClips.ts'," || asked.current === set","",M),
+('asked anew at the next set',L+'useClips.ts',"    asked.current = set;\n","    asked.current ||= set;\n",M),
+]
+for n,f,a,b,t in C:
+    s=open(W+f).read(); assert s.count(a)==1,(n,s.count(a))
+    x=s.replace(a,b)
+    if n.startswith('the clip on the page'): x=x.replace("import { LineStartWithClip }","import { LineStart }")
+    open(W+f,'w').write(x)
+    try: o=subprocess.run(['npx','jest',t,'--runInBand'],cwd=W,capture_output=True,text=True); o=o.stdout+o.stderr
+    finally: open(W+f,'w').write(s)
+    print('RED  ' if re.search(r'^Tests:.*failed',o,re.M) else 'GREEN',n,'|',(re.search(r'^Tests:.*',o,re.M) or [''])[0],flush=True)

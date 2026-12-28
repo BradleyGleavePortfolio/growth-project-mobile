@@ -1,0 +1,96 @@
+// Scratch, never committed to the app: the app's real client navigator and pages over a made-up server and a clip of our own.
+import React, { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaFrameContext, SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { ThemeProvider } from './src/theme/ThemeProvider';
+import api from './src/services/api';
+import { queryClient } from './src/services/queryClient';
+import { setUserCache } from './src/lib/userCache';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import ClientNavigator from './src/navigation/ClientNavigator';
+import { EntitlementProvider } from './src/entitlements/EntitlementProvider';
+import { getTodayString } from './src/utils/date';
+import { LinePage } from './src/screens/client/active-workout/line/LinePage';
+import { useClipSlot } from './src/screens/client/active-workout/line/clipSlot';
+import { useAppFonts } from './hFonts';
+
+const q = new URLSearchParams(window.location.search);
+const nav = createNavigationContainerRef<any>();
+const kind = q.get('clip');
+const NAMES: Record<string, string> = {
+  'seed:mob-006': 'Wall Slide', 'seed:legs-027': 'Goblet Squat', 'seed:pull-004': 'Dumbbell Row', 'seed:push-003': 'Push-up', 'seed:legs-003': 'Romanian Deadlift', 'seed:bw-092': 'Side Plank', 'seed:pull-002': 'Lat Pulldown', 'seed:legs-001': 'Back Squat',
+};
+const row = (n: number, id: string, more: object = {}) => ({ exercise_external_id: id, order: n, sets: 3, reps_or_duration_seconds: 10, unit: 'reps', weight_lbs: 35, rest_seconds: 44, superset_group_id: null, notes: null, ...more });
+const EIGHT = [
+  row(1, 'seed:mob-006', { sets: 1, reps_or_duration_seconds: 6, weight_lbs: null, rest_seconds: 0 }), row(2, 'seed:legs-027', { notes: 'Slow on the way down.' }),
+  row(3, 'seed:pull-004', { superset_group_id: 'x', weight_lbs: 40 }), row(4, 'seed:push-003', { superset_group_id: 'x', weight_lbs: null, reps_or_duration_seconds: 8 }),
+  row(5, 'seed:legs-003', { weight_lbs: 95 }), row(6, 'seed:bw-092', { sets: 2, unit: 'seconds', reps_or_duration_seconds: 30, weight_lbs: null }), row(7, 'seed:pull-002', { weight_lbs: 90 }), row(8, 'seed:legs-001', { weight_lbs: 50 }),
+];
+const today = getTodayString();
+const workout = {
+  id: 'w', workout_plan_id: 'p', client_id: 'c1', assigned_by_coach_id: 'sam', scheduled_for: `${today}T00:00:00.000Z`, completed_at: null, skipped_at: null, post_rpe: null, post_notes: null,
+  client_note: 'Take it easy on the shoulders today.', snapshot_source: true, roman_adjusted_sets: [],
+  snapshot: { plan_name: 'Session A', plan_type: 'strength' }, workout_plan: { id: 'p', name: 'Session A', type: 'strength', duration_estimate_minutes: 40, exercises: [] }, exercises: EIGHT,
+};
+const last = { id: 'h', date: '2026-12-20', completed_at: '2026-12-20T12:00:00.000Z', exercises: [{ exercise_name: 'Goblet Squat', muscle_group: 'legs', sets_completed: 3, weight_per_set: [30, 30, 30], reps_per_set: [10, 10, 10] }] };
+(api as any).defaults.adapter = async (config: any) => {
+  const url = String(config.url);
+  const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config, request: {} });
+  if (/^\/exercises\/[^/]+$/.test(url)) {
+    const id = decodeURIComponent(url.split('/').pop()!);
+    return ok({ id, name: NAMES[id] ?? id, equipment: '', target: '', bodyPart: '', instructions: [], secondaryMuscles: [], gifUrl: '', video_url: kind ? `https://clips.local/${kind}.mp4?token=1` : null });
+  }
+  if (/^\/assignments\/me/.test(url)) return ok([workout]);
+  if (/^\/assignments\/w$/.test(url)) return ok(workout);
+  if (/my-coaches/.test(url)) return ok([{ coach_id: 'sam', name: 'Sam Carter', timezone: null }]);
+  if (/^\/workouts(\?|$)/.test(url)) return ok([last]);
+  if (config.method === 'get') return ok(/me$|profile/.test(url) ? {} : []);
+  return ok({});
+};
+void setUserCache({ id: 'c1', role: 'student', coach_id: 'sam', name: 'Jordan Reyes', email: '', profile: {} } as any);
+
+// This phone has seen a clip before: the page before the first workout with clips is the only one that opens without.
+if (kind) queryClient.setQueryData(['exercises', 'by-id', 'seed:mob-009'], { id: 'seed:mob-009', video_url: `https://clips.local/${kind}.mp4?token=1` });
+
+/** LINE-PAIR-M is not built yet: its words in the page's own frame, with the clip as every page asks for it. */
+function Pair() {
+  const clip = useClipSlot({ exerciseId: 'seed:pull-004', exerciseName: 'Dumbbell Row' });
+  return (
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+      <LinePage
+        page="pair" top="dots" onTop={() => undefined} bar={[1, 1, 0, 0, 0, 0, 0]} button={{ label: 'Done', onPress: () => undefined }} testID="line-pair"
+        groups={[...(clip ? [[clip]] : []), [{ kind: 'label', text: 'Round 1 of 3' }, { kind: 'name', text: 'Dumbbell Row' }, ...(clip ? [{ kind: 'lead', text: '40\u00a0lb, 10\u00a0times' } as const] : [{ kind: 'figure', text: '40 lb' } as const, { kind: 'figure', text: '10 times' } as const])], [{ kind: 'then', text: 'Then Push-up, 8\u00a0times' }]]}
+      />
+    </View>
+  );
+}
+
+const Alone = createNativeStackNavigator();
+
+const SIZES: Record<string, [number, number]> = { 393: [59, 34], 440: [62, 34], 412: [24, 24], 360: [24, 24], 375: [20, 0] };
+const [top, bottom] = SIZES[window.innerWidth] ?? [47, 34];
+const insets = { top, bottom, left: 0, right: 0 };
+const frame = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+export default function App() {
+  const ready = useAppFonts();
+  const [up, setUp] = useState(false);
+  const [dark, setDark] = useState(true);
+  useEffect(() => { if (up && !q.has('pair')) setTimeout(() => nav.navigate('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'w' }, initial: false }), 300); }, [up]);
+  useEffect(() => { const t = setInterval(() => setDark(!document.querySelector('[data-testid="line-now"], [data-testid="line-pair"], [data-testid="line-stub-now"]')), 100); return () => clearInterval(t); }, []);
+  if (!ready) return <View />;
+  return (
+    <SafeAreaFrameContext.Provider value={frame}><SafeAreaInsetsContext.Provider value={insets}>
+      <QueryClientProvider client={queryClient}><ThemeProvider><EntitlementProvider>
+        <NavigationContainer ref={nav} onReady={() => setUp(true)}>{q.has('pair') ? <Alone.Navigator screenOptions={{ headerShown: false }}><Alone.Screen name="Pair" component={Pair} /></Alone.Navigator> : <ClientNavigator />}</NavigationContainer>
+      </EntitlementProvider></ThemeProvider></QueryClientProvider>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingTop: top > 30 ? 8 : 0 }}>
+        <Text allowFontScaling={false} style={{ color: dark ? '#FFFDF8' : '#1E2F25', fontFamily: 'Inter_600SemiBold', fontSize: top > 30 ? 15 : 12 }}>9:41</Text>
+        <Ionicons name="battery-full" size={top > 30 ? 24 : 16} color={dark ? '#FFFDF8' : '#1E2F25'} />
+      </View>
+      {bottom === 34 ? <View pointerEvents="none" style={{ position: 'absolute', bottom: 8, left: (window.innerWidth - 140) / 2, width: 140, height: 5, borderRadius: 3, backgroundColor: dark ? 'rgba(255,253,248,0.35)' : '#1E2F25' }} /> : null}
+    </SafeAreaInsetsContext.Provider></SafeAreaFrameContext.Provider>
+  );
+}
