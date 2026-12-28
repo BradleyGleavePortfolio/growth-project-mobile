@@ -48,7 +48,8 @@ jest.mock('../api/coachSetupApi', () => ({
 }));
 jest.mock('../api/packagesApi', () => ({ ...jest.requireActual('../api/packagesApi'), coachPackagesApi: { list: jest.fn(async () => ({ data: [] })) } }));
 const mockIdle = { mutate: jest.fn(), isPending: false };
-jest.mock('../hooks/useScheduling', () => new Proxy({} as Record<string, unknown>, { get: (_t, name) => (name === '__esModule' ? true : () => mockIdle) }));
+jest.mock('../hooks/useScheduling', () => new Proxy({} as Record<string, unknown>, { get: (_t, name) => (name === '__esModule' ? true
+  : name === 'useSession' ? () => ({ ...mockRead('session', () => mockSession), status: 'success' }) : () => mockIdle) }));
 const mockSession = { id: 's1', title: 'Check-in', status: 'scheduled', start_at: '2099-01-01T10:00:00Z', end_at: '2099-01-01T10:30:00Z', client_name: 'Sam', video_url: null };
 jest.mock('../hooks/useCalendar', () => {
   const options = { min_notice_minutes: 120, booking_window_days: 30, buffer_before_minutes: 10, buffer_after_minutes: 15, daily_max_sessions: 6, cancel_notice_hours: 24 };
@@ -116,6 +117,8 @@ import MealPlanAssignScreen from '../screens/coach/meals/MealPlanAssignScreen';
 import ProgramAssignScreen from '../screens/coach/programs/ProgramAssignScreen';
 import ProgramDayPickerScreen from '../screens/coach/programs/ProgramDayPickerScreen';
 import ProgramsLibraryScreen from '../screens/coach/programs/ProgramsLibraryScreen';
+import { CancelSessionSheet } from '../screens/coach/session/CancelSessionSheet';
+import CoachSessionScreen from '../screens/coach/session/CoachSessionScreen';
 import CoachDmNewScreen from '../screens/community/coach-dm/CoachDmNewScreen';
 
 type Rendered = RenderResult;
@@ -186,6 +189,8 @@ const SCROLLS: Page[] = [
   { name: 'the first package', field: 'wizard-first-package-price', reach: 'wizard-first-package-create', el: Wizard, params: { step: 3 } },
   { name: 'the practice name before it', field: 'wizard-practice-name', reach: 'wizard-step-1-cta', el: Wizard, params: { step: 1 } },
   { name: 'the call link of a session', field: 'coach-call-link-s1', reach: 'coach-save-link-s1', el: () => <CoachBookingInboxScreen /> },
+  { name: 'the call link on the page of one session', field: 'coach-call-link-s1', reach: 'coach-save-link-s1', el: () => <CoachSessionScreen {...props({ sessionId: 's1' })} />,
+    open: async (view) => fireEvent.press(await view.findByTestId('session-call-link-open')) },
   { name: 'booking options, the daily maximum', field: 'booking-options-daily-max', reach: 'booking-options-save', el: () => <CoachBookingOptionsScreen /> },
   { name: 'booking options, how late clients can move or cancel', field: 'booking-options-cancel-notice', reach: 'booking-options-save', el: () => <CoachBookingOptionsScreen /> },
   { name: "a client's daily targets", field: 'macros-input-notes', reach: 'macros-save', el: () => <CoachMacrosReviewScreen {...props({ clientId: 'c1' })} /> },
@@ -205,6 +210,8 @@ const RISES: Page[] = [
   { name: 'Continue in the consultation, under a long note', field: 'consult-detail-text-T3', reach: 'consult-continue', el: Question },
   { name: 'the sub-coach invite', field: 'Max clients', reach: 'sub-coach-invite-submit', el: () => <SubCoachInviteModal visible onDismiss={nothing} onInvited={nothing} /> },
   { name: 'the reason for a new coach', field: 'Reason for reassignment', reach: 'Select a coach first', el: () => <ClientReassignModal />, params: { clientId: 'c1', clientName: 'Sam', fromSubCoachId: 's1' } },
+  { name: "a note to the client in the sheet that cancels a session", field: 'cancel-note', reach: 'coach-cancel-send-s1',
+    el: () => <CancelSessionSheet {...({ session: mockSession, visible: true, onKeep: nothing, onRead: nothing, onCancelled: nothing } as unknown as React.ComponentProps<typeof CancelSessionSheet>)} /> },
   { name: 'a broadcast, its message', field: 'composer-body', reach: 'composer-send', el: () => <BroadcastComposerScreen /> },
   { name: 'a broadcast, its day of the month', field: 'composer-month-day', reach: 'composer-send', el: () => <BroadcastComposerScreen />,
     open: async (view) => fireEvent.press(await view.findByTestId('composer-repeat-monthly')) },
