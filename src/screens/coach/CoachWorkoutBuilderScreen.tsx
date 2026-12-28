@@ -1445,7 +1445,7 @@ export default function CoachWorkoutBuilderScreen() {
   const romanMinutes = String(proposal?.changes.find((c) => c.op.duration_estimate_minutes)?.op.duration_estimate_minutes ?? duration);
   const strip = romanHere ? (
     <RomanStrip ai={ai} wish={wish} blank={rows.length === 0} prompt={savingNew ? NEW_WORKOUT_SAVING : rows.length === 0 ? NEW_WORKOUT_PROMPT : CHANGE_WORKOUT_PROMPT} hint={aiOnNew ? 'Saves this workout, then opens Ask Roman' : undefined}
-      busy={savingNew} off={buttonsOff} onOpen={openAi} done={romanDone} undoOff={historyOff} onUndo={() => { setRomanDone(null); void runHistoryStep('undo'); }} wide={wide} />
+      busy={savingNew} off={buttonsOff || emptyUnread} onOpen={openAi} done={romanDone} undoOff={historyOff} onUndo={() => { setRomanDone(null); void runHistoryStep('undo'); }} wide={wide} />
   ) : null;
   const head = (
     <BuilderMast name={name} nameRef={nameRef} locked={boxesOff || romanWorks} place={place} folded={folded} square={romanHere && !wide}

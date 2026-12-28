@@ -1596,9 +1596,11 @@ describe('"No exercises yet." is said of a workout that has none, and of no othe
     const back = async () => { await act(async () => { mockEnv.front.forEach((f) => f()); }); };
     mockEnv.world.delay = { get: 1_000, patch: 180 };
     await back(); await pass(500);
-    expect([said(p), mockEnv.world.gets - gets]).toEqual([[false, false, true, false], 1]);
+    // ASK-ROMAN-BESIDE-M: Roman's strip keeps its place, so that the page does not jump at every return, and rests until the read is back.
+    const rests = () => p.v.getByTestId('ai-prompt-bar').props.accessibilityState.disabled;
+    expect([said(p), rests(), mockEnv.world.gets - gets]).toEqual([[false, true, true, false], true, 1]);
     await pass(1_500);
-    expect(said(p)).toEqual([true, true, false, false]);
+    expect([said(p), rests()]).toEqual([[true, true, false, false], false]);
     mockEnv.world.other('w1', () => [{ id: '', ex: 'squat', sets: 3, reps: 10, unit: 'reps', rest: 60, w: null, ss: null, note: null }]);
     await back();
     const heard = new Set<boolean>();
