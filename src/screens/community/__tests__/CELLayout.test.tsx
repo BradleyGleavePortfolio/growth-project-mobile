@@ -1,5 +1,5 @@
 /**
- * COACH-EDIT-LAYOUT-M E1 to E31: Edit layout (C6CHAT-S-V2 l1 and l3), drawn by the real coach
+ * COACH-EDIT-LAYOUT-M E1 to E37: Edit layout (C6CHAT-S-V2 l1 and l3), drawn by the real coach
  * Community stack with every switch on ([R27]); the server is mocked at b#1272's CONTRACT (7325950774): GET
  * /community/cohorts rows carry parent_id and sort_order, and PATCH /community/workspaces/:id/layout takes { spaces: [{ id,
  * parent_id, sort_order }] } and answers every live space. Done goes through the real coachCommunityApi.saveLayout, so
@@ -18,6 +18,7 @@
  * the order of 12-27 says "leaving with changes asks first", where #1058 dropped the moves without a word. New: E16 to E26.
  * Fix round 1 (DECISION 8132031686): the top level draws its spaces first and its sections after them, as the Home and the client's
  * list do (E2, E4, E5, E7 and E21 expect that order now), and E27 to E31.
+ * COACH-SPACE-SMALL-M (#ALM-E245, the owner's yes to a way out without saving): E32 to E37, Cancel on an iPhone.
  */
 import React from 'react';
 import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
@@ -827,6 +828,49 @@ describe('leaving with moves asks first (order of 12-27; #1058 dropped them with
     await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
     expect(asked()).toHaveLength(0);
   });
+
+  it('E32 (#ALM-E245): Cancel is the way of Back: nothing moved, the page closes; something moved, "Discard edits?" first, once', async () => {
+    serve();
+    const view = await openEdit();
+    await press(view, 'edit-layout-cancel');
+    await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
+    expect(asked()).toHaveLength(0);
+    await openEdit(view);
+    await moveUp(view, 12);
+    const moved = rows(view);
+    await press(view, 'edit-layout-cancel');
+    expect(page()).toBe('CoachCommunityEditLayout');
+    expect(asked()).toHaveLength(1);
+    expect(asked()[0].slice(0, 2)).toEqual(['Discard edits?', 'Changes that have not been saved will be removed.']);
+    expect(asked()[0][2].map((b) => b.text)).toEqual(['Keep editing', 'Discard']);
+    await answer('Keep editing');
+    expect(rows(view)).toEqual(moved);
+    await press(view, 'edit-layout-cancel');
+    await answer('Discard');
+    await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
+    expect(mockPatch).not.toHaveBeenCalled();
+    await openEdit(view);
+    expect(rows(view)).toEqual(ORDER.map(uuid));
+  });
+
+  it('E33: while Done saves Cancel is off, like Done, and a tap on it does nothing; a failed save brings both back', async () => {
+    serve();
+    let fail: () => void = () => undefined;
+    mockPatch.mockReset().mockImplementation(() => new Promise((_, reject) => { fail = () => reject(axiosErr(503)); }));
+    const view = await openEdit();
+    await moveUp(view, 12);
+    expect(disabled(view, 'edit-layout-cancel')).toBe(false);
+    await tap(view, 'edit-layout-done');
+    await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(1));
+    expect(disabled(view, 'edit-layout-cancel')).toBe(true);
+    expect(flat(view.getByTestId('edit-layout-cancel')).opacity).toBe(flat(view.getByTestId('edit-layout-done')).opacity);
+    const haptics = mockHaptics.softImpact.mock.calls.length;
+    await tap(view, 'edit-layout-cancel');
+    expect([page(), asked().length, mockHaptics.softImpact.mock.calls.length]).toEqual(['CoachCommunityEditLayout', 0, haptics]);
+    await act(async () => { fail(); });
+    await waitFor(() => expect(asked()).toHaveLength(1)); // why it was not saved
+    expect([disabled(view, 'edit-layout-cancel'), disabled(view, 'edit-layout-done')]).toEqual([false, false]);
+  });
 });
 
 describe('a newer list while the page is open', () => {
@@ -982,6 +1026,55 @@ describe('the look: white pages, sage for the one line (#DYN-E101, GOAL 13)', ()
     expect(flat(view.getByTestId('edit-layout-title'))).toMatchObject({ fontSize: 17, lineHeight: 21, textAlign: side, color: fp.ink });
     expect(flat(view.getByTestId('edit-layout-done')).minHeight).toBe(44);
     expect(flat(within(view.getByTestId('edit-layout-done')).getByText('Done'))).toMatchObject({ fontSize: 16, color: fp.forest });
+  });
+
+  it('E34 (#ALM-E245): on an iPhone Cancel is the twin of Done, and a screen reader hears "Cancel, button", the title, then Done', async () => {
+    serve();
+    const view = await openEdit();
+    const [cancel, done] = ['cancel', 'done'].map((n) => view.getByTestId(`edit-layout-${n}`));
+    expect([cancel.props.accessibilityRole, cancel.props.accessibilityLabel]).toEqual(['button', 'Cancel']);
+    expect(flat(cancel)).toEqual(flat(done)); // the height of touch and the 12 at each side
+    expect(flat(within(cancel).getByText('Cancel'))).toEqual(flat(within(done).getByText('Done')));
+    expect(view.getAllByTestId(/^edit-layout-(cancel|title|done)$/).map((n) => n.props.testID)).toEqual(['edit-layout-cancel', 'edit-layout-title', 'edit-layout-done']);
+  });
+
+  it('E35: Cancel is the wider word, so the title keeps that much more from Done and stands in the middle; Done stays at the edge', async () => {
+    serve();
+    const view = await openEdit();
+    const laid = (id: string, width: number) => act(async () => { fireEvent(view.getByTestId(id), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } }); });
+    await laid('edit-layout-done', 65);
+    await laid('edit-layout-cancel', 78);
+    // 78 and the gap at its left; the gap, 13 and 65 at its right.
+    expect(flat(view.getByTestId('edit-layout-title'))).toMatchObject({ flex: 1, textAlign: 'center', marginRight: 78 - 65 });
+  });
+
+  // Inter 600: "Cancel" 53.8 and "Done" 40.6 at 16, "Edit layout" 86.7 at 17. Round the words: 8 and 12 at each end, 12 and 4 beside the title.
+  it.each([[320, 1], [320, 2], [320, 3.1], [360, 1.3], [360, 2], [393, 1], [393, 2], [440, 2], [440, 3.1]])(
+    'E36: at %i wide and text at %d the three words stand on one line and none runs into another; what gives way is their growth, together',
+    async (width, fontScale) => {
+      jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width, height: 852, scale: 3, fontScale });
+      serve();
+      const view = await openEdit();
+      const words = [within(view.getByTestId('edit-layout-cancel')).getByText('Cancel'), view.getByTestId('edit-layout-title'), within(view.getByTestId('edit-layout-done')).getByText('Done')];
+      const most = words.map((w) => w.props.maxFontSizeMultiplier as number);
+      expect(new Set(most).size).toBe(1);
+      const grown = Math.min(fontScale, most[0]);
+      expect(grown).toBeGreaterThanOrEqual(1);
+      const end = 8 + 12 + 53.8 * grown + 12 + 4;
+      expect(2 * end + 86.7 * grown).toBeLessThanOrEqual(width);
+      // No more than it must: the words are as large as the text setting, or as large as the line holds.
+      if (grown < fontScale) expect(2 * end + 86.7 * grown).toBeGreaterThan(width - 6);
+    },
+  );
+
+  it('E37: Android has its own Back: no Cancel, the left side stays empty, the title grows with the text setting', async () => {
+    jest.replaceProperty(RN.Platform, 'OS', 'android' as 'ios');
+    serve();
+    const view = await openEdit();
+    expect(view.queryByTestId('edit-layout-cancel')).toBeNull();
+    expect(view.queryByText('Cancel')).toBeNull();
+    expect(view.getByTestId('edit-layout-title').props.maxFontSizeMultiplier).toBeUndefined();
+    expect(within(view.getByTestId('edit-layout-done')).getByText('Done').props.maxFontSizeMultiplier).toBeUndefined();
   });
 
   it('E23: the page, the foot and the Move sheet are white, the visibility line is sage, and no cream stands on them', async () => {

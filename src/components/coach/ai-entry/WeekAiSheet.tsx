@@ -1,5 +1,5 @@
 /**
- * AIB-6 — week-level Ask AI from the program editor: "Progress this week with AI" / "Make this a deload week".
+ * AIB-6 — week-level Ask Roman from the program editor: "Progress this week with Roman" / "Make this a deload week".
  * One propose per filled day (max 7), in day order, under one shared staged reveal; cards grouped by day with keep toggles;
  * Apply sends each day's kept change ids (a day with none kept is discarded). Nothing changes before Apply.
  */
@@ -24,7 +24,7 @@ import AiRefusalNotice from '../../ai/AiRefusalNotice';
 
 export type WeekAiAction = 'progress' | 'deload';
 export const WEEK_AI_TITLES: Record<WeekAiAction, string> = {
-  progress: 'Progress this week with AI',
+  progress: 'Progress this week with Roman',
   deload: 'Make this a deload week',
 };
 const MAX_DAYS = 7;
@@ -209,7 +209,7 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
                   {`Day ${Math.min(answered + 1, queue.length)} of ${queue.length}: ${queue[answered] ? dayTitle(queue[answered]) : ''}`}
                 </Text>
                 {AI_STAGES.map((label) => <Text key={label} style={[typography.body, { color: sc.textMuted }]}>{label}</Text>)}
-                <ActivityIndicator color={sc.accentText} accessibilityLabel="Asking AI about each day" />
+                <ActivityIndicator color={sc.accentText} accessibilityLabel="Asking Roman about each day" />
               </View>
             ) : null}
             {romanOff ? (

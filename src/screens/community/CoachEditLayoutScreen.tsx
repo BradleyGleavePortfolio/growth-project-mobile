@@ -13,7 +13,7 @@
  * the layout changed elsewhere reads the spaces again and shows the server's layout; too_deep keeps the draft and says the
  * depth line; any other failure keeps the draft, says why and reads the list again. The server keeps each space's visibility.
  *
- * Leaving another way (the iPhone's swipe, Android's Back) asks first while something moved is not saved, and waits while
+ * Leaving another way (Cancel and the swipe on an iPhone, Android's Back) asks first while something moved is not saved, and waits while
  * Done saves; then the row options and the foot are off too (FIX-CELM-1). A page over this one that leaves past it (New space
  * goes to the Home once a public space is made) comes back here instead, with every move kept. The first read with nothing
  * cached is a still skeleton; a failed read says so with Try again.
@@ -141,8 +141,9 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   });
   useEffect(() => { if (leaving) navigation.goBack(); }, [leaving, navigation]);
 
-  const [side, setSide] = useState(0);
-  const fitSide = (e: LayoutChangeEvent) => { const w = e.nativeEvent.layout.width; setSide((v) => (w > v ? w : v)); };
+  const [side, setSide] = useState(0); // Done's width, and Cancel's
+  const [cancel, setCancel] = useState(0);
+  const fitSide = (e: LayoutChangeEvent) => setSide(e.nativeEvent.layout.width);
   // l1: side by side from 350 wide, New section over New space at 130 percent text. "New section" with its sign needs about
   // 155 of its half (LS C1, FIX-CELM-1).
   const stack = (width - 40) / 2 < 155 * fontScale;
@@ -203,15 +204,26 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   };
 
   // GOAL 13: the title in the middle on an iPhone, at the left on Android, where l1 leaves the room of a Back button free.
+  // There an iPhone has Cancel (#ALM-E245), Done's twin and the way of Back. It is the wider word, so the title keeps that much
+  // from Done as well; the three words stop growing with the text setting where they would meet.
   const ios = Platform.OS === 'ios';
+  const grows = ios ? (width - 72) / 196 : undefined;
   const header = (
     <View style={s.bar}>
-      <View style={[s.side, ios && { minWidth: side }]} />
-      <Text style={[s.title, ios ? s.middle : s.left]} accessibilityRole="header" testID="edit-layout-title">Edit layout</Text>
+      {ios ? (
+        <View onLayout={(e) => setCancel(e.nativeEvent.layout.width)}>
+          <HapticPressable intent="light" onPress={() => navigation.goBack()} disabled={busy} accessibilityRole="button" accessibilityLabel="Cancel"
+            accessibilityState={{ disabled: saving }} style={[s.done, saving && s.off]} testID="edit-layout-cancel">
+            <Text style={s.button} maxFontSizeMultiplier={grows}>Cancel</Text>
+          </HapticPressable>
+        </View>
+      ) : <View style={s.side} />}
+      <Text style={[s.title, ios ? [s.middle, { marginRight: Math.max(0, cancel - side) }] : s.left]} maxFontSizeMultiplier={grows}
+        accessibilityRole="header" testID="edit-layout-title">Edit layout</Text>
       <View onLayout={fitSide}>
         <HapticPressable intent="light" onPress={() => void done()} disabled={busy} accessibilityRole="button" accessibilityLabel="Done"
           accessibilityState={{ disabled: saving, busy: saving }} style={[s.done, saving && s.off]} testID="edit-layout-done">
-          <Text style={s.button}>Done</Text>
+          <Text style={s.button} maxFontSizeMultiplier={grows}>Done</Text>
         </HapticPressable>
       </View>
     </View>
