@@ -16,13 +16,19 @@
  * FR-909R2 (LS-909R2B B2, LO-909R2 C1, C2): a Block finds its member's messages by id, from every row of this person's
  * spaces the phone has held this visit (SafetyMenu reads the spaces again before it tells the screen). A quote of a
  * message the phone never held carries no author id: only there it goes by the name it carries.
+ * CHAT-REACTIONS-M: a tap on a sign shows at once (`asked` laid over the list), the server's answer replaces it, a refusal
+ * takes it back. One message's taps go one after the other, and only what still differs is sent.
+ * CHAT-PIN-M: the pinned message is the first page's own (`pinned`). It goes with its message: removed, deleted or its author
+ * blocked here, the line goes at once, before the space is read again.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { communityKeys, useCommunityMe } from '../../../hooks/useCommunity';
 import { coachCommunityKeys } from '../../../hooks/useCoachCommunity';
 import { communityVoiceApi } from '../../../api/communityVoiceApi';
-import { isNoAccess, spaceChatApi, type SpaceMessage, type SpaceMessagePage } from './spaceChatApi';
+import { sessionGeneration } from '../../../services/sessionFence';
+import { HapticService } from '../../../ui/haptics/haptics.service';
+import { isNoAccess, spaceChatApi, type SpaceMessage, type SpaceMessagePage, type SpacePin, type SpaceReaction } from './spaceChatApi';
 import {
   setSpaceOutboxOnline, spaceOutbox, startSpaceOutbox, useSpaceOutbox, type PendingRow, type SpaceReplyTarget,
 } from './spaceChatOutbox';
@@ -31,6 +37,21 @@ import type { SentMention } from './mentions';
 export type { PendingRow, PendingState } from './spaceChatOutbox';
 
 export const spaceChatKey = (userId: string, cohortId: string) => ['community', 'space-chat', userId, cohortId] as const;
+
+/** CHAT-REACTIONS-M: for one message, each sign tapped and whether this person wants it there. */
+type Asked = ReadonlyMap<string, boolean>;
+const isMine = (rows: readonly SpaceReaction[], emoji: string) => rows.some((r) => r.emoji === emoji && r.reacted_by_me);
+/** What stands under a message once `asked` is done: one more or one fewer of each sign that differs, none at zero. */
+function withAsked(rows: readonly SpaceReaction[], asked: Asked): SpaceReaction[] {
+  const out = [...rows];
+  for (const [emoji, on] of asked) {
+    if (isMine(rows, emoji) === on) continue;
+    const i = out.findIndex((r) => r.emoji === emoji);
+    if (i < 0) out.push({ emoji, count: 1, reacted_by_me: true });
+    else out[i] = { emoji, count: out[i].count + (on ? 1 : -1), reacted_by_me: on };
+  }
+  return out.filter((r) => r.count > 0);
+}
 
 export function useSpaceChat(cohortId: string, userId: string | null, isOnline: boolean, focused = true) {
   const qc = useQueryClient();
@@ -102,19 +123,108 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
   // COMMUNITY-MENTIONS-M: a text's tags (only with communitySpaceMentions on) ride the outbox with it.
   const send = useCallback((body: string, reply?: SpaceReplyTarget, mentions?: readonly SentMention[]) => spaceOutbox.add(cohortId, body, reply, mentions), [cohortId]);
 
+  // CHAT-REACTIONS-M: what this person tapped, by message, until the server has it. The ref is what the sender reads (a second
+  // tap may come before the page draws the first); the state is its copy for the page.
+  const taps = useRef(new Map<string, Map<string, boolean>>());
+  const [asked, setAsked] = useState<ReadonlyMap<string, Asked>>(() => new Map());
+  const react = useCallback((id: string, emoji: string) => {
+    // None once the message is gone or removed, or the space closed: nothing more is sent, and no answer opens it again.
+    const rowsOf = () => (!now.current(id) || isNoAccess(qc.getQueryState(key)?.error) ? undefined
+      : qc.getQueryData<InfiniteData<SpaceMessagePage>>(key)?.pages.flatMap((p) => p.messages).find((m) => m.id === id)?.reactions);
+    const write = (to: (rows: SpaceReaction[]) => SpaceReaction[]) => {
+      if (!rowsOf()) return;
+      qc.setQueryData<InfiniteData<SpaceMessagePage>>(key, (data) => data && {
+        ...data, pages: data.pages.map((p) => ({ ...p, messages: p.messages.map((m) => (m.id === id && m.reactions ? { ...m, reactions: to(m.reactions) } : m)) })),
+      });
+    };
+    const draw = () => setAsked(new Map([...taps.current].map(([m, signs]) => [m, new Map(signs)])));
+    const rows = rowsOf();
+    if (!rows) return;
+    const running = taps.current.get(id);
+    const signs = running ?? new Map<string, boolean>();
+    signs.set(emoji, !isMine(withAsked(rows, signs), emoji));
+    taps.current.set(id, signs);
+    draw();
+    if (running) return; // the one on its way sends the rest
+    const session = sessionGeneration();
+    void (async () => {
+      const sent = new Map<string, boolean>();
+      let late = false;
+      for (;;) {
+        const held = rowsOf();
+        if (!held || session !== sessionGeneration()) break;
+        const next = [...signs].find(([sign, on]) => (sent.get(sign) ?? isMine(held, sign)) !== on);
+        if (next) {
+          const [sign, on] = next;
+          try {
+            const answer = await spaceChatApi.react(id, sign, on, session);
+            sent.set(sign, on);
+            write((was) => answer ?? withAsked(was, new Map([next])));
+            late ||= qc.isFetching({ queryKey: key }) > 0;
+          } catch {
+            if (session !== sessionGeneration()) break;
+            // Refused, or no answer: nobody knows what stands. As the server had it, one error tick, and the space is read again before the
+            // next step, which then asks for what is still wanted. What was sent for this sign before is not laid over that read.
+            sent.delete(sign);
+            if (signs.get(sign) === on) { signs.delete(sign); void HapticService.error(); }
+            draw();
+            await qc.invalidateQueries({ queryKey: key });
+          }
+          draw();
+        } else if (late) {
+          // A read was on its way when an answer came, and may bring the count from before it: what was sent stands over it.
+          late = false;
+          if (qc.isFetching({ queryKey: key })) await qc.refetchQueries({ queryKey: key }, { cancelRefetch: false });
+          write((was) => withAsked(was, sent));
+        } else break;
+      }
+      taps.current.delete(id);
+      draw();
+    })();
+  }, [qc, key]);
+
   const messages: SpaceMessage[] = useMemo(() => {
     const seen = new Set<string>();
     const out: SpaceMessage[] = [];
     for (const page of list.data?.pages ?? []) {
-      for (const m of page.messages) if (!seen.has(m.id)) { seen.add(m.id); out.push(m); }
+      for (const m of page.messages) {
+        if (seen.has(m.id)) continue;
+        seen.add(m.id);
+        const mine = asked.get(m.id);
+        out.push(mine && m.reactions ? { ...m, reactions: withAsked(m.reactions, mine) } : m);
+      }
     }
     return out;
-  }, [list.data]);
+  }, [list.data, asked]);
+
+  // CHAT-PIN-M: the first page's pin; undefined while the server sends none, so the coach is offered no Pin there either.
+  const pinned = list.data?.pages[0]?.pinned;
+  const pin = pinned && messages.some((m) => m.id === pinned.message_id && m.deleted) ? null : pinned;
+  const asks = useRef(0);
+  /** The coach's Pin to the top, or Unpin (null). The line changes once the server has answered; a refusal is the caller's
+   *  to say. An answer writes nothing once a later one was asked for, the sign-in changed or the space closed. */
+  const setPin = useCallback(async (messageId: string | null) => {
+    const mine = (asks.current += 1);
+    const session = sessionGeneration();
+    const current = () => session === sessionGeneration() && !closed.current && !isNoAccess(qc.getQueryState(key)?.error);
+    try {
+      const now = await spaceChatApi.pin(cohortId, messageId, session);
+      if (!current() || mine !== asks.current) return;
+      qc.setQueryData<InfiniteData<SpaceMessagePage>>(key, (data) => data && { ...data, pages: data.pages.map((p, i) => (i ? p : { ...p, pinned: now })) });
+    } catch (err) {
+      if (current()) throw err;
+    } finally {
+      // Read again from here on: a read that began before the answer still holds the last pin, and is dropped.
+      if (current()) void qc.invalidateQueries({ queryKey: key });
+    }
+  }, [qc, key, cohortId]);
 
   // A sent row leaves the outbox once the server list carries it.
   useEffect(() => spaceOutbox.settle(new Set(messages.map((m) => m.id))), [messages]);
 
   const noAccess = refusedIn === cohortId || (list.isError && isNoAccess(list.error));
+  const closed = useRef(noAccess);
+  closed.current = noAccess;
   // FR-909: the message a reply answers (reply mode) and the row whose sheet is open, for this space only.
   const [reply, setReply] = useState<SpaceReplyTarget | null>(null);
   const [heldId, setHeld] = useState<string | null>(null);
@@ -154,9 +264,11 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
     const unheld = (id: string) => !authors.current.has(id);
     const went = (q: SpaceMessage['parent']) => !!q && !q.gone && (ids.has(q.id)
       || (!!names && !!q.sender_name && unheld(q.id) && names.has(q.sender_name)));
+    // A block drops the pin of a message the phone never held too: it does not say who wrote it, and the next read settles it.
+    const top = (p?: SpacePin | null) => (p && (ids.has(p.message_id) || (!!names && unheld(p.message_id))) ? null : p);
     qc.setQueriesData<InfiniteData<SpaceMessagePage>>({ queryKey: ['community', 'space-chat', uid] }, (data) => data && {
       ...data,
-      pages: data.pages.map((p) => ({ ...p, messages: p.messages.flatMap((m) => {
+      pages: data.pages.map((p) => ({ ...p, pinned: top(p.pinned), messages: p.messages.flatMap((m) => {
         const k = keep(m);
         if (!k) return [];
         return [k.parent && went(k.parent) ? { ...k, parent: { id: k.parent.id, gone: true } } : k];
@@ -184,7 +296,7 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
     await (voiceNoteId ? communityVoiceApi.remove(voiceNoteId) : spaceChatApi.remove(id));
     const removedAt = new Date().toISOString();
     retire(new Set([id]), (m) => (m.id !== id ? m : {
-      ...m, body: null, voice_note: null, deleted: true, removed_at: removedAt, removed_by: { role: 'coach', user_id: uid, name: '' },
+      ...m, body: null, title: undefined, voice_note: null, deleted: true, removed_at: removedAt, removed_by: { role: 'coach', user_id: uid, name: '' },
     }));
     void qc.invalidateQueries({ queryKey: key });
   }, [qc, key, uid, retire]);
@@ -234,6 +346,10 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
     held,
     setHeld,
     readable,
+    react,
+    /** CHAT-PIN-M: what is pinned here (null: nothing; undefined: this server sends no pin), and the coach's Pin and Unpin. */
+    pin: noAccess ? null : pin,
+    setPin,
     // Hidden whenever the server has no read route (404) or the read failed.
     readCursor: read.isSuccess ? read.data : null,
     /** The read cursor answered or failed: the opening position and read marks wait for it. */

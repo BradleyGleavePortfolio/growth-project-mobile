@@ -1,5 +1,5 @@
 // SWITCH-ON-M (B): the package Share link (PACKAGE-SHARE-LINK-M scope under OR-DYN-8; OR-DYN-16 O1-O8).
-// S1 a live package priced in US dollars shows Share link. S2 a draft, archived or non-USD package does not (the buyer
+// S1 a live package priced in US dollars shows Share (PACKAGE-SHARE-M: with QR code, first on the page). S2 a draft, archived or non-USD package does not (the buyer
 // routes answer 404 for those). S3 with no token the screen mints one (POST /v1/coach/packages/:id/share-link) and opens
 // the share sheet with buildPackageShareUrl(token); a package that already holds a token shares it with no mint. S4 the
 // reply's share_url is never used. S5 a token that fails isValidPackageShareToken shows the one Alert and no sheet.
@@ -62,7 +62,7 @@ const live: CoachPackage = {
 };
 const MINT = "/v1/coach/packages/pkg_s/share-link";
 // The one line for every failure (O3-O6), shaped like archive's "Could not archive" Alert.
-const FAILED = ["Could not share", "The share link could not be made. Tap Share link to try again."];
+const FAILED = ["Could not share", "The share link could not be made. Tap Share to try again."];
 const ELSEWHERE = "https://elsewhere.example/p/from-the-reply";
 
 const STATUS = "/coach/connect/status";
@@ -109,7 +109,7 @@ describe("SWITCH-ON-M (B): the package Share link", () => {
   it("S1 a live package priced in US dollars shows Share link", async () => {
     const s = await open(live);
     expect(await s.findByLabelText("Share package link")).toBeTruthy();
-    expect(s.getByText("Share link")).toBeTruthy();
+    expect(s.getByText("Share")).toBeTruthy();
   });
 
   it.each([
@@ -119,7 +119,7 @@ describe("SWITCH-ON-M (B): the package Share link", () => {
   ] as const)("S2 %s shows no Share link, even with a token", async (_name, patch) => {
     const s = await open({ ...live, shareToken: "tok_old", ...(patch as Partial<CoachPackage>) });
     expect(s.queryByLabelText("Share package link")).toBeNull();
-    expect(s.queryByText("Share link")).toBeNull();
+    expect(s.queryByText("Share")).toBeNull();
   });
 
   it("S3 with no token the screen mints one and shares buildPackageShareUrl(token); a second tap reuses it", async () => {
@@ -201,7 +201,7 @@ describe("SWITCH-ON-M (B): the package Share link", () => {
 describe("FIX-1085-2, ALM-D119 Option 1 (#ALM-E131): Share waits until the coach can take payments", () => {
   const noShare = (s: Awaited<ReturnType<typeof open>>) => {
     expect(s.queryByLabelText("Share package link")).toBeNull();
-    expect(s.queryByText("Share link")).toBeNull();
+    expect(s.queryByText("Share")).toBeNull();
   };
 
   it.each([

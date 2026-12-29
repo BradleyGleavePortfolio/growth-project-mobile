@@ -7,7 +7,7 @@
  *   POST /community/events/:eventId/replay                     (attach replay)
  *   POST /community/events/:eventId/reflect                    (reflect / close)
  *
- * Mirrors CoachCommunityCohortsScreen (the gold-standard list pattern):
+ * The list pattern:
  *   - Pull-to-refresh on the list.
  *   - A FAB opens a create-event modal (title + start time + optional external
  *     link); submitting fires an optimistic create that reconciles on success.

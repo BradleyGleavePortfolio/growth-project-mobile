@@ -1,7 +1,8 @@
 /**
  * CoachCommunityNavigator — the v1-6 Coach Community sub-stack. Registers the
- * six CoachCommunity screens (Home, Inbox, Cohorts, CohortDetail, PostDetail,
- * Moderation) against the typed CoachCommunityStackParamList.
+ * coach's Community screens against the typed CoachCommunityStackParamList. Its
+ * first page is the spaces Home, always (COACH-OLD-PAGES-M): communityHomeV2
+ * steers the client's pages alone.
  *
  * IMPORTANT (flag posture): this navigator is only ever MOUNTED by
  * CoachNavigator when `featureFlags.coachCommunity` is true. When the flag is
@@ -21,25 +22,22 @@
  * screen self-renders its header, so it is mounted with `headerShown: false`.
  */
 import React from 'react';
-import { Pressable, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import CommunityTermsGate from '../components/community/CommunityTermsGate';
 import { Colors } from '../theme';
-import { colors as tokenColors, forestPop as fp } from '../theme/tokens';
+import { forestPop as fp } from '../theme/tokens';
 import { useScreenInsets } from '../ui/layout/Screen';
 import { featureFlags } from '../config/featureFlags';
 import { LightTheme } from '../theme/ThemeProvider';
 import { forestBar, forestBarLayout } from './forestBar';
-import CoachCommunityHomeScreen from '../screens/community/CoachCommunityHomeScreen';
 import CoachSpacesHomeScreen from '../screens/community/CoachSpacesHomeScreen';
 import CoachNewSpaceScreen from '../screens/community/CoachNewSpaceScreen';
 import CoachEditLayoutScreen from '../screens/community/CoachEditLayoutScreen';
 import CoachChallengeEditScreen from '../screens/community/CoachChallengeEditScreen';
 import CoachSpaceAccessScreen from '../screens/community/CoachSpaceAccessScreen';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
-import CoachCommunityCohortsScreen from '../screens/community/CoachCommunityCohortsScreen';
 import CoachCommunityCohortDetailScreen from '../screens/community/CoachCommunityCohortDetailScreen';
 import CoachSpaceSettingsScreen from '../screens/community/CoachSpaceSettingsScreen';
 import CoachSpacePostingScreen from '../screens/community/CoachSpacePostingScreen';
@@ -62,7 +60,6 @@ const CoachCommunityStack =
 const K2_ROUTES: ReadonlySet<string> = new Set([
   'CoachCommunityHome',
   'CoachCommunityInbox',
-  'CoachCommunityCohorts',
   'CoachCommunityCohortDetail',
   'CoachSpaceMembers',
   'CoachSpacePosting',
@@ -113,9 +110,6 @@ export default function CoachCommunityNavigator(): React.ReactElement {
 }
 
 function CoachCommunityNavigatorStack(): React.ReactElement {
-  // D10-BUILD-COMMUNITY (R1): the S v2 Home and New space under the client tab's own rule (CommunityNavigator.tsx);
-  // with both switches off, today's K2 page and its options.
-  const spacesHome = featureFlags.communityHomeV2 || featureFlags.communitySpaceChat;
   return (
     <CoachCommunityStack.Navigator
       screenLayout={coachCommunityScreenLayout}
@@ -129,74 +123,26 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         contentStyle: { backgroundColor: Colors.background },
       }}
     >
-      <CoachCommunityStack.Screen
-        name="CoachCommunityHome"
-        component={spacesHome ? CoachSpacesHomeScreen : CoachCommunityHomeScreen}
-        options={spacesHome ? { headerShown: false, title: 'Community' } : ({ navigation }) => ({
-          title: 'Community',
-          // K2: the page draws its serif title; the bar keeps only the back control.
-          headerTitle: '',
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: tokenColors.bone },
-          // COACHTABS: with the six tabs Community opens from Messages, so its
-          // first page has a Back (44 pt) to the tab the coach came from.
-          ...(featureFlags.coachTabsV2 ? {
-            headerLeft: () => (
-              <Pressable
-                onPress={() => navigation.goBack()}
-                style={{ width: 44, height: 44, justifyContent: 'center' }}
-                accessibilityRole="button"
-                accessibilityLabel="Back"
-                testID="community-back"
-              >
-                <Ionicons name="arrow-back" size={24} color={Colors.textPrimary} />
-              </Pressable>
-            ),
-          } : {}),
-        })}
-      />
-      {spacesHome ? <CoachCommunityStack.Screen name="CoachCommunityNewSpace" component={CoachNewSpaceScreen} options={{ headerShown: false }} /> : null}
-      {spacesHome ? <CoachCommunityStack.Screen name="CoachSpaceAccess" component={CoachSpaceAccessScreen} options={{ headerShown: false }} /> : null}
+      <CoachCommunityStack.Screen name="CoachCommunityHome" component={CoachSpacesHomeScreen} options={{ headerShown: false, title: 'Community' }} />
+      <CoachCommunityStack.Screen name="CoachCommunityNewSpace" component={CoachNewSpaceScreen} options={{ headerShown: false }} />
+      <CoachCommunityStack.Screen name="CoachSpaceAccess" component={CoachSpaceAccessScreen} options={{ headerShown: false }} />
       <CoachCommunityStack.Screen
         name="CoachCommunityInbox"
         component={CoachCommunityInboxScreen}
         // K2: the page draws its serif title; the bar keeps only the back control.
         options={{ ...forestBar, title: 'Inbox', headerTitle: '' }}
       />
-      <CoachCommunityStack.Screen
-        name="CoachCommunityCohorts"
-        component={CoachCommunityCohortsScreen}
-        // K2 (#172-10, as the inbox): the page draws its serif title.
-        options={{
-          title: 'Cohorts',
-          headerTitle: '',
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: tokenColors.bone },
-        }}
-      />
-      <CoachCommunityStack.Screen
-        name="CoachCommunityCohortDetail"
-        // COACH-SPACE-SETTINGS-M (S1): with the S v2 Home, a space's page is Space settings (k03); the coach chat's info
-        // button and the Home's space row open it. Both switches off: the K2 roster page, as before.
-        component={spacesHome ? CoachSpaceSettingsScreen : CoachCommunityCohortDetailScreen}
-        // K2: the page draws the cohort's name as its serif title. Space settings draws its own bar; its title stays for the
-        // Back item of a page opened from it under the stack's bar (Members), never the route name (FIX-CSSM-2, LS B1).
-        options={spacesHome ? { headerShown: false, title: 'Space settings' } : {
-          title: 'Cohort',
-          headerTitle: '',
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: tokenColors.bone },
-        }}
-      />
-      {spacesHome ? <CoachCommunityStack.Screen name="CoachSpacePosting" component={CoachSpacePostingScreen} options={{ headerShown: false }} /> : null}
+      {/* COACH-SPACE-SETTINGS-M (S1): a space's page is Space settings (k03); the coach chat's info button and the Home's
+          space row open it. It draws its own bar; its title stays for the Back item of a page opened from it under the
+          stack's bar, never the route name (FIX-CSSM-2, LS B1). */}
+      <CoachCommunityStack.Screen name="CoachCommunityCohortDetail" component={CoachSpaceSettingsScreen} options={{ headerShown: false, title: 'Space settings' }} />
+      <CoachCommunityStack.Screen name="CoachSpacePosting" component={CoachSpacePostingScreen} options={{ headerShown: false }} />
       {/* COACH-SPACE-SETTINGS-M (S1): Space settings' Members row opens the K2 roster page (invite and remove), as before. */}
-      {spacesHome ? (
-        <CoachCommunityStack.Screen
-          name="CoachSpaceMembers"
-          component={CoachCommunityCohortDetailScreen}
-          options={{ ...forestBar, title: 'Members', headerTitle: '' }}
-        />
-      ) : null}
+      <CoachCommunityStack.Screen
+        name="CoachSpaceMembers"
+        component={CoachCommunityCohortDetailScreen}
+        options={{ ...forestBar, title: 'Members', headerTitle: '' }}
+      />
       {featureFlags.communitySpaceChat ? <CoachCommunityStack.Screen name="CommunitySpaceChat" component={CommunitySpaceChatScreen} options={{ headerShown: false }} /> : null}
       <CoachCommunityStack.Screen
         name="CoachCommunityPostDetail"
@@ -223,9 +169,9 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         />
       ) : null}
       {/* COACH-EDIT-LAYOUT-M: Edit layout (l1); the menu behind the community's name opens it. */}
-      {spacesHome ? <CoachCommunityStack.Screen name="CoachCommunityEditLayout" component={CoachEditLayoutScreen} options={{ headerShown: false }} /> : null}
+      <CoachCommunityStack.Screen name="CoachCommunityEditLayout" component={CoachEditLayoutScreen} options={{ headerShown: false }} />
       {/* COACH-CHALLENGE-START-M, part 1: start and change a challenge. No door yet: its row in the menu comes with part 2. */}
-      {spacesHome && featureFlags.communityChallenges ? (
+      {featureFlags.communityChallenges ? (
         <CoachCommunityStack.Screen name="CoachChallengeEdit" component={CoachChallengeEditScreen} options={{ headerShown: false }} />
       ) : null}
       {/* VOICE-INBOX: a voice row in the inbox opens its note here. FR-865R4 (Sol R3 B7): the page draws its own deep
@@ -260,8 +206,8 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
           options={{ headerShown: false }}
         />
       ) : null}
-      {/* COACH-COMMUNITY-SEARCH-M: Search (c10), opened from the S v2 Home's masthead; behind the app's search switch. */}
-      {spacesHome && featureFlags.communitySearch ? (
+      {/* COACH-COMMUNITY-SEARCH-M: Search (c10), opened from the Home's masthead; behind the app's search switch. */}
+      {featureFlags.communitySearch ? (
         <CoachCommunityStack.Screen name="CoachCommunitySearch" component={CoachCommunitySearchScreen} options={{ headerShown: false }} />
       ) : null}
     </CoachCommunityStack.Navigator>

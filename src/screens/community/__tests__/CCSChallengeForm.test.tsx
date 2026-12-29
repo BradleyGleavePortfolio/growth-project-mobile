@@ -167,8 +167,8 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('the door', () => {
-  it('no page with the challenges switch off, and none with the old home', async () => {
-    for (const flags of [{ communityChallenges: false }, { communityHomeV2: false, communitySpaceChat: false }]) {
+  it('no page with the challenges switch off', async () => {
+    for (const flags of [{ communityChallenges: false }]) {
       Object.assign(mockFlags, { communityChallenges: true, communityHomeV2: true, communitySpaceChat: true }, flags);
       const view = await render(
         <QueryClientProvider client={new QueryClient()}>
