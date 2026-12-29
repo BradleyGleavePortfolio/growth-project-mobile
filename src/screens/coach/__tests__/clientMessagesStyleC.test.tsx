@@ -49,7 +49,7 @@ jest.mock('expo-status-bar', () => ({ StatusBar: ({ style }: { style: string }) 
   jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, `clock-${style}`) }));
 // An icon as the phone draws it: one letter of its own font, as wide as it is high. Its name is its test id.
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, size, color }: { name: string; size: number; color: string }) =>
-  jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { testID: `icon-${name}`, style: { fontFamily: 'ionicons', fontSize: size, color } }, '\ue000') }));
+  jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { testID: `icon-${name}`, allowFontScaling: false, style: { fontFamily: 'ionicons', fontSize: size, color } }, '\ue000') }));
 
 const Stack = createNativeStackNavigator();
 const nav = createNavigationContainerRef<Record<string, object | undefined>>();
@@ -401,19 +401,22 @@ describe('as the phone lays it out', () => {
     expect([wider('plus').width, wider('Send message').x, wider('Send message').width, box.width - wider('Message text').width]).toEqual([44, send.x, 44, 52]);
   });
 
-  it('a small iPhone, text times 2, six lines in an answer: Send stays over the keyboard', async () => {
-    Object.assign(mockWindow, { width: 375, height: 667, fontScale: 2 });
+  // 200 percent is an Android's largest text. COACH-SPACE-SMALL-M: the words of the strip and of the pinned bar stop at 130 percent.
+  it.each([[375, 667, 2, false], [375, 667, 2, true], [375, 667, 2.75, true], [360, 640, 2, true]])('a small phone (%d by %d), text times %d, six lines in an answer (under a pinned message: %s): Send stays over the keyboard', async (width, height, fontScale, pinned) => {
+    Object.assign(mockWindow, { width, height, fontScale });
+    const { get } = api as unknown as { get: jest.Mock }; const read = get.getMockImplementation() as (url: string) => Promise<unknown>;
+    if (pinned) get.mockImplementation(async (url: string) => (/pins/.test(url) ? { data: { items: [row('old0', 'client', { pinned_at: '2026-12-23T19:24:00.000Z' })] } } : read(url)));
     mockServer.rows = [...Array.from({ length: 8 }, (_, i) => row(`old${i}`, 'client')), row('m1', 'client', { body: 'words of m1 and a good deal more of them, so that the strip over the box has two lines to show' })];
     const u = await chat();
     await settle();
     await answer(u, /^Message: words of m1/);
     await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
-    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: 407, width: 375, height: 260 } }); });
-    const left = 667 - 260; // the room over its keyboard
-    const { all, at } = laid(u, { width: 375, height: left }, 2);
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: height - 260, width, height: 260 } }); });
+    const left = height - 260; // the room over its keyboard
+    const { all, at } = laid(u, { width, height: left }, fontScale);
     const strip = all.find(({ part }) => /^Replying to /.test(String(part.props?.accessibilityLabel))) as Placed;
     const [box, send] = ['Message text', 'Send message'].map(at);
-    expect([end(send) <= left, end(box) <= left, box.y >= end(strip), box.height >= 2 * 22 + 22]).toEqual([true, true, true, true]);
+    expect([end(send) <= left, end(box) <= left, box.y >= end(strip), box.height >= (pinned ? 44 : 2 * 22 + 22), all.some(({ part }) => sees(part, 'thread-pinned-bar'))]).toEqual([true, true, true, true, pinned]);
   });
 
   it('the place of the bell stays free where there is none: the name stands as it does beside one', async () => {
