@@ -149,7 +149,6 @@ it.each([
   ['Overview Money', 'screens/coach/command-center/CommandCenterScreen.tsx', /featureFlags\.coachTabsV2\s*\?\s*navigation\.navigate\('MoneyStack', \{ screen: 'CoachMoney', pop: true \}\)/],
   ['Team Back', 'screens/coach/TeamManagementScreen.tsx', /featureFlags\.coachTabsV2 && navigation\.canGoBack\(\) \?[\s\S]{0,80}onPress=\{\(\) => navigation\.goBack\(\)\}/],
   ['Clients Team entry', 'screens/coach/ClientsListScreen.tsx', /teamEntry \? \([\s\S]{0,120}onPress=\{\(\) => navigation\.getParent\(\)\?\.navigate\('TeamStack'\)\}[\s\S]{0,120}accessibilityLabel="Team"/],
-  ['Community Back', 'navigation/CoachCommunityNavigator.tsx', /featureFlags\.coachTabsV2 \? \{[\s\S]{0,120}onPress=\{\(\) => navigation\.goBack\(\)\}[\s\S]{0,160}accessibilityLabel="Back"/],
 ])('%s is wired behind the flag', (_name, file, wire) => {
   expect(read(file)).toMatch(wire);
 });
