@@ -193,6 +193,8 @@ export const COACH_PUSH_ROUTES: Record<string, Resolver> = {
       : null,
   // COACH-OLD-PAGES-M: the coach's old list of cohorts is gone; a notice that still names it opens the one community page.
   CoachCommunityCohorts: () => (featureFlags.coachCommunity ? { root: 'CommunityStack', screen: 'CoachCommunityHome', pop: true } : null),
+  // COACH-OLD-ROSTER-M: the old list of a space's members is Who has access now, for the same space.
+  CoachSpaceMembers: () => (featureFlags.coachCommunity ? { root: 'CommunityStack', screen: 'CoachSpaceAccess', initial: false } : null),
 };
 
 /** The root route each role's navigator always mounts (readiness anchor). */

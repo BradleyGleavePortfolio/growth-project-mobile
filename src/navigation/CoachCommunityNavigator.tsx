@@ -37,7 +37,6 @@ import CoachNewSpaceScreen from '../screens/community/CoachNewSpaceScreen';
 import CoachEditLayoutScreen from '../screens/community/CoachEditLayoutScreen';
 import CoachSpaceAccessScreen from '../screens/community/CoachSpaceAccessScreen';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
-import CoachCommunityCohortDetailScreen from '../screens/community/CoachCommunityCohortDetailScreen';
 import CoachSpaceSettingsScreen from '../screens/community/CoachSpaceSettingsScreen';
 import CoachSpacePostingScreen from '../screens/community/CoachSpacePostingScreen';
 import CommunitySpaceChatScreen from '../screens/community/CommunitySpaceChatScreen';
@@ -60,14 +59,12 @@ const K2_ROUTES: ReadonlySet<string> = new Set([
   'CoachCommunityHome',
   'CoachCommunityInbox',
   'CoachCommunityCohortDetail',
-  'CoachSpaceMembers',
   'CoachSpacePosting',
 ]);
 
 /** The pages under this stack's own bar in forest (forestBar): the strip behind the clock is the same green. */
 const FOREST_BAR_ROUTES: ReadonlySet<string> = new Set([
   'CoachCommunityInbox',
-  'CoachSpaceMembers',
   'CoachCommunityPostDetail',
   'CoachCommunityModeration',
   'CoachCommunityEvents',
@@ -136,12 +133,6 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
           stack's bar, never the route name (FIX-CSSM-2, LS B1). */}
       <CoachCommunityStack.Screen name="CoachCommunityCohortDetail" component={CoachSpaceSettingsScreen} options={{ headerShown: false, title: 'Space settings' }} />
       <CoachCommunityStack.Screen name="CoachSpacePosting" component={CoachSpacePostingScreen} options={{ headerShown: false }} />
-      {/* COACH-SPACE-SETTINGS-M (S1): Space settings' Members row opens the K2 roster page (invite and remove), as before. */}
-      <CoachCommunityStack.Screen
-        name="CoachSpaceMembers"
-        component={CoachCommunityCohortDetailScreen}
-        options={{ ...forestBar, title: 'Members', headerTitle: '' }}
-      />
       {featureFlags.communitySpaceChat ? <CoachCommunityStack.Screen name="CommunitySpaceChat" component={CommunitySpaceChatScreen} options={{ headerShown: false }} /> : null}
       <CoachCommunityStack.Screen
         name="CoachCommunityPostDetail"
