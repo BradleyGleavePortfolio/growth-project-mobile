@@ -998,6 +998,24 @@ describe('the page that adds exercises', () => {
     await wait(100);
     expect([!!v.getByTestId('exercise-picker-page'), rowsOf(v).length]).toEqual([true, 3]);
   });
+  // SHEET-CLOSE-M: both counted from 1, so the two stood side by side under one number.
+  it('such an iPhone, and the page that links exercises comes next: the two go by a name of their own, also when the word comes late', async () => {
+    const v = await open();
+    await press(v.getByTestId('builder-add'));
+    await wait(100);
+    mockPhone.slide = null;
+    await tick(v, BENCH);
+    await press(v.getByTestId('picker-add'));
+    await wait(700);
+    const late = mockPhone.word;
+    mockPhone.up = null; mockPhone.slide = 300;
+    await openMenu(v);
+    await line(v, 'link');
+    expect(v.getByTestId('superset-page')).toBeTruthy();
+    expect((console.error as jest.Mock).mock.calls.filter(([words]) => /same key/.test(String(words)))).toEqual([]);
+    await act(async () => { late?.(); });
+    expect([!!v.queryByTestId('superset-page'), v.queryByTestId('exercise-picker-page', HIDDEN)]).toEqual([true, null]);
+  });
 });
 
 describe('the black band without a connection', () => {
