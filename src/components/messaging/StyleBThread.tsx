@@ -49,8 +49,10 @@ const c = {
 } as const;
 
 /**
- * The box to write in, on both sides: one line is 44 high, five lines show, a sixth scrolls. At very large text it is never more
- * than a quarter of the phone; where the keyboard and an answer's strip leave less, it gives way, so Send is never under the keys.
+ * The box to write in, on both sides: one line is 44 high, five lines show, a sixth scrolls. At very large text it is at most a
+ * quarter of the phone; where the keyboard, the pinned bar and an answer's strip leave less, it gives way, and the words of those
+ * two stop growing at 130 percent, so Send stays over the keys. Not everywhere: on a small phone (375 by 667 or less) at very large
+ * text the band "You are offline", or the coach's green bar at 310 percent, can still push it under.
  */
 const LINE = 22;
 const EDGES = 22; // 10 over and under the words, and the line around them

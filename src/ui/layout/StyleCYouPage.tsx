@@ -164,6 +164,12 @@ export function StyleCRowIcon({ name, color, testID }: { name: string; color?: s
   return <View testID={testID} style={styleCRow.icon}><Ionicons name={name as React.ComponentProps<typeof Ionicons>['name']} size={22} color={color ?? sc.accentText} /></View>;
 }
 
+/** The drawn ring of a single choice (C_profile): forest, with its dot, on the one that is chosen. */
+export function StyleCRing({ on }: { on: boolean }) {
+  const sc = useTheme().semanticColors;
+  return <View style={[s.ring, { borderColor: on ? sc.accent : sc.textMuted }]}>{on ? <View style={[s.dot, { backgroundColor: sc.accent }]} /> : null}</View>;
+}
+
 /** One row of a card. It reads as QuietRow does: "label, detail, value". */
 export function StyleCRow({ label, detail, value, icon, onPress, checked, haptic = 'selection', busy = false, trailing, wide = false, accessibilityHint, testID }: StyleCRowProps) {
   const sc = useTheme().semanticColors;
@@ -174,7 +180,7 @@ export function StyleCRow({ label, detail, value, icon, onPress, checked, haptic
   const valueText = value ? <Text maxFontSizeMultiplier={GROWS} style={[s.value, under ? s.valueUnder : s.valueRight]}>{value}</Text> : null;
   const body = (
     <>
-      {radio ? <View style={[s.ring, { borderColor: checked ? sc.accent : sc.textMuted }]}>{checked ? <View style={[s.dot, { backgroundColor: sc.accent }]} /> : null}</View> : null}
+      {radio ? <StyleCRing on={checked} /> : null}
       {icon ? <StyleCRowIcon name={icon} /> : null}
       <View style={stacks ? null : s.words}>
         <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text>

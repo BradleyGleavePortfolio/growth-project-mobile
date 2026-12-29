@@ -42,6 +42,9 @@ export function useWaterNumbers(currentOz: number, targetOzProp?: number) {
   };
 }
 
+/** An amount on its button, "+ 16 oz" on one line, the same on this card and in the row (FOOD-DAY-ONE-M). */
+export const waterAddLabel = (amount: number, unit: string) => `+\u00A0${amount}\u00A0${unit}`;
+
 /** OFFLINE-WATER-WEIGHT-M: the line a glass that is not on the server carries (MealSectionCard's), in the client's unit. */
 export function waterOfflineLine(offline: ShownWaterEntry['offline'], ml: number, metric: boolean): string | null {
   if (!offline) return null;
@@ -102,7 +105,7 @@ export default function WaterTracker({
               accessibilityRole="button"
               accessibilityLabel={`Add ${amount} ${spokenUnit} of water`}
             >
-              <Text style={styles.addButtonText}>+{amount}{metric ? ' ml' : 'oz'}</Text>
+              <Text style={styles.addButtonText}>{waterAddLabel(amount, unit)}</Text>
             </HapticPressable>
           </View>
         ))}
