@@ -255,8 +255,8 @@ describe('MEALPLAN-STORE-DAY-M: a meal logged online on the Food tab is known to
     expect(page().getByText('Logged as planned')).toBeTruthy();
     expect(markFilled('s-bre')).toBe(true);
     expect(markFilled('s-lun')).toBe(false);
-    // GOAL-927 keeps "Log this meal" under an eaten meal (ruling 7237750248 N1): a tap is a deliberate choice, as online.
-    expect(page().getByLabelText('Log this meal: Overnight oats')).toBeTruthy();
+    // MEAL-AGAIN-LINK-M: an eaten meal has no "Log this meal" under it; the meal still open keeps it.
+    expect(page().queryByLabelText('Log this meal: Overnight oats')).toBeNull();
     expect(page().getByLabelText('Log this meal: Chicken salad')).toBeTruthy();
     // Nothing was queued: the one breakfast is the server's.
     expect(mockQueue).toHaveLength(0);

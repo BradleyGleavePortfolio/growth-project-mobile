@@ -425,7 +425,7 @@ function MealStop({ stop, ctx }: { stop: Stop; ctx: DayCtx }) {
             {isNext && s.meal_template.description ? <Text style={planStyleC.nextText}>{s.meal_template.description}</Text> : null}
             {isNext ? foodRows : null}
             {/* A meal eaten already offers no part of it: what was left is added as any other food. */}
-            <LogPlannedMealButton meal={plannedMealFromSlot(s)} slot={s.slot_label} planSlotId={s.id} planned={isNext} eaten={done} foods={done ? undefined : foods} />
+            <LogPlannedMealButton meal={plannedMealFromSlot(s)} slot={s.slot_label} planSlotId={s.id} planned={isNext} eaten={done} instead={null} foods={done ? undefined : foods} />
           </View>
         </TimelineRow>
       </View>
