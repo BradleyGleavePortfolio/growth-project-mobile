@@ -354,6 +354,21 @@ describe('a link that no longer plays', () => {
     expect(screen.getByText(FAILED)).toBeTruthy();
   });
 
+  it('after it had moved, and the client comes back from another page: it is asked for once more, and moves again', async () => {
+    await open();
+    await seen();
+    again = async () => { throw new Error('no signal'); };
+    await players[0].fails();
+    await settle(2000);
+    await act(async () => nav.navigate('Over'));
+    again = async () => ({ data: { id: GOBLET, name: 'Goblet Squat', video_url: NEXT } });
+    await act(async () => nav.goBack());
+    await settle(1);
+    expect(players).toHaveLength(2);
+    await seen(1);
+    expect(players.map((one) => [one.playing, one.released])).toEqual([[false, true], [true, false]]);
+  });
+
   it('while it stands full screen closes that too', async () => {
     await open();
     await players[0].loaded();

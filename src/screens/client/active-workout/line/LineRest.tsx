@@ -24,7 +24,7 @@ export interface LineRestProps {
   onPick: (at: Cursor) => void;
   onMore: () => void;
   zeros: Zeros;
-  /** The clip of what comes next. None: its line stands alone. LINE-CLIPS-M hands it over; until then there is none. */
+  /** The clip of what comes next. None: its line stands alone. */
   clip?: Pick<LineDraw, 'shape' | 'sidesMayGo' | 'draw'> | null;
 }
 
