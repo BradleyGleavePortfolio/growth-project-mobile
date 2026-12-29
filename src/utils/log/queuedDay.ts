@@ -104,16 +104,22 @@ export function withQueuedFoods(
   return { foodLogs: [...serverLogs, ...added], dailyTotals: totals };
 }
 
+/** A food the server has answered at `step` (utils/log/dayLog), or, `gone`, one it took out again: only its id. */
+export interface AnsweredFood { row: FoodLog; step: number; gone?: true }
+
 /**
  * FOOD-DAY-ONE-M (B1): the server's read of `date` with the foods it has answered since (utils/log/answeredFood), each once: one the
- * read holds already, by its key or its id, is not added again.
+ * read holds already, by its key or its id, is not added again. DAY-READ-REST-M: and without the ones taken out, which an older read holds.
  */
-export function withAnsweredFoods(logs: FoodLog[], totals: DayTotals, answered: FoodLog[], date: string): { foodLogs: FoodLog[]; dailyTotals: DayTotals } {
-  const added = answered.filter((a) => a.date === date && !logs.some((l) => l.id === a.id || (!!a.clientUuid && l.clientUuid === a.clientUuid)));
-  if (added.length === 0) return { foodLogs: logs, dailyTotals: totals };
-  const sum = (of: (l: DayTotals) => number) => added.reduce((t, a) => t + of(a), of(totals));
+export function withAnsweredFoods(logs: FoodLog[], totals: DayTotals, answered: AnsweredFood[], date: string): { foodLogs: FoodLog[]; dailyTotals: DayTotals } {
+  const out = logs.filter((l) => answered.some((a) => a.gone && a.row.id === l.id));
+  const kept = logs.filter((l) => !out.includes(l));
+  const added = answered.filter((a) => !a.gone && a.row.date === date
+    && !kept.some((l) => l.id === a.row.id || (!!a.row.clientUuid && l.clientUuid === a.row.clientUuid))).map((a) => a.row);
+  if (added.length + out.length === 0) return { foodLogs: logs, dailyTotals: totals };
+  const sum = (of: (l: DayTotals) => number) => added.reduce((t, l) => t + of(l), Math.max(0, out.reduce((t, l) => t - of(l), of(totals))));
   return {
-    foodLogs: [...logs, ...added],
+    foodLogs: [...kept, ...added],
     dailyTotals: { calories: sum((x) => x.calories), protein: sum((x) => x.protein), carbs: sum((x) => x.carbs), fat: sum((x) => x.fat) },
   };
 }

@@ -226,7 +226,7 @@ describe('the save is answered and no read after it is: every page says what was
     await open('plan');
     await allReads(land);
     const reopened = async () => {
-      const file = serializePersistedClient({ timestamp: Date.now(), buster: '', clientState: dehydrate(queryClient) });
+      const file = serializePersistedClient({ timestamp: Date.now(), buster: '', clientState: dehydrate(queryClient, { shouldDehydrateQuery: (q) => q.state.status !== 'pending' }) }); // queryClient.ts hasAnswer
       await cleanup();
       queryClient.clear();
       store().reset();
@@ -260,16 +260,17 @@ describe('the first read of the day is overtaken by a save, and the one asked ag
     expect(on('plan').getByText('1,060 kcal and 84 g protein left.')).toBeTruthy();
   });
 
-  it('a read of the Food page that began in between and lands after it is the newer one: the meal stays eaten', async () => {
+  it.each(['after', 'before'])('a read of the Food page that began in between and lands %s it: the meal stays eaten', async (order) => {
     await open('plan');
     const early = arrive(reads()[0]);
     await tap('plan');
     await land(out('save'));
     const foodPage = arrive(reads().find((c) => c !== early)!);
+    if (order === 'before') await land(foodPage);
     await land(early);
     await allReads(lose, foodPage);
     expect(eaten()).toBe(true);
-    await land(foodPage);
+    if (order === 'after') await land(foodPage);
     await allReads(lose);
     expect(store().answeredFoods).toEqual([]);
     expect(eaten()).toBe(true);
@@ -293,7 +294,9 @@ describe('a save that is still on its way', () => {
       expect(on(page).getByText("Added to today's breakfast.")).toBeTruthy();
       expect(eaten2(page)).toBe(true);
       // The answer is known: the same meal eaten once more on purpose is a save of its own.
+      await show();
       await show('plan');
+      await allReads(land);
       await tap('plan');
       while (net.length) await land(net[0]);
       expect(rows()).toHaveLength(2);

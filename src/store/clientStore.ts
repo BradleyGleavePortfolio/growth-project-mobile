@@ -5,7 +5,7 @@ import { getTodayString } from '../utils/date';
 import { MealType, FoodLog } from '../types';
 import { logger } from '../utils/logger';
 import { foodLogFromDailyEntry, type DailyLogEntry } from '../utils/log/dailyEntry';
-import { nextStep, stepNow } from '../utils/log/dayLog';
+import { answeredLog, nextStep, setStepOf, stepNow } from '../utils/log/dayLog';
 import { forgetSaveKeys, waterDayShown, withSaveKey } from '../utils/log/saveKey';
 import { dayForNewLog } from '../utils/logDay';
 import { featureFlags } from '../config/featureFlags';
@@ -14,7 +14,9 @@ import {
   dropQueued, enqueueWaterWeight, flush, readQueue, readSent, readWaterWeight, settleSent, settleSentWater,
   type PendingFoodLog, type PendingWaterWeightLog, type SentFoodLog, type SentWaterWeightLog,
 } from '../services/foodLogQueue';
-import { isWaterNotSaved, waterNotSaved, withAnsweredFoods, withQueuedFoods, withQueuedWater, type ShownWaterEntry } from '../utils/log/queuedDay';
+import {
+  isWaterNotSaved, waterNotSaved, withAnsweredFoods, withQueuedFoods, withQueuedWater, type AnsweredFood, type ShownWaterEntry,
+} from '../utils/log/queuedDay';
 
 interface DailyTotals {
   calories: number;
@@ -47,7 +49,7 @@ interface ClientStore {
   // FOOD-DAY-ONE-M (B1): foods the server has answered online (utils/log/answeredFood), in their day until a good read of it that
   // began after the answer (`step`, a count and not a clock: a save and a read can fall in one millisecond).
   // MEAL-AGAIN-M: `gone`, one taken out on this phone (its id, no day): an older answer that a page keeps still holds it.
-  answeredFoods: { row: FoodLog; step: number; gone?: true }[];
+  answeredFoods: AnsweredFood[];
   // OFFLINE-WATER-WEIGHT-M: the server's own water read of the day on screen (null until one lands), and this
   // phone's glasses and weigh-ins: waiting and refused (queue), and sent but not read back yet (sent).
   serverWater: { date: string; userId: string; totalMl: number; entries: WaterEntry[] } | null;
@@ -127,7 +129,7 @@ const tellPendingCount = () => Promise.resolve()
 
 /** The day on screen: the server's read and what it answered since, plus this phone's queued foods of that day when the flag is on. */
 function shownDay(serverDay: NonNullable<ClientStore['serverDay']>, queue: PendingFoodLog[], sent: PendingFoodLog[], answered: ClientStore['answeredFoods']) {
-  const day = withAnsweredFoods(serverDay.logs, serverDay.totals, answered.map((a) => a.row), serverDay.date);
+  const day = withAnsweredFoods(serverDay.logs, serverDay.totals, answered, serverDay.date);
   if (!featureFlags.offlineFoodInDay) return day;
   return withQueuedFoods(day.foodLogs, day.dailyTotals, [...queue, ...sent], serverDay.date, serverDay.userId);
 }
@@ -153,12 +155,13 @@ let phoneRev = 0;
 // the store's last written day (a query no reader holds is dropped after gcTime, counted from its creation, not from a
 // write); let go on sign-out (reset) and when another day is written. The hold never reads and arms no timer.
 let heldDay: (() => void) | null = null;
-function writeDayLog(d: string, data: unknown, startedAt: number, markedAtStart: boolean) {
+function writeDayLog(d: string, data: object, startedAt: number, asked: number, markedAtStart: boolean) {
   const qc = appQueryClient();
   if (!qc) return;
   const key = ['food', 'log', d];
   const now = qc.getQueryState(key);
   const kept = !!now && (now.dataUpdatedAt > startedAt || (now.isInvalidated && !markedAtStart));
+  setStepOf(data, asked);
   // The same answer the readers hold already is not written again (no reader is told of a change that is not one).
   const same = now?.data !== undefined && replaceEqualDeep(now.data, data) === now.data;
   if (!kept && !same) qc.setQueryData(key, data, { updatedAt: startedAt });
@@ -168,6 +171,18 @@ function writeDayLog(d: string, data: unknown, startedAt: number, markedAtStart:
   const query = cache.find({ queryKey: key, exact: true });
   // A query the cache already dropped (cleared) is not let go again: that would start its gc timer for nothing.
   heldDay = () => { if (cache.find({ queryKey: key, exact: true }) === query) stop(); };
+}
+/**
+ * DAY-READ-REST-M: the day logs that the phone keeps (for a page opened later, and on the phone for the next start of the app) take in
+ * what the server has saved or taken out since they were read: with no read after a save the meal was offered again at the next start.
+ */
+function keepAnswered(answered: AnsweredFood[]) {
+  appQueryClient()?.getQueryCache().findAll({ queryKey: ['food', 'log'] }).forEach((query) => {
+    const { data } = query.state;
+    const next = data && typeof data === 'object' ? answeredLog(String(query.queryKey[2]), data, answered) : data;
+    // Only the log changes: when it was read, and that it is to be read again, stay as they are.
+    if (next !== data) query.setState({ data: next });
+  });
 }
 /** OFFLINE-FOOD-M (LS-931 B1): a day no read has reached yet: nothing from the server, no totals. */
 const unreadDay = (date: string, userId: string) => ({
@@ -313,7 +328,8 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       const keep = (s: SentFoodLog) => s.sentAt >= startedAt && !onServer.has(s.id);
       const { queue } = latest(...foodsAt);
       const sentFoods = latest(...foodsAt).sent.filter((s) => !s.log || s.log.date !== d || keep(s));
-      const answeredFoods = get().answeredFoods.filter((a) => a.row.date !== d || a.step > answeredAtStart);
+      const answeredUntilNow = get().answeredFoods;
+      const answeredFoods = answeredUntilNow.filter((a) => a.row.date !== d || a.step > answeredAtStart);
       set({
         ...shownDay(serverDay, queue, sentFoods, answeredFoods),
         serverDay,
@@ -331,7 +347,8 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           ? null
           : 'Water data could not refresh. Check your connection and try again.',
       });
-      writeDayLog(d, data, startedAt, markedAtStart);
+      writeDayLog(d, data, startedAt, answeredAtStart, markedAtStart);
+      keepAnswered(answeredUntilNow); // a page's log that stands was asked earlier, and may miss a food this read has let go
       // LS-921 B1: this day's water read is on screen now, so a glass whose
       // answer was lost shows (or was never stored): the next glass is new.
       if (waterResponse) waterDayShown(d);
@@ -415,7 +432,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
     }
   },
 
-  removeFoodLogLocally: (entryId: string) =>
+  removeFoodLogLocally: (entryId: string) => {
     set((state) => {
       const answeredFoods = [...state.answeredFoods.filter((a) => a.row.id !== entryId), { row: { id: entryId } as FoodLog, step: nextStep(), gone: true as const }];
       const removed = state.foodLogs.find((f) => f.id === entryId);
@@ -455,7 +472,9 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           fat: Math.max(0, t.fat - removed.fat),
         },
       };
-    }),
+    });
+    keepAnswered(get().answeredFoods);
+  },
 
   showQueuedFoods: (queue: PendingFoodLog[]) =>
     set((state) => {
@@ -474,14 +493,16 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       return { sentFoods, ...shownDay(state.serverDay, state.queuedFoods, sentFoods, state.answeredFoods) };
     }),
 
-  holdAnsweredFoods: (rows: FoodLog[]) =>
+  holdAnsweredFoods: (rows: FoodLog[]) => {
     set((state) => {
       const step = nextStep();
       const again = (a: FoodLog) => rows.some((r) => (r.clientUuid && a.clientUuid ? r.clientUuid === a.clientUuid : r.id === a.id));
       const answeredFoods = [...state.answeredFoods.filter((a) => !again(a.row)), ...rows.map((row) => ({ row, step }))];
       if (!state.serverDay || state.serverDay.date !== state.selectedDate) return { answeredFoods };
       return { answeredFoods, ...shownDay(state.serverDay, state.queuedFoods, state.sentFoods, answeredFoods) };
-    }),
+    });
+    keepAnswered(get().answeredFoods);
+  },
 
   showQueuedWaterWeight: ({ queue, sent }) =>
     set((state) => {
