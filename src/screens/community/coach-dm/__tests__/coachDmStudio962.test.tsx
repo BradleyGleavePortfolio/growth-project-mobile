@@ -78,16 +78,7 @@ jest.mock('../../../../components/community/CommunityTermsGate', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
-// Today's home reads its own dashboard; its three cards are not under test, only the one Direct messages row beside them.
-jest.mock('../../../../hooks/useCoachCommunity', () => ({
-  ...jest.requireActual('../../../../hooks/useCoachCommunity'),
-  useCoachDashboard: () => ({
-    data: { unread_inbox_count: 2, active_cohort_count: 1, flagged_today_count: 0 },
-    isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(),
-  }),
-  useCoachEmptyStatePayload: () => ({ status: 'loading', retry: jest.fn() }),
-}));
-for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityCohortsScreen', 'CoachCommunityCohortDetailScreen',
+for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityCohortDetailScreen',
   'CoachCommunityPostDetailScreen', 'CoachCommunityModerationScreen', 'CoachCommunityEventsScreen',
   'CommunityWearablePromptsScreen', 'CommunityVoiceNoteDetail']) {
   jest.doMock(`../../${name}`, () => ({ __esModule: true, default: function Screen() { return null; }, InboxNoticeCard: () => null }));
@@ -335,6 +326,15 @@ describe('c. the day row (S_thread_ios.html:70 .sep; the frame reads "Monday" fo
     const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: schedulingApi.resolveClientTimezone() }).format(new Date(CONVERSATION[4].created_at));
     expect(view.getByText(weekday)).toBeTruthy();
   });
+});
+
+it('COACH-SPACE-SMALL-M: a short talk stands at the top, as the member sees it (the list is turned over, so its end is the top)', async () => {
+  serve(base({ [msgsUrl(JORDAN)]: { messages: CONVERSATION } }));
+  const view = await openThread(JORDAN, 'Jordan Lee');
+  let list = (await view.findByTestId(`coach-dm-message-${uuid(905)}`)).parent;
+  while (list && !list.props.contentContainerStyle) list = list.parent;
+  expect(StyleSheet.flatten(list?.props.contentContainerStyle as never)).toMatchObject({ flexGrow: 1, justifyContent: 'flex-end' });
+  expect(StyleSheet.flatten(list?.props.style as never)).toMatchObject({ transform: [{ scaleY: -1 }] });
 });
 
 describe('d. Report and Block sits at the client\'s bubble edge (S_thread_ios.html:71 .mrow2 gap 0; :73 .bub max-width 74%)', () => {

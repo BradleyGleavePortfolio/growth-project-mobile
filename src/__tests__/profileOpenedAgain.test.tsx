@@ -94,7 +94,7 @@ jest.mock('../services/sentry', () => ({ setSentryUser: jest.fn(), captureError:
 jest.mock('../lib/analytics', () => ({ track: jest.fn(), identify: jest.fn(), reset: jest.fn() }));
 
 import React from 'react';
-import { Alert, ScrollView } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View as Box } from 'react-native';
 import { act, cleanup, configure, fireEvent, render } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -110,6 +110,7 @@ import * as userCache from '../lib/userCache';
 import { allergensFromRestrictions as hides } from '../lib/__fixtures__/serverAllergens';
 import { calcBMR, calcMacros, calcTDEE, calculateAge } from '../utils/nutrition';
 import { authEvents } from '../utils/authEvents';
+import { lightTokens } from '../theme/tokens';
 import { keepOnboardingDone, noteOnboardingShown, restoreOnboardingDoneAtSignIn } from '../lib/profileOnboarding';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 
@@ -318,12 +319,20 @@ describe('Save, Back, opened again, then the answer', () => {
   });
 });
 
+it('PROFILE-EDIT-C-M 1: opened from the notice on Home the page is green, with its title, in the tab of You', async () => {
+  const view = await starts({ target_weight_lbs: null });
+  await fireEvent.press(view.getByLabelText(/^Complete your profile/));
+  expect(StyleSheet.flatten(view.getByTestId('you-bar-inset', { includeHiddenElements: true }).props.style)).toMatchObject({ backgroundColor: lightTokens.surface.masthead });
+  expect(view.getByRole('header', { name: 'Edit profile' })).toBeTruthy();
+  expect(view.getByText('Save progress')).toBeTruthy();
+});
+
 describe('Save on the page opened again, the first save still on its way', () => {
   it('it goes out after the answer, and takes back nothing the first one saved', async () => {
     const { view, answer } = await again(threeAnswers);
     noReads = true;
     await tap(view, 'Soy'); await save(view);
-    expect(view.queryByLabelText('Saving profile')).toBeTruthy();
+    expect(view.getByLabelText('Save profile')).toBeBusy();
     await answer();
     expect(row).toMatchObject({ ...SAVED, dietary_restrictions: ['Nut Allergy', 'Soy'] });
     expect(saves()).toHaveLength(2);
@@ -331,7 +340,10 @@ describe('Save on the page opened again, the first save still on its way', () =>
   });
   it('None tapped and Save pressed, then the first save brings an allergy in: nothing is sent, the page stays open with it picked and in sight, and the next Save sends what stands there', async () => {
     const { view, answer } = await again((v) => tap(v, 'Nut Allergy'), { dietary_restrictions: ['soy'] });
-    await fireEvent(view.getByText('Allergies and restrictions'), 'layout', { nativeEvent: { layout: { x: 24, y: 1140, width: 342, height: 620 } } });
+    // Where the phone says the card of the food answers stands on the page; the page stops 12 points over it.
+    jest.spyOn(Box.prototype, 'measureLayout').mockImplementation(function (this: { props: { testID?: string } }, ...[, place]: Parameters<Box['measureLayout']>) {
+      if (this.props.testID === 'edit-food') place(24, 1152, 342, 620);
+    } as never);
     const comesTo = jest.mocked(ScrollView.prototype.scrollTo).mockClear();
     await tap(view, 'None'); await types(view, '145'); await save(view);
     expect(chosen(view, 'None')).toBe(true);
@@ -754,7 +766,7 @@ describe('PROFILE-DATE-M', () => {
       const view = await starts({}, onPhone);
       await act(async () => { await how(); });
       await tab(view, 'you'); await go(view, 'EditProfile');
-      expect(view.getByLabelText(DAY).props.value).toBe('1990-01-01');
+      expect(view.getByLabelText(DAY).props.value).toBe('01/01/1990');
       await tap(view, NUTS); await save(view);
       expect(saves().map((s) => [s.body.dob, s.body.diet_restrictions])).toEqual([['1990-01-01', [NUTS]]]);
       expect([row.date_of_birth, hides(onServer() as string[]).includes('tree_nuts'), !!view.queryByTestId('you-index')]).toEqual([ROW.date_of_birth, true, true]);
@@ -770,7 +782,7 @@ describe('PROFILE-DATE-M', () => {
       await signsIn(next); await view.findByTestId('nav-client');
       noReads = true;
       await tab(view, 'you'); await go(view, 'EditProfile');
-      expect([view.getByLabelText(DAY).props.value, chosen(view, 'Fish'), chosen(view, NUTS)]).toEqual(['1985-06-30', true, false]);
+      expect([view.getByLabelText(DAY).props.value, chosen(view, 'Fish'), chosen(view, NUTS)]).toEqual(['06/30/1985', true, false]);
       await tap(view, 'Soy'); await save(view); // nothing of the first person holds it back
       expect(saves()[1].body).toMatchObject({ dob: '1985-06-30', diet_restrictions: ['fish', 'Soy'] });
     });
@@ -866,6 +878,26 @@ describe('PROFILE-DATE-M', () => {
       await read();
       expect(userCache.readUserCacheSync()).toEqual(next);
     });
+    // PROFILE-EDIT-C-M: TAKEN-OFF of the LS audit and N2 of the LO audit, round 1 of growth-project-mobile#1201.
+    it('TAKEN-OFF the only allergy taken off, the answer lost, and Profile reads the empty list: Edit profile says None too, and the next save does not bring it back', async () => {
+      const view = await starts({ dietary_restrictions: ['nuts'] });
+      await tab(view, 'you'); await go(view, 'EditProfile');
+      const answer = late();
+      await tap(view, NUTS); await save(view); await answer('no answer'); await back(view);
+      expect(onServer()).toEqual([]);
+      await go(view, 'Profile'); expect(says(view, FOOD)).toBe('None'); await back(view);
+      await go(view, 'EditProfile');
+      expect([chosen(view, NUTS), chosen(view, 'None')]).toEqual([false, true]);
+      await tap(view, 'Soy'); await save(view);
+      expect(onServer()).toEqual(['Soy']);
+    });
+    it('"Nothing" said at a sign-up whose last read had no answer: once Profile has read it, Home asks no more', async () => {
+      const view = await starts({}, { dietary_restrictions: null });
+      expect(homeAsks(view)).toContain('allergies and restrictions');
+      await opens(view); expect(says(view, FOOD)).toBe('None');
+      await tab(view, 'home');
+      expect(homeAsks(view)).toBe('');
+    });
     it('nobody asked: an empty list says nothing, and Home still asks', async () => {
       const view = await starts({ equipment_access: [] });
       await opens(view); await tab(view, 'home');
@@ -943,6 +975,28 @@ describe('PROFILE-DATE-M', () => {
     });
   });
 
+  // The next two are from the LO audit, round 2 of growth-project-mobile#1201 (its N2).
+  const asked = (route: string) => sent.filter((s) => s.route === route).length;
+  it('no food touched: Save asks the server nothing first, waits for nothing, and names no food', async () => {
+    const view = await starts({ dietary_restrictions: ['nuts'] }, { dietary_restrictions: [] });
+    await tab(view, 'you'); await go(view, 'EditProfile'); await types(view, '149');
+    const before = asked('GET /auth/me');
+    noReads = true;
+    await save(view);
+    expect([asked('GET /auth/me') - before, saves().length, 'diet_restrictions' in saves()[0].body, onServer(), !!view.queryByLabelText('Save profile')]).toEqual([0, 1, false, ['nuts'], false]);
+  });
+  it('two saves in a row; Profile reads while the second waits for the first: both go out in turn, each asks once, and all is kept', async () => {
+    const view = await starts({ dietary_restrictions: ['nuts'] }, { dietary_restrictions: [] });
+    await opens(view); await edits(view); // the nuts are known by now
+    const one = late();
+    await tap(view, 'Soy'); await save(view); await back(view); await edits(view);
+    const before = asked('GET /auth/me');
+    await tap(view, 'Fish'); await save(view);
+    expect([saves().length, asked('GET /auth/me') - before]).toEqual([1, 0]); // it waits, and has not asked yet
+    noReads = true;
+    await one();
+    expect([saves().length, asked('GET /auth/me') - before, onServer()]).toEqual([2, 1, ['nuts', 'Soy', 'Fish']]);
+  });
   it('P2 two saves answered while one slow read of the row before both is on its way: Profile says what both wrote', async () => {
     const view = await starts({ dietary_restrictions: ['soy'] });
     await opens(view); await edits(view);

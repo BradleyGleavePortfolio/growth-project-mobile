@@ -225,6 +225,14 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
       <PartHead text="When" first />
       {joinable ? <GoldCard testID="calendar-when-card">{when}</GoldCard> : when}
 
+      {/* COACH-SESSION-C-M: what the coach wrote while cancelling. A cancel from this page sends no reason, and 'client_moved' is the server's own mark. */}
+      {s.status === 'canceled' && s.end_reason?.trim() && s.end_reason !== 'client_moved' ? (
+        <>
+          <PartHead text={`Note from ${coachName}`} />
+          <GoldCard><PageText testID="calendar-note">{s.end_reason.trim()}</PageText></GoldCard>
+        </>
+      ) : null}
+
       {s.client_recap_md ? (
         <>
           <PartHead text={`Recap from ${coachName}`} />

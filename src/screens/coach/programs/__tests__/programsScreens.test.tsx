@@ -65,7 +65,7 @@ jest.mock("../../../../hooks/usePrograms", () => ({
   useInvalidatePrograms: () => jest.fn(),
 }));
 
-// AIB-FINISH-127: the library's New workout with AI entry (Ask AI status visible + the builder's autosave flag).
+// AIB-FINISH-127: the library's New workout with Roman entry (Ask AI status visible + the builder's autosave flag).
 let mockAutosaveFlag = false;
 const mockAiEntry = jest.fn(() => ({ visible: true, status: null }));
 jest.mock("../../../../config/featureFlags", () => {
@@ -80,7 +80,7 @@ jest.mock("../../../../components/coach/ai-entry/useAiEntryStatus", () => ({
 
 jest.mock("../../../../components/coach/ai-entry/WeekAiSheet", () => ({
   __esModule: true,
-  WEEK_AI_TITLES: { progress: "Progress this week with AI", deload: "Make this a deload week" },
+  WEEK_AI_TITLES: { progress: "Progress this week with Roman", deload: "Make this a deload week" },
   default: ({ onApplied }: { onApplied: (changes: number, days: number) => void }) => {
     const { Pressable } = jest.requireActual("react-native");
     return <Pressable accessibilityLabel="Apply to the week" onPress={() => onApplied(2, 2)} />;
@@ -182,10 +182,10 @@ describe("ProgramsLibraryScreen", () => {
 
   it.each([
     [true, true, true], [false, true, false], [true, false, false],
-  ])("New workout with AI (status visible %s, autosave %s) shows %s and opens the builder straight into Ask AI", async (visible, flag, shown) => {
+  ])("New workout with Roman (status visible %s, autosave %s) shows %s and opens the builder straight into Ask AI", async (visible, flag, shown) => {
     [(mockAutosaveFlag = flag), mockAiEntry.mockReturnValue({ visible, status: null }), mockProgramList.mockReturnValue(listResult())];
     const screen = await render(<ProgramsLibraryScreen />);
-    const entry = screen.queryByLabelText("New workout with AI");
+    const entry = screen.queryByLabelText("New workout with Roman");
     expect(!!entry).toBe(shown);
     if (entry) {
       await fireEvent.press(entry);
@@ -335,7 +335,7 @@ describe("ProgramEditorScreen", () => {
     });
     const alert = jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.[0]?.onPress?.());
     const screen = await renderEditor();
-    await fireEvent.press(screen.getAllByLabelText("Ask AI")[0]);
+    await fireEvent.press(screen.getAllByLabelText("Ask Roman")[0]);
     await fireEvent.press(screen.getByLabelText("Apply to the week"));
     const asked = mockInvalidateQueries.mock.calls.map(([q]) => q);
     // A plan nobody has open is read again too, or the builder would open with the old one.
