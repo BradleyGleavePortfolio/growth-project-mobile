@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { readUserCacheSync } from '../../../../lib/userCache';
 import { listsApi } from '../../../../services/api';
-import { bringBackChanges, fetchOneList, GROCERY_CHANGES_KEY_PREFIX, GROCERY_KEY, remove, sendAll, tick } from '../changes';
+import { bringBackChanges, fetchOneList, GROCERY_CHANGES_KEY_PREFIX, GROCERY_KEY, remove, sendAll, tick, untick } from '../changes';
 import type { ListItem } from '../lines';
 
 jest.mock('../../../../lib/userCache', () => ({ readUserCacheSync: jest.fn() }));
@@ -50,6 +50,17 @@ beforeEach(async () => {
   });
 });
 afterEach(() => { clients.splice(0).forEach((client) => client.clear()); });
+
+it('a tick taken back frees what its last tap had ticked, then the tap before it, then what was ticked in an earlier start', async () => {
+  server[0].is_checked = true;
+  const ann = phone(); await settle();
+  tick(ann, ['eggs'], true); await settle(); tick(ann, ['rice'], true); await settle();
+  for (const left of [['x milk', 'x eggs', '- rice'], ['x milk', '- eggs', '- rice'], ['- milk', '- eggs', '- rice']]) {
+    untick(ann, shown(ann).filter((r) => r[0] === 'x').map((r) => r.slice(2))); await settle();
+    expect(shown(ann)).toEqual(left);
+    expect(server.map((r) => `${r.is_checked ? 'x' : '-'} ${r.id}`)).toEqual(left);
+  }
+});
 
 describe('no signal', () => {
   it('a tick stays, waits on the phone, stands over a failed read, and goes out once when the signal is back', async () => {

@@ -136,14 +136,44 @@ describe('a row as the list keeps it', () => {
     expect(sumWords([byPage, readLine(line)])).toBe(sumWords([readLine(line), readLine(line)]));
   });
 
-  it('reads the amount in words that a plan\'s food brings, stored with the list\'s own 1', () => {
-    const plan = (unit: string) => readRow({ name: 'Eggs', quantity: 1, unit });
-    expect(['2 lb', '22', '4 cloves', '1 1/2 cups', '6 oz', '\u00BD cup (43 g)', 'About 12 chips', '1 medium'].map((unit) => sumWords([plan(unit)])))
-      .toEqual(['2 lb', '22', '4 cloves', '1 1/2 cups', '6 oz', '\u00BD cup (43 g)', 'About 12 chips', '1 medium']);
-    expect(sumWords([plan('5 cans of 15 oz')])).toBe('5 cans (15 oz)');
-    expect(sumWords([plan('2 lb'), plan('8 oz')])).toBe('2 1/2 lb');
-    expect(sumWords([plan('1/2 cup cooked (98 g)'), plan('1 cup cooked (195 g)')])).toBe('1 1/2 cups');
-    expect(sumWords([plan('About 12 chips'), plan('2 oz')])).toBe('2 oz and About 12 chips');
+  // What the food search and a coach's typing give (utils/log/mealFoods portionWords): [one alone is said as it came, twice the same].
+  const plan = (unit: string) => readRow({ name: 'Eggs', quantity: 1, unit }, false);
+  it.each([
+    ['2 lb', '4 lb'], ['22', '44'], ['4 cloves', '8 cloves'], ['1 1/2 cups', '3 cups'], ['6 oz', '12 oz'], ['1/2 cup (43 g)', '1 cup'], ['1 tbsp (14g)', '2 tbsp'], ['2 x 3/4 cup (170 g)', '3 cups'],
+    ['1 oz (about 23 almonds)', '2 oz'], ['2 scoops', '4 scoops'],
+    // The size of one piece stays beside it.
+    ['1 can (330 ml)', '2 cans (330 ml)'], ['1 container (150 g)', '2 containers (150 g)'], ['1 slice (28g)', '2 slices (28g)'], ['1 large (50g)', '2 large (50g)'], ['2 x 1 large (50g)', '4 large (50g)'],
+    ['5 cans of 15 oz', '10 cans (15 oz)'], ['1 medium', '2 medium'], ['1 can, 330 ml', '2 cans (330 ml)'], ['2 x 1 can (330 ml)', '4 cans (330 ml)'],
+    // The words behind the amount go with it.
+    ['1 cup cooked', '2 cups cooked'], ['1/2 cup dry (40g)', '1 cup dry'], ['4 oz cooked (113g)', '8 oz cooked'], ['1 cup, chopped', '2 cups, chopped'], ['1 cup (cooked)', '2 cups (cooked)'], ['1 cup, chopped or diced', '2 cups, chopped or diced'],
+    // No word for many of them is known: counted in the words of the meal's own page.
+    ['1 scoop (30g)', '2 x 1 scoop (30g)'], ['1.5 x 1 scoop (30g)', '3 x 1 scoop (30g)'], ['1 bottle (500 ml)', '2 x 1 bottle (500 ml)'], ['1 stalk, large (64g)', '2 x 1 stalk, large (64g)'], ['1/2 avocado', '2 x 1/2 avocado'],
+    // The weight may be of all three, so it stays with them.
+    ['3 slices (84 g)', '2 x 3 slices (84 g)'], ['1/2 can (120 g)', '2 x 1/2 can (120 g)'],
+    // A second number, or words that are no amount: nobody can add them.
+    ...['1 scoop, 30 g', '2 eggs + 3 whites', '2 cans 30 oz', '1 large or 2 small', '1 large or two small', '1 medium / 120 g', '1 can (5 oz) drained', '\u00BD cup (43 g)', 'About 12 chips', '2 x 1 scoop, 30 g', 'a handful', 'To taste'].map((one) => [one, `${one} and ${one}`]),
+  ])('a plan\'s "%s" is said as it came, and twice it is "%s"', (one, twice) => {
+    expect([sumWords([plan(one)]), sumWords([plan(one), plan(one)])]).toEqual([one, twice]);
+  });
+
+  it.each([
+    [['1 can (330 ml)', '1 can (500 ml)'], '1 can (500 ml) and 1 can (330 ml)'], [['1 cup dry', '1 cup cooked'], '1 cup cooked and 1 cup dry'], [['1 cup', '1 cup cooked'], '1 cup and 1 cup cooked'],
+    [['1 large (50g)', '2 x 1 large (50g)'], '3 large (50g)'], [['1 scoop (30g)', '1.5 x 1 scoop (30g)'], '2.5 x 1 scoop (30g)'], [['2 lb', '8 oz'], '2 1/2 lb'], [['About 12 chips', '2 oz'], '2 oz and About 12 chips'],
+    [['1/2 cup cooked (98 g)', '1 cup cooked (195 g)'], '1 1/2 cups cooked'], [['1 slice (28g)', '3 slices (84 g)'], '1 slice (28g) and 3 slices (84 g)'], [['1 scoop (30g)', '1 scoop (25g)'], '1 scoop (25g) and 1 scoop (30g)'],
+  ])('two of a plan, %j, read "%s", whichever came first', (words, said) => {
+    expect([sumWords(words.map(plan)), sumWords([...words].reverse().map(plan))]).toEqual([said, said]);
+  });
+
+  it('one line alone says the recipe\'s own words, from its own page too, where the server has read the line', () => {
+    expect(rows([6, 'tbsp'])).toBe('6 tbsp');
+    expect(rows([16, 'oz'])).toBe('16 oz');
+    expect(rows([0.13, 'tsp'])).toBe('1/8 tsp');
+    expect(rows([33.33, 'g'])).toBe('33.33 g');
+    expect(rows([6, 'tbsp'], [2, 'tbsp'])).toBe('1/2 cup');
+  });
+
+  it('a plan\'s food without an amount brings none, and its name stands whole', () => {
+    for (const name of ['Egg', 'Tuna, 5 oz', '7 grain bread']) expect([name, ...[readRow({ name, quantity: 1, unit: null }, false)].map((food) => [food.name, sumWords([food])])]).toEqual([name, [name, null]]);
   });
 
   it('one of a food with no unit: a number only for what is sold by the piece, since the list keeps 1 for a line without an amount too', () => {

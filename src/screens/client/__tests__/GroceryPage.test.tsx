@@ -48,7 +48,11 @@ beforeEach(() => {
   jest.mocked(listsApi.deleteItem).mockImplementation((id) => call(() => { server = server.filter((r) => r.id !== id); }));
   jest.mocked(listsApi.clearChecked).mockImplementation(() => call(() => { server = server.filter((r) => !r.is_checked); }));
   const add = (items: Partial<ListItem>[]) => call(() => { server = [...items.map((i) => row(i.name!, i)), ...server]; return { added: items.length }; });
-  jest.mocked(listsApi.addItem).mockImplementation((_type, item) => add([item]));
+  // lists.service.ts addItem: an open row of the same name and unit is counted up, whoever put it there.
+  jest.mocked(listsApi.addItem).mockImplementation((_type, item) => {
+    const same = server.find((r) => !r.is_checked && r.name.toLowerCase() === item.name.toLowerCase() && (r.unit || null) === (item.unit || null));
+    return same ? call(() => { server = server.map((r) => (r.id === same.id ? { ...r, quantity: r.quantity + (item.quantity ?? 1) } : r)); }) : add([item]);
+  });
   jest.mocked(listsApi.bulkAdd).mockImplementation((_type, items) => add(items));
   jest.mocked(recipesApi.getById).mockImplementation((id) => call(() => ({ id, title: lib(id).title, ingredients: lib(id).lines })));
 });
@@ -104,6 +108,23 @@ it('point 3: a long list stands in the groups of a shop, each with its number, a
   expect(heads.map((h) => h.replace(/ \(\d+\)$/, ''))).toEqual(['Added by you', 'Vegetables and fruit', 'Meat and fish', 'Dairy and eggs', 'Dry goods', 'Spices'].slice(0, heads.length));
   expect(heads.length).toBeGreaterThan(2);
   expect(view.queryByText(/^To get \(/)).toBeNull();
+});
+
+describe('nothing a person types is lost', () => {
+  // [what stands on the list, what was done to it just before without a signal]
+  it.each([['Remove Milk', 'taken off'], ['Check Milk', 'ticked']])('%s waits for a signal; Milk typed again after that is on the list and stays', async (label) => {
+    server = [row('Milk'), row('Bread')];
+    const view = await open();
+    await view.findByText('2 to get.');
+    signal = false;
+    await fireEvent.press(view.getByLabelText(label));
+    await view.findByText('1 to get.');
+    signal = true;
+    await fireEvent.changeText(view.getByPlaceholderText('Add item…'), 'Milk');
+    await fireEvent.press(view.getByLabelText('Add item'));
+    await view.findByText('2 to get.');
+    expect(server.filter((r) => !r.is_checked).map((r) => [r.name, r.quantity])).toEqual([['Milk', 1], ['Bread', 1]]);
+  });
 });
 
 describe('point 4: ticking in a shop', () => {
