@@ -20,7 +20,7 @@
 
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, within } from '@testing-library/react-native';
 
 const mockUseCoachInsight = jest.fn();
 const mockMutate = jest.fn();
@@ -111,7 +111,7 @@ describe('loading / empty / error states', () => {
     expect(getByTestId('coach-insight-empty')).toBeTruthy();
     expect(getByText('Not enough data yet — keep syncing.')).toBeTruthy();
     expect(
-      getByText('Once there are about 3 days of data, your AI will flag patterns.'),
+      getByText('Once there are about 3 days of data, Roman will flag patterns.'),
     ).toBeTruthy();
     expect(queryByTestId('coach-insight-confidence')).toBeNull();
   });
@@ -125,6 +125,20 @@ describe('loading / empty / error states', () => {
     expect(getByTestId('coach-insight-error')).toBeTruthy();
     await fireEvent.press(getByTestId('coach-insight-retry'));
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Roman's name and face (ASK-ROMAN-WORDS-M)", () => {
+  it('while it loads and when it is there, a screen reader hears Roman, and the face stands in the star sign\'s place', async () => {
+    mockUseCoachInsight.mockReturnValue(queryState({ isLoading: true }));
+    const { getByTestId, rerender } = await render(<WearableInsightPanel {...baseProps} />);
+    expect(getByTestId('coach-insight-loading').props.accessibilityLabel).toBe("Loading Roman's insight");
+    mockUseCoachInsight.mockReturnValue(queryState({ data: fullInsight() }));
+    await rerender(<WearableInsightPanel {...baseProps} />);
+    const panel = getByTestId('coach-insight-panel');
+    expect(panel.props.accessibilityLabel).toMatch(/^Roman's insight, .+, tap to expand$/);
+    expect(within(panel).getByTestId('roman-face', { includeHiddenElements: true })).toBeTruthy();
+    expect(JSON.stringify((panel as unknown as { toJSON: () => unknown }).toJSON())).not.toMatch(/sparkles/);
   });
 });
 

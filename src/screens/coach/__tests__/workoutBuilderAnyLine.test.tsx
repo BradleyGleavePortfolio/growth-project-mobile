@@ -1554,7 +1554,7 @@ describe('a new workout is made once, however often its first save is tried', ()
 });
 
 describe('"No exercises yet." is said of a workout that has none, and of no other', () => {
-  const said = (p: Page) => [/^No exercises yet/, 'Ask AI to build this workout', 'Loading workout plan', /could not be loaded/].map((words) => p.v.queryAllByText(words).length > 0);
+  const said = (p: Page) => [/^No exercises yet/, 'Ask Roman to build this workout', 'Loading workout plan', /could not be loaded/].map((words) => p.v.queryAllByText(words).length > 0);
   beforeEach(() => { mockEnv.ai = { state: 'on', create: true, edit: true, credits: { remaining_pct: 50, resets_at: null }, label: '' }; });
   it('not while a saved workout is loading, nor when it did not load', async () => {
     mockEnv.world.plan('w1', [{}]);

@@ -31,7 +31,7 @@ export function PathChangeDrafts({ query, showError = true }: { query: ReturnTyp
   const qc = useQueryClient();
   const drafts = query.data ?? [];
   const roster = useQuery({ queryKey: programKeys.clients, queryFn: () => programsApi.assignableClients(), enabled: drafts.length > 0 });
-  if (query.isError && !query.data) return showError ? <QuietError message={loadFailureMessage(query.error, 'Pending AI drafts')}
+  if (query.isError && !query.data) return showError ? <QuietError message={loadFailureMessage(query.error, "Roman's drafts")}
     onRetry={() => void query.refetch()} retrying={query.isFetching} layout="inline" testID="path-drafts-error" /> : null;
   if (drafts.length === 0) return null;
   const names = new Map((roster.data ?? []).map((c) => [c.id, c.name]));
