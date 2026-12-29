@@ -22,6 +22,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describeCommunityFailure } from '../../../api/communityErrors';
+import { clearUserCache, setUserCache } from '../../../lib/userCache';
 
 const mockGet = jest.fn();
 const mockPatch = jest.fn();
@@ -66,7 +67,7 @@ jest.mock('../../../storage/mmkv', () => {
       set: async (k: string, v: string) => { disk.set(k, v); }, delete: async (k: string) => { disk.delete(k); },
       getAllKeys: async () => [...disk.keys()],
     },
-    prefsStorage: { getString: () => undefined },
+    prefsStorage: { getString: () => undefined, set: async () => undefined, delete: async () => undefined },
   };
 });
 jest.mock('../../../hooks/useCurrentUser', () => ({
@@ -665,6 +666,39 @@ describe('P4: Posting that cannot read its space (LO N3 = LS C5, the part that s
     fail = false;
     await press(view, 'posting-retry');
     await waitFor(() => expect(view.getByTestId('posting-coach')).toBeTruthy());
+  });
+});
+
+describe('G1: the space is gone, and the coach reads "space" (#CABO-E6)', () => {
+  const GONE = 'This space is no longer available. Go back and refresh.';
+  const gone = () => axiosErr(404, { code: 'community.cohort.not_found' });
+  beforeEach(() => setUserCache({ id: 'coach-sam', email: 'coach-sam', role: 'coach' }));
+  afterEach(() => clearUserCache());
+
+  it.each([['CoachCommunityCohortDetail', 'space-settings-failed'], ['CoachSpacePosting', 'posting-failed']])('%s that opens on it', async (screen, failed) => {
+    serve({ [`/community/cohorts/${ANN}`]: gone });
+    const view = await openStack();
+    await act(async () => { ref.navigate('CommunityStack', { screen, params: { cohortId: ANN, cohortName: 'Announcements' } }); });
+    await waitFor(() => expect(view.getByTestId(failed)).toBeTruthy());
+    expect(within(view.getByTestId(failed)).getByText('Space not loaded')).toBeTruthy();
+    expect(within(view.getByTestId(failed)).getByText(GONE)).toBeTruthy();
+    expect(saysCohort(view)).toBe(0);
+  });
+  it('Save changes on Space settings', async () => {
+    serve();
+    mockPatch.mockImplementation(async () => { throw gone(); });
+    const view = await openSettings();
+    await type(view, 'space-settings-name', 'News');
+    await press(view, 'space-settings-save');
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Not saved', GONE));
+  });
+  it('Save changes on Posting', async () => {
+    serve();
+    mockPatch.mockImplementation(async () => { throw gone(); });
+    const view = await openPosting();
+    await press(view, 'posting-all');
+    await press(view, 'posting-save');
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Not saved', GONE));
   });
 });
 

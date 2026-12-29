@@ -8,6 +8,7 @@ import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { authEvents } from '../../../utils/authEvents';
+import { clearUserCache, setUserCache } from '../../../lib/userCache';
 
 const mockDisk = new Map<string, string>();
 jest.mock('../../../storage/mmkv', () => ({
@@ -18,6 +19,7 @@ jest.mock('../../../storage/mmkv', () => ({
     delete: async (k: string) => { mockDisk.delete(k); },
     getAllKeys: async () => [...mockDisk.keys()],
   },
+  prefsStorage: { getString: () => undefined, set: async () => undefined, delete: async () => undefined },
 }));
 jest.mock('../../../theme/useTheme', () => {
   const { lightTokens } = jest.requireActual('../../../theme/tokens');
@@ -335,6 +337,21 @@ describe('LEAVE-MUTE-M leave, Undo and Join again', () => {
     expect(r.queryByTestId('space-chat-left')).toBeNull();
     expect(r.queryByTestId('space-chat-composer-field')).not.toBeNull();
     expect(r.getByTestId('space-chat-bell')).toBeTruthy();
+  });
+
+  it.each([
+    ['the coach', 'coach', 'coach', 'This space is no longer available. Go back and refresh.'],
+    ['a client', 'client', 'student', GONE_LINE],
+  ])('Mute all in a space that is gone: %s reads that role\'s sentence (#CABO-E6)', async (_n, inSpace, role, line) => {
+    mockRole = inSpace;
+    await setUserCache({ id: 'me-1', email: 'me-1', role });
+    const r = await open();
+    mockApi.put.mockImplementationOnce(async () => { throw fail(404, 'community.cohort.not_found'); });
+    const menu = within(await openMenu(r));
+    await waitFor(() => expect(menu.getByLabelText('Mute low priority').props.accessibilityState).toEqual(expect.objectContaining({ checked: true })));
+    await fireEvent.press(menu.getByLabelText('Mute all'));
+    expect(within(await r.findByTestId('space-toast')).getByText(line)).toBeTruthy();
+    await clearUserCache();
   });
 
   it('L7: a left space opened from the tree: its rows, the band with LM-14 and Join again where the box was, no box and no bell; Join again posts once and the box comes back after the answer', async () => {
