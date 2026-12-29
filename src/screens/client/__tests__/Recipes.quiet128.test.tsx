@@ -59,7 +59,7 @@ it('uses neutral empty copy and does not invent absent list nutrition or time', 
 it('retains detail data, numbered method, save/unsave, and back with semantic colours', async () => {
   mockData = recipe;
   const ui = await render(<RecipeDetailScreen />);
-  for (const text of ['INGREDIENTS', 'METHOD', 'PER SERVING', 'Lentils', 'Simmer gently.', '1']) expect(ui.getByText(text)).toBeTruthy();
+  for (const text of ['INGREDIENTS FOR 2 SERVINGS', 'METHOD', 'PER SERVING', 'Lentils', 'Simmer gently.', '1']) expect(ui.getByText(text)).toBeTruthy();
   const method = StyleSheet.flatten(ui.getByText('Simmer gently.').props.style);
   expect(method).toMatchObject({ fontFamily: 'Inter_400Regular', fontSize: 16, color: lightTokens.textPrimary });
   await fireEvent.press(ui.getByRole('button', { name: 'Save recipe' }));
@@ -113,7 +113,7 @@ it('shows loading and list failure honestly and keeps stored zero nutrition', as
   expect(ui.getByText('25 min · 0 g protein · 0 kcal')).toBeTruthy(); // RECIPES-M point 1
   mockData = { ...recipe, calories: null, protein: null, carbs: null, fat: null, prep_time_min: null };
   await ui.rerender(<RecipeDetailScreen />);
-  expect(ui.queryByText(/kcal|min total|Calories|Protein|Carbs|Fat/)).toBeNull();
+  expect(ui.queryByText(/kcal|\d min|Calories|Protein|Carbs|Fat/)).toBeNull();
 });
 it('BEAUTY-929: every recipe row has its picture tile and a list failure has a Try again that refetches', async () => {
   mockData = [recipe, { ...recipe, id: 'r2', title: 'Green salad', image_url: 'https://example.test/salad.jpg' }];
