@@ -344,6 +344,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/programs/ProgramAssignScreen.tsx', 3, 'avatar tile, comment'],
   ['screens/coach/programs/ProgramEditorScreen.tsx', 1, 'the quiet line after a copy, as drawn on sheet 43 (approved 12-24)'],
   ['screens/coach/programs/ProgramsLibraryScreen.tsx', 1, 'icon tile (the disc of a saved workout)'],
+  ['screens/coach/session/CancelSessionSheet.tsx', 1, 'the box of the note for the client, as drawn (K5 Style C, C_cancel)'],
   ['screens/coach/several/PeopleRows.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/coach/several/SelectClientsScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
   // COACH-REPORTS-M (C6CHAT-S-V2 k06): the held words and what an open report says stand on sage as drawn; no scheme panel.

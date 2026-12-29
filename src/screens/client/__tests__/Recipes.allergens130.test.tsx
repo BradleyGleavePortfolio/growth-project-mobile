@@ -148,11 +148,11 @@ describe('the one-time allergy prompt follows the server', () => {
 });
 
 describe('recipe detail', () => {
-  it('shows the declared allergens and keeps the check-ingredients line', async () => {
+  it('shows the declared allergens and the line on the labels', async () => {
     const ui = await mount(newClient(), <RecipeDetailScreen />);
     expect(await ui.findByText('Contains peanuts and tree nuts.')).toBeTruthy();
     expect(ui.getByText('ALLERGENS')).toBeTruthy();
-    expect(ui.getByText('Check the ingredients below before you cook.')).toBeTruthy();
+    expect(ui.getByText('Brands differ. Read the labels before you cook.')).toBeTruthy();
     await ui.unmount();
     mockGetById.mockResolvedValue({ data: { ...rice, id: 'satay', isSaved: false } });
     const free = await mount(newClient(), <RecipeDetailScreen />);

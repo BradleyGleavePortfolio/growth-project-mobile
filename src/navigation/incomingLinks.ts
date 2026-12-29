@@ -134,11 +134,13 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
     return nested('ClientsStack', 'ClientDetail', { clientId: segments[2], clientName: '' });
   }
   if (id === 'sessions' && segments.length === 3 && UUID.test(segments[2])) {
-    return featureFlags.coachTabsV2 ? { root: 'CalendarStack', screen: 'CoachBookingInbox', pop: true }
-      : nested('ClientsStack', 'CoachBookingInbox');
+    // COACH-SESSION-C-M: the page of that session, over the Calendar. A page left open there stays beneath it.
+    return nested(featureFlags.coachTabsV2 ? 'CalendarStack' : 'ClientsStack', 'CoachSession', { sessionId: segments[2] });
   }
   if (plain === 'coach/brief/today' && featureFlags.coachBrief) return nested('SettingsStack', 'CoachBrief');
   if (plain === 'coach/alerts') return { root: 'CommandCenter', params: { tab: 'action-queue' } };
+  // COACH-REQUEST-PUSH-M: a client's request waits for a yes among Roman's drafts.
+  if (plain === 'coach/roman-drafts') return nested('ClientsStack', 'PendingAiDrafts');
   // PAYOUT-ALERT-LINK-M (b#1304 LO C2): the server's coach money alert links open the Money screen each belongs to.
   if (plain === 'coach/billing/transfers' || plain === 'coach/money') return coachMoneyTarget('CoachMoney');
   if (plain === 'coach/billing/refunds') return coachMoneyTarget('CoachMoneyCharges', { filter: 'refunded' });

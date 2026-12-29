@@ -21,6 +21,10 @@ import { errorCode, errorStatus } from '../types/common';
 export interface RecipeAllergenFields {
   allergens?: string[] | null;
   allergens_declared?: boolean | null;
+  /** Set on a recipe of the app's own library; null or missing on one a person wrote. */
+  library_key?: string | null;
+  /** The part of `allergens` that a brand may add; the rest is in the recipe itself (the app's own recipes). */
+  allergens_may_contain?: string[] | null;
 }
 
 /** Names for the backend's allergen codes, in its list order (src/recipes/allergens.ts). */
@@ -49,21 +53,34 @@ export function listWords(words: readonly string[], last = 'and'): string {
   return `${words.slice(0, -1).join(', ')} ${last} ${words[words.length - 1]}`;
 }
 
-function declaredNames(recipe: RecipeAllergenFields): string[] {
-  const codes = Array.isArray(recipe.allergens) ? recipe.allergens : [];
-  return codes.filter((c): c is string => typeof c === 'string' && c.trim() !== '').map(allergenName);
+const namesOf = (codes: unknown): string[] =>
+  (Array.isArray(codes) ? codes : []).filter((c): c is string => typeof c === 'string' && c.trim() !== '').map(allergenName);
+
+/**
+ * RECIPE-PAGE-M: an app's own recipe, on every row and page: "Contains dairy. May contain gluten.", or "Lists none of the 9
+ * common allergens." It never says "free of": the app does not see the brand in the kitchen. Without a confirmed list it is
+ * read as a recipe a person wrote, with the names of both lists.
+ */
+function appsSentence(contains: string[], may: string[]): string {
+  const said = [contains.length > 0 ? `Contains ${listWords(contains)}.` : '', may.length > 0 ? `May contain ${listWords(may)}.` : ''].filter(Boolean);
+  return said.join(' ') || `Lists none of the ${ALLERGEN_NAMES.size} common allergens.`;
 }
 
 /**
- * The row line, from the author's declaration only:
+ * The row line, from the author's declaration only (an app's own recipe: appsSentence):
  *   declared, some allergens   -> "Contains peanuts and dairy"
  *   declared, none of the list -> "Declared free of 9 common allergens"
  *   some listed, not confirmed -> "Contains dairy; other allergens not declared"
  *   nothing declared, or a backend without the fields -> "Allergens not declared"
  */
 export function recipeAllergenSummary(recipe: RecipeAllergenFields): string {
-  const names = declaredNames(recipe);
-  const complete = recipe.allergens_declared === true;
+  const apps = !!recipe.library_key;
+  const may = apps ? [...new Set(namesOf(recipe.allergens_may_contain))] : [];
+  const listed = namesOf(recipe.allergens);
+  const names = apps ? [...new Set([...listed, ...may])] : listed;
+  // An answer without any list is not a list of none.
+  const complete = recipe.allergens_declared === true && (!apps || names.length > 0 || Array.isArray(recipe.allergens));
+  if (apps && complete) return appsSentence(names.filter((name) => !may.includes(name)), may);
   if (names.length > 0) {
     const contains = `Contains ${listWords(names)}`;
     return complete ? contains : `${contains}; other allergens not declared`;
@@ -73,10 +90,11 @@ export function recipeAllergenSummary(recipe: RecipeAllergenFields): string {
 
 /** The detail sentence: a recipe declared free of the list names every allergen on it. */
 export function recipeAllergenDetail(recipe: RecipeAllergenFields): string {
-  if (recipe.allergens_declared === true && declaredNames(recipe).length === 0) {
+  if (!recipe.library_key && recipe.allergens_declared === true && namesOf(recipe.allergens).length === 0) {
     return `Declared free of ${listWords([...ALLERGEN_NAMES.values()])}.`;
   }
-  return `${recipeAllergenSummary(recipe)}.`;
+  const row = recipeAllergenSummary(recipe);
+  return row.endsWith('.') ? row : `${row}.`;
 }
 
 /** True when a recipe read was refused because it declares an allergen saved on the profile. */

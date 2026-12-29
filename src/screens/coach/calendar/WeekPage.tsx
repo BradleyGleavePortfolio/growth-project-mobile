@@ -58,6 +58,7 @@ export interface CalendarNavigation {
   setOptions?(options: { headerLeft?: () => React.ReactNode }): void;
   getState?(): { routes: { name: string }[] } | undefined;
   navigate?(page: 'CoachAvailabilityEditor' | 'CoachAppointmentTypes' | 'CoachBookingOptions', params?: { coachId: string }): void;
+  navigate?(page: 'CoachSession', params: { sessionId: string }): void;
 }
 /**
  * The answer to an outcome, to Cancel session, to Move session or to Save call link; `status` is what the server made of the session, absent
@@ -200,7 +201,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled or moved here, and
   // the row stays where it stood to say so; `moved`: the start it was moved to, and where the page shows that one, its row there says so.
   // `visit`: it was pressed in the month, which knows less of it than its week.
-  // COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
+  // COACH-SESSION-C-M: in the app a press opens the session's own page ; only where no stack stands around this page the row opens.
+  const toSession = navigation?.navigate && ((p: Placed) => navigation.navigate?.('CoachSession', { sessionId: p.s.id }));
   const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string; moved?: number; visit?: boolean } | null>(null);
   const seek = useRef<string | null>(null); // the session pressed in the month, until its row has been brought into sight
   const press = (p: Placed) => { seek.current = null; setOpen((row) => (row && !row.moved && row.p.s.id === p.s.id ? null : { p, at: Date.now() })); }; // a moved row that shows as a button stands closed
@@ -297,7 +299,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   }
   if (tab === 'month') {
     // A PRESS ON A SESSION OF THE MONTH, in one place: the tab Week on its week, with its row in sight, open when that offers something. That
-    // tab shows this week from today on, so one of the days before stands on the tab Day. COACH-SESSION-C-M: it opens the session's page.
+    // tab shows this week from today on, so one of the days before stands on the tab Day.
     const visit = (p: Placed) => {
       const before = p.is !== 'now' && p.start < dayAt(now) && +mondayOf(p.start) === +mondayOf(now);
       if (before) setChosen(dayAt(p.start));
@@ -316,7 +318,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     ), readAll, (
       <>
         {answering}
-        <MonthPage month={month} now={now} note={note} failed={!month.data && !!month.failure} waiting={waiting} onSession={visit} onRequest={() => change('requests')} show={show} />
+        <MonthPage month={month} now={now} note={note} failed={!month.data && !!month.failure} waiting={waiting} onSession={toSession ?? visit} onRequest={() => change('requests')} show={show} />
       </>
     ));
   }
@@ -377,8 +379,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
         if (sought) seek.current = null;
         bring(((here || sought) && whole) || block, !mine);
       },
-      onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
-      expanded: opens && !mine?.answer ? !!mine : undefined,
+      onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : toSession ? () => toSession(p) : opens ? () => press(p) : undefined,
+      expanded: !toSession && opens && !mine?.answer ? !!mine : undefined,
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s, n, 'row'), lead) : null,
       below: under || box || here ? (
         <View style={styles.below}>

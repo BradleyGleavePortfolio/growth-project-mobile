@@ -337,6 +337,15 @@ describe('c. the day row (S_thread_ios.html:70 .sep; the frame reads "Monday" fo
   });
 });
 
+it('COACH-SPACE-SMALL-M: a short talk stands at the top, as the member sees it (the list is turned over, so its end is the top)', async () => {
+  serve(base({ [msgsUrl(JORDAN)]: { messages: CONVERSATION } }));
+  const view = await openThread(JORDAN, 'Jordan Lee');
+  let list = (await view.findByTestId(`coach-dm-message-${uuid(905)}`)).parent;
+  while (list && !list.props.contentContainerStyle) list = list.parent;
+  expect(StyleSheet.flatten(list?.props.contentContainerStyle as never)).toMatchObject({ flexGrow: 1, justifyContent: 'flex-end' });
+  expect(StyleSheet.flatten(list?.props.style as never)).toMatchObject({ transform: [{ scaleY: -1 }] });
+});
+
 describe('d. Report and Block sits at the client\'s bubble edge (S_thread_ios.html:71 .mrow2 gap 0; :73 .bub max-width 74%)', () => {
   it('the bubble\'s box takes the bubble\'s width up to 74%, with the 44 pt mark right after it', async () => {
     serve(base({ [msgsUrl(JORDAN)]: { messages: CONVERSATION } }));

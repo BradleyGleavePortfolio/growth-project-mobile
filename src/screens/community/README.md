@@ -307,11 +307,20 @@ client's list (`components/community/spaceLayers.ts`) draw it so; `coachLayout.t
 dots of a row give Move to, Move up and Move down; Move to opens `CoachMoveSheet.tsx` (l3), so everything works without a
 drag, and each move is told to a screen reader with the space's new place. Moves change a draft on the phone
 (`coachLayout.ts`). Done sends one PATCH /community/workspaces/:id/layout with only the rows that changed, then every page
-that reads `useCoachCohorts()` has the new order. Leaving with moves that are not saved asks first; while Done saves, Back
+that reads `useCoachCohorts()` has the new order. On an iPhone Cancel, at the left of the bar, is the way of Back. Leaving with moves that are not saved asks first; while Done saves, Back
 waits. When the server refuses a layout because a space or its section is gone, the page shows the latest one and says so. At
 most 3 levels, and a section never goes inside itself. New section and New space open New space with each section's level in
-the draft; a public space made there comes back to this page while moves are not saved (its invite waits on the Home). Tests:
-`CELLayout.test.tsx`, the seats' `CELLayout.btestLO1`, `btestLO1318` and `btestLS1`, `coachLayout.test.ts`,
+the draft; a public space made there comes back to this page while moves are not saved (its invite waits on the Home).
+
+A row held by its six dots goes with the finger (l2, COACH-LAYOUT-DRAG-M). `coachLayoutDrag.ts` has the sums (where a row may
+land: the places Move to offers, spaces first at the top level) and the hold (200 ms, the list scrolls along near its edges).
+The leaf line stands only at a place that takes the row. A space laid on the name of a folded or empty section goes inside it,
+from above and from below. A finger gone 40 points left steps out one level; gone 16 points right, a section goes inside the
+section above it (from the dots to the edge of the screen there are only 26). Let go over the title or the foot, all is as it
+was. A new order, space, section, name or tag ends the hold, new numbers do not. While a row is held, whatever else would change
+the list rests on one value of the page, `busy`, as while Done saves. To leave the drag out of a build: that file, its two tests, and what the page takes from it.
+For a screen reader the dots open the Move sheet and move the row up and down. Tests: `CELDrag.test.tsx`,
+`coachLayoutDrag.test.ts`, `CELLayout.test.tsx`, the seats' `CELLayout.btestLO1`, `btestLO1318` and `btestLS1`, `coachLayout.test.ts`,
 `CoachSpaceTag.test.tsx`.
 
 ## Who has access and Change visibility (COACH-SPACE-ACCESS-M)
@@ -331,8 +340,8 @@ page then reads the list again before it says who is in, because a package space
 still asks for its package and a person who left comes back only by their own Join; in
 a package space it reads who left (`spaceLeaveMuteApi.listLeft`) before it names one of
 the two. That line is the end of the page, and the page goes to it. The question before a removal says of a public space that its link still works.
-A person in my block store leaves the list at once (a KT-2 REGISTRY row). Change
-visibility opens `CoachNewSpaceScreen.tsx` with `edit`: v2 and v3 for that space
+A person the coach blocked keeps their row, with Remove, and it says "Blocked" (#ALM-E243).
+Change visibility opens `CoachNewSpaceScreen.tsx` with `edit`: v2 and v3 for that space
 with its current choice, "Save changes" sends PATCH /community/cohorts/:id with
 exactly `{ visibility: 'clients' }` or `{ visibility: 'package', package_ids }`
 (`useUpdateCohortAccess`). New space also says "You can change this later." on v2
