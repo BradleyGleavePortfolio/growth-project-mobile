@@ -134,8 +134,9 @@ export default function RecipeDetailScreen() {
   const route = useRoute<RouteProp<{ RecipeDetail: { recipeId: string } }, 'RecipeDetail'>>();
   const recipeId = route.params?.recipeId;
   const queryClient = useQueryClient();
-  const short = useWindowDimensions().height < 700; // an iPhone SE
-  const allergensFirst = useBigText() || short;
+  // Under these the numbers push the allergens under the foot: measured with the 92 recipes of the library, 360 wide and a bar of three buttons.
+  const { height, fontScale } = useWindowDimensions();
+  const allergensFirst = fontScale >= 1.12 || height < 780;
 
   // Cache-first paint: a recipe opened from the list paints from the list
   // cache, but that cache has no `isSaved`, so it counts as already stale and
@@ -220,9 +221,11 @@ export default function RecipeDetailScreen() {
 
   const metas = ([['time-outline', pageTime(recipe)], ['restaurant-outline', servingsWords(recipe.servings)]] as const).filter(([, words]) => words);
   const numbers = numbersOf(recipe);
+  // The list's copy has no parts of the ingredients: quiet lines until the first answer, or each row would change its shape before one's eyes.
+  const partsComing = savedPending && !!recipe.library_key && !recipe.ingredient_lines;
   const source = sourceWords(recipe);
-  // Only what the recipe itself declares, never guessed from the text. Drawn after the numbers; at large text and on a
-  // short phone they come first on the paper, or the numbers push them under the foot.
+  // Only what the recipe itself declares, never guessed from the text. Drawn after the numbers; with larger
+  // text and on a short phone they come first on the paper (allergensFirst).
   const allergens = (
     <FadeInView duration={250}>
       <View style={[styles.section, styles.allergens]}>
@@ -300,8 +303,12 @@ export default function RecipeDetailScreen() {
       <FadeInView duration={250}>
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">{ingredientsTitle(recipe)}</Text>
-          <View>{ingredientRows(recipe).map((row, i) => <Ingredient key={i} row={row} />)}</View>
-          <GroceryLink recipe={recipe} />
+          {partsComing ? <StyleCLoadingLines rows={recipe.ingredients.length} label="Loading ingredients" /> : (
+            <>
+              <View>{ingredientRows(recipe).map((row, i) => <Ingredient key={i} row={row} />)}</View>
+              <GroceryLink recipe={recipe} />
+            </>
+          )}
         </View>
       </FadeInView>
 

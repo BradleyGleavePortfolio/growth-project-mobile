@@ -23,7 +23,7 @@ import {
 } from '../../lib/recipeLibrary';
 
 import AllergySafetyPrompt from '../../components/AllergySafetyPrompt';
-import RecipeRow from '../../components/recipes/RecipeRow';
+import RecipeRow, { PerServing } from '../../components/recipes/RecipeRow';
 import { useTheme } from '../../theme/ThemeProvider';
 import { typography, radius, SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen } from '../../ui';
@@ -214,9 +214,14 @@ export default function RecipesScreen() {
   // query is reused).
   const openRecipe = useCallback((recipeId: string) => navigation.navigate('RecipeDetail', { recipeId }), [navigation]);
   const renderItem = useCallback<ListRenderItem<RecipeListRow<LibraryRecipe>>>(
-    ({ item }) => ('recipe' in item
+    ({ item, index }) => ('recipe' in item
       ? <RecipeRow recipe={item.recipe} onPress={openRecipe} />
-      : <Text accessibilityRole="header" style={styles.heading}>{item.heading}</Text>),
+      : (
+        <View style={styles.headingRow}>
+          <Text accessibilityRole="header" style={styles.heading}>{item.heading}</Text>
+          {index === 0 ? <PerServing /> : null}
+        </View>
+      )),
     [openRecipe, styles],
   );
 
@@ -308,6 +313,7 @@ export default function RecipesScreen() {
               ) : (
                 <LineButton words={`${diet.is}, as on your profile.`} link="Show all" onPress={() => setEverything(true)} />
               )}
+              {rows.length > 0 && 'recipe' in rows[0] ? <View style={styles.headingRow}><PerServing /></View> : null}
             </>
           }
           refreshControl={
@@ -403,7 +409,8 @@ const makeStyles = (colors: SemanticTokens) =>
   list: { flex: 1 },
   listContent: { paddingHorizontal: 24, paddingBottom: 40 },
   // The small capitals over a part, as "Recipes to prep" on the Prep guide.
-  heading: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14, letterSpacing: 2, color: colors.textMuted, paddingTop: 14 },
+  heading: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14, letterSpacing: 2, color: colors.textMuted },
+  headingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 16, rowGap: 6, paddingTop: 14 },
   hiddenNote: { ...typography.bodySmall, color: colors.textMuted, paddingTop: 8 },
   lineButton: { minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
   lineText: { ...typography.bodySmall, color: colors.textMuted },

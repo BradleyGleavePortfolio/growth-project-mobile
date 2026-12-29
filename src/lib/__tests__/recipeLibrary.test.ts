@@ -1,6 +1,6 @@
 /** RECIPES-M: the plain functions under the Recipes page. The number before each case is the point of the order it holds. */
 import {
-  CHIPS, dayOfYear, dietOf, dietWords, foodAnswered, forDiet, recipeIcon, recipeRows, recipeTime, withChip, withoutListed, withWords,
+  amountWords, CHIPS, dayOfYear, dietOf, dietWords, foodAnswered, forDiet, recipeIcon, recipeRows, recipeTime, withChip, withoutListed, withWords,
   type LibraryRecipe,
 } from '../recipeLibrary';
 import type { MealType } from '../../types';
@@ -46,9 +46,9 @@ describe('1: the row', () => {
 
 describe('2: the chips', () => {
   it('2: stand in the order of the drawing, in words', () => {
-    expect(CHIPS.map(({ label }) => label)).toEqual(['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free']);
+    expect(CHIPS.map(({ label }) => label)).toEqual(['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free']);
   });
-  it.each([['Breakfast', 'breakfast'], ['Lunch', 'lunch'], ['Dinner', 'dinner'], ['Snacks', 'snack'], ['High protein', 'high-protein'], ['Quick', 'quick'], ['Cook ahead', 'meal-prep'],
+  it.each([['Breakfast', 'breakfast'], ['Lunch', 'lunch'], ['Dinner', 'dinner'], ['Snacks', 'snack'], ['High protein', 'high-protein'], ['Low carb', 'low-carb'], ['Quick', 'quick'], ['Cook ahead', 'meal-prep'],
     ['Vegetarian', 'vegetarian'], ['Vegan', 'vegan'], ['Dairy free', 'dairy-free'], ['Gluten free', 'gluten-free']])('2: %s asks for the tag %s', (label, tag) => {
     const list = [recipe('Has it', ['other', tag]), recipe('Coach wrote it large', [tag.toUpperCase().replace('-', ' ')]), recipe('Has another', ['has-pork']), recipe('Has none', [], { tags: null })];
     expect(titles(withChip(list, label))).toEqual(['Has it', 'Coach wrote it large']);
@@ -258,4 +258,23 @@ describe('6: what the line over the list names is not in the list', () => {
     const { created_by_id: _nobody, ...unsigned } = satay;
     expect(titles(withoutListed([unsigned, mine], ['peanuts'], undefined))).toEqual([]);
   });
+});
+
+describe('RECIPE-LIST-M: a dish that is named so stands first', () => {
+  it('the title before the ingredients, each group in the order it came', () => {
+    const list = [recipe('Cabbage Stew', [], { ingredients: ['2 cups chicken broth'] }), recipe('Chicken Fajitas'), recipe('Bean Soup', ['dinner'], { ingredients: ['1 cup chicken broth'] }), recipe('White Chicken Chili')];
+    expect(titles(withWords(list, 'chicken'))).toEqual(['Chicken Fajitas', 'White Chicken Chili', 'Cabbage Stew', 'Bean Soup']);
+    expect(titles(withWords(list, 'dinner chicken'))).toEqual(['Bean Soup']); // two asks at once: the words of a chip count too
+  });
+  it('an ask to stay away from a food keeps the order it came in', () => {
+    const list = [recipe('Stew', ['gluten-free']), recipe('Gluten free bread', ['gluten-free']), recipe('Pasta')];
+    expect(titles(withWords(list, 'gluten free'))).toEqual(['Stew', 'Gluten free bread']);
+  });
+});
+
+describe('RECIPE-LIST-M: the amounts of the Prep guide', () => {
+  it.each<[number, string | null, string]>([
+    [0.25, 'cup', '1/4 cup'], [0.33, 'cup', '1/3 cup'], [0.67, 'cup', '2/3 cup'], [1, 'cup', '1 cup'], [1.5, 'cup', '1 1/2 cups'], [2, 'cup', '2 cups'], [0.5, 'tsp', '1/2 tsp'], [3, 'tbsp', '3 tbsp'],
+    [2, 'clove', '2 cloves'], [2, 'pinch', '2 pinches'], [0.99, 'cup', '1 cup'], [0.83, 'cup', '0.8 cup'], [1.5, 'lb', '1 1/2 lb'], [2.5, 'kg', '2.5 kg'], [0.25, 'liter', '0.3 liter'], [12.5, 'g', '12.5 g'], [3, '', '3'], [1, '', ''], [1, null, ''], [0, 'cup', ''], [2, 'kg', '2 kg'], [1250, 'grams', '1250 grams'],
+  ])('%s %s reads "%s"', (quantity, unit, words) => expect(amountWords(quantity, unit)).toBe(words));
 });

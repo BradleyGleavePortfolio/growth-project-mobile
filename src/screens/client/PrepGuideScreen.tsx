@@ -25,7 +25,7 @@ import {
 } from '../../ui/layout/StyleCPage';
 import { getLocalWeekStart } from '../../utils/date';
 import { amountWords, type LibraryRecipe } from '../../lib/recipeLibrary';
-import RecipeRow from '../../components/recipes/RecipeRow';
+import RecipeRow, { PerServing } from '../../components/recipes/RecipeRow';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -226,11 +226,14 @@ export default function PrepGuideScreen() {
             {/* Recipes to prep */}
             <FadeInView delay={60}>
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>
-                  {fromPlan ? 'Recipes to prep' : 'Recipes'} ({data.recipes.length})
-                </Text>
+                <View style={styles.titleRow}>
+                  <Text style={styles.sectionTitle}>
+                    {fromPlan ? 'Recipes to prep' : 'Recipes'} ({data.recipes.length})
+                  </Text>
+                  <PerServing />
+                </View>
                 {data.recipes.map((recipe) => (
-                  <RecipeRow key={recipe.id} recipe={recipe} second="servings" onPress={openRecipe} />
+                  <RecipeRow key={recipe.id} recipe={recipe} servings onPress={openRecipe} />
                 ))}
               </View>
             </FadeInView>
@@ -317,6 +320,7 @@ const makeStyles = (colors: Pick<ThemeColors, 'background' | 'surface' | 'primar
   loadingText: { ...typography.bodySmall, lineHeight: 20.3, color: colors.textMuted },
 
   section: { gap: 0 },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 16, rowGap: 6 },
   sectionTitle: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14, letterSpacing: 2, color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
   // Prep day chips on the forest masthead: a light outline (forestBandLine), light words.

@@ -101,15 +101,15 @@ beforeEach(async () => {
 afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
 
 describe('1 and 2: rows and chips', () => {
-  it('1: a row opens its recipe by its id alone, and says no description, tag, carbs or fat', async () => {
+  it('1: a row opens its recipe by its id alone, and says its four numbers, no description and no tag', async () => {
     await open();
-    await fireEvent.press(screen.getByRole('button', { name: 'Salmon from Sam, 30 min, 30 g protein, 400 kcal, Declared free of 9 common allergens' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Salmon from Sam, 30 min, 400 kcal, 30 g protein, 41 g carbs, 12 g fat, Declared free of 9 common allergens' }));
     expect(mockNav.navigate.mock.calls).toEqual([['RecipeDetail', { recipeId: 'Salmon from Sam' }]]);
-    expect(allWords()).not.toMatch(/About|carbs|fat\b|servings/);
+    expect(allWords()).not.toMatch(/About|servings/);
   });
   it('2: the chips stand in their order, one is chosen and filled forest, and no raw tag is seen', async () => {
     await open();
-    const names = ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free'];
+    const names = ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free'];
     const chips = screen.getAllByRole('button').filter((b) => names.includes(String(b.props.accessibilityLabel)));
     expect(chips.map((b) => b.props.accessibilityLabel)).toEqual(names);
     const chosen = () => names.filter((name) => button(name)!.props.accessibilityState.selected);
@@ -197,7 +197,57 @@ describe('4: any other chip, or a search', () => {
     await search(words);
     expect(screen.getByText('No matches')).toBeTruthy();
     expect(screen.getByText('Try a different search or filter.')).toBeTruthy();
+  });
+  it('8: "No matches" has a way out: Show all empties the search and goes back to All', async () => {
+    await open();
+    await chip('High protein');
+    await search('zzz');
+    expect(screen.getByText('No matches')).toBeTruthy();
+    await fireEvent.press(button('Show all')!);
+    expect(screen.getByLabelText('Search recipes').props.value).toBe('');
+    expect(button('All')!.props.accessibilityState.selected).toBe(true);
+    expect(headings()).toEqual(['[From Sam]', '[For dinner]', '[More recipes]']);
     expect(button('Show all')).toBeNull();
+  });
+  it('8: without a single recipe there is nothing to show, so no button says so', async () => {
+    await open(answered, 'sam', []);
+    await search('zzz');
+    expect([screen.getByText('No matches') !== null, button('Show all')]).toEqual([true, null]);
+  });
+  it('4: Clear search empties the field and brings the list back; without words there is no such button', async () => {
+    await open();
+    expect(button('Clear search')).toBeNull();
+    await search('bean');
+    await fireEvent.press(button('Clear search')!);
+    expect(screen.getByLabelText('Search recipes').props.value).toBe('');
+    expect(headings()).toHaveLength(3);
+    expect(button('Clear search')).toBeNull();
+  });
+});
+
+describe('RECIPE-LIST-M: "Per serving" is said once, over the first numbers', () => {
+  const said = () => screen.queryAllByText('Per serving').length;
+  it('beside the first heading, over a plain list, on Saved, and never where no numbers stand', async () => {
+    mockApi.saved.mockResolvedValue({ data: [SALMON] });
+    await open();
+    expect([headings().length, said()]).toEqual([3, 1]);
+    await chip('Lunch');
+    expect([headings().length, said()]).toEqual([0, 1]);
+    await chip('Saved');
+    await waitFor(() => expect(lines()).toEqual(['Salmon from Sam']));
+    expect(said()).toBe(1);
+    await search('zzz');
+    expect(said()).toBe(0);
+  });
+  it('not while the list is read, nor when the read failed', async () => {
+    await signIn(answered);
+    let fail: (error: Error) => void = () => undefined;
+    mockApi.list.mockReturnValue(new Promise((_, no) => { fail = no; }));
+    await render(page());
+    expect([screen.getByText(/^Loading recipes/) !== null, said()]).toEqual([true, 0]);
+    await act(async () => fail(new Error('offline')));
+    expect(await screen.findByText("Couldn't load recipes")).toBeTruthy();
+    expect(said()).toBe(0);
   });
 });
 

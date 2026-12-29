@@ -239,8 +239,27 @@ describe('Add all adds once (NUTR-AUD-128 U3)', () => {
     expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[1]).toBe('Nothing was added to your grocery list. Try again.');
   });
 });
+describe('RECIPE-LIST-M: what the Prep guide says', () => {
+  it.each([['saved', '1 recipe you saved.'], ['suggested', '1 to cook ahead this week.']])('source %s says "%s"', async (source, words) => {
+    respond({ ...guide, source, week_filter_applied: false });
+    const view = await mount(PrepGuideScreen);
+    expect(await view.findByText(words)).toBeTruthy();
+    expect(Boolean(view.queryByText('Save a recipe and it stands here instead.'))).toBe(source === 'suggested');
+    expect(view.queryByText(/available to this account|None of these|from your meal plan|Recipes to prep/)).toBeNull();
+  });
+  it('the slow cooker in hours, one serving is one, the four numbers, "Per serving" once, and amounts as a cook says them', async () => {
+    respond({ ...guide, recipes: [{ ...guide.recipes[0], prep_time_min: 15, cook_time_min: 180, servings: 1, protein: 24.4, carbs: 40, fat: 8 }, { ...guide.recipes[0], id: 'stew', title: 'Stew' }],
+      aggregated_ingredients: [{ name: 'shredded cheddar', quantity: 0.67, unit: 'cup' }, { name: 'salt', quantity: 1, unit: '' }] });
+    const view = await mount(PrepGuideScreen);
+    expect(await view.findByText('3 hr 15 min \u00b7 1 serving')).toBeTruthy();
+    expect(view.getByText('320 kcal \u00b7 24 g protein 40 g carbs \u00b7 8 g fat')).toBeTruthy(); // the window of these tests has text at 200 percent
+    expect(view.getAllByText('Per serving')).toHaveLength(1);
+    expect([view.getByText('Shredded cheddar'), view.getByText('2/3 cup'), view.getByText('Salt')]).toHaveLength(3);
+    expect(view.queryByText('1')).toBeNull();
+  });
+});
 it('opens a prep recipe in Recipe detail', async () => {
   const view = await mount(PrepGuideScreen);
-  await fireEvent.press(await view.findByLabelText('Open Soup'));
+  await fireEvent.press(await view.findByLabelText('Soup, 30 min, 2 servings, 320 kcal, Allergens not declared'));
   expect(mockNavigation.navigate).toHaveBeenCalledWith('RecipeDetail', { recipeId: 'soup' });
 });

@@ -21,6 +21,8 @@ export interface LibraryRecipe extends RecipeAllergenFields {
   servings?: number | null;
   calories?: number | null;
   protein?: number | null;
+  carbs?: number | null;
+  fat?: number | null;
   image_url?: string | null;
   /** The part of `allergens` that a brand may add; the rest is in the recipe itself. */
   allergens_may_contain?: string[] | null;
@@ -198,11 +200,12 @@ const MANY: Record<string, string> = Object.fromEntries([
   ...['cup', 'can', 'clove', 'slice', 'bag', 'block', 'packet', 'package', 'container', 'link', 'sheet'].map((one) => [one, `${one}s`]),
   ...['pinch', 'pouch', 'bunch'].map((one) => [one, `${one}es`]),
 ]);
-/** "1 1/2 cups", "2/3 cup", "3"; a sum that no spoon or cup has "0.8 cup". One of a thing without a unit says nothing: the server also writes a line without an amount so. */
+const METRIC = /^(k?g|m?l|(kilo)?grams?|(milli)?lit(er|re)s?)$/i;
+/** "1 1/2 cups", "2/3 cup", "3", "2.5 kg"; a sum that no spoon or cup has "0.8 cup". One of a thing without a unit says nothing: the server also writes a line without an amount so. */
 export function amountWords(quantity: number, unit?: string | null): string {
   if (!(quantity > 0) || (quantity === 1 && !unit)) return '';
   const whole = Math.floor(quantity + 0.01);
-  const part = PARTS.find(([size]) => Math.abs(quantity - whole - size) < 0.01); // the server keeps 1/3 as 0.33
+  const part = METRIC.test(unit ?? '') ? undefined : PARTS.find(([size]) => Math.abs(quantity - whole - size) < 0.01); // the server keeps 1/3 as 0.33
   const number = part || quantity - whole < 0.01 ? [whole || '', part?.[1]].filter(Boolean).join(' ') : String(Math.round(quantity * 10) / 10);
   return unit ? `${number} ${quantity > 1 ? MANY[unit] ?? unit : unit}` : number;
 }

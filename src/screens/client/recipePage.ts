@@ -19,8 +19,6 @@ interface IngredientLine {
 }
 export interface PageRecipe extends LibraryRecipe {
   description?: string | null;
-  carbs?: number | null;
-  fat?: number | null;
   fiber?: number | null;
   ingredients: string[];
   instructions: string[];
