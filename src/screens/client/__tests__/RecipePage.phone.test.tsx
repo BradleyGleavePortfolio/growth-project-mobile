@@ -107,3 +107,26 @@ it.each([[320, 568, 20, 0, 1], [375, 667, 20, 0, 1], [360, 780, 28, 24, 1], [390
   expect(Math.max(...said.slice(0, phone[0] === 320 ? 1 : 2).map(end))).toBeLessThanOrEqual(byId(all, 'recipe-foot').y);
   mockNow = mockRecipe;
 });
+
+/** The two recipes of the library whose allergens stand lowest on a phone 360 wide (the seats of #1357). */
+const TUNA = { title: 'Rosemary Tuna Sandwich', description: 'Tuna salad with herbs and crunchy almonds.', servings: 2, prep_time_min: 15, cook_time_min: 0, calories: 354, protein: 27, carbs: 34, fat: 13, fiber: 6,
+  allergens: ['tree_nuts', 'dairy', 'eggs', 'fish', 'gluten', 'peanuts', 'soy', 'sesame'], allergens_may_contain: ['peanuts', 'soy', 'sesame'] };
+const TOAST = { title: 'Peanut Butter Apple Toast', description: 'Crisp toast, creamy peanut butter, cold apple.', servings: 1, prep_time_min: 5, cook_time_min: 0, calories: 351, protein: 16, carbs: 49, fat: 12, fiber: 7,
+  allergens: ['peanuts', 'dairy', 'gluten', 'tree_nuts', 'soy', 'sesame'], allergens_may_contain: ['tree_nuts', 'soy', 'sesame'] };
+describe.each([['tuna', TUNA], ['toast', TOAST]])('the lowest allergens of the library, %s', (_, recipe) => {
+  afterEach(() => { mockNow = mockRecipe; });
+  // [phone, whether the allergens come first]: as drawn from 780 high with text under 112 percent, first on every other phone.
+  it.each<[...Size, boolean]>([
+    [360, 780, 33, 48, 1, false], [360, 780, 33, 48, 1.1, false], [360, 800, 33, 48, 1.1, false], [375, 812, 50, 34, 1.118, false],
+    [360, 780, 33, 48, 1.12, true], [360, 780, 33, 48, 1.15, true], [360, 800, 33, 48, 1.15, true], [360, 779, 33, 48, 1, true], [360, 760, 33, 48, 1.1, true], [360, 740, 24, 48, 1.15, true],
+    [320, 711, 28, 48, 1, true], [320, 711, 28, 48, 1.1, true], [412, 732, 24, 48, 1.15, true],
+  ])('at %i by %i (edges %i and %i), text %f, the sentence that names them ends above the foot', async (...of) => {
+    const phone = of.slice(0, 5) as Size;
+    mockNow = { ...mockRecipe, ...recipe };
+    await open(phone);
+    const all = laid(phone);
+    const said = all.find((p) => p.part.type === 'Text' && /^Contains .* May contain .*\.$/.test(words(p)))!;
+    expect(end(said)).toBeLessThanOrEqual(byId(all, 'recipe-foot').y);
+    expect(said.y < byId(all, 'recipe-numbers').y).toBe(of[5]);
+  });
+});

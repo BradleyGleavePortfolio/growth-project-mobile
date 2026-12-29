@@ -136,6 +136,38 @@ it('11: an older server: whole lines as written, no fiber, no source, and it log
   expect(await screen.findByText("Added to today's dinner.")).toBeTruthy();
 });
 
+/** Opened from the list: its copy has no parts of the ingredients (GET /recipes sends none), and the page's own answer comes later. */
+async function fromList(answer: Promise<{ data: object }>, copy: object = apps) {
+  const { ingredient_lines: _lines, isSaved: _saved, ...listed } = copy as typeof apps;
+  mockApi.recipe.mockReturnValue(answer);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  client.setQueryData(['recipes'], [listed]);
+  await render(<QueryClientProvider client={client}><RecipeDetailScreen /></QueryClientProvider>);
+}
+describe('C2 of #1357: the ingredients do not change shape after the page has opened', () => {
+  const whole = () => coachs.ingredients.filter((line) => screen.queryByText(line) !== null).length;
+  it('quiet lines until the parts are there, and no way to send whole lines to the grocery list meanwhile', async () => {
+    let answer: (value: { data: object }) => void = () => undefined;
+    await fromList(new Promise((done) => { answer = done; }));
+    expect(screen.getByText('Contains dairy. May contain gluten.')).toBeTruthy(); // the rest of the page stands at once
+    expect(screen.getByLabelText('Loading ingredients')).toBeTruthy();
+    expect([whole(), screen.queryByRole('button', { name: 'Add ingredients to grocery list' })]).toEqual([0, null]);
+    await act(async () => answer({ data: apps }));
+    expect(await screen.findByLabelText('Onion, 1/2 cup, 80 g, diced')).toBeTruthy();
+    expect([whole(), screen.queryByLabelText('Loading ingredients')]).toEqual([0, null]);
+    expect(screen.getByRole('button', { name: 'Add ingredients to grocery list' })).toBeTruthy();
+  });
+  it('without a connection the whole lines of the copy stand', async () => {
+    await fromList(Promise.reject(new Error('down')));
+    await waitFor(() => expect(whole()).toBe(4));
+    expect(screen.queryByLabelText('Loading ingredients')).toBeNull();
+  });
+  it("a coach's recipe has no parts on any server: its lines stand at once", async () => {
+    await fromList(new Promise(() => undefined), coachs);
+    expect([whole(), screen.queryByLabelText('Loading ingredients')]).toEqual([4, null]);
+  });
+});
+
 const refused = (code?: string) => Object.assign(new Error('x'), { response: { status: 404, data: { error: code } } });
 it.each([
   ['gone', refused(), 'This recipe is no longer available.', false], ['hidden', refused('RECIPE_HIDDEN_FOR_ALLERGENS'), 'This recipe is hidden because it lists an allergen saved on your profile.', false],
