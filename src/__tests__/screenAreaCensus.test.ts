@@ -108,6 +108,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/CoachTeamProfileScreen.tsx': ['MODAL', 1, '<Modal> :145'],
   'screens/coach/InviteCodesScreen.tsx': ['MODAL', 1, '<Modal> :312'],
   'screens/coach/settings/SettingsSheet.tsx': ['MODAL', 1, '<Modal>: the one shell of Edit bio and Change password'],
+  'screens/coach/session/CancelSessionSheet.tsx': ['MODAL', 1, '<Modal>: the sheet that cancels a session, with the note for the client'],
   'screens/coach/client-detail/CheckInDraftSheet.tsx': ['MODAL', 1, '<Modal> :184'],
   'screens/coach/client-detail/NudgeModal.tsx': ['MODAL', 1, '<Modal> :41'],
   'screens/coach/client-detail/WearableInsightPanel.tsx': ['MODAL', 1, '<Modal> :506'],

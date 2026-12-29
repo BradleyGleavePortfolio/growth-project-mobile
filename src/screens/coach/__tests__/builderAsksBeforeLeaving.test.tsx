@@ -567,7 +567,7 @@ describe('while Create plan runs, and after it', () => {
     mockEnv.saves = how;
     await tapDots(v, 'ai');
     await pass(10_000);
-    const words = [/so Ask AI did not open/, 'This workout is not saved yet. Check your connection and try again.'];
+    const words = [/so Ask Roman did not open/, 'This workout is not saved yet. Check your connection and try again.'];
     expect(words.map((one) => !!v.queryByText(one))).toEqual([true, true]);
     const put = jest.spyOn(jest.requireMock('../../../services/api').default, 'put');
     mockEnv.saves = 'work';

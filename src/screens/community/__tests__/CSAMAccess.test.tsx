@@ -644,22 +644,57 @@ describe('A5 and A6: Remove from the row menu', () => {
   });
 });
 
-describe('A7: KT-2', () => {
-  it('KT-2: a client I block from another screen leaves Who has access at once, with no new roster read', async () => {
+describe('A7: a client the coach blocked, #ALM-E243 "keep their row, with Remove" (it left the list at once before)', () => {
+  const member1 = `space-access-member-${JORDAN}`;
+  const block = (...ids: string[]) => act(async () => { useBlockedUsersStore.setState({ blocked: ids.map((id) => ({ id, displayName: 'x', blockedAt: '2026-12-01T00:00:00Z' })) }); });
+  const isBlocked = (id: string) => useBlockedUsersStore.getState().isBlocked(id);
+  afterEach(() => block());
+
+  it('blocked from another screen, the row stays in its place, "Blocked" stands where why they are in stood, and the count holds them once', async () => {
     serve();
     const view = await openAccess();
     await loaded(view);
-    expect(view.getByText('3 members')).toBeTruthy();
-    const before = reads(ROSTER_URL);
-    try {
-      await act(async () => { useBlockedUsersStore.setState({ blocked: [{ id: JORDAN, displayName: 'Jordan', blockedAt: '2026-12-01T00:00:00Z' }] }); });
-      expect(view.queryByTestId(`space-access-member-${JORDAN}`)).toBeNull();
-      expect(view.queryByText('Jordan')).toBeNull();
-      expect(view.getByText('2 members')).toBeTruthy();
-      expect(reads(ROSTER_URL)).toBe(before);
-    } finally {
-      await act(async () => { useBlockedUsersStore.setState({ blocked: [] }); });
-    }
+    const order = () => view.getAllByTestId(/^space-access-member-/).map((r) => r.props.testID);
+    const before = { order: order(), reads: reads(ROSTER_URL) };
+    await block(JORDAN);
+    const row = within(view.getByTestId(member1));
+    expect(row.getByText('Jordan')).toBeTruthy();
+    expect(row.getByText('Blocked')).toBeTruthy();
+    expect(row.queryByText(/Spring|until/)).toBeNull();
+    expect(row.getByLabelText('Jordan, Blocked')).toBeTruthy();
+    expect(view.getAllByText('Blocked')).toHaveLength(1); // nobody else's row says it
+    expect({ order: order(), reads: reads(ROSTER_URL) }).toEqual(before);
+    expect(view.getByText('3 members')).toBeTruthy(); // as the server's own count, which holds them too
+    await block(); // the block ended in Community safety
+    expect(within(view.getByTestId(member1)).getByText('Spring 8-week plan · until Dec 9')).toBeTruthy();
+  });
+
+  it('the three dots hold Remove and nothing else; after Remove the row goes, and the block stays as it was', async () => {
+    serve();
+    await block(JORDAN);
+    const view = await openAccess();
+    await loaded(view);
+    expect(view.getByTestId(`space-access-options-${JORDAN}`).props.accessibilityLabel).toBe('Options for Jordan');
+    await press(view, `space-access-options-${JORDAN}`);
+    expect(within(view.getByTestId('space-access-menu')).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Dismiss', 'Remove']);
+    await press(view, 'space-access-remove');
+    expect(view.getByText('Remove Jordan from Program chat? They can no longer open it.')).toBeTruthy();
+    http[ROSTER_URL] = roster(PACKAGE_ROSTER.filter((m) => m.user_id !== JORDAN));
+    await press(view, 'space-access-remove-confirm-confirm');
+    await waitFor(() => expect(view.queryByTestId(member1)).toBeNull());
+    expect(view.getByText('2 members')).toBeTruthy();
+    expect(mockDelete.mock.calls.map(([url]) => url)).toEqual([`/community/cohorts/${SPACE}/members/${JORDAN}`]);
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(isBlocked(JORDAN)).toBe(true);
+  });
+
+  it('a blocked client the rule lets in with no row of their own says Blocked and has no dots, as everybody without a row', async () => {
+    serve();
+    await block(AVERY);
+    const view = await openAccess();
+    await loaded(view);
+    expect(within(view.getByTestId(`space-access-member-${AVERY}`)).getByText('Blocked')).toBeTruthy();
+    expect(view.queryByTestId(`space-access-options-${AVERY}`)).toBeNull();
   });
 });
 

@@ -134,8 +134,8 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
     return nested('ClientsStack', 'ClientDetail', { clientId: segments[2], clientName: '' });
   }
   if (id === 'sessions' && segments.length === 3 && UUID.test(segments[2])) {
-    return featureFlags.coachTabsV2 ? { root: 'CalendarStack', screen: 'CoachBookingInbox', pop: true }
-      : nested('ClientsStack', 'CoachBookingInbox');
+    // COACH-SESSION-C-M: the page of that session, over the Calendar. A page left open there stays beneath it.
+    return nested(featureFlags.coachTabsV2 ? 'CalendarStack' : 'ClientsStack', 'CoachSession', { sessionId: segments[2] });
   }
   if (plain === 'coach/brief/today' && featureFlags.coachBrief) return nested('SettingsStack', 'CoachBrief');
   if (plain === 'coach/alerts') return { root: 'CommandCenter', params: { tab: 'action-queue' } };
