@@ -393,7 +393,8 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   // ROMAN-CHAT-CLEAR-M: the kept words of the send that failed. Neither beside the box nor in it (a Roman closed since
   // had sent them after all): nothing is left to say of that send, and Send again must not send what is typed now.
   const ofLast = sendError ? aside.find((f) => f.text === lastSent.current.words) : undefined;
-  const failure = ofLast || draft.trim() === lastSent.current.typed ? sendError : null;
+  const gone = !ofLast && lastSent.current.words !== '' && draft.trim() !== lastSent.current.typed;
+  const failure = gone ? null : sendError;
   // R2b: a consent / egress refusal gets its own notice with a working action
   // (Allow AI help, or Contact support with the reference), never the
   // generic send-failed row.
