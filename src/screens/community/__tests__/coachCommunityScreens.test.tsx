@@ -3,7 +3,7 @@
  *
  * Every data + mutation hook is mocked so each render path is deterministic and
  * the suite exits clean (no React Query timers). Coverage:
- *   - All five screens + the post-detail screen render their root testID
+ *   - The screens + the post-detail screen render their root testID
  *     without throwing (flag ON, mocked API).
  *   - FACE + VOICE contract (operator-locked 2026-06-10): every empty state
  *     renders <RomanAvatar /> (by `${root}-avatar` testID) AND the BACKEND
@@ -19,7 +19,6 @@
  *   - THREE distinct branches per screen (UX P0.2): loading spinner; an honest
  *     CoachErrorState on a load error (NEVER the calm/empty masquerade); and the
  *     payload-driven empty state on a genuinely empty success.
- *   - Coach creates a cohort -> create mutation fires with the typed name.
  *   - Coach invites a client -> invite mutation fires with the email.
  *   - Coach removes a client -> kebab overflow -> confirmation modal -> DELETE.
  *   - Inbox aggregates across cohorts; ack fires; the visible Select mode marks
@@ -53,9 +52,9 @@ jest.mock('../../../theme/useTheme', () => {
 });
 
 // ── Safe-area: no SafeAreaProvider in the test tree ──────────────────────────
-// CompletionToast (rendered by the Cohorts, CohortDetail, and Moderation
-// screens) reads useSafeAreaInsets(); without a provider it throws. Mirror the
-// established repo pattern (src/screens/client/wearables/__tests__/...).
+// CompletionToast (rendered by the CohortDetail and Moderation screens) reads
+// useSafeAreaInsets(); without a provider it throws. Mirror the established
+// repo pattern (src/screens/client/wearables/__tests__/...).
 jest.mock('react-native-safe-area-context', () => {
   const ReactLocal = require('react');
   const { View } = require('react-native');
@@ -89,21 +88,16 @@ type QueryStub = {
   fetchStatus?: 'fetching' | 'paused' | 'idle';
 };
 const mockState: {
-  dashboard: QueryStub;
   inbox: QueryStub;
-  cohorts: QueryStub;
   cohortDetail: QueryStub;
   flagged: QueryStub;
   postDetail: QueryStub;
 } = {
-  dashboard: { data: undefined, isLoading: false, isError: false },
   inbox: { data: { items: [], next_cursor: null }, isLoading: false, isError: false },
-  cohorts: { data: [], isLoading: false, isError: false },
   cohortDetail: { data: undefined, isLoading: false, isError: false },
   flagged: { data: [], isLoading: false, isError: false },
   postDetail: { data: undefined, isLoading: false, isError: false },
 };
-const mockCreateMutate = jest.fn();
 const mockInviteMutate = jest.fn();
 const mockRemoveMutate = jest.fn();
 const mockHideMutate = jest.fn();
@@ -176,9 +170,7 @@ jest.mock('../../../hooks/useCoachCommunity', () => {
     // Keep the real `coachCommunityKeys` (the screen seeds the ack cache with
     // it) while stubbing every data/mutation hook.
     coachCommunityKeys: actual.coachCommunityKeys,
-    useCoachDashboard: () => mockState.dashboard,
     useCoachInbox: () => mockState.inbox,
-    useCoachCohorts: () => mockState.cohorts,
     // FIN-868R5 LS-6: the coach's own spaces are not known here, so every
     // row keeps Acknowledge (coachCommunityRound5.test.tsx covers the rule).
     useCoachOwnedCohortIds: () => null,
@@ -192,7 +184,6 @@ jest.mock('../../../hooks/useCoachCommunity', () => {
         status: 'ready',
         payload: SYNTHETIC_EMPTY[surfaceKey],
       },
-    useCreateCohort: () => ({ mutate: mockCreateMutate, isPending: false }),
     useInviteMember: () => ({ mutate: mockInviteMutate, isPending: false }),
     useRemoveMember: () => ({ mutate: mockRemoveMutate, isPending: false }),
     useModerateFlagged: () => ({ mutate: mockHideMutate, isPending: false }),
@@ -247,9 +238,7 @@ jest.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ isLoading: true, isError: false, data: undefined, isRefetching: false, refetch: () => undefined }),
 }));
 
-import CoachCommunityHomeScreen from '../CoachCommunityHomeScreen';
 import CoachCommunityInboxScreen from '../CoachCommunityInboxScreen';
-import CoachCommunityCohortsScreen from '../CoachCommunityCohortsScreen';
 import CoachCommunityCohortDetailScreen from '../CoachCommunityCohortDetailScreen';
 import CoachCommunityModerationScreen from '../CoachCommunityModerationScreen';
 import CoachCommunityPostDetailScreen from '../CoachCommunityPostDetailScreen';
@@ -337,7 +326,6 @@ const comment = (over: Partial<Record<string, unknown>> = {}) => ({
 beforeEach(() => {
   mockNavigate.mockReset();
   mockRouteParams.current = {};
-  mockCreateMutate.mockReset();
   mockInviteMutate.mockReset();
   mockRemoveMutate.mockReset();
   mockHideMutate.mockReset();
@@ -347,9 +335,7 @@ beforeEach(() => {
   mockIsIllegalAckTransition.mockReturnValue(false);
   mockAckStateByMessage.current = {};
   // Reset to default quiet/empty state per suite.
-  mockState.dashboard = { data: undefined, isLoading: false, isError: false };
   mockState.inbox = { data: { items: [], next_cursor: null }, isLoading: false, isError: false, isRefetching: false, refetch: jest.fn() };
-  mockState.cohorts = { data: [], isLoading: false, isError: false, isRefetching: false, refetch: jest.fn() };
   mockState.cohortDetail = { data: undefined, isLoading: false, isError: false, isRefetching: false, refetch: jest.fn() };
   mockState.flagged = { data: [], isLoading: false, isError: false, isRefetching: false, refetch: jest.fn() };
   mockState.postDetail = { data: undefined, isLoading: false, isError: false, isRefetching: false, refetch: jest.fn() };
@@ -357,17 +343,6 @@ beforeEach(() => {
 });
 
 describe('Coach Community screens — render with flag ON, mocked API', () => {
-  it('Home renders', async () => {
-    mockState.dashboard = {
-      data: { unread_inbox_count: 2, active_cohort_count: 1, flagged_today_count: 0 },
-      isLoading: false,
-      isError: false,
-    };
-    const { getByTestId } = await render(<CoachCommunityHomeScreen />);
-    expect(getByTestId('coach-community-home-screen')).toBeTruthy();
-    expect(getByTestId('coach-community-home-inbox-card')).toBeTruthy();
-  });
-
   it('Inbox renders with aggregated rows across cohorts', async () => {
     mockState.inbox = {
       data: {
@@ -392,21 +367,6 @@ describe('Coach Community screens — render with flag ON, mocked API', () => {
     // Mixed cohorts present.
     expect(getByText('Spring block')).toBeTruthy();
     expect(getByText('Autumn block')).toBeTruthy();
-  });
-
-  it('Cohorts renders with a row', async () => {
-    mockState.cohorts = {
-      data: [cohort()],
-      isLoading: false,
-      isError: false,
-      isRefetching: false,
-      refetch: jest.fn(),
-    };
-    const { getByTestId } = await render(<CoachCommunityCohortsScreen />);
-    expect(getByTestId('coach-community-cohorts-screen')).toBeTruthy();
-    expect(
-      getByTestId('coach-community-cohort-row-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
-    ).toBeTruthy();
   });
 
   it('Cohort detail renders with a member', async () => {
@@ -500,43 +460,10 @@ describe('Coach Community screens — render with flag ON, mocked API', () => {
 });
 
 describe('FACE + VOICE contract — RomanAvatar + BACKEND-PAYLOAD copy on every empty state', () => {
-  it('Home empty: neutral avatar + payload copy, avatar above text', async () => {
-    mockState.dashboard = {
-      data: { unread_inbox_count: 0, active_cohort_count: 0, flagged_today_count: 0 },
-      isLoading: false,
-      isError: false,
-    };
-    const { getByTestId, getByText, toJSON } = await render(<CoachCommunityHomeScreen />);
-    expect(getByTestId('coach-community-home-empty')).toBeTruthy();
-    expect(getByTestId('coach-community-home-empty-avatar')).toBeTruthy();
-    // The screen renders the BACKEND payload text, never a local constant.
-    expect(getByText('TEST_EMPTY_HOME_COPY')).toBeTruthy();
-    // Layout: the avatar renders ABOVE the copy. We assert source order by
-    // serialising the rendered tree and confirming the avatar's testID appears
-    // before the payload copy string. (Comparing host-node fibers directly is
-    // brittle — react-test-renderer's internal Maps throw on identity checks —
-    // so we compare positions in the serialised tree instead.) FIN-868: the quiet
-    // Home pulls to refresh, so its RefreshControl element (circular) is left out.
-    const serialised = JSON.stringify(toJSON(), (key, value) =>
-      key === 'refreshControl' ? undefined : value,
-    );
-    const avatarIdx = serialised.indexOf('coach-community-home-empty-avatar');
-    const copyIdx = serialised.indexOf('TEST_EMPTY_HOME_COPY');
-    expect(avatarIdx).toBeGreaterThan(-1);
-    expect(copyIdx).toBeGreaterThan(-1);
-    expect(avatarIdx).toBeLessThan(copyIdx);
-  });
-
   it('Inbox empty: neutral avatar + payload copy', async () => {
     const { getByTestId, getByText } = await render(<CoachCommunityInboxScreen />);
     expect(getByTestId('coach-community-inbox-empty-avatar')).toBeTruthy();
     expect(getByText('TEST_EMPTY_INBOX_COPY')).toBeTruthy();
-  });
-
-  it('Cohorts empty: neutral avatar + payload copy', async () => {
-    const { getByTestId, getByText } = await render(<CoachCommunityCohortsScreen />);
-    expect(getByTestId('coach-community-cohorts-empty-avatar')).toBeTruthy();
-    expect(getByText('TEST_EMPTY_COHORTS_COPY')).toBeTruthy();
   });
 
   it('Cohort detail empty members: neutral avatar + payload copy', async () => {
@@ -562,42 +489,6 @@ describe('FACE + VOICE contract — RomanAvatar + BACKEND-PAYLOAD copy on every 
 });
 
 describe('Empty-state PAYLOAD is stateful — loading + error branches (BLOCKER 1/2)', () => {
-  it('Home: payload still loading on a quiet dashboard renders a spinner, NOT Roman copy', async () => {
-    // Primary data is a genuinely-empty success, but the voice-policy payload
-    // is still in flight. The screen must show the non-Roman loading branch,
-    // never the calm empty copy.
-    mockState.dashboard = {
-      data: { unread_inbox_count: 0, active_cohort_count: 0, flagged_today_count: 0 },
-      isLoading: false,
-      isError: false,
-    };
-    mockEmptyResultOverride.current = {
-      coach_community_home_empty: { status: 'loading' },
-    };
-    const { getByTestId, queryByText, queryByTestId } = await render(
-      <CoachCommunityHomeScreen />,
-    );
-    expect(getByTestId('coach-community-home-empty-loading')).toBeTruthy();
-    // No Roman face and no Roman copy while the policy loads.
-    expect(queryByTestId('coach-community-home-empty-avatar')).toBeNull();
-    expect(queryByText('TEST_EMPTY_HOME_COPY')).toBeNull();
-  });
-
-  it('Cohorts: a CONTRACT failure (200 missing surface) renders CoachErrorState, NOT Roman copy', async () => {
-    const retry = jest.fn();
-    mockState.cohorts = { data: [], isLoading: false, isError: false, isRefetching: false, refetch: jest.fn() };
-    mockEmptyResultOverride.current = {
-      coach_community_cohorts_empty: { status: 'error', kind: 'contract', retry },
-    };
-    const { getByTestId, queryByText } = await render(<CoachCommunityCohortsScreen />);
-    // The payload-error branch renders an honest error, never the empty copy.
-    expect(getByTestId('coach-community-cohorts-empty-payload-error')).toBeTruthy();
-    expect(queryByText('TEST_EMPTY_COHORTS_COPY')).toBeNull();
-    // Retrying re-runs the policy fetch.
-    await fireEvent.press(getByTestId('coach-community-cohorts-empty-payload-error-retry'));
-    expect(retry).toHaveBeenCalledTimes(1);
-  });
-
   it('Moderation: a NETWORK payload failure renders CoachErrorState, NOT the celebratory empty copy', async () => {
     const retry = jest.fn();
     mockState.flagged = { data: [], isLoading: false, isError: false, isRefetching: false, refetch: jest.fn() };
@@ -611,29 +502,12 @@ describe('Empty-state PAYLOAD is stateful — loading + error branches (BLOCKER 
 });
 
 describe('UX P0.2 — error branch is distinct from the empty state (no masquerade)', () => {
-  it('Home load error renders CoachErrorState, NOT the empty copy', async () => {
-    mockState.dashboard = { data: undefined, isLoading: false, isError: true, isRefetching: false, refetch: jest.fn() };
-    const { getByTestId, queryByText } = await render(<CoachCommunityHomeScreen />);
-    expect(getByTestId('coach-community-home-error')).toBeTruthy();
-    expect(getByTestId('coach-community-home-error-retry')).toBeTruthy();
-    // The calm empty copy must NOT appear on an error.
-    expect(queryByText('TEST_EMPTY_HOME_COPY')).toBeNull();
-  });
-
   it('Inbox load error renders CoachErrorState, NOT the empty copy', async () => {
     mockState.inbox = { data: undefined, isLoading: false, isError: true, isRefetching: false, refetch: jest.fn() };
     const { getByTestId, queryByText, queryByTestId } = await render(<CoachCommunityInboxScreen />);
     expect(getByTestId('coach-community-inbox-error')).toBeTruthy();
     expect(queryByTestId('coach-community-inbox-empty')).toBeNull();
     expect(queryByText('TEST_EMPTY_INBOX_COPY')).toBeNull();
-  });
-
-  it('Cohorts load error renders CoachErrorState, NOT the empty copy', async () => {
-    mockState.cohorts = { data: undefined, isLoading: false, isError: true, isRefetching: false, refetch: jest.fn() };
-    const { getByTestId, queryByText, queryByTestId } = await render(<CoachCommunityCohortsScreen />);
-    expect(getByTestId('coach-community-cohorts-error')).toBeTruthy();
-    expect(queryByTestId('coach-community-cohorts-empty')).toBeNull();
-    expect(queryByText('TEST_EMPTY_COHORTS_COPY')).toBeNull();
   });
 
   it('Cohort detail load error renders CoachErrorState, NOT the empty copy', async () => {
@@ -663,43 +537,7 @@ describe('UX P0.2 — error branch is distinct from the empty state (no masquera
   });
 });
 
-describe('Coach mutations — create / invite / remove / ack / hide', () => {
-  it('creates a cohort with the typed name', async () => {
-    const { getByTestId } = await render(<CoachCommunityCohortsScreen />);
-    await fireEvent.press(getByTestId('coach-community-cohorts-fab'));
-    await fireEvent.changeText(
-      getByTestId('coach-community-cohorts-name-input'),
-      'Winter cut',
-    );
-    await fireEvent.press(getByTestId('coach-community-cohorts-modal-submit'));
-    expect(mockCreateMutate).toHaveBeenCalledWith(
-      { name: 'Winter cut' },
-      expect.objectContaining({ onSuccess: expect.any(Function) }),
-    );
-  });
-
-  it('a failed create says why, in the shared community words (FIN-868R5 LS-4)', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const { getByTestId } = await render(<CoachCommunityCohortsScreen />);
-    await fireEvent.press(getByTestId('coach-community-cohorts-fab'));
-    await fireEvent.changeText(getByTestId('coach-community-cohorts-name-input'), 'Winter cut');
-    await fireEvent.press(getByTestId('coach-community-cohorts-modal-submit'));
-    const opts = mockCreateMutate.mock.calls[0][1] as { onError?: (e: unknown) => void };
-    await act(async () => opts.onError?.({ isAxiosError: true }));
-    expect(alertSpy).toHaveBeenCalledWith(
-      'Action not applied',
-      'You appear to be offline. Check your connection, then try again.',
-    );
-    alertSpy.mockRestore();
-  });
-
-  it('does not create a cohort with an empty name', async () => {
-    const { getByTestId } = await render(<CoachCommunityCohortsScreen />);
-    await fireEvent.press(getByTestId('coach-community-cohorts-fab'));
-    await fireEvent.press(getByTestId('coach-community-cohorts-modal-submit'));
-    expect(mockCreateMutate).not.toHaveBeenCalled();
-  });
-
+describe('Coach mutations — invite / remove / ack / hide', () => {
   it('invites a client by email', async () => {
     mockRouteParams.current = { cohortId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' };
     mockState.cohortDetail = {
@@ -1052,34 +890,6 @@ describe('Coach mutations — create / invite / remove / ack / hide', () => {
   });
 });
 
-describe('Home stat cards route into the matching surfaces', () => {
-  beforeEach(() => {
-    mockState.dashboard = {
-      data: { unread_inbox_count: 4, active_cohort_count: 2, flagged_today_count: 1 },
-      isLoading: false,
-      isError: false,
-    };
-  });
-
-  it('inbox card -> Inbox', async () => {
-    const { getByTestId } = await render(<CoachCommunityHomeScreen />);
-    await fireEvent.press(getByTestId('coach-community-home-inbox-card'));
-    expect(mockNavigate).toHaveBeenCalledWith('CoachCommunityInbox');
-  });
-
-  it('cohorts card -> Cohorts', async () => {
-    const { getByTestId } = await render(<CoachCommunityHomeScreen />);
-    await fireEvent.press(getByTestId('coach-community-home-cohorts-card'));
-    expect(mockNavigate).toHaveBeenCalledWith('CoachCommunityCohorts');
-  });
-
-  it('moderation card -> Moderation', async () => {
-    const { getByTestId } = await render(<CoachCommunityHomeScreen />);
-    await fireEvent.press(getByTestId('coach-community-home-moderation-card'));
-    expect(mockNavigate).toHaveBeenCalledWith('CoachCommunityModeration');
-  });
-});
-
 describe('List states + interactions — loading, refresh, navigation', () => {
   it('LS938 B2: an enabled text inbox row opens its space chat at the message', async () => {
     const flags = jest.requireMock('../../../config/featureFlags').featureFlags;
@@ -1111,53 +921,6 @@ describe('List states + interactions — loading, refresh, navigation', () => {
     mockState.inbox = { data: undefined, isLoading: true, isError: false };
     const { getByTestId } = await render(<CoachCommunityInboxScreen />);
     expect(getByTestId('coach-community-inbox-loading')).toBeTruthy();
-  });
-
-  it('Cohorts shows a loading indicator while fetching', async () => {
-    mockState.cohorts = { data: undefined, isLoading: true, isError: false };
-    const { getByTestId } = await render(<CoachCommunityCohortsScreen />);
-    expect(getByTestId('coach-community-cohorts-loading')).toBeTruthy();
-  });
-
-  // UNIT-MERGE-UP: the row tap follows communitySpaceChat (m#871). Both values are set here, so the
-  // normal suite and the "All switches on" job check the same two routes.
-  const cohortRowId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  it.each([
-    [false, 'CoachCommunityCohortDetail', { cohortId: cohortRowId, cohortName: 'Spring block' }],
-    [true, 'CommunitySpaceChat', { cohortId: cohortRowId }],
-  ])(
-    'Cohorts row tap with communitySpaceChat %s navigates to %s with the cohort',
-    async (on, route, params) => {
-      const flags = jest.requireMock('../../../config/featureFlags').featureFlags;
-      const was = flags.communitySpaceChat;
-      flags.communitySpaceChat = on;
-      try {
-        mockState.cohorts = {
-          data: [cohort()],
-          isLoading: false,
-          isError: false,
-          isRefetching: false,
-          refetch: jest.fn(),
-        };
-        const { getByTestId } = await render(<CoachCommunityCohortsScreen />);
-        await fireEvent.press(
-          getByTestId('coach-community-cohort-row-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
-        );
-        expect(mockNavigate).toHaveBeenCalledTimes(1);
-        expect(mockNavigate).toHaveBeenCalledWith(route, params);
-      } finally {
-        flags.communitySpaceChat = was;
-      }
-    },
-  );
-
-  it('Cohorts cancel closes the create modal without a mutation', async () => {
-    const { getByTestId, queryByTestId } = await render(<CoachCommunityCohortsScreen />);
-    await fireEvent.press(getByTestId('coach-community-cohorts-fab'));
-    expect(getByTestId('coach-community-cohorts-modal')).toBeTruthy();
-    await fireEvent.press(getByTestId('coach-community-cohorts-modal-cancel'));
-    expect(mockCreateMutate).not.toHaveBeenCalled();
-    expect(queryByTestId('coach-community-cohorts-name-input')).toBeNull();
   });
 });
 
@@ -1653,41 +1416,8 @@ describe('FX4-868 round 4 — offline from the phone, the caught-up page, whole 
   });
 });
 
-describe('FX4-868 round 4 — Cohorts and a cohort in K2 Style B (#172-10)', () => {
+describe('FX4-868 round 4 — a cohort in K2 Style B (#172-10)', () => {
   const COHORT = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-
-  it('Cohorts draws its serif page title, and loading is labelled skeleton cards', async () => {
-    mockState.cohorts = { data: undefined, isLoading: true, isError: false };
-    const { getByRole, getByTestId } = await render(<CoachCommunityCohortsScreen />);
-    expect(getByRole('header', { name: 'Cohorts' })).toBeTruthy();
-    expect(getByTestId('coach-community-cohorts-loading').props.accessibilityLabel).toBe(
-      'Loading your cohorts',
-    );
-  });
-
-  it('Cohorts error is an inline card: its Try again refetches, and the page can be pulled', async () => {
-    const refetch = jest.fn();
-    mockState.cohorts = { data: undefined, isLoading: false, isError: true, isRefetching: false, refetch };
-    const { getByTestId, getByText } = await render(<CoachCommunityCohortsScreen />);
-    expect(getByText('Could not load your cohorts. Pull to retry.')).toBeTruthy();
-    expect(getByTestId('coach-community-cohorts-fab')).toBeTruthy();
-    await fireEvent.press(getByTestId('coach-community-cohorts-error-retry'));
-    expect(refetch).toHaveBeenCalledTimes(1);
-    // Pull-to-retry is real: the error card sits in a ScrollView whose RefreshControl refetches.
-    const scroll = getByTestId('coach-community-cohorts-error-scroll');
-    expect(scroll.props.refreshControl.type).toBe(RefreshControl);
-    await scroll.props.refreshControl.props.onRefresh();
-    expect(refetch).toHaveBeenCalledTimes(2);
-  });
-
-  it('a cohort row carries its filled monogram, hidden from screen readers (the row label says it all)', async () => {
-    mockState.cohorts = { data: [cohort({ name: 'Spring block' })], isLoading: false, isError: false, isRefetching: false, refetch: jest.fn() };
-    const { getByTestId, getByText } = await render(<CoachCommunityCohortsScreen />);
-    const row = getByTestId(`coach-community-cohort-row-${COHORT}`);
-    // FIN-868R5: the label also speaks the unread count the row shows.
-    expect(row.props.accessibilityLabel).toBe('Spring block, 3 members, 1 unread');
-    expect(getByText('SB')).toBeTruthy();
-  });
 
   it('a cohort draws its name as the serif page title, also while it loads', async () => {
     mockRouteParams.current = { cohortId: COHORT, cohortName: 'Spring block' };
@@ -1744,19 +1474,6 @@ describe('FX4-868 round 4 — pull to retry on the empty pages, the member sheet
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('Cohorts with no cohorts and failed words pulls to retry both', async () => {
-    const refetch = jest.fn();
-    const retry = jest.fn();
-    mockState.cohorts = { data: [], isLoading: false, isError: false, isRefetching: false, refetch };
-    mockEmptyResultOverride.current = {
-      coach_community_cohorts_empty: { status: 'error', kind: 'network', retry },
-    };
-    const { getByTestId } = await render(<CoachCommunityCohortsScreen />);
-    await getByTestId('coach-community-cohorts-empty-scroll').props.refreshControl.props.onRefresh();
-    expect(refetch).toHaveBeenCalledTimes(1);
-    expect(retry).toHaveBeenCalledTimes(1);
-  });
-
   it('a cohort with no members and failed words pulls to retry both', async () => {
     const refetch = jest.fn();
     const retry = jest.fn();
@@ -1793,15 +1510,7 @@ describe('FX4-868 round 4 — pull to retry on the empty pages, the member sheet
     expect(getByText(`client · ${email}`).props.numberOfLines).toBeUndefined();
   });
 
-  it('the Cohorts and cohort error cards use the inbox card: an outlined forest Try again, so the page keeps one filled button', async () => {
-    mockState.cohorts = { data: undefined, isLoading: false, isError: true, isRefetching: false, refetch: jest.fn() };
-    const cohortsView = await render(<CoachCommunityCohortsScreen />);
-    const cohortsRetry = StyleSheet.flatten(cohortsView.getByTestId('coach-community-cohorts-error-retry').props.style);
-    expect(cohortsRetry).toMatchObject({ borderColor: colors.forest, borderWidth: 1.5 });
-    expect(cohortsRetry.backgroundColor).toBeUndefined();
-    expect(cohortsView.getByRole('alert')).toBeTruthy();
-    await cohortsView.unmount();
-
+  it('the cohort error card uses the inbox card: an outlined forest Try again, so the page keeps one filled button', async () => {
     mockRouteParams.current = { cohortId: COHORT };
     mockState.cohortDetail = { data: undefined, isLoading: false, isError: true, isRefetching: false, refetch: jest.fn() };
     const detailView = await render(<CoachCommunityCohortDetailScreen />);

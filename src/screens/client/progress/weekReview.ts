@@ -8,6 +8,7 @@ import type { WeightLog } from '../../../types';
 import { parseWeightLogRow, weightHistoryRows } from './weightHistory';
 import * as P from './progressV2';
 import { workoutDay } from '../../../utils/workout/workoutDay';
+import { removalsFirst } from './removalFirst';
 
 export interface ReviewWeek { start: string; end: string }
 export interface FoodDay { date: string; protein_g: number }
@@ -51,7 +52,7 @@ export async function loadWeekReview(userId: string, week: ReviewWeek): Promise<
     workoutApi.getAll(P.SESSIONS),
     workoutBuilderApi.listMyAssignments(),
     logApi.getWeekly(week.start),
-    weightApi.getHistory(3650),
+    removalsFirst().then(() => weightApi.getHistory(3650)),
     api.get<{ habits: HabitCount[] }>('/habits/summary', { params: { from: week.start, to: week.end } }),
     checkInsApi.list({ from: week.start, to: week.end, limit: 7 }),
     // Home's Sleep read (RingsHomeScreen), over this week's nights. #WEEK-SLEEP-FAIL op 2: only this read may

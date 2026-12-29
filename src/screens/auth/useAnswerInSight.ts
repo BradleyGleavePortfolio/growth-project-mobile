@@ -1,8 +1,8 @@
 /**
- * SMALL-TRUTHS-2-M: on Sign in, Create account, Reset password and Set a new password the button stands in a foot that
- * stays, and what it answers in the part that scrolls. Once for each press the answer comes into sight, whole; one that
- * is higher than its room is shown from its top. Where it is in sight already nothing moves. An iPhone says it too;
- * TalkBack reads the live words by itself. Check your inbox has a way of its own.
+ * SMALL-TRUTHS-2-M: on Sign in, Reset password and Set a new password the button stands in a foot that stays, on Create
+ * account at the end of the page, and what it answers in the part that scrolls. Once for each press it comes into sight,
+ * whole; one that is higher than its room is shown from its top. Where it is in sight already nothing moves. An iPhone
+ * says it too; TalkBack reads the live words by itself. Check your inbox has a way of its own.
  *
  * It goes by the press and not by the layout: the same answer a second time draws nothing new, so no layout comes. The
  * place is asked for before the page is painted, as in ui/layout/useInSight. An answer that comes when another page is in

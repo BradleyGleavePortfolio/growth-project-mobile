@@ -102,7 +102,8 @@ import { blockLetter } from './active-workout/blockLetter';
 import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
-import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
+import { assignedWork, countedSets } from './active-workout/assignedWork';
+import { addExercise, byRow, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
@@ -892,8 +893,8 @@ export default function ActiveWorkoutScreen() {
 
   const addExerciseToSession = (exercise: Exercise) => {
     setSessionExercises((prev) => swapIndex === null
-      ? [...prev, newSessionExercise(exercise)]
-      : swapExercise(prev, swapIndex, exercise));
+      ? addExercise(prev, exercise, defaultSessionExercises)
+      : swapExercise(prev, swapIndex, exercise, defaultSessionExercises));
     setShowAddModal(false);
     setSwapIndex(null);
   };
@@ -978,7 +979,7 @@ export default function ActiveWorkoutScreen() {
           pendingPersistPayloadRef.current = null;
           if (timerRef.current) clearInterval(timerRef.current);
           const durationMinutes = rating && summaryMinutes != null ? summaryMinutes : Math.round(timer / 60);
-          const completedExercises = sessionExercises.filter((e) =>
+          const completedExercises = byRow(sessionExercises, defaultSessionExercises).filter((e) =>
             e.sets.some((s) => s.completed),
           );
 
@@ -1034,18 +1035,9 @@ export default function ActiveWorkoutScreen() {
             // TIMED-SETS-M: each exercise from the assignment names its plan row.
             exercises: completedExercises.map((e) => completedExercisePayload(e, assignmentId ?? undefined)),
           };
-          // Coach assignment completion (full exercise/set detail).
+          // Coach assignment completion: every exercise and set, also what was assigned and not done (LINE-MENU-M).
           const completionPayload = {
-            exercises: sessionExercises.map((ex) => ({
-              exerciseName: ex.exerciseName,
-              workoutPlanExerciseId: ex.workoutPlanExerciseId ?? null,
-              sets: ex.sets.map((s, i) => ({
-                set_index: i + 1,
-                status: s.completed ? 'completed' : 'skipped',
-                actual_reps: s.reps,
-                actual_weight_lbs: s.weight,
-              })),
-            })),
+            exercises: assignedWork(sessionExercises, defaultSessionExercises),
           };
           if (assignmentId) {
             idempotencyKeyRef.current = assignmentIdempotencyKey(idempotencyKeyRef.current);
@@ -1622,6 +1614,8 @@ export default function ActiveWorkoutScreen() {
     />
   );
   if (LINE_PAGES) {
+    // The coach's sets that were taken out count here too, as in what Finish saves.
+    const { done: completedSets, sets: totalSets } = countedSets(assignedWork(sessionExercises, defaultSessionExercises));
     const engine: LineEngine = {
       // As today's page (summaryFirst): without a coach nothing speaks of one. The day is still marked done.
       assignmentId: romanLocked ? undefined : assignmentId,

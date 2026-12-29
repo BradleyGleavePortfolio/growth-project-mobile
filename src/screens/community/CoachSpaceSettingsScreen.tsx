@@ -7,8 +7,8 @@
  * Posting, and a public space has Invite link, which opens its sheet. No "Default space" tag and no line about it
  * (#DYN-E88), and no Notifications row: the bell in the space is the one place for that.
  * Save changes sends only what changed, once per tap; a name already used says "space" (New space's words, D10C-W6);
- * any failure keeps every entry. A saved change goes back (S5). Entry (S1): the CoachCommunityCohortDetail route with
- * the S v2 Home on, so the coach chat's info button and the Home's space row (chat off) open this page.
+ * any failure keeps every entry. A saved change goes back (S5). Entry (S1): the CoachCommunityCohortDetail route,
+ * so the coach chat's info button and the Home's space row (chat off) open this page.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from 'react-native';
