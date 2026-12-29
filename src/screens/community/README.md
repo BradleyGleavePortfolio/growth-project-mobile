@@ -144,10 +144,23 @@ the space chat: one stream per space, newest at the bottom (a short one stands a
 count in the header.
 CHAT-LOOK-M (the owner's goal pictures client_3_chat and coach_4_chat, 12-27): before the name stands `SpaceSign`
 (a loudspeaker for Announcements, a globe for a space open to all, else the hash). A message has no dots: a press and
-hold anywhere on it, a voice note's player and a reply's quote too, opens `SpaceMessageSheet` with Reply, Copy, Report
+hold anywhere on it, a voice note's player and a reply's quote too, opens `SpaceMessageSheet` with Reply in thread, Copy text, Report
 ("Reported" once it is), Block, Delete (one's own) and the coach's Remove for everyone, and
 the same ways are actions on the message for a screen reader; `SafetyMenu` still runs each of them. Loading is
 `SpaceChatSkeleton`, five still rows. Where a client cannot post stands one sage line, "Only Sam posts here."
+CHAT-REACTIONS-M: under a message stand its tags ("Like 3", one's own with a forest edge), and the hold sheet begins with six
+tiles (Like, Strong, Clap, Fire, Love, Celebrate), on one's own message and in Announcements too; both are
+`SpaceReactions`. A tap shows at once and `useSpaceChat.react` sends it to `/community/messages/:id/reactions`; a refusal
+takes it back. While the server sends no `reactions` on a message (before growth-project-backend#1464 is live) there are no
+tags and no tiles. A screen reader hears the tags in the message's label and finds "React" among its actions.
+CHAT-PIN-M: while the space has a pinned message, one sage line stands under the bar (`PinnedLine`: "Pinned" and the
+message's title, or its first words). A tap goes to the message and lights it; the older pages are read first
+(`useWayToPinned`, ten pages at most for each tap). A message with a `title` shows it over its text, and a reply quotes it
+by its title; when the message is not on the phone, that title comes with the quote (growth-project-backend#1475), and an older
+server's quote says the first words. The coach's hold sheet has "Pin to the top" ("Unpin" on the pinned one) on a first message, sent by
+`useSpaceChat.setPin` to `/community/cohorts/:id/pin`; a new pin takes the place of the last one. The line goes at once when
+its message is removed or its author is blocked. While the server sends no `pinned` (before growth-project-backend#1467 is
+live) there is no line and no Pin row.
 The coach's info button opens the space's page. A member's opens
 `components/community/space-chat/SpaceInfoSheet` (FR-871R7): the name, the member count,
 the purpose the coach wrote (the space's `description` on GET /community/cohorts, shown
@@ -164,7 +177,7 @@ failed (not a refusal), the people line says so with Try again, which reloads th
 Block, on the hold sheet and as a row's action, follows one rule, `canBlockInSpace`
 (`components/community/space-chat/spaceBlock.ts`, BLOCK-SPACE-M), the server's own: any
 member; the space's coach only for a client whose own coach is known and is someone else.
-Tests: `CommunitySpaceChatScreen.test.tsx`, `CHATLOOKSpace.test.tsx`, `CHATLOOKPeople.test.tsx`, `src/__tests__/blockSpaceM.test.tsx`.
+Tests: `CommunitySpaceChatScreen.test.tsx`, `CHATREACTIONSSpace.test.tsx`, `CHATLOOKSpace.test.tsx`, `CHATLOOKPeople.test.tsx`, `src/__tests__/blockSpaceM.test.tsx`.
 
 The shell retains Today, Hall, Cohorts, Challenges and Messages behind their
 existing flags, with underlined text segments and real unread counts. Safety and
@@ -175,13 +188,33 @@ coachless accounts see no unavailable coach-message action. New post opens the
 existing composer only after an enabled Today response confirms a workspace and
 Hall is enabled. Event/challenge feature-off fallbacks are unchanged.
 
-`CommunityChallengesScreen.tsx` presents unfilled hairline rows with real start/end
-dates, status, title and description; each opens the same challenge detail.
-`CommunityChallengeDetailScreen.tsx` keeps Join/Log progress, sharing choices,
-progress sheet, encouragement composer, paging and safety controls. Own rank
-appears only from a returned self row; empty/error copy never invents standings
-or successful sends. The current challenge contract has no participant total,
-so no participant count is fabricated. Tests: `CommunityChallengesScreen.test.tsx`,
+`CommunityChallengesScreen.tsx` is two pages with one read. `embedded`, it is the third
+tab (CHALLENGES-TAB-M, `components/community/challenges/ChallengesTab.tsx`): the week of
+the challenge's space, one card with the joined challenge that runs and ends first
+(number, one piece for each session up to 31, else one bar; days left by the phone's own
+day), its Log button and sheet, or Join while none is joined, then All challenges and
+Leaderboard. Pushed, it is "All challenges" in Style B (`challenges/ChallengeRow.tsx`): the
+deep bar with the space's name when all belong to one space, then "You are in" on deep
+cards, "Open to join" with one Join on each, and "Finished"; an empty group is not drawn and
+a card opens the challenge detail. An older server is asked for each one's progress, but only
+while there are no more than five; one of which nothing is known has its days and no Join.
+Waiting, none yet, a failed read and "showing what was saved" are one for both; a refused
+read (a closed community) shows nothing that was saved. The challenge reads send
+`x-client-challenge-view: 2`; the progress, the names and the space's days (`starts_at`,
+`ends_at` on the cohorts) are optional keys, and one that is not there draws nothing.
+Tests: `components/community/challenges/__tests__`.
+`CommunityChallengeDetailScreen.tsx` is the page of one challenge as the owner's picked
+board draws it (CHALLENGE-PAGE-M): the own number on a deep card, one main button (Join,
+then Log progress), the coach's words, the board (`ChallengeBoard.tsx`), the notes
+(`ChallengeNotes.tsx`), and behind the i the days, the goal and Stop sharing. The screen
+keeps the reads, the writes and the states. The board is asked for only while the server
+says that the client shares, never stored, and dropped with Stop sharing; the last tap on
+sharing always reaches the server. The own place leads the board and a hold on another
+row asks to block. Who set the challenge, how many share and the names of the board come from the newer view; an older
+server's answer draws none of them ("Member" for a name). On such a server a challenge
+for the whole community has no board, since sharing there is refused. The names beside
+the notes are those of the space's people (`spaceMembers.ts`).
+Tests: `CommunityChallengesScreen.test.tsx`,
 `CommunityChallengeDetailScreen.test.tsx`.
 
 Tests: `CommunityTodayScreen.test.tsx`, `communityLeaderboardEntry.test.tsx`,
@@ -283,8 +316,17 @@ drag, and each move is told to a screen reader with the space's new place. Moves
 that reads `useCoachCohorts()` has the new order. Leaving with moves that are not saved asks first; while Done saves, Back
 waits. When the server refuses a layout because a space or its section is gone, the page shows the latest one and says so. At
 most 3 levels, and a section never goes inside itself. New section and New space open New space with each section's level in
-the draft; a public space made there comes back to this page while moves are not saved (its invite waits on the Home). Tests:
-`CELLayout.test.tsx`, the seats' `CELLayout.btestLO1`, `btestLO1318` and `btestLS1`, `coachLayout.test.ts`,
+the draft; a public space made there comes back to this page while moves are not saved (its invite waits on the Home).
+
+A row held by its six dots goes with the finger (l2, COACH-LAYOUT-DRAG-M). `coachLayoutDrag.ts` has the sums (where a row may
+land: the places Move to offers, spaces first at the top level) and the hold (200 ms, the list scrolls along near its edges).
+The leaf line stands only at a place that takes the row. A space laid on the name of a folded or empty section goes inside it,
+from above and from below. A finger gone 40 points left steps out one level; gone 16 points right, a section goes inside the
+section above it (from the dots to the edge of the screen there are only 26). Let go over the title or the foot, all is as it
+was. A new order, space, section, name or tag ends the hold, new numbers do not. While a row is held, whatever else would change
+the list rests on one value of the page, `busy`, as while Done saves. To leave the drag out of a build: that file, its two tests, and what the page takes from it.
+For a screen reader the dots open the Move sheet and move the row up and down. Tests: `CELDrag.test.tsx`,
+`coachLayoutDrag.test.ts`, `CELLayout.test.tsx`, the seats' `CELLayout.btestLO1`, `btestLO1318` and `btestLS1`, `coachLayout.test.ts`,
 `CoachSpaceTag.test.tsx`.
 
 ## Who has access and Change visibility (COACH-SPACE-ACCESS-M)

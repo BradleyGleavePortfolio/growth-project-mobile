@@ -325,14 +325,14 @@ it('points 1 and 2: the day page shows every food of every meal and one door eac
 });
 
 describe('point 3: the meal\'s page', () => {
-  it('foods and a recipe: "YOUR PORTION" first, then the recipe as today, whose lines go to the grocery list', async () => {
+  it('foods and a recipe: the allergens first (RECIPE-PAGE-M), "YOUR PORTION" next, then the recipe, whose lines go to the grocery list', async () => {
     await page(PlanMealScreen, planSlot(BOWL, { recipe: 'r1' }));
     const mine = within(await screen.findByTestId('plan-meal-portion'));
     for (const words of ['YOUR PORTION', 'Avocado', '70 g']) expect(mine.getByText(words)).toBeTruthy();
     await screen.findByTestId('plan-meal-method');
     const order = JSON.stringify(screen.toJSON());
-    expect(['plan-meal-portion', 'plan-meal-ingredients', 'plan-meal-allergens', 'plan-meal-method'].map((id) => order.indexOf(`"${id}"`))).toEqual(
-      ['plan-meal-portion', 'plan-meal-ingredients', 'plan-meal-allergens', 'plan-meal-method'].map((id) => order.indexOf(`"${id}"`)).sort((a, b) => a - b));
+    expect(['plan-meal-allergens', 'plan-meal-portion', 'plan-meal-ingredients', 'plan-meal-method'].map((id) => order.indexOf(`"${id}"`))).toEqual(
+      ['plan-meal-allergens', 'plan-meal-portion', 'plan-meal-ingredients', 'plan-meal-method'].map((id) => order.indexOf(`"${id}"`)).sort((a, b) => a - b));
     expect(within(screen.getByTestId('plan-meal-ingredients')).queryByText('Avocado')).toBeNull();
     await fireEvent.press(screen.getByText('Add ingredients to grocery list'));
     expect(listsApi.bulkAdd).toHaveBeenCalledWith('grocery', ['600 g chicken', '300 g rice'].map((name) => ({ name, source_recipe_id: 'r1' })));
