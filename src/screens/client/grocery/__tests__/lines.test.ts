@@ -23,6 +23,11 @@ describe('one food, one line', () => {
     expect(linesOf(items).map((l) => l.typed)).toEqual([true, true, true, false]);
   });
 
+  it('never makes an amount of a plan food\'s own name: "7 grain bread" is no seven breads', () => {
+    const items = [row('7 grain bread', { source_plan_slot_id: 's' }), row('3 bean salad', { plan_assignment_id: 'p' }), row('7 grain bread', { source_plan_slot_id: 's', unit: '2 slices' })];
+    expect(said(items)).toEqual(['3 bean salad', '7 grain bread, 2 slices']);
+  });
+
   it('a ticked food and the same food added later stay two lines, so nothing already in the cart is asked for again', () => {
     const items = [row('2 eggs', { source_recipe_id: 'a', is_checked: true }), row('3 eggs', { source_recipe_id: 'b' })];
     expect(linesOf(items).map((l) => [l.amount, l.checked])).toEqual([['3', false], ['2', true]]);
