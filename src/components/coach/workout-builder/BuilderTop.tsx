@@ -23,6 +23,7 @@ function ProgramTitle({ id, words }: { id: string; words: string }) {
 
 export interface BuilderBarProps {
   words: string; // while the program has no name here
+  named?: string; // the workout's own name, while the head with it is folded or scrolled away under Roman's strip
   place: Place | null;
   onUndo: (() => void) | null; // null: this workout has no Undo
   undoOff: boolean;
@@ -32,10 +33,10 @@ export interface BuilderBarProps {
   onBack: () => void;
   children?: React.ReactNode;
 }
-export function BuilderBar({ words, place, onUndo, undoOff, undoHeld, onMenu, onBack, children }: BuilderBarProps) {
+export function BuilderBar({ words, named, place, onUndo, undoOff, undoHeld, onMenu, onBack, children }: BuilderBarProps) {
   return (
     <View testID="builder-bar" style={s.bar}>
-      <ScreenTopBar onBack={onBack} onDark testID="builder-top-bar" title={place ? <ProgramTitle id={place.programId} words={words} /> : <Title>{words}</Title>}
+      <ScreenTopBar onBack={onBack} onDark testID="builder-top-bar" title={named ? <Title>{named}</Title> : place ? <ProgramTitle id={place.programId} words={words} /> : <Title>{words}</Title>}
         trailing={(
           <View style={s.signs}>
             {onUndo ? (
@@ -68,9 +69,11 @@ export interface BuilderMastProps {
   place: Place | null;
   save: SaveState;
   days: Omit<DayStripProps, 'place'> | null;
+  folded?: boolean; // nothing of it but the green over the page: the coach writes to Roman
+  square?: boolean; // Roman's strip hangs under it and has the round corners
   children?: React.ReactNode; // the answers of Undo and of a refused save
 }
-export function BuilderMast({ name, onName, nameRef, locked, place, save, days, children }: BuilderMastProps) {
+export function BuilderMast({ name, onName, nameRef, locked, place, save, days, folded, square, children }: BuilderMastProps) {
   const call = save.pill ? pillCall(save.pill) : null;
   // Refused, or edited elsewhere: these are not drawn, and stay the pill they were, on a line of their own.
   const ownPill = !!call && (save.pill?.status === 'conflict' || !!save.pill?.refused);
@@ -78,8 +81,9 @@ export function BuilderMast({ name, onName, nameRef, locked, place, save, days, 
   const parts = [place && placeWords(place), word].filter(Boolean) as string[];
   const line = <Text style={s.line}>{parts.join(' \u00b7 ')}</Text>;
   const spoken = parts.join(', ').replace(' \u00b7 ', ', ');
+  if (folded) return <View testID="builder-masthead"><View style={s.pulled} pointerEvents="none" /></View>;
   return (
-    <View testID="builder-masthead" style={s.mast}>
+    <View testID="builder-masthead" style={[s.mast, square && s.square]}>
       {/* An iPhone page can be pulled down past its top: it is green there too. */}
       <View style={s.pulled} pointerEvents="none" />
       <TextInput
@@ -125,7 +129,8 @@ const s = StyleSheet.create({
     backgroundColor: mast.ground, marginHorizontal: -layout.gutter, paddingHorizontal: layout.gutter, paddingBottom: 17,
     marginBottom: spacing.lg, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet,
   },
-  pulled: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1001, backgroundColor: mast.ground },
+  square: { marginBottom: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  pulled: { position: 'absolute', left: -layout.gutter, right: -layout.gutter, top: -1000, height: 1001, backgroundColor: mast.ground },
   // The name is typed on its own line in the serif (lining figures: the old-style 1 reads as a capital I).
   name: {
     ...typography.h1, letterSpacing: 0, minHeight: layout.touchMin, marginTop: -1, marginBottom: -4, paddingHorizontal: 0, paddingVertical: 2, color: mast.ink,

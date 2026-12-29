@@ -314,7 +314,7 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     mockListPending.mockResolvedValue({ drafts: [] });
     const empty = await draw();
     expect(await empty.findByText('No pending drafts')).toBeTruthy();
-    expect(empty.getByText('Ask the AI to draft something from a client\'s detail screen.')).toBeTruthy();
+    expect(empty.getByText('Ask Roman to draft something on a client\'s page.')).toBeTruthy();
     expect(empty.getByText('Roman')).toBeTruthy();
     expect(empty.getByText('Your drafts, ready when you are.')).toBeTruthy();
     await empty.unmount();
@@ -323,7 +323,7 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     const failed = await draw();
     // usePendingAiDrafts retries once (retry: 1, about a second) before it says the read failed.
     expect(await failed.findByTestId('pending-ai-drafts-error', {}, { timeout: 5000 })).toBeTruthy();
-    expect(failed.getByText(/^Pending AI drafts could not load\./)).toBeTruthy();
+    expect(failed.getByText(/^Roman's drafts could not load\./)).toBeTruthy();
     expect(failed.getByText('Roman')).toBeTruthy();
     await failed.unmount();
     qc.clear();

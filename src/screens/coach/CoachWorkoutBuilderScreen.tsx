@@ -33,7 +33,6 @@
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { CommonActions, RouteProp, StackActions, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -44,7 +43,6 @@ import {
   BackHandler,
   Keyboard,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -67,7 +65,7 @@ import {
   useWorkoutPlan,
 } from '../../hooks/useWorkoutBuilder';
 import { isEffectivelyOnline, useNetworkStatus } from '../../hooks/useNetworkStatus';
-import { layout, radius, schemeCard, schemeCardOutline, spacing, typography } from '../../theme/tokens';
+import { layout, radius, spacing, typography } from '../../theme/tokens';
 import HapticPressable from '../../components/HapticPressable';
 import { Overline, PrimaryButton, useScreenInsets } from '../../ui';
 import type { SemanticTokens } from '../../theme/tokens';
@@ -114,12 +112,13 @@ import type { PageRoom } from '../../components/coach/workout-builder/useBlockDr
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { createFoundNames } from '../../components/coach/workout-builder/foundNames';
 import { openSupportFrom } from '../../components/ai/useOpenSupport';
-import AiBuilderSheet from '../../components/coach/ai-builder/AiBuilderSheet';
+import RomanDraftRows, { RomanWaitingRows } from '../../components/coach/ai-builder/RomanDraftRows';
+import RomanStrip, { UnderRoman, useWish, WIDE } from '../../components/coach/ai-builder/RomanStrip';
+import { countIn, placeChanges } from '../../components/coach/ai-builder/romanDraft';
 import { ClientCopyBar } from '../../components/coach/ai-entry/ClientCopyBar';
-import { AiMomentumLine, AiWinToast } from '../../components/coach/ai-builder/AiFunLayer';
 import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/useAiBuilder';
-import type { AiBuilderRef } from '../../api/aiBuilderApi';
-import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
+import type { AiBuilderProposal, AiBuilderRef, AiBuilderStatus } from '../../api/aiBuilderApi';
+import { CHANGE_WORKOUT_PROMPT, doneWords, DRAFT_WORDS, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
 import { unitField, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
 import { exerciseById, type PickerExercise } from '../../utils/workout/exerciseSearch';
 import { noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
@@ -136,6 +135,10 @@ const BOX_CLOSES_MS = 400;
 const DAY_OPENS_MS = 200;
 /** By then a page that lay over this one has slid away: an iPhone refuses a window while another leaves. */
 const WINDOW_LEAVES_MS = 700;
+/** ASK-ROMAN-BESIDE-M: how long the page waits for the workout as Roman's changes have left it: without a connection the read never ends. */
+const READ_WAITS_MS = 10_000;
+/** A page lower than this, for its size of text, folds the green head while Roman works or asks: the rows would have no room. */
+const SHORT = 700;
 /** The answers in the bar grow with the phone's text up to here. */
 const BAR_GROWS = 1.3;
 /** Scrolled further, the workout's name and what stands under it are behind the bar. */
@@ -175,8 +178,8 @@ function historyGatePhase(ref: {
 
 /** openAi (AIB-FINISH-127): open Ask AI on arrival; a new workout is saved first (Ask AI works on a saved plan). `place` and `name`
  * (BUILDER-TOP-2-M): what the program calls the day that was tapped, until its workout is there. `y`: where the page of a new workout
- * stood, which opens again as the saved one. */
-type RouteParam = { planId?: string; openAi?: boolean; clientId?: string; clientName?: string; place?: Place; name?: string; y?: number };
+ * stood, which opens again as the saved one. `roman`: how Roman stood on the page before this one, so the strip does not go and come. */
+type RouteParam = { planId?: string; openAi?: boolean; clientId?: string; clientName?: string; place?: Place; name?: string; y?: number; roman?: AiBuilderStatus };
 
 /**
  * Placeholder lock token + base index used for the FIRST autosave attempt.
@@ -364,7 +367,7 @@ export default function CoachWorkoutBuilderScreen() {
 
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   // On an iPhone the box in use stays over the keyboard, a note that grows too (as in every shared page with a foot).
   const fieldInView = useFieldInView();
 
@@ -437,12 +440,11 @@ export default function CoachWorkoutBuilderScreen() {
   const removedRef = useRef<Set<string>>(new Set());
 
   // BUILDER-TOP-M: what can lie over the page: the page of one exercise (openRow), the one that adds some, the one that links
-  // some, the sheet behind the three dots, Ask AI, the history; and the day that opens next. One at a time: `overRef` is up from the tap on, before any of
+  // some, the sheet behind the three dots, the history; and the day that opens next. One at a time: `overRef` is up from the tap on, before any of
   // it is drawn, so of two taps in one moment the first counts.
   const adding = useNextWindow<true>();
   const linking = useNextWindow<true>();
   const menu = useNextWindow<true>();
-  const [aiOpen, setAiOpen] = useState(false);
   const [revisionsOpen, setRevisionsOpen] = useState(false); // AIB-6: shown with Ask AI, the status and revisions routes ship together (b#808)
   const [going, setGoing] = useState<string | null>(null);
   // The sheet still slides away: an iPhone refuses a page that is asked for meanwhile, and the line that was tapped comes next. Its
@@ -453,7 +455,7 @@ export default function CoachWorkoutBuilderScreen() {
     const waited = sheetLeaves ? setTimeout(() => setWordless(menu.opening), WINDOW_LEAVES_MS) : undefined;
     return () => clearTimeout(waited);
   }, [sheetLeaves, menu.opening]);
-  const other = adding.visible || linking.visible || openRow !== null || aiOpen || revisionsOpen || going !== null;
+  const other = adding.visible || linking.visible || openRow !== null || revisionsOpen || going !== null;
   const otherRef = useRef(other);
   otherRef.current = other;
   const over = other || menu.visible || (sheetLeaves && wordless !== menu.opening);
@@ -488,6 +490,9 @@ export default function CoachWorkoutBuilderScreen() {
   const savingRef = useRef(saving !== 'no');
   const shutRef = useRef(saving !== 'no');
   const buttonsOff = editorLocked || saving !== 'no';
+  /** ASK-ROMAN-BESIDE-M: up from the wish until the draft is applied or gone. What the coach changed meanwhile would make it stale. */
+  const romanRef = useRef(false);
+  const rests = useCallback(() => !!historyGateRef.current || savingRef.current || romanRef.current, []);
   const boxesOff = editorLocked || saving === 'shut' || saving === 'before';
   const boxClosedRef = useRef<(() => void) | null>(null);
   const drawnShutRef = useRef<(() => void) | null>(null);
@@ -533,7 +538,7 @@ export default function CoachWorkoutBuilderScreen() {
   const saveNewRef = useRef<(() => void) | null>(null);
   /** At the end, in the order they come. False, and nothing changes, while a save or an undo runs. */
   const addExercises = useCallback((exercises: PickerExercise[]): boolean => {
-    if (historyGateRef.current || savingRef.current) return false;
+    if (rests()) return false;
     exercises.forEach(({ id, name: known }) => names.set(id, known));
     // Each has a clientId of its own, minted once: it tracks the row across the id-less insert / adoption window (D-045) and is
     // never serialized. No row_id: the autosave diff emits an upsert_exercise without one, and the server assigns it on insert.
@@ -546,7 +551,7 @@ export default function CoachWorkoutBuilderScreen() {
     AccessibilityInfo.announceForAccessibilityWithOptions(`${fresh.length} ${fresh.length === 1 ? 'exercise' : 'exercises'} added`, { queue: true });
     saveNewRef.current?.();
     return true;
-  }, [names]);
+  }, [names, rests]);
   const { ref: pageArea } = fieldInView;
   useEffect(() => {
     if (toShow.current === null) return;
@@ -556,32 +561,32 @@ export default function CoachWorkoutBuilderScreen() {
   }, [rows, pageArea]);
   const { open: openAdding } = adding;
   const openPicker = useCallback(() => {
-    if (historyGateRef.current || savingRef.current || overRef.current) return;
+    if (rests() || overRef.current) return;
     overRef.current = true;
     Keyboard.dismiss();
     openAdding(true);
-  }, [openAdding]);
+  }, [openAdding, rests]);
 
   /** Inside its superset; a whole block goes by placeRow. */
   const moveRow = useCallback((clientId: string, way: Way) => {
-    if (historyGateRef.current || savingRef.current) return;
+    if (rests()) return;
     setRows((cur) => moveIn(cur, (r) => r.clientId === clientId, way));
-  }, []);
+  }, [rests]);
   // BUILDER-ORDER-M: each of these is one change of the rows, so one save and one step for Undo. False: a save or an undo runs.
   const placeRow = useCallback((clientId: string, to: number): boolean => {
-    if (historyGateRef.current || savingRef.current) return false;
+    if (rests()) return false;
     setRows((cur) => placeBlock(cur, clientId, to));
     return true;
-  }, []);
+  }, [rests]);
   /** The superset that was linked last: its line draws itself. */
   const [linked, setLinked] = useState<string | null>(null);
   const linkTicked = useCallback((ids: string[], apart: boolean): boolean => {
-    if (historyGateRef.current || savingRef.current) return false;
+    if (rests()) return false;
     const group = generateClientId();
     setRows((cur) => (apart ? takeApart(cur, ids) : linkRows(cur, ids, group)));
     setLinked(group);
     return true;
-  }, []);
+  }, [rests]);
   /** "Reorder": arrows on the list. Back ends it first, the phone's own Back too, and so does leaving. */
   const [wantsArrows, setWantsArrows] = useState(false);
   const arrows = wantsArrows && rows.length > 1;
@@ -597,33 +602,33 @@ export default function CoachWorkoutBuilderScreen() {
   const [held, setHeld] = useState(false);
 
   const removeRow = useCallback((clientId: string) => {
-    if (historyGateRef.current || savingRef.current) return;
+    if (rests()) return;
     removedRef.current.add(clientId);
     setRows((cur) => cur.filter((r) => r.clientId !== clientId));
-  }, []);
+  }, [rests]);
 
   // By the row's own name, never its place: a newer plan may move it between a draw and a tap.
   const updateRow = useCallback((clientId: string, patch: Partial<DraftExerciseRow>) => {
-    if (historyGateRef.current || shutRef.current) return;
+    if (historyGateRef.current || shutRef.current || romanRef.current) return;
     setRows((cur) => cur.map((r) => (r.clientId === clientId ? { ...r, ...patch } : r)));
   }, []);
 
   /** Another exercise in the same place is another row: the old one goes with its load and its note. */
   const swapRow = useCallback((clientId: string, exerciseId: string) => {
-    if (historyGateRef.current || savingRef.current) return;
+    if (rests()) return;
     removedRef.current.add(clientId);
     const [fresh, known] = [generateClientId(), exerciseById(exerciseId)?.name];
     if (known) names.set(exerciseId, known);
     const other = { clientId: fresh, row_id: undefined, exercise_external_id: exerciseId, display_name: known ?? exerciseId, weight_lbs: null, notes: null, note_marker: undefined };
     setRows((cur) => cur.map((r) => (r.clientId === clientId ? { ...r, ...other } : r)));
     setOpenRow(fresh);
-  }, [names]);
+  }, [names, rests]);
   const openExercise = useCallback((clientId: string) => {
-    if (historyGateRef.current || savingRef.current || overRef.current) return;
+    if (rests() || overRef.current) return;
     overRef.current = true;
     Keyboard.dismiss();
     setOpenRow(clientId);
-  }, []);
+  }, [rests]);
   const closeExercise = useCallback(() => setOpenRow(null), []);
 
   // ─── MWB-4 autosave wiring (flag-gated) ────────────────────────────────────
@@ -884,7 +889,7 @@ export default function CoachWorkoutBuilderScreen() {
   }, []);
 
   // U3 (AIB-FINISH-127): Ask AI on a new workout runs the same save (a blank name becomes NEW_WORKOUT_NAME), then reopens the
-  // screen on the saved plan with the sheet open: the save, close and reopen the coach used to do by hand.
+  // screen on the saved plan with the field open: the save, close and reopen the coach used to do by hand.
   const [aiSaveError, setAiSaveError] = useState<string | null>(null);
   /** What the save on its way, or the last one, was asked for: the button of the page ("save"), a first exercise, or Ask AI. */
   const [askedFor, setAskedFor] = useState<'save' | 'add' | 'ai'>('save');
@@ -896,6 +901,7 @@ export default function CoachWorkoutBuilderScreen() {
   /** A page makes one workout, however often it is asked to: the one it made, and whether it has asked for one. */
   const madeRef = useRef<WorkoutPlan | undefined>(undefined);
   const askedRef = useRef(false);
+  const statusRef = useRef<AiBuilderStatus | undefined>(route.params?.roman);
   const { close: closeAdding } = adding;
   /**
    * The save of a whole page: a new workout, or with autosave switched off any. One that exists and saves by itself has none.
@@ -956,7 +962,7 @@ export default function CoachWorkoutBuilderScreen() {
       savedRef.current = stands;
       if (stands) {
         // This page and no other, as "Leave" does: one that lies on top of it stays there, and Ask AI does not open over that.
-        const saves = why === 'ai' && (navigation.isFocused?.() ?? true) ? { planId: id, openAi: true } : { planId: id, y: room.y };
+        const saves = why === 'ai' && (navigation.isFocused?.() ?? true) ? { planId: id, openAi: true, roman: statusRef.current } : { planId: id, y: room.y, roman: statusRef.current };
         navigation.dispatch({ ...(why === 'save' ? CommonActions.goBack() : StackActions.replace(route.name, saves)), target: navigation.getState().key });
       }
       savedRef.current = false;
@@ -1120,7 +1126,7 @@ export default function CoachWorkoutBuilderScreen() {
 
   const runHistoryStep = useCallback(
     async (direction: HistoryDirection) => {
-      if (!autosaveEnabled || !planId || historyGateRef.current || savingRef.current || overRef.current) return;
+      if (!autosaveEnabled || !planId || rests() || overRef.current) return;
       // Raise the barrier BEFORE the flush (B-328-5): from here on nothing the
       // coach does can change the working copy until the outcome is known.
       setHistoryGate({ phase: 'running' });
@@ -1153,7 +1159,7 @@ export default function CoachWorkoutBuilderScreen() {
         if (historyGatePhase(historyGateRef) === 'running') setHistoryGate(null);
       }
     },
-    [autosaveEnabled, planId, autosave, sendHistoryRequest, setHistoryGate],
+    [autosaveEnabled, planId, autosave, rests, sendHistoryRequest, setHistoryGate],
   );
 
   // Check again: resolve an unknown outcome with the SAME fence (never a fresh
@@ -1189,8 +1195,7 @@ export default function CoachWorkoutBuilderScreen() {
 
   // AIB-5 Ask AI: flush edits before a proposal. After apply adopt the AWAITED fresh plan (never the cached copy): a head token lets the header
   // Undo revert it; without one (b#809: plan id only) the fresh copy is the baseline and history resets. A failed read uses the refresh path.
-  const [aiToast, setAiToast] = useState<{ text: string; undo: boolean } | null>(null);
-  const [aiApplied, setAiApplied] = useState(0); // changes applied with Ask AI since the screen opened (the line over the count)
+  const [romanDone, setRomanDone] = useState<{ words: string; undo: boolean } | null>(null); // Roman says it for ten seconds
   const aiPrepare = useCallback(async () => {
     if (!autosaveEnabled || historyGateRef.current || savingRef.current) return { ok: false };
     await autosave.flush();
@@ -1198,18 +1203,21 @@ export default function CoachWorkoutBuilderScreen() {
     const token = autosave.readHead().lockToken;
     const page = pageRef.current;
     const content = JSON.stringify([page.name, page.type, buildSetExercisesPayload(page.rows, true)]);
-    return { ok: true, lockToken: token && token !== AUTOSAVE_BOOTSTRAP_LOCK_TOKEN ? token : undefined, content };
+    return { ok: true, lockToken: token && token !== AUTOSAVE_BOOTSTRAP_LOCK_TOKEN ? token : undefined, content, rows: page.rows.length };
   }, [autosaveEnabled, autosave]);
   const aiOnApplied = useCallback(
     async (ref: AiBuilderRef, count: number) => {
       const before = autosave.readHead().index;
       const [token, head] = [ref?.lock_token, ref?.revision_index];
-      const fresh = await refetchPlan().catch(() => null);
+      const wasBlank = pageRef.current.rows.length === 0;
+      let late: ReturnType<typeof setTimeout> | undefined;
+      const waited = new Promise<null>((none) => { late = setTimeout(() => none(null), READ_WAITS_MS); });
+      const fresh = await Promise.race([refetchPlan(), waited]).catch(() => null);
+      clearTimeout(late);
       const plan = fresh && !fresh.isError ? fresh.data : undefined;
       const serverCopy = plan ? serverCopyOf(plan) : null;
       const adopted = !!serverCopy && !!token && head !== undefined && autosave.adoptServerHead({ headRevisionIndex: head, lockToken: token, serverCopy });
-      setAiApplied((c) => c + count);
-      setAiToast({ text: appliedToast(count), undo: adopted });
+      setRomanDone({ words: doneWords(count, (wasBlank && plan?.exercises.length) || undefined), undo: adopted });
       if (!plan || !serverCopy) return runReplayRefetch();
       setUndoStack(adopted ? [...undoStackRef.current, before] : []);
       setRedoStack([]);
@@ -1222,27 +1230,61 @@ export default function CoachWorkoutBuilderScreen() {
   // Job 6 (AIB-FINISH-127): a client's copy. Ask AI sends client_id; the server checks the link and consent and uses that
   // client's consultation limits. The copy reaches the client only through the Assign button in ClientCopyBar.
   const clientFirst = route.params?.clientName?.trim().split(/\s+/)[0] || 'this client';
-  const ai = useAiBuilder({ planId, isBlank, prepare: aiPrepare, onApplied: aiOnApplied, clientId });
+  const ai = useAiBuilder({ planId, isBlank, prepare: aiPrepare, onApplied: aiOnApplied, clientId, known: route.params?.roman, held: romanRef });
+  statusRef.current = ai.status ?? undefined;
+  const wish = useWish(ai);
+  const { write: writeWish, setOpen: setAsks, open: asks } = wish;
   useEffect(() => {
-    const t = aiToast ? setTimeout(() => setAiToast(null), 10_000) : undefined;
+    if (!romanDone) return undefined;
+    writeWish('');
+    const t = setTimeout(() => setRomanDone(null), 10_000);
     return () => clearTimeout(t);
-  }, [aiToast]);
-  // A new workout: with Ask AI on, the tap saves it first (onSave('ai') reopens the screen with the sheet open). Paused or out of
-  // credits, the sheet opens straight away with that state and nothing is saved.
+  }, [romanDone, writeWish]);
+  /** Roman works, a draft waits for the yes, or the yes is on its way: the coach's own rows, name, days and Undo rest. */
+  const romanWorks = ai.phase !== 'idle';
+  const { proposal, refs, hush } = ai;
+  const draft = useMemo(() => (proposal ? placeChanges(rows, proposal.changes, refs) : null), [proposal, rows, refs]);
+  // The names of what Roman brings in. The coach's own rows have theirs, and the server has only a stand-in for some of them.
+  useEffect(() => proposal?.changes.forEach(({ exercise: one }) => {
+    if (one?.id && !names.get(one.id) && !pageRef.current.rows.some((r) => r.exercise_external_id === one.id)) names.set(one.id, one.name);
+  }), [proposal, names]);
+  // The coach goes on with the page: what Roman said has been read. What Roman says of a draft that still waits stays true.
+  useEffect(() => { if (over && !proposal) hush(); }, [over, proposal, hush]);
+  // Back closes the field first, as it ends "Reorder".
+  useEffect(() => {
+    if (!asks) return undefined;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { setAsks(false); return true; });
+    return () => back.remove();
+  }, [asks, setAsks]);
+  // Every way off this page, and to another day, asks first, once at a time (as BUILDER-ASKS-M does), then turns the draft down.
+  const romanAsksRef = useRef(false);
+  const { phase: romanPhase, unanswered, discard: discardDraft } = ai;
+  const leaveRoman = useCallback((leave: () => void) => {
+    if (romanPhase === 'applying' || romanAsksRef.current) return; // the answer says what the workout is now
+    romanAsksRef.current = true;
+    const stay = () => { romanAsksRef.current = false; };
+    Alert.alert(unanswered ? DRAFT_WORDS.leaveLost : DRAFT_WORDS.leave, unanswered ? DRAFT_WORDS.mayStand : undefined, [
+      { text: DRAFT_WORDS.stay, style: 'cancel', onPress: stay },
+      { text: DRAFT_WORDS.go, style: 'destructive', onPress: () => { stay(); void discardDraft(); leave(); } },
+    ], { onDismiss: stay });
+  }, [romanPhase, unanswered, discardDraft]);
+  usePreventRemove(romanWorks, ({ data }) => leaveRoman(() => { if (!pageGoneRef.current) navigation.dispatch({ ...data.action, target: navigation.getState().key }); }));
+  // A new workout: with Ask AI on, the tap saves it first (onSave('ai') reopens the screen with the field open). Paused or out of
+  // credits, the strip says so and nothing is saved.
   const aiOnNew = !isEditing && featureFlags.mwbAutosave;
   const savingNew = saving !== 'no' && askedFor === 'ai';
-  const aiBarLabel = savingNew ? NEW_WORKOUT_SAVING : isBlank ? NEW_WORKOUT_PROMPT : 'Ask AI to change this workout';
   const openAi = useCallback(() => {
-    if ((!autosaveEnabled && !aiOnNew) || savingRef.current || overRef.current) return;
+    if ((!autosaveEnabled && !aiOnNew) || rests() || overRef.current) return;
     fireAiHaptic('light');
-    if (!aiOnNew || ai.status?.state !== 'on') {
-      overRef.current = true;
-      return setAiOpen(true);
-    }
-    void onSave('ai');
-  }, [autosaveEnabled, aiOnNew, ai.status?.state, onSave]);
+    pageArea.current?.scrollTo({ y: 0, animated: false });
+    if (ai.status?.state !== 'on') return; // the strip says why Roman rests
+    setWantsArrows(false);
+    setRomanDone(null);
+    if (aiOnNew) void onSave('ai');
+    else setAsks(true);
+  }, [autosaveEnabled, aiOnNew, ai.status?.state, onSave, pageArea, rests, setAsks]);
   // Arrival with openAi (Ask AI on a new workout, or New workout with AI in the library): once the plan has loaded, open the
-  // sheet; on a new workout take the same path as a tap on the Ask AI bar. BUILDER-TOP-M: not over another page. It comes once that
+  // field; on a new workout take the same path as a tap on the field. BUILDER-TOP-M: not over another page. It comes once that
   // one has slid away.
   const openAiOnArrival = useRef(route.params?.openAi === true);
   const wasOver = useRef(false);
@@ -1287,6 +1329,7 @@ export default function CoachWorkoutBuilderScreen() {
   // BUILDER-TOP-M: the ring goes to the day at once; what was typed here is saved, or kept on the phone, before its page opens in
   // the place of this one, and once more as this one goes (beforeRemove).
   const openDay = useCallback((next: string) => {
+    if (romanRef.current) return next === planId ? undefined : leaveRoman(() => openDay(next));
     if ((overRef.current && goingRef.current === null) || historyGateRef.current || savingRef.current || stuckRef.current) return;
     clearTimeout(dayTimer.current);
     if (next === planId) return goTo(null);
@@ -1294,10 +1337,10 @@ export default function CoachWorkoutBuilderScreen() {
     Keyboard.dismiss();
     void autosaveFlush();
     dayTimer.current = setTimeout(() => {
-      if (historyGateRef.current || savingRef.current || stuckRef.current) return goTo(null);
-      navigation.replace(route.name, { planId: next, ...(place && dayInProgram(qc, place.programId, next)) });
+      if (rests() || stuckRef.current) return goTo(null);
+      navigation.replace(route.name, { planId: next, roman: statusRef.current, ...(place && dayInProgram(qc, place.programId, next)) });
     }, DAY_OPENS_MS);
-  }, [autosaveFlush, goTo, navigation, place, planId, qc, route.name]);
+  }, [autosaveFlush, goTo, leaveRoman, navigation, place, planId, qc, rests, route.name]);
 
   // The minutes of a server that does not save them by themselves: once, when their part of the sheet closes. It may refuse them
   // (an older one lets only the head coach change a workout): the box goes back, and all else saves on.
@@ -1321,7 +1364,7 @@ export default function CoachWorkoutBuilderScreen() {
     setTimeout(() => nameRef.current?.focus(), Platform.OS === 'android' ? 250 : 0);
   };
   const openLink = () => {
-    if (historyGateRef.current || savingRef.current || overRef.current) return;
+    if (rests() || overRef.current) return;
     overRef.current = true;
     setWantsArrows(false);
     linking.open(true);
@@ -1329,11 +1372,11 @@ export default function CoachWorkoutBuilderScreen() {
   /** A line runs once the sheet has gone: nothing lies over the page then. */
   const line = (key: string, words: string, run: () => void, off = false): MenuLine => ({ key, words, off, onPress: () => { if (otherRef.current) return; overRef.current = false; run(); } });
   const lines: MenuLine[] = [
-    ...(ai.visible && (autosaveEnabled || aiOnNew) ? [line('ai', 'Ask AI to change this workout', openAi, saving !== 'no')] : []),
-    line('rename', 'Rename', rename, boxesOff),
-    { key: 'minutes', words: 'Type and minutes', end: planLoading ? undefined : [typeWord(type), minutesOf(duration) && `${minutesOf(duration)} min`].filter(Boolean).join(', '), off: planLoading || buttonsOff, onPress: 'minutes' },
-    line('link', 'Link as superset', openLink, buttonsOff || rows.length < 2),
-    ...(autosaveEnabled ? [line('redo', 'Redo', () => void runHistoryStep('redo'), historyOff || redoStack.length === 0)] : []),
+    ...(ai.visible && (autosaveEnabled || aiOnNew) ? [line('ai', CHANGE_WORKOUT_PROMPT, openAi, buttonsOff || romanWorks)] : []),
+    line('rename', 'Rename', rename, boxesOff || romanWorks),
+    { key: 'minutes', words: 'Type and minutes', end: planLoading ? undefined : [typeWord(type), minutesOf(duration) && `${minutesOf(duration)} min`].filter(Boolean).join(', '), off: planLoading || buttonsOff || romanWorks, onPress: 'minutes' },
+    line('link', 'Link as superset', openLink, buttonsOff || romanWorks || rows.length < 2),
+    ...(autosaveEnabled ? [line('redo', 'Redo', () => void runHistoryStep('redo'), historyOff || romanWorks || redoStack.length === 0)] : []),
     ...(ai.visible && autosaveEnabled ? [line('history', 'History', () => { overRef.current = true; setRevisionsOpen(true); })] : []),
   ];
 
@@ -1372,11 +1415,23 @@ export default function CoachWorkoutBuilderScreen() {
     const t = away && fine ? setTimeout(() => setHistoryNotice(null), 10_000) : undefined;
     return () => clearTimeout(t);
   }, [away, fine]);
-  const grows = away ? BAR_GROWS : undefined;
+  // ASK-ROMAN-BESIDE-M: where Roman is offered at all, the strip stands under the head, or on an open folding phone beside the plan.
+  // From the open field on it stays under the bar; the head folds while the coach types, and on a short page until Roman is done.
+  const romanHere = ai.visible && (autosaveEnabled || aiOnNew) && !planLoading && !(isEditing && rows.length === 0 && planIsRead === false);
+  const wide = romanHere && width >= WIDE;
+  const romanTalks = romanHere && (asks || romanWorks || romanDone !== null || ai.error !== null);
+  const folded = romanHere && (asks || (romanTalks && !wide && height / fontScale < SHORT));
+  const gone = folded || (away && !wide);
+  const waits = romanWorks && !!proposal?.changes.length;
+  // A strip that is taller than the page (a long answer in very large text) would keep its own buttons out of reach: it scrolls away.
+  // It stays so while its draft is there, or each change taken out would pin it anew.
+  const [tooTall, setTooTall] = useState<AiBuilderProposal | null>(null);
+  const pinned = romanTalks && !wide && !(proposal && proposal === tooTall);
+  const grows = gone ? BAR_GROWS : undefined;
   // For as long as there is something to save: an exercise, or a name whose "Create plan" was tapped.
   const unsaved = (firstFailed || !!aiSaveError) && (rows.length > 0 || (askedFor === 'save' && !!name.trim()));
   const answers = [
-    autosave.refusal && !away ? <Text key="refused" testID="mwb-autosave-refusal" accessibilityLiveRegion="polite" style={styles.answer}>{describeAutosaveRefusal(autosave.refusal)}</Text> : null,
+    autosave.refusal && !gone ? <Text key="refused" testID="mwb-autosave-refusal" accessibilityLiveRegion="polite" style={styles.answer}>{describeAutosaveRefusal(autosave.refusal)}</Text> : null,
     aiSaveError ? <Text key="ai" testID="ai-save-error" accessibilityRole="alert" maxFontSizeMultiplier={grows} style={styles.answer}>{aiSaveError}</Text> : null,
     historyNotice ? <Text key="undo" accessibilityLiveRegion="polite" maxFontSizeMultiplier={grows} style={styles.answer}>{historyNotice}</Text> : null,
     unsaved ? <Text key="unsaved" accessibilityRole="alert" maxFontSizeMultiplier={grows} style={styles.answer}>{UNSAVED_WORDS}</Text> : null,
@@ -1395,6 +1450,26 @@ export default function CoachWorkoutBuilderScreen() {
   const savesItself = featureFlags.mwbAutosave;
   const addLine = online ? null : `Adding exercises needs a connection.${keeps ? ' Changes to sets, reps and load still save.' : ''}`;
 
+  const romanMinutes = String(proposal?.changes.find((c) => c.op.duration_estimate_minutes)?.op.duration_estimate_minutes ?? duration);
+  const strip = romanHere ? (
+    <RomanStrip ai={ai} wish={wish} blank={rows.length === 0} prompt={savingNew ? NEW_WORKOUT_SAVING : rows.length === 0 ? NEW_WORKOUT_PROMPT : CHANGE_WORKOUT_PROMPT} hint={aiOnNew ? 'Saves this workout, then opens Ask Roman' : undefined}
+      busy={savingNew} off={buttonsOff || emptyUnread} onOpen={openAi} done={romanDone} undoOff={historyOff} onUndo={() => { setRomanDone(null); void runHistoryStep('undo'); }} wide={wide} />
+  ) : null;
+  const head = (
+    <BuilderMast name={name} nameRef={nameRef} locked={boxesOff || romanWorks} place={place} folded={folded} square={romanHere && !wide}
+      onName={(next) => {
+        if (shutRef.current || romanRef.current) return;
+        metaTouchedRef.current = true;
+        nameTypedRef.current = true;
+        setName(next);
+      }}
+      save={{ word: waits ? DRAFT_WORDS.waits : saveWord, pill: !waits && autosaveEnabled && !historyBusy && (!nameless || removed || stuckRef.current) ? { status: pillStatus, lastSavedAt: autosave.lastSavedAt, mirrorDegraded: autosave.mirrorDegraded, refused: removed ? 'removed' : !!autosave.refusal } : null, onPress: onPillPress }}
+      // Without autosave a tap would lose what was typed.
+      days={place && planId && autosaveEnabled ? { planId, name: autosave.refusal ? existingPlan?.name ?? '' : name, going, onDay: openDay } : null}>
+      {gone ? null : answers}
+    </BuilderMast>
+  );
+
   return (
     <KeyboardAvoidingView
       testID="builder-screen"
@@ -1406,35 +1481,32 @@ export default function CoachWorkoutBuilderScreen() {
           scrolls; the block with the workout's name scrolls away under them. */}
       <MastheadBand color={mast.ground} />
       <View style={[styles.behindClock, { height: insets.top + spacing.xs + 1 }]} />
-      <BuilderBar words={isEditing ? 'Edit workout plan' : 'New workout plan'} place={place} onBack={() => (arrows ? setWantsArrows(false) : navigation.goBack())}
-        onUndo={autosaveEnabled ? () => void runHistoryStep('undo') : null} undoOff={historyBlocked || undoStack.length === 0} undoHeld={saving !== 'no'}
+      <BuilderBar words={isEditing ? 'Edit workout plan' : 'New workout plan'} place={place} named={gone && romanTalks ? name.trim() : ''} onBack={() => (arrows ? setWantsArrows(false) : asks ? setAsks(false) : navigation.goBack())}
+        onUndo={autosaveEnabled ? () => void runHistoryStep('undo') : null} undoOff={historyBlocked || romanWorks || undoStack.length === 0} undoHeld={saving !== 'no'}
         onMenu={() => {
           if (overRef.current) return;
           overRef.current = true;
           Keyboard.dismiss();
           menu.open(true);
         }}>
-        {away && answers.length ? answers : null}
+        {gone && answers.length ? answers : null}
       </BuilderBar>
       {/* Round what scrolls: on Android the six dots and the page's own scroll know of each other only so. */}
+      {wide ? <View style={styles.wideHead}>{head}</View> : null}
+      <View style={styles.columns}>
+      {wide ? strip : null}
+      <View style={styles.scrolls}>
       <GestureHandlerRootView style={styles.scrolls}>
-      <ScrollView {...fieldInView} onScroll={onScroll} scrollEnabled={!held} testID="builder-page" contentOffset={stoodAt === undefined ? undefined : { x: 0, y: stoodAt }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+      <ScrollView {...fieldInView} onScroll={onScroll} scrollEnabled={!held} testID="builder-page" stickyHeaderIndices={pinned ? [1] : undefined} contentOffset={stoodAt === undefined ? undefined : { x: 0, y: stoodAt }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
         onLayout={(e) => { fieldInView.onLayout(e); room.height = e.nativeEvent.layout.height; }}
         onContentSizeChange={(_width, height) => { fieldInView.onContentSizeChange(); room.all = height; }}>
-        <BuilderMast name={name} nameRef={nameRef} locked={boxesOff} place={place}
-          onName={(next) => {
-            if (shutRef.current) return;
-            metaTouchedRef.current = true;
-            nameTypedRef.current = true;
-            setName(next);
-          }}
-          save={{ word: saveWord, pill: autosaveEnabled && !historyBusy && (!nameless || removed || stuckRef.current) ? { status: pillStatus, lastSavedAt: autosave.lastSavedAt, mirrorDegraded: autosave.mirrorDegraded, refused: removed ? 'removed' : !!autosave.refusal } : null, onPress: onPillPress }}
-          // Without autosave a tap would lose what was typed.
-          days={place && planId && autosaveEnabled ? { planId, name: autosave.refusal ? existingPlan?.name ?? '' : name, going, onDay: openDay } : null}>
-          {away ? null : answers}
-        </BuilderMast>
+        {wide ? null : head}
+        {/* The second child, so that it can stay under the bar: React Native counts the children that are there. */}
+        {romanHere && !wide ? <View style={styles.strip} onLayout={(e) => { if (proposal && ai.full && e.nativeEvent.layout.height > room.height) setTooTall(proposal); }}>{strip}</View> : null}
+        <UnderRoman ai={ai} wish={wish} />
 
-        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} /> : null}
+        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} rests={romanWorks}
+          onSaid={(end) => { if (end > room.y + room.height) pageArea.current?.scrollTo({ y: end - room.height, animated: false }); }} /> : null}
         {planLoading ? (
           <View testID="mwb-plan-loading" accessibilityLiveRegion="polite" style={[styles.card, styles.unread]}>
             <Text style={[typography.body, { color: sc.textPrimary }]}>
@@ -1455,39 +1527,30 @@ export default function CoachWorkoutBuilderScreen() {
           </View>
         ) : null}
 
-        <AiMomentumLine applied={aiApplied} sc={sc} />
-        {rows.length ? (
-          <View style={[styles.overRows, width / fontScale < 170 && styles.stacked]}>
-            <Overline style={styles.count} accessibilityRole="header">{workoutLine(rows.length, duration)}</Overline>
-            {rows.length > 1 ? (
+        {rows.length || draft?.lines.length ? (
+          <View style={[styles.overRows, waits && styles.overDraft, width / fontScale < 170 && styles.stacked]}>
+            <Overline style={styles.count} accessibilityRole="header">{draft && waits ? workoutLine(countIn(draft, ai.isIn), ai.full && ai.acceptedIds.length === proposal?.changes.length ? romanMinutes : '') : workoutLine(rows.length, duration)}</Overline>
+            {waits ? <Text style={[styles.reorderWord, styles.reorderRoom]}>{DRAFT_WORDS.draft}</Text> : rows.length > 1 && !romanWorks ? (
               <HapticPressable testID="builder-reorder" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff }} disabled={buttonsOff} onPress={() => setWantsArrows(!arrows)}
                 containerStyle={styles.reorderRoom} style={[styles.reorder, editorLocked && styles.dim]}>
                 <Text style={styles.reorderWord}>{arrows ? 'Done' : 'Reorder'}</Text>
               </HapticPressable>
             ) : null}
           </View>
-        ) : <Overline style={styles.sectionHeading} accessibilityRole="header">Exercises</Overline>}
+        ) : <Overline style={[styles.sectionHeading, romanHere && styles.noRule]} accessibilityRole="header">Exercises</Overline>}
 
         <View testID="builder-list" onLayout={({ nativeEvent: { layout: at } }) => { rowsEnd.current = rows.length ? at.y + at.height : at.y; room.list = at.y; }}>
-          {rows.length === 0 ? (
-            planLoading ? null : (
-              <View style={[styles.card, schemeCardOutline, schemeCard]}>
-                <Text style={[typography.body, { color: sc.textPrimary }]}>
-                  {emptyUnread ? 'Loading workout plan' : 'No exercises yet. Add the first one below.'}
-                </Text>
-                {ai.visible && (autosaveEnabled || aiOnNew) && !emptyUnread ? (
-                  <Pressable testID="ai-prompt-bar" accessibilityRole="button" accessibilityLabel={aiBarLabel} accessibilityHint={aiOnNew ? 'Saves this workout, then opens Ask AI' : undefined}
-                    accessibilityState={{ disabled: savingNew || saving !== 'no', busy: savingNew }} disabled={savingNew || saving !== 'no'} onPress={openAi} style={({ pressed }) => [styles.aiBar, pressed && styles.pressed]}>
-                    <Ionicons name="sparkles-outline" size={20} color={sc.accentText} accessible={false} />
-                    <Text style={[typography.body, styles.aiBarText]}>{aiBarLabel}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
+          {draft ? (
+            <RomanDraftRows ai={ai} draft={draft} names={names} plan={{ name: name.trim(), type, minutes: minutesOf(duration) }} clientFirst={clientId ? clientFirst : undefined} />
+          ) : rows.length === 0 ? (
+            planLoading || romanWorks ? null : (
+              <Text style={[typography.body, styles.none]}>{emptyUnread ? 'Loading workout plan' : `No exercises yet.${asks ? '' : ' Add the first one below.'}`}</Text>
             )
           ) : (
-            <BuilderRows rows={rows} names={names} off={buttonsOff} dim={editorLocked} arrows={arrows} fresh={linked} page={room} onHold={setHeld}
+            <BuilderRows rows={rows} names={names} off={buttonsOff || romanWorks} dim={editorLocked} arrows={arrows} fresh={linked} page={room} onHold={setHeld}
               onOpen={openExercise} onPlace={placeRow} onMove={moveRow} />
           )}
+          {ai.phase === 'thinking' ? <RomanWaitingRows /> : null}
         </View>
 
         {/* A new workout is made by its first exercise. One that has only a name yet is made here. */}
@@ -1512,30 +1575,25 @@ export default function CoachWorkoutBuilderScreen() {
         )}
       </ScrollView>
       </GestureHandlerRootView>
-      {aiToast ? (
-        <View style={styles.toast}>
-          <AiWinToast key={aiApplied} text={aiToast.text} undo={aiToast.undo} undoDisabled={historyOff} sc={sc}
-            onUndo={() => { setAiToast(null); void runHistoryStep('undo'); }} />
-        </View>
-      ) : null}
-      {savesItself ? <BuilderFoot line={addLine} off={editorLocked} busy={saving !== 'no'} onAdd={openPicker} /> : null}
+      {savesItself && !romanWorks && !asks ? <BuilderFoot line={addLine} off={editorLocked} busy={saving !== 'no'} onAdd={openPicker} /> : null}
+      </View>
+      </View>
       <BuilderMenu window={menu} lines={lines}
         details={{
           type, minutes: duration, off: boxesOff, onDone: () => void sendMinutes(),
           onType: (next) => {
-            if (historyGateRef.current || savingRef.current) return;
+            if (rests()) return;
             metaTouchedRef.current = true;
             setType(next);
           },
           onMinutes: (next) => {
-            if (historyGateRef.current || shutRef.current) return;
+            if (historyGateRef.current || shutRef.current || romanRef.current) return;
             metaTouchedRef.current = true;
             durationTouchedRef.current = true;
             setDuration(next);
           },
         }} />
       {revisionsOpen && planId ? <RevisionHistorySheet planId={planId} onClose={() => setRevisionsOpen(false)} sc={sc} /> : null}
-      <AiBuilderSheet open={aiOpen} onClose={() => setAiOpen(false)} ai={ai} isBlank={isBlank} sc={sc} clientFirst={clientId ? clientFirst : undefined} />
       {/* Inside the view that hears a box close, as the cards were. */}
       <BuilderExercisePage open={openRow} rows={rows} names={names} title={name.trim() || existingPlan?.name || 'New workout'} clientName={(clientId && route.params?.clientName) || null}
         ofProgram={!!existingPlan?.program_id} keepsLoad={featureFlags.mwbAutosave} busy={saving !== 'no' ? 'Saving' : editorLocked ? 'Working' : null} buttonsOff={buttonsOff} boxesOff={boxesOff}
@@ -1569,14 +1627,11 @@ function makeStyles(sc: SemanticTokens) {
     },
     pressed: { opacity: 0.6 },
     dim: { opacity: 0.5 },
-    // Item 11 (WE_A): an outlined button, not a text box.
-    aiBar: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 52, marginTop: spacing.lg,
-      paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button,
-    },
-    aiBarText: { flexShrink: 1, color: sc.accentText }, // two lines on a small phone, inside the outline
-    // The toast has 16 at its sides of its own.
-    toast: { paddingHorizontal: layout.gutter - spacing.lg },
+    strip: { marginHorizontal: -layout.gutter },
+    none: { color: sc.textMuted },
+    // Two columns: the head keeps to its own room, or the green over it would lie on the bar.
+    wideHead: { paddingHorizontal: layout.gutter, overflow: 'hidden' },
+    columns: { flex: 1, flexDirection: 'row' },
     card: { backgroundColor: sc.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border, borderRadius: radius.card, padding: spacing.lg },
     unread: { gap: spacing.md, marginBottom: spacing.md },
     tryAgain: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },
@@ -1584,6 +1639,8 @@ function makeStyles(sc: SemanticTokens) {
     scrolls: { flex: 1 },
     // The first row brings its own hairline. The count turns beside "Reorder"; without room for its longest word it stands over it.
     overRows: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md, minHeight: layout.touchMin, marginTop: 10, marginBottom: spacing.sm },
+    overDraft: { minHeight: 0, marginTop: 18, marginBottom: 14 },
+    noRule: { borderBottomWidth: 0 },
     stacked: { flexDirection: 'column', alignItems: 'stretch' },
     count: { color: sc.textMuted, marginBottom: 0, flexGrow: 1, flexShrink: 1 },
     reorderRoom: { flexShrink: 0 },

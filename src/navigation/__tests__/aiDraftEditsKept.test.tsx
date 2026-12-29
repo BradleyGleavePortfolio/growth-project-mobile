@@ -173,7 +173,7 @@ const arrives = async (id: string) => { await act(async () => { answer.yes({ dat
 /** "Pending AI drafts" in the file of that client, and there this draft. */
 async function openPending(of: string, id: string) {
   const f = within(screen.getAllByTestId(`file-${of}`).slice(-1)[0]);
-  await fireEvent.press(f.getByLabelText('Check pending drafts'));
+  await fireEvent.press(f.getByRole('button', { name: "Roman's drafts" }));
   await settle();
   const row = held.filter((d) => d.clientId === of).findIndex((d) => d.id === id);
   await fireEvent.press(f.getAllByLabelText(/^Open .* draft$/)[row]);

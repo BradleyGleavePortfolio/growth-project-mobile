@@ -155,6 +155,6 @@ test('the drafts list draws only Copilot rows, names them from the roster, and t
   await t.unmount();
   jest.mocked(api.get).mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true }));
   const u = await render(<QueryClientProvider client={qc()}><List /></QueryClientProvider>);
-  expect(await u.findByText('Pending AI drafts could not load. Check your connection, then try again.')).toBeTruthy();
+  expect(await u.findByText('Roman\'s drafts could not load. Check your connection, then try again.')).toBeTruthy();
   expect(u.getByTestId('path-drafts-error-retry')).toBeTruthy();
 });
