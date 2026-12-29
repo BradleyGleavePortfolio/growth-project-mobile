@@ -55,7 +55,7 @@ export function useHold(place: string | null): Hold {
     const buzz = () => void HapticService.heavyImpact();
     buzz();
     const more = [250, 500].map((later) => setTimeout(buzz, later));
-    return () => more.forEach(clearTimeout);
+    return () => more.forEach((one) => clearTimeout(one));
   }, [isOver]);
 
   return {
