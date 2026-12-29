@@ -3,6 +3,7 @@
  * what a person typed, which nobody touches. The 92 recipes are the server's own (prisma/data/library-recipes.json at b4eba90a),
  * each line with the food the server's table names for it.
  */
+import { groceryOf, type PageRecipe } from '../../recipePage';
 import { readLine, readRow, sumWords, typedWords } from '../amounts';
 import { nameKey } from '../shopGroups';
 import library from './library92.json';
@@ -115,6 +116,24 @@ describe('a row as the list keeps it', () => {
     expect(sumWords([whole])).toBe('1 can (14.5 oz)');
     expect(sumWords([whole, parts])).toBe('2 cans (14.5 oz)');
     expect(readRow({ name: 'salmon fillets, 4 oz', quantity: 2, unit: null }).name).toBe('salmon fillets');
+  });
+
+  // [the line, its parts as GET /recipes/:id sends them, what the list says]
+  it.each([
+    ['1 1/2 cups onion (240 g), diced', { name: 'onion', quantity: 1.5, unit: 'cup' }, 'onion', '1 1/2 cups'],
+    ['1/3 cup rice (62 g)', { name: 'rice', quantity: 1 / 3, unit: 'cup' }, 'rice', '1/3 cup'],
+    ['1/8 tsp salt', { name: 'salt', quantity: 0.125, unit: 'tsp' }, 'salt', '1/8 tsp'],
+    ['1 can black beans (425 g), 15 oz, rinsed', { name: 'black beans', quantity: 1, unit: 'can', size: '15 oz' }, 'black beans', '1 can (15 oz)'],
+    ['2 salmon fillets (227 g), 4 oz each', { name: 'salmon fillets', quantity: 2, unit: '', size: '4 oz' }, 'salmon fillets', '2 (4 oz)'],
+    ['12 eggs', { name: 'eggs', quantity: 12, unit: '' }, 'eggs', '12'],
+    ['1 lemon', { name: 'lemon', quantity: 1, unit: '' }, 'lemon', '1'],
+  ])('%s: the same food and amount by the recipe\'s own page as by the prep guide, and twice as much for both', (line, parts, food, words) => {
+    const page = { id: 'r', ingredients: [line], ingredient_lines: [parts] } as unknown as PageRecipe;
+    const [sent] = groceryOf(page);
+    const byPage = readRow({ quantity: 1, ...sent });
+    expect([byPage.name, readLine(line).name]).toEqual([food, food]);
+    expect([sumWords([byPage]), sumWords([readLine(line)])]).toEqual([words, words]);
+    expect(sumWords([byPage, readLine(line)])).toBe(sumWords([readLine(line), readLine(line)]));
   });
 
   it('reads the amount in words that a plan\'s food brings, stored with the list\'s own 1', () => {
