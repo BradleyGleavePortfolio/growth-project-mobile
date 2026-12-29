@@ -3,7 +3,7 @@ import { AxiosHeaders, type AxiosResponse } from 'axios';
 import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { listsApi, prepGuideApi } from '../../../services/api';
+import { listsApi, prepGuideApi, recipesApi } from '../../../services/api';
 import { lightTokens, darkTokens } from '../../../theme/tokens';
 import GroceryListScreen from '../GroceryListScreen';
 import PrepGuideScreen from '../PrepGuideScreen';
@@ -27,6 +27,7 @@ jest.mock('expo-haptics', () => ({
 jest.mock('../../../services/api', () => ({
   listsApi: { getList: jest.fn(), addItem: jest.fn(), bulkAdd: jest.fn(), updateItem: jest.fn(), deleteItem: jest.fn(), clearChecked: jest.fn() },
   prepGuideApi: { getWeeklyGuide: jest.fn() },
+  recipesApi: { getById: jest.fn() },
 }));
 const items = [
   { id: 'milk', name: 'Milk', quantity: 2, unit: 'litres', is_checked: false },
@@ -257,6 +258,47 @@ describe('RECIPE-LIST-M: what the Prep guide says', () => {
     expect([view.getByText('Shredded cheddar'), view.getByText('2/3 cup'), view.getByText('Salt')]).toHaveLength(3);
     expect(view.queryByText('1')).toBeNull();
     expect(view.getAllByTestId('prep-leader')).toHaveLength(1); // none from "Salt" into nothing
+  });
+});
+describe('RECIPE-LIST-M: a count of one stands like any other', () => {
+  const own = guide.recipes[0];
+  const row = (name: string, quantity: number, recipe_ids: string[], unit = '') => ({ name, quantity, unit, recipe_ids });
+  const line = (name: string, quantity: number | null, unit = '') => ({ name, quantity, unit, amount: quantity === null ? null : `${quantity}` });
+  /** What the server sends for one recipe of a coach: its lines, and each line read into its parts. */
+  const reads = (byId: Record<string, ReturnType<typeof line>[] | null>) => jest.mocked(recipesApi.getById).mockImplementation(async (id) => {
+    const lines = byId[id];
+    if (!lines) throw new Error('offline');
+    return { data: { ...own, id, ingredients: lines.map(({ name }) => name), ingredient_lines: lines } } as Awaited<ReturnType<typeof recipesApi.getById>>;
+  });
+  /** Each food with what stands at its right, as the page shows it. */
+  const foods = (view: Awaited<ReturnType<typeof mount>>, names: string[]) => names.map((name) => {
+    const texts = (view.getByText(name).parent?.children ?? []).flatMap((child) => (typeof child === 'string' ? [] : child.children)).filter((child) => typeof child === 'string');
+    return texts.join(' ');
+  });
+  it("a recipe of the app always says its amounts: one egg is 1, and nothing more is read for it", async () => {
+    respond({ ...guide, source: 'suggested', recipes: [{ ...own, library_key: 'tgp/mini-meatloaves' }], aggregated_ingredients: [row('egg', 1, ['soup']), row('potato, 9 oz', 1, ['soup']), row('eggs', 3, ['soup']), row('can', 1, ['soup'], 'can')] });
+    const view = await mount(PrepGuideScreen);
+    await view.findByText('Egg');
+    expect(foods(view, ['Egg', 'Potato, 9 oz', 'Eggs', 'Can'])).toEqual(['Egg 1', 'Potato, 9 oz 1', 'Eggs 3', 'Can 1 can']);
+    expect(recipesApi.getById).not.toHaveBeenCalled();
+  });
+  it("a coach's recipe: the server counts a food without an amount as one, so the recipe's own line says which it is", async () => {
+    reads({ soup: [line('Lemon', 1), line('Salt', null), line('eggs', 2)], stew: [line('salt', null), line('egg', 1), line('rice', 1, 'cup')] });
+    respond({ ...guide, source: 'saved', recipes: [own, { ...own, id: 'stew', title: 'Stew' }], aggregated_ingredients: [row('Lemon', 1, ['soup']), row('Salt', 2, ['soup', 'stew']), row('eggs', 3, ['soup', 'stew']), row('rice', 1, ['stew'], 'cup')] });
+    const view = await mount(PrepGuideScreen);
+    await view.findByText('1');
+    expect(foods(view, ['Lemon', 'Salt', 'Eggs', 'Rice'])).toEqual(['Lemon 1', 'Salt', 'Eggs 3', 'Rice 1 cup']);
+    expect(jest.mocked(recipesApi.getById).mock.calls.map(([id]) => id).sort()).toEqual(['soup', 'stew']);
+  });
+  it.each<[string, Parameters<typeof reads>[0]]>([['cannot be read', { soup: null }], ['comes without the parts', { soup: [] }]])("a coach's recipe that %s: a one that may be no amount is not said", async (_, byId) => {
+    reads(byId);
+    if (byId.soup) jest.mocked(recipesApi.getById).mockResolvedValue({ data: { ...own, ingredients: ['Salt', '3 eggs'] } } as Awaited<ReturnType<typeof recipesApi.getById>>);
+    respond({ ...guide, source: 'saved', aggregated_ingredients: [row('Salt', 1, ['soup']), row('eggs', 3, ['soup'])] });
+    const view = await mount(PrepGuideScreen);
+    await view.findByText('Salt');
+    await waitFor(() => expect(recipesApi.getById).toHaveBeenCalled());
+    await act(async () => {});
+    expect(foods(view, ['Salt', 'Eggs'])).toEqual(['Salt', 'Eggs 3']);
   });
 });
 it('opens a prep recipe in Recipe detail', async () => {

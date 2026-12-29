@@ -275,6 +275,6 @@ describe('RECIPE-LIST-M: a dish that is named so stands first', () => {
 describe('RECIPE-LIST-M: the amounts of the Prep guide', () => {
   it.each<[number, string | null, string]>([
     [0.25, 'cup', '1/4 cup'], [0.33, 'cup', '1/3 cup'], [0.67, 'cup', '2/3 cup'], [1, 'cup', '1 cup'], [1.5, 'cup', '1 1/2 cups'], [2, 'cup', '2 cups'], [0.5, 'tsp', '1/2 tsp'], [3, 'tbsp', '3 tbsp'],
-    [2, 'clove', '2 cloves'], [2, 'pinch', '2 pinches'], [0.99, 'cup', '1 cup'], [0.83, 'cup', '0.8 cup'], [1.5, 'lb', '1 1/2 lb'], [2.5, 'kg', '2.5 kg'], [0.25, 'liter', '0.3 liter'], [12.5, 'g', '12.5 g'], [3, '', '3'], [1, '', ''], [1, null, ''], [0, 'cup', ''], [2, 'kg', '2 kg'], [1250, 'grams', '1250 grams'],
+    [2, 'clove', '2 cloves'], [2, 'pinch', '2 pinches'], [0.99, 'cup', '1 cup'], [0.83, 'cup', '0.8 cup'], [1.5, 'lb', '1 1/2 lb'], [2.5, 'kg', '2.5 kg'], [0.25, 'liter', '0.3 liter'], [12.5, 'g', '12.5 g'], [3, '', '3'], [1, '', '1'], [1, null, '1'], [0, '', ''], [0, 'cup', ''], [2, 'kg', '2 kg'], [1250, 'grams', '1250 grams'],
   ])('%s %s reads "%s"', (quantity, unit, words) => expect(amountWords(quantity, unit)).toBe(words));
 });
