@@ -81,7 +81,7 @@ export function SupersetCard({ cards, letter, next, active, foldable, notStarted
             {cards.map((card) => card.exercise.sets.map((_, setIdx) => (roundOf(card.exercise, setIdx) === round ? (
               <View key={`${cuts}-${card.exercise.exerciseId}-${card.exercise.planOrder ?? ''}-${card.exIdx}-${setIdx}`}>
                 <Text style={[styles.setLineLabel, local.name]}>{card.exercise.exerciseName}</Text>
-                <SetOf card={card} setIdx={setIdx} round={round + 1} nextUp={active && next?.exercise === card.exIdx && next.set === setIdx}
+                <SetOf card={card} setIdx={setIdx} round={round + 1} active={active} nextUp={active && next?.exercise === card.exIdx && next.set === setIdx}
                   onRemoved={() => setCuts((n) => n + 1)} />
               </View>
             ) : null)))}

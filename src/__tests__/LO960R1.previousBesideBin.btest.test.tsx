@@ -250,7 +250,7 @@ it('B1: Previous keeps the left of the tools line under an open set; the bin sit
     checkKeys(`${it.name} inner`, 'inner', it.inner, bad);
   }
   // Main's lone Previous line starts the words at the line's left edge plus its own padding.
-  const mainPad = Number(StyleSheet.flatten(makeStyles(colors).previousLine).paddingLeft);
+  const mainPad = Number(StyleSheet.flatten(makeStyles(colors).previousLine).marginLeft);
   if (items.every(Boolean)) {
     for (const p of PHONES) {
       const placed = placeLine(lineStyle, items as Item[], p.left, p.right - p.left, bad);

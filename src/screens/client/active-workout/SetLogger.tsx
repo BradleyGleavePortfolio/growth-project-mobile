@@ -3,7 +3,7 @@ import { Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
-import { lightTokens as sc } from '../../../theme/tokens';
+import { layout, lightTokens as sc } from '../../../theme/tokens';
 import type { SessionSet } from './types';
 import type { ActiveWorkoutStyles } from './styles';
 import { numbersOf } from './line/lineModel';
@@ -133,6 +133,7 @@ export function SetLogger({
   onRemove,
   exerciseName = '',
   round,
+  cardSides = 0,
 }: {
   set: SessionSet;
   setIdx: number;
@@ -158,6 +159,8 @@ export function SetLogger({
   exerciseName?: string;
   /** LOGGER-SUPERSET-M: the round (from 1) this row stands under in a superset. It says the number of the set, and each spoken label names the exercise. */
   round?: number;
+  /** LOGGER-PREVIOUS-M: what the card around the row takes on both sides, in pt. */
+  cardSides?: number;
 }) {
   const number = round ?? setIdx + 1;
   const say = (label: string) => (round === undefined ? label : `${exerciseName}, ${label[0].toLowerCase()}${label.slice(1)}`);
@@ -171,6 +174,8 @@ export function SetLogger({
   const [editing, setEditing] = useState(false);
   // LOGGER-WEEK-ONE-M: when the pill asked for this set's weight (0: not yet).
   const [askedAt, setAskedAt] = useState(0);
+  // LOGGER-PREVIOUS-M: "As planned" stands under the numbers, not beside them. The phone says it: no sum of letters is exact enough.
+  const [pillUnder, setPillUnder] = useState(false);
   const weightInput = useRef<TextInput>(null);
   // One call an opening, never autoFocus: an iPhone selects the old number only in a box that is told to come into use
   // (React Native 0.85.3, as in StepperField), and with the cursor behind 135 a typed 140 becomes 135140.
@@ -181,7 +186,8 @@ export function SetLogger({
   // BEAUTY-928 (renders at 360 pt, 100% text): a timed row's "sec" makes the
   // next set's fields about 28 pt wider, so below 390 pt the filled pill
   // dropped under the numbers. A timed next set is its text row there too.
-  const narrow = useWindowDimensions().width < (timed ? 390 : 360);
+  const { width, fontScale } = useWindowDimensions();
+  const narrow = width < (timed ? 390 : 360);
   // C1 v2: a set with a plan (the coach's numbers, a typed value or the last
   // workout's set) is done in one tap with "As planned"; the tap fills any
   // blank from the previous set, as the check did. Not on screens without the
@@ -253,11 +259,18 @@ export function SetLogger({
       <Ionicons name="trash-outline" size={22} color={sc.textMuted} />
     </HapticPressable>
   ) : null;
+  // LOGGER-PREVIOUS-M: whether "Previous" and its numbers fit on one line is worked out from their letters, as FitText does; a
+  // sum that is a hair too large only turns early. The row is 12 wider than its card on each side and keeps 16 and 6 for itself.
+  const letters = (text: string, style: React.ComponentProps<typeof Text>['style']) => lineWidth([[text.replace('×', '+'), style]]) * (fontScale || 1);
+  const room = width - 2 * layout.gutter - cardSides + 24 - 22;
+  const lastTime = previous ? `${readsBW(bodyWeight, previous.weight) ? 'BW' : previous.weight} × ${previous.reps}${shownUnit}` : '';
+  const twoLines = !hideCompletion && Number(styles.previousLine.marginLeft) + letters('Previous', styles.previousSetLabel) + 6
+    + letters(lastTime, styles.previousSetValue) > room - (tools ? 44 : 0);
   const usePrevious = previous ? (
     <HapticPressable
       intent="light"
       disabled={set.completed || !editable}
-      style={hideCompletion ? styles.previousSet : styles.previousLine}
+      style={hideCompletion ? styles.previousSet : [styles.previousLine, twoLines && styles.previousTwoLines]}
       // LO-960R1 B1: the row lays out HapticPressable's wrapper, not the inner button, so what gives Previous its width
       // stands on the wrapper alone. On the button, inside a column, it is a height (WALK-MENDS-M, styles.previousLine).
       containerStyle={hideCompletion ? undefined : tools ? styles.previousBesideBin : styles.previousOwnLine}
@@ -270,7 +283,7 @@ export function SetLogger({
       }}
     >
       <Text style={styles.previousSetLabel}>Previous</Text>
-      <Text style={styles.previousSetValue}>{readsBW(bodyWeight, previous.weight) ? 'BW' : previous.weight} × {previous.reps}{shownUnit}</Text>
+      <Text style={styles.previousSetValue}>{lastTime}</Text>
     </HapticPressable>
   ) : null;
   // The history edit (no done button) keeps main's grid row.
@@ -292,7 +305,7 @@ export function SetLogger({
   const showPrevious = !!usePrevious && !set.completed && (nextUp || differs);
   const { weight: shownWeight, reps: shownReps, quiet, bw } = numbersOf(set, previous, bodyWeight, timed);
   return (
-    <View style={[styles.setLine, nextUp && styles.setLineNext, tools && styles.setLineOpen]} pointerEvents={editable ? 'auto' : 'none'} testID={`set-row-${exIdx}-${setIdx}`}>
+    <View style={[styles.setLine, nextUp && styles.setLineNext, (tools || (showPrevious && pillUnder)) && styles.setLineOpen]} pointerEvents={editable ? 'auto' : 'none'} testID={`set-row-${exIdx}-${setIdx}`}>
       <View style={styles.setLineMain}>
         {round === undefined ? <Text style={styles.setLineLabel}>Set {setIdx + 1}</Text> : null}
         {fields ? (
@@ -312,6 +325,9 @@ export function SetLogger({
       </View>
       <HapticPressable
         intent="medium"
+        containerStyle={styles.setLineDone}
+        // Alone on its line it begins where the row does (its edge of 4 and 12 inside), beside the numbers after them.
+        onContainerLayout={(e) => setPillUnder(e.nativeEvent.layout.x < 17)}
         style={asPlanned || asks ? [styles.asPlannedBtn, nextUp && styles.asPlannedBtnNext]
           : [styles.checkBtn, set.completed && styles.checkBtnDone]}
         disabled={!editable}
