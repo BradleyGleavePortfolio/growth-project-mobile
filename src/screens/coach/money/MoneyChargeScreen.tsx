@@ -171,7 +171,7 @@ function ChargePage({ navigation, route }: Props) {
         <Text style={[styles.rowSub, chargeIsProblem(c) && styles.problem]}>
           {chargeStateLabel(c)}
         </Text>
-        <View style={styles.card}>
+        <View style={styles.card} testID="money-charge-client">
           <Text style={styles.rowTitle}>{c.client.name}</Text>
           <Text style={styles.rowSub} testID="money-charge-meta">
             {[c.packageName, cadenceLabel(c), shortDate(c.createdAt)]

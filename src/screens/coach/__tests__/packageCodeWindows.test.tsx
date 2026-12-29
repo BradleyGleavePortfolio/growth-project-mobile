@@ -106,6 +106,22 @@ describe('the list', () => {
     expect(seen(view)).toBe('the page');
   });
 
+  it('the package goes off sale meanwhile: its code does not come up, not for a moment', async () => {
+    const view = await open('CoachPackagesList');
+    await tap(view, 'Edit Strength'); await later(100);
+    let list: (v: unknown) => void = () => undefined;
+    mockApi.list.mockImplementation(() => new Promise((ok) => { list = ok; }));
+    await act(async () => { nav.goBack(); }); await later(50);
+    await tap(view, 'QR code for Strength'); await later(600);
+    await tap(view, 'Close'); await later(200);
+    await tap(view, 'QR code for Nutrition');
+    await act(async () => { list({ data: [pkg('p1', 'Strength'), pkg('p3', 'Running')] }); });
+    const all: unknown[] = [];
+    for (let ms = 0; ms < 1500; ms += 50) { await later(50); all.push(seen(view)); }
+    expect(all).not.toContain('QR code for Nutrition');
+    expect(all.pop()).toBe('the page');
+  });
+
   it('the word that it is gone gets lost: a second later the next tap opens at once', async () => {
     const view = await open('CoachPackagesList');
     await tap(view, 'QR code for Strength'); await later(600);
