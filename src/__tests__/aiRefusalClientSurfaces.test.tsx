@@ -181,8 +181,11 @@ describe('RomanChatScreen — a refusal after the turn was stored (B-326-3)', ()
     const state = romanState({ kind: 'aiRefused', message: 'x', refusal: { kind: 'consent_required' } }, 'coach');
     mockUseRomanChat.mockReturnValue(state);
     const r = await render(<RomanChatScreen surface="coach" />);
+    // ROMAN-CHAT-CLEAR-M: the words that were refused are back in the box; an empty box sends nothing.
+    await fireEvent.changeText(r.getByTestId('roman-composer-input'), 'Who trained most?');
     await fireEvent.press(r.getByTestId('roman-ai-refusal-retry'));
     expect(state.send).toHaveBeenCalledTimes(1);
+    expect(state.send).toHaveBeenCalledWith('Who trained most?', expect.anything());
   });
 
   it('a stored turn without an answer (non-refusal) says it is saved, not that it failed to send', async () => {
