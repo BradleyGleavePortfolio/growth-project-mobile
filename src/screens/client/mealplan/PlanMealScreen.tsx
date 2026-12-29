@@ -15,10 +15,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api, { listsApi, recipesApi } from '../../../services/api';
 import { mealTemplatesApi, type ClientTodayResponse } from '../../../api/mealTemplatesApi';
 import { useTodayLog } from '../../../hooks/useApi';
+import { useAnsweredDay } from '../../../hooks/useAnsweredDay';
 import { featureFlags } from '../../../config/featureFlags';
 import { getTodayString } from '../../../utils/date';
 import { buildPlanDay, foodsOf } from '../../../utils/log/foodDay';
-import { foodLogFromDailyEntry, type DailyLogEntry } from '../../../utils/log/dailyEntry';
 import { countsInDay, withQueuedFoods } from '../../../utils/log/queuedDay';
 import { useClientStore } from '../../../store/clientStore';
 import type { FoodLog } from '../../../types';
@@ -91,15 +91,17 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   // R8: the meal plan page's eaten rule (buildPlanDay over the day's log), today only.
   const dayOn = isToday && !!slot;
   const day = useTodayLog(dayOn ? date : '');
-  const entries = day.data && typeof day.data === 'object' ? (day.data as { entries?: DailyLogEntry[] }).entries ?? [] : null;
+  const known = !!day.data && typeof day.data === 'object';
+  const server = useAnsweredDay(date, known ? day.data : null);
   // (b) FIX-PSM-2: this meal's foods saved on the phone count as eaten, joined as the Food day joins them (clientStore
   // shownDay: withQueuedFoods over the waiting and sent foods, OFFLINE-FOOD-M #191-E3); a refused food counts nowhere.
   const queue = useClientStore((st) => st.queuedFoods);
   const sent = useClientStore((st) => st.sentFoods);
-  const logs = withQueuedFoods((entries ?? []).map((e) => foodLogFromDailyEntry(e, date)), { calories: 0, protein: 0, carbs: 0, fat: 0 },
+  const logs = withQueuedFoods(server.foodLogs, { calories: 0, protein: 0, carbs: 0, fat: 0 },
     [...queue, ...sent], date, '').foodLogs.filter(countsInDay);
-  const eaten = found && (entries || day.isError) && featureFlags.foodPlanChecklist
+  const eaten = found && featureFlags.foodPlanChecklist
     ? buildPlanDay([found.plan], logs).slots.find((x) => x.key === slotId) ?? null : null;
+  const isEaten = (eaten?.logs.length ?? 0) > 0;
   const onPhone = (eaten?.logs ?? []).filter((l) => l.offline === 'waiting');
   // LS B1, FIX-PSM-2 (a): "eaten" is decided from the day's log read for this visit (the Food day's own logs refresh its
   // store, not this query); a visit starts on open and on each return to focus. Offline the read fails after the app's
@@ -130,12 +132,12 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   const answered = day.dataUpdatedAt >= visitAt;
   const readForVisit = answered || day.errorUpdatedAt >= visitAt || day.fetchStatus === 'paused';
   const decision = useRef<{ at: number; eaten: boolean } | null>(null);
-  if (decision.current?.at !== visitAt && readForVisit && (entries || day.isError)) {
+  if (decision.current?.at !== visitAt && readForVisit && (known || day.isError)) {
     const last = decision.current;
     const savedAway = phoneNow.current.some((id) => !(phoneAtBlur.current ?? phoneNow.current).includes(id));
-    decision.current = { at: visitAt, eaten: !last || answered ? (eaten?.logs.length ?? 0) > 0 : last.eaten || savedAway };
+    decision.current = { at: visitAt, eaten: !last || answered ? isEaten : last.eaten || savedAway };
   }
-  const eatenNow = decision.current ? decision.current.eaten : null;
+  const eatenNow = decision.current ? decision.current.eaten && isEaten : null; // taken out since: offered again
   const reading = !!decision.current && decision.current.at !== visitAt;
 
   const [added, setAdded] = useState<number | null>(null);
@@ -192,7 +194,7 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   const rows = recipeId ? (shownRecipe ? ingredientRows(shownRecipe, null) : []) : ingredientRows(null, t.items);
   const groceries = recipeId ? (shownRecipe ? groceryItems(shownRecipe, null) : []) : groceryItems(null, t.items);
   // A meal still on the phone reads as the Food day reads it: main's waiting line, never "Logged as planned".
-  const status = !eatenNow ? null : onPhone.length > 0 ? waitingLine(onPhone) : eaten?.status ?? null;
+  const status = <Text style={styles.status} testID="plan-meal-status">{onPhone.length > 0 ? waitingLine(onPhone) : eaten?.status}</Text>;
   const showButton = isToday && eatenNow === false;
 
   return (
@@ -246,8 +248,8 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
       <View style={[styles.foot, { paddingBottom: bottom + 12 }]}>
         {showButton ? <View pointerEvents={reading ? 'none' : 'auto'} accessibilityElementsHidden={reading} testID="plan-meal-log"
           importantForAccessibility={reading ? 'no-hide-descendants' : 'auto'}>
-          <LogPlannedMealButton meal={plannedMealFromSlot(slot)} slot={slot.slot_label} planSlotId={slot.id} planned foods={foodsOf(t.items)} /></View> : null}
-        {status ? <Text style={styles.status} testID="plan-meal-status">{status}</Text> : null}
+          <LogPlannedMealButton meal={plannedMealFromSlot(slot)} slot={slot.slot_label} planSlotId={slot.id} planned foods={foodsOf(t.items)}
+            eaten={isEaten} instead={status} /></View> : eatenNow ? status : null}
         {groceries.length > 0 ? (
           <HapticPressable intent="light" disableAnimation onPress={() => { if (!addToGrocery.isPending) addToGrocery.mutate(groceries); }}
             disabled={addToGrocery.isPending}
