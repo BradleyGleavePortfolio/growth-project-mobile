@@ -5,7 +5,7 @@
 import { asRecord, errorStatus, type ApiErrorLike } from '../../../types/common';
 import { generateIdempotencyKey } from '../../../utils/idempotency';
 import type { LaterChoice } from './planLater';
-import type { PlanDay, PlanWeek, SaveBody } from './planTypes';
+import type { MoveBody, PlanDay, PlanWeek, SaveBody } from './planTypes';
 import { dateWords, mondayOf } from './planWeek';
 
 export const DID_NOT_SAVE = 'That did not save. Check your connection, then try again.';
@@ -49,10 +49,12 @@ export type OpenKeys = Record<string, string>;
  * One key for one request: sent again after a lost answer, the server knows it and changes the day once. With an answer the
  * page forgets them all: a day set back by hand has the text of an older version again, and must not get its old answer.
  */
-export function keyFor(open: OpenKeys, dayId: string, body: SaveBody): string {
+export function keyFor(open: OpenKeys, dayId: string, body: SaveBody | MoveBody): string {
   const request = JSON.stringify([dayId, body]);
   return (open[request] ??= generateIdempotencyKey());
 }
+/** A request that got its answer is over: made once more it is a new one, with a new key. */
+export const answered = (open: OpenKeys, dayId: string, body: MoveBody): void => { delete open[JSON.stringify([dayId, body])]; };
 
 /**
  * The requests with later days that got no answer yet, without the one with `key`, each as a question: its key tells the
@@ -76,13 +78,15 @@ export function stateLine(state: PlanDay['state'] | 'gone', first: string | null
   }
 }
 
-export const refusedAs = (error: unknown): unknown =>
-  (errorStatus(error) === 409 ? asRecord((error as ApiErrorLike).response?.data)?.code : null);
+const codeOf = (error: unknown): unknown => asRecord((error as ApiErrorLike).response?.data)?.code;
+export const refusedAs = (error: unknown): unknown => (errorStatus(error) === 409 ? codeOf(error) : null);
 /**
  * The line of a refusal that ends the change: the week is read again and shows the day as it is. Null for everything else,
  * a code nobody knows too: then the change stays and can be sent again. One that is gone is named: another may stand there.
  */
 export function refusalLine(error: unknown, first: string | null, name?: string): string | null {
+  // Not the day but the workout that was to be added is gone, from the coach's own library.
+  if (errorStatus(error) === 404 && codeOf(error) === 'saved_workout_not_found') return 'That saved workout is no longer in your library.';
   if (errorStatus(error) === 404) return stateLine('gone', first, name);
   switch (refusedAs(error)) {
     case 'day_changed': return 'This day was changed somewhere else a moment ago. Here it is now. Make your change again.';
