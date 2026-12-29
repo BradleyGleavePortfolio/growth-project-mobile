@@ -5,9 +5,8 @@
  */
 import React from 'react';
 import * as RN from 'react-native';
-import * as Window from 'react-native/Libraries/Utilities/useWindowDimensions';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render } from '@testing-library/react-native';
+import { render, waitFor } from '@testing-library/react-native';
 import Colors from '../../../../constants/colors';
 import { layout } from '../../../../theme/tokens';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
@@ -16,6 +15,8 @@ import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneSc
 import { SummaryTab } from '../SummaryTab';
 import { makeStyles } from '../styles';
 
+const mockWindow = { width: 360, height: 800, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow }) }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: () => undefined }) }));
 jest.mock('../../../../theme/ThemeProvider', () => ({ useTheme: () => ({ colors: jest.requireActual('../../../../constants/colors').default }) }));
 jest.mock('../../../../hooks/useMacros', () => ({ useCurrentMacrosForClient: () => ({ data: { calories_kcal: 1850, protein_g: 135, carbs_g: 185, fats_g: 60 }, isLoading: false, isError: false }) }));
@@ -34,10 +35,10 @@ const noop = () => undefined;
 const BUTTONS = ['Open messages', 'Send nudge notification', 'Review client macros', 'Open client workouts', 'Open payments, refunds and billing', 'Ask Roman to draft a check-in nudge'];
 let client: QueryClient;
 beforeEach(() => { client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }); });
-afterEach(() => { client.clear(); jest.restoreAllMocks(); });
+afterEach(() => client.clear());
 
 async function draw(width: number, fontScale: number, limits = ['vegetarian']) {
-  jest.spyOn(Window, 'default').mockReturnValue({ width, height: 800, scale: 3, fontScale });
+  Object.assign(mockWindow, { width, fontScale });
   const v = await render(
     <QueryClientProvider client={client}>
       <RN.View style={{ paddingHorizontal: layout.gutter }}>
@@ -46,7 +47,8 @@ async function draw(width: number, fontScale: number, limits = ['vegetarian']) {
       </RN.View>
     </QueryClientProvider>,
   );
-  await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  await v.findByText('Generate workout program');
   return v;
 }
 type Drawn = Awaited<ReturnType<typeof draw>>;
