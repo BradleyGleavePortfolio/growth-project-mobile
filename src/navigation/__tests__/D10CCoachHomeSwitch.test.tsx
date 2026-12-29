@@ -1,8 +1,7 @@
 /**
- * D10-BUILD-COMMUNITY S1 (R1, the switch): the coach Community stack's first page is the S v2 Home with
- * featureFlags.communityHomeV2 or communitySpaceChat on (the client tab's own rule, CommunityNavigator.tsx:83), with
- * no stack bar, and New space is registered beside it; with both off it is today's K2 page with today's options
- * (title 'Community', the bone bar, Back with coachTabsV2) and New space is not registered.
+ * D10-BUILD-COMMUNITY S1, then COACH-OLD-PAGES-M: the coach Community stack's first page is the S v2 Home, with no stack
+ * bar, whatever featureFlags.communityHomeV2 and communitySpaceChat say (they steer the client's pages alone), and the
+ * pages it opens are registered beside it: New space, Edit layout, Space settings, Posting and Who has access.
  *
  * The real CoachCommunityNavigator in a NavigationContainer; every screen it imports is a labelled leaf (read from its
  * own import lines, as pushTapStack.test.tsx does), so a page added later is a leaf too.
@@ -54,37 +53,33 @@ async function mount(flags: Record<string, boolean>) {
   return { view, stack, options: ref.getCurrentOptions() as Record<string, unknown> };
 }
 
-describe('S1: the coach Community stack\'s first page follows R1', () => {
+const PAGES: [route: string, page: string][] = [
+  ['CoachCommunityNewSpace', 'CoachNewSpaceScreen'],
+  ['CoachCommunityEditLayout', 'CoachEditLayoutScreen'],
+  ['CoachCommunityCohortDetail', 'CoachSpaceSettingsScreen'],
+  ['CoachSpacePosting', 'CoachSpacePostingScreen'],
+  ['CoachSpaceAccess', 'CoachSpaceAccessScreen'],
+];
+
+describe('S1: the coach Community stack has one first page', () => {
   it.each([
     ['communityHomeV2 on', { communityHomeV2: true, communitySpaceChat: false }],
     ['communitySpaceChat on', { communityHomeV2: false, communitySpaceChat: true }],
     ['both on', { communityHomeV2: true, communitySpaceChat: true }],
-  ])('%s: the S v2 Home, no stack bar, and New space registered', async (_label, flags) => {
+    ['both off', { communityHomeV2: false, communitySpaceChat: false }],
+    ['both off, the five tabs', { communityHomeV2: false, communitySpaceChat: false, coachTabsV2: false }],
+  ])('%s: the S v2 Home, no stack bar, every page it opens registered, and no list of cohorts', async (_label, flags) => {
     const { view, stack, options } = await mount(flags);
     expect(stack.routes[0].name).toBe('CoachCommunityHome');
     expect(view.getByText('CoachSpacesHomeScreen')).toBeTruthy();
-    expect(view.queryByText('CoachCommunityHomeScreen')).toBeNull();
-    expect(options.headerShown).toBe(false);
-    expect(stack.routeNames).toContain('CoachCommunityNewSpace');
-    await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityNewSpace' }); });
-    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace');
-    expect((ref.getCurrentOptions() as Record<string, unknown>).headerShown).toBe(false);
-  });
-
-  it.each([true, false])('both off (coachTabsV2 %s): today\'s K2 page with today\'s options; no New space', async (tabsV2) => {
-    const { view, stack, options } = await mount({ communityHomeV2: false, communitySpaceChat: false, coachTabsV2: tabsV2 });
-    expect(view.getByText('CoachCommunityHomeScreen')).toBeTruthy();
-    expect(view.queryByText('CoachSpacesHomeScreen')).toBeNull();
-    expect(stack.routeNames).not.toContain('CoachCommunityNewSpace');
-    expect(options).toEqual(expect.objectContaining({
-      headerShown: true, title: 'Community', headerTitle: '', headerShadowVisible: false,
-      headerStyle: { backgroundColor: jest.requireActual('../../theme/tokens').colors.bone },
-    }));
-    if (!tabsV2) {
-      expect(options.headerLeft).toBeUndefined();
-      return;
+    expect(options).toEqual(expect.objectContaining({ headerShown: false, title: 'Community' }));
+    expect(stack.routeNames).not.toContain('CoachCommunityCohorts');
+    for (const [route, page] of PAGES) {
+      expect(stack.routeNames).toContain(route);
+      await act(async () => { ref.navigate('CommunityStack', { screen: route, params: { cohortId: 'c-1' } }); });
+      expect(ref.getCurrentRoute()?.name).toBe(route);
+      expect(view.getByText(page)).toBeTruthy();
+      expect((ref.getCurrentOptions() as Record<string, unknown>).headerShown).toBe(false);
     }
-    const back = await render(<>{(options.headerLeft as () => React.ReactElement)()}</>);
-    expect(back.getByTestId('community-back').props.accessibilityLabel).toBe('Back');
   });
 });

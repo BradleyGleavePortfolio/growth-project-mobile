@@ -232,21 +232,18 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('S1: the entry', () => {
-  it('with the S v2 Home on, CoachCommunityCohortDetail opens Space settings (k03), not the K2 roster page', async () => {
+  it('CoachCommunityCohortDetail opens Space settings (k03)', async () => {
     serve();
     const view = await openSettings();
     expect(view.getByTestId('space-settings-title').props.children).toBe('Space settings');
-    expect(view.queryByText('CoachCommunityCohortDetailScreen')).toBeNull();
   });
 
-  it('with both switches off, CoachCommunityCohortDetail is still the K2 roster page', async () => {
+  it('with both of the client\'s switches off too (COACH-OLD-PAGES-M)', async () => {
     mockFlags.communityHomeV2 = false;
     mockFlags.communitySpaceChat = false;
     serve();
-    const view = await openStack();
-    await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityCohortDetail', params: { cohortId: ANN, cohortName: 'Announcements' } }); });
-    await waitFor(() => expect(view.getByText('CoachCommunityCohortDetailScreen')).toBeTruthy());
-    expect(view.queryByTestId('coach-space-settings')).toBeNull();
+    const view = await openSettings();
+    expect(view.getByTestId('coach-space-settings')).toBeTruthy();
   });
 });
 
