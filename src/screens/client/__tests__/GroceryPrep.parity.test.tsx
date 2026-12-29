@@ -284,11 +284,11 @@ describe('RECIPE-LIST-M: a count of one stands like any other', () => {
   });
   it("a coach's recipe: the server counts a food without an amount as one, so the recipe's own line says which it is", async () => {
     reads({ soup: [line('Lemon', 1), line('Salt', null), line('eggs', 2)], stew: [line('salt', null), line('egg', 1), line('rice', 1, 'cup')] });
-    respond({ ...guide, source: 'saved', recipes: [own, { ...own, id: 'stew', title: 'Stew' }], aggregated_ingredients: [row('Lemon', 1, ['soup']), row('Salt', 2, ['soup', 'stew']), row('eggs', 3, ['soup', 'stew']), row('rice', 1, ['stew'], 'cup')] });
+    respond({ ...guide, source: 'saved', recipes: [own, { ...own, id: 'stew', title: 'Stew' }, { ...own, id: 'bowl', title: 'Bowl' }], aggregated_ingredients: [row('Lemon', 1, ['soup']), row('Salt', 2, ['soup', 'stew']), row('eggs', 3, ['soup', 'stew']), row('rice', 2, ['stew', 'bowl'], 'cup')] });
     const view = await mount(PrepGuideScreen);
     await view.findByText('1');
-    expect(foods(view, ['Lemon', 'Salt', 'Eggs', 'Rice'])).toEqual(['Lemon 1', 'Salt', 'Eggs 3', 'Rice 1 cup']);
-    expect(jest.mocked(recipesApi.getById).mock.calls.map(([id]) => id).sort()).toEqual(['soup', 'stew']);
+    expect(foods(view, ['Lemon', 'Salt', 'Eggs', 'Rice'])).toEqual(['Lemon 1', 'Salt', 'Eggs 3', 'Rice 2 cups']);
+    expect(jest.mocked(recipesApi.getById).mock.calls.map(([id]) => id).sort()).toEqual(['soup', 'stew']); // nothing in the bowl is only counted
   });
   it.each<[string, Parameters<typeof reads>[0]]>([['cannot be read', { soup: null }], ['comes without the parts', { soup: [] }]])("a coach's recipe that %s: a one that may be no amount is not said", async (_, byId) => {
     reads(byId);

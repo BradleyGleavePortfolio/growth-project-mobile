@@ -212,7 +212,7 @@ describe('4: any other chip, or a search', () => {
   it('8: without a single recipe there is nothing to show, so no button says so', async () => {
     await open(answered, 'sam', []);
     await search('zzz');
-    expect([screen.getByText('No matches') !== null, button('Show all')]).toEqual([true, null]);
+    expect([!!screen.queryByText('No matches'), !!button('Show all')]).toEqual([true, false]);
   });
   it('4: Clear search empties the field and brings the list back; without words there is no such button', async () => {
     await open();

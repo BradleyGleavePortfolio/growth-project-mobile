@@ -151,10 +151,10 @@ describe('C2 of #1357: the ingredients do not change shape after the page has op
     await fromList(new Promise((done) => { answer = done; }));
     expect(screen.getByText('Contains dairy. May contain gluten.')).toBeTruthy(); // the rest of the page stands at once
     expect(screen.getByLabelText('Loading ingredients')).toBeTruthy();
-    expect([whole(), screen.queryByRole('button', { name: 'Add ingredients to grocery list' })]).toEqual([0, null]);
+    expect([whole(), !!screen.queryByRole('button', { name: 'Add ingredients to grocery list' })]).toEqual([0, false]);
     await act(async () => answer({ data: apps }));
     expect(await screen.findByLabelText('Onion, 1/2 cup, 80 g, diced')).toBeTruthy();
-    expect([whole(), screen.queryByLabelText('Loading ingredients')]).toEqual([0, null]);
+    expect([whole(), !!screen.queryByLabelText('Loading ingredients')]).toEqual([0, false]);
     expect(screen.getByRole('button', { name: 'Add ingredients to grocery list' })).toBeTruthy();
   });
   it('without a connection the whole lines of the copy stand', async () => {
@@ -164,7 +164,7 @@ describe('C2 of #1357: the ingredients do not change shape after the page has op
   });
   it("a coach's recipe has no parts on any server: its lines stand at once", async () => {
     await fromList(new Promise(() => undefined), coachs);
-    expect([whole(), screen.queryByLabelText('Loading ingredients')]).toEqual([4, null]);
+    expect([whole(), !!screen.queryByLabelText('Loading ingredients')]).toEqual([4, false]);
   });
 });
 
