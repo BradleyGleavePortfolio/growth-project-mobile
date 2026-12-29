@@ -19,6 +19,7 @@ A coach picks clients on the list and does one thing for all of them. Nothing he
 - "Change" lays the picking over the message, so the typed words stay; `takePicked` hands the new ids to every page under it.
 - `giving.ts` gives: blocks of 50, one after the other, a result for each client, and every word about it. The run stands in `store/givingStore.ts`, so Back does not stop it; it is never stored on the phone and signing out ends it. "Try again" sends the failed alone, under the same key where the route has one: the server gives nothing twice.
 - A fault of the server (code `assign_failed`) reads "Something went wrong. Not given."; its long reference is in the log of the server. Every other reason is shown as it comes.
+- The words for a whole refusal stand in `utils/coach/notGiven.ts`; the bar of one client's copy in the workout builder (`components/coach/ai-entry/ClientCopyBar`) reads them there too.
 - Who left the list since the picking is named, not counted and not asked for, on all three pages. Two clients with one whole name show their email behind it (`usePickedNames(ids, true)`).
 - A run that ends after the coach left its page is one line on the client list (`GivenLine`). With someone left out it stays until "What happened" is opened.
 - To add a kind: a list in `SeveralChooseScreen`, a page that calls `startGiving`, a row in `SeveralActionsScreen`.
