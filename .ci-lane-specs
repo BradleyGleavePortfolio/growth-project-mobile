@@ -1,0 +1,8 @@
+src/__tests__/fixedWait.guard.test.ts
+src/components/coach/ai-entry/__tests__/giveReason.test.tsx
+src/components/coach/ai-entry/__tests__/coachSheets133.test.tsx
+src/screens/coach/several/__tests__/severalGive.test.tsx
+src/screens/coach/several/__tests__/giving.test.ts
+src/utils/__tests__/programErrors.test.ts
+src/screens/coach/__tests__/builderTop.test.tsx
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
