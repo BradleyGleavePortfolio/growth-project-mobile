@@ -1,0 +1,121 @@
+/**
+ * LINE-FIX-SET-M: a set that is done can be changed at any time in the workout (LS C1 on LINE-ON-M), on the real workout screen. The
+ * way stands behind the dots; the tap that goes back to the exercise under way stays one tap.
+ */
+import * as library from '@testing-library/react-native';
+import { screen, within } from '@testing-library/react-native';
+import { PUSH, ROW, SQUAT, begin, button, end, onThisPhone, open, page, reopen, tap, typeIn, wait, type LineRow } from '../../../../../testSupport/lineWorkout';
+
+beforeEach(() => begin(library));
+afterEach(end);
+
+const three = (row: LineRow): LineRow => ({ ...row, sets: 3, rest: 60 });
+const PLANK: LineRow = { id: 'seed:core-009', name: 'Side Plank', unit: 'seconds', reps: 40, sets: 1, rest: 60 };
+const A = { ...three(ROW), superset: 'a' };
+const B = { ...three(PUSH), superset: 'a' };
+const said = (id: string) => within(screen.getByTestId(id)).queryAllByRole('button').map((one) => (one.props.accessibilityLabel as string).replace(/\u00a0/g, ' '));
+const says = (text: string) => !!screen.queryByText(text.replace(/ (lb|times|sec)/g, '\u00a0$1'));
+const weights = async (at = 0) => (await onThisPhone())[at].sets.map((s) => [s.weight, s.completed]);
+/** "Done", and the rest passed over. */
+const doneSet = async () => { await tap('line-button'); if (page() === 'rest') await tap('line-button'); };
+const typed = async (field: 'weight' | 'reps', text: string) => { await tap(`line-${field}`); await typeIn(field, text); };
+
+it('350 typed for 35 in set 1 and seen during set 2: the dots, "Change set 1", the right number, "Done", and set 2 stands in front', async () => {
+  await open([three(SQUAT), three(ROW)]);
+  await typed('weight', '350');
+  await doneSet();
+  expect([says('Set 2 of 3'), await weights()]).toEqual([true, [[350, true], [35, false], [35, false]]]);
+  await tap('line-dots');
+  expect(said('line-menu').slice(1, 6)).toEqual(['How to do it', 'Swap', 'Change set 1', 'Add set', 'Remove set 2']);
+  await tap('line-change-set');
+  expect([page(), says('Set 1 of 3'), !!screen.queryByTestId('line-not-done'), button()]).toEqual(['now', true, true, 'Done']);
+  await typed('weight', '35');
+  await tap('line-button');
+  expect([page(), says('Set 2 of 3'), await weights()]).toEqual(['now', true, [[35, true], [35, false], [35, false]]]);
+});
+
+it('with more than one done: its done sets with their numbers, and a tap opens the one that is wrong', async () => {
+  await open([three(SQUAT), three(ROW)]);
+  await typed('weight', '350');
+  await doneSet();
+  await typed('weight', '40');
+  await doneSet();
+  expect(says('Set 3 of 3')).toBe(true);
+  await tap('line-dots');
+  expect(said('line-menu')).toContain('Change set');
+  await tap('line-change-set');
+  expect([page(), said('line-sets').slice(1)]).toEqual(['sets', ['Set 1, 350 lb, 10 times', 'Set 2, 40 lb, 10 times']]);
+  await tap('line-cross');
+  expect([page(), says('Set 3 of 3')]).toEqual(['now', true]);
+  await tap('line-dots');
+  await tap('line-change-set');
+  await tap('line-set-0-0');
+  await typed('weight', '35');
+  await tap('line-button');
+  expect([says('Set 3 of 3'), await weights()]).toEqual([true, [[35, true], [40, true], [35, false]]]);
+});
+
+it('two exercises back to back: the done sets of both, also of the one that is not lit', async () => {
+  await open([A, B]);
+  await doneSet();
+  await tap('line-dots'); // Push-up is lit, and only Dumbbell Row has a done set
+  expect(said('line-menu')).toContain('Change set');
+  await tap('line-change-set');
+  expect(said('line-sets').slice(1)).toEqual(['Set 1, 40 lb, 10 times']);
+  expect(screen.getAllByTestId('line-heading').map((one) => one.props.children)).toEqual(['Dumbbell Row']);
+  await tap('line-cross');
+  await doneSet();
+  await tap('line-dots'); // Dumbbell Row again, round 2
+  await tap('line-change-set');
+  expect(screen.getAllByTestId('line-heading').map((one) => one.props.children)).toEqual(['Dumbbell Row', 'Push-up']);
+  await tap('line-set-1-0');
+  await typed('reps', '7');
+  await tap('line-button');
+  expect([page(), (await onThisPhone())[1].sets[0]]).toEqual(['pair', expect.objectContaining({ reps: 7, completed: true })]);
+});
+
+it('the usual tap: from the list the exercise under way opens at its next set, as before', async () => {
+  await open([three(SQUAT), three(ROW)]);
+  await doneSet();
+  await tap('line-dots');
+  await tap('line-all');
+  await tap('line-entry-0');
+  expect([page(), says('Set 2 of 3')]).toEqual(['now', true]);
+});
+
+it('stands there only when there is another set to change', async () => {
+  await open([three(SQUAT), three(ROW)]);
+  const offered = async () => { await tap('line-dots'); const is = !!screen.queryByTestId('line-change-set'); await tap('line-cross'); return is; };
+  expect(await offered()).toBe(false);
+  await tap('line-button');
+  expect([page(), await offered()]).toEqual(['rest', true]);
+  await tap('line-change'); // set 1 itself, the only one that is done
+  expect(await offered()).toBe(false);
+});
+
+it('while the rest runs, and after the app was closed', async () => {
+  const rows = [three(SQUAT), three(ROW)];
+  await open(rows);
+  await tap('line-button');
+  await wait(9_000);
+  await tap('line-dots');
+  await tap('line-change-set');
+  await typed('reps', '8');
+  await tap('line-button');
+  expect([page(), (await onThisPhone())[0].sets[0].reps]).toEqual(['rest', 8]);
+  await reopen(rows);
+  await tap('line-dots');
+  await tap('line-change-set');
+  expect(says('Set 1 of 3')).toBe(true);
+});
+
+it('"Add set" after a hold that was stopped early asks for the coach\'s seconds, not for the ones held', async () => {
+  await open([PLANK, three(ROW)]);
+  await tap('line-button');
+  await wait(9_000);
+  await tap('line-button');
+  await tap('line-change'); // from Rest, over the hold that was stopped
+  await tap('line-dots');
+  await tap('line-add-set');
+  expect([says('Set 2 of 2'), button(), says('40'), (await onThisPhone())[0].sets.map((s) => [s.reps, s.completed])]).toEqual([true, 'Start', true, [[10, true], [40, false]]]);
+});
