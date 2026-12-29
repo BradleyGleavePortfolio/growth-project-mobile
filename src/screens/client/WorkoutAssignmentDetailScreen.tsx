@@ -49,7 +49,7 @@ import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/wo
 import { countWord } from '../../utils/workout/exerciseUnit';
 import { CoachNoteCard } from './train/CoachNoteCard';
 import { blocksOf, coachFirstName, dayTitle, roundsOf, rowChange, TRAIN_COPY, type StartParams } from './train/TrainToday';
-import { LineStart } from './active-workout/line/LineStart';
+import { LineStartWithClip } from './active-workout/line/LineStart';
 import { LINE_PAGES } from './active-workout/line/lineSwitch';
 import { lineWords } from './active-workout/line/lineWords';
 import { longestRest } from './active-workout/supersetRounds';
@@ -183,7 +183,7 @@ export default function WorkoutAssignmentDetailScreen() {
 
   if (LINE_PAGES && !isCompleted) {
     return (
-      <LineStart
+      <LineStartWithClip
         key={workout.id} plan={plan} nameOf={nameFor} knownName={known} note={note} author={coach(changes.noteBy)}
         by={by} since={changedSince ? clientStartedLine(by) : null} takenOut={takenOut}
         resume={resume} loading={namesLoading} waiting={waiting} onStart={() => { start(); }}

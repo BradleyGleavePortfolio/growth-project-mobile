@@ -10,6 +10,7 @@ import { useMyWorkoutAssignments } from '../../../../hooks/useWorkoutBuilder';
 import { YOUR_COACH, firstNameOrNull } from '../../../../utils/userName';
 import { previousSets } from '../sessionQuality';
 import { nextSet } from '../supersetRounds';
+import { useClipSlot } from './clipSlot';
 import { LineDone } from './LineDone';
 import { LineList } from './LineList';
 import { LineMenu } from './LineMenu';
@@ -63,8 +64,8 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     }));
   };
   // One clip for the page in front, asked for once here: on Rest `at` is what comes next, so a set and its rest keep the same one,
-  // and behind the dots none plays unseen. LINE-CLIPS-M: useClipSlot(ready && at && !finished.open && !behind ? exercises[at.exercise] : null).
-  const clip: LineSetProps['clip'] = null;
+  // and behind the dots none plays unseen.
+  const clip: LineSetProps['clip'] = useClipSlot(ready && at && !finished.open && !behind ? exercises[at.exercise] : null);
 
   // Nothing is left to do, and something was done: the last page opens. So it does when the last open exercise is skipped or
   // removed, and for a workout that comes back whole but was never sent. Once: Back from there is Back.
