@@ -32,12 +32,17 @@ export const CHAT_DRAFT_KEY_PREFIX = 'chat_draft_';
  */
 export interface SentQuote { id: string; excerpt: string; session: string }
 /**
+ * Where a Roman send stands in its chat (`session`): behind `after`, the newest message of the server the chat showed at
+ * Send ('' while it showed none), with `seen` of the same words behind that one already.
+ */
+export interface SentPlace { session: string; after: string; seen: number }
+/**
  * A failed send whose key must be replayed while the box still holds the same text. `page`: it was sent from a page
  * (keepUnsent), which shows it again; a message that failed in the chat itself has none and stays that chat's own.
- * Roman's sends only: `seen`, how often the chat showed these words when they were sent (one more of them in the chat
- * is this send), and `held`, it did not go through and waits beside the box for its card's Send again.
+ * Roman's sends only: `place`, where it stands in the chat when it arrived, and `held`, it did not go through and waits
+ * beside the box for its card's Send again.
  */
-export interface FailedSend { text: string; key: string; quote?: SentQuote; page?: true; seen?: number; held?: true }
+export interface FailedSend { text: string; key: string; quote?: SentQuote; page?: true; place?: SentPlace; held?: true }
 export interface ChatDraft { text: string; failed?: FailedSend; aside?: FailedSend[] }
 
 const memory = new Map<string, ChatDraft>();
@@ -65,13 +70,20 @@ function parse(raw: string | undefined): ChatDraft | undefined {
         ? { id: v.id, excerpt: v.excerpt, session: v.session }
         : undefined;
     };
+    const placeOf = (p: unknown): SentPlace | undefined => {
+      const v = p as Partial<SentPlace> | null | undefined;
+      return v && typeof v.session === 'string' && typeof v.after === 'string' && typeof v.seen === 'number'
+        ? { session: v.session, after: v.after, seen: v.seen }
+        : undefined;
+    };
     const sendOf = (f: unknown): FailedSend | undefined => {
       const v = f as Partial<FailedSend> | null | undefined;
       if (!v || typeof v.text !== 'string' || typeof v.key !== 'string') return undefined;
       const quote = quoteOf(v.quote);
+      const place = placeOf(v.place);
       return {
         text: v.text, key: v.key, ...(quote ? { quote } : {}), ...(v.page === true ? { page: true } : {}),
-        ...(typeof v.seen === 'number' ? { seen: v.seen } : {}), ...(v.held === true ? { held: true } : {}),
+        ...(place ? { place } : {}), ...(v.held === true ? { held: true } : {}),
       };
     };
     const aside = Array.isArray(d.aside) ? d.aside.map(sendOf).filter((f): f is FailedSend => !!f) : [];
