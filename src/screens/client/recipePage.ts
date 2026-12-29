@@ -4,6 +4,7 @@
  * list's copy on the phone send none, and the page is whole without them. No amount is ever worked out on the phone.
  */
 import { recipeTime, type LibraryRecipe } from '../../lib/recipeLibrary';
+import { AT_HOME } from './grocery/amounts';
 import { groceryItems, type GroceryItem } from './mealplan/planMeal';
 
 /** One line of `ingredients`, read into its parts by the server (GET /recipes/:id alone). */
@@ -75,9 +76,6 @@ export function ingredientRows(recipe: PageRecipe): IngredientRow[] {
     return { name: capital(parts.name), amount: parts.amount, note: parts.note ?? '', grams: isNumber(parts.grams) ? `${parts.grams} g` : '' };
   });
 }
-
-/** What nobody buys for a recipe. "Tuna in water" is no water. */
-const AT_HOME = new Set(['water', 'ice cubes', 'cooking spray']);
 
 /** What the grocery list gets; without the parts the whole line is the name, as on the page of a plan meal. */
 export function groceryOf(recipe: PageRecipe): GroceryItem[] {
