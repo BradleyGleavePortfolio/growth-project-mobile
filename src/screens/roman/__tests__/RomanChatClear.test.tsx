@@ -467,6 +467,76 @@ describe('the card keeps its words beside others, and Send again sends exactly t
     expect(stored(FIRST)).toBe(2);
   });
 
+  it('the same while the list could not be read again: the bubble that stood in for the first is not taken for the second', async () => {
+    plan = ['spent', 'way'];
+    const r = await open();
+    mockList.mockRejectedValueOnce(new Error('no connection'));
+    await say(r, FIRST);
+    await press(r, 'roman-send-retry');
+    await type(r, NEXT);
+    await answerNow('lost');
+    await tapSend(r); // the list after it shows the first with its own id
+    expect([stored(FIRST), card(r), box(r)]).toEqual([1, TAP_AGAIN, '']);
+    await press(r, 'roman-send-retry');
+    expect(sent(3)).toEqual(sent(1));
+    expect([stored(FIRST), stored(NEXT), card(r)]).toEqual([2, 1, null]);
+  });
+
+  it('Roman has the message without an answer and its chat is erased: the words are on the card, and going on keeps them', async () => {
+    plan = ['pending'];
+    const r = await open();
+    await say(r, FIRST);
+    await type(r, NEXT);
+    mockSessionId = 'sess-2';
+    rows = [];
+    await act(async () => { romanChatsEvents.emitErased({ id: null }); });
+    await quiet();
+    expect([box(r), card(r), bubbles(r)]).toEqual([NEXT, TAP_AGAIN, 0]);
+    await tapSend(r);
+    expect([box(r), card(r), stored(NEXT)]).toEqual(['', TAP_AGAIN, 1]);
+  });
+
+  it('the same while Send again for its answer is on its way', async () => {
+    plan = ['pending', 'way'];
+    const r = await open();
+    await say(r, FIRST);
+    await type(r, NEXT);
+    await press(r, 'roman-send-retry');
+    mockSessionId = 'sess-2';
+    rows = [];
+    await act(async () => { romanChatsEvents.emitErased({ id: null }); });
+    await quiet();
+    await answerNow('lost');
+    expect([box(r), card(r)]).toEqual([NEXT, TAP_AGAIN]);
+    await tapSend(r);
+    expect([box(r), card(r), stored(NEXT)]).toEqual(['', TAP_AGAIN, 1]);
+  });
+
+  it('the list does not show the message the kept words were sent behind: they are kept', async () => {
+    plan = ['answer', 'way'];
+    const r = await open();
+    mockList.mockRejectedValueOnce(new Error('no connection')); // the answer stands with an id the next list does not have
+    await say(r, 'Yes');
+    await say(r, 'Yes');
+    await type(r, NEXT);
+    await answerNow('lost');
+    await tapSend(r);
+    expect([stored('Yes'), card(r)]).toEqual([1, TAP_AGAIN]);
+  });
+
+  it('sent while the list could not be read again: known in the next one all the same', async () => {
+    plan = ['spent', 'way'];
+    const r = await open();
+    mockList.mockRejectedValueOnce(new Error('no connection'));
+    await say(r, FIRST);
+    await say(r, NEXT);
+    await r.unmount();
+    row('user', NEXT);
+    row('assistant', ANSWER);
+    const again = await open();
+    expect([box(again), card(again)]).toEqual(['', null]);
+  });
+
   it('a send of a closed Roman is answered after "not ready yet" in the next one: no card stays, and no tap sends the typed words', async () => {
     plan = ['way', 'pending'];
     const r = await open();
@@ -497,6 +567,9 @@ describe('the card keeps its words beside others, and Send again sends exactly t
     expect([sent(2), box(again), card(again)]).toEqual([sent(1), NEXT, TAP_AGAIN]);
     await answerNow(); // the send of the closed room
     expect([box(again), card(again)]).toEqual([NEXT, TAP_AGAIN]);
+    await type(again, FIRST); // the same words again are new ones: the line is still that of the card
+    expect(card(again)).toBe(TAP_AGAIN);
+    await type(again, NEXT);
     await press(again, 'roman-send-retry');
     expect(sent(3)).toEqual(sent(0));
     expect([stored('Yes'), stored(FIRST), stored(NEXT), box(again), card(again)]).toEqual([1, 1, 0, NEXT, null]);
