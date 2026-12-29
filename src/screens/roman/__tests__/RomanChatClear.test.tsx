@@ -395,6 +395,151 @@ describe('it did not go through', () => {
   });
 });
 
+/** DECISION 8200534840, LS B1 and C1 of both seats; the seat's own three cases are in RomanChatClear.ls1.test.tsx. */
+describe('the card keeps its words beside others, and Send again sends exactly those', () => {
+  /** More than one page: `words` were said at the very beginning, and the list gives the newest 30 first. */
+  const longChat = (words: string, turns: number) => {
+    row('user', words);
+    row('assistant', ANSWER);
+    for (let i = 0; i < turns; i += 1) { row('user', `Question ${i}`); row('assistant', `Answer ${i}`); }
+    mockList.mockImplementation(async (_id: string, o: { cursor?: string }) => {
+      const from = Number(o.cursor ?? 0);
+      const all = [...rows].reverse();
+      return { messages: all.slice(from, from + 30), nextCursor: from + 30 < all.length ? String(from + 30) : null };
+    });
+  };
+  /** "Not ready yet", the next words typed, and a Send again that found no connection. */
+  const askedAgainInVain = async () => {
+    plan = ['pending', 'offline'];
+    const r = await open();
+    await say(r, FIRST);
+    await type(r, NEXT);
+    await press(r, 'roman-send-retry');
+    expect([box(r), card(r), bubbles(r)]).toEqual([NEXT, TAP_AGAIN, 1]);
+    return r;
+  };
+
+  it('a chat without messages takes the first tap on Send again while the keyboard is up', async () => {
+    plan = ['offline'];
+    const r = await open();
+    await say(r, FIRST);
+    const scroll = r.getByTestId('roman-empty-scroll');
+    expect(within(scroll).getByTestId('roman-send-retry')).toBeTruthy();
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+
+  it('Roman has the message, asking again finds no connection: the card sends it once more, same key, and it stands once', async () => {
+    const r = await askedAgainInVain();
+    await press(r, 'roman-send-retry');
+    expect(sent(2)).toEqual(sent(0));
+    expect([box(r), card(r), bubbles(r), stored(FIRST), stored(NEXT)]).toEqual([NEXT, null, 1, 1, 0]);
+    expect(r.getAllByText(ANSWER)).toHaveLength(1);
+  });
+
+  it('the same, going on with the typed words lets it go, as before: the chat shows it', async () => {
+    const r = await askedAgainInVain();
+    await tapSend(r);
+    expect(sent(2).content).toBe(NEXT);
+    expect([box(r), card(r), stored(FIRST), stored(NEXT)]).toEqual(['', null, 1, 1]);
+    expect(mockDisk.has(DRAFT)).toBe(false);
+  });
+
+  it.each(['Back', 'restart'] as const)('the same, %s: the chat shows it, so nothing of it is in the box or on the card', async (how) => {
+    const r = await askedAgainInVain();
+    if (how === 'Back') await r.unmount(); else await restart(r);
+    const again = await open();
+    expect([box(again), card(again), bubbles(again)]).toEqual([NEXT, null, 1]);
+  });
+
+  it.each(['the card', 'the box'] as const)('no answer, asked again from %s as a new message, lost: the words said first are not taken for it', async (from) => {
+    plan = ['spent', 'offline'];
+    const r = await open();
+    await say(r, FIRST);
+    expect(card(r)).toBe(ROMAN_HELD_NO_ANSWER);
+    if (from === 'the card') await press(r, 'roman-send-retry'); else await say(r, FIRST);
+    expect([box(r), card(r), bubbles(r)]).toEqual([FIRST, BACK_IN_BOX, 1]);
+    await r.unmount();
+    const again = await open();
+    expect([box(again), bubbles(again)]).toEqual([FIRST, 1]);
+    await tapSend(again);
+    expect(sent(2)).toEqual(sent(1));
+    expect(sent(1).key).not.toBe(sent(0).key);
+    expect(stored(FIRST)).toBe(2);
+  });
+
+  it('a send of a closed Roman is answered after "not ready yet" in the next one: no card stays, and no tap sends the typed words', async () => {
+    plan = ['way', 'pending'];
+    const r = await open();
+    await say(r, FIRST);
+    await type(r, NEXT);
+    await r.unmount();
+    const again = await open();
+    await press(again, 'roman-send-retry');
+    expect([card(again), bubbles(again)]).toEqual([ROMAN_HELD_NOT_READY, 1]);
+    await answerNow(); // the send of the closed room
+    expect([card(again), again.queryByTestId('roman-send-retry') != null, box(again)]).toEqual([null, false, NEXT]);
+    await type(again, FIRST); // nor does the line come back over words typed later
+    expect(card(again)).toBeNull();
+    expect([stored(FIRST), stored(NEXT)]).toEqual([1, 0]);
+  });
+
+  it('two messages wait and the later one went through after all: the card is for the other one', async () => {
+    plan = ['way', 'way', 'offline'];
+    const r = await open();
+    await say(r, 'Yes');
+    await type(r, FIRST);
+    await answerNow('lost');
+    await tapSend(r);
+    await type(r, NEXT);
+    await r.unmount();
+    const again = await open();
+    await press(again, 'roman-send-retry');
+    expect([sent(2), box(again), card(again)]).toEqual([sent(1), NEXT, TAP_AGAIN]);
+    await answerNow(); // the send of the closed room
+    expect([box(again), card(again)]).toEqual([NEXT, TAP_AGAIN]);
+    await press(again, 'roman-send-retry');
+    expect(sent(3)).toEqual(sent(0));
+    expect([stored('Yes'), stored(FIRST), stored(NEXT), box(again), card(again)]).toEqual([1, 1, 0, NEXT, null]);
+  });
+
+  it('kept words that arrived after all are known by where they stand, also in a chat of more than one page', async () => {
+    longChat('Yes', 14); // 30 messages: "Yes" is the oldest of the page and leaves it with the next message
+    plan = ['way'];
+    const r = await open();
+    expect(bubbles(r, 'Yes')).toBe(1);
+    await say(r, 'Yes');
+    await restart(r); // the app was closed in the middle
+    row('user', 'Yes');
+    row('assistant', ANSWER);
+    const again = await open();
+    expect([box(again), card(again)]).toEqual(['', null]);
+  });
+
+  it('the chat of the next day: the same words said there on another phone are not taken for the kept ones', async () => {
+    plan = ['way'];
+    const r = await open();
+    await say(r, 'Yes');
+    await type(r, NEXT);
+    await answerNow('lost');
+    await r.unmount();
+    mockSessionId = 'sess-2';
+    rows = [];
+    row('user', 'Yes');
+    row('assistant', ANSWER);
+    const again = await open();
+    expect([box(again), card(again)]).toEqual([NEXT, TAP_AGAIN]);
+    plan = ['way'];
+    await press(again, 'roman-send-retry');
+    expect(sent(1)).toEqual(sent(0));
+    // Sent there and closed in the middle: now it is known by its place in the new chat.
+    await again.unmount();
+    row('user', 'Yes');
+    row('assistant', ANSWER);
+    const third = await open();
+    expect([box(third), card(third), bubbles(third, 'Yes')]).toEqual([NEXT, null, 2]);
+  });
+});
+
 describe('Roman has the message but no answer', () => {
   it.each([['not ready yet', 'pending', ROMAN_HELD_NOT_READY, true], ['no answer', 'spent', ROMAN_HELD_NO_ANSWER, false]] as const)(
     '%s: the message stays in the chat, the box stays as it is, the card sends the same words',
