@@ -210,9 +210,8 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the saved state of the autosave pill', 'components/workout/AutosaveStatusPill.tsx', "icon: 'checkmark-circle-outline',\n          fg: schemeBar.text,\n          bg: schemeBar.fill,\n          border: schemeBar.border,", 'SUCCESS MESSAGE'],
 ];
 
-// The five screens that mount the toast, and the one that mounts the pill: none passes a colour of its own.
+// The four screens that mount the toast, and the one that mounts the pill: none passes a colour of its own.
 const TOAST_MOUNTS = [
-  'screens/community/CoachCommunityCohortDetailScreen.tsx',
   'screens/community/CoachCommunityEventsScreen.tsx',
   'screens/community/CoachCommunityInboxScreen.tsx',
   'screens/community/CoachCommunityModerationScreen.tsx',
