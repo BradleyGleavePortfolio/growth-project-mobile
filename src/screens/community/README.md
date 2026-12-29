@@ -214,8 +214,8 @@ Tests: `CommunityTodayScreen.test.tsx`, `communityLeaderboardEntry.test.tsx`,
 
 ## Coach Community Home and New space (D10-BUILD-COMMUNITY)
 
-With `communityHomeV2` or `communitySpaceChat` on, the coach stack's first page is
-`CoachSpacesHomeScreen.tsx`, built to the goal pictures coach_1_home, coach_2_first_day,
+The coach stack's first page is `CoachSpacesHomeScreen.tsx`, whatever `communityHomeV2` and
+`communitySpaceChat` say (COACH-OLD-PAGES-M; the page of before the spaces and its list of cohorts are gone), built to the goal pictures coach_1_home, coach_2_first_day,
 coach_3_activity and coach_8_menu (COACH-COMMUNITY-HOME-M, #DYN-E88, #ALM-E202). A deep
 masthead holds the community's letter, its name and a small chevron, one button; Search; and
 the two halves, Home and Activity (`HomeActivitySwitch`). The name is whole at every text size
@@ -257,8 +257,7 @@ exactly the keys the coach chose. On v2 and v3 the top bar's Back, Android's Bac
 iPhone edge swipe step back one step with the entries kept (`usePreventRemove`, which
 native-stack can hold against the swipe); Close on v1 and a Create leave once.
 
-With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
-keeps its cards; its Direct messages row is a plain row. Tests: `D10CCoachHome.test.tsx`,
+A notice that still names the old list, `CoachCommunityCohorts`, opens the Home (`services/pushTapRouter.ts`). Tests: `D10CCoachHome.test.tsx`,
 `components/community/coach/__tests__/coachHomeSheets.test.tsx`, `CoachActivity.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
 
@@ -284,8 +283,7 @@ more; 0 from a server that sends none), the section it sits in (`parent_id`, nul
 again, so the number falls. `coachSpaceTree.ts` puts the rows in the order and the layers the coach made (at most 3; a row
 whose section is missing, is no section or loops back sits at the top level, so no space is ever lost), and gives the folded
 view and the sections a new space can go in. `coachCommunityApi.saveLayout` saves places in one call. The Home draws the
-numbers and the layers; the K2 Cohorts page, which opens only with both switches off, says "{n} unread" from the
-number. Tests: `coachSpaceTree.test.ts`, `api/coachCommunityApi.test.ts`, `hooks/__tests__/coachSpaceData.test.tsx`.
+numbers and the layers. Tests: `coachSpaceTree.test.ts`, `api/coachCommunityApi.test.ts`, `hooks/__tests__/coachSpaceData.test.tsx`.
 
 ## Space settings and Posting (COACH-SPACE-SETTINGS-M)
 
@@ -300,7 +298,7 @@ aside on all three (`CoachNavigator`). Tests: `CSSMSpaceSettings.test.tsx`.
 
 ## Edit layout, the coach's order and sections (COACH-EDIT-LAYOUT-M)
 
-`CoachEditLayoutScreen.tsx` (C6CHAT-S-V2 l1, route `CoachCommunityEditLayout`, registered with the S v2 Home; the menu behind the
+`CoachEditLayoutScreen.tsx` (C6CHAT-S-V2 l1, route `CoachCommunityEditLayout`; the menu behind the
 community's name opens it) draws the coach's tree with who sees each space (`CoachSpaceTag.tsx`: the tags stand on this page
 only). The top level is its spaces first and its sections after them, each moved among its own kind, because the Home and the
 client's list (`components/community/spaceLayers.ts`) draw it so; `coachLayout.test.ts` U11 holds the two together. The three
@@ -326,7 +324,7 @@ For a screen reader the dots open the Move sheet and move the row up and down. T
 ## Who has access and Change visibility (COACH-SPACE-ACCESS-M)
 
 `CoachSpaceAccessScreen.tsx` (C6CHAT-S-V2 k04, route `CoachSpaceAccess { cohortId,
-cohortName? }`, registered with the S v2 Home; Space settings' Visibility and
+cohortName? }`; Space settings' Visibility and
 Members rows both open it, so there is one list) shows a space's current choice
 (Included with a package and its packages, All my clients, or Public on TGP) on
 k04's sage card, Change visibility, and every member but the coach, by name, with why

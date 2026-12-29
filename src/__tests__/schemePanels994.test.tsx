@@ -210,10 +210,9 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the saved state of the autosave pill', 'components/workout/AutosaveStatusPill.tsx', "icon: 'checkmark-circle-outline',\n          fg: schemeBar.text,\n          bg: schemeBar.fill,\n          border: schemeBar.border,", 'SUCCESS MESSAGE'],
 ];
 
-// The six screens that mount the toast, and the one that mounts the pill: none passes a colour of its own.
+// The five screens that mount the toast, and the one that mounts the pill: none passes a colour of its own.
 const TOAST_MOUNTS = [
   'screens/community/CoachCommunityCohortDetailScreen.tsx',
-  'screens/community/CoachCommunityCohortsScreen.tsx',
   'screens/community/CoachCommunityEventsScreen.tsx',
   'screens/community/CoachCommunityInboxScreen.tsx',
   'screens/community/CoachCommunityModerationScreen.tsx',
@@ -429,7 +428,7 @@ describe('census of the pale green family under src/', () => {
     'screens/client/WorkoutAssignmentDetailScreen.tsx', 'screens/client/ClientMacrosScreen.tsx',
     'screens/client/learn/LearnScreen.tsx', 'screens/client/progress/WeekInReviewScreen.tsx',
     'screens/client/progress/ProgressV2.tsx', 'screens/coach/meals/mealUi.tsx',
-    'screens/coach/meals/DayPlanBuilderScreen.tsx', 'screens/community/coach-dm/CoachDmEntryRow.tsx',
+    'screens/coach/meals/DayPlanBuilderScreen.tsx',
     'screens/client/active-workout/ExerciseCard.tsx', 'components/community/CompletionToast.tsx',
     'components/workout/AutosaveStatusPill.tsx', 'screens/client/workouts/exerciseHistoryStyleC.tsx',
     'screens/coach/client-detail/CheckInDraftSheet.tsx',
