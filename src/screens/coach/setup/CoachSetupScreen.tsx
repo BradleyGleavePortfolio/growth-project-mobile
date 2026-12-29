@@ -58,7 +58,7 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
               and ID on a secure page and sends your earnings to your bank. TGP
               never sees those details.
             </Text>
-            <GetPaidPanel testID="setup-get-paid" />
+            <GetPaidPanel white testID="setup-get-paid" />
           </>
         ) : (
           <>
@@ -70,7 +70,7 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
                 ? "When clients join, they appear in your client list."
                 : "Send your link, or let them scan the QR code. When they join, they appear in your client list."}
             </Text>
-            <InviteShareCard testID="setup-invite" />
+            <InviteShareCard white testID="setup-invite" />
           </>
         )}
       </ScrollView>
