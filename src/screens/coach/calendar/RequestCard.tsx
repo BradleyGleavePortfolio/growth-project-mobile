@@ -43,17 +43,17 @@ export function ClientRound({ session }: { session: CoachingSession }) {
   );
 }
 
-export type ButtonProps = { label: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean; testID?: string };
+export type ButtonProps = { label: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean; testID?: string; /** Of the edge and the word, in place of the button's own. */ tint?: string };
 
 /** `forest`: the way ahead where it is not the filled button (Confirm move); it taps as that one does. */
-export function OutlineButton({ label, accessibilityLabel = label, onPress, disabled = false, testID, style, forest = false }: ButtonProps & { style?: object; forest?: boolean }) {
+export function OutlineButton({ label, accessibilityLabel = label, onPress, disabled = false, testID, tint, style, forest = false }: ButtonProps & { style?: object; forest?: boolean }) {
   const { semanticColors: sc } = useTheme();
   const tap = () => { void HapticService.softImpact(); onPress(); };
-  const ink = forest ? sc.accentText : sc.textPrimary;
+  const ink = tint ?? (forest ? sc.accentText : sc.textPrimary);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={forest ? tap : onPress} testID={testID}
-      style={({ pressed }) => [cardStyles.outline, { borderColor: forest && !disabled ? ink : sc.border, opacity: pressed ? 0.6 : 1 }, style]}>
-      <Text maxFontSizeMultiplier={LETTER_CAP} style={[forest ? cardStyles.semibold : typography.bodyMd, cardStyles.outlineWord, { color: disabled ? sc.textOnDisabled : ink }]}>{label}</Text>
+      style={({ pressed }) => [cardStyles.outline, { borderColor: (forest || tint) && !disabled ? ink : sc.border, opacity: pressed ? 0.6 : 1 }, style]}>
+      <Text maxFontSizeMultiplier={LETTER_CAP} style={[forest || tint ? cardStyles.semibold : typography.bodyMd, cardStyles.outlineWord, { color: disabled ? sc.textOnDisabled : ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -72,18 +72,18 @@ export function ButtonPair({ left, right, outlined = false }: { left: ButtonProp
 
 export const ShowMore = (props: ButtonProps) => <OutlineButton {...props} style={cardStyles.more} />;
 
-type FactsProps = { line: string; letter: number; beside?: number; style: StyleProp<TextStyle>; testID?: string };
+type FactsProps = { line: string; letter: number; beside?: number; style: StyleProp<TextStyle>; testID?: string; accessibilityLabel?: string };
 
 /**
  * Facts on one line with a dot between them. Where they have no room (`letter`: pt for each letter of the widest
  * such line at 100 percent; `beside`: what stands next to the line) they stand one under the other and the dots go.
  * A line of one space keeps the room of a line that went; a screen reader passes it by.
  */
-export function Facts({ line, letter, beside = 0, style, testID }: FactsProps) {
+export function Facts({ line, letter, beside = 0, style, testID, accessibilityLabel }: FactsProps) {
   const { width, fontScale } = useWindowDimensions();
   const [side, stacked = side.split(DOT).join('\n')] = line.split(STACKED);
   const fits = side.length * letter * fontScale <= width - 2 * layout.gutter - beside;
-  return <Text style={style} testID={testID} accessible={line === ' ' ? false : undefined}>{fits ? side : stacked}</Text>;
+  return <Text style={style} testID={testID} accessibilityLabel={accessibilityLabel} accessible={line === ' ' ? false : undefined}>{fits ? side : stacked}</Text>;
 }
 const STACKED = '\u0000'; // behind it a line may bring how it reads one under the other
 /** Stands for `line`, what is known of a list, when the list could not be read again. It takes the lines that one took, so no card moves. */

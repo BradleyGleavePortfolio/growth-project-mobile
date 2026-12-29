@@ -6,7 +6,7 @@
  * time (growth-project-backend prisma/schema.prisma) and answers it as "1990-01-01T00:00:00.000Z" (src/auth/auth.service.ts).
  */
 import React from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
@@ -31,8 +31,10 @@ import type { CurrentUser } from '../../../hooks/useCurrentUser';
 
 const setZone = (globalThis as unknown as { setZone: (zone: string) => void }).setZone;
 const ZONES = ['Pacific/Honolulu', 'America/Los_Angeles', 'America/New_York', 'Europe/Berlin', 'Pacific/Auckland'];
-const DAY = 'Date of birth', WEIGHT = 'Current weight in pounds';
-const REASON = 'Enter a date as YYYY-MM-DD for an age between 16 and 110.';
+const DAY = 'Date of birth', WEIGHT = 'Current weight in pounds', FEET = 'Height, feet';
+const REASON = 'Enter a real date as month, day, year, for example 04/15/1992.', AGE = 'Enter a date of birth for an age between 16 and 110.';
+/** A day as the box shows it. */
+const inBox = (day: string) => day.replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$2/$3/$1');
 type Row = CurrentUser['profile'];
 
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -61,7 +63,7 @@ describe('the day stays the day', () => {
     expect(new Date('1990-01-01T00:00:00.000Z').getDate()).toBe(zone.startsWith('Pacific/H') || zone.startsWith('America') ? 31 : 1); // the zone is on
     const sent = '1990-01-01T00:00:00.000Z';
     await open({ date_of_birth: sent, dob: sent });
-    expect(box(DAY)).toBe('1990-01-01');
+    expect(box(DAY)).toBe('01/01/1990');
     await types(WEIGHT, '171'); await save();
     expect(mockUpdate.mock.calls.map(([body]) => [body.dob, body.current_weight])).toEqual([['1990-01-01', 171]]);
     expect(mockBack).toHaveBeenCalledTimes(1);
@@ -85,7 +87,7 @@ describe('the day stays the day', () => {
     ['no text', { dob: 631152000000, date_of_birth: {} }, ''],
   ])('saved %s: the box shows the day or nothing, and a weight typed is saved', async (_name, saved, shown) => {
     await open(saved);
-    expect(box(DAY)).toBe(shown);
+    expect(box(DAY)).toBe(inBox(shown));
     await types(WEIGHT, '171'); await save();
     expect(mockUpdate.mock.calls.map(([body]) => [body.dob ?? '', body.current_weight])).toEqual([[shown, 171]]);
     // Without a day the question is open: Profile says Not set and Home asks for it.
@@ -121,33 +123,38 @@ describe('a birthday', () => {
   it.each([[13, false], [15, false], [16, true], [17, true], [18, true], [110, true], [111, false]])('%i today, at 11:00 UTC: taken is %s', async (years, taken) => {
     at(`${BIRTHDAY}T11:00:00Z`);
     await open({ date_of_birth: `${born(years)}T00:00:00.000Z` });
-    expect(box(DAY)).toBe(born(years));
+    expect(box(DAY)).toBe(inBox(born(years)));
     await types(WEIGHT, '171'); await save();
-    expect([mockUpdate.mock.calls.length, screen.queryAllByText(REASON).length]).toEqual(taken ? [1, 0] : [0, 1]);
+    expect([mockUpdate.mock.calls.length, screen.queryAllByText(AGE).length]).toEqual(taken ? [1, 0] : [0, 1]);
   });
   it('typed: the day of the 16th birthday is taken, one day younger is not, and nothing is sent for that', async () => {
     at(`${BIRTHDAY}T11:00:00Z`);
     await open({});
-    await types(DAY, '2011-03-02'); await save();
-    expect([mockUpdate.mock.calls.length, screen.queryAllByText(REASON).length]).toEqual([0, 1]);
-    await types(DAY, born(16)); await save();
+    await types(DAY, '03/02/2011'); await save();
+    expect([mockUpdate.mock.calls.length, screen.queryAllByText(AGE).length]).toEqual([0, 1]);
+    await types(DAY, inBox(born(16))); await save();
     expect(mockUpdate.mock.calls.map(([body]) => body.dob)).toEqual(['2011-03-01']);
   });
 });
 
 describe('a box Save refuses comes into sight', () => {
-  const PLACES = { 'Date of birth': 300, 'Current weight': 430, Height: 540, 'Target weight': 680 };
+  // Where each field begins on the page; the page stops 12 points over it.
+  const PLACES: Record<string, number> = { 'edit-dob': 312, 'edit-currentWeight': 442, 'edit-height': 552, 'edit-targetWeight': 692 };
   const comesTo = jest.mocked(ScrollView.prototype.scrollTo);
   const laidOut = async () => {
-    for (const [label, y] of Object.entries(PLACES)) await fireEvent(screen.getByText(label), 'layout', { nativeEvent: { layout: { x: 24, y, width: 342, height: 90 } } });
+    jest.spyOn(View.prototype, 'measureLayout').mockImplementation(function (this: { props: { testID?: string } }, ...[, answer]: Parameters<View['measureLayout']>) {
+      const y = PLACES[String(this.props.testID)];
+      if (y) answer(24, y, 342, 90);
+    } as never);
     comesTo.mockClear();
   };
+  afterEach(() => { jest.mocked(View.prototype.measureLayout).mockRestore(); });
   it.each([
-    [DAY, '1990-13-40', REASON, 300],
-    [DAY, '1990-02-30', REASON, 300], // no such day: it would be kept as March 2
-    [DAY, '01/01/1990', REASON, 300],
+    [DAY, '13/40/1990', REASON, 300],
+    [DAY, '02/30/1990', REASON, 300], // no such day: it would be kept as March 2
+    [DAY, '01/01/1890', AGE, 300],
     [WEIGHT, '40', 'Enter a current weight between 60 and 700 lbs.', 430],
-    ['Height in centimeters', '80', 'Enter a height between 90 and 250 cm.', 540],
+    [FEET, '2', 'Enter a height between 3 ft 0 in and 8 ft 2 in.', 540],
     ['Target weight in pounds', '40', 'Enter a weight between 50 and 700 lbs.', 680],
   ])('%s, %s: nothing is sent, the page comes to the box, and the reason stands under it', async (label, value, reason, y) => {
     await open({});
@@ -159,14 +166,14 @@ describe('a box Save refuses comes into sight', () => {
   it('several are wrong: the page comes to them from the top, one by one, and a reason goes as soon as its own box is typed in', async () => {
     await open({});
     await laidOut();
-    const boxes = [DAY, WEIGHT, 'Height in centimeters', 'Target weight in pounds'];
-    for (const label of boxes) await types(label, label === DAY ? '1990-13-40' : '40');
+    const boxes = [DAY, WEIGHT, FEET, 'Target weight in pounds'], wrong = ['13/40/1990', '40', '2', '40'];
+    for (const [i, label] of boxes.entries()) await types(label, wrong[i]);
     for (const [i, y] of [300, 430, 540, 680].entries()) {
       await save();
       expect([(comesTo.mock.calls.at(-1)?.[0] as { y: number }).y, screen.queryAllByText(/^Enter a/).length]).toEqual([y, 1]);
-      if (i < 3) await types(boxes[i + 1], '41'); // another box typed in: this reason stays
+      if (i < 3) await types(boxes[i + 1], i === 1 ? '1' : '41'); // another box typed in: this reason stays
       expect(screen.queryAllByText(/^Enter a/)).toHaveLength(1);
-      await types(boxes[i], ['1990-01-01', '171', '178', '165'][i]);
+      await types(boxes[i], ['01/01/1990', '171', '5', '165'][i]);
       expect(screen.queryAllByText(/^Enter a/)).toHaveLength(0);
     }
     await save();
@@ -175,12 +182,12 @@ describe('a box Save refuses comes into sight', () => {
   it('mended, and another box is wrong: only that one has a reason; all right, it is saved', async () => {
     await open({});
     await laidOut();
-    await types(DAY, '1990-13-40'); await types('Height in centimeters', '80'); await save();
-    await types(DAY, '1990-01-01'); await save();
+    await types(DAY, '13/40/1990'); await types(FEET, '2'); await save();
+    await types(DAY, '01/01/1990'); await save();
     expect(comesTo.mock.calls.map(([to]) => (to as { y: number }).y)).toEqual([300, 540]);
-    expect(screen.queryAllByText(/^Enter a/).map((t) => t.props.children)).toEqual(['Enter a height between 90 and 250 cm.']);
-    await types('Height in centimeters', '180'); await save();
+    expect(screen.queryAllByText(/^Enter a/).map((t) => t.props.children)).toEqual(['Enter a height between 3 ft 0 in and 8 ft 2 in.']);
+    await types(FEET, '6'); await save();
     expect(screen.queryAllByText(/^Enter a/)).toEqual([]);
-    expect(mockUpdate.mock.calls.map(([body]) => [body.dob, body.height_cm])).toEqual([['1990-01-01', 180]]);
+    expect(mockUpdate.mock.calls.map(([body]) => [body.dob, body.height_cm])).toEqual([['1990-01-01', 208.3]]);
   });
 });
