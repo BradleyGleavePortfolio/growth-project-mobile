@@ -427,6 +427,17 @@ describe('the code page shows the package as it is now', () => {
       expect(view.queryByLabelText(CODE)).toBeNull();
     });
 
+  it.each([['closed', true], ['failed', false]])('off sale under its open share sheet: the page waits, and goes by itself when the sheet has %s', async (_n, good) => {
+    const view = await stale();
+    let end: () => void = () => undefined;
+    sheet().mockImplementation(() => new Promise((ok, no) => { end = () => (good ? ok({ action: Share.dismissedAction }) : no(new Error('no sheet'))); }));
+    await fireEvent.press(within(view.getByTestId('package-code-page')).getByLabelText(SHARE));
+    await read(DRAFT);
+    expect(view.getByTestId('package-code-page')).toBeTruthy();
+    await act(async () => { end(); });
+    expect(view.queryByTestId('package-code')).toBeNull();
+  });
+
   it('a list that cannot be read takes nothing away: the page stays', async () => {
     const view = await LIST(pkg());
     await fireEvent.press(await view.findByLabelText('Edit Strength, 12 weeks'));
