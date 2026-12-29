@@ -53,12 +53,15 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     of: (one) => typed0[placeOf(one)] ?? [],
     keep: (one, fields) => setTyped0((was) => ({ ...was, [placeOf(one)]: fields })),
   };
-  // A set is out of the workout: the ones after it move up, each with its 0s.
-  const removed = ({ exercise, set }: Cursor) => setTyped0((was) => ({
-    ...was, ...Object.fromEntries(exercises[exercise].sets.slice(set).map((_, i) => [placeOf({ exercise, set: set + i }), was[placeOf({ exercise, set: set + i + 1 })] ?? []])),
-  }));
   // A hold belongs to the set in front, so the dots do not stop it.
   const hold = useHold(at && !finished.open ? placeOf(at) : null);
+  // A set is out of the workout: the ones after it move up, each with its 0s, and a hold that counted is over.
+  const removed = ({ exercise, set }: Cursor) => {
+    hold.end();
+    setTyped0((was) => ({
+      ...was, ...Object.fromEntries(exercises[exercise].sets.slice(set).map((_, i) => [placeOf({ exercise, set: set + i }), was[placeOf({ exercise, set: set + i + 1 })] ?? []])),
+    }));
+  };
   // One clip for the page in front, asked for once here: on Rest `at` is what comes next, so a set and its rest keep the same one,
   // and behind the dots none plays unseen. LINE-CLIPS-M: useClipSlot(ready && at && !finished.open && !behind ? exercises[at.exercise] : null).
   const clip: LineSetProps['clip'] = null;

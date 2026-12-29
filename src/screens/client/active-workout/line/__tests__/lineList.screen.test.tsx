@@ -43,9 +43,19 @@ it('any exercise in any order: the third first, then the workout goes on after i
   const seen: string[] = [];
   while (page() === 'now') {
     seen.push(['Goblet Squat', 'Dumbbell Row', 'Calf Raise', 'Side Plank'].find((name) => screen.queryByText(name))!);
+    if (button() === 'Start') await tap('line-button'); // a hold: the phone counts, then "Done"
     await tap('line-button');
   }
   expect([seen, page()]).toEqual([['Calf Raise', 'Side Plank', 'Goblet Squat', 'Dumbbell Row'], 'done']);
+});
+
+it('a set that is removed while its hold counts takes the hold with it', async () => {
+  await open([{ ...PLANK, sets: 2 }, CALF]);
+  await tap('line-button');
+  expect(button()).toBe('Done'); // it counts
+  await tap('line-dots');
+  await tap('line-remove-set');
+  expect([page(), button()]).toEqual(['now', 'Start']); // the set after it begins anew
 });
 
 it('a superset opens on its next set; its rounds are counted when they are whole', async () => {
