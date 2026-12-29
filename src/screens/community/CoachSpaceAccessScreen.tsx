@@ -225,12 +225,12 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
     <Screen header={<SettingsBar title={name} onBack={() => navigation.goBack()} testID="space-access" />} scrollRef={page} contentStyle={s.content} testID="coach-space-access">
       {body}
       {adding.there ? (
-        <AddClientSheet key={adding.opening} cohortId={cohortId} inside={new Set((detail.data?.members ?? []).map((m) => m.user_id))}
+        <AddClientSheet key={`add-${adding.opening}`} cohortId={cohortId} inside={new Set((detail.data?.members ?? []).map((m) => m.user_id))}
           visible={adding.visible} onClose={() => adding.close()} onGone={adding.onGone} onAnswer={onAnswer} />
       ) : null}
       {/* The row menu: Remove only, then the confirm (no one-tap remove). The scrim is a plain Pressable filling the
           modal, as the K2 cohort page's sheet. */}
-      <Modal key={menu.opening} visible={menu.visible} transparent animationType="fade" onRequestClose={() => menu.close()}
+      <Modal key={`menu-${menu.opening}`} visible={menu.visible} transparent animationType="fade" onRequestClose={() => menu.close()}
         onDismiss={menu.onGone} testID="space-access-menu">
         <View style={[s.sheetRoot, { paddingBottom: 16 + bottom }]}>
           <Pressable onPress={() => menu.close()} accessibilityRole="button" accessibilityLabel="Dismiss"

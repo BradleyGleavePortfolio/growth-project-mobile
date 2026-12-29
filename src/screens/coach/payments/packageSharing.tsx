@@ -172,7 +172,7 @@ export function usePackageLink({ keep, inFront, row, over }: {
   const drawn = code && { ...(pkg ?? code.pkg), shareToken: isValidPackageShareToken(pkg?.shareToken) ? pkg.shareToken : code.token };
   const words = drawn && priceWords(drawn);
   const page = drawn && words ? (
-    <PackageCodePage key={w.opening} visible={w.visible} onGone={w.onGone} name={drawn.title} price={words.price + words.per}
+    <PackageCodePage key={`code-${w.opening}`} visible={w.visible} onGone={w.onGone} name={drawn.title} price={words.price + words.per}
       url={buildPackageShareUrl(drawn.shareToken)} still={still} onShare={() => void share(drawn)} onClose={closeCode} />
   ) : null;
   return { share, showCode, isMaking: (id: string) => making.includes(id), page };

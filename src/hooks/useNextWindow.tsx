@@ -11,6 +11,8 @@ import { Platform, StyleSheet, View } from 'react-native';
  * `w.close(next)`: `next` runs on an iPhone when the phone has said that this window is gone, at once elsewhere. `of`, whom
  * it is for, stays while the window leaves. If the word never comes nothing opens and the page is free: each opening is a
  * Modal of its own and drops what waited, so the next try works, and a late word opens nothing for somebody else.
+ * Two of them side by side count alike, so each key has a name: key={`menu-${w.opening}`}. Under one key React forgets to
+ * take one away, and on Android it stays over the page.
  */
 export function useNextWindow<T>() {
   const [drawn, setDrawn] = useState({ of: null as T | null, opening: 0, visible: false, there: false });
