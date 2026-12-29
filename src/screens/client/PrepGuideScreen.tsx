@@ -12,9 +12,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { prepGuideApi, listsApi } from '../../services/api';
+import { prepGuideApi, listsApi, recipesApi } from '../../services/api';
 
 import FadeInView from '../../components/FadeInView';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
@@ -26,6 +26,7 @@ import {
 import { getLocalWeekStart } from '../../utils/date';
 import { amountWords, type LibraryRecipe } from '../../lib/recipeLibrary';
 import RecipeRow, { PerServing } from '../../components/recipes/RecipeRow';
+import { namesWithoutAmount, type PageRecipe } from './recipePage';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -88,6 +89,19 @@ export default function PrepGuideScreen() {
     staleTime: 5 * 60 * 1000,
   });
   const { pulling, onRefresh } = usePullToRefresh(refetch);
+
+  // The server counts a food without an amount ("Salt") as one. The app's own recipes give every food its amount; a person's recipe is
+  // asked for its own lines, where it has a food that is only counted.
+  const counted = (data?.aggregated_ingredients ?? []).filter((food) => !food.unit);
+  const persons = (data?.recipes ?? []).filter((recipe) => !recipe.library_key && counted.some((food) => food.recipe_ids?.includes(recipe.id)));
+  const read = useQueries({ queries: persons.map(({ id }) => ({
+    queryKey: ['recipe', id], queryFn: () => recipesApi.getById(id).then((r) => r.data as PageRecipe), staleTime: 5 * 60 * 1000,
+  })) });
+  const amountOf = ({ name, quantity, unit, recipe_ids: ids = [] }: AggregatedIngredient): string => {
+    const without = unit ? [] : persons.flatMap(({ id }, i) => (ids.includes(id) ? [read[i].data && namesWithoutAmount(read[i].data, name)] : []));
+    // Not known, or not yet: as many as there are recipes may be no amount at all.
+    return without.includes(true) || (without.includes(undefined) && quantity <= ids.length) ? '' : amountWords(quantity, unit);
+  };
 
   const shown = !isLoading && !failed && data && data.recipes.length > 0 ? data : null;
   const fromPlan = data?.source === 'plan';
@@ -245,7 +259,7 @@ export default function PrepGuideScreen() {
                   Ingredients ({data.aggregated_ingredients.length})
                 </Text>
                 {data.aggregated_ingredients.map((ingredient, i) => {
-                  const amount = amountWords(ingredient.quantity, ingredient.unit);
+                  const amount = amountOf(ingredient);
                   // Name, a dotted leader, the amount at the right (ctx#457 prep); no leader to an amount that is not there.
                   return (
                     <View key={i} style={styles.ingredientRow}>

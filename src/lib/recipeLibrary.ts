@@ -201,9 +201,9 @@ const MANY: Record<string, string> = Object.fromEntries([
   ...['pinch', 'pouch', 'bunch'].map((one) => [one, `${one}es`]),
 ]);
 const METRIC = /^(k?g|m?l|(kilo)?grams?|(milli)?lit(er|re)s?)$/i;
-/** "1 1/2 cups", "2/3 cup", "3", "2.5 kg"; a sum that no spoon or cup has "0.8 cup". One of a thing without a unit says nothing: the server also writes a line without an amount so. */
+/** "1 1/2 cups", "2/3 cup", "3", "2.5 kg"; a sum that no spoon or cup has "0.8 cup". */
 export function amountWords(quantity: number, unit?: string | null): string {
-  if (!(quantity > 0) || (quantity === 1 && !unit)) return '';
+  if (!(quantity > 0)) return '';
   const whole = Math.floor(quantity + 0.01);
   const part = METRIC.test(unit ?? '') ? undefined : PARTS.find(([size]) => Math.abs(quantity - whole - size) < 0.01); // the server keeps 1/3 as 0.33
   const number = part || quantity - whole < 0.01 ? [whole || '', part?.[1]].filter(Boolean).join(' ') : String(Math.round(quantity * 10) / 10);

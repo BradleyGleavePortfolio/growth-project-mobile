@@ -119,7 +119,7 @@ describe.each([['tuna', TUNA], ['toast', TOAST]])('the lowest allergens of the l
   it.each<[...Size, boolean]>([
     [360, 780, 33, 48, 1, false], [375, 812, 50, 34, 1.118, false], [384, 854, 33, 48, 1.1, false], [412, 780, 33, 48, 1.1, false], [360, 780, 38, 48, 1.1, true], [360, 800, 33, 48, 1.1, true],
     [360, 780, 33, 48, 1.12, true], [360, 780, 33, 48, 1.15, true], [360, 800, 33, 48, 1.15, true], [360, 779, 33, 48, 1, true], [360, 760, 33, 48, 1.1, true], [360, 740, 24, 48, 1.15, true],
-    [320, 711, 28, 48, 1, true], [320, 711, 28, 48, 1.1, true], [412, 732, 24, 48, 1.15, true],
+    [320, 711, 28, 48, 1, true], [320, 711, 28, 48, 1.1, true], [412, 732, 24, 48, 1.15, true], [412, 860, 33, 48, 1.12, true], [412, 860, 33, 48, 1.15, true],
   ])('at %i by %i (edges %i and %i), text %f, the sentence that names them ends above the foot', async (...of) => {
     const phone = of.slice(0, 5) as Size;
     mockNow = { ...mockRecipe, ...recipe };
