@@ -73,6 +73,93 @@ describe('a glass that is not on the server', () => {
   });
 });
 
+/** FOOD-DAY-ONE-M (LS C1 of growth-project-mobile#1313): one refused glass hid the day's total behind "Couldn't log water" for good. */
+describe('after a refused glass', () => {
+  // Only a glass of this phone has a time. The server stores a glass at its date, midnight UTC (water.service.ts of the backend).
+  const at = (hhmmss: string) => `2026-11-05T${hhmmss}.000Z`;
+  const refused = (id = 'q3') => ({ ...glass(id, 355, 'refused'), logged_at: at('09:00:00'), refused_at: at('10:00:00') });
+  const waits = (id: string, time: string) => ({ ...glass(id, 237, 'waiting'), logged_at: at(time) });
+  const saved = (id: string) => ({ ...glass(id, 473), logged_at: at('00:00:00') });
+  const line = (over: object) => <WaterRow today currentOz={67} onAdd={onAdd} entries={[]} onRemove={onRemove} removingId={null} {...over} />;
+  const told = () => [!!within(row()).queryByText("Couldn't log water"), !!within(row()).queryByText(/of 100 oz$/)];
+
+  it('the next saved glass takes the sentence away and brings the total back; the card still marks the refused one', async () => {
+    const view = await render(line({ entries: [saved('w-0')] }));
+    await view.rerender(line({ entries: [saved('w-0'), refused()] }));
+    expect(told()).toEqual([true, false]);
+    await view.rerender(line({ currentOz: 83, entries: [saved('w-0'), refused(), saved('w-1')] }));
+    expect(within(row()).getByText('83 of 100 oz')).toBeTruthy();
+    expect(told()).toEqual([false, true]);
+    await fireEvent.press(screen.getByLabelText("Water, 83 of 100 ounces. Show today's water"));
+    expect(within(screen.getByTestId('water-sheet')).getByTestId('water-offline-q3').props.children).toBe("Couldn't log water");
+  });
+
+  it('it stays away when that saved glass is taken out again', async () => {
+    const view = await render(line({ entries: [refused()] }));
+    await view.rerender(line({ entries: [saved('w-1'), refused()] }));
+    await view.rerender(line({ entries: [refused()] }));
+    expect(told()).toEqual([false, true]);
+  });
+
+  it('a page opened later: the total stands where the day has a saved glass, the sentence where it has none', async () => {
+    const view = await render(line({ entries: [saved('w-0'), refused()] }));
+    expect(told()).toEqual([false, true]);
+    await view.unmount();
+    await render(line({ entries: [refused()] }));
+    expect(told()).toEqual([true, false]);
+  });
+
+  it('a glass sent together with it does not hide it, also once the day is read again', async () => {
+    const view = await render(line({ entries: [waits('q2', '09:30:00'), waits('q3', '09:00:00')] }));
+    await view.rerender(line({ entries: [waits('q2', '09:30:00'), refused()] }));
+    expect(told()).toEqual([true, false]);
+    await view.rerender(line({ entries: [saved('w-2'), refused()] }));
+    expect(told()).toEqual([true, false]);
+    await view.rerender(line({ entries: [saved('w-2'), refused(), saved('w-3')] }));
+    expect(told()).toEqual([false, true]);
+  });
+
+  it('a glass that waits offline after it speaks for itself, and the total is back once it is sent; taken off the phone, it said nothing', async () => {
+    const view = await render(line({ entries: [refused()] }));
+    const waiting = line({ entries: [refused(), waits('q4', '10:00:20')] });
+    await view.rerender(waiting);
+    expect(within(row()).getByText('Saved offline. 8 oz of water will sync when you reconnect.')).toBeTruthy();
+    await view.rerender(line({ entries: [refused()] }));
+    expect(told()).toEqual([true, false]);
+    await view.rerender(waiting);
+    await view.rerender(line({ entries: [saved('w-4'), refused()] }));
+    expect(told()).toEqual([false, true]);
+  });
+
+  it('a second refused glass is said again; taking one of them off the phone says nothing new', async () => {
+    const view = await render(line({ entries: [refused()] }));
+    await view.rerender(line({ entries: [saved('w-1'), refused()] }));
+    expect(told()).toEqual([false, true]);
+    const second = { ...refused('q5'), refused_at: at('10:00:40') };
+    await view.rerender(line({ entries: [saved('w-1'), refused(), second] }));
+    expect(told()).toEqual([true, false]);
+    await view.rerender(line({ entries: [saved('w-1'), saved('w-2'), refused(), second] }));
+    expect(told()).toEqual([false, true]);
+    await view.rerender(line({ entries: [saved('w-1'), saved('w-2'), refused()] }));
+    expect(told()).toEqual([false, true]);
+  });
+});
+
+it('a glass that was not saved: the second line says so, before a glass that waits too, and the card marks none', async () => {
+  await show({ notSaved: true, entries: [glass('w-0', 237), glass('q1', 237, 'waiting')] });
+  expect(within(row()).getByText("Couldn't log water")).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText("Water, 67 of 100 ounces. Couldn't log water. Show today's water"));
+  expect(within(screen.getByTestId('water-sheet')).queryByText("Couldn't log water")).toBeNull();
+});
+
+it('the card writes an amount as the row does: "+ 16 oz"', async () => {
+  await show();
+  await fireEvent.press(screen.getByLabelText("Water, 67 of 100 ounces. Show today's water"));
+  const sheet = within(screen.getByTestId('water-sheet'));
+  for (const add of ['+ 8 oz', '+ 12 oz', '+ 16 oz']) expect(sheet.getByText(add)).toBeTruthy();
+  expect(screen.queryByText(/\+\d/)).toBeNull();
+});
+
 it('while a glass is being removed nothing is added', async () => {
   await show({ removingId: 'w-0' });
   await fireEvent.press(screen.getByLabelText('Add 8 ounces of water'));
