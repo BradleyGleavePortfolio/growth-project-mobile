@@ -168,4 +168,24 @@ describe.each(FIVE)('%s', (phone) => {
     expect(seen(opened).find(({ text }) => text.startsWith('Keep your'))!.text).toBe(`${NOTE} ${NOTE}`);
     expect([named(opened, 'line-fade').length, named(opened, 'line-tie').length]).toEqual([1, 1]);
   });
+
+  it("the gold line goes with the first name when the coach's words open and close, before the phone has told where it put them", async () => {
+    // The two as the phone put them: a long note pushes the second one under the button, where nobody sees it yet.
+    const off = (page: ReturnType<typeof placed>) => {
+      const [[tie], [name], [then]] = ['line-tie', 'line-tie-name', 'line-tie-then'].map((id) => named(page, id));
+      const { fontSize } = StyleSheet.flatten(page[page.indexOf(then) + 1].part.props.style as TextStyle) as { fontSize: number };
+      return [tie.y - name.y, tie.y + tie.height - (then.y + then.height - 0.274 * fontSize)].map((far) => Math.abs(far) < 1.5);
+    };
+    const nameAt = (page: ReturnType<typeof placed>) => named(page, 'line-tie-name')[0].y;
+    const closed = await pair(phone, 1.3, { note: `${NOTE} ${NOTE}`, clip: 'square' });
+    expect(off(closed)).toEqual([true, true]);
+    for (const way of ['open', 'close']) {
+      const before = nameAt(placed(library, phone, 1.3));
+      clock += 1_000;
+      await fireEvent.press(screen.getByTestId('line-name'));
+      const page = placed(library, phone, 1.3);
+      expect([way, Math.abs(nameAt(page) - before) > 40, ...off(page)]).toEqual([way, true, true, true]);
+      expect([way, ...off(await told(phone, 1.3))]).toEqual([way, true, true]);
+    }
+  });
 });
