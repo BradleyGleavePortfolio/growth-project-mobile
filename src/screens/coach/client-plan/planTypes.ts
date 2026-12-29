@@ -41,3 +41,5 @@ export interface SaveAnswer { change_id: string; day: PlanDay; changed: string[]
 export interface SentChange { change_id: string; ids: string[]; key: string }
 /** The days a change was taken back from, and those that stay as they are. */
 export interface UndoAnswer { back: string[]; stayed: string[] }
+/** PLAN-DAY-MOVE-M: a workout to another day. `from`: the day the coach saw it on; if it stands elsewhere now the server refuses. */
+export interface MoveBody { id: string; from: string; to: string }
