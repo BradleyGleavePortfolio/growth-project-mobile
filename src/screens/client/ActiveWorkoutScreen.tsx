@@ -903,8 +903,11 @@ export default function ActiveWorkoutScreen() {
       : swapExercise(prev, swapIndex, exercise, defaultSessionExercises));
     setShowAddModal(false);
     setSwapIndex(null);
-    // Behind the sets that were done with the old one, else in its place.
-    if (swapIndex !== null) swappedRef.current?.(swapIndex + Number(sessionExercises[swapIndex].sets.some((s) => s.completed)), exercise.id);
+    // Behind the sets that were done with the old one, else in its place; by the id it has there, as one the coach planned keeps the plan's.
+    if (swapIndex !== null) {
+      const at = swapIndex + Number(sessionExercises[swapIndex].sets.some((s) => s.completed));
+      swappedRef.current?.(at, swapExercise(sessionExercises, swapIndex, exercise, defaultSessionExercises)[at].exerciseId);
+    }
   };
 
   const requestSwap = (index: number, muscle?: string, swapped?: (exercise: number, id: string) => void) => {
