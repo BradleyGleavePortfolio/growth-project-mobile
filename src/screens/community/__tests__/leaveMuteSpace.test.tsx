@@ -19,7 +19,12 @@ jest.mock('../../../storage/mmkv', () => ({
     delete: async (k: string) => { mockDisk.delete(k); },
     getAllKeys: async () => [...mockDisk.keys()],
   },
-  prefsStorage: { getString: () => undefined, set: async () => undefined, delete: async () => undefined },
+  prefsStorage: {
+    getString: () => undefined,
+    getStringAsync: async (k: string) => mockDisk.get(k),
+    set: async (k: string, v: string) => { mockDisk.set(k, v); },
+    delete: async (k: string) => { mockDisk.delete(k); },
+  },
 }));
 jest.mock('../../../theme/useTheme', () => {
   const { lightTokens } = jest.requireActual('../../../theme/tokens');
