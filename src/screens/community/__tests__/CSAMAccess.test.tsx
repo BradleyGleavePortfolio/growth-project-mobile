@@ -551,7 +551,7 @@ describe('A10: Add a client', () => {
     ['a removal', 'the space above the sheet'], ['a removal', 'Android Back'],
   ])('Android, after %s: %s closes the sheet, and the next one opens and closes too', async (first, how) => {
     as('android');
-    serve({ [COHORT_URL]: cohort('members'), [ROSTER_URL]: roster([asClient(JORDAN, 'Jordan'), asClient(AVERY, 'Avery')]) });
+    serve({ [COHORT_URL]: cohort('clients'), [ROSTER_URL]: roster([asClient(JORDAN, 'Jordan'), asClient(AVERY, 'Avery')]) });
     const view = await openAccess();
     await loaded(view);
     await press(view, `space-access-options-${JORDAN}`);
