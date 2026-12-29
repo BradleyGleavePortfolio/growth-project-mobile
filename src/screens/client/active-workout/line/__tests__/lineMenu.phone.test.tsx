@@ -32,7 +32,7 @@ const engineOf = (exercises: SessionExercise[], clock = '24:18'): LineEngine => 
 }) as unknown as LineEngine;
 const zeros = { of: () => [], keep: nothing };
 const menu = (exercises: SessionExercise[], clock?: string) => (
-  <LineMenu engine={engineOf(exercises, clock)} at={{ exercise: 1, set: 1 }} onList={nothing} onNotes={nothing} onPick={nothing} onRemoved={nothing} onSwapped={nothing} onClose={nothing} />
+  <LineMenu engine={engineOf(exercises, clock)} at={{ exercise: 1, set: 1 }} block={[1]} onList={nothing} onSets={nothing} onNotes={nothing} onPick={nothing} onRemoved={nothing} onSwapped={nothing} onClose={nothing} />
 );
 const list = (exercises: SessionExercise[]) => <LineList engine={engineOf(exercises)} zeros={zeros} onPick={nothing} onClose={nothing} />;
 
@@ -85,7 +85,7 @@ describe.each(FIVE.flatMap((phone) => [1, 1.3].map((scale) => [phone, scale] as 
   it('More: the drawn rows; on the phone of the drawing the whole page without a scroll', async () => {
     const { rows, scrolls } = stands(await lay(phone, scale, menu(DAY)), phone);
     expect(rows.map((one) => one.part.props.testID)).toEqual([
-      'line-cross', 'line-how', 'line-swap', 'line-add-set', 'line-remove-set', 'line-exercise-notes', 'line-rest-60', 'line-rest-90', 'line-rest-120', 'line-skip',
+      'line-cross', 'line-how', 'line-swap', 'line-change-set', 'line-add-set', 'line-remove-set', 'line-exercise-notes', 'line-rest-60', 'line-rest-90', 'line-rest-120', 'line-skip',
       'line-all', 'line-notes-row', 'line-later', 'line-finish',
     ]);
     if (scale === 1 && ['MEDIUM', 'LARGE', '412x915'].includes(phone)) expect(scrolls).toBe(false);
