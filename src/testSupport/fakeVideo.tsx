@@ -3,7 +3,7 @@
  * nothing by itself: a test says when a clip is loaded, when its first picture stands there, and when it fails. Test code only.
  * Use: jest.mock('expo-video', () => jest.requireActual('<path>/testSupport/fakeVideo').fakeVideo());
  */
-import React, { act } from 'react'; // not the testing library's: this file stands beside the app's code (declaredDependencies.test.ts)
+import React, { act, useEffect, useState } from 'react'; // not the testing library's: this file stands beside the app's code (declaredDependencies.test.ts)
 import { View } from 'react-native';
 
 type Heard = (payload: Record<string, unknown>) => void;
@@ -77,6 +77,18 @@ async function clearVideoCacheAsync(): Promise<void> {
   throw new Error('no such file');
 }
 
+/** The hook makes a player of its own, for null too, and gives it back with its page. */
+function useVideoPlayer(source: Source | null, setup?: (player: FakePlayer) => void): FakePlayer {
+  const [player] = useState(() => {
+    const made = new FakePlayer(source ?? '');
+    players.push(made);
+    setup?.(made);
+    return made;
+  });
+  useEffect(() => () => player.release(), [player]);
+  return player;
+}
+
 function VideoView(props: Record<string, unknown>) {
   return <View testID="clip-view" {...props} />;
 }
@@ -84,6 +96,7 @@ function VideoView(props: Record<string, unknown>) {
 export const fakeVideo = () => ({
   __esModule: true,
   createVideoPlayer: (source: Source) => { const made = new FakePlayer(source); players.push(made); return made; },
+  useVideoPlayer,
   clearVideoCacheAsync,
   getCurrentVideoCacheSize: () => [...kept.values()].reduce((sum, bytes) => sum + bytes, 0),
   VideoView,
