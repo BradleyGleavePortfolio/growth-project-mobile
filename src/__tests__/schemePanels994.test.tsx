@@ -307,6 +307,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['constants/theme.ts', 1, 'secondary button'],
   ['screens/client/BrandedCheckoutWebViewScreen.tsx', 3, 'skeleton'],
   ['screens/client/CoachGuidelinesScreen.tsx', 2, 'remapped to the page colour: not a pale green on screen'],
+  ['screens/client/EditProfileScreen.tsx', 1, 'hairline on a white pill'],
   ['screens/client/HouseCoachConfirmScreen.tsx', 2, 'hairline, step dot'],
   ['screens/client/HouseCoachScreen.tsx', 4, 'hairline on a white card, step dot'],
   ['screens/client/HousePackageScreen.tsx', 1, 'hairline'],
