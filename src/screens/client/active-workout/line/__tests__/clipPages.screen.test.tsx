@@ -50,6 +50,7 @@ jest.mock('expo-notifications', () => ({
 import ActiveWorkoutScreen from '../../../ActiveWorkoutScreen';
 import WorkoutAssignmentDetailScreen from '../../../WorkoutAssignmentDetailScreen';
 import { forgetFilms } from '../clipFilms';
+import { lineWords } from '../lineWords';
 
 const [SQUAT, ROW, NONE] = ['seed:legs-027', 'seed:pull-004', 'seed:legs-001'];
 const NAMES: Record<string, string> = { [SQUAT]: 'Goblet Squat', [ROW]: 'Dumbbell Row', [NONE]: 'Back Squat' };
@@ -187,6 +188,33 @@ it('with a clip the numbers are one line, without one they are large; the pages 
   expect([pages(), shown('line-clip'), size() > 100]).toEqual(['line-now', 1, false]);
 });
 
+/** What the server says about an exercise before the clips are put in, and when it does not answer. */
+const before: Array<[string, () => Promise<unknown>]> = [
+  ['says there is none', async () => ({ data: { video_url: null } })],
+  ['is an older one that does not know of clips', async () => ({ data: {} })],
+  ['does not know the exercise', async () => { throw Object.assign(new Error('HTTP 404'), { response: { status: 404 } }); }],
+  ['is not reached', async () => { throw new Error('Network Error'); }],
+];
+it.each(before)('no clips yet, the server %s: a whole workout stands without one, with no empty frame at any moment', async (_what, answer) => {
+  client.clear();
+  mockRead.mockImplementation(answer);
+  const frames: unknown[] = [];
+  const look = () => frames.push(shown('line-clip'), clip(), players.length);
+  await open(SQUAT, ROW);
+  const seen = [pages()];
+  for (let i = 0; i < 8; i += 1) {
+    look(); // as it opens
+    await wait(2000);
+    look(); // and when an answer has had its time
+    if (pages() === 'line-now') expect(StyleSheet.flatten(screen.getByText('35').props.style).fontSize).toBeGreaterThan(100); // the numbers take its place
+    await tap('line-button');
+    seen.push(pages());
+  }
+  look();
+  expect(seen.join(' ')).toBe('line-start line-now line-rest line-now line-rest line-now line-rest line-now line-done');
+  expect(frames).toEqual(Array.from({ length: 17 }, () => [0, null, 0]).flat());
+});
+
 it('behind the dots nothing plays; back on the set it goes on, with the same player', async () => {
   await open(SQUAT, ROW);
   await players[0].loaded();
@@ -199,6 +227,24 @@ it('behind the dots nothing plays; back on the set it goes on, with the same pla
   await pictured();
   expect([pages(), clip()?.player, moving()]).toEqual(['line-now', players[0], [players[0]]]);
   expect(loads).toEqual([link(SQUAT)]);
+});
+
+it.each([
+  ['the dots', 'line-menu', async () => undefined, () => tap('line-cross'), 'line-rest'],
+  ['the last page, opened early', 'line-done', async () => { await fireEvent.press(screen.getByText(lineWords.finish)); await wait(50); }, () => act(async () => nav.goBack()), 'line-now'],
+])('a clip that has not shown its first picture yet does not run out of time behind %s: back from there it stands', async (_what, over, further, back, page) => {
+  await open(SQUAT, ROW);
+  await tap('line-button');
+  await tap('line-button');
+  await tap('line-dots'); // a second after the rest began
+  await further();
+  await wait(5000);
+  expect(pages()).toBe(over);
+  await players[0].loaded();
+  await back();
+  expect([pages(), shown('line-clip'), clip()?.player]).toEqual([page, 1, players[0]]);
+  await pictured();
+  expect(moving()).toEqual([players[0]]);
 });
 
 it('the last page has no clip, and nothing plays under it', async () => {

@@ -95,3 +95,23 @@ it('a clip that failed while it moved keeps its last picture when another page w
   await wait(0);
   expect([players[0].released, players[1].links]).toEqual([true, [link(GOBLET)]]);
 });
+
+it('so does one that went on from the set before and failed at this one', async () => {
+  known(GOBLET);
+  const page = await open(ex(GOBLET));
+  await wait(0);
+  await players[0].loaded();
+  await act(async () => page.result.current?.onFirstPicture());
+  await page.rerender({ exercise: ex(GOBLET, 1) });
+  mockRead.mockRejectedValue(new Error('no signal'));
+  await players[0].fails();
+  await wait(1200);
+  await inFront(false);
+  await inFront(true);
+  await wait(1200);
+  expect([page.result.current?.player === (players[0] as unknown), players[0].released, players.length]).toEqual([true, false, 1]);
+  // It is asked for anew at the next set.
+  await page.rerender({ exercise: ex(GOBLET, 2) });
+  await wait(0);
+  expect([players[0].released, players.length]).toEqual([true, 2]);
+});
