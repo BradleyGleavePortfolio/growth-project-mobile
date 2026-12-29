@@ -1087,7 +1087,7 @@ describe('Roman beside the plan (ASK-ROMAN-BESIDE-M)', () => {
     expect([v.queryByTestId('builder-menu'), told()]).toEqual([null, LOST]);
     await press(v.getByLabelText('Back'));
     await wait(300);
-    expect(asked.mock.calls.map(([title, line]) => [title, line])).toEqual([['Leave before the answer arrives?', "Roman's changes may already be in this workout."]]);
+    expect(asked.mock.calls.map(([title, line]) => [title, line])).toEqual([['Leave without an answer?', "Roman's changes may already be in this workout."]]);
     expect(buttonsOf(0).map((b) => b.text)).toEqual(['Keep looking', 'Leave']);
   });
   it('a strip taller than the page is not pinned, so that its last button can be reached; it stays so until that draft is gone', async () => {
