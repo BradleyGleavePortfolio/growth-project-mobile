@@ -71,6 +71,8 @@ describe('withQueuedWater', () => {
     const out = withQueuedWater(server, [glass('pfl_1', 237), glass('pfl_2', 355, { parkedAt: 3 })], DAY);
     expect(out.waterOz).toBe(Math.round(710 / 29.5735));
     expect(out.waterEntries.map((e) => [e.id, e.offline])).toEqual([['w-0', undefined], ['pfl_1', 'waiting'], ['pfl_2', 'refused']]);
+    // FOOD-DAY-ONE-M: and when it was refused, so the Food day's water row knows a glass saved after it.
+    expect(out.waterEntries.map((e) => e.refused_at)).toEqual([undefined, undefined, new Date(3).toISOString()]);
   });
 
   it('a sent glass counts until the read holds the id its answer carried, then once from the server', () => {

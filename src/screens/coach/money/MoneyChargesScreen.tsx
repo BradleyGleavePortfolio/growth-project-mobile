@@ -126,7 +126,7 @@ export default function MoneyChargesScreen({ navigation, route }: Props) {
           Charges
         </Text>
         {!isOnline ? (
-          <View style={styles.offline} accessibilityRole="alert">
+          <View style={styles.offline} accessibilityRole="alert" testID="money-charges-offline">
             <Text style={styles.offlineTitle}>You are offline</Text>
             <Text style={styles.offlineBody}>
               Connect to the internet to load more charges.

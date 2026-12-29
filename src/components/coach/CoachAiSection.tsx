@@ -34,13 +34,15 @@ import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import type { CoachAiDraftType, CoachAiStatus } from '../../types/coachAi';
 import { errorMessage } from '../../types/common';
 import AiRefusalNotice from '../ai/AiRefusalNotice';
+import RomanFace from '../roman/RomanFace';
 import { aiRefusalOf, type AiRefusal } from '../../lib/ai/aiRefusal';
 import { layout, radius } from '../../theme/tokens';
 import { useDraftLook, type Refusal } from './useDraftLook';
 
-const AI_UNAVAILABLE = 'AI is temporarily unavailable. Try again later.';
-const LOOKING = 'Still generating. This can take up to 5 minutes. You can leave this page and find it under Pending AI drafts later.';
-const NOTHING_CAME = 'No draft arrived. Look in Pending AI drafts before you generate again.';
+const AI_UNAVAILABLE = 'Roman is not available right now. Try again later.';
+// A program or an insight asked for here is only in this page's own list, never on the page Home calls "Roman's drafts".
+const LOOKING = 'Still generating. This can take up to 5 minutes. You can leave this page. The draft waits here.';
+const NOTHING_CAME = 'No draft arrived. Tap View pending drafts before you generate again.';
 
 type Mode = 'workout' | 'insight' | null;
 
@@ -238,7 +240,13 @@ export default function CoachAiSection({
   return (
     <View style={styles.section}>
       <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionTitle}>Coach AI</Text>
+        <View style={styles.sectionHead} testID="coach-ai-head">
+          <RomanFace size={40} />
+          <View style={styles.sectionNames}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Roman</Text>
+            <Text style={styles.sectionSub}>AI assistant</Text>
+          </View>
+        </View>
         {statusLoading ? (
           <ActivityIndicator size="small" color={colors.textMuted} />
         ) : !ready ? (
@@ -270,7 +278,6 @@ export default function CoachAiSection({
           testID="coach-ai-cta-workout"
         />
         <CoachAiCta
-          icon="sparkles-outline"
           label="Generate weekly insight"
           disabled={!ready || looking}
           onPress={() => {
@@ -325,7 +332,7 @@ export default function CoachAiSection({
         </TouchableOpacity>
       ) : null}
 
-      {/* Pending AI drafts inbox button */}
+      {/* Roman's drafts inbox button */}
       {ready && !lookLine && !readyDraft ? (
         <TouchableOpacity
           style={styles.inboxBtn}
@@ -335,7 +342,7 @@ export default function CoachAiSection({
           testID="coach-ai-inbox-btn"
         >
           <Ionicons name="albums-outline" size={14} color={colors.textMuted} />
-          <Text style={styles.inboxBtnText}>Pending AI drafts</Text>
+          <Text style={styles.inboxBtnText}>{"Roman's drafts"}</Text>
         </TouchableOpacity>
       ) : null}
 
@@ -348,7 +355,7 @@ export default function CoachAiSection({
       >
         <View style={styles.modalContainer}>
           <ModalHeader
-            title="Pending AI drafts"
+            title="Roman's drafts"
             onClose={() => setInboxOpen(false)}
           />
           <ScrollView contentContainerStyle={styles.modalContent}>
@@ -560,7 +567,8 @@ function CoachAiCta({
   onPress,
   testID,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  /** Without one: Roman's face. */
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
   disabled: boolean;
   onPress: () => void;
@@ -578,11 +586,7 @@ function CoachAiCta({
       accessibilityLabel={label}
       testID={testID}
     >
-      <Ionicons
-        name={icon}
-        size={20}
-        color={disabled ? colors.textMuted : colors.primary}
-      />
+      {icon ? <Ionicons name={icon} size={20} color={disabled ? colors.textMuted : colors.primary} /> : <RomanFace size={20} />}
       <Text style={[styles.ctaText, disabled && styles.ctaTextDisabled]} numberOfLines={2}>
         {label}
       </Text>
@@ -695,6 +699,9 @@ const makeStyles = (colors: ThemeColors) =>
       marginBottom: 8,
       marginTop: 4,
     },
+    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+    sectionNames: { flex: 1 },
+    sectionSub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: colors.textMuted },
     sectionTitle: {
       fontFamily: 'CormorantGaramond_500Medium',
       fontSize: 20,

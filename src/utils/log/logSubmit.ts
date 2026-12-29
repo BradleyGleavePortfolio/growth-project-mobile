@@ -2,6 +2,7 @@ import { foodApi, logApi } from '../../services/api';
 import { enqueue as enqueueFoodLog } from '../../services/foodLogQueue';
 import { sendQueued } from '../../services/saveKeys';
 import { sessionGeneration } from '../../services/sessionFence';
+import { answeredRow, countAnswered } from './answeredFood';
 import { shownFor } from './queuedDay';
 import { MealType } from '../../types';
 import { planLink, type PlanLink } from './planLink';
@@ -132,11 +133,13 @@ export async function submitSearchLogOnline(args: SearchLogArgs) {
   const { food, log, created, intent } = searchSave(args);
   const session = sessionGeneration();
   // FOOD-1-M R3: one key per intended save; a tap again after a lost answer sends the same key.
-  const entryId = await forWhoTapped(session, withSaveKey(intent, async (key) => {
+  const { entryId, row } = await forWhoTapped(session, withSaveKey(intent, async (key) => {
     const foodItemId = created ? (await forWhoTapped(session, foodApi.create(created))).data.id : food.id;
-    return entryIdOf(await sendQueued({ binding: null, session }, () =>
-      logApi.logFood({ ...log, food_item_id: foodItemId, client_uuid: key })));
+    const res = await sendQueued({ binding: null, session }, () =>
+      logApi.logFood({ ...log, food_item_id: foodItemId, client_uuid: key }));
+    return { entryId: entryIdOf(res), row: answeredRow(key, { log, shown: shownFor(food), foodItemId }, res) };
   }));
+  countAnswered([row]);
   // MEAL-PHOTO-M (R5): once the save has answered, a photo the open sheet keeps for this meal and day goes with it.
   mealPhotoAfterSave(log, entryId);
 }
@@ -245,11 +248,14 @@ export async function submitManualLogOnlineWithId(args: ManualLogArgs) {
     const foodItemId = createRes.data.id;
     const logRes = await sendQueued({ binding: null, session }, () =>
       logApi.logFood({ ...logPayload, food_item_id: foodItemId, client_uuid: key }));
-    return { name: foodPayload.name, entryId: entryIdOf(logRes) };
+    const { name, calories, protein_g, carbs_g, fat_g } = foodPayload;
+    return { name, entryId: entryIdOf(logRes),
+      row: answeredRow(key, { log: logPayload, shown: { name, calories, protein_g, carbs_g, fat_g }, foodItemId }, logRes) };
   }));
+  countAnswered([saved.row]);
   // MEAL-PHOTO-M (R5): Quick add takes a kept photo the same way.
   mealPhotoAfterSave(logPayload, saved.entryId);
-  return saved;
+  return { name: saved.name, entryId: saved.entryId };
 }
 
 export async function submitManualLogOnline(args: ManualLogArgs) {

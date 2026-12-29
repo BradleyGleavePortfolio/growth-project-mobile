@@ -126,6 +126,20 @@ describe('the white card and its rows', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('the ring of a choice is one exported part, and a row draws that very ring (PROFILE-EDIT-C-M, 5)', async () => {
+    const { StyleCRing, StyleCRow } = kit();
+    for (const on of [true, false]) {
+      const alone = await render(<StyleCRing on={on} />);
+      const ring = alone.toJSON() as unknown as { props: { style: unknown }; children: { props: { style: unknown } }[] | null };
+      expect(StyleSheet.flatten(ring.props.style as never)).toMatchObject({ width: 22, height: 22, borderWidth: 1.5, borderRadius: radius.chip, borderColor: on ? lightTokens.accent : lightTokens.textMuted });
+      expect((ring.children ?? []).map((dot) => StyleSheet.flatten(dot.props.style as never))).toEqual(on ? [{ width: 11, height: 11, borderRadius: radius.chip, backgroundColor: lightTokens.accent }] : []);
+      await alone.unmount();
+      const row = await render(<StyleCRow label="Imperial" checked={on} onPress={jest.fn()} />);
+      expect((row.toJSON() as unknown as { children: unknown[] }).children[0]).toEqual(ring);
+      await row.unmount();
+    }
+  });
+
   it('a long value keeps to its side and goes under the label with large text', async () => {
     const { StyleCRow } = kit();
     const row = <StyleCRow label="Name" value="Alexandria Montgomery-Featherstone" />;

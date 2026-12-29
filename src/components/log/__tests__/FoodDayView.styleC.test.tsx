@@ -203,18 +203,22 @@ describe('C_loading and the plan load error', () => {
     expect(screen.queryByText('Classic food log')).toBeNull();
   });
 
-  it('falls back to the classic log with the retry when the plan cannot load', async () => {
+  // FOOD-DAY-ONE-M: both kept the classic log before; with the switch on it is never drawn now.
+  it('a plan that cannot load is said on the same page, with the retry', async () => {
     serve(timed, true);
     await show();
     expect(await screen.findByText('Your meal plan could not load. Check your connection, then try again.')).toBeTruthy();
-    expect(screen.getByText('Classic food log')).toBeTruthy();
-    expect(screen.queryByTestId('food-day-masthead')).toBeNull();
+    expect(screen.getByTestId('food-day-plan-error-retry')).toBeTruthy();
+    expect(screen.getByTestId('food-day-masthead')).toBeTruthy();
+    expect(screen.queryByText('Classic food log')).toBeNull();
   });
 
-  it('keeps the classic log when the day itself could not load', async () => {
+  it('a day that could not load keeps the masthead, with what LogScreen says about it on the page', async () => {
     serve(timed);
-    await show({ ready: false, dayLoading: false });
-    expect(screen.getByText('Classic food log')).toBeTruthy();
+    await show({ ready: false, dayLoading: false, problem: <Text>The day could not load</Text> });
+    expect(within(screen.getByTestId('food-day-page')).getByText('The day could not load')).toBeTruthy();
+    expect(within(screen.getByTestId('food-day-masthead')).getByText('Food log')).toBeTruthy();
+    expect(screen.queryByText('Classic food log')).toBeNull();
   });
 });
 

@@ -395,7 +395,22 @@ type FlushResult = { flushed: number; remaining: number; parked: number; days: s
 // here; a caller that arrives while a flush runs for the same owner shares that flush and sends nothing itself, so
 // an item is never read and sent by two flushes at once (a hand-typed food's POST /foods keeps no key). A caller for
 // another owner never takes that result: it waits for the running flush to end, then sends its own owner's queue.
-let running: { owner: string | undefined; done: Promise<FlushResult> } | null = null;
+let running: { owner: string | undefined | typeof NOBODY; done: Promise<unknown> } | null = null;
+const NOBODY = Symbol('no flush');
+
+/**
+ * WEIGH-IN-FIX-M: runs `work` once the flush that runs now has ended, and lets none begin before `work` has. A flush sends
+ * the copy it read at its start, so an entry taken out beside it would still be sent.
+ */
+export function withoutFlush<T>(work: () => Promise<T>): Promise<T> {
+  const before = running ? running.done.catch(() => undefined) : Promise.resolve();
+  const done = before.then(work);
+  const mine = { owner: NOBODY, done } as const;
+  const end = () => { if (running === mine) running = null; };
+  running = mine;
+  done.then(end, end);
+  return done;
+}
 
 // Flush the queue to the backend. Returns the number of successfully flushed
 // entries. On "try again later" (retryLater.ts) we stop flushing, leave the
@@ -405,7 +420,7 @@ let running: { owner: string | undefined; done: Promise<FlushResult> } | null = 
 // guard knows (food1mSaveSites.test.ts DAYLESS: each queued entry keeps the day stored when it was queued).
 function flushOneAtATime(): Promise<FlushResult> {
   const owner = currentOwnerId();
-  if (running && running.owner === owner) return running.done;
+  if (running && running.owner === owner) return running.done as Promise<FlushResult>;
   const before = running ? running.done.catch(() => undefined) : Promise.resolve();
   // Cleared before any caller sees the result, so a flush called after one has ended always sends.
   const mine: { owner: string | undefined; done: Promise<FlushResult> } = {

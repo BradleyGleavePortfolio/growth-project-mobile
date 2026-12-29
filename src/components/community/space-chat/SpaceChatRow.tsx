@@ -34,6 +34,7 @@ import type { SafetyHoldBinding } from '../SafetyHold';
 import { formatDuration } from '../voiceFormat';
 import SpaceVoiceNote from './SpaceVoiceNote';
 import SpaceRemovedPlaceholder, { type SpaceRemovedLine } from './removed/SpaceRemovedPlaceholder';
+import { PIN, PinGlyph, UNPIN } from './PinnedLine';
 import { ReactionTags, spokenReactions } from './SpaceReactions';
 import SpaceReplyQuote, { PHOTO_WORD, photoLine, spokenQuote, type SpaceQuote } from './SpaceReplyQuote';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -76,6 +77,8 @@ export interface SpaceChatRowProps {
   isCoach: boolean;
   createdAt: string;
   body: string | null;
+  /** CHAT-PIN-M: a notice's title, over its text and said before it. */
+  title?: string;
   voice?: SpaceMessage['voice_note'];
   /** LS-938R2 B2: a photo row's picture (SC-BE3); null when the server could not sign it (an empty frame). */
   image?: SpaceMessage['image'] | null;
@@ -105,6 +108,8 @@ export interface SpaceChatRowProps {
   /** DM-PARITY-KIT-PROPS-M: the Style B thread's marks by the time ("Pinned", "Edited"), said after the message. */
   edited?: boolean;
   pinned?: boolean;
+  /** CHAT-PIN-M: the coach's Pin to the top, or Unpin where `pinned`, as an action for a screen reader. */
+  onPin?: () => void;
   /** DM-PARITY-KIT-PROPS-M: a shared card and a drafted reply under the message, each said after it. */
   card?: SpaceRowSlot | null;
   drafted?: SpaceRowSlot | null;
@@ -208,7 +213,8 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   const reportedIds = useReportedVoiceNotes();
   const reportId = p.voice ? p.voiceKey ?? p.voice.id : p.id;
   const reported = reportedIds.has(reportId);
-  const said = p.removed ? p.removed.text : p.image !== undefined ? [PHOTO_WORD, p.body].filter(Boolean).join('. ') : p.body;
+  const title = p.removed || (p.voice && reported) ? undefined : p.title;
+  const said = p.removed ? p.removed.text : [title, p.image !== undefined ? PHOTO_WORD : null, p.body].filter(Boolean).join('. ');
   const slots = p.removed ? '' : [p.card?.spoken, p.drafted?.spoken].filter(Boolean).map((x) => `. ${x}`).join('');
   const live = !local && !p.removed;
   const open = live && !(p.voice && reported);
@@ -217,7 +223,8 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   // COMMUNITY-MENTIONS-M: a text row's tags; none fit (or none sent) and the row is today's, words and label alike.
   const pieces = p.body && !p.voice && !p.removed && p.image === undefined ? mentionPieces(p.body, p.mentions, p.viewerUserId) : null;
   const spoken = pieces ? spokenMentions(pieces) : null;
-  const content = spoken ? `, ${spoken.named}${spoken.words ? `: ${spoken.words}` : ''}` : said ? `. ${said}` : '';
+  const words = [title, spoken?.words].filter(Boolean).join('. ');
+  const content = spoken ? `, ${spoken.named}${words ? `: ${words}` : ''}` : said ? `. ${said}` : '';
   const label = `${p.quote && !p.removed ? spokenQuote(p.quote) : ''}${p.name}${p.isCoach ? ', Coach' : ''}, ${time}${content}${slots}${signs ? `. ${signs}` : ''}${marks ? `.${marks}` : ''}`;
   const noun = p.voice ? 'voice note' : 'message';
   const context = { name: p.name, detail: p.voice ? `voice note · ${formatDuration(p.voice.duration_ms)}` : p.image !== undefined ? photoLine(p.body) : (p.body ?? '') };
@@ -234,6 +241,7 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
     react: ['React', open && p.onReaction ? p.onHold : undefined],
     reply: ['Reply', open ? p.onReply : undefined],
     copy: ['Copy', open ? p.onCopy : undefined],
+    pin: [p.pinned ? UNPIN : PIN, open ? p.onPin : undefined],
     quote: ['Go to message', open ? p.onQuote : undefined],
     report: ['Report this content', live ? p.onReport : undefined],
     block: [`Block ${p.name.trim() || 'this member'}`, live ? p.onBlock : undefined],
@@ -259,7 +267,6 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
           accessibilityActions={actions.length ? actions : undefined} onAccessibilityAction={act}>
           <Text style={s.name}>{p.name}</Text>
           {p.isCoach ? <Text style={s.mark}>Coach</Text> : null}
-          {p.pinned ? <Text style={s.time}>Pinned</Text> : null}
           {p.edited ? <Text style={s.time}>Edited</Text> : null}
           {shown === 'waiting' && !p.voice ? (
             // The voice card's marks to the point (SpaceVoiceNote.tsx s.played, s.wifiOff, s.strike), hidden: the label says them.
@@ -273,6 +280,7 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
           ) : (
             <Text style={s.time} testID={shown ? `space-chat-${shown}-${p.id}` : undefined}>{drawnTime}</Text>
           )}
+          {p.pinned ? <View style={s.pinned}><PinGlyph size={12} /><Text style={s.pinnedText}>Pinned</Text></View> : null}
         </View>
         {p.removed ? (
           <View style={s.content} testID={`space-chat-content-${p.id}`}>
@@ -281,7 +289,12 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
         ) : (
           <View style={[s.content, p.voice ? s.voiceCard : null]} testID={`space-chat-content-${p.id}`}>
             {p.quote ? <SpaceReplyQuote id={p.id} quote={p.quote} onPress={p.onQuote} hold={hold} /> : null}
-            <MessageBody {...p} folded={reported && !local} pieces={pieces} hold={hold} />
+            {title ? (
+              <View>
+                <Text style={s.title} importantForAccessibility="no" accessibilityElementsHidden testID={`space-chat-title-${p.id}`}>{title}</Text>
+                <MessageBody {...p} folded={false} pieces={pieces} hold={hold} />
+              </View>
+            ) : <MessageBody {...p} folded={reported && !local} pieces={pieces} hold={hold} />}
             {p.card?.node ?? null}
             {p.drafted?.node ?? null}
             {open ? <ReactionTags id={p.id} reactions={p.reactions} onPress={p.onReaction} hold={hold} /> : null}
@@ -367,6 +380,10 @@ const s = StyleSheet.create({
   content: { marginTop: 2, gap: spacing.xs },
   voiceCard: { marginTop: 6 },
   body: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: fp.ink },
+  // CHAT-PIN-M (d2_announce): a notice's title straight over its text; the small pin and "Pinned" beside the time.
+  title: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 15.5, lineHeight: 22, color: fp.ink },
+  pinned: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  pinnedText: { fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 18, color: SMALL_GREY },
   // COMMUNITY-MENTIONS-M, ctx#678 style C (TC_F2, TC_F3): a full forest pill, 1 pt edge, 0 7 pt padding, 600 words.
   tag: {
     backgroundColor: MENTION_TAG.fill, borderColor: MENTION_TAG.edge, borderWidth: MENTION_TAG.edgeWidth, borderRadius: MENTION_TAG.radius,

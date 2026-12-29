@@ -78,7 +78,7 @@ it.each(['workouts', 'home'])('the client root path %s returns to the open root 
 it.each([
   [`coach/clients/${ID}`, 'ClientsStack', 'ClientDetail'],
   [`coach/clients/${ID}/checkins`, 'ClientsStack', 'ClientDetail'],
-  [`coach/sessions/${ID}`, 'CalendarStack', 'CoachBookingInbox'],
+  [`coach/sessions/${ID}`, 'CalendarStack', 'CoachSession'],
   ['coach/brief/today', 'SettingsStack', 'CoachBrief'],
   ['coach/invite-codes', 'ClientsStack', 'InviteCodes'],
   ['messages', 'Messages', 'MessagesInbox'],
