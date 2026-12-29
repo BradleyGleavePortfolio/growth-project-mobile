@@ -29,7 +29,7 @@ const sets = async () => (await onThisPhone())[0].sets.map((s) => [s.reps, s.com
 const NOTHING = [[40, false], [40, false], [40, false]];
 
 describe('the phone counts', () => {
-  it('40 seconds down to 0, second by second; one buzz, and nothing is marked before a tap', async () => {
+  it('40 seconds down to 0, second by second; three short buzzes, and nothing is marked before a tap', async () => {
     await open([PLANK]);
     expect([button(), seconds(), look(), spoken(), !!screen.queryByTestId('line-mark')]).toEqual(['Start', '40', 'full', '40 seconds. Change', true]);
     await tap('line-button');
@@ -42,9 +42,11 @@ describe('the phone counts', () => {
     await wait(1_000);
     expect([button(), seconds(), look(), spoken()]).toEqual(['Done', '0', 'fill', '0 seconds']);
     expect(buzz).toHaveBeenCalledTimes(1);
+    await wait(250);
+    expect(buzz).toHaveBeenCalledTimes(2);
     await wait(120_000);
     expect([page(), seconds(), await sets()]).toEqual(['now', '0', NOTHING]);
-    expect(buzz).toHaveBeenCalledTimes(1);
+    expect(buzz).toHaveBeenCalledTimes(3);
     await tap('line-button');
     expect([page(), await sets()]).toEqual(['rest', [[40, true], [40, false], [40, false]]]);
     await wait(60_000);
@@ -77,6 +79,8 @@ describe('the phone counts', () => {
     await move('active');
     expect([seconds(), look(), page()]).toEqual(['0', 'fill', 'now']);
     expect(buzz).toHaveBeenCalledTimes(1);
+    await wait(1_000);
+    expect(buzz).toHaveBeenCalledTimes(3);
     expect(writes.alerts).not.toHaveBeenCalled();
     expect(await sets()).toEqual(NOTHING);
     await tap('line-button');
@@ -189,14 +193,18 @@ describe('the numbers of a hold', () => {
     expect((await sets())[0]).toEqual([1, true]);
   });
 
-  it('without a clip the large figure counts, in the size it began with', async () => {
+  it('without a clip the large figure counts, in the size it began with, and stands where a 0 does', async () => {
     world.clip = null;
-    await open([PLANK]);
+    await open([{ ...PLANK, reps: 12 }]);
     const size = () => (StyleSheet.flatten(screen.getByText(/^\d+$/).props.style) as { fontSize: number; marginLeft: number });
-    const before = size();
+    const { fontSize, marginLeft } = size();
+    expect(marginLeft).toBeCloseTo(-0.083 * fontSize, 1);
     await tap('line-button');
-    await wait(35_000);
-    expect([seconds(), size().fontSize, size().marginLeft, spoken(), !!screen.queryByTestId('line-mark')]).toEqual(['5', before.fontSize, before.marginLeft, '5 seconds', false]);
+    for (const left of ['12', '7', '2']) {
+      expect([seconds(), size().fontSize, spoken(), !!screen.queryByTestId('line-mark')]).toEqual([left, fontSize, `${left} seconds`, false]);
+      expect(size().marginLeft).toBeCloseTo(-0.04 * fontSize, 1);
+      await wait(5_000);
+    }
   });
 });
 

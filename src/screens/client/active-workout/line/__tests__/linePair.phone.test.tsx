@@ -19,6 +19,8 @@ jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_50
 
 const SLOW = 'Slow on the way down.';
 const PRESS = 'Smith Machine Incline Bench Press';
+/** LO's note, of 89 letters. */
+const EIGHTY_NINE = 'Keep your chest up, drive through the heels, and stop if your lower back starts to round.';
 type Lift = readonly [name: string, weight: number, reps: number];
 interface Pair { first?: Lift; second?: Lift; clip?: Frame; note?: string; last?: boolean; /** The second one is lit. */ lit?: 1; hold?: Hold }
 const FIRST: Lift = ['Dumbbell Row', 40, 10];
@@ -53,6 +55,8 @@ const pair = async (phone: LinePhone, scale: number, { first = FIRST, second = P
   await show(library, phone, scale, <LinePair engine={engineOf(list, last ? (first[1] ? 30 : 0) : null)} at={{ exercise: lit ?? 0, set: 0 }} onDone={nothing} onMore={nothing} zeros={NONE} clip={clipOf(clip)} hold={hold} />);
   return told(phone, scale);
 };
+/** The empty part in front of a figure, 0 to 9 (lineRules; held to the font's own file by lineRules' test). */
+const BEFORE = [0.04, 0.083, 0.058, 0.077, 0.04, 0.072, 0.058, 0.07, 0.045, 0.052];
 /** measure.js, line 20: the four holds. */
 const HOLDS = [{ name: 'Side Plank', seconds: 30, note: SLOW }, { name: 'Dead Hang', seconds: 120, clip: null }, { name: 'L-Sit', seconds: 5, clip: null }, { name: PRESS, seconds: 45, clip: null, note: NOTE.slice(0, 137) }] as const;
 const still = (total: number, left: number | null): Hold => ({ total, left, start: nothing, end: () => 1 });
@@ -122,7 +126,10 @@ describe.each(FIVE)('%s', (phone) => {
       const spot = (at: ReturnType<typeof placed>) => seen(at).filter(({ text }) => !/^\d+$|^sec$/.test(text)).map(({ text, top: y, left }) => [text, Math.round(y), Math.round(left)]);
       const figure = (at: ReturnType<typeof placed>) => {
         const one = at.find((part) => part.part.type === 'Text' && /^\d+$/.test(words(part.part)))!;
-        return [words(one.part), Math.round(one.x), Math.round(one.y), StyleSheet.flatten(one.part.props.style as TextStyle).fontSize];
+        const { fontSize } = StyleSheet.flatten(one.part.props.style as TextStyle) as { fontSize: number };
+        // A large number is where its own first figure meets the margin; while it counts it is where a 0 does, so none passes it.
+        const at0 = 'clip' in what && page !== at ? 24 - 0.04 * fontSize : 'clip' in what ? 24 - BEFORE[Number(String(what.seconds)[0])] * fontSize : undefined;
+        return [words(one.part), at0 === undefined ? Math.round(one.x) : Math.abs(one.x - at0) < 0.6, Math.round(one.y), fontSize];
       };
       const [, ...stands] = figure(page);
       await screen.unmount();
@@ -152,6 +159,28 @@ describe.each(FIVE)('%s', (phone) => {
       expect(seen(page).some(({ text }) => text.startsWith('Then '))).toBe(false);
       await screen.unmount();
     }
+  });
+
+  it.each(SCALES)('a hold in a pair without a clip, text size %s: none of its seconds reaches the gold line', async (scale) => {
+    for (const total of [12, 30, 45, 120]) {
+      for (const left of [total, 20, 9, 7, 3, 1, 0].filter((one) => one <= total)) {
+        const page = await pair(phone, scale, { first: ['Side Plank', 0, total], clip: null, hold: still(total, left) });
+        const large = seen(page).find(({ text }) => text === String(left))!;
+        const [tie] = named(page, 'line-tie');
+        const inked = large.left + BEFORE[Number(String(left)[0])] * large.size;
+        expect([scale, total, left, inked >= 24 - 0.6, inked - tie.x - tie.width > 10]).toEqual([scale, total, left, true, true]);
+        await screen.unmount();
+      }
+    }
+  });
+
+  it("the coach's words stand there while the clip still fills its frame, and go when it would not", async () => {
+    const wide = phone === '412x915' || phone === '360x780' ? 1.3 : null;
+    if (!wide) return;
+    const page = await pair(phone, wide, { note: EIGHTY_NINE, clip: 'wide' });
+    const [clip] = named(page, 'line-clip');
+    const [W] = PHONES[phone];
+    expect([phone, seen(page).some(({ text }) => text === EIGHTY_NINE), clip.height >= ((W - 48) * 9) / 16 - 0.6]).toEqual([phone, phone === '412x915', true]);
   });
 
   it('a hold that is lit in a pair keeps the second under it, and a note with no room opens at a tap on the name', async () => {
