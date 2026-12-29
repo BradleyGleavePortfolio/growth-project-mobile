@@ -71,7 +71,7 @@ describe('Skip', () => {
     says('Dumbbell Row, 40 lb, 10 times');
   });
 
-  it('one of a superset: the other goes on alone, with its own rest after each set; brought back they are a superset again', async () => {
+  it('one of a superset: the other goes on alone, with the superset\'s rest after each set; brought back they are a superset again', async () => {
     await open([A, B]);
     await tap('line-button');
     expect(page()).toBe('pair');

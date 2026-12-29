@@ -33,9 +33,10 @@ export function ExercisePicker({
   open, swapping, searchQuery, selectedMuscle, filteredExercises, onSearch, onMuscle, onPick, onClose, colors, styles,
 }: ExercisePickerProps): React.ReactElement {
   const sheet = useSandSheet(open);
-  // LINE-MENU-M: opened on a muscle, that chip stands beside All, or it would be on out of sight. It stays there until the list closes.
+  // LINE-MENU-M: opened on a muscle, that chip stands beside All, or it would be on out of sight. No chip moves until the list opens
+  // again: an iPhone still draws it while it goes down.
   const [began, setBegan] = useState({ open, muscle: selectedMuscle });
-  if (began.open !== open) setBegan({ open, muscle: selectedMuscle });
+  if (began.open !== open) setBegan({ open, muscle: open ? selectedMuscle : began.muscle });
   const chips = [...new Set([MUSCLES[0], began.muscle, ...MUSCLES])];
   return (
     <>

@@ -419,6 +419,7 @@ export function routineSessionExercises(exercisesJson: string): SessionExercise[
  * WORKOUT-RESUME-131: a saved live workout still exactly as it opened (no
  * ticked set, no notes, no edited or added set). The same test as leaving the
  * screen (TRAIN-GATE-128); anything else is the client's work and is kept.
+ * LINE-ON-M: a Skip alone is no work: who skips and leaves is not held by that workout.
  */
 export function isUntouchedSession(session: {
   exercisesJson: string;
@@ -427,7 +428,7 @@ export function isUntouchedSession(session: {
 }): boolean {
   return (
     !(session.workoutNotes ?? '').trim() &&
-    JSON.stringify(session.sessionExercises) === JSON.stringify(routineSessionExercises(session.exercisesJson))
+    JSON.stringify(session.sessionExercises.map(({ skipped: _skipped, ...row }) => row)) === JSON.stringify(routineSessionExercises(session.exercisesJson))
   );
 }
 
