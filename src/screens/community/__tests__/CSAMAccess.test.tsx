@@ -16,6 +16,7 @@ import { NavigationContainer, createNavigationContainerRef, type ParamListBase }
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { as } from '../../../testSupport/phoneWindows';
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -190,7 +191,7 @@ beforeEach(() => {
   Object.values(mockHaptics).forEach((f) => f.mockReset());
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => { as('ios'); jest.restoreAllMocks(); });
 
 describe('A1 to A3: who has access, by the space\'s visibility', () => {
   it('A1: a package space: the space name on top, WHO HAS ACCESS, the choice card with its packages, Change visibility, the members with why each is in', async () => {
@@ -541,6 +542,33 @@ describe('A10: Add a client', () => {
       else fireEvent.press(view.getByTestId('add-client-scrim', { includeHiddenElements: true }));
     });
     expect(view.queryByTestId('add-client-sheet')).toBeNull();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // SHEET-CLOSE-M, from the LO seat of growth-project-mobile#1356: Android takes the sheet away in one step, and it stayed over the page once another window had been open.
+  it.each([
+    ['a look at the menu of a row', 'the space above the sheet'], ['a look at the menu of a row', 'Android Back'],
+    ['a removal', 'the space above the sheet'], ['a removal', 'Android Back'],
+  ])('Android, after %s: %s closes the sheet, and the next one opens and closes too', async (first, how) => {
+    as('android');
+    serve({ [COHORT_URL]: cohort('members'), [ROSTER_URL]: roster([asClient(JORDAN, 'Jordan'), asClient(AVERY, 'Avery')]) });
+    const view = await openAccess();
+    await loaded(view);
+    await press(view, `space-access-options-${JORDAN}`);
+    if (first === 'a removal') {
+      http[ROSTER_URL] = roster([asClient(AVERY, 'Avery')]);
+      await press(view, 'space-access-remove');
+      await press(view, 'space-access-remove-confirm-confirm');
+      await waitFor(() => expect(view.queryByTestId(`space-access-member-${JORDAN}`)).toBeNull());
+    } else await press(view, 'space-access-menu-dismiss');
+    for (let i = 0; i < 2; i += 1) {
+      await add(view);
+      await act(async () => {
+        if (/Back/.test(how)) fireEvent(view.getByTestId('add-client-modal'), 'requestClose');
+        else fireEvent.press(view.getByTestId('add-client-scrim', { includeHiddenElements: true }));
+      });
+      expect(view.queryByTestId('add-client-sheet')).toBeNull();
+    }
     expect(mockPost).not.toHaveBeenCalled();
   });
 });
