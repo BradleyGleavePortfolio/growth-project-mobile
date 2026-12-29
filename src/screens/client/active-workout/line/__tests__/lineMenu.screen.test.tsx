@@ -346,6 +346,45 @@ describe('one exercise', () => {
     await choose('Bench Dip');
     says('Bench Dip', 'Set 1 of 2');
   });
+
+  it('Swap of one that was picked with a set done: the new one, behind that set, stands in front', async () => {
+    world.catalog = catalog;
+    await open([three(SQUAT), three(LEG)]);
+    await more('line-all');
+    await tap('line-entry-1');
+    await tap('line-button');
+    await more('line-all');
+    await tap('line-entry-1');
+    says('Leg Press', 'Set 2 of 3');
+    await more('line-swap');
+    await answer('Choose replacement');
+    await choose('All');
+    await choose('Cable Row');
+    says('Cable Row', 'Set 1 of 2'); // not back to the first exercise
+    expect((await onThisPhone()).map((e) => [e.exerciseName, e.sets.length])).toEqual([['Goblet Squat', 3], ['Leg Press', 1], ['Cable Row', 2]]);
+  });
+
+  it('Swap over a rest: the rest goes on, and what comes next is the new one', async () => {
+    world.catalog = catalog;
+    await open([three(SQUAT), three(LEG)]);
+    await tap('line-button');
+    await more('line-swap');
+    await answer('Choose replacement');
+    await choose('All');
+    await choose('Cable Row');
+    expect([page(), button()]).toEqual(['rest', 'Start set 1']);
+    await tap('line-button');
+    says('Cable Row', 'Set 1 of 2');
+  });
+
+  it('Swap of an exercise whose muscle has no chip opens the list on All', async () => {
+    world.catalog = catalog;
+    await open([{ id: 'seed:arms-012', name: 'Reverse Curl', weight: 20, sets: 3 }]);
+    await more('line-swap');
+    await wait(20);
+    expect([screen.getByText('Cable Row'), screen.getByText('Bench Dip')]).toHaveLength(2);
+    expect(screen.queryByText('Forearms')).toBeNull();
+  });
 });
 
 describe('the workout', () => {

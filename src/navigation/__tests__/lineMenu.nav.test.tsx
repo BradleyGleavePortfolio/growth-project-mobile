@@ -99,6 +99,20 @@ it('closes one page at a time, and with none left it asks about the workout', as
   expect(navigation.getCurrentRoute()?.name).toBe('ActiveWorkout');
 });
 
+it('from "How to do it" of a set that was opened again it leads back to that set, not past it', async () => {
+  await tap('line-button'); // Leg Press is done
+  await tap('line-dots');
+  await tap('line-all');
+  await tap('line-entry-0');
+  await tap('line-set-0-0');
+  await tap('line-dots');
+  await tap('line-how');
+  expect(navigation.getCurrentRoute()?.name).toBe('ExerciseDetail');
+  await back();
+  expect([navigation.getCurrentRoute()?.name, page()]).toEqual(['ActiveWorkout', 'now']);
+  expect(screen.getByText('Leg Press')).toBeTruthy();
+});
+
 it('from "How to do it" it leads back to the set, and the workout is as it was', async () => {
   await tap('line-dots');
   await tap('line-skip');
