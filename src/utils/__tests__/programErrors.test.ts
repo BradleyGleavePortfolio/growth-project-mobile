@@ -156,9 +156,13 @@ describe("isOutcomeUnknown", () => {
 
 describe("bulkResultCopy", () => {
   it("known per-client codes win; otherwise the server message; never empty", () => {
-    expect(bulkResultCopy("not_your_client", "raw")).toMatch(
+    // GIVE-REASON-M: of who is not on the list the server's own sentence, where it came.
+    expect(bulkResultCopy("not_your_client", "raw")).toBe("raw");
+    expect(bulkResultCopy("client_not_found", "raw")).toBe("raw");
+    expect(bulkResultCopy("not_your_client", undefined)).toMatch(
       /Not one of your clients/,
     );
+    expect(bulkResultCopy("program_archived", "raw")).toMatch(/is archived/);
     expect(
       bulkResultCopy("assign_failed", "Could not assign (reference 1234)."),
     ).toBe("Could not assign (reference 1234).");
