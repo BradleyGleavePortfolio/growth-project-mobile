@@ -14,6 +14,7 @@ import { loggerOf } from '../testSupport/logger';
 import type { LoggedWorkout } from '../screens/client/active-workout/sessionQuality';
 import type { Exercise } from '../screens/client/active-workout/types';
 
+jest.mock('../screens/client/active-workout/line/clipSlot', () => ({ useClipSlot: () => null })); // the pages without a clip: it is no part of what a workout keeps and sends
 jest.mock('../config/featureFlags', () => ({
   featureFlags: { coachBrief: true, romanChat: false },
 }));

@@ -24,6 +24,7 @@ import {
 } from '../storage/activeWorkoutSession';
 import { isUntouchedSession, resumedPausedMs, routineSessionExercises } from '../utils/workout/workoutLogging';
 
+jest.mock('../screens/client/active-workout/line/clipSlot', () => ({ useClipSlot: () => null })); // the pages without a clip: it is no part of what a workout keeps and sends
 jest.mock('../config/featureFlags', () => ({ featureFlags: { coachBrief: true, romanChat: false } }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client' }) }));
 let mockRouteParams: Record<string, unknown> = {};

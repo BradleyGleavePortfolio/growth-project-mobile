@@ -40,6 +40,7 @@ const mockEntitlement = {
   confirmedActive: true,
   status: 'active' as EntitlementStatus,
 };
+jest.mock('../../screens/client/active-workout/line/clipSlot', () => ({ useClipSlot: () => null })); // the pages without a clip: it is no part of what a workout keeps and sends
 jest.mock('../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => mockEntitlement,
 }));

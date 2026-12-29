@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { loggerOf } from '../testSupport/logger';
 
 const mockFlags = { romanChat: false, shareSheetV2: false, clientTrainV2: true };
+jest.mock('../screens/client/active-workout/line/clipSlot', () => ({ useClipSlot: () => null })); // the pages without a clip: it is no part of what a workout keeps and sends
 jest.mock('../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 const mockUser = { id: 'client-c5', role: 'student', coach_id: 'coach-sam' };
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
