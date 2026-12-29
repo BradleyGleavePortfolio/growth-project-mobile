@@ -11,6 +11,7 @@ import TutorialTarget from '../../../../components/tutorial/TutorialTarget';
 import type { AssignmentPrescription } from '../../../../utils/workout/assignmentPrescription';
 import { isTimedRow } from '../../../../utils/workout/exerciseUnit';
 import { shortPlanName } from '../../../../utils/workout/planDisplayName';
+import { useClipSlot } from './clipSlot';
 import { LinePage, type LineDraw, type LinePageProps } from './LinePage';
 import { LineStartList, type LineStartListProps } from './LineStartList';
 import { GUTTER } from './lineRules';
@@ -29,7 +30,7 @@ export interface LineStartProps extends Omit<LineStartListProps, 'onClose'>, Pic
   onStart: () => void;
   /** The tour points at the first exercise; on a short phone its card leaves no room for the title. */
   tour: { pointsHere: boolean; backAlone: boolean };
-  /** The clip of the first exercise. None: the words close up. LINE-CLIPS-M hands it over; until then there is none. */
+  /** The clip of the first exercise. None: the words close up. */
   clip?: Pick<LineDraw, 'shape' | 'sidesMayGo' | 'draw'> | null;
 }
 
@@ -76,4 +77,11 @@ export function LineStart({ plan, nameOf, note, author, resume, loading, waiting
       } : undefined}
     />
   );
+}
+
+/** The page with the clip of its first exercise. Drawn only with LINE_PAGES on: without them nothing asks for a clip. */
+export function LineStartWithClip(props: Omit<LineStartProps, 'clip'>): React.ReactElement {
+  const [first] = props.plan.exercises;
+  const clip = useClipSlot(first && { exerciseId: first.exercise_external_id, exerciseName: props.nameOf(first.exercise_external_id) });
+  return <LineStart {...props} clip={clip} />;
 }
