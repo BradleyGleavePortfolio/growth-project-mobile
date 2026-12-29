@@ -1,4 +1,4 @@
-# backend-main 5a0ca830f3eb5537d372ee6af0ca80fb9cc13c1f
+# backend-main b8f0a1d5a2111c41cf21f79e265895ce06523161
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -13,6 +13,7 @@ DELETE /api/community/blocks/:id
 DELETE /api/community/cohorts/:id
 DELETE /api/community/cohorts/:id/members/:id
 DELETE /api/community/cohorts/:id/notifications/silence
+DELETE /api/community/cohorts/:id/pin
 DELETE /api/community/cohorts/:id/threads/:id/leave
 DELETE /api/community/cohorts/:id/threads/:id/mute
 DELETE /api/community/messages/:id
@@ -439,6 +440,7 @@ GET /api/v1/coach/programs/:id/assignees
 GET /api/v1/coach/programs/:id/revisions
 GET /api/v1/coach/programs/saved-workouts
 GET /api/v1/coach/purchases
+GET /api/v1/coach/unpaid-choices
 GET /api/v1/connect/accounts/me
 GET /api/v1/connect/onboarding/refresh
 GET /api/v1/connect/onboarding/return
@@ -844,6 +846,7 @@ POST /api/v1/coach/programs/:id/weeks/:id/copy
 POST /api/v1/coach/programs/:id/weeks/copy/undo
 POST /api/v1/coach/purchases/:id/dispute-restart
 POST /api/v1/coach/purchases/:id/refund
+POST /api/v1/coach/unpaid-choices/:id
 POST /api/v1/connect/accounts/create
 POST /api/v1/connect/accounts/dashboard-link
 POST /api/v1/connect/accounts/onboarding-link
@@ -911,6 +914,7 @@ PUT /api/coach/team
 PUT /api/community/challenges/:id/leaderboard-opt-in
 PUT /api/community/challenges/:id/progress
 PUT /api/community/cohorts/:id/notifications
+PUT /api/community/cohorts/:id/pin
 PUT /api/community/cohorts/:id/threads/:id/leave
 PUT /api/community/cohorts/:id/threads/:id/mute
 PUT /api/contracts/templates/:id

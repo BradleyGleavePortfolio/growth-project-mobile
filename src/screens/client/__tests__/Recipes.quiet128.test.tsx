@@ -14,7 +14,7 @@ let mockData: unknown, mockError = false, mockLoading = false, mockRestrictions:
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: mockBack, navigate: mockNavigate }), useRoute: () => ({ params: { recipeId: 'r1' } }) }));
 // The Style C masthead paints the status bar on focus; no navigator here (STYLE-KITCHEN-M).
 jest.mock('../../../components/StatusBarBand', () => ({ useStatusBarBand: () => undefined }));
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: mockData, isError: mockError, isLoading: mockLoading, refetch: mockRefetch }), useQueryClient: () => ({ getQueryData: () => undefined, setQueryData: jest.fn(), invalidateQueries: jest.fn() }) }));
+jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({ data: mockData, isError: mockError, isLoading: mockLoading, refetch: mockRefetch }), useQueryClient: () => ({ getQueryData: () => undefined, setQueryData: jest.fn(), invalidateQueries: jest.fn() }) }));
 jest.mock('../../../theme/ThemeProvider', () => ({ useTheme: () => ({ semanticColors: require('../../../theme/tokens').lightTokens, colors: new Proxy({}, { get: () => 'legacy' }) }) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client', profile: { diet_restrictions: mockRestrictions } }) }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
@@ -59,7 +59,7 @@ it('uses neutral empty copy and does not invent absent list nutrition or time', 
 it('retains detail data, numbered method, save/unsave, and back with semantic colours', async () => {
   mockData = recipe;
   const ui = await render(<RecipeDetailScreen />);
-  for (const text of ['INGREDIENTS', 'METHOD', 'PER SERVING', 'Lentils', 'Simmer gently.', '1']) expect(ui.getByText(text)).toBeTruthy();
+  for (const text of ['INGREDIENTS FOR 2 SERVINGS', 'METHOD', 'PER SERVING', 'Lentils', 'Simmer gently.', '1']) expect(ui.getByText(text)).toBeTruthy();
   const method = StyleSheet.flatten(ui.getByText('Simmer gently.').props.style);
   expect(method).toMatchObject({ fontFamily: 'Inter_400Regular', fontSize: 16, color: lightTokens.textPrimary });
   await fireEvent.press(ui.getByRole('button', { name: 'Save recipe' }));
@@ -113,7 +113,7 @@ it('shows loading and list failure honestly and keeps stored zero nutrition', as
   expect(ui.getByText('25 min · 0 g protein · 0 kcal')).toBeTruthy(); // RECIPES-M point 1
   mockData = { ...recipe, calories: null, protein: null, carbs: null, fat: null, prep_time_min: null };
   await ui.rerender(<RecipeDetailScreen />);
-  expect(ui.queryByText(/kcal|min total|Calories|Protein|Carbs|Fat/)).toBeNull();
+  expect(ui.queryByText(/kcal|\d min|Calories|Protein|Carbs|Fat/)).toBeNull();
 });
 it('BEAUTY-929: every recipe row has its picture tile and a list failure has a Try again that refetches', async () => {
   mockData = [recipe, { ...recipe, id: 'r2', title: 'Green salad', image_url: 'https://example.test/salad.jpg' }];

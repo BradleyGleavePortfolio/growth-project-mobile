@@ -73,7 +73,7 @@ describe('WaterTracker', () => {
     await render(<WaterTracker currentOz={0} onAdd={onAdd} />);
     expect(screen.getAllByRole('button')).toHaveLength(3);
     for (const oz of [8, 12, 16]) {
-      expect(screen.getByText(`+${oz}oz`)).toBeTruthy();
+      expect(screen.getByText(`+ ${oz} oz`)).toBeTruthy();
       await fireEvent.press(screen.getByLabelText(`Add ${oz} ounces of water`));
       expect(onAdd).toHaveBeenLastCalledWith(oz);
     }
@@ -84,10 +84,10 @@ describe('WaterTracker', () => {
     await AsyncStorage.setItem('gp_client_settings', JSON.stringify({ unit: 'kg' }));
     const onAdd = jest.fn();
     await render(<WaterTracker currentOz={0} onAdd={onAdd} />);
-    await screen.findByText('+250 ml');
+    await screen.findByText('+ 250 ml');
     expect(screen.getAllByRole('button')).toHaveLength(3);
     for (const ml of [250, 350, 500]) {
-      expect(screen.getByText(`+${ml} ml`)).toBeTruthy();
+      expect(screen.getByText(`+ ${ml} ml`)).toBeTruthy();
       await fireEvent.press(screen.getByLabelText(`Add ${ml} milliliters of water`));
       expect(onAdd).toHaveBeenLastCalledWith(ml / 29.5735);
       const oz = onAdd.mock.calls[onAdd.mock.calls.length - 1][0];
@@ -100,7 +100,7 @@ describe('WaterTracker', () => {
     mockSemanticColors = colours;
     await render(<WaterTracker currentOz={8} onAdd={jest.fn()} />);
     expect(StyleSheet.flatten(screen.getByText('Water').props.style).color).toBe(colours.textPrimary);
-    expect(StyleSheet.flatten(screen.getByText('+8oz').props.style)).toMatchObject({
+    expect(StyleSheet.flatten(screen.getByText('+ 8 oz').props.style)).toMatchObject({
       color: colours.accent,
       fontVariant: ['tabular-nums'],
     });

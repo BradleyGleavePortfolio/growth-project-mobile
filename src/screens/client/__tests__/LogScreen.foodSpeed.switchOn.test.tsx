@@ -6,7 +6,7 @@
  *   - A recent food opens the picker at the portion logged last time.
  *   - Foods from the client's log appear the moment a search is typed.
  *   - Delete (from the lunch row's edit sheet) takes the entry off the day at once.
- *   - A day that could not be read keeps the retry, on the classic log the Style C day falls back to.
+ *   - A day whose last read failed keeps the retry and every way to log, on the same page (FOOD-DAY-ONE-M).
  */
 import React from 'react';
 import { Alert } from 'react-native';
@@ -108,12 +108,12 @@ describe('Food Log day-data failure state, with the Style C switch on', () => {
   it('shows a failed read with retry while Add Food remains available', async () => {
     mockStore.loadError = 'Food and water data could not refresh. Check your connection and try again.';
     await show();
-    // The day itself could not load: the Style C day hands over to the classic log and its retry (FoodDayView.tsx:222).
     expect(await screen.findByText(mockStore.loadError)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('log-day-data-error-retry'));
     expect(mockStore.loadDayData).toHaveBeenCalledWith('user', mockToday);
     expect(mockStore.loadDayData).toHaveBeenCalledTimes(2);
-    expect(screen.getAllByText('Add food')).not.toHaveLength(0);
+    expect(screen.getByLabelText('Enter manually')).toBeTruthy();
+    expect(screen.queryByTestId('food-log-page')).toBeNull();
   });
 
   it('keeps retry disabled while day data is loading', async () => {

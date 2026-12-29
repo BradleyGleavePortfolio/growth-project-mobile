@@ -5,7 +5,8 @@
 import { chunkClientIds, type BulkAssignResult } from '../../../api/programsApi';
 import type { GiveResult } from '../../../api/mealTemplatesApi';
 import { useGiving } from '../../../store/givingStore';
-import { describeProgramFailure, isOutcomeUnknown } from '../../../utils/programErrors';
+import { NOT_GIVEN } from '../../../utils/coach/notGiven';
+import { OFF_THE_LIST, isOutcomeUnknown } from '../../../utils/programErrors';
 import { clientsWord } from './several';
 
 type Result = GiveResult | BulkAssignResult;
@@ -35,17 +36,11 @@ export interface Run extends Give {
 }
 
 export const NO_ANSWER = 'No answer came back. Try again, nobody gets it twice.';
-export const NOT_GIVEN = 'Something went wrong. Not given.';
+export { NOT_GIVEN, whyRefused } from '../../../utils/coach/notGiven';
 
 const find = (key: number) => useGiving.getState().runs.find((r) => r.key === key);
 const change = (key: number, to: (run: Run) => Partial<Run>) =>
   useGiving.setState(({ runs }) => ({ runs: runs.map((r) => (r.key === key ? { ...r, ...to(r) } : r)) }));
-
-/** The reason of a refusal that is the same for everyone (archived, signed out, too many requests); what is not known goes on. */
-export function whyRefused(err: unknown, action: string): string | undefined {
-  const f = describeProgramFailure(err, action);
-  return f.reference ? undefined : f.message;
-}
 
 let last = 0;
 /** Starts at once and answers with the run's key for the page of results. */
@@ -90,9 +85,8 @@ async function giveTo(key: number, ids: string[]) {
 // ── Words ──
 
 const sentTo = ({ people, had = {} }: Give) => people.filter((p) => !had[p.id]);
-/** Asking once more would get the same answer. */
-const GONE = ['client_not_found', 'not_your_client'];
-export const canTryAgain = (r?: Result) => r?.status === 'failed' && !GONE.includes(r.code ?? '');
+/** Of who is off the list, asking once more would get the same answer. */
+export const canTryAgain = (r?: Result) => r?.status === 'failed' && !OFF_THE_LIST.includes(r.code ?? '');
 export const failedIn = (run: Run) => Object.values(run.results).filter((r) => r.status === 'failed');
 
 /** "Giving 50 of 120" while it runs; then "Given to 2 of 3", or "3 have it" where some had got it before this press. */

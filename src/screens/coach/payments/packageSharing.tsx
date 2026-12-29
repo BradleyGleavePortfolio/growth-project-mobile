@@ -87,6 +87,7 @@ export function usePackageLink({ keep, inFront, row, over }: {
   latest.current = { keep, inFront, row, windows: [w, over] };
   const newest = useRef('');
   const sheetIsOpen = useRef(false);
+  const [underSheet, setUnderSheet] = useState(false); // the same, for what is drawn
   const asked = useRef<readonly string[]>([]); // the packages whose link is being made
   const [making, setMaking] = useState(asked.current);
   const still = useReducedMotion();
@@ -110,10 +111,30 @@ export function usePackageLink({ keep, inFront, row, over }: {
     if (isValidPackageShareToken(token)) await use(pkg, token);
     else Alert.alert(...failed);
   };
+
+  // An iPhone refuses a window that is asked for while another one leaves, and a refused share sheet never answers. So the
+  // code and the share sheet wait for the phone's word that it is gone. Of two taps meanwhile the newest counts, and only
+  // while its package is still on sale. If the word does not come in a second, the next tap opens at once.
+  const waits = useRef<{ id: string; go: (waited: boolean) => unknown; since: number } | null>(null);
+  const afterWindow = (id: string, go: (waited: boolean) => unknown) => {
+    const now = performance.now();
+    const since = waits.current?.since ?? now;
+    const leaving = latest.current.windows.find((one) => one?.there && !one.visible);
+    waits.current = leaving && now - since < NO_WORD_MS ? { id, go, since } : null;
+    if (!waits.current) return go(false);
+    leaving?.close(() => {
+      const next = waits.current;
+      waits.current = null;
+      const pkg = next && latest.current.row(next.id);
+      if (next && pkg && isShareable(pkg) && latest.current.inFront()) next.go(true);
+    });
+  };
+
   const share = (tapped: CoachPackage) =>
-    withLink(tapped, ['Could not share', 'The share link could not be made. Tap Share to try again.'], async (pkg, token) => {
+    withLink(tapped, ['Could not share', 'The share link could not be made. Tap Share to try again.'], (pkg, token) => afterWindow(pkg.id, async () => {
       const url = buildPackageShareUrl(token);
       sheetIsOpen.current = true;
+      setUnderSheet(true);
       try {
         await Share.share({ message: `Join my coaching package: ${pkg.title}\n${url}`, url });
         track('coach_package_shared', { package_id: pkg.id });
@@ -121,26 +142,16 @@ export function usePackageLink({ keep, inFront, row, over }: {
         // User dismissed; non-actionable.
       } finally {
         sheetIsOpen.current = false;
+        setUnderSheet(false);
       }
-    });
+    }));
 
-  // An iPhone refuses a window that is asked for while another one leaves. So the code waits for the phone's word that it is
-  // gone, and of two taps meanwhile the newest counts. If the word does not come in a second, the next tap opens at once.
-  const waits = useRef<{ code: Code; since: number } | null>(null);
   const stands = useRef(false); // opened after that word, so nothing can have refused it
   const openCode = (code: Code) => {
     if (stands.current) return;
-    const now = performance.now();
-    const since = waits.current?.since ?? now;
-    const leaving = latest.current.windows.find((one) => one?.there && !one.visible);
-    waits.current = leaving && now - since < NO_WORD_MS ? { code, since } : null;
-    if (!waits.current) return w.open(code);
-    leaving?.close(() => {
-      const next = waits.current;
-      waits.current = null;
-      if (!next || !latest.current.inFront()) return;
-      stands.current = true;
-      w.open(next.code);
+    afterWindow(code.pkg.id, (waited) => {
+      stands.current = waited;
+      w.open(code);
     });
   };
   const closeCode = () => {
@@ -150,10 +161,11 @@ export function usePackageLink({ keep, inFront, row, over }: {
   const showCode = (tapped: CoachPackage) =>
     withLink(tapped, ['Could not show the code', 'The QR code could not be made. Tap QR code to try again.'], (pkg, token) => openCode({ pkg, token }));
 
-  // The page draws the package as it is now, a new price or link too. Off sale its link opens nothing, so the page goes.
+  // The page draws the package as it is now, a new price or link too. Off sale its link opens nothing, so the page goes; not
+  // under its open share sheet, though: an iPhone would take the sheet away and leave the page for good.
   const code = w.there ? w.of : null;
   const pkg = code && row(code.pkg.id);
-  const offSale = w.visible && !(pkg && isShareable(pkg));
+  const offSale = w.visible && !underSheet && !(pkg && isShareable(pkg));
   useEffect(() => {
     if (offSale) closeCode();
   }, [offSale]); // eslint-disable-line react-hooks/exhaustive-deps -- closeCode is made anew on each draw

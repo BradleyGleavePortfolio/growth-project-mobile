@@ -209,10 +209,9 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the saved state of the autosave pill', 'components/workout/AutosaveStatusPill.tsx', "icon: 'checkmark-circle-outline',\n          fg: schemeBar.text,\n          bg: schemeBar.fill,\n          border: schemeBar.border,", 'SUCCESS MESSAGE'],
 ];
 
-// The six screens that mount the toast, and the one that mounts the pill: none passes a colour of its own.
+// The five screens that mount the toast, and the one that mounts the pill: none passes a colour of its own.
 const TOAST_MOUNTS = [
   'screens/community/CoachCommunityCohortDetailScreen.tsx',
-  'screens/community/CoachCommunityCohortsScreen.tsx',
   'screens/community/CoachCommunityEventsScreen.tsx',
   'screens/community/CoachCommunityInboxScreen.tsx',
   'screens/community/CoachCommunityModerationScreen.tsx',
@@ -289,6 +288,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/space-chat/SpaceInfoSheet.tsx', 3, 'sheet grab (m#944, Space info), hairline on a white field (CHAT-LOOK-M, the search), comment'],
   ['components/community/space-chat/SpaceChatComposer.tsx', 3, "hairline (CHAT-LOOK-M, the owner's goal pictures: the bar's top line, the white field's edge)"],
   ['components/community/space-chat/SpaceChatSkeleton.tsx', 3, 'skeleton (CHAT-LOOK-M: the still rows), comment'],
+  ['components/community/space-chat/PinnedLine.tsx', 3, "panel (CHAT-PIN-M, the owner's goal picture client_3_chat and C6CHAT-S-V2 .pinbar: the pinned line on sage over one sage line), comment"],
   ['components/community/space-chat/SpaceMessageSheet.tsx', 3, 'sheet grab, hairline (CHAT-REACTIONS-M: the line under the six tiles), comment'],
   ['components/community/space-chat/SpaceReactions.tsx', 4, "control (CHAT-REACTIONS-M, the owner's goal pictures: a tag's thin edge, one's own tag, the six tiles), comment"],
   ['components/community/space-chat/SpaceChatPlus.tsx', 1, 'sheet grab (SC-M4, Add to your message)'],
@@ -307,6 +307,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['constants/theme.ts', 1, 'secondary button'],
   ['screens/client/BrandedCheckoutWebViewScreen.tsx', 3, 'skeleton'],
   ['screens/client/CoachGuidelinesScreen.tsx', 2, 'remapped to the page colour: not a pale green on screen'],
+  ['screens/client/EditProfileScreen.tsx', 1, 'hairline on a white pill'],
   ['screens/client/HouseCoachConfirmScreen.tsx', 2, 'hairline, step dot'],
   ['screens/client/HouseCoachScreen.tsx', 4, 'hairline on a white card, step dot'],
   ['screens/client/HousePackageScreen.tsx', 1, 'hairline'],
@@ -344,6 +345,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/programs/ProgramAssignScreen.tsx', 3, 'avatar tile, comment'],
   ['screens/coach/programs/ProgramEditorScreen.tsx', 1, 'the quiet line after a copy, as drawn on sheet 43 (approved 12-24)'],
   ['screens/coach/programs/ProgramsLibraryScreen.tsx', 1, 'icon tile (the disc of a saved workout)'],
+  ['screens/coach/session/CancelSessionSheet.tsx', 1, 'the box of the note for the client, as drawn (K5 Style C, C_cancel)'],
   ['screens/coach/several/PeopleRows.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/coach/several/SelectClientsScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
   // COACH-REPORTS-M (C6CHAT-S-V2 k06): the held words and what an open report says stand on sage as drawn; no scheme panel.
@@ -429,7 +431,7 @@ describe('census of the pale green family under src/', () => {
     'screens/client/WorkoutAssignmentDetailScreen.tsx', 'screens/client/ClientMacrosScreen.tsx',
     'screens/client/learn/LearnScreen.tsx', 'screens/client/progress/WeekInReviewScreen.tsx',
     'screens/client/progress/ProgressV2.tsx', 'screens/coach/meals/mealUi.tsx',
-    'screens/coach/meals/DayPlanBuilderScreen.tsx', 'screens/community/coach-dm/CoachDmEntryRow.tsx',
+    'screens/coach/meals/DayPlanBuilderScreen.tsx',
     'screens/client/active-workout/ExerciseCard.tsx', 'components/community/CompletionToast.tsx',
     'components/workout/AutosaveStatusPill.tsx', 'screens/client/workouts/exerciseHistoryStyleC.tsx',
     'screens/coach/client-detail/CheckInDraftSheet.tsx',

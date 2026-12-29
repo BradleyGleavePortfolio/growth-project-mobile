@@ -369,6 +369,8 @@ export interface CoachingSession {
   } | null;
   coach_name?: string | null;
   client_name?: string | null;
+  /** COACH-SESSION-C-M: the client's own zone. The server does not send it yet; without it no line guesses it. */
+  client_time_zone?: string | null;
 }
 
 /** A session of the coach's month: what a count, a name and one line need. `name`: what kind it is. */

@@ -183,6 +183,17 @@ const MEMBERS: Case[] = [
   { name: 'e. coach CoachCommunityEvents push, Community never opened', role: 'coach',
     tap: () => push.routePushTap('CoachCommunityEvents', undefined, 'n-7'),
     tab: 'CommunityStack', stack: ['CoachCommunityHome', 'CoachCommunityEvents'], back: ['CommunityStack', 'CoachCommunityHome'] },
+  // COACH-OLD-PAGES-M: the coach's list of cohorts is gone. A notice that still names it opens the community's one page.
+  { name: 'h. coach push naming the old list of cohorts, Community never opened: the Home', role: 'coach',
+    tap: () => push.routePushTap('CoachCommunityCohorts', undefined, 'n-30'),
+    tab: 'CommunityStack', stack: ['CoachCommunityHome'], back: ['CommandCenter', 'CommandCenter'] },
+  { name: 'h. coach inbox row naming the old list of cohorts, a page open over the Home: back to the one Home', role: 'coach',
+    before: async (ref) => { await act(async () => ref.navigate('CommunityStack', { screen: 'CoachCommunityInbox', initial: false })); },
+    tap: () => expect(push.routeInAppNotification('CoachCommunityCohorts')).toBe(true),
+    tab: 'CommunityStack', stack: ['CoachCommunityHome'], back: ['CommandCenter', 'CommandCenter'] },
+  { name: 'h. coach push naming the old list of cohorts with the community off: Notifications', role: 'coach', flags: { coachCommunity: false },
+    tap: () => push.routePushTap('CoachCommunityCohorts', undefined, 'n-31'),
+    tab: 'ClientsStack', stack: ['ClientsList', 'NotificationCenter'], back: ['ClientsStack', 'ClientsList'] },
 ];
 
 // COMMUNITY-C-M (LS-1132 follow-up 1): the Community tab and its first page share a name, so from inside that tab the
