@@ -17,7 +17,8 @@
  * what came of it, from the list read again after the add, and it goes as soon as the list says otherwise. It is the end
  * of the page, and the page goes there when it comes: on a long list it would stand under the edge.
  *
- * KT-2: a person in my block store leaves the list and the count at once (useBlockedUsersStore), with no new read.
+ * A person the coach blocked keeps their row, with Remove (#ALM-E243): "Blocked" stands where why they are in stood, at once
+ * and with no new read (useBlockedUsersStore; the server's list holds them too). Community safety is where a block ends.
  * States: the s01 still skeleton ("Loading your community"); s03 (its cloud tile, words and Try again, as the Home
  * draws it) when the space or its roster does not load (an error tick when the retry fails too). The package names
  * come from the coach's own package list; a name it does not hold is left out, never guessed.
@@ -95,8 +96,8 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
   const name = cohort?.name ?? route.params?.cohortName ?? '';
   const titles = new Map((packages.data ?? []).map((p) => [p.id, p.title] as const));
   const blockedIds = new Set(blocked.map((b) => b.id));
-  // The coach is the one looking, so the coach's own row is not listed. A person I blocked leaves at once (KT-2).
-  const rows = (detail.data?.members ?? []).filter((m) => m.role !== 'owner' && !blockedIds.has(m.user_id)).sort((a, b) => a.name.localeCompare(b.name));
+  // The coach is the one looking, so the coach's own row is not listed.
+  const rows = (detail.data?.members ?? []).filter((m) => m.role !== 'owner').sort((a, b) => a.name.localeCompare(b.name));
   const visibility = cohort?.visibility ?? '';
   const choice = CHOICES[visibility];
   const linked = cohort?.package_ids ?? [];
@@ -188,7 +189,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
           const access = m.access;
           const pkg = access?.reason === 'package' && access.package_id ? titles.get(access.package_id) : undefined;
           const until = shortDate(access?.until ?? null);
-          const why = pkg ? (until ? `${pkg} · until ${until}` : pkg) : null;
+          const why = blockedIds.has(m.user_id) ? 'Blocked' : pkg ? (until ? `${pkg} · until ${until}` : pkg) : null;
           const removable = m.role === 'client' && m.id != null;
           return (
             <View key={m.user_id} style={s.member} testID={`space-access-member-${m.user_id}`}>
