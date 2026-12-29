@@ -159,4 +159,22 @@ describe('Edit package, over the client preview', () => {
     await tap(view, 'Preview as client'); await later(50);
     expect(seen(view)).toBe('another window');
   });
+
+  // SHEET-CLOSE-M: both counted from 1 and stood side by side under that number. React may then keep a window that is gone (it did in Who has access).
+  it.each(['ios', 'android'])('%s: the preview and the code go by a name of their own, and each opens and closes after the other', async (os) => {
+    as(os);
+    const said = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const view = await open('CoachPackageEdit', { packageId: 'p1', initialPackage: pkg('p1', 'Strength') });
+    for (let i = 0; i < 2; i += 1) {
+      await tap(view, 'Preview as client'); await later(800);
+      expect(seen(view)).toBe('another window');
+      await tap(view, 'Close preview'); await later(800);
+      await tap(view, 'QR code for Strength'); await later(800);
+      expect(seen(view)).toBe('QR code for Strength');
+      await tap(view, 'Close'); await later(800);
+      expect([seen(view), view.queryByTestId('coach-code-qr', HID)]).toEqual(['the page', null]);
+    }
+    expect(said.mock.calls.filter(([words]) => /same key/.test(String(words)))).toEqual([]);
+    said.mockRestore();
+  });
 });
