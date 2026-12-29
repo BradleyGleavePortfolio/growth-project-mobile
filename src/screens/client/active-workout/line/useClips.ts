@@ -91,7 +91,8 @@ export function useClip(exercise: ClipOf | null | undefined, known?: string | nu
   useEffect(() => {
     if (!id || !front) return;
     // One that fails at this set keeps its last picture, also when another page was over it; at the next set it is asked for anew.
-    const stays = give.current && (!isFailed(id) || at.current === set);
+    // The exercise's own page (`known`) has no sets: there, coming back asks anew.
+    const stays = give.current && (!isFailed(id) || (at.current === set && !known));
     at.current = set;
     if (stays) return;
     give.current?.();
