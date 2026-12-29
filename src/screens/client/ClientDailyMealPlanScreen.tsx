@@ -67,11 +67,11 @@ import {
 import { useMealPlanToday } from '../../hooks/useMealTemplates';
 import { useCurrentMacrosForSelf } from '../../hooks/useMacros';
 import { useTodayLog } from '../../hooks/useApi';
+import { useAnsweredDay } from '../../hooks/useAnsweredDay';
 import { formatDate, getTodayString } from '../../utils/date';
 import { featureFlags } from '../../config/featureFlags';
 import { buildPlanDay, foodsOf, type DaySlot } from '../../utils/log/foodDay';
 import { clockOf, dayLeft, minutesOf } from '../../utils/log/foodTimeline';
-import { foodLogFromDailyEntry, type DailyLogEntry } from '../../utils/log/dailyEntry';
 import { countsInDay, withQueuedFoods } from '../../utils/log/queuedDay';
 import { useClientStore } from '../../store/clientStore';
 import { Skeleton } from '../../ui/skeletons/Skeleton';
@@ -184,14 +184,14 @@ export default function ClientDailyMealPlanScreen() {
   const daily = useTodayLog(shownDay);
   // FIX-MPF-1 (B1 b, the ruled class "a re-read that fails keeps the last good answer"): a later read that fails keeps
   // the day's log already read; a read that failed with no answer yet is still unknown (no log).
-  const log = daily.data && typeof daily.data === 'object'
-    ? daily.data as { entries?: DailyLogEntry[]; total_calories?: unknown; total_protein_g?: unknown } : null;
+  const log = daily.data && typeof daily.data === 'object' ? daily.data : null;
+  const server = useAnsweredDay(shownDay, log);
   // FIX-MPF-1 (C1, FIX-PSM-2 (b)'s join): the foods she saved on this phone for the shown day count as eaten, joined as
   // the Food day joins them (waiting and sent foods, by their key); a refused food counts nowhere.
   const queuedFoods = useClientStore((st) => st.queuedFoods);
   const sentFoods = useClientStore((st) => st.sentFoods);
   const goal = target.data ? { calories: num(target.data.calories_kcal), protein: num(target.data.protein_g) } : null;
-  const left = log ? dayLeft(goal, { calories: num(log.total_calories), protein: num(log.total_protein_g) }) : null;
+  const left = log ? dayLeft(goal, server.dailyTotals) : null;
   // FoodDayView.tsx:233-235, word for word.
   const leftLine = !left ? null : left.over
     ? `${n(left.kcal)} kcal above today's target. Protein ${n(left.eatenProtein)} of ${n(left.targetProtein)} g.`
@@ -203,11 +203,11 @@ export default function ClientDailyMealPlanScreen() {
   const checklist = featureFlags.foodPlanChecklist;
   const stops = useMemo(() => orderStops(shown), [shown]);
   const eaten = useMemo(() => {
-    const logs = checklist ? withQueuedFoods((log?.entries ?? []).map((e) => foodLogFromDailyEntry(e, shownDay)),
+    const logs = checklist ? withQueuedFoods(server.foodLogs,
       { calories: 0, protein: 0, carbs: 0, fat: 0 }, [...queuedFoods, ...sentFoods], shownDay, '').foodLogs.filter(countsInDay) : [];
     const day = buildPlanDay(shown.map((a) => a.daily_meal_plan), logs);
     return new Map<string, DaySlot>(day.slots.map((x) => [x.key, x]));
-  }, [checklist, log, shown, shownDay, queuedFoods, sentFoods]);
+  }, [checklist, server, shown, shownDay, queuedFoods, sentFoods]);
   const isDone = (id: string) => checklist && (eaten.get(id)?.logs.length ?? 0) > 0;
   // The Food day's nextSlot over the shown plans in shown order; today only (the button logs to today).
   // An unknown day log cannot establish which meal is next; keep the ordinary log actions available.
@@ -425,7 +425,7 @@ function MealStop({ stop, ctx }: { stop: Stop; ctx: DayCtx }) {
             {isNext && s.meal_template.description ? <Text style={planStyleC.nextText}>{s.meal_template.description}</Text> : null}
             {isNext ? foodRows : null}
             {/* A meal eaten already offers no part of it: what was left is added as any other food. */}
-            <LogPlannedMealButton meal={plannedMealFromSlot(s)} slot={s.slot_label} planSlotId={s.id} planned={isNext} foods={done ? undefined : foods} />
+            <LogPlannedMealButton meal={plannedMealFromSlot(s)} slot={s.slot_label} planSlotId={s.id} planned={isNext} eaten={done} foods={done ? undefined : foods} />
           </View>
         </TimelineRow>
       </View>

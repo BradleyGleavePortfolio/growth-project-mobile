@@ -1,4 +1,4 @@
-// Failing on purpose at f2b0b463 (review LS of growth-project-mobile#1328, round 1). Never merge this file as it is.
+// Red at f2b0b463 (review LS of growth-project-mobile#1328, round 1), green since its first fix round.
 // B1: the server took a meal, only the re-read of the day got no answer: the page still offers the same meal in one tap, and that
 // tap writes it a second time. Main shows the older food log there, which has no such button (the B1 cases are green at 6c2cb382).
 // C1: a refused glass, then a saved one, with the time the server really gives a glass (its date at midnight UTC).

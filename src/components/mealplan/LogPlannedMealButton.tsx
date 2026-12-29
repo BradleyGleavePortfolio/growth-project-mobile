@@ -133,10 +133,11 @@ type Phase = 'idle' | 'saving' | 'logged' | 'queued' | 'undoing';
  * `planned` (GOAL-927-M, RULING 6): today's next meal on the meal plan draws C2 C_day's filled forest button,
  * "Ate it as planned"; its tap, write, sheet, Undo and accessibility label are the link's.
  * `foods` (MEAL-FOODS-EAT-M): the meal's foods; with two or more that have their numbers, "Only part of it" logs some of them.
+ * `eaten` (MEAL-AGAIN-M): the page counts the meal as eaten; `instead` then stands in the button's place (none: the link stays).
  * `own` (RECIPE-PAGE-M): a recipe's words, its link to the sheet and the sheet's servings row; `slot` is then the meal of now.
  */
-export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, foods, own }: {
-  meal: PlannedMeal; slot?: string | null; planSlotId?: string; planned?: boolean; foods?: MealFood[]; own?: OwnMeal;
+export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, foods, own, eaten = false, instead }: {
+  meal: PlannedMeal; slot?: string | null; planSlotId?: string; planned?: boolean; foods?: MealFood[]; own?: OwnMeal; eaten?: boolean; instead?: React.ReactNode;
 }) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
@@ -155,6 +156,9 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
   const [type, setType] = useState<MealType | null>(null);
   // The meal and its foods as they were when "Only part of it" was tapped: what is ticked is what is logged.
   const [part, setPart] = useState<{ meal: Eaten; foods: MealFood[]; type: MealType } | null>(null);
+  // No longer eaten, as after a Remove on the Food tab: "Added to today's breakfast" gives way to the button.
+  const was = useRef(eaten);
+  useEffect(() => { if (was.current && !eaten) setPhase((p) => (p === 'logged' || p === 'queued' ? 'idle' : p)); was.current = eaten; }, [eaten]);
   const [servings, setServings] = useState(1);
   const [loggedOn, setLoggedOn] = useState('');
   // Set at the tap itself: more taps can come before the page is drawn again.
@@ -270,7 +274,7 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
         <Text style={styles.muted} accessibilityLiveRegion="polite">
           {`Saved offline. It syncs to ${loggedDay} ${mealLabel(loggedTo)} when the connection returns.`}
         </Text>
-      ) : openPart ? (
+      ) : eaten && instead && !busy ? instead : openPart ? (
         <View style={planned ? undefined : styles.row}>
           {button}
           <HapticPressable onPress={openPart} disabled={busy} accessibilityRole="button" accessibilityLabel={`Only part of it: ${name}`}
