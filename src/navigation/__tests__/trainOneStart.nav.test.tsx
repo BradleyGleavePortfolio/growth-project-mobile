@@ -19,6 +19,7 @@ const mockUser = { id: 'one-start-client', role: 'client', coach_id: 'coach', pr
 const mockFlags: Record<string, boolean> = { clientCalendar: true, communityTab: true, romanChat: false, clientTutorial: false, clientTrainV2: true };
 const mockList = jest.fn();
 const mockOne = jest.fn();
+jest.mock('../../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [true] }));

@@ -47,6 +47,7 @@ import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
 import { getTodayString } from '../../utils/date';
 import { Screen } from '../../ui';
 import { QuietRow } from '../../ui/rows/QuietRow';
+import { lineWords } from './active-workout/line/lineWords';
 import { WorkoutBar, WorkoutMasthead, mast, sectionHead, workoutContent } from './workouts/workoutStyleC';
 import { ListState, listRows, useWorkoutList, weekParam, weekSpan } from './workouts/workoutWeeks';
 
@@ -203,7 +204,7 @@ function AssignmentCard({
           </Text>
           {a.completed_at && a.post_rpe !== null ? (
             <Text style={[typography.bodySmall, { color: sc.textMuted }]}>
-              Completed RPE {a.post_rpe}
+              {lineWords.feltAs(a.post_rpe) ? `Completed · ${lineWords.felt(a.post_rpe)}` : `Completed RPE ${a.post_rpe}`}
             </Text>
           ) : null}
         </View>

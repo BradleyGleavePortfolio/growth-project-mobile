@@ -46,6 +46,8 @@ jest.mock('expo-sqlite', () => require('../expoSqliteStub.web.js'));
 jest.mock('../../services/realtime', () => require('../realtimeStub'));
 jest.mock('../../api/communityRealtime', () => require('../realtimeStub'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+// The capture's browser has the video part, so the workout asks for the clip of the exercise in front (LINE-ON-M). No clip has a link here: nothing plays.
+jest.mock('expo-video', () => ({}));
 // LogScreen's photo helper reads this enum at import; the picker is never opened in a frame.
 jest.mock('expo-image-picker', () => ({
   UIImagePickerPreferredAssetRepresentationMode: { Automatic: 'automatic', Compatible: 'compatible', Current: 'current' },

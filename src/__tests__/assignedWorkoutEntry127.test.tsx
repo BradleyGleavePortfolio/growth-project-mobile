@@ -17,6 +17,7 @@ const mockNavigation = {
   }),
 };
 const mockUser = { id: 'client-entry-127', profile: {} };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: require('react').createContext(undefined),
   useNavigation: () => mockNavigation,

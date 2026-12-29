@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockGet = jest.fn();
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../services/api', () => ({ __esModule: true, default: { get: (url: string) => mockGet(url) } }));
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({

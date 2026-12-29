@@ -7,6 +7,7 @@ import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilde
 import { lightTokens as sc } from '../../../theme/tokens';
 
 const mockNavigate = jest.fn();
+jest.mock('../active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ getParent: () => ({ navigate: mockNavigate }) }),
   useRoute: () => ({ params: { assignmentId: 'a-1' } }),
