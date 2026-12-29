@@ -74,6 +74,51 @@ it('a good read settles it; one that began before the answer does not take it aw
   expect(store().answeredFoods).toEqual([]);
 });
 
+// MEAL-AGAIN-M (LS C1 of #1328, round 2): red at 084b450f and on main 0d872187.
+it('a read that began before the save and lands after the read that followed it is dropped: the food stays, once', async () => {
+  let land: (v: unknown) => void = () => undefined;
+  mockDaily.mockImplementationOnce(() => new Promise((r) => { land = r; }));
+  const slow = store().loadDayData('client', DAY);
+  await new Promise((r) => setTimeout(r, 0));
+  await eat();
+  mockDaily.mockResolvedValueOnce(read([{ id: 'e1' }]));
+  await store().refreshShownDay('client', DAY, true);
+  land(empty);
+  await slow;
+  expect(shown()).toEqual([[['e1', 'Egg', 140]], 140]);
+  expect([store().isLoading, store().loadError]).toEqual([false, null]);
+  // The next read counts again.
+  mockDaily.mockResolvedValueOnce(empty);
+  await store().loadDayData('client', DAY);
+  expect(shown()).toEqual([[], 0]);
+});
+
+it('nor does one that began before the save and fails after the read that followed it say that the day could not refresh', async () => {
+  let fail: (e: Error) => void = () => undefined;
+  mockDaily.mockImplementationOnce(() => new Promise((_, r) => { fail = r; }));
+  const slow = store().loadDayData('client', DAY);
+  await new Promise((r) => setTimeout(r, 0));
+  await eat();
+  mockDaily.mockResolvedValueOnce(read([{ id: 'e1' }]));
+  await store().refreshShownDay('client', DAY, true);
+  fail(new Error('Network Error'));
+  await slow;
+  expect([store().isLoading, store().loadError]).toEqual([false, null]);
+  expect(shown()).toEqual([[['e1', 'Egg', 140]], 140]);
+});
+
+it('a read that began before the save still lands when the read that followed the save failed, and the food stays', async () => {
+  let land: (v: unknown) => void = () => undefined;
+  mockDaily.mockImplementationOnce(() => new Promise((r) => { land = r; }));
+  const slow = store().loadDayData('client', DAY);
+  await new Promise((r) => setTimeout(r, 0));
+  await eat();
+  await store().refreshShownDay('client', DAY, true);
+  land(read([{ id: 'old' }]));
+  await slow;
+  expect(shown()).toEqual([[['old', 'Egg', 140], ['e1', 'Egg', 140]], 280]);
+});
+
 it('a read that began before the answer and holds the food already shows it once, by its key or by its id', async () => {
   for (const by of ['key', 'id']) {
     let land: (v: unknown) => void = () => undefined;
