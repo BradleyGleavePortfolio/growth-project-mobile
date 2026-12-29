@@ -88,6 +88,30 @@ describe('Skip', () => {
     says('Push-up', 'Round 1 of 3');
   });
 
+  it('one of three back to back, skipped after a late set: "Change set 1" on Rest opens that set on the page of the superset, and "Not done" brings it back', async () => {
+    await open([A, B, { ...SQUAT, sets: 3, rest: 60, superset: 'a' }]);
+    await tap('line-button');
+    await tap('line-button');
+    await more('line-skip'); // Goblet Squat, before its first set
+    says('Dumbbell Row', 'Round 2 of 3', 'Then Push-up, 10 times');
+    await tap('line-button');
+    await tap('line-button');
+    expect(page()).toBe('rest');
+    await more('line-all');
+    await tap('line-entry-2');
+    says('Goblet Squat', 'Round 1 of 3');
+    await tap('line-button');
+    await more('line-skip'); // and again, with one set done
+    expect([page(), button()]).toEqual(['rest', 'Start set 3']);
+    await tap('line-change');
+    expect(page()).toBe('pair');
+    says('Goblet Squat', 'Round 1 of 3', 'Not done');
+    expect([screen.queryByText(/^Then/), screen.queryByTestId('line-tie')]).toEqual([null, null]);
+    await tap('line-not-done');
+    says('Goblet Squat', 'Round 1 of 3');
+    expect((await onThisPhone()).map((e) => [e.exerciseName, e.sets.filter((one) => one.completed).length, !!e.skipped])).toEqual([['Dumbbell Row', 2, false], ['Push-up', 2, false], ['Goblet Squat', 0, false]]);
+  });
+
   it('the last one left: the last page opens and says what was left out, its part of the bar stays pale, and the coach is told', async () => {
     await open([{ ...SQUAT, sets: 1 }, three(ROW)]);
     await tap('line-button');
@@ -362,6 +386,20 @@ describe('one exercise', () => {
     await choose('Cable Row');
     says('Cable Row', 'Set 1 of 2'); // not back to the first exercise
     expect((await onThisPhone()).map((e) => [e.exerciseName, e.sets.length])).toEqual([['Goblet Squat', 3], ['Leg Press', 1], ['Cable Row', 2]]);
+  });
+
+  it('Swap back to the exercise the coach planned, under another id than the list has: it stands in front again', async () => {
+    world.catalog = [...catalog, { id: ROW.id, name: ROW.name, muscle: 'back', equipment: 'dumbbell' }];
+    await open([three(SQUAT), { ...three(ROW), id: 'coach-own-id' }]);
+    await more('line-all');
+    await tap('line-entry-1');
+    for (const name of ['Cable Row', ROW.name]) {
+      await more('line-swap');
+      await choose('All');
+      await choose(name);
+      says(name, 'Set 1 of 3');
+    }
+    expect((await onThisPhone()).map((e) => [e.exerciseId, e.planOrder])).toEqual([[SQUAT.id, 1], ['coach-own-id', 2]]);
   });
 
   it('Swap over a rest: the rest goes on, and what comes next is the new one', async () => {
