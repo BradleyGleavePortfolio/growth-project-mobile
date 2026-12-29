@@ -199,6 +199,25 @@ describe('the phone closed the app before anything was entered', () => {
     expect(after?.session.idempotencyKey).toBe(before?.session.idempotencyKey);
   });
 
+  // LINE-ON-M: who skips and leaves has done nothing, and is not held by it.
+  it('exercises that were only skipped hold no workout: the same one keeps them skipped, another one opens', async () => {
+    const plan = { ...PUSH, exercises: JSON.stringify(JSON.parse(PUSH.exercises).map((e: object) => ({ ...e, planOrder: 1 }))) };
+    const first = await open(plan, 'Bench Press');
+    await more('line-skip');
+    expect(first.getByText('Skipped')).toBeTruthy();
+    await background();
+    await first.unmount();
+
+    const again = await open(plan, 'Bench Press');
+    expect(again.getByText('Skipped')).toBeTruthy();
+    await background();
+    await again.unmount();
+
+    const next = await open(LEGS, 'Back Squat');
+    expect(next.queryByText('Bench Press')).toBeNull();
+    expect(mockSetParams).not.toHaveBeenCalled();
+  });
+
   it('a saved workout with notes but no ticked set still reopens when another workout is opened', async () => {
     const first = await open(PUSH, 'Bench Press');
     await note('Left shoulder tight');
@@ -224,6 +243,8 @@ describe('helpers', () => {
     expect(isUntouchedSession({ ...opened, sessionExercises: [{ ...bench, sets: [{ ...bench.sets[0], reps: 12 }, bench.sets[1]] }] })).toBe(false);
     expect(isUntouchedSession({ ...opened, sessionExercises: [bench, bench] })).toBe(false);
     expect(isUntouchedSession({ ...opened, sessionExercises: [{ ...bench, notes: 'Grip' }] })).toBe(false);
+    expect(isUntouchedSession({ ...opened, sessionExercises: [{ ...bench, skipped: true }] })).toBe(true);
+    expect(isUntouchedSession({ ...opened, sessionExercises: [{ ...bench, skipped: true, sets: [set(true), set(false)] }] })).toBe(false);
   });
 
   it('time left out of the clock: the gap since the last change, only past 12 hours', () => {
