@@ -47,7 +47,7 @@ export function linesOf(items: ListItem[]): GroceryLine[] {
       typed.push({ key: row.id, name: row.name, amount: typedWords(row.quantity, row.unit), checked: row.is_checked, typed: true, group: 'Other', rows: [row], from: [] });
       continue;
     }
-    const food = readRow(row);
+    const food = readRow(row, !!row.source_recipe_id);
     const key = `${row.is_checked ? 'checked' : 'to-get'}:${nameKey(food.name)}`;
     foods.set(key, [...(foods.get(key) ?? []), { row, food }]);
   }

@@ -82,10 +82,11 @@ const partOf = (x: number, near: number) => PARTS.find(([part]) => Math.abs(part
 /** The server keeps 1/3 as 0.33: a third again, so three of them are one. */
 const exact = (q: number) => { const part = partOf(q, 0.006); return part ? Math.floor(q) + part[0] : q; };
 
-/** A row that came from a recipe or a plan: a line kept whole, a line the server took apart, or a plan's amount in words. */
-export function readRow({ name, quantity, unit }: { name: string; quantity: number; unit?: string | null }): Food {
+/** A row that came from a recipe or a plan: a line kept whole, a line the server took apart, or a plan's amount in words. Only a
+ *  recipe keeps lines whole: the food "7 grain bread" of a plan is a name. */
+export function readRow({ name, quantity, unit }: { name: string; quantity: number; unit?: string | null }, ofRecipe = true): Food {
   const words = unit?.trim() ?? '';
-  if (quantity === 1 && !words) {
+  if (ofRecipe && quantity === 1 && !words) {
     const line = readLine(name);
     if (line.amount) return line;
   }
