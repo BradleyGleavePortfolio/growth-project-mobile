@@ -68,12 +68,12 @@ describe('S1: the coach Community stack has one first page', () => {
     ['both on', { communityHomeV2: true, communitySpaceChat: true }],
     ['both off', { communityHomeV2: false, communitySpaceChat: false }],
     ['both off, the five tabs', { communityHomeV2: false, communitySpaceChat: false, coachTabsV2: false }],
-  ])('%s: the S v2 Home, no stack bar, every page it opens registered, and no list of cohorts', async (_label, flags) => {
+  ])('%s: the S v2 Home, no stack bar, every page it opens registered, and no list of cohorts or old roster', async (_label, flags) => {
     const { view, stack, options } = await mount(flags);
     expect(stack.routes[0].name).toBe('CoachCommunityHome');
     expect(view.getByText('CoachSpacesHomeScreen')).toBeTruthy();
     expect(options).toEqual(expect.objectContaining({ headerShown: false, title: 'Community' }));
-    expect(stack.routeNames).not.toContain('CoachCommunityCohorts');
+    for (const gone of ['CoachCommunityCohorts', 'CoachSpaceMembers']) expect(stack.routeNames).not.toContain(gone);
     for (const [route, page] of PAGES) {
       expect(stack.routeNames).toContain(route);
       await act(async () => { ref.navigate('CommunityStack', { screen: route, params: { cohortId: 'c-1' } }); });
