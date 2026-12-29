@@ -18,6 +18,11 @@ import { authEvents } from '../utils/authEvents';
  * `aside`, one per text, so the box's own key and every such send keep theirs (SEND-ONCE-PHONE, LS-953 B2).
  * A quoted Roman send keeps its quote with its key (`failed.quote`, QUOTE-KEY-REOPEN-M), so a reopen or a restart can
  * rebuild the exact words that key was filed under; it goes whenever its key goes.
+ *
+ * ROMAN-CHAT-CLEAR-M (owner #DYN-E90): Roman's box is empty the moment Send is tapped. The words move into `aside` with
+ * their key and quote in the same write that empties the box, so there is no moment without a copy of them, here or on
+ * the device. The end of the send takes them out (`dropAside`) or puts them back into the empty box (`backToBox`); where
+ * the box holds other words by then they stay aside, `held` for Roman's card.
  */
 export const CHAT_DRAFT_KEY_PREFIX = 'chat_draft_';
 
@@ -27,10 +32,17 @@ export const CHAT_DRAFT_KEY_PREFIX = 'chat_draft_';
  */
 export interface SentQuote { id: string; excerpt: string; session: string }
 /**
+ * Where a Roman send stands in its chat (`session`): behind `after`, the newest message of the server the chat showed at
+ * Send ('' while it showed none), with `seen` of the same words behind that one already.
+ */
+export interface SentPlace { session: string; after: string; seen: number }
+/**
  * A failed send whose key must be replayed while the box still holds the same text. `page`: it was sent from a page
  * (keepUnsent), which shows it again; a message that failed in the chat itself has none and stays that chat's own.
+ * Roman's sends only: `place`, where it stands in the chat when it arrived, and `held`, it did not go through and waits
+ * beside the box for its card's Send again.
  */
-export interface FailedSend { text: string; key: string; quote?: SentQuote; page?: true }
+export interface FailedSend { text: string; key: string; quote?: SentQuote; page?: true; place?: SentPlace; held?: true }
 export interface ChatDraft { text: string; failed?: FailedSend; aside?: FailedSend[] }
 
 const memory = new Map<string, ChatDraft>();
@@ -51,23 +63,31 @@ function parse(raw: string | undefined): ChatDraft | undefined {
   try {
     const d = JSON.parse(raw) as Partial<ChatDraft>;
     if (typeof d?.text !== 'string') return undefined;
-    const sendOf = (f: unknown): FailedSend | undefined => {
-      const v = f as Partial<FailedSend> | null | undefined;
-      return v && typeof v.text === 'string' && typeof v.key === 'string'
-        ? { text: v.text, key: v.key, ...(v.page === true ? { page: true } : {}) }
-        : undefined;
-    };
-    // Only the box's own kept send carries a quote; a malformed one goes and the words and key stay.
+    // A malformed quote goes and the words and key stay.
     const quoteOf = (q: unknown): SentQuote | undefined => {
       const v = q as Partial<SentQuote> | null | undefined;
       return v && typeof v.id === 'string' && typeof v.excerpt === 'string' && typeof v.session === 'string'
         ? { id: v.id, excerpt: v.excerpt, session: v.session }
         : undefined;
     };
+    const placeOf = (p: unknown): SentPlace | undefined => {
+      const v = p as Partial<SentPlace> | null | undefined;
+      return v && typeof v.session === 'string' && typeof v.after === 'string' && typeof v.seen === 'number'
+        ? { session: v.session, after: v.after, seen: v.seen }
+        : undefined;
+    };
+    const sendOf = (f: unknown): FailedSend | undefined => {
+      const v = f as Partial<FailedSend> | null | undefined;
+      if (!v || typeof v.text !== 'string' || typeof v.key !== 'string') return undefined;
+      const quote = quoteOf(v.quote);
+      const place = placeOf(v.place);
+      return {
+        text: v.text, key: v.key, ...(quote ? { quote } : {}), ...(v.page === true ? { page: true } : {}),
+        ...(place ? { place } : {}), ...(v.held === true ? { held: true } : {}),
+      };
+    };
     const aside = Array.isArray(d.aside) ? d.aside.map(sendOf).filter((f): f is FailedSend => !!f) : [];
-    const box = d.text.trim() !== '' ? sendOf(d.failed) : undefined;
-    const quote = box ? quoteOf((d.failed as Partial<FailedSend>).quote) : undefined;
-    const failed = box && quote ? { ...box, quote } : box;
+    const failed = d.text.trim() !== '' ? sendOf(d.failed) : undefined;
     if (d.text.trim() === '' && !aside.length) return undefined;
     return { text: d.text, ...(failed ? { failed } : {}), ...(aside.length ? { aside } : {}) };
   } catch {
@@ -199,6 +219,8 @@ export function watchUnsent(userId: string, thread: string, hear: (words: string
   return () => { pages.delete(look); };
 }
 
+const NONE: readonly FailedSend[] = [];
+
 export type SetChatText = (next: string | ((current: string) => string)) => void;
 export interface ChatSendKey {
   /** The failed send's key when `text` is the text it tried to send; otherwise undefined (a new send). */
@@ -209,6 +231,16 @@ export interface ChatSendKey {
   keptSend: () => FailedSend | undefined;
   /** Keep the key of a failed send whose words are not in the box (one per text), here and on the device. */
   keepAside: (text: string, key: string) => void;
+  /** The sends whose words wait beside the box, oldest first. */
+  aside: readonly FailedSend[];
+  /** Keep a whole send beside the box (one per text); `typed`: while the box holds these words they leave it in the same write. */
+  setAside: (send: FailedSend, typed?: string) => void;
+  /** The send beside the box with this key ended: it goes, or `next` stays in its place. False: none waits under it. */
+  dropAside: (key: string, next?: FailedSend) => boolean;
+  /** The send beside the box with this key goes back into the empty box as `typed`, its key with it while `keep`. False: nothing moved. */
+  backToBox: (key: string, typed: string, keep: boolean) => boolean;
+  /** What is kept for this chat, once its device copy has been read. */
+  whenRead: () => Promise<ChatDraft | undefined>;
   /** Forget every kept key for `text` (the box's text stays): its next send is a new send (SEND-ONCE-PHONE). */
   dropFailed: (text: string) => void;
 }
@@ -217,7 +249,7 @@ export interface ChatSendKey {
  * A chat's text box, kept per signed-in user and per chat (`thread`, e.g. `coach:<clientId>`); `thread` null keeps it in
  * the component only. `initialText` (a passed draft, e.g. Send check-in) is added under kept text, never over it.
  * Emptying the box (every successful send) removes the kept text and the box's failed key with it; keys kept aside stay
- * until their own send ends (`dropFailed`).
+ * until their own send ends (`dropFailed`, `dropAside`).
  */
 export function useChatDraft(thread: string | null, initialText?: string): [string, SetChatText, ChatSendKey] {
   const userId = useCurrentUser()?.id ?? null;
@@ -289,11 +321,12 @@ export function useChatDraft(thread: string | null, initialText?: string): [stri
     if (!at) return live.current.scope === null ? live.current.draft : { text: '' };
     return memory.get(at) ?? (live.current.scope === at ? live.current.draft : { text: '' });
   }, [scope]);
-  const put = useCallback((draft: ChatDraft) => {
+  const put = useCallback((draft: ChatDraft, tellAll = false) => {
     const at = scope ?? latest.current;
     // An open box tells the chat's other ones. A send that ends after its page closed only keeps what it left: the words in
-    // a box opened since stay there, and sending them again replays the same key.
-    if (at && own.current) putBack(at, draft, own.current);
+    // a box opened since stay there, and sending them again replays the same key. What changes beside the box alone
+    // (`tellAll`) is told from a closed page too.
+    if (at && (own.current || tellAll)) putBack(at, draft, own.current);
     else if (at) write(at, draft);
     if (live.current.scope === at) {
       live.current = { scope: at, draft };
@@ -325,6 +358,38 @@ export function useChatDraft(thread: string | null, initialText?: string): [stri
     put({ ...d, aside: [...(d.aside ?? []).filter((f) => f.text !== text), { text, key }] });
   }, [current, put]);
 
+  const setAside = useCallback((send: FailedSend, typed?: string) => {
+    const d = current();
+    const aside = [...(d.aside ?? []).filter((f) => f.text !== send.text), send];
+    put(d.text === typed ? { text: '', aside } : { ...d, aside }, true);
+  }, [current, put]);
+
+  // A closed page knows only what is kept now, never what it last showed.
+  const sendAside = useCallback((key: string) => {
+    const at = scope ?? latest.current;
+    const d = own.current || !at ? current() : memory.get(at);
+    const send = d?.aside?.find((f) => f.key === key);
+    return d && send ? { d, send, others: d.aside?.filter((f) => f !== send) ?? [] } : undefined;
+  }, [current, scope]);
+
+  const dropAside = useCallback((key: string, next?: FailedSend) => {
+    const at = sendAside(key);
+    if (!at) return false;
+    const aside = next ? [...at.others, next] : at.others;
+    put({ text: at.d.text, ...(at.d.failed ? { failed: at.d.failed } : {}), ...(aside.length ? { aside } : {}) }, true);
+    return true;
+  }, [sendAside, put]);
+
+  const backToBox = useCallback((key: string, typed: string, keep: boolean) => {
+    const at = sendAside(key);
+    if (!at || at.d.text.trim() !== '') return false;
+    const { held: _held, ...send } = at.send;
+    put({ text: typed, ...(keep ? { failed: send } : {}), ...(at.others.length ? { aside: at.others } : {}) });
+    return true;
+  }, [sendAside, put]);
+
+  const whenRead = useCallback(async () => (scope ? readLater(scope) : undefined), [scope]);
+
   const dropFailed = useCallback((text: string) => {
     const d = current();
     const aside = d.aside?.filter((f) => f.text !== text);
@@ -333,5 +398,7 @@ export function useChatDraft(thread: string | null, initialText?: string): [stri
     put({ text: d.text, ...(failed ? { failed } : {}), ...(aside?.length ? { aside } : {}) });
   }, [current, put]);
 
-  return [shown.draft.text, setText, { keyFor, keepFailed, keptSend, keepAside, dropFailed }];
+  return [shown.draft.text, setText, {
+    keyFor, keepFailed, keptSend, keepAside, aside: shown.draft.aside ?? NONE, setAside, dropAside, backToBox, whenRead, dropFailed,
+  }];
 }
