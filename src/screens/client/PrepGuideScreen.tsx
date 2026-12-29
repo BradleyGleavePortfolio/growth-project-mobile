@@ -244,16 +244,16 @@ export default function PrepGuideScreen() {
                 <Text style={styles.sectionTitle}>
                   Ingredients ({data.aggregated_ingredients.length})
                 </Text>
-                {data.aggregated_ingredients.map((ingredient, i) => (
-                  // Name, a dotted leader, the amount at the right (ctx#457 prep).
-                  <View key={i} style={styles.ingredientRow}>
-                    <Text style={styles.ingredientName}>{ingredient.name.charAt(0).toUpperCase() + ingredient.name.slice(1)}</Text>
-                    <View style={styles.leader} />
-                    <Text style={styles.ingredientAmount}>
-                      {amountWords(ingredient.quantity, ingredient.unit)}
-                    </Text>
-                  </View>
-                ))}
+                {data.aggregated_ingredients.map((ingredient, i) => {
+                  const amount = amountWords(ingredient.quantity, ingredient.unit);
+                  // Name, a dotted leader, the amount at the right (ctx#457 prep); no leader to an amount that is not there.
+                  return (
+                    <View key={i} style={styles.ingredientRow}>
+                      <Text style={styles.ingredientName}>{ingredient.name.charAt(0).toUpperCase() + ingredient.name.slice(1)}</Text>
+                      {amount ? <><View testID="prep-leader" style={styles.leader} /><Text style={styles.ingredientAmount}>{amount}</Text></> : null}
+                    </View>
+                  );
+                })}
               </View>
             </FadeInView>
           </>

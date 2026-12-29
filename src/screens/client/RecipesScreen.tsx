@@ -313,7 +313,7 @@ export default function RecipesScreen() {
               ) : (
                 <LineButton words={`${diet.is}, as on your profile.`} link="Show all" onPress={() => setEverything(true)} />
               )}
-              {rows.length > 0 && 'recipe' in rows[0] ? <View style={styles.headingRow}><PerServing /></View> : null}
+              {rows.length > 0 && 'recipe' in rows[0] ? <View style={styles.perServingRow}><PerServing /></View> : null}
             </>
           }
           refreshControl={
@@ -347,7 +347,7 @@ export default function RecipesScreen() {
               />
             ) : searching || chip !== ALL ? (
               <>
-                <View style={(low || searching) && styles.emptyLow}>
+                <View style={low ? styles.emptyLow : searching && styles.emptySearch}>
                   <StyleCEmpty icon="restaurant-outline" title="No matches" subtitle="Try a different search or filter." />
                 </View>
                 {all.length > 0 ? <PrimaryButton label="Show all" onPress={() => { setSearch(''); setChip(ALL); }} haptic={false} /> : null}
@@ -390,7 +390,7 @@ const makeStyles = (colors: SemanticTokens) =>
   },
   searchIcon: { marginRight: 10 },
   clear: { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
-  searchInput: { ...typography.body, fontSize: 17, flex: 1, color: colors.textPrimary, minHeight: 48 },
+  searchInput: { ...typography.body, fontSize: 17, flex: 1, minWidth: 0, color: colors.textPrimary, minHeight: 48 },
 
   chipRow: { minHeight: 44, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
   chipContent: { paddingHorizontal: 24, gap: 8, alignItems: 'center' },
@@ -411,13 +411,16 @@ const makeStyles = (colors: SemanticTokens) =>
   // The small capitals over a part, as "Recipes to prep" on the Prep guide.
   heading: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14, letterSpacing: 2, color: colors.textMuted },
   headingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 16, rowGap: 6, paddingTop: 14 },
+  perServingRow: { flexDirection: 'row', paddingTop: 8 },
   hiddenNote: { ...typography.bodySmall, color: colors.textMuted, paddingTop: 8 },
   lineButton: { minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
   lineText: { ...typography.bodySmall, color: colors.textMuted },
   lineLink: { color: colors.accent, textDecorationLine: 'underline' },
 
-  // On a low phone, or over the keyboard, the reason stands closer to the chips and to its button, so "Show all" is in sight.
+  // On a low phone the reason stands closer to the chips and to its button, so "Show all" is in sight without a scroll.
   emptyLow: { marginTop: -42, marginBottom: -36 },
+  // While words are typed the keyboard is open: the reason stands a little higher, over it.
+  emptySearch: { marginTop: -30, marginBottom: -12 },
   errorBlock: { paddingTop: 24, gap: 16 },
   loadingContainer: { paddingHorizontal: 24, paddingTop: 24, gap: 16 },
   loadingText: { ...typography.bodySmall, color: colors.textMuted },

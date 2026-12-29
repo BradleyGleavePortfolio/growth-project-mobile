@@ -44,7 +44,10 @@ function RecipeRow({ recipe, servings = false, onPress }: RecipeRowProps) {
       <StyleCThumb uri={recipe.image_url || undefined} icon={recipeIcon(recipe)} size={big ? 52 : 64} />
       <View style={styles.words}>
         <View style={styles.head}>
-          <Text style={styles.title}>{recipe.title}</Text>
+          <View style={styles.lead}>
+            <Text style={styles.title}>{recipe.title}</Text>
+            {first.length > 0 ? <Text style={styles.meta}>{first.join(' · ')}</Text> : null}
+          </View>
           {big || !kcal ? null : (
             <View style={styles.kcal}>
               <Text style={styles.kcalNumber}>{kcal}</Text>
@@ -52,7 +55,6 @@ function RecipeRow({ recipe, servings = false, onPress }: RecipeRowProps) {
             </View>
           )}
         </View>
-        {first.length > 0 ? <Text style={styles.meta}>{first.join(' · ')}</Text> : null}
         {numbers ? <Text style={styles.numbers}>{numbers}</Text> : null}
         <Text style={styles.allergens}>{allergens}</Text>
       </View>
@@ -65,7 +67,8 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingVertical: 14, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: sc.border },
   words: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
-  title: { ...typography.h3, flex: 1, fontSize: 21, lineHeight: 26.25, letterSpacing: 0, color: sc.textPrimary },
+  lead: { flex: 1 },
+  title: { ...typography.h3, fontSize: 21, lineHeight: 26.25, letterSpacing: 0, color: sc.textPrimary },
   meta: { ...typography.bodySmall, lineHeight: 20.3, color: sc.textMuted, fontVariant: ['tabular-nums'], marginTop: 3 },
   numbers: { ...typography.bodySmall, lineHeight: 20.3, color: sc.textPrimary, fontVariant: ['tabular-nums'] },
   allergens: { ...typography.bodySmall, fontSize: 13, lineHeight: 18.85, marginTop: 1, color: sc.textMuted },

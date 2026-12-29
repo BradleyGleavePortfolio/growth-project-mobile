@@ -134,9 +134,9 @@ export default function RecipeDetailScreen() {
   const route = useRoute<RouteProp<{ RecipeDetail: { recipeId: string } }, 'RecipeDetail'>>();
   const recipeId = route.params?.recipeId;
   const queryClient = useQueryClient();
-  // Under these the numbers push the allergens under the foot: measured with the 92 recipes of the library, 360 wide and a bar of three buttons.
-  const { height, fontScale } = useWindowDimensions();
-  const allergensFirst = fontScale >= 1.12 || height < 780;
+  // Here the numbers push the allergens under the foot, or a few points over it: laid out with the 92 recipes of the library and a bar of three buttons.
+  const { width, height, fontScale } = useWindowDimensions();
+  const allergensFirst = fontScale >= 1.12 || height < 780 || (width <= 360 && fontScale > 1);
 
   // Cache-first paint: a recipe opened from the list paints from the list
   // cache, but that cache has no `isSaved`, so it counts as already stale and

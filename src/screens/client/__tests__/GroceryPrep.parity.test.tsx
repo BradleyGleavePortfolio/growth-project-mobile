@@ -256,6 +256,7 @@ describe('RECIPE-LIST-M: what the Prep guide says', () => {
     expect(view.getAllByText('Per serving')).toHaveLength(1);
     expect([view.getByText('Shredded cheddar'), view.getByText('2/3 cup'), view.getByText('Salt')]).toHaveLength(3);
     expect(view.queryByText('1')).toBeNull();
+    expect(view.getAllByTestId('prep-leader')).toHaveLength(1); // none from "Salt" into nothing
   });
 });
 it('opens a prep recipe in Recipe detail', async () => {

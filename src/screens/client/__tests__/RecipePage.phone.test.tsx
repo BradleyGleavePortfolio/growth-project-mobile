@@ -115,9 +115,9 @@ const TOAST = { title: 'Peanut Butter Apple Toast', description: 'Crisp toast, c
   allergens: ['peanuts', 'dairy', 'gluten', 'tree_nuts', 'soy', 'sesame'], allergens_may_contain: ['tree_nuts', 'soy', 'sesame'] };
 describe.each([['tuna', TUNA], ['toast', TOAST]])('the lowest allergens of the library, %s', (_, recipe) => {
   afterEach(() => { mockNow = mockRecipe; });
-  // [phone, whether the allergens come first]: as drawn from 780 high with text under 112 percent, first on every other phone.
+  // [phone, whether the allergens come first]: as drawn from 780 high with text under 112 percent (360 wide: 100 percent), first on every other phone.
   it.each<[...Size, boolean]>([
-    [360, 780, 33, 48, 1, false], [360, 780, 33, 48, 1.1, false], [360, 800, 33, 48, 1.1, false], [375, 812, 50, 34, 1.118, false],
+    [360, 780, 33, 48, 1, false], [375, 812, 50, 34, 1.118, false], [384, 854, 33, 48, 1.1, false], [412, 780, 33, 48, 1.1, false], [360, 780, 38, 48, 1.1, true], [360, 800, 33, 48, 1.1, true],
     [360, 780, 33, 48, 1.12, true], [360, 780, 33, 48, 1.15, true], [360, 800, 33, 48, 1.15, true], [360, 779, 33, 48, 1, true], [360, 760, 33, 48, 1.1, true], [360, 740, 24, 48, 1.15, true],
     [320, 711, 28, 48, 1, true], [320, 711, 28, 48, 1.1, true], [412, 732, 24, 48, 1.15, true],
   ])('at %i by %i (edges %i and %i), text %f, the sentence that names them ends above the foot', async (...of) => {
