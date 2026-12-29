@@ -112,12 +112,14 @@ describe.each([
     expect(coach(link)).toEqual(target);
   });
 
-  it.each([`tgp://coach/sessions/${ID}`, 'tgp://messages', `tgp://messages/${ID}`])(
+  it('COACH-SESSION-C-M: a session link opens that session over the Calendar of this tab layout', () => {
+    expect(coach(`tgp://coach/sessions/${ID}`)).toEqual({ root: on ? 'CalendarStack' : 'ClientsStack', screen: 'CoachSession', params: { sessionId: ID }, initial: false });
+    expect(coach('tgp://coach/sessions/s-1')).toBeNull();
+  });
+
+  it.each(['tgp://messages', `tgp://messages/${ID}`])(
     'L6: the coach link %s answers as before for this tab layout', (link) => {
-      const before = link.includes('sessions')
-        ? on ? { root: 'CalendarStack', screen: 'CoachBookingInbox', pop: true }
-          : { root: 'ClientsStack', screen: 'CoachBookingInbox', initial: false }
-        : on ? { root: 'Messages', screen: 'MessagesInbox', pop: true } : { root: 'Messages' };
+      const before = on ? { root: 'Messages', screen: 'MessagesInbox', pop: true } : { root: 'Messages' };
       expect(coach(link)).toEqual(before);
     },
   );
