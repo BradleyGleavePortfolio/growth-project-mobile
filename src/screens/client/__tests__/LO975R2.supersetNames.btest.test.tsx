@@ -9,6 +9,7 @@ import React from 'react';
 import { render, within } from '@testing-library/react-native';
 import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 
+jest.mock('../active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ getParent: () => ({ navigate: jest.fn() }) }),
   useRoute: () => ({ params: { assignmentId: 'a-1' } }),

@@ -12,6 +12,7 @@ import { act, cleanup, render, within } from '@testing-library/react-native';
 import { TUTORIAL_STEPS } from '../../../tutorial/tutorialSteps';
 import { useTutorialStore } from '../../../tutorial/tutorialStore';
 
+jest.mock('../active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@expo/vector-icons', () => ({ Ionicons: (p: Record<string, unknown>) => require('react').createElement('Ionicons', p) }));
 jest.mock('expo-status-bar', () => ({
   StatusBar: ({ style }: { style: string }) => require('react').createElement(require('react-native').Text, null, `icons-${style}`),
