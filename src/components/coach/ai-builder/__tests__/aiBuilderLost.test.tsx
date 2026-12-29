@@ -33,7 +33,7 @@ function Builder() {
 }
 type View = Awaited<ReturnType<typeof render>>;
 const press = (v: View, id: string) => act(async () => { fireEvent.press(v.getByTestId(id)); });
-const close = (v: View) => act(async () => { fireEvent.press(v.getByLabelText('Close Ask AI')); });
+const close = (v: View) => act(async () => { fireEvent.press(v.getByLabelText('Close Ask Roman')); });
 const open = async () => {
   const v = await render(<Builder />);
   await waitFor(() => expect(v.getByTestId('ai-chip-deload')).toBeTruthy());
@@ -155,7 +155,7 @@ describe('applying', () => {
     await press(v, 'ai-builder-apply');
     expect(line(v)).toMatch(/changed on another screen/);
     await press(v, 'ai-builder-apply');
-    expect(line(v)).toBe('This account cannot use Ask AI on this workout.');
+    expect(line(v)).toBe('This account cannot use Ask Roman on this workout.');
     expect(onApplied).not.toHaveBeenCalled();
   });
 
