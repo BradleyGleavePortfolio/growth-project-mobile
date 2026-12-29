@@ -157,4 +157,17 @@ describe('H-resume (U5): a saved session still reads Resume workout', () => {
       params: { routineName: seeded('Full body A'), exercises: '[]', assignmentId: 'a-today', resume: true },
     });
   });
+
+  // LINE-ON-M: a list that cannot be read is no untouched workout, and Home still opens.
+  it.each([
+    ['without its list', {}],
+    ['with null for its list', { sessionExercises: null }],
+    ['with another kind for its list', { sessionExercises: { 0: { exerciseName: 'Goblet Squat' } } }],
+    ['with null in its list', { sessionExercises: [null] }],
+  ])('and so does one saved %s', async (_case, broken) => {
+    mockAssignments.mockResolvedValue(w2());
+    mockActive.mockResolvedValue({ session: { routineName: seeded('Full body A'), exercisesJson: '[]', assignmentId: 'a-today', ...broken } });
+    await render(<HomeScreen />);
+    await waitFor(() => expect(lastWorkout()?.label).toBe('Resume workout'));
+  });
 });

@@ -203,6 +203,18 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     expect(mockLoadSession).toHaveBeenCalledWith('c1');
   });
 
+  // LINE-ON-M: a list that cannot be read is no untouched workout, and Train still opens.
+  it.each([
+    ['without its list', {}],
+    ['with null for its list', { sessionExercises: null }],
+    ['with another kind for its list', { sessionExercises: { 0: { exerciseName: 'Goblet Squat' } } }],
+    ['with null in its list', { sessionExercises: [null] }],
+  ])('reads Resume workout for one saved %s', async (_case, broken) => {
+    mockLoadSession.mockResolvedValue({ session: { assignmentId: 'a1', exercisesJson: '[]', ...broken } });
+    const view = await render(<WorkoutScreen />);
+    await waitFor(() => expect(view.getByText('Resume workout')).toBeTruthy());
+  });
+
   it.each([
     ['the coach who set it', 'coach', true, 'Sam'],
     ['a former coach (the workout kept after a move)', 'old-coach', true, null],
