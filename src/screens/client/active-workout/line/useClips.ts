@@ -61,13 +61,16 @@ export function usePageInFront(): boolean {
 
 const WAIT_MS = 1500;
 
-/** The clip for the page, or null: the page without one. What it said for a set it does not take back during that set. */
-export function useClip(exercise: ClipOf | null | undefined): Clip | null {
+/**
+ * The clip for the page, or null: the page without one. What it said for a set it does not take back during that set.
+ * `known`: the page has the clip's address already. Then it waits as long as it takes, and null says that the clip did not load.
+ */
+export function useClip(exercise: ClipOf | null | undefined, known?: string | null): Clip | null {
   const client = useQueryClient();
   const front = usePageInFront();
   const id = exercise && videoPart() ? listIdOf(exercise) : null;
   const set = `${id} ${exercise?.sets?.filter((one) => one.completed).length ?? 0}`;
-  const begin = () => ({ id, set, drawn: awaited(client, id), pictured: false, player: null as VideoPlayer | null });
+  const begin = () => ({ id, set, drawn: !!id && (!!known || awaited(client, id)), pictured: false, player: null as VideoPlayer | null });
   const [page, setPage] = useState(begin);
   let now = page;
   if (page.set !== set) {
@@ -92,7 +95,7 @@ export function useClip(exercise: ClipOf | null | undefined): Clip | null {
     // The file on the phone, else the link. A file that did not play goes, and the link takes its place.
     const address = async (again: boolean) => {
       if (again) dropClip(id);
-      return keptClip(id) ?? linkOf(client, id, again);
+      return keptClip(id) ?? ((!again && known) || linkOf(client, id, again));
     };
     give.current = takeFilm(id, address, (film: Film | null) => {
       if (!film) give.current = null;
@@ -100,17 +103,17 @@ export function useClip(exercise: ClipOf | null | undefined): Clip | null {
       // A clip that has moved stays for the set, on its last picture: the page does not close up under a hand.
       setPage((was) => (was.id === id ? { ...was, player: film?.player ?? null, drawn: was.drawn && (!over || was.pictured) } : was));
     });
-  }, [id, set, front, client]);
+  }, [id, set, front, client, known]);
 
   const { drawn, pictured } = now;
   useEffect(() => {
-    if (!id || !drawn || pictured) return undefined;
+    if (!id || !drawn || pictured || known) return undefined;
     const clock = setTimeout(() => {
       markLate(id);
       setPage((was) => (was.set === set ? { ...was, drawn: false } : was));
     }, WAIT_MS);
     return () => clearTimeout(clock);
-  }, [id, set, drawn, pictured]);
+  }, [id, set, drawn, pictured, known]);
 
   if (!id || !drawn) return null;
   return { id, shape: shapeOf(id), player: now.player, onFirstPicture: () => setPage((was) => (was.pictured ? was : { ...was, pictured: true })) };
