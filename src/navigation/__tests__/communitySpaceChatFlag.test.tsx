@@ -1,6 +1,6 @@
 /**
- * SC-M1 (agent 168): communitySpaceChat. Off (the default): SpaceTree opens today's CommunitySpace and the coach space
- * list opens CoachCommunityCohortDetail, and neither stack registers CommunitySpaceChat. On: both open the chat, and the
+ * SC-M1 (agent 168): communitySpaceChat. Off (the default): SpaceTree opens today's CommunitySpace and a space on
+ * the coach's Home opens CoachCommunityCohortDetail, and neither stack registers CommunitySpaceChat. On: both open the chat, and the
  * Community tab is the chat-capable Community Home even with communityHomeV2 off (FX-871, Sol B1 on m#871).
  */
 import * as fs from 'fs';
@@ -46,9 +46,9 @@ it('flag off: a space opens today\'s screen; flag on: it opens the chat (drawer 
   mockFlags.communitySpaceChat = false;
 });
 
-it('the coach space list keeps CoachCommunityCohortDetail when off', () => {
-  const src = read('screens/community/CoachCommunityCohortsScreen.tsx');
-  expect(src).toMatch(/featureFlags\.communitySpaceChat\s*\?\s*navigation\.navigate\('CommunitySpaceChat', \{ cohortId: item\.id \}\)\s*:\s*navigation\.navigate\('CoachCommunityCohortDetail'/);
+it("a space on the coach's Home opens Space settings (CoachCommunityCohortDetail) when off", () => {
+  const src = read('screens/community/CoachSpacesHomeScreen.tsx');
+  expect(src).toMatch(/if \(featureFlags\.communitySpaceChat\) navigation\.navigate\('CommunitySpaceChat', \{ cohortId: c\.id \}\);\s*else navigation\.navigate\('CoachCommunityCohortDetail'/);
 });
 
 it('flag on selects the chat-capable Community Home, so no space opens inline or through the old space page', () => {

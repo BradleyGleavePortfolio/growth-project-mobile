@@ -14,7 +14,7 @@ import { AccessibilityInfo, Animated, Keyboard, Platform, useWindowDimensions, V
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, spacing } from '../../theme/tokens';
-import { TextLink } from '../buttons/PrimaryButton';
+import { PrimaryButton, TextLink } from '../buttons/PrimaryButton';
 import { HapticService } from '../haptics/haptics.service';
 import { placeOnPage } from '../layout/keepInView';
 
@@ -25,6 +25,7 @@ export interface PhonePickerProps {
   maxDay?: Date;
   onPicked: (date: Date) => void;
   onClose: () => void;
+  doneButton?: boolean; // Done as the forest button, where no other stands (a sheet)
   testID?: string; // of the phone's own part; Done is `${testID}-done`
 }
 
@@ -53,7 +54,7 @@ export function bringInSight(box: HostInstance | null) {
   void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => area.scrollTo({ y: to, animated: !reduced }));
 }
 
-export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, testID }: PhonePickerProps): React.ReactElement {
+export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, doneButton, testID }: PhonePickerProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const { width } = useWindowDimensions();
   const [shown] = useState(() => new Animated.Value(0));
@@ -100,7 +101,8 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
         <DateTimePicker key={mode} {...day} value={value} locale="en-US" onValueChange={(_e, date) => onPicked(date)} testID={testID}
           {...(calendar ? { display: 'inline', accentColor: sc.accent } : { display: 'spinner' })} {...(mode === 'time' ? { minuteInterval: 5 } : null)}
           style={{ maxWidth: '100%', alignSelf: 'center' }} />
-        <TextLink label="Done" tone="accent" underline={false} align="end" onPress={done} testID={testID ? `${testID}-done` : undefined} />
+        {doneButton ? <PrimaryButton label="Done" haptic={false} onPress={done} style={{ marginTop: spacing.sm }} testID={testID ? `${testID}-done` : undefined} />
+          : <TextLink label="Done" tone="accent" underline={false} align="end" onPress={done} testID={testID ? `${testID}-done` : undefined} />}
       </Animated.View>
     </View>
   );

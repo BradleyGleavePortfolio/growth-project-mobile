@@ -1,4 +1,4 @@
-# backend-main fb1c18e45d87d3e50c79afeb6acfe42101f6565e
+# backend-main f80b09b8b399a02fe31a1b26bfb5e286aec0d74c
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -224,7 +224,9 @@ GET /api/community/leaderboard
 GET /api/community/me
 GET /api/community/me/activity
 GET /api/community/me/coach-inbox
+GET /api/community/me/threads
 GET /api/community/messages/:id
+GET /api/community/messages/:id/replies
 GET /api/community/moderation/flagged
 GET /api/community/plan-context/resolve
 GET /api/community/posts/:id
@@ -471,6 +473,7 @@ GET /billing/update-card
 GET /checkout
 GET /consumer-health-privacy
 GET /download/android
+GET /download/android/:id
 GET /download/ios
 GET /email/unsubscribe
 GET /health
@@ -672,6 +675,7 @@ POST /api/community/events/:id/replay
 POST /api/community/events/:id/rsvp
 POST /api/community/me/activity/read
 POST /api/community/messages/:id/reactions
+POST /api/community/messages/:id/replies/read
 POST /api/community/moderation/reports
 POST /api/community/posts/:id/comments
 POST /api/community/posts/:id/reactions

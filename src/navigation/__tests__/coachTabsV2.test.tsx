@@ -256,7 +256,10 @@ it.each([true, false])('coachTabsV2 %s: every navigate() and push target lands o
   await mount();
   for (const [root, screen] of targets(on)) {
     await act(async () => ref.navigate(root, screen ? { screen, params: {}, initial: false } : undefined));
-    const landed = { root, screen, tab: focusedTab(), route: screen && ref.getCurrentRoute()?.name };
+    // Community is a stand-in without pages here: read the page it was asked for (pushTapStack proves it on the real stack).
+    const here = ref.getCurrentRoute();
+    const page = here?.name === 'CommunityStack' ? (here.params as { screen?: string } | undefined)?.screen : here?.name;
+    const landed = { root, screen, tab: focusedTab(), route: screen && page };
     expect(landed).toEqual({ root, screen, tab: root, route: screen });
   }
 });

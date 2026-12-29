@@ -1,6 +1,6 @@
 /**
  * FIN-868R5 (fix round 5): what an ordinary coach hits on the coach community
- * Inbox, Cohorts and Cohort detail screens. One describe per finding; each was
+ * Inbox and Cohort detail screens. One describe per finding; each was
  * committed failing before its fix.
  *
  * Every data and mutation hook is mocked so each render path is deterministic
@@ -9,11 +9,7 @@
 import React from 'react';
 import * as Native from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
-import { Alert } from 'react-native';
-import {
-  CoachCommunityApiError,
-  type CoachEmptyStateSurfaceKey,
-} from '../../../api/coachCommunityApi';
+import type { CoachEmptyStateSurfaceKey } from '../../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../../api/communityErrors';
 
 jest.mock('../../../theme/useTheme', () => {
@@ -56,15 +52,13 @@ const idle = (data: unknown): QueryStub => ({
   isRefetching: false,
   refetch: jest.fn(),
 });
-const mockState: { inbox: QueryStub; cohorts: QueryStub; cohortDetail: QueryStub } = {
+const mockState: { inbox: QueryStub; cohortDetail: QueryStub } = {
   inbox: idle({ items: [], next_cursor: null }),
-  cohorts: idle([]),
   cohortDetail: idle(undefined),
 };
 /** The ids of the spaces this coach owns; null = not known yet. */
 const mockOwnedIds: { current: ReadonlySet<string> | null } = { current: null };
 const mockAckStateByMessage: { current: Record<string, unknown> } = { current: {} };
-const mockCreateMutate = jest.fn();
 const mockInviteMutate = jest.fn();
 const mockMarkAckedMutate = jest.fn();
 
@@ -73,7 +67,6 @@ jest.mock('../../../hooks/useCoachCommunity', () => {
   return {
     coachCommunityKeys: actual.coachCommunityKeys,
     useCoachInbox: () => mockState.inbox,
-    useCoachCohorts: () => mockState.cohorts,
     useCoachOwnedCohortIds: () => mockOwnedIds.current,
     useCoachCohortDetail: () => mockState.cohortDetail,
     useCoachAckState: (messageId: string) => mockAckStateByMessage.current[messageId],
@@ -86,7 +79,6 @@ jest.mock('../../../hooks/useCoachCommunity', () => {
         voice_variant: 'roman_v2',
       },
     }),
-    useCreateCohort: () => ({ mutate: mockCreateMutate, isPending: false }),
     useInviteMember: () => ({ mutate: mockInviteMutate, isPending: false }),
     useRemoveMember: () => ({ mutate: jest.fn(), isPending: false }),
   };
@@ -119,7 +111,6 @@ jest.mock('@tanstack/react-query', () => ({
 }));
 
 import CoachCommunityInboxScreen from '../CoachCommunityInboxScreen';
-import CoachCommunityCohortsScreen from '../CoachCommunityCohortsScreen';
 import CoachCommunityCohortDetailScreen from '../CoachCommunityCohortDetailScreen';
 
 const OWN_SPACE = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -152,7 +143,6 @@ const cohort = (over: Partial<Record<string, unknown>> = {}) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockState.inbox = idle({ items: [], next_cursor: null });
-  mockState.cohorts = idle([]);
   mockState.cohortDetail = idle(undefined);
   mockOwnedIds.current = null;
   mockAckStateByMessage.current = {};
@@ -207,7 +197,7 @@ describe('LS-6: Acknowledge shows only where this coach can acknowledge', () => 
   });
 });
 
-describe('Member counts read naturally and the spoken row says what it shows', () => {
+describe('Member counts read naturally', () => {
   const member = {
     user_id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
     name: 'Dana Cruz',
@@ -218,66 +208,12 @@ describe('Member counts read naturally and the spoken row says what it shows', (
     joined_at: new Date().toISOString(),
   };
 
-  it('a cohort with one member says "1 member", and its label speaks the unread count', async () => {
-    mockState.cohorts = idle([cohort({ member_count: 1, unread_count: 2 })]);
-    const { getByText, getByTestId } = await render(<CoachCommunityCohortsScreen />);
-    expect(getByText('1 member · 2 unread')).toBeTruthy();
-    expect(getByTestId(`coach-community-cohort-row-${OWN_SPACE}`).props.accessibilityLabel).toBe(
-      'Spring block, 1 member, 2 unread',
-    );
-  });
-
-  it('a cohort with nothing unread says only how many members', async () => {
-    mockState.cohorts = idle([cohort({ member_count: 3, unread_count: 0 })]);
-    const { getByText, getByTestId } = await render(<CoachCommunityCohortsScreen />);
-    expect(getByText('3 members')).toBeTruthy();
-    expect(getByTestId(`coach-community-cohort-row-${OWN_SPACE}`).props.accessibilityLabel).toBe(
-      'Spring block, 3 members',
-    );
-  });
-
   it('the cohort page header says "1 member"', async () => {
     mockRouteParams.current = { cohortId: OWN_SPACE, cohortName: 'Spring block' };
     mockState.cohortDetail = idle({ cohort: cohort({ member_count: 1 }), members: [member] });
     const { getByText, queryByText } = await render(<CoachCommunityCohortDetailScreen />);
     expect(getByText('1 member')).toBeTruthy();
     expect(queryByText('1 members')).toBeNull();
-  });
-});
-
-describe('Create takes only a name the server accepts', () => {
-  // CreateCohortDto trims, then needs 2 to 120 characters; anything else was
-  // refused with a 400 the app explained as "a server problem".
-  async function openCreate() {
-    mockState.cohorts = idle([cohort()]);
-    const screen = await render(<CoachCommunityCohortsScreen />);
-    await fireEvent.press(screen.getByTestId('coach-community-cohorts-fab'));
-    return screen;
-  }
-
-  it('keeps Create off for a one-letter name and sends a two-letter one', async () => {
-    const screen = await openCreate();
-    const input = screen.getByTestId('coach-community-cohorts-name-input');
-    const submit = () => screen.getByTestId('coach-community-cohorts-modal-submit');
-    await fireEvent.changeText(input, ' A ');
-    expect(submit().props.accessibilityState).toEqual(
-      expect.objectContaining({ disabled: true }),
-    );
-    await fireEvent.press(submit());
-    await fireEvent(input, 'submitEditing');
-    expect(mockCreateMutate).not.toHaveBeenCalled();
-
-    await fireEvent.changeText(input, 'AB');
-    expect(submit().props.accessibilityState).toEqual(
-      expect.objectContaining({ disabled: false }),
-    );
-    await fireEvent.press(submit());
-    expect(mockCreateMutate).toHaveBeenCalledWith({ name: 'AB' }, expect.any(Object));
-  });
-
-  it('stops the name at 120 characters, the server limit', async () => {
-    const screen = await openCreate();
-    expect(screen.getByTestId('coach-community-cohorts-name-input').props.maxLength).toBe(120);
   });
 });
 
@@ -293,20 +229,6 @@ describe('A cohort name already used says so', () => {
 
   it('maps community.cohort.name_taken to its own words', () => {
     expect(describeCommunityFailure(refusal, 'moderate').message).toBe(NAME_TAKEN);
-  });
-
-  it('the Cohorts screen shows those words when Create is refused', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    mockCreateMutate.mockImplementation(
-      (_vars: unknown, opts?: { onError?: (e: unknown) => void }) =>
-        opts?.onError?.(new CoachCommunityApiError('conflict', 409, 'refused', refusal)),
-    );
-    mockState.cohorts = idle([cohort()]);
-    const screen = await render(<CoachCommunityCohortsScreen />);
-    await fireEvent.press(screen.getByTestId('coach-community-cohorts-fab'));
-    await fireEvent.changeText(screen.getByTestId('coach-community-cohorts-name-input'), 'Spring block');
-    await fireEvent.press(screen.getByTestId('coach-community-cohorts-modal-submit'));
-    expect(alert).toHaveBeenCalledWith('Action not applied', NAME_TAKEN);
   });
 });
 

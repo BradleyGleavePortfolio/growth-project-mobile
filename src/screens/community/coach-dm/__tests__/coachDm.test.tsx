@@ -5,7 +5,7 @@
  * The real coach Community stack (CoachCommunityNavigator) is mounted in a tab navigator that holds SettingsStack, as
  * CoachNavigator does, so Back, New message's replace and BAM-2a's Settings link run on real stack state. Only the HTTP
  * edge (services/api get/post and coachApi.getClients), the theme, icons, the device store, the signed-in person, the
- * one-time terms gate, the dashboard hook of today's home and the six other Community screens are stubbed. Fixtures copy
+ * one-time terms gate and the other Community screens are stubbed. Fixtures copy
  * the server's answers key for key (backend lines cited at main 1462408a and b#1243 e760b3e0). Names are fictional.
  */
 import React from 'react';
@@ -76,16 +76,7 @@ jest.mock('../../../../components/community/CommunityTermsGate', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
-// Today's home reads its own dashboard; its three cards are not under test, only the one Direct messages row beside them.
-jest.mock('../../../../hooks/useCoachCommunity', () => ({
-  ...jest.requireActual('../../../../hooks/useCoachCommunity'),
-  useCoachDashboard: () => ({
-    data: { unread_inbox_count: 2, active_cohort_count: 1, flagged_today_count: 0 },
-    isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(),
-  }),
-  useCoachEmptyStatePayload: () => ({ status: 'loading', retry: jest.fn() }),
-}));
-for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityCohortsScreen', 'CoachCommunityCohortDetailScreen',
+for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityCohortDetailScreen',
   'CoachCommunityPostDetailScreen', 'CoachCommunityModerationScreen', 'CoachCommunityEventsScreen',
   'CommunityWearablePromptsScreen', 'CommunityVoiceNoteDetail']) {
   jest.doMock(`../../${name}`, () => ({ __esModule: true, default: function Screen() { return null; }, InboxNoticeCard: () => null }));
@@ -267,16 +258,13 @@ describe('1. Direct messages behind the community\'s name (owner #DYN-E97: "thin
     await waitFor(() => expect(current()?.name).toBe('CoachCommunityDmList'));
   });
 
-  it('both spaces switches off (the Community home before the spaces): the row stands on the page, a plain row with no count, and opens the list', async () => {
+  it('both spaces switches off: the same one Home (COACH-OLD-PAGES-M), and it opens the list from behind the name', async () => {
     mockFlags.communityHomeV2 = false;
     mockFlags.communitySpaceChat = false;
     serve(base());
     const view = await mount();
-    const row = await waitFor(() => view.getByTestId('coach-dm-entry'));
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-    expect(row.props.accessibilityLabel).toBe('Direct messages');
-    expect(within(row).queryByText(/conversation/)).toBeNull();
-    await act(async () => { fireEvent.press(row); });
+    await openMenu(view);
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-menu-dms')); });
     await waitFor(() => expect(current()?.name).toBe('CoachCommunityDmList'));
   });
 });

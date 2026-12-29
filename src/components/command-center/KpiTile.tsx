@@ -9,7 +9,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { colors, spacing, typography, radius } from '../../theme/tokens';
+import { colors, lightTokens, spacing, typography, radius } from '../../theme/tokens';
 
 interface KpiTileProps {
   label: string;
@@ -53,16 +53,18 @@ export default function KpiTile({
 const styles = StyleSheet.create({
   tile: {
     flex: 1,
-    backgroundColor: colors.cream,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
+    // White with a fine line, as every card of Money. The line takes its point from the padding: a number keeps its room.
+    backgroundColor: lightTokens.bgSurface,
+    borderWidth: 1,
+    borderColor: lightTokens.border,
+    borderRadius: radius.card,
+    padding: spacing.md - 1,
     minHeight: 88,
     justifyContent: 'space-between',
   },
   label: {
     ...typography.eyebrow,
-    // charcoal on cream is ~7.4:1 (WCAG AA); stone was ~2.1:1.
+    // charcoal on white is ~10.7:1 (WCAG AA).
     color: colors.charcoal,
     marginBottom: spacing.xs,
   },
