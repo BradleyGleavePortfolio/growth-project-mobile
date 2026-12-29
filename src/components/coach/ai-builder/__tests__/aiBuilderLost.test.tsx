@@ -1,9 +1,8 @@
-/** ROMAN-REFUSED-M: Ask AI on one workout when an answer comes late or never. The real sheet, hook and calls; the server's own answers. */
+/** ROMAN-REFUSED-M: Ask AI on one workout when an answer comes late or never. The real strip, rows, hook and calls; the server's own answers. */
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as server from '../../../../testSupport/romanAnswers';
-import { lightTokens } from '../../../../theme/tokens';
-import AiBuilderSheet from '../AiBuilderSheet';
+import { own, RomanBeside } from '../../../../testSupport/romanBeside';
 import { useAiBuilder } from '../useAiBuilder';
 
 const mockApi = { get: jest.fn(), post: jest.fn(), patch: jest.fn() };
@@ -20,23 +19,24 @@ jest.mock('../../../../screens/client/wearables/components/useReduceMotion', () 
 const LOST = 'The answer did not arrive. Tap Apply again. Nothing is applied twice.';
 const LONG = 'This is taking longer than usual. Ask again in a minute.';
 const NO_SIGNAL = 'No connection. Your workout is unchanged. Check your connection and ask again.';
-const change = (id: string) => ({ change_id: id, kind: 'changed', op: {}, exercise: { id, name: `Lift ${id}`, thumbnail_url: null }, reason: 'One step up.', warnings: [], before: null, after: null });
+const row = (order: number, sets: number) => ({ exercise_external_id: `lift-${order}`, order, sets, reps_or_duration_seconds: 10, rest_seconds: 60 });
+const change = (id: string, order: number) => ({ change_id: id, kind: 'changed', op: {}, exercise: { id, name: `Lift ${id}`, thumbnail_url: null }, reason: 'One step up.', warnings: [], before: row(order, 3), after: row(order, 4) });
 const proposal = (id = 'draft-1') => ({
-  data: { draft_id: id, summary: `Summary of ${id}.`, dropped: [], context_used: [], screening_flag: false, changes: [change('c0'), change('c1')] },
+  data: { draft_id: id, summary: `Summary of ${id}.`, dropped: [], context_used: [], screening_flag: false, changes: [change('c0', 0), change('c1', 1)] },
 });
 const onApplied = jest.fn();
-const onClose = jest.fn();
+const ROWS = [own('r0', 'lift-0'), own('r1', 'lift-1')];
 const prepare = jest.fn(async () => ({ ok: true }));
 function Builder() {
   const ai = useAiBuilder({ planId: 'plan-1', isBlank: false, prepare, onApplied });
-  return <AiBuilderSheet open onClose={onClose} ai={ai} isBlank={false} sc={lightTokens} />;
+  return <RomanBeside ai={ai} rows={ROWS} />;
 }
 type View = Awaited<ReturnType<typeof render>>;
 const press = (v: View, id: string) => act(async () => { fireEvent.press(v.getByTestId(id)); });
-const close = (v: View) => act(async () => { fireEvent.press(v.getByLabelText('Close Ask Roman')); });
 const open = async () => {
   const v = await render(<Builder />);
-  await waitFor(() => expect(v.getByTestId('ai-chip-deload')).toBeTruthy());
+  await waitFor(() => expect(v.getByTestId('ai-prompt-bar')).toBeTruthy());
+  await press(v, 'ai-prompt-bar');
   return v;
 };
 const reviewed = async () => {
@@ -45,6 +45,8 @@ const reviewed = async () => {
   await waitFor(() => expect(v.getByTestId('ai-builder-apply')).toBeTruthy());
   return v;
 };
+/** What stands on the page of a change: the numbers with it, or the coach's own. */
+const sets = (v: View, id: string) => within(v.getByTestId(`ai-change-${id}`)).getByText(/\u00d7 10 \u00b7/).props.children[0].props.children;
 const line = (v: View) => v.queryByTestId('ai-builder-error')?.props.children ?? null;
 const applies = () => mockApi.patch.mock.calls.filter(([, b]) => b.decision === 'approved').map(([, b]) => b.accepted_change_ids);
 const discards = () => mockApi.patch.mock.calls.filter(([, b]) => b.decision === 'rejected').length;
@@ -78,15 +80,15 @@ describe('asking', () => {
   });
 
   it.each([['arrives', (r: { ok: (v: unknown) => void }) => r.ok(proposal('draft-old')), 1], ['fails', (r: { no: (e: unknown) => void }) => r.no(server.noAnswer()), 0]])(
-    'closed in the middle of the wait: the next ask starts clean, and the old answer that %s writes nothing into it', async (_n, settle, turnedDown) => {
+    'stopped in the middle of the wait: the next ask starts clean, and the old answer that %s writes nothing into it', async (_n, settle, turnedDown) => {
       const old: { ok: (v: unknown) => void; no: (e: unknown) => void } = { ok: () => undefined, no: () => undefined };
       mockApi.post.mockReturnValueOnce(new Promise((ok, no) => { Object.assign(old, { ok, no }); }));
       const v = await open();
       await press(v, 'ai-chip-deload');
-      await close(v);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      await press(v, 'ai-builder-stop');
       expect(v.queryByTestId('ai-builder-thinking')).toBeNull();
       mockApi.post.mockResolvedValueOnce(proposal('draft-new'));
+      await press(v, 'ai-prompt-bar');
       await press(v, 'ai-chip-progress');
       await waitFor(() => expect(v.getByText('Summary of draft-new.')).toBeTruthy());
       await act(async () => (settle as (r: typeof old) => void)(old));
@@ -96,16 +98,16 @@ describe('asking', () => {
 
 describe('applying', () => {
   it.each([['no answer', server.noAnswer()], ['a time-out', server.noAnswer('ECONNABORTED')], ['a breakdown', server.materialiseFailed()], ['the first Apply still at work', server.applyAtWork()]])(
-    '%s: the proposal and its ticks stay; "already approved" on the next tap counts as applied', async (_n, err) => {
+    '%s: the draft and what was taken out of it stay; "already approved" on the next tap counts as applied', async (_n, err) => {
       const v = await reviewed();
-      await act(async () => { fireEvent(v.getByTestId('ai-keep-c1'), 'valueChange', false); });
+      await press(v, 'ai-keep-c1');
       mockApi.patch.mockRejectedValueOnce(err);
       await press(v, 'ai-builder-apply');
-      expect([line(v), onApplied.mock.calls.length, onClose.mock.calls.length]).toEqual([LOST, 0, 0]);
-      expect([v.getByTestId('ai-keep-c0').props.value, v.getByTestId('ai-keep-c1').props.value]).toEqual([true, false]);
+      expect([line(v), onApplied.mock.calls.length, !!v.getByText('Apply 1 change')]).toEqual([LOST, 0, true]);
+      expect([sets(v, 'c0'), sets(v, 'c1')]).toEqual(['4 \u00d7 10', '3 \u00d7 10']);
       mockApi.patch.mockRejectedValueOnce(server.alreadyApproved());
       await press(v, 'ai-builder-apply');
-      expect([onApplied.mock.calls, onClose.mock.calls.length, applies()]).toEqual([[[null, 1]], 1, [['c0'], ['c0']]]);
+      expect([onApplied.mock.calls, v.queryByTestId('ai-builder-review'), applies()]).toEqual([[[null, 1]], null, [['c0'], ['c0']]]);
     });
 
   it('lost, tapped again and applied: once on the page, one call each tap', async () => {
@@ -120,7 +122,7 @@ describe('applying', () => {
     const v = await reviewed();
     mockApi.patch.mockRejectedValueOnce(server.noAnswer()).mockRejectedValueOnce(server.alreadyApproved());
     await press(v, 'ai-builder-apply');
-    await act(async () => { fireEvent(v.getByTestId('ai-keep-c1'), 'valueChange', false); });
+    await press(v, 'ai-keep-c1');
     await press(v, 'ai-builder-apply');
     expect([onApplied.mock.calls, applies()]).toEqual([[[null, 2]], [['c0', 'c1'], ['c0']]]);
   });
@@ -132,20 +134,20 @@ describe('applying', () => {
     expect([line(v), onApplied.mock.calls.length]).toEqual([LOST, 0]);
   });
 
-  it('lost and then closed: the discard that gets "already approved" has the page read the workout again', async () => {
+  it('lost and then turned down: the discard that gets "already approved" has the page read the workout again', async () => {
     const v = await reviewed();
     mockApi.patch.mockRejectedValueOnce(server.noAnswer()).mockRejectedValueOnce(server.alreadyApproved());
     await press(v, 'ai-builder-apply');
-    await close(v);
+    await press(v, 'ai-builder-discard');
     await waitFor(() => expect(onApplied.mock.calls).toEqual([[null, 2]]));
     expect([applies().length, discards()]).toEqual([1, 1]);
   });
 
-  it('lost, closed, and the discard is taken: nothing was applied and nothing is read again', async () => {
+  it('lost, turned down, and the discard is taken: nothing was applied and nothing is read again', async () => {
     const v = await reviewed();
     mockApi.patch.mockRejectedValueOnce(server.noAnswer()).mockResolvedValueOnce({ data: { status: 'rejected' } });
     await press(v, 'ai-builder-apply');
-    await close(v);
+    await press(v, 'ai-builder-discard');
     expect([discards(), onApplied.mock.calls.length]).toEqual([1, 0]);
   });
 
@@ -159,16 +161,26 @@ describe('applying', () => {
     expect(onApplied).not.toHaveBeenCalled();
   });
 
-  it('two quick taps apply once, and Close waits for the answer', async () => {
+  it('two quick taps apply once, and nothing is taken out or turned down while the answer is on its way', async () => {
     let done!: (r: unknown) => void;
     const v = await reviewed();
     mockApi.patch.mockReturnValueOnce(new Promise((r) => { done = r; }));
     const button = v.getByTestId('ai-builder-apply');
     await act(async () => { fireEvent.press(button); fireEvent.press(button); });
-    await close(v);
-    await act(async () => { fireEvent(v.getByTestId('ai-builder-sheet'), 'requestClose'); }); // the Back key of an Android phone
-    expect([applies().length, discards(), onClose.mock.calls.length]).toEqual([1, 0, 0]);
+    await press(v, 'ai-builder-discard');
+    await press(v, 'ai-keep-c1');
+    expect([applies().length, discards(), sets(v, 'c1'), !!v.getByText('Applying')]).toEqual([1, 0, '4 \u00d7 10', true]);
     await act(async () => done({ data: { status: 'approved', materialised_ref: 'plan-1' } }));
-    expect([onApplied.mock.calls, onClose.mock.calls.length]).toEqual([[[null, 2]], 1]);
+    expect([onApplied.mock.calls, v.queryByTestId('ai-builder-review')]).toEqual([[[null, 2]], null]);
+  });
+
+  it('the draft stands until the page has the workout as it is now', async () => {
+    let laid!: () => void;
+    onApplied.mockReturnValueOnce(new Promise<void>((r) => { laid = r; }));
+    const v = await reviewed();
+    await press(v, 'ai-builder-apply');
+    expect([!!v.getByTestId('ai-builder-review'), !!v.getByText('Applying')]).toEqual([true, true]);
+    await act(async () => laid());
+    expect(v.queryByTestId('ai-builder-review')).toBeNull();
   });
 });
