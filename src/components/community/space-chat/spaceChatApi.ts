@@ -22,6 +22,8 @@
  *   POST / DELETE community/messages/:id/reactions { emoji }   one's own, the same twice is one -> { reactions } as counted now
  *                                                       A server that sends no `reactions` yet, or a shape this build cannot
  *                                                       read: none, and the page offers no way to react.
+ * CHAT-PIN-M (growth-project-backend#1467): `pinned` on the first page of messages, `title` on each message, and
+ *   PUT community/cohorts/:id/pin { message_id }, DELETE community/cohorts/:id/pin     the coach's, answers { pinned }
  * FIX-944R3 (owner #ALM-E11): the phone no longer asks GET/POST community/voice-consent; the space chat's first-use
  * card is gone. The server keeps the routes.
  */
@@ -48,12 +50,15 @@ const VoiceSchema = z
 const ImageSchema = z.object({ url: z.string().nullable(), width: z.number(), height: z.number() }).passthrough();
 /** b#1165 CONTRACT 6405215872 section 2: who removed a row (the space's coach, or the platform owner shown as the coach). */
 const RemovedBySchema = z.object({ role: z.string(), user_id: z.string(), name: RemoverName }).passthrough();
+/** CHAT-PIN-M (growth-project-backend#1467): a notice's title; none, or a shape this build cannot read, is no title. */
+const LenientTitle = z.custom<string | undefined>(() => true).transform((v): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined));
 /** SC-BE1: on a reply, the message it answers as this viewer may see it, or `gone` alone (deleted, removed, blocked either
- *  way, its author left). A shape this build cannot read is no quote, never a failed page. */
+ *  way, its author left). A shape this build cannot read is no quote, never a failed page. `title`: from
+ *  growth-project-backend#1475 on; an older server leaves it out. */
 const ParentSchema = z
   .object({
     id: z.string(), gone: z.boolean(), kind: z.string().nullish(), sender_name: MemberName.nullish(),
-    snippet: z.string().nullish(), voice_duration_ms: z.number().nullish(),
+    snippet: z.string().nullish(), voice_duration_ms: z.number().nullish(), title: LenientTitle,
   })
   .passthrough();
 type SpaceParent = z.infer<typeof ParentSchema>;
@@ -69,6 +74,12 @@ export interface SpaceReaction { emoji: string; count: number; reacted_by_me: bo
 const ReactionsSchema = z.array(z.object({ emoji: z.string(), count: z.number(), reacted_by_me: z.boolean() }));
 const readReactions = (v: unknown): SpaceReaction[] | undefined => ReactionsSchema.safeParse(v).data?.filter((r) => r.count > 0);
 const LenientReactions = z.custom<SpaceReaction[] | undefined>(() => true).transform(readReactions);
+/** CHAT-PIN-M: the message on top of the space, on the first page only. No key: this server sends no pin yet (undefined);
+ *  null, or a shape this build cannot read: nothing is pinned. */
+const PinSchema = z.object({ message_id: z.string(), title: LenientTitle, excerpt: z.string().nullish(), kind: z.string() }).passthrough();
+export type SpacePin = z.infer<typeof PinSchema>;
+const readPin = (v: unknown): SpacePin | null | undefined => (v === undefined ? v : PinSchema.safeParse(v).data ?? null);
+const LenientPin = z.custom<SpacePin | null | undefined>(() => true).transform(readPin);
 export const SpaceMessageSchema = z
   .object({
     id: z.string(),
@@ -90,12 +101,13 @@ export const SpaceMessageSchema = z
     parent: LenientParent,
     mentions: LenientMentions,
     reactions: LenientReactions,
+    title: LenientTitle,
   })
   .passthrough();
 export type SpaceMessage = z.infer<typeof SpaceMessageSchema>;
 
 const PageSchema = z
-  .object({ messages: z.array(SpaceMessageSchema), next_before: z.string().nullable() })
+  .object({ messages: z.array(SpaceMessageSchema), next_before: z.string().nullable(), pinned: LenientPin })
   .passthrough();
 export type SpaceMessagePage = z.infer<typeof PageSchema>;
 const SentSchema = z.object({ message: SpaceMessageSchema }).passthrough();
@@ -162,6 +174,14 @@ export const spaceChatApi = {
     const config: AxiosRequestConfig & { _sessionGeneration: number } = { _sessionGeneration: session };
     return call(AnySchema, () => (on ? api.post<unknown>(url, { emoji }, config) : api.delete<unknown>(url, { ...config, data: { emoji } })), 'space_chat')
       .then((r) => readReactions((r as { reactions?: unknown } | null)?.reactions));
+  },
+  /** CHAT-PIN-M: the coach puts one message on top of the space, in the place of the last one, or takes it down (null), only
+   *  for the sign-in it was asked in; answers what is pinned now. */
+  pin(cohortId: string, messageId: string | null, session: number): Promise<SpacePin | null> {
+    const url = `/community/cohorts/${cohortId}/pin`;
+    const config: AxiosRequestConfig & { _sessionGeneration: number } = { _sessionGeneration: session };
+    return call(AnySchema, () => (messageId ? api.put<unknown>(url, { message_id: messageId }, config) : api.delete<unknown>(url, config)), 'space_chat')
+      .then((r) => readPin((r as { pinned?: unknown } | null)?.pinned) ?? null);
   },
   getRead(cohortId: string): Promise<SpaceRead> {
     return call(ReadSchema, () => api.get<unknown>(`/community/cohorts/${cohortId}/read`), 'space_chat');

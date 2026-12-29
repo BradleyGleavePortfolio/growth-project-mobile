@@ -288,6 +288,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/space-chat/SpaceInfoSheet.tsx', 3, 'sheet grab (m#944, Space info), hairline on a white field (CHAT-LOOK-M, the search), comment'],
   ['components/community/space-chat/SpaceChatComposer.tsx', 3, "hairline (CHAT-LOOK-M, the owner's goal pictures: the bar's top line, the white field's edge)"],
   ['components/community/space-chat/SpaceChatSkeleton.tsx', 3, 'skeleton (CHAT-LOOK-M: the still rows), comment'],
+  ['components/community/space-chat/PinnedLine.tsx', 3, "panel (CHAT-PIN-M, the owner's goal picture client_3_chat and C6CHAT-S-V2 .pinbar: the pinned line on sage over one sage line), comment"],
   ['components/community/space-chat/SpaceMessageSheet.tsx', 3, 'sheet grab, hairline (CHAT-REACTIONS-M: the line under the six tiles), comment'],
   ['components/community/space-chat/SpaceReactions.tsx', 4, "control (CHAT-REACTIONS-M, the owner's goal pictures: a tag's thin edge, one's own tag, the six tiles), comment"],
   ['components/community/space-chat/SpaceChatPlus.tsx', 1, 'sheet grab (SC-M4, Add to your message)'],
