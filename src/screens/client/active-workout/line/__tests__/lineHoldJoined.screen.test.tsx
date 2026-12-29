@@ -100,6 +100,7 @@ it('a hold that is started over a rest ends the rest: one end is told, its own',
   await tap('line-button');
   await wait(39_500); // the rest would have been over after 36
   expect([seconds(), buzz.mock.calls.length]).toEqual(['1', 0]);
+  await wait(1_000);
   await wait(30_000);
   expect([page(), button(), seconds(), buzz.mock.calls.length]).toEqual(['now', 'Done', '0', 3]);
   await tap('line-button');

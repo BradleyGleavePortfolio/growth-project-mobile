@@ -1630,7 +1630,7 @@ export default function ActiveWorkoutScreen() {
     const { done: completedSets, sets: totalSets } = countedSets(assignedWork(sessionExercises, defaultSessionExercises));
     const engine: LineEngine = {
       // As today's page (summaryFirst): without a coach nothing speaks of one. The day is still marked done.
-      assignmentId: romanLocked ? undefined : assignmentId,
+      assignmentId: romanLocked ? undefined : assignmentId, past: !!logDay,
       ready: hydrated, name: routineName, exercises: sessionExercises, blocks, history, historyState, bodyWeight,
       totals: { done: completedSets, sets: totalSets }, clock: formatTime(timer), minutes: summaryMinutes ?? Math.round(timer / 60),
       rest: { on: restActive, seconds: restSeconds, total: restTotalRef.current, add: addRest, end: endRest },

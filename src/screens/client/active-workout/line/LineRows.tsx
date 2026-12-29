@@ -72,8 +72,14 @@ export function RestChips({ own, chosen, onChoose }: { own: number; chosen: numb
 
 /** On a page with a set that is done: takes the mark back. Null for a set that is still to do. */
 export function notDone(engine: LineEngine, at: Cursor): LineDraw | null {
-  if (!engine.exercises[at.exercise].sets[at.set].completed) return null;
-  return { kind: 'box', height: CHIP, draw: () => <NotDone onPress={() => engine.toggle(at.exercise, at.set)} /> };
+  const { completed, startedWith } = engine.exercises[at.exercise].sets[at.set];
+  if (!completed) return null;
+  const undo = () => {
+    engine.toggle(at.exercise, at.set);
+    // A hold that was stopped early is asked for whole again.
+    if (startedWith) engine.enter(at.exercise, at.set, 'reps', startedWith);
+  };
+  return { kind: 'box', height: CHIP, draw: () => <NotDone onPress={undo} /> };
 }
 function NotDone({ onPress }: { onPress: () => void }) {
   const { label } = useRowSizes();

@@ -114,5 +114,5 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     engine.toggle(at.exercise, at.set);
   };
   const Page = pairAt(exercises, at).length > 1 ? LinePair : LineNow;
-  return <Page engine={engine} at={at} onDone={onDone} onMore={onMore} zeros={zeros} clip={clip} hold={hold} />;
+  return <Page engine={engine} at={at} onDone={onDone} onMore={onMore} zeros={zeros} clip={clip} hold={engine.past ? undefined : hold} />;
 }

@@ -21,7 +21,7 @@ import { useScreenInsets } from '../../../../ui/layout/Screen';
 import { useScreenAreaKeyboardOffset } from '../../../../ui/layout/ScreenArea';
 import { MastheadBand, useCoachItalic } from '../../workouts/workoutStyleC';
 import {
-  BUTTON, FADE, GUTTER, TOP_ROW, figureOf, fitButton, foot, interLine, lineColors, lookOf, serifLine, sizes, steps,
+  BUTTON, FADE, GUTTER, TOP_ROW, figureOf, fitButton, foot, interLine, leftEdge, lineColors, lookOf, serifLine, sizes, steps,
   type LineColors, type LinePageName, type LinePiece, type LineRow,
 } from './lineRules';
 import { lineWords } from './lineWords';
@@ -198,7 +198,9 @@ function BigButton({ label, look = 'full', onPress, busy = false, off = false, s
 
 /** A large number with its unit beside it, both on one foot (no clip: the numbers take its place). */
 function Figure({ row, unitSize, color }: { row: LineRow<LineDraw>; unitSize: number; color: string }) {
-  const { size = 0, left = 0, height } = row;
+  const { size = 0, height } = row;
+  // One that counts stands where a 0 does, from the first second to the last: none of its figures passes the margin.
+  const left = row.piece?.shown ? leftEdge('0', size) : row.left;
   const [figure, unit] = figureOf(row.piece?.shown ?? row.text ?? '');
   // The foot of the letters stands .6435 of the figure's size under the top of its box.
   const base = (s: number) => (serifLine(s) - BOX * s) / 2 + 0.924 * s;

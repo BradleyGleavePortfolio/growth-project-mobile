@@ -212,7 +212,7 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
     pieces.push({ kind: 'lead', text: words, draw: (row) => <OneLine row={row} parts={partsOf(words).map((part) => ({ ...part, figure: shown(part) }))} spoken={spoken} onOpen={openField} counts={counts} /> });
   } else {
     pieces.push(...partsOf(words).map(({ field, figure, unit }, i): LineDraw => ({
-      kind: 'figure', text: `${figure}\u00a0${unit}`, shown: `${shown({ field, figure, unit })}\u00a0${unit}`,
+      kind: 'figure', text: `${figure}\u00a0${unit}`, shown: counts && field === 'reps' ? `${left}\u00a0${unit}` : undefined,
       draw: ({ size = 0, height }, _colors, drawn) => (counts ? <View {...(i ? HIDDEN : timer(spoken))} testID={i ? undefined : 'line-numbers'} style={styles.large}>{drawn}</View> : (
         <Pressable
           onPress={() => openField(field)}
@@ -244,10 +244,14 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
   if (asks && !asked) button = { label: lineWords.addWeight, onPress: () => openField('weight') };
   else if (hold && counts) {
     // Full or stopped early: the set keeps the seconds that were held, and no blank for last time's to fill.
-    const held = () => { engine.enter(at.exercise, at.set, 'reps', hold.end()); onDone([...zero, 'reps']); };
+    const held = () => {
+      engine.enter(at.exercise, at.set, 'startedWith', hold.total);
+      engine.enter(at.exercise, at.set, 'reps', hold.end());
+      onDone([...zero, 'reps']);
+    };
     button = { label: lineWords.done, look: left ? 'outline' : 'fill', onPress: press(held) };
   } else if (hold && numbers.timed && !set.completed && numbers.reps > 0) {
-    button = { label: lineWords.start, onPress: press(() => { close(); hold.start(numbers.reps); }) };
+    button = { label: lineWords.start, onPress: press(() => { close(); engine.rest.end(); hold.start(numbers.reps); }) };
   }
   return { pieces, typing, button };
 }

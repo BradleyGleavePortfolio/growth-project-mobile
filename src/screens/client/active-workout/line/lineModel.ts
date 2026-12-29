@@ -15,6 +15,8 @@ export interface LineEngine {
   name: string;
   /** Absent: there is no coach to send it to. A workout of the client's own, or a client who has no coach any more. */
   assignmentId?: string;
+  /** "Log it for Monday": what was done on a day that has passed is written down, so no hold is counted. */
+  past?: boolean;
   exercises: SessionExercise[];
   /** sessionBlocks: which exercises belong together. */
   blocks: number[][];
@@ -46,7 +48,7 @@ export interface LineEngine {
   /** The exercise is known to take a weight, so a set without one asks for it once. */
   needsWeight: (exercise: number) => boolean;
   /** Changes a number of a set; a typed weight goes on to the sets after it. */
-  enter: (exercise: number, set: number, field: 'weight' | 'reps', value: number) => void;
+  enter: (exercise: number, set: number, field: 'weight' | 'reps' | 'startedWith', value: number) => void;
   /** Done, and not done again. After Done: the rest, or the last page when it was the last set. */
   toggle: (exercise: number, set: number) => void;
   addSet: (exercise: number) => void;

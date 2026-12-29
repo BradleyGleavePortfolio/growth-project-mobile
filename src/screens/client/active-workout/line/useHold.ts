@@ -1,6 +1,6 @@
 /**
  * LINE-PAIR-M: a hold. The phone counts the seconds of a timed set down for the client, from its own clock like the rest: away
- * from the app it goes on, and nobody is alerted. At zero one buzz. It marks nothing: the set is done with a tap on "Done".
+ * from the app it goes on, and nobody is alerted. At zero three short buzzes. It marks nothing: the set is done with a tap on "Done".
  */
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -49,7 +49,14 @@ export function useHold(place: string | null): Hold {
   }, [runs]);
 
   const isOver = left === 0;
-  useEffect(() => { if (isOver) void HapticService.heavyImpact(); }, [isOver]);
+  useEffect(() => {
+    if (!isOver) return undefined;
+    // Three short ones: whoever holds a plank does not look, and one is what a rest ends with.
+    const buzz = () => void HapticService.heavyImpact();
+    buzz();
+    const more = [250, 500].map((later) => setTimeout(buzz, later));
+    return () => more.forEach(clearTimeout);
+  }, [isOver]);
 
   return {
     left,
