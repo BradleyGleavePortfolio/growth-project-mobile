@@ -70,8 +70,9 @@ export const markLate = (id: string): void => {
 };
 /** Nothing more comes of it: the next set asks anew. */
 export const isFailed = (id: string): boolean => films.get(id)?.state === 'failed';
-export const play = (player: ExpoVideo.VideoPlayer): void => {
+export const play = (player: ExpoVideo.VideoPlayer, once = false): void => {
   going.add(player);
+  player.loop = !once;
   player.play();
 };
 /** A page that closes may still hold a player that is gone. */
