@@ -92,7 +92,7 @@ export function LineDone({ engine, coach }: LineDoneProps): React.ReactElement {
   return (
     <>
       <LinePage
-        page="done" top="cross" onTop={() => { Keyboard.dismiss(); leave(); }} bar={barParts(exercises)} typing={typing} testID="line-done"
+        page="done" top="cross" onTop={() => { Keyboard.dismiss(); leave(); }} bar={barParts(exercises, true)} typing={typing} testID="line-done"
         // Nothing was written and nothing can be any more: no field that asks for words.
         groups={[[{ kind: 'end', text: lineWords.allDone }, ...lines()], [...(assignmentId ? [chips] : []), ...(notSent && !words ? [] : [own])]]}
         button={{
@@ -107,7 +107,7 @@ export function LineDone({ engine, coach }: LineDoneProps): React.ReactElement {
 }
 
 /** The keyboard covers a part of the page. Android can close it and leave the field in use, so a focus alone does not say it. */
-function useKeyboardUp(): boolean {
+export function useKeyboardUp(): boolean {
   const [up, setUp] = useState(false);
   useEffect(() => {
     const ios = Platform.OS === 'ios';

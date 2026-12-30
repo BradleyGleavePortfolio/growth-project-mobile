@@ -59,6 +59,8 @@ export function sizes(W: number, H: number, scale = 1) {
   };
 }
 export type LineSizes = ReturnType<typeof sizes>;
+/** An exercise in the list behind the dots: its name, and the small words under it and beside it. */
+export const entrySizes = (scale = 1) => ({ entry: Math.round(26 * scale), small: Math.round(14 * Math.min(scale, 1.5)) });
 
 /** The line height of a serif text (`tight`: 1.05 a title, 1.13 a name on two lines), of Inter 1.3, of own words 1.5. */
 export const serifLine = (size: number, ratio = 1.25): number => up(size * ratio);
@@ -228,7 +230,7 @@ const inside = (over: PieceKind, under: PieceKind): Gap => {
   if (under === 'last') return [16, 0.94, 0];
   if (over === 'end') return [18, 0.8, 0];
   if (over === 'clip') return [16, 0.8, 0];
-  if (under === 'figure') return [20, 0.8, 0];
+  if (under === 'figure' || (under === 'box' && ['lead', 'figure', 'last'].includes(over))) return [20, 0.8, 0];
   if (under === 'lead' || under === 'result') return [14, 0.8, 0];
   return [over === 'coach' || over === 'box' ? 12 : 10, 0.8, 0];
 };
@@ -256,8 +258,8 @@ function share(rows: LineRow[], room: number): void {
 
 /**
  * The seven steps of "When space is short", in their order: it stops at the first that fits, and after each it tries the clip
- * at full height again. `room` is how high the middle is. `typing`: the keyboard is up, so a clip, a coach's note and "All
- * done" step aside, and a result that has no room goes whole, never cut in half. `whole`: the client opened a long note.
+ * at full height again. `room` is how high the middle is. `typing`: the keyboard is up, so a clip, a coach's note, the second
+ * of a pair and "All done" step aside, and a result that has no room goes whole, never cut in half. `whole`: the client opened a long note.
  * `italic` false: the coach's letters have not come yet, upright ones stand in for them.
  */
 export function steps<P extends LinePiece>({ page, groups, typing = false, W, H, room, scale = 1, italic = true, whole: open = false }: {
@@ -266,7 +268,7 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
   const s = sizes(W, H, scale);
   const { col } = s;
   const G = gap(W);
-  const aside = (piece: P) => typing && ['clip', 'coach', 'end'].includes(piece.kind);
+  const aside = (piece: P) => typing && ['clip', 'coach', 'end', 'then'].includes(piece.kind);
   // A piece is named by its place before anything steps aside: a field in use stays the same field when the keyboard comes.
   let shown = groups.map((group, g) => group.map((piece, i) => ({ piece, key: `${g}-${i}-${piece.kind}` })).filter(({ piece }) => !aside(piece))).filter((group) => group.length);
   const all = shown.flat().map(({ piece }) => piece);
@@ -378,6 +380,11 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
   }
   if (!now.fits) { step = 7; now = attempt({ ...short, note: 4 }); }
   if (open) { now = attempt({ ...short, note: Infinity }); if (!now.fits) step = 7; }
+  // A pair is drawn without the coach's words: they stand there while they take nothing but room between the groups, and height
+  // of a clip that still fills its frame (`film`: it does not).
+  if (page === 'pair' && !open && (step > 3 || now.rows.some((row) => row.film)) && all.some((piece) => piece.kind === 'coach')) {
+    return steps({ page, groups: groups.map((group) => group.filter((piece) => piece.kind !== 'coach')), typing, W, H, room, scale, italic });
+  }
   share(now.rows, room);
   now.rows.reduce((y, row) => { row.y = y; return y + row.height; }, 0);
   return { rows: now.rows, step };

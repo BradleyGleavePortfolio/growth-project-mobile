@@ -1,7 +1,7 @@
 /**
- * LINE-FRAME-M: with the switch off, as it is in the code, the workout is today's page: its rows, its tab bar, its rest after the
- * last set and its question at Finish. Every other test of today's page runs with the same switch. The same fakes as
- * lineWorkout.screen.test.tsx.
+ * LINE-FRAME-M: with the switch off the workout is the page before "Line by line": its rows, its tab bar, its rest after the last
+ * set and its question at Finish. Every other test of that page runs with the same line. The same fakes as
+ * lineWorkout.screen.test.tsx. LINE-ON-M: in the code the switch is on.
  */
 import React from 'react';
 import { Alert } from 'react-native';
@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { buildActiveWorkoutExercises } from '../../../../../utils/workout/buildActiveWorkout';
 
+jest.mock('../lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../../../../../config/featureFlags', () => ({ featureFlags: { romanChat: false, shareSheetV2: false, clientTrainV2: false } }));
 const mockUser = { id: 'client-line', role: 'student', coach_id: 'coach-sam' };
 jest.mock('../../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
@@ -57,7 +58,6 @@ jest.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: jest.fn(async () =
 
 import ActiveWorkoutScreen from '../../../ActiveWorkoutScreen';
 import { summaryHidesTabBar } from '../../../../../navigation/workoutSummaryTabBar';
-import { LINE_PAGES } from '../lineSwitch';
 
 let qc: QueryClient;
 beforeEach(() => {
@@ -77,7 +77,7 @@ async function open(assignmentId?: string): Promise<void> {
 const tap = (testID: string) => act(async () => { fireEvent.press(screen.getByTestId(testID)); });
 const drawn = () => JSON.stringify(screen.toJSON());
 
-it('is off in the code', () => { expect(LINE_PAGES).toBe(false); });
+it('is on in the code', () => { expect(jest.requireActual('../lineSwitch').LINE_PAGES).toBe(true); });
 
 it.each([['a coach\'s workout', 'asg-line'], ['a workout of the client\'s own', undefined]])('%s is today\'s page from the first set to Finish', async (_what, assignmentId) => {
   await open(assignmentId);

@@ -6,6 +6,7 @@
  */
 let mockOpen: () => Promise<unknown>;
 let mockFaster = 100;
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: () => mockOpen() }));
 jest.mock('../lib/startupTimebox', () => {
   const actual = jest.requireActual('../lib/startupTimebox');

@@ -69,6 +69,12 @@ it('keeps every pending/completed assignment route and refresh, without calling 
   await act(async () => { view.getByTestId('assigned-workouts-scroll').props.refreshControl.props.onRefresh(); });
   expect(mockRefetch).toHaveBeenCalledTimes(1);
 });
+// LINE-ON-M: the word the client tapped, as on the workout's own page.
+it.each([[3, 'Easy'], [6, 'Just right'], [9, 'Hard']])('a completed workout saved as %s says "How hard: %s"', async (saved, word) => {
+  mockAssignments = [{ ...assignment('Lower A', true), post_rpe: saved }];
+  const view = await render(<ClientWorkoutViewerScreen />);
+  expect(view.getByText(`Completed · How hard: ${word}`)).toBeTruthy();
+});
 it('keeps loading and actionable error instructions', async () => {
   mockLoading = true;
   const view = await render(<ClientWorkoutViewerScreen />);

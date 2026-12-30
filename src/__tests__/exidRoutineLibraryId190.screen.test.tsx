@@ -17,6 +17,7 @@ const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
 let mockParams: Record<string, unknown> = {};
 let mockRoutines: unknown[] = [];
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({

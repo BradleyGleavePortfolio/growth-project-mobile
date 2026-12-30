@@ -37,8 +37,8 @@ export function supersetsIn(rows: readonly RoutineExercise[]): Array<Required<Pi
 
 /** The round a set stands in, from 0: its place, but for an exercise that was swapped in on the way. */
 export const roundOf = (exercise: SessionExercise, set: number): number => exercise.sets[set].round ?? set;
-/** Its first set to do. One that was swapped away has none: a set of it that is opened again waits for a tap of its own. */
-const firstOpen = (exercise: SessionExercise) => (exercise.swappedAway ? -1 : exercise.sets.findIndex((s) => !s.completed));
+/** Its first set to do. One that was swapped away has none: a set of it that is opened again waits for a tap of its own. Nor has a skipped one. */
+const firstOpen = (exercise: SessionExercise) => (exercise.swappedAway || exercise.skipped ? -1 : exercise.sets.findIndex((s) => !s.completed));
 /** The earliest round this exercise still has a set to do in. */
 const openRound = (exercise: SessionExercise) => (firstOpen(exercise) < 0 ? Infinity : roundOf(exercise, firstOpen(exercise)));
 
