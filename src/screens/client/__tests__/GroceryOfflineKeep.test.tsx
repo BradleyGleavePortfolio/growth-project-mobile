@@ -3,7 +3,7 @@
  * what she already has on screen; the failed notice and Try again are only for a page with no answer yet.
  * The class of m#1008 LS-KWM-2 C1 (7229714411, "a re-read that fails keeps the last good answer"), ruled fix now.
  * The sweep's own two cases are in SWEEP_KITCHEN.B1.groceryKeepsList.btest.test.tsx; this file adds the ways in it named:
- * a tick or a remove that fails offline (their onSettled re-read fails too), a cold start on a saved query that ended in
+ * a tick or a remove that fails offline (GROCERY-PAGE-M, point 4: it stays and waits on the phone; before, it was taken back), a cold start on a saved query that ended in
  * an error (queryClient.ts saves a query in any state), and the notice that must stay for a list with no answer.
  */
 import React from 'react';
@@ -92,22 +92,23 @@ beforeEach(() => {
 });
 
 describe('GROCERY-OFFLINE-KEEP-M: the Grocery list keeps her list when a re-read fails', () => {
-  it('a tick that fails offline keeps every row (the tick is taken back, as before)', async () => {
+  it('a tick made offline stays, keeps every row and says it waits', async () => {
     const qc = client();
     const view = await mount(qc, GroceryListScreen);
     await view.findByText('Milk');
     goOffline();
     await fireEvent.press(view.getByLabelText('Check Milk'));
     await waitFor(() => expect(listsApi.updateItem).toHaveBeenCalledWith('milk', { is_checked: true }));
-    await failedOnce(qc, KEY); // onSettled read the list again, and that read failed too
+    await failedOnce(qc, KEY); // the list was read again, and that read failed too
     expect(view.queryByText("Couldn't load grocery list.")).toBeNull();
     expect(view.getByText('Milk')).toBeTruthy();
     expect(view.getByText('Eggs')).toBeTruthy();
-    expect(view.getByLabelText('Check Milk')).toBeTruthy(); // main's rollback of the tick
-    expect(view.getByText('2 to get.')).toBeTruthy();
+    expect(view.getByLabelText('Uncheck Milk')).toBeTruthy();
+    expect(view.getByText('1 to get.')).toBeTruthy();
+    expect(view.getByText('Your changes are saved on this phone and sync when you reconnect.')).toBeTruthy();
   });
 
-  it('a remove that fails offline keeps every row (the row comes back, as before)', async () => {
+  it('a remove made offline stays removed and keeps the other rows', async () => {
     const qc = client();
     const view = await mount(qc, GroceryListScreen);
     await view.findByText('Milk');
@@ -116,7 +117,7 @@ describe('GROCERY-OFFLINE-KEEP-M: the Grocery list keeps her list when a re-read
     await waitFor(() => expect(listsApi.deleteItem).toHaveBeenCalledWith('milk'));
     await failedOnce(qc, KEY);
     expect(view.queryByText("Couldn't load grocery list.")).toBeNull();
-    expect(view.getByText('Milk')).toBeTruthy();
+    expect(view.queryByText('Milk')).toBeNull();
     expect(view.getByText('Eggs')).toBeTruthy();
   });
 
