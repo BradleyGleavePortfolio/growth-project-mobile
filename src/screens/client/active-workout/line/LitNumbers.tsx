@@ -40,7 +40,7 @@ const HIDDEN = { ...NOT_READ, accessibilityElementsHidden: true, importantForAcc
  * True for half a second after a page opened: its numbers, its button and "Not done" (LineRows) take no tap then. With `of`, also
  * after that changed on the same page.
  */
-export function useJustOpened(of = ''): () => boolean {
+export function useJustOpened(of?: unknown): () => boolean {
   const [since, setSince] = useState(() => ({ of, at: Date.now() }));
   if (since.of !== of) setSince({ of, at: Date.now() });
   return () => Math.abs(Date.now() - since.at) < JUST_OPENED_MS;
@@ -141,7 +141,7 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
 
   const justOpened = useJustOpened();
   // "Last time ..." comes up where "Not done" stood: the second of two quick taps there is not meant for it.
-  const justCame = useJustOpened(`${here}-${set.completed}`);
+  const justCame = useJustOpened(set.completed);
 
   const weight = useRef<TextInput>(null);
   const reps = useRef<TextInput>(null);

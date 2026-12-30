@@ -133,6 +133,17 @@ describe('a 0 the client typed is a number', () => {
     expect(await weights()).toBe('0* 0');
   });
 
+  it('the field emptied again: nothing stands there, and last time\'s is offered as before', async () => {
+    world.history = lastTime('Goblet Squat', 40, 10);
+    await open([free(2)]);
+    await typed('weight', '0');
+    await typeIn('weight', '');
+    await away();
+    expect(numbers()).toBe('40 pounds, 10 times');
+    await reopen([free(2)]);
+    expect(numbers()).toBe('40 pounds, 10 times');
+  });
+
   it('the weight of a set that is done does not go over it', async () => {
     await open([free(3)]);
     await typed('weight', '60');
