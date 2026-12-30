@@ -5,6 +5,7 @@
  * the row under the finger on release; a still release settles at once.
  */
 import React from 'react';
+import { Platform } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { turnWheel } from '../../../testSupport/turnWheel';
 import { Wheel } from '../components';
@@ -103,4 +104,38 @@ it('a nudge that ends where the wheel stood picks that row when nothing was chos
   const spoken = await mount(null);
   await fireEvent(spoken.r.getByTestId('wheel'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
   expect(spoken.change.mock.calls).toEqual([[1991]]);
+});
+
+// Fix round 1: the row that rests in the band may be the right one. A tap on it chooses it, and nobody has to turn away and back.
+describe('nothing chosen yet', () => {
+  const HIDDEN = { includeHiddenElements: true };
+  const os = Platform.OS;
+  afterEach(() => { Platform.OS = os; });
+  it('a tap on the row in the band chooses it; a tap on another row does not', async () => {
+    const { r, change } = await mount(null);
+    await fireEvent.press(r.getByText('1991', HIDDEN));
+    expect(change).not.toHaveBeenCalled();
+    await fireEvent.press(r.getByText('1990', HIDDEN));
+    expect(change.mock.calls).toEqual([[1990]]);
+  });
+  it('a double tap of a screen reader chooses it, as an iPhone and as Android say it', async () => {
+    Platform.OS = 'ios';
+    const iPhone = await mount(null);
+    expect(iPhone.r.getByTestId('wheel').props.accessibilityActions).toEqual([{ name: 'increment' }, { name: 'decrement' }]);
+    await fireEvent(iPhone.r.getByTestId('wheel'), 'accessibilityTap');
+    expect(iPhone.change.mock.calls).toEqual([[1990]]);
+    await iPhone.r.unmount();
+    Platform.OS = 'android';
+    const android = await mount(null);
+    expect(android.r.getByTestId('wheel').props.accessibilityActions).toContainEqual({ name: 'activate' });
+    await fireEvent(android.r.getByTestId('wheel'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+    expect(android.change.mock.calls).toEqual([[1990]]);
+  });
+});
+
+it('once a row is chosen, a tap changes nothing and a screen reader is offered none', async () => {
+  const { r, change } = await mount(1990);
+  await fireEvent.press(r.getByText('1990', { includeHiddenElements: true }));
+  const frame = r.getByTestId('wheel');
+  expect([change.mock.calls, frame.props.onAccessibilityTap, frame.props.accessibilityActions]).toEqual([[], undefined, [{ name: 'increment' }, { name: 'decrement' }]]);
 });

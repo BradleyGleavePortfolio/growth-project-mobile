@@ -251,3 +251,13 @@ describe('the tour points at the first exercise of a planned workout', () => {
     expect(view.getByText('Upper body')).toBeTruthy();
   });
 });
+
+// FIRST-WEEK-M: a workout of a ready program has one name on every page, its own.
+it.each(['ClientWorkoutViewer', 'YourWeeks'])('%s names a workout of a ready program by its own name', async (route) => {
+  const long = 'Week 1 · Steady Foundations · Session A';
+  mockAssignments = [w(long, '2026-11-19', false)];
+  const { view } = await open(route);
+  expect(view.getByText('Session A')).toBeTruthy();
+  expect(view.queryByText(long)).toBeNull();
+  expect(view.getByLabelText(/^Open workout Session A/)).toBeTruthy();
+});

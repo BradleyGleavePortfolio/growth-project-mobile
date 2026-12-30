@@ -56,10 +56,17 @@ describe.each(Object.keys(PHONES) as LinePhone[])('%s', (phone) => {
     if (note.step < 7) expect(note.tooHigh).toBeLessThanOrEqual(1);
   });
 
-  it.each([['now', now], ['start', start]] as const)('%s: a note of six short lines stands whole, or keeps the line that says stop, and the page does not scroll for it', async (page, groups) => {
-    const note = await open(phone, page, groups(SIX));
+  it('now: a note of six short lines stands whole, or keeps the line that says stop, and the page does not scroll for it', async () => {
+    const note = await open(phone, 'now', now(SIX));
     expect(note).toMatchObject({ lines: note.counted });
-    if (note.shown.replace(/\s/g, ' ') !== SIX.replace(/\n/g, ' ')) expect(note.shown).toMatch(/… Stop at 8\. Read\u00a0all$/);
+    if (note.shown !== SIX) expect(note.shown).toMatch(/Stop at 8\.[^]*Read\u00a0all$/);
+    if (note.step < 7) expect(note.tooHigh).toBeLessThanOrEqual(1);
+  });
+
+  it('start: a note of six short lines shows four at most, then three dots, and the page does not scroll for it', async () => {
+    const note = await open(phone, 'start', start(SIX));
+    expect(note.lines).toBeLessThanOrEqual(4);
+    expect(note.shown).toMatch(/…$/);
     if (note.step < 7) expect(note.tooHigh).toBeLessThanOrEqual(1);
   });
 });

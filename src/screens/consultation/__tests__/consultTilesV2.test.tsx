@@ -140,6 +140,18 @@ describe('on', () => {
     expect(tick).toHaveBeenCalledTimes(1);
   });
 
+  it('B3: somebody who is as tall and as heavy as the wheels rest taps the two rows, and Continue takes them', async () => {
+    const { r, onNext } = await renderQ('B3');
+    const waits = () => r.getByTestId('consult-continue').props.accessibilityState.disabled;
+    const row = (words: string) => r.getByText(words, { includeHiddenElements: true });
+    await fireEvent.press(row('5 ft 6 in'));
+    expect([waits(), r.getByTestId('wheel-height').props.accessibilityValue, r.getByTestId('wheel-weight').props.accessibilityValue]).toEqual([true, { text: '5 ft 6 in' }, undefined]);
+    await fireEvent.press(row('172 lb'));
+    expect(waits()).toBe(false);
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    expect(onNext).toHaveBeenCalledWith({ B3: { height_cm: 167.6, weight_lbs: 172, unit: 'imperial' } });
+  });
+
   it('B2: one card for the three wheels, a full date, and the as-built under-16 stop', async () => {
     const { r, onNext } = await renderQ('B2');
     expect(flat(r.getByTestId('consult-card-dob'))).toMatchObject({ backgroundColor: colors.cream, borderRadius: radius.card });
