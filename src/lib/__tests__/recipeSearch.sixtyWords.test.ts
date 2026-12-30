@@ -120,8 +120,27 @@ describe('a food asked away and mistyped is never shown', () => {
     expect(wrong).toEqual([]);
   });
   it.each(['no dairy penuts', 'no dairy wheatt', 'no dairy seasme', 'non penuts', 'eggess', 'on nuts', 'n peanuts', 'healthy on eggs', 'w/e nut', 'penut free', 'glutten free',
-    'nuts e dairy free', 'healthy n onuts', 'egg fren', 'eggs on toast', 'peanut n', 'peanuts less', 'noo soup eggs', 'nor egg'])(
+    'nuts e dairy free', 'egg fren', 'eggs on toast', 'peanut n', 'peanut butter less', 'noo soup eggs', 'nor egg',
+    'skin eggs', 'eggs fri', 'low eggss', 'low peanu', 'no dairy eggss', 'no dairy peanu', 'no dairy uts', 'eggss dairy free', 'peanute n dairy free', 'n eg', 'on shrimp', 'n almonds'])(
     '"%s" shows nothing', (typed) => expect(titles(typed)).toEqual([]));
+  it.each([['healthy n onuts', 'no nuts'], ['w/ onuts', 'no nuts'], ['peanuts less', 'no peanuts'], ['no milk', 'dairy free'], ['no wheat', 'gluten free']])('"%s" is "%s"', (typed, meant) => {
+    expect(titles(typed)).toEqual(titles(meant));
+    expect(titles(typed).length).toBeGreaterThan(0);
+  });
+  it.each(FOODS)('"%s" asked away alone lists dishes, and none that lists it', (food, listed) => {
+    for (const typed of [`no ${food}`, `${food} free`, `without ${food}`]) {
+      expect([typed, titles(typed).length > 10, shown(typed, listed)]).toEqual([typed, true, []]);
+      expect(titles(typed, TODAY).length).toBeGreaterThan(10);
+    }
+  });
+  it('"no pork" and "no beef" list the app\'s recipes that are not marked with it, and no person\'s: nobody marked those', () => {
+    const coachs: LibraryRecipe = { id: 'c', title: 'Ribs', tags: [], ingredients: ['2 lb pork ribs'], allergens: [], allergens_declared: true, created_by_id: 'c1' };
+    for (const meat of ['pork', 'beef']) {
+      expect(titles(`no ${meat}`, [coachs, ...LIBRARY])).toEqual(LIBRARY.filter(({ tags }) => !tags!.includes(`has-${meat}`)).map(({ title }) => title));
+      expect(titles(`${meat} free breakfast`).length).toBeGreaterThan(0);
+    }
+    expect(titles('no mushrooms')).toEqual([]); // nothing marks them
+  });
   it('a slip is not read as the "without" on a pack', () => {
     const soup: LibraryRecipe = { id: 's', title: 'Soup', ingredients: ['1 cup broth, without salt', '1/2 cup peanuts'], allergens: ['peanuts'] };
     for (const typed of ['wihout peanuts', 'peanuts witout']) expect([typed, withWords([soup], typed)]).toEqual([typed, []]);
@@ -139,6 +158,17 @@ describe('a food asked away and mistyped is never shown', () => {
     expect(titles('nut n dairy free')).toEqual(titles('nut and dairy free'));
     expect(titles('no egg n milk')).toEqual(titles('no egg and milk'));
   });
+});
+
+it('"pasta" finds the dishes with it whatever its name, "chicken pasta" the one with both', () => {
+  expect(titles('pasta', TODAY)).toEqual(['Chickpea Tomato Pasta', 'Tomato, Spinach and Bean Pasta']);
+  expect(titles('pasta').slice(0, 2)).toEqual(titles('pasta', TODAY));
+  expect(titles('pasta').slice(2).sort()).toEqual(['Baked Mac and Cheese', 'Beef Lasagna', 'Chicken Alfredo', 'Spaghetti with Meat Sauce']);
+  expect(titles('chicken pasta')).toEqual(['Chicken Alfredo']);
+  expect(titles('lasagne')).toEqual(titles('lasagna'));
+  expect(titles('lasagne')).toEqual(['Beef Lasagna']);
+  expect(withWords([{ id: 's', title: 'Squash', ingredients: ['1 spaghetti squash'] }], 'pasta')).toEqual([]);
+  expect(titles('dessert')).toEqual([]); // no recipe says that it is one
 });
 
 it('a long pasted text is looked through at once', () => {

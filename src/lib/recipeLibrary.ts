@@ -82,6 +82,20 @@ function bears(recipe: LibraryRecipe, tag: string): boolean {
   const foods = tag.endsWith('-free') ? wordsOf(tag).filter((word) => ONE_OF_NINE.test(word)) : []; // "tree-nut-free" and "dairy/egg free" too
   return hasTag(recipe, tag) && (foods.length === 0 || (isListWhole(recipe) && !foods.some((food) => lists(recipe, food))));
 }
+/**
+ * A dish for "no eggs". The library has a tag for no dairy and no gluten alone; for the rest of the nine the recipe's own list decides, whole
+ * and without the food, a brand's "may contain" counted in, and no word of its name or ingredients may be the food either: a person can
+ * forget one on the list. The app's own recipes are marked where pork or beef is in them.
+ */
+function goesWithout(recipe: LibraryRecipe, food: string): boolean {
+  const listed = LISTED_AS[food] ?? food;
+  if (bears(recipe, `${food}-free`) || bears(recipe, `${listed}-free`)) return true;
+  if (ONE_OF_NINE.test(food)) {
+    const named = wordsOf([recipe.title, ...(recipe.ingredients ?? [])].join(' ')).some((word) => ![0, 2].includes(answer(word, askedWord(food)))); // 2 is "nutmeg"
+    return !/^(?:dairy|gluten)$/.test(listed) && isListWhole(recipe) && !lists(recipe, food) && !named;
+  }
+  return /^(?:pork|beef)$/.test(food) && isApps(recipe) && !hasTag(recipe, `has-${food}`);
+}
 
 /** The iPhone's keyboard types a curly apostrophe. */
 const plain = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
@@ -172,7 +186,7 @@ const MINUS = new RegExp(`(^|\\s)[-\u2212!](?=\\p{L}|\\s+${NINE})(?!free|less)`,
 const REWRITTEN = ([
   [GLUED, '$1$2 $3'], [HALF, '$1$2 free'], [/(^| )w (?:o|out)(?= |$)/g, '$1without'],
   [/(\S )w(?:ith)?(?= )/g, '$1and'], // "rice w/ eggs"
-  [new RegExp(`(^| )n o(${NINE})(?= |$)`, 'g'), '$1no $2'], // "n onuts"
+  [new RegExp(`(^| )[nw] o(${NINE})(?= |$)`, 'g'), '$1no $2'], // "n onuts", "w/ onuts"
   // "mac n cheese", "nut n dairy free"; before one of the nine alone it stays: "n nuts" is a mistyped "no nuts"
   [new RegExp(`(\\S )n(?= (?!${NINE}(?: |$)))`, 'g'), '$1and'], [new RegExp(`(${NINE} )n(?= ${NINE}(?: |$))`, 'g'), '$1and'],
   [/(^| )omelettes?(?= |$)/g, '$1omelet'], [/(^| )scrambled(?= |$)/g, '$1scramble'], [/(^| )crock(?: ?p(?:o|ots?)?)?(?= |$)/g, '$1slow cooker'],
@@ -186,25 +200,36 @@ const REWRITTEN = ([
 const askOf = (search: string) => REWRITTEN.reduce((text, [typed, stands]) => text.replace(typed, stands),
   (plain(search).replace(/'/g, '').replace(MINUS, '$1no ').replace(/;/g, ',').match(/[\p{L}\p{N}]+|[&+,]/gu) ?? []).join(' '));
 
-const ASKED_AWAY = '-'; // stands where such an ask stood; no typed word is one
+// They stand where such an ask stood, and no typed word is one. What stands after "x free" is wanted, what stands beside "no x" may be a second x.
+const NO_X = '-', X_FREE = '=';
+const NAMES = 'tree nut nuts peanut peanuts dairy milk egg eggs fish shellfish soy sesame gluten wheat'.split(' ');
+/** "eggss", "peanu", "uts": on the way to the name of one of the nine foods, or a slip away from it. */
+const nearNine = (word: string) => NAMES.some((name) => isSlip(word, name) || name.slice(1) === word || (word.length > 2 && name.startsWith(word)));
+
 /**
- * Whether a text with one of the nine foods in it may be a mistyped "no", "free" or "without": "on nuts", "egg fren", "nuts e dairy
- * free". Then a dish too few is better than one with the food. A word that stands whole in a dish is none; else one that is a slip away
- * from a refusal may be one, and so may each of up to three letters, but for the last one, which is still typed ("egg s").
+ * Whether a text may hold a refusal that is mistyped or half typed: "on nuts", "egg fren", "nuts e dairy free", "no dairy eggss". Then a
+ * dish too few is better than one with the food. A word that stands whole in a dish is no refusal, but for "on" and "skin" (nuts), nor is
+ * the last one while it is typed ("egg s"), unless it is a slip away from one.
  */
 function mayRefuse(text: string[], words: string[]): boolean {
-  if (!text.some((word) => ONE_OF_NINE.test(word))) return false;
+  const whole = (word: string) => answers(words, askedWord(word)) > 2;
+  const near = (word: string) => !words.includes(word) && nearNine(word); // "dish" and "mild" are words of a dish
+  const nine = text.some((word) => ONE_OF_NINE.test(word) || near(word));
+  const refused = text.includes(NO_X) || text.includes(X_FREE);
   return text.some((word, i) => {
-    if (word === ASKED_AWAY || ONE_OF_NINE.test(word) || /^\d+$/.test(word)) return false;
-    if (/^(?:n+o*|nor|on|less)$/.test(word)) return true;
-    const whole = answers(words, askedWord(word)) > 2;
-    return (!whole && ['free', 'less', 'not', 'without'].some((no) => isSlip(word, no)))
-      || (i < text.length - 1 && word.length < (whole ? 3 : 4));
+    const last = i === text.length - 1;
+    if (word === NO_X || word === X_FREE || ONE_OF_NINE.test(word) || /^\d+$/.test(word)) return false;
+    if (/^(?:n+o*|nor|on)$/.test(word) && (nine || !last)) return true;
+    if (near(word) && (text[i - 1] === 'low' || (refused && !text.slice(0, i).includes(X_FREE)))) return true;
+    return nine && (/^(?:less|skin)$/.test(word) || (!last && word.length < (whole(word) ? 3 : 4))
+      || (!whole(word) && ['free', 'fre', 'less', 'not', 'without'].some((no) => isSlip(word, no))));
   });
 }
 
 /** Words that say nothing of a dish: "egg recipes", "easy dinner", "healthy snacks", "dinner ideas". Every dish answers them. */
 const ANY = 'recipe idea meal dish easy simple healthy homemade';
+/** Its ingredients say "8 oz spaghetti"; a client types "pasta". */
+const PASTA = /\b(?:spaghetti(?! squash)|macaroni|fettuccine|lasagna|linguine|penne|rigatoni|rotini|ziti|orzo)\b/;
 
 /** The lines of a recipe, the title first; read once for a recipe, not again for each letter that is typed. */
 const LINES = new WeakMap<LibraryRecipe, Line[]>();
@@ -215,7 +240,8 @@ function linesOf(recipe: LibraryRecipe): Line[] {
   const chips = CHIPS.filter(({ tag }) => tag && bears(recipe, tag)).map(({ label }) => label);
   // "protein shake" asks for a dish with protein in it, 10 g and more; "high protein" keeps to the tag, and dishes with the tag stand first.
   const protein = (recipe.protein ?? 0) >= 10 ? ['protein dish'] : [];
-  const lines = [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, ...protein, ANY].map((text) => lineOf(String(text ?? '')));
+  const pasta = (recipe.ingredients ?? []).some((line) => PASTA.test(plain(String(line)))) ? ['pasta'] : [];
+  const lines = [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, ...protein, ...pasta, ANY].map((text) => lineOf(String(text ?? '')));
   LINES.set(recipe, lines);
   return lines;
 }
@@ -231,15 +257,15 @@ export function withWords<T extends LibraryRecipe>(recipes: T[], search: string)
   if (search.trim() === '') return recipes;
   const away: { phrase: string; foods: string[] }[] = [];
   const text = askOf(search).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
-    away.push({ phrase: spaced(phrase), foods: (after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word)) });
-    return ` ${ASKED_AWAY} `;
+    if (away.every((ask) => ask.phrase !== spaced(phrase))) away.push({ phrase: spaced(phrase), foods: [...new Set((after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word)))] });
+    return ` ${after ? NO_X : X_FREE} `;
   }).split(' ').filter((word) => word === 'nor' || (word && !JOINS.test(word))); // "chicken and rice"
-  const typed = text.filter((word) => word !== ASKED_AWAY && word !== 'nor');
+  const typed = text.filter((word) => word !== NO_X && word !== X_FREE && word !== 'nor');
   // "nuts without" and "free almonds" ask to stay away in a way that is not understood here: nothing, never the food.
   const unclear = typed.length > 1 && typed.some((word, i) => /^(?:not|without|fre+)$/.test(word) || (word === 'non' && !/^fa?t?$/.test(typed[i + 1] ?? 'fat')));
   if (unclear || (typed.length === 0 && away.length === 0)) return []; // "(" is in no recipe
   const wanted = recipes.filter((recipe) => away.every(({ phrase, foods }) => !foods.some((food) => lists(recipe, food))
-    && (foods.every((food) => bears(recipe, `${food}-free`)) || bears(recipe, `${foods.join('-')}-free`) || spaced(recipe.title).includes(phrase))));
+    && (foods.every((food) => goesWithout(recipe, food)) || bears(recipe, `${foods.join('-')}-free`) || spaced(recipe.title).includes(phrase))));
   const words = [...new Set(wanted.flatMap((recipe) => linesOf(recipe).flatMap((line) => line.words)))];
   if (mayRefuse(text, words)) return [];
   const asked: Asked[] = [];
