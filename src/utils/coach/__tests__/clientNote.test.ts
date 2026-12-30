@@ -17,7 +17,6 @@ it.each([
   ['REPS. RPE 2. MOBILITY. ', 'Effort 2 of 10. '],
   ['SECONDS. RPE 3-4. CONDITIONING. ', 'Effort 3 to 4 of 10. '],
   ['REPS. WORK. RPE 4-5. ', 'Effort 4 to 5 of 10. '],
-  ['REPS. RPE 2. ', 'Effort 2 of 10. '],
 ])('"%s" reads "%s"', (start, reads) => {
   expect(noteForClient(start + SQUAT)).toBe(reads + SQUAT);
   expect(noteForCoach(start + SQUAT)).toBe(start.replace(/^\S+ /, '') + SQUAT);
@@ -64,6 +63,7 @@ it('a whole number typed over the programs\' one reads in plain words, and what 
   expect(noteForClient(`REPS. RPE 6-7. WORK. ${REST} Last set @8, 7,5 kg, 9/10.`))
     .toBe('Effort 6 to 7 of 10. Neutral grip. Stop the set before technique changes or the effort cap is exceeded. Last set @8, 7,5 kg, 9/10.');
   expect(noteForClient('REPS. WORK. RPE 9-10. Go.')).toBe('Effort 9 to 10 of 10. Go.');
+  expect(noteForClient('REPS. RPE 5. WORK. 3 seconds down, on the carpet.')).toBe('Effort 5 of 10. 3 seconds down, on the carpet.');
 });
 
 it('every note of the ready programs reads in plain words, with all its numbers and everything else as it was', () => {

@@ -258,7 +258,8 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
       const figure = <Figure row={row} unitSize={s.name} color={colors.ink} />;
       return <React.Fragment key={row.key}>{own ? own(row, colors, figure) : figure}</React.Fragment>;
     }
-    const wasCut = kind === 'coach' && !!row.text?.endsWith(READ_ALL);
+    const wasCut = kind === 'coach' && row.text !== piece.text;
+    const readAll = wasCut && !!row.text?.endsWith(READ_ALL);
     const opens = wasCut || (kind === 'coach' && opened === piece.text) ? piece.text : kind === 'name' && byName ? note : undefined;
     const onPress = piece.onPress ?? (opens === undefined ? undefined : () => setOpened(opened === opens ? null : opens));
     const spoken = piece.spoken ?? (kind === 'name' && away ? `${piece.text}. ${note}` : piece.text);
@@ -274,7 +275,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
         textBreakStrategy="balanced"
         lineBreakStrategyIOS="push-out"
       >
-        {wasCut ? <>{row.text?.slice(0, -READ_ALL.length)}<Text style={styles.link}>{READ_ALL}</Text></> : row.text}
+        {readAll ? <>{row.text?.slice(0, -READ_ALL.length)}<Text style={styles.link}>{READ_ALL}</Text></> : row.text}
       </Text>
     );
     // A line is a tap area of 48 at least; the words do not move for it. "Last time" changes numbers: only its words take a tap,

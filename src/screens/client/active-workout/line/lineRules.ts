@@ -164,27 +164,42 @@ export function cut(text: string, most: number, lines: (words: string) => number
   }
   return ends.length ? short(fits) : text;
 }
-/** A sentence that says when to stop, or what to leave out when it hurts. */
-const STOP = /\b(stop|skip|pain|hurt|dizz)/i;
+/** A sentence that says when to stop, what to leave out, or when to tell the coach. */
+const STOP = /\b(stop|skip|omit|pain|hurt|dizz|tell|ask|message)/i;
 /** The end of a note that was cut: it says what a tap does. */
 export const READ_ALL = 'Read\u00a0all';
 /**
- * A coach's note in at most `most` lines (FIRST-WEEK-M): the rest is cut, a sentence that says stop or skip never is, and the
- * end says that a tap opens it. `drawn`: these lines at most, as the first page is drawn.
+ * A coach's note in at most `most` lines (FIRST-WEEK-M). All of it when it fits. Else its words go from the end, in the order
+ * they were typed, but never a sentence that says stop; and the end says that a tap opens the note as it was typed.
  */
-export function cutNote(text: string, most: number, lines: (words: string) => number, drawn = false): string {
+export function cutNote(text: string, most: number, lines: (words: string) => number): string {
   if (lines(text) <= most) return text;
-  const join = (...parts: string[]) => parts.map((part) => part.trim()).filter(Boolean).join(' ');
-  const all = text.match(/[^]+?(?:[.!?](?=\s|$)|\n|$)\s*/g) ?? [];
-  const at = Math.max(0, all.findIndex((one) => !STOP.test(one)));
-  const first = all.slice(0, at).join('');
-  const rest = all.slice(at).filter((one) => !STOP.test(one)).join('');
-  const stop = all.slice(at).filter((one) => STOP.test(one)).join('');
-  if ((!first && !stop) || (drawn && lines(join(first, stop, READ_ALL)) > most)) return join(cut(text, most, (words) => lines(join(words, READ_ALL))), READ_ALL);
-  // A list whose lines run on may have the room.
-  if (!rest || lines(join(first, rest, stop)) <= most) return join(first, rest, stop);
-  const shown = join(first, cut(rest.trim(), most, (words) => lines(join(first, words, stop, READ_ALL))), stop, READ_ALL);
-  return lines(shown) > most ? join(first, stop, READ_ALL) : shown;
+  const runOn = (words: string) => words.replace(/[ \r\n\t]+/g, ' ');
+  // The lines of a list may have the room when they run on.
+  const flat = `${runOn(text)} ${READ_ALL}`;
+  if (lines(flat) <= most) return flat;
+  // Its sentences and lines, each with the space behind it, and where the words end that may go. The "1." of a list belongs to its line.
+  const all = (text.match(/(?:\d+[.)]\s+)?[^]+?(?:[.!?](?=\s|$)|\n|$)\s*/g) ?? [])
+    .map((one) => ({ one, ends: STOP.test(one) ? [] : [...one.matchAll(/(?:^\d+[.)]\s+)?\S+/g)].map((word) => word.index + word[0].length) }));
+  const total = all.reduce((sum, { ends }) => sum + ends.length, 0);
+  const show = (words: number) => {
+    let left = words;
+    const kept = all.map(({ one, ends }) => {
+      const some = Math.min(left, ends.length);
+      left -= some;
+      if (some === ends.length) return one;
+      return some ? `${one.slice(0, ends[some - 1]).replace(/[,.;]$/, '')}… ` : '';
+    });
+    return `${kept.join('').trimEnd()} ${READ_ALL}`;
+  };
+  const least = all.some(({ ends }) => !ends.length) ? 0 : 1;
+  if (total <= least) return text; // all of it says stop, or it is one word
+  let [fits, over] = [least, total];
+  while (over - fits > 1) {
+    const half = Math.floor((fits + over) / 2);
+    if (lines(show(half)) <= most) fits = half; else over = half;
+  }
+  return lines(show(fits)) <= most ? show(fits) : runOn(show(least));
 }
 
 // ---- A page as groups of pieces, and what gives way when space is short ----
@@ -320,7 +335,7 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
       if (count(size)(text) > 1) { size = Math.min(unbroken(s.nameTwo), short.two); ratio = 1.13; }
     } else if (kind === 'coach') {
       size = s.line;
-      if (count(size)(text) > 2) { size = s.long; text = cutNote(text, short.note, count(size), page === 'start'); }
+      if (count(size)(text) > 2) { size = s.long; text = (page === 'start' ? cut : cutNote)(text, short.note, count(size)); }
     } else size = letters === 'inter' ? s.label : kind === 'then' ? unbroken(s.line) : s.line;
     const line = letters === 'inter' ? interLine(size) : serifLine(size, ratio);
     const lines = ['time', 'lead', 'result', 'end'].includes(kind) ? 1 : count(size)(text);

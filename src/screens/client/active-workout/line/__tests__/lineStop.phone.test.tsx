@@ -72,11 +72,11 @@ it('without a clip a phone of 393 has room for all of it', async () => {
   expect((await open('MEDIUM', SQUAT, false, 1)).look().shown).toBe(SQUAT);
 });
 
-it('the cut takes from what stands before, never from the sentences that say stop or skip', () => {
+it('the cut takes from the end, never from the sentences that say stop, skip or tell the coach', () => {
   const lines = (text: string) => Math.ceil(text.length / 30);
   expect(cutNote(SQUAT, 4, lines)).toMatch(/^Effort 3 of 10\. Unloaded .*… Stop if painful or unsteady\. Read\u00a0all$/);
   expect(lines(cutNote(SQUAT, 4, lines))).toBeLessThanOrEqual(4);
-  expect(cutNote(CARE, 1, lines)).toBe(`${STOP} ${SKIP} Read\u00a0all`);
+  expect(cutNote(CARE, 1, lines)).toBe(`${STOP} ${SKIP} Ask coach for an individual adjustment. Read\u00a0all`);
   expect(cutNote('Slow down.', 4, lines)).toBe('Slow down.');
   // A note that says stop in its one sentence is never cut, and one that never says it is cut at its end.
   expect(cutNote('Keep your elbows in the whole way and stop as soon as they start to flare out again', 1, lines)).toMatch(/flare out again$/);
@@ -109,7 +109,7 @@ describe('a coach\'s own words keep their order', () => {
     expect(cutNote(LIST, 3, lines)).toBe('1. Brace 2. Skip the bounce 3. Slow down 4. Drive up 5. Rest Read\u00a0all');
     expect(cutNote(LIST, 2, lines)).toBe('1. Brace\n2. Skip the bounce Read\u00a0all');
     expect(cutNote(LIST, 1, lines)).toBe('2. Skip the bounce Read\u00a0all');
-    expect(cutNote(SETS, 4, lines)).toBe('Set 1 is light. On set 2 stop at 8 even if you have more. On set 3 go all out. Rest 2 minutes\u2026 Read\u00a0all');
+    expect(cutNote(SETS, 4, lines)).toBe('Set 1 is light. On set 2 stop at 8 even if you have more. On set 3 go all out. Rest 2 minutes between them. Read\u00a0all');
     expect(cutNote(SETS, 2, lines)).toBe('On set 2 stop at 8 even if you have more. Read\u00a0all');
   });
   it('a note that says stop in every sentence stands whole', () => {

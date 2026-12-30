@@ -756,7 +756,8 @@ export function Wheel<T extends string | number>({
     ref.current?.scrollTo?.({ y: idx * row, animated: false });
   }, [idx, row]);
 
-  // Only a finger's turn picks a row. An iPhone says the end of a scroll also when the page itself moved the wheel.
+  // A row is picked by a finger's turn, or by a tap on the one in the band. An iPhone says the end of a scroll also when the page
+  // itself moved the wheel.
   const finger = useRef(false);
   const turned = useRef(false);
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -782,9 +783,13 @@ export function Wheel<T extends string | number>({
     if (!flick) settle(e);
   };
 
+  // Nothing chosen yet, and the row in the band may be the right one: a tap takes it. The double tap of a screen reader comes as
+  // onAccessibilityTap from an iPhone, and as the action "activate" from Android.
+  const takeRow = unset ? () => onChange(values[idx]) : undefined;
   const onAction = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'increment' && idx < values.length - 1) onChange(values[idx + 1]);
     if (e.nativeEvent.actionName === 'decrement' && idx > 0) onChange(values[idx - 1]);
+    if (e.nativeEvent.actionName === 'activate') takeRow?.();
   };
 
   return (
@@ -795,8 +800,9 @@ export function Wheel<T extends string | number>({
       accessibilityRole="adjustable"
       accessibilityLabel={label}
       accessibilityValue={value === null ? undefined : { text: fmt(value) }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, ...(takeRow && Platform.OS === 'android' ? [{ name: 'activate' }] : [])]}
       onAccessibilityAction={onAction}
+      onAccessibilityTap={takeRow}
       testID={testID}
     >
       <View pointerEvents="none" style={[s.wheelBand, { top: row * beyond, height: row }]} />
@@ -815,12 +821,16 @@ export function Wheel<T extends string | number>({
         contentContainerStyle={{ paddingVertical: row * beyond }}
         importantForAccessibility="no-hide-descendants"
       >
-        {values.map((v, i) => (
-          <View key={String(v)} style={[s.wheelRow, { height: row }]}>
+        {values.map((v, i) => {
+          const words = (
             <Text numberOfLines={1} allowFontScaling={false}
               style={[s.wheelText, { opacity: unset ? 1 : wheelOpacity(i - idx) }, !unset && i === idx && s.wheelTextOn, letters(!unset && i === idx)]}>{fmt(v)}</Text>
-          </View>
-        ))}
+          );
+          const look = [s.wheelRow, { height: row }];
+          return takeRow && i === idx
+            ? <Pressable key={String(v)} style={look} onPress={takeRow}>{words}</Pressable>
+            : <View key={String(v)} style={look}>{words}</View>;
+        })}
       </ScrollView>
     </View>
   );

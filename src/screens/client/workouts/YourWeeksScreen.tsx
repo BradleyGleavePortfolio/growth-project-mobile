@@ -19,6 +19,7 @@ import { colors, layout, radius, spacing, typography, type SemanticTokens } from
 import { useTheme } from '../../../theme/ThemeProvider';
 import { getTodayString } from '../../../utils/date';
 import { assignmentPrescription } from '../../../utils/workout/assignmentPrescription';
+import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import { Screen } from '../../../ui';
 import { SegmentedRing, type SegmentState } from '../../../ui/charts/StyleCMarks';
 import { doneLine, toGoLine, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
@@ -116,7 +117,7 @@ const LEGEND: SegmentState[] = ['done', 'planned', 'missed'];
 function WeekSession({ a, state, styles, sc, onPress }: {
   a: Assignment; state: SegmentState; styles: Styles; sc: SemanticTokens; onPress: () => void;
 }) {
-  const name = useMemo(() => assignmentPrescription(a).name, [a]);
+  const name = useMemo(() => drawnPlanName(assignmentPrescription(a).name, 'card'), [a]);
   const day = sessionDay(a);
   const word = state === 'done' ? sc.data.leaf : state === 'missed' ? sc.data.missedOnDark : sc.textOnMastheadMuted;
   return (

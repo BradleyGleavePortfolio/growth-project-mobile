@@ -41,6 +41,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import type { SemanticTokens } from '../../theme/tokens';
 import { formatPlanType } from '../../utils/workout/formatPlanType';
 import { assignmentPrescription } from '../../utils/workout/assignmentPrescription';
+import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { countWord } from '../../utils/workout/exerciseUnit';
 import { readsBW } from '../../utils/workout/bodyWeight';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
@@ -177,6 +178,7 @@ function AssignmentCard({
 }) {
   // K3FIX-SNAPSHOT: the same prescription the detail screen shows and starts.
   const { plan, prescribed, names, bodyWeight } = usePlan(a);
+  const name = drawnPlanName(plan.name, 'card');
   return (
     <Pressable
       onPress={onPress}
@@ -185,7 +187,7 @@ function AssignmentCard({
         pressed ? { opacity: 0.85 } : null,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`Open workout ${plan.name}`}
+      accessibilityLabel={`Open workout ${name}`}
     >
       {/* C2_history's row: the day over the name and its lines, the chevron at the right (cols 708-720). */}
       <View style={[styles.headerRow, prescribed.length > 0 && styles.headerOverRows]}>
@@ -194,7 +196,7 @@ function AssignmentCard({
             {formatScheduled(a.scheduled_for)}
           </Text>
           <Text style={[typography.h4, { color: sc.textPrimary }]}>
-            {plan.name}
+            {name}
           </Text>
           <Text style={[typography.bodySmall, { color: sc.textMuted }]}>
             {formatPlanType(plan.type)}
