@@ -235,7 +235,7 @@ describe('what comes back', () => {
 
   it('is red and names the page when a step was not found, and keeps the pictures so far', () => {
     const { dir, faults } = write(run({ steps: [step('food-day', true, 1), step('food-search', false, 2)] }));
-    expect(faults).toEqual(['food: "food-search" (Log) did not come up on the large phone']);
+    expect(faults).toEqual(['food: "food-search" (FoodDay) did not come up on the large phone']);
     expect(fs.readFileSync(path.join(dir, 'index.html'), 'utf8')).toContain('1.png');
   });
 
