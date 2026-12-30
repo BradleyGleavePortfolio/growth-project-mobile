@@ -130,7 +130,10 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
         <AnomalyBand trend={hrvTrend} colors={colors} />
       </View>
 
-      <WearableInsightPanel side="coach" bucket="SLEEP_RECOVERY" clientId={clientId} />
+      {/* HEALTH-EMPTY: without a sample there is nothing for Roman to read. */}
+      {data?.series.some((s) => s.sample_count > 0) && (
+        <WearableInsightPanel side="coach" bucket="SLEEP_RECOVERY" clientId={clientId} />
+      )}
 
       <View style={{ marginTop: 14 }}>
         <SleepStagesCard stages={stages} colors={colors} />

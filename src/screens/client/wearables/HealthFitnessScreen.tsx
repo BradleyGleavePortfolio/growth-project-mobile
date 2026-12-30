@@ -207,7 +207,6 @@ export default function HealthFitnessScreen({
           onConnect={isCoachEmbed ? undefined : goToConnections}
           targets={targets}
         />
-        {aiPanelSlot}
       </ScrollView>
     );
   }

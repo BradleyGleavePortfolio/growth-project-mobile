@@ -202,3 +202,17 @@ describe('SleepRecoveryTab — coach-only overlays', () => {
     expect(getByTestId('coach-recovery-tab')).toBeTruthy();
   });
 });
+
+describe('SleepRecoveryTab — a client without health data (HEALTH-EMPTY)', () => {
+  it.each([
+    ['no card of Roman without a sample', [], 0],
+    ['Roman\'s card with one', [{ metric: 'HRV_MS' as const, unit: 'ms', provider_used: 'OURA' as const, sample_count: 1, samples: [s(60)] }], 1],
+  ])('%s', async (_name, series, cards) => {
+    mockUseWearableSamples.mockReturnValue({
+      data: resp(series), isError: false, isLoading: false, isRefetching: false, refetch: jest.fn(), error: null,
+    });
+    const { getByTestId, queryAllByTestId } = await render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
+    expect(getByTestId('coach-recovery-tab')).toBeTruthy();
+    expect(queryAllByTestId('coach-insight-loading')).toHaveLength(cards);
+  });
+});
