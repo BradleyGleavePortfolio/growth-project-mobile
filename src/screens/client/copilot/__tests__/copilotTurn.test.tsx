@@ -266,6 +266,19 @@ describe('where the page rests under a crisis reply', () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
+  test('at its foot also when a second question is answered before the phone has laid it out', async () => {
+    const { s, lay, long, answer } = await asked();
+    await answer();
+    await lay(700);
+    await long(900);
+    send.mockResolvedValueOnce(HELP as never);
+    await act(async () => { fireEvent.changeText(s.getByPlaceholderText('Ask Roman anything.'), 'I mean it'); });
+    await act(async () => { fireEvent.press(s.getByLabelText('Send message')); });
+    await long(1620);
+    await lay(700, 820, 1);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 920, animated: true });
+  });
+
   test('an ordinary answer stays where it is when the keyboard is opened', async () => {
     const { s, lay, long, tall } = await page();
     send.mockResolvedValueOnce({ text: 'Protein first.', messageId: 'm8', interrupted: false, copilot: { sources: [], suggestion: null } } as never);

@@ -290,21 +290,22 @@ function PathView() {
  * Brings a follow-up question to the top of the view when it is asked (the first one already sits under the folded
  * masthead) and keeps following it while its answer grows, until the answer is in or the client scrolls.
  * ROMAN-NOTICE-M: a crisis reply has its buttons at its foot, so the page goes on to the foot of that turn, also when
- * "Message" joins them a moment later. Only from the question on, and only until the client moves the page.
+ * "Message" joins them a moment later or the keyboard is opened. Only from the question on (an earlier one asked again
+ * too), and only until the client moves the page.
  */
 function useReveal(turns: CopilotTurn[]) {
   const ref = useRef<ScrollView>(null);
-  const m = useRef({ body: 0, view: 0, content: 0, y: null as number | null, seen: 1, waiting: false, untouched: false });
+  const m = useRef({ body: 0, view: 0, content: 0, y: null as number | null, seen: 1, waiting: false, untouched: false, at: -1, top: 0, foot: 0 });
   // The erased chat's turns went: back to the top of the board, and the next first question sits under the folded
   // masthead again.
   const had = useRef(0);
   if (turns.length === 0 && had.current > 0) Object.assign(m.current, { y: 0, seen: 1 });
   had.current = turns.length;
-  const last = turns[turns.length - 1];
-  const waiting = !!last && !last.answer && !last.error;
-  const urgent = !!last?.answer?.safety?.length;
-  if (waiting && !m.current.waiting) m.current.untouched = true; // asked, or asked again
+  const open = turns.findIndex((t) => !t.answer && !t.error);
+  const waiting = open >= 0;
+  if (waiting && !m.current.waiting) Object.assign(m.current, { at: open, untouched: true, y: null }); // asked, or asked again
   m.current.waiting = waiting;
+  const urgent = !!turns[m.current.at]?.answer?.safety?.length;
   const follow = () => {
     const r = m.current;
     if (r.y == null) return;
@@ -312,20 +313,23 @@ function useReveal(turns: CopilotTurn[]) {
     ref.current?.scrollTo({ y: Math.max(0, Math.min(r.y, end)), animated: true });
     if (!waiting && (!urgent || r.y <= end)) r.y = null; // the turn can be told before the page that has grown with it
   };
+  const toFoot = () => {
+    const r = m.current;
+    if (!urgent || !r.untouched) return;
+    r.y = Math.max(r.at === 0 ? 0 : r.top - 12, r.foot - r.view);
+    follow();
+  };
   return {
     ref,
     body: (y: number) => { m.current.body = y; },
-    view: (h: number) => { m.current.view = h; },
+    view: (h: number) => { m.current.view = h; toFoot(); },
     content: (h: number) => { m.current.content = h; follow(); },
     stop: () => { m.current.y = null; m.current.untouched = false; },
     turn: (i: number, y: number, height: number) => {
       const r = m.current;
       const top = r.body + y;
-      if (i !== turns.length - 1) return;
-      if (urgent && r.untouched) r.y = Math.max(i === 0 ? 0 : top - 12, top + height - r.view);
-      else if (i < r.seen) return;
-      else { r.seen = i + 1; r.y = top - 12; }
-      follow();
+      if (i >= r.seen && i === turns.length - 1) { r.seen = i + 1; r.y = top - 12; follow(); }
+      if (i === r.at) { r.top = top; r.foot = top + height; toFoot(); }
     },
   };
 }
