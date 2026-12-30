@@ -257,7 +257,7 @@ export function WeighIns({ w }: { w: Weight }) {
       <Headline level="h2">Recent weigh-ins</Headline>
       {logs ? <WeighInRows unit={unit} rows={rows.map((l) => ({
         id: l.id, day: P.rowDay(l.date, today), weight: num(l.weight), notes: l.source ? configFor(l.source).displayName : l.notes,
-        spoken: [P.dayYear(l.date, today), `${num(l.weight)} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, l.source ? configFor(l.source).displayName : l.notes].filter(Boolean).join(', '),
+        spoken: P.spokenWeighIn(l, unit, today, l.source ? configFor(l.source).displayName : l.notes),
         // One that is on this phone alone has no id of the server yet: it can be looked at.
         onPress: l.source || l.id === l.clientUuid ? undefined : () => w.open(l),
       }))} /> : (
