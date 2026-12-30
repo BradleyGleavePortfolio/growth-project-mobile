@@ -1,6 +1,6 @@
 /**
  * FIRST-WEEK-M, row 3: the plan page marks the days on which the calendar then holds a workout. The server puts each workout
- * of a ready program on the first session's day plus its day_index (backend: seed/clinic-programs.v1.json, start_date).
+ * of a ready program on the first session's day plus that workout's day_index.
  */
 import React from 'react';
 import { render } from '@testing-library/react-native';
