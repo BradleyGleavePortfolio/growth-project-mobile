@@ -81,6 +81,9 @@ export const queryClient = new QueryClient({
     },
   },
 });
+// RECIPES-READY-M: what was read once can be read again for a day without a signal, as long as the phone's own file is kept: a recipe,
+// and the pages it is opened from. Also for a copy that comes back from the file and that no page has asked for yet.
+for (const queryKey of [['recipe'], ['recipes'], ['prep-guide'], ['meal-plan', 'today']]) queryClient.setQueryDefaults(queryKey, { gcTime: 24 * 60 * 60 * 1000 });
 registerBlockSyncClient(queryClient); // FX-872: blocking and unblocking update this cache (src/lib/blockSync.ts)
 
 /**

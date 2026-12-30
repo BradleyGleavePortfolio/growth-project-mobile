@@ -46,10 +46,10 @@ describe('1: the row', () => {
 
 describe('2: the chips', () => {
   it('2: stand in the order of the drawing, in words', () => {
-    expect(CHIPS.map(({ label }) => label)).toEqual(['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free']);
+    expect(CHIPS.map(({ label }) => label)).toEqual(['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'No dairy listed', 'No gluten listed']);
   });
   it.each([['Breakfast', 'breakfast'], ['Lunch', 'lunch'], ['Dinner', 'dinner'], ['Snacks', 'snack'], ['High protein', 'high-protein'], ['Low carb', 'low-carb'], ['Quick', 'quick'], ['Cook ahead', 'meal-prep'],
-    ['Vegetarian', 'vegetarian'], ['Vegan', 'vegan'], ['Dairy free', 'dairy-free'], ['Gluten free', 'gluten-free']])('2: %s asks for the tag %s', (label, tag) => {
+    ['Vegetarian', 'vegetarian'], ['Vegan', 'vegan'], ['No dairy listed', 'dairy-free'], ['No gluten listed', 'gluten-free']])('2: %s asks for the tag %s', (label, tag) => {
     const list = [recipe('Has it', ['other', tag]), recipe('Coach wrote it large', [tag.toUpperCase().replace('-', ' ')]), recipe('Has another', ['has-pork']), recipe('Has none', [], { tags: null })];
     expect(titles(withChip(list, label))).toEqual(['Has it', 'Coach wrote it large']);
   });
