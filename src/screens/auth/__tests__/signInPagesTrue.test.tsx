@@ -232,11 +232,32 @@ describe('Create account: a mistyped address after another answer', () => {
   });
 });
 
+// FIRST-WEEK-M: one try tells all that a password still needs.
+describe('Create account: a password that is too weak', () => {
+  it.each([
+    ['garden', 'at least 8 characters, 1 uppercase letter, 1 number and 1 special character, such as # or ?'],
+    ['garden62', '1 uppercase letter and 1 special character, such as # or ?'],
+    ['Gardening', '1 number and 1 special character, such as # or ?'],
+    ['Garden6?', null],
+    ['garden6?', '1 uppercase letter'],
+  ])('%s', async (password, needs) => {
+    mockApi.register.mockRejectedValue(refuse(409, 'Email already registered'));
+    const view = await signUp();
+    await view.findByTestId('signup-issue-email_exists');
+    mockApi.register.mockClear();
+    await fireEvent.changeText(view.getByLabelText('Password'), password);
+    await fireEvent.press(view.getByTestId('create-account-submit'));
+    if (needs) expect(await view.findByText(`Password needs ${needs}.`)).toBeTruthy();
+    else await waitFor(() => expect(mockApi.register).toHaveBeenCalledTimes(1));
+    expect(mockApi.register).toHaveBeenCalledTimes(needs ? 0 : 1);
+  });
+});
+
 // Round 1 of growth-project-mobile#1234: the same, whatever the form refuses and whichever button was pressed.
 describe('Create account: the older answer goes away with the next press', () => {
   const old = 'signup-issue-email_exists';
   it.each<[string, string, string, string]>([
-    ['another address and a password that is too weak', 'Password', 'short', 'Password must be at least 8 characters'],
+    ['another address and a password that is too weak', 'Password', 'short', 'Password needs at least 8 characters, 1 uppercase letter, 1 number and 1 special character, such as # or ?.'],
     ['another address and no name', 'Full name', '', 'Please complete the required fields'],
   ])('%s', async (_name, box, text, says) => {
     mockApi.register.mockRejectedValue(refuse(409, 'Email already registered'));

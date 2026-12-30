@@ -125,12 +125,18 @@ describe('on', () => {
     expect(r.queryByTestId('unit-imperial-rule')).toBeNull();
     for (const c of ['consult-card-height', 'consult-card-weight']) expect(flat(r.getByTestId(c))).toMatchObject({ backgroundColor: colors.cream, borderRadius: radius.card });
     await fireEvent.press(r.getByTestId('unit-metric'));
-    expect(onAnswer).toHaveBeenLastCalledWith('B3', { height_cm: 167.6, weight_lbs: 172, unit: 'metric' });
     expect(r.getByTestId('unit-metric').props.accessibilityState).toEqual({ selected: true });
-    await fireEvent(r.getByTestId('wheel-weight'), 'accessibilityAction', inc);
-    expect(onAnswer).toHaveBeenLastCalledWith('B3', { height_cm: 167.6, weight_lbs: 174, unit: 'metric' });
+    // FIRST-WEEK-M: only a height and a weight that the client chose are saved. No wheel starts chosen, and Continue waits for both.
+    const waits = () => r.getByTestId('consult-continue').props.accessibilityState.disabled;
+    for (const w of ['wheel-height', 'wheel-weight']) expect(r.getByTestId(w).props.accessibilityValue).toBeUndefined();
+    await fireEvent(r.getByTestId('wheel-height'), 'accessibilityAction', inc);
+    expect([waits(), onAnswer.mock.calls, r.getByTestId('wheel-height').props.accessibilityValue]).toEqual([true, [], { text: '169 cm' }]);
     await fireEvent.press(r.getByTestId('consult-continue'));
-    expect(onNext).toHaveBeenCalledWith({ B3: { height_cm: 167.6, weight_lbs: 174, unit: 'metric' } });
+    expect(onNext).not.toHaveBeenCalled();
+    await fireEvent(r.getByTestId('wheel-weight'), 'accessibilityAction', inc);
+    expect([waits(), onAnswer.mock.calls]).toEqual([false, [['B3', { height_cm: 169, weight_lbs: 174, unit: 'metric' }]]]);
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    expect(onNext).toHaveBeenCalledWith({ B3: { height_cm: 169, weight_lbs: 174, unit: 'metric' } });
     expect(tick).toHaveBeenCalledTimes(1);
   });
 
@@ -147,6 +153,14 @@ describe('on', () => {
     expect(young.r.getByText('TGP Fitness is for ages 16 and up.')).toBeTruthy();
     await fireEvent.press(young.r.getByTestId('consult-under-age-change'));
     expect(young.r.getByTestId('consult-card-dob')).toBeTruthy();
+  });
+
+  it('B3: a saved height and weight stand chosen, and Continue takes them', async () => {
+    const saved = { height_cm: 165.1, weight_lbs: 172, unit: 'imperial' as const };
+    const { r, onNext } = await renderQ('B3', { B3: saved });
+    expect([r.getByTestId('wheel-height'), r.getByTestId('wheel-weight')].map((w) => w.props.accessibilityValue)).toEqual([{ text: '5 ft 5 in' }, { text: '172 lb' }]);
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    expect(onNext).toHaveBeenCalledWith({ B3: saved });
   });
 
   it('B4: a goal wheel card; Continue sends the number, "No number, just the goal" sends none', async () => {
@@ -192,12 +206,12 @@ const WALKS: Array<[string, string, string[], (r: RenderResult) => Promise<void>
     await fireEvent.press(r.getByTestId('consult-continue'));
     await screen(r, 'B3');
     await fireEvent.press(r.getByTestId('unit-metric'));
-    await fireEvent(r.getByTestId('wheel-weight'), 'accessibilityAction', inc);
+    for (const w of ['wheel-height', 'wheel-weight']) await fireEvent(r.getByTestId(w), 'accessibilityAction', inc);
     await fireEvent.press(r.getByTestId('consult-continue'));
     await screen(r, 'B4');
     await fireEvent.press(r.getByTestId('consult-skip'));
     await screen(r, 'L1');
-  }, { B1: 'male', B2: '1997-10-29', B3: { height_cm: 167.6, weight_lbs: 174, unit: 'metric' }, B4: null }],
+  }, { B1: 'male', B2: '1997-10-29', B3: { height_cm: 169, weight_lbs: 174, unit: 'metric' }, B4: null }],
   ['training experience', 'T1', ['T1'], async (r) => {
     await fireEvent.press(r.getByTestId('consult-option-intermediate'));
     await screen(r, 'T2');
