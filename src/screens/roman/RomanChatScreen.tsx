@@ -375,19 +375,29 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
 
   // Announce a freshly arrived Roman reply for screen-reader users, deduped by
   // message id so the same reply is announced at most once (U4).
+  // ROMAN-NOTICE-M: when it is a crisis reply and the keyboard is up, the keyboard closes, so that all its buttons are in
+  // sight; the words in the box stay. Once, on arrival: Roman has one reply more than before (the read after a send may give
+  // the same reply another id). Infinity until the chat is open: what an opened chat holds has not just arrived.
+  const repliesSeen = useRef(Infinity);
   useEffect(() => {
+    const replies = messages.filter((m) => m.role === 'assistant').length;
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const m = messages[i];
       if (m.role !== 'assistant') continue;
       if (m.id !== lastAnnouncedId.current) {
         lastAnnouncedId.current = m.id;
+        if (m.safetyActions && replies > repliesSeen.current && Keyboard.isVisible()) {
+          followLatest.current = true; // the list grows as the keyboard goes
+          Keyboard.dismiss();
+        }
         AccessibilityInfo.announceForAccessibility(
           `${ROMAN_REPLY_ANNOUNCE_PREFIX}${m.content}`,
         );
       }
       break;
     }
-  }, [messages]);
+    repliesSeen.current = phase === 'ready' ? replies : Infinity;
+  }, [messages, phase]);
 
   const isEmpty = messages.length === 0;
   // ROMAN-CHAT-CLEAR-M: the kept words of the send that failed. Neither beside the box nor in it (a Roman closed since
