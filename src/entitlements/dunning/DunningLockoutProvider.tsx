@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState, BackHandler, StyleSheet, View, type AppStateStatus } from 'react-native';
 import { NavigationContainerRefContext } from '@react-navigation/native';
 import { featureFlags } from '../../config/featureFlags';
+import { openFood } from '../../navigation/openFood';
 import { queryClient } from '../../services/queryClient';
 import { captureError } from '../../services/sentry';
 import { dunningApi, type CancelPlanResponse, type ClientDunningStatus } from './dunningApi';
@@ -34,7 +35,7 @@ export const REACHABLE_WHILE_LOCKED: ReadonlySet<string> = new Set([
  * Home and the rest keep the lockout.
  */
 export const OPEN_FOR_OWN_LOGGING: ReadonlySet<string> = new Set([
-  'WorkoutTab', 'Log', 'PlanMeal', 'WorkoutMain', 'ActiveWorkout', 'WorkoutHistoryEdit', 'ClientWorkoutViewer',
+  'WorkoutTab', 'Log', 'FoodDay', 'PlanMeal', 'WorkoutMain', 'ActiveWorkout', 'WorkoutHistoryEdit', 'ClientWorkoutViewer',
   'WorkoutAssignmentDetail', 'ClientDailyMealPlan', 'Fast', 'ClientMacros', 'Habits', 'RoutineBuilder', 'YourWeeks',
   'FoodWeek', 'Kitchen',
 ]);
@@ -266,7 +267,7 @@ export function DunningLockoutProvider({
     if (navRoot?.isReady() && navRoot.canGoBack()) navRoot.goBack();
   }, [navRoot]);
   const openFood = useCallback(() => {
-    if (navRoot?.isReady()) navRoot.navigate('Log');
+    if (navRoot?.isReady()) openFood(navRoot);
   }, [navRoot]);
   const openTrain = useCallback(() => {
     if (navRoot?.isReady()) navRoot.navigate('WorkoutTab');

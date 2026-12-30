@@ -131,7 +131,11 @@ export const CLIENT_PUSH_ROUTES: Record<string, Resolver> = {
   Deliverables: () => ({ root: 'MoreTab', screen: 'Deliverables', initial: false }),
   UpdateCard: () => ({ root: 'MoreTab', screen: 'UpdateCard', initial: false }),
   WorkoutMain: () => ({ root: 'WorkoutTab', screen: 'WorkoutMain', pop: true }),
-  Log: () => ({ root: 'Log' }),
+  // RECIPES-FOOD-M: Food's first page, and over it the pages that moved there from You.
+  Log: () => ({ root: 'Log', screen: 'FoodDay', pop: true }),
+  Kitchen: () => ({ root: 'Log', screen: 'Kitchen', initial: false, pop: true }),
+  Recipes: () => ({ root: 'Log', screen: 'Recipes', initial: false, pop: true }),
+  PrepGuide: () => ({ root: 'Log', screen: 'PrepGuide', initial: false, pop: true }),
   // S-SCHED destination for the existing actionScreen/actionParams format.
   // Backend booking delivery must supply this format before launch; registering
   // a destination does not establish an end-to-end notification transport.

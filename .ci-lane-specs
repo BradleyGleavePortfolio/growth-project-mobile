@@ -1,0 +1,8 @@
+src/navigation/__tests__/backToOrigin.test.tsx
+src/screens/client/kitchen/__tests__/Kitchen.test.tsx
+src/screens/client/__tests__/LogScreen.kitchenDoor.test.tsx
+src/components/log/__tests__/SavedMealsTab.kitchenDoor.test.tsx
+src/entitlements/dunning/__tests__/dunningOwnLogging135.test.tsx
+src/navigation/__tests__/tourTips.nav.test.tsx
+src/navigation/__tests__/trainOpensYouStack131.test.tsx
+src/navigation/__tests__/loggerSaveForLater.nav.test.tsx
