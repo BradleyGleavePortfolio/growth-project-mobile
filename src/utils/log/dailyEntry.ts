@@ -71,3 +71,13 @@ export function foodLogFromDailyEntry(e: DailyLogEntry, day: string): FoodLog {
     createdAt: e.logged_at || e.created_at || new Date().toISOString(),
   } as FoodLog & { name: string });
 }
+
+/** DAY-READ-REST-M: the way back, for a food the server has answered and no read has brought yet. */
+export function entryOfFoodLog(l: FoodLog): DailyLogEntry {
+  const m = l.quantityMultiplier || 1;
+  return {
+    id: l.id, food_item_id: l.foodItemId ?? '', user_id: l.userId, meal_type: l.mealType, quantity_multiplier: m, original_quantity: l.originalQuantity,
+    original_unit: l.originalUnit, logged_at: l.createdAt, plan_slot_id: l.planSlotId, fills_usual_meal: l.fillsUsualMeal, client_uuid: l.clientUuid, photo: l.photo,
+    food_item: { id: l.foodItemId, name: l.foodName, calories: l.calories / m, protein_g: l.protein / m, carbs_g: l.carbs / m, fat_g: l.fat / m },
+  };
+}
