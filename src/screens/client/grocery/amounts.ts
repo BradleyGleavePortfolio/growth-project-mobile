@@ -213,7 +213,8 @@ export function sumWords(foods: Food[]): string | null {
 export function typedWords(quantity: number, unit?: string | null): string | null {
   const words = unit?.trim();
   const n = plain(quantity);
-  if (!words) return quantity === 1 ? null : n;
+  if (quantity <= 0 || (!words && quantity === 1)) return null;
+  if (!words) return n;
   if (quantity === 1 && IN_WORDS.test(words)) return words;
   return `${n} ${many(words, quantity)}`;
 }

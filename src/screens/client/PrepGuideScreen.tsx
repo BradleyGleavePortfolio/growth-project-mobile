@@ -15,6 +15,7 @@ import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { prepGuideApi, listsApi, recipesApi } from '../../services/api';
+import { typedWords } from './grocery/amounts';
 import { groceryItems } from './mealplan/planMeal';
 
 import FadeInView from '../../components/FadeInView';
@@ -120,9 +121,11 @@ export default function PrepGuideScreen() {
       const lines = await Promise.all(guide.recipes.map(({ id }) => queryClient.fetchQuery({
         queryKey: ['recipe', id], queryFn: () => recipesApi.getById(id).then((r) => r.data as { id: string; ingredients?: string[] }), staleTime: 5 * 60 * 1000,
       }).then((recipe) => groceryItems(recipe, null)))).then((all) => all.flat(), () => []);
-      await listsApi.bulkAdd('grocery', lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => ({
-        name: i.name, quantity: Math.round(i.quantity * 10) / 10, unit: i.unit || undefined,
-      })));
+      await listsApi.bulkAdd('grocery', lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => {
+        const [quantity, unit, words] = [Math.round(i.quantity * 10) / 10, i.unit || undefined, amountOf(i)];
+        // Where the list would say another amount than this page ("0.3 cup" for 1/4 cup, none for one egg), the words go.
+        return (typedWords(quantity, unit) ?? '') === words ? { name: i.name, quantity, unit } : { name: i.name, unit: words || undefined };
+      }));
       return guide.aggregated_ingredients.length;
     },
     onSuccess: (added) => {
