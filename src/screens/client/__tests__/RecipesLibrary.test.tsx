@@ -209,6 +209,21 @@ describe('4: any other chip, or a search', () => {
     expect(headings()).toEqual(['[From Sam]', '[For dinner]', '[More recipes]']);
     expect(button('Show all')).toBeNull();
   });
+  it.each<[string, object, string, (() => Promise<unknown>) | null]>([
+    ['vegan, as on the profile', { diet_type: 'vegan', ...answered }, 'Vegan only, as on your profile. Show all', null],
+    ['vegan, let go of on this page', { diet_type: 'vegan', ...answered }, 'Showing all recipes. Vegan only', () => fireEvent.press(button('Vegan only, as on your profile. Show all')!)],
+    ['no pork', { diet_restrictions: ['No Pork'] }, 'Recipes with pork are left out, as on your profile. Show all', null],
+  ])('RECIPES-READY-M: nothing found with a diet on the profile (%s): one "Show all", and the line of the diet is back with the list', async (_, profile, line, before) => {
+    await open(profile);
+    await before?.();
+    expect(button(line)).toBeTruthy();
+    await search('zzz');
+    expect(screen.getByText('No matches')).toBeTruthy();
+    expect(screen.getAllByRole('button').filter((b) => /Show all$/.test(String(b.props.accessibilityLabel)))).toHaveLength(1);
+    expect(allWords()).not.toMatch(/as on your profile|Showing all recipes/);
+    await fireEvent.press(button('Show all')!);
+    expect([screen.getByLabelText('Search recipes').props.value, !!button(line)]).toEqual(['', true]); // the diet as it was
+  });
   it('8: without a single recipe there is nothing to show, so no button says so', async () => {
     await open(answered, 'sam', []);
     await search('zzz');

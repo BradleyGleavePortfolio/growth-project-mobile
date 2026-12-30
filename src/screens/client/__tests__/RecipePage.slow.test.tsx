@@ -1,0 +1,135 @@
+/**
+ * RECIPES-READY-M: a recipe opened from the list on a slow or broken line. The phone has its ingredients in the list's copy, so they are
+ * never gone: quiet lines for two seconds at most, or until the first try has failed, and never again while the page stands. What a recipe
+ * is said to hold is always of the same read as the ingredients beside it. The whole clock is played, and a read is sent as the app sends it:
+ * three tries, the second a second after the first, the third two seconds after that (services/queryClient.ts).
+ */
+import React from 'react';
+import { AppState } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import RecipeDetailScreen from '../RecipeDetailScreen';
+
+const mockOn: Record<string, (() => void)[]> = { blur: [], focus: [] };
+const mockNav = { goBack: jest.fn(), navigate: jest.fn(), isFocused: () => true, addListener: (event: string, run: () => void) => { mockOn[event].push(run); return () => { mockOn[event] = mockOn[event].filter((own) => own !== run); }; } };
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNav, useRoute: () => ({ params: { recipeId: 'r1' } }), useFocusEffect: () => undefined, useIsFocused: () => true }));
+const mockApi = { recipe: jest.fn(), save: jest.fn() };
+jest.mock('../../../services/api', () => ({ __esModule: true, default: {}, recipesApi: { getById: () => mockApi.recipe(), save: () => mockApi.save() }, listsApi: {}, foodApi: {}, logApi: {} }));
+jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
+
+const OLD = ['1/2 cup onion (80 g), diced', '1 cup rice (180 g)'], NEW = ['1/2 cup onion (80 g), diced', '1 cup rice (180 g)', '2 tbsp peanut butter (32 g)'];
+/** As GET /recipes sends it. */
+const listed = { id: 'r1', title: 'Skillet', library_key: 'tgp/skillet', created_by_id: null, prep_time_min: 20, cook_time_min: 25, servings: 4, calories: 511, protein: 35.9, carbs: 43.4, fat: 22.4, tags: ['dinner'],
+  ingredients: OLD, instructions: ['Heat the oil.'], allergens: ['dairy'], allergens_may_contain: [], allergens_declared: true };
+const PARTS = [{ name: 'onion', amount: '1/2 cup', note: 'diced', grams: 80, quantity: 0.5, unit: 'cup' }, { name: 'rice', amount: '1 cup', note: null, grams: 180, quantity: 1, unit: 'cup' }, { name: 'peanut butter', amount: '2 tbsp', note: null, grams: 32, quantity: 2, unit: 'tbsp' }];
+/** As GET /recipes/:id sends it: the same recipe, and one that holds peanuts since the list was read. */
+const same = { ...listed, isSaved: false, ingredient_lines: PARTS.slice(0, 2) };
+const newer = { ...listed, isSaved: false, ingredients: NEW, ingredient_lines: PARTS, allergens: ['peanuts', 'dairy'] };
+
+const quiet = () => screen.queryByLabelText('Loading ingredients') !== null;
+const whole = () => OLD.filter((line) => screen.queryByText(line) !== null).length;
+const rows = () => PARTS.filter(({ name, amount }) => screen.queryByLabelText(new RegExp(`^${name}, ${amount}`, 'i')) !== null).length;
+const link = () => screen.queryByRole('button', { name: 'Add ingredients to grocery list' }) !== null;
+/** What the page shows where the ingredients stand, and the sentence of the allergens over it. */
+const now = () => [quiet() ? 'quiet' : rows() ? `${rows()} rows` : `${whole()} lines`, screen.getByText(/^Contains /).props.children];
+const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+const down = () => Promise.reject(new Error('Network Error'));
+const mockFront = new Set<(state: 'active') => void>();
+const unlock = () => act(async () => { [...mockFront].forEach((run) => run('active')); await jest.advanceTimersByTimeAsync(1); });
+
+let client: QueryClient;
+async function open(copies: [unknown[], unknown][] = [[['recipes'], [listed]]]) {
+  client = new QueryClient({ defaultOptions: { queries: { retry: 2, retryDelay: (attempt) => 1000 * 2 ** attempt, gcTime: Infinity } } });
+  copies.forEach(([key, data]) => client.setQueryData(key, data));
+  await render(<QueryClientProvider client={client}><RecipeDetailScreen /></QueryClientProvider>);
+  await pass(1);
+}
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 4, 17, 42) });
+  jest.clearAllMocks();
+  mockFront.clear();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((event: string, run: () => void) => { if (event === 'change') mockFront.add(run); return { remove: () => mockFront.delete(run) }; }) as never);
+});
+afterEach(() => { client.clear(); jest.useRealTimers(); });
+
+it('a line that hangs: quiet lines for two seconds, then the lines the phone has and the way to the grocery list, then the rows', async () => {
+  let answer: (value: { data: object }) => void = () => undefined;
+  mockApi.recipe.mockReturnValue(new Promise((done) => { answer = done; }));
+  await open();
+  expect([now(), link()]).toEqual([['quiet', 'Contains dairy.'], false]);
+  await pass(1900);
+  expect(now()).toEqual(['quiet', 'Contains dairy.']);
+  await pass(100);
+  expect([now(), link()]).toEqual([['2 lines', 'Contains dairy.'], true]);
+  await pass(25000);
+  expect(now()).toEqual(['2 lines', 'Contains dairy.']);
+  await act(async () => { answer({ data: same }); await jest.advanceTimersByTimeAsync(1); });
+  expect([now(), link()]).toEqual([['2 rows', 'Contains dairy.'], true]);
+});
+it('an answer within the two seconds: quiet lines, then the rows, and no whole line between', async () => {
+  mockApi.recipe.mockImplementation(() => new Promise((done) => { setTimeout(() => done({ data: same }), 1500); }));
+  await open();
+  await pass(1400);
+  expect(now()).toEqual(['quiet', 'Contains dairy.']);
+  await pass(200);
+  expect(now()).toEqual(['2 rows', 'Contains dairy.']);
+  await pass(5000);
+  expect(now()).toEqual(['2 rows', 'Contains dairy.']);
+});
+it('no signal: the lines stand after the first try, not after the third', async () => {
+  mockApi.recipe.mockImplementation(down);
+  await open();
+  expect(mockApi.recipe).toHaveBeenCalledTimes(1);
+  expect(now()).toEqual(['2 lines', 'Contains dairy.']);
+  await pass(4000);
+  expect([mockApi.recipe.mock.calls.length, now()]).toEqual([3, ['2 lines', 'Contains dairy.']]);
+});
+it.each([['at once', down], ['after a minute and more', () => new Promise(() => undefined)]])('after a failed read they stay at each unlock, while the read is out and when it fails %s', async (_, line) => {
+  mockApi.recipe.mockImplementation(down);
+  await open();
+  await pass(4000);
+  mockApi.recipe.mockImplementation(line);
+  for (let time = 0; time < 3; time += 1) {
+    await unlock();
+    for (const ms of [0, 10, 500, 1000, 2500]) { await pass(ms); expect(now()).toEqual(['2 lines', 'Contains dairy.']); }
+  }
+  expect(mockApi.recipe.mock.calls.length).toBeGreaterThan(3); // it did ask again
+  mockApi.recipe.mockResolvedValue({ data: same });
+  await unlock();
+  expect(now()).toEqual(['2 rows', 'Contains dairy.']);
+});
+it('a slow first read, then an unlock while it is still out: no quiet lines a second time', async () => {
+  mockApi.recipe.mockReturnValue(new Promise(() => undefined));
+  await open();
+  await pass(2000);
+  await unlock();
+  expect(now()).toEqual(['2 lines', 'Contains dairy.']);
+});
+it.each([['within the two seconds', 1000], ['after them', 9000]])('a recipe that holds peanuts since the list was read, answered %s: the new ingredients and the new allergens come at one time', async (_, ms) => {
+  mockApi.recipe.mockImplementation(() => new Promise((done) => { setTimeout(() => done({ data: newer }), ms); }));
+  await open();
+  const seen = new Set<string>([now().join(' | ')]);
+  for (let at = 0; at < ms + 1000; at += 250) { await pass(250); seen.add(now().join(' | ')); }
+  expect([...seen]).toEqual(ms > 2000 ? ['quiet | Contains dairy.', '2 lines | Contains dairy.', '3 rows | Contains peanuts and dairy.'] : ['quiet | Contains dairy.', '3 rows | Contains peanuts and dairy.']);
+  // The line falls after it: the newer read stays whole, the list's older copy does not come back.
+  mockApi.recipe.mockImplementation(down);
+  await unlock();
+  await pass(5000);
+  expect(now()).toEqual(['3 rows', 'Contains peanuts and dairy.']);
+});
+it('saved while the line is bad: the lines stay, and nothing turns quiet', async () => {
+  mockApi.recipe.mockImplementation(down);
+  mockApi.save.mockResolvedValue({});
+  await open();
+  await pass(4000);
+  await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'Save recipe' })); await jest.advanceTimersByTimeAsync(1); });
+  expect(screen.getByRole('button', { name: 'Remove from saved recipes' })).toBeTruthy();
+  await unlock();
+  expect(now()).toEqual(['2 lines', 'Contains dairy.']);
+});
+it('a recipe that stands only on Saved is on the phone too', async () => {
+  mockApi.recipe.mockReturnValue(new Promise(() => undefined));
+  await open([[['recipes'], [{ ...listed, id: 'other' }]], [['recipes', 'saved'], [listed]]]);
+  await pass(2000);
+  expect(now()).toEqual(['2 lines', 'Contains dairy.']);
+});
