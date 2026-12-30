@@ -175,7 +175,7 @@ const NAV = readFileSync(join(__dirname, '../../../navigation/ClientNavigator.ts
 const screensIn = (nav: string): Record<string, string> => Object.fromEntries(
   [...NAV.slice(NAV.indexOf(`<${nav}.Navigator`), NAV.indexOf(`</${nav}.Navigator>`))
     .matchAll(new RegExp(`<${nav}\\.Screen\\s+name="(\\w+)"(?:\\s+component=\\{(\\w+)\\})?`, 'g'))].map((m) => [m[1], m[2] ?? '']));
-const TAB_STACK: Record<string, string> = { Home: 'HomeStackNav', WorkoutTab: 'WorkoutStackNav', MoreTab: 'MoreStackNav' };
+const TAB_STACK: Record<string, string> = { Home: 'HomeStackNav', WorkoutTab: 'WorkoutStackNav', Log: 'FoodStackNav', MoreTab: 'MoreStackNav' };
 function lands([name, params]: readonly unknown[]): boolean {
   const nested = (params as { screen?: string } | undefined)?.screen;
   if (typeof name !== 'string') return false;
@@ -211,8 +211,8 @@ const CONNECTIONS = ['Connections'] as const;
 // a connected client with nothing for a dial or tile keeps "—" and opens Health (Recovery, or fitness for Steps).
 // [state, connections, what Health returned, check-in hours, check-in read, the dial's or tile's spoken label, where the tap lands]
 it.each([
-  ['Calories', 'connected', 'nothing', null, 'ok', 'Calories, 820 kcal left, 1,030 of 1,850. Opens Food', ['Log']],
-  ['Protein', 'connected', 'nothing', null, 'ok', 'Protein, 77 g left, 73 of 150 g. Opens Food', ['Log']],
+  ['Calories', 'connected', 'nothing', null, 'ok', 'Calories, 820 kcal left, 1,030 of 1,850. Opens Food', ['Log', { screen: 'FoodDay', pop: true }]],
+  ['Protein', 'connected', 'nothing', null, 'ok', 'Protein, 77 g left, 73 of 150 g. Opens Food', ['Log', { screen: 'FoodDay', pop: true }]],
   ['Movements', 'none', 'nothing', null, 'ok', 'Movements, 5 of 8 done, 2 workouts. Opens Train', ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
   ['Sleep, connected, last night', 'connected', 'last night', null, 'ok', 'Sleep, 78% recovered, 7 h 20 m asleep', HEALTH],
   ['Sleep, connected, only an older night', 'connected', 'older night', null, 'ok', 'Sleep, —', HEALTH],
@@ -229,8 +229,8 @@ it.each([
   ['Sleep, no connection, check-in failed', 'none', 'nothing', null, 'failed', 'Sleep, —', CONNECTIONS],
   ['Sleep, connections loading', 'loading', 'nothing', null, 'ok', 'Sleep, —', HEALTH],
   ['Sleep, connections failed', 'failed', 'nothing', null, 'ok', 'Sleep, —', HEALTH],
-  ['Carbs', 'connected', 'nothing', null, 'ok', 'Carbs, 100 g of 200, Fat 38 g of 60', ['Log']],
-  ['Water', 'connected', 'nothing', null, 'ok', 'Water, 48 of 100 oz', ['Log']],
+  ['Carbs', 'connected', 'nothing', null, 'ok', 'Carbs, 100 g of 200, Fat 38 g of 60', ['Log', { screen: 'FoodDay', pop: true }]],
+  ['Water', 'connected', 'nothing', null, 'ok', 'Water, 48 of 100 oz', ['Log', { screen: 'FoodDay', pop: true }]],
   ['Weight', 'connected', 'nothing', null, 'ok', 'Weight, 168.4 lb, Down 1.2 lb in 30 days', ['Progress']],
   ['Habits', 'connected', 'nothing', null, 'ok', 'Habits, 2 of 3, Water and Steps done. Stretch open.', ['Habits']],
   ['Steps, connected, steps today', 'connected', 'steps today', null, 'ok', 'Steps, 6,412, Of 5,000, Apple Health', FITNESS],

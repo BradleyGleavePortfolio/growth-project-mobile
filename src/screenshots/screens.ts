@@ -28,7 +28,7 @@ export const SCREENSHOT_TARGETS: ScreenshotTarget[] = [
   { slug: '02-roman', audience: 'client', route: 'RomanChat', tab: 'MoreTab', readyText: 'top of your food log', face: true },
   { slug: '03-workout', audience: 'client', route: 'ActiveWorkout', tab: 'WorkoutTab', readyText: 'Bench press',
     alsoReadyText: ['Set 3 of 3', 'Last time'] },
-  { slug: '04-food', audience: 'client', route: 'Log', tab: 'Log', readyText: 'Oats with berries',
+  { slug: '04-food', audience: 'client', route: 'FoodDay', tab: 'Log', readyText: 'Oats with berries',
     alsoReadyText: ["Sam's plan for today", '930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 of 100 oz'] },
   { slug: '05-messages', audience: 'client', route: 'Messages', tab: 'Home', readyText: 'Traveling Thursday',
     alsoReadyText: ['Sam Carter'] },

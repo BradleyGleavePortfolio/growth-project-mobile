@@ -23,7 +23,7 @@ import React from 'react';
 import { Platform, View } from 'react-native';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -259,7 +259,7 @@ export type HomeStackParamList = {
 export type ClientTabParamList = {
   Home:       undefined;
   WorkoutTab: undefined;  // Train
-  Log:        undefined;  // Coach (Log+Plan hub — keeps Log screen for food logging)
+  Log:        { screen?: keyof FoodStackParamList; params?: object; initial?: boolean; pop?: boolean } | undefined;  // Food
   MoreTab:    undefined;  // Profile / More
   // S-SCHED — only mounted when featureFlags.clientCalendar is true.
   CalendarTab: { screen?: keyof CalendarStackParamList; params?: object } | undefined;
@@ -368,7 +368,7 @@ export type MoreStackParamList = {
   ClientMacros:        undefined;
   /** KITCHEN-WEEK-M: the food week page (C2 Style C C_week), from You > Food this week. */
   FoodWeek: undefined;
-  /** KITCHEN-M: the Kitchen page, opened from the Food tab's add sheet (KITCHEN-DOOR-M). */
+  /** KITCHEN-M: the Kitchen page, in Food's stack (RECIPES-FOOD-M). */
   Kitchen: undefined;
   /** `assignmentId`: a delivered meal plan (Deliverables); `date`: a day. */
   ClientDailyMealPlan: { date?: string; assignmentId?: string } | undefined;
@@ -472,9 +472,14 @@ function backOnlyHeader(title = '', onMasthead: boolean | string = false) {
 /** The C2 frame's forest band (#2C4A36), the ground of the plan screens' masthead (planStyleC `mast.ground`). */
 const PLAN_BAND = lightTokens.surface.forestBand;
 
+/** RECIPES-FOOD-M (owner #CABO-E34): Food's own stack over the Food day. What is opened from Food stays there: the tab stays lit, Back leads to the day. */
+export type FoodStackParamList = { FoodDay: undefined }
+  & Pick<MoreStackParamList, 'Kitchen' | 'Recipes' | 'RecipeDetail' | 'PrepGuide' | 'GroceryList' | 'PlanMeal' | 'FoodWeek' | 'ClientDailyMealPlan'>;
+
 const Tab           = createBottomTabNavigator<ClientTabParamList>();
 const HomeStackNav  = createNativeStackNavigator<HomeStackParamList>();
 const WorkoutStackNav = createNativeStackNavigator<WorkoutStackParamList>();
+const FoodStackNav  = createNativeStackNavigator<FoodStackParamList>();
 const MoreStackNav  = createNativeStackNavigator<MoreStackParamList>();
 const CalendarStackNav = createNativeStackNavigator<CalendarStackParamList>();
 // TIMELINE: the Style C page behind clientTimelineV2 (off); off, today's screen.
@@ -634,6 +639,48 @@ function WorkoutStackNavigator() {
   );
 }
 
+function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
+  return (
+    <FoodStackNav.Navigator
+      screenOptions={{
+        headerShown: false,
+        title: '',
+        contentStyle: { backgroundColor: colors.bone },
+      }}
+    >
+      <FoodStackNav.Screen name="FoodDay" options={{ title: 'Food' }}>
+        {({ navigation }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
+          if (navigation.isFocused()) onDay1Saved?.('first_meal');
+        }} />}
+      </FoodStackNav.Screen>
+      <FoodStackNav.Screen name="Recipes" component={RecipesScreen} />
+      <FoodStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+      <FoodStackNav.Screen name="PrepGuide" component={PrepGuideScreen} />
+      <FoodStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
+      {/* You holds these four too, behind its own rows. */}
+      <FoodStackNav.Screen name="GroceryList" component={GroceryListScreen} />
+      <FoodStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
+      <FoodStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />
+      <FoodStackNav.Screen name="FoodWeek" component={ProtectedFoodWeekScreen} options={backOnlyHeader('', PLAN_BAND)} />
+    </FoodStackNav.Navigator>
+  );
+}
+
+/** RECIPES-FOOD-M: these stood in You. What still names You with one of them is led to the page in Food, and You stays as it was. */
+const MOVED_TO_FOOD = ['Kitchen', 'Recipes', 'RecipeDetail', 'PrepGuide'] as const;
+function MovedToFood({ navigation, route }: NativeStackScreenProps<MoreStackParamList, (typeof MOVED_TO_FOOD)[number]>) {
+  React.useEffect(() => {
+    // Once Food is in front, not before: a page a link named is only then in You's own list and can be taken out of it.
+    const leave = navigation.addListener('blur', () => {
+      if (navigation.getState().index > 0) navigation.goBack();
+      else navigation.replace('MoreIndex');
+    });
+    navigation.getParent()?.navigate('Log', { screen: route.name, params: route.params, initial: false, pop: true });
+    return leave;
+  }, [navigation, route]);
+  return null;
+}
+
 // MoreStack: Profile + every ex-tab screen. Keeps existing navigate() calls valid.
 // Phase 7B: Timeline screen registered here.
 // Phase 7C: Leaderboard screens registered here.
@@ -652,11 +699,9 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="MoreIndex"    component={featureFlags.youTabV2 ? YouScreen : MoreScreen} options={{ title: 'You' }} />
       <MoreStackNav.Screen name="ProfileMain"  component={ProfileScreen} />
       <MoreStackNav.Screen name="EditProfile"  component={EditProfileScreen} />
-      <MoreStackNav.Screen name="Recipes"      component={RecipesScreen} />
-      <MoreStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+      {MOVED_TO_FOOD.map((name) => <MoreStackNav.Screen key={name} name={name} component={MovedToFood} />)}
       <MoreStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <MoreStackNav.Screen name="GroceryList"  component={GroceryListScreen} />
-      <MoreStackNav.Screen name="PrepGuide"    component={PrepGuideScreen} />
       <MoreStackNav.Screen name="Community"    component={ProtectedCommunityScreen} />
       <MoreStackNav.Screen name="CommunitySafety" component={CommunitySafetyScreen} />
       {/* The pages Home holds too. */}
@@ -732,7 +777,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="ClientMacros"        component={ProtectedClientMacrosScreen} options={backOnlyHeader('Macro targets', lightTokens.surface.masthead)} />
       <MoreStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <MoreStackNav.Screen name="FoodWeek" component={ProtectedFoodWeekScreen} options={backOnlyHeader('', PLAN_BAND)} />
-      <MoreStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
       <MoreStackNav.Screen name="ClientWorkoutViewer" component={ProtectedClientWorkoutViewerScreen} />
       <MoreStackNav.Screen name="YourWeeks" component={ProtectedYourWeeksScreen} />
       <MoreStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
@@ -904,9 +948,7 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
           ),
         }}
       >
-        {({ navigation }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
-          if (navigation.isFocused()) onDay1Saved?.('first_meal');
-        }} />}
+        {() => <FoodStackNavigator onDay1Saved={onDay1Saved} day1NoteVisible={day1NoteVisible} />}
       </Tab.Screen>
       {/* S-SCHED Calendar tab — gated by featureFlags.clientCalendar (default
           OFF). Off: the tab, its routes and deep links do not register. */}
