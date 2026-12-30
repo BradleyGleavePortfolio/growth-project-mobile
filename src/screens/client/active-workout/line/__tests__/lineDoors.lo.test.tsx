@@ -188,14 +188,14 @@ it('sets left open: Finish from the dots opens the last page, Keep training is t
   await open([{ ...SQUAT, sets: 3 }]);
   await tap('line-button');
   await tap('line-dots');
-  await tap('line-button');
+  await tap('line-finish');
   expect(page()).toBe('done');
   await tap('line-cross');
   expect((Alert.alert as jest.Mock).mock.calls.at(-1)[1]).toContain('Finishing leaves out the sets you have not done.');
   await answer('Keep training');
   expect([page(), !!screen.getByText('Set 2 of 3')]).toEqual(['now', true]);
   await tap('line-dots');
-  await tap('line-button');
+  await tap('line-finish');
   await tap('line-button');
   expect(mockQueue.mock.calls[0][0]).toMatchObject({ payload: { exercises: [{ weight_per_set: [35] }] } });
   expect(mockQueue).toHaveBeenCalledTimes(1);

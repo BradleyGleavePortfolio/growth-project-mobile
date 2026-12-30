@@ -51,6 +51,7 @@ import { CoachNoteCard } from './train/CoachNoteCard';
 import { blocksOf, coachFirstName, dayTitle, roundsOf, rowChange, TRAIN_COPY, type StartParams } from './train/TrainToday';
 import { LineStartWithClip } from './active-workout/line/LineStart';
 import { LINE_PAGES } from './active-workout/line/lineSwitch';
+import { lineWords } from './active-workout/line/lineWords';
 import { longestRest } from './active-workout/supersetRounds';
 import { firstTry, useWorkoutStart } from './train/useWorkoutStart';
 import { WorkoutBar, WorkoutMasthead, mast, sectionHead, useCoachItalic, workoutContent, wsc } from './workouts/workoutStyleC';
@@ -223,7 +224,7 @@ export default function WorkoutAssignmentDetailScreen() {
             <View style={styles.completed}>
               <Ionicons name="checkmark-circle-outline" size={18} color={mast.chosen} />
               <StyleCMastText kind="muted" style={styles.completedText}>
-                {`Completed${workout.post_rpe ? ` · RPE ${workout.post_rpe}` : ''}`}
+                {`Completed${workout.post_rpe ? ` · ${lineWords.felt(workout.post_rpe)}` : ''}`}
               </StyleCMastText>
             </View>
           ) : null}

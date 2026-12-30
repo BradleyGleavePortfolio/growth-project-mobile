@@ -97,6 +97,8 @@ const isSame = (e: SessionExercise, id: string, name: string) => e.exerciseId ==
 
 /** The coach's row an exercise is, or stands in place of; none: undefined, or null for the client's own. */
 const rowOf = (e: SessionExercise) => e.planOrder ?? e.insteadOf;
+/** Assigned by the coach, or swapped in for one that was: it can be skipped, not removed. */
+export const isAssigned = (e: SessionExercise): boolean => typeof rowOf(e) === 'number';
 
 /**
  * LINE-MENU-M: which row of the coach each exercise is, for all that count or save a workout: no exercise is told as done and as

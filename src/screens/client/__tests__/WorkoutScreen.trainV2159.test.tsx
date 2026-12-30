@@ -50,7 +50,7 @@ jest.mock('../../../services/api', () => ({
 }));
 const mockRefetch = jest.fn(async () => ({}));
 let mockQuery: { data?: unknown[]; isLoading?: boolean; isError?: boolean } = {};
-jest.mock('../../../hooks/useWorkoutBuilder', () => ({ useMyWorkoutAssignments: () => ({ ...mockQuery, refetch: mockRefetch }) }));
+jest.mock('../../../hooks/useWorkoutBuilder', () => ({ useMyWorkoutAssignments: () => ({ ...mockQuery, refetch: mockRefetch }), handListedAssignment: jest.fn() }));
 jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: (on: boolean) => ({ data: on ? [{ coach_id: 'coach', name: 'Sam Rivera' }] : undefined }) }));
 let mockNames: { names: Record<string, string>; loading: boolean } = { names: {}, loading: false };
 jest.mock('../../../hooks/useExerciseNames', () => ({ useExerciseNames: () => mockNames }));
@@ -180,17 +180,13 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     expect(view.queryByText('0 completed')).toBeNull();
   });
 
-  it('Start workout opens the live workout with the assignment and the real names, with a medium haptic', async () => {
+  it('Start workout opens the page before the workout of the day, with a medium haptic', async () => {
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText('Start workout')).toBeTruthy());
     await fireEvent.press(view.getByTestId('train-start'));
     expect(HapticService.mediumImpact).toHaveBeenCalledTimes(1);
-    const [screen, params] = mockNavigate.mock.calls[mockNavigate.mock.calls.length - 1];
-    expect(screen).toBe('ActiveWorkout');
-    expect(params).toMatchObject({ routineId: 'p1', routineName: 'Full body A', assignmentId: 'a1' });
-    const sent = JSON.parse(params.exercises) as Array<{ exerciseId: string; exerciseName: string; sets: number }>;
-    expect(sent.map((e) => e.exerciseName)).toEqual(['Back squat', 'Pull-up', 'Push-up']);
-    expect(sent[0]).toMatchObject({ exerciseId: 'squat', sets: 4 });
+    // Its exercises, their names and what the logger is handed: lineStart.screen.test.tsx and lineWalk.nav.test.tsx.
+    expect(mockNavigate.mock.calls.at(-1)).toEqual(['WorkoutAssignmentDetail', { assignmentId: 'a1' }]);
   });
 
   it('waits for the exercise names, and reads Resume workout when this workout is in progress', async () => {
@@ -205,6 +201,18 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText('Resume workout')).toBeTruthy());
     expect(mockLoadSession).toHaveBeenCalledWith('c1');
+  });
+
+  // LINE-ON-M: a list that cannot be read is no untouched workout, and Train still opens.
+  it.each([
+    ['without its list', {}],
+    ['with null for its list', { sessionExercises: null }],
+    ['with another kind for its list', { sessionExercises: { 0: { exerciseName: 'Goblet Squat' } } }],
+    ['with null in its list', { sessionExercises: [null] }],
+  ])('reads Resume workout for one saved %s', async (_case, broken) => {
+    mockLoadSession.mockResolvedValue({ session: { assignmentId: 'a1', exercisesJson: '[]', ...broken } });
+    const view = await render(<WorkoutScreen />);
+    await waitFor(() => expect(view.getByText('Resume workout')).toBeTruthy());
   });
 
   it.each([

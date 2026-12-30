@@ -17,6 +17,7 @@ jest.useFakeTimers({ now: Date.now(), doNotFake: ['hrtime', 'nextTick', 'perform
   'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval',
   'clearInterval', 'setTimeout', 'clearTimeout'] });
 const mockFlags = { romanChat: false, shareSheetV2: false, clientTrainV2: true };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 const mockUser = { id: 'client-c5', role: 'student', coach_id: 'coach-sam' };
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));

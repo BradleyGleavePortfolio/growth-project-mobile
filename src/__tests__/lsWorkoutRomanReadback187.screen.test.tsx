@@ -6,6 +6,7 @@ import React from 'react';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 
 const mockUser = { id: 'client-fixture', role: 'student', coach_id: 'coach-fixture' };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../config/featureFlags', () => ({
   featureFlags: { romanChat: true, clientTrainV2: true },

@@ -7,6 +7,7 @@
 let mockOpen: () => Promise<unknown>;
 /** The database is asked and does not answer until the case lets it. */
 let mockGate: Promise<void> | null = null;
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('expo-sqlite', () => ({
   openDatabaseAsync: async () => {
     await mockOpen();

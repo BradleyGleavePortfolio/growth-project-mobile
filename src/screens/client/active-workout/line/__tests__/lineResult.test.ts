@@ -2,6 +2,7 @@
  * LINE-DONE-M: the one result of the last page. The exercise that went up the most against last time and its weight, else
  * how many sets were done. Weights are pounds; body weight and seconds have none to compare.
  */
+import { assignedWork, countedSets } from '../../assignedWork';
 import type { LoggedWorkout } from '../../sessionQuality';
 import type { SessionExercise } from '../../types';
 import { lineResult } from '../lineResult';
@@ -16,8 +17,8 @@ const workout = (id: string, ...before: Before[]): LoggedWorkout => ({
     exercise_name, muscle_group: 'legs', sets_completed: weight_per_set.length, weight_per_set, reps_per_set: weight_per_set.map(() => 10), asked_unit,
   })),
 });
-const result = (exercises: SessionExercise[], history: LoggedWorkout[] = [], more: { bodyWeight?: Record<string, boolean>; records?: Array<{ name: string; weight: number }> } = {}) =>
-  lineResult({ exercises, history, bodyWeight: {}, records: [], ...more });
+const result = (exercises: SessionExercise[], history: LoggedWorkout[] = [], more: { bodyWeight?: Record<string, boolean>; records?: Array<{ name: string; weight: number }> } = {}, opened: SessionExercise[] = []) =>
+  lineResult({ exercises, totals: countedSets(assignedWork(exercises, opened)), history, bodyWeight: {}, records: [], ...more });
 const SQUAT = 'Goblet Squat';
 const PRESS = 'Leg Press';
 
@@ -67,6 +68,9 @@ it('nothing to compare with, or nothing went up: how many sets', () => {
 it('sets left out: how many of how many, also when something went up', () => {
   const last = [workout('last', [SQUAT, [30]])];
   expect(result([ex(SQUAT, [35, 35, 35], {}, [true, true, false])], last)).toEqual({ done: 2, of: 3 });
+  // LINE-MENU-M: a set the coach asked for that was taken out is left out too, by the one count of these pages.
+  const coach = { planOrder: 1 };
+  expect(result([ex(SQUAT, [35, 35], coach)], last, {}, [ex(SQUAT, [30, 30, 30], coach, [false, false, false])])).toEqual({ done: 2, of: 3 });
 });
 
 it('body weight and seconds are never compared, and a set of no reps was not lifted', () => {

@@ -12,6 +12,7 @@ const mockTabNavigate = jest.fn();
 const mockNavigation = {
   navigate: jest.fn(), getParent: () => ({ navigate: mockTabNavigate }), addListener: jest.fn(() => () => undefined),
 };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
   useRoute: () => ({ params: { assignmentId: 'assignment-133' } }),
@@ -97,6 +98,14 @@ describe.each(DEVICES)('assigned workout at $name', (device) => {
     const view = await render(inDevice(device, <WorkoutAssignmentDetailScreen />));
     expect(await view.findByText('Completed · RPE 7')).toBeTruthy();
     expect(view.queryByTestId('assignment-start')).toBeNull();
+  });
+
+  // LINE-ON-M: in the word the client tapped, as the coach reads it; a number of the old page that no word was given for stays.
+  it.each([[3, 'Easy'], [6, 'Just right'], [9, 'Hard']])('completed: a saved %s says "How hard: %s"', async (saved, word) => {
+    mockAssignment = { ...PLAN, completed_at: 'done', post_rpe: saved };
+    const view = await render(inDevice(device, <WorkoutAssignmentDetailScreen />));
+    expect(await view.findByText(`Completed · How hard: ${word}`)).toBeTruthy();
+    expect(view.queryByText(/RPE/)).toBeNull();
   });
 
   it('load error: serif sentence and a quiet Try again, no boxed button', async () => {

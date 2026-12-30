@@ -22,15 +22,16 @@ function heaviestLast(history: readonly LoggedWorkout[], key: string): number {
   return 0;
 }
 
-export function lineResult({ exercises, history, bodyWeight, records }: {
+export function lineResult({ exercises, totals, history, bodyWeight, records }: {
   exercises: readonly SessionExercise[];
+  /** The one count of the "Line by line" pages (countedSets): what was taken out of the coach's workout is in it. */
+  totals: { done: number; sets: number };
   /** The newest workout first. */
   history: readonly LoggedWorkout[];
   bodyWeight: Record<string, boolean | undefined>;
   records: ReadonlyArray<{ name: string; weight: number }>;
 }): LineResult {
-  const sets = exercises.flatMap((exercise) => exercise.sets);
-  const counted = { done: sets.filter((set) => set.completed).length, of: sets.length };
+  const counted = { done: totals.done, of: totals.sets };
   if (counted.done < counted.of) return counted;
   // One exercise in two places, or under two names, is one: its heaviest set, under the name that lifted it.
   const today = new Map<string, { name: string; weight: number }>();

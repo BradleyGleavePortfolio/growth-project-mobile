@@ -12,6 +12,7 @@ import { act, cleanup, render, within } from '@testing-library/react-native';
 import { TUTORIAL_STEPS } from '../../../tutorial/tutorialSteps';
 import { useTutorialStore } from '../../../tutorial/tutorialStore';
 
+jest.mock('../active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [true, null] }));
 jest.mock('react-native-svg', () => ({ __esModule: true, default: () => null, Svg: () => null, Path: () => null, Rect: () => null }));
