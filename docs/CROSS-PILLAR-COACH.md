@@ -1,7 +1,9 @@
 # Cross-pillar coach UI — Stage-3 architecture (fitness mobile)
 
-**Not in the app (HIDDEN-OUT-M).** The Settings row and the `BothPillars` route are gone, so no build holds these pages;
-the server no longer accepts the practice type "both". What follows describes the files as they were.
+**Not in the app (HIDDEN-OUT-M).** The Settings row, the `BothPillars` route and the insight on the client's Home are gone,
+so no build holds these pages. The app does not ask the server for a coach's practice type any more; that the server
+refuses the type "both" is a change of its own (HIDDEN-OUT-BE). What follows describes the files as they were; the branch
+`keep/both-pillars` holds the app with all of it, and is never merged.
 
 ## Why this lives in the fitness app
 
