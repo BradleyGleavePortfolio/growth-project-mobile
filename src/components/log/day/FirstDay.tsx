@@ -31,7 +31,7 @@ const nextFirst = (logs: FoodLog[]): MealType => FIRST_MEALS.find((m) => !logs.s
 /** Today when it was not read: which meals have something is not known, so the clock chooses. Morning to 11, midday to 4 pm, then evening. */
 const mealNow = (min: number): MealType => (min < 11 * 60 ? 'breakfast' : min < 16 * 60 ? 'lunch' : 'dinner');
 
-type Props = Pick<FoodDayViewProps, 'problem' | 'notes' | 'water' | 'totals' | 'onSomethingElse' | 'onEditFood' | 'onPhotoOfMeal'> & {
+type Props = Pick<FoodDayViewProps, 'problem' | 'notes' | 'water' | 'menu' | 'totals' | 'onSomethingElse' | 'onEditFood' | 'onPhotoOfMeal'> & {
   s: Styles;
   masthead: (children: React.ReactNode) => React.ReactNode;
   leftLine: string | null;
@@ -132,6 +132,7 @@ export default function FirstDay({ s, masthead, leftLine, isToday, failed, notic
             <View style={s.water}>{p.water}</View>
           </>
         )}
+        {p.menu}
       </View>
     </View>
   );

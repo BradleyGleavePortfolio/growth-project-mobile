@@ -21,8 +21,6 @@ jest.mock('../../../config/featureFlags', () => ({
   featureFlags: new Proxy({}, { get: (_t, k: string) => mockFlags[k] ?? false }),
 }));
 let mockHealthConnect = false;
-let mockRecipesReady = false;
-jest.mock('../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }));
 jest.mock('../../../config/healthConnect', () => ({ isAndroidHealthConnectEnabled: () => mockHealthConnect }));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ semanticColors: jest.requireActual('../../../theme/tokens').lightTokens }),
@@ -110,7 +108,6 @@ beforeEach(() => {
   mockSheet = null;
   mockRing = null;
   mockHealthConnect = false;
-  mockRecipesReady = false;
   setOS('ios');
   mockGet.mockResolvedValue({ data: { id: 'c1', name: 'Sam Rivera', avatar_url: null } });
 });
@@ -205,8 +202,8 @@ describe('You home', () => {
     }
   });
 
-  // STORE-ROWS-M (#203-E221): nobody can write a recipe yet, so Recipes and Prep guide would be empty for everybody.
-  it.each([['coached', true], ['coachless', false]])('%s: no Recipes and no Prep guide row until recipes are ready; then both at their old places', async (_who, coached) => {
+  // RECIPES-FOOD-M (owner #CABO-E34): Recipes and the Prep guide are under Food. You has neither row and no word of them, by no switch.
+  it.each([['coached', true], ['coachless', false]])('%s: no Recipes, no Prep guide; every other row is at its place', async (_who, coached) => {
     mockUser = coached ? COACHED : { ...COACHED, coach_id: undefined };
     mockNeedsCoach = !coached;
     const support = () => {
@@ -216,14 +213,6 @@ describe('You home', () => {
     await draw();
     expect(support()).toEqual(['Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list']);
     expect(screen.queryByText(/recipe|prep/i)).toBeNull();
-    await screen.unmount();
-    mockRecipesReady = true;
-    await draw();
-    expect(support()).toEqual(['Membership', 'Recipes', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list', 'Prep guide']);
-    await fireEvent.press(screen.getByTestId('you-row-Recipes'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('Recipes', undefined);
-    await fireEvent.press(screen.getByTestId('you-row-PrepGuide'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('PrepGuide', undefined);
   });
 
   // STORE-ROWS-M (Apple 2.3.10): each phone reads only the health store it has. No cloud wearable can be connected in v1.

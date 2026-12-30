@@ -62,11 +62,11 @@ const step = (page, route, ...what) => ({ page, route, do: what.flat() });
 const SETTINGS = { ...row('Settings'), below: row('Fasting') }; // the row, not the heading of the same name
 const CLIENT = [
   { name: 'food', open: '04-food', steps: [
-    step('food-day', 'Log', see('Oats with berries')),
-    step('food-add', 'Log', to('food-day-add'), tap('food-day-add'), see('Search foods...')),
-    step('food-search', 'Log', press('Search foods...'), type('banana'), see('Banana, raw')),
-    step('food-portion', 'Log', press('Banana, raw'), seeId('quantity-log-food')),
-    step('food-saved', 'Log', tap('quantity-log-food'), see('Banana, raw added to Dinner')),
+    step('food-day', 'FoodDay', see('Oats with berries')),
+    step('food-add', 'FoodDay', to('food-day-add'), tap('food-day-add'), see('Search foods...')),
+    step('food-search', 'FoodDay', press('Search foods...'), type('banana'), see('Banana, raw')),
+    step('food-portion', 'FoodDay', press('Banana, raw'), seeId('quantity-log-food')),
+    step('food-saved', 'FoodDay', tap('quantity-log-food'), see('Banana, raw added to Dinner')),
   ] },
   { name: 'workout', open: '01-home', steps: [
     step('train', 'WorkoutMain', see('Message Sam'), whole('Train'), seeId('train-start')),
@@ -93,7 +93,7 @@ const CLIENT = [
     step('tour-again', 'HomeMain', tap('tour-story-next'), see('Message Sam')),
     step('tour-train', 'WorkoutMain', whole('Train'), see('This is Train')),
     step('tour-train-read', 'WorkoutMain', tap('tour-tip-ok'), seeId('train-start')),
-    step('tour-food', 'Log', whole('Log food'), see('This is Food')),
+    step('tour-food', 'FoodDay', whole('Log food'), see('This is Food')),
     step('tour-calendar', 'CalendarHome', whole('Calendar'), see('This is Calendar')),
     step('tour-you', 'MoreIndex', whole('You'), whole('You'), see('This is You')), // the first tap comes back to Settings, the second to the top
     step('tour-home', 'HomeMain', whole('Home'), see('Ask me about your plan any time')),
