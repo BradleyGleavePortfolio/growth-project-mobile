@@ -55,6 +55,8 @@ const server = async (config: InternalAxiosRequestConfig) => {
     return response;
   };
   const lost = () => new AxiosError('Network Error', 'ERR_NETWORK', config, {});
+  // ONE-WEIGHT-M: the page asks for the readings of a device too; this client has none.
+  if (url.startsWith('/v1/wearables/samples')) return answer(200, { version: 1, user_id: 'u1', bucket: 'HEALTH_FITNESS', window: { from: '', to: '' }, series: [], freshness: { providers: [] } });
   if (!url.startsWith('/weight')) return answer(200, []);
   const body = config.data ? JSON.parse(config.data) : undefined;
   if (method !== 'GET') { sent.push({ is: `${method} ${url}`, body }); await gate; }
@@ -418,7 +420,7 @@ describe('8 to 11: what waits on the phone, right after logging, one answer at a
     await enqueueWaterWeight('u1', { kind: 'weight', log: { date: day(0), weight_lbs: 150 } }, 'k-new');
     await notifyPendingFoodLogs();
     await open();
-    expect([list(), v.getByText(/^150\s*lb$/) === null]).toEqual([[D23, D22, D18], false]);
+    expect([list(), v.getByText(/^150\.0\s*lb$/) === null]).toEqual([[D23, D22, D18], false]);
   });
   it('9: a lost answer left a copy in the queue: removed, signal back, sent, read: it is gone', async () => {
     await enqueueWaterWeight('u1', kept, 'k-b');

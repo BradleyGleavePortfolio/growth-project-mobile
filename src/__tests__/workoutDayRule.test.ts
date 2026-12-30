@@ -396,7 +396,7 @@ const PLACED: Record<string, { why: string; lines: string[] }> = {
   'src/screens/client/home/RingsHomeScreen.tsx': { why: "today's date line and a style name; the movements come from movements.ts", lines: ['styles.date', 'date: { marginBottom'] },
   'src/screens/client/LogScreen.tsx': { why: 'meal days (food log calendar dates), not a workout', lines: ['date: day', 'repeatMeal.date === addDays(selectedDate, -1)', 'new Date(`${repeatMeal.date}T00:00:00`)'] },
   'src/screens/client/ProgressScreen.tsx': { why: 'weigh-in days (calendar dates), not a workout', lines: ['a.date.localeCompare(b.date)', 'l.date === dateStr', 'date: getTodayString()', 'formatSince(firstLog.date)', 'new Date(`${log.date}T00:00:00`)', 'lastLog.date', 'formatLogDate(log.date)'] },
-  'src/screens/client/progress/ProgressV2.tsx': { why: 'weigh-in days and bests already dated by progressV2.ts', lines: ['a.date.localeCompare(b.date)', 'l.date !== today', "date: today, weight: lbs", 'P.monthDay(logs[0].date)', 'short(best.date)', 'P.rowDay(l.date, today)', 'P.dayYear(l.date, today)'] },
+  'src/screens/client/progress/ProgressV2.tsx': { why: 'bests already dated by progressV2.ts', lines: ['short(best.date)'] },
 };
 
 // The mutation tests write fr917DayProbe* files into their own copy of src for

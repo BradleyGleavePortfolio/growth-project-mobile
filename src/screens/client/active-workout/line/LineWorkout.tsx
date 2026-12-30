@@ -31,18 +31,29 @@ function useCoachName(assignmentId?: string): string {
   return firstNameOrNull((coaches?.find((coach) => coach.coach_id === mine?.assigned_by_coach_id) ?? coaches?.[0])?.name) ?? YOUR_COACH;
 }
 
+/** A set the client picked, by its exercise too: it is let go when that exercise moved, was swapped or removed. */
+interface Picked extends Cursor {
+  id: string;
+  /** Of a set that is done: the one to do that was picked before it was opened. "Done" and Back lead there again. */
+  under?: Picked | null;
+}
+
 export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElement {
   const { exercises, ready, rest, finished } = engine;
   const coach = useCoachName(engine.assignmentId);
-  // The set the client picked, by its exercise too: it is let go when that exercise moved, was swapped or removed.
-  const [picked, setPicked] = useState<(Cursor & { id: string }) | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const still = (one: Picked | null = null) => (one && exercises[one.exercise]?.exerciseId === one.id ? one : null);
+  const cursor = still(picked);
+  const under = still(cursor?.under);
   // What stands behind the dots, one page at a time: a cross or Back leads to the workout. `notes`: of an exercise, or of all (null).
   const [behind, setBehind] = useState<'menu' | 'list' | 'sets' | { notes: number | null } | null>(null);
   const pick = (at: Cursor | null) => {
-    setPicked(at && { ...at, id: exercises[at.exercise].exerciseId });
+    // A set that was just added or taken out does not stand there: it is neither done nor to do.
+    const done = ({ exercise, set }: Cursor) => exercises[exercise].sets[set]?.completed;
+    const before = cursor && done(cursor) === false ? { ...cursor, under: null } : under;
+    setPicked(at && { ...at, id: exercises[at.exercise].exerciseId, under: done(at) ? before : null });
     setBehind(null);
   };
-  const cursor = picked && exercises[picked.exercise]?.exerciseId === picked.id ? picked : null;
   const at = nextAt(exercises, cursor);
   const [typed0, setTyped0] = useState<Record<string, readonly NumberField[]>>({});
   // The same exercise can stand in a workout twice: each has 0s of its own.
@@ -56,12 +67,14 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   };
   // A hold belongs to the set in front, so the dots do not stop it.
   const hold = useHold(at && !finished.open ? placeOf(at) : null);
-  // A set is out of the workout: the ones after it move up, each with its 0s, and a hold that counted is over.
+  // A set is out of the workout: the ones after it move up, each with its 0s, and a hold that counted is over. The one it was
+  // opened over moves up too; in this place it is the one in front.
   const removed = ({ exercise, set }: Cursor) => {
     hold.end();
     setTyped0((was) => ({
       ...was, ...Object.fromEntries(exercises[exercise].sets.slice(set).map((_, i) => [placeOf({ exercise, set: set + i }), was[placeOf({ exercise, set: set + i + 1 })] ?? []])),
     }));
+    if (cursor && under?.exercise === exercise && under.set > set) setPicked({ ...cursor, under: under.set - 1 > set ? { ...under, set: under.set - 1 } : null });
   };
   // One clip for the page in front, asked for once here: on Rest `at` is what comes next, so a set and its rest keep the same one,
   // and behind the dots none plays unseen.
@@ -80,7 +93,7 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   useEffect(() => { if (finished.open) { setPicked(null); setBehind(null); } }, [finished.open]);
 
   // Android's Back closes what stands behind the dots, or goes back from a picked set, before it asks about the workout.
-  useBack(!finished.open && (behind !== null || cursor !== null), engine, () => { if (behind) setBehind(null); else setPicked(null); });
+  useBack(!finished.open && (behind !== null || cursor !== null), engine, () => { if (behind) setBehind(null); else setPicked(under); });
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: lineColors.light.page }} testID="line-waiting" />;
   if (finished.open) return <LineDone engine={engine} coach={coach} />;
@@ -106,11 +119,12 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     const { exerciseName, unit, sets } = exercises[at.exercise];
     const { completed, prescribedZero, weight, reps } = sets[at.set];
     const last = previousSets(engine.history, exerciseName, unit)[at.set];
-    pick(null);
     if (completed) {
-      if (!nextSet(exercises)) engine.finish();
+      setPicked(under);
+      if (!under && !nextSet(exercises)) engine.finish();
       return;
     }
+    pick(null);
     if (last && weight <= 0 && !prescribedZero && !typed.includes('weight')) engine.enter(at.exercise, at.set, 'weight', last.weight);
     if (last && reps <= 0 && !typed.includes('reps')) engine.enter(at.exercise, at.set, 'reps', last.reps);
     engine.toggle(at.exercise, at.set);

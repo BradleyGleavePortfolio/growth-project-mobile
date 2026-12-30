@@ -23,7 +23,7 @@ import { useReduceMotion } from '../wearables/components/useReduceMotion';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import type { WeightLog } from '../../../types';
 import { addDays, bucketDateLocal, getTodayString } from '../../../utils/date';
-import { dayWords, lastWas, monthDay, one, toLbs, toUnit, type WeightUnit } from './progressV2';
+import { BOUNDS, dayWords, lastWas, monthDay, one, toLbs, toUnit, type WeightUnit } from './progressV2';
 import { saveWeighInOffline, WEIGH_IN_SAVED_OFFLINE } from './offlineWeighIn';
 import type { NotSaved } from './useWeighInChanges';
 import { featureFlags } from '../../../config/featureFlags';
@@ -31,8 +31,6 @@ import { featureFlags } from '../../../config/featureFlags';
 /** The server refuses a day 3650 days back or older, and where its day has begun already that is one more. */
 const OLDEST_DAYS = 3649;
 const noon = (day: string) => new Date(`${day}T12:00:00`);
-/** The server takes 40 to 1,500 lb; the kg bounds stay inside it once converted. */
-const BOUNDS = { lb: [40, 1500], kg: [18.2, 680] } as const;
 
 export interface LogWeightSheetV2Props {
   visible: boolean;
@@ -86,6 +84,8 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
 
   const [lo, hi] = BOUNDS[unit];
   const value = parseFloat(text.replace(',', '.'));
+  // The first weigh-in: with no number there and none before it, less and more have nothing to step from.
+  const still = Number.isNaN(value) && !from;
   const step = (d: number) => {
     void HapticService.selection();
     touch();
@@ -162,8 +162,8 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
   const size = Math.min(56, width * 0.15);
   const muted = { color: sc.textOnMastheadMuted };
   const stepper = (d: number, icon: 'remove' | 'add', label: string) => (
-    <Pressable onPress={() => step(d)} accessibilityRole="button" accessibilityLabel={label} testID={`log-weight-${icon}`}
-      style={[s.step, { borderColor: sc.textOnMastheadMuted }]}>
+    <Pressable onPress={() => step(d)} disabled={still} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: still }} testID={`log-weight-${icon}`}
+      style={[s.step, { borderColor: sc.textOnMastheadMuted }, still && s.still]}>
       <Ionicons name={icon} size={22} color={sc.textOnAccent} />
     </Pressable>
   );
@@ -271,6 +271,7 @@ const s = StyleSheet.create({
   date: { ...typography.body, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   band: { borderRadius: radius.card, padding: 16, gap: 8 },
   step: { width: 48, height: 48, borderRadius: radius.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  still: { opacity: 0.4 },
   number: { flexDirection: 'row', alignItems: 'baseline', flexShrink: 1, minWidth: 0, gap: 6, borderBottomWidth: 2, paddingHorizontal: 8 },
   value: { fontFamily: 'CormorantGaramond_400Regular', fontWeight: '400', fontVariant: ['lining-nums', 'tabular-nums'], flexShrink: 1, minWidth: 0, textAlign: 'center', padding: 0 },
   unit: { ...typography.bodyMd },

@@ -30,6 +30,8 @@ jest.mock('../../../../services/api', () => ({
   weightApi: { getHistory: () => mockHistory(), log: (body: unknown) => mockLog(body) },
   workoutApi: { getAll: jest.fn(async () => ({ data: mockSessions })) },
 }));
+// ONE-WEIGHT-M: the devices are asked for weights too, and here none has any.
+jest.mock('../../../../api/wearablesSamplesApi', () => ({ wearablesSamplesApi: { getSamples: async () => ({ series: [] }) } }));
 jest.mock('../../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: () => mockAssigned() } }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => mockCoachless }));

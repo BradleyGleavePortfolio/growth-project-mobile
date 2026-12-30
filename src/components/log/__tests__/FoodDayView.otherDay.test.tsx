@@ -128,7 +128,7 @@ describe('yesterday, with no plan and no usual day', () => {
     await fireEvent.press(await screen.findByLabelText('Previous day'));
     expect(await screen.findByText('Food log')).toBeTruthy();
     chosenLook();
-    expect(words(screen.getByTestId('food-day-masthead'))).toBe('WEDNESDAY, NOVEMBER 4Food log1,830 kcal and 115 g protein left.');
+    expect(words(screen.getByTestId('food-day-masthead'))).toBe('WEDNESDAY, NOVEMBER\u00a04Food log1,830 kcal and 115 g protein left.');
     const breakfast = screen.getByTestId('food-day-first-breakfast');
     expect(words(breakfast)).toBe(`8:05 amBREAKFAST 220${NB}KCALGreek yogurt with berries`);
     expect(within(breakfast).getByTestId('food-drawing-jar', H)).toBeTruthy();
