@@ -93,7 +93,7 @@ const BRACKET = /^\([^()]*\)?$/;
 const BY_SIZE = /^(?:extra )?(?:small|medium|large)$/i;
 /** A plan's amount in words: "2 lb", "1 can (330 ml)", "2 x 1 large (50g)", "1/2 cup dry (40g)". */
 function readPortion(said: string): Amount {
-  const [, times = '1', one] = /^(?:(\d{1,4}(?:\.\d{1,2})?) x )?(.*)$/.exec(said) ?? [];
+  const [, times = '1', one] = /^(?:(\d{1,4}(?:\.\d{1,2})?) x )?(.*)$/s.exec(said) ?? [];
   // "(28 g)", "(11.5 fl oz) (345 ml)"; the last one may be cut off, the list takes 50 letters.
   let head = one;
   for (let at = head.lastIndexOf('('); at >= 0 && BRACKET.test(head.slice(at)) && /\d/.test(head.slice(at)); at = head.lastIndexOf('(')) head = head.slice(0, at).trimEnd();

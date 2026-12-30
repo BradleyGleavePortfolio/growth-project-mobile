@@ -146,6 +146,10 @@ export function setLabel(exercises: readonly SessionExercise[], at: Cursor): str
   return (pair ? lineWords.round : lineWords.set)(roundOf(exercises[at.exercise], at.set) + 1, of);
 }
 
+/** The sets that are done of these exercises. */
+export const doneSets = (exercises: readonly SessionExercise[], of: readonly number[]): Cursor[] =>
+  of.flatMap((exercise) => exercises[exercise].sets.flatMap((s, set) => (s.completed ? [{ exercise, set }] : [])));
+
 /** The set marked done last; null when none was. */
 export function lastDone(exercises: readonly SessionExercise[]): Cursor | null {
   const done = exercises.flatMap(({ sets }, exercise) => sets.flatMap((s, set) => (s.completed ? [{ exercise, set, order: s.doneOrder ?? 0 }] : [])));

@@ -33,6 +33,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isSealedCacheValue, openCacheValue, sealCacheValue } from './queryCacheCrypto';
 import { CLOSED_CODES, COACHING_BLOCKED, isClosedRefusal } from '../components/messaging/closedRefusal';
 import { registerBlockSyncClient } from '../lib/blockSync';
+import { keepWeights } from '../lib/weightKeys';
 import { logger } from '../utils/logger';
 import { withStartupTimeout } from '../lib/startupTimebox';
 import { captureErrorWithoutPii } from './sentry';
@@ -373,6 +374,7 @@ export function createIdentityPersistence(
   options: { client?: QueryClient } = {},
 ): IdentityPersistence {
   const client = options.client ?? queryClient;
+  keepWeights(client, QUERY_CACHE_MAX_AGE);
   const key = persisterKeyForUser(userId);
   let retired = false;
   let drainTimedOut = false;

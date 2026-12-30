@@ -39,7 +39,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import type { SemanticTokens } from '../../theme/tokens';
 import { useQuery } from '@tanstack/react-query';
 import api from '../../services/api';
-import { useTodayLog } from '../../hooks/useApi';
+import { useFoodDay } from '../../hooks/useFoodDay';
 import { getTodayString } from '../../utils/date';
 import { firstNameOrNull } from '../../utils/userName';
 import QuietBar from '../../ui/progress/QuietBar';
@@ -52,7 +52,7 @@ export default function ClientMacrosScreen() {
     useCurrentMacrosForSelf();
   const currentUser = useCurrentUser();
   const mode = useMacroDisplayMode(currentUser?.id ?? null);
-  const daily = useTodayLog(getTodayString());
+  const { daily, read, dailyTotals } = useFoodDay(getTodayString());
   const coach = useQuery({
     queryKey: ['macro-target-coach', currentUser?.id],
     queryFn: async () => (await api.get<{ id: string; name: string }>('/v1/clients/me/coach')).data,
@@ -60,9 +60,9 @@ export default function ClientMacrosScreen() {
   });
   // FIX-MPF-1 (B1 b, the ruled class "a re-read that fails keeps the last good answer"): a later read of today's log
   // that fails keeps the totals already read; only a read with no answer yet says they did not load.
-  const totals = daily.data && typeof daily.data === 'object'
-    ? daily.data as Record<string, unknown> : null;
-  const consumed = (key: string) => { const value = totals?.[key]; return typeof value === 'number' ? value : null; };
+  const totals = read as Record<string, unknown> | null;
+  // DAY-READ-REST-M: as the Food page counts the day; a number the read does not hold stays unknown.
+  const consumed = (key: string, counted: number) => (typeof totals?.[key] === 'number' ? counted : null);
   useEffect(() => {
     if (data) reportMacroDisplay(data);
   }, [data]);
@@ -77,7 +77,8 @@ export default function ClientMacrosScreen() {
   const setByCoach = !!data?.coach_id && data.coach_id === coach.data?.id && !/^auto-/.test(data.id);
   // CLIENT-NAME-M: a coach saved under an email address has no name to draw (userName.ts): the eyebrow is "Your target".
   const coachName = setByCoach ? firstNameOrNull(coach.data?.name) ?? undefined : undefined;
-  const eaten = { calories: consumed('total_calories'), protein: consumed('total_protein_g'), carbs: consumed('total_carbs_g'), fat: consumed('total_fat_g'), fiber: null };
+  const eaten = { calories: consumed('total_calories', dailyTotals.calories), protein: consumed('total_protein_g', dailyTotals.protein),
+    carbs: consumed('total_carbs_g', dailyTotals.carbs), fat: consumed('total_fat_g', dailyTotals.fat), fiber: null };
   const italic = useCoachItalic();
 
   return (
