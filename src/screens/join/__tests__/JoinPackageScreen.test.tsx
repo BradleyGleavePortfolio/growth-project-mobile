@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { JoinOutcome } from '../../../lib/joinPackage';
 import { joinOutcomeOf, readPendingJoin, presentJoinFrom, takePresentedJoin } from '../../../lib/joinPackage';
+import { reached, type Drawn } from '../../../testSupport/voiceOver';
 import JoinPackageScreen from '../JoinPackageScreen';
 
 const mockStart = jest.fn();
@@ -121,6 +122,30 @@ it('paid: package, coach and price; Continue to payment buys THAT package with j
   });
   expect(mockStart).toHaveBeenCalledWith(expect.objectContaining({ id: 'pkg-1', amountCents: 4900, renewing: true }));
   for (const t of texts(ui)) expect(t).not.toMatch(/!|\bI\b|\bwe\b|\bmy\b/);
+});
+
+// REFUND-WORDS-M: what the coach wrote about the plan, a refund rule with it, stands on the page where the client pays.
+describe("the plan's own words", () => {
+  const WORDS = 'Workouts, meals and check-ins in one plan.\n\nThe coach says here what happens when it does not fit.';
+  const read = (description?: unknown) => joinOutcomeOf({ join: { ...PAID, package: { ...PAID.package, description } } })!;
+  it('stand whole over the terms and the button, and are heard once', async () => {
+    const ui = await render(<JoinPackageScreen join={read(WORDS)} onClose={onClose} />);
+    const words = ui.getByTestId('join-package-words');
+    expect([words.props.children, words.props.numberOfLines]).toEqual([WORDS, undefined]);
+    const says = reached(ui.container as unknown as Drawn).map((stop) => stop.says);
+    expect(says.filter((s) => s.includes('what happens when it does not fit'))).toHaveLength(1);
+    expect(says.findIndex((s) => s.includes('does not fit'))).toBeLessThan(says.findIndex((s) => /^You pay /.test(s)));
+  });
+  it.each([['an older server sends none', undefined], ['the coach wrote none', null], ['blanks', '  \n '], ['no text', 7]])('%s: no empty line, and the plan can still be paid', async (_why, description) => {
+    const ui = await render(<JoinPackageScreen join={read(description)} onClose={onClose} />);
+    expect(ui.queryByTestId('join-package-words')).toBeNull();
+    expect(ui.getByTestId('join-package-pay')).toBeTruthy();
+  });
+  it('go with the terms once the plan is paid', async () => {
+    mockPhase = 'success';
+    const ui = await render(<JoinPackageScreen join={read(WORDS)} onClose={onClose} />);
+    expect(ui.queryByTestId('join-package-words')).toBeNull();
+  });
 });
 
 it('paid: Not now closes without a payment and keeps the pending join', async () => {
