@@ -77,6 +77,7 @@ jest.mock('../lib/analytics', () => ({ track: jest.fn(), identify: jest.fn(), re
 import React from 'react';
 import { ActionSheetIOS, Alert, type AlertButton } from 'react-native';
 import { act, cleanup, configure, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { turnWheel } from '../testSupport/turnWheel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios';
@@ -280,7 +281,7 @@ async function saveDateLate() {
   const view = await open();
   await view.findByTestId('consult-screen-B2');
   for (const [id, row] of [['month', 0], ['day', 0], ['year', 60]] as const) {
-    await fireEvent(view.getByTestId(`wheel-dob-${id}-scroll`, { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: row * 44 } } });
+    await turnWheel(fireEvent, view.getByTestId(`wheel-dob-${id}-scroll`, { includeHiddenElements: true }), row * 44);
   }
   await fireEvent.press(view.getByTestId('consult-continue'));
   await waitFor(() => expect(routes()).toContain('PUT /profile'));
