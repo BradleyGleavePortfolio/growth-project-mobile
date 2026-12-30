@@ -738,7 +738,7 @@ it('two taps on Save are one check-in', async () => {
   const view = await open();
   await write(view, 'Once');
   await save(view);
-  await drawn(client); // a finger is ten times slower
+  await drawn(client); // the page has drawn the first tap before the second one comes, as it has with a finger
   await save(view);
   await act(async () => answer());
   await waitFor(() => expect(button(view)).toBe('Update check-in'));
