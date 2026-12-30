@@ -15,6 +15,8 @@ import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { prepGuideApi, listsApi, recipesApi } from '../../services/api';
+import { typedWords } from './grocery/amounts';
+import { groceryItems } from './mealplan/planMeal';
 
 import FadeInView from '../../components/FadeInView';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
@@ -118,17 +120,19 @@ export default function PrepGuideScreen() {
   const openRecipe = useCallback((recipeId: string) => navigation.navigate('RecipeDetail', { recipeId }), [navigation]);
 
   const addToGroceryMutation = useMutation({
-    mutationFn: (ingredients: AggregatedIngredient[]) =>
-      listsApi
-        .bulkAdd(
-          'grocery',
-          ingredients.map((i) => ({
-            name: i.name,
-            quantity: Math.round(i.quantity * 10) / 10,
-            unit: i.unit || undefined,
-          })),
-        )
-        .then((r) => r.data?.added ?? ingredients.length),
+    // GROCERY-PAGE-M: each recipe's own lines, so the grocery list knows which recipe a food is for and can take it off. The list
+    // adds one food up itself. A recipe that cannot be read: this page's sums go, as before.
+    mutationFn: async (guide: PrepGuideData) => {
+      const lines = await Promise.all(guide.recipes.map(({ id }) => queryClient.fetchQuery({
+        queryKey: ['recipe', id], queryFn: () => recipesApi.getById(id).then((r) => r.data as { id: string; ingredients?: string[] }), staleTime: 5 * 60 * 1000,
+      }).then((recipe) => groceryItems(recipe, null)))).then((all) => all.flat(), () => []);
+      await listsApi.bulkAdd('grocery', lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => {
+        const [quantity, unit, words] = [Math.round(i.quantity * 10) / 10, i.unit || undefined, amountOf(i)];
+        // Where the list would say another amount than this page ("0.3 cup" for 1/4 cup, none for one egg), the words go.
+        return (typedWords(quantity, unit) ?? '') === words ? { name: i.name, quantity, unit } : { name: i.name, unit: words || undefined };
+      }));
+      return guide.aggregated_ingredients.length;
+    },
     onSuccess: (added) => {
       void HapticService.success();
       // Invalidate grocery list so it's fresh when user navigates to it
@@ -148,7 +152,7 @@ export default function PrepGuideScreen() {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Add',
-          onPress: () => addToGroceryMutation.mutate(data.aggregated_ingredients),
+          onPress: () => addToGroceryMutation.mutate(data),
         },
       ],
     );
