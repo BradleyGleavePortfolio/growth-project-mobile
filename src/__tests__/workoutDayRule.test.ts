@@ -310,7 +310,7 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
     ['scheduled_for: k.to', "a Move held until the week read shows it (FIX-MDC-1): k.to is the day that save sent, read back by assignmentDay"],
   ],
   'src/screens/client/calendar/CalendarWeekScreen.tsx': [["row.date.slice(0, 10) === day", 'a check-in day, not a workout'], ['styles.date', 'a style name'], ['date: { ...typography.h3', 'a style name']],
-  'src/screens/client/progress/progressV2.ts': [['dayX(l.date)', 'weigh-in days'], ['log.date === today', 'a weigh-in day'], ['dayX(log.date)', 'a weigh-in day'], ['monthDay(log.date)', 'a weigh-in day']],
+  'src/screens/client/progress/progressV2.ts': [['dayX(l.date)', 'weigh-in days'], ['log.date === today', 'a weigh-in day'], ['dayX(log.date)', 'a weigh-in day'], ['monthDay(log.date)', 'a weigh-in day'], ['dayYear(log.date, today)', 'a weigh-in day']],
   'src/screens/client/progress/weekReview.ts': [['inWeek(d.date, week)', 'a food day'], ['inWeek(c.date, week)', 'a check-in day'], ['r.date <= week.end', 'a weigh-in day'], ['c.date.slice(0, 10) === day', 'a check-in day'], ['foodDays.map((d) => d.date.slice(0, 10))', 'food days'], ['inWeek(w.date, week)', 'a weigh-in day']],
   'src/screens/client/ClientWorkoutViewerScreen.tsx': [['formatScheduled(a.scheduled_for)', 'formatScheduled reads assignmentDay (checked below)']],
   'src/components/workout/RefusedWorkoutCard.tsx': [

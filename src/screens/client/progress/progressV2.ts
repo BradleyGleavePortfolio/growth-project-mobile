@@ -66,6 +66,9 @@ export function dayWords(day: string, today: string): string {
   const ago = (dayX(today) - dayX(day)) / DAY;
   return `${ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : WEEKDAYS[utc(dayX(day)).getUTCDay()]}, ${dayYear(day, today)}`;
 }
+/** What a screen reader hears of a weigh-in: "December 18, 171.0 pounds, After the gym"; `of`: its note, or the device it is of. */
+export const spokenWeighIn = (log: WeightLog, unit: WeightUnit, today: string, of?: string | null) =>
+  [dayYear(log.date, today), `${one(toUnit(log.weight, unit))} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, of].filter(Boolean).join(', ');
 /** A row's day: "Fri, Dec 18". */
 export const rowDay = (day: string, today: string) => `${formatDate(day, 'shortDay')}${yearOf(day, today)}`;
 
