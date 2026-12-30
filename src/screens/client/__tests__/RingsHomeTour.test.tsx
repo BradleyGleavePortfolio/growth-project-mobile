@@ -55,7 +55,7 @@ jest.mock('../../../hooks/useDeviceHealthOnOpen', () => ({ useDeviceHealthOnOpen
 jest.mock('../../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
-  useTodayCheckIn: () => mockRead(null), useWeightHistory: () => mockRead({ logs: [] }),
+  useTodayCheckIn: () => mockRead(null),
   useHabits: () => mockRead([]), useHabitLogs: () => mockRead([]),
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({

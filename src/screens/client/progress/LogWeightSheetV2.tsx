@@ -6,6 +6,8 @@
  * current coach (#SHARE-SIMPLE), so the line says so and offers no switch.
  * WEIGH-IN-FIX-M: with `change` it is "Change weigh-in" for that one: its day, number and note, and "Remove weigh-in".
  * There what does not fit scrolls and the foot (the answer, Save, Remove) stays; without it the sheet is as it was.
+ * ONE-NEWEST-WEIGHT-M: a last weight that a device knows is not typed by one tap: it stands pale in the empty field, the steps count
+ * from it, and Save is off until the client typed or stepped. The coach only gets weigh-ins the client entered.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
@@ -23,7 +25,8 @@ import { useReduceMotion } from '../wearables/components/useReduceMotion';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import type { WeightLog } from '../../../types';
 import { addDays, bucketDateLocal, getTodayString } from '../../../utils/date';
-import { BOUNDS, dayWords, lastWas, monthDay, one, toLbs, toUnit, type WeightUnit } from './progressV2';
+import { configFor } from '../../../api/wearablesConnectionsApi';
+import { BOUNDS, dayWords, lastWas, monthDay, one, spokenWeighIn, toLbs, toUnit, type WeightUnit } from './progressV2';
 import { saveWeighInOffline, WEIGH_IN_SAVED_OFFLINE } from './offlineWeighIn';
 import type { NotSaved } from './useWeighInChanges';
 import { featureFlags } from '../../../config/featureFlags';
@@ -67,6 +70,7 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
   const area = useFieldInView();
   const top = useWindowInsets().top;
   const from = change ?? lastLog;
+  const device = change ? undefined : lastLog?.source;
   // What the client has touched stays: from then on no read, answer or removal fills this sheet anew until it is opened again.
   const sheet = change?.id ?? 'log';
   const touched = useRef<string | null>(null);
@@ -76,11 +80,11 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
     touched.current = null;
     if (!visible) return;
     setUnit(unitNow);
-    setText(from ? one(toUnit(from.weight, unitNow)) : '');
+    setText(from && !device ? one(toUnit(from.weight, unitNow)) : '');
     setNotes(change?.notes ?? '');
     setPicking(false);
     if (change) { setDay(change.date); setAnswer(null); }
-  }, [visible, sheet, from, change, unitNow]);
+  }, [visible, sheet, from, device, change, unitNow]);
 
   const [lo, hi] = BOUNDS[unit];
   const value = parseFloat(text.replace(',', '.'));
@@ -158,6 +162,7 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
   };
 
   const was = lastWas(lastLog, unit, today);
+  const pale = device && lastLog ? one(toUnit(lastLog.weight, unit)) : undefined;
   // Sized to its digits (about half an em each) so the unit sits beside the number on every platform.
   const size = Math.min(56, width * 0.15);
   const muted = { color: sc.textOnMastheadMuted };
@@ -207,9 +212,11 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
               <View style={s.row}>
                 {stepper(-0.1, 'remove', `0.1 ${unit} less`)}
                 <View style={[s.number, { borderBottomColor: sc.data.trend }]}>
-                  <TextInput value={text} onFocus={touch} onChangeText={(t) => { touch(); setText(t); }} keyboardType="decimal-pad" maxFontSizeMultiplier={1}
+                  <TextInput value={text} placeholder={pale} placeholderTextColor={sc.textOnMastheadMuted} onFocus={touch} onChangeText={(t) => { touch(); setText(t); }} keyboardType="decimal-pad" maxFontSizeMultiplier={1}
                     accessibilityLabel={unit === 'kg' ? 'Weight in kilograms' : 'Weight in pounds'} testID="log-weight-input"
-                    style={[s.value, { color: sc.textOnAccent, fontSize: size, lineHeight: size * 1.25, width: size * 0.5 * Math.max(4, text.length) }]} />
+                    // While it is pale a screen reader hears whose number it is, as of its row in the list.
+                    accessibilityHint={device && lastLog && !text ? spokenWeighIn(lastLog, unit, today, configFor(device).displayName) : undefined}
+                    style={[s.value, { color: sc.textOnAccent, fontSize: size, lineHeight: size * 1.25, width: size * 0.5 * Math.max(4, (text || pale || '').length) }]} />
                   <Text style={[s.unit, muted]}>{unit}</Text>
                 </View>
                 {stepper(0.1, 'add', `0.1 ${unit} more`)}
