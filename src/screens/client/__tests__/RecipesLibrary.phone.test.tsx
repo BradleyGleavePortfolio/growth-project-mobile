@@ -77,7 +77,7 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   it('2: the chips stand whole on their line, over the list', async () => {
     await open(size, { diet_restrictions: [] });
     const all = laid(size);
-    for (const name of ['All', 'Saved', 'Breakfast', 'Gluten free']) {
+    for (const name of ['All', 'Saved', 'Breakfast', 'No gluten listed']) {
       const chip = button(all, name), label = inside(all, chip).find((p) => p.part.type === 'Text')!;
       expect([label.y >= chip.y - 0.5, end(label) <= end(chip) + 0.5, end(chip) <= all.find((p) => p.part.props.testID === 'recipes-list')!.y]).toEqual([true, true, true]);
     }
@@ -132,7 +132,7 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
 it.each([[360, 780, 28, 24, 1], [390, 844, 47, 34, 1], [412, 915, 28, 24, 1]] as const)('RECIPE-LIST-M: protein, carbs and fat stand on one line at %i by %i', async (...phone) => {
   await open([...phone], { diet_restrictions: [] }, [recipe('Turkey Sweet Potato Skillet', ['dinner'], { calories: 511, protein: 35.9, carbs: 43.4, fat: 22.4, allergens: ['dairy'] })]);
   const all = laid([...phone]);
-  const line = all.find((p) => p.part.type === 'Text' && /^36.g.protein/.test(words(p)))!;
-  expect(words(line).replace(/\u00a0/g, ' ')).toBe('36 g protein · 43 g carbs · 22 g fat');
-  expect(line.height).toBeLessThan(21);
+  const three = ['36 g protein', '43 g carbs', '22 g fat'].map((grams) => all.find((p) => p.part.type === 'Text' && words(p).replace(/\u00a0/g, ' ') === grams)!);
+  expect(new Set(three.map((p) => p.y)).size).toBe(1);
+  expect(three.map((p) => p.height < 21)).toEqual([true, true, true]);
 });
