@@ -488,7 +488,7 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('16a. the library is not loaded yet: the row to Recipes stands without a number', async () => {
+  it('16a. the library is not loaded yet: the row to Recipes stands without a number, and the top line does not name recipes', async () => {
     server['/recipes'] = [];
     await mount();
     await settle();
@@ -496,6 +496,15 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
     await settle();
     expect(screen.getByLabelText('Recipes')).toBeTruthy();
     expect(screen.queryByText('0')).toBeNull();
+    expect(screen.getByText('Your meals and grocery list.')).toBeTruthy();
+    expect(screen.queryByText('Your meals, recipes and grocery list.')).toBeNull();
+  });
+
+  it('16c. a read of the recipes that fails says nothing about how many there are: the top line stays', async () => {
+    server['/recipes'] = fail(500);
+    await mount();
+    await settle();
+    expect(screen.getByText('Your meals, recipes and grocery list.')).toBeTruthy();
   });
 
   it.each([['coached', 'sam'], ['with no coach', null]])('16b. %s, recipes not ready: Grocery list and Food this week alone, the first with a first row\'s look; no recipe read or word', async (_who, coach) => {

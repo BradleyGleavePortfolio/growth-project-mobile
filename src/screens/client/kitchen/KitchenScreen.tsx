@@ -138,7 +138,7 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
         <StyleCMasthead title={WORDS.title} onBack={() => navigation.goBack()} backLabel="Go back">
           {saved.isPending
             ? <View style={s.mastBone} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="kitchen-mast-bone" />
-            : <StyleCMastText>{WORDS.mastLine}</StyleCMastText>}
+            : <StyleCMastText>{recipes.data?.length === 0 ? WORDS.mastLineNone : WORDS.mastLine}</StyleCMastText>}
         </StyleCMasthead>
         <StyleCPaper scrolls style={s.paper}>
           <Text style={s.overline} accessibilityRole="header">{WORDS.yourMeals}</Text>
