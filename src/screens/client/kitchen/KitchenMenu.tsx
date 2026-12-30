@@ -1,6 +1,6 @@
 /**
  * The Kitchen's menu rows, and the small menu of them at the foot of the Food day (RECIPES-FOOD-M, owner #CABO-E34: "The recipes
- * should be under food"): Recipes with how many there are, then the Prep guide.
+ * should be under food"): Recipes with how many there are, the Grocery list (GROCERY-FOOD-M, #CABO-E38), then the Prep guide.
  */
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -47,16 +47,19 @@ export function MenuRow({ icon, label, detail, onPress, first }: {
 type Navigation = { navigate: (name: string) => void };
 
 const FOOT = { marginTop: 20, marginBottom: 0 };
-/** The number stands beside Recipes once the list was read and holds one; without it the row is the same row. */
+/**
+ * The number stands beside Recipes once the list was read and holds one; without it the row is the same row. The Grocery list
+ * needs no recipe: its row stands also when there are none to open.
+ */
 export function FoodDayMenu({ navigation, profile }: { navigation: Navigation; profile: CurrentUser['profile'] }) {
   const { semanticColors: sc } = useTheme();
   const s = useMemo(() => menuStyles(sc), [sc]);
   const count = recipesOnAll(useQuery(recipesRead()).data, profile)?.length;
-  if (!RECIPES_READY) return null;
   return (
     <View style={[s.card, FOOT]} testID="food-day-menu">
-      <MenuRow icon="restaurant-outline" label={WORDS.recipes} detail={count ? recipesDetail(count, 0, null) : null} onPress={() => navigation.navigate('Recipes')} first />
-      <MenuRow icon="clipboard-outline" label={WORDS.prep} onPress={() => navigation.navigate('PrepGuide')} />
+      {RECIPES_READY ? <MenuRow icon="restaurant-outline" label={WORDS.recipes} detail={count ? recipesDetail(count, 0, null) : null} onPress={() => navigation.navigate('Recipes')} first /> : null}
+      <MenuRow icon="cart-outline" label={WORDS.grocery} onPress={() => navigation.navigate('GroceryList')} first={!RECIPES_READY} />
+      {RECIPES_READY ? <MenuRow icon="clipboard-outline" label={WORDS.prep} onPress={() => navigation.navigate('PrepGuide')} /> : null}
     </View>
   );
 }
