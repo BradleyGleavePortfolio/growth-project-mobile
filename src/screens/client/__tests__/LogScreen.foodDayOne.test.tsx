@@ -306,7 +306,7 @@ describe('Food left open over midnight', () => {
     expect([useClientStore.getState().selectedDate, page().includes('Eggs')]).toEqual([today, true]);
     await at('2026-11-06T00:00:10');
     expect(useClientStore.getState().selectedDate).toBe('2026-11-06');
-    expect(page()).toContain('TODAY, FRIDAY, NOVEMBER 6');
+    expect(page()).toContain('TODAY, FRIDAY, NOVEMBER\u00a06');
     expect(page()).not.toContain('Eggs');
   });
 
@@ -316,7 +316,7 @@ describe('Food left open over midnight', () => {
     await waitFor(() => expect(screen.queryByTestId('food-day-loading')).toBeNull());
     await at('2026-11-06T00:00:10');
     expect(useClientStore.getState().selectedDate).toBe(yesterday);
-    expect(page()).toContain('WEDNESDAY, NOVEMBER 4');
+    expect(page()).toContain('WEDNESDAY, NOVEMBER\u00a04');
   });
 
   it('not under an open sheet: it moves once the sheet is closed', async () => {
