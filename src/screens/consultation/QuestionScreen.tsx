@@ -486,33 +486,38 @@ function MeasureBody(props: BodyProps) {
   const existing = answers.B3 as MeasureAnswer | undefined;
   // Feet, inches and pounds on every phone, whatever its region; a saved answer keeps its unit.
   const [unit, setUnit] = useState<'imperial' | 'metric'>(() => existing?.unit ?? 'imperial');
-  const [heightCm, setHeightCm] = useState(existing?.height_cm ?? 167.6);
-  const [weightLbs, setWeightLbs] = useState(existing?.weight_lbs ?? 172);
-  const value: MeasureAnswer = { height_cm: heightCm, weight_lbs: weightLbs, unit };
-  const commit = (patch: Partial<MeasureAnswer>) => onAnswer('B3', { ...value, ...patch });
-  const inches = Math.round(heightCm / 2.54);
-  const kg = Math.round(weightLbs * 0.453592);
+  // As on the birthday page, only what the client chose is saved: no wheel starts chosen, and Continue waits for both.
+  const [heightCm, setHeightCm] = useState<number | null>(existing?.height_cm ?? null);
+  const [weightLbs, setWeightLbs] = useState<number | null>(existing?.weight_lbs ?? null);
+  const chosen = (height_cm: number | null, weight_lbs: number | null, u: MeasureAnswer['unit']): MeasureAnswer | null =>
+    (height_cm && weight_lbs ? { height_cm, weight_lbs, unit: u } : null);
+  const value = chosen(heightCm, weightLbs, unit);
+  const commit = (patch: Partial<MeasureAnswer>) => {
+    const next = chosen(patch.height_cm ?? heightCm, patch.weight_lbs ?? weightLbs, patch.unit ?? unit);
+    if (next) onAnswer('B3', next);
+  };
+  const within = (low: number, x: number | null, high: number) => (x === null ? null : Math.min(high, Math.max(low, Math.round(x))));
   return (
-    <BodyFrame props={props} header={header} footer={<PrimaryButton label="Continue" onPress={() => onNext({ B3: value })} testID="consult-continue" />}>
+    <BodyFrame props={props} header={header} footer={<PrimaryButton label="Continue" disabled={!value} onPress={() => value && onNext({ B3: value })} testID="consult-continue" />}>
       <UnitTabs unit={unit} tiles={tiles} onChange={(u) => { setUnit(u); commit({ unit: u }); }} />
       <Wheels>
         <View style={[s.wheelCol, tiles && s.wheelCard]} testID={tiles ? 'consult-card-height' : undefined}>
           <Text style={[s.eyebrow, tiles && s.wheelCardLabel]}>Height</Text>
           {unit === 'imperial' ? (
-            <Wheel label="Height" values={range(48, 90)} value={Math.min(90, Math.max(48, inches))} format={ftIn}
+            <Wheel label="Height" values={range(48, 90)} anchor={66} value={within(48, heightCm && heightCm / 2.54, 90)} format={ftIn}
               onChange={(x) => { const cm = Math.round(x * 2.54 * 10) / 10; setHeightCm(cm); commit({ height_cm: cm }); }} testID="wheel-height" />
           ) : (
-            <Wheel label="Height" values={range(122, 229)} value={Math.min(229, Math.max(122, Math.round(heightCm)))} format={(x) => `${x} cm`}
+            <Wheel label="Height" values={range(122, 229)} anchor={168} value={within(122, heightCm, 229)} format={(x) => `${x} cm`}
               onChange={(x) => { setHeightCm(x); commit({ height_cm: x }); }} testID="wheel-height" />
           )}
         </View>
         <View style={[s.wheelCol, tiles && s.wheelCard]} testID={tiles ? 'consult-card-weight' : undefined}>
           <Text style={[s.eyebrow, tiles && s.wheelCardLabel]}>Weight</Text>
           {unit === 'imperial' ? (
-            <Wheel label="Weight" values={range(70, 600)} value={Math.min(600, Math.max(70, Math.round(weightLbs)))} format={(x) => `${x} lb`}
+            <Wheel label="Weight" values={range(70, 600)} anchor={172} value={within(70, weightLbs, 600)} format={(x) => `${x} lb`}
               onChange={(x) => { setWeightLbs(x); commit({ weight_lbs: x }); }} testID="wheel-weight" />
           ) : (
-            <Wheel label="Weight" values={range(32, 272)} value={Math.min(272, Math.max(32, kg))} format={(x) => `${x} kg`}
+            <Wheel label="Weight" values={range(32, 272)} anchor={78} value={within(32, weightLbs && weightLbs * 0.453592, 272)} format={(x) => `${x} kg`}
               onChange={(x) => { const lb = Math.round(x / 0.453592); setWeightLbs(lb); commit({ weight_lbs: lb }); }} testID="wheel-weight" />
           )}
         </View>
