@@ -9,7 +9,7 @@
  *   server is asked again on a later visit; only a yes waits for the server here, because only a yes changes anything.
  * Neither draws anything while the server has nothing to choose (useFullNameChoice).
  */
-import React from 'react';
+import React, { useRef } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFullNameChoice } from '../../hooks/useFullNameChoice';
@@ -67,7 +67,10 @@ export function FullNameAsk({ onDone }: { onDone: () => void }): React.ReactElem
   const insets = useSafeAreaInsets();
   const viewer = useCurrentUser();
   const { choice, saving, failed, save } = useFullNameChoice();
-  if (!choice || (choice.asked && !saving)) return null;
+  const question = useRef(choice?.mark);
+  question.current ??= choice?.mark;
+  // Another coach while the sheet is open: that is another question, for a later visit.
+  if (!choice || choice.mark !== question.current || (choice.asked && !saving)) return null;
   const keep = () => {
     if (saving) return;
     onDone();

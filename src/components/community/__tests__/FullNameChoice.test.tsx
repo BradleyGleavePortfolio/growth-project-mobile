@@ -25,9 +25,9 @@ jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id:
 import { FullNameAsk, FullNameRow, FULL_NAME_COPY } from '../FullNameChoice';
 import { allAnswered } from '../../../testSupport/answers';
 
-type Choice = { on: boolean; asked: boolean; first_name: string; full_name: string };
+type Choice = { on: boolean; asked: boolean; first_name: string; full_name: string; mark: string };
 const NAMES = { first_name: 'Margaret', full_name: 'Margaret Ellison' };
-const answer = (on: boolean, asked = true): Choice => ({ on, asked, ...NAMES });
+const answer = (on: boolean, asked = true, mark = 'coach-1'): Choice => ({ on, asked, ...NAMES, mark });
 const me = (choice?: unknown) => ({
   feature_flag_state: 'enabled', workspace_id: '00000001-0000-4000-8000-000000000000', membership: null,
   unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
@@ -55,7 +55,7 @@ const draw = async (page: React.ReactElement, choice?: unknown) => {
 };
 
 describe('the row on Community home', () => {
-  it.each([['an older server', undefined], ['nothing to choose', null], ['an answer not as agreed', { on: 'yes' }]])('%s: no row, and Community still loads', async (_what, choice) => {
+  it.each([['an older server', undefined], ['nothing to choose', null], ['an answer not as agreed', { on: 'yes' }], ['an answer without its mark', { ...answer(false), mark: undefined }]])('%s: no row, and Community still loads', async (_what, choice) => {
     const r = await draw(<FullNameRow />, choice);
     expect(r.toJSON()).toBeNull();
     expect(qc.getQueryState(['community', 'me'])?.status).toBe('success');
@@ -75,7 +75,7 @@ describe('the row on Community home', () => {
     mockPut.mockReturnValueOnce(wait.p);
     await act(async () => { fireEvent.press(r.getByTestId('full-name-row-press')); });
     await act(async () => { fireEvent(r.getByTestId('full-name-switch'), 'valueChange', false); });
-    expect(mockPut.mock.calls).toEqual([['/community/me/full-name', { show: true }]]);
+    expect(mockPut.mock.calls).toEqual([['/community/me/full-name', { show: true, mark: 'coach-1' }]]);
     expect(r.getByTestId('full-name-switch').props.value).toBe(true);
     expect(r.getByTestId('full-name-row-now')).toHaveTextContent('Other clients see “Margaret”.');
     await act(async () => { wait.go({ data: answer(true) }); });
@@ -88,7 +88,7 @@ describe('the row on Community home', () => {
     const r = await draw(<FullNameRow />, answer(true));
     await act(async () => { fireEvent(r.getByTestId('full-name-switch'), 'valueChange', false); });
     await settle();
-    expect(mockPut.mock.calls).toEqual([['/community/me/full-name', { show: false }]]);
+    expect(mockPut.mock.calls).toEqual([['/community/me/full-name', { show: false, mark: 'coach-1' }]]);
     expect(r.getByTestId('full-name-switch').props.value).toBe(false);
     expect(r.getByTestId('full-name-row-now')).toHaveTextContent('Other clients see “Margaret”.');
   });
@@ -118,6 +118,30 @@ describe('the row on Community home', () => {
   });
 });
 
+/** The coach changed on the server: the old answer is gone, and an answer to the old question is refused. */
+const newCoach = () => {
+  stands = answer(false, false, 'coach-2');
+  mockPut.mockImplementation(async (_url: string, body: { show: boolean; mark: string }) => {
+    if (body.mark !== 'coach-2') throw refused(404);
+    stands = answer(body.show, true, body.mark);
+    return { data: stands };
+  });
+};
+
+it('the row, with another coach since: the tap counts for nobody, the switch goes back, and the next tap is about the new coach', async () => {
+  const r = await draw(<FullNameRow />, answer(false));
+  newCoach();
+  await act(async () => { fireEvent(r.getByTestId('full-name-switch'), 'valueChange', true); });
+  await settle();
+  expect(r.getByTestId('full-name-switch').props.value).toBe(false);
+  expect(r.getByTestId('full-name-row-now')).toHaveTextContent('Other clients see “Margaret”.');
+  expect(r.getByTestId('full-name-row-problem')).toBeTruthy();
+  await act(async () => { fireEvent(r.getByTestId('full-name-switch'), 'valueChange', true); });
+  await settle();
+  expect(mockPut.mock.calls.map((c) => c[1])).toEqual([{ show: true, mark: 'coach-1' }, { show: true, mark: 'coach-2' }]);
+  expect(r.getByTestId('full-name-switch').props.value).toBe(true);
+});
+
 describe('the question at the first visit to a space for all of the coach\'s clients', () => {
   const done = jest.fn();
   beforeEach(() => done.mockReset());
@@ -142,7 +166,7 @@ describe('the question at the first visit to a space for all of the coach\'s cli
     mockPut.mockReturnValueOnce(later().p);
     await act(async () => { press(r); });
     expect(done).toHaveBeenCalledTimes(1);
-    expect(mockPut.mock.calls).toEqual([['/community/me/full-name', { show: false }]]);
+    expect(mockPut.mock.calls).toEqual([['/community/me/full-name', { show: false, mark: 'coach-1' }]]);
   });
 
   it('Show my full name waits for the server; a failure stays on the sheet with the reason, and the next tap can keep the first name', async () => {
@@ -158,7 +182,32 @@ describe('the question at the first visit to a space for all of the coach\'s cli
     await act(async () => { fireEvent.press(r.getByTestId('full-name-ask-show')); });
     await settle();
     expect(done).toHaveBeenCalledTimes(1);
-    expect(mockPut.mock.calls.map((c) => c[1])).toEqual([{ show: true }, { show: true }]);
+    expect(mockPut.mock.calls.map((c) => c[1])).toEqual([{ show: true, mark: 'coach-1' }, { show: true, mark: 'coach-1' }]);
+  });
+});
+
+describe('the question and a change of coach', () => {
+  it.each([['a tap on Show my full name', async (r: Awaited<ReturnType<typeof draw>>) => { fireEvent.press(r.getByTestId('full-name-ask-show')); }], ['the next read', async () => { await qc.refetchQueries(); }]])(
+    'the sheet is open, the coach changes, then %s: nothing is said for the new coach, and the sheet goes', async (_what, then) => {
+      const r = await draw(<FullNameAsk onDone={() => {}} />, answer(false, false));
+      expect(r.getByTestId('full-name-ask')).toBeTruthy();
+      newCoach();
+      await act(async () => { await then(r); });
+      await settle();
+      expect(r.toJSON()).toBeNull();
+      expect(stands).toEqual(answer(false, false, 'coach-2'));
+    });
+
+  it('answered for an earlier coach: asked again at the next visit, and the answer is about the new coach', async () => {
+    const before = await draw(<FullNameAsk onDone={() => {}} />, answer(true));
+    expect(before.toJSON()).toBeNull();
+    await before.unmount();
+    newCoach();
+    await act(async () => { await qc.refetchQueries({ type: 'all' }); });
+    const r = await draw(<FullNameAsk onDone={() => {}} />, stands);
+    await act(async () => { fireEvent.press(r.getByTestId('full-name-ask-keep')); });
+    await settle();
+    expect(mockPut.mock.calls).toEqual([['/community/me/full-name', { show: false, mark: 'coach-2' }]]);
   });
 });
 

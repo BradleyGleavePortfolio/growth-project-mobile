@@ -27,9 +27,10 @@ export function useFullNameChoice(): FullNameChoiceState {
   const [wanted, setWanted] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
   const busy = useRef(false);
+  const mark = choice?.mark;
 
   const save = useCallback(async (show: boolean): Promise<boolean> => {
-    if (busy.current) return false;
+    if (busy.current || !mark) return false;
     busy.current = true;
     setWanted(show);
     setFailed(false);
@@ -37,7 +38,7 @@ export function useFullNameChoice(): FullNameChoiceState {
     await qc.cancelQueries({ queryKey: communityKeys.me() });
     let now: FullNameChoice | null | undefined;
     try {
-      now = await communityApi.setFullName(show);
+      now = await communityApi.setFullName(show, mark);
       const saved = now;
       qc.setQueryData<CommunityMeResponse>(communityKeys.me(), (old) => (old ? { ...old, full_name_choice: saved } : old));
     } catch {
@@ -52,7 +53,7 @@ export function useFullNameChoice(): FullNameChoiceState {
     setWanted(null);
     setFailed(!taken);
     return taken;
-  }, [qc, refetch]);
+  }, [mark, qc, refetch]);
 
   return { choice, on: wanted ?? choice?.on ?? false, saving: wanted !== null, failed, save };
 }

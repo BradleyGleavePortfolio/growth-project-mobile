@@ -118,6 +118,8 @@ export const FullNameChoiceSchema = z.object({
   asked: z.boolean(),
   first_name: z.string().min(1),
   full_name: z.string().min(1),
+  /** The server's mark of this question. It goes back with the answer: with another coach by then nothing is stored. */
+  mark: z.string().min(1),
 });
 export type FullNameChoice = z.infer<typeof FullNameChoiceSchema>;
 
@@ -433,9 +435,9 @@ export const communityApi = {
     );
   },
 
-  /** PUT /community/me/full-name — may this client's full name be shown to the coach's other clients. */
-  setFullName(show: boolean): Promise<FullNameChoice> {
-    return call(FullNameChoiceSchema, () => api.put<unknown>('/community/me/full-name', { show }));
+  /** PUT /community/me/full-name — may this client's full name be shown to the coach's other clients. `mark`: the question's. */
+  setFullName(show: boolean, mark: string): Promise<FullNameChoice> {
+    return call(FullNameChoiceSchema, () => api.put<unknown>('/community/me/full-name', { show, mark }));
   },
 
   /** GET /community/today — bounded Today envelope (always reachable). */
