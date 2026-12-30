@@ -1542,13 +1542,13 @@ export default function CoachWorkoutBuilderScreen() {
         paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: removed ? 'removed' : !!autosave.refusal } : null} onPill={onPillPress}
         onChange={(ids, patch) => ids.forEach((id) => updateRow(id, patch))} onSwap={swapRow} onRemove={removeRow} onClose={closeExercise} />
       {adding.there ? (
-        <ExercisePicker key={adding.opening} visible={adding.visible} onGone={adding.onGone} title={name.trim()} under={place ? placeWords(place) : undefined} rows={rows} ofProgram={!!existingPlan?.program_id} busy={buttonsOff} onAdd={addExercises}
+        <ExercisePicker key={`add-${adding.opening}`} visible={adding.visible} onGone={adding.onGone} title={name.trim()} under={place ? placeWords(place) : undefined} rows={rows} ofProgram={!!existingPlan?.program_id} busy={buttonsOff} onAdd={addExercises}
           onClose={() => adding.close()}
           onSupport={() => adding.close(() => openSupportFrom(navigation))} // the support inbox opens on the page under it, and its chat over that: so it goes first
         />
       ) : null}
       {linking.there ? (
-        <SupersetPage key={linking.opening} visible={linking.visible} onGone={linking.onGone} rows={rows} names={names} clientFirst={clientId ? firstNameOrNull(route.params?.clientName) : null}
+        <SupersetPage key={`link-${linking.opening}`} visible={linking.visible} onGone={linking.onGone} rows={rows} names={names} clientFirst={clientId ? firstNameOrNull(route.params?.clientName) : null}
           off={buttonsOff} onLink={linkTicked} onClose={() => linking.close()} />
       ) : null}
     </KeyboardAvoidingView>
