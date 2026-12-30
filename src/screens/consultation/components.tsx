@@ -701,12 +701,13 @@ export function wheelOpacity(distance: number): number {
 }
 
 /** Wheels side by side have one size of letters: each says how large its own could be, and the least counts for all. */
-const Beside = createContext<{ least: number; say: (label: string, fit: number) => void } | null>(null);
-export function Wheels(view: ViewProps) {
+const Beside = createContext<{ least: number; low: boolean; say: (label: string, fit: number) => void } | null>(null);
+/** `low`: the page has little room over its foot, so large letters stop at 1.3 and the rows stand closer. */
+export function Wheels({ low = false, ...view }: ViewProps & { low?: boolean }) {
   const { s } = useConsultationStyles();
   const [fits, setFits] = useState<Record<string, number>>({});
   const say = useCallback((label: string, fit: number) => setFits((was) => (was[label] === fit ? was : { ...was, [label]: fit })), []);
-  const beside = useMemo(() => ({ least: Math.min(...Object.values(fits)), say }), [fits, say]);
+  const beside = useMemo(() => ({ least: Math.min(...Object.values(fits)), low, say }), [fits, low, say]);
   return <Beside.Provider value={beside}><View {...view} style={[s.wheels, view.style]} /></Beside.Provider>;
 }
 
@@ -758,22 +759,23 @@ export function Wheel<T extends string | number>({
   testID?: string;
 }) {
   const { s } = useConsultationStyles();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height } = useWindowDimensions();
+  const beside = useContext(Beside);
+  const low = !!beside?.low;
   const ref = useRef<ScrollView>(null);
   const unset = value === null;
   const idx = Math.max(0, values.indexOf(value ?? anchor ?? values[0]));
   const fmt = useMemo(() => format ?? ((v: T) => String(v)), [format]);
   // As large as the phone asks while the longest value stays on one line, up to 1.6. Over 130 percent it shows one row over
-  // and one under the chosen one in place of two, so that the chosen one stands over the foot of the page.
-  const beyond = fontScale > 1.3 ? 1 : 2;
+  // and one under the chosen one in place of two, so that the chosen one stands over the foot of the page (a short phone sooner).
+  const beyond = fontScale > (low && height < 700 ? 1.15 : 1.3) ? 1 : 2;
   const [room, setRoom] = useState(0);
   const widest = Math.max(...values.map((v) => lineWidth([[fmt(v), [s.wheelText, s.wheelTextOn]]])));
   const fit = (room * 0.98) / widest;
-  const beside = useContext(Beside);
   const say = beside?.say;
   useEffect(() => { if (fit) say?.(label, fit); }, [say, label, fit]);
-  const grow = fit ? Math.min(fontScale, 1.6, fit, beside?.least ?? fit) : 1;
-  const row = Math.max(ROW_H, Math.ceil(s.wheelTextOn.lineHeight * grow) + 4);
+  const grow = fit ? Math.min(fontScale, low ? 1.3 : 1.6, fit, beside?.least ?? fit) : 1;
+  const row = Math.max(ROW_H, Math.ceil(s.wheelTextOn.lineHeight * grow) + (low ? 0 : 4));
   // One stop for each row: Android cuts a single interval to whole pixels, and a hundred rows on that is half a row.
   const count = values.length;
   const stops = useMemo(() => Array.from({ length: count }, (_, i) => i * row), [count, row]);

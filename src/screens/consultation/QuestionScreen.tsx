@@ -508,6 +508,7 @@ function MeasureBody(props: BodyProps) {
   // Once shown, the line keeps its room when it goes: Continue does not move under a finger on its way to it. It is one
   // line from 360 wide on, so that at the largest letters the rows in the bands still stand over the foot (wheelPages.test.tsx).
   const [asks] = useState(!value);
+  const low = useWindowDimensions().height < 800;
   const within = (low: number, x: number | null, high: number) => (x === null ? null : Math.min(high, Math.max(low, Math.round(x))));
   return (
     <BodyFrame
@@ -525,7 +526,7 @@ function MeasureBody(props: BodyProps) {
       }
     >
       <UnitTabs unit={unit} tiles={tiles} onChange={(u) => { setUnit(u); commit({ unit: u }); }} />
-      <Wheels>
+      <Wheels low={low}>
         <View style={[s.wheelCol, tiles && s.wheelCard]} testID={tiles ? 'consult-card-height' : undefined}>
           <Text style={[s.eyebrow, tiles && s.wheelCardLabel]}>Height</Text>
           {unit === 'imperial' ? (
