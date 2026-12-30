@@ -136,7 +136,7 @@ describe('a wheel that still runs', () => {
     const rest = (wheel: string, row: number) => fireEvent(scroll(wheel), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: row * ROW } } });
     return { r, onNext, onAnswer, scroll, flick, rest, go: () => fireEvent.press(r.getByTestId('consult-continue')) };
   };
-  const BODY = { height_cm: 167.6, weight_lbs: 172, unit: 'imperial' };
+  const BODY = { height_cm: 167.6, weight_lbs: 172, unit: 'imperial' as const };
 
   it.each<['B2' | 'B3' | 'B4', Answers, string, number, unknown]>([
     ['B3', { B3: BODY }, 'wheel-weight', 110, { B3: { ...BODY, weight_lbs: 180 } }],
