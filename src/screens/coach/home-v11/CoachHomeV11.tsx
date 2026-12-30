@@ -31,6 +31,8 @@ import { needsLead } from '../../../utils/coach/needsYou';
 import { featureFlags } from '../../../config/featureFlags';
 import { safetyGold } from '../../../theme/safetyGold';
 import { PlanEndedHomeRow, PlanEndedList } from './PlanEnded';
+import RomanDisclosure from '../../../components/roman/RomanDisclosure';
+import { ROMAN_DISCLOSURE } from '../../../components/roman/romanVoice';
 import { RomanMark } from './RomanMark';
 import { draftChips } from '../romanDraftsCount';
 
@@ -261,7 +263,7 @@ export default function CoachHomeV11(p: Props) {
       </Pressable>
     ) : null;
     const ask = p.onAskRoman ? ( // beside the title while drafts wait (first-screen fold, LS B2); last row otherwise
-      <Pressable style={s.askRoman} onPress={tap(p.onAskRoman)} accessibilityRole="button" accessibilityLabel="Ask Roman" testID="home-ask-roman">
+      <Pressable style={s.askRoman} onPress={tap(p.onAskRoman)} accessibilityRole="button" accessibilityLabel={`Ask Roman. ${ROMAN_DISCLOSURE}`} testID="home-ask-roman">
         <Text style={[cs.strong, s.small, { color: sc.accentText }]}>Ask Roman</Text>
       </Pressable>
     ) : null;
@@ -291,7 +293,7 @@ export default function CoachHomeV11(p: Props) {
           </View>
         ) : null}
         {bigText ? null : approve}
-        {askUp ? null : ask}
+        {!ask ? null : askUp || bigText ? <><RomanDisclosure inLabel />{askUp ? null : ask}</> : <View style={s.askRow}><RomanDisclosure inLabel style={s.grow} />{ask}</View>}
       </View>
     );
   })();
@@ -436,6 +438,7 @@ const s = StyleSheet.create({
   approveText: { ...typography.bodyMd, fontSize: 17, lineHeight: 22, flexShrink: 1, textAlign: 'center' },
   approveBadge: { minWidth: 28, height: 28, borderRadius: radius.chip, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: forestPop.leaf },
   approveBadgeText: { ...typography.bodyMd, fontSize: 15, lineHeight: 18, color: forestPop.deep },
+  askRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }, // what Roman is, beside the words that are tapped
   askRoman: { minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center', paddingLeft: 4 },
   // A `.mon`, `.dol`, `.mv2`: the glance card, its 40-point mark and the amount.
   biz: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },

@@ -1,10 +1,12 @@
 import React from 'react';
 import { Dimensions, StyleSheet, Text } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '../../../../services/api';
 import { openOrResumeSession, RomanApiError, sendMessage } from '../../../../api/romanApi';
 import ClientPathCopilotScreen from '../../ClientPathCopilotScreen';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../../components/roman/romanVoice';
+import { heardOfRoman } from '../../../../testSupport/whatRomanIs';
 
 const mockText = (t: string) => <Text>{t}</Text>;
 let mockNeedsCoach = false;
@@ -187,4 +189,23 @@ test('Sol B-G2: a failure card is style A\u2019s state card (20/18 in, Roman at 
   expect(flat(s.getByTestId('copilot-turn-offline'))).toMatchObject({ paddingVertical: 20, paddingHorizontal: 18, borderRadius: 16, backgroundColor: '#FFFFFF' });
   expect(s.getByTestId('copilot-turn-offline-roman')).toBeTruthy();
   expect(flat(s.getByTestId('copilot-turn-offline-title'))).toMatchObject({ fontSize: 17, fontWeight: '600' });
+});
+
+test('ROMAN-NOTICE-M: what Roman is stands under the box of Your path, before a question and after the answer, and is heard with the box, once', async () => {
+  get.mockResolvedValue({ data: { week: WEEK, suggestions: [] } } as never);
+  send.mockResolvedValueOnce({ text: 'A good week.', messageId: 'm1', interrupted: false, copilot: { sources: [], suggestion: null } } as never);
+  const s = await render(wrap(<ClientPathCopilotScreen />));
+  const box = within(await s.findByTestId('copilot-composer'));
+  expect(box.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy();
+  expect(heardOfRoman(s)).toEqual([`Message Roman. ${ROMAN_DISCLOSURE}`]);
+  await act(async () => fireEvent.press(s.getByText('How was my week')));
+  expect(await s.findByText('A good week.')).toBeTruthy();
+  expect(heardOfRoman(s)).toEqual([`Message Roman. ${ROMAN_DISCLOSURE}`]);
+});
+
+test('ROMAN-NOTICE-M: with no coach the page is locked: nothing to ask, no line', async () => {
+  mockNeedsCoach = true;
+  const s = await render(wrap(<ClientPathCopilotScreen />));
+  expect(s.getByText('Roman works with a coach')).toBeTruthy();
+  expect(heardOfRoman(s)).toEqual([]);
 });

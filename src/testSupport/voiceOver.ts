@@ -1,6 +1,7 @@
 /**
  * What VoiceOver can reach on a drawn page, in reading order: an element that is accessible and stands in no accessible
- * one. An element is read as one with all that is in it, so a button in there cannot be reached. Test code only.
+ * one. An element is read as one with all that is in it, so a button in there cannot be reached. A text and a box to
+ * write in are elements by themselves. Test code only.
  */
 export interface Drawn { type: string; props: Record<string, unknown>; parent: Drawn | null; children: (Drawn | string)[] }
 
@@ -9,7 +10,7 @@ const words = (part: Drawn): string[] =>
 
 export function reached(root: Drawn): { says: string; role: unknown; live: unknown }[] {
   const { accessible, accessibilityLabel, accessibilityRole, accessibilityLiveRegion } = root.props;
-  if (root.type === 'Text' ? accessible !== false : accessible === true) {
+  if (/^Text(Input)?$/.test(root.type) ? accessible !== false : accessible === true) {
     return [{ says: String(accessibilityLabel ?? words(root).join(' ')), role: accessibilityRole, live: accessibilityLiveRegion }];
   }
   return root.children.flatMap((c) => (typeof c === 'string' ? [] : reached(c)));
