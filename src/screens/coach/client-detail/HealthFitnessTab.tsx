@@ -117,24 +117,30 @@ export function HealthFitnessTab({
   });
 
   const anomalies = useMemo(() => computeAnomalies(query.data), [query.data]);
+  // HEALTH-EMPTY: without a sample there is nothing to scan and nothing for Roman to read. The page below says so.
+  const hasData = (query.data?.series ?? []).some((s) => s.sample_count > 0);
 
   return (
     <>
-      <Text style={styles.sectionTitle}>Coach insights</Text>
-      <WearableCard
-        title="Signal scan"
-        icon="pulse-outline"
-        accent={toneTk.accent}
-        style={bandStyles.card}
-      >
-        {renderBand({
-          isLoading: query.isLoading,
-          isError: query.isError,
-          anomalies,
-        })}
-      </WearableCard>
+      {(hasData || query.isLoading || query.isError) && (
+        <>
+          <Text style={styles.sectionTitle}>Coach insights</Text>
+          <WearableCard
+            title="Signal scan"
+            icon="pulse-outline"
+            accent={toneTk.accent}
+            style={bandStyles.card}
+          >
+            {renderBand({
+              isLoading: query.isLoading,
+              isError: query.isError,
+              anomalies,
+            })}
+          </WearableCard>
+        </>
+      )}
 
-      <WearableInsightPanel side="coach" bucket="HEALTH_FITNESS" clientId={clientId} />
+      {hasData && <WearableInsightPanel side="coach" bucket="HEALTH_FITNESS" clientId={clientId} />}
 
       {onOpenWearablePrompts != null && (
         <Pressable
