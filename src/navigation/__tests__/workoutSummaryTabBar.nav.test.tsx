@@ -13,6 +13,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { summaryHidesTabBar } from '../workoutSummaryTabBar';
 
+jest.mock('../../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 
 const Tab = createBottomTabNavigator();

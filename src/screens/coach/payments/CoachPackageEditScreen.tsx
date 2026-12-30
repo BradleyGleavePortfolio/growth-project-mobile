@@ -1034,7 +1034,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       </ScrollView>
 
       <Modal
-        key={preview.opening}
+        key={`preview-${preview.opening}`}
         visible={preview.visible}
         onDismiss={preview.onGone}
         animationType="slide"

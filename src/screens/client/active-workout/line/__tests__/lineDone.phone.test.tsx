@@ -43,7 +43,7 @@ function engineOf({ up, left = 0, parts = 8, own = '', effort = null as never, s
     history: up ? [before(name, weight - 5)] : [], historyState: 'loaded', bodyWeight: {}, totals: { done: sets - left, sets }, clock: '40:00', minutes: 40,
     rest: { on: false, seconds: 0, total: 0, add: nothing, end: nothing },
     finished: { open: true, status, records: [], effort, note: alone ? '' : own, setEffort: nothing, setNote: nothing, close: nothing },
-    notes: alone ? own : '', setNotes: nothing, needsWeight: () => false, enter: nothing, toggle: nothing, addSet: nothing, removeSet: nothing, remove: nothing,
+    notes: alone ? own : '', setNotes: nothing, needsWeight: () => false, enter: nothing, toggle: nothing, addSet: nothing, removeSet: nothing, remove: nothing, skip: nothing,
     move: nothing, swap: nothing, add: nothing, setNote: nothing, setRest: nothing, howTo: nothing, finish: nothing, send: nothing, again: nothing,
     leave: nothing, saveForLater: nothing, inFront: () => true,
   };

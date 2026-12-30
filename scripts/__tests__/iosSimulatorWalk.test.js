@@ -146,7 +146,7 @@ describe('the roads', () => {
     // The foot of a page is named after the page: `${testID}-footer`.
     const foot = [...code.matchAll(/`\$\{testID\}(-[a-z-]+)`/g)].some((m) => id.endsWith(m[1]) && said(id.slice(0, -m[1].length)));
     // A button of a list has its number at the end, set-done-0-1 is `set-done-${...}` in the code, or its name: those are named here.
-    const begins = { 'file-card-food': 'file-card-' }[id] ?? id.match(/^(.*?-)\d+(-\d+)*$/)?.[1];
+    const begins = { 'file-card-food': 'file-card-', 'line-weight': 'line-', 'line-weight-field': 'line-' }[id] ?? id.match(/^(.*?-)\d+(-\d+)*$/)?.[1];
     return said(id) || foot || (begins !== undefined && code.includes(`\`${begins}\${`));
   };
 

@@ -188,7 +188,7 @@ const close = (v: View) => fireEvent.press(v.getByRole('button', { name: 'Close'
 /** The form is closed while the phone still waits, and the coach looks at the pending drafts without opening one. */
 async function lookAtPending(v: View) {
   await close(v);
-  await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+  await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
   await tick(0);
   await close(v);
 }
@@ -554,7 +554,7 @@ describe('the page', () => {
     lands(90);
     await at(100);
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
-    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
     await tick(0);
     if (how.draftId) await fireEvent.press(v.getByRole('button', { name: 'Close' }));
     else await fireEvent.press(v.getByText('Workout program'));
@@ -698,7 +698,7 @@ describe('a ready program that was not opened, and then a second program', () =>
   it('the ready one is opened and left as it is, and the coach looks at the pending ones: it is not called ready again', async () => {
     const v = await readyProgram();
     await review(v);
-    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
     await tick(0);
     expect(v.queryAllByText('Workout program')).toHaveLength(1);
     await close(v);
@@ -711,7 +711,7 @@ describe('a ready program that was not opened, and then a second program', () =>
     await generate(v);
     await at(10);
     await close(v);
-    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
     await tick(0);
     await fireEvent.press(v.getByText('Workout program'));
     await at(61);
@@ -1208,7 +1208,7 @@ describe('one ask for each client', () => {
     lands(50);
     await at(55);
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
-    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
     await tick(0);
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
     expect(shown(v)).toBe('ready');
