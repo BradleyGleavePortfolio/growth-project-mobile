@@ -100,8 +100,10 @@ export function PrimaryButton({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inert, busy, ...(expanded === undefined ? null : { expanded }) }}
       testID={testID}
-      style={[wrap ? [styles.primary, styles.primaryWrap] : styles.primary, { backgroundColor: disabled ? sc.disabledBg : outline ? 'transparent' : cream ? sc.textOnAccent : sc.accent },
-        tone === 'outline' ? { borderWidth: 1, borderColor: disabled ? sc.disabledBg : sc.accent } : null, style]}
+      style={[wrap ? [styles.primary, styles.primaryWrap] : styles.primary, {
+        backgroundColor: disabled ? sc.disabledBg : outline ? 'transparent' : cream ? sc.textOnAccent : sc.accent,
+        ...(tone === 'outline' ? { borderWidth: 1, borderColor: disabled ? sc.disabledBg : sc.accent } : null),
+      }, style]}
     >
       {({ pressed }) => (
         <>
