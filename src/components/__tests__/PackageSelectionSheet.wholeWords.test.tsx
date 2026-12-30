@@ -63,7 +63,8 @@ it('a plan with no words, or with blanks, draws no empty line', async () => {
 it.each([[320, 1], [320, 2], [360, 1.3], [390, 1]])('laid out %d wide, text times %f: every line of the words stands on the glass, over the terms', async (width, fontScale) => {
   const r = await open([pkg('p-1', 'Coaching', LONG)]);
   await fireEvent.press(r.getByTestId('package-card-p-1'));
-  const all = onPhone([r.toJSON() as unknown as Part].flat(), { width, height: 844, fontScale });
+  const modal = [r.toJSON() as unknown as Part].flat().find((part) => part.type === 'Modal')!; // the sheet's own window: the whole glass
+  const all = onPhone([{ type: 'View', props: { style: { flex: 1 } }, children: modal.children }], { width, height: 844, fontScale });
   const at = (id: string) => all.find((p) => p.part.props.testID === id)!;
   const [words, terms, plan] = [at('package-card-words-p-1'), at('plan-terms'), at('package-card-p-1')];
   expect([words.x >= 0, words.x + words.width <= width, words.y >= plan.y + plan.height - 0.5, words.y + words.height <= terms.y + 0.5]).toEqual([true, true, true, true]);

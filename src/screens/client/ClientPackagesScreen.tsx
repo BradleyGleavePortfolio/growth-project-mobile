@@ -792,7 +792,8 @@ export default function ClientPackagesScreen() {
       <Text style={styles.fineprint}>
         Payments are processed securely by Stripe inside the app. A renewing
         plan can be ended at any time in Your plans when it shows End my
-        plan. Refunds are issued by the TGP Fitness team; to ask for one, email support.
+        plan. If a plan has a refund rule, it stands on the plan&apos;s page.
+        Refunds are issued by the TGP Fitness team; to ask for one, email support.
       </Text>
       <TouchableOpacity
         onPress={() => void refundSupport.open()}

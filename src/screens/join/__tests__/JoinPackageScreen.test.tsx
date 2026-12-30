@@ -134,7 +134,7 @@ describe("the plan's own words", () => {
     expect([words.props.children, words.props.numberOfLines]).toEqual([WORDS, undefined]);
     const says = reached(ui.container as unknown as Drawn).map((stop) => stop.says);
     expect(says.filter((s) => s.includes('what happens when it does not fit'))).toHaveLength(1);
-    expect(says.findIndex((s) => s.includes('does not fit'))).toBeLessThan(says.findIndex((s) => /^You pay /.test(s)));
+    expect(says.findIndex((s) => s.includes('does not fit'))).toBeLessThan(says.findIndex((s) => /^Renews automatically/.test(s)));
   });
   it.each([['an older server sends none', undefined], ['the coach wrote none', null], ['blanks', '  \n '], ['no text', 7]])('%s: no empty line, and the plan can still be paid', async (_why, description) => {
     const ui = await render(<JoinPackageScreen join={read(description)} onClose={onClose} />);
