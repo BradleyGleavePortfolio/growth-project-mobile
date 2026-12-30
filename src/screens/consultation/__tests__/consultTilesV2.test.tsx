@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within, type RenderResult } from '@testing-library/react-native';
 import { featureFlags } from '../../../config/featureFlags';
 import { colors, lightTokens, radius } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -150,6 +150,24 @@ describe('on', () => {
     expect(waits()).toBe(false);
     await fireEvent.press(r.getByTestId('consult-continue'));
     expect(onNext).toHaveBeenCalledWith({ B3: { height_cm: 167.6, weight_lbs: 172, unit: 'imperial' } });
+  });
+
+  it('B3: while Continue waits, one quiet line under it says what is missing, and Continue does not move when it goes', async () => {
+    const line = 'Choose your height and weight.';
+    const { r } = await renderQ('B3');
+    const foot = r.getByTestId('consult-footer');
+    const said = () => within(foot).queryByText(line);
+    expect(said()).toBeTruthy();
+    expect(r.getByTestId('consult-continue').props.accessibilityHint).toBe(line);
+    await fireEvent(r.getByTestId('wheel-height'), 'accessibilityAction', inc);
+    expect(said()).toBeTruthy();
+    await fireEvent(r.getByTestId('wheel-weight'), 'accessibilityAction', inc);
+    // Gone for the eye and for a screen reader; its room stays, so that the button stays where the finger is going.
+    expect([said(), r.getByTestId('consult-continue').props.accessibilityHint]).toEqual([null, undefined]);
+    expect(flat(within(foot).getByText(line, { includeHiddenElements: true })).opacity).toBe(0);
+    const saved = await renderQ('B3', { B3: { height_cm: 165.1, weight_lbs: 172, unit: 'imperial' } });
+    expect(saved.r.queryByText(line, { includeHiddenElements: true })).toBeNull();
+    for (const id of ['B2', 'B4']) expect((await renderQ(id)).r.queryByText(line, { includeHiddenElements: true })).toBeNull();
   });
 
   it('B2: one card for the three wheels, a full date, and the as-built under-16 stop', async () => {

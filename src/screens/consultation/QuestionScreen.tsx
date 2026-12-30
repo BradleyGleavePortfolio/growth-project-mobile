@@ -480,6 +480,9 @@ function DobBody(props: BodyProps) {
   );
 }
 
+/** Shown under Continue while it waits for a height and a weight. */
+const MEASURE_HINT = 'Choose your height and weight.';
+
 function MeasureBody(props: BodyProps) {
   const { answers, onAnswer, onNext, header } = props;
   const tiles = tilesOn(props.screen.id);
@@ -496,9 +499,24 @@ function MeasureBody(props: BodyProps) {
     const next = chosen(patch.height_cm ?? heightCm, patch.weight_lbs ?? weightLbs, patch.unit ?? unit);
     if (next) onAnswer('B3', next);
   };
+  // Once shown, the line keeps its room when it goes: Continue does not move under a finger on its way to it. It is one
+  // line from 360 wide on, so that at the largest letters the rows in the bands still stand over the foot (wheelPages.test.tsx).
+  const [asks] = useState(!value);
   const within = (low: number, x: number | null, high: number) => (x === null ? null : Math.min(high, Math.max(low, Math.round(x))));
   return (
-    <BodyFrame props={props} header={header} footer={<PrimaryButton label="Continue" disabled={!value} onPress={() => value && onNext({ B3: value })} testID="consult-continue" />}>
+    <BodyFrame
+      props={props}
+      header={header}
+      footer={
+        <>
+          <PrimaryButton label="Continue" disabled={!value} accessibilityHint={value ? undefined : MEASURE_HINT} onPress={() => value && onNext({ B3: value })} testID="consult-continue" />
+          {asks ? (
+            <Text style={[s.mutedSmall, tiles && s.grey, { textAlign: 'center', marginTop: -4, opacity: value ? 0 : 1 }]} maxFontSizeMultiplier={1.3} accessibilityElementsHidden={!!value}
+              importantForAccessibility={value ? 'no-hide-descendants' : 'auto'} testID="consult-measure-hint">{MEASURE_HINT}</Text>
+          ) : null}
+        </>
+      }
+    >
       <UnitTabs unit={unit} tiles={tiles} onChange={(u) => { setUnit(u); commit({ unit: u }); }} />
       <Wheels>
         <View style={[s.wheelCol, tiles && s.wheelCard]} testID={tiles ? 'consult-card-height' : undefined}>
