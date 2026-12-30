@@ -51,7 +51,7 @@ jest.mock('../../../../services/api', () => ({ __esModule: true, coachApi: { get
   default: { get: (u: string) => mockRoute('GET', u), post: (u: string, b: Row) => mockRoute('POST', u, b),
     patch: (u: string, b: Row) => mockRoute('PATCH', u, b), delete: (u: string) => mockRoute('DELETE', u) } }));
 // COACH-FIRST-DAY-M: the Recipe block as it stands once recipes can be made (today: src/__tests__/coachFirstDay.test.tsx).
-jest.mock('../../../../config/recipesAvailability', () => ({ RECIPES_READY: true }));
+jest.mock('../../../../config/recipesAvailability', () => ({ RECIPES_CAN_BE_WRITTEN: true }));
 jest.mock('../../../../config/featureFlags', () => {
   const actual = jest.requireActual('../../../../config/featureFlags');
   return { ...actual, featureFlags: Object.defineProperties({ ...actual.featureFlags }, { mealPlansV2: { get: () => true } }) };

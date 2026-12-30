@@ -31,7 +31,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { usePreventRemove } from '@react-navigation/native';
 import type { CreateMealTemplateInput, DailyMealPlan, MealTemplate, MealTemplateItem } from '../../api/mealTemplatesApi';
-import { RECIPES_READY } from '../../config/recipesAvailability';
+import { RECIPES_CAN_BE_WRITTEN } from '../../config/recipesAvailability';
 import {
   useArchiveMealTemplate,
   useDailyMealPlan,
@@ -338,8 +338,8 @@ function MealForm({ meal, live, answered, params: { from, picked } = {}, navigat
       <MealFoodsBlock foods={foods} typed={typed} reach={reach} over={sum && over ? OVER : undefined} held={pending} onOpen={openFood} onAdd={() => addFoods()} />
       <OptionsBlock rows={optionRows(options, live, answered)} editing={editing} held={pending} onEditing={setEditing} onChange={setOptions}
         onAdd={() => navigation.navigate('MealOptionsPicker', { mealId: meal?.id, mealName: name.trim(), chosen: options })} />
-      {/* COACH-FIRST-DAY-M (owner #203-E221): no block about recipes until they can be made; a meal saved with one keeps it. */}
-      {RECIPES_READY || recipeId || meal?.recipe_id ? (
+      {/* COACH-FIRST-DAY-M (owner #203-E221): no block about recipes until they can be made (RECIPES_CAN_BE_WRITTEN); a meal saved with one keeps it. */}
+      {RECIPES_CAN_BE_WRITTEN || recipeId || meal?.recipe_id ? (
         <RecipeCard recipeId={recipeId} mine={recipes.mine} error={recipes.failed ? recipes.read.error : null}
           retry={() => void recipes.read.refetch()} retrying={recipes.read.isFetching} onRemove={() => setRecipeId(null)}
           onPick={() => navigation.navigate('MealRecipePicker', { mealId: meal?.id, mealName: name.trim(), recipeId })} />
