@@ -608,6 +608,20 @@ export function trainingDayPattern(daysPerWeek: number): number[] {
   return map[Math.min(7, Math.max(1, Math.round(daysPerWeek)))] ?? [];
 }
 
+/** The ready programs' days, counted from the first session's day: the server puts each workout on start_date + day_index. */
+const PROGRAM_DAYS: Readonly<Record<string, Readonly<Record<number, readonly number[]>>>> = {
+  'steady-foundations': { 2: [0, 3], 3: [0, 3, 6] },
+  'considered-strength': { 3: [0, 2, 4], 4: [0, 2, 4, 6] },
+  'strength-and-balance': { 4: [0, 1, 3, 4], 5: [0, 1, 3, 4, 5] },
+};
+
+/** Plan reveal: the weekdays (0 = Monday) on which the plan's workouts fall when the first is on `firstDay` (null: a Monday). */
+export function planWeekdays(key: string | undefined, daysPerWeek: number, firstDay: number | null): number[] {
+  const even = trainingDayPattern(daysPerWeek);
+  const days = PROGRAM_DAYS[key ?? '']?.[daysPerWeek] ?? even.map((d) => d - even[0]);
+  return days.map((d) => ((firstDay ?? 0) + d) % 7).sort();
+}
+
 /** Reveal and paused lines that name the coach (coachless versions in COACHLESS_COPY). */
 export const REVEAL_COPY = {
   physicianStart: 'Start once your physician gives you the OK. {Coach} has been told.',

@@ -44,6 +44,11 @@ import { getTodayString } from '../utils/date';
 import { assignmentPrescription } from '../utils/workout/assignmentPrescription';
 import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout';
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const CLIENT = 'client-lo-rings';
 const LIFTS = ['seed:push-001', 'seed:push-002', 'seed:pull-001'];
 const plan = (scheduled_for = getTodayString()) => ({

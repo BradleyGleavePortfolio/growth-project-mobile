@@ -90,6 +90,7 @@ jest.mock("@react-navigation/native", () => ({
 }));
 
 import ProgramEditorScreen from "../ProgramEditorScreen";
+import { drawn } from "../../../../testSupport/answers";
 import { onPhone, type Part } from "../../../../testSupport/phoneScreen";
 
 const NAMES = ["Upper body", "Full body A", "", "Full body B", "", "Full body C"];
@@ -105,7 +106,7 @@ const program = (weeks: number, days: Row[], over: Row = {}) => ({
 let client: QueryClient;
 const wasWindow = Dimensions.get("window");
 const wasOs = Platform.OS;
-const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((done) => setTimeout(done, 0)); });
+const settle = () => drawn(client);
 const press = async (label: string | RegExp) => { await fireEvent.press(screen.getByLabelText(label)); await settle(); };
 const phone = (width: number, height: number, fontScale = 1) => Dimensions.set({ window: { width, height, scale: 2, fontScale }, screen: { width, height, scale: 2, fontScale } });
 const show = async (p: typeof mockServer.program) => {
