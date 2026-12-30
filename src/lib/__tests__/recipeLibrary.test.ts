@@ -3,6 +3,8 @@ import {
   amountWords, CHIPS, dayOfYear, dietOf, dietWords, foodAnswered, forDiet, recipeIcon, recipeRows, recipeTime, withChip, withoutListed, withWords,
   type LibraryRecipe,
 } from '../recipeLibrary';
+import library92 from '../__fixtures__/library92.json';
+import libraryNew16 from '../__fixtures__/libraryNew16.json';
 import type { MealType } from '../../types';
 
 const recipe = (title: string, tags: string[] = [], more: Partial<LibraryRecipe> = {}): LibraryRecipe => ({
@@ -226,6 +228,27 @@ describe('5: the diet', () => {
     // What a coach shares was chosen by a person: it always stays.
     expect(forDiet(all, dietOf(profile))[0]).toBe(ribs);
   });
+  it('5: kosher, over the 108: no meat with dairy; poultry is meat, fish is not, and "may contain dairy" is no dairy', () => {
+    const library: LibraryRecipe[] = [...library92, ...libraryNew16].map((one) => ({ ...one, id: one.title, library_key: `tgp/${one.title}` }));
+    const kosher = titles(forDiet(library, dietOf({ dietary_restrictions: ['kosher'] })));
+    const gone = titles(library).filter((title) => !kosher.includes(title));
+    expect([library.length, kosher.length]).toEqual([108, 80]);
+    const before = titles(library.filter((one) => one.tags?.includes('has-pork') || one.allergens?.includes('shellfish')));
+    expect(gone.filter((title) => !before.includes(title)).sort()).toEqual(['Barbecue Chicken Potato', 'Beef Lasagna', 'Buffalo Chicken Quesadillas', 'Chicken Alfredo', 'Chicken Burrito Bowl', 'Chicken Caesar Salad',
+      'Chicken Enchilada Skillet', 'Chicken Parmesan', 'Classic Cheeseburger', 'Curried Chicken Salad', 'Lamb and Vegetable Kabobs', 'Pan-Seared Steak', 'Skillet Shepherd\'s Pie', 'Spaghetti with Meat Sauce',
+      'Street Corn Chicken Bake', 'Turkey Apple Pita', 'Turkey Sweet Potato Skillet', 'Unstuffed Pepper Skillet']);
+    expect(before.every((title) => gone.includes(title))).toBe(true);
+    // No meat: fish with dairy and cheese alone. Meat: the dairy only of a brand.
+    expect(kosher).toEqual(expect.arrayContaining(['Tuna Melt Pita', 'Grilled Cheese Sandwich', 'Chicken Fajitas', 'Baked Chicken Breast']));
+  });
+  it('5: kosher: what a coach shares stays, and a list without "may contain" is read as it stands', () => {
+    const burger = { allergens: ['dairy', 'gluten'], allergens_may_contain: undefined };
+    const list = [sams('Burger from Sam', ['has-beef']), recipe('Burger', ['has-beef'], burger), recipe('Turkey melt', [], burger), recipe('Stew', [], { allergens: ['dairy'], allergens_may_contain: ['dairy'] }),
+      recipe('Salmon in cream', ['pescatarian'], burger), recipe('Old', [], { allergens: null })];
+    Object.assign(list[0], burger);
+    expect(titles(forDiet(list, dietOf({ diet_restrictions: ['Kosher only'] })))).toEqual(['Burger from Sam', 'Stew', 'Salmon in cream', 'Old']);
+    expect(forDiet(list, dietOf({ diet_restrictions: ['halal'] }))).toHaveLength(list.length);
+  });
   it.each<[string, Profile, string | null, string | null]>([
     ['vegetarian', { diet_type: 'vegetarian' }, 'Vegetarian only', 'Vegetarian only'],
     ['vegan', { diet_type: 'vegan' }, 'Vegan only', 'Vegan only'],
@@ -234,7 +257,8 @@ describe('5: the diet', () => {
     ['no beef', { diet_restrictions: ['No Beef'] }, 'Recipes with beef are left out', 'Leave out beef'],
     ['neither', { diet_restrictions: ['No Beef', 'No Pork'] }, 'Recipes with pork or beef are left out', 'Leave out pork and beef'],
     ['halal', { diet_restrictions: ['halal'] }, 'Recipes with pork are left out', 'Leave out pork'],
-    ['kosher', { diet_restrictions: ['Kosher only'] }, 'Recipes with pork or shellfish are left out', 'Leave out pork and shellfish'],
+    ['kosher', { diet_restrictions: ['Kosher only'] }, 'Recipes with pork, shellfish, or meat with dairy are left out', 'Leave out pork, shellfish, and meat with dairy'],
+    ['kosher without beef', { diet_restrictions: ['No Beef', 'Kosher only'] }, 'Recipes with pork, beef, shellfish, or meat with dairy are left out', 'Leave out pork, beef, shellfish, and meat with dairy'],
     ['the way of eating before pork and beef', { diet_type: 'vegetarian', diet_restrictions: ['No Pork', 'kosher'] }, 'Vegetarian only', 'Vegetarian only'],
     ['nothing said', { diet_restrictions: ['Nut Allergy'] }, null, null],
   ])('5: the words, %s', (_, profile, is, undo) => expect(dietWords(dietOf(profile))).toEqual(is === null ? null : { is, undo }));

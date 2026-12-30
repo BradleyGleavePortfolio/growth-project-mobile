@@ -438,11 +438,15 @@ const WAYS = [
   { name: 'Vegetarian', tag: 'vegetarian', is: 'Vegetarian only' },
   { name: 'Pescatarian', tag: 'pescatarian', is: 'Fish, no meat' },
 ];
-/** What is left out for a saved answer. The app does not promise halal or kosher food; it can leave these out. */
+/** Poultry is meat here and fish is not: the tag "pescatarian" is on each of the app's recipes without meat. Beside "may contain dairy" the client buys a brand without. */
+const meatWithDairy = (recipe: LibraryRecipe): boolean =>
+  !hasTag(recipe, 'pescatarian') && (recipe.allergens ?? []).includes('dairy') && !(recipe.allergens_may_contain ?? []).includes('dairy');
+/** What is left out for a saved answer, as the server's src/recipes/diets.ts has it. The app does not promise halal or kosher food; it can leave these out. */
 const LEFT_OUT = [
   { food: 'pork', names: ['No Pork', 'Halal only', 'Kosher only'], holds: (recipe: LibraryRecipe) => hasTag(recipe, 'has-pork') },
   { food: 'beef', names: ['No Beef'], holds: (recipe: LibraryRecipe) => hasTag(recipe, 'has-beef') },
   { food: 'shellfish', names: ['Kosher only'], holds: (recipe: LibraryRecipe) => (recipe.allergens ?? []).includes('shellfish') },
+  { food: 'meat with dairy', names: ['Kosher only'], holds: meatWithDairy },
 ];
 export interface Diet { way?: (typeof WAYS)[number]; without: typeof LEFT_OUT }
 
@@ -461,7 +465,9 @@ export function forDiet<T extends LibraryRecipe>(recipes: T[], { way, without }:
 export function dietWords({ way, without }: Diet): { is: string; undo: string } | null {
   if (way) return { is: way.is, undo: way.is };
   const foods = without.map(({ food }) => food);
-  return foods.length > 0 ? { is: `Recipes with ${listWords(foods, 'or')} are left out`, undo: `Leave out ${listWords(foods)}` } : null;
+  // "shellfish, or meat with dairy": without the comma the dairy would belong to both.
+  const said = (last: string) => (foods.length > 2 ? `${foods.slice(0, -1).join(', ')}, ${last} ${foods.at(-1)}` : listWords(foods, last));
+  return foods.length > 0 ? { is: `Recipes with ${said('or')} are left out`, undo: `Leave out ${said('and')}` } : null;
 }
 
 /** Whether a diet has anything to narrow: an older server sends none of the app's recipes. */
