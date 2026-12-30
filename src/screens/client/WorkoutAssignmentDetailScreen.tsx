@@ -47,6 +47,7 @@ import { prettifyExerciseName } from '../../utils/workout/buildActiveWorkout';
 import { noteForClient } from '../../utils/coach/exerciseNote';
 import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/workout/changeLine';
 import { countWord } from '../../utils/workout/exerciseUnit';
+import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { CoachNoteCard } from './train/CoachNoteCard';
 import { blocksOf, coachFirstName, dayTitle, roundsOf, rowChange, TRAIN_COPY, type StartParams } from './train/TrainToday';
 import { LineStartWithClip } from './active-workout/line/LineStart';
@@ -208,7 +209,7 @@ export default function WorkoutAssignmentDetailScreen() {
             label={namesLoading ? 'Loading exercise names' : actionLabel}
             onPress={() => start()}
             loading={namesLoading || waiting}
-            accessibilityHint={`Opens ${plan.name} as a live workout`}
+            accessibilityHint={`Opens ${drawnPlanName(plan.name, 'card')} as a live workout`}
             testID="assignment-start"
           />
         )
@@ -217,7 +218,7 @@ export default function WorkoutAssignmentDetailScreen() {
       {backAlone ? null : (
         <WorkoutMasthead
           eyebrow={[formatPlanType(plan.type), dayTitle(workout, getTodayString())].filter(Boolean).join(' · ')}
-          title={plan.name}
+          title={drawnPlanName(plan.name, 'card')}
           line={`${plan.durationMinutes ? `About ${plan.durationMinutes} min · ` : ''}${plan.exercises.length} exercise${plan.exercises.length === 1 ? '' : 's'}`}
         >
           {isCompleted ? (

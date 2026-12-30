@@ -733,7 +733,9 @@ export function Wheel<T extends string | number>({
   const unset = value === null;
   const idx = Math.max(0, values.indexOf(value ?? anchor ?? values[0]));
   const fmt = useMemo(() => format ?? ((v: T) => String(v)), [format]);
-  // As large as the phone asks, up to 1.6 (five rows still stand over Continue) and while the longest value stays on one line.
+  // As large as the phone asks while the longest value stays on one line, up to 1.6. Over 130 percent it shows one row over
+  // and one under the chosen one in place of two, so that the chosen one stands over the foot of the page.
+  const beyond = fontScale > 1.3 ? 1 : 2;
   const [room, setRoom] = useState(0);
   const widest = Math.max(...values.map((v) => lineWidth([[fmt(v), [s.wheelText, s.wheelTextOn]]])));
   const fit = (room * 0.98) / widest;
@@ -754,7 +756,8 @@ export function Wheel<T extends string | number>({
     ref.current?.scrollTo?.({ y: idx * row, animated: false });
   }, [idx, row]);
 
-  // Only a finger's turn picks a row. An iPhone says the end of a scroll also when the page itself moved the wheel.
+  // A row is picked by a finger's turn, or by a tap on the one in the band. An iPhone says the end of a scroll also when the page
+  // itself moved the wheel.
   const finger = useRef(false);
   const turned = useRef(false);
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -780,24 +783,29 @@ export function Wheel<T extends string | number>({
     if (!flick) settle(e);
   };
 
+  // Nothing chosen yet, and the row in the band may be the right one: a tap takes it. The double tap of a screen reader comes as
+  // onAccessibilityTap from an iPhone, and as the action "activate" from Android.
+  const takeRow = unset ? () => onChange(values[idx]) : undefined;
   const onAction = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'increment' && idx < values.length - 1) onChange(values[idx + 1]);
     if (e.nativeEvent.actionName === 'decrement' && idx > 0) onChange(values[idx - 1]);
+    if (e.nativeEvent.actionName === 'activate') takeRow?.();
   };
 
   return (
     <View
-      style={[s.wheelFrame, { height: row * 5 }]}
+      style={[s.wheelFrame, { height: row * (2 * beyond + 1) }]}
       onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
       accessibilityValue={value === null ? undefined : { text: fmt(value) }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, ...(takeRow && Platform.OS === 'android' ? [{ name: 'activate' }] : [])]}
       onAccessibilityAction={onAction}
+      onAccessibilityTap={takeRow}
       testID={testID}
     >
-      <View pointerEvents="none" style={[s.wheelBand, { top: row * 2, height: row }]} />
+      <View pointerEvents="none" style={[s.wheelBand, { top: row * beyond, height: row }]} />
       <ScrollView
         ref={ref}
         testID={testID ? `${testID}-scroll` : undefined}
@@ -810,15 +818,19 @@ export function Wheel<T extends string | number>({
         onMomentumScrollEnd={settleAtRest}
         onScrollEndDrag={settleAfterDrag}
         contentOffset={{ x: 0, y: idx * row }}
-        contentContainerStyle={{ paddingVertical: row * 2 }}
+        contentContainerStyle={{ paddingVertical: row * beyond }}
         importantForAccessibility="no-hide-descendants"
       >
-        {values.map((v, i) => (
-          <View key={String(v)} style={[s.wheelRow, { height: row }]}>
+        {values.map((v, i) => {
+          const words = (
             <Text numberOfLines={1} allowFontScaling={false}
               style={[s.wheelText, { opacity: unset ? 1 : wheelOpacity(i - idx) }, !unset && i === idx && s.wheelTextOn, letters(!unset && i === idx)]}>{fmt(v)}</Text>
-          </View>
-        ))}
+          );
+          const look = [s.wheelRow, { height: row }];
+          return takeRow && i === idx
+            ? <Pressable key={String(v)} style={look} onPress={takeRow}>{words}</Pressable>
+            : <View key={String(v)} style={look}>{words}</View>;
+        })}
       </ScrollView>
     </View>
   );

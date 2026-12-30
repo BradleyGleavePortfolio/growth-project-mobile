@@ -84,8 +84,8 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
 
   const [lo, hi] = BOUNDS[unit];
   const value = parseFloat(text.replace(',', '.'));
-  // The first weigh-in: with no number there and none before it, less and more have nothing to step from.
-  const still = Number.isNaN(value) && !from;
+  // Less and more step from a weight: the one that stands there, or the one before it. "1" on the way to "172" is none.
+  const still = Number.isNaN(value) ? !from : value < lo || value > hi;
   const step = (d: number) => {
     void HapticService.selection();
     touch();
