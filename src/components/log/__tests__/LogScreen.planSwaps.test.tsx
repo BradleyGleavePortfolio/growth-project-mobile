@@ -215,7 +215,7 @@ describe('case 4: "Recipe and grocery list" from the Food tab', () => {
   it('opens the plan meal page in the You stack for the shown day', async () => {
     await render(tree());
     await fireEvent.press(await screen.findByTestId('food-day-recipe-s-d'));
-    expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'PlanMeal', params: { date: TODAY, slotId: 's-d' }, initial: false });
+    expect(mockNavigate).toHaveBeenCalledWith('PlanMeal', { date: TODAY, slotId: 's-d' });
   });
 });
 

@@ -100,7 +100,7 @@ describe('LO-KITCHEN-M-1 B1: the Kitchen opens the Food tab on a today that is r
   it('B1a. Log food while the Food tab shows yesterday: today is read and loaded', async () => {
     await mount();
     await fireEvent.press(screen.getByTestId('kitchen-log-food'));
-    expect(mockParent.navigate).toHaveBeenCalledWith('Log');
+    expect(mockParent.navigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     await waitFor(() => {
       const day = useClientStore.getState();
       expect(day.selectedDate).toBe('2026-10-13');
@@ -115,7 +115,7 @@ describe('LO-KITCHEN-M-1 B1: the Kitchen opens the Food tab on a today that is r
     await fireEvent.press(screen.getByTestId('kitchen-meal-m1'));
     await fireEvent.press(await screen.findByTestId('kitchen-add'));
     await fireEvent.press(await screen.findByTestId('kitchen-see-today'));
-    expect(mockParent.navigate).toHaveBeenCalledWith('Log');
+    expect(mockParent.navigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     await waitFor(() => {
       const day = useClientStore.getState();
       expect(day.selectedDate).toBe('2026-10-13');

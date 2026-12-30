@@ -51,7 +51,7 @@ const waitingLine = (w: FoodLog[]) => `Saved offline. ${w.length === 1 ? w[0].fo
 export default function PlanMealScreen() {
   const { date, slotId } = useRoute<RouteProp<Params, 'PlanMeal'>>().params;
   // One page per meal (LO B1, LS B2). The stack reuses the PlanMeal route on top when a door names it again (the Food
-  // tab's navigate('MoreTab', { screen: 'PlanMeal', params })), so the body is keyed by the meal: what a visit holds
+  // day's "Recipe and grocery list"), so the body is keyed by the meal: what a visit holds
   // (the eaten decision, the button's log and Undo, the grocery sheet) starts again for each meal, from every door.
   return <PlanMealPage key={`${date}|${slotId}`} date={date} slotId={slotId} />;
 }
