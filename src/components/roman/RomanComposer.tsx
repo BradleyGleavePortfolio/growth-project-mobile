@@ -1,11 +1,14 @@
 /**
  * RomanComposer — the message input + send control.
  *
- * Controlled input: the parent screen owns the draft so a send-FAILURE can
- * preserve the text in the composer for retry (brief §3) — the composer never
- * clears optimistically. Send is disabled while empty/over-cap/sending so a
- * blank or oversized turn can never reach the backend (mirrors SendMessageDto
- * @MinLength(1)/@MaxLength(8000), roman.dto.ts L30-33).
+ * Controlled input: the parent screen owns the draft. The box is empty the
+ * moment Send is tapped and stays open while Roman thinks, so the next words
+ * can be typed; the button alone waits (ROMAN-CHAT-CLEAR-M, owner #DYN-E90).
+ * The screen keeps the words that left (lib/chatDrafts) and puts them back
+ * into an empty box when the send did not go through. Send is disabled while
+ * empty/over-cap/sending so a blank or oversized turn can never reach the
+ * backend (mirrors SendMessageDto @MinLength(1)/@MaxLength(8000),
+ * roman.dto.ts L30-33).
  *
  * Touch target: the send control is a 44x44 pt forest square inside the field
  * (prototype 69, Apple HIG minimum), enforced in `styles.sendButton`. It stays
@@ -51,6 +54,7 @@ export interface RomanComposerProps {
   value: string;
   onChangeText: (text: string) => void;
   onSend: () => void;
+  /** A message is on its way: the button waits, the box stays open. */
   sending: boolean;
   /** Disables input + send entirely (e.g. Roman unavailable). */
   disabled?: boolean;
@@ -122,7 +126,7 @@ export default function RomanComposer({
           onChangeText={onChangeText}
           onContentSizeChange={onContentSizeChange}
           scrollEnabled={inputScrollEnabled}
-          editable={!disabled && !sending}
+          editable={!disabled}
           placeholder={ROMAN_COMPOSER_PLACEHOLDER}
           placeholderTextColor={c.textMuted}
           multiline

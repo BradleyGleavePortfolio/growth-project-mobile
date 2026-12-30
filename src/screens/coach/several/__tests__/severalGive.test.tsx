@@ -264,6 +264,15 @@ describe('3: a program', () => {
     expect(pages().at(-1)).toBe('ProgramAssign');
     expect(screen.getByText('1 assigned · 0 already on it · 0 failed')).toBeTruthy();
   });
+
+  it.each([['not_your_client', 'This person is not on your client list, so the program was not assigned.'], ['client_not_found', 'This client account no longer exists.']])('GIVE-REASON-M 5: opened from Programs, %s reads the sentence of the server', async (code, message) => {
+    mockPost.mockResolvedValueOnce({ data: { results: [{ client_id: 'maya', status: 'failed', code, message }] } });
+    await open('ProgramAssign', { programId: 'p1' });
+    await fireEvent.press(screen.getByLabelText('Maya Chen'));
+    await fireEvent.press(screen.getByLabelText('Assign to 1 client'));
+    await settle();
+    expect([screen.getAllByText(message).length, screen.getByLabelText(`Maya Chen, ${message}`).props.accessibilityRole]).toEqual([1, 'checkbox']);
+  });
 });
 
 describe('4: a meal plan', () => {
@@ -453,6 +462,13 @@ describe('5: a workout', () => {
     await press('give-submit');
     await settle();
     expect(people()).toEqual([['ben', 'Ben Carter, This workout was archived.']]);
+  });
+  it('5: GIVE-REASON-M: a 404 in other words is not told as archived', async () => {
+    mockPost.mockRejectedValue({ response: { status: 404, data: { message: 'Cannot POST /v1/workout-plans/w1/assignments/several' } } });
+    await open('GiveWorkout', { planId: 'w1', name: 'Upper body', clientIds: ['ben'] });
+    await press('give-submit');
+    await settle();
+    expect(people()).toEqual([['ben', 'Ben Carter, Something went wrong. Not given.']]);
   });
 });
 

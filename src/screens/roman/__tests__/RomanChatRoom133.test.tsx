@@ -89,23 +89,41 @@ describe('B30 launch state (prototype 69)', () => {
 });
 
 describe('B30 chips send fixed prompts (prototype 70-73)', () => {
-  it('sends the chip label, keeps a typed draft, and outlines the chip', async () => {
+  it('sends the chip label and keeps a typed draft', async () => {
     const r = await render(<RomanChatScreen surface="client" />);
     await fireEvent.changeText(r.getByTestId('roman-composer-input'), 'My own words');
     await fireEvent.press(r.getByTestId('roman-quick-start-0'));
     expect(state.send).toHaveBeenCalledWith('Explain my targets', expect.objectContaining({ key: expect.any(String) }));
     expect(r.getByTestId('roman-composer-input').props.value).toBe('My own words');
-    expect(r.getByTestId('roman-quick-start-0').props.accessibilityState).toMatchObject({ selected: true });
   });
 
-  it('a failed chip leaves its prompt to send again; chips are inert while sending', async () => {
+  it('a failed chip leaves its prompt to send again; the owner (#DYN-E90), "the suggested chats dont go away": none while sending, none in a chat with a message of the client', async () => {
     state.send = jest.fn(async () => 'send-failed' as const);
     const r = await render(<RomanChatScreen surface="client" />);
     await fireEvent.press(r.getByTestId('roman-quick-start-3'));
     expect(r.getByTestId('roman-composer-input').props.value).toBe('How was my week');
     state.sending = true;
     await r.rerender(<RomanChatScreen surface="client" />);
-    expect(r.getByTestId('roman-quick-start-1').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(r.queryByTestId('roman-quick-starts')).toBeNull();
+    state.sending = false;
+    state.messages = [{ id: 'u-1', role: 'user', content: 'How was my week', interrupted: false, createdAt: '2026-11-06T10:00:00Z' }];
+    await r.rerender(<RomanChatScreen surface="client" />);
+    expect(r.queryByTestId('roman-quick-starts')).toBeNull();
+  });
+
+  it.each([['with an empty box', ''], ['with other words typed meanwhile', 'My own words']])('nothing was sent (no open chat), %s: the words are as if Send was not tapped', async (_when, typed) => {
+    let end: (outcome: 'noop') => void = () => undefined;
+    state.send = jest.fn(() => new Promise<'noop'>((done) => { end = done; }));
+    const r = await render(<RomanChatScreen surface="client" />);
+    await fireEvent.changeText(r.getByTestId('roman-composer-input'), 'Is a rest day fine?');
+    await act(async () => { void fireEvent.press(r.getByTestId('roman-composer-send')); });
+    expect(r.getByTestId('roman-composer-input').props.value).toBe('');
+    if (typed) await fireEvent.changeText(r.getByTestId('roman-composer-input'), typed);
+    await act(async () => { end('noop'); });
+    expect(r.getByTestId('roman-composer-input').props.value).toBe(typed || 'Is a rest day fine?');
+    if (!typed) return;
+    await act(async () => { void fireEvent.press(r.getByTestId('roman-send-retry')); }); // never lost: Roman's card has them
+    expect(state.send).toHaveBeenLastCalledWith('Is a rest day fine?', expect.anything());
   });
 
   it('a failed chip never replaces a typed draft (B-601-SOL-B-1)', async () => {

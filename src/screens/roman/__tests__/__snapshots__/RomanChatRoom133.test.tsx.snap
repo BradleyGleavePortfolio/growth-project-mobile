@@ -367,9 +367,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -449,9 +449,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -531,9 +531,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -613,9 +613,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -1169,9 +1169,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -1251,9 +1251,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -1333,9 +1333,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -1415,9 +1415,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
