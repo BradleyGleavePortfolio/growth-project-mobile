@@ -94,7 +94,7 @@ describe('a food asked away and mistyped is never shown', () => {
   ];
   /** A letter left out, a letter twice, two letters swapped, another letter. */
   const slips = (word: string) => [...new Set(Array.from(word, (_, i) => [word.slice(0, i) + word.slice(i + 1), word.slice(0, i + 1) + word.slice(i),
-    word.slice(0, i) + word.slice(i + 1, i + 2) + word[i] + word.slice(i + 2), ...Array.from('erno', (letter) => word.slice(0, i) + letter + word.slice(i + 1))]).flat())].filter((one) => one.length > 0);
+    word.slice(0, i) + word.slice(i + 1, i + 2) + word[i] + word.slice(i + 2), ...Array.from('erno', (letter) => word.slice(0, i) + letter + word.slice(i + 1))]).flat())].filter((one) => one.length > 0 && one !== `${word}s`); // "eggss" is read as "eggs"
   const shown = (typed: string, listed: RegExp) => withWords(LIBRARY, typed).filter((one) => listed.test(listedAllergens(one).join(' '))).map(({ title }) => `${typed}: ${title}`);
 
   it.each(FOODS)('the food itself: no, without, non and free with "%s"', (food, listed) => {

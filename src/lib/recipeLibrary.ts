@@ -168,19 +168,22 @@ const GLUED = new RegExp(`(^| )(${NINE})(free|less)(?= |$)`, 'g');
 const HALF = new RegExp(`(^| )(${NINE}) fr?$`); // on the way to "nut free"
 const MINUS = new RegExp(`(^|\\s)[-\u2212!](?=\\p{L}|\\s+${NINE})(?!free|less)`, 'gu');
 
-/** Another way of writing what the recipes write so. */
-const SAME = [['omelett(?:es?)?', 'omelet'], ['scrambled', 'scramble'], ['crock(?: ?p(?:o|ots?)?)?', 'slow cooker'], ['bbq', 'barbecue'], ['stirfry', 'stir fry']]
-  .map(([typed, stands]) => [new RegExp(`(^| )${typed}(?= |$)`, 'g'), `$1${stands}`] as const);
-
-/** "mac n cheese", "nut n dairy free". Before one of the nine alone it stays: "n nuts" is a mistyped "no nuts". */
-const N = new RegExp(`(\\S )n(?= (?!${NINE}(?: |$))|$)|(${NINE} )n(?= ${NINE}(?: |$))`, 'g');
+/** What was typed, in the words that the recipes and the ask above are written in; one after the other. */
+const REWRITTEN = ([
+  [GLUED, '$1$2 $3'], [HALF, '$1$2 free'], [/(^| )w (?:o|out)(?= |$)/g, '$1without'],
+  [/(\S )w(?:ith)?(?= )/g, '$1and'], // "rice w/ eggs"
+  // "mac n cheese", "nut n dairy free"; before one of the nine alone it stays: "n nuts" is a mistyped "no nuts"
+  [new RegExp(`(\\S )n(?= (?!${NINE}(?: |$))|$)`, 'g'), '$1and'], [new RegExp(`(${NINE} )n(?= ${NINE}(?: |$))`, 'g'), '$1and'],
+  [/(^| )omelett(?:es?)?(?= |$)/g, '$1omelet'], [/(^| )scrambled(?= |$)/g, '$1scramble'], [/(^| )crock(?: ?p(?:o|ots?)?)?(?= |$)/g, '$1slow cooker'],
+  [/(^| )bbq(?= |$)/g, '$1barbecue'], [/(^| )stirfry(?= |$)/g, '$1stir fry'],
+] as const);
 
 /**
  * What was typed as words with one space between, and nothing else but what joins two foods: no mark or dash may stand between an ask
  * and its meaning ("peanut free.", "(no nuts)", "dairy-free / gluten free"). "nutfree" is two words, and "-nuts" is "no nuts".
  */
-const askOf = (search: string) => SAME.reduce((text, [typed, stands]) => text.replace(typed, stands), (plain(search).replace(/'/g, '').replace(MINUS, '$1no ').replace(/;/g, ',').match(/[\p{L}\p{N}]+|[&+,]/gu) ?? [])
-  .join(' ').replace(GLUED, '$1$2 $3').replace(HALF, '$1$2 free').replace(/(^| )w (?:o|out)(?= |$)/g, '$1without').replace(/(\S )w(?:ith)?(?= )/g, '$1and').replace(N, (_, any?: string, food?: string) => `${any ?? food}and`));
+const askOf = (search: string) => REWRITTEN.reduce((text, [typed, stands]) => text.replace(typed, stands),
+  (plain(search).replace(/'/g, '').replace(MINUS, '$1no ').replace(/;/g, ',').match(/[\p{L}\p{N}]+|[&+,]/gu) ?? []).join(' '));
 
 /** Words that say nothing of a dish: "egg recipes", "easy dinner", "healthy snacks", "dinner ideas". Every dish answers them. */
 const ANY = 'recipe idea meal dish easy simple healthy homemade';
@@ -215,8 +218,8 @@ export function withWords<T extends LibraryRecipe>(recipes: T[], search: string)
   }).split(' ').filter((word) => word && !JOINS.test(word)); // "chicken and rice"
   // "nuts without" and "free almonds" ask to stay away in a way that is not understood here: nothing, never the food.
   // So does "on nuts", a mistyped "no nuts": one or two letters before one of the nine are no word of a dish.
-  const unclear = typed.some((word) => /^(?:not|non|without|fre+)$/.test(word)) ? typed.length > 1
-    : typed.some((word, i) => ONE_OF_NINE.test(word) && (typed.includes('no') || /^(?:n+o+|\p{L}{1,2})$/u.test(typed[i - 1] ?? '')));
+  const unclear = typed.some((word, i) => /^(?:not|without|fre+)$/.test(word) || (word === 'non' && !/^fa?t?$/.test(typed[i + 1] ?? 'fat'))) ? typed.length > 1
+    : typed.some((word, i) => ONE_OF_NINE.test(word) && (typed.includes('no') || /^(?:n+o+n?|\p{L}{1,2})$/u.test(typed[i - 1] ?? '')));
   if (unclear || (typed.length === 0 && away.length === 0)) return []; // "(" is in no recipe
   const wanted = recipes.filter((recipe) => away.every(({ phrase, foods }) => !foods.some((food) => lists(recipe, food))
     && (foods.every((food) => bears(recipe, `${food}-free`)) || bears(recipe, `${foods.join('-')}-free`) || spaced(recipe.title).includes(phrase))));
