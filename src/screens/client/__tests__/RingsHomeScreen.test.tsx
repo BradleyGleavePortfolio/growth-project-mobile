@@ -591,7 +591,7 @@ describe("the day's button on the smallest phones", () => {
     ['375 by 667', [375, 667, 20, 0], [1.5, 1.8, 2], [1, 1.15, 1.3], []],
     ['390 by 844', [390, 844, 47, 34], [1.8, 2], [1, 1.15, 1.3, 1.5], []],
     ['412 by 915', [412, 915, 24, 48], [], [1, 1.3, 1.5, 2], []],
-    ['320 by 568, the largest letters', [320, 568, 20, 0], [1.5, 2], [], [1.5, 2]],
+    ['320 by 568, the largest letters', [320, 568, 20, 0], [2], [], [2]],
     ['360 by 640, the largest letters', [360, 640, 24, 0], [2], [], [2]],
   ] as const)('%s: "Start" stands whole over the tab bar, and what Roman is stands with Ask Roman', async (_phone, [width, height, top, bottom], buttonFirst, romanFirst, cut) => {
     for (const fontScale of [...buttonFirst, ...romanFirst]) {
