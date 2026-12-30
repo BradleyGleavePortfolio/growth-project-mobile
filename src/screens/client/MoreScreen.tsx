@@ -288,7 +288,7 @@ export const WEARABLE_MORE_ITEMS: MoreItem[] = [
 
 /**
  * LEARN-A: Learn is a row only with learnHub on (More and You); off, the build has no Learn page.
- * STORE-ROWS-M: Recipes and Prep guide are rows only when a recipe can be written (RECIPES_READY).
+ * STORE-ROWS-M: Recipes and Prep guide are rows only while there are recipes to open (RECIPES_READY).
  */
 export const moreItems = (): MoreItem[] => MORE_ITEMS.filter(({ target: { screen } }) =>
   (featureFlags.learnHub || screen !== 'Learn') && (RECIPES_READY || (screen !== 'Recipes' && screen !== 'PrepGuide')));

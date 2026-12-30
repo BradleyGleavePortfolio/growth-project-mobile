@@ -2,7 +2,7 @@
  * The Kitchen page (KITCHEN-M; the owner's PICK #ALM-P2, #ALM-E26: Style 2 Menu, after Paprika; frames S2_* on ctx#610).
  * One calm menu on the Style C kitchen page: her saved meals (a tap opens the sheet that adds one to today), the owner's
  * "Log food" button, From {coach} with today's next plan meal for a client with a coach, then rows to the approved
- * Grocery list and Food this week, with Recipes and the Prep guide once a recipe can be written (RECIPES_READY). A client with no coach gets the same page without the
+ * Grocery list and Food this week, with Recipes and the Prep guide while there are recipes to open (RECIPES_READY). A client with no coach gets the same page without the
  * coach's parts, and the page makes no coach, plan or day read for her. A read that failed never shows as zero or empty,
  * and a re-read that fails (offline, or a cold start on saved reads that last failed) keeps the answer she was shown.
  * Opened from the Food tab's add sheet (KITCHEN-DOOR-M, the owner's "door from food"); 'Kitchen' in the More stack.
@@ -115,7 +115,8 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
   const card = coached ? planCard(plan.data, known ? foodLogs : null) : null;
   // RECIPES-M: what the Recipes page shows on All, by its own function: the client's diet leaves some of the app's out.
   const recipeList = Array.isArray(recipes.data) ? forDiet(recipes.data, dietOf(profile)) : null;
-  const recipeCount = recipeList
+  // No number while there are none yet: the page behind the row says so.
+  const recipeCount = recipeList && recipeList.length > 0
     ? recipesDetail(recipeList.length, coached ? recipeList.filter((r) => r.created_by_id === coachId).length : 0,
       coached ? first ?? 'your coach' : null)
     : null;
@@ -137,7 +138,7 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
         <StyleCMasthead title={WORDS.title} onBack={() => navigation.goBack()} backLabel="Go back">
           {saved.isPending
             ? <View style={s.mastBone} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="kitchen-mast-bone" />
-            : <StyleCMastText>{WORDS.mastLine}</StyleCMastText>}
+            : <StyleCMastText>{recipes.data?.length === 0 ? WORDS.mastLineNone : WORDS.mastLine}</StyleCMastText>}
         </StyleCMasthead>
         <StyleCPaper scrolls style={s.paper}>
           <Text style={s.overline} accessibilityRole="header">{WORDS.yourMeals}</Text>

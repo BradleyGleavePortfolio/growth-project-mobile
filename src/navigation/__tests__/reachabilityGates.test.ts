@@ -15,6 +15,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { RECIPES_CAN_BE_WRITTEN, RECIPES_READY } from '../../config/recipesAvailability';
 
 const SRC = path.resolve(__dirname, '..', '..');
 const ROOT = path.resolve(SRC, '..');
@@ -206,5 +207,9 @@ describe('no door to a page that is empty for everybody (STORE-ROWS-M, #203-E221
     expect(openers(route)).toEqual(files);
     for (const file of ready ? files : []) expect(read('screens', file).split(ready as string).length).toBeGreaterThan(2); // import and use
     expect(CLIENT_NAV.includes(`name="${route}"`) || COACH_NAV.includes(`name="${route}"`)).toBe(true); // the route stays
+  });
+  it('RECIPES-ON-M: the client has the library to open, a coach has no recipe to link yet', () => {
+    expect([RECIPES_READY, RECIPES_CAN_BE_WRITTEN]).toEqual([true, false]);
+    expect(read('screens', path.join('coach', 'CoachMealTemplatesScreen.tsx'))).not.toContain('RECIPES_READY');
   });
 });
