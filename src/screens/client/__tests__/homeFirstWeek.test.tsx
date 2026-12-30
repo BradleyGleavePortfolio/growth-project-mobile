@@ -269,4 +269,20 @@ describe('on the phones', () => {
       }
     }
   });
+
+  // ROMAN-NOTICE-M's rule for the smallest phones counts the line of the plan too: Roman's own line goes under the button.
+  it('360 by 640 with the three buttons of Android: with a coach the button stands whole under the line of the plan', async () => {
+    const [width, height, top, bottom, fontScale] = [360, 640, 24, 48, 1];
+    mockUser.coach_id = 'c1';
+    mockState.mockResolvedValue(YES);
+    const phone = { width, height, scale: 2, fontScale };
+    Dimensions.set({ window: phone, screen: phone });
+    const insets = { top, bottom, left: 0, right: 0 };
+    const page = await render(<SafeAreaInsetsContext.Provider value={insets}><HomeScreen /></SafeAreaInsetsContext.Provider>);
+    await screen.findByText(LINE);
+    const all = onPhone([page.toJSON() as unknown as Part].flat(), { width, height, fontScale, insets });
+    const button = all.find((p) => p.part.props.testID === 'home-continue-cta')!;
+    expect(button.y + button.height).toBeLessThanOrEqual(height - bottom - TAB_BAR);
+    expect(order(page, PARTS)).toEqual(['home-dials', 'home-continue-cta', 'home-roman-line', 'home-tiles', 'home-notice-slot']);
+  });
 });
