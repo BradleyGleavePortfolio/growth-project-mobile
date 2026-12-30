@@ -1,8 +1,8 @@
 /**
  * The head of Roman's chat: the bar with Back, the title, the overline and what Roman is (ROMAN-NOTICE-M), which stands
  * there for as long as the chat is open. Where the glass has too little room for the letters (the smallest phones with
- * large text, and most phones with large text while the keyboard is up) the title stands in the bar and the overline goes,
- * so that the box one writes in stays whole; and while one types there, what Roman is goes too, until the keyboard is down.
+ * large text, most phones at 200 percent) the title stands in the bar and the overline goes, so that the chat can be read
+ * and the box one writes in stays whole; and while one types there, what Roman is goes too, until the keyboard is down.
  */
 import React, { useEffect, useState } from 'react';
 import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -12,8 +12,10 @@ import RomanDisclosure from '../../components/roman/RomanDisclosure';
 import { spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
-/** Under this many points over the keyboard, counted in letters of normal size, the whole head would push the box away. */
-const ROOM = 350;
+/** Under this many points, counted in letters of normal size, the whole head would leave no line of the chat to read; */
+const TO_READ = 440;
+/** and under this many over the keyboard it would push the box away. */
+const TO_TYPE = 350;
 
 export default function RomanRoomHead({ onBack, overline }: { onBack?: () => void; overline: string }): React.ReactElement {
   const { semanticColors: sc } = useTheme();
@@ -27,7 +29,7 @@ export default function RomanRoomHead({ onBack, overline }: { onBack?: () => voi
     ];
     return () => subs.forEach((sub) => sub.remove());
   }, []);
-  const small = (height - keyboard) / fontScale < ROOM;
+  const small = (height - keyboard) / fontScale < (keyboard ? TO_TYPE : TO_READ);
   return (
     <View style={[styles.header, { borderBottomColor: sc.border }]}>
       <ScreenTopBar title={small ? <Headline level="h3">Roman</Headline> : undefined} onBack={onBack} trailing={<RomanConversationsButton />} testID="roman-chat" />

@@ -59,7 +59,7 @@ async function chat([width, height, top]: Phone, fontScale: number, messages: Us
 
 type Phone = [width: number, height: number, top: number];
 const TABS = 64; // the tab bar of the client and the coach
-const PHONES: Phone[] = [[320, 568, 20], [360, 640, 24], [375, 667, 20], [390, 844, 47]];
+const PHONES: Phone[] = [[320, 568, 20], [360, 640, 24], [375, 667, 20], [360, 780, 28], [390, 844, 47]];
 const CASES = PHONES.flatMap((phone) => [1, 1.3, 2].flatMap((text) => (['client', 'coach'] as const).map((who) => [phone, text, who] as const)));
 
 it.each(CASES)('%j, text times %f, %s: the line stands whole under the title, the box and Send whole over the tab bar', async (phone, text, who) => {
@@ -68,14 +68,16 @@ it.each(CASES)('%j, text times %f, %s: the line stands whole under the title, th
     const [line, field, send] = [at('roman-disclosure')!, at('roman-composer-field')!, at('roman-composer-send')!];
     expect(words.filter((w) => w === ROMAN_DISCLOSURE_LINES || w === 'Roman')).toEqual(['Roman', ROMAN_DISCLOSURE_LINES]);
     expect([line.x >= 24, line.x + line.width <= phone[0] - 24, foot(line) <= field.y, foot(field) <= room, foot(send) <= room]).toEqual([true, true, true, true, true]);
-    // The sheet the owner approved: title, overline, line. Only the smallest phones with the largest text put the title in the bar.
-    expect(!!at('roman-chat-overline')).toBe(phone[1] / text >= 350);
+    // The sheet the owner approved: title, overline, line. The title stands in the bar only where that would leave no chat to read.
+    expect(!!at('roman-chat-overline')).toBe(phone[1] / text >= 440);
+    const list = at('roman-message-list');
+    if (list) expect(list.height).toBeGreaterThan(phone[0] === 320 && text === 2 ? 50 : 119); // two lines there, as before the line; six or more elsewhere
   }
 });
 
 it.each(CASES)('%j, text times %f, %s: with the keyboard up the box and Send stand whole over it, and what Roman is comes back when it goes', async (phone, text, who) => {
   for (const messages of [[], TURNS]) {
-    const { room, at, words, after } = await chat(phone, text, messages, who, phone[1] === 844 ? 336 : 260);
+    const { room, at, words, after } = await chat(phone, text, messages, who, phone[1] > 700 ? 336 : 260);
     const [field, send] = [at('roman-composer-field')!, at('roman-composer-send')!];
     expect(words).toContain('Roman');
     expect([field.y > 0, foot(field) <= room, foot(send) <= room]).toEqual([true, true, true]);
