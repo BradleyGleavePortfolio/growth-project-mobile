@@ -64,7 +64,16 @@ it('a word that says nothing of a dish changes nothing', () => {
   expect(titles('healthy').length).toBe(108);
 });
 
+it('one mistyped where a dish has many of it, and the other way round', () => {
+  expect(titles('enchilladas')).toEqual(titles('enchilada'));
+  expect(titles('quesadilas')).toEqual(titles('quesadillas'));
+});
+
 describe('no dish that does not fit', () => {
+  it('four letters are never mended: "pate" is no paste', () => {
+    const dish = (title: string): LibraryRecipe => ({ id: title, title });
+    expect(withWords([dish('Tomato Paste')], 'pate')).toEqual([]);
+  });
   it.each(['pears', 'mutton', 'scallops', 'custard', 'melon', 'cookies', 'waffles', 'crepes', 'radishes', 'ramen', 'chicken wings', 'pulled pork', 'egg salad', 'nut allergy'])(
     '"%s" is in no recipe, and is read as no other food', (typed) => expect(titles(typed)).toEqual([]));
   it('"protein" beside a dish: 10 g of it and more; what the server does not say is not 10 g', () => {
@@ -108,6 +117,10 @@ describe('a food asked away and mistyped is never shown', () => {
   });
   it.each(['no dairy penuts', 'no dairy wheatt', 'no dairy seasme', 'non penuts', 'eggess', 'on nuts', 'n peanuts', 'healthy on eggs', 'w/e nut', 'penut free', 'glutten free'])(
     '"%s" shows nothing', (typed) => expect(titles(typed)).toEqual([]));
+  it('a slip is not read as the "without" on a pack', () => {
+    const soup: LibraryRecipe = { id: 's', title: 'Soup', ingredients: ['1 cup broth, without salt', '1/2 cup peanuts'], allergens: ['peanuts'] };
+    for (const typed of ['wihout peanuts', 'peanuts witout']) expect([typed, withWords([soup], typed)]).toEqual([typed, []]);
+  });
   it('"with", "w/" and "n" join two foods', () => {
     expect(titles('chicken with rice')).toEqual(titles('chicken and rice'));
     expect(titles('rice w/ eggs')).toEqual(titles('rice and eggs'));

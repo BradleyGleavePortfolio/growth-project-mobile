@@ -118,13 +118,13 @@ function isSlip(typed: string, word: string): boolean {
 /**
  * What a typed word asks for, given all the words of the dishes: itself, or where no dish answers it the word that it is one slip away
  * from, "chiken" and "protien". A short one is more often another food ("pears" is not "peas"): from six letters on, with five only
- * where a letter is missing ("omlet"). It is never read as one of the nine foods or as "free": "non penuts" and "peanut feree" ask for
- * no peanuts. null: nothing is near.
+ * where a letter is missing ("omlet"). It is never read as one of the nine foods or as "without": "non penuts" and "wihout nuts" ask
+ * for a dish without. null: nothing is near.
  */
 function readAs(asked: Asked, words: string[]): Asked | null {
   if (answers(words, asked) > 0) return asked;
   const { typed } = asked;
-  const meant = words.filter((word) => !/^(?:free|less|no|not|without)$/.test(word) && !ONE_OF_NINE.test(word)
+  const meant = words.filter((word) => word !== 'without' && !ONE_OF_NINE.test(word)
     && [typed, `${typed}s`, typed.replace(/s$/, '')].some((form) => (typed.length > 5 || (typed.length === 5 && word.length > form.length)) && isSlip(form, word)));
   return meant.length > 0 ? { typed: meant[0], forms: meant.flatMap(oneAndMany) } : null;
 }
