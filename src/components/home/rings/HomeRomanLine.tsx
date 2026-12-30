@@ -1,8 +1,9 @@
 /**
  * HomeRomanLine — Roman's one line on the rings Home (UI-1), over a hairline. The page's own top edge or the notice above it
  *   stands for the old upper hairline (HOME-C-M).
- *   - Coached: "Ask Roman", which opens Roman chat; nothing while Roman chat is
- *     off. No server sentence stands here (HIDDEN-OUT-M).
+ *   - Coached: "Ask Roman", which opens Roman chat, with what Roman is right under
+ *     it (ROMAN-NOTICE-M); nothing while Roman chat is off. No server sentence
+ *     stands here (HIDDEN-OUT-M).
  *   - Coachless (139-15: no Roman without a coach): Roman shown locked with the
  *     mockup's two lines. The tap opens Roman's existing lock screen (Join a
  *     coach), never a chat (owner 10-17: no dead tap); hidden while Roman chat
@@ -16,6 +17,8 @@ import { colors, typography } from '../../../theme/tokens';
 import { featureFlags } from '../../../config/featureFlags';
 import { TextLink } from '../../../ui';
 import RomanAvatar from '../../roman/RomanAvatar';
+import RomanDisclosure from '../../roman/RomanDisclosure';
+import { ROMAN_DISCLOSURE } from '../../roman/romanVoice';
 import { LockedRomanAvatar } from '../HomeHeaderActions';
 
 export const ROMAN_LOCKED_TITLE = 'Roman works with a coach';
@@ -51,7 +54,8 @@ function CoachedRomanLine() {
       <RomanAvatar size={28} />
       <View style={styles.text}>
         <TextLink label="Ask Roman" tone="accent" size="small" underline={false} align="start" testID="home-ask-roman" style={styles.ask}
-          onPress={() => navigation.navigate('RomanChat')} />
+          accessibilityLabel={`Ask Roman. ${ROMAN_DISCLOSURE}`} onPress={() => navigation.navigate('RomanChat')} />
+        <RomanDisclosure inLabel style={styles.what} />
       </View>
     </View>
   );
@@ -65,5 +69,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, marginLeft: 12 },
   // The link is 44 tall with a 4 pt inset: its first letter stands at the column's edge, on the avatar's middle line.
   ask: { marginLeft: -4, marginVertical: -8 },
+  what: { marginTop: -1 }, // close under the link, whose own room ends here
   title: { ...typography.bodyMd, fontSize: 14, lineHeight: 22 },
 });

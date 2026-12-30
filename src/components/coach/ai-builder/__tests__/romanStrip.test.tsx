@@ -4,6 +4,8 @@ import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { own, RomanBeside } from '../../../../testSupport/romanBeside';
+import { heardOfRoman } from '../../../../testSupport/whatRomanIs';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../roman/romanVoice';
 import RomanStrip, { useWish, type RomanStripProps } from '../RomanStrip';
 import { useAiBuilder } from '../useAiBuilder';
 
@@ -151,6 +153,39 @@ describe('the sizes', () => {
     await tick(0);
     [expect(face(s)).toBe(48), expect(s.getByTestId('ai-builder-blocked').props.children).toBe('AI credits for this month are used up. They reset on November 1.')];
     expect(s.queryByTestId('ai-prompt-bar')).toBeNull();
+  });
+});
+
+describe('what Roman is (ROMAN-NOTICE-M)', () => {
+  it.each([false, true])('stands in the strip (beside the plan: %s) while Roman can be asked, thinks and answers; it is heard with the field, before the tap, and by itself where no field is, always once', async (wide) => {
+    size(wide ? 673 : 360);
+    const s = await render(<Blank wide={wide} />);
+    const heard = () => heardOfRoman(s);
+    const withField = `Ask Roman to build this workout. ${ROMAN_DISCLOSURE}`;
+    await tick(0);
+    const strip = within(s.getByTestId('roman-strip'));
+    [expect(strip.getByTestId('ai-prompt-bar')).toBeTruthy(), expect(strip.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy(), expect(heard()).toEqual([withField])];
+    await press(s, 'ai-prompt-bar');
+    [expect(strip.getByTestId('ai-builder-input')).toBeTruthy(), expect(heard()).toEqual([withField])];
+    await act(async () => { fireEvent.changeText(s.getByTestId('ai-builder-input'), 'dumbbells only'); });
+    await press(s, 'ai-builder-send');
+    const answers = [wide ? `${withField} dumbbells only` : ROMAN_DISCLOSURE_LINES]; // beside the plan the field stays, with the coach's words
+    expect(heard()).toEqual(answers);
+    await tick(2_000);
+    [expect(s.getByText('Apply 6 changes')).toBeTruthy(), expect(heard()).toEqual(answers)];
+  });
+  it.each([false, true])('after an error the field is back under what Roman says (beside the plan: %s): heard with it, once', async (wide) => {
+    mockApi.post.mockRejectedValue(new Error('offline'));
+    const s = await render(<Blank wide={wide} />);
+    await ask(s, 'dumbbells only');
+    expect(s.getByTestId('ai-builder-error')).toBeTruthy();
+    expect(heardOfRoman(s)).toEqual([`Ask Roman to build this workout. ${ROMAN_DISCLOSURE} dumbbells only`]);
+  });
+  it('not while Roman rests: there is nothing to ask', async () => {
+    mockApi.get.mockResolvedValue({ data: { ...STATUS_ON, state: 'paused' } });
+    const s = await render(<Blank />);
+    await tick(0);
+    [expect(s.getByTestId('ai-builder-blocked')).toBeTruthy(), expect(heardOfRoman(s)).toEqual([])];
   });
 });
 

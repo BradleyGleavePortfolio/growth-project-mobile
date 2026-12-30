@@ -52,6 +52,7 @@ import { handListedAssignment, useMyWorkoutAssignments } from '../../hooks/useWo
 import { assignmentPlanName } from '../../utils/workout/assignmentPrescription';
 import { dayStart, instantDay, workoutDay } from '../../utils/workout/workoutDay';
 import { setVolume } from '../../utils/workout/exerciseUnit';
+import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import TourTip from '../../components/tour/TourTip';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
@@ -219,6 +220,8 @@ interface ApiSession {
   notes: string;
   exercises: Array<{ muscle_group: string; exercise_name: string; sets_completed: number; weight_per_set: number[]; reps_per_set: number[]; notes?: string | null; asked_unit?: string | null }>;
 }
+/** What a saved workout is called on the page: its name as Train draws it, else its note. */
+const sessionName = (session: ApiSession) => drawnPlanName(session.workout_name, 'card') || session.notes || '';
 
 /**
  * Prefix for the durable "this completion has been acknowledged" latch keys in
@@ -611,7 +614,7 @@ export default function WorkoutScreen() {
     Alert.alert(
       'Delete this workout?',
       // TRAIN-TAB-FIN-130 (U5): only a coached client has a coach who sees it.
-      `${session.workout_name || session.notes || 'This workout'} will be removed from your history${currentUser?.coach_id ? ' and from what your coach sees' : ''}.`,
+      `${sessionName(session) || 'This workout'} will be removed from your history${currentUser?.coach_id ? ' and from what your coach sees' : ''}.`,
       [
         { text: 'Keep', style: 'cancel' },
         {
@@ -910,7 +913,7 @@ export default function WorkoutScreen() {
           historyRows.map((session, index) => (
             <View key={session.id} style={[styles.historyCard, index > 0 && styles.rowDivider]}>
               <View style={styles.historyHeader}>
-                <Text style={styles.historyTitle}>{session.workout_name || session.notes || 'Workout'}</Text>
+                <Text style={styles.historyTitle}>{sessionName(session) || 'Workout'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                   <Text style={styles.historyDate}>
                     {dayStart(workoutDay(session))?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) ?? ''}
@@ -920,7 +923,7 @@ export default function WorkoutScreen() {
                     onPress={() => navigation.navigate('WorkoutHistoryEdit', { workout: JSON.stringify(session) })}
                     hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Edit workout ${session.workout_name || session.notes || ''}`.trim()}
+                    accessibilityLabel={`Edit workout ${sessionName(session)}`.trim()}
                   >
                     <Ionicons name="create-outline" size={18} color={sc.textMuted} />
                   </HapticPressable>
@@ -929,7 +932,7 @@ export default function WorkoutScreen() {
                     onPress={() => confirmDeleteSession(session)}
                     hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Delete workout ${session.workout_name || session.notes || ''}`.trim()}
+                    accessibilityLabel={`Delete workout ${sessionName(session)}`.trim()}
                     testID={`delete-workout-${session.id}`}
                   >
                     <Ionicons name="trash-outline" size={16} color={sc.textMuted} />

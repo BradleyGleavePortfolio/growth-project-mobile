@@ -104,7 +104,7 @@ import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
 import { assignedWork, countedSets } from './active-workout/assignedWork';
 import { addExercise, byRow, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
-import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
+import { carryWeight, enterWeight, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
 import { useScreenStaysOn } from './active-workout/useScreenStaysOn';
@@ -363,14 +363,6 @@ export default function ActiveWorkoutScreen() {
       ?? exerciseById(exerciseId) ?? exerciseByName(PICKER_ROWS, exerciseName);
     return !!row?.equipment && row.bodyPart?.toLowerCase() !== 'cardio';
   };
-
-  // LOGGER-WEEK-ONE-M: last time's numbers can come after the first tick (a slow signal, a reopened workout).
-  useEffect(() => {
-    setSessionExercises((prev) => {
-      const next = prev.map((e) => lastTimeFirst(e, previousSets(history, e.exerciseName, e.unit)));
-      return next.some((e, i) => e !== prev[i]) ? next : prev;
-    });
-  }, [hydrated, history]);
 
   // Default (fresh) session exercises derived from the routine param.
   // Pulled out so the restore effect can fall back to it cleanly when
@@ -791,11 +783,14 @@ export default function ActiveWorkoutScreen() {
       updated[exIdx] = {
         ...updated[exIdx],
         sets: [...updated[exIdx].sets, {
-          reps: lastSet?.reps || 10,
+          // After a hold that was stopped early: the seconds it was started with, not the ones that were held.
+          reps: (lastSet?.completed && lastSet.startedWith) || lastSet?.reps || 10,
           weight: lastSet?.weight || 0,
           completed: false,
           // Another set of a coach's bodyweight exercise stays at the coach's 0.
           ...(lastSet?.prescribedZero ? { prescribedZero: true } : {}),
+          // So does another set after a 0 the client typed.
+          ...(lastSet?.typed0?.includes('weight') ? { typed0: ['weight' as const] } : {}),
           // A copy of a carried weight follows the same set.
           ...(lastSet?.carriedFrom !== undefined ? { carriedFrom: lastSet.carriedFrom } : {}),
           ...(lastSet?.round !== undefined ? { round: lastSet.round + 1 } : {}),

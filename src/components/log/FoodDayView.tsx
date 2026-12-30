@@ -40,6 +40,7 @@ import { useStatusBarBand } from '../StatusBarBand';
 import type { FoodLog, MealType } from '../../types';
 import { addDays, formatDate, getTodayString } from '../../utils/date';
 import { assignmentDay } from '../../utils/workout/workoutDay';
+import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, type DaySlot, type PastDay } from '../../utils/log/foodDay';
 import { buildTimeline, clockOf, dayLeft, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
 import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
@@ -215,7 +216,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   }, [changeText, changeKey, coach.isLoading, nav, focusTick]);
   const workout = useMemo(() => {
     const row = (workouts.data ?? []).find((w) => assignmentDay(w) === p.selectedDate && !(w as { skipped_at?: string | null }).skipped_at);
-    const name = row ? (row.snapshot?.plan_name ?? row.workout_plan?.name ?? '').trim() : '';
+    const name = row ? drawnPlanName((row.snapshot?.plan_name ?? row.workout_plan?.name ?? '').trim(), 'card') : '';
     return row && name ? { name, time: row.scheduled_time ?? null } : null;
   }, [workouts.data, p.selectedDate]);
   // A refused food sits with the extras at its time, marked (main's OFFLINE-FOOD-M rule).
@@ -255,7 +256,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
       </HapticPressable>
       <Pressable onPress={() => { void HapticService.softImpact(); p.onDateChange(today); }} accessibilityRole="button"
         accessibilityLabel={isToday ? 'Viewing today' : `Viewing ${dayLabel}, tap to go to today`} style={s.dateLabel}>
-        <Text style={s.dateText}>{dayLabel.toUpperCase()}</Text>
+        <Text style={s.dateText}>{dayLabel.toUpperCase().replace(/ (\d+)$/, '\u00a0$1')}</Text>
       </Pressable>
       <HapticPressable intent="light" disableAnimation onPress={() => p.onDateChange(addDays(p.selectedDate, 1))}
         accessibilityRole="button" accessibilityLabel="Next day" style={s.chevron}>

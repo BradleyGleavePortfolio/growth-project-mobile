@@ -31,7 +31,7 @@ import { restoreOnboardingDoneAtSignIn } from '../../lib/profileOnboarding';
 import { clearRoleSelectionPending } from '../../lib/roleSelectionGate';
 import { isNetworkFailure, unknownAuthFailure } from '../../utils/authFailure';
 import { nameOrNull, YOUR_COACH } from '../../utils/userName';
-import { colors as palette, layout, typography } from '../../theme/tokens';
+import { layout, typography } from '../../theme/tokens';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
 import { paidJoinWaitsFor, presentJoinFrom } from '../../lib/joinPackage';
 import { STARTUP_STEP_TIMEOUT_MS } from '../../lib/startupTimebox';
@@ -547,12 +547,6 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
           />
         ) : null}
 
-        <View style={styles.coachNote}>
-          <Ionicons name="information-circle-outline" size={16} color={palette.graphite} />
-          <Text style={[look.small, styles.coachNoteText]}>
-            Coach access is managed by the platform team. If you should be a coach, contact your administrator.
-          </Text>
-        </View>
       </View>
     </Screen>
   );
@@ -566,6 +560,4 @@ const styles = StyleSheet.create({
   coachName: { ...typography.h2 },
   // Under the fold line on a tall phone, one scroll away with the keyboard up or at large text.
   actions: { marginTop: 'auto', paddingTop: 8, gap: 8 },
-  coachNote: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  coachNoteText: { flex: 1 },
 });

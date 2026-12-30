@@ -14,6 +14,8 @@ export function holdsRemovals(send: () => void): () => void {
 export function removalSent(work: Promise<unknown>): void {
   under = Promise.allSettled([under, work]);
 }
+/** Ends when no removal is on its way any more. One that is held back stays held. */
+export const removalsSent = () => under;
 /** Ends when no removal is held back or on its way any more, whatever its answer was. */
 export async function removalsFirst(): Promise<void> {
   held.forEach((send) => send());

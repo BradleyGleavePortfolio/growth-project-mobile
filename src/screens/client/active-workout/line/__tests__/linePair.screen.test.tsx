@@ -113,6 +113,7 @@ describe('the numbers', () => {
     world.history = lastTime('Goblet Squat', 30, 10);
     await open(pair(A, B));
     expect(screen.getByTestId('line-numbers').props.accessibilityLabel).toBe('35 pounds, 10 times. Change');
+    await wait(600); // it takes no tap in the half second after the page opened
     await fireEvent.press(screen.getByText('Last time 30\u00a0lb'));
     expect(screen.getByTestId('line-numbers').props.accessibilityLabel).toBe('30 pounds, 10 times. Change');
     await tap('line-weight');

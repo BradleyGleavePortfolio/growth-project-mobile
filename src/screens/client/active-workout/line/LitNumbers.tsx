@@ -37,6 +37,16 @@ const NOT_READ = { accessible: false, focusable: false, importantForAccessibilit
 const HIDDEN = { ...NOT_READ, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 
 /**
+ * True for half a second after a page opened: its numbers, its button and "Not done" (LineRows) take no tap then. With `of`, also
+ * after that changed on the same page.
+ */
+export function useJustOpened(of?: unknown): () => boolean {
+  const [since, setSince] = useState(() => ({ of, at: Date.now() }));
+  if (since.of !== of) setSince({ of, at: Date.now() });
+  return () => Math.abs(Date.now() - since.at) < JUST_OPENED_MS;
+}
+
+/**
  * What a set shows, last time's set at its place, and whether its weight has to be asked for. A weight that nobody knows is
  * not shown as 0 lb: the count stands alone. `zero`: the fields in which the client typed a 0 of their own; it is a number,
  * no blank for last time's to fill.
@@ -99,8 +109,8 @@ function OneLine({ row, parts, spoken, onOpen, counts = false, field }: {
 }
 
 /**
- * The 0s the client typed, set by set: each is a number and no blank for last time's to fill. LineWorkout keeps them while the
- * workout is open, so they are there after a rest and behind the dots.
+ * The 0s the client typed, set by set: each is a number and no blank for last time's to fill. LineWorkout keeps them with the
+ * set (`typed0`), so they are there after a rest, behind the dots and when the workout is opened again.
  */
 export interface Zeros { of: (at: Cursor) => readonly NumberField[]; keep: (at: Cursor, fields: readonly NumberField[]) => void }
 
@@ -129,8 +139,9 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
   const zero = zeros.of(at);
   const { numbers, last, asks } = numbersAt(engine, at, zero);
 
-  const [since] = useState(Date.now);
-  const justOpened = () => Math.abs(Date.now() - since) < JUST_OPENED_MS;
+  const justOpened = useJustOpened();
+  // "Last time ..." comes up where "Not done" stood: the second of two quick taps there is not meant for it.
+  const justCame = useJustOpened(set.completed);
 
   const weight = useRef<TextInput>(null);
   const reps = useRef<TextInput>(null);
@@ -229,6 +240,7 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
   if (last && !set.completed) {
     const { names, ...said } = lastTimeWords(last, numbers);
     const take = () => {
+      if (justCame()) return;
       void HapticService.softImpact();
       stay();
       Keyboard.dismiss();

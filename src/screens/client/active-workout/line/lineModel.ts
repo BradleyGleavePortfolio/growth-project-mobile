@@ -48,7 +48,7 @@ export interface LineEngine {
   /** The exercise is known to take a weight, so a set without one asks for it once. */
   needsWeight: (exercise: number) => boolean;
   /** Changes a number of a set; a typed weight goes on to the sets after it. */
-  enter: (exercise: number, set: number, field: 'weight' | 'reps' | 'startedWith', value: number) => void;
+  enter: <K extends 'weight' | 'reps' | 'startedWith' | 'typed0'>(exercise: number, set: number, field: K, value: SessionSet[K]) => void;
   /** Done, and not done again. After Done: the rest, or the last page when it was the last set. */
   toggle: (exercise: number, set: number) => void;
   addSet: (exercise: number) => void;
@@ -145,6 +145,10 @@ export function setLabel(exercises: readonly SessionExercise[], at: Cursor): str
   const of = Math.max(...roundsOf(exercises, block ?? [at.exercise])) + 1;
   return (pair ? lineWords.round : lineWords.set)(roundOf(exercises[at.exercise], at.set) + 1, of);
 }
+
+/** The sets that are done of these exercises. */
+export const doneSets = (exercises: readonly SessionExercise[], of: readonly number[]): Cursor[] =>
+  of.flatMap((exercise) => exercises[exercise].sets.flatMap((s, set) => (s.completed ? [{ exercise, set }] : [])));
 
 /** The set marked done last; null when none was. */
 export function lastDone(exercises: readonly SessionExercise[]): Cursor | null {

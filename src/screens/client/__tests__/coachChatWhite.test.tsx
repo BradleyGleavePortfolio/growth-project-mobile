@@ -94,6 +94,13 @@ const page = (u: RenderResult) => drawn(u).filter((p) => (p.children ?? []).some
 const end = (p: Placed) => p.y + p.height;
 const right = (p: Placed) => p.x + p.width;
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+const oneDay = () => jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
+oneDay();
+beforeEach(() => { oneDay(); }); // a case with a clock of its own ends with the real one
 const NOON = new Date(); NOON.setHours(12, 0, 0, 0);
 const at = (days: number, minutes = 0) => { const d = new Date(NOON); d.setDate(d.getDate() + days); d.setMinutes(minutes); return d.toISOString(); };
 const row = (id: string, from: 'coach' | 'client', more: object = {}) => ({

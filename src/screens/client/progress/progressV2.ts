@@ -21,6 +21,8 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 export const unitOf = (weightUnit?: string | null): WeightUnit => (weightUnit === 'kg' ? 'kg' : 'lb');
 export const toUnit = (lbs: number, unit: WeightUnit) => (unit === 'kg' ? lbs * KG : lbs);
 export const toLbs = (value: number, unit: WeightUnit) => (unit === 'kg' ? value / KG : value);
+/** What counts as a weight. The server takes 40 to 1,500 lb; the kg bounds stay inside it once converted. */
+export const BOUNDS = { lb: [40, 1500], kg: [18.2, 680] } as const;
 /** One decimal, always: 168.9, 0.3. */
 export const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 /** A calendar day as UTC midnight, the x the 2a chart buckets on. */
@@ -64,6 +66,9 @@ export function dayWords(day: string, today: string): string {
   const ago = (dayX(today) - dayX(day)) / DAY;
   return `${ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : WEEKDAYS[utc(dayX(day)).getUTCDay()]}, ${dayYear(day, today)}`;
 }
+/** What a screen reader hears of a weigh-in: "December 18, 171.0 pounds, After the gym"; `of`: its note, or the device it is of. */
+export const spokenWeighIn = (log: WeightLog, unit: WeightUnit, today: string, of?: string | null) =>
+  [dayYear(log.date, today), `${one(toUnit(log.weight, unit))} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, of].filter(Boolean).join(', ');
 /** A row's day: "Fri, Dec 18". */
 export const rowDay = (day: string, today: string) => `${formatDate(day, 'shortDay')}${yearOf(day, today)}`;
 

@@ -476,6 +476,10 @@ const progressPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
     PageInTwoTabs may begin the page anew in that same moment, and the new one must still find it. */
 const logWeightOnce = ({ navigation, route }: { navigation: { setParams: (params: { logWeightAt: undefined }) => void }; route: { params?: MoreStackParamList['Progress'] } }) =>
   ({ blur: () => { if (route.params?.logWeightAt) navigation.setParams({ logWeightAt: undefined }); } });
+/** ONE-WEIGHT-M: Body weight on Health has Log weight too, and a first weigh-in counts wherever it is logged. */
+const metricPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) => ({ navigation }: { navigation: { isFocused: () => boolean } }) => (
+  <MetricDetailScreen onSaved={() => { if (navigation.isFocused()) onDay1Saved?.('logged_first_weight'); }} />
+);
 const habitsPage = (onDay1Saved?: Day1SaveProps['onDay1Saved']) =>
   ({ navigation, route }: { navigation: { isFocused: () => boolean; setParams: (params: HomeStackParamList['Habits']) => void }; route: { params?: HomeStackParamList['Habits'] } }) => (
     <ProtectedHabitsScreen initialTab={route.params?.initialTab} ask={route.params?.ask} opening={route.params} onTab={(initialTab) => navigation.setParams({ initialTab })} onSaved={() => {
@@ -561,7 +565,7 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       {/* #HEALTH-PAGES: the rings Home opens the one Health page here, so its Back lands on Home (the You
           row keeps its own, Back to You); its metric detail and Connections come along so no tap inside dead-ends. */}
       <HomeStackNav.Screen name="Health" component={WearablesShell} />
-      <HomeStackNav.Screen name="WearableMetricDetail" component={MetricDetailScreen} />
+      <HomeStackNav.Screen name="WearableMetricDetail">{metricPage(onDay1Saved)}</HomeStackNav.Screen>
       <HomeStackNav.Screen name="Connections" component={ConnectionsScreen} />
       {/* BACK-TO-ORIGIN-M: so are today's workout, Weight, Fasting and Roman, with the pages they open. */}
       <HomeStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
@@ -737,10 +741,7 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
           mounts the Health & Fitness overview (and, post-HK-3b, Sleep &
           Recovery). This is the single nav edit point per UNIFIED_BUILD_PLAN §6. */}
       <MoreStackNav.Screen name="Health" component={WearablesShell} />
-      <MoreStackNav.Screen
-        name="WearableMetricDetail"
-        component={MetricDetailScreen}
-      />
+      <MoreStackNav.Screen name="WearableMetricDetail">{metricPage(onDay1Saved)}</MoreStackNav.Screen>
       {/* Client-facing checkout for a coach's package share link. Reachable
           via deep-link (tgp://p/:token, https://app.trygrowthproject.com/p/:token)
           and from the MembershipScreen. */}

@@ -67,7 +67,7 @@ jest.mock('../../hooks/useWorkoutBuilder', () => ({ useMyWorkoutAssignments: () 
 jest.mock('../../hooks/useWearableSamples', () => ({ useWearableSamples: () => ({ data: undefined, isSuccess: false, refetch: jest.fn() }) }));
 jest.mock('../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
 jest.mock('../../hooks/useApi', () => ({
-  useWeightHistory: () => ({ isSuccess: false, refetch: jest.fn() }), useHabits: () => ({ data: [], refetch: jest.fn() }), useHabitLogs: () => ({ data: [], refetch: jest.fn() }),
+  useHabits: () => ({ data: [], refetch: jest.fn() }), useHabitLogs: () => ({ data: [], refetch: jest.fn() }),
   // CHECKIN-KEPT-M: what the real check-in page needs; a message asks one question that names it.
   useLogHabit: () => ({}), useCreateHabit: () => ({}), useDeleteHabit: () => ({}), useSaveCheckIn: () => ({}), useTodayCheckIn: () => ({ data: null, refetch: jest.fn() }),
   useCheckInAsk: (message?: string) => ({ data: message ? { id: message, ask: [], own: [{ id: 'q', kind: 'words', text: `Asked by ${message}`, value: null }], date: null } : null, refetch: jest.fn() }),
@@ -135,6 +135,11 @@ const Learn = real<{ default: React.ComponentType }>('../../screens/client/learn
 const Guidelines = real<{ default: React.ComponentType }>('../../screens/client/learn/LearnGuidelinesScreen').default;
 /* eslint-enable @typescript-eslint/no-var-requires */
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const PLAN = { id: 'a1', scheduled_for: `${getTodayString()}T12:00:00`, completed_at: null, skipped_at: null, snapshot: { plan_name: 'Full body A' }, workout_plan: { name: 'Full body A', exercises: [] } };
 const DAY = { coaches: [{ coach_id: 'k1', name: 'Sam', timezone: null }], sessions: [], workouts: [PLAN], checkIns: [], loading: false, failed: false, refreshing: false, offline: false, hasData: true };
 const WEEK = { id: 'w2', n: 2, title: 'Second week', note: '', open: false, opensOn: null, finishBy: null, lessons: [] };
@@ -318,6 +323,8 @@ describe('a shared page is the same page in every tab that holds it', () => {
 
   it.each([
     ['weigh-in', 'Progress over Home', 'Home', 'Progress', 'page-ProgressScreen', 'logged_first_weight'],
+    ['weigh-in', 'Body weight over Home', 'Home', 'WearableMetricDetail', 'page-MetricDetailScreen', 'logged_first_weight'],
+    ['weigh-in', 'Body weight over You', 'MoreTab', 'WearableMetricDetail', 'page-MetricDetailScreen', 'logged_first_weight'],
     ['check-in', 'Habits over Home', 'Home', 'Habits', 'page-HabitsScreen', 'first_checkin'],
     ['check-in', 'Habits over You', 'MoreTab', 'Habits', 'page-HabitsScreen', 'first_checkin'],
   ])('a first %s saved in %s is told once, and not once the page is left', async (_what, _where, at, page, label, told) => {

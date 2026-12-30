@@ -1,11 +1,14 @@
 import React from 'react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StatusBarBand } from '../../../components/StatusBarBand';
 import { colors, lightTokens } from '../../../theme/tokens';
+import { heardOfRoman } from '../../../testSupport/whatRomanIs';
+import { onPhone, type Part } from '../../../testSupport/phoneScreen';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../components/roman/romanVoice';
 import { getTodayString } from '../../../utils/date';
 import type { WearableSamplesResponse } from '../../../api/wearablesSamplesApi';
 
@@ -32,6 +35,11 @@ const mockConnectionReads = {
 let mockConnections: keyof typeof mockConnectionReads = 'connected';
 const mockUser: { id: string; coach_id: string; profile: Record<string, unknown> } = { id: 'u1', coach_id: 'c1', profile: {} };
 let mockUserRead = true;
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const mockDay = {
   foodLogs: [], dailyTotals: { calories: 1030, protein: 73, carbs: 100, fat: 38 }, waterOz: 48, selectedDate: getTodayString(),
   hasLoadedDay: true, loadDayData: jest.fn(), loadProfile: jest.fn(), isLoading: false, loadError: null as string | null,
@@ -63,13 +71,12 @@ jest.mock('../../../hooks/useDeviceHealthOnOpen', () => ({ useDeviceHealthOnOpen
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
   useTodayCheckIn: () => ({ data: mockCheckIn, isSuccess: mockCheckInRead === 'ok', isError: mockCheckInRead === 'failed', refetch: jest.fn() }),
-  useWeightHistory: () => mockRead({ logs: [
-    { id: 'w1', weight_lbs: 169.6, date: '2026-09-14T00:00:00.000Z' },
-    { id: 'w2', weight_lbs: 168.4, date: '2026-10-12T00:00:00.000Z' },
-  ] }),
   useHabits: () => mockRead([{ id: 'h1', name: 'Water' }, { id: 'h2', name: 'Steps' }, { id: 'h3', name: 'Stretch' }]),
   useHabitLogs: () => mockRead([{ habit_id: 'h1', completed: true }, { habit_id: 'h2', completed: true }]),
 }));
+const { addDays } = jest.requireActual<typeof import('../../../utils/date')>('../../../utils/date');
+const mockLine = [[-28, 180.4], [-2, 168.4]].map(([days, weight]) => ({ id: `w${days}`, date: addDays(getTodayString(), days), weight }));
+jest.mock('../progress/weightReads', () => ({ useOneWeightAtHome: () => ({ line: mockLine, whole: true, askTyped: jest.fn(), again: jest.fn() }) }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }),
 }));
@@ -543,10 +550,58 @@ describe('the forest top of Style C', () => {
     expect(link.minHeight).toBe(44);
   });
 
+  it('what Roman is stands right under Ask Roman, and is heard with it, before the tap, once (ROMAN-NOTICE-M)', async () => {
+    const page = await render(<HomeScreen />);
+    const told = within(await screen.findByTestId('home-roman-line')).getByText(ROMAN_DISCLOSURE_LINES);
+    expect(flat(told)).toMatchObject({ fontSize: 13, lineHeight: 18, color: lightTokens.textMuted });
+    expect(heardOfRoman(page)).toEqual([`Ask Roman. ${ROMAN_DISCLOSURE}`]);
+    expect(screen.getByTestId('home-ask-roman').props.accessibilityLabel).toBe(heardOfRoman(page)[0]);
+  });
+
+  it('a client with no coach has no Roman to ask, and no such line', async () => {
+    mockUser.coach_id = '';
+    const page = await render(<HomeScreen />);
+    await screen.findByTestId('home-roman-locked');
+    expect(heardOfRoman(page)).toEqual([]);
+  });
+
   it('small words on the white tiles are the ink grey of the owner\'s rule', async () => {
     await render(<HomeScreen />);
     await screen.findByLabelText('Water, 48 of 100 oz');
     const tiles = within(screen.getByTestId('home-tiles'));
     for (const word of ['Carbs', 'Water', 'Sleep', 'Down 1.2 lb in 30 days']) expect(flat(tiles.getByText(word)).color).toBe(colors.graphite);
+  });
+});
+
+/**
+ * ROMAN-NOTICE-M: Home laid out by the phone's own engine. What Roman is takes room over the day's button; where that would
+ * push the button under the tab bar, the button comes first. So it stands whole wherever it did before, and on the smallest
+ * phones at some sizes of the letters where it did not. The last two rows are the ones where it still does not, as before.
+ */
+describe("the day's button on the smallest phones", () => {
+  const real = Dimensions.get('window');
+  afterEach(() => Dimensions.set({ window: real, screen: real }));
+  it.each([
+    ['320 by 568', [320, 568, 20, 0], [1, 1.15, 1.3], [], []],
+    ['360 by 640', [360, 640, 24, 0], [1.3, 1.5, 1.8], [1, 1.15], []],
+    ['360 by 640, three buttons of Android', [360, 640, 24, 48], [1.15, 1.3, 1.5], [1], []],
+    ['375 by 667', [375, 667, 20, 0], [1.5, 1.8, 2], [1, 1.15, 1.3], []],
+    ['390 by 844', [390, 844, 47, 34], [1.8, 2], [1, 1.15, 1.3, 1.5], []],
+    ['412 by 915', [412, 915, 24, 48], [], [1, 1.3, 1.5, 2], []],
+    ['320 by 568, the largest letters', [320, 568, 20, 0], [2], [], [2]],
+    ['360 by 640, the largest letters', [360, 640, 24, 0], [2], [], [2]],
+  ] as const)('%s: "Start" stands whole over the tab bar, and what Roman is stands with Ask Roman', async (_phone, [width, height, top, bottom], buttonFirst, romanFirst, cut) => {
+    for (const fontScale of [...buttonFirst, ...romanFirst]) {
+      const phone = { width, height, scale: 2, fontScale };
+      Dimensions.set({ window: phone, screen: phone });
+      const page = await render(<SafeAreaInsetsContext.Provider value={{ top, bottom, left: 0, right: 0 }}><HomeScreen /></SafeAreaInsetsContext.Provider>);
+      await waitFor(() => expect(screen.getAllByText(/^Start /).length).toBeGreaterThan(0));
+      const all = onPhone([page.toJSON() as unknown as Part].flat(), { width, height, fontScale, insets: { top, bottom, left: 0, right: 0 } });
+      const [ask, line, start] = ['home-ask-roman', 'roman-disclosure', 'home-continue-cta'].map((id) => all.find((p) => p.part.props.testID === id)!);
+      const whole = start.y + start.height <= height - bottom - 64; // the tab bar
+      expect([fontScale, start.y < ask.y, whole]).toEqual([fontScale, (buttonFirst as readonly number[]).includes(fontScale), !(cut as readonly number[]).includes(fontScale)]);
+      expect([line.x + line.width <= width - 24, line.y > ask.y, line.y < ask.y + ask.height]).toEqual([true, true, true]);
+      await page.unmount();
+    }
   });
 });

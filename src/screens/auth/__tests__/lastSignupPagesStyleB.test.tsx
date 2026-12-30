@@ -186,7 +186,8 @@ describe('Pair with your coach', () => {
     const view = await page();
     expect(view.getByText('Pair with your coach').props.accessibilityRole).toBe('header');
     expect(flat(view.getByText(/^If your coach shared/)).color).toBe(colors.graphite);
-    expect(flat(view.getByText(/^Coach access is managed/)).color).toBe(colors.graphite);
+    // FIRST-WEEK-M: a client's page has no words for staff.
+    expect(view.queryByText(/administrator|platform team/)).toBeNull();
     primary(view, 'role-continue', lightTokens.accent);
   });
   it('a right code puts its coach on a forest row', async () => {

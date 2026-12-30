@@ -166,3 +166,8 @@ it('UI-3d: a sheet reopened from Extras starts again on the meal up next, not th
   await fireEvent.press(await screen.findByTestId('food-day-add'));
   expect(await screen.findByTestId('food-search-meal')).toHaveTextContent('Snacks');
 });
+
+it('FIRST-WEEK-M: a date that turns at large text takes its month along; no number stands alone on a line', async () => {
+  await show();
+  expect(await screen.findByText('TODAY, THURSDAY, NOVEMBER\u00a05')).toBeTruthy();
+});

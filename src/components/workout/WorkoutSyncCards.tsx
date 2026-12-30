@@ -37,6 +37,7 @@ import {
   type PersistedActiveWorkoutSession,
 } from '../../storage/activeWorkoutSession';
 import { isInProgress, resumeParams } from '../../utils/workout/startedWorkout';
+import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import {
   countQueuedWorkouts,
   pushQueuedWorkouts,
@@ -125,6 +126,7 @@ export default function WorkoutSyncCards({
   const { session: saved, queuedCount } = useWorkoutSyncState(userId, onSynced);
   const session = saved && isInProgress(saved, assignments) ? saved : null;
 
+  const name = drawnPlanName(session?.routineName, 'card') || 'Workout';
   const loggedSets = session
     ? session.sessionExercises.reduce(
         (sum, ex) => sum + ex.sets.filter((s) => s.completed).length,
@@ -139,13 +141,13 @@ export default function WorkoutSyncCards({
           intent="medium"
           onPress={() => navigation.navigate('ActiveWorkout', resumeParams(session))}
           accessibilityRole="button"
-          accessibilityLabel={`Resume workout: ${session.routineName || 'Workout'}`}
+          accessibilityLabel={`Resume workout: ${name}`}
           style={styles.card}
           testID="workout-resume-card"
         >
           <View style={{ flex: 1 }}>
             <QuietOverline>Workout in progress</QuietOverline>
-            <Text style={styles.title}>{session.routineName || 'Workout'}</Text>
+            <Text style={styles.title}>{name}</Text>
             <Text style={styles.detail}>
               {`${startedAgo(session.startedAtMs, Date.now())} · ${loggedSets} ${
                 loggedSets === 1 ? 'set' : 'sets'

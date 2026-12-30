@@ -2,7 +2,7 @@
  * WeighInRows — recent weigh-ins as hairline rows: the day on the left (with
  * the note under it when there is one), the weight in serif tabular figures
  * on the right. Read-only, like "Recent check-ins" in progress-details, but for a row with `onPress` (WEIGH-IN-FIX-M): one
- * button with an arrow, spoken as `spoken` says.
+ * button with an arrow. With `spoken` either row is one stop for a screen reader, which says that.
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -14,7 +14,8 @@ import { formatWeight } from './progressFormat';
 export interface WeighInRow {
   id: string;
   day: string; // already formatted, e.g. "Wed 7 Oct"
-  weight: number;
+  /** A number goes without its ".0"; a text stands as it is, so that every row of a list can have its tenth. */
+  weight: number | string;
   notes?: string;
   onPress?: () => void;
   spoken?: string;
@@ -34,7 +35,7 @@ export default function WeighInRows({ rows, unit = 'lb' }: { rows: WeighInRow[];
             ) : null}
           </View>
           <Text style={[styles.weight, { color: sc.textPrimary }]}>
-            {row.onPress ? row.weight.toFixed(1) : formatWeight(row.weight)}
+            {typeof row.weight === 'string' ? row.weight : formatWeight(row.weight)}
             <Text style={[styles.unit, { color: sc.textMuted }]}> {unit}</Text>
           </Text>
         </>);
@@ -43,7 +44,7 @@ export default function WeighInRows({ rows, unit = 'lb' }: { rows: WeighInRow[];
             {inside}
             <Ionicons name="chevron-forward" size={18} color={sc.textMuted} />
           </Pressable>
-        ) : <View key={row.id} style={style}>{inside}</View>;
+        ) : <View key={row.id} style={style} accessible={!!row.spoken} accessibilityLabel={row.spoken}>{inside}</View>;
       })}
     </View>
   );

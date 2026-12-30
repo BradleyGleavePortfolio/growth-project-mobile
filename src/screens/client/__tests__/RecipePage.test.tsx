@@ -129,8 +129,8 @@ it('11: an older server: whole lines as written, no fiber, no source, and it log
   expect([screen.getByText('Contains dairy.'), screen.getByText('Brands differ. Read the labels before you cook.')]).toHaveLength(2);
   expect([screen.queryByText('Fiber') === null, screen.queryByText(/^From /) === null]).toEqual([true, true]);
   await fireEvent.press(screen.getByRole('button', { name: 'Add ingredients to grocery list' }));
-  await screen.findByText('4 ingredients added to your grocery list.');
-  expect(mockApi.bulk.mock.calls[0][1]).toEqual(coachs.ingredients.map((name) => ({ name, source_recipe_id: 'r1' })));
+  await screen.findByText('3 ingredients added to your grocery list.'); // GROCERY-PAGE-M: the water is not bought, with the server's parts or without
+  expect(mockApi.bulk.mock.calls[0][1]).toEqual(coachs.ingredients.slice(0, 3).map((name) => ({ name, source_recipe_id: 'r1' })));
   await fireEvent.press(screen.getByText('OK'));
   await fireEvent.press(screen.getByText("Add 1 serving to today's dinner"));
   expect(await screen.findByText("Added to today's dinner.")).toBeTruthy();

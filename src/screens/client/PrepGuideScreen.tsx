@@ -14,7 +14,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { prepGuideApi, listsApi, recipesApi } from '../../services/api';
+import { prepGuideApi, listsApi } from '../../services/api';
+import { typedWords } from './grocery/amounts';
+import { groceryItems } from './mealplan/planMeal';
 
 import FadeInView from '../../components/FadeInView';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
@@ -25,7 +27,9 @@ import {
 } from '../../ui/layout/StyleCPage';
 import { getLocalWeekStart } from '../../utils/date';
 import { amountWords, type LibraryRecipe } from '../../lib/recipeLibrary';
+import { given, recipeRead } from '../../lib/recipeRead';
 import RecipeRow, { PerServing } from '../../components/recipes/RecipeRow';
+import { useComeBack } from '../../hooks/useComeBack';
 import { namesWithoutAmount, type PageRecipe } from './recipePage';
 
 
@@ -51,6 +55,8 @@ interface PrepGuideData {
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** The server sends the newest saved recipes, six at most, and not how many there are: these words hold for whoever saved more. */
+const lastSaved = (n: number) => (n === 1 ? 'The last recipe you saved.' : `The last ${n} recipes you saved.`);
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 function formatWeekLabel(weekStart: string): string {
@@ -89,16 +95,16 @@ export default function PrepGuideScreen() {
     staleTime: 5 * 60 * 1000,
   });
   const { pulling, onRefresh } = usePullToRefresh(refetch);
+  // As Recipes: an allergy may have been saved on another page or phone while this one stood behind another. A guide that is there stays while it is read.
+  useComeBack(navigation, () => { void queryClient.invalidateQueries({ queryKey: ['prep-guide'] }); }, { foreground: true });
 
   // The server counts a food without an amount ("Salt") as one. The app's own recipes give every food its amount; a person's recipe is
   // asked for its own lines, where it has a food that is only counted.
   const counted = (data?.aggregated_ingredients ?? []).filter((food) => !food.unit);
   const persons = (data?.recipes ?? []).filter((recipe) => !recipe.library_key && counted.some((food) => food.recipe_ids?.includes(recipe.id)));
-  const read = useQueries({ queries: persons.map(({ id }) => ({
-    queryKey: ['recipe', id], queryFn: () => recipesApi.getById(id).then((r) => r.data as PageRecipe), staleTime: 5 * 60 * 1000,
-  })) });
+  const read = useQueries({ queries: persons.map(({ id }) => recipeRead<PageRecipe>(id)) }).map(({ data: answer }) => given(answer));
   const amountOf = ({ name, quantity, unit, recipe_ids: ids = [] }: AggregatedIngredient): string => {
-    const without = unit ? [] : persons.flatMap(({ id }, i) => (ids.includes(id) ? [read[i].data && namesWithoutAmount(read[i].data, name)] : []));
+    const without = unit ? [] : persons.flatMap(({ id }, i) => (ids.includes(id) ? [read[i] && namesWithoutAmount(read[i], name)] : []));
     // Not known, or not yet: as many as there are recipes may be no amount at all.
     return without.includes(true) || (without.includes(undefined) && quantity <= ids.length) ? '' : amountWords(quantity, unit);
   };
@@ -113,17 +119,18 @@ export default function PrepGuideScreen() {
   const openRecipe = useCallback((recipeId: string) => navigation.navigate('RecipeDetail', { recipeId }), [navigation]);
 
   const addToGroceryMutation = useMutation({
-    mutationFn: (ingredients: AggregatedIngredient[]) =>
-      listsApi
-        .bulkAdd(
-          'grocery',
-          ingredients.map((i) => ({
-            name: i.name,
-            quantity: Math.round(i.quantity * 10) / 10,
-            unit: i.unit || undefined,
-          })),
-        )
-        .then((r) => r.data?.added ?? ingredients.length),
+    // GROCERY-PAGE-M: each recipe's own lines, so the grocery list knows which recipe a food is for and can take it off. The list
+    // adds one food up itself. A recipe that cannot be read: this page's sums go, as before.
+    mutationFn: async (guide: PrepGuideData) => {
+      const answers = await Promise.all(guide.recipes.map(({ id }) => queryClient.fetchQuery(recipeRead<PageRecipe>(id)))).catch(() => []);
+      const lines = answers.every(given) ? answers.flatMap((answer) => groceryItems(given(answer) ?? null, null)) : [];
+      await listsApi.bulkAdd('grocery', lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => {
+        const [quantity, unit, words] = [Math.round(i.quantity * 10) / 10, i.unit || undefined, amountOf(i)];
+        // Where the list would say another amount than this page ("0.3 cup" for 1/4 cup, none for one egg), the words go.
+        return (typedWords(quantity, unit) ?? '') === words ? { name: i.name, quantity, unit } : { name: i.name, unit: words || undefined };
+      }));
+      return guide.aggregated_ingredients.length;
+    },
     onSuccess: (added) => {
       void HapticService.success();
       // Invalidate grocery list so it's fresh when user navigates to it
@@ -143,7 +150,7 @@ export default function PrepGuideScreen() {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Add',
-          onPress: () => addToGroceryMutation.mutate(data.aggregated_ingredients),
+          onPress: () => addToGroceryMutation.mutate(data),
         },
       ],
     );
@@ -171,7 +178,8 @@ export default function PrepGuideScreen() {
         {shown ? (
           <StyleCMastText>
             {data?.source === 'suggested' ? `${shown.recipes.length} to cook ahead this week.`
-              : `${plural(shown.recipes.length, 'recipe')} ${fromPlan ? 'from your meal plan.' : data?.source === 'saved' ? 'you saved.' : 'available to this account.'}`}
+              : data?.source === 'saved' ? lastSaved(shown.recipes.length)
+              : `${plural(shown.recipes.length, 'recipe')} ${fromPlan ? 'from your meal plan.' : 'available to this account.'}`}
           </StyleCMastText>
         ) : null}
         {shown && data?.source === 'suggested' ? <StyleCMastText kind="muted">Save a recipe and it stands here instead.</StyleCMastText> : null}
