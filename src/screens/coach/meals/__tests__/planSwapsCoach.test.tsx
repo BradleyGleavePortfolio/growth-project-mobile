@@ -340,6 +340,13 @@ it('case 6: only his recipes, newest first, the linked one marked; a tap links; 
   expect(writes()[1].body).toMatchObject({ recipe_id: 'r1', swap_template_ids: ['m2', 'm3', 'm4'] });
 });
 
+it('RECIPES-READY-M: the coach reads on a recipe of their own what a client reads: none of the nine, or not declared', async () => {
+  mockDb.recipes = [recipe('r8', 'Turkey rice bowl', 'coach', true, [], 512, 41, 58, 12), { ...recipe('r9', 'Sunday stew', 'coach', true, [], 468, 38, 34, 18), allergens_declared: false }] as never;
+  const p = await open(screen('MealRecipePickerScreen'), { mealId: 'm1', mealName: 'Dinner', recipeId: null });
+  expect(await p.findByText('Lists none of the 9 common allergens.')).toBeTruthy();
+  expect(p.getByText('Allergens not declared')).toBeTruthy();
+});
+
 it('case 7: a New meal opens to the same blocks and its POST carries swap_template_ids and recipe_id ([] and null when none)', async () => {
   let s = await editor();
   expect(await s.findByText('0 of 10')).toBeTruthy();
