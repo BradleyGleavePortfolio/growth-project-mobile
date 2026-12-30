@@ -102,13 +102,12 @@ describe('HealthFitnessTab coach anomaly band', () => {
 
   it('HEALTH-EMPTY: a client without any health data gets no all-clear and no card of Roman', async () => {
     mockUseWearableSamples.mockReturnValue({ data: undefined, isError: false, isLoading: true });
-    const tab = <HealthFitnessTab clientId="client_1" colors={colors} styles={styles} />;
-    const view = await render(tab);
+    const view = await renderTab();
     expect(view.queryByTestId('coach-insight-loading')).toBeNull(); // Roman is not asked before the samples are known
     mockUseWearableSamples.mockReturnValue({
       data: { series: [{ metric: 'STEPS', sample_count: 0, samples: [] }] }, isError: false, isLoading: false,
     });
-    await view.rerender(tab);
+    await view.rerender(<HealthFitnessTab clientId="client_1" colors={colors} styles={styles} />);
     expect(view.queryByText(/No notable shifts/i)).toBeNull();
     expect(view.queryByText('Coach insights')).toBeNull();
     expect(view.queryByTestId('coach-insight-loading')).toBeNull();
