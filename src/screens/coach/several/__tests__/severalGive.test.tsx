@@ -38,6 +38,7 @@ import { appQueryClient } from '../../../../lib/blockSync';
 import type { ClientsStackParamList } from '../../../../navigation/CoachNavigator';
 import { useCoachStore } from '../../../../store/coachStore';
 import { useGiving } from '../../../../store/givingStore';
+import { drawn } from '../../../../testSupport/answers';
 import ClientLookupScreen from '../../lookup/ClientLookupScreen';
 import MealPlanAssignScreen from '../../meals/MealPlanAssignScreen';
 import ProgramAssignScreen from '../../programs/ProgramAssignScreen';
@@ -85,7 +86,7 @@ const Clients = () => (
 );
 type Node = { children: (Node | string)[] };
 const read = (node: unknown): string => (typeof node === 'string' ? node : (node as Node).children.map(read).join(''));
-const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0)); });
+const settle = () => drawn(qc);
 const pages = () => (ref.getRootState().routes[0].state?.routes ?? []).map((r) => r.name);
 const press = (id: string) => fireEvent.press(screen.getByTestId(id));
 const label = (id: string) => String(screen.getByTestId(id).props.accessibilityLabel);
