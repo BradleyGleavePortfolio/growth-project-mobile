@@ -21,8 +21,8 @@ import type { ListItem } from './lines';
 export const GROCERY_KEY = ['lists', 'grocery'];
 export const GROCERY_CHANGES_KEY_PREFIX = 'grocery_changes_';
 
-/** `done`: the server has it, since this step. `late`: a send of it came back without an answer. */
-interface Change { checked?: boolean; remove?: true; done?: number; late?: true }
+/** `done`: the server has it, since this step. `late`: a send of it came back without an answer. `name`: the row's, not known after a new start. */
+interface Change { checked?: boolean; remove?: true; done?: number; late?: true; name?: string }
 interface Phone { owner: string | undefined; changes: Map<string, Change>; flying: Map<string, Promise<void>>; taps: Map<string, number>; ready: Promise<void>; writes: Promise<void>; step: number }
 
 let phones = new WeakMap<QueryClient, Phone>();
@@ -97,9 +97,10 @@ const draw = (client: QueryClient, phone: Phone) => { if (phones.get(client) ===
 
 function change(client: QueryClient, ids: string[], next: Pick<Change, 'checked' | 'remove'>): void {
   const phone = phoneOf(client);
+  const rows = client.getQueryData<ListItem[]>(GROCERY_KEY) ?? [];
   for (const id of ids) {
     const checked = phone.changes.get(id)?.checked;
-    phone.changes.set(id, { ...(checked === undefined ? null : { checked }), ...next });
+    phone.changes.set(id, { ...(checked === undefined ? null : { checked }), ...next, name: rows.find((row) => row.id === id)?.name });
   }
   keep(phone);
   // A read on its way began before this: it is stopped, and puts back what it found, so the list is drawn once more after it.
@@ -149,6 +150,11 @@ async function sendRow(phone: Phone, id: string): Promise<void> {
     return;
   }
 }
+
+export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** True while a tick or a removal of a row with this name is not on the server: a single add would join the row there and go with it. */
+export const nameWaits = (client: QueryClient, name: string): boolean =>
+  [...phoneOf(client).changes.values()].some((c) => c.done === undefined && (c.name === undefined || sameName(c.name, name)));
 
 const waitingOf = (phone: Phone) => [...phone.changes].filter(([, c]) => c.done === undefined).map(([id]) => id);
 

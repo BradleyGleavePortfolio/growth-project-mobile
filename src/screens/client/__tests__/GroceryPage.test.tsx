@@ -8,6 +8,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { listsApi, prepGuideApi, recipesApi } from '../../../services/api';
 import library from '../grocery/__tests__/library92.json';
+import { sendAll } from '../grocery/changes';
 import type { ListItem } from '../grocery/lines';
 import GroceryListScreen from '../GroceryListScreen';
 import PrepGuideScreen from '../PrepGuideScreen';
@@ -123,7 +124,9 @@ describe('nothing a person types is lost', () => {
     await fireEvent.changeText(view.getByPlaceholderText('Add item…'), 'Milk');
     await fireEvent.press(view.getByLabelText('Add item'));
     await view.findByText('2 to get.');
+    await act(async () => { expect(await sendAll(view.client)).toBe(true); });
     expect(server.filter((r) => !r.is_checked).map((r) => [r.name, r.quantity])).toEqual([['Milk', 1], ['Bread', 1]]);
+    expect(view.getByText('2 to get.')).toBeTruthy();
   });
 });
 

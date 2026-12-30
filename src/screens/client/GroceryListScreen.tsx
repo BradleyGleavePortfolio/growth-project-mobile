@@ -26,7 +26,7 @@ import { PrimaryButton, TextLink, Screen } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { SpaceToast } from '../../components/community/space-chat/SpaceToast';
-import { bringBackChanges, fetchOneList, GROCERY_KEY as QUERY_KEY, ownerNow, remove, sendAll, tick, untick, useChangesWait } from './grocery/changes';
+import { bringBackChanges, fetchOneList, GROCERY_KEY as QUERY_KEY, nameWaits, ownerNow, remove, sameName, sendAll, tick, untick, useChangesWait } from './grocery/changes';
 import { linesOf, PLAN, sectionsOf, sourceOf, sourcesOf, type GroceryLine, type ListItem } from './grocery/lines';
 import { StyleCCheck, StyleCDashes, StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, useBottomInset, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
 
@@ -213,8 +213,7 @@ export default function GroceryListScreen() {
     // The single add joins a row of the same name on the server. A typed line never goes into a recipe's, also not of a recipe whose
     // Undo still stands, nor into a row that this phone has ticked or taken off and the server still has as open: it is added beside it.
     mutationFn: async ({ type, ...item }: { type: ListType; name: string; quantity: number; unit?: string }) => {
-      const beside = !(await sendAll(queryClient))
-        || (data ?? []).filter(onList(type)).some((row) => !row.is_checked && sourceOf(row) && row.name.trim().toLowerCase() === item.name.toLowerCase());
+      const beside = nameWaits(queryClient, item.name) || (data ?? []).filter(onList(type)).some((row) => !row.is_checked && sourceOf(row) && sameName(row.name, item.name));
       await (beside ? listsApi.bulkAdd(type, [item]) : listsApi.addItem(type, item));
     },
     onSuccess: () => {
