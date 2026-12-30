@@ -28,7 +28,7 @@ it('a letter or two that no dish has, beside a food by its own name: "healthy o 
   expect(wrong(['healthy o %', 'chicken o %', 'co %', 'healthy lo %', 'noe %', 'to % dinner', '% fr e', '% fres'], BY_ITS_OWN_NAME)).toEqual([]);
   for (const typed of ['tuna in water', 'salmon in water', 'mac n cheese', 'edamame in the pod', 'salmon with rice', 'ham and cheese']) expect([typed, titles(typed).length > 0]).toEqual([typed, true]);
 });
-it.each(['nor salmon', 'salmon nor rice', 'egg on', 'eggs on toast', 'salmon on rice', 'cheese on toast', 'low fat eggs', 'no dairy pean', 'no eggs glut', 'sal or eggs', 'eggs a dinner'])('"%s" may be a refusal: nothing', (typed) => {
+it.each(['nor salmon', 'salmon nor rice', 'salmon on', 'cheese nor', 'egg on', 'eggs on toast', 'salmon on rice', 'cheese on toast', 'low fat eggs', 'no dairy pean', 'no eggs glut', 'sal or eggs', 'eggs a dinner'])('"%s" may be a refusal: nothing', (typed) => {
   expect(titles(typed)).toEqual([]);
 });
 it('a food behind "x free" is wanted, from its second letter on', () => {
@@ -37,10 +37,12 @@ it('a food behind "x free" is wanted, from its second letter on', () => {
 });
 it('a word that stands in a dish is no refusal, though it is one letter away from one: "mild" (milk), "nog" (not)', () => {
   expect(titles('no nuts mild', [dish('Taco bowl', ['1 cup mild salsa'])])).toEqual(['Taco bowl']);
+  const nori = [dish('Rice bowl', ['1 sheet nori', '4 oz salmon'], ['fish'])];
+  expect([titles('salmon nor', nori), titles('salmon nori', nori)]).toEqual([[], ['Rice bowl']]); // but "nor" is one
   expect(titles('egg nog', [dish('Winter shake', ['1 cup egg nog'], ['eggs'])])).toEqual(['Winter shake']);
 });
 it('"no nuts": a list that names them counts though no line does; nutmeg is no nut', () => {
-  expect(titles('no nuts', [dish('Power bars', ['2 bars'], ['tree_nuts']), dish('Rice pudding', ['1 pinch nutmeg'])])).toEqual(['Rice pudding']);
+  for (const typed of ['no nuts', 'nut free', 'no nut']) expect([typed, titles(typed, [dish('Power bars', ['2 bars'], ['tree_nuts']), dish('Rice pudding', ['1 pinch nutmeg'])])]).toEqual([typed, ['Rice pudding']]);
 });
 it('"30 minute meals": the dishes that can be eaten within that time, beside a food too; never one that stands overnight', () => {
   const timed = (title: string, prep_time_min: number | null, cook_time_min: number | null, tags: string[] = []): LibraryRecipe => ({ ...dish(title, ['1 lb salmon (30 g)'], ['fish']), prep_time_min, cook_time_min, tags });
