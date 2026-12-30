@@ -121,6 +121,8 @@ const spaced = (text: string) => ` ${wordsOf(text).join(' ')} `;
 /** One of a thing and many of it are one word, whichever was typed: "egg" and "eggs", "potato" and "potatoes", "berry" and "berries", "loaf" and "loaves". */
 const oneAndMany = (word: string) => [word, `${word}s`, `${word}es`, word.replace(/y$/, 'ies'), word.replace(/fe?$/, 'ves'),
   word.replace(/s$/, ''), word.replace(/es$/, ''), word.replace(/ies$/, 'y'), word.replace(/ves$/, 'f')];
+/** One dish, spelled in four ways. */
+const KEBABS = ['kebab', 'kebob', 'kabob', 'kabab'].flatMap((word) => [word, `${word}s`]);
 interface Asked { typed: string; forms: string[]; known: Map<string, number> }
 const asking = (typed: string, forms: string[]): Asked => ({ typed, forms, known: new Map() });
 const ASKED = new Map<string, Asked>();
@@ -129,7 +131,7 @@ function askedWord(word: string): Asked {
   const before = ASKED.get(word);
   if (before) return before;
   if (ASKED.size > 40) ASKED.clear();
-  const asked = asking(word, oneAndMany(word));
+  const asked = asking(word, KEBABS.includes(word) ? KEBABS : oneAndMany(word));
   ASKED.set(word, asked);
   return asked;
 }
@@ -270,9 +272,11 @@ const REWRITTEN = ([
   // "mac n cheese", "nut n dairy free"; before one of the nine alone it stays: "n nuts" is a mistyped "no nuts"
   [new RegExp(`(\\S )n(?= (?!${NINE}(?: |$)))`, 'g'), '$1and'], [new RegExp(`(${NINE} )n(?= ${NINE}(?: |$))`, 'g'), '$1and'],
   [/(\S )w(?:ith)? (?=\S)/g, '$1'], // "rice w/ eggs"
-  [/(^| )low fat (?=(?:plain |greek )*(?:milk|yogh?urt|cheese|cheddar|cream|cottage)(?: |$))/g, '$1fat '], // a pack says "lowfat", "nonfat", "reduced-fat"
+  [/(^| )(?:low|non) (?=fat (?:plain |greek )*(?:milk|yogh?urt|cheese|cheddar|cream|cottage)(?: |$))/g, '$1'], // a pack says "lowfat", "nonfat", "reduced-fat"
   [/(^| )omelettes?(?= |$)/g, '$1omelet'], [/(^| )scrambled(?= |$)/g, '$1scramble'], [/(^| )crock(?: ?p(?:o|ots?)?)?(?= |$)/g, '$1slow cooker'],
-  [/(^| )bbq(?= |$)/g, '$1barbecue'], [/(^| )stirfry(?= |$)/g, '$1stir fry'],
+  [/(^| )bbq(?= |$)/g, '$1barbecue'], [/(^| )stirfry(?= |$)/g, '$1stir fry'], [/(^| )(tomat|potat)os(?= |$)/g, '$1$2oes'],
+  [/(^| )curry(?= |$)/g, '$1curr'], // "Curried Chicken Salad" too
+  [/(^| )(\d+) min(?:ut?|utes?|s)?(?= |$)/g, '$1under$2'], // "30 minute meals"
 ] as const);
 
 /**
@@ -295,17 +299,18 @@ const nearNine = (word: string) => NAMES.some((name) => isSlip(word, name) || na
  * the last one while it is typed ("egg s"), unless it is a slip away from one.
  */
 function mayRefuse(text: string[], words: () => string[]): boolean {
-  const whole = (word: string) => answers(words(), askedWord(word)) > 2;
+  const whole = (word: string) => answers(words(), askedWord(word)) > 2 && !NOT_CLEAR.test(word.replace(/s$/, '')); // "nos" and "frees" are no words of a dish
   const near = (word: string) => nearNine(word) && !words().includes(word); // "dish" and "mild" are words of a dish
-  const nine = text.some((word) => ONE_OF_NINE.test(word) || near(word));
+  const nine = text.some((word) => ONE_OF_NINE.test(word) || near(word)), named = nine || text.some((word) => NAMED.test(word));
   const refused = text.includes(NO_X) || text.includes(X_FREE);
   return text.some((word, i) => {
     const last = i === text.length - 1;
-    if (word === NO_X || word === X_FREE || ONE_OF_NINE.test(word) || /^\d+$/.test(word)) return false;
-    if (/^(?:n+o*|nor|on)$/.test(word) && (nine || !last)) return true;
+    if (word === NO_X || word === X_FREE || ONE_OF_NINE.test(word) || /^(?:\d+|fat)$/.test(word)) return false;
+    if (/^(?:n+o*|nor|on)$/.test(word) && (named || !last)) return true;
     if (near(word) && refused && !text.slice(0, i).includes(X_FREE)) return true;
-    return nine && (word === 'skin' || (!last && word.length < (whole(word) ? 3 : 4))
-      || (!whole(word) && ['free', 'fre', 'less', 'not', 'without'].some((no) => isSlip(word, no))));
+    // Beside the own name of one a short word of a dish is none: "tuna in water".
+    return named && (word === 'skin' || (!last && word.length < (whole(word) ? (nine ? 3 : 0) : 4))
+      || (!whole(word) && (word === 'gree' || ['free', 'fre', 'less', 'not', 'without'].some((no) => isSlip(word, no)))));
   });
 }
 
@@ -321,7 +326,9 @@ const linesOf = once((recipe): Line[] => {
   // "protein shake" asks for a dish with protein in it, 10 g and more; "high protein" keeps to the tag, and dishes with the tag stand first.
   const protein = (recipe.protein ?? 0) >= 10 ? ['protein dish'] : [];
   const pasta = (recipe.ingredients ?? []).some((line) => PASTA.test(plain(String(line)))) ? ['pasta'] : [];
-  return [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, ...protein, ...pasta, ANY].map((text) => lineOf(String(text ?? '')));
+  const time = hasTag(recipe, 'overnight') ? 0 : (recipe.prep_time_min ?? 0) + (recipe.cook_time_min ?? 0); // "under30": it can be eaten within 30 minutes
+  const within = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].filter((most) => time > 0 && time <= most).map((most) => `under${most}`).join(' ');
+  return [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, ...protein, ...pasta, ANY, within].map((text) => lineOf(String(text ?? '')));
 });
 const allWords = once((recipe) => [...new Set(linesOf(recipe).flatMap(({ words }) => words))]);
 const nameOf = once((recipe) => marked(String(recipe.title ?? '')));

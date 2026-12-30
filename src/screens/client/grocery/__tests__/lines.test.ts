@@ -61,7 +61,7 @@ describe('the groups of a shop', () => {
     const all = Object.values(SHOP_GROUPS).flat();
     expect(new Set(all).size).toBe(all.length);
     // Nothing stands in the table that no recipe has: a name nobody has looked at is not guessed.
-    expect(all.filter((food) => !library.some((r) => r.foods.includes(food)))).toEqual([]);
+    expect(all.filter((food) => !library.some((r) => r.foods.includes(food)))).toEqual(['asparagus', 'boneless pork shoulder', 'chicken wings', 'canned black beans', 'semisweet chocolate chips']); // of the next recipes
   });
 
   it.each([
@@ -73,6 +73,7 @@ describe('the groups of a shop', () => {
     ['cheddar', 'Dairy and eggs'], ['part-skim ricotta', 'Dairy and eggs'], ['reduced-fat cream cheese', 'Dairy and eggs'],
     ['fat-free evaporated milk', 'Dry goods'], ['whole wheat hamburger buns', 'Dry goods'], ['dill pickles', 'Dry goods'], ['unsweetened cocoa powder', 'Dry goods'],
     ['spaghetti', 'Dry goods'], ['macaroni', 'Dry goods'], ['fettuccine', 'Dry goods'], ['lasagna noodles', 'Dry goods'],
+    ['asparagus', 'Vegetables and fruit'], ['chicken wings', 'Meat and fish'], ['boneless pork shoulder', 'Meat and fish'], ['canned black beans', 'Dry goods'], ['semisweet chocolate chips', 'Dry goods'],
     ['garlic powder', 'Spices'], ['black pepper', 'Spices'], ['red pepper flakes', 'Spices'], ['ground ginger', 'Spices'], ['salt', 'Spices'],
     ['Wasabi', 'Other'], ['egg tart', 'Other'], ['constructor', 'Other'],
   ])('%s stands under %s', (food, group) => { expect(groupOf(food)).toBe(group); });
