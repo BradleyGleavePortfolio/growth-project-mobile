@@ -245,11 +245,13 @@ describe('on the phones', () => {
   const real = Dimensions.get('window');
   afterEach(() => Dimensions.set({ window: real, screen: real }));
   const TAB_BAR = 64;
+  // On the three small ones the largest letters leave no room for the line and the whole button.
   it.each([
-    [360, 780, 24, 0], [375, 812, 44, 34], [390, 844, 47, 34], [393, 852, 59, 34], [412, 915, 24, 48],
-  ])('%i by %i: without a coach the button stands whole over the tab bar, with the line of the plan too', async (width, height, top, bottom) => {
+    [320, 568, 20, 0, [1, 1.3]], [360, 640, 24, 0, [1, 1.3]], [375, 667, 20, 0, [1, 1.3]],
+    [360, 780, 24, 0, [1, 1.3, 2]], [375, 812, 44, 34, [1, 1.3, 2]], [390, 844, 47, 34, [1, 1.3, 2]], [393, 852, 59, 34, [1, 1.3, 2]], [412, 915, 24, 48, [1, 1.3, 2]],
+  ])('%i by %i: without a coach the button stands whole over the tab bar, with the line of the plan too', async (width, height, top, bottom, letters) => {
     for (const waits of [false, true]) {
-      for (const fontScale of [1, 1.3, 2]) {
+      for (const fontScale of letters) {
         mockState.mockResolvedValue(waits ? YES : NO);
         const phone = { width, height, scale: 2, fontScale };
         Dimensions.set({ window: phone, screen: phone });

@@ -15,6 +15,7 @@ React hooks shared across screens. Two flavours: thin `useQuery` / `useMutation`
 
 | File | What it does |
 | --- | --- |
+| `usePhysicianOk.ts` | FIRST-WEEK-M (#CABO-E27): whether a client with a yes among the health questions still waits for the physician's OK, for Home's line beside the day's button. The answers come from GET /me/onboarding and stay in memory; that the client said the OK is there is kept in the secure store under the client's id (`storage/physicianOk.ts`) and leaves with the sign-out. Not read or not readable: nobody is asked to wait, and Home asks again when it is opened again. |
 | `useCaloriesHeld.ts` | SMALL-TRUTHS-3-M: whether the server holds this client's calories at what keeps the weight (`caloriesHeld` of `lib/consultation/engine.ts`), for a goal of the profile. The safety answers come from GET /me/onboarding and stay in memory; undefined while they are not read. Used by the weekly report and Edit profile. |
 | `useCurrentUser.ts` | The signed-in person as saved on this phone (`lib/userCache`). `authEvents` say who is signed in: logout / login re-runs the read. CLIENT-DAY-M: a page that stays mounted follows every change of the copy (`onUserCacheChange`), so it sees what Edit profile or a coach's code has just saved. It asks the server nothing, never takes another account's copy, and draws nothing when nothing changed. Tags Sentry with the user id (never the email). |
 | `useIdentity.ts` | `useFoundingNumber` and `useCircleStats` — both degrade to `null` data on any failure. |
