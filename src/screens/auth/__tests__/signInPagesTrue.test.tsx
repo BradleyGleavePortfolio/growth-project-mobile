@@ -150,7 +150,7 @@ describe('the step count on Check your inbox says what comes after it', () => {
     const pill = (view.getByTestId('signup-step-pill') as unknown as Drawn).children[0] as Drawn;
     const said = pill.children.join('');
     expect(view.getByTestId('signup-step-bars', { includeHiddenElements: true }).children).toHaveLength(Number(said.slice(-1)));
-    return said.replace('Step ', '');
+    return said.replace(/^(Account, step|Step) /, '');
   };
 
   it.each(PATHS)('%s', async (_name, path, [role, account, inbox], more) => {

@@ -13,7 +13,7 @@ import ConsultationFlow from '../ConsultationFlow';
 import { CompleteProblemScreen, MacroRevealScreen, PausedScreen, PlanRevealScreen, SummaryScreen } from '../RevealScreens';
 import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
 import { makeApi, RESULT, resetStores, seedLocal } from '../../../lib/consultation/__fixtures__/flowHarness';
-import { firstSessionWeekday, sessionLengthLine, welcomeBackLine } from '../../../lib/consultation/copy';
+import { firstSessionWeekday, welcomeBackLine } from '../../../lib/consultation/copy';
 import { fillCopy } from '../../../lib/consultation/engine';
 
 const mockNet = { isOnline: true, isInternetReachable: null as boolean | null };
@@ -101,14 +101,13 @@ describe('reveals and states', () => {
     expect(r.queryByText(/coach/i)).toBeNull();
   });
 
-  it('plan reveal: the first day is ring-highlighted and the session length shows (40)', async () => {
-    const r = await render(<PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
+  it('plan reveal: the first day is ring-highlighted and the length of its own sessions shows (40)', async () => {
+    const r = await render(<PlanRevealScreen result={RESULT} minutes={[30, 25, 30]} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
     expect(firstSessionWeekday('2026-10-01')).toBe(3); // Thursday
     expect(r.getByTestId('plan-first-day-ring')).toBeTruthy();
     expect(r.getByTestId('plan-week-strip').props.accessibilityLabel).toMatch(/First session: Thursday$/);
     expect(r.getByText('Your first session is tomorrow.')).toBeTruthy();
-    expect(r.getByTestId('plan-week-line').props.children).toBe('3 days a week. About 30 to 45 minutes each.');
-    expect(sessionLengthLine(undefined)).toBeNull();
+    expect(r.getByTestId('plan-week-line').props.children).toBe('3 days a week. About 25 to 30 minutes each.');
   });
 
   it('plan reveal for a coachless client with a screening yes keeps the physician line, drops the coach', async () => {
