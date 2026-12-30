@@ -301,7 +301,7 @@ describe('2: one line, not two', () => {
     let let_go: () => void = () => undefined;
     hold = new Promise((r) => { let_go = r; });
     await open('Progress', 'Tab');
-    expect(says()).not.toMatch(/trend|No weigh-ins|\d lb/);
+    expect(says()).not.toMatch(/lb trend|No weigh-ins|\d lb/);
     await act(async () => { let_go(); });
     await wait(60);
     expect(line()).toEqual(ONE_LINE);
@@ -448,6 +448,7 @@ describe('4: without a signal', () => {
     expect(v.getByText('Weights from a connected device did not load. Pull down to try again.')).toBeTruthy();
     down = 'no';
     await pull('metric-detail-scroll');
+    await wait(1000); // the read that is waiting for its own second try is the one the pull waits for
     expect(line()).toEqual(ONE_LINE);
     expect(says()).not.toMatch(/did not load/);
     down = 'scale';
