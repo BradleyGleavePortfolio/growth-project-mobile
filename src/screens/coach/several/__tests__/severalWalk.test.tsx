@@ -44,6 +44,13 @@ import AskCheckInScreen from '../AskCheckInScreen';
 import SelectClientsScreen from '../SelectClientsScreen';
 import SeveralActionsScreen from '../SeveralActionsScreen';
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+const oneDay = () => jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
+oneDay();
+beforeEach(() => { oneDay(); }); // a case with a clock of its own ends with the real one
 const pad = (n: number) => String(n).padStart(2, '0');
 const day = (back: number) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 /** A client of the server's list, who logged `ago` days ago. */
@@ -391,7 +398,7 @@ describe('8 to 10, 12: the message', () => {
     await press('composer-send');
     expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe('Send to 3 clients now?');
     expect(creates()).toHaveLength(0);
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: Date.now() });
     await answer('Send');
     await act(async () => { await jest.advanceTimersByTimeAsync(10); });
     expect(creates()).toHaveLength(1);
