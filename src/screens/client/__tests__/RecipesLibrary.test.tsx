@@ -310,7 +310,7 @@ describe('5: the diet', () => {
   });
   it.each<[string, object, string, string, string[]]>([
     ['halal, from sign-up', { dietary_restrictions: ['halal'], dietary_pattern: 'none' }, 'Recipes with pork are left out, as on your profile. Show all', 'Showing all recipes. Leave out pork', ['Pulled pork']],
-    ['kosher, from sign-up', { dietary_restrictions: ['kosher'] }, 'Recipes with pork or shellfish are left out, as on your profile. Show all', 'Showing all recipes. Leave out pork and shellfish', ['Pulled pork', 'Shrimp tacos']],
+    ['kosher, from sign-up', { dietary_restrictions: ['kosher'] }, 'Recipes with pork, shellfish, or meat with dairy are left out, as on your profile. Show all', 'Showing all recipes. Leave out pork, shellfish, and meat with dairy', ['Pulled pork', 'Shrimp tacos']],
     ['No Beef and No Pork', { diet_restrictions: ['No Beef', 'No Pork'] }, 'Recipes with pork or beef are left out, as on your profile. Show all', 'Showing all recipes. Leave out pork and beef', ['Pulled pork', 'Beef chili']],
   ])('5: %s', async (_, profile, line, undo, gone) => {
     await open(profile);

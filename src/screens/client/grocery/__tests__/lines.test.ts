@@ -1,7 +1,10 @@
 /** GROCERY-PAGE-M, points 2, 3 and 5: rows of the list become lines, in the groups of a shop, each with where it comes from. */
 import { linesOf, sectionsOf, sourcesOf, type ListItem } from '../lines';
 import { SHOP_GROUPS, groupOf } from '../shopGroups';
-import library from './library92.json';
+import library16 from './library16.json';
+import library92 from './library92.json';
+
+const library = [...library92, ...library16];
 
 let n = 0;
 const row = (name: string, more: Partial<ListItem> = {}): ListItem => ({ id: `r${(n += 1)}`, name, quantity: 1, unit: null, is_checked: false, added_at: '2026-12-28T10:00:00Z', ...more });
@@ -40,7 +43,7 @@ describe('one food, one line', () => {
     expect(new Set(keys(items)).size).toBe(keys(items).length);
   });
 
-  it('all 92 recipes at once: each food once, none lost, never "unit"', () => {
+  it('all 108 recipes at once: each food once, none lost, never "unit"', () => {
     const items = library.flatMap((r) => recipe(r.id));
     const lines = linesOf(items);
     expect(lines.flatMap((l) => l.rows)).toHaveLength(items.length);
@@ -51,14 +54,14 @@ describe('one food, one line', () => {
 });
 
 describe('the groups of a shop', () => {
-  it('knows the group of every food of all 92 recipes, and each food stands in one group only', () => {
+  it('knows the group of every food of all 108 recipes, and each food stands in one group only', () => {
     const foods = [...new Set(library.flatMap((r) => r.foods))].filter((food) => food !== 'water' && food !== 'ice cubes');
-    expect(foods).toHaveLength(233);
+    expect(foods).toHaveLength(247);
     expect(foods.filter((food) => groupOf(food) === 'Other')).toEqual([]);
     const all = Object.values(SHOP_GROUPS).flat();
     expect(new Set(all).size).toBe(all.length);
     // Nothing stands in the table that no recipe has: a name nobody has looked at is not guessed.
-    expect(all.filter((food) => !library.some((r) => r.foods.includes(food)))).toEqual([]);
+    expect(all.filter((food) => !library.some((r) => r.foods.includes(food)))).toEqual(['asparagus', 'boneless pork shoulder', 'chicken wings', 'canned black beans', 'semisweet chocolate chips']); // of the next recipes
   });
 
   it.each([
@@ -66,6 +69,11 @@ describe('the groups of a shop', () => {
     ['chicken breast', 'Meat and fish'], ['shrimp', 'Meat and fish'], ['deli turkey', 'Meat and fish'],
     ['eggs', 'Dairy and eggs'], ['egg', 'Dairy and eggs'], ['unsweetened soy milk', 'Dairy and eggs'], ['crumbled feta', 'Dairy and eggs'],
     ['tuna in water', 'Dry goods'], ['chicken breast in water', 'Dry goods'], ['black beans', 'Dry goods'], ['olive oil', 'Dry goods'], ['peanut butter', 'Dry goods'], ['whole wheat tortillas', 'Dry goods'],
+    ['romaine lettuce', 'Vegetables and fruit'], ['pepperoni', 'Meat and fish'], ['beef top sirloin steak', 'Meat and fish'],
+    ['cheddar', 'Dairy and eggs'], ['part-skim ricotta', 'Dairy and eggs'], ['reduced-fat cream cheese', 'Dairy and eggs'],
+    ['fat-free evaporated milk', 'Dry goods'], ['whole wheat hamburger buns', 'Dry goods'], ['dill pickles', 'Dry goods'], ['unsweetened cocoa powder', 'Dry goods'],
+    ['spaghetti', 'Dry goods'], ['macaroni', 'Dry goods'], ['fettuccine', 'Dry goods'], ['lasagna noodles', 'Dry goods'],
+    ['asparagus', 'Vegetables and fruit'], ['chicken wings', 'Meat and fish'], ['boneless pork shoulder', 'Meat and fish'], ['canned black beans', 'Dry goods'], ['semisweet chocolate chips', 'Dry goods'],
     ['garlic powder', 'Spices'], ['black pepper', 'Spices'], ['red pepper flakes', 'Spices'], ['ground ginger', 'Spices'], ['salt', 'Spices'],
     ['Wasabi', 'Other'], ['egg tart', 'Other'], ['constructor', 'Other'],
   ])('%s stands under %s', (food, group) => { expect(groupOf(food)).toBe(group); });
