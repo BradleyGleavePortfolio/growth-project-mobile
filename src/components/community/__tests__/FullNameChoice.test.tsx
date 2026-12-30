@@ -23,6 +23,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me', name: 'Margaret Ellison', role: 'student' }) }));
 
 import { FullNameAsk, FullNameRow, FULL_NAME_COPY } from '../FullNameChoice';
+import { allAnswered } from '../../../testSupport/answers';
 
 type Choice = { on: boolean; asked: boolean; first_name: string; full_name: string };
 const NAMES = { first_name: 'Margaret', full_name: 'Margaret Ellison' };
@@ -44,7 +45,8 @@ beforeEach(() => {
   mockPut.mockReset().mockImplementation(async (_url: string, body: { show: boolean }) => { stands = answer(body.show); return { data: stands }; });
 });
 afterEach(() => qc.clear());
-const settle = async () => { for (let i = 0; i < 8; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
+/** The save's own answer first (it is no query), then every read asked because of it. */
+const settle = async () => { await act(async () => {}); await allAnswered(qc); };
 const draw = async (page: React.ReactElement, choice?: unknown) => {
   stands = choice;
   const r = await render(<QueryClientProvider client={qc}>{page}</QueryClientProvider>);

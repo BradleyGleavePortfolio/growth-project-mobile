@@ -503,7 +503,7 @@ describe('NAMES-OPT-IN: the question about the full name', () => {
     await r.findByTestId('full-name-ask');
     await act(async () => { fireEvent.press(r.getByTestId('full-name-ask-keep')); });
     expect(ask(r)).toBeNull();
-    await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+    await act(async () => {});
     expect(ask(r)).toBeNull();
   });
 

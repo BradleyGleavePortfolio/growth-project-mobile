@@ -9,9 +9,6 @@
  * two. A send carries at most MENTIONS_MAX places; a read is drawn only where a place fits the words, so a place the
  * phone cannot fit is plain words and never a throw.
  *
- * NAMES-OPT-IN: a message's own words hold the first name; a tag is drawn with the name the server gives this reader for
- * that person now (`name`), so it follows the person's choice, and a coach always reads who is meant.
- *
  * CONTRACT: the send's `mentions: [{ user_id, start, length }]` (only when there is one); the read's
  * `mentions: [{ id, name, places: [{ start, length }] }]`, absent or malformed read as none.
  */
@@ -36,9 +33,9 @@ export const tagLabel = (name: string): string => `@${name}`;
 /** The server's MEMBER_NAME_FALLBACK (growth-project-backend member-display-name.ts:13): the name when none is stored. */
 export const MEMBER_NAME_FALLBACK = 'Member';
 /**
- * FIX-1076-1 (OR-1210-10): the name a tag gets when it is picked: in a 'clients' space the name as the server lists it
- * (a client's first name, or the full name of a person who agreed to show it; the coach's list has full names), else the
- * first whitespace-separated word, MEMBER_NAME_FALLBACK when none. No or an unknown visibility reads as the first-name rule.
+ * FIX-1076-1 (OR-1210-10): the name a tag shows is the one the space's members see, the server's memberName(name,
+ * fullNamesFor) that growth-project-backend#1288 checks: the trimmed full name in a 'clients' space, else the first
+ * whitespace-separated word, MEMBER_NAME_FALLBACK when none. No or an unknown visibility reads as the first-name rule.
  */
 export function tagName(name: string, visibility?: unknown): string {
   const full = name.trim();
@@ -213,7 +210,7 @@ export function mentionPieces(body: string, list: unknown, viewerId: string | nu
     if (!whole(p.start) || !whole(p.length) || p.start < at || p.length <= 0 || end > body.length) continue;
     if (splits(body, p.start) || splits(body, end)) continue;
     if (p.start > at) out.push({ text: body.slice(at, p.start) });
-    out.push({ text: tagLabel(p.name), mention: { id: p.id, name: p.name, mine: !!viewerId && p.id === viewerId } });
+    out.push({ text: body.slice(p.start, end), mention: { id: p.id, name: p.name, mine: !!viewerId && p.id === viewerId } });
     at = end;
     count += 1;
   }
