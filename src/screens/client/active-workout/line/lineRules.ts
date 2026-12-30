@@ -174,20 +174,17 @@ export const READ_ALL = 'Read\u00a0all';
  */
 export function cutNote(text: string, most: number, lines: (words: string) => number): string {
   if (lines(text) <= most) return text;
-  const runOn = (words: string) => words.replace(/[ \r\n\t]+/g, ' ');
-  // The lines of a list may have the room when they run on.
-  const flat = `${runOn(text)} ${READ_ALL}`;
-  if (lines(flat) <= most) return flat;
   // Its sentences and lines, each with the space behind it, and where the words end that may go. The "1." of a list belongs to its line.
   const all = (text.match(/(?:\d+[.)]\s+)?[^]+?(?:[.!?](?=\s|$)|\n|$)\s*/g) ?? [])
     .map((one) => ({ one, ends: STOP.test(one) ? [] : [...one.matchAll(/(?:^\d+[.)]\s+)?\S+/g)].map((word) => word.index + word[0].length) }));
   const total = all.reduce((sum, { ends }) => sum + ends.length, 0);
   const show = (words: number) => {
     let left = words;
-    const kept = all.map(({ one, ends }) => {
+    const kept = all.map(({ one, ends }, i) => {
       const some = Math.min(left, ends.length);
       left -= some;
-      if (some === ends.length) return one;
+      // Whole. The last line of a list that is shown ends in dots, as no full stop ends it.
+      if (some === ends.length && (left || !some || !all[i + 1]?.ends.length || /[.!?]\s*$/.test(one))) return one;
       return some ? `${one.slice(0, ends[some - 1]).replace(/[,.;]$/, '')}… ` : '';
     });
     return `${kept.join('').trimEnd()} ${READ_ALL}`;
@@ -199,7 +196,7 @@ export function cutNote(text: string, most: number, lines: (words: string) => nu
     const half = Math.floor((fits + over) / 2);
     if (lines(show(half)) <= most) fits = half; else over = half;
   }
-  return lines(show(fits)) <= most ? show(fits) : runOn(show(least));
+  return show(fits);
 }
 
 // ---- A page as groups of pieces, and what gives way when space is short ----

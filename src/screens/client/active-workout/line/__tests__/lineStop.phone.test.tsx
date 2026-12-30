@@ -105,12 +105,11 @@ describe('a coach\'s own words keep their order', () => {
     for (const text of [LIST, SETS]) expect(cutNote(text, 9, lines)).toBe(text);
   });
   it('a list keeps each number at its words, and what is left out is left out in its place', () => {
-    // On fewer lines than it was typed on: all of it runs on, and a tap shows it as typed.
-    expect(cutNote(LIST, 3, lines)).toBe('1. Brace 2. Skip the bounce 3. Slow down 4. Drive up 5. Rest Read\u00a0all');
+    expect(cutNote(LIST, 3, lines)).toBe('1. Brace\n2. Skip the bounce\n3. Slow down… Read\u00a0all');
     expect(cutNote(LIST, 2, lines)).toBe('1. Brace\n2. Skip the bounce Read\u00a0all');
     expect(cutNote(LIST, 1, lines)).toBe('2. Skip the bounce Read\u00a0all');
     expect(cutNote(SETS, 4, lines)).toBe('Set 1 is light. On set 2 stop at 8 even if you have more. On set 3 go all out. Rest 2 minutes between them. Read\u00a0all');
-    expect(cutNote(SETS, 2, lines)).toBe('On set 2 stop at 8 even if you have more. Read\u00a0all');
+    expect(cutNote(SETS, 2, lines)).toBe('Set 1 is\u2026 On set 2 stop at 8 even if you have more. Read\u00a0all');
   });
   it('a note that says stop in every sentence stands whole', () => {
     expect(cutNote('Stop at 8.\nSkip the last set if it hurts.', 1, lines)).toBe('Stop at 8.\nSkip the last set if it hurts.');
