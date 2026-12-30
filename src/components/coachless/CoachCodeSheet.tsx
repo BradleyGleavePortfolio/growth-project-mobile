@@ -14,6 +14,8 @@
  *      Day 1 plan sheet (Choose a plan), or a message to the coach when the
  *      coach sells no plan in the app or the code's free plan waits for the
  *      onboarding agreement (a granted client is never sent to pay).
+ *
+ * Opened with no code filled in, a line under Cancel leads to support (FIRST-WEEK-M).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -55,6 +57,7 @@ import { grantState, keepsIdempotencyKey, refusalLine } from './coachlessCopy';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
 import CoachSharingNotice from '../coachSharing/CoachSharingNotice';
 import InviteCoachCardDetails from '../invite/InviteCoachCardDetails';
+import { SupportEmailFallback, useSupportEmail } from '../support/SupportEmailFallback';
 import { nameOrNull, YOUR_COACH, atStart } from '../../utils/userName';
 
 /** Typing pause before a code that is not TGP- + 7 or GP- + 6 (e.g. vanity) is checked. */
@@ -347,10 +350,28 @@ export default function CoachCodeSheet({
             <Pressable onPress={close} accessibilityRole="button" testID="coach-code-cancel" style={styles.secondary}>
               <Text style={[styles.secondaryText, { color: sc.textPrimary }]}>Cancel</Text>
             </Pressable>
+            {initialCode ? null : <NoCodeYet />}
           </>
         )}
       </ScrollView></AndroidKeyboardSpace>
     </Modal>
+  );
+}
+
+/** FIRST-WEEK-M (#CABO-E27): a person with no code at hand has a way on. */
+function NoCodeYet() {
+  const { semanticColors: sc } = useTheme();
+  const email = useSupportEmail('Support request');
+  return (
+    <>
+      <Pressable onPress={() => void email.open()} accessibilityRole="button" accessibilityLabel="No code yet? Contact support"
+        accessibilityHint="Opens an email to support" testID="coach-code-no-code" style={({ pressed }) => [styles.noCode, { opacity: pressed ? 0.6 : 1 }]}>
+        <Text style={[styles.noCodeText, { color: sc.textPrimary }]}>
+          No code yet? <Text style={[styles.noCodeLink, { color: sc.accentText }]}>Contact support</Text>
+        </Text>
+      </Pressable>
+      <SupportEmailFallback handle={email} textStyle={[styles.small, { color: sc.textPrimary }]} linkColor={sc.accentText} testID="coach-code-support" centered />
+    </>
   );
 }
 
@@ -439,4 +460,7 @@ const styles = StyleSheet.create({
   ctaText: { ...typography.bodyMd },
   secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   secondaryText: { ...typography.bodyMd },
+  noCode: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  noCodeText: { ...typography.body, lineHeight: 24, textAlign: 'center' },
+  noCodeLink: { fontFamily: typography.bodyMd.fontFamily, fontWeight: typography.bodyMd.fontWeight, textDecorationLine: 'underline' },
 });

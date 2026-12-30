@@ -266,13 +266,13 @@ it('X1: no tap, open or minute tick writes a fast (start, end and remove stay on
   expect(mockFasting.deleteFast).not.toHaveBeenCalled();
 });
 
-it('U1: the seven other tiles read as at base', async () => {
+it('U1: the seven other tiles read as they do without a fast; with nothing in them yet they say what a tap does (FIRST-WEEK-M)', async () => {
   mockFasting.getHistory.mockReturnValue(answer([older, running(14 * H + 50 * MIN)]));
   const v = await renderTiles();
   await act(async () => { await jest.advanceTimersByTimeAsync(20); }); // the query library tells of an answer by a timer
   const label = (id: string) => v.getByTestId(`home-tile-${id}`).props.accessibilityLabel;
   expect(['carbs', 'water', 'sleep', 'weight', 'habits', 'steps', 'checkin'].map(label)).toEqual([
-    'Carbs, 0 g, Fat 0 g', 'Water, 16 of 64 oz', 'Sleep, 7.3 h asleep', 'Weight, 180.0 lb', 'Habits, —', 'Steps, —', 'Check-in, —',
+    'Carbs, 0 g, Fat 0 g', 'Water, 16 of 64 oz', 'Sleep, 7.3 h asleep', 'Weight, 180.0 lb', 'Habits, Start with one', 'Steps, —', 'Check-in, Check in',
   ]);
 });
 
@@ -310,7 +310,7 @@ async function pressStart(v: View) {
   await settle();
 }
 
-it('S1 W1: one "Start a fast" button, labelled "Start fast", a filled green pill at least 44 pt tall, outside the tile\'s own button', async () => {
+it('S1 W1: one "Start a fast" button, labelled "Start fast", a pill in green outline at least 44 pt tall, outside the tile\'s own button', async () => {
   mockFasting.getHistory.mockReturnValue(answer([]));
   const v = await renderTiles();
   expect(startButtons(v)).toHaveLength(1);
@@ -318,8 +318,9 @@ it('S1 W1: one "Start a fast" button, labelled "Start fast", a filled green pill
   expect(pill.props.testID).toBe('home-tile-fasting-start');
   const label = within(pill).getByText('Start fast');
   const look = StyleSheet.flatten(pill.props.style);
-  expect([look.backgroundColor, look.minHeight >= layout.touchMin, StyleSheet.flatten(label.props.style).color])
-    .toEqual([lightTokens.accent, true, lightTokens.textOnAccent]);
+  // FIRST-WEEK-M: in outline, so that a fast does not call louder than the day's workout.
+  expect([look.backgroundColor, look.borderColor, look.minHeight >= layout.touchMin, StyleSheet.flatten(label.props.style).color])
+    .toEqual([lightTokens.bgSurface, lightTokens.accent, true, lightTokens.accentText]);
   expect(within(v.getByTestId('home-tile-fasting')).queryByRole('button', { name: 'Start a fast' })).toBeNull();
 });
 

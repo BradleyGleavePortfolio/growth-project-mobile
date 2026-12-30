@@ -12,6 +12,7 @@ import {
   Text,
   View,
   type GestureResponderEvent,
+  type PressableProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -133,6 +134,7 @@ export interface TextLinkProps {
   underline?: boolean;
   align?: 'center' | 'start' | 'end';
   role?: 'button' | 'link'; // "link" when it opens a web page
+  hitSlop?: PressableProps['hitSlop']; // how far past itself it takes the finger (default: 8 pt on every side)
   labelStyle?: StyleProp<TextStyle>; // e.g. centred when a long label takes a second line
   disabled?: boolean;
   loading?: boolean; // spinner, presses ignored, label kept for screen readers
@@ -157,6 +159,7 @@ export function TextLink({
   loading = false,
   accessibilityHint,
   accessibilityLabel = label,
+  hitSlop = 8,
   testID,
   style,
   labelStyle,
@@ -185,7 +188,7 @@ export function TextLink({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
-      hitSlop={8}
+      hitSlop={hitSlop}
       testID={testID}
       style={({ pressed }) => [styles.link, { alignSelf: ALIGN[align] }, pressed && !disabled && styles.linkPressed, style]}
     >
