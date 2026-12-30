@@ -111,6 +111,18 @@ export const FormerCoachDmSchema = z
   .passthrough();
 export type FormerCoachDm = z.infer<typeof FormerCoachDmSchema>;
 
+/** NAMES-OPT-IN: what this client answered to "Show my full name", and the two names as the server would show them. */
+export const FullNameChoiceSchema = z.object({
+  on: z.boolean(),
+  /** False until they have answered once, on any phone: the first visit to a space for all clients asks. */
+  asked: z.boolean(),
+  first_name: z.string().min(1),
+  full_name: z.string().min(1),
+  /** The server's mark of this question. It goes back with the answer: with another coach by then nothing is stored. */
+  mark: z.string().min(1),
+});
+export type FullNameChoice = z.infer<typeof FullNameChoiceSchema>;
+
 export const CommunityMeResponseSchema = z
   .object({
     feature_flag_state: FlagState,
@@ -139,6 +151,8 @@ export const CommunityMeResponseSchema = z
     }),
     // Additive (b#1253): optional, so production's older server (no field) reads as none.
     former_coach_dms: z.array(FormerCoachDmSchema).optional(),
+    // Null, absent (an older server) or not as agreed: there is nothing to choose, and no page speaks of it.
+    full_name_choice: FullNameChoiceSchema.nullable().optional().catch(null) as unknown as z.ZodOptional<z.ZodNullable<typeof FullNameChoiceSchema>>,
   })
   .passthrough();
 export type CommunityMeResponse = z.infer<typeof CommunityMeResponseSchema>;
@@ -415,10 +429,15 @@ function idempotentHeaders(key?: string): { headers: Record<string, string> } {
 
 export const communityApi = {
   /** GET /community/me — caller's community state envelope (always reachable). */
-  getMe(): Promise<CommunityMeResponse> {
+  getMe(timeout?: number): Promise<CommunityMeResponse> {
     return call(CommunityMeResponseSchema, () =>
-      api.get<unknown>('/community/me'),
+      timeout ? api.get<unknown>('/community/me', { timeout }) : api.get<unknown>('/community/me'),
     );
+  },
+
+  /** PUT /community/me/full-name — may this client's full name be shown to the coach's other clients. `mark`: the question's. */
+  setFullName(show: boolean, mark: string, timeout: number): Promise<FullNameChoice> {
+    return call(FullNameChoiceSchema, () => api.put<unknown>('/community/me/full-name', { show, mark }, { timeout }));
   },
 
   /** GET /community/today — bounded Today envelope (always reachable). */

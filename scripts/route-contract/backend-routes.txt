@@ -1,4 +1,4 @@
-# backend-main f80b09b8b399a02fe31a1b26bfb5e286aec0d74c
+# backend-main 65112df88db12526d3dc75bda44b53f088867713
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -657,6 +657,7 @@ POST /api/community/blocks
 POST /api/community/challenges/:id/archive
 POST /api/community/challenges/:id/comments
 POST /api/community/challenges/:id/comments/:id/report
+POST /api/community/challenges/:id/end
 POST /api/community/challenges/:id/join
 POST /api/community/classroom/:id/archive
 POST /api/community/classroom/:id/media
@@ -923,6 +924,7 @@ PUT /api/community/cohorts/:id/notifications
 PUT /api/community/cohorts/:id/pin
 PUT /api/community/cohorts/:id/threads/:id/leave
 PUT /api/community/cohorts/:id/threads/:id/mute
+PUT /api/community/me/full-name
 PUT /api/contracts/templates/:id
 PUT /api/lessons/:id
 PUT /api/log/food/:id
