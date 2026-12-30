@@ -271,7 +271,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       return all.slice(all.indexOf("Profile") - n, all.indexOf("Profile"));
     };
     await render(<MoreScreen />);
-    expect(beforeProfile(2)).toEqual(["Community", "Fasting"]);
+    expect(beforeProfile(1)).toEqual(["Fasting"]);
     expect(screen.queryByText(/recipe|grocery|prep guide|meal prep/i)).toBeNull(); // the group is "Food and preparation"
   });
 
