@@ -1,0 +1,4 @@
+src/screens/client/active-workout/line/__tests__/lineSmallWalkA.ls.test.tsx
+src/screens/client/active-workout/line/__tests__/lineSmallWalkB.ls.test.tsx
+src/screens/client/active-workout/line/__tests__/lineSmallWalkC.ls.test.tsx
+src/screens/client/active-workout/line/__tests__/lineSmallWalkD.ls.test.tsx
