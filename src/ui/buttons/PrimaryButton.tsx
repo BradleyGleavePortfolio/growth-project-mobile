@@ -137,6 +137,7 @@ export interface TextLinkProps {
   disabled?: boolean;
   loading?: boolean; // spinner, presses ignored, label kept for screen readers
   accessibilityHint?: string;
+  accessibilityLabel?: string; // the label by default; start with its words where more is said
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -155,6 +156,7 @@ export function TextLink({
   disabled = false,
   loading = false,
   accessibilityHint,
+  accessibilityLabel = label,
   testID,
   style,
   labelStyle,
@@ -166,7 +168,7 @@ export function TextLink({
       <Pressable
         disabled
         accessibilityRole={role}
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled: true, busy: true }}
         testID={testID}
         style={[styles.link, { alignSelf: ALIGN[align] }, style]}
@@ -180,7 +182,7 @@ export function TextLink({
       onPress={disabled ? undefined : onPress}
       disabled={disabled}
       accessibilityRole={role}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       hitSlop={8}

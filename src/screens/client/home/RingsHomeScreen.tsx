@@ -13,7 +13,7 @@
  * corners overlaps the masthead's foot and holds the rest. The look only: order, words and actions are UI-1's.
  */
 import React, { useCallback, useRef } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -29,6 +29,7 @@ import { useDeviceHealthOnOpen } from '../../../hooks/useDeviceHealthOnOpen';
 import { bucketDateLocal } from '../../../utils/date';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { PrimaryButton, TextLink } from '../../../ui';
+import { useScreenInsets } from '../../../ui/layout/Screen';
 import { StyleCMasthead, StyleCPaper } from '../../../ui/layout/StyleCPage';
 import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
 import CoachlessHomeSlot from '../../../components/coachless/CoachlessHomeSlot';
@@ -151,6 +152,13 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
     void refetchSleep(); void refetchCheckIn(); void refetchConnections();
   });
 
+  // ROMAN-NOTICE-M: Roman's line says what Roman is, so it takes more room. Where the glass is too short for that at the phone's
+  // letters (as laid out by the phone's own engine in RingsHomeScreen.test), the day's button comes first and stays whole.
+  const { height, fontScale } = useWindowDimensions();
+  const { top, bottom } = useScreenInsets();
+  const buttonFirst = coached && height - top - bottom < 280 + 270 * fontScale;
+  const romanLine = coached ? <HomeRomanLine /> : null;
+
   const dayRead = day.ready && !day.error;
   const calories = foodDial({ ready: dayRead, eaten: day.calories, target: day.calorieTarget });
   const protein = proteinDial({ ready: dayRead, eaten: day.protein, target: day.proteinTarget });
@@ -208,7 +216,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
           {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
           {currentUser ? <TourTip id="home" page={pageArea} style={{ marginTop: 24 }} /> : null}
-          {coached ? <HomeRomanLine /> : null}
+          {buttonFirst ? null : romanLine}
           <View style={coached ? styles.cta : styles.ctaFirst}>
             {workout.exists === 'loading' ? (
               <QuietLoading label="Loading" rows={1} testID="cta-skeleton" />
@@ -226,6 +234,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => navigation.navigate('Log')} testID="home-explore-cta" />
             )}
           </View>
+          {buttonFirst ? romanLine : null}
           <HomeTiles day={{ ...day, ready: dayRead }} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
           <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}

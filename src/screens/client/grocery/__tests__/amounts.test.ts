@@ -1,22 +1,23 @@
 /**
  * GROCERY-PAGE-M, points 1 and 2: what stands beside a food. The table is the rule: what is added, what stands side by side, and
- * what a person typed, which nobody touches. The 92 recipes are the server's own (prisma/data/library-recipes.json at b4eba90a),
- * each line with the food the server's table names for it.
+ * what a person typed, which nobody touches. The 108 recipes are the server's own (prisma/data/library-recipes.json, 92 at b4eba90a
+ * and 16 at 66a2cc9b), each line with the food the server's table names for it.
  */
 import { groceryOf, type PageRecipe } from '../../recipePage';
 import { readLine, readRow, sumWords, typedWords } from '../amounts';
 import { nameKey } from '../shopGroups';
-import library from './library92.json';
+import library16 from './library16.json';
+import library92 from './library92.json';
 
-const LINES = library.flatMap((r) => r.lines.map((line, i) => ({ line, food: r.foods[i], recipe: r.id })));
+const LINES = [...library92, ...library16].flatMap((r) => r.lines.map((line, i) => ({ line, food: r.foods[i], recipe: r.id })));
 /** The words beside one food that stands in these recipe lines. */
 const together = (...lines: string[]) => sumWords(lines.map((line) => readLine(line)));
 /** The same for rows the server has already read into parts. */
 const rows = (...parts: [number, string | null][]) => sumWords(parts.map(([quantity, unit]) => readRow({ name: 'onion', quantity, unit })));
 
 describe('a line of a recipe, read on the phone', () => {
-  it('finds the food of all 787 lines as the server names it', () => {
-    expect(LINES).toHaveLength(787);
+  it('finds the food of all 929 lines as the server names it', () => {
+    expect(LINES).toHaveLength(929);
     expect(LINES.filter(({ line, food }) => readLine(line).name !== food)).toEqual([]);
   });
 
@@ -193,7 +194,7 @@ describe('a row as the list keeps it', () => {
     expect(['lemon', 'Egg', 'zucchini'].map((name) => one(name))).toEqual(['1', '1', '1']);
     expect(['Wasabi', 'salt', 'Olive oil', 'Eggs', 'fresh spinach'].map((name) => one(name))).toEqual([null, null, null, null, null]);
     expect([one('Wasabi', 2), one('salt', 2), one('bay leaves', 3)]).toEqual(['2', null, '3']);
-    // Every food the 92 recipes count by the piece is in that table.
+    // Every food the 108 recipes count by the piece is in that table.
     const counted = LINES.filter(({ line }) => { const { amount } = readLine(line); return amount?.q === 1 && !amount.unit && !amount.size; });
     expect(counted.length).toBeGreaterThan(20);
     expect(counted.filter(({ food }) => one(food) !== '1')).toEqual([]);
@@ -210,7 +211,7 @@ describe('a row a person typed', () => {
   });
 });
 
-it('one food under two names, one and many, in all 92 recipes: these pairs and no other', () => {
+it('one food under two names, one and many, in all 108 recipes: these pairs and no other', () => {
   const byKey = new Map<string, Set<string>>();
   for (const { food } of LINES) byKey.set(nameKey(food), (byKey.get(nameKey(food)) ?? new Set()).add(food));
   const pairs = [...byKey.values()].filter((names) => names.size > 1).map((names) => [...names].sort().join(' = ')).sort();

@@ -40,10 +40,10 @@ const mockUser = { id: 'u1', coach_id: 'c1', profile: { workout_days_per_week: 3
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../hooks/useApi', () => ({
   useTodayCheckIn: () => mockRead(mockRefetch.checkIn),
-  useWeightHistory: () => mockRead(mockRefetch.weight),
   useHabits: () => mockRead(mockRefetch.habits),
   useHabitLogs: () => mockRead(mockRefetch.habitLogs),
 }));
+jest.mock('../progress/weightReads', () => ({ useOneWeightAtHome: () => ({ line: null, whole: true, askTyped: jest.fn(), again: mockRefetch.weight }) }));
 jest.mock('../../../hooks/useWearableSamples', () => ({
   useWearableSamples: (args: { bucket: string }) => mockRead(args.bucket === 'HEALTH_FITNESS' ? mockRefetch.fitness : mockRefetch.sleep),
 }));

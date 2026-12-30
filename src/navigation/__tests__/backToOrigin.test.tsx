@@ -67,7 +67,7 @@ jest.mock('../../hooks/useWorkoutBuilder', () => ({ useMyWorkoutAssignments: () 
 jest.mock('../../hooks/useWearableSamples', () => ({ useWearableSamples: () => ({ data: undefined, isSuccess: false, refetch: jest.fn() }) }));
 jest.mock('../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
 jest.mock('../../hooks/useApi', () => ({
-  useWeightHistory: () => ({ isSuccess: false, refetch: jest.fn() }), useHabits: () => ({ data: [], refetch: jest.fn() }), useHabitLogs: () => ({ data: [], refetch: jest.fn() }),
+  useHabits: () => ({ data: [], refetch: jest.fn() }), useHabitLogs: () => ({ data: [], refetch: jest.fn() }),
   // CHECKIN-KEPT-M: what the real check-in page needs; a message asks one question that names it.
   useLogHabit: () => ({}), useCreateHabit: () => ({}), useDeleteHabit: () => ({}), useSaveCheckIn: () => ({}), useTodayCheckIn: () => ({ data: null, refetch: jest.fn() }),
   useCheckInAsk: (message?: string) => ({ data: message ? { id: message, ask: [], own: [{ id: 'q', kind: 'words', text: `Asked by ${message}`, value: null }], date: null } : null, refetch: jest.fn() }),

@@ -6,7 +6,9 @@
  */
 import { formatCount, formatHm } from './homeRings';
 import { clockOf } from '../../../utils/log/foodTimeline';
+import { weightPeriod, weightTrend } from '../../progress/weightTrend';
 import { ENERGY_LABELS, MOOD_LABELS } from '../../../screens/client/habits/constants';
+import * as P from '../../../screens/client/progress/progressV2';
 import type { WeightLog } from '../../../types';
 
 /** value: serif number; small: muted text after it; sub: muted foot lines; progress: bar (null = no bar). */
@@ -16,7 +18,6 @@ const DASH: TileView = { value: '—', small: '', sub: '', progress: null };
 /** FIRST-WEEK-M: a read that answered with nothing. The tile says what a tap does; a dash is only for "not known". */
 export const TILE_PROMPT = { weight: 'Log weight', habits: 'Start with one', checkIn: 'Check in' } as const;
 const ML_PER_OZ = 29.5735;
-const KG_PER_LB = 0.45359237;
 const one = (n: number): string => String(Math.round(n * 10) / 10);
 const frac = (n: number, of: number): number => (of > 0 ? Math.max(0, Math.min(1, n / of)) : 0);
 
@@ -67,17 +68,23 @@ export function waterTile(i: { ready: boolean; oz: number; goalOz: number; metri
   return { value, small: goal, sub: '', progress: null };
 }
 
-export function weightTile(rows: WeightLog[] | null, metric: boolean): TileView & { points: number[] } {
-  const logs = (rows ?? []).filter((r) => Number.isFinite(r.weight) && r.weight > 0)
-    .sort((a, b) => (a.date === b.date ? a.createdAt.localeCompare(b.createdAt) : a.date.localeCompare(b.date)));
-  if (logs.length === 0) return { ...DASH, ...(rows ? { value: TILE_PROMPT.weight } : null), points: [] };
-  const unit = metric ? 'kg' : 'lb';
-  const points = logs.map((l) => (metric ? l.weight * KG_PER_LB : l.weight));
-  const latest = points[points.length - 1] as number;
-  const change = latest - (points[0] as number);
-  // The mockup's line says "Down"; a gain or no change shows the number and trend only.
-  const sub = logs.length > 1 && Math.round(change * 10) < 0 ? `Down ${one(-change)} ${unit} in 30 days` : '';
-  return { value: one(latest), small: unit, sub, progress: null, points: points.length > 1 ? points : [] };
+/**
+ * The newest weigh-in of the client's one line of weights (progress/oneWeight.ts, oldest first), with the words and the line of its trend
+ * over 30 days: number, words and line are those of Progress over Month (ONE-NEWEST-WEIGHT-M). Not `whole` yet: the number alone,
+ * and with no number a dash: a scale may still answer (FIRST-WEEK-M).
+ */
+export function weightTile(line: WeightLog[] | null, unit: P.WeightUnit, today: string, whole = true): TileView & { points: number[] } {
+  const newest = line?.at(-1);
+  if (!line || !newest) return { ...DASH, ...(line && whole ? { value: TILE_PROMPT.weight } : null), points: [] };
+  const days = whole ? weightPeriod(weightTrend(P.samplesOf(line), P.dayX(today)), '30D') : [];
+  // Two weigh-ins make a trend, and one of them is of these 30 days: nobody's month is drawn without a weigh-in in it.
+  const drawn = (days.at(-1)?.count ?? 0) > 1 && days.some((d) => d.weight !== undefined);
+  const change = drawn ? P.trendSentence(line, '30D', unit, today) : null;
+  return {
+    value: P.one(P.toUnit(newest.weight, unit)), small: unit, progress: null, points: drawn ? days.map((d) => d.y) : [],
+    // The mockup's line says "Down"; a gain or no change shows the number and trend only.
+    sub: change?.startsWith('Down') ? change.replace(/\.$/, '') : '',
+  };
 }
 
 /** "A", "A and B", "A, B and C". */

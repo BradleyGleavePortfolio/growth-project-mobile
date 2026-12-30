@@ -176,6 +176,154 @@ test('a follow-up scrolls its question to the top, keeps following its answer, a
   scrollTo.mockRestore();
 });
 
+// ROMAN-NOTICE-M, the second review: the help buttons stand at the foot of a crisis reply, so the page goes to the foot.
+describe('where the page rests under a crisis reply', () => {
+  const HELP = { text: 'Please reach 988 now.', messageId: 'm7', interrupted: false, safetyActions: ['call_988', 'text_988'] };
+  let scrollTo: jest.SpyInstance;
+  beforeEach(() => {
+    scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    get.mockResolvedValue({ data: { week: WEEK, suggestions: [] } } as never);
+  });
+  afterEach(() => { jest.restoreAllMocks(); });
+  /** The page with one question on it; `lay` tells it where the phone put the turn, `long` how long the page is. */
+  const page = async () => {
+    const s = await render(wrap(<ClientPathCopilotScreen />));
+    const sv = await s.findByTestId('copilot-scroll');
+    const long = (h: number) => act(async () => { fireEvent(sv, 'contentSizeChange', 390, h); });
+    const lay = (height: number, y = 100, i = 0) => act(async () => { fireEvent(s.getAllByTestId('copilot-turn')[i], 'layout', { nativeEvent: { layout: { y, height } } }); });
+    const tall = (height: number) => act(async () => { fireEvent(sv, 'layout', { nativeEvent: { layout: { height } } }); });
+    const drag = () => act(async () => { fireEvent(sv, 'scrollBeginDrag'); });
+    await tall(600);
+    return { s, long, lay, tall, drag };
+  };
+  const asked = async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    send.mockReturnValueOnce(new Promise((r) => { answer = r; }) as never);
+    const p = await page();
+    await act(async () => { fireEvent.press(await p.s.findByText('Explain my targets')); });
+    await p.lay(80);
+    await p.long(500);
+    return { ...p, answer: () => act(async () => { answer(HELP); }) };
+  };
+
+  test.each(['the turn', 'the page'])('at its foot, also when "Message" comes a moment later; %s is laid out first', async (first) => {
+    const { lay, long, answer } = await asked();
+    const grown = async (turn: number, all: number) => { if (first === 'the turn') { await lay(turn); await long(all); } else { await long(all); await lay(turn); } };
+    expect(scrollTo).not.toHaveBeenCalled();
+    await answer();
+    await grown(700, 900);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 200, animated: true });
+    await grown(756, 956);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 256, animated: true });
+  });
+
+  test('a client who moved the page after the reply came is not pulled back when it grows', async () => {
+    const { lay, long, drag, answer } = await asked();
+    await answer();
+    await lay(700);
+    await long(900);
+    await drag();
+    scrollTo.mockClear();
+    await lay(756);
+    await long(956);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test('a client who moved the page while Roman wrote stays there; after Try again the page follows once more', async () => {
+    send.mockRejectedValueOnce(new RomanApiError('generic', 'no answer'));
+    const { s, lay, long, drag } = await page();
+    await act(async () => { fireEvent.press(await s.findByText('Explain my targets')); });
+    await drag();
+    let answer: (v: unknown) => void = () => undefined;
+    send.mockReturnValue(new Promise((r) => { answer = r; }) as never);
+    await act(async () => { fireEvent.press(s.getByText('Try again')); });
+    await act(async () => { answer(HELP); });
+    await lay(700);
+    await long(900);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 200, animated: true });
+    scrollTo.mockClear();
+    await s.unmount();
+    const again = await asked();
+    await again.drag();
+    await again.answer();
+    await again.lay(700);
+    await again.long(900);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test('at its foot too when the keyboard is opened afterwards, and back where it rested when it closes; not once the client has moved the page', async () => {
+    const { lay, long, tall, drag, answer } = await asked();
+    await answer();
+    await lay(700);
+    await long(900);
+    await tall(350);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 450, animated: true });
+    await tall(600);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 200, animated: true });
+    await drag();
+    scrollTo.mockClear();
+    await tall(350);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test('at its foot also when a second question is answered before the phone has laid it out', async () => {
+    const { s, lay, long, answer } = await asked();
+    await answer();
+    await lay(700);
+    await long(900);
+    send.mockResolvedValueOnce(HELP as never);
+    await act(async () => { fireEvent.changeText(s.getByPlaceholderText('Ask Roman anything.'), 'I mean it'); });
+    await act(async () => { fireEvent.press(s.getByLabelText('Send message')); });
+    await long(1620);
+    await lay(700, 820, 1);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 920, animated: true });
+  });
+
+  test('an ordinary answer stays where it is when the keyboard is opened', async () => {
+    const { s, lay, long, tall } = await page();
+    send.mockResolvedValueOnce({ text: 'Protein first.', messageId: 'm8', interrupted: false, copilot: { sources: [], suggestion: null } } as never);
+    await act(async () => { fireEvent.press(await s.findByText('Explain my targets')); });
+    await lay(700);
+    await long(900);
+    await tall(350);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test.each(['ordinary', 'crisis'])('Try again on an earlier question over a crisis reply: the page is with the question asked again (%s answer)', async (kind) => {
+    send.mockRejectedValueOnce(new RomanApiError('generic', 'no answer'));
+    const { s, lay, long } = await page();
+    await act(async () => { fireEvent.press(await s.findByText('Explain my targets')); });
+    await lay(160);
+    await long(400);
+    send.mockResolvedValueOnce(HELP as never);
+    await act(async () => { fireEvent.changeText(s.getByPlaceholderText('Ask Roman anything.'), 'I do not want to be here'); });
+    await act(async () => { fireEvent.press(s.getByLabelText('Send message')); });
+    await lay(300, 280, 1);
+    await long(640);
+    scrollTo.mockClear();
+    send.mockResolvedValueOnce((kind === 'crisis' ? HELP : { text: 'Protein first.', messageId: 'm9', interrupted: false, copilot: { sources: [], suggestion: null } }) as never);
+    await act(async () => { fireEvent.press(s.getByText('Try again')); });
+    await lay(700);
+    await lay(300, 820, 1);
+    await long(1180);
+    if (kind === 'crisis') expect(scrollTo).toHaveBeenLastCalledWith({ y: 200, animated: true });
+    else expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test('a page that opens with such a reply already on it does not move', async () => {
+    jest.spyOn(jest.requireActual('../useCopilotAsk'), 'useCopilotAsk').mockReturnValue({
+      turns: [{ id: 't1', question: 'Hello', askedAt: new Date(), answer: { text: HELP.text, reply: null, safety: HELP.safetyActions }, error: null }],
+      busy: false, ask: jest.fn(), erased: 0,
+    });
+    const { s, lay, long, tall } = await page();
+    expect(s.getByText('crisis buttons')).toBeTruthy();
+    await lay(700);
+    await long(900);
+    await tall(350);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
+
 const ANSWER = (text: string) => ({ text, messageId: text, interrupted: false, copilot: { sources: [], suggestion: null } }) as never;
 
 test.each([

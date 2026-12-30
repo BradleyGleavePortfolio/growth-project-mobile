@@ -104,13 +104,23 @@ afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
 describe('1 and 2: rows and chips', () => {
   it('1: a row opens its recipe by its id alone, and says its four numbers, no description and no tag', async () => {
     await open();
-    await fireEvent.press(screen.getByRole('button', { name: 'Salmon from Sam, 30 min, 400 kcal, 30 g protein, 41 g carbs, 12 g fat, Declared free of 9 common allergens' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Salmon from Sam, 30 min, 400 kcal, 30 g protein, 41 g carbs, 12 g fat, Lists none of the 9 common allergens.' }));
     expect(mockNav.navigate.mock.calls).toEqual([['RecipeDetail', { recipeId: 'Salmon from Sam' }]]);
     expect(allWords()).not.toMatch(/About|servings/);
   });
+  it.each([['No dairy listed', 'dairy-free'], ['No gluten listed', 'gluten-free']])('RECIPES-READY-M: "%s" leaves out a recipe of the coach whose list says nothing, whatever its tag', async (name, tag) => {
+    const sams = (title: string, more: object) => recipe(title, ['dinner', tag], { library_key: null, created_by_id: 'sam', ...more });
+    await open(answered, 'sam', [sams('Says none', {}), sams('Says nothing', { allergens_declared: false }), recipe('Of the app', ['dinner', tag])]);
+    expect(recipesShown()).toEqual(['Says none', 'Says nothing', 'Of the app']);
+    await chip(name);
+    expect(recipesShown()).toEqual(['Says none', 'Of the app']);
+    await chip('All');
+    await search(name);
+    expect(recipesShown()).toEqual(['Says none', 'Of the app']);
+  });
   it('2: the chips stand in their order, one is chosen and filled forest, and no raw tag is seen', async () => {
     await open();
-    const names = ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free'];
+    const names = ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'No dairy listed', 'No gluten listed'];
     const chips = screen.getAllByRole('button').filter((b) => names.includes(String(b.props.accessibilityLabel)));
     expect(chips.map((b) => b.props.accessibilityLabel)).toEqual(names);
     const chosen = () => names.filter((name) => button(name)!.props.accessibilityState.selected);
@@ -210,6 +220,21 @@ describe('4: any other chip, or a search', () => {
     expect(headings()).toEqual(['[From Sam]', '[For dinner]', '[More recipes]']);
     expect(button('Show all')).toBeNull();
   });
+  it.each<[string, object, string, (() => Promise<unknown>) | null]>([
+    ['vegan, as on the profile', { diet_type: 'vegan', ...answered }, 'Vegan only, as on your profile. Show all', null],
+    ['vegan, let go of on this page', { diet_type: 'vegan', ...answered }, 'Showing all recipes. Vegan only', () => fireEvent.press(button('Vegan only, as on your profile. Show all')!)],
+    ['no pork', { diet_restrictions: ['No Pork'] }, 'Recipes with pork are left out, as on your profile. Show all', null],
+  ])('RECIPES-READY-M: nothing found with a diet on the profile (%s): one "Show all", and the line of the diet is back with the list', async (_, profile, line, before) => {
+    await open(profile);
+    await before?.();
+    expect(button(line)).toBeTruthy();
+    await search('zzz');
+    expect(screen.getByText('No matches')).toBeTruthy();
+    expect(screen.getAllByRole('button').filter((b) => /Show all$/.test(String(b.props.accessibilityLabel)))).toHaveLength(1);
+    expect(allWords()).not.toMatch(/as on your profile|Showing all recipes/);
+    await fireEvent.press(button('Show all')!);
+    expect([screen.getByLabelText('Search recipes').props.value, !!button(line)]).toEqual(['', true]); // the diet as it was
+  });
   it('8: without a single recipe there is nothing to show, so no button says so', async () => {
     await open(answered, 'sam', []);
     await search('zzz');
@@ -285,7 +310,7 @@ describe('5: the diet', () => {
   });
   it.each<[string, object, string, string, string[]]>([
     ['halal, from sign-up', { dietary_restrictions: ['halal'], dietary_pattern: 'none' }, 'Recipes with pork are left out, as on your profile. Show all', 'Showing all recipes. Leave out pork', ['Pulled pork']],
-    ['kosher, from sign-up', { dietary_restrictions: ['kosher'] }, 'Recipes with pork or shellfish are left out, as on your profile. Show all', 'Showing all recipes. Leave out pork and shellfish', ['Pulled pork', 'Shrimp tacos']],
+    ['kosher, from sign-up', { dietary_restrictions: ['kosher'] }, 'Recipes with pork, shellfish, or meat with dairy are left out, as on your profile. Show all', 'Showing all recipes. Leave out pork, shellfish, and meat with dairy', ['Pulled pork', 'Shrimp tacos']],
     ['No Beef and No Pork', { diet_restrictions: ['No Beef', 'No Pork'] }, 'Recipes with pork or beef are left out, as on your profile. Show all', 'Showing all recipes. Leave out pork and beef', ['Pulled pork', 'Beef chili']],
   ])('5: %s', async (_, profile, line, undo, gone) => {
     await open(profile);

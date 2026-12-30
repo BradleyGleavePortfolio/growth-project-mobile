@@ -20,10 +20,11 @@ export interface DeviceReading { at: string; kg: number; provider: WearableProvi
 export function oneWeight(typed: WeightLog[], readings: readonly DeviceReading[]): WeightLog[] {
   const known = new Set(typed.map((l) => l.date));
   const last = new Map<string, DeviceReading>();
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone; // asked once, not for each reading: a phone takes its time over it
   for (const reading of readings) {
     const [at, lbs] = [Date.parse(reading.at), toLbs(reading.kg, 'kg')];
     if (Number.isNaN(at) || !(lbs >= BOUNDS.lb[0] && lbs <= BOUNDS.lb[1])) continue;
-    const day = bucketDateLocal(new Date(at));
+    const day = bucketDateLocal(new Date(at), zone);
     const other = last.get(day);
     if (!known.has(day) && (!other || Date.parse(other.at) <= at)) last.set(day, reading);
   }

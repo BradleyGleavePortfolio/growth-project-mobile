@@ -87,3 +87,17 @@ it('says so when the saved list cannot load', async () => {
   await fireEvent.press(ui.getByRole('button', { name: 'Saved' }));
   expect(await ui.findByText("Couldn't load saved recipes")).toBeTruthy();
 });
+
+it('nothing saved and words typed: one way out, "Show all", back to every recipe', async () => {
+  mockListSaved.mockResolvedValue({ data: [] });
+  const ui = await render(wrap(newClient(), <RecipesScreen />));
+  await ui.findByText('Egg toast');
+  await fireEvent.press(ui.getByRole('button', { name: 'Saved' }));
+  expect(await ui.findByText('No saved recipes')).toBeTruthy();
+  expect(ui.queryByText('Show all')).toBeNull();
+  await fireEvent.changeText(ui.getByLabelText('Search recipes'), 'lentil');
+  expect(ui.getByText('No matches')).toBeTruthy();
+  expect(ui.getAllByText('Show all')).toHaveLength(1);
+  await fireEvent.press(ui.getByText('Show all'));
+  expect([ui.queryByText('Lentil soup') !== null, ui.queryByText('Egg toast') !== null, ui.getByLabelText('Search recipes').props.value]).toEqual([true, true, '']);
+});

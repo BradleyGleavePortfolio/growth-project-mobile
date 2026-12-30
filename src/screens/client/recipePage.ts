@@ -28,6 +28,8 @@ export interface PageRecipe extends LibraryRecipe {
   ingredient_lines?: unknown;
   source_name?: string | null;
   isSaved?: boolean;
+  /** When it was last changed on the server. */
+  updated_at?: string;
 }
 const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 

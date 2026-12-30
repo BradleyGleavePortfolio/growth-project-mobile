@@ -1,6 +1,6 @@
 /**
  * FASTING-TILE-M (#ALM-E94): the rings Home's Fasting tile, 5th in the grid as drawn (RINGS-TODAY-M), in every state.
- * HomeTiles renders bare with HomeTiles.offline.oww.test.tsx's mocks (no QueryClient); GET /fasting/history answers
+ * HomeTiles renders with HomeTiles.offline.oww.test.tsx's mocks; GET /fasting/history answers
  * per case; the clock is fixed (18:00 local, the W4 row) and timers are fake.
  *   F1-F8 = W1-W8; F9 a fast across midnight; F10 the same across a zone change; F11 the minute clock (W2);
  *   O1 the order; N1 the tap; R1 pull and open refetch; X1 no write; U1 the seven other tiles as at base;
@@ -12,6 +12,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, userEvent, within } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import HomeTiles from '../HomeTiles';
 import FastingScreen from '../../../../screens/client/FastingScreen';
 import { layout, lightTokens, radius } from '../../../../theme/tokens';
@@ -29,9 +30,9 @@ jest.mock('../../../../store/clientStore', () => ({
     getState: () => mockState,
   }),
 }));
-const mockWeight = { isSuccess: true, data: { logs: [{ id: 'g-0', date: '2026-10-01T00:00:00.000Z', weight_lbs: 180 }] }, refetch: jest.fn() };
+const mockWeighIns = jest.fn(async () => ({ data: { logs: [{ id: 'g-0', date: '2026-10-01T00:00:00.000Z', weight_lbs: 180 }] } }));
+jest.mock('../../../../api/wearablesSamplesApi', () => ({ wearablesSamplesApi: { getSamples: async () => ({ series: [] }) } })); // no device
 jest.mock('../../../../hooks/useApi', () => ({
-  useWeightHistory: () => mockWeight,
   useHabits: () => ({ data: [], refetch: jest.fn() }),
   useHabitLogs: () => ({ data: [], refetch: jest.fn() }),
 }));
@@ -58,7 +59,7 @@ jest.mock('../../../../theme/ThemeProvider', () => {
 const mockFasting = { getHistory: jest.fn(), start: jest.fn(), end: jest.fn(), deleteFast: jest.fn() };
 let mockNoFastingApi = false;
 jest.mock('../../../../services/api', () => Object.defineProperty(
-  { ...jest.requireActual('../../../../services/api'), __esModule: true },
+  { ...jest.requireActual('../../../../services/api'), __esModule: true, weightApi: { getHistory: () => mockWeighIns() } },
   'fastingApi',
   { enumerable: true, get: () => (mockNoFastingApi ? undefined : mockFasting) },
 ));
@@ -84,8 +85,11 @@ const older = ended('older', NOW - 3 * 24 * H, NOW - 3 * 24 * H + 16 * H, '16:8'
 const answer = (rows: Row[]) => Promise.resolve({ data: rows });
 
 const settle = () => act(async () => undefined);
+let client: QueryClient;
+const tiles = (refreshing = false) => <QueryClientProvider client={client}><HomeTiles day={day} sleep={sleep} checkIn={null} refreshing={refreshing} noSource={false} /></QueryClientProvider>;
 async function renderTiles(refreshing = false) {
-  const v = await render(<HomeTiles day={day} sleep={sleep} checkIn={null} refreshing={refreshing} noSource={false} />);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const v = await render(tiles(refreshing));
   await settle();
   await settle();
   return v;
@@ -245,10 +249,10 @@ it('R1: each open of Home and each pull reads the fasts again', async () => {
   await settle();
   expect(mockFasting.getHistory).toHaveBeenCalledTimes(2);
   expect(spoken(v)).toBe('Fasting, 14 h 50 m of 16 h, 1 h 10 m left');
-  await v.rerender(<HomeTiles day={day} sleep={sleep} checkIn={null} refreshing noSource={false} />);
+  await v.rerender(tiles(true));
   await settle();
   expect(mockFasting.getHistory).toHaveBeenCalledTimes(3);
-  expect(mockWeight.refetch).toHaveBeenCalledTimes(2); // the same refetchAll as every other tile read
+  expect(mockWeighIns).toHaveBeenCalledTimes(3); // the same refetchAll as every other tile read
 });
 
 it('X1: no tap, open or minute tick writes a fast (start, end and remove stay on the Fasting screen)', async () => {
@@ -265,9 +269,10 @@ it('X1: no tap, open or minute tick writes a fast (start, end and remove stay on
 it('U1: the seven other tiles read as they do without a fast; with nothing in them yet they say what a tap does (FIRST-WEEK-M)', async () => {
   mockFasting.getHistory.mockReturnValue(answer([older, running(14 * H + 50 * MIN)]));
   const v = await renderTiles();
+  await act(async () => { await jest.advanceTimersByTimeAsync(20); }); // the query library tells of an answer by a timer
   const label = (id: string) => v.getByTestId(`home-tile-${id}`).props.accessibilityLabel;
   expect(['carbs', 'water', 'sleep', 'weight', 'habits', 'steps', 'checkin'].map(label)).toEqual([
-    'Carbs, 0 g, Fat 0 g', 'Water, 16 of 64 oz', 'Sleep, 7.3 h asleep', 'Weight, 180 lb', 'Habits, Start with one', 'Steps, —', 'Check-in, Check in',
+    'Carbs, 0 g, Fat 0 g', 'Water, 16 of 64 oz', 'Sleep, 7.3 h asleep', 'Weight, 180.0 lb', 'Habits, Start with one', 'Steps, —', 'Check-in, Check in',
   ]);
 });
 

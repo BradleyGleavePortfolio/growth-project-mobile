@@ -41,10 +41,10 @@ const mockRead = (data: unknown) => ({ data, isSuccess: data !== undefined, isEr
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
   useTodayCheckIn: () => mockRead(mockCheckIn),
-  useWeightHistory: () => mockRead(mockWeighIns && { logs: mockWeighIns }),
   useHabits: () => mockRead(mockHabitRows),
   useHabitLogs: () => mockRead([]),
 }));
+jest.mock('../progress/weightReads', () => ({ useOneWeightAtHome: () => ({ line: mockWeighIns ?? null, whole: true, askTyped: jest.fn(), again: jest.fn() }) }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }) }));
 jest.mock('../../../macros/macroDisplayStore', () => ({ useMacroDisplayMode: () => 'simple' }));
 const mockFocus = new Set<() => void>();
@@ -235,7 +235,7 @@ describe('18: what a tap does, in place of a dash', () => {
   });
 
   it('with a weigh-in there the tile opens Progress alone', async () => {
-    mockWeighIns = [{ id: 'w1', weight_lbs: 168.4, date: `${getTodayString()}T00:00:00.000Z` }];
+    mockWeighIns = [{ id: 'w1', weight: 168.4, date: getTodayString() }];
     await render(<HomeScreen />);
     await fireEvent.press(await screen.findByLabelText('Weight, 168.4 lb'));
     expect(mockNavigate.mock.calls).toEqual([['Progress']]);
