@@ -876,3 +876,113 @@ describe("5: Home's tile Weight says what Progress says", () => {
     });
   });
 });
+
+describe('6: Log weight never saves a number of a device as typed', () => {
+  const TODAY = { at: '2026-12-23T15:00:00.000Z', lbs: 169.4 };
+  const field = () => v.getByTestId('log-weight-input').props as { value: string; placeholder?: string; accessibilityHint?: string };
+  const saveIsOff = () => (v.getByRole('button', { name: 'Save weight log entry' }).props.accessibilityState as { disabled?: boolean }).disabled === true;
+  const type = (words_: string) => act(async () => { fireEvent.changeText(v.getByTestId('log-weight-input'), words_); });
+  const save = () => press('Save weight log entry');
+
+  it.each(['Progress', 'Health'])("6: on %s the scale's number stands pale in an empty field, and Save does nothing until the client typed or stepped", async (page) => {
+    scale.push(TODAY);
+    await open(page);
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '', placeholder: '169.4' });
+    // A screen reader hears whose number it is, as of the row below: the day, the weight, the device.
+    expect(field().accessibilityHint).toBe('December 23, 169.4 pounds, Apple Health');
+    expect(saveIsOff()).toBe(true);
+    await save();
+    await act(async () => { fireEvent.changeText(v.getByLabelText('Enter optional notes'), 'Before breakfast'); });
+    expect(saveIsOff()).toBe(true);
+    await save();
+    await press('Close log weight modal');
+    await wait(60_000);
+    expect(sent).toEqual([]);
+    expect(rows).toHaveLength(3);
+  });
+
+  it.each([['0.1 lb more', 169.5], ['0.1 lb less', 169.3]])('6: "%s" counts from it, and from then on it is the number of the client', async (step, lbs) => {
+    scale.push(TODAY);
+    await open('Progress');
+    await press('Log weight');
+    await press(step);
+    expect(field().value).toBe(String(lbs));
+    expect(field().accessibilityHint).toBeUndefined();
+    expect(saveIsOff()).toBe(false);
+    await save();
+    expect(sent).toEqual([{ is: 'POST /weight', body: expect.objectContaining({ weight_lbs: lbs, date: '2026-12-23' }) }]);
+  });
+
+  it('6: typed and taken out again, the field is as it was: pale, and Save is off', async () => {
+    scale.push(TODAY);
+    await open('Progress');
+    await press('Log weight');
+    await type('168');
+    expect(saveIsOff()).toBe(false);
+    await type('');
+    expect(field()).toMatchObject({ value: '', placeholder: '169.4' });
+    expect(saveIsOff()).toBe(true);
+    await type('169.4'); // the same number, entered by the client, is a weigh-in
+    await save();
+    expect(sent).toEqual([{ is: 'POST /weight', body: expect.objectContaining({ weight_lbs: 169.4 }) }]);
+  });
+
+  it('6: without a signal nothing waits on the phone, and nothing is sent when it comes back', async () => {
+    scale.push(TODAY);
+    await open('Progress');
+    await signal(false);
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '', placeholder: '169.4' });
+    await save();
+    expect(useClientStore.getState().queuedWaterWeight).toEqual([]);
+    await signal(true);
+    await act(async () => { await notifyPendingFoodLogs(); });
+    await wait(60_000);
+    expect(sent).toEqual([]);
+  });
+
+  it('6: the reading comes while the sheet is open: a number nobody touched makes room for it', async () => {
+    let let_go: () => void = () => undefined;
+    await open('Health');
+    scale.push(TODAY);
+    hold = new Promise((r) => { let_go = r; });
+    await pull('metric-detail-scroll');
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '170.2' });
+    await act(async () => { let_go(); });
+    await wait(60);
+    expect(field()).toMatchObject({ value: '', placeholder: '169.4' });
+    expect(saveIsOff()).toBe(true);
+  });
+
+  it("6: in the client's own unit", async () => {
+    mockUnit = 'kg';
+    scale.push(TODAY);
+    await open('Progress');
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '', placeholder: '76.8', accessibilityHint: 'December 23, 76.8 kilograms, Apple Health' });
+    await press('0.1 kg more');
+    expect(field().value).toBe('76.9');
+  });
+
+  it('6: Change weigh-in is of the typed one, also under a newer number of the scale', async () => {
+    scale.push(TODAY);
+    await open('Progress');
+    await press('December 22, 170.2 pounds');
+    expect(field()).toMatchObject({ value: '170.2' });
+    expect(field().placeholder).toBeUndefined();
+    expect(field().accessibilityHint).toBeUndefined();
+  });
+
+  it('6: the newest one is typed: the sheet is as it was, one tap on Save', async () => {
+    await open('Progress');
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '170.2' });
+    expect(field().placeholder).toBeUndefined();
+    expect(field().accessibilityHint).toBeUndefined();
+    expect(saveIsOff()).toBe(false);
+    await save();
+    expect(sent).toEqual([{ is: 'POST /weight', body: expect.objectContaining({ weight_lbs: 170.2, date: '2026-12-23' }) }]);
+  });
+});

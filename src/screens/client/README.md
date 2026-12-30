@@ -36,6 +36,8 @@ its day, else the last reading of any device; the phone's own day), `progress/we
 typed (40 to 1,500 lb) is left out. Both reads stay on the phone for a day (`src/lib/weightKeys.ts`).
 ONE-NEWEST-WEIGHT-M: Home's tile Weight reads the same line (`useOneWeightAtHome`): the kept one at once, the devices beside
 it and only when there can be something new; its number, its words and its small line are those of Progress over Month.
+Log weight: when the newest weight is one of a device it stands pale in the empty field, the steps count from it, and Save is
+off until the client typed or stepped, so the coach only gets weigh-ins the client entered.
 Tests: `oneWeight.rule.test.ts`, `oneWeight.test.tsx`, `wearables/__tests__/bodyWeightPage.test.tsx`.
 
 Chart contract (PEAKCHARTS): Health & Fitness, Sleep & Recovery, metric detail
