@@ -55,6 +55,7 @@ it('keeps the new saved state when the recipe is reopened, and refreshes the Sav
   await waitFor(() => expect(first.getByRole('button', { name: 'Remove from saved recipes' })).toBeTruthy());
   expect(mockSave).toHaveBeenCalledWith('r1');
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ['recipes', 'saved'] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['prep-guide'] }); // it stands on what is saved
   await first.unmount();
   const again = await render(wrap(client, <RecipeDetailScreen />));
   expect(again.getByRole('button', { name: 'Remove from saved recipes' })).toBeTruthy();

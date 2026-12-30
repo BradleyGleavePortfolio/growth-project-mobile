@@ -39,7 +39,7 @@ it('LO-929R2 B1: the prep guide summary and suggested prep days scroll with the 
   const ui = await render(<QueryClientProvider client={client}><PrepGuideScreen /></QueryClientProvider>);
   await waitFor(() => expect(ui.getByText('Add all')).toBeTruthy());
   const scroll = within(ui.getByTestId('list-scroll'));
-  expect(scroll.getByRole('button', { name: `Open ${recipe.title}` })).toBeTruthy();
+  expect(scroll.getByRole('button', { name: new RegExp(`^${recipe.title}, `) })).toBeTruthy();
   // What main scrolled must still scroll, so the masthead cannot fill a small screen above a pinned Add all.
   expect(scroll.getByText('1 recipe from your meal plan.')).toBeTruthy();
   expect(scroll.getByText('Suggested prep days')).toBeTruthy();
