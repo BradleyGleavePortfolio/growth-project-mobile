@@ -54,6 +54,7 @@ describe('a food of the nine that is asked away by its tag', () => {
     const found = (more: Partial<LibraryRecipe>) => withWords([coachs({ tags: [tag], ...more })], words).length;
     expect([found({}), found({ allergens: [code] }), found({ allergens_declared: false })]).toEqual([1, 0, 0]);
   });
+  it('a tag that is the food itself stays a word of a recipe that lists it', () => expect(withWords([coachs({ tags: ['fish'], allergens: ['fish'] })], 'fish')).toHaveLength(1));
   it('fish on the list says nothing about shellfish', () => expect(withWords([coachs({ tags: ['shellfish-free'], allergens: ['fish'] })], 'shellfish free')).toHaveLength(1));
   it('the list knows nothing of sugar: there the tag of the author is all there is', () => expect(withWords([coachs({ tags: ['sugar-free'], allergens_declared: false })], 'sugar free')).toHaveLength(1));
 });

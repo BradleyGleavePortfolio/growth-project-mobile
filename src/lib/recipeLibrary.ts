@@ -79,8 +79,8 @@ const lists = (recipe: LibraryRecipe, food: string) => answers(wordsOf(listedAll
  * food. A list that says nothing never counts as a list without it.
  */
 function bears(recipe: LibraryRecipe, tag: string): boolean {
-  const food = /^(.+)-free$/.exec(tag)?.[1];
-  return hasTag(recipe, tag) && (!food || !ONE_OF_NINE.test(food) || (isListWhole(recipe) && !lists(recipe, food)));
+  const foods = tag.endsWith('-free') ? tag.split('-').filter((word) => ONE_OF_NINE.test(word)) : []; // "tree-nut-free" is held to the list too
+  return hasTag(recipe, tag) && (foods.length === 0 || (isListWhole(recipe) && !foods.some((food) => lists(recipe, food))));
 }
 
 /** The iPhone's keyboard types a curly apostrophe. */
