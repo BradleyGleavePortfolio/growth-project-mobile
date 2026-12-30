@@ -175,6 +175,14 @@ afterEach(async () => {
   queryClient.clear();
   queryClient.setDefaultOptions(defaults);
 });
+/** The Food page's Remove of the breakfast, taken by the server; the day is read again. */
+const takeOut = async () => {
+  const [row] = rows();
+  server.entries = server.entries.filter((e) => e !== row);
+  await act(async () => { store().removeFoodLogLocally(row.id); void store().refreshShownDay('client', mockDay, true); });
+  await allReads(land);
+  expect(eaten()).toBe(false);
+};
 /** Breakfast is eaten on the plan page and saved, and no read after it gets an answer. */
 const eatAndLoseTheReads = async () => { await tap('plan'); await land(out('save')); await allReads(lose); };
 
@@ -294,14 +302,44 @@ describe('a save that is still on its way', () => {
       expect(rows()).toHaveLength(1);
       expect(on(page).getByText("Added to today's breakfast.")).toBeTruthy();
       expect(eaten()).toBe(true);
-      // The answer is known: the same meal eaten once more on purpose is a save of its own.
+      // The answer is known: nothing is left to tap under the eaten meal. Taken out on the Food page it is open again, and eaten then
+      // it is a save of its own.
+      const first = rows()[0];
       await show();
       await show('plan');
       await allReads(land);
+      expect(on('plan').queryByLabelText(OATS)).toBeNull();
+      await takeOut();
       await tap('plan');
       while (net.length) await land(net[0]);
-      expect(rows()).toHaveLength(2);
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0].client_uuid).not.toBe(first.client_uuid);
     });
+});
+
+it('the line under the button goes once the meal is eaten: a save whose answer was lost, and an Undo before the meal is eaten on the Food page', async () => {
+  await open('plan');
+  await allReads(land);
+  await tap('plan');
+  await lose(arrive(out('save'))); // the server has it
+  expect(on('plan').getByText(/^The service could not be reached/)).toBeTruthy();
+  const readAgain = async () => { await act(async () => { void store().refreshShownDay('client', mockDay, true); }); await allReads(land); };
+  await readAgain();
+  expect(on('plan').getByText('Logged as planned')).toBeTruthy();
+  expect(on('plan').queryByText(/^The service could not be reached/)).toBeNull();
+  await takeOut();
+  await tap('plan');
+  await land(out('save'));
+  await allReads(land);
+  await tap('plan', "Undo, remove Overnight oats from today's food log");
+  await land(out('remove'));
+  await allReads(land);
+  expect(on('plan').getByText("Removed from today's breakfast.")).toBeTruthy();
+  expect(on('plan').getByLabelText(OATS)).toBeTruthy();
+  server.entries.push(eatenBefore());
+  await readAgain();
+  expect(on('plan').getByText('Logged as planned')).toBeTruthy();
+  expect(on('plan').queryByText("Removed from today's breakfast.")).toBeNull();
 });
 
 it('a food taken out while an older read of the Food page is out, and no read after it: the Food page counts it no more', async () => {

@@ -116,6 +116,7 @@ jest.mock('../entitlements/EntitlementProvider', () => ({
 }));
 import React from 'react';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { turnWheel } from '../testSupport/turnWheel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import RootNavigator from '../navigation/RootNavigator';
@@ -147,7 +148,7 @@ async function pickDate(r: Awaited<ReturnType<typeof render>>) {
     ['wheel-dob-year', 70],
   ];
   for (const [id, row] of rows) {
-    await fireEvent(r.getByTestId(`${id}-scroll`, { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: row * 44 } } });
+    await turnWheel(r.getByTestId(`${id}-scroll`, { includeHiddenElements: true }), row * 44);
   }
 }
 const cached = async () => JSON.parse((await AsyncStorage.getItem('prefs:auth.user_data')) ?? '{}');

@@ -29,6 +29,7 @@ import React from 'react';
 import { ActionSheetIOS, Alert, Linking, type AlertButton } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { turnWheel } from '../../../testSupport/turnWheel';
 import { AgeCheckNavigator } from '../AgeCheckScreen';
 import { signOut } from '../../../services/authActions';
 
@@ -37,7 +38,7 @@ const STATES: Array<[string, (r: R) => Promise<void>]> = [
   ['the age step', async (r) => expect(r.getByTestId('consult-screen-B2')).toBeTruthy()],
   ['the under-16 stop screen', async (r) => {
     // FIXAGE2 R6: month and day are picked too (nothing starts chosen).
-    await fireEvent(r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: 0 } } });
+    await turnWheel(r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 0);
     for (const w of ['wheel-dob-day', 'wheel-dob-year']) {
       await fireEvent(r.getByTestId(w), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
     }
