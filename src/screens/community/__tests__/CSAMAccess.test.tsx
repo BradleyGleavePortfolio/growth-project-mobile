@@ -16,6 +16,7 @@ import { NavigationContainer, createNavigationContainerRef, type ParamListBase }
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { as } from '../../../testSupport/phoneWindows';
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -95,6 +96,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
 /* eslint-disable @typescript-eslint/no-var-requires */
 const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavigator').default;
 const { describeCommunityFailure } = require('../../../api/communityErrors');
+const { clearUserCache, setUserCache } = require('../../../lib/userCache');
 const { useBlockedUsersStore } = require('../../../store/blockedUsersStore');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
@@ -138,7 +140,7 @@ const client = (id: string, name: string, archived = false) => ({ id, name, arch
 const CLIENTS = [client(RILEY, 'Riley Hart'), client(AVERY, 'Avery Stone'), client(JORDAN, 'Jordan Blake'), client(DREW, 'Drew Park', true), client(uuid(35), ' ')];
 const asClient = (id: string, name: string) => member(id, name, { reason: 'client', package_id: null, until: null });
 const roster = (members: unknown[]) => ({ members, next_cursor: null });
-const axiosErr = (status: number) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: {} } });
+const axiosErr = (status: number, data: Record<string, unknown> = {}) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data } });
 const PENDING = Symbol('pending');
 type Answer = unknown | (() => unknown);
 let http: Record<string, Answer> = {};
@@ -190,7 +192,7 @@ beforeEach(() => {
   Object.values(mockHaptics).forEach((f) => f.mockReset());
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => { as('ios'); jest.restoreAllMocks(); });
 
 describe('A1 to A3: who has access, by the space\'s visibility', () => {
   it('A1: a package space: the space name on top, WHO HAS ACCESS, the choice card with its packages, Change visibility, the members with why each is in', async () => {
@@ -543,6 +545,33 @@ describe('A10: Add a client', () => {
     expect(view.queryByTestId('add-client-sheet')).toBeNull();
     expect(mockPost).not.toHaveBeenCalled();
   });
+
+  // SHEET-CLOSE-M, from the LO seat of growth-project-mobile#1356: Android takes the sheet away in one step, and it stayed over the page once another window had been open.
+  it.each([
+    ['a look at the menu of a row', 'the space above the sheet'], ['a look at the menu of a row', 'Android Back'],
+    ['a removal', 'the space above the sheet'], ['a removal', 'Android Back'],
+  ])('Android, after %s: %s closes the sheet, and the next one opens and closes too', async (first, how) => {
+    as('android');
+    serve({ [COHORT_URL]: cohort('clients'), [ROSTER_URL]: roster([asClient(JORDAN, 'Jordan'), asClient(AVERY, 'Avery')]) });
+    const view = await openAccess();
+    await loaded(view);
+    await press(view, `space-access-options-${JORDAN}`);
+    if (first === 'a removal') {
+      http[ROSTER_URL] = roster([asClient(AVERY, 'Avery')]);
+      await press(view, 'space-access-remove');
+      await press(view, 'space-access-remove-confirm-confirm');
+      await waitFor(() => expect(view.queryByTestId(`space-access-member-${JORDAN}`)).toBeNull());
+    } else await press(view, 'space-access-menu-dismiss');
+    for (let i = 0; i < 2; i += 1) {
+      await add(view);
+      await act(async () => {
+        if (/Back/.test(how)) fireEvent(view.getByTestId('add-client-modal'), 'requestClose');
+        else fireEvent.press(view.getByTestId('add-client-scrim', { includeHiddenElements: true }));
+      });
+      expect(view.queryByTestId('add-client-sheet')).toBeNull();
+    }
+    expect(mockPost).not.toHaveBeenCalled();
+  });
 });
 
 describe('A4: Change visibility', () => {
@@ -620,6 +649,19 @@ describe('A5 and A6: Remove from the row menu', () => {
     await waitFor(() => expect(view.getByTestId(`space-access-member-${JORDAN}`)).toBeTruthy());
   });
 
+  it('A5: a remove refused because the space is gone says so in the coach\'s words (#CABO-E6)', async () => {
+    serve();
+    await setUserCache({ id: 'coach-sam', email: 'coach-sam', role: 'coach' });
+    mockDelete.mockReset().mockRejectedValue(axiosErr(404, { code: 'community.cohort.not_found' }));
+    const view = await openAccess();
+    await loaded(view);
+    await press(view, `space-access-options-${JORDAN}`);
+    await press(view, 'space-access-remove');
+    await press(view, 'space-access-remove-confirm-confirm');
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith(expect.any(String), 'This space is no longer available. Go back and refresh.'));
+    await clearUserCache();
+  });
+
   it('A6: a person the rule lets in with no membership row has no menu (the server has nothing to remove)', async () => {
     serve();
     const view = await openAccess();
@@ -630,22 +672,57 @@ describe('A5 and A6: Remove from the row menu', () => {
   });
 });
 
-describe('A7: KT-2', () => {
-  it('KT-2: a client I block from another screen leaves Who has access at once, with no new roster read', async () => {
+describe('A7: a client the coach blocked, #ALM-E243 "keep their row, with Remove" (it left the list at once before)', () => {
+  const member1 = `space-access-member-${JORDAN}`;
+  const block = (...ids: string[]) => act(async () => { useBlockedUsersStore.setState({ blocked: ids.map((id) => ({ id, displayName: 'x', blockedAt: '2026-12-01T00:00:00Z' })) }); });
+  const isBlocked = (id: string) => useBlockedUsersStore.getState().isBlocked(id);
+  afterEach(() => block());
+
+  it('blocked from another screen, the row stays in its place, "Blocked" stands where why they are in stood, and the count holds them once', async () => {
     serve();
     const view = await openAccess();
     await loaded(view);
-    expect(view.getByText('3 members')).toBeTruthy();
-    const before = reads(ROSTER_URL);
-    try {
-      await act(async () => { useBlockedUsersStore.setState({ blocked: [{ id: JORDAN, displayName: 'Jordan', blockedAt: '2026-12-01T00:00:00Z' }] }); });
-      expect(view.queryByTestId(`space-access-member-${JORDAN}`)).toBeNull();
-      expect(view.queryByText('Jordan')).toBeNull();
-      expect(view.getByText('2 members')).toBeTruthy();
-      expect(reads(ROSTER_URL)).toBe(before);
-    } finally {
-      await act(async () => { useBlockedUsersStore.setState({ blocked: [] }); });
-    }
+    const order = () => view.getAllByTestId(/^space-access-member-/).map((r) => r.props.testID);
+    const before = { order: order(), reads: reads(ROSTER_URL) };
+    await block(JORDAN);
+    const row = within(view.getByTestId(member1));
+    expect(row.getByText('Jordan')).toBeTruthy();
+    expect(row.getByText('Blocked')).toBeTruthy();
+    expect(row.queryByText(/Spring|until/)).toBeNull();
+    expect(row.getByLabelText('Jordan, Blocked')).toBeTruthy();
+    expect(view.getAllByText('Blocked')).toHaveLength(1); // nobody else's row says it
+    expect({ order: order(), reads: reads(ROSTER_URL) }).toEqual(before);
+    expect(view.getByText('3 members')).toBeTruthy(); // as the server's own count, which holds them too
+    await block(); // the block ended in Community safety
+    expect(within(view.getByTestId(member1)).getByText('Spring 8-week plan · until Dec 9')).toBeTruthy();
+  });
+
+  it('the three dots hold Remove and nothing else; after Remove the row goes, and the block stays as it was', async () => {
+    serve();
+    await block(JORDAN);
+    const view = await openAccess();
+    await loaded(view);
+    expect(view.getByTestId(`space-access-options-${JORDAN}`).props.accessibilityLabel).toBe('Options for Jordan');
+    await press(view, `space-access-options-${JORDAN}`);
+    expect(within(view.getByTestId('space-access-menu')).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Dismiss', 'Remove']);
+    await press(view, 'space-access-remove');
+    expect(view.getByText('Remove Jordan from Program chat? They can no longer open it.')).toBeTruthy();
+    http[ROSTER_URL] = roster(PACKAGE_ROSTER.filter((m) => m.user_id !== JORDAN));
+    await press(view, 'space-access-remove-confirm-confirm');
+    await waitFor(() => expect(view.queryByTestId(member1)).toBeNull());
+    expect(view.getByText('2 members')).toBeTruthy();
+    expect(mockDelete.mock.calls.map(([url]) => url)).toEqual([`/community/cohorts/${SPACE}/members/${JORDAN}`]);
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(isBlocked(JORDAN)).toBe(true);
+  });
+
+  it('a blocked client the rule lets in with no row of their own says Blocked and has no dots, as everybody without a row', async () => {
+    serve();
+    await block(AVERY);
+    const view = await openAccess();
+    await loaded(view);
+    expect(within(view.getByTestId(`space-access-member-${AVERY}`)).getByText('Blocked')).toBeTruthy();
+    expect(view.queryByTestId(`space-access-options-${AVERY}`)).toBeNull();
   });
 });
 

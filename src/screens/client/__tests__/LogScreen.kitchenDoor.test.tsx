@@ -5,14 +5,15 @@
  * through the Kitchen's own add step, with one key per intended save shared with the Kitchen (R6); every answer that
  * added nothing keeps the sheet open with its line (D7); with no connection nothing is sent or queued (R7); a sheet with
  * a plan or usual-meal link has no Saved meals tab and reads none (R3); Open Kitchen closes the sheet and opens the
- * Kitchen in the You stack, never a second one (R8). Fixtures are KITCHEN-M's (fictional: client Jordan, coach Sam).
+ * Kitchen over the Food day (R8). Fixtures are KITCHEN-M's (fictional: client Jordan, coach Sam).
  */
 import React from 'react';
 import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LogScreen from '../LogScreen';
-import { logApi, waterApi } from '../../../services/api';
+import { featureFlags } from '../../../config/featureFlags';
+import { logApi, recipesApi, waterApi } from '../../../services/api';
 import { enqueue } from '../../../services/foodLogQueue';
 import { useClientStore } from '../../../store/clientStore';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -34,6 +35,8 @@ jest.mock('../../../config/featureFlags', () => {
   return { ...actual, featureFlags: { ...actual.featureFlags, foodPlanChecklist: true, youTabV2: true, clientTimelineV2: true,
     clientPathCopilot: true, romanChat: true } };
 });
+let mockRecipesReady = true;
+jest.mock('../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }));
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => {
   const R = jest.requireActual('react');
@@ -62,6 +65,7 @@ jest.mock('../../../services/api', () => ({
   foodApi: { search: jest.fn(), create: jest.fn() },
   logApi: { getDaily: jest.fn(), logFood: jest.fn(), updateEntry: jest.fn(), deleteEntry: jest.fn() },
   waterApi: { getDaily: jest.fn(), log: jest.fn() },
+  recipesApi: { list: jest.fn() },
 }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../components/FoodImage', () => ({ __esModule: true, default: () => null }));
@@ -104,6 +108,8 @@ let mockPlan: unknown = { assignments: [] };
 const listReads = () => mockGet.mock.calls.filter(([u]) => u === '/me/foods/saved-meals').length;
 const logSends = () => mockPost.mock.calls.filter(([u]) => String(u).startsWith('/me/foods/saved-meals/'));
 
+/** Off: the older food log. */
+const foodDayPage = (on: boolean) => { (featureFlags as { foodPlanChecklist: boolean }).foodPlanChecklist = on; };
 let client: QueryClient;
 const onSaved = jest.fn();
 const tree = () => <QueryClientProvider client={client}><LogScreen onSaved={onSaved} /></QueryClientProvider>;
@@ -111,6 +117,7 @@ const tree = () => <QueryClientProvider client={client}><LogScreen onSaved={onSa
 beforeEach(() => {
   jest.clearAllMocks();
   k = 0;
+  foodDayPage(true);
   mockOnline = true;
   mockUser.coach_id = undefined;
   mockDays = { [YESTERDAY]: [entry('past', YESTERDAY, 'breakfast')] };
@@ -128,6 +135,7 @@ beforeEach(() => {
     return { data: { items: [], nextCursor: null } };
   });
   mockPost.mockResolvedValue(logged());
+  jest.mocked(recipesApi.list).mockResolvedValue({ data: [{ id: 'r1', title: 'Tuna rice bowl' }, { id: 'r2', title: 'Overnight oats' }] } as never);
   jest.mocked(waterApi.getDaily).mockResolvedValue({ data: { total_ml: 0 } } as never);
   jest.mocked(logApi.getDaily).mockImplementation(async (date: string) => {
     const entries = mockDays[date] ?? [];
@@ -196,10 +204,11 @@ describe.each([[390, 844, 1], [320, 568, 1.3]])('case 4 at %i x %i, text %f: the
     expect(say.mock.calls.filter(([w]) => w === 'Usual breakfast added to Breakfast.')).toHaveLength(1);
   });
 
-  it('a sheet on yesterday\'s Lunch ("Add to Lunch", the day\'s own meal Add) sends yesterday and lunch', async () => {
+  it('a sheet on yesterday\'s Lunch ("Add to Lunch", a tap on that meal) sends yesterday and lunch', async () => {
     useClientStore.getState().setSelectedDate(YESTERDAY);
     await render(tree());
-    await fireEvent.press(await screen.findByLabelText('Add food to lunch'));
+    // FOOD-DAY-ONE-M: yesterday is the Food day's own page, not the older log with its "Add food".
+    await fireEvent.press(await screen.findByTestId('food-day-first-lunch'));
     expect(await screen.findByTestId('food-search-title')).toHaveTextContent('Add to Lunch');
     await fireEvent.press(within(screen.getByTestId('food-search-tabs')).getByText('Saved meals'));
     await screen.findByTestId('saved-meal-m3');
@@ -377,12 +386,12 @@ describe('case 9: a sheet with a link has no Saved meals tab (R3)', () => {
 });
 
 describe('case 10: Open Kitchen (R8)', () => {
-  it('closes the sheet, then opens the Kitchen in the You stack, popping back to one already there', async () => {
+  it('closes the sheet, then opens the Kitchen over the Food day', async () => {
     await openSaved('Breakfast');
     await fireEvent.press(screen.getByTestId('saved-meals-open-kitchen'));
     await waitFor(() => expect(sheetOpen()).toBe(false));
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'Kitchen', initial: false, pop: true });
+    expect(mockNavigate).toHaveBeenCalledWith('Kitchen');
   });
 });
 
@@ -416,5 +425,81 @@ describe('case 12: reads', () => {
     await screen.findByTestId('saved-meal-m1');
     expect(listReads()).toBe(1);
     expect(client.getQueryData(['me', 'foods', 'saved-meals'])).toEqual(MEALS().map((m) => expect.objectContaining({ id: m.id })));
+  });
+});
+
+// RECIPES-FOOD-M (owner #CABO-E34): "The recipes should be under food". GROCERY-FOOD-M (#CABO-E38): the Grocery list between them.
+describe('Recipes, the Grocery list and the Prep guide stand at the foot of the Food page itself, no sheet opened', () => {
+  afterEach(() => { mockRecipesReady = true; });
+  const PLAN = { date: TODAY, changes_today: [], assignments: [{ daily_meal_plan: { id: 'p1', name: 'Training day', notes: null, slots: [
+    { id: 's-b', slot_label: 'breakfast', order: 0, time_of_day: '07:30', meal_template_id: 'm-b', swaps: [], recipe_id: null,
+      meal_template: { id: 'm-b', coach_id: 'sam', name: 'Eggs on toast', description: null, calories_kcal: 420, protein_g: 30, carbs_g: 40,
+        fats_g: 14, fiber_g: null, items: [{ name: 'Eggs', portion: '2' }], created_at: '', archived_at: null } },
+  ] } }] };
+  const noSignal = () => { mockOnline = false; jest.mocked(logApi.getDaily).mockRejectedValue(lostAnswer()); jest.mocked(waterApi.getDaily).mockRejectedValue(lostAnswer()); };
+  const olderLog = () => { foodDayPage(false); mockDays[TODAY] = [entry('t', TODAY, 'breakfast')]; };
+  const STATES: [string, () => void, water: boolean][] = [
+    ['with a coach and a plan', () => { mockUser.coach_id = 'sam'; mockPlan = PLAN; }, true],
+    ['with a coach and no plan yet', () => { mockUser.coach_id = 'sam'; }, true],
+    ['without a coach, food logged', () => { mockDays[TODAY] = [entry('t', TODAY, 'breakfast')]; }, true],
+    ['on the first day, nothing logged', () => { mockDays = {}; }, true],
+    ['on a day in the past', () => { useClientStore.getState().setSelectedDate(YESTERDAY); }, true],
+    ['with no signal', noSignal, false],
+    ['in the older food log', olderLog, true],
+    ['in the older food log, with no signal', () => { olderLog(); noSignal(); }, false],
+  ];
+  it.each(STATES)('%s', async (state, set, water) => {
+    set();
+    await render(tree());
+    const menu = await screen.findByTestId('food-day-menu');
+    expect(screen.getAllByTestId('food-day-menu')).toHaveLength(1);
+    expect(screen.queryByTestId('food-day') === null).toBe(state.includes('older'));
+    expect(within(menu).getAllByRole('button').map((row) => row.props.testID)).toEqual(['kitchen-row-Recipes', 'kitchen-row-Grocery list', 'kitchen-row-Prep guide']);
+    expect(screen.getAllByText(/^(Water|Recipes)$/).map((word) => word.props.children)).toEqual(water ? ['Water', 'Recipes'] : ['Recipes']); // in the page's order
+    expect(sheetOpen()).toBe(false);
+    for (const row of within(menu).getAllByRole('button')) await fireEvent.press(row);
+    expect(mockNavigate.mock.calls).toEqual([['Recipes'], ['GroceryList'], ['PrepGuide']]);
+  });
+
+  it.each([['the Food day', true], ['the older food log', false]])('%s, recipes switched off: the Grocery list stands alone, as a first row, and still opens', async (_page, on) => {
+    mockRecipesReady = false;
+    foodDayPage(on);
+    await render(tree());
+    const rows = within(await screen.findByTestId('food-day-menu')).getAllByRole('button');
+    expect(rows.map((row) => row.props.accessibilityLabel)).toEqual(['Grocery list']);
+    expect(rows[0]).not.toHaveStyle({ borderTopWidth: 1 });
+    await fireEvent.press(rows[0]);
+    expect(mockNavigate.mock.calls).toEqual([['GroceryList']]);
+    expect(recipesApi.list).not.toHaveBeenCalled();
+  });
+
+  it('beside Recipes stands how many there are; none loaded and a read that failed leave the row without a number, the Grocery list under it', async () => {
+    await render(tree());
+    expect(await screen.findByLabelText('Recipes, 2')).toBeTruthy();
+    for (const answer of [async () => ({ data: [] }), async () => { throw lostAnswer(); }]) {
+      await screen.unmount();
+      client.clear();
+      jest.mocked(recipesApi.list).mockReset().mockImplementation(answer as never);
+      await render(tree());
+      expect(await screen.findByLabelText('Recipes')).toBeTruthy();
+      await waitFor(() => expect(client.isFetching({ queryKey: ['recipes'] })).toBe(0));
+      expect(screen.getByLabelText('Recipes')).toBeTruthy();
+      expect(screen.getByTestId('kitchen-row-Grocery list')).toBeTruthy();
+    }
+  });
+
+  it.each([['the Food day', true], ['the older food log', false]])('%s: while the day loads the rows wait, and come with it', async (_page, on) => {
+    foodDayPage(on);
+    let land: () => void = () => undefined;
+    const day = new Promise<void>((resolve) => { land = resolve; });
+    jest.mocked(logApi.getDaily).mockImplementation(async (date: string) => {
+      if (date === TODAY) await day;
+      return { data: { entries: [], total_calories: 0, total_protein_g: 0, total_carbs_g: 0, total_fat_g: 0 } } as never;
+    });
+    await render(tree());
+    await waitFor(() => expect(logApi.getDaily).toHaveBeenCalledWith(TODAY));
+    expect(screen.queryByTestId('food-day-menu')).toBeNull();
+    await act(async () => land());
+    expect(await screen.findByTestId('food-day-menu')).toBeTruthy();
   });
 });

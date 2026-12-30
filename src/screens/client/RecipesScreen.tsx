@@ -23,7 +23,7 @@ import {
 } from '../../lib/recipeLibrary';
 
 import AllergySafetyPrompt from '../../components/AllergySafetyPrompt';
-import RecipeRow from '../../components/recipes/RecipeRow';
+import RecipeRow, { PerServing } from '../../components/recipes/RecipeRow';
 import { useTheme } from '../../theme/ThemeProvider';
 import { typography, radius, SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen } from '../../ui';
@@ -206,6 +206,9 @@ export default function RecipesScreen() {
     };
   }, [data, hidden, me, profile, showingSaved, chip, search, searching, everything, coachId, coachHeading, now.meal, now.day]);
 
+  // The library is not loaded yet: no other word and no other chip would find more, and the page does not say so.
+  const noneYet = !showingSaved && Array.isArray(data) && data.length === 0;
+
   // A new chip or search starts at the top.
   const list = useRef<FlatList<RecipeListRow<LibraryRecipe>>>(null);
   useEffect(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); }, [chip, search]);
@@ -214,9 +217,14 @@ export default function RecipesScreen() {
   // query is reused).
   const openRecipe = useCallback((recipeId: string) => navigation.navigate('RecipeDetail', { recipeId }), [navigation]);
   const renderItem = useCallback<ListRenderItem<RecipeListRow<LibraryRecipe>>>(
-    ({ item }) => ('recipe' in item
+    ({ item, index }) => ('recipe' in item
       ? <RecipeRow recipe={item.recipe} onPress={openRecipe} />
-      : <Text accessibilityRole="header" style={styles.heading}>{item.heading}</Text>),
+      : (
+        <View style={styles.headingRow}>
+          <Text accessibilityRole="header" style={styles.heading}>{item.heading}</Text>
+          {index === 0 ? <PerServing /> : null}
+        </View>
+      )),
     [openRecipe, styles],
   );
 
@@ -236,8 +244,12 @@ export default function RecipesScreen() {
           value={search}
           onChangeText={setSearch}
           returnKeyType="search"
-          clearButtonMode="while-editing"
         />
+        {search !== '' ? (
+          <TouchableOpacity style={styles.clear} onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Ionicons name="close-circle" size={20} color={colors.textMuted} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Chips */}
@@ -299,11 +311,13 @@ export default function RecipesScreen() {
               ) : allergenGuide.rule === 'on' && currentUser && !foodAnswered(profile) ? (
                 <LineButton words="Any food allergies?" link="Add them" after=" and those recipes stay out." onPress={() => setAllergyPromptVisible(true)} />
               ) : null}
-              {!diet || nothingFits ? null : everything ? (
+              {/* Not over an empty list: there the one way out stands under the reason, and its "Show all" is another. */}
+              {!diet || rows.length === 0 ? null : everything ? (
                 <LineButton words="Showing all recipes." link={diet.undo} onPress={() => setEverything(false)} />
               ) : (
                 <LineButton words={`${diet.is}, as on your profile.`} link="Show all" onPress={() => setEverything(true)} />
               )}
+              {rows.length > 0 && 'recipe' in rows[0] ? <View style={styles.perServingRow}><PerServing /></View> : null}
             </>
           }
           refreshControl={
@@ -335,16 +349,15 @@ export default function RecipesScreen() {
                 title="No saved recipes"
                 subtitle="Recipes you save from a recipe page appear here."
               />
+            ) : (searching || chip !== ALL) && !noneYet ? (
+              <>
+                <View style={low ? styles.emptyLow : searching && styles.emptySearch}>
+                  <StyleCEmpty icon="restaurant-outline" title="No matches" subtitle="Try a different search or filter." />
+                </View>
+                {all.length > 0 || showingSaved ? <PrimaryButton label="Show all" onPress={() => { setSearch(''); setChip(ALL); }} haptic={false} /> : null}
+              </>
             ) : (
-              <StyleCEmpty
-                icon="restaurant-outline"
-                title={searching || chip !== ALL ? 'No matches' : 'No recipes yet'}
-                subtitle={
-                  searching || chip !== ALL
-                    ? 'Try a different search or filter.'
-                    : 'Recipes available to this account appear here.'
-                }
-              />
+              <StyleCEmpty icon="restaurant-outline" title="No recipes yet" subtitle="Recipes available to this account appear here." />
             )
           }
         />
@@ -380,7 +393,8 @@ const makeStyles = (colors: SemanticTokens) =>
     minHeight: 48,
   },
   searchIcon: { marginRight: 10 },
-  searchInput: { ...typography.body, fontSize: 17, flex: 1, color: colors.textPrimary, minHeight: 48 },
+  clear: { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
+  searchInput: { ...typography.body, fontSize: 17, flex: 1, minWidth: 0, color: colors.textPrimary, minHeight: 48 },
 
   chipRow: { minHeight: 44, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
   chipContent: { paddingHorizontal: 24, gap: 8, alignItems: 'center' },
@@ -399,7 +413,9 @@ const makeStyles = (colors: SemanticTokens) =>
   list: { flex: 1 },
   listContent: { paddingHorizontal: 24, paddingBottom: 40 },
   // The small capitals over a part, as "Recipes to prep" on the Prep guide.
-  heading: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14, letterSpacing: 2, color: colors.textMuted, paddingTop: 14 },
+  heading: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14, letterSpacing: 2, color: colors.textMuted },
+  headingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 16, rowGap: 6, paddingTop: 14 },
+  perServingRow: { flexDirection: 'row', paddingTop: 8 },
   hiddenNote: { ...typography.bodySmall, color: colors.textMuted, paddingTop: 8 },
   lineButton: { minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
   lineText: { ...typography.bodySmall, color: colors.textMuted },
@@ -407,6 +423,8 @@ const makeStyles = (colors: SemanticTokens) =>
 
   // On a low phone the reason stands closer to the chips and to its button, so "Show all" is in sight without a scroll.
   emptyLow: { marginTop: -42, marginBottom: -36 },
+  // While words are typed the keyboard is open: the reason stands a little higher, over it.
+  emptySearch: { marginTop: -30, marginBottom: -12 },
   errorBlock: { paddingTop: 24, gap: 16 },
   loadingContainer: { paddingHorizontal: 24, paddingTop: 24, gap: 16 },
   loadingText: { ...typography.bodySmall, color: colors.textMuted },

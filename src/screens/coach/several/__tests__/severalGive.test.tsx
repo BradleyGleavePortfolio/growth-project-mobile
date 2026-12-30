@@ -38,6 +38,7 @@ import { appQueryClient } from '../../../../lib/blockSync';
 import type { ClientsStackParamList } from '../../../../navigation/CoachNavigator';
 import { useCoachStore } from '../../../../store/coachStore';
 import { useGiving } from '../../../../store/givingStore';
+import { drawn } from '../../../../testSupport/answers';
 import ClientLookupScreen from '../../lookup/ClientLookupScreen';
 import MealPlanAssignScreen from '../../meals/MealPlanAssignScreen';
 import ProgramAssignScreen from '../../programs/ProgramAssignScreen';
@@ -47,6 +48,13 @@ import SeveralChooseScreen from '../SeveralChooseScreen';
 import SeveralGivenScreen from '../SeveralGivenScreen';
 
 type Row = Record<string, any>;
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+const oneDay = () => jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
+oneDay();
+beforeEach(() => { oneDay(); }); // a case with a clock of its own ends with the real one
 const today = toIsoDate(new Date());
 const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return toIsoDate(d); };
 const said = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -85,7 +93,7 @@ const Clients = () => (
 );
 type Node = { children: (Node | string)[] };
 const read = (node: unknown): string => (typeof node === 'string' ? node : (node as Node).children.map(read).join(''));
-const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0)); });
+const settle = () => drawn(qc);
 const pages = () => (ref.getRootState().routes[0].state?.routes ?? []).map((r) => r.name);
 const press = (id: string) => fireEvent.press(screen.getByTestId(id));
 const label = (id: string) => String(screen.getByTestId(id).props.accessibilityLabel);
@@ -263,6 +271,15 @@ describe('3: a program', () => {
     await settle();
     expect(pages().at(-1)).toBe('ProgramAssign');
     expect(screen.getByText('1 assigned · 0 already on it · 0 failed')).toBeTruthy();
+  });
+
+  it.each([['not_your_client', 'This person is not on your client list, so the program was not assigned.'], ['client_not_found', 'This client account no longer exists.']])('GIVE-REASON-M 5: opened from Programs, %s reads the sentence of the server', async (code, message) => {
+    mockPost.mockResolvedValueOnce({ data: { results: [{ client_id: 'maya', status: 'failed', code, message }] } });
+    await open('ProgramAssign', { programId: 'p1' });
+    await fireEvent.press(screen.getByLabelText('Maya Chen'));
+    await fireEvent.press(screen.getByLabelText('Assign to 1 client'));
+    await settle();
+    expect([screen.getAllByText(message).length, screen.getByLabelText(`Maya Chen, ${message}`).props.accessibilityRole]).toEqual([1, 'checkbox']);
   });
 });
 
@@ -454,6 +471,13 @@ describe('5: a workout', () => {
     await settle();
     expect(people()).toEqual([['ben', 'Ben Carter, This workout was archived.']]);
   });
+  it('5: GIVE-REASON-M: a 404 in other words is not told as archived', async () => {
+    mockPost.mockRejectedValue({ response: { status: 404, data: { message: 'Cannot POST /v1/workout-plans/w1/assignments/several' } } });
+    await open('GiveWorkout', { planId: 'w1', name: 'Upper body', clientIds: ['ben'] });
+    await press('give-submit');
+    await settle();
+    expect(people()).toEqual([['ben', 'Ben Carter, Something went wrong. Not given.']]);
+  });
 });
 
 describe('7 to 10: who got it', () => {
@@ -546,7 +570,7 @@ describe('7 to 10: who got it', () => {
     await press('give-submit');
     await act(async () => ref.goBack());
     await settle();
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: Date.now() });
     await act(async () => { done({ data: { results: [{ client_id: 'ben', status }] } }); await jest.advanceTimersByTimeAsync(10); });
     expect(screen.getByText(line)).toBeTruthy();
     await act(async () => { await jest.advanceTimersByTimeAsync(6100); });

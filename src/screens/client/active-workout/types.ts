@@ -31,6 +31,8 @@ export interface SessionExercise {
   ownRestSec?: number;
   /** Another exercise took its place in the superset: only the sets that were done with it are left. */
   swappedAway?: true;
+  /** LINE-MENU-M: the client skipped it, until it is brought back. Kept with the workout on the phone, never sent: what was not done says it. */
+  skipped?: true;
 }
 
 export interface SessionSet {
@@ -39,8 +41,12 @@ export interface SessionSet {
   completed: boolean;
   /** The coach prescribed 0 lb (bodyweight): shown as 0, never filled from the last weight. */
   prescribedZero?: boolean;
+  /** LINE-WEIGHT-CARRY-M: the numbers in which the client typed a 0: it is a number, no blank for another one to fill. Never sent. */
+  typed0?: ReadonlyArray<'weight' | 'reps'>;
   /** Order the client marked sets done in (1, 2, ...): Roman reads back the latest. */
   doneOrder?: number;
+  /** LINE-ON-M: the seconds a hold was started with, while `reps` says how many were held. "Not done" gives them back. */
+  startedWith?: number;
   /** LOGGER-WEEK-ONE-M: `weight` was carried over from the set at this index (carriedWeight.ts). Never on a done set. */
   carriedFrom?: number;
   /** LOGGER-SUPERSET-M: the round it stands in, from 0, where that is not its place: a swap in a superset goes on in the same round. */

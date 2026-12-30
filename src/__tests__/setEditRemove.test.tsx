@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../config/featureFlags', () => ({ featureFlags: { coachBrief: true, romanChat: true } }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client', coach_id: 'coach' }) }));
 jest.mock('../components/coachless/JoinCoachState', () => ({ useClientNeedsCoach: () => false }));

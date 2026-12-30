@@ -40,7 +40,7 @@ jest.mock('../../../hooks/useHolisticInsights', () => ({ useHolisticInsights: ()
 let mockCheckIn: unknown;
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
-  useTodayCheckIn: () => mockRead(mockCheckIn), useWeightHistory: () => mockRead({ logs: [] }), useHabits: () => mockRead([]), useHabitLogs: () => mockRead([]),
+  useTodayCheckIn: () => mockRead(mockCheckIn), useHabits: () => mockRead([]), useHabitLogs: () => mockRead([]),
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }) }));
 jest.mock('../../../macros/macroDisplayStore', () => ({ useMacroDisplayMode: () => mockMode }));
@@ -114,7 +114,13 @@ const movements = (words: string) => `Movements, ${words}. Opens Train`;
 const sees = (label: string) => waitFor(() => expect(screen.getByLabelText(label)).toBeTruthy());
 const offline = () => { mockAssignments.mockRejectedValue(new Error('offline')); mockHistory.mockRejectedValue(new Error('offline')); };
 
+// One day for every case: over midnight Home rightly turns to the new day, and what a case gave it is then yesterday's.
+// Only the date is played, and it goes on; every timer is real, but where a case plays a clock of its own.
+const oneDay = () => jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 beforeEach(() => {
+  oneDay();
   jest.clearAllMocks();
   queryClient.clear();
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
@@ -143,8 +149,8 @@ describe('the three rings', () => {
     // Figures of one height: the serif's own zero reads like the letter o.
     for (const figure of ['1,170', '99 g', '3 of 8']) expect(StyleSheet.flatten(screen.getByText(figure).props.style).fontVariant).toEqual(['lining-nums', 'tabular-nums']);
     for (const [label, to] of [
-      ['Calories, 1,170 kcal left, 1,030 of 2,200. Opens Food', ['Log']],
-      ['Protein, 99 g left, 66 of 165 g. Opens Food', ['Log']],
+      ['Calories, 1,170 kcal left, 1,030 of 2,200. Opens Food', ['Log', { screen: 'FoodDay', pop: true }]],
+      ['Protein, 99 g left, 66 of 165 g. Opens Food', ['Log', { screen: 'FoodDay', pop: true }]],
       [movements('3 of 8 done'), ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
     ] as const) {
       await fireEvent.press(screen.getByLabelText(label));
@@ -283,7 +289,7 @@ describe('opened again with no signal: the list this phone keeps from today', ()
   });
 
   it('Home puts its good read in the kept list and holds it, past the ten minutes an unused read stays', async () => {
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: Date.now() }); // from noon on: in the last half hour of a day the new one begins meanwhile, and Home rightly reads it
     mockAssignments.mockResolvedValue([given('A', 8)]);
     mockHistory.mockResolvedValue({ data: [] });
     await render(<HomeScreen />);
@@ -405,7 +411,7 @@ describe('the tiles', () => {
     expect(tiles()).toHaveLength(8);
     expect(screen.getByLabelText('Sleep, 7.3 h asleep')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-tile-carbs'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('Log');
+    expect(mockNavigate).toHaveBeenLastCalledWith('Log', { screen: 'FoodDay', pop: true });
     await fireEvent.press(screen.getByTestId('home-tile-sleep'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Health', { bucket: 'recovery' });
   });

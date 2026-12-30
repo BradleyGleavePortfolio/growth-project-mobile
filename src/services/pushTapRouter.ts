@@ -131,7 +131,8 @@ export const CLIENT_PUSH_ROUTES: Record<string, Resolver> = {
   Deliverables: () => ({ root: 'MoreTab', screen: 'Deliverables', initial: false }),
   UpdateCard: () => ({ root: 'MoreTab', screen: 'UpdateCard', initial: false }),
   WorkoutMain: () => ({ root: 'WorkoutTab', screen: 'WorkoutMain', pop: true }),
-  Log: () => ({ root: 'Log' }),
+  // RECIPES-FOOD-M: Food's own first page, also when a recipe was left open over it.
+  Log: () => ({ root: 'Log', screen: 'FoodDay', pop: true }),
   // S-SCHED destination for the existing actionScreen/actionParams format.
   // Backend booking delivery must supply this format before launch; registering
   // a destination does not establish an end-to-end notification transport.
@@ -193,6 +194,8 @@ export const COACH_PUSH_ROUTES: Record<string, Resolver> = {
       : null,
   // COACH-OLD-PAGES-M: the coach's old list of cohorts is gone; a notice that still names it opens the one community page.
   CoachCommunityCohorts: () => (featureFlags.coachCommunity ? { root: 'CommunityStack', screen: 'CoachCommunityHome', pop: true } : null),
+  // COACH-OLD-ROSTER-M: the old list of a space's members is Who has access now, for the same space.
+  CoachSpaceMembers: () => (featureFlags.coachCommunity ? { root: 'CommunityStack', screen: 'CoachSpaceAccess', initial: false } : null),
 };
 
 /** The root route each role's navigator always mounts (readiness anchor). */
@@ -409,6 +412,8 @@ export function pushTapLanding(
       }
       rest = Object.keys(others).length > 0 ? others : undefined;
     }
+    const booked = coachSessionTarget(role, screen, params);
+    if (booked && routeNames.includes(booked.root)) return land(booked, booked.params);
     const target = resolvePushTarget(role, screen);
     return land(routeNames.includes(target.root) ? target : resolvePushTarget(role, 'NotificationCenter'), rest);
   };
@@ -429,6 +434,10 @@ export function pushTapLanding(
   }
   return onScreen(actionScreen, decodePushParams(actionParams));
 }
+
+/** COACH-SESSION-C-M: a booking notice of a coach that names its session opens that session, as its link does; without a uuid it stays the list. */
+const coachSessionTarget = (role: PushRole, screen: string, params?: Record<string, string>) =>
+  (role === 'coach' && screen === 'CoachBookingInbox' && UUID.test(params?.sessionId ?? '') ? resolveAppLink(`coach/sessions/${params?.sessionId}`, role) : null);
 
 /** Returns true when a pending tap was delivered. */
 export function flushPendingPushTap(): boolean {
@@ -485,6 +494,8 @@ function deliver(
     }
     rest = Object.keys(others).length > 0 ? others : undefined;
   }
+  const booked = coachSessionTarget(role, screen, params);
+  if (booked && routeNames.includes(booked.root)) return deliverTarget(nav, booked, booked.params);
   let target = resolvePushTarget(role, screen);
   if (!routeNames.includes(target.root)) {
     target = resolvePushTarget(role, 'NotificationCenter');

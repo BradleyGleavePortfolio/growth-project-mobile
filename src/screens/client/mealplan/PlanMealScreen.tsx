@@ -12,18 +12,16 @@ import { Alert, ScrollView, StyleSheet, Text, useWindowDimensions, View } from '
 import Svg, { Line } from 'react-native-svg';
 import { useFocusEffect, useNavigation, useRoute, type NavigationProp, type ParamListBase, type RouteProp } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import api, { listsApi, recipesApi } from '../../../services/api';
+import api, { listsApi } from '../../../services/api';
 import { mealTemplatesApi, type ClientTodayResponse } from '../../../api/mealTemplatesApi';
-import { useTodayLog } from '../../../hooks/useApi';
+import { useFoodDay } from '../../../hooks/useFoodDay';
 import { featureFlags } from '../../../config/featureFlags';
 import { getTodayString } from '../../../utils/date';
 import { buildPlanDay, foodsOf } from '../../../utils/log/foodDay';
-import { foodLogFromDailyEntry, type DailyLogEntry } from '../../../utils/log/dailyEntry';
-import { countsInDay, withQueuedFoods } from '../../../utils/log/queuedDay';
-import { useClientStore } from '../../../store/clientStore';
+import { countsInDay } from '../../../utils/log/queuedDay';
 import type { FoodLog } from '../../../types';
-import { errorStatus } from '../../../types/common';
-import { isHiddenForAllergens, recipeAllergenDetail, type RecipeAllergenFields } from '../../../lib/recipeAllergens';
+import { recipeAllergenDetail, type RecipeAllergenFields } from '../../../lib/recipeAllergens';
+import { given, notGivenWords, recipeRead, whyNot, type NotGiven } from '../../../lib/recipeRead';
 import LogPlannedMealButton, { plannedMealFromSlot } from '../../../components/mealplan/LogPlannedMealButton';
 import HapticPressable from '../../../components/HapticPressable';
 import { PrimaryButton } from '../../../ui';
@@ -53,7 +51,7 @@ const waitingLine = (w: FoodLog[]) => `Saved offline. ${w.length === 1 ? w[0].fo
 export default function PlanMealScreen() {
   const { date, slotId } = useRoute<RouteProp<Params, 'PlanMeal'>>().params;
   // One page per meal (LO B1, LS B2). The stack reuses the PlanMeal route on top when a door names it again (the Food
-  // tab's navigate('MoreTab', { screen: 'PlanMeal', params })), so the body is keyed by the meal: what a visit holds
+  // day's "Recipe and grocery list"), so the body is keyed by the meal: what a visit holds
   // (the eaten decision, the button's log and Undo, the grocery sheet) starts again for each meal, from every door.
   return <PlanMealPage key={`${date}|${slotId}`} date={date} slotId={slotId} />;
 }
@@ -82,24 +80,16 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   const found = findPlanSlot(plan.data, slotId);
   const slot = found?.slot ?? null;
   const recipeId = slot?.recipe_id ?? null;
-  const recipe = useQuery<Recipe>({
-    queryKey: ['recipe', recipeId],
-    queryFn: () => recipesApi.getById(recipeId as string).then((r) => r.data as Recipe),
-    enabled: !!recipeId,
-    staleTime: FIVE_MIN,
-  });
+  const recipe = useQuery({ ...recipeRead<Recipe>(recipeId ?? ''), enabled: !!recipeId });
   // R8: the meal plan page's eaten rule (buildPlanDay over the day's log), today only.
   const dayOn = isToday && !!slot;
-  const day = useTodayLog(dayOn ? date : '');
-  const entries = day.data && typeof day.data === 'object' ? (day.data as { entries?: DailyLogEntry[] }).entries ?? [] : null;
+  const { daily: day, known, foodLogs } = useFoodDay(date, dayOn);
   // (b) FIX-PSM-2: this meal's foods saved on the phone count as eaten, joined as the Food day joins them (clientStore
   // shownDay: withQueuedFoods over the waiting and sent foods, OFFLINE-FOOD-M #191-E3); a refused food counts nowhere.
-  const queue = useClientStore((st) => st.queuedFoods);
-  const sent = useClientStore((st) => st.sentFoods);
-  const logs = withQueuedFoods((entries ?? []).map((e) => foodLogFromDailyEntry(e, date)), { calories: 0, protein: 0, carbs: 0, fat: 0 },
-    [...queue, ...sent], date, '').foodLogs.filter(countsInDay);
-  const eaten = found && (entries || day.isError) && featureFlags.foodPlanChecklist
+  const logs = foodLogs.filter(countsInDay);
+  const eaten = found && featureFlags.foodPlanChecklist
     ? buildPlanDay([found.plan], logs).slots.find((x) => x.key === slotId) ?? null : null;
+  const isEaten = (eaten?.logs.length ?? 0) > 0;
   const onPhone = (eaten?.logs ?? []).filter((l) => l.offline === 'waiting');
   // LS B1, FIX-PSM-2 (a): "eaten" is decided from the day's log read for this visit (the Food day's own logs refresh its
   // store, not this query); a visit starts on open and on each return to focus. Offline the read fails after the app's
@@ -130,12 +120,12 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   const answered = day.dataUpdatedAt >= visitAt;
   const readForVisit = answered || day.errorUpdatedAt >= visitAt || day.fetchStatus === 'paused';
   const decision = useRef<{ at: number; eaten: boolean } | null>(null);
-  if (decision.current?.at !== visitAt && readForVisit && (entries || day.isError)) {
+  if (decision.current?.at !== visitAt && readForVisit && (known || day.isError)) {
     const last = decision.current;
     const savedAway = phoneNow.current.some((id) => !(phoneAtBlur.current ?? phoneNow.current).includes(id));
-    decision.current = { at: visitAt, eaten: !last || answered ? (eaten?.logs.length ?? 0) > 0 : last.eaten || savedAway };
+    decision.current = { at: visitAt, eaten: !last || answered ? isEaten : last.eaten || savedAway };
   }
-  const eatenNow = decision.current ? decision.current.eaten : null;
+  const eatenNow = decision.current ? decision.current.eaten && isEaten : null; // taken out since: offered again
   const reading = !!decision.current && decision.current.at !== visitAt;
 
   const [added, setAdded] = useState<number | null>(null);
@@ -186,13 +176,13 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   const meal = SLOT_NAME[slot.slot_label] ?? 'Meal';
   const who = firstName(coach.data?.name);
   const note = t.description?.trim();
-  const shownRecipe = recipeId ? recipe.data ?? null : null;
+  const shownRecipe = recipeId ? given(recipe.data) ?? null : null;
   // MEAL-FOODS-EAT-M: beside a recipe the meal's own foods are what this client eats of it.
   const portion = recipeId ? ingredientRows(null, t.items) : [];
   const rows = recipeId ? (shownRecipe ? ingredientRows(shownRecipe, null) : []) : ingredientRows(null, t.items);
-  const groceries = recipeId ? (shownRecipe ? groceryItems(shownRecipe, null) : []) : groceryItems(null, t.items);
+  const groceries = recipeId ? (shownRecipe ? groceryItems(shownRecipe, null) : []) : groceryItems(null, t.items, slotId);
   // A meal still on the phone reads as the Food day reads it: main's waiting line, never "Logged as planned".
-  const status = !eatenNow ? null : onPhone.length > 0 ? waitingLine(onPhone) : eaten?.status ?? null;
+  const status = <Text style={styles.status} testID="plan-meal-status">{onPhone.length > 0 ? waitingLine(onPhone) : eaten?.status}</Text>;
   const showButton = isToday && eatenNow === false;
 
   return (
@@ -222,7 +212,7 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
           {recipeId && recipe.isLoading ? (
             <View testID="plan-meal-recipe-loading"><StyleCLoadingLines rows={4} label="Loading" /></View>
           ) : recipeId && !shownRecipe ? (
-            <RecipeFailure error={recipe.error} onRetry={() => void recipe.refetch()} />
+            <RecipeFailure why={whyNot(recipe.data)} onRetry={() => void recipe.refetch()} />
           ) : null}
           {rows.length > 0 ? (
             <View testID="plan-meal-ingredients">
@@ -247,8 +237,8 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
       <View style={[styles.foot, { paddingBottom: bottom + 12 }]}>
         {showButton ? <View pointerEvents={reading ? 'none' : 'auto'} accessibilityElementsHidden={reading} testID="plan-meal-log"
           importantForAccessibility={reading ? 'no-hide-descendants' : 'auto'}>
-          <LogPlannedMealButton meal={plannedMealFromSlot(slot)} slot={slot.slot_label} planSlotId={slot.id} planned foods={foodsOf(t.items)} /></View> : null}
-        {status ? <Text style={styles.status} testID="plan-meal-status">{status}</Text> : null}
+          <LogPlannedMealButton meal={plannedMealFromSlot(slot)} slot={slot.slot_label} planSlotId={slot.id} planned foods={foodsOf(t.items)}
+            eaten={isEaten} instead={status} /></View> : eatenNow ? status : null}
         {groceries.length > 0 ? (
           <HapticPressable intent="light" disableAnimation onPress={() => { if (!addToGrocery.isPending) addToGrocery.mutate(groceries); }}
             disabled={addToGrocery.isPending}
@@ -267,15 +257,11 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
 }
 
 /** S11: the recipe could not be read: RecipeDetail's words (RecipeDetailScreen.tsx:133-140); Try again only when it may come back. */
-function RecipeFailure({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const gone = errorStatus(error) === 404;
+function RecipeFailure({ why, onRetry }: { why: NotGiven['notGiven'] | undefined; onRetry: () => void }) {
   return (
     <View style={stylesStatic.failure} testID="plan-meal-recipe-error">
-      <StyleCNotice>
-        {isHiddenForAllergens(error) ? 'This recipe is hidden because it lists an allergen saved on your profile.'
-          : gone ? 'This recipe is no longer available.' : 'Could not load this recipe. Check your connection and try again.'}
-      </StyleCNotice>
-      {gone ? null : <PrimaryButton label="Try again" accessibilityLabel="Retry recipe" onPress={onRetry} haptic={false} />}
+      <StyleCNotice>{notGivenWords(why)}</StyleCNotice>
+      {why ? null : <PrimaryButton label="Try again" accessibilityLabel="Retry recipe" onPress={onRetry} haptic={false} />}
     </View>
   );
 }

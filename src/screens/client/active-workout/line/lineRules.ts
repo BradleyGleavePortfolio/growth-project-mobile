@@ -59,6 +59,8 @@ export function sizes(W: number, H: number, scale = 1) {
   };
 }
 export type LineSizes = ReturnType<typeof sizes>;
+/** An exercise in the list behind the dots: its name, and the small words under it and beside it. */
+export const entrySizes = (scale = 1) => ({ entry: Math.round(26 * scale), small: Math.round(14 * Math.min(scale, 1.5)) });
 
 /** The line height of a serif text (`tight`: 1.05 a title, 1.13 a name on two lines), of Inter 1.3, of own words 1.5. */
 export const serifLine = (size: number, ratio = 1.25): number => up(size * ratio);
@@ -162,6 +164,40 @@ export function cut(text: string, most: number, lines: (words: string) => number
   }
   return ends.length ? short(fits) : text;
 }
+/** A sentence that says when to stop, what to leave out, or when to tell the coach. */
+const STOP = /\b(stop|skip|omit|pain|hurt|dizz|tell|ask|message)/i;
+/** The end of a note that was cut: it says what a tap does. */
+export const READ_ALL = 'Read\u00a0all';
+/**
+ * A coach's note in at most `most` lines (FIRST-WEEK-M). All of it when it fits. Else its words go from the end, in the order
+ * they were typed, but never a sentence that says stop; and the end says that a tap opens the note as it was typed.
+ */
+export function cutNote(text: string, most: number, lines: (words: string) => number): string {
+  if (lines(text) <= most) return text;
+  // Its sentences and lines, each with the space behind it, and where the words end that may go. The "1." of a list belongs to its line.
+  const all = (text.match(/(?:\d+[.)]\s+)?[^]+?(?:[.!?](?=\s|$)|\n|$)\s*/g) ?? [])
+    .map((one) => ({ one, ends: STOP.test(one) ? [] : [...one.matchAll(/(?:^\d+[.)]\s+)?\S+/g)].map((word) => word.index + word[0].length) }));
+  const total = all.reduce((sum, { ends }) => sum + ends.length, 0);
+  const show = (words: number) => {
+    let left = words;
+    const kept = all.map(({ one, ends }, i) => {
+      const some = Math.min(left, ends.length);
+      left -= some;
+      // Whole. The last line of a list that is shown ends in dots, as no full stop ends it.
+      if (some === ends.length && (left || !some || !all[i + 1]?.ends.length || /[.!?]\s*$/.test(one))) return one;
+      return some ? `${one.slice(0, ends[some - 1]).replace(/[,.;]$/, '')}… ` : '';
+    });
+    return `${kept.join('').trimEnd()} ${READ_ALL}`;
+  };
+  const least = all.some(({ ends }) => !ends.length) ? 0 : 1;
+  if (total <= least) return text; // all of it says stop, or it is one word
+  let [fits, over] = [least, total];
+  while (over - fits > 1) {
+    const half = Math.floor((fits + over) / 2);
+    if (lines(show(half)) <= most) fits = half; else over = half;
+  }
+  return show(fits);
+}
 
 // ---- A page as groups of pieces, and what gives way when space is short ----
 export type LinePageName = 'start' | 'now' | 'rest' | 'pair' | 'done';
@@ -228,7 +264,7 @@ const inside = (over: PieceKind, under: PieceKind): Gap => {
   if (under === 'last') return [16, 0.94, 0];
   if (over === 'end') return [18, 0.8, 0];
   if (over === 'clip') return [16, 0.8, 0];
-  if (under === 'figure') return [20, 0.8, 0];
+  if (under === 'figure' || (under === 'box' && ['lead', 'figure', 'last'].includes(over))) return [20, 0.8, 0];
   if (under === 'lead' || under === 'result') return [14, 0.8, 0];
   return [over === 'coach' || over === 'box' ? 12 : 10, 0.8, 0];
 };
@@ -256,8 +292,8 @@ function share(rows: LineRow[], room: number): void {
 
 /**
  * The seven steps of "When space is short", in their order: it stops at the first that fits, and after each it tries the clip
- * at full height again. `room` is how high the middle is. `typing`: the keyboard is up, so a clip, a coach's note and "All
- * done" step aside, and a result that has no room goes whole, never cut in half. `whole`: the client opened a long note.
+ * at full height again. `room` is how high the middle is. `typing`: the keyboard is up, so a clip, a coach's note, the second
+ * of a pair and "All done" step aside, and a result that has no room goes whole, never cut in half. `whole`: the client opened a long note.
  * `italic` false: the coach's letters have not come yet, upright ones stand in for them.
  */
 export function steps<P extends LinePiece>({ page, groups, typing = false, W, H, room, scale = 1, italic = true, whole: open = false }: {
@@ -266,11 +302,12 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
   const s = sizes(W, H, scale);
   const { col } = s;
   const G = gap(W);
-  const aside = (piece: P) => typing && ['clip', 'coach', 'end'].includes(piece.kind);
+  const aside = (piece: P) => typing && ['clip', 'coach', 'end', 'then'].includes(piece.kind);
   // A piece is named by its place before anything steps aside: a field in use stays the same field when the keyboard comes.
   let shown = groups.map((group, g) => group.map((piece, i) => ({ piece, key: `${g}-${i}-${piece.kind}` })).filter(({ piece }) => !aside(piece))).filter((group) => group.length);
   const all = shown.flat().map(({ piece }) => piece);
   const hasClip = all.some((piece) => piece.kind === 'clip');
+  const saysStop = all.some((piece) => piece.kind === 'coach' && STOP.test(piece.text ?? ''));
   const numbers = all.find((piece) => piece.kind === 'lead' || piece.kind === 'result');
   const lead = numbers ? fitNumbers(numbers.text ?? '', s.lead, col) : 0;
   // The exercise name and the second of a pair stay clearly under the lit numbers.
@@ -295,7 +332,7 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
       if (count(size)(text) > 1) { size = Math.min(unbroken(s.nameTwo), short.two); ratio = 1.13; }
     } else if (kind === 'coach') {
       size = s.line;
-      if (count(size)(text) > 2) { size = s.long; text = cut(text, short.note, count(size)); }
+      if (count(size)(text) > 2) { size = s.long; text = (page === 'start' ? cut : cutNote)(text, short.note, count(size)); }
     } else size = letters === 'inter' ? s.label : kind === 'then' ? unbroken(s.line) : s.line;
     const line = letters === 'inter' ? interLine(size) : serifLine(size, ratio);
     const lines = ['time', 'lead', 'result', 'end'].includes(kind) ? 1 : count(size)(text);
@@ -359,7 +396,11 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
     return { rows, fits: over(rows) <= 0.01 };
   };
 
-  const whole: Short = { last: true, title: Infinity, two: Infinity, note: 4 };
+  const whole: Short = { last: true, title: Infinity, two: Infinity, note: page === 'start' ? 4 : Infinity };
+  // All of the note on an exercise while there is room for it beside a clip that still fills its frame; when there is not, as
+  // many lines as there is room for, four at least.
+  const roomy = () => { const { rows, fits } = attempt(whole); return fits && !rows.some((row) => row.film); };
+  for (let most = 9; whole.note > 4 && !roomy(); most -= 1) whole.note = most;
   // The result with no room over the keyboard goes whole, with the gap under it.
   if (typing && shown.length > 1 && over(lay(whole)) > 0.01) shown = shown.filter((group) => !group.some(({ piece }) => piece.kind === 'result'));
   let short = whole;
@@ -376,8 +417,13 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
     short = { ...short, ...less };
     now = attempt(short);
   }
-  if (!now.fits) { step = 7; now = attempt({ ...short, note: 4 }); }
+  if (!now.fits) { step = 7; now = attempt({ ...short, note: saysStop && page !== 'start' ? 1 : 4 }); }
   if (open) { now = attempt({ ...short, note: Infinity }); if (!now.fits) step = 7; }
+  // A pair is drawn without the coach's words: they stand there while they take nothing but room between the groups, and height
+  // of a clip that still fills its frame (`film`: it does not).
+  if (page === 'pair' && !open && (step > 3 || now.rows.some((row) => row.film)) && all.some((piece) => piece.kind === 'coach')) {
+    return steps({ page, groups: groups.map((group) => group.filter((piece) => piece.kind !== 'coach')), typing, W, H, room, scale, italic });
+  }
   share(now.rows, room);
   now.rows.reduce((y, row) => { row.y = y; return y + row.height; }, 0);
   return { rows: now.rows, step };

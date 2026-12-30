@@ -33,6 +33,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isSealedCacheValue, openCacheValue, sealCacheValue } from './queryCacheCrypto';
 import { CLOSED_CODES, COACHING_BLOCKED, isClosedRefusal } from '../components/messaging/closedRefusal';
 import { registerBlockSyncClient } from '../lib/blockSync';
+import { keepWeights } from '../lib/weightKeys';
 import { logger } from '../utils/logger';
 import { withStartupTimeout } from '../lib/startupTimebox';
 import { captureErrorWithoutPii } from './sentry';
@@ -80,6 +81,9 @@ export const queryClient = new QueryClient({
     },
   },
 });
+// RECIPES-READY-M: what was read once can be read again for a day without a signal, as long as the phone's own file is kept: a recipe,
+// and the pages it is opened from. Also for a copy that comes back from the file and that no page has asked for yet.
+for (const queryKey of [['recipe'], ['recipes'], ['prep-guide'], ['meal-plan', 'today']]) queryClient.setQueryDefaults(queryKey, { gcTime: 24 * 60 * 60 * 1000 });
 registerBlockSyncClient(queryClient); // FX-872: blocking and unblocking update this cache (src/lib/blockSync.ts)
 
 /**
@@ -370,6 +374,7 @@ export function createIdentityPersistence(
   options: { client?: QueryClient } = {},
 ): IdentityPersistence {
   const client = options.client ?? queryClient;
+  keepWeights(client, QUERY_CACHE_MAX_AGE);
   const key = persisterKeyForUser(userId);
   let retired = false;
   let drainTimedOut = false;

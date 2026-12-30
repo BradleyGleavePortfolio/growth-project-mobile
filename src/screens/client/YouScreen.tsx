@@ -23,6 +23,8 @@ import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import RomanAvatar from '../../components/roman/RomanAvatar';
+import RomanDisclosure from '../../components/roman/RomanDisclosure';
+import { ROMAN_DISCLOSURE } from '../../components/roman/romanVoice';
 import TourTip from '../../components/tour/TourTip';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { YOUR_PLANS_COPY, planPrice } from '../../components/purchase/YourPlansPanel';
@@ -296,7 +298,7 @@ export default function YouScreen() {
       key={key}
       onPress={() => { void HapticService.selection(); onPress(); }}
       accessibilityRole="button"
-      accessibilityLabel={[label, opts.detail, opts.tag].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, opts.detail, opts.tag, icon === 'roman' && ROMAN_DISCLOSURE].filter(Boolean).join(', ')}
       accessibilityHint={opts.hint}
       testID={`you-row-${key}`}
       style={({ pressed }) => [styles.row, !opts.first && styles.rowLine, opts.highlight && styles.rowNew, pressed && styles.pressed]}
@@ -311,6 +313,7 @@ export default function YouScreen() {
       <View style={styles.fill}>
         <Text style={opts.highlight ? styles.rowNewLabel : styles.rowLabel}>{label}</Text>
         {opts.detail ? <Text style={opts.highlight ? styles.rowNewDetail : styles.rowDetail}>{opts.detail}</Text> : null}
+        {icon === 'roman' ? <RomanDisclosure style={styles.what} /> : null}
       </View>
       {opts.tag ? <Text style={styles.tag}>{opts.tag}</Text> : null}
       <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />
@@ -440,6 +443,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   rowIcon: { width: 28, alignItems: 'center' },
   rowLabel: { ...typography.bodyMd, color: sc.textPrimary },
   rowDetail: { ...typography.bodySmall, color: sc.textMuted, marginTop: 2 },
+  what: { marginTop: 2 },
   // Style A's .lrow.new as More draws it: leaf tint, 62 high, 11/16 in, 14 to a 36 forest tile, 16/500 over 13.5 grey.
   rowNew: { minHeight: 62, paddingVertical: 11, gap: 14, backgroundColor: NEW_ROW.bg },
   rowNewIcon: { width: 36, height: 36, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', backgroundColor: NEW_ROW.tile },

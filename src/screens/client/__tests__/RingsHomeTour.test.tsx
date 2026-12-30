@@ -55,7 +55,7 @@ jest.mock('../../../hooks/useDeviceHealthOnOpen', () => ({ useDeviceHealthOnOpen
 jest.mock('../../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
-  useTodayCheckIn: () => mockRead(null), useWeightHistory: () => mockRead({ logs: [] }),
+  useTodayCheckIn: () => mockRead(null),
   useHabits: () => mockRead([]), useHabitLogs: () => mockRead([]),
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
@@ -274,7 +274,7 @@ describe('the tour on the new Home', () => {
     await start();
     await walk('macros');
     await fireEvent.press(screen.getByTestId('home-dial-calories'));
-    expect(mockNavigate).toHaveBeenCalledWith('Log');
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     expect(tour().outcomes.macros).toBe('done');
     expect(stepId()).toBe('first_message');
   });

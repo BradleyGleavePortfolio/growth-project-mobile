@@ -24,11 +24,11 @@ const vm = require('vm');
 const { FAKE_LOG, FAKE_MISSING_ON, FAKE_MISSING_TEXT, FAKE_ERROR_ON_MOVE, FAKE_IMAGE_ON, FAKE_IMAGE, FAKE_FONT_ON, FAKE_WORDS_ON, FAKE_WORDS } = process.env;
 module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: async () => ({ close: async () => {}, newContext: async (options) => {
   const log = (step) => fs.appendFileSync(FAKE_LOG, JSON.stringify({ slug, ...step }) + '\\n');
-  // Roman's face, on the four pages that draw it. On FAKE_IMAGE_ON it has not arrived ('late'), came back empty and is off the
+  // Roman's face, on the three pages that draw it. On FAKE_IMAGE_ON it has not arrived ('late'), came back empty and is off the
   // page ('dropped'), came back cut in half ('half'), or is there while a second image is still on its way ('second late').
   const face = (state) => ({ complete: state !== 'late', naturalWidth: state === 'late' ? 0 : 96, currentSrc: 'face-' + state });
   const images = () => {
-    if (slug === '04-food' || slug === '05-messages') return [];
+    if (['03-workout', '04-food', '05-messages'].includes(slug)) return [];
     if (slug !== FAKE_IMAGE_ON) return [face('whole')];
     return { late: [face('late')], dropped: [], half: [face('half')], 'second late': [face('whole'), face('late')] }[FAKE_IMAGE];
   };
@@ -176,7 +176,7 @@ describe('the store capture driver', () => {
   });
 
   // An empty file, or a web page in its place: react-native-web takes the image off the page, and no image was left to look at.
-  it.each(['01-home', '02-roman', '03-workout', '06-coach-overview'])(
+  it.each(['01-home', '02-roman', '06-coach-overview'])(
     'takes no picture of %s without Roman\'s face (its file came back empty)', (slug) => {
       expectNoPicture(capture({ FAKE_IMAGE_ON: slug, FAKE_IMAGE: 'dropped' }), slug, 'Timeout waiting for a function');
     });
@@ -261,7 +261,7 @@ describe('the store capture driver', () => {
   // STORE-CAPTURE-4-M: so it was for the workouts on 01, all of 03 and 05, "Sam's plan for today" and the last four of 06.
   const MAIN_TEXTS: Record<string, string[]> = {
     '01-home': ['930', '77 g', '0 of 8', 'Fat 34 g of 70', '67 of 100 oz', 'h asleep', 'lb in 30 days', 'Last fast', '2 of 3', '8,412'],
-    '03-workout': ['heaviest in your last 50 saved workouts', 'Previous'],
+    '03-workout': ['Set 3 of 3', 'Last time'],
     '04-food': ['930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 of 100 oz', "Sam's plan for today"],
     '05-messages': ['Sam Carter'],
     '06-coach-overview': ['win this week', '1 new message', 'REACH-OUTS', '2,850', 'Needs you, 1', '100%', 'Plan ended last 7 days'],

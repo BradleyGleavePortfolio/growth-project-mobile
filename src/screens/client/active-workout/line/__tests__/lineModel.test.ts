@@ -1,5 +1,5 @@
 /** LINE-FRAME-M: what the "Line by line" pages read out of a workout: the bar, "Set 2 of 3", the numbers and the set in front. */
-import { asksWeight, barParts, lastDone, nextAt, numbersOf, pairAt, setLabel } from '../lineModel';
+import { asksWeight, barParts, lastDone, nextAt, numbersOf, pairAt, roundsDone, setLabel } from '../lineModel';
 import { numbersLine, numbersSpoken } from '../lineWords';
 import { swapExercise } from '../../sessionQuality';
 import type { Exercise, SessionExercise, SessionSet } from '../../types';
@@ -33,6 +33,34 @@ describe('the progress bar', () => {
     const after = swapExercise(before, 1, { id: 'dip', name: 'Bench Dip', muscle: 'triceps' } as Exercise);
     expect(after).toHaveLength(3);
     expect(barParts(after)).toEqual([1 / 3, 1 / 3]);
+  });
+});
+
+// LINE-MENU-M: an exercise the client leaves out.
+describe('a skipped exercise', () => {
+  const skipped = { skipped: true as const };
+  const pair = (one: Partial<SessionExercise>, two: Partial<SessionExercise> = {}) => [
+    row('Row', [done(), open(), open()], { superset: 1, ...one }), row('Push-up', [done(), done(), open()], { superset: 1, ...two }),
+  ];
+
+  it('has a full part while the workout goes on, and what was done of it on the last page', () => {
+    const day = [row('Wall Slide', [done()]), row('Goblet Squat', [done(), open(), open()], skipped), row('Curl', [open()], skipped)];
+    expect([barParts(day), barParts(day, true)]).toEqual([[1, 1, 1], [1, 1 / 3, 0]]);
+  });
+
+  it('in a superset the rounds of the others fill both parts; on the last page each says its own', () => {
+    expect([barParts(pair(skipped)), roundsDone(pair(skipped), [0, 1])]).toEqual([[2 / 3, 2 / 3], { done: 2, of: 3 }]);
+    expect(barParts(pair(skipped), true)).toEqual([1 / 3, 2 / 3]);
+    expect([barParts(pair(skipped, skipped)), barParts(pair(skipped, skipped), true)]).toEqual([[1, 1], [1 / 3, 2 / 3]]);
+  });
+
+  it('is not the next set, and the one beside it goes on alone', () => {
+    const day = [...pair(skipped), row('Curl', [open()])];
+    expect(nextAt(day, null)).toEqual({ exercise: 1, set: 2 });
+    expect([pairAt(day, { exercise: 1, set: 2 }), setLabel(day, { exercise: 1, set: 2 })]).toEqual([[1], 'Set 3 of 3']);
+    // Its rounds do not count among three either.
+    const three = [row('Dip', Array.from({ length: 5 }, () => open()), { superset: 1, ...skipped }), row('Row', [open()], { superset: 1 }), row('Push-up', [open(), open()], { superset: 1 })];
+    expect([pairAt(three, { exercise: 1, set: 0 }), setLabel(three, { exercise: 1, set: 0 })]).toEqual([[1, 2], 'Round 1 of 2']);
   });
 });
 

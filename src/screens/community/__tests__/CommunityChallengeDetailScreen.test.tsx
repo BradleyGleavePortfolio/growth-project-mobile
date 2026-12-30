@@ -1,4 +1,7 @@
 /**
+ * @jest-environment ./src/__tests__/helpers/phoneZone.cjs
+ * @jest-environment-options {"tz": "America/New_York"}
+ *
  * CommunityChallengeDetailScreen — render + behavioral-design regression tests
  * (v3-1). These pin the contract the design doctrine (Part III) imposes on the
  * challenge surface:
@@ -11,6 +14,8 @@
  *   3. The leaderboard is STRICTLY OPT-IN: even when the coach enabled it, a
  *      joined-but-not-opted-in caller sees only a calm opt-in affordance and
  *      NO standings are requested (§3.2 local + §3.4 no public failure).
+ *
+ * The phone stands in New York, where a day made in UTC is another one: the made-up days below are the phone's own (TESTS-STEADY-3-M).
  *
  * The data layer (`communityChallengesApi`) is mocked and a real QueryClient is
  * provided so the screen's own useQuery/useMutation branching is exercised
@@ -93,6 +98,7 @@ import { CommunityApiError } from '../../../api/communityApi';
 import { openCacheValue } from '../../../services/queryCacheCrypto';
 import { createIdentityPersistence, persisterKeyForUser } from '../../../services/queryClient';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
+import { drawn } from '../../../testSupport/answers';
 import { forestPop as fp } from '../../../theme/tokens';
 
 // F10: a properly typed mock surface via jest.mocked() rather than a double
@@ -887,9 +893,11 @@ describe('REMOVED-BY-M3: a challenge comment a coach removed (backend #1176 cont
 // As a client says it: "One look: 7 of 12, 5 to go. Whether others see me is my choice."
 describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', () => {
   const SAM = { first_name: 'Sam', is_coach: true };
+  /** A moment on the phone's own clock, October 1 being (10, 1): a coach's challenge begins at a midnight of the phone, wherever this machine stands. */
+  const here = (month: number, day: number, hour = 0, minute = 0, second = 0) => new Date(2026, month - 1, day, hour, minute, second);
   const october = (over: Partial<CommunityChallenge> = {}) => challenge({
     title: '12 sessions in October', description: 'Train 12 times before Halloween. Any session from your plan counts.',
-    starts_at: '2026-10-01T00:00:00Z', ends_at: '2026-10-31T23:59:59Z', metric_key: null, target_value: 12, unit: 'sessions',
+    starts_at: here(10, 1).toISOString(), ends_at: here(10, 31, 23, 59, 59).toISOString(), metric_key: null, target_value: 12, unit: 'sessions',
     leaderboard_enabled: true, created_by: SAM, sharing_count: 4, ...over,
   });
   /** What the live server sends today: none of the newer view's keys. */
@@ -899,7 +907,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
   /** Six share; Dana (me) stands third. */
   const SIX = [person('ben', 1, 10, 'Ben O.'), person('kim', 2, 8, 'Kim R.'), person('me-1', 3, 7, 'Dana C.'), person('maya', 4, 6, 'Maya L.'), person('jo', 5, 4, 'Jordan P.'), person('ann', 6, 2, 'Ann T.')];
   const note = (over: Partial<CommunityChallengeComment> = {}): CommunityChallengeComment => ({
-    id: 'cm-1', challenge_id: 'ch-1', author_user_id: 'coach-1', body: 'Halfway point is Thursday.', created_at: '2026-10-15T15:00:00Z', ...over,
+    id: 'cm-1', challenge_id: 'ch-1', author_user_id: 'coach-1', body: 'Halfway point is Thursday.', created_at: here(10, 15, 11).toISOString(), ...over,
   });
   const open = async (c: CommunityChallenge, mine: CommunityChallengeParticipation | null) => {
     api.getChallenge.mockResolvedValue({ challenge: c, participation: mine });
@@ -912,7 +920,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
   const press = async (target: Parameters<typeof fireEvent.press>[0]) => { await fireEvent.press(target); };
 
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date('2026-10-17T16:00:00Z'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate',
+    jest.useFakeTimers({ now: here(10, 17, 12), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate',
       'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
   });
   afterEach(() => { jest.useRealTimers(); });
@@ -949,7 +957,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       expect(screen.getByText('14 days left')).toBeTruthy();
     });
     it('ended: "Ended Oct 31" in place of the days, the result stays, and nothing is left to log or to go', async () => {
-      jest.setSystemTime(new Date('2026-11-02T16:00:00Z'));
+      jest.setSystemTime(here(11, 2, 12));
       await open(october(), seven());
       expect(screen.getByText('Ended Oct 31')).toBeTruthy();
       expect(screen.getByText('7')).toBeTruthy();
@@ -962,7 +970,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       expect(screen.queryByText(/Ended/)).toBeNull();
     });
     it('before its first day: when it starts, and nothing to log yet', async () => {
-      jest.setSystemTime(new Date('2026-09-28T16:00:00Z'));
+      jest.setSystemTime(here(9, 28, 12));
       await open(october(), seven({ progress_value: 0 }));
       expect(screen.getByText('12 to go · Starts Oct 1')).toBeTruthy();
       expect(screen.queryByTestId('community-challenge-primary-action')).toBeNull();
@@ -1095,7 +1103,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       expect(screen.queryByTestId('community-challenge-details-sheet')).toBeNull();
     });
     it('before it starts the i has its last day too, in the words the page had', async () => {
-      jest.setSystemTime(new Date('2026-09-28T16:00:00Z'));
+      jest.setSystemTime(here(9, 28, 12));
       await open(october(), null);
       await press(screen.getByLabelText('Challenge details'));
       const sheet = within(screen.getByTestId('community-challenge-details-sheet'));
@@ -1251,7 +1259,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       expect(screen.getByText('Sharing is off')).toBeTruthy(); // the last tap shows at once
       expect(onBoard()).toEqual([]);
       await act(async () => { answer(); });
-      await later(50);
+      await drawn(phone);
       expect(api.setLeaderboardOptIn.mock.calls.map((c) => c[1])).toEqual([true, false]);
       expect({ server: server.shares, off: !!screen.queryByText('Sharing is off'), said: said() }).toEqual({ server: false, off: true, said: false });
       expect(api.getLeaderboard).not.toHaveBeenCalled();
@@ -1281,10 +1289,10 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
         read = () => ok({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares }) });
       }));
       if (before) await stop(); else await press(screen.getByTestId('community-challenge-optin'));
-      await later(50);
+      await drawn(phone);
       expect(said()).toBe(false); // nothing is said to have failed while the page still reads what is true
       await act(async () => { read(); });
-      await later(50);
+      await drawn(phone);
       expect(said()).toBe(false);
       expect(!!screen.queryByText('Sharing is off')).toBe(before);
       expect(onBoard()).toEqual(before ? [] : ['me-1', 'kim', 'maya']);
@@ -1305,7 +1313,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       await start(true);
       api.setLeaderboardOptIn.mockImplementationOnce(async () => { server.shares = false; return seven(); });
       await stop();
-      await later(50);
+      await drawn(phone);
       let refuse: () => void = () => undefined;
       api.setLeaderboardOptIn.mockReturnValue(new Promise((_ok, no) => { refuse = () => no(offline()); }));
       await press(screen.getByTestId('community-challenge-optin'));

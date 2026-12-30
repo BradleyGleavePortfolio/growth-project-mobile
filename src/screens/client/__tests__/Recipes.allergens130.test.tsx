@@ -65,10 +65,10 @@ beforeEach(() => {
 });
 
 describe('recipe rows say only what the author declared', () => {
-  it('labels declared, declared-free, partly declared, undeclared and pre-rule recipes', async () => {
+  it('labels declared, none of the nine, partly declared, undeclared and pre-rule recipes', async () => {
     const ui = await mount(newClient(), <RecipesScreen />);
     expect(await ui.findByText('Contains peanuts and tree nuts')).toBeTruthy();
-    expect(ui.getByText('Declared free of 9 common allergens')).toBeTruthy();
+    expect(ui.getByText('Lists none of the 9 common allergens.')).toBeTruthy();
     expect(ui.getByText('Contains dairy; other allergens not declared')).toBeTruthy();
     expect(ui.getAllByText('Allergens not declared')).toHaveLength(2); // noodles and the pre-rule lentil soup
     await fireEvent.press(ui.getByRole('button', { name: /^Peanut satay, .*Contains peanuts and tree nuts$/ }));
@@ -156,7 +156,7 @@ describe('recipe detail', () => {
     await ui.unmount();
     mockGetById.mockResolvedValue({ data: { ...rice, id: 'satay', isSaved: false } });
     const free = await mount(newClient(), <RecipeDetailScreen />);
-    expect(await free.findByText('Declared free of peanuts, tree nuts, dairy, eggs, fish, shellfish, soy, sesame and gluten.')).toBeTruthy();
+    expect(await free.findByText('The author lists no peanuts, tree nuts, dairy, eggs, fish, shellfish, soy, sesame or gluten.')).toBeTruthy();
     await free.unmount();
     mockGetById.mockResolvedValue({ data: { ...legacy, id: 'satay', isSaved: false } });
     const old = await mount(newClient(), <RecipeDetailScreen />);
@@ -201,6 +201,6 @@ it('prep guide recipe rows carry the same allergen line', async () => {
   const ui = await mount(newClient(), <PrepGuideScreen />);
   expect(await ui.findByText('Contains peanuts and tree nuts')).toBeTruthy();
   expect(ui.getByText('Allergens not declared')).toBeTruthy();
-  await fireEvent.press(ui.getByRole('button', { name: 'Open Peanut satay' }));
+  await fireEvent.press(ui.getByRole('button', { name: /^Peanut satay, / }));
   expect(mockNavigate).toHaveBeenCalledWith('RecipeDetail', { recipeId: 'satay' });
 });

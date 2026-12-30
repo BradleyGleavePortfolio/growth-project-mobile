@@ -10,7 +10,7 @@
  * CONSULT-C-M (owner #ALM-E182, C7 Style B): Frame `look`, the round Back,
  * the pill, Roman's forest card and the forest card are the first-day look.
  */
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityActionEvent,
   Animated,
@@ -47,6 +47,7 @@ import { CHAPTER_NAMES } from '../../lib/consultation/definitions';
 import { styleBFieldStyles } from '../auth/AuthStyleB';
 import { MastheadBand } from '../client/workouts/workoutStyleC';
 import { useInSight } from './inSight';
+import { lineWidth } from '../../ui/text/FitText';
 
 /** Step motion: 280ms decelerate (approved prototype decision C-D7). */
 export const STEP_MS = 280;
@@ -684,6 +685,7 @@ export function UnitTabs({
 
 // ─── Wheel ───────────────────────────────────────────────────────────────────
 
+/** A wheel's row at 100 percent text; it grows with the letters. */
 const ROW_H = 44;
 
 /**
@@ -696,6 +698,16 @@ const ROW_H = 44;
 export function wheelOpacity(distance: number): number {
   const d = Math.abs(distance);
   return d === 0 ? 1 : d === 1 ? 0.6 : 0.3;
+}
+
+/** Wheels side by side have one size of letters: each says how large its own could be, and the least counts for all. */
+const Beside = createContext<{ least: number; say: (label: string, fit: number) => void } | null>(null);
+export function Wheels(view: ViewProps) {
+  const { s } = useConsultationStyles();
+  const [fits, setFits] = useState<Record<string, number>>({});
+  const say = useCallback((label: string, fit: number) => setFits((was) => (was[label] === fit ? was : { ...was, [label]: fit })), []);
+  const beside = useMemo(() => ({ least: Math.min(...Object.values(fits)), say }), [fits, say]);
+  return <Beside.Provider value={beside}><View {...view} style={[s.wheels, view.style]} /></Beside.Provider>;
 }
 
 export function Wheel<T extends string | number>({
@@ -716,19 +728,48 @@ export function Wheel<T extends string | number>({
   testID?: string;
 }) {
   const { s } = useConsultationStyles();
+  const { fontScale } = useWindowDimensions();
   const ref = useRef<ScrollView>(null);
   const unset = value === null;
   const idx = Math.max(0, values.indexOf(value ?? anchor ?? values[0]));
   const fmt = useMemo(() => format ?? ((v: T) => String(v)), [format]);
+  // As large as the phone asks while the longest value stays on one line, up to 1.6. Over 130 percent it shows one row over
+  // and one under the chosen one in place of two, so that the chosen one stands over the foot of the page.
+  const beyond = fontScale > 1.3 ? 1 : 2;
+  const [room, setRoom] = useState(0);
+  const widest = Math.max(...values.map((v) => lineWidth([[fmt(v), [s.wheelText, s.wheelTextOn]]])));
+  const fit = (room * 0.98) / widest;
+  const beside = useContext(Beside);
+  const say = beside?.say;
+  useEffect(() => { if (fit) say?.(label, fit); }, [say, label, fit]);
+  const grow = fit ? Math.min(fontScale, 1.6, fit, beside?.least ?? fit) : 1;
+  const row = Math.max(ROW_H, Math.ceil(s.wheelTextOn.lineHeight * grow) + 4);
+  // One stop for each row: Android cuts a single interval to whole pixels, and a hundred rows on that is half a row.
+  const count = values.length;
+  const stops = useMemo(() => Array.from({ length: count }, (_, i) => i * row), [count, row]);
+  const letters = (on: boolean) => {
+    const { fontSize, lineHeight } = on ? s.wheelTextOn : s.wheelText;
+    return { fontSize: fontSize * grow, lineHeight: lineHeight * grow };
+  };
 
   useEffect(() => {
-    ref.current?.scrollTo?.({ y: idx * ROW_H, animated: false });
-  }, [idx]);
+    ref.current?.scrollTo?.({ y: idx * row, animated: false });
+  }, [idx, row]);
 
+  // A row is picked by a finger's turn, or by a tap on the one in the band. An iPhone says the end of a scroll also when the page
+  // itself moved the wheel.
+  const finger = useRef(false);
+  const turned = useRef(false);
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.round(e.nativeEvent.contentOffset.y / ROW_H);
+    if (!turned.current) return;
+    const i = Math.round(e.nativeEvent.contentOffset.y / row);
     const clamped = Math.min(values.length - 1, Math.max(0, i));
     if (unset || values[clamped] !== value) onChange(values[clamped]);
+  };
+
+  const settleAtRest = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    settle(e);
+    turned.current = finger.current; // a finger that holds the wheel again is still turning it
   };
 
   // ONB-SWEEP U4: a flick settles on momentum end. Settling at the release
@@ -736,47 +777,60 @@ export function Wheel<T extends string | number>({
   // velocity (or, on iOS, one already at its snap target) has no momentum
   // to wait for, so it settles at once.
   const settleAfterDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    finger.current = false;
     const { velocity, targetContentOffset, contentOffset } = e.nativeEvent;
     const flick = Math.abs(velocity?.y ?? 0) > 0 && targetContentOffset?.y !== contentOffset.y;
     if (!flick) settle(e);
   };
 
+  // Nothing chosen yet, and the row in the band may be the right one: a tap takes it. The double tap of a screen reader comes as
+  // onAccessibilityTap from an iPhone, and as the action "activate" from Android.
+  const takeRow = unset ? () => onChange(values[idx]) : undefined;
   const onAction = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'increment' && idx < values.length - 1) onChange(values[idx + 1]);
     if (e.nativeEvent.actionName === 'decrement' && idx > 0) onChange(values[idx - 1]);
+    if (e.nativeEvent.actionName === 'activate') takeRow?.();
   };
 
   return (
     <View
-      style={s.wheelFrame}
+      style={[s.wheelFrame, { height: row * (2 * beyond + 1) }]}
+      onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
       accessibilityValue={value === null ? undefined : { text: fmt(value) }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, ...(takeRow && Platform.OS === 'android' ? [{ name: 'activate' }] : [])]}
       onAccessibilityAction={onAction}
+      onAccessibilityTap={takeRow}
       testID={testID}
     >
-      <View pointerEvents="none" style={s.wheelBand} />
+      <View pointerEvents="none" style={[s.wheelBand, { top: row * beyond, height: row }]} />
       <ScrollView
         ref={ref}
         testID={testID ? `${testID}-scroll` : undefined}
         // Android: the wheel keeps its own drag inside the scrolling page.
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
-        snapToInterval={ROW_H}
+        snapToOffsets={stops}
         decelerationRate="fast"
-        onMomentumScrollEnd={settle}
+        onScrollBeginDrag={() => { finger.current = true; turned.current = true; }}
+        onMomentumScrollEnd={settleAtRest}
         onScrollEndDrag={settleAfterDrag}
-        contentOffset={{ x: 0, y: idx * ROW_H }}
-        contentContainerStyle={{ paddingVertical: ROW_H * 2 }}
+        contentOffset={{ x: 0, y: idx * row }}
+        contentContainerStyle={{ paddingVertical: row * beyond }}
         importantForAccessibility="no-hide-descendants"
       >
-        {values.map((v, i) => (
-          <View key={String(v)} style={s.wheelRow}>
-            <Text style={[s.wheelText, { opacity: unset ? 1 : wheelOpacity(i - idx) }, !unset && i === idx && s.wheelTextOn]}>{fmt(v)}</Text>
-          </View>
-        ))}
+        {values.map((v, i) => {
+          const words = (
+            <Text numberOfLines={1} allowFontScaling={false}
+              style={[s.wheelText, { opacity: unset ? 1 : wheelOpacity(i - idx) }, !unset && i === idx && s.wheelTextOn, letters(!unset && i === idx)]}>{fmt(v)}</Text>
+          );
+          const look = [s.wheelRow, { height: row }];
+          return takeRow && i === idx
+            ? <Pressable key={String(v)} style={look} onPress={takeRow}>{words}</Pressable>
+            : <View key={String(v)} style={look}>{words}</View>;
+        })}
       </ScrollView>
     </View>
   );
@@ -1029,18 +1083,16 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   wheelCardLabel: { textAlign: 'center', color: palette.small },
   wheels: { flexDirection: 'row', gap: spacing.md },
   wheelCol: { flex: 1 },
-  wheelFrame: { height: ROW_H * 5, overflow: 'hidden', marginTop: spacing.sm },
+  wheelFrame: { overflow: 'hidden', marginTop: spacing.sm },
   wheelBand: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: ROW_H * 2,
-    height: ROW_H,
     borderTopWidth: 1,
     borderBottomWidth: 1,
     borderColor: palette.border,
   },
-  wheelRow: { height: ROW_H, alignItems: 'center', justifyContent: 'center' },
+  wheelRow: { alignItems: 'center', justifyContent: 'center' },
   // Serif wheel values (prototype 07-09): neighbours muted at 20 pt, the
   // selected value in ink at 28 pt; both keep lineHeight >= 1.2 x size.
   wheelText: {

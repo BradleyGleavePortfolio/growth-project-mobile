@@ -41,6 +41,7 @@ import { colors, layout, radius, typography } from '../../theme/tokens';
 import { PrimaryButton, TextLink } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { assignmentPrescription } from '../../utils/workout/assignmentPrescription';
+import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
 import { firstNameOrNull } from '../../utils/userName';
 import SheetGrip from '../log/SheetGrip';
@@ -84,7 +85,7 @@ export function refusedView(body: Record<string, unknown>, plans?: RefusedPlans)
   const minutes = typeof body.duration_minutes === 'number' && body.duration_minutes > 0 ? body.duration_minutes : 0;
   const date = d ? dateText(d, 'shortDay') : '';
   return {
-    name: String(body.workout_name || 'Workout'),
+    name: drawnPlanName(String(body.workout_name || 'Workout'), 'card'),
     date,
     longDate: d ? dateText(d, 'longDay') : '',
     meta: [date, minutes ? `${minutes} min` : '', `${sets} ${sets === 1 ? 'set' : 'sets'}`].filter(Boolean).join(' · '),

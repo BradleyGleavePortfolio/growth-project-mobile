@@ -3,8 +3,9 @@
  * query library tells a page of an answer by a timer of its own, and a page may ask again because of what it was told. `drawn` and
  * `allAnswered` of src/testSupport/answers.ts wait for that and count no time; `findBy` and `waitFor` wait for what the case looks at.
  *
- * The case names every test file with the real query library, the real clock and a wait of at most 50 ms. LEFT are the files that had
- * one on 12-27, with those of the pull requests that were open then: a file is taken off when it is mended, and none is added.
+ * The case names every test file with the real query library and a wait of at most 50 ms, also one that plays the date or a clock of its
+ * own for some cases: the other waits there are real (TESTS-STEADY-3-M). LEFT are the files that had one on 12-27 and 12-28, with those of
+ * the pull requests that were open then: a file is taken off when it is mended, and none is added.
  */
 import fs from 'fs';
 import path from 'path';
@@ -15,6 +16,27 @@ const filesOf = (at: string): string[] => fs.readdirSync(path.join(ROOT, at), { 
   .flatMap((d) => (d.isDirectory() ? filesOf(`${at}/${d.name}`) : [`${at}/${d.name}`]));
 /** `new Promise((done) => setTimeout(done, 5))`, in any spelling of it; the length is a number, a name, or left out. */
 const SLEEP = /new Promise(?:<[^>]*>)?\(\s*\(?(\w+)\)?\s*=>\s*\{?\s*setTimeout\(\s*\1\s*(?:,\s*(\w+)\s*)?\)/g;
+/** What a played server does: an answer that comes late is no wait of the test, these tests need more of them. */
+const PLAYED = /(?:\bjest\.fn|\.mock\w+)\(/g;
+/** Where the bracket that is open at `from` closes; one inside a string does not count. 0: it never does. */
+const closes = (text: string, from: number) => {
+  let open = 1;
+  for (const part of text.slice(from).matchAll(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|\\.|[()]/g)) {
+    if (part[0] === '(') open += 1;
+    if (part[0] === ')') open -= 1;
+    if (!open) return from + part.index + 1;
+  }
+  return 0;
+};
+/** The text without those calls. Only the call goes, up to its own bracket: a wait behind it on the same line is the test's. */
+const ownPart = (text: string) => {
+  let [own, at] = ['', 0];
+  for (const call of text.matchAll(PLAYED)) {
+    const end = call.index < at ? 0 : closes(text, call.index + call[0].length); // one inside a call that is gone already
+    if (end) [own, at] = [own + text.slice(at, call.index), end];
+  }
+  return own + text.slice(at);
+};
 const short = (ms?: string) => ms !== undefined && Number(ms.replace(/_/g, '')) <= 50;
 const waitsShort = (text: string) => [...text.matchAll(SLEEP)].some(([, , ms = '0']) => {
   if (/^\d/.test(ms)) return short(ms);
@@ -23,18 +45,26 @@ const waitsShort = (text: string) => [...text.matchAll(SLEEP)].some(([, , ms = '
   return short(usual) || [...text.matchAll(new RegExp(`\\b${helper}\\((\\d\\w*)\\)`, 'g'))].some((call) => short(call[1]));
 });
 
-/** Mended in a pull request that is open (#1335, #1064): these may stand on LEFT with the wait or without it. */
-const EITHER = /\/(coachChatWhite|clientMessagesStyleC|CSLLayers)\.test\.tsx$/;
+/** In a pull request that is open (#1064, #1361): these may stand on LEFT with the wait or without it. */
+const EITHER = /\/(CSLLayers|lineWalk\.nav)\.test\.tsx$/;
 
 it('no new test file waits a fixed few milliseconds for an answer', () => {
-  const tests = filesOf('src').filter((file) => /\.test\.[jt]sx?$/.test(file));
+  const tests = filesOf('src').filter((file) => /\.test\.[jt]sx?$/.test(file) && !__filename.endsWith(file));
   const found = tests.filter((file) => {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    return /queryClient\b/i.test(text) && !/jest\.mock\(\s*['"]@tanstack\/react-query|useFakeTimers/.test(text) && waitsShort(text);
+    return /queryClient\b/i.test(text) && !/jest\.mock\(\s*['"]@tanstack\/react-query/.test(text) && waitsShort(ownPart(text));
   });
   expect({ 'wait with src/testSupport/answers.ts': found.filter((file) => !LEFT.includes(file)) }).toEqual({ 'wait with src/testSupport/answers.ts': [] });
   expect({ 'mended, take it off LEFT': LEFT.filter((file) => tests.includes(file) && !found.includes(file) && !EITHER.test(file)) }).toEqual({ 'mended, take it off LEFT': [] });
   expect(tests.length).toBeGreaterThan(1000); // it did look
+});
+
+it('a late answer of a played server is no wait of the test, and a wait behind that call is one', () => {
+  const wait = 'await act(async () => { await new Promise((done) => setTimeout(done, 5)); });';
+  const late = '() => new Promise((done) => setTimeout(done, 5))';
+  const lines = [`mockGet.mockImplementation(${late});`, `const mockGet = jest.fn(\n  ${late},\n);`,
+    `mockGet.mockResolvedValue('here'); ${wait}`, `mockGet.mockRejectedValue(new Error('no signal :(')); ${wait}`];
+  expect(lines.map((line) => waitsShort(ownPart(line)))).toEqual([false, false, true, true]);
 });
 
 const LEFT = `
@@ -84,6 +114,7 @@ src/components/community/space-chat/__tests__/MENTIONS.screen.test.tsx
 src/components/community/space-chat/__tests__/SCM4PhotoSend.test.tsx
 src/components/community/space-chat/one-to-one/__tests__/OneToOneChat.test.tsx
 src/components/home/__tests__/ProfileNotice.answered.test.tsx
+src/components/log/__tests__/FoodDayView.photo.test.tsx
 src/components/tutorial/__tests__/tutorialCards.test.tsx
 src/components/workout/__tests__/FIXWRD1.tellClosedChat.test.tsx
 src/hooks/__tests__/schedulingSaves.test.tsx
@@ -97,6 +128,7 @@ src/hooks/useWearableSamples.test.tsx
 src/lib/__tests__/romanQuiet.test.tsx
 src/navigation/__tests__/bookDoor.test.tsx
 src/navigation/__tests__/coachRowChatPushM.test.tsx
+src/navigation/__tests__/lineWalk.nav.test.tsx
 src/navigation/__tests__/trainOneStart.nav.test.tsx
 src/screens/auth/__tests__/AuthFailuresFixRound6.test.tsx
 src/screens/auth/__tests__/LS1084.loginCoachAgreement.btest.test.tsx
@@ -113,14 +145,18 @@ src/screens/auth/__tests__/RoleSelectionPaidCode.test.tsx
 src/screens/auth/__tests__/RoleSelectionRetry.test.tsx
 src/screens/auth/__tests__/RoleSelectionWheelEnds.test.tsx
 src/screens/auth/__tests__/roleSelectionContract.test.tsx
+src/screens/client/__tests__/EditProfile.birthDay.test.tsx
 src/screens/client/__tests__/EditProfile.refusedOnPhone.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
 src/screens/client/__tests__/EditProfile.styleC.test.tsx
 src/screens/client/__tests__/EditProfile.thenProfile.test.tsx
 src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/FoodDayPlanKeep.switchOn.test.tsx
 src/screens/client/__tests__/GroceryOfflineKeep.test.tsx
 src/screens/client/__tests__/KitchenListsHoldStill954.test.tsx
 src/screens/client/__tests__/KitchenRefine201.test.tsx
 src/screens/client/__tests__/LO954R2.btest.test.tsx
+src/screens/client/__tests__/LogScreen.foodDayOne.ls1328.btest.test.tsx
 src/screens/client/__tests__/LogScreen.planReturn.switchOn.test.tsx
 src/screens/client/__tests__/LsMealPlanPageFresh.offlineRefresh.btest.test.tsx
 src/screens/client/__tests__/MealPlanOfflineJoin.macrosHeldTarget.test.tsx
@@ -129,20 +165,25 @@ src/screens/client/__tests__/MealPlanPageFresh.foodTabWrites.test.tsx
 src/screens/client/__tests__/MealPlanPageFresh.noMarkHeld.test.tsx
 src/screens/client/__tests__/MealPlanPageFresh.noSignalRefresh.lo.test.tsx
 src/screens/client/__tests__/MessagesInboxScreen.test.tsx
-src/screens/client/__tests__/RecipePage.phone.test.tsx
 src/screens/client/__tests__/RecipesAllergyLine.LO1267.btest.test.tsx
 src/screens/client/__tests__/RecipesLibrary.phone.test.tsx
+src/screens/client/__tests__/RingsHomeScreen.today.test.tsx
 src/screens/client/__tests__/SWEEP_KITCHEN.B1.groceryKeepsList.btest.test.tsx
 src/screens/client/__tests__/ShopSwitch.test.tsx
 src/screens/client/__tests__/coachChatWhite.test.tsx
 src/screens/client/__tests__/groceryTwoPeople.test.tsx
+src/screens/client/__tests__/mealPlanLocalDay.test.tsx
 src/screens/client/active-workout/line/__tests__/lineDone.screen.test.tsx
 src/screens/client/copilot/__tests__/copilotFixRound5.test.tsx
 src/screens/client/foodweek/__tests__/FIXKWM2.returnReads.test.tsx
 src/screens/client/foodweek/__tests__/LSKWM2.returnSpinner.btest.test.tsx
 src/screens/client/habits/__tests__/HabitsRing.lo1234.btest.test.tsx
 src/screens/client/habits/__tests__/ringNight.ls1234.test.tsx
+src/screens/client/kitchen/__tests__/Kitchen.test.tsx
 src/screens/client/learn/__tests__/learnDoor.test.tsx
+src/screens/client/mealplan/__tests__/lsPlanSwapsM2.offlineRefocus.btest.test.tsx
+src/screens/client/progress/__tests__/weighInFix.next.test.tsx
+src/screens/client/wearables/__tests__/weighInNow.test.tsx
 src/screens/coach/__tests__/ClientMessagesScreen.spaceRows.test.tsx
 src/screens/coach/__tests__/builderOrderOnPhone.test.tsx
 src/screens/coach/__tests__/calendarFirstStepsWhen.test.tsx
@@ -150,19 +191,20 @@ src/screens/coach/__tests__/checkInDraftM.list.test.tsx
 src/screens/coach/__tests__/clientMessagesStyleC.test.tsx
 src/screens/coach/__tests__/draftsAnswersM.test.tsx
 src/screens/coach/__tests__/round989.draftsHead.test.tsx
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
 src/screens/coach/__tests__/workoutBuilderOnPhone.test.tsx
 src/screens/coach/client-detail/__tests__/SummaryTab.foodLimits.test.tsx
 src/screens/coach/client-detail/__tests__/checkInDraftM.timeline.test.tsx
 src/screens/coach/client-detail/__tests__/skippedSeen.test.tsx
 src/screens/coach/client-detail/__tests__/wearableInsightLost.test.tsx
 src/screens/coach/meals/__tests__/foodLimits.pages.test.tsx
+src/screens/coach/meals/__tests__/useFoodBank.test.tsx
 src/screens/coach/programs/__tests__/programPageStyleC.test.tsx
 src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
 src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx
 src/screens/coach/several/__tests__/severalGivePhone.test.tsx
 src/screens/coach/several/__tests__/severalGiveUntil.test.tsx
 src/screens/coach/several/__tests__/severalPhone.test.tsx
-src/screens/community/__tests__/CCWMWelcome.test.tsx
 src/screens/community/__tests__/CELLayout.btestLO1318.test.tsx
 src/screens/community/__tests__/CELLayout.btestLS1.test.tsx
 src/screens/community/__tests__/CHATREACTIONSSpace.test.tsx
@@ -187,7 +229,6 @@ src/screens/community/__tests__/SCM4PhotoRows.test.tsx
 src/screens/community/__tests__/SCM4PlusWhere.test.tsx
 src/screens/community/__tests__/SpaceRepliesOffChat.test.tsx
 src/screens/community/__tests__/clientDayM.oneChat.test.tsx
-src/screens/community/__tests__/coachReportsOpened.test.tsx
 src/screens/community/__tests__/communityPagesStyleC.test.tsx
 src/screens/community/__tests__/directChatTwoPeople.test.tsx
 src/screens/community/__tests__/formerCoachHome.test.tsx

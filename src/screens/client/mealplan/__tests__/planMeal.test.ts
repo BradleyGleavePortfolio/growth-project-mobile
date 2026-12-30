@@ -91,6 +91,13 @@ describe('case 1: types and model', () => {
     for (const item of [...groceryItems(recipe, null), ...groceryItems(null, items)]) expect(item).not.toHaveProperty('source_plan_slot_id');
   });
 
+  it('GROCERY-PAGE-M: a meal of foods names its place in the plan, a recipe\'s lines never do; water is not bought for a recipe', () => {
+    expect(groceryItems(null, [{ name: 'Banana', portion: '1 medium' }, { name: 'Whey protein', grams: 30 }, { name: 'Oats' }], 'slot1')).toEqual([
+      { name: 'Banana', unit: '1 medium', source_plan_slot_id: 'slot1' }, { name: 'Whey protein', quantity: 30, unit: 'g', source_plan_slot_id: 'slot1' }, { name: 'Oats', source_plan_slot_id: 'slot1' }]);
+    expect(groceryItems({ id: 'r1', ingredients: ['2 cups water (474 g)', '1/2 cup ice cubes', 'cooking spray (1 g), for the tin', '2 cans tuna in water (284 g), 5 oz each'] }, null, 'slot1'))
+      .toEqual([{ name: '2 cans tuna in water (284 g), 5 oz each', source_recipe_id: 'r1' }]);
+  });
+
   it('R12: the footnote keeps the drawn sentence for pre-workout and names each of the six meals', () => {
     expect(footnoteFor('preworkout')).toBe('What you log here fills the pre-workout meal. Extras never tick a plan meal.');
     expect(['postworkout', 'breakfast', 'lunch', 'dinner', 'snack'].map((l) => footnoteFor(l as never))).toEqual([

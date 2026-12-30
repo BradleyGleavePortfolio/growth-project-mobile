@@ -133,7 +133,9 @@ it('keeps a rounded Inter field, the forest send square and sending/length guard
   await r.rerender(<RomanChatScreen />);
   expect(r.getByTestId('roman-typing')).toBeTruthy();
   expect(r.getByTestId('roman-composer-spinner')).toBeTruthy();
-  expect(r.getByTestId('roman-composer-input').props.editable).toBe(false);
+  // ROMAN-CHAT-CLEAR-M, the owner (#DYN-E90): "while roman thinks the text box ... freezes". Only the button waits.
+  expect(r.getByTestId('roman-composer-input').props.editable).toBe(true);
+  expect(r.getByTestId('roman-composer-send').props.accessibilityState).toEqual({ disabled: true, busy: true });
 });
 
 it.each(['loading', 'unavailable', 'offline', 'error'] as const)('%s preserves history and existing retry eligibility', async (phase) => {
@@ -169,6 +171,8 @@ it('keeps daily-cap dismissal and the composer usable', async () => {
 it('keeps consent open/close/grant, coach retry, support and reference copy', async () => {
   state.sendError = { kind: 'aiRefused', message: 'off', refusal: { kind: 'consent_required' } };
   const r = await render(<RomanChatScreen />);
+  // ROMAN-CHAT-CLEAR-M: the words that were refused are back in the box; an empty box sends nothing.
+  await fireEvent.changeText(r.getByTestId('roman-composer-input'), 'A question');
   await fireEvent.press(r.getByTestId('roman-ai-refusal-allow'));
   await fireEvent.press(r.getByTestId('roman-ai-refusal-consent-sheet-close'));
   expect(r.queryByTestId('roman-ai-refusal-consent-sheet')).toBeNull();
@@ -176,6 +180,7 @@ it('keeps consent open/close/grant, coach retry, support and reference copy', as
   await fireEvent.press(r.getByTestId('roman-ai-refusal-consent-sheet-grant'));
   expect(state.send).toHaveBeenCalledTimes(1);
   await r.rerender(<RomanChatScreen surface="coach" />);
+  await fireEvent.changeText(r.getByTestId('roman-composer-input'), 'A question');
   await fireEvent.press(r.getByTestId('roman-ai-refusal-retry'));
   expect(state.send).toHaveBeenCalledTimes(2);
   state.sendError = { kind: 'aiRefused', message: 'paused',

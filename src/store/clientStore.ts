@@ -5,6 +5,7 @@ import { getTodayString } from '../utils/date';
 import { MealType, FoodLog } from '../types';
 import { logger } from '../utils/logger';
 import { foodLogFromDailyEntry, type DailyLogEntry } from '../utils/log/dailyEntry';
+import { answeredLog, nextStep, setStepOf, stepNow } from '../utils/log/dayLog';
 import { forgetSaveKeys, waterDayShown, withSaveKey } from '../utils/log/saveKey';
 import { dayForNewLog } from '../utils/logDay';
 import { featureFlags } from '../config/featureFlags';
@@ -13,7 +14,9 @@ import {
   dropQueued, enqueueWaterWeight, flush, readQueue, readSent, readWaterWeight, settleSent, settleSentWater,
   type PendingFoodLog, type PendingWaterWeightLog, type SentFoodLog, type SentWaterWeightLog,
 } from '../services/foodLogQueue';
-import { withQueuedFoods, withQueuedWater, type ShownWaterEntry } from '../utils/log/queuedDay';
+import {
+  isWaterNotSaved, waterNotSaved, withAnsweredFoods, withQueuedFoods, withQueuedWater, type AnsweredFood, type ShownWaterEntry,
+} from '../utils/log/queuedDay';
 
 interface DailyTotals {
   calories: number;
@@ -38,11 +41,15 @@ interface ClientStore {
   // OFFLINE-FOOD-M: the server's own read of the day on screen, and the foods on this phone. With
   // featureFlags.offlineFoodInDay on, foodLogs and dailyTotals are the two joined (utils/log/queuedDay).
   // `unread`: no read of this day reached the server yet (offline); only the phone's foods show.
-  serverDay: { date: string; userId: string; logs: FoodLog[]; totals: DailyTotals; unread?: true } | null;
+  serverDay: { date: string; userId: string; logs: FoodLog[]; totals: DailyTotals; unread?: true; step?: number } | null;
   queuedFoods: PendingFoodLog[];
   // Foods a sync sent, kept in their day until a good read of it (which holds them). FIX-931R2: the
   // phone's copy (foodLogQueue.readSent), every day's, so a restart or a day revisit keeps them.
   sentFoods: SentFoodLog[];
+  // FOOD-DAY-ONE-M (B1): foods the server has answered online (utils/log/answeredFood), in their day until a good read of it that
+  // began after the answer (`step`, a count and not a clock: a save and a read can fall in one millisecond).
+  // MEAL-AGAIN-M: `gone`, one taken out on this phone (its id, no day): an older answer that a page keeps still holds it.
+  answeredFoods: AnsweredFood[];
   // OFFLINE-WATER-WEIGHT-M: the server's own water read of the day on screen (null until one lands), and this
   // phone's glasses and weigh-ins: waiting and refused (queue), and sent but not read back yet (sent).
   serverWater: { date: string; userId: string; totalMl: number; entries: WaterEntry[] } | null;
@@ -74,6 +81,8 @@ interface ClientStore {
   // OFFLINE-FOOD-M: the phone's queue changed (a food saved offline, sent, refused or removed).
   showQueuedFoods: (queue: PendingFoodLog[]) => void;
   holdSentFoods: (sent: SentFoodLog[]) => void;
+  // FOOD-DAY-ONE-M (B1): the server holds these foods (a save it answered, a Remove it did not take); they count until a read lands.
+  holdAnsweredFoods: (rows: FoodLog[]) => void;
   // OFFLINE-WATER-WEIGHT-M: the phone's glasses and weigh-ins changed (saved offline, sent, refused, removed).
   showQueuedWaterWeight: (lists: { queue: PendingWaterWeightLog[]; sent: SentWaterWeightLog[] }) => void;
   // Security: reset all in-memory state on logout so the next user on the
@@ -94,6 +103,7 @@ const initialClientState = {
   serverDay: null as ClientStore['serverDay'],
   queuedFoods: [] as PendingFoodLog[],
   sentFoods: [] as SentFoodLog[],
+  answeredFoods: [] as ClientStore['answeredFoods'],
   serverWater: null as ClientStore['serverWater'],
   queuedWaterWeight: [] as PendingWaterWeightLog[],
   sentWaterWeight: [] as SentWaterWeightLog[],
@@ -117,10 +127,11 @@ const tellPendingCount = () => Promise.resolve()
   .then(() => (require('../services/foodLogSync') as typeof import('../services/foodLogSync')).notifyPendingFoodLogs())
   .catch((err: unknown) => logger.warn('ClientStore', 'telling the pending count failed', err));
 
-/** The day on screen: the server's read, plus this phone's queued foods of that day when the flag is on. */
-function shownDay(serverDay: NonNullable<ClientStore['serverDay']>, queue: PendingFoodLog[], sent: PendingFoodLog[] = []) {
-  if (!featureFlags.offlineFoodInDay) return { foodLogs: serverDay.logs, dailyTotals: serverDay.totals };
-  return withQueuedFoods(serverDay.logs, serverDay.totals, [...queue, ...sent], serverDay.date, serverDay.userId);
+/** The day on screen: the server's read and what it answered since, plus this phone's queued foods of that day when the flag is on. */
+function shownDay(serverDay: NonNullable<ClientStore['serverDay']>, queue: PendingFoodLog[], sent: PendingFoodLog[], answered: ClientStore['answeredFoods']) {
+  const day = withAnsweredFoods(serverDay.logs, serverDay.totals, answered, serverDay.date);
+  if (!featureFlags.offlineFoodInDay) return day;
+  return withQueuedFoods(day.foodLogs, day.dailyTotals, [...queue, ...sent], serverDay.date, serverDay.userId);
 }
 
 // LS-PAYFAIL B10: one generation per signed-in account. reset() runs on every
@@ -144,12 +155,13 @@ let phoneRev = 0;
 // the store's last written day (a query no reader holds is dropped after gcTime, counted from its creation, not from a
 // write); let go on sign-out (reset) and when another day is written. The hold never reads and arms no timer.
 let heldDay: (() => void) | null = null;
-function writeDayLog(d: string, data: unknown, startedAt: number, markedAtStart: boolean) {
+function writeDayLog(d: string, data: unknown, startedAt: number, asked: number, markedAtStart: boolean) {
   const qc = appQueryClient();
   if (!qc) return;
   const key = ['food', 'log', d];
   const now = qc.getQueryState(key);
   const kept = !!now && (now.dataUpdatedAt > startedAt || (now.isInvalidated && !markedAtStart));
+  setStepOf(data, asked);
   // The same answer the readers hold already is not written again (no reader is told of a change that is not one).
   const same = now?.data !== undefined && replaceEqualDeep(now.data, data) === now.data;
   if (!kept && !same) qc.setQueryData(key, data, { updatedAt: startedAt });
@@ -159,6 +171,18 @@ function writeDayLog(d: string, data: unknown, startedAt: number, markedAtStart:
   const query = cache.find({ queryKey: key, exact: true });
   // A query the cache already dropped (cleared) is not let go again: that would start its gc timer for nothing.
   heldDay = () => { if (cache.find({ queryKey: key, exact: true }) === query) stop(); };
+}
+/**
+ * DAY-READ-REST-M: the day logs that the phone keeps (for a page opened later, and on the phone for the next start of the app) take in
+ * what the server has saved or taken out since they were read: with no read after a save the meal was offered again at the next start.
+ */
+function keepAnswered(answered: AnsweredFood[]) {
+  appQueryClient()?.getQueryCache().findAll({ queryKey: ['food', 'log'] }).forEach((query) => {
+    const { data } = query.state;
+    const next = data && typeof data === 'object' ? answeredLog(String(query.queryKey[2]), data, answered) : data;
+    // Only the log changes: when it was read, and that it is to be read again, stay as they are.
+    if (next !== data) query.setState({ data: next });
+  });
 }
 /** OFFLINE-FOOD-M (LS-931 B1): a day no read has reached yet: nothing from the server, no totals. */
 const unreadDay = (date: string, userId: string) => ({
@@ -199,6 +223,9 @@ export const useClientStore = create<ClientStore>((set, get) => ({
     const d = date || get().selectedDate;
     let rev = queueRev;
     const startedAt = Date.now();
+    // A day read settles only the foods answered before it began. MEAL-AGAIN-M: after the read that followed a save, an older one is dropped.
+    const answeredAtStart = stepNow();
+    const late = () => get().serverDay?.date === d && (get().serverDay?.step ?? 0) > answeredAtStart;
     const markedAtStart = !!appQueryClient()?.getQueryState(['food', 'log', d])?.isInvalidated;
     let queueRead: Promise<PendingFoodLog[]> | null = null;
     let sentRead: Promise<SentFoodLog[]> | null = null;
@@ -236,7 +263,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
         sentRead,
         waterRead,
       ]);
-      if (mine !== session || get().selectedDate !== d) return;
+      if (mine !== session || get().selectedDate !== d || late()) return;
       // OFFLINE-WATER-WEIGHT-M (step 5): a glass of this day still waiting may already be stored (its answer lost). The
       // one flush sends it again first, with the same key; the server answers the first row, and its id says whether
       // this read holds it. So the read is applied once.
@@ -258,7 +285,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           rev = revAgain;
           foodsAt = foodsAgain;
         }
-        if (mine !== session || get().selectedDate !== d) return;
+        if (mine !== session || get().selectedDate !== d || late()) return;
       }
       const data = foodResponse.data;
 
@@ -284,6 +311,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
         : { waterOz, waterEntries: waterResponse ? waterResponse.data.logs || [] : get().waterEntries };
 
       const serverDay = {
+        step: answeredAtStart,
         date: d,
         userId: _userId,
         logs,
@@ -300,11 +328,14 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       const keep = (s: SentFoodLog) => s.sentAt >= startedAt && !onServer.has(s.id);
       const { queue } = latest(...foodsAt);
       const sentFoods = latest(...foodsAt).sent.filter((s) => !s.log || s.log.date !== d || keep(s));
+      const answeredUntilNow = get().answeredFoods;
+      const answeredFoods = answeredUntilNow.filter((a) => a.row.date !== d || a.step > answeredAtStart);
       set({
-        ...shownDay(serverDay, queue, sentFoods),
+        ...shownDay(serverDay, queue, sentFoods, answeredFoods),
         serverDay,
         queuedFoods: queue,
         sentFoods,
+        answeredFoods,
         ...water,
         serverWater,
         queuedWaterWeight: phone.queue,
@@ -316,7 +347,8 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           ? null
           : 'Water data could not refresh. Check your connection and try again.',
       });
-      writeDayLog(d, data, startedAt, markedAtStart);
+      writeDayLog(d, data, startedAt, answeredAtStart, markedAtStart);
+      keepAnswered(answeredUntilNow); // a page's log that stands was asked earlier, and may miss a food this read has let go
       // LS-921 B1: this day's water read is on screen now, so a glass whose
       // answer was lost shows (or was never stored): the next glass is new.
       if (waterResponse) waterDayShown(d);
@@ -333,7 +365,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       // REFINE-972 (LS C1): the Food log's pending count hears of what this send delivered, as after the sync.
       if (sentHere) await tellPendingCount();
     } catch (err) {
-      if (mine !== session || get().selectedDate !== d) return;
+      if (mine !== session || get().selectedDate !== d || late()) return;
       // Preserve data only for a refresh of the same selected day.
       logger.error('ClientStore', 'loadDayData failed', err);
       set({
@@ -358,7 +390,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
         // OFFLINE-WATER-WEIGHT-M (W6): water joins only a water read this day already had; none, no number.
         const sw = state.serverWater && state.serverWater.date === d ? state.serverWater : null;
         return {
-          serverDay, queuedFoods: queue, sentFoods: sent, ...shownDay(serverDay, queue, sent),
+          serverDay, queuedFoods: queue, sentFoods: sent, ...shownDay(serverDay, queue, sent, state.answeredFoods),
           queuedWaterWeight: wQueue, sentWaterWeight: wSent, ...(sw ? shownWater(sw, wQueue, wSent) : {}),
         };
       });
@@ -366,6 +398,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
   },
 
   refreshShownDay: async (userId: string, date: string, changed = false) => {
+    keepAnswered(get().answeredFoods); // every save and Remove comes here once its answer is known
     // MEALPLAN-PAGE-FRESH-M (SWEEP-INT-CLIENT B1): a change the server took to this day's log, so every other reader of
     // the day's log (['food','log',date]: the meal plan page, the plan meal page, Food this week, the Kitchen, Macro
     // targets) reads it again, an open one now and the next one on open. Shown day or not: the write happened either
@@ -402,15 +435,17 @@ export const useClientStore = create<ClientStore>((set, get) => ({
 
   removeFoodLogLocally: (entryId: string) =>
     set((state) => {
+      const answeredFoods = [...state.answeredFoods.filter((a) => a.row.id !== entryId), { row: { id: entryId } as FoodLog, step: nextStep(), gone: true as const }];
       const removed = state.foodLogs.find((f) => f.id === entryId);
-      if (!removed) return {};
+      if (!removed) return { answeredFoods };
       // OFFLINE-FOOD-M: the day is the server's read joined with the queue; take the row off the
       // side it came from and join again, so the totals stay the sum of what is shown.
       if (state.serverDay && state.serverDay.date === state.selectedDate) {
         const sd = state.serverDay;
         const fromServer = !removed.offline;
         const t0 = sd.totals;
-        const serverDay = fromServer
+        // A food answered since the read is not in the read's rows or totals: it only leaves the held ones.
+        const serverDay = fromServer && sd.logs.some((f) => f.id === entryId)
           ? {
               ...sd,
               logs: sd.logs.filter((f) => f.id !== entryId),
@@ -425,10 +460,11 @@ export const useClientStore = create<ClientStore>((set, get) => ({
         if (!fromServer) queueRev += 1;
         const queuedFoods = fromServer ? state.queuedFoods : state.queuedFoods.filter((q) => q.id !== entryId);
         const sentFoods = fromServer ? state.sentFoods : state.sentFoods.filter((q) => q.id !== entryId);
-        return { serverDay, queuedFoods, sentFoods, ...shownDay(serverDay, queuedFoods, sentFoods) };
+        return { serverDay, queuedFoods, sentFoods, answeredFoods, ...shownDay(serverDay, queuedFoods, sentFoods, answeredFoods) };
       }
       const t = state.dailyTotals;
       return {
+        answeredFoods,
         foodLogs: state.foodLogs.filter((f) => f.id !== entryId),
         dailyTotals: {
           calories: Math.max(0, t.calories - removed.calories),
@@ -443,16 +479,26 @@ export const useClientStore = create<ClientStore>((set, get) => ({
     set((state) => {
       queueRev += 1;
       if (!state.serverDay || state.serverDay.date !== state.selectedDate) return { queuedFoods: queue };
-      return { queuedFoods: queue, ...shownDay(state.serverDay, queue, state.sentFoods) };
+      return { queuedFoods: queue, ...shownDay(state.serverDay, queue, state.sentFoods, state.answeredFoods) };
     }),
 
   // FIX-931R2: `sent` is the phone's whole sent list (foodLogQueue.readSent); it replaces the held one.
   holdSentFoods: (sent: SentFoodLog[]) =>
     set((state) => {
       queueRev += 1;
+      nextStep();
       const sentFoods = sent;
       if (!state.serverDay || state.serverDay.date !== state.selectedDate) return { sentFoods };
-      return { sentFoods, ...shownDay(state.serverDay, state.queuedFoods, sentFoods) };
+      return { sentFoods, ...shownDay(state.serverDay, state.queuedFoods, sentFoods, state.answeredFoods) };
+    }),
+
+  holdAnsweredFoods: (rows: FoodLog[]) =>
+    set((state) => {
+      const step = nextStep();
+      const again = (a: FoodLog) => rows.some((r) => (r.clientUuid && a.clientUuid ? r.clientUuid === a.clientUuid : r.id === a.id));
+      const answeredFoods = [...state.answeredFoods.filter((a) => !again(a.row)), ...rows.map((row) => ({ row, step }))];
+      if (!state.serverDay || state.serverDay.date !== state.selectedDate) return { answeredFoods };
+      return { answeredFoods, ...shownDay(state.serverDay, state.queuedFoods, state.sentFoods, answeredFoods) };
     }),
 
   showQueuedWaterWeight: ({ queue, sent }) =>
@@ -489,13 +535,13 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           enqueueWaterWeight(userId, { kind: 'water', log: { date, amount_ml: amountMl } }, key));
       } catch (err) {
         logger.error('ClientStore', 'logWater queue failed', err);
-        if (ours()) set({ loadError: `${Math.round(amountOz)} oz of water was not saved. Check the connection, then add it again.` });
+        if (ours()) set({ loadError: waterNotSaved(amountOz) });
         return;
       }
       const lists = await readWaterWeight().catch(() => null);
       if (lists && mine === session) get().showQueuedWaterWeight(lists);
       if (ours()) {
-        set((state) => state.loadError?.endsWith(' oz of water was not saved. Check the connection, then add it again.')
+        set((state) => isWaterNotSaved(state.loadError)
           ? { loadError: null }
           : {});
       }
@@ -520,7 +566,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           return { waterEntries: [...state.waterEntries, saved], serverWater };
         });
       }
-      set((state) => state.loadError?.endsWith(' oz of water was not saved. Check the connection, then add it again.')
+      set((state) => isWaterNotSaved(state.loadError)
         ? { loadError: null }
         : {});
     } catch (err) {
@@ -530,7 +576,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       if (!ours()) return settleElsewhere();
       set((state) => ({
         waterOz: Math.max(0, state.waterOz - amountOz),
-        loadError: `${Math.round(amountOz)} oz of water was not saved. Check the connection, then add it again.`,
+        loadError: waterNotSaved(amountOz),
       }));
     }
   },

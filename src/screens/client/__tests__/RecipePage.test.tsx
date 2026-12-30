@@ -1,7 +1,7 @@
 /** RECIPE-PAGE-M: a recipe's own page. It is logged with one tap, its ingredients go to the grocery list, its allergens are said truly. */
 import React from 'react';
-import { Alert, AppState } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert, AppState, Dimensions } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RecipeDetailScreen from '../RecipeDetailScreen';
 
@@ -83,6 +83,18 @@ it('2: "Another meal or amount" opens the sheet with the servings', async () => 
   expect(screen.getByText('Servings')).toBeTruthy();
 });
 
+it('5, 6 and 9: the numbers, two metas and no tags; each ingredient in its row and as one sentence; the source at the end', async () => {
+  const text = (fontScale: number) => { const window = { ...Dimensions.get('window'), fontScale }; Dimensions.set({ window, screen: window }); };
+  text(1);
+  await open();
+  const numbers = within(screen.getByTestId('recipe-numbers'));
+  for (const words of ['511', 'kcal', '36 g', 'Protein', '43 g', 'Carbs', '22 g', 'Fat', '10 g', 'Fiber']) expect(numbers.getByText(words)).toBeTruthy();
+  for (const words of ['45 min', '4 servings', 'INGREDIENTS FOR 4 SERVINGS', 'Onion', '1/2 cup', 'diced', '80 g', '15 oz, drained', `From ${SOURCE}. The steps are written new for TGP. The agency does not endorse this app.`]) expect(screen.getAllByText(words).length).toBeGreaterThan(0);
+  for (const words of [/min prep/, 'high-protein', 'dinner']) expect(screen.queryByText(words)).toBeNull();
+  expect(screen.getByLabelText('Onion, 1/2 cup, 80 g, diced')).toBeTruthy();
+  await act(async () => text(1.3)); // large text: one column, the grams beside the amount
+  expect([screen.queryByText('1/2 cup') === null, screen.getByText('1/2 cup, 80 g') !== null]).toEqual([true, true]);
+});
 it('7: the ingredients go to the grocery list once; a second tap adds again only after the sheet is closed; View List opens it', async () => {
   await open();
   const link = screen.getByRole('button', { name: 'Add ingredients to grocery list' });
@@ -111,16 +123,49 @@ it("8: an app's recipe says what it contains and may contain; under every recipe
   expect([screen.getByText('Contains dairy. May contain gluten.'), screen.getByText('Brands differ. Read the labels before you cook.')]).toHaveLength(2);
   expect(screen.queryByText('Check the ingredients below before you cook.')).toBeNull();
 });
-it('11: an older server: whole lines as written, and it logs and adds to the grocery list all the same', async () => {
+it('11: an older server: whole lines as written, no fiber, no source, and it logs and adds to the grocery list all the same', async () => {
   await open(coachs);
   for (const line of coachs.ingredients) expect(screen.getByText(line)).toBeTruthy();
   expect([screen.getByText('Contains dairy.'), screen.getByText('Brands differ. Read the labels before you cook.')]).toHaveLength(2);
+  expect([screen.queryByText('Fiber') === null, screen.queryByText(/^From /) === null]).toEqual([true, true]);
   await fireEvent.press(screen.getByRole('button', { name: 'Add ingredients to grocery list' }));
-  await screen.findByText('4 ingredients added to your grocery list.');
-  expect(mockApi.bulk.mock.calls[0][1]).toEqual(coachs.ingredients.map((name) => ({ name, source_recipe_id: 'r1' })));
+  await screen.findByText('3 ingredients added to your grocery list.'); // GROCERY-PAGE-M: the water is not bought, with the server's parts or without
+  expect(mockApi.bulk.mock.calls[0][1]).toEqual(coachs.ingredients.slice(0, 3).map((name) => ({ name, source_recipe_id: 'r1' })));
   await fireEvent.press(screen.getByText('OK'));
   await fireEvent.press(screen.getByText("Add 1 serving to today's dinner"));
   expect(await screen.findByText("Added to today's dinner.")).toBeTruthy();
+});
+
+/** Opened from the list: its copy has no parts of the ingredients (GET /recipes sends none), and the page's own answer comes later. */
+async function fromList(answer: Promise<{ data: object }>, copy: object = apps) {
+  const { ingredient_lines: _lines, isSaved: _saved, ...listed } = copy as typeof apps;
+  mockApi.recipe.mockReturnValue(answer);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  client.setQueryData(['recipes'], [listed]);
+  await render(<QueryClientProvider client={client}><RecipeDetailScreen /></QueryClientProvider>);
+}
+describe('C2 of #1357: the ingredients do not change shape after the page has opened', () => {
+  const whole = () => coachs.ingredients.filter((line) => screen.queryByText(line) !== null).length;
+  it('quiet lines until the parts are there, and no way to send whole lines to the grocery list meanwhile', async () => {
+    let answer: (value: { data: object }) => void = () => undefined;
+    await fromList(new Promise((done) => { answer = done; }));
+    expect(screen.getByText('Contains dairy. May contain gluten.')).toBeTruthy(); // the rest of the page stands at once
+    expect(screen.getByLabelText('Loading ingredients')).toBeTruthy();
+    expect([whole(), !!screen.queryByRole('button', { name: 'Add ingredients to grocery list' })]).toEqual([0, false]);
+    await act(async () => answer({ data: apps }));
+    expect(await screen.findByLabelText('Onion, 1/2 cup, 80 g, diced')).toBeTruthy();
+    expect([whole(), !!screen.queryByLabelText('Loading ingredients')]).toEqual([0, false]);
+    expect(screen.getByRole('button', { name: 'Add ingredients to grocery list' })).toBeTruthy();
+  });
+  it('without a connection the whole lines of the copy stand', async () => {
+    await fromList(Promise.reject(new Error('down')));
+    await waitFor(() => expect(whole()).toBe(4));
+    expect(screen.queryByLabelText('Loading ingredients')).toBeNull();
+  });
+  it("a coach's recipe has no parts on any server: its lines stand at once", async () => {
+    await fromList(new Promise(() => undefined), coachs);
+    expect([whole(), !!screen.queryByLabelText('Loading ingredients')]).toEqual([4, false]);
+  });
 });
 
 const refused = (code?: string) => Object.assign(new Error('x'), { response: { status: 404, data: { error: code } } });

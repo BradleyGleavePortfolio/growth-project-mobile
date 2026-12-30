@@ -13,11 +13,12 @@
  * corners overlaps the masthead's foot and holds the rest. The look only: order, words and actions are UI-1's.
  */
 import React, { useCallback, useRef } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography, withAlpha, type SemanticTokens } from '../../../theme/tokens';
+import { openFood } from '../../../navigation/openFood';
 import { openTrain } from '../../../navigation/openTrain';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useTodayCheckIn } from '../../../hooks/useApi';
@@ -28,6 +29,7 @@ import { useDeviceHealthOnOpen } from '../../../hooks/useDeviceHealthOnOpen';
 import { bucketDateLocal } from '../../../utils/date';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { PrimaryButton } from '../../../ui';
+import { useScreenInsets } from '../../../ui/layout/Screen';
 import { StyleCMasthead, StyleCPaper } from '../../../ui/layout/StyleCPage';
 import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
 import CoachlessHomeSlot from '../../../components/coachless/CoachlessHomeSlot';
@@ -137,6 +139,13 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
     void refetchSleep(); void refetchCheckIn(); void refetchConnections();
   });
 
+  // ROMAN-NOTICE-M: Roman's line says what Roman is, so it takes more room. Where the glass is too short for that at the phone's
+  // letters (as laid out by the phone's own engine in RingsHomeScreen.test), the day's button comes first and stays whole.
+  const { height, fontScale } = useWindowDimensions();
+  const { top, bottom } = useScreenInsets();
+  const buttonFirst = !!currentUser?.coach_id && height - top - bottom < 280 + 270 * fontScale;
+  const romanLine = currentUser ? <HomeRomanLine coached={!!currentUser.coach_id} /> : null;
+
   const dayRead = day.ready && !day.error;
   const calories = foodDial({ ready: dayRead, eaten: day.calories, target: day.calorieTarget });
   const protein = proteinDial({ ready: dayRead, eaten: day.protein, target: day.proteinTarget });
@@ -183,9 +192,9 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               <TutorialTarget id="macro-card" style={styles.caloriesSpot}><View testID="home-dial-calories-spot" /></TutorialTarget>
             ) : null}
             <HomeDial label="Calories" view={calories} testID="home-dial-calories" accessibilityLabel={dialLabel('Calories', calories, 'Food')}
-              onPress={() => { emitTutorialSignal('macro_card_opened'); navigation.navigate('Log'); }} />
+              onPress={() => { emitTutorialSignal('macro_card_opened'); openFood(navigation); }} />
             <HomeDial label="Protein" view={protein} testID="home-dial-protein" accessibilityLabel={dialLabel('Protein', protein, 'Food')}
-              onPress={() => navigation.navigate('Log')} />
+              onPress={() => openFood(navigation)} />
             <HomeDial label="Movements" view={movements} testID="home-dial-movements" accessibilityLabel={dialLabel('Movements', movements, 'Train')}
               onPress={() => openTrain(navigation)} />
           </View>
@@ -196,7 +205,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
           <CoachlessHomeSlot part="join" />
           {/* Once the user is known, so a coached client never sees Roman locked first. */}
           {currentUser ? <TourTip id="home" page={pageArea} style={{ marginTop: 24 }} /> : null}
-          {currentUser ? <HomeRomanLine coached={!!currentUser.coach_id} /> : null}
+          {buttonFirst ? null : romanLine}
           <View style={styles.cta}>
             {workout.exists === 'loading' ? (
               <QuietLoading label="Loading" rows={1} testID="cta-skeleton" />
@@ -204,9 +213,10 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} testID="home-continue-cta" />
             ) : (
               // With no workout yet, food logging is the primary action (as on today's Home).
-              <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => navigation.navigate('Log')} testID="home-explore-cta" />
+              <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} testID="home-explore-cta" />
             )}
           </View>
+          {buttonFirst ? romanLine : null}
           <HomeTiles day={{ ...day, ready: dayRead }} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>

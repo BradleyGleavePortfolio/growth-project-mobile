@@ -15,6 +15,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const mockDrawn = { cards: 0, sets: 0 };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../screens/client/active-workout/ExerciseCard', () => {
   const actual = jest.requireActual('../screens/client/active-workout/ExerciseCard');
   return { ...actual, ExerciseCard: (props: object) => { mockDrawn.cards += 1; return actual.ExerciseCard(props); } };
@@ -184,7 +185,6 @@ const SCROLLS: Page[] = [
     params: { routineName: 'Pull day', exercises: JSON.stringify(exercises(12, 5)) }, open: openLast },
   { name: 'the live workout, its notes', field: 'Workout notes', button: 'Workout notes', el: () => <ActiveWorkoutScreen />,
     params: { routineName: 'Pull day', exercises: JSON.stringify(exercises(2, 3)) } },
-  { name: 'Edit profile', field: 'Target weight in pounds', button: 'Save profile', el: () => <EditProfileScreen /> },
   { name: 'Add a coach code', field: 'Coach code', button: 'Join coach', el: () => <AddCoachCodeScreen navigation={nav} /> },
   { name: 'Lab results', field: 'Reference high (optional)', button: 'Submit to coach for review', el: () => <BloodworkEntryScreen /> },
   { name: 'the grocery list, its Qty, Unit and Add line', field: 'Qty', button: 'Add item', el: () => <GroceryListScreen />,
@@ -201,6 +201,8 @@ const RISES: Page[] = [
     open: async (view) => fireEvent.press(await view.findByLabelText('Change password')) },
   // CHECKIN-C-M: Save is pinned under the scroll area, so the page rises as a whole.
   { name: 'the daily check-in', field: 'Check-in notes', button: 'Save check-in', el: () => <HabitsScreen initialTab="checkin" /> },
+  // PROFILE-EDIT-C-M: its Save is pinned too.
+  { name: 'Edit profile', field: 'Target weight in pounds', button: 'Save profile', el: () => <EditProfileScreen /> },
 ];
 const open = async (page: Page, wrap: (el: React.ReactElement) => React.ReactElement = (el) => el): Promise<Rendered> => {
   mockParams = page.params ?? {};

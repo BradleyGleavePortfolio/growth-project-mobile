@@ -146,7 +146,7 @@ describe('the roads', () => {
     // The foot of a page is named after the page: `${testID}-footer`.
     const foot = [...code.matchAll(/`\$\{testID\}(-[a-z-]+)`/g)].some((m) => id.endsWith(m[1]) && said(id.slice(0, -m[1].length)));
     // A button of a list has its number at the end, set-done-0-1 is `set-done-${...}` in the code, or its name: those are named here.
-    const begins = { 'file-card-food': 'file-card-' }[id] ?? id.match(/^(.*?-)\d+(-\d+)*$/)?.[1];
+    const begins = { 'file-card-food': 'file-card-', 'line-weight': 'line-', 'line-weight-field': 'line-' }[id] ?? id.match(/^(.*?-)\d+(-\d+)*$/)?.[1];
     return said(id) || foot || (begins !== undefined && code.includes(`\`${begins}\${`));
   };
 
@@ -216,7 +216,7 @@ describe('the roads', () => {
 });
 
 describe('what comes back', () => {
-  const step = (page, found, at) => ({ road: 'food', page, route: 'Log', phone: 'large', walk: 'client', found, seconds: 2, picture: `${at}.png` });
+  const step = (page, found, at) => ({ road: 'food', page, route: 'FoodDay', phone: 'large', walk: 'client', found, seconds: 2, picture: `${at}.png` });
   const run = (over = {}) => ({
     steps: [step('food-day', true, 1), step('food-search', true, 2)], videos: ['client-large.mp4'],
     log: 'x [stand-in] sign-in kept: no\ny [screenshot mock] no route for GET /a\n[screenshot mock] no route for GET /a\n'
@@ -235,7 +235,7 @@ describe('what comes back', () => {
 
   it('is red and names the page when a step was not found, and keeps the pictures so far', () => {
     const { dir, faults } = write(run({ steps: [step('food-day', true, 1), step('food-search', false, 2)] }));
-    expect(faults).toEqual(['food: "food-search" (Log) did not come up on the large phone']);
+    expect(faults).toEqual(['food: "food-search" (FoodDay) did not come up on the large phone']);
     expect(fs.readFileSync(path.join(dir, 'index.html'), 'utf8')).toContain('1.png');
   });
 

@@ -116,6 +116,11 @@ export function romanRoomOverline(surface: RomanGreetingSurface, hasCoach: boole
   return hasCoach ? 'AI assistant · Working with your coach' : 'AI assistant';
 }
 
+/** ROMAN-NOTICE-M (the owner's words, 12-30): what Roman is. The one text, at every door to Roman and in the chat. */
+export const ROMAN_DISCLOSURE = 'Roman is an AI, not a human. Replies are artificially generated.';
+/** As it is drawn: each sentence on a line of its own. */
+export const ROMAN_DISCLOSURE_LINES = ROMAN_DISCLOSURE.replace('. ', '.\n');
+
 /** Prototype 69: the composer placeholder. */
 export const ROMAN_COMPOSER_PLACEHOLDER = 'Ask Roman anything.';
 
@@ -212,8 +217,11 @@ export const ROMAN_HELD_NO_ANSWER = 'I could not answer this one.';
  */
 export const ROMAN_HELD_NOT_READY = 'My answer is not ready yet.';
 
-/** W10: the send did not complete and nothing was stored; the words stay in the composer (brief §3). */
+/** W10: the send did not complete and nothing was stored; the words are back in the composer (brief §3). */
 export const ROMAN_HELD_NOT_SENT = 'That did not go through. Your words are still in the box.';
+
+/** ROMAN-CHAT-CLEAR-M: the same while the box holds other words: the card keeps the first ones for its Send again. */
+export const ROMAN_HELD_NOT_SENT_KEPT = 'That did not go through. Tap Send again.';
 
 /**
  * W11 and W12: the same on Path Copilot's card, whose screen has no Send again (LO-963R1 C3): the question goes back

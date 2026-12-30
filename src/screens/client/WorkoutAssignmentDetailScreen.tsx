@@ -47,10 +47,12 @@ import { prettifyExerciseName } from '../../utils/workout/buildActiveWorkout';
 import { noteForClient } from '../../utils/coach/exerciseNote';
 import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/workout/changeLine';
 import { countWord } from '../../utils/workout/exerciseUnit';
+import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { CoachNoteCard } from './train/CoachNoteCard';
 import { blocksOf, coachFirstName, dayTitle, roundsOf, rowChange, TRAIN_COPY, type StartParams } from './train/TrainToday';
-import { LineStart } from './active-workout/line/LineStart';
+import { LineStartWithClip } from './active-workout/line/LineStart';
 import { LINE_PAGES } from './active-workout/line/lineSwitch';
+import { lineWords } from './active-workout/line/lineWords';
 import { longestRest } from './active-workout/supersetRounds';
 import { firstTry, useWorkoutStart } from './train/useWorkoutStart';
 import { WorkoutBar, WorkoutMasthead, mast, sectionHead, useCoachItalic, workoutContent, wsc } from './workouts/workoutStyleC';
@@ -182,7 +184,7 @@ export default function WorkoutAssignmentDetailScreen() {
 
   if (LINE_PAGES && !isCompleted) {
     return (
-      <LineStart
+      <LineStartWithClip
         key={workout.id} plan={plan} nameOf={nameFor} knownName={known} note={note} author={coach(changes.noteBy)}
         by={by} since={changedSince ? clientStartedLine(by) : null} takenOut={takenOut}
         resume={resume} loading={namesLoading} waiting={waiting} onStart={() => { start(); }}
@@ -207,7 +209,7 @@ export default function WorkoutAssignmentDetailScreen() {
             label={namesLoading ? 'Loading exercise names' : actionLabel}
             onPress={() => start()}
             loading={namesLoading || waiting}
-            accessibilityHint={`Opens ${plan.name} as a live workout`}
+            accessibilityHint={`Opens ${drawnPlanName(plan.name, 'card')} as a live workout`}
             testID="assignment-start"
           />
         )
@@ -216,14 +218,14 @@ export default function WorkoutAssignmentDetailScreen() {
       {backAlone ? null : (
         <WorkoutMasthead
           eyebrow={[formatPlanType(plan.type), dayTitle(workout, getTodayString())].filter(Boolean).join(' · ')}
-          title={plan.name}
+          title={drawnPlanName(plan.name, 'card')}
           line={`${plan.durationMinutes ? `About ${plan.durationMinutes} min · ` : ''}${plan.exercises.length} exercise${plan.exercises.length === 1 ? '' : 's'}`}
         >
           {isCompleted ? (
             <View style={styles.completed}>
               <Ionicons name="checkmark-circle-outline" size={18} color={mast.chosen} />
               <StyleCMastText kind="muted" style={styles.completedText}>
-                {`Completed${workout.post_rpe ? ` · RPE ${workout.post_rpe}` : ''}`}
+                {`Completed${workout.post_rpe ? ` · ${lineWords.felt(workout.post_rpe)}` : ''}`}
               </StyleCMastText>
             </View>
           ) : null}

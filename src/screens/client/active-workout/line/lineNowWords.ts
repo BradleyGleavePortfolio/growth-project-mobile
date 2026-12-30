@@ -14,6 +14,10 @@ export const lineNowWords = {
   addRest: '+30 sec',
   addRestSpoken: 'Add 30 seconds to rest timer',
   changeSet: (n: number) => `Change set ${n}`,
+  /** Behind the dots, with more than one to choose from. */
+  changeSets: 'Change set',
+  /** The second of a pair: "Then Push-up, 8 times". */
+  then: (exercise: string, numbers: SetNumbers) => ({ text: `Then ${exercise}, ${numbersLine(numbers)}`, spoken: `Then ${exercise}, ${numbersSpoken(numbers)}` }),
 };
 
 /**

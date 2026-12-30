@@ -566,11 +566,15 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   };
 
   const validatePassword = (pw: string) => {
-    if (pw.length < 8) return 'Password must be at least 8 characters';
-    if (!/[A-Z]/.test(pw)) return 'Password must contain at least 1 uppercase letter';
-    if (!/[0-9]/.test(pw)) return 'Password must contain at least 1 number';
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pw)) return 'Password must contain at least 1 special character';
-    return null;
+    // All of it at once: one rule for each try is up to four tries.
+    const needs = [
+      pw.length < 8 && 'at least 8 characters',
+      !/[A-Z]/.test(pw) && '1 uppercase letter',
+      !/[0-9]/.test(pw) && '1 number',
+      !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pw) && '1 special character, such as # or ?',
+    ].filter((one): one is string => !!one);
+    const last = needs.pop();
+    return last ? `Password needs ${needs.length ? `${needs.join(', ')} and ` : ''}${last}.` : null;
   };
 
   /** A sign-up button was pressed: the older answer, and its way to support, are over, whatever the form says now. */

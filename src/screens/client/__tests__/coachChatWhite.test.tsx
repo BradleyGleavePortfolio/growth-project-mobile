@@ -47,7 +47,7 @@ jest.mock('expo-status-bar', () => ({ StatusBar: ({ style }: { style: string }) 
   jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, `clock-${style}`) }));
 // An icon as the phone draws it: one letter of its own font, as wide as it is high. Its name is its test id.
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, size, color }: { name: string; size: number; color: string }) =>
-  jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { testID: `icon-${name}`, style: { fontFamily: 'ionicons', fontSize: size, color } }, '\ue000') }));
+  jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { testID: `icon-${name}`, allowFontScaling: false, style: { fontFamily: 'ionicons', fontSize: size, color } }, '\ue000') }));
 
 const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
@@ -94,6 +94,13 @@ const page = (u: RenderResult) => drawn(u).filter((p) => (p.children ?? []).some
 const end = (p: Placed) => p.y + p.height;
 const right = (p: Placed) => p.x + p.width;
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+const oneDay = () => jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
+oneDay();
+beforeEach(() => { oneDay(); }); // a case with a clock of its own ends with the real one
 const NOON = new Date(); NOON.setHours(12, 0, 0, 0);
 const at = (days: number, minutes = 0) => { const d = new Date(NOON); d.setDate(d.getDate() + days); d.setMinutes(minutes); return d.toISOString(); };
 const row = (id: string, from: 'coach' | 'client', more: object = {}) => ({
@@ -420,8 +427,10 @@ describe('the box and its button', () => {
     expect(Math.round(heights[0])).toBeGreaterThanOrEqual(44);
   });
 
-  it('a small iPhone, text times 2, six lines in an answer: Send stays over the keyboard', async () => {
-    Object.assign(mockWindow, { width: 375, height: 667, fontScale: 2 });
+  it.each([[2, false], [3.1, true]])('a small iPhone, text times %d, six lines in an answer (under a pinned message: %s): Send stays over the keyboard', async (fontScale, pinned) => {
+    Object.assign(mockWindow, { width: 375, height: 667, fontScale });
+    const { get } = api as unknown as { get: jest.Mock }; const read = get.getMockImplementation() as (url: string) => Promise<unknown>;
+    if (pinned) get.mockImplementation(async (url: string) => (/pins/.test(url) ? { data: { items: [row('old0', 'coach', { pinned_at: '2026-12-23T19:24:00.000Z' })] } } : read(url)));
     mockServer.rows = [...Array.from({ length: 8 }, (_, i) => row(`old${i}`, 'coach')), row('a', 'coach', { body: 'words of a and a good deal more of them, so that the strip over the box has two lines to show' })];
     const u = await chat(20);
     await settle();
@@ -429,8 +438,8 @@ describe('the box and its button', () => {
     await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
     await keys('Show');
     const left = 667 - 260; // the room over its keyboard
-    const laid = onPhone(page(u), { width: 375, height: left, fontScale: 2 });
+    const laid = onPhone(page(u), { width: 375, height: left, fontScale });
     const [strip, box, send] = [/^Replying to /, /^Message text$/, /^Send message$/].map((name) => laid.find(({ part }) => name.test(String(part.props?.accessibilityLabel))) as Placed);
-    expect([end(send) <= left, end(box) <= left, box.y >= end(strip), box.height >= 2 * 22 + 22]).toEqual([true, true, true, true]);
+    expect([end(send) <= left, end(box) <= left, box.y >= end(strip), box.height >= 2 * 22 + 22, !!u.queryByTestId('thread-pinned-bar')]).toEqual([true, true, true, true, pinned]);
   });
 });

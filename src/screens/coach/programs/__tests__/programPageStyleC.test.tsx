@@ -47,7 +47,7 @@ let mockAi = true;
 jest.mock("../../../../components/coach/ai-entry/useAiEntryStatus", () => ({ useAiEntryStatus: () => ({ visible: mockAi, status: null }) }));
 jest.mock("../../../../components/coach/ai-entry/WeekAiSheet", () => ({
   __esModule: true,
-  WEEK_AI_TITLES: { progress: "Progress this week with AI", deload: "Make this a deload week" },
+  WEEK_AI_TITLES: { progress: "Progress this week with Roman", deload: "Make this a deload week" },
   default: ({ onApplied, onClose }: { onApplied: (changes: number, days: number) => void; onClose: () => void }) => {
     const { Pressable } = jest.requireActual("react-native");
     return <Pressable accessibilityLabel="Apply to the week" onPress={() => { onApplied(4, 3); onClose(); }} />;
@@ -232,7 +232,7 @@ describe("one program", () => {
     expect(said()).toEqual([
       `${NAME60} at home`, "Strength · 1 week x 3 days · Named regime", "3 of 3 days filled · 14 clients assigned · in 1 package",
       "Week 1 of 1", "Previous week", "Next week", "Workouts save when you tap Save in the builder.",
-      "Copy week 1", "Ask AI", "Week 1, Day 1: Full body A, 6 exercises", "Week 1, Day 2: rest day, empty", "Week 1, Day 3: Upper body, 6 exercises", "Week 1, Day 4: rest day, empty",
+      "Copy week 1", "Ask Roman", "Week 1, Day 1: Full body A, 6 exercises", "Week 1, Day 2: rest day, empty", "Week 1, Day 3: Upper body, 6 exercises", "Week 1, Day 4: rest day, empty",
       "Week 1, Day 5: Conditioning, 1 exercise", "Week 1, Day 6: rest day, empty", "Week 1, Day 7: rest day, empty",
       SENTENCE, "Four days, simple lifts.", "In packages", "Partner intro",
       "Add to package", "Edit details", "Duplicate", "History and clients", "Archive",
@@ -285,8 +285,8 @@ describe("one program", () => {
       expect(nav.getCurrentRoute()).toMatchObject({ name, params: { programId: "p1" } });
       await go(() => nav.goBack());
     }
-    const buttons = () => ["Add to package", "Edit details", "Duplicate", "History and clients", "Promote to regime", "Archive", "Restore", "Ask AI"].filter((label) => screen.queryAllByLabelText(label).length > 0);
-    expect(buttons()).toEqual(["Add to package", "Edit details", "Duplicate", "History and clients", "Archive", "Ask AI"]);
+    const buttons = () => ["Add to package", "Edit details", "Duplicate", "History and clients", "Promote to regime", "Archive", "Restore", "Ask Roman"].filter((label) => screen.queryAllByLabelText(label).length > 0);
+    expect(buttons()).toEqual(["Add to package", "Edit details", "Duplicate", "History and clients", "Archive", "Ask Roman"]);
     mockServer.program = program({ can_edit: false });
     await go(() => void client.invalidateQueries());
     expect(buttons()).toEqual(["Add to package", "Duplicate", "History and clients"]);
@@ -749,20 +749,22 @@ describe("one week at a time (DECISION 7989170425)", () => {
     mockServer.program = program({ weeks: 6 });
     await openProgram();
     await toWeek(5);
-    const ask = screen.getByLabelText("Ask AI");
+    const ask = screen.getByLabelText("Ask Roman");
     expect(ask.props.accessibilityHint).toBe("Progress week 5 or make it a deload week");
     // C_week: a small button with a forest edge on the page's ground.
     expect(flat(ask)).toMatchObject({ minHeight: 44, borderWidth: 1, borderColor: lightTokens.accent, backgroundColor: "transparent" });
-    await press("Ask AI");
+    expect(within(ask).getByTestId("roman-face", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("sign-sparkles-outline")).toBeNull();
+    await press("Ask Roman");
     await press("Apply to the week");
-    const APPLIED = "Applied 4 changes across 3 days in week 5. AI-suggested, coach-approved.";
+    const APPLIED = "Applied 4 changes across 3 days in week 5.";
     const place = () => said().slice(said().indexOf(APPLIED) - 1, said().indexOf(APPLIED) + 2);
-    expect(place()).toEqual(["Ask AI", APPLIED, "Week 5, Day 1: Full body A, 6 exercises"]);
+    expect(place()).toEqual(["Ask Roman", APPLIED, "Week 5, Day 1: Full body A, 6 exercises"]);
     expect(screen.getByText(APPLIED).props.accessibilityLiveRegion).toBe("polite");
     await press("Next week");
     expect([weekOn(), said().includes(APPLIED)]).toEqual(["Week 6 of 6", false]);
     await press("Previous week");
-    expect(place()).toEqual(["Ask AI", APPLIED, "Week 5, Day 1: Full body A, 6 exercises"]);
+    expect(place()).toEqual(["Ask Roman", APPLIED, "Week 5, Day 1: Full body A, 6 exercises"]);
   });
 
   it("a program made shorter elsewhere while a later week is open goes to its last week, and stays there when it is long again", async () => {
@@ -985,6 +987,24 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     expect(marks).toHaveLength(text > 1.3 ? 0 : 7);
     for (const [i, mark] of marks.entries()) expect([mark.x >= 0, mark.x + 44 <= width, i === 0 || marks[i - 1].x + 44 <= mark.x + 0.5]).toEqual([true, true, true]);
     for (const { y, height } of [back, next, ...marks]) expect(y + height).toBeLessThanOrEqual(green.y + green.height);
+  });
+
+  it("Copy week says its number only to a screen reader, and stays beside Ask Roman from week 1 to 24", async () => {
+    mockServer.program = program({ weeks: 24 });
+    phone(390, 844);
+    await openProgram();
+    for (const week of [1, 9, 10, 24]) {
+      await toWeek(week);
+      const copy = screen.getByLabelText(`Copy week ${week}`);
+      expect(wordsIn(host(copy) as unknown as Part).map((one) => one.children)).toEqual([["Copy week"]]);
+      for (const [width, text] of [[320, 1.15], [360, 1.3], [393, 1.3], [412, 1.3]] as const) {
+        await act(async () => phone(width, 844, text));
+        const all = onPhone([upright(page().toJSON())], { width, height: 659, fontScale: text });
+        const [one, two] = [`Copy week ${week}`, "Ask Roman"].map((label) => all.find(({ part }) => part.props.accessibilityLabel === label) as Placed);
+        expect([week, width, text, two.y - one.y, one.height, two.height, two.x + two.width <= width - 24 + 0.5]).toEqual([week, width, text, 0, 44, 44, true]);
+      }
+      await act(async () => phone(390, 844));
+    }
   });
 
   it.each([[320, 1.3], [320, 1.9], [320, 2], [360, 2], [390, 2]])("%i wide, text at %f: every button of the page and of an open day is inside its place with its whole label", async (width, text) => {

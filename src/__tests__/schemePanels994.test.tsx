@@ -195,7 +195,6 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the meal builder first card', 'screens/coach/meals/mealUi.tsx', '[s.card, schemeCard]', 'PANEL'],
   ['the meal plan note card', 'screens/coach/meals/DayPlanBuilderScreen.tsx', '[ms.card, styles.noteCard, schemeCard]', 'PANEL'],
   ['the history edit exercise card', 'screens/client/WorkoutHistoryEditScreen.tsx', 'borderWidth: 1, borderBottomWidth: 1, ...schemeCardOutline, ...schemeCard,', 'PANEL'],
-  ['the card of a workout with no exercise', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.card, schemeCardOutline, schemeCard]', 'PANEL'],
   // D10-BUILD-COMMUNITY (R5) has no row left: the Direct messages row and its band are plain rows since COACH-COMMUNITY-HOME-M,
   // the picked cards of New space are sage since COACH-NEW-SPACE-M (goal approval #ALM-E202).
   // COACH-SPACE-ACCESS-M has no row left: the total line on Pick packages is sage since COACH-NEW-SPACE-M, a space's current
@@ -210,9 +209,8 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the saved state of the autosave pill', 'components/workout/AutosaveStatusPill.tsx', "icon: 'checkmark-circle-outline',\n          fg: schemeBar.text,\n          bg: schemeBar.fill,\n          border: schemeBar.border,", 'SUCCESS MESSAGE'],
 ];
 
-// The five screens that mount the toast, and the one that mounts the pill: none passes a colour of its own.
+// The four screens that mount the toast, and the one that mounts the pill: none passes a colour of its own.
 const TOAST_MOUNTS = [
-  'screens/community/CoachCommunityCohortDetailScreen.tsx',
   'screens/community/CoachCommunityEventsScreen.tsx',
   'screens/community/CoachCommunityInboxScreen.tsx',
   'screens/community/CoachCommunityModerationScreen.tsx',
@@ -263,6 +261,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/anticipation/CountdownTile.tsx', 1, 'not mounted by any screen'],
   ['components/coach/CoachAiSection.tsx', 3, 'button, button, and the "draft is ready" banner (could not place: the operator rules)'],
   ['components/coach/ai-budget/AIBudgetTutorialModal.tsx', 1, 'icon circle'],
+  ['components/coach/ai-builder/RomanDraftRows.tsx', 3, 'hairline between the rows of a draft, and the still rows while Roman chooses (ASK-ROMAN-BESIDE-M)'],
   ['components/coach/workout-builder/StepperField.tsx', 1, 'hairline between the stepper lines'],
   ['components/coach/workout-builder/drawnPanel.ts', 2, '#203-E194, D104: the builder as drawn'],
   ['components/community/ComposerInput.tsx', 7, 'hairline on a white field, the Send disc (a control), comment'],
@@ -308,6 +307,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['constants/theme.ts', 1, 'secondary button'],
   ['screens/client/BrandedCheckoutWebViewScreen.tsx', 3, 'skeleton'],
   ['screens/client/CoachGuidelinesScreen.tsx', 2, 'remapped to the page colour: not a pale green on screen'],
+  ['screens/client/EditProfileScreen.tsx', 1, 'hairline on a white pill'],
   ['screens/client/HouseCoachConfirmScreen.tsx', 2, 'hairline, step dot'],
   ['screens/client/HouseCoachScreen.tsx', 4, 'hairline on a white card, step dot'],
   ['screens/client/HousePackageScreen.tsx', 1, 'hairline'],
@@ -317,6 +317,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/client/YouScreen.tsx', 2, 'hairline on a white card'],
   ['screens/client/active-workout/WorkoutSummaryC5.tsx', 1, 'icon tile'],
   ['screens/client/active-workout/styles.ts', 1, 'state tint (a completed set row)'],
+  ['screens/client/grocery/shopGroups.ts', 1, 'comment (a food by its name, dried sage; no color)'],
   ['screens/client/habits/ring/HabitsRing.tsx', 5, 'hairline on a white card, state tint (a done habit tile)'],
   ['screens/client/wearables/components/FreshnessChip.tsx', 1, 'chip'],
   ['screens/client/wearables/healthStyleC.tsx', 1, 'icon tile (a device\'s letter)'],
@@ -345,6 +346,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/programs/ProgramAssignScreen.tsx', 3, 'avatar tile, comment'],
   ['screens/coach/programs/ProgramEditorScreen.tsx', 1, 'the quiet line after a copy, as drawn on sheet 43 (approved 12-24)'],
   ['screens/coach/programs/ProgramsLibraryScreen.tsx', 1, 'icon tile (the disc of a saved workout)'],
+  ['screens/coach/session/CancelSessionSheet.tsx', 1, 'the box of the note for the client, as drawn (K5 Style C, C_cancel)'],
   ['screens/coach/several/PeopleRows.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/coach/several/SelectClientsScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
   // COACH-REPORTS-M (C6CHAT-S-V2 k06): the held words and what an open report says stand on sage as drawn; no scheme panel.

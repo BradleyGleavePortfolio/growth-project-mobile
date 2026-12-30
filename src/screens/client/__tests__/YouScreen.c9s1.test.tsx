@@ -5,7 +5,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Alert, Platform } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../components/roman/romanVoice';
+import { heardOfRoman } from '../../../testSupport/whatRomanIs';
 
 const mockNavigate = jest.fn();
 const mockParentNavigate = jest.fn();
@@ -19,8 +21,6 @@ jest.mock('../../../config/featureFlags', () => ({
   featureFlags: new Proxy({}, { get: (_t, k: string) => mockFlags[k] ?? false }),
 }));
 let mockHealthConnect = false;
-let mockRecipesReady = false;
-jest.mock('../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }));
 jest.mock('../../../config/healthConnect', () => ({ isAndroidHealthConnectEnabled: () => mockHealthConnect }));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ semanticColors: jest.requireActual('../../../theme/tokens').lightTokens }),
@@ -108,7 +108,6 @@ beforeEach(() => {
   mockSheet = null;
   mockRing = null;
   mockHealthConnect = false;
-  mockRecipesReady = false;
   setOS('ios');
   mockGet.mockResolvedValue({ data: { id: 'c1', name: 'Sam Rivera', avatar_url: null } });
 });
@@ -179,7 +178,7 @@ describe('You home', () => {
     const rows = screen.getAllByTestId(/^you-row-/).filter((r) => !/-(plans|notifications)$/.test(r.props.testID));
     expect(rows.map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual([
       'Health and sleep', 'Connected devices', 'Meal plan', 'Macro targets', 'Food this week', 'Progress', 'Habits and check-in', 'Timeline',
-      'Exercise library', 'Community', 'Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list',
+      'Exercise library', 'Community', 'Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts',
     ]);
     for (const r of rows) {
       mockNavigate.mockClear();
@@ -203,8 +202,8 @@ describe('You home', () => {
     }
   });
 
-  // STORE-ROWS-M (#203-E221): nobody can write a recipe yet, so Recipes and Prep guide would be empty for everybody.
-  it.each([['coached', true], ['coachless', false]])('%s: no Recipes and no Prep guide row until recipes are ready; then both at their old places', async (_who, coached) => {
+  // RECIPES-FOOD-M, GROCERY-FOOD-M (owner #CABO-E34, #CABO-E38): Recipes, the Grocery list and the Prep guide are under Food. You has no row and no word of them, by no switch.
+  it.each([['coached', true], ['coachless', false]])('%s: no Recipes, no Grocery list, no Prep guide; every other row is at its place', async (_who, coached) => {
     mockUser = coached ? COACHED : { ...COACHED, coach_id: undefined };
     mockNeedsCoach = !coached;
     const support = () => {
@@ -212,16 +211,8 @@ describe('You home', () => {
       return all.slice(all.indexOf('Membership'));
     };
     await draw();
-    expect(support()).toEqual(['Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list']);
-    expect(screen.queryByText(/recipe|prep/i)).toBeNull();
-    await screen.unmount();
-    mockRecipesReady = true;
-    await draw();
-    expect(support()).toEqual(['Membership', 'Recipes', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list', 'Prep guide']);
-    await fireEvent.press(screen.getByTestId('you-row-Recipes'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('Recipes', undefined);
-    await fireEvent.press(screen.getByTestId('you-row-PrepGuide'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('PrepGuide', undefined);
+    expect(support()).toEqual(['Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts']);
+    expect(screen.queryByText(/recipe|grocery|prep/i)).toBeNull();
   });
 
   // STORE-ROWS-M (Apple 2.3.10): each phone reads only the health store it has. No cloud wearable can be connected in v1.
@@ -270,6 +261,17 @@ describe('You home', () => {
     mockSheet?.onMessageCoach();
     expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
     expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it.each([['with a coach', false], ['with no coach', true]])('%s: the Roman row says what Roman is, under what Roman is for, and it is heard once, with the row (ROMAN-NOTICE-M)', async (_who, alone) => {
+    mockUser = alone ? { ...COACHED, coach_id: undefined } : COACHED;
+    mockNeedsCoach = alone;
+    mockFlags.romanChat = true;
+    const page = await draw();
+    const said = `Roman, Ask Roman about your plan and targets, ${ROMAN_DISCLOSURE}`;
+    const row = within(await screen.findByLabelText(said));
+    expect(row.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy();
+    expect(heardOfRoman(page)).toEqual([said]);
   });
 
   it('coach error: says so, and Try again reads the coach again', async () => {

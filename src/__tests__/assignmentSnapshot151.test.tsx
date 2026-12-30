@@ -17,6 +17,7 @@ const NAMES: Record<string, string> = {
 };
 const mockGetById = jest.fn();
 // REFINE-987R3 (WINDOW-1): the list shows this week and the two after; the phone's today is this file's own fixture day.
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../utils/date', () => ({ ...jest.requireActual('../utils/date'), getTodayString: () => '2026-10-12' }));
 jest.mock('../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: { getById: (...a: unknown[]) => mockGetById(...a) },

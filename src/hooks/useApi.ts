@@ -34,8 +34,6 @@ import {
   workoutApi,
   nudgesApi,
   notificationsApi,
-  weightApi,
-  logApi,
   checkInsApi,
   coachApi,
   messagesApi,
@@ -44,6 +42,7 @@ import { createWorkoutOnce } from '../offline/sync/workoutSaveKey';
 import { workoutDay } from '../utils/workout/workoutDay';
 import { readUserCacheSync } from '../lib/userCache';
 import { errorMessage, errorStatus } from '../types/common';
+import { dayLogQuery } from '../utils/log/dayLog';
 import { askedCheckIn, type AskedCheckIn, type OwnValue } from '../screens/client/habits/checkInPayload';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -367,18 +366,7 @@ export function useDeleteRoutine() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function useTodayLog(date: string) {
-  return useQuery<unknown>({
-    queryKey: ['food', 'log', date],
-    queryFn: async () => (await logApi.getDaily(date)).data,
-    enabled: !!date,
-  });
-}
-
-export function useWeightHistory(days = 30) {
-  return useQuery<unknown[]>({
-    queryKey: ['weight', 'history', days],
-    queryFn: async () => (await weightApi.getHistory(days)).data,
-  });
+  return useQuery<unknown>({ ...dayLogQuery(date), enabled: !!date });
 }
 
 // Today's check-in is fetched as a single-row range scan against the list

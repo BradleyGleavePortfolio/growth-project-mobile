@@ -101,6 +101,7 @@ jest.mock('../entitlements/dunning/DunningLockoutProvider', () => ({ DunningLock
 
 import React from 'react';
 import { Alert, type AlertButton } from 'react-native';
+import * as library from '@testing-library/react-native';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import App from '../../App';
@@ -112,10 +113,12 @@ import { answerWith, type Answers } from '../services/__fixtures__/phoneNetwork'
 import { queryClient } from '../services/queryClient';
 import { __resetSessionFenceForTests } from '../services/sessionFence';
 import { authEvents } from '../utils/authEvents';
+import { loggerOf } from '../testSupport/logger';
 
 jest.setTimeout(120_000);
 const JO = { id: 'client-A', email: 'jo@example.com', role: 'student', name: 'Jo Smith', profile: { onboardingCompleted: true, date_of_birth: '1990-01-01' } };
 const ANN = { ...JO, id: 'client-B', email: 'ann@example.com', name: 'Ann Gray' };
+const { page, tap, finish } = loggerOf(library, async () => jest.advanceTimersByTimeAsync(250));
 const wait = async (ms: number) => { for (let gone = 0; gone < ms; gone += 250) await act(async () => { await jest.advanceTimersByTimeAsync(250); }); };
 type View = Awaited<ReturnType<typeof render>>;
 const stands = (r: View, page: 'nav-client' | 'nav-auth') => r.queryByTestId(page) !== null;
@@ -193,15 +196,11 @@ it('F: Finish of Jo waits on the silent store; Jo leaves the logger and signs ou
   await until(r, 'nav-client');
   await fireEvent.press(r.getByTestId('open-logger'));
   await wait(1000);
-  await fireEvent.press(r.getByTestId('set-done-0-0'));
-  await wait(250);
-  await fireEvent.press(r.getByTestId('finish-workout'));
-  await wait(250);
+  await tap('line-button'); // the only set: the last page opens
+  expect(page()).toBe('done');
   await countQueuedWorkouts('nobody'); // the store is open by now, as it is after a start of the app
   mockGate.shut = true;
-  const ask = box.mock.calls[box.mock.calls.length - 1];
-  const go = (ask?.[2] as AlertButton[] | undefined)?.find((b) => /finish|log/i.test(b.text ?? ''));
-  await act(async () => { go?.onPress?.(); });
+  await finish();
   await wait(1000);
   await fireEvent.press(r.getByTestId('back'));
   await wait(500);

@@ -30,6 +30,7 @@ import { secureStorage } from '../services/secureStorage';
 import { Colors } from '../constants/colors';
 import { useNetworkStatus, isEffectivelyOnline } from '../hooks/useNetworkStatus';
 import { useFoodLogQueueSync } from '../hooks/useFoodLogQueueSync';
+import { useGroceryChangesSync } from '../hooks/useGroceryChangesSync';
 import { isScreenshotMode } from '../screenshots';
 // v1-5 Community tab deep-link gate. The CommunityTab link is registered ONLY
 // when featureFlags.communityTab is true; when the flag is OFF the spread below
@@ -105,6 +106,7 @@ import { createLatestRunGuard, isStartupTimeout, withStartupTimeout } from '../l
 import { readDraft as readCoachConsultDraft } from '../lib/coachConsultation/draft';
 import { StartupErrorScreen, StartupPending } from '../components/StartupErrorScreen';
 import { incomingLinkPath, isPublicLinkPath } from './incomingLinks';
+import { openFood } from './openFood';
 
 // A-2 helper. Convert `https://app.trygrowthproject.com/<path>` to its
 // `tgp://<path>` equivalent so the post-signOut replay never escapes to
@@ -257,7 +259,8 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
       ...(isScreenshotMode()
         ? ({
             Home: 'home',
-            Log: 'log',
+            // RECIPES-FOOD-M: Food's own stack; a page opened over the day keeps it beneath.
+            Log: { initialRouteName: 'FoodDay', screens: { FoodDay: 'log', Recipes: 'recipes' } },
           } as Record<string, unknown>)
         : {}),
       // MoreTab linking — combines:
@@ -301,7 +304,6 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
           ...(isScreenshotMode()
             ? {
                 ClientDailyMealPlan: 'plan',
-                Recipes: 'recipes',
                 Progress: 'progress',
                 Fast: 'fast',
               }
@@ -704,6 +706,7 @@ export default function RootNavigator() {
   // then reloads so they appear (useFoodLogQueueSync).
   const network = useNetworkStatus();
   useFoodLogQueueSync(authState === 'student', isEffectivelyOnline(network));
+  useGroceryChangesSync(authState === 'student', isEffectivelyOnline(network));
   const wasOnlineRef = useRef<boolean>(true);
   useEffect(() => {
     const online = isEffectivelyOnline(network);
@@ -1068,7 +1071,7 @@ export default function RootNavigator() {
         navigate: (name: string, params?: object) => void;
       };
       if (target === 'first_meal') {
-        nav.navigate('Log');
+        openFood(nav);
       } else if (target === 'first_checkin') {
         nav.navigate('Home', { screen: 'Habits' });
       } else if (target === 'logged_first_weight') {

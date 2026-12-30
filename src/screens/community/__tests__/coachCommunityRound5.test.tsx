@@ -1,6 +1,6 @@
 /**
  * FIN-868R5 (fix round 5): what an ordinary coach hits on the coach community
- * Inbox and Cohort detail screens. One describe per finding; each was
+ * Inbox. One describe per finding; each was
  * committed failing before its fix.
  *
  * Every data and mutation hook is mocked so each render path is deterministic
@@ -52,14 +52,12 @@ const idle = (data: unknown): QueryStub => ({
   isRefetching: false,
   refetch: jest.fn(),
 });
-const mockState: { inbox: QueryStub; cohortDetail: QueryStub } = {
+const mockState: { inbox: QueryStub } = {
   inbox: idle({ items: [], next_cursor: null }),
-  cohortDetail: idle(undefined),
 };
 /** The ids of the spaces this coach owns; null = not known yet. */
 const mockOwnedIds: { current: ReadonlySet<string> | null } = { current: null };
 const mockAckStateByMessage: { current: Record<string, unknown> } = { current: {} };
-const mockInviteMutate = jest.fn();
 const mockMarkAckedMutate = jest.fn();
 
 jest.mock('../../../hooks/useCoachCommunity', () => {
@@ -68,7 +66,6 @@ jest.mock('../../../hooks/useCoachCommunity', () => {
     coachCommunityKeys: actual.coachCommunityKeys,
     useCoachInbox: () => mockState.inbox,
     useCoachOwnedCohortIds: () => mockOwnedIds.current,
-    useCoachCohortDetail: () => mockState.cohortDetail,
     useCoachAckState: (messageId: string) => mockAckStateByMessage.current[messageId],
     useCoachEmptyStatePayload: (surfaceKey: CoachEmptyStateSurfaceKey) => ({
       status: 'ready',
@@ -79,8 +76,6 @@ jest.mock('../../../hooks/useCoachCommunity', () => {
         voice_variant: 'roman_v2',
       },
     }),
-    useInviteMember: () => ({ mutate: mockInviteMutate, isPending: false }),
-    useRemoveMember: () => ({ mutate: jest.fn(), isPending: false }),
   };
 });
 
@@ -111,7 +106,6 @@ jest.mock('@tanstack/react-query', () => ({
 }));
 
 import CoachCommunityInboxScreen from '../CoachCommunityInboxScreen';
-import CoachCommunityCohortDetailScreen from '../CoachCommunityCohortDetailScreen';
 
 const OWN_SPACE = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const TEAM_SPACE = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
@@ -131,19 +125,9 @@ const inboxItem = (over: Partial<Record<string, unknown>> = {}) => ({
   ...over,
 });
 
-const cohort = (over: Partial<Record<string, unknown>> = {}) => ({
-  id: OWN_SPACE,
-  name: 'Spring block',
-  member_count: 3,
-  unread_count: 1,
-  created_at: new Date().toISOString(),
-  ...over,
-});
-
 beforeEach(() => {
   jest.clearAllMocks();
   mockState.inbox = idle({ items: [], next_cursor: null });
-  mockState.cohortDetail = idle(undefined);
   mockOwnedIds.current = null;
   mockAckStateByMessage.current = {};
   mockRouteParams.current = {};
@@ -197,26 +181,6 @@ describe('LS-6: Acknowledge shows only where this coach can acknowledge', () => 
   });
 });
 
-describe('Member counts read naturally', () => {
-  const member = {
-    user_id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-    name: 'Dana Cruz',
-    email: 'dana@example.com',
-    avatar_url: null,
-    role: 'client',
-    id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-    joined_at: new Date().toISOString(),
-  };
-
-  it('the cohort page header says "1 member"', async () => {
-    mockRouteParams.current = { cohortId: OWN_SPACE, cohortName: 'Spring block' };
-    mockState.cohortDetail = idle({ cohort: cohort({ member_count: 1 }), members: [member] });
-    const { getByText, queryByText } = await render(<CoachCommunityCohortDetailScreen />);
-    expect(getByText('1 member')).toBeTruthy();
-    expect(queryByText('1 members')).toBeNull();
-  });
-});
-
 describe('A cohort name already used says so', () => {
   // community-cohort-write.service.ts: a name already used in the coach's
   // workspace (archived cohorts too) is a 409 'community.cohort.name_taken';
@@ -229,42 +193,6 @@ describe('A cohort name already used says so', () => {
 
   it('maps community.cohort.name_taken to its own words', () => {
     expect(describeCommunityFailure(refusal, 'moderate').message).toBe(NAME_TAKEN);
-  });
-});
-
-describe('Invite takes only an email the server accepts', () => {
-  // AssignMemberDto checks IsEmail; a near-miss such as "gmail.c" passed the
-  // phone's check and came back as "a server problem".
-  async function openInvite() {
-    mockRouteParams.current = { cohortId: OWN_SPACE, cohortName: 'Spring block' };
-    mockState.cohortDetail = idle({ cohort: cohort(), members: [] });
-    const screen = await render(<CoachCommunityCohortDetailScreen />);
-    await fireEvent.press(screen.getByTestId('coach-community-cohort-detail-invite'));
-    return screen;
-  }
-
-  it.each(['dana@example.c', 'dana@example..com', 'dana.@example.com', '.dana@example.com', 'dana@example.com.'])(
-    'keeps Send invite off for %s',
-    async (typed) => {
-      const screen = await openInvite();
-      await fireEvent.changeText(screen.getByTestId('coach-community-cohort-detail-email-input'), typed);
-      expect(
-        screen.getByTestId('coach-community-cohort-detail-invite-submit').props.accessibilityState,
-      ).toEqual(expect.objectContaining({ disabled: true }));
-    },
-  );
-
-  it('sends a well-formed address', async () => {
-    const screen = await openInvite();
-    await fireEvent.changeText(
-      screen.getByTestId('coach-community-cohort-detail-email-input'),
-      ' dana.cruz+spring@mail.example.org ',
-    );
-    await fireEvent.press(screen.getByTestId('coach-community-cohort-detail-invite-submit'));
-    expect(mockInviteMutate).toHaveBeenCalledWith(
-      { email: 'dana.cruz+spring@mail.example.org' },
-      expect.any(Object),
-    );
   });
 });
 

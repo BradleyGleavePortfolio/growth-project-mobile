@@ -54,7 +54,7 @@ jest.mock('../../../../lib/analytics', () => ({ track: () => undefined }));
 jest.mock('../../../../services/queryClient', () => ({ queryClient: { invalidateQueries: () => Promise.resolve() } }));
 jest.mock('../../../../lib/userCache', () => ({ readUserCacheSync: () => ({ id: 'jordan' }) }));
 const mockStore = { selectedDate: '2026-10-13', setSelectedDate: jest.fn(), loadDayData: jest.fn(async () => undefined), refreshShownDay: jest.fn() };
-jest.mock('../../../../store/clientStore', () => ({ useClientStore: Object.assign(() => mockStore, { getState: () => mockStore }) }));
+jest.mock('../../../../store/clientStore', () => ({ useClientStore: Object.assign((pick: (st: object) => unknown) => pick(mockStore), { getState: () => mockStore }) }));
 
 import { forgetSaveKeys } from '../../../../utils/log/saveKey';
 import KitchenScreen from '../KitchenScreen';

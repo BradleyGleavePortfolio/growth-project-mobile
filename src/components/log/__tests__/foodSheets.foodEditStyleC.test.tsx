@@ -150,12 +150,13 @@ describe('The allergy question', () => {
   });
 });
 
-describe('A plan that could not load, over the older log', () => {
-  const gate = (children: React.ComponentProps<typeof FoodDayGate>['children']) => (
+// FOOD-DAY-ONE-M: the older log was handed this notice; it stands on the Food day's own page now.
+describe('A plan that could not load', () => {
+  const gate = () => (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <FoodDayGate on coached selectedDate={getTodayString()} foodLogs={[]} eaten={{ calories: 0, protein: 0 }} targets={null} ready saving={false}
         notes={null} water={null} onDateChange={jest.fn()} onLogPlanned={jest.fn()} onRepeat={jest.fn()} onSomethingElse={jest.fn()} onEditFood={jest.fn()}>
-        {children}
+        <Text testID="older">Older log</Text>
       </FoodDayGate>
     </QueryClientProvider>
   );
@@ -164,20 +165,15 @@ describe('A plan that could not load, over the older log', () => {
     return { data: { items: [], nextCursor: null } };
   }));
 
-  it('is handed to the log, which draws it on its page and not above its masthead', async () => {
-    await render(gate((notice) => <><Text testID="masthead">Food log</Text><Text testID="page">Page</Text>{notice}</>));
+  it('is said on the page, on the warm notice, under the masthead and over the buttons', async () => {
+    await render(gate());
     await waitFor(() => expect(screen.getByTestId('food-day-plan-error')).toBeTruthy());
-    expect(screen.getByTestId('masthead')).toBeTruthy();
+    const notice = within(screen.getByTestId('food-day-page')).getByTestId('food-day-plan-error');
+    expect(flat(notice)).toMatchObject({ backgroundColor: colors.warningBg, borderLeftWidth: 3, borderLeftColor: colors.warningInk });
+    expect(within(notice).getByTestId('food-day-plan-error-retry')).toBeTruthy();
+    expect(faceless(notice as unknown as Drawn)).toEqual([]);
     const drawn = JSON.stringify(screen.toJSON());
-    expect(drawn.indexOf('"masthead"')).toBeLessThan(drawn.indexOf('food-day-plan-error'));
-    expect(screen.getByTestId('food-day-plan-error-retry')).toBeTruthy();
-    expect(faceless(screen.getByTestId('food-day-plan-error') as unknown as Drawn)).toEqual([]);
-  });
-
-  it('still stands above a log that takes no notice', async () => {
-    await render(gate(<Text testID="page">Page</Text>));
-    await waitFor(() => expect(screen.getByTestId('food-day-plan-error')).toBeTruthy());
-    const drawn = JSON.stringify(screen.toJSON());
-    expect(drawn.indexOf('food-day-plan-error')).toBeLessThan(drawn.indexOf('"page"'));
+    expect(drawn.indexOf('food-day-plan-error')).toBeLessThan(drawn.indexOf('food-day-first-tools'));
+    expect(screen.queryByTestId('older')).toBeNull();
   });
 });

@@ -11,9 +11,10 @@ import { useCoachStore } from '../../../store/coachStore';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { Screen } from '../../../ui/layout/Screen';
+import { whyNoWorkout } from '../../../utils/coach/notGiven';
 import { getTodayString } from '../../../utils/date';
-import { Chips, Masthead, httpStatus } from '../meals/mealUi';
-import { dayName, noonOf, startGiving, whyRefused } from './giving';
+import { Chips, Masthead } from '../meals/mealUi';
+import { dayName, noonOf, startGiving } from './giving';
 import { PeopleCard, PersonRow } from './PeopleRows';
 import { LEFT, clientsWord, usePickedNames } from './several';
 
@@ -43,7 +44,7 @@ export default function GiveWorkoutScreen({ navigation, route }: NativeStackScre
       name, from: day, once: true, people: people.map(({ id, name: who }) => ({ id, name: who })),
       had: Object.fromEntries(people.flatMap((p) => (p.left ? [[p.id, LEFT]] : []))),
       send: (client_ids) => workoutBuilderApi.assignPlanToSeveral(planId, { client_ids, scheduled_for: day }).then((r) => r.data),
-      refusal: (err) => (httpStatus(err) === 404 ? 'This workout was archived.' : whyRefused(err, 'give the workout')),
+      refusal: whyNoWorkout,
       after: () => undefined, // no page of the coach keeps a list of these
     });
     navigation.dispatch(StackActions.replace('SeveralGiven', { run }));

@@ -10,6 +10,8 @@ export interface SignOutQueue {
   count: (userId: string) => Promise<number>;
   /** One try to send them, as this account. */
   send: (userId: string) => Promise<void>;
+  /** GROCERY-PAGE-M: what the sign-out question calls its items, one and many; without it they are messages. */
+  words?: readonly [one: string, many: string];
 }
 
 const queues = new Map<string, SignOutQueue>();

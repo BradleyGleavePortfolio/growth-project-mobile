@@ -11,12 +11,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Polyline } from 'react-native-svg';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { openFood } from '../../../navigation/openFood';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useSettings } from '../../../hooks/useSettings';
-import { useHabitLogs, useHabits, useWeightHistory } from '../../../hooks/useApi';
+import { useHabitLogs, useHabits } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useClientStore } from '../../../store/clientStore';
@@ -24,8 +25,9 @@ import { getTodayString } from '../../../utils/date';
 import { PROVIDER_CONFIG } from '../../../api/wearablesConnectionsApi';
 import { STARTER_GOALS } from '../../../screens/client/wearables/starterGoals';
 import { seriesPoints } from '../../../screens/client/wearables/seriesSummary';
-import { parseWeightLogRow, weightHistoryRows } from '../../../screens/client/progress/weightHistory';
-import { settleWeighInsHeld, useSentWeighInKeys, useWeighInsOnPhone } from '../../../screens/client/progress/offlineWeighIn';
+import { settleWeighInsHeld, useSentWeighInKeys } from '../../../screens/client/progress/offlineWeighIn';
+import { unitOf } from '../../../screens/client/progress/progressV2';
+import { useOneWeightAtHome } from '../../../screens/client/progress/weightReads';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import HomeTile from './HomeTile';
 import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, waterTile, weightTile } from './homeTiles';
@@ -52,7 +54,6 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   // OFFLINE-WATER-WEIGHT-M: food's send decision, the call site's network state (LogScreen).
   const online = isEffectivelyOnline(useNetworkStatus());
   const today = getTodayString();
-  const weight = useWeightHistory(30);
   const habits = useHabits();
   const habitLogs = useHabitLogs(today);
   // One window per local day (as the Sleep tile's), so the query key is stable and refresh refetches it.
@@ -64,40 +65,39 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
     { bucket: 'HEALTH_FITNESS', from: range.from, to: range.to, granularity: 'day', preferredOnly: true },
     { enabled: !!currentUser },
   );
+  // ONE-NEWEST-WEIGHT-M: the one line of Progress, with the phone's own weigh-ins and the weights of a scale or tracker.
+  const weekWeights = fitness.data && (fitness.data.series.find((s) => s.metric === 'BODY_WEIGHT_KG')?.samples ?? []);
+  const { line, whole, typed, askTyped, again: refetchWeight } = useOneWeightAtHome(currentUser?.id, weekWeights);
   // Pull to refresh on Home, and each open of Home, refetches every tile read (useQuery's refetch functions are stable).
-  const { refetch: refetchWeight } = weight;
   const { refetch: refetchHabits } = habits;
   const { refetch: refetchHabitLogs } = habitLogs;
   const { refetch: refetchFitness } = fitness;
   const { rows: fasts, refetch: refetchFasts } = useLatestFast(currentUser?.id);
-  const refetchAll = useCallback(() => {
-    void Promise.all([refetchWeight(), refetchHabits(), refetchHabitLogs(), refetchFitness(), refetchFasts()]);
+  const refetchAll = useCallback((pulled = false) => {
+    void Promise.all([refetchWeight(pulled), refetchHabits(), refetchHabitLogs(), refetchFitness(), refetchFasts()]);
   }, [refetchWeight, refetchHabits, refetchHabitLogs, refetchFitness, refetchFasts]);
   // One read per pull, keyed on the pull alone (as useRefreshOnOpen holds the latest refetchAll): a read that redraws
   // the grid (the Fasting tile's) never starts another while the pull is shown.
   const latestRefetchAll = useRef(refetchAll);
   latestRefetchAll.current = refetchAll;
   useEffect(() => {
-    if (refreshing) latestRefetchAll.current();
+    if (refreshing) latestRefetchAll.current(true);
   }, [refreshing]);
-  useRefreshOnOpen(refetchAll);
+  useRefreshOnOpen(() => refetchAll());
 
   const metric = settings.unit === 'kg';
   const carbs = carbsTile({ ready: day.ready, carbs: day.carbs, fat: day.fat, target: day.carbsTarget, fatTarget: day.fatTarget });
   const water = waterTile({ ready: day.ready && loaded, oz: day.waterOz, goalOz: settings.waterGoalOz, metric });
-  const read = useMemo(() => (weight.isSuccess
-    ? weightHistoryRows(weight.data).map((r) => parseWeightLogRow(r, currentUser?.id ?? '')).filter((r): r is NonNullable<typeof r> => r !== null)
-    : null), [weight.isSuccess, weight.data, currentUser?.id]);
-  // OFFLINE-WATER-WEIGHT-M (G1, G2): this phone's weigh-ins count once, joined by key; one sent is read back.
-  const rows = useWeighInsOnPhone(read, currentUser?.id);
+  // OFFLINE-WATER-WEIGHT-M (G2): a weigh-in this phone sent is read back.
   const sentWeighIns = useSentWeighInKeys();
   useEffect(() => {
-    if (sentWeighIns) void refetchWeight();
-  }, [sentWeighIns, refetchWeight]);
+    if (sentWeighIns) void askTyped();
+  }, [sentWeighIns, askTyped]);
   useEffect(() => {
-    if (read) void settleWeighInsHeld(read);
-  }, [read]);
-  const body = weightTile(loaded ? rows : null, metric);
+    if (typed) void settleWeighInsHeld(typed);
+  }, [typed]);
+  const weightUnit = unitOf(currentUser?.profile?.weight_unit);
+  const body = useMemo(() => weightTile(line, weightUnit, today, whole), [line, weightUnit, today, whole]);
   const habitView = habitsTile(habits.data, habitLogs.data, today);
   const stepsSeries = fitness.data?.series.find((s) => s.metric === 'STEPS');
   // Day buckets are calendar days in UTC (as the Health screen reads them).
@@ -133,8 +133,8 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
 
   const tiles = [
     // The lighter start (simple macro mode) shows calories and protein only, in their rings.
-    ...(day.simple ? [] : [<HomeTile key="carbs" label="Carbs" view={carbs} testID="home-tile-carbs" onPress={() => navigation.navigate('Log')} />]),
-    <HomeTile key="water" label="Water" view={water} testID="home-tile-water" onPress={() => navigation.navigate('Log')}
+    ...(day.simple ? [] : [<HomeTile key="carbs" label="Carbs" view={carbs} testID="home-tile-carbs" onPress={() => openFood(navigation)} />]),
+    <HomeTile key="water" label="Water" view={water} testID="home-tile-water" onPress={() => openFood(navigation)}
       accessory={
         <Pressable testID="home-tile-water-add" onPress={() => void addWater()} disabled={!waterReady}
           accessibilityRole="button" accessibilityLabel={`Add ${glass} ${metric ? 'milliliters' : 'ounces'} of water`}

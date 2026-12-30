@@ -16,6 +16,7 @@ import { StackActions } from '@react-navigation/native';
 import type { LoggedWorkout } from '../screens/client/active-workout/sessionQuality';
 import type { Exercise } from '../screens/client/active-workout/types';
 
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../config/featureFlags', () => ({
   featureFlags: { coachBrief: true, romanChat: false },
 }));

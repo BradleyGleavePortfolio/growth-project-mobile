@@ -419,15 +419,19 @@ export function routineSessionExercises(exercisesJson: string): SessionExercise[
  * WORKOUT-RESUME-131: a saved live workout still exactly as it opened (no
  * ticked set, no notes, no edited or added set). The same test as leaving the
  * screen (TRAIN-GATE-128); anything else is the client's work and is kept.
+ * LINE-ON-M: a Skip alone is no work: who skips and leaves is not held by that workout. A list that cannot be read never
+ * counts as untouched, and never throws: Home and Train ask here.
  */
 export function isUntouchedSession(session: {
   exercisesJson: string;
   sessionExercises: SessionExercise[];
   workoutNotes?: string;
 }): boolean {
+  const list: unknown = session.sessionExercises;
   return (
     !(session.workoutNotes ?? '').trim() &&
-    JSON.stringify(session.sessionExercises) === JSON.stringify(routineSessionExercises(session.exercisesJson))
+    Array.isArray(list) &&
+    JSON.stringify(list.map((row: SessionExercise | null) => ({ ...row, skipped: undefined }))) === JSON.stringify(routineSessionExercises(session.exercisesJson))
   );
 }
 

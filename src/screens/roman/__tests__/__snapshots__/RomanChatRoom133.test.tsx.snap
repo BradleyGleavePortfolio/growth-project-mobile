@@ -224,6 +224,27 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
         >
           AI assistant · Working with your coach
         </Text>
+        <Text
+          style={
+            [
+              {
+                "fontFamily": "Inter_400Regular",
+                "fontSize": 13,
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 18,
+              },
+              {
+                "color": "#6B675F",
+              },
+              undefined,
+            ]
+          }
+          testID="roman-disclosure"
+        >
+          Roman is an AI, not a human.
+Replies are artificially generated.
+        </Text>
       </View>
     </View>
     <View
@@ -367,9 +388,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -449,9 +470,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -531,9 +552,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -613,9 +634,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -1026,6 +1047,27 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
         >
           AI assistant · Working with your coach
         </Text>
+        <Text
+          style={
+            [
+              {
+                "fontFamily": "Inter_400Regular",
+                "fontSize": 13,
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 18,
+              },
+              {
+                "color": "#6B675F",
+              },
+              undefined,
+            ]
+          }
+          testID="roman-disclosure"
+        >
+          Roman is an AI, not a human.
+Replies are artificially generated.
+        </Text>
       </View>
     </View>
     <View
@@ -1169,9 +1211,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -1251,9 +1293,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -1333,9 +1375,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={
@@ -1415,9 +1457,9 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": undefined,
                     "expanded": undefined,
-                    "selected": false,
+                    "selected": undefined,
                   }
                 }
                 accessibilityValue={

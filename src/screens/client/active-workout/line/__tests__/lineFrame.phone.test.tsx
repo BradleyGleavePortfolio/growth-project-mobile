@@ -159,7 +159,7 @@ describe('what a page may ask of the frame', () => {
   });
 
   it('a long note is cut at whole words; a tap opens it, the page then scrolls, a second tap closes it', async () => {
-    const long = `${NOTE} ${NOTE} ${NOTE}`;
+    const long = [1, 2, 3].map(() => NOTE.replace('stop the set', 'rest')).join(' ');
     await open('MEDIUM', 'now', { groups: [...now.slice(0, 2), [{ kind: 'coach', text: long }]] });
     const note = screen.getByTestId('line-coach');
     expect(note.props.accessibilityLabel).toBe(long); // a screen reader hears all of it

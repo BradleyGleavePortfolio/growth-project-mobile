@@ -104,7 +104,7 @@ import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
 import { assignedWork, countedSets } from './active-workout/assignedWork';
 import { addExercise, byRow, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
-import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
+import { carryWeight, enterWeight, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
 import { useScreenStaysOn } from './active-workout/useScreenStaysOn';
@@ -199,6 +199,7 @@ export default function ActiveWorkoutScreen() {
   const [history, setHistory] = useState<LoggedWorkout[]>([]);
   const [historyState, setHistoryState] = useState<'loading' | 'loaded' | 'unavailable'>('loading');
   const [swapIndex, setSwapIndex] = useState<number | null>(null);
+  const swappedRef = useRef<((exercise: number, id: string) => void) | null>(null); // told where the replacement stands
   // Elapsed seconds is always recomputed from a wallclock anchor — the
   // setInterval tick only forces a re-render. This is what makes the
   // timer robust to JS-thread suspension when the app is backgrounded.
@@ -362,14 +363,6 @@ export default function ActiveWorkoutScreen() {
       ?? exerciseById(exerciseId) ?? exerciseByName(PICKER_ROWS, exerciseName);
     return !!row?.equipment && row.bodyPart?.toLowerCase() !== 'cardio';
   };
-
-  // LOGGER-WEEK-ONE-M: last time's numbers can come after the first tick (a slow signal, a reopened workout).
-  useEffect(() => {
-    setSessionExercises((prev) => {
-      const next = prev.map((e) => lastTimeFirst(e, previousSets(history, e.exerciseName, e.unit)));
-      return next.some((e, i) => e !== prev[i]) ? next : prev;
-    });
-  }, [hydrated, history]);
 
   // Default (fresh) session exercises derived from the routine param.
   // Pulled out so the restore effect can fall back to it cleanly when
@@ -754,6 +747,7 @@ export default function ActiveWorkoutScreen() {
   const toggleSetComplete = (exIdx: number, setIdx: number) => {
     const wasCompleted = sessionExercises[exIdx].sets[setIdx].completed;
     updateSet(exIdx, setIdx, 'completed', !wasCompleted);
+    if (sessionExercises[exIdx].skipped) skipExercise(exIdx, false); // the client does it after all
     if (!wasCompleted) {
       const lastOrder = Math.max(0, ...sessionExercisesRef.current.flatMap((e) => e.sets.map((s) => s.doneOrder ?? 0)));
       updateSet(exIdx, setIdx, 'doneOrder', lastOrder + 1);
@@ -789,11 +783,14 @@ export default function ActiveWorkoutScreen() {
       updated[exIdx] = {
         ...updated[exIdx],
         sets: [...updated[exIdx].sets, {
-          reps: lastSet?.reps || 10,
+          // After a hold that was stopped early: the seconds it was started with, not the ones that were held.
+          reps: (lastSet?.completed && lastSet.startedWith) || lastSet?.reps || 10,
           weight: lastSet?.weight || 0,
           completed: false,
           // Another set of a coach's bodyweight exercise stays at the coach's 0.
           ...(lastSet?.prescribedZero ? { prescribedZero: true } : {}),
+          // So does another set after a 0 the client typed.
+          ...(lastSet?.typed0?.includes('weight') ? { typed0: ['weight' as const] } : {}),
           // A copy of a carried weight follows the same set.
           ...(lastSet?.carriedFrom !== undefined ? { carriedFrom: lastSet.carriedFrom } : {}),
           ...(lastSet?.round !== undefined ? { round: lastSet.round + 1 } : {}),
@@ -803,10 +800,13 @@ export default function ActiveWorkoutScreen() {
     });
   };
 
-  const removeExercise = (exIdx: number) => {
+  const removeExercise = (exIdx: number, removed?: () => void) => {
     const target = sessionExercises[exIdx];
     if (!target) return;
-    const drop = () => setSessionExercises((prev) => withoutLone(prev.filter((_, i) => i !== exIdx)));
+    const drop = () => {
+      setSessionExercises((prev) => withoutLone(prev.filter((_, i) => i !== exIdx)));
+      removed?.();
+    };
     // A mis-tap on the trash icon used to delete an exercise and every set
     // already logged for it, with no undo. Ask first when there is logged work.
     if (!target.sets.some((s) => s.completed)) {
@@ -863,7 +863,8 @@ export default function ActiveWorkoutScreen() {
     });
   };
 
-  const openAddExercise = async (index: number | null = null, muscle = 'All') => {
+  const openAddExercise = async (index: number | null = null, muscle = 'All', swapped: typeof swappedRef.current = null) => {
+    swappedRef.current = swapped;
     setSwapIndex(index);
     setShowAddModal(true);
     setSearchQuery('');
@@ -897,17 +898,22 @@ export default function ActiveWorkoutScreen() {
       : swapExercise(prev, swapIndex, exercise, defaultSessionExercises));
     setShowAddModal(false);
     setSwapIndex(null);
+    // Behind the sets that were done with the old one, else in its place; by the id it has there, as one the coach planned keeps the plan's.
+    if (swapIndex !== null) {
+      const at = swapIndex + Number(sessionExercises[swapIndex].sets.some((s) => s.completed));
+      swappedRef.current?.(at, swapExercise(sessionExercises, swapIndex, exercise, defaultSessionExercises)[at].exerciseId);
+    }
   };
 
-  const requestSwap = (index: number, muscle?: string) => {
+  const requestSwap = (index: number, muscle?: string, swapped?: (exercise: number, id: string) => void) => {
     const exercise = sessionExercises[index];
     if (!exercise.sets.some((s) => s.completed)) {
-      void openAddExercise(index, muscle);
+      void openAddExercise(index, muscle, swapped);
       return;
     }
     Alert.alert('Swap remaining sets?', `Logged sets stay under ${exercise.exerciseName}. The replacement starts with unlogged sets.`, [
       { text: 'Keep exercise', style: 'cancel' },
-      { text: 'Choose replacement', onPress: () => { void openAddExercise(index, muscle); } },
+      { text: 'Choose replacement', onPress: () => { void openAddExercise(index, muscle, swapped); } },
     ]);
   };
 
@@ -1593,6 +1599,7 @@ export default function ActiveWorkoutScreen() {
   const heroBlock = upNext?.block ?? blockCount - 1;
 
   const moveInSession = (index: number, direction: -1 | 1) => setSessionExercises((prev) => moveExercise(prev, index, direction));
+  const skipExercise = (index: number, on: boolean) => change((prev) => prev.map((e, i) => (i === index ? { ...e, skipped: on || undefined } : e)));
   const changeNotes = (index: number, notes: string) => setSessionExercises((prev) => prev.map((e, i) => i === index ? { ...e, notes } : e));
   const changeRest = (block: number[], restSec: number) =>
     setSessionExercises((prev) => prev.map((e, i) => (block.includes(i) ? { ...e, restSec, ownRestSec: undefined } : e)));
@@ -1618,7 +1625,7 @@ export default function ActiveWorkoutScreen() {
     const { done: completedSets, sets: totalSets } = countedSets(assignedWork(sessionExercises, defaultSessionExercises));
     const engine: LineEngine = {
       // As today's page (summaryFirst): without a coach nothing speaks of one. The day is still marked done.
-      assignmentId: romanLocked ? undefined : assignmentId,
+      assignmentId: romanLocked ? undefined : assignmentId, past: !!logDay,
       ready: hydrated, name: routineName, exercises: sessionExercises, blocks, history, historyState, bodyWeight,
       totals: { done: completedSets, sets: totalSets }, clock: formatTime(timer), minutes: summaryMinutes ?? Math.round(timer / 60),
       rest: { on: restActive, seconds: restSeconds, total: restTotalRef.current, add: addRest, end: endRest },
@@ -1627,7 +1634,7 @@ export default function ActiveWorkoutScreen() {
         effort, note: coachNote, setEffort, setNote: setCoachNote, close: () => { if (!summaryBusy && !notSent) setSummaryOpen(false); },
       },
       notes: workoutNotes, setNotes: setWorkoutNotes, needsWeight: (at) => needsWeight(sessionExercises[at]),
-      enter: updateSet, toggle: toggleSetComplete, addSet, removeSet, remove: removeExercise, move: moveInSession,
+      enter: updateSet, toggle: toggleSetComplete, addSet, removeSet, remove: removeExercise, skip: skipExercise, move: moveInSession,
       swap: requestSwap, add: () => { void openAddExercise(); }, setNote: changeNotes,
       setRest: (at, restSec) => changeRest(blocks.find((block) => block.includes(at)) ?? [at], restSec),
       howTo: (at) => openExerciseDetail(sessionExercises[at]),

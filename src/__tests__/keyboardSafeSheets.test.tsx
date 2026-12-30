@@ -5,7 +5,7 @@
  * 1. Behaviour: the coach insight review sheet and the Ask AI sheet put the
  *    field AND the send button inside a KeyboardAvoidingView, so on iOS the
  *    sheet rises with the keyboard (the app's pattern since NudgeModal and
- *    LogPlannedMealButton). Ask AI's two fields scroll and "Send to AI" is
+ *    LogPlannedMealButton). Ask AI's two fields scroll and "Send to Roman" is
  *    pinned under them, so it can never sit off screen or under the keyboard;
  *    a failed send is pinned with it, outside the scroll; a refusal puts the
  *    keyboard down so the whole sheet shows it.
@@ -114,7 +114,7 @@ describe('coach insight review sheet rides above the keyboard', () => {
 });
 
 describe('Ask AI sheet rides above the keyboard', () => {
-  it('both fields scroll inside the keyboard avoider and Send to AI stays pinned under them, outside the scroll', async () => {
+  it('both fields scroll inside the keyboard avoider and Send to Roman stays pinned under them, outside the scroll', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const r = await render(
       <QueryClientProvider client={qc}>
@@ -144,7 +144,7 @@ describe('Ask AI sheet rides above the keyboard', () => {
     return r;
   }
 
-  it('a failed send stays in view: the error sits pinned with Send to AI, outside the scroll, and is read out (round 2, LO-845 B1)', async () => {
+  it('a failed send stays in view: the error sits pinned with Send to Roman, outside the scroll, and is read out (round 2, LO-845 B1)', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     const r = await openNotification();
     await fireEvent.press(r.getByTestId('ask-ai-submit'));
@@ -474,9 +474,12 @@ const PAGE_NOT_NEEDED: Record<string, string> = {
   'screens/community/CommunityFindScreen.tsx': 'search, at the top',
   'screens/community/CoachCommunitySearchScreen.tsx': 'search, at the top (MemberCommunitySearchScreen draws it too)',
   'screens/coach/MessagesScreen.tsx': 'search, at the top (CoachInboxV2 too)',
+  // No page of the app.
+  'testSupport/romanBeside.tsx': 'the page of a few tests; the real one, CoachWorkoutBuilderScreen, keeps its field above the keyboard itself',
   // Covered in a way this scan cannot follow.
   'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, which lifts its scroll area (androidKeyboard.test.tsx) and Continue under it (keyboardCoachPages.test.tsx)',
   'screens/client/active-workout/line/LineDone.tsx': 'given to LinePage as a part of its page, which draws it in its own KeyboardAvoidingView; held over the keyboard on five phones (lineDone.phone.test.tsx "writing the own words")',
+  'screens/client/active-workout/line/LineNotes.tsx': 'stands inside LinePage, which draws what it holds in its own KeyboardAvoidingView; however long the note is, the field ends over the button and the keyboard on five phones (lineMenu.phone.test.tsx "the sets of a done one, and a page for a note")',
   'screens/auth/CreateAccountScreen.tsx > screens/auth/ResendVerificationLink.tsx': 'given the email of the sign-up, so it draws no field',
   'screens/client/active-workout/line/LitNumbers.tsx': 'the numbers of a set, given to LinePage as a part of its page, which draws it in its own KeyboardAvoidingView; the clip and the note go while a number is typed (lineNow.phone.test.tsx "typing")',
   // Coach pages: the search is at the top, and what it finds ends at the keyboard.

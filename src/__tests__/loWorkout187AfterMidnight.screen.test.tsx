@@ -7,10 +7,14 @@
  */
 import React from 'react';
 import { Alert } from 'react-native';
-import { render, act, waitFor, fireEvent } from '@testing-library/react-native';
+import * as library from '@testing-library/react-native';
+import { cleanup, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { loggerOf } from '../testSupport/logger';
 import type { LoggedWorkout } from '../screens/client/active-workout/sessionQuality';
 import type { Exercise } from '../screens/client/active-workout/types';
 
+jest.mock('../screens/client/active-workout/line/clipSlot', () => ({ useClipSlot: () => null })); // the pages without a clip: it is no part of what a workout keeps and sends
 jest.mock('../config/featureFlags', () => ({
   featureFlags: { coachBrief: true, romanChat: false },
 }));
@@ -126,6 +130,8 @@ function storedSession() {
   };
 }
 
+const { page, finish } = loggerOf(library, async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
@@ -145,20 +151,19 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await cleanup();
+  qc.clear();
   alertSpy.mockRestore();
   jest.useRealTimers();
 });
 
 describe('LO-WORKOUT B2: a workout finished after midnight', () => {
   it('is saved on the day it was started (Friday), not the day Finish was pressed (Saturday)', async () => {
-    const view = await render(<ActiveWorkoutScreen />);
-    await waitFor(() => expect(view.getByText('Bench Press')).toBeTruthy());
-
-    await act(async () => {
-      await fireEvent.press(view.getByText('Finish workout'));
-      for (let i = 0; i < 6; i++) await Promise.resolve();
-    });
+    const view = await render(<QueryClientProvider client={qc}><ActiveWorkoutScreen /></QueryClientProvider>);
+    // Every set was done before midnight: it opens on its last page.
+    await waitFor(() => expect(page()).toBe('done'));
+    await finish();
 
     expect(mockQueueWorkout).toHaveBeenCalledTimes(1);
     const queued = mockQueueWorkout.mock.calls[0][0] as { payload: { date: string } };
