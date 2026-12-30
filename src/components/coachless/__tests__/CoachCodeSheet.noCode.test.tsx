@@ -29,7 +29,8 @@ it('stands under Cancel and opens an email to support', async () => {
   const all = JSON.stringify(view.toJSON());
   expect(all.indexOf('coach-code-no-code')).toBeGreaterThan(all.indexOf('coach-code-cancel'));
   await fireEvent.press(screen.getByRole('button', { name: NAME }));
-  expect(open.mock.calls).toEqual([[expect.stringMatching(new RegExp(`^mailto:${SUPPORT_EMAIL.replace(/\./g, '\\.')}`))]]);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(String(open.mock.calls[0][0]).startsWith(`mailto:${SUPPORT_EMAIL}`)).toBe(true);
 });
 
 it('on a phone with no email app the address is there to copy', async () => {
