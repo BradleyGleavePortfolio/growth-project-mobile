@@ -55,7 +55,7 @@ const ALONE = new QueryClient();
 export const askAgain = (cache: QueryClient | undefined, keys: readonly QueryKey[], pulled = false) =>
   Promise.all(keys.map((queryKey) => cache?.refetchQueries({
     queryKey, exact: true, type: 'active',
-    predicate: (read) => pulled || read.state.status === 'error' || read.isStaleByTime(WEARABLE_SAMPLES_STALE_MS),
+    predicate: (read) => pulled || read.isStaleByTime(WEARABLE_SAMPLES_STALE_MS), // one that failed is stale at once
   }, { cancelRefetch: false })));
 
 export function useDeviceWeights(userId: string | undefined) {
