@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Polyline } from 'react-native-svg';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { openFood } from '../../../navigation/openFood';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -133,8 +134,8 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
 
   const tiles = [
     // The lighter start (simple macro mode) shows calories and protein only, in their rings.
-    ...(day.simple ? [] : [<HomeTile key="carbs" label="Carbs" view={carbs} testID="home-tile-carbs" onPress={() => navigation.navigate('Log')} />]),
-    <HomeTile key="water" label="Water" view={water} testID="home-tile-water" onPress={() => navigation.navigate('Log')}
+    ...(day.simple ? [] : [<HomeTile key="carbs" label="Carbs" view={carbs} testID="home-tile-carbs" onPress={() => openFood(navigation)} />]),
+    <HomeTile key="water" label="Water" view={water} testID="home-tile-water" onPress={() => openFood(navigation)}
       accessory={
         <Pressable testID="home-tile-water-add" onPress={() => void addWater()} disabled={!waterReady}
           accessibilityRole="button" accessibilityLabel={`Add ${glass} ${metric ? 'milliliters' : 'ounces'} of water`}
