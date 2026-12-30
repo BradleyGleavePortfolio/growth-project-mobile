@@ -94,7 +94,7 @@ const props: RingsHomeScreenProps = {
     ready: true, error: null, retrying: false, calories: 1030, calorieTarget: 1850, carbsTarget: 200, fatTarget: 60,
     protein: 73, carbs: 100, fat: 38, proteinTarget: 150, simple: false, waterOz: 48,
   },
-  workout: { history: [], assignments: [], active: null, unsent: [], kept: null, exists: true, label: 'Start Full Body A', hint: '', onContinue: jest.fn(), hasCoachPlan: true },
+  workout: { history: [], assignments: [], active: null, unsent: [], kept: null, exists: true, label: 'Start Full Body A', hint: '', onContinue: jest.fn(), hasCoachPlan: true, starts: true },
   refreshing: false,
   onRefresh,
 };
