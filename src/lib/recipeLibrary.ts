@@ -132,7 +132,7 @@ function askedWord(word: string): Asked {
   if (before) return before;
   if (ASKED.size > 40) ASKED.clear();
   const minutes = Number(/^MAX(\d+)M$/.exec(word)?.[1]); // "12 min" is no more than 10, or a dish called so
-  const asked = asking(word, minutes ? [word, `MAX${Math.min(60, minutes - (minutes % 5))}M`] : KEBABS.includes(word) ? KEBABS : oneAndMany(word));
+  const asked = asking(word, minutes ? [word, `MAX${Math.min(60, minutes - (minutes % 5))}M`] : KEBABS.includes(word) ? KEBABS : word === 'brunch' ? [word, 'breakfast'] : oneAndMany(word));
   ASKED.set(word, asked);
   return asked;
 }
@@ -277,7 +277,7 @@ const IDLE = ([
 
 /** "30 minute meals", "dinner in 30min", "less than 30 minuts", "30 minutes or less", "half an hour"; "5 mint leaves" are no time. */
 const TIMES = ([
-  [/\bhalf (?:an )?h(?:ou)?r(?= |$)/g, '30 min'], [/\b(?:1|one|an) h(?:ou)?rs?(?! \d)(?= |$)/g, '60 min'],
+  [/\bhalf (?:an )?h(?:ou)?r(?= |$)/g, '30 min'], [/\b(?:1|one|an) h(?:ou)?rs?(?! (?:(?:and|,) )*\d)(?= |$)/g, '60 min'],
   [/(^| )(?:(?:ready|in|under|within|less than) )*(\d+) ?(?:minu?|m[inute]{4,8})s?(?: or (?:less|under))?(?= |$)/g, '$1MAX$2M'],
 ] as const);
 /** What was typed, in the words that the recipes are written in, one after the other. */
@@ -291,7 +291,7 @@ const REWRITTEN = ([
   [/(^| )bbq(?= |$)/g, '$1barbecue'], [/(^| )stirfry(?= |$)/g, '$1stir fry'], [/(^| )(tomat|potat)os(?= |$)/g, '$1$2oes'],
   [/(^| )curry(?= |$)/g, '$1curr'], // "Curried Chicken Salad" too
   [/(^| )brussels? ?sprout/g, '$1brussels sprout'], [/(^| )(meat ?)lofe(?=s? |s?$)/g, '$1$2loaf'], [/(^| )[ck]as+adil+a(?=s? |s?$)/g, '$1quesadilla'],
-  ...TIMES, [/ to go(?= |$)/g, ' togo'], [/(^| )for (?=(?:tonight|today|tomorrow|work|week|\S+day)\S*(?: |$))/g, '$1'],
+  ...TIMES, [/ to go(?= |$)/g, ' togo'], [/(^| )for (?:the )?(?=(?:tonight|today|tomorrow|work|week|\S+day)\S*(?: |$))/g, '$1'],
 ] as const);
 
 /**
@@ -304,11 +304,15 @@ function marked(typed: string): string {
 }
 const NAMES = 'tree nut nuts peanut peanuts dairy milk egg eggs fish shellfish soy sesame gluten wheat'.split(' ');
 const REFUSES = new RegExp(`(?:^| )(?:${NO}|${FREE})(?= |$)`);
-/** Beside a "no" or a "free" one of the nine foods is read through a slip: "glutin free", "no diary". */
-const slipOfNine = (word: string) => (word.length > 4 && !NAMES.includes(word) && NAMES.find((name) => isSlip(word, name))) || word;
-const askOf = (search: string): string => {
+/** Beside a "no" or a "free" one of the nine foods is read through a slip: "glutin free", "no diary". Not "three", nor a word that a dish without the food holds. */
+const ITSELF = /^(?:daily|daisy|eggos|glutes?|(?:milk|fish|wheat)y)$/;
+function slipOfNine(word: string, recipes: LibraryRecipe[]): string {
+  const food = word.length > 4 && !NAMES.includes(word) && !ITSELF.test(word) && NAMES.find((name) => name !== 'tree' && isSlip(word, name));
+  return food && !recipes.some((recipe) => allWords(recipe).includes(word) && !lists(recipe, food)) ? food : word;
+}
+const askOf = (search: string, recipes: LibraryRecipe[]): string => {
   const text = REWRITTEN.reduce((so, [mark, means]) => so.replace(mark, means), marked(search));
-  return IDLE.reduce((so, [mark, means]) => so.replace(mark, means), REFUSES.test(text) ? text.split(' ').map(slipOfNine).join(' ') : text);
+  return IDLE.reduce((so, [mark, means]) => so.replace(mark, means), REFUSES.test(text) ? text.split(' ').map((word) => slipOfNine(word, recipes)).join(' ') : text);
 };
 
 /** "eggss", "peanu", "uts": on the way to the name of one of the nine foods, or a slip away from it. */
@@ -331,12 +335,12 @@ function mayRefuse(text: string[], words: () => string[]): boolean {
     if (near(word) && refused && !text.slice(0, i).includes(X_FREE)) return true;
     // Beside the own name of one a short word of a dish is none: "tuna in water".
     return named && (/^(?:skin|minis)$/.test(word) || (word === 'skim' && NAMED.test(text[i + 1]) && !MILKS.test(text[i + 1])) || (!last && word.length < (whole(word) ? (nine ? 3 : 0) : 4))
-      || (!whole(word) && (word === 'gree' || /^(?:fres?|les|not|without|minus|skip)$/.test(single(word)) || ['free', 'fre', 'less', 'not', 'without', ...(last ? [] : ['minus', 'skip'])].some((no) => isSlip(word, no)))));
+      || (!whole(word) && (word === 'gree' || (word !== 'less' && /^(?:fres?|les|not|without|minus|skip)$/.test(single(word))) || ['free', 'fre', 'less', 'not', 'without', ...(last ? [] : ['minus', 'skip'])].some((no) => isSlip(word, no)))));
   });
 }
 
 /** Words for the day, not for a dish: "sunday dinner", "lunch for work". Left out beside a word that asks for a dish, where no dish holds them. */
-const OF_THE_DAY = /^(?:tonight|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|week(?:day|night|end)s?|mornings?|afternoons?|evenings?|work|togo)$/;
+const OF_THE_DAY = /^(?:tonights?|todays?|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|week(?:(?:day|night|end)s?)?|nights?|mornings?|afternoons?|evenings?|work|togo)$/;
 /** Words that say nothing of a dish: "egg recipes", "easy dinner", "healthy snacks", "dinner ideas". Every dish answers them. */
 const ANY = 'recipe idea meal dish easy simple healthy homemade';
 /** Its ingredients say "8 oz spaghetti"; a client types "pasta". */
@@ -359,9 +363,9 @@ const nameOf = once((recipe) => marked(String(recipe.title ?? '')));
 
 /** What is asked for and what is asked away in a search; NO and FREE stand where an ask stood. */
 interface Away { phrase: string; foods: string[]; clear: boolean }
-function asksOf(search: string): { text: string[]; away: Away[] } {
+function asksOf(search: string, recipes: LibraryRecipe[]): { text: string[]; away: Away[] } {
   const away: Away[] = [];
-  const text = askOf(search).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
+  const text = askOf(search, recipes).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
     const foods = [...new Set((after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word)))];
     if (away.every((ask) => ask.phrase !== spaced(phrase))) away.push({ phrase: spaced(phrase), foods, clear: !after || NAMED.test(foods[0]) });
     return ` ${after ? NO_X : X_FREE}`;
@@ -379,7 +383,7 @@ function byName<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
   if (!typed.split(' ').some((word) => NAMED.test(word))) return [];
   const own = recipes.filter((recipe) => nameOf(recipe).startsWith(typed) && (!STUCK.test(search) || STUCK.test(String(recipe.title)))); // "breakfast -eggs" is no "Breakfast - Eggs"
   if (own.length === 0) return own;
-  const { text, away } = asksOf(search.replace(new RegExp(DASH, 'g'), ' '));
+  const { text, away } = asksOf(search.replace(new RegExp(DASH, 'g'), ' '), recipes);
   if (text.some((word, i) => NAMED.test(word) && [text[i - 1], text[i + 1]].some((beside) => NOT_CLEAR.test(beside) || ASKS_LESS.test(beside)))) return [];
   return own.filter((recipe) => away.every(({ phrase, foods, clear }) => !clear || (spaced(recipe.title).includes(phrase) && !foods.some((food) => lists(recipe, food)))));
 }
@@ -398,7 +402,7 @@ export function withWords<T extends LibraryRecipe>(recipes: T[], search: string)
 }
 
 function answered<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
-  const { text, away } = asksOf(search);
+  const { text, away } = asksOf(search, recipes);
   const typed = text.filter((word) => !JOINS.test(word) && !isAsk(word)); // "chicken and rice"
   const unclear = typed.length > 1 && typed.some((word, i) => NOT_CLEAR.test(word) || (ASKS_LESS.test(word) && !isMeasure(word, typed[i + 1])));
   if (unclear || (typed.length === 0 && away.length === 0)) return []; // "(" is in no recipe
@@ -408,7 +412,7 @@ function answered<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
   const words = () => (all ??= [...new Set(wanted.flatMap(allWords))]);
   const read = new Map(typed.map((word) => [word, askedWord(word)] as const));
   for (const [word, itself] of read) {
-    if (OF_THE_DAY.test(word) && !words().includes(word)) {
+    if (typed.length + away.length > 1 && OF_THE_DAY.test(word) && !words().includes(word)) {
       read.delete(word);
       continue;
     }

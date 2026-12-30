@@ -77,3 +77,36 @@ it('a slip of "minus" and "skip", and "skim" before a food that is no milk, show
   const milk = [dish('Shake', ['1 cup skim milk'], ['dairy']), dish('Bake', ['1 cup part-skim mozzarella'], ['dairy']), dish('Mini Egg Muffins', ['4 eggs'], ['eggs'])];
   expect(['skim milk', 'part skim mozzarella', 'mini egg muffins'].map((typed) => titles(typed, milk))).toEqual([['Shake'], ['Bake'], ['Mini Egg Muffins']]);
 });
+
+// The two seats at #1390, round 1.
+it('a word beside a "no" or a "free" that is no slip of one of the nine stays itself: "three" is no "tree"', () => {
+  for (const typed of ['three bean chili no dairy', 'three-bean chili dairy free', 'gluten free three bean chili', 'three bean chili nut free', 'Three-Bean Chili, no dairy', 'three beans no dairy', 'no dairy three bean chili', 'no dairy, dinner, three bean chili']) {
+    expect([typed, titles(typed)]).toEqual([typed, ['Three-Bean Chili']]);
+  }
+  same('gluten free three bean chili', 'gluten free three-bean chili');
+  for (const word of ['daily', 'daisy', 'milky', 'fishy', 'wheaty', 'eggos', 'glute', 'glutes']) for (const typed of [`${word} no nuts`, `no soy ${word}`]) expect([typed, titles(typed)]).toEqual([typed, []]);
+  expect(titles('gluten free trees')).toEqual(['Three-Bean Chili']); // as before: a slip of "three", never of "tree"
+  const held = [dish('Penut Shake', ['1 banana']), dish('Glutes Day Bowl', ['1 cup rice']), dish('Penut Bars', ['1 cup penuts'], ['peanuts'])];
+  expect(titles('glutes no dairy', [{ ...held[1], tags: ['dairy-free'] }])).toEqual(['Glutes Day Bowl']);
+  expect(titles('no dairy nutso bowl', [{ ...dish('Nutso Bowl', ['1 cup rice']), tags: ['dairy-free'] }])).toEqual(['Nutso Bowl']); // a dish holds it: it is its word, and no "nuts"
+  expect(titles('penut no eggs', held)).toEqual(['Penut Shake', 'Penut Bars']); // a dish holds it: it is its word
+  expect(titles('no eggs penut', held.slice(2))).toEqual([]); // but not where that dish lists the food itself
+});
+it('"less" before a measure is no slip of "less"', () => {
+  const list = [dish('Rice Bowl', ['1 lb boneless chicken', '1 tbsp low sodium soy sauce'], ['soy']), dish('Bake', ['1 lb skinless chicken', '2 oz low fat cheese'], ['dairy']), dish('Toast', ['1 boneless thigh', '1 tsp butter', '1 pinch salt'], ['dairy'])];
+  expect(['less sodium soy sauce', 'less fat cheese', 'less salt butter'].map((typed) => titles(typed, list))).toEqual([['Rice Bowl'], ['Bake'], ['Toast']]);
+  for (const typed of ['less eggs', 'eggs less', 'eggs lesss', 'eggs les']) expect([typed, titles(typed).filter((title) => /egg/i.test(title))]).toEqual([typed, []]);
+});
+it('"brunch" is breakfast and no "bunch"; a coach\'s brunch is found too', () => {
+  same('sunday brunch', 'breakfast');
+  expect(titles('brunch', [dish('Birthday Brunch'), dish('Pesto', ['1 bunch basil'])])).toEqual(['Birthday Brunch']);
+});
+it('"1 hour and 30 minutes" is not 30 minutes', () => {
+  for (const typed of ['1 hour and 30 minutes', '1 hour, 30 minutes', 'an hour and 30 minutes', 'no eggs 1 hour and 30 minutes', '1 hour, and 30 min']) expect([typed, titles(typed, TIMED)]).toEqual([typed, []]);
+});
+it('a word for the day that is typed alone is looked for: "work" on its way to "workout"', () => {
+  const list = [dish('Workout Shake'), dish('Fish Fridays'), dish('Tomorrow\'s Oats'), dish('Rice Bowl')];
+  expect(['work', 'friday', 'tomorrow', 'tonight'].map((typed) => titles(typed, list))).toEqual([['Workout Shake'], ['Fish Fridays'], ['Tomorrow\'s Oats'], []]);
+  expect(titles('rice for work', list)).toEqual(['Rice Bowl']);
+});
+it.each([['tonights dinner', 'dinner'], ['tonight\'s dinner', 'dinner'], ['todays lunch', 'lunch'], ['friday night dinner', 'dinner'], ['week lunch', 'lunch'], ['lunch for the week', 'lunch']])('"%s" finds what "%s" finds', same);
