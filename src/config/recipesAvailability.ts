@@ -1,10 +1,10 @@
 /**
- * Whether recipes are ready to offer (STORE-ROWS-M, owner #203-E221).
+ * Two things about recipes (STORE-ROWS-M and COACH-FIRST-DAY-M, owner #203-E221; RECIPES-ON-M). Constants, not switches: no env value
+ * reads them, and the routes and pages stay either way.
  *
- * false: nobody can write a recipe in the app, so Recipes and the Prep guide
- * would be empty for everybody, and You and the Kitchen show no row to them.
- * true brings the four rows back at their old places. It turns true in the
- * change that lets a person write a recipe (RECIPES-*). A constant, not a
- * switch: no env value reads it. The routes and pages stay either way.
+ * RECIPES_READY: a client has recipes to open, the app's own library, which the server sends to every account. You, More and the Kitchen
+ * have a row to Recipes and one to the Prep guide. Until the library is loaded both pages say that there are no recipes yet.
  */
-export const RECIPES_READY: boolean = false;
+export const RECIPES_READY: boolean = true;
+/** Nobody can write a recipe in the app yet, so a coach has none to link: no block about recipes on a meal that has none. */
+export const RECIPES_CAN_BE_WRITTEN: boolean = false;

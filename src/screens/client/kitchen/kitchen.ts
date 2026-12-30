@@ -21,7 +21,7 @@ import { firstNameOrNull } from '../../../utils/userName';
 // ─── Words (137-2: every one approved (operator, #203-E15) or main's) ─────────────────────────────────────────────
 export const WORDS = {
   title: 'Kitchen', // C2-S-65
-  // KM-2; without "recipes" while the page has none to open (STORE-ROWS-M)
+  // KM-2; without "recipes" while the page has no row to them (STORE-ROWS-M)
   get mastLine() { return RECIPES_READY ? 'Your meals, recipes and grocery list.' : 'Your meals and grocery list.'; },
   yourMeals: 'Your meals', // KM-9
   more: 'More in your kitchen', // KM-9

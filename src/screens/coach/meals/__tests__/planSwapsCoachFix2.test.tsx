@@ -21,7 +21,7 @@ const mockNav = { navigate: jest.fn(), goBack: jest.fn(), setParams: jest.fn(), 
 const mockRefusal = { response: { status: 400, data: { code: 'MEAL_SWAP_INVALID', error: 'MEAL_SWAP_INVALID', message: 'x' } } };
 
 // COACH-FIRST-DAY-M: the Recipe block as it stands once recipes can be made (today: src/__tests__/coachFirstDay.test.tsx).
-jest.mock('../../../../config/recipesAvailability', () => ({ RECIPES_READY: true }));
+jest.mock('../../../../config/recipesAvailability', () => ({ RECIPES_CAN_BE_WRITTEN: true }));
 jest.mock('../../../../services/api', () => ({ __esModule: true, coachApi: { getClients: () => Promise.resolve({ data: [] }) },
   recipesApi: { list: () => Promise.resolve({ data: mockDb.recipes }) }, foodApi: { search: () => Promise.resolve({ data: { results: [] } }) },
   default: { get: (u: string) => Promise.resolve({ data: u === '/coach/meal-templates' ? mockDb.meals.filter((m) => !m.archived_at) : [] }),
