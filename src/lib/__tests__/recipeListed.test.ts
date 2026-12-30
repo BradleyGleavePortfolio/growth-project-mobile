@@ -34,6 +34,10 @@ describe("a coach's recipe with both tags", () => {
   ])('%s', (_, more, dairy, gluten) => {
     expect({ dairy: shown(coachs(more), 'No dairy listed'), gluten: shown(coachs(more), 'No gluten listed') }).toEqual({ dairy, gluten });
   });
+  it.each(['dairy', 'dairy f', 'dairy fre', 'free dairy', 'dairy listed', 'dinner, dairy fr'])('a tag that its list does not bear is no word of the recipe either: "%s"', (words) => {
+    const found = (more: Partial<LibraryRecipe>) => withWords([coachs({ tags: ['dinner', 'dairy-free'], ...more })], words).length;
+    expect([found({}), found({ allergens_declared: false }), found({ allergens: ['dairy'] })]).toEqual([1, 0, 0]);
+  });
   it.each(['No dairy listed', 'No gluten listed'])('"%s" over many: the ones whose list says nothing are left out, and each one that stands says so on its row too', (chip) => {
     const list = [coachs({}, 'Says none'), coachs({ allergens_declared: false }, 'Says nothing'), coachs({ allergens: ['soy'] }, 'Says soy')];
     expect(withChip(list, chip).map((recipe) => `${recipe.title}: ${recipeAllergenSummary(recipe)}`)).toEqual(['Says none: Lists none of the 9 common allergens.', 'Says soy: Contains soy']);
