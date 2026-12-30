@@ -84,6 +84,7 @@ jest.mock('../../../components/join/FinishJoining', () => () => null);
 import HomeScreen from '../HomeScreen';
 import { queryClient } from '../../../services/queryClient';
 import { SIGN_OUT_KEYS } from '../../../services/authActions';
+import { allAnswered } from '../../../testSupport/answers';
 
 const LINE = 'Start once your physician gives you the OK.';
 const OK = 'I have the OK';
@@ -92,7 +93,7 @@ const NO = { answers: { P1: 'no', P2: 'no', P3: 'no' }, completed: true };
 const START = 'Start Session A';
 const kept = (SecureStore as unknown as { __store: Map<string, string> }).__store;
 const flat = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never) as Record<string, unknown>;
-const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+const settle = () => allAnswered(queryClient);
 const reopen = async () => { await act(async () => { mockFocus.forEach((again) => again()); }); await settle(); };
 
 beforeEach(() => {
