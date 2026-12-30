@@ -214,6 +214,11 @@ row asks to block. Who set the challenge, how many share and the names of the bo
 server's answer draws none of them ("Member" for a name). On such a server a challenge
 for the whole community has no board, since sharing there is refused. The names beside
 the notes are those of the space's people (`spaceMembers.ts`).
+The first and the last day of a challenge are the coach's on every phone, client's and coach's:
+`utils/challengeDays.ts` reads them from the two moments the server keeps (CHALLENGE-DAY-LOG-M).
+Whether it runs goes by the moments themselves, as on the server, which takes a log for 24 hours
+after the end; so long Log progress stays. A join or a log refused with `community.challenge.ended`
+or `.not_started` says one sentence (`challengeClosedWords`), and nothing offers another try.
 Tests: `CommunityChallengesScreen.test.tsx`,
 `CommunityChallengeDetailScreen.test.tsx`.
 

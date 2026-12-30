@@ -1056,7 +1056,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       });
       await press(screen.getByTestId('community-challenge-primary-action'));
       expect(await screen.findByText('12 sessions goal · Ended Oct 16')).toBeTruthy();
-      expect(screen.getByTestId('community-challenge-action-error')).toHaveTextContent('This challenge has ended.');
+      expect(screen.getByText('This challenge has ended.')).toBeTruthy();
       expect(button()).toBeNull();
     });
     it.each([

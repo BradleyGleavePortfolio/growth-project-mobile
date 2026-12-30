@@ -117,16 +117,16 @@ function AllChallenges({ challenges, onRead, saved, onEndReached, more }: {
   useToday(); // drawn again when the day turns
   const { rows, asking, askAgain } = useMyChallenges(challenges, true);
   const writes = useChallengeWrites();
-  const [asked, setAsked] = useState<string | null>(null); // the one Join was tapped on: a refusal is said on its card
+  const [asked, setAsked] = useState<string | null>(null); // the one Join was tapped on
   const [pulled, setPulled] = useState(false);
-  const read = () => Promise.all([onRead(), askAgain()]);
+  const read = () => { writes.forget(); return Promise.all([onRead(), askAgain()]); };
   useRefreshOnOpen(() => { void read(); }); // back from a challenge's own page, where it was joined or logged
   const drawn = useRef(false); // a list that stands never goes back to waiting, so a next page keeps its place
   if (asking && !drawn.current) return <View style={styles.wait}><CommunityWait label="Loading challenges" testID="community-challenges-asking" /></View>;
   drawn.current = true;
   return (
     <FlatList
-      data={inGroups(rows, now)}
+      data={inGroups(rows, now, writes.problem?.id)}
       accessibilityRole="list"
       accessibilityLabel={`Challenges, ${rows.length} ${rows.length === 1 ? 'item' : 'items'}`}
       accessibilityLiveRegion="polite"
@@ -137,7 +137,7 @@ function AllChallenges({ challenges, onRead, saved, onEndReached, more }: {
           top={index === 0}
           now={now}
           joining={writes.joining ? (asked === cell.challenge.id ? 'this' : 'other') : null}
-          problem={asked === cell.challenge.id ? writes.problem : null}
+          problem={writes.problem?.id === cell.challenge.id ? writes.problem.words : null}
           onOpen={() => navigation.navigate('CommunityChallengeDetail', { challengeId: cell.challenge.id })}
           onJoin={() => { setAsked(cell.challenge.id); writes.join(cell.challenge.id); }}
         />
