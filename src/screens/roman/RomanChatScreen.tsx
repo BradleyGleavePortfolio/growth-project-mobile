@@ -666,7 +666,9 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       <CreditPoolEmptyLinks inset={spacing.xl + 28 + spacing.sm} />
     ) : null;
 
-  const header = <RomanRoomHead onBack={navigation ? () => navigation.goBack() : undefined} overline={romanRoomOverline(surface, !coachless)} />;
+  // The head keeps out of the way of a crisis reply's buttons until Roman says something else; the person may write on.
+  const urgent = !!messages.filter((m) => m.role === 'assistant').pop()?.safetyActions;
+  const header = <RomanRoomHead onBack={navigation ? () => navigation.goBack() : undefined} overline={romanRoomOverline(surface, !coachless)} urgent={urgent} />;
 
   if (phase === 'requiresCoach' || sendError?.kind === 'requiresCoach') {
     return <RomanCoachLock />;

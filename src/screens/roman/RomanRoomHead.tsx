@@ -3,6 +3,8 @@
  * there for as long as the chat is open. Where the glass has too little room for the letters (the smallest phones with
  * large text, most phones at 200 percent) the title stands in the bar and the overline goes, so that the chat can be read
  * and the box one writes in stays whole; and while one types there, what Roman is goes too, until the keyboard is down.
+ * Under a crisis reply (`urgent`) the title stands in the bar on every phone, so that what Roman is costs the buttons of that
+ * reply no room: `romanCrisisInSight.phone.test.tsx` holds them against the head as it was before.
  */
 import React, { useEffect, useState } from 'react';
 import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -17,7 +19,7 @@ const TO_READ = 440;
 /** and under this many over the keyboard it would push the box away. */
 const TO_TYPE = 350;
 
-export default function RomanRoomHead({ onBack, overline }: { onBack?: () => void; overline: string }): React.ReactElement {
+export default function RomanRoomHead({ onBack, overline, urgent = false }: { onBack?: () => void; overline: string; urgent?: boolean }): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const { height, fontScale } = useWindowDimensions();
   const [keyboard, setKeyboard] = useState(() => (Keyboard.isVisible() ? Keyboard.metrics()?.height ?? 0 : 0));
@@ -30,13 +32,14 @@ export default function RomanRoomHead({ onBack, overline }: { onBack?: () => voi
     return () => subs.forEach((sub) => sub.remove());
   }, []);
   const small = (height - keyboard) / fontScale < (keyboard ? TO_TYPE : TO_READ);
+  const inBar = small || urgent;
   return (
     <View style={[styles.header, { borderBottomColor: sc.border }]}>
-      <ScreenTopBar title={small ? <Headline level="h3">Roman</Headline> : undefined} onBack={onBack} trailing={<RomanConversationsButton />} testID="roman-chat" />
+      <ScreenTopBar title={inBar ? <Headline level="h3">Roman</Headline> : undefined} onBack={onBack} trailing={<RomanConversationsButton />} testID="roman-chat" />
       {small && keyboard > 0 ? null : (
         <View style={styles.titleBlock}>
-          {small ? null : <Headline level="h1">Roman</Headline>}
-          {small ? null : <Overline testID="roman-chat-overline">{overline}</Overline>}
+          {inBar ? null : <Headline level="h1">Roman</Headline>}
+          {inBar ? null : <Overline testID="roman-chat-overline">{overline}</Overline>}
           <RomanDisclosure />
         </View>
       )}
