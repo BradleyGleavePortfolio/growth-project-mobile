@@ -307,7 +307,7 @@ it.each([
   expect(await screen.findByLabelText('Movements, not loaded. Opens Train')).toBeTruthy();
 });
 
-it('coachless: Roman locked in the header opens his lock screen, not a chat; Join a coach under the dials', async () => {
+it('coachless: Roman locked in the header opens his lock screen, not a chat; Join a coach once, under the tiles', async () => {
   mockUser.coach_id = '';
   mockAssignments.mockResolvedValue([]);
   mockHistory.mockResolvedValue({ data: [OWN] });
@@ -319,7 +319,7 @@ it('coachless: Roman locked in the header opens his lock screen, not a chat; Joi
   expect(screen.queryByText('Ask Roman')).toBeNull();
   expect(screen.queryByLabelText('Chat with Roman')).toBeNull();
   expect(screen.queryByText(/^Message /)).toBeNull();
-  expect(screen.getAllByTestId('roman-locked-avatar')).toHaveLength(2); // header and Roman's line
+  expect(screen.getAllByTestId('roman-locked-avatar')).toHaveLength(1); // in the header alone
   // RomanChatScreen renders the lock (JoinCoachState) for a client with no coach before any session opens.
   await fireEvent.press(screen.getByLabelText('Roman. Opens with a coach'));
   expect(mockNavigate).toHaveBeenCalledWith('RomanChat');
@@ -391,13 +391,13 @@ it("coached with Roman chat off and no sentence: no Roman's line", async () => {
   expect(screen.queryByTestId('home-roman-line')).toBeNull();
 });
 
-it("coachless: Roman's line is locked, makes no insights read and opens Roman's lock screen, not a chat", async () => {
+it("coachless: no line of Roman's on the page and no insights read", async () => {
   mockUser.coach_id = '';
   await render(<HomeScreen />);
-  const locked = await screen.findByLabelText("Roman works with a coach. Roman reads your rings with a coach's guidance. Your own logging stays open.");
+  await screen.findByLabelText('Start Full Body A');
+  expect(screen.queryByTestId('home-roman-line')).toBeNull();
+  expect(screen.queryByText('Roman works with a coach')).toBeNull();
   expect(mockInsights).not.toHaveBeenCalled();
-  await fireEvent.press(locked);
-  expect(mockNavigate).toHaveBeenCalledWith('RomanChat');
 });
 
 // HOME-C-M (#ALM-E182): the look only. Everything down to the dials stands on one forest masthead; the rest on the page.

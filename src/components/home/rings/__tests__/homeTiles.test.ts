@@ -30,8 +30,8 @@ describe('weightTile', () => {
     expect(weightTile([log('2026-09-14', 168), log('2026-10-12', 169)], false).sub).toBe('');
     expect(weightTile([log('2026-10-12', 168.4)], true)).toMatchObject({ value: '76.4', small: 'kg', sub: '', points: [] });
   });
-  it('dashes with no weigh-ins or a failed read', () => {
-    expect(weightTile([], false).value).toBe('—');
+  it('says what a tap does with no weigh-ins, and dashes while the read is pending or failed', () => {
+    expect(weightTile([], false)).toEqual({ value: 'Log weight', small: '', sub: '', progress: null, points: [] });
     expect(weightTile(null, false).value).toBe('—');
   });
 });
@@ -45,8 +45,12 @@ describe('habitsTile', () => {
     expect(habitsTile(habits, [], wed).sub).toBe('Water, Steps and Stretch open.');
     expect(habitsTile(habits, [{ habit_id: 'c', completed: false }], wed).value).toBe('0');
   });
-  it('dashes with no habits, none planned today, or a read that has not answered', () => {
-    expect(habitsTile([], [], wed).value).toBe('—');
+  it('says what a tap does with no habits at all', () => {
+    expect(habitsTile([], [], wed)).toEqual({ value: 'Start with one', small: '', sub: '', progress: null });
+  });
+  it('dashes with none planned today, or a read that has not answered', () => {
+    expect(habitsTile(undefined, [], wed).value).toBe('—');
+    expect(habitsTile([], undefined, wed).value).toBe('—');
     expect(habitsTile(habits, undefined, wed).value).toBe('—');
     expect(habitsTile([{ id: 'a', name: 'Run', schedule_kind: 'days', schedule_days: [1, 5] }], [], wed).value).toBe('—');
   });
@@ -82,8 +86,9 @@ describe('checkInTile', () => {
     expect(checkInTile({ mood: 4, energy: 3, sleep_hours: 7.5 })).toMatchObject({ value: 'Good', sub: 'Energy normal, slept 7.5\u00a0h' }); // the h never wraps alone
     expect(checkInTile({ mood: 5, sleep_hours: '6.25' }).sub).toBe('Slept 6.3\u00a0h');
   });
-  it('dashes with no check-in today', () => {
-    expect(checkInTile(null).value).toBe('—');
+  it('says what a tap does with no check-in today, and dashes until the read has answered', () => {
+    expect(checkInTile(null)).toEqual({ value: 'Check in', small: '', sub: '', progress: null });
+    expect(checkInTile(undefined).value).toBe('—');
   });
   // CHECKIN-FINISH-M: a check-in holds only what the client chose, so each mix of answers is one the tile meets.
   it.each<[string, Parameters<typeof checkInTile>[0], string, string]>([

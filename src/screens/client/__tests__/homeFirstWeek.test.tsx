@@ -1,0 +1,269 @@
+/**
+ * FIRST-WEEK-M (#CABO-E27): Home in a client's first week, as drawn.
+ *   5  without a coach the day's one button stands straight under the rings, the coach is offered once, under the tiles
+ *   4  before the doctor's OK the plan's own line stands over the button, in outline, until the client says the OK is
+ *      there; nothing is locked
+ *   18 a tile with nothing in it says what a tap does
+ * The pages are laid out by the phone's own engine (testSupport/phoneScreen.ts).
+ */
+import React from 'react';
+import { Dimensions, StyleSheet } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as SecureStore from 'expo-secure-store';
+import { onPhone, type Part } from '../../../testSupport/phoneScreen';
+import { lightTokens } from '../../../theme/tokens';
+import { getTodayString } from '../../../utils/date';
+
+const mockNavigate = jest.fn();
+const mockHistory = jest.fn();
+const mockAssignments = jest.fn();
+const mockSaved = jest.fn();
+const mockState = jest.fn();
+let mockWeighIns: unknown[] | undefined = [];
+let mockHabitRows: unknown[] | undefined = [];
+let mockCheckIn: unknown = null;
+const mockUser: { id: string; coach_id: string; profile: Record<string, unknown> } = { id: 'u1', coach_id: '', profile: {} };
+const mockDay = {
+  foodLogs: [], dailyTotals: { calories: 0, protein: 0, carbs: 0, fat: 0 }, waterOz: 0, selectedDate: '', hasLoadedDay: true,
+  loadDayData: jest.fn(), loadProfile: jest.fn(), isLoading: false, loadError: null, logWater: jest.fn(async () => undefined),
+};
+jest.mock('../../../config/featureFlags', () => ({ featureFlags: { ...jest.requireActual('../../../config/featureFlags').featureFlags, clientHomeRings: true, romanChat: true } }));
+jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../../hooks/useMacroTargets', () => ({ useMacroTargets: () => ({ calories: 1844, protein: 133, carbs: 200, fat: 60 }) }));
+jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => 0 }));
+jest.mock('../../../store/clientStore', () => ({ useClientStore: Object.assign(() => mockDay, { getState: () => mockDay }) }));
+jest.mock('../../../hooks/useWearableSamples', () => ({ useWearableSamples: () => ({ data: undefined, isSuccess: true, isError: false, refetch: jest.fn() }) }));
+jest.mock('../../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
+jest.mock('../../../hooks/useWearableConnections', () => ({ useWearableConnections: () => ({ isSuccess: true, data: [], refetch: jest.fn() }) }));
+jest.mock('../../../hooks/useDeviceHealthOnOpen', () => ({ useDeviceHealthOnOpen: jest.fn() }));
+const mockRead = (data: unknown) => ({ data, isSuccess: data !== undefined, isError: false, refetch: jest.fn() });
+jest.mock('../../../hooks/useApi', () => ({
+  ...jest.requireActual('../../../hooks/useApi'),
+  useTodayCheckIn: () => mockRead(mockCheckIn),
+  useWeightHistory: () => mockRead(mockWeighIns && { logs: mockWeighIns }),
+  useHabits: () => mockRead(mockHabitRows),
+  useHabitLogs: () => mockRead([]),
+}));
+jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }) }));
+jest.mock('../../../macros/macroDisplayStore', () => ({ useMacroDisplayMode: () => 'simple' }));
+const mockFocus = new Set<() => void>();
+jest.mock('@react-navigation/native', () => ({
+  NavigationContext: require('react').createContext(undefined),
+  useNavigation: () => ({ navigate: mockNavigate, getParent: () => ({ getState: () => undefined }) }),
+  useFocusEffect: (cb: () => void) => {
+    const R = jest.requireActual('react');
+    const [visit, setVisit] = R.useState(0);
+    R.useEffect(() => { const again = () => setVisit((n: number) => n + 1); mockFocus.add(again); return () => { mockFocus.delete(again); }; }, []);
+    R.useEffect(cb, [cb, visit]);
+  },
+}));
+jest.mock('../../../services/api', () => ({
+  __esModule: true,
+  default: { get: async (url: string) => (url === '/me/onboarding' ? { data: await mockState() } : { data: url.includes('unread') ? { total: 0 } : { name: 'Jordan Lee' } }) },
+  workoutApi: { getAll: () => mockHistory() },
+  fastingApi: { getHistory: async () => ({ data: [] }) },
+}));
+jest.mock('../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: () => mockAssignments() } }));
+jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: () => mockSaved() }));
+jest.mock('../../../offline', () => ({ listUnsentCompletions: async () => [], listSentAssignments: async () => [], workoutSyncEvents: { on: jest.fn(), off: jest.fn() } }));
+jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
+// The slot's own suite is CoachlessHomeSlot.test; here only what it draws for a client with no coach.
+jest.mock('../../../components/coachless/CoachlessHomeSlot', () => ({
+  __esModule: true,
+  default: () => (mockUser.coach_id ? null : require('react').createElement(require('../../../components/coachless/JoinCoachBanner').default, { onJoin: jest.fn() })),
+}));
+jest.mock('../../../components/home/ProfileNudge', () => () => null);
+jest.mock('../../../entitlements/dunning/DunningBanner', () => ({ DunningBanner: () => null }));
+jest.mock('../../../components/home/PushPermissionCard', () => () => null);
+jest.mock('../../../components/home/CoachIntroductionBanner', () => () => null);
+jest.mock('../../../components/home/FullMacrosIntroCard', () => () => null);
+jest.mock('../../../components/tutorial/TutorialHomeSlot', () => () => null);
+jest.mock('../../../components/PendingInviteBanner', () => () => null);
+jest.mock('../../../components/join/FinishJoining', () => () => null);
+import HomeScreen from '../HomeScreen';
+import { queryClient } from '../../../services/queryClient';
+import { SIGN_OUT_KEYS } from '../../../services/authActions';
+
+const LINE = 'Start once your physician gives you the OK.';
+const OK = 'I have the OK';
+const YES = { answers: { P1: 'no', P2: 'yes', P3: 'no' }, completed: true };
+const NO = { answers: { P1: 'no', P2: 'no', P3: 'no' }, completed: true };
+const START = 'Start Session A';
+const kept = (SecureStore as unknown as { __store: Map<string, string> }).__store;
+const flat = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never) as Record<string, unknown>;
+const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+const reopen = async () => { await act(async () => { mockFocus.forEach((again) => again()); }); await settle(); };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  queryClient.clear();
+  kept.clear();
+  mockUser.id = 'u1'; mockUser.coach_id = '';
+  mockWeighIns = []; mockHabitRows = []; mockCheckIn = null;
+  mockDay.selectedDate = getTodayString();
+  mockHistory.mockResolvedValue({ data: [] });
+  mockSaved.mockResolvedValue(null);
+  mockState.mockResolvedValue(NO);
+  mockAssignments.mockResolvedValue([{ id: 'a1', client_id: 'u1', scheduled_for: getTodayString(), completed_at: null, workout_plan: { name: 'Session A' }, exercises: [] }]);
+});
+
+/** Every testID and every text of the page, from top to bottom. */
+const down = (node: unknown): string[] => {
+  if (typeof node === 'string') return [node];
+  if (Array.isArray(node)) return node.flatMap(down);
+  if (!node) return [];
+  const { props, children } = node as { props: { testID?: string }; children: unknown };
+  return [props.testID ?? '', ...down(children)];
+};
+const order = (page: { toJSON: () => unknown }, ids: string[]) => down(page.toJSON()).filter((part) => ids.includes(part));
+const PARTS = ['home-dials', 'home-roman-line', 'home-roman-locked', 'home-continue-cta', 'home-tiles', 'coachless-join-banner', 'home-notice-slot'];
+
+describe('5: one clear next step under the rings', () => {
+  it('without a coach: the button, the tiles, the coach once', async () => {
+    const page = await render(<HomeScreen />);
+    await screen.findByLabelText(START);
+    expect(order(page, PARTS)).toEqual(['home-dials', 'home-continue-cta', 'home-tiles', 'coachless-join-banner', 'home-notice-slot']);
+    expect(screen.queryAllByText(/logging stays open/)).toHaveLength(1);
+  });
+
+  it("with a coach: Roman's line, the button and the tiles, as before", async () => {
+    mockUser.coach_id = 'c1';
+    const page = await render(<HomeScreen />);
+    await screen.findByLabelText(START);
+    expect(order(page, PARTS)).toEqual(['home-dials', 'home-roman-line', 'home-continue-cta', 'home-tiles', 'home-notice-slot']);
+  });
+});
+
+describe("4: before the doctor's OK", () => {
+  it("stands over the button in the plan page's own words; the button is in outline and still starts the workout", async () => {
+    mockState.mockResolvedValue(YES);
+    const page = await render(<HomeScreen />);
+    expect(await screen.findByText(LINE)).toBeTruthy();
+    expect(order(page, [LINE, 'home-continue-cta', OK])).toEqual([LINE, 'home-continue-cta', OK]);
+    const button = screen.getByLabelText(START);
+    expect(flat(button)).toMatchObject({ borderColor: lightTokens.accent, borderWidth: 1 });
+    expect(flat(button).backgroundColor).not.toBe(lightTokens.accent);
+    expect(button.props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent.press(button);
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a1' });
+  });
+
+  it('goes with "I have the OK": the button is the green one, and it stays so when Home is opened again', async () => {
+    mockState.mockResolvedValue(YES);
+    const page = await render(<HomeScreen />);
+    await fireEvent.press(await screen.findByLabelText(OK));
+    await settle();
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.queryByText(OK)).toBeNull();
+    expect(flat(screen.getByLabelText(START)).backgroundColor).toBe(lightTokens.accent);
+    await page.unmount();
+    mockState.mockClear();
+    await render(<HomeScreen />);
+    await screen.findByLabelText(START);
+    await settle();
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(mockState).not.toHaveBeenCalled(); // the health answers are not asked for again
+  });
+
+  it("is one person's word: it is not kept in the open, leaves with the sign-out, and the next person on the phone is asked anew", async () => {
+    mockState.mockResolvedValue(YES);
+    const page = await render(<HomeScreen />);
+    await fireEvent.press(await screen.findByLabelText(OK));
+    await settle();
+    expect(kept.size).toBe(1);
+    expect(SIGN_OUT_KEYS).toContain([...kept.keys()][0]);
+    await page.unmount();
+    mockUser.id = 'u2';
+    await render(<HomeScreen />);
+    expect(await screen.findByText(LINE)).toBeTruthy();
+  });
+
+  it.each<[string, () => void, string]>([
+    ['every health answer was no', () => undefined, START],
+    ['the server holds no answers', () => { mockState.mockResolvedValue({ answers: null, completed: true }); }, START],
+    ['there is no workout yet', () => { mockState.mockResolvedValue(YES); mockAssignments.mockResolvedValue([]); }, 'Log a meal'],
+    ['the workout is done for today', () => { mockState.mockResolvedValue(YES); mockAssignments.mockResolvedValue([]); mockHistory.mockResolvedValue({ data: [{ id: 'w1', date: getTodayString(), exercises: [] }] }); }, 'Open Train'],
+  ])('does not stand there when %s', async (_why, arrange, button) => {
+    arrange();
+    await render(<HomeScreen />);
+    expect(flat(await screen.findByLabelText(button)).backgroundColor).toBe(lightTokens.accent);
+    await settle();
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.queryByText(OK)).toBeNull();
+  });
+
+  it('with no signal the workout can be started as before, and Home asks again when it is opened again', async () => {
+    mockState.mockRejectedValueOnce(new Error('offline'));
+    await render(<HomeScreen />);
+    expect(flat(await screen.findByLabelText(START)).backgroundColor).toBe(lightTokens.accent);
+    mockState.mockResolvedValue(YES);
+    await reopen();
+    expect(await screen.findByText(LINE)).toBeTruthy();
+  });
+
+  it('is there for a client with a coach too', async () => {
+    mockUser.coach_id = 'c1';
+    mockState.mockResolvedValue(YES);
+    await render(<HomeScreen />);
+    expect(await screen.findByText(LINE)).toBeTruthy();
+  });
+});
+
+describe('18: what a tap does, in place of a dash', () => {
+  it.each([
+    ['weight', 'Weight, Log weight', ['Progress', { logWeightAt: expect.any(Number) }]],
+    ['habits', 'Habits, Start with one', ['Habits']],
+    ['checkin', 'Check-in, Check in', ['Habits', { initialTab: 'checkin' }]],
+  ])('%s', async (id, label, to) => {
+    await render(<HomeScreen />);
+    const tile = await screen.findByTestId(`home-tile-${id}`);
+    expect(tile.props.accessibilityLabel).toBe(label);
+    // The look of "Connect" on Sleep and Steps: green words, no number.
+    const words = screen.getByText(label.split(', ')[1]!);
+    expect(flat(words)).toMatchObject({ color: lightTokens.accentText, fontSize: 15 });
+    await fireEvent.press(tile);
+    expect(mockNavigate.mock.calls).toEqual([to]);
+  });
+
+  it('a read that has not answered stays a dash', async () => {
+    mockWeighIns = undefined; mockHabitRows = undefined; mockCheckIn = undefined;
+    await render(<HomeScreen />);
+    await screen.findByTestId('home-tiles');
+    expect(['weight', 'habits', 'checkin'].map((id) => screen.getByTestId(`home-tile-${id}`).props.accessibilityLabel)).toEqual(['Weight, —', 'Habits, —', 'Check-in, —']);
+  });
+
+  it('with a weigh-in there the tile opens Progress alone', async () => {
+    mockWeighIns = [{ id: 'w1', weight_lbs: 168.4, date: `${getTodayString()}T00:00:00.000Z` }];
+    await render(<HomeScreen />);
+    await fireEvent.press(await screen.findByLabelText('Weight, 168.4 lb'));
+    expect(mockNavigate.mock.calls).toEqual([['Progress']]);
+  });
+});
+
+describe('on the phones', () => {
+  const real = Dimensions.get('window');
+  afterEach(() => Dimensions.set({ window: real, screen: real }));
+  const TAB_BAR = 64;
+  it.each([
+    [360, 780, 24, 0], [375, 812, 44, 34], [390, 844, 47, 34], [393, 852, 59, 34], [412, 915, 24, 48],
+  ])('%i by %i: without a coach the button stands whole over the tab bar, with the line of the plan too', async (width, height, top, bottom) => {
+    for (const waits of [false, true]) {
+      for (const fontScale of [1, 1.3, 2]) {
+        mockState.mockResolvedValue(waits ? YES : NO);
+        const phone = { width, height, scale: 2, fontScale };
+        Dimensions.set({ window: phone, screen: phone });
+        const insets = { top, bottom, left: 0, right: 0 };
+        const page = await render(<SafeAreaInsetsContext.Provider value={insets}><HomeScreen /></SafeAreaInsetsContext.Provider>);
+        await screen.findByLabelText(START);
+        if (waits) await waitFor(() => expect(screen.getByText(LINE)).toBeTruthy());
+        const all = onPhone([page.toJSON() as unknown as Part].flat(), { width, height, fontScale, insets });
+        const box = (id: string) => all.find((p) => p.part.props.testID === id)!;
+        const button = box('home-continue-cta');
+        expect([waits, fontScale, button.y + button.height <= height - bottom - TAB_BAR]).toEqual([waits, fontScale, true]);
+        if (waits) expect([box('home-physician-line').y + box('home-physician-line').height <= button.y, box('home-physician-ok').y >= button.y + button.height, box('home-physician-ok').height >= 44]).toEqual([true, true, true]);
+        await page.unmount();
+      }
+    }
+  });
+});
