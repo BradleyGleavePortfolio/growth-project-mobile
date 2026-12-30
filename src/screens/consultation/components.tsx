@@ -733,14 +733,15 @@ export function Wheel<T extends string | number>({
   const unset = value === null;
   const idx = Math.max(0, values.indexOf(value ?? anchor ?? values[0]));
   const fmt = useMemo(() => format ?? ((v: T) => String(v)), [format]);
-  // As large as the phone asks, up to 1.6 (five rows still stand over Continue) and while the longest value stays on one line.
+  // As large as the phone asks while the longest value stays on one line, up to 1.6. A wheel alone has the whole width: it
+  // stops at 1.3, near the size the pages with more wheels come to, so that its chosen row stands over the foot.
   const [room, setRoom] = useState(0);
   const widest = Math.max(...values.map((v) => lineWidth([[fmt(v), [s.wheelText, s.wheelTextOn]]])));
   const fit = (room * 0.98) / widest;
   const beside = useContext(Beside);
   const say = beside?.say;
   useEffect(() => { if (fit) say?.(label, fit); }, [say, label, fit]);
-  const grow = fit ? Math.min(fontScale, 1.6, fit, beside?.least ?? fit) : 1;
+  const grow = fit ? Math.min(fontScale, beside ? 1.6 : 1.3, fit, beside?.least ?? fit) : 1;
   const row = Math.max(ROW_H, Math.ceil(s.wheelTextOn.lineHeight * grow) + 4);
   // One stop for each row: Android cuts a single interval to whole pixels, and a hundred rows on that is half a row.
   const count = values.length;
