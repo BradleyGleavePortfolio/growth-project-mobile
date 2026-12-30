@@ -255,7 +255,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
       </HapticPressable>
       <Pressable onPress={() => { void HapticService.softImpact(); p.onDateChange(today); }} accessibilityRole="button"
         accessibilityLabel={isToday ? 'Viewing today' : `Viewing ${dayLabel}, tap to go to today`} style={s.dateLabel}>
-        <Text style={s.dateText}>{dayLabel.toUpperCase()}</Text>
+        <Text style={s.dateText}>{dayLabel.toUpperCase().replace(/ (\d+)$/, '\u00a0$1')}</Text>
       </Pressable>
       <HapticPressable intent="light" disableAnimation onPress={() => p.onDateChange(addDays(p.selectedDate, 1))}
         accessibilityRole="button" accessibilityLabel="Next day" style={s.chevron}>
