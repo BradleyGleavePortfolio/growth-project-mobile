@@ -1,7 +1,8 @@
 /**
  * LINE-MENU-M: all exercises of the workout, how far each is, and the way to any of them. A superset is one entry; with one of its
  * exercises skipped it is two until that one is back. A tap goes to the exercise's next set; a skipped one is brought back first;
- * of a done one the sets stand on a page of their own. "Change order" puts arrows in place of what was done.
+ * of a done one the sets stand on a page of their own; from the dots that page opens at once, with the sets done so far. "Change
+ * order" puts arrows in place of what was done.
  */
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -12,7 +13,7 @@ import { nextSet, partsOf, roundOf, sessionBlocks } from '../supersetRounds';
 import type { SessionExercise } from '../types';
 import { LinePage } from './LinePage';
 import { Heading, ROW, Row, inter, serif, useBack, useRowSizes } from './LineRows';
-import { barParts, doneOf, roundsDone, type Cursor, type LineEngine } from './lineModel';
+import { barParts, doneOf, doneSets, roundsDone, type Cursor, type LineEngine } from './lineModel';
 import { lineColors } from './lineRules';
 import { lineWords, numbersLine } from './lineWords';
 import { numbersAt, type Zeros } from './LitNumbers';
@@ -23,6 +24,8 @@ export interface LineListProps {
   /** Goes to a set; null: to the next one. */
   onPick: (at: Cursor | null) => void;
   onClose: () => void;
+  /** Opened for the sets that are done of these exercises, and nothing else: LineMenu. */
+  only?: readonly number[];
 }
 
 const c = lineColors.light;
@@ -32,12 +35,12 @@ const entriesOf = (exercises: readonly SessionExercise[]): number[][] => session
   return together.length < 2 ? block.map((i) => [i]) : block.flatMap((i) => (i === together[0] ? [together] : together.includes(i) ? [] : [[i]]));
 });
 
-export function LineList({ engine, zeros, onPick, onClose }: LineListProps): React.ReactElement {
+export function LineList({ engine, zeros, onPick, onClose, only }: LineListProps): React.ReactElement {
   const { exercises } = engine;
   const { entry: size, small, label, under } = useRowSizes();
   const [ordering, setOrdering] = useState(false);
-  const [sets, setSets] = useState<readonly number[] | null>(null);
-  const up = () => { setOrdering(false); setSets(null); };
+  const [sets, setSets] = useState<readonly number[] | null>(only ?? null);
+  const up = () => { if (only) onClose(); setOrdering(false); setSets(null); };
   useBack(ordering || sets !== null, engine, up);
   const bar = barParts(exercises);
   const numbers = (at: Cursor) => numbersAt(engine, at, zeros.of(at)).numbers;
@@ -45,11 +48,11 @@ export function LineList({ engine, zeros, onPick, onClose }: LineListProps): Rea
   if (sets) {
     return (
       <LinePage page="now" top="cross" onTop={up} bar={bar} testID="line-sets">
-        {sets.map((i, nth) => (
+        {sets.filter((i) => doneSets(exercises, [i]).length).map((i, nth) => (
           <React.Fragment key={i}>
             {nth ? <View style={styles.apart} /> : null}
             <Heading text={exercises[i].exerciseName} />
-            {exercises[i].sets.map((_, set) => (
+            {doneSets(exercises, [i]).map(({ set }) => (
               <Row key={set} words={lineWords.setLine(roundOf(exercises[i], set) + 1, numbersLine(numbers({ exercise: i, set })))} testID={`line-set-${i}-${set}`} onPress={() => onPick({ exercise: i, set })} />
             ))}
           </React.Fragment>

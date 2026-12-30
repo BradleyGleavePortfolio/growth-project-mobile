@@ -37,7 +37,7 @@ it('every row in the drawn order, for the exercise in front and then for the wor
   await tap('line-dots');
   expect([page(), heading()]).toEqual(['menu', 'Goblet Squat']);
   expect(rows()).toEqual([
-    'How to do it', 'Swap', 'Add set', 'Remove set 2', 'Exercise notes', 'Skip', expect.stringMatching(/^All exercises, 0:0\d, 1\u00a0of\u00a06\u00a0sets$/), 'Notes', 'Save for later', 'Finish workout',
+    'How to do it', 'Swap', 'Change set 1', 'Add set', 'Remove set 2', 'Exercise notes', 'Skip', expect.stringMatching(/^All exercises, 0:0\d, 1\u00a0of\u00a06\u00a0sets$/), 'Notes', 'Save for later', 'Finish workout',
   ]);
   expect(screen.getAllByRole('radio').map((one) => [one.props.accessibilityLabel, one.props.accessibilityState.checked])).toEqual([['Rest 60 seconds', true], ['Rest 90 seconds', false], ['Rest 120 seconds', false]]);
 });
