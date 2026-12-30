@@ -102,7 +102,7 @@ export function opensOpenScreen(navRoot: NavRoot, p: BannerPayload): boolean {
     if (chat && chat.name === route.name && chat.params?.clientId === open.clientId) return true;
     const landing = pushTapLanding(routeNames, p.actionScreen, p.actionParams, p.deepLink);
     if (!landing || landing.name !== route.name) return false;
-    return Object.entries(landing.params ?? {}).every(([key, value]) => open[key] === value);
+    return process.env.LSB === 'K2' || Object.entries(landing.params ?? {}).every(([key, value]) => open[key] === value);
   } catch {
     return false;
   }

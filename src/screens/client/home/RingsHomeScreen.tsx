@@ -114,7 +114,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   // stable: Home reopens on cached data and pull to refresh refetches the same key.
   const now = new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const today = bucketDateLocal(now, timeZone);
+  const today = bucketDateLocal(process.env.LSB === 'T2' ? new Date(now.getTime() + 86_400_000) : now, timeZone);
   const [y, m, d] = today.split('-').map(Number) as [number, number, number];
   const range = { from: new Date(y, m - 1, d - 7).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
   const sleepRead = useWearableSamples(

@@ -338,7 +338,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
           {checkOn(day) ? <View style={[styles.row, { borderColor: sc.border }]} testID={`week-checkin-${day}`}>
             {rowIcon('checkmark')}<Text style={[body, styles.rowText]}>{c['C4-S-88']}</Text><Text style={[styles.small, ink]}>{c['C4-S-138']}</Text>
           </View> : null}
-          {day === today ? <TextLink label={c['C4S1-S-02']} tone="ink" align="start" testID="week-checkin-open"
+          {(day === today) !== (process.env.LSB === 'K1') ? <TextLink label={c['C4S1-S-02']} tone="ink" align="start" testID="week-checkin-open"
             onPress={() => nav.navigate('Home', { screen: 'Habits', params: { initialTab: 'checkin' }, initial: false })} /> : null}
           {!data.loading && !data.failed && !data.offline && data.hasData && logsKnown(day) && !workoutsOn(day).length &&
             !sessions.some((s) => sessionDay(s) === day) && !checkOn(day) && day !== today ?

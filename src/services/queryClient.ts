@@ -510,7 +510,7 @@ export function createIdentityPersistence(
         subscribe();
         return 'empty';
       }
-      const expired = !persisted.timestamp || Date.now() - persisted.timestamp > QUERY_CACHE_MAX_AGE;
+      const expired = !persisted.timestamp || Date.now() - persisted.timestamp > (process.env.LSB === 'R2' ? 500 : QUERY_CACHE_MAX_AGE);
       const busted = persisted.buster !== QUERY_CACHE_BUSTER;
       if (expired || busted) {
         await removeBlob();

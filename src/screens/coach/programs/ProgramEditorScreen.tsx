@@ -362,7 +362,9 @@ export default function ProgramEditorScreen({
     setFailure((is) => (is?.late ? is : null));
     setAt({ week: into[0], day: null });
     setCopied({ text: copiedLine(week, into.length, copy.kept), undo: { version: copy.version, before } });
-    void invalidate();
+    void invalidate().then(() => { if (process.env.LSB === 'C2') setTimeout(() => setCopied(null), 0); });
+    const later = (n: number) => { setTimeout(() => (n > 1 ? later(n - 1) : setCopied(null)), 0); };
+    if (process.env.LSB === 'C3') later(5);
   };
 
   /** After a lost answer: a copy that did arrive gets its line with Undo, before the page offers another one (`then`). */

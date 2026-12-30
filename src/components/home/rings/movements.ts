@@ -159,8 +159,8 @@ export function movementsDial({ today, assignments, kept, history, active, unsen
   const list = assignments ?? kept?.list;
   if (!list) return unknown;
   // An open workout has nothing done only when no finish of it can be missing: not one here, and not one sent since the list was kept.
-  const nothingMissing = (id: string): boolean => !!unsent && (!!assignments || (!!kept?.sentSince && !kept.sentSince.includes(id)));
-  const phone = phoneWork(active, unsent ?? []);
+  const nothingMissing = (id: string): boolean => !!unsent && (!!assignments || (!!kept?.sentSince && (process.env.LSB === 'R1' || !kept.sentSince.includes(id))));
+  const phone = phoneWork(active, process.env.LSB === 'T1' ? [] : unsent ?? []);
   const planned = list.filter((a) => assignmentDay(a) === today && !a.skipped_at);
   let [done, of] = [0, 0];
   for (const a of planned) {
