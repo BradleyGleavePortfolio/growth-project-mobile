@@ -121,7 +121,15 @@ beforeEach(() => {
   mockConnections.mockReturnValue(read({ data: [row('OURA', 'connected'), row('GARMIN', 'expired')] }));
 });
 
+// ONE-WEIGHT-M: the page of MetricDetailScreen itself, so clientProgressV2 is pinned off: with it on, a client's own weight is
+// BodyWeightPage, and what stands here stands for that page in bodyWeightPage.test.tsx.
+const oldWeightPage = () => {
+  let switched: { restore: () => void };
+  beforeEach(() => { switched = jest.replaceProperty(featureFlags, 'clientProgressV2', false); });
+  afterEach(() => { switched.restore(); });
+};
 describe('Metric detail without a daily goal', () => {
+  oldWeightPage();
   it.each([
     ['loaded', 'metric-detail', {}],
     ['loading', 'metric-detail-loading', { data: undefined, isLoading: true }],
@@ -590,10 +598,12 @@ describe('the largest text size', () => {
   });
 
   it('a source chip never grows past its card: its words go to a second line', async () => {
+    const switched = jest.replaceProperty(featureFlags, 'clientProgressV2', false);
     mockSamples.mockReturnValue(read({ data: series('BODY_WEIGHT_KG', 'kg', [81, 80], ['APPLE_HEALTHKIT', 'OURA']) }));
     await open('Metric', WEIGHT);
     expect(flat(screen.getByRole('radio', { name: 'Apple Health' })).maxWidth).toBe('100%');
     expect(flat(screen.getByText(/^Apple Health/)).flexShrink).toBe(1);
+    switched.restore();
   });
 
   it('a button label on two lines is centred', async () => {
