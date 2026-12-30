@@ -150,7 +150,7 @@ export const CommunityMeResponseSchema = z
     // Additive (b#1253): optional, so production's older server (no field) reads as none.
     former_coach_dms: z.array(FormerCoachDmSchema).optional(),
     // Null, absent (an older server) or not as agreed: there is nothing to choose, and no page speaks of it.
-    full_name_choice: FullNameChoiceSchema.nullish().catch(null),
+    full_name_choice: FullNameChoiceSchema.nullable().optional().catch(null) as unknown as z.ZodOptional<z.ZodNullable<typeof FullNameChoiceSchema>>,
   })
   .passthrough();
 export type CommunityMeResponse = z.infer<typeof CommunityMeResponseSchema>;
