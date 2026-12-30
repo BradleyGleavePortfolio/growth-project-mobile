@@ -1,7 +1,7 @@
 /**
  * DAY-READ-REST-M (after growth-project-mobile#1362): every page reads the day the same way, so a meal that is saved is never offered
  * again and no page says less than was eaten. The cases are the review's own of #1362 (T1, T2, T4 and T5 of the LS seat, C1 and the
- * follow-ups 1 to 4 of the LO seat), each red at 9167509a.
+ * follow-ups 1 to 4 of the LO seat), each red at 9167509a; the two "in between" cases hold what the mend of T2 must not break.
  *
  * Real pieces: the meal plan page, a plan meal's own page, the Kitchen with "Save a meal from today", Food this week, Macro targets, the
  * button, the save, the day store and the app's query client. The network is held: a call first ARRIVES (the server does it, a read takes
@@ -293,7 +293,7 @@ describe('a save that is still on its way', () => {
       while (net.length) await land(net[0]);
       expect(rows()).toHaveLength(1);
       expect(on(page).getByText("Added to today's breakfast.")).toBeTruthy();
-      expect(eaten2(page)).toBe(true);
+      expect(eaten()).toBe(true);
       // The answer is known: the same meal eaten once more on purpose is a save of its own.
       await show();
       await show('plan');
@@ -302,7 +302,6 @@ describe('a save that is still on its way', () => {
       while (net.length) await land(net[0]);
       expect(rows()).toHaveLength(2);
     });
-  const eaten2 = (page: Page) => page === 'meal' || eaten();
 });
 
 it('a food taken out while an older read of the Food page is out, and no read after it: the Food page counts it no more', async () => {
