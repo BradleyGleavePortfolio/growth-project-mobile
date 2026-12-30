@@ -1,0 +1,76 @@
+/**
+ * FIRST-WEEK-M: the birthday, height and weight, and goal weight pages laid out by the phone's own layout engine. The wheels
+ * of one page have one size of letters, every value stands on one line inside its column, a row is whole points (a fraction
+ * makes an iPhone move the wheel by itself), and what is chosen stands over the foot.
+ */
+import React from 'react';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { StyleSheet, type TextStyle } from 'react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import QuestionScreen from '../QuestionScreen';
+import { screenById } from '../../../lib/consultation/definitions';
+import { NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
+import { resetStores } from '../../../lib/consultation/__fixtures__/flowHarness';
+import { onPhone, type Part } from '../../../testSupport/phoneScreen';
+import { lineWidth } from '../../../ui/text/FitText';
+
+let mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
+jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
+jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({}), isEffectivelyOnline: () => false }));
+jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'US' }] }));
+jest.mock('../../../config/featureFlags', () => {
+  const actual = jest.requireActual('../../../config/featureFlags');
+  return { ...actual, featureFlags: { ...actual.featureFlags, consultTilesV2: true } };
+});
+jest.setTimeout(120000);
+
+const HIDDEN = { includeHiddenElements: true };
+const noop = () => undefined;
+const WHEELS = { B2: ['wheel-dob-month', 'wheel-dob-day', 'wheel-dob-year'], B3: ['wheel-height', 'wheel-weight'], B4: ['wheel-goal'] } as const;
+const PHONES = [[320, 568, 20, 0], [360, 780, 24, 48], [375, 667, 20, 0], [393, 852, 59, 34], [412, 915, 24, 24]] as const;
+
+async function page(id: keyof typeof WHEELS, [width, height, top, bottom]: (typeof PHONES)[number], fontScale: number, answers = {}) {
+  mockWindow = { width, height, scale: 3, fontScale };
+  const insets = { top, bottom, left: 0, right: 0 };
+  const r = await render(
+    <SafeAreaInsetsContext.Provider value={insets}>
+      <QuestionScreen screen={screenById(id)!} answers={answers} progress={null} ctx={{ firstName: 'Maya', coachName: null, now: NOW }} now={NOW} onAnswer={noop} onNext={noop} onBack={noop} onFinishLater={noop} />
+    </SafeAreaInsetsContext.Provider>);
+  const lay = () => onPhone([r.toJSON() as unknown as Part], { ...mockWindow, insets });
+  const at = (all: ReturnType<typeof lay>, testID: string) => all.find((p) => p.part.props.testID === testID)!;
+  for (let turn = 0; turn < 2; turn += 1) {
+    const all = lay();
+    for (const w of WHEELS[id]) { const { x, y, width: wide, height: high } = at(all, w); await act(async () => { fireEvent(r.getByTestId(w), 'layout', { nativeEvent: { layout: { x, y, width: wide, height: high } } }); }); }
+  }
+  return { r, all: lay(), at };
+}
+beforeEach(async () => { await resetStores(); });
+
+const cases = (Object.keys(WHEELS) as (keyof typeof WHEELS)[]).flatMap((id) => PHONES.flatMap((phone) => [1, 1.3, 2].map((text) => [id, phone[0], text, phone] as const)));
+it.each(cases)('%s at %i wide, text times %f', async (id, wide, text, phone) => {
+  const { r, all, at } = await page(id, phone, text, { B2: '1964-09-30', B3: { height_cm: 210.8, weight_lbs: 600, unit: 'imperial' }, B4: 172 });
+  const sizes = new Set<number>();
+  for (const w of WHEELS[id]) {
+    const box = at(all, w);
+    const [first, second] = r.getByTestId(`${w}-scroll`, HIDDEN).props.snapToOffsets as number[];
+    const row = second - first;
+    expect(row).toBe(Math.round(row));
+    expect(box.height).toBeCloseTo(row * 5, 0);
+    const value = r.getByTestId(w).props.accessibilityValue.text as string;
+    const chosen = StyleSheet.flatten(r.getAllByText(value, HIDDEN)[0].props.style) as TextStyle;
+    sizes.add(chosen.fontSize!);
+    expect(lineWidth([[value, chosen]])).toBeLessThanOrEqual(box.width);
+    expect(chosen.lineHeight).toBeLessThanOrEqual(row);
+  }
+  expect(sizes.size).toBe(1);
+  // At large text the month has more of the card, so the three grow and do not stop at the size drawn for 100 percent.
+  if (text > 1 && wide >= 360) expect([...sizes][0]).toBeGreaterThan(33);
+  // The goal is lit from the start, so the row it stands in is seen whole (under 700 high the page slides).
+  if (id === 'B4' && phone[1] >= 780) {
+    const box = at(all, 'wheel-goal');
+    expect(box.y + (box.height * 3) / 5).toBeLessThanOrEqual(Math.min(at(all, 'consult-skip').y, at(all, 'consult-continue').y));
+  }
+  await r.unmount();
+});

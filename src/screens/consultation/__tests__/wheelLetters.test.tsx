@@ -1,7 +1,7 @@
 /**
  * FIRST-WEEK-M, row 7: at the phone's large letters a wheel's rows grow with them, and what is chosen stays on one line in
- * its own row. The letters are as large as the phone asks, up to 1.6, or as large as the longest value lets them be; five rows
- * of 59 at most still stand over Continue.
+ * its own row. The letters are as large as the phone asks, up to 1.6 (1.3 for a wheel alone), or as large as the longest value lets
+ * them be, so that what is chosen stands over the foot (wheelPages.test.tsx).
  */
 import React from 'react';
 import { Dimensions, StyleSheet, type TextStyle } from 'react-native';
@@ -48,11 +48,11 @@ it.each([[1.3, 140], [1.3, 118], [2, 140], [2, 118], [2, 300]])('text of %f in %
   expect(chosen.lineHeight).toBeLessThanOrEqual(w.row);
   expect(w.style('5 ft 6 in').lineHeight).toBeLessThanOrEqual(w.row);
   expect(w.scroll.props.snapToOffsets).toEqual(INCHES.map((_, i) => i * w.row));
-  expect(w.row).toBeLessThanOrEqual(59);
+  expect(w.row).toBeLessThanOrEqual(49);
   // The longest value fits as the chosen one, and the letters are as large as that allows.
   const longest = lineWidth([['7 ft 10 in', chosen]]);
   expect(longest).toBeLessThanOrEqual(width);
-  expect(chosen.fontSize === 28 * Math.min(1.6, fontScale) || longest > width * 0.9).toBe(true);
+  expect(chosen.fontSize === 28 * Math.min(1.3, fontScale) || longest > width * 0.9).toBe(true);
 });
 
 it('wheels side by side have one size of letters and one height: that of the one with the least room', async () => {
