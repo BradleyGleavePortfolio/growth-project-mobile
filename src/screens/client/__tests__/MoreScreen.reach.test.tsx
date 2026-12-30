@@ -28,7 +28,7 @@ jest.mock("../../../config/featureFlags", () => ({
   ),
 }));
 let mockHealthConnectBuild = false;
-let mockRecipesReady = false;
+let mockRecipesReady = true;
 jest.mock("../../../config/recipesAvailability", () => ({
   get RECIPES_READY() { return mockRecipesReady; },
 }));
@@ -72,7 +72,7 @@ function stackRoutes(stackVar: string): string[] {
 // The Style C Timeline flag is off for every test unless one turns it on.
 afterEach(() => {
   mockFlags.clientTimelineV2 = false;
-  mockRecipesReady = false;
+  mockRecipesReady = true;
 });
 
 describe("More: your plan rows (S-REACH)", () => {
@@ -211,7 +211,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
     ["Timeline", "Timeline"], ["Membership", "Membership"],
     ["Fasting", "Fast"], ["Community", "Community"],
     ["Profile", "ProfileMain"], ["Settings", "Settings"], ["Report", "Report"],
-    ["Shortcuts", "Widgets"], ["Grocery list", "GroceryList"],
+    ["Shortcuts", "Widgets"], ["Recipes", "Recipes"], ["Grocery list", "GroceryList"], ["Prep guide", "PrepGuide"],
   ];
   afterEach(() => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
@@ -264,28 +264,28 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       ...(tutorial ? healthLabels : []), ...(roman ? guidanceLabels : []),
       "Meal plan", "Macro targets", "Food this week", "Progress", "Habits and check-in", "Timeline",
       "Exercise library", "Membership", "Report", ...(!tutorial ? healthLabels : []),
-      ...(!roman ? guidanceLabels : []), "Fasting", "Grocery list",
+      ...(!roman ? guidanceLabels : []), "Recipes", "Fasting", "Grocery list", "Prep guide",
       "Profile", "Settings", "Shortcuts",
     ]);
   });
 
-  // STORE-ROWS-M (#203-E221): nobody can write a recipe yet, so both pages would be empty for everybody.
-  it("Recipes and Prep guide: no row while recipes are not ready; both back at their old places when they are", async () => {
+  // RECIPES-ON-M: on, as in the app of today; off takes both rows and every word of them away (STORE-ROWS-M).
+  it("Recipes and Prep guide: both at their places; with recipes off neither row and no word of them", async () => {
     const beforeProfile = (n: number) => { // the food group ends where Profile begins, wherever Community stands
       const all = screen.getAllByRole("button").map((b) => b.props.accessibilityLabel);
       return all.slice(all.indexOf("Profile") - n, all.indexOf("Profile"));
     };
-    await render(<MoreScreen />);
-    expect(beforeProfile(2)).toEqual(["Fasting", "Grocery list"]);
-    expect(screen.queryByText(/recipe|prep guide|meal prep/i)).toBeNull(); // the group is "Food and preparation"
-    await screen.unmount();
-    mockRecipesReady = true;
     await render(<MoreScreen />);
     expect(beforeProfile(4)).toEqual(["Recipes", "Fasting", "Grocery list", "Prep guide"]);
     for (const [label, route] of [["Recipes", "Recipes"], ["Prep guide", "PrepGuide"]]) {
       await fireEvent.press(screen.getByLabelText(label));
       expect(mockNavigate).toHaveBeenLastCalledWith(route);
     }
+    await screen.unmount();
+    mockRecipesReady = false;
+    await render(<MoreScreen />);
+    expect(beforeProfile(2)).toEqual(["Fasting", "Grocery list"]);
+    expect(screen.queryByText(/recipe|prep guide|meal prep/i)).toBeNull(); // the group is "Food and preparation"
   });
 
   it("with learnHub off there is no Learn row and no Learning title (LEARN-OFF-M)", async () => {
@@ -308,7 +308,6 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
   });
 
   it("does not assume a coach, assigned plan, targets or video", async () => {
-    mockRecipesReady = true; // the Prep guide's line too (STORE-ROWS-M: that row waits for recipes)
     await render(<MoreScreen />);
     for (const copy of ["View meal plans", "View daily calorie and nutrient targets",
       "Browse exercise instructions", "View timeline entries",

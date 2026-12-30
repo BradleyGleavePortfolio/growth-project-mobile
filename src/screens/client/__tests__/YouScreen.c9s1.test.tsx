@@ -21,7 +21,7 @@ jest.mock('../../../config/featureFlags', () => ({
   featureFlags: new Proxy({}, { get: (_t, k: string) => mockFlags[k] ?? false }),
 }));
 let mockHealthConnect = false;
-let mockRecipesReady = false;
+let mockRecipesReady = true;
 jest.mock('../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }));
 jest.mock('../../../config/healthConnect', () => ({ isAndroidHealthConnectEnabled: () => mockHealthConnect }));
 jest.mock('../../../theme/ThemeProvider', () => ({
@@ -110,7 +110,7 @@ beforeEach(() => {
   mockSheet = null;
   mockRing = null;
   mockHealthConnect = false;
-  mockRecipesReady = false;
+  mockRecipesReady = true;
   setOS('ios');
   mockGet.mockResolvedValue({ data: { id: 'c1', name: 'Sam Rivera', avatar_url: null } });
 });
@@ -181,7 +181,7 @@ describe('You home', () => {
     const rows = screen.getAllByTestId(/^you-row-/).filter((r) => !/-(plans|notifications)$/.test(r.props.testID));
     expect(rows.map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual([
       'Health and sleep', 'Connected devices', 'Meal plan', 'Macro targets', 'Food this week', 'Progress', 'Habits and check-in', 'Timeline',
-      'Exercise library', 'Community', 'Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list',
+      'Exercise library', 'Community', 'Membership', 'Recipes', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list', 'Prep guide',
     ]);
     for (const r of rows) {
       mockNavigate.mockClear();
@@ -205,8 +205,8 @@ describe('You home', () => {
     }
   });
 
-  // STORE-ROWS-M (#203-E221): nobody can write a recipe yet, so Recipes and Prep guide would be empty for everybody.
-  it.each([['coached', true], ['coachless', false]])('%s: no Recipes and no Prep guide row until recipes are ready; then both at their old places', async (_who, coached) => {
+  // RECIPES-ON-M: on, as in the app of today; off takes both rows and every word of them away (STORE-ROWS-M).
+  it.each([['coached', true], ['coachless', false]])('%s: Recipes and Prep guide at their places; with recipes off neither row and no word of them', async (_who, coached) => {
     mockUser = coached ? COACHED : { ...COACHED, coach_id: undefined };
     mockNeedsCoach = !coached;
     const support = () => {
@@ -214,16 +214,16 @@ describe('You home', () => {
       return all.slice(all.indexOf('Membership'));
     };
     await draw();
-    expect(support()).toEqual(['Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list']);
-    expect(screen.queryByText(/recipe|prep/i)).toBeNull();
-    await screen.unmount();
-    mockRecipesReady = true;
-    await draw();
     expect(support()).toEqual(['Membership', 'Recipes', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list', 'Prep guide']);
     await fireEvent.press(screen.getByTestId('you-row-Recipes'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Recipes', undefined);
     await fireEvent.press(screen.getByTestId('you-row-PrepGuide'));
     expect(mockNavigate).toHaveBeenLastCalledWith('PrepGuide', undefined);
+    await screen.unmount();
+    mockRecipesReady = false;
+    await draw();
+    expect(support()).toEqual(['Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list']);
+    expect(screen.queryByText(/recipe|prep/i)).toBeNull();
   });
 
   // STORE-ROWS-M (Apple 2.3.10): each phone reads only the health store it has. No cloud wearable can be connected in v1.
