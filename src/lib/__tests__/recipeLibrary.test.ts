@@ -162,7 +162,7 @@ describe('4: a food to stay away from', () => {
       expect([ask, found]).toEqual([ask, titles(without(code))]);
     }
   });
-  it.each(['egg and dairy free', 'egg, dairy free', 'egg dairy free', 'egg & dairy-free', 'egg and dairy-free', 'egg dairy-free', 'no dairy or eggs', 'no dairy, eggs', 'without gluten and eggs', 'no eggs and no gluten', 'dairy free no eggs', 'gluten-free egg-free dinner', 'no soy, egg and gluten'])(
+  it.each(['egg and dairy free', 'egg, and dairy free', 'egg, dairy free', 'egg dairy free', 'egg & dairy-free', 'egg and dairy-free', 'egg dairy-free', 'no dairy or eggs', 'no dairy, eggs', 'without gluten and eggs', 'no eggs and no gluten', 'dairy free no eggs', 'gluten-free egg-free dinner', 'no soy, egg and gluten'])(
     '4: "%s" asks each of them away', (words) => {
       const asked = Object.entries({ dairy: 'dairy', egg: 'eggs', gluten: 'gluten', soy: 'soy' }).filter(([word]) => words.includes(word)).map(([, code]) => code);
       expect(titles(withWords(list, words))).toEqual(titles(without(...asked)));

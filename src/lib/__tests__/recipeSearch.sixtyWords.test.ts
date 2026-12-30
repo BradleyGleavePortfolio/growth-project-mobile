@@ -146,7 +146,7 @@ describe('a food asked away and mistyped is never shown', () => {
   });
   it('a slip is not read as the "without" on a pack', () => {
     const soup: LibraryRecipe = { id: 's', title: 'Soup', ingredients: ['1 cup broth, without salt', '1/2 cup peanuts'], allergens: ['peanuts'] };
-    for (const typed of ['wihout peanuts', 'peanuts witout']) expect([typed, withWords([soup], typed)]).toEqual([typed, []]);
+    for (const typed of ['wihout peanuts', 'peanuts witout', 'wihout broth']) expect([typed, withWords([soup], typed)]).toEqual([typed, []]);
   });
   it('what stands beside one of the nine and is a word of a dish is wanted, also while the last one is typed', () => {
     expect(titles('fish tacos gluten free')).toEqual([]); // the dish lists gluten
