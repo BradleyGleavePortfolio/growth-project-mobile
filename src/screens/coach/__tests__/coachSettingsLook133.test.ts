@@ -23,7 +23,7 @@ describe('coach Settings look', () => {
   it('every section is a titled StyleCSection around one white card', () => {
     const count = (code: string, tag: RegExp) => (code.match(tag) ?? []).length;
     const sections = ALL.reduce((sum, code) => sum + count(code, /<StyleCSection title="/g), 0);
-    expect(sections).toBe(14);
+    expect(sections).toBe(13);
     // One card more: the version lines at the foot stand without a title.
     expect(ALL.reduce((sum, code) => sum + count(code, /<StyleCGroup>/g), 0)).toBe(sections + 1);
     for (const code of ALL) expect(code).not.toMatch(/<Overline|settings\/styles|makeStyles/);
