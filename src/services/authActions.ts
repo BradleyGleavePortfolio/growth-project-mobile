@@ -177,6 +177,8 @@ const PER_USER_KEY_PREFIXES = [
   IMPORT_OFFER_DECISION_KEY_PREFIX,
   // Style B coach messages still waiting to send (services/messageOutbox), handled like the foods above.
   OUTBOX_KEY_PREFIX,
+  // GROCERY-PAGE-M: ticks and removals on the grocery list that wait for a signal.
+  'grocery_changes_', // = screens/client/grocery/changes GROCERY_CHANGES_KEY_PREFIX
 ];
 
 // Belt-and-braces wipe for the cacheStorage MMKV namespace. clearAllStorage()
@@ -354,6 +356,8 @@ export interface UnsyncedLogs {
   water?: number;
   /** OFFLINE-WATER-WEIGHT-M: weigh-ins saved offline (the food queue), including any the server refused. */
   weighIns?: number;
+  /** GROCERY-PAGE-M: what the queues with words of their own hold (services/signOutQueues): how many, the word for one, for many. */
+  others?: readonly (readonly [number, string, string])[];
 }
 
 /** Upper bound of the one send attempt before a sign-out (weak signal). */
@@ -389,7 +393,8 @@ async function readUnsynced(userId: string, countMs: number) {
 
 const toUnsyncedLogs = (left: Awaited<ReturnType<typeof readUnsynced>>): UnsyncedLogs => ({
   workouts: (left.queued ?? 0) + left.open, workoutsUnchecked: left.queued === null, foods: left.foods,
-  messages: left.others.reduce((sum, o) => sum + o.n, left.messages),
+  messages: left.others.reduce((sum, o) => (o.q.words ? sum : sum + o.n), left.messages),
+  others: left.others.some(({ q, n }) => q.words && n > 0) ? left.others.flatMap(({ q, n }) => (q.words ? [[n, ...q.words] as const] : [])) : undefined,
   water: left.water, weighIns: left.weighIns,
 });
 
@@ -435,14 +440,14 @@ const WORKOUTS_UNCHECKED = 'Finished workouts could not be checked. Any that hav
  * "2 workouts, 1 food, 1 water entry, 1 weigh-in and 1 message have not synced yet and will be removed from this phone.",
  * then WORKOUTS_UNCHECKED when the phone did not say how many finished workouts wait; null when neither holds.
  */
-export function unsyncedLogsMessage({ workouts, workoutsUnchecked, foods, messages, water = 0, weighIns = 0 }: UnsyncedLogs): string | null {
+export function unsyncedLogsMessage({ workouts, workoutsUnchecked, foods, messages, water = 0, weighIns = 0, others = [] }: UnsyncedLogs): string | null {
   const parts = ([[workouts, 'workout', 'workouts'], [foods, 'food', 'foods'], [water, 'water entry', 'water entries'],
-    [weighIns, 'weigh-in', 'weigh-ins'], [messages, 'message', 'messages']] as const)
+    [weighIns, 'weigh-in', 'weigh-ins'], [messages, 'message', 'messages'], ...others] as const)
     .filter(([n]) => n > 0)
     .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
   if (parts.length === 0) return workoutsUnchecked ? WORKOUTS_UNCHECKED : null;
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
-  const verb = workouts + foods + water + weighIns + messages === 1 ? 'has' : 'have';
+  const verb = others.reduce((sum, [n]) => sum + n, workouts + foods + water + weighIns + messages) === 1 ? 'has' : 'have';
   return `${list} ${verb} not synced yet and will be removed from this phone.${workoutsUnchecked ? ` ${WORKOUTS_UNCHECKED}` : ''}`;
 }
 
