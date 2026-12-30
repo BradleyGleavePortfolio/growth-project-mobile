@@ -2,7 +2,7 @@
  * WeighInRows — recent weigh-ins as hairline rows: the day on the left (with
  * the note under it when there is one), the weight in serif tabular figures
  * on the right. Read-only, like "Recent check-ins" in progress-details, but for a row with `onPress` (WEIGH-IN-FIX-M): one
- * button with an arrow, spoken as `spoken` says.
+ * button with an arrow. With `spoken` either row is one stop for a screen reader, which says that.
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -44,7 +44,7 @@ export default function WeighInRows({ rows, unit = 'lb' }: { rows: WeighInRow[];
             {inside}
             <Ionicons name="chevron-forward" size={18} color={sc.textMuted} />
           </Pressable>
-        ) : <View key={row.id} style={style}>{inside}</View>;
+        ) : <View key={row.id} style={style} accessible={!!row.spoken} accessibilityLabel={row.spoken}>{inside}</View>;
       })}
     </View>
   );

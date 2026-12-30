@@ -1,9 +1,17 @@
-/** HEALTH-WEIGHT-GONE-M, point 8 (sheet 45, panel 12): where to change a weight that comes from Apple Health. */
+/**
+ * HEALTH-WEIGHT-GONE-M, point 8 (sheet 45, panel 12): where to change a weight that comes from Apple Health.
+ * ONE-WEIGHT-M: on the page a client has with clientProgressV2 off. With it on, the line is on BodyWeightPage and Progress: 3 of
+ * oneWeight.test.tsx and bodyWeightPage.test.tsx.
+ */
 import React from 'react';
 import { Platform } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 
 const mockSamples = jest.fn();
+jest.mock('../../../../config/featureFlags', () => {
+  const actual = jest.requireActual('../../../../config/featureFlags');
+  return { ...actual, featureFlags: { ...actual.featureFlags, clientProgressV2: false } };
+});
 jest.mock('../../../../hooks/useWearableSamples', () => ({ useWearableSamples: () => mockSamples() }));
 jest.mock('../charts/RevolutGlowChart', () => ({ __esModule: true, default: () => null }));
 jest.mock('../components/ProviderOverlapChips', () => ({ __esModule: true, default: () => null }));

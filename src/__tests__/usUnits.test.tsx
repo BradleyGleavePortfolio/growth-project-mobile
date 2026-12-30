@@ -51,18 +51,18 @@ const series = (values: number[]) => ({
 const weights = (values: number[]) => mockSamples.mockReturnValue({
   data: { series: [series(values)] }, isLoading: false, isError: false, error: null, refetch: jest.fn(),
 });
-const CLIENT = { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS' };
+/** As a coach reads it. A client's own Body weight with clientProgressV2 on: bodyWeightPage.test.tsx (ONE-WEIGHT-M). */
+const COACH = { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS', clientId: 'c1' };
 const weight = metricMeta('BODY_WEIGHT_KG').format;
 
 beforeEach(() => {
-  mockParams = CLIENT;
+  mockParams = COACH;
   jest.useFakeTimers({ now: TODAY + 19 * 3_600_000, doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask', 'nextTick', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
 });
 afterEach(() => jest.useRealTimers());
 
-describe.each([['the client', CLIENT], ['the coach', { ...CLIENT, clientId: 'c1' }]])('Body weight, read by %s', (_who, params) => {
+describe('Body weight, read by the coach', () => {
   it('1: 80.19513 kg is 176.8 lb as the large number, on a picked day, in Recent days and in the spoken words', async () => {
-    mockParams = params;
     weights([81.6466266, 81, 80.19513]);
     await render(<MetricDetailScreen />);
     expect(within(screen.getByTestId('metric-hero')).getByText('176.8 lb')).toBeTruthy();
@@ -81,7 +81,6 @@ describe.each([['the client', CLIENT], ['the coach', { ...CLIENT, clientId: 'c1'
   });
 
   it('3: the chart says lb in Usual range today, in the change line and in its spoken words, over numbers in pounds', async () => {
-    mockParams = params;
     weights(Array.from({ length: 14 }, (_, i) => 82 - i * 0.2));
     await render(<MetricDetailScreen />);
     const chart = within(screen.getByTestId('metric-weight-chart'));
