@@ -35,6 +35,7 @@ import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
 // surface, so it must carry Roman's actual face — never a disembodied sparkles
 // glyph. Canonical avatar lives in the roman/ lane (D-013).
 import RomanAvatar from '../../components/roman/RomanAvatar';
+import { ROMAN_DISCLOSURE_LINES } from '../../components/roman/romanVoice';
 
 import { COACH_SETTINGS_KEY, DEFAULT_SETTINGS, type CoachSettings } from './settings/types';
 import { ProfileSection } from './settings/ProfileSection';
@@ -454,7 +455,7 @@ export default function SettingsScreen() {
                   {/* Coach register: operational, not the generic "ask anything"
                       client copy (R1 UX finding P2). */}
                   <SettingsRow face={<RomanAvatar crop="neutral" size={28} testID="coach-roman-entry-avatar" />} label="Roman"
-                    detail="Ask about programming, nutrition or running your practice."
+                    detail="Ask about programming, nutrition or running your practice." note={ROMAN_DISCLOSURE_LINES} testID="coach-roman-entry"
                     hint="Ask about programming, nutrition or running your practice." onPress={() => navigation.navigate('RomanChat')} />
                 </View>
               </StyleCGroup>
