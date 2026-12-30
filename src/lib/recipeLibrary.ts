@@ -128,30 +128,71 @@ const placeIn = ({ words, food }: Line, asked: Asked): number => Math.max(0, ...
 /**
  * A food to stay away from is one ask: "egg free", "no eggs", "without eggs", "free of eggs". So is a list of them, "egg and
  * milk free", "no dairy, almonds", also where an allergen's name stands beside another with nothing between: "egg dairy free".
- * What stands after "x free" is wanted: "dairy free fish".
  */
-const AND = '(?:and|or|nor|&|\\+|,)';
+const AND = '(?:and|or|nor|&|\\+|,|DASH)'; // the last is a dash that stands alone
 const NINE = '(?:tree|nuts?|peanuts?|dairy|milk|eggs?|fish|shellfish|soy|sesame|gluten|wheat)';
 const ALLERGEN = `(?:${NINE}(?= |$))`;
 const ONE_OF_NINE = new RegExp(`^${NINE}$`);
 const FREE = '(?:fre+|less)'; // "fre" is "free" while it is typed
-const FOOD = `(?!(?:no|not|without|${FREE}|${AND})(?= |$))\\S+`;
+const NO = '(?:no|not|without|sans)';
+const FOOD = `(?!(?:${NO}|${FREE}|${AND})(?= |$))\\S+`;
 // "no dairy, almonds" asks both away; a meal behind the comma is wanted: "no dairy, dinner".
 const MEAL = `(?:${[...new Set(CHIPS.flatMap(({ label, tag }) => (tag && !tag.endsWith('-free') ? wordsOf(label) : [])))].join('|')})`;
-const AFTER = `(?:no|not|without|wo|free of|free from|(?:non|low|cut|${FREE})(?= ${ALLERGEN})) (${FOOD}(?:(?: ${AND})+ (?!${MEAL}(?= |$))${FOOD}(?! ${FREE}(?= |$))| ${ALLERGEN})*)`;
-const BEFORE = `((?:${FOOD} (?:and|or|nor|&|\\+) |${ALLERGEN} (?:, )?)*${FOOD}) ${FREE}(?! (?:of|from)(?= |$))`;
-const AWAY = new RegExp(`(?:^| )(${AFTER}|${BEFORE})(?: ${AND}(?= ))?(?= |$)`, 'g');
+const AFTER = `(?:${NO}|free of|free from|(?:non|low|cut|${FREE})(?= ${ALLERGEN})) (${FOOD}(?:(?: ${AND})+ (?!${MEAL}(?= |$))${FOOD}(?! ${FREE}(?= |$))| ${ALLERGEN})*)`;
+const BEFORE = `((?:${FOOD} (?:and|or|nor|&|\\+) |${ALLERGEN} (?:(?:,|DASH) )?)*${FOOD}) ${FREE}(?! (?:of|from)(?= |$))`;
+const AWAY = new RegExp(`(?:^| )(${AFTER}|${BEFORE})(?= |$)`, 'g');
 const JOINS = new RegExp(`^${AND}$`);
-const GLUED = new RegExp(`(^| )(${NINE})(free|less)(?= |$)`, 'g');
-const HALF = new RegExp(`(^| )(${NINE}) fr?$`); // on the way to "nut free"
-const MINUS = new RegExp(`(^|\\s)[-\u2212!](?=\\p{L}|\\s+${NINE})(?!free|less)`, 'gu');
 
 /**
- * What was typed as words with one space between, and nothing else but what joins two foods: no mark or dash may stand between an ask
- * and its meaning ("peanut free.", "(no nuts)", "dairy-free / gluten free"). "nutfree" is two words, and "-nuts" is "no nuts".
+ * The one rule under every ask to stay away: a food of the nine that is named beside it, also by its own name, is asked away too, and then
+ * nothing is shown. Wanted it is only in a clear shape: right behind "x free" ("dairy free salmon", "gluten free mac and cheese"), or
+ * before a "no" ("salmon, no dairy", "eggs without dairy"). An ask that is not understood shows nothing at all.
  */
-const askOf = (search: string) => (plain(search).replace(/'/g, '').replace(MINUS, '$1no ').replace(/;/g, ',').match(/[\p{L}\p{N}]+|[&+,]/gu) ?? [])
-  .join(' ').replace(GLUED, '$1$2 $3').replace(HALF, '$1$2 free').replace(/(^| )w (?:o|out)(?= |$)/g, '$1without');
+const FOOD_NAME = `(?:${NINE}|(?:almond|walnut|pecan|cashew|pistachio|hazelnut|macadamia|salmon|tuna|cod|tilapia|trout|sardine|anchovy|anchovie|shrimp|prawn|crab|lobster|scallop|clam|mussel|oyster|`
+  + 'cheese|butter|cream|yogurt|yoghurt|cheddar|feta|mozzarella|parmesan|ricotta|tofu|edamame|miso|tempeh|soybean|tahini|flour)s?)';
+const NAMED = new RegExp(`^${FOOD_NAME}$`);
+const NOT_CLEAR = /^(?:no|not|without|sans|fre+|x|minus|avoid\w*|except|exclud\w*|skip|never|cant|cannot|dont|allerg\w*|intoleran\w*|sin)$/;
+const MISTYPED_NO = /^(?:\p{L}|on|ex|cut) |(?: fe| f r.*)$/u; // "n nuts", "on nuts", "nuts fe": beside one of the foods
+/** "low", "zero" and the like are about these; before any other word they are not clear either. */
+const MEASURED = ['fat', 'carb', 'sugar', 'salt', 'sodium', 'calorie', 'protein'];
+const isMeasure = (word: string, next = '') => (/^(?:low|less|reduced)$/.test(word) && next === '') || (next !== '' && MEASURED.some((one) => one.startsWith(next) || next.startsWith(one)));
+const NO_X = 'NO', X_FREE = 'FREE'; // they stand where an ask stood; what is typed is read in small letters
+const isAsk = (word: string) => word === NO_X || word === X_FREE;
+const parts = (word: string) => /^(?:,|DASH|n?or)$/.test(word);
+function isWanted(text: string[], at: number): boolean {
+  let from = at - 1;
+  while (from >= 0 && !isAsk(text[from]) && !parts(text[from])) from -= 1;
+  if (from >= 0) return text[from] === X_FREE && !JOINS.test(text[from + 1]);
+  const next = text.findIndex((word, i) => i > at && (isAsk(word) || parts(word)));
+  return text[/^(?:,|DASH)$/.test(text[next]) ? next + 1 : next] === NO_X && !JOINS.test(text[next - 1]);
+}
+
+const DASH = '[-\u2010-\u2015\u2212]';
+/** What the marks in a search mean, one after the other. */
+const MARKS = ([
+  [/[\p{Cf}\uFE0E\uFE0F\u20E3]/gu, ''], [/(\p{L})'(?=\p{L})/gu, '$1'], // nothing to see; "shepherd's"
+  [/(^|[^\p{L}\p{N}])w(?:[^\p{L}\p{N}]{1,3}o(?:ut)?(?![\p{L}\p{N}])|o(?=\s+\S))/gu, '$1without'], // "w/o", "wo"
+  [new RegExp(`(^|\\s)(?:${DASH}+|!)(?=\\p{L}|\\s+${FOOD_NAME})(?!free|less)`, 'gu'), '$1no '], // "-nuts"
+  [new RegExp(`(^|\\s)${DASH}+(?=\\s|$)`, 'g'), ' DASH '], [new RegExp(`([\\p{L}\\p{N}])${DASH}(?=[\\p{L}\\p{N}])`, 'gu'), '$1 '],
+  [new RegExp(`[/|\\\\\u2044]\\s*(?=${FREE}(?![\\p{L}\\p{N}]))`, 'gu'), ' '], [/[/|\\\u2044]/g, ' or '], // "dairy/free", "dairy/walnuts"
+  [new RegExp(`(?:[\\n\\r,;:.!?\u00bf\u00a1()\\[\\]{}'"\u201c-\u201e\u00ab\u00bb*_#%\u2022\u00b7\u3001\u3002]|${DASH})+`, 'g'), ' , '],
+] as const);
+const GLUED = new RegExp(`(^| )(${NINE})(free|less)(?= |$)`, 'g');
+const HALF = new RegExp(`(^| )(${NINE}) fr?$`); // on the way to "nut free"
+/** Marks that say nothing: a second one, one between an ask and its meaning ("dairy - free", "no: dairy"). */
+const IDLE = ([
+  [new RegExp(`(?: ${AND})+( (?:and|or|nor|&|\\+))(?= )`, 'g'), '$1'], [new RegExp(` (?:,|DASH)(?: (?:,|DASH))* (?=${FREE}(?: (?!of |from )|$))`, 'g'), ' '],
+  [new RegExp(`(^| )(${NO}|non|free of|free from)(?: ${AND})+(?= )`, 'g'), '$1$2'], [GLUED, '$1$2 $3'], [HALF, '$1$2 free'],
+] as const);
+
+/**
+ * What was typed as words with one space between. A mark between two foods makes a list of them. "nutfree" is two words. A picture or
+ * any other sign stays a word of its own: it is in no recipe, so what is not understood finds nothing.
+ */
+function askOf(search: string): string {
+  const typed = MARKS.reduce((text, [mark, means]) => text.replace(mark, means), plain(search.replace(/[`\u00b4]/g, "'").normalize('NFKC')));
+  return IDLE.reduce((text, [mark, means]) => text.replace(mark, means), (typed.match(/[\p{L}\p{N}]+|\S/gu) ?? []).join(' '));
+}
 
 /** The lines of a recipe, the title first; read once for a recipe, not again for each letter that is typed. */
 const LINES = new WeakMap<LibraryRecipe, Line[]>();
@@ -175,13 +216,15 @@ function linesOf(recipe: LibraryRecipe): Line[] {
 export function withWords<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
   if (search.trim() === '') return recipes;
   const away: { phrase: string; foods: string[] }[] = [];
-  const typed = askOf(search).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
+  const text = askOf(search).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
     away.push({ phrase: spaced(phrase), foods: (after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word)) });
-    return ' ';
-  }).split(' ').filter((word) => word && !JOINS.test(word)); // "chicken and rice"
-  // "nuts without" and "free almonds" ask to stay away in a way that is not understood here: nothing, never the food.
-  const unclear = typed.some((word) => /^(?:not|without|fre+)$/.test(word)) ? typed.length > 1 : typed.includes('no') && typed.some((word) => ONE_OF_NINE.test(word));
+    return ` ${after ? NO_X : X_FREE}`;
+  }).split(' ').filter(Boolean);
+  const typed = text.filter((word) => !JOINS.test(word) && !isAsk(word)); // "chicken and rice"
+  const unclear = typed.length > 1 && typed.some((word, i) => NOT_CLEAR.test(word) || (/^(?:non|0|zero|low|less|reduced)$/.test(word) && !isMeasure(word, typed[i + 1])));
   if (unclear || (typed.length === 0 && away.length === 0)) return []; // "(" is in no recipe
+  const named = text.some((word) => NAMED.test(word));
+  if (away.length > 0 ? text.some((word, i) => NAMED.test(word) && !isWanted(text, i)) : text.includes('DASH') || (named && MISTYPED_NO.test(typed.join(' ')))) return [];
   const asked = [...new Set(typed)].map(askedWord);
   const found = recipes.flatMap((recipe) => {
     if (!away.every(({ phrase, foods }) => !foods.some((food) => lists(recipe, food))
