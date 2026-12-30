@@ -385,8 +385,10 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
   };
 
   const whole: Short = { last: true, title: Infinity, two: Infinity, note: page === 'start' ? 4 : Infinity };
-  // All of the note on an exercise while there is room for it; when there is not, as many lines as there is room for, four at least.
-  for (let most = 9; whole.note > 4 && over(lay(whole)) > 0.01; most -= 1) whole.note = most;
+  // All of the note on an exercise while there is room for it beside a clip that still fills its frame; when there is not, as
+  // many lines as there is room for, four at least.
+  const roomy = () => { const { rows, fits } = attempt(whole); return fits && !rows.some((row) => row.film); };
+  for (let most = 9; whole.note > 4 && !roomy(); most -= 1) whole.note = most;
   // The result with no room over the keyboard goes whole, with the gap under it.
   if (typing && shown.length > 1 && over(lay(whole)) > 0.01) shown = shown.filter((group) => !group.some(({ piece }) => piece.kind === 'result'));
   let short = whole;

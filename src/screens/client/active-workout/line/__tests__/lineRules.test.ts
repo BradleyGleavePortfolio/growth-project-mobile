@@ -235,7 +235,7 @@ describe('when space is short', () => {
       if (fit.step < 5) expect(of(fit, 'name')!.size).toBeGreaterThan(28);
       if (fit.step === 5) expect(of(fit, 'name')!.size).toBe(28);
       if (fit.step < 6) expect(of(fit, 'coach')!.lines).toBeGreaterThanOrEqual(4);
-      if (fit.step > 2 && fit.step < 6) expect(of(fit, 'coach')!.lines).toBe(4);
+      if ((fit.step > 3 && fit.step < 6) || of(fit, 'clip')!.film) expect(of(fit, 'coach')!.lines).toBeLessThanOrEqual(4);
       if (fit.step === 6) expect(of(fit, 'coach')!.lines).toBeLessThan(4);
       if (fit.step === 7) expect(of(fit, 'coach')!.lines).toBe(4);
       for (const row of fit.rows) expect(row.height).toBeGreaterThanOrEqual(row.min - 0.01);
