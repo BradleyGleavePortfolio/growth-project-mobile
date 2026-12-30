@@ -46,7 +46,7 @@ jest.mock('../../../../ui/charts/TgpSparkline', () => (props: { data: object[] }
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null }));
 
 import api from '../../../../services/api';
-import { notifyPendingFoodLogs } from '../../../../services/foodLogSync';
+import { notifyPendingFoodLogs, syncFoodLogQueue } from '../../../../services/foodLogSync';
 import { createIdentityPersistence, queryClient as ofApp } from '../../../../services/queryClient';
 import { useClientStore } from '../../../../store/clientStore';
 import HomeTiles from '../../../../components/home/rings/HomeTiles';
@@ -701,6 +701,26 @@ describe("5: Home's tile Weight says what Progress says", () => {
     await act(async () => { await notifyPendingFoodLogs(); });
     await wait(20);
     expect(tile()).toBe('Weight, 168.8 lb, Down 0.7 lb in 30 days');
+  });
+
+  it('5: one that waited is sent under Home: Home reads it back for Body weight too, also without a signal again', async () => {
+    await open('Home', 'Progress');
+    await signal(false);
+    await press('Log weight');
+    await act(async () => { fireEvent.changeText(v.getByLabelText('Weight in pounds'), '168.8'); });
+    await press('Save weight log entry');
+    await v.rerender(tree(['Home']));
+    await signal(true);
+    await act(async () => { await syncFoodLogQueue(); });
+    await wait(60);
+    expect(rows.at(-1)).toMatchObject({ weight_lbs: 168.8 });
+    expect(useClientStore.getState()).toMatchObject({ queuedWaterWeight: [], sentWaterWeight: [] });
+    expect(tile()).toMatch(/^Weight, 168\.8 lb/);
+    await signal(false);
+    await v.rerender(tree(['Home', 'Health']));
+    await wait(60);
+    expect(tile()).toMatch(/^Weight, 168\.8 lb/);
+    expect(line()?.at(-1)).toBe('12-23 168.8');
   });
 
   it('5: logged, changed and taken away on Progress, it is on the tile under it, without a new opening', async () => {
