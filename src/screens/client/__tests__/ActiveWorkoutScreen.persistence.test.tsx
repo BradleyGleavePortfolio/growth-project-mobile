@@ -162,6 +162,14 @@ describe('activeWorkoutSession helpers', () => {
     expect(raw).toBeNull();
   });
 
+  it.each([['no list', undefined], ['null', null], ['another kind', { 0: { exerciseName: 'Goblet Squat', sets: [] } }], ['null in the list', [null]]])(
+    'loadActiveWorkoutSession hands on no workout whose exercises cannot be read: %s',
+    async (_case, sessionExercises) => {
+      await AsyncStorage.setItem(activeWorkoutSessionKey(USER_A), JSON.stringify({ ...baseSession(), version: ACTIVE_WORKOUT_SESSION_VERSION, updatedAtMs: NOW, sessionExercises }));
+      expect(await loadActiveWorkoutSession(USER_A, NOW)).toBeNull();
+    },
+  );
+
   it('clearActiveWorkoutSession removes the stored entry for that user only', async () => {
     await saveActiveWorkoutSession(USER_A, baseSession(), NOW);
     await saveActiveWorkoutSession(USER_B, baseSession({ routineName: 'Pull Day' }), NOW);

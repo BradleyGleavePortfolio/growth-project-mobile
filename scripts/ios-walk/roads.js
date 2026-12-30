@@ -60,7 +60,6 @@ const to = (what, foot = row('Home')) => {
 const step = (page, route, ...what) => ({ page, route, do: what.flat() });
 
 const SETTINGS = { ...row('Settings'), below: row('Fasting') }; // the row, not the heading of the same name
-const BAR = { id: 'active-workout-footer' };
 const CLIENT = [
   { name: 'food', open: '04-food', steps: [
     step('food-day', 'Log', see('Oats with berries')),
@@ -71,11 +70,13 @@ const CLIENT = [
   ] },
   { name: 'workout', open: '01-home', steps: [
     step('train', 'WorkoutMain', see('Message Sam'), whole('Train'), seeId('train-start')),
-    step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
-    step('workout-weight', 'ActiveWorkout', to('set-weight-0-0', BAR), tap('set-weight-0-0'), { eraseText: 5 }, type('140'), wait({ id: 'set-weight-0-0', text: '140' })),
-    step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('Add 30 seconds')),
-    step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
-    step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done'), seeId('train-start')),
+    step('workout-start', 'WorkoutAssignmentDetail', tap('train-start'), see('8 exercises')),
+    step('workout-live', 'ActiveWorkout', tap('line-button'), see('Set 1 of 3')),
+    step('workout-weight', 'ActiveWorkout', tap('line-weight'), { eraseText: 5 }, type('140'), wait({ id: 'line-weight-field', text: '140' })),
+    step('workout-set-done', 'ActiveWorkout', tap('line-button'), see('Start set 2')),
+    step('workout-dots', 'ActiveWorkout', tap('line-dots'), see('Save for later')),
+    step('workout-finished', 'ActiveWorkout', tap('line-finish'), see('Send to Sam')),
+    step('workout-sent', 'WorkoutMain', tap('line-button'), see('2 of 4 done'), seeId('train-start')),
   ] },
   { name: 'messages', open: '05-messages', steps: [
     step('message-typed', 'Messages', see('Traveling Thursday'), press('Message text'),

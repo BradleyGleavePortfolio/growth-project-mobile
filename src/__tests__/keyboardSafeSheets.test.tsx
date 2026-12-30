@@ -479,6 +479,7 @@ const PAGE_NOT_NEEDED: Record<string, string> = {
   // Covered in a way this scan cannot follow.
   'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, which lifts its scroll area (androidKeyboard.test.tsx) and Continue under it (keyboardCoachPages.test.tsx)',
   'screens/client/active-workout/line/LineDone.tsx': 'given to LinePage as a part of its page, which draws it in its own KeyboardAvoidingView; held over the keyboard on five phones (lineDone.phone.test.tsx "writing the own words")',
+  'screens/client/active-workout/line/LineNotes.tsx': 'stands inside LinePage, which draws what it holds in its own KeyboardAvoidingView; however long the note is, the field ends over the button and the keyboard on five phones (lineMenu.phone.test.tsx "the sets of a done one, and a page for a note")',
   'screens/auth/CreateAccountScreen.tsx > screens/auth/ResendVerificationLink.tsx': 'given the email of the sign-up, so it draws no field',
   'screens/client/active-workout/line/LitNumbers.tsx': 'the numbers of a set, given to LinePage as a part of its page, which draws it in its own KeyboardAvoidingView; the clip and the note go while a number is typed (lineNow.phone.test.tsx "typing")',
   // Coach pages: the search is at the top, and what it finds ends at the keyboard.

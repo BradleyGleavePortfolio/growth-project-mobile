@@ -29,6 +29,7 @@ import { StackActions } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Every Roman-relevant flag OFF — the production default posture.
+jest.mock('../../../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../../../config/featureFlags', () => ({
   featureFlags: {
     coachBrief: true,
