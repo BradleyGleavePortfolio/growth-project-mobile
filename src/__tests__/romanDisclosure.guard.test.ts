@@ -1,10 +1,13 @@
 /**
  * ROMAN-NOTICE-M (owner 12-30): "Roman is an AI, not a human. Replies are artificially generated." stands at every door to
  * Roman and under the title of the chat. Every product file under src is read with the TypeScript parser. What it finds is a
- * place that opens the chat ('RomanChat'), draws the box in which Roman is asked, or says "Ask Roman". Each file with such
- * doors stands in DOORS with how many it has and where its line is. One more of these three kinds, in a new file or in a known
- * one, turns this red: draw <RomanDisclosure /> beside it, then count it here. A line that goes turns it red as well.
- * What it does not find: a button that leads to Roman in other words or by a picture alone. The three known today are in DRAFTS.
+ * place that opens the chat ('RomanChat', or 'AIGuide', the older name a notification brings), draws the chat page or talks to
+ * Roman through its hook (<RomanChatScreen />, useRomanChat, whatever the page is called), draws the box in which Roman is
+ * asked, or says "Ask Roman". Each file with such doors stands in DOORS with how many it has and where its line is. One more
+ * of these kinds, in a new file or in a known one, turns this red: draw <RomanDisclosure /> beside it, then count it here. A
+ * line that goes turns it red as well.
+ * What it does not find: a button that leads to Roman in other words or by a picture alone (the three known today are in
+ * DRAFTS), and a page that calls the server by a hook of its own.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -39,8 +42,11 @@ const DOORS: Record<string, Door> = {
   // the line stands where they lead, or where what they hold is drawn
   'components/roman/romanVoice.ts': { doors: 2, lineIn: CHAT },
   'components/roman/RomanComposer.tsx': { doors: 1, lineIn: CHAT },
+  'screens/roman/RomanChatScreen.tsx': { doors: 1, lineIn: CHAT }, // the chat page itself, by its hook
+  'navigation/ClientNavigator.tsx': { doors: 1, lineIn: CHAT }, // the page, drawn for its routes
+  'navigation/CoachNavigator.tsx': { doors: 1, lineIn: CHAT },
   'services/pushTapRouter.ts': { doors: 1, lineIn: CHAT },
-  'screens/notifications/NotificationCenterScreen.tsx': { doors: 1, lineIn: CHAT },
+  'screens/notifications/NotificationCenterScreen.tsx': { doors: 2, lineIn: CHAT }, // under both names
   'components/home/HomeHeaderActions.tsx': { doors: 2, lineIn: CHAT }, // the older Home; its avatar opens the Messages list or the chat
   'screens/client/MoreScreen.tsx': { doors: 4, lineIn: 'screens/client/YouScreen.tsx' }, // the row's words; the older menu draws it too
   'screens/coach/command-center/CommandCenterScreen.tsx': { doors: 1, lineIn: 'screens/coach/home-v11/CoachHomeV11.tsx' },
@@ -69,6 +75,8 @@ function productFiles(dir: string): string[] {
 }
 
 const BOX = /^(?:ROMAN_COMPOSER_PLACEHOLDER|ROMAN_MORE_ITEM)$/;
+const ROUTE = /^(?:RomanChat|AIGuide)$/;
+const TALK = /^(?:useRomanChat|RomanChatScreen)$/;
 const LINE = /^(?:RomanDisclosure|ROMAN_DISCLOSURE|ROMAN_DISCLOSURE_LINES)$/;
 
 function seenIn(file: string, text: string): Seen {
@@ -78,9 +86,10 @@ function seenIn(file: string, text: string): Seen {
     if (ts.isImportDeclaration(node) || ts.isTypeNode(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return;
     if (ts.isJsxAttribute(node) && node.name.getText() === 'name') return; // <Stack.Screen name="RomanChat">: the place itself
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node) || ts.isJsxText(node)) {
-      if (node.text === 'RomanChat' || /\bAsk Roman\b/.test(node.text.replace(/\s+/g, ' '))) seen.doors += 1;
+      if (ROUTE.test(node.text) || /\bAsk Roman\b/.test(node.text.replace(/\s+/g, ' '))) seen.doors += 1;
     }
     if (ts.isIdentifier(node) && BOX.test(node.text)) seen.doors += 1;
+    if (ts.isIdentifier(node) && TALK.test(node.text) && (ts.isCallExpression(node.parent) || ts.isJsxSelfClosingElement(node.parent) || ts.isJsxOpeningElement(node.parent))) seen.doors += 1;
     if (ts.isIdentifier(node) && LINE.test(node.text) && !ts.isJsxClosingElement(node.parent)) seen.lines += 1;
     ts.forEachChild(node, visit);
   };
@@ -129,10 +138,14 @@ describe('what Roman is stands at every door to Roman', () => {
     expect(written.map((f) => path.relative(SRC, f))).toEqual([path.join('components', 'roman', 'romanVoice.ts')]);
   });
 
-  it('a door is found as a route, as the box, and in words over two lines; not in a comment, an import, a type or the place itself', () => {
+  it('a door is found as a route, as the box, as the chat under other words, and in words over two lines; not in a comment, an import, a type or the place itself', () => {
     const doors = (text: string) => seenIn('x.tsx', text).doors;
     expect(doors("nav.navigate('RomanChat');")).toBe(1);
     expect(doors("nav.navigate('MoreTab', { screen: on ? 'RomanChat' : 'MoreIndex' });")).toBe(1);
+    expect(doors("onPress={() => routePushTap('AIGuide')}")).toBe(1);
+    expect(doors("import { useRomanChat } from './useRomanChat';\nconst Coachy = () => { const { send } = useRomanChat('client'); return <TextInput placeholder=\"Your question\" />; };")).toBe(1);
+    expect(doors('const page = () => <RomanChatScreen surface="client" />;')).toBe(1);
+    expect(doors('export default function RomanChatScreen() { return null; }\nexport function useRomanChat() { return null; }')).toBe(0);
     expect(doors('const a = <TextInput placeholder={ROMAN_COMPOSER_PLACEHOLDER} />;')).toBe(1);
     expect(doors('const a = <Text>\n  Ask\n  Roman\n</Text>;')).toBe(1);
     expect(doors("// Ask Roman\nimport { ROMAN_COMPOSER_PLACEHOLDER } from './romanVoice';\ntype A = 'RomanChat';\nconst b = <Stack.Screen name=\"RomanChat\" />;")).toBe(0);

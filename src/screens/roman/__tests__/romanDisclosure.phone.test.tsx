@@ -30,8 +30,8 @@ afterEach(() => { Dimensions.set({ window: real }); jest.restoreAllMocks(); });
 const said = (part: Part | string): string => (typeof part === 'string' ? part : (part.children ?? []).map(said).join(''));
 const foot = (p: Placed) => p.y + p.height;
 const TURNS = [
-  { id: 'r-1', role: 'roman', content: 'An easy ride on Thursday.', interrupted: false, createdAt: '2026-11-06T10:00:05Z' },
   { id: 'u-1', role: 'user', content: 'What is next?', interrupted: false, createdAt: '2026-11-06T10:00:00Z' },
+  { id: 'r-1', role: 'assistant', content: 'An easy ride on Thursday.', interrupted: false, createdAt: '2026-11-06T10:00:05Z' },
 ] as UseRomanChatResult['messages'];
 
 const emit = (name: string, height: number) => act(async () => { DeviceEventEmitter.emit(name, { endCoordinates: { screenX: 0, screenY: 0, width: 320, height }, duration: 0, easing: 'keyboard' }); });
