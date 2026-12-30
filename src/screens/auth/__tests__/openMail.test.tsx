@@ -88,7 +88,7 @@ it.each([
   await fireEvent.press(view.getByTestId('verify-open-mail'));
   await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
   const opened = open.mock.calls.map(([url]) => url as string);
-  expect(opened[opened.length - 1]).toMatch(new RegExp(`^${app}//$`));
+  expect(opened[opened.length - 1]).toBe(`${app}//`);
   expect(opened.join()).not.toMatch(/jordan|@/);
   expect(view.queryByText(NO_APP)).toBeNull();
 });

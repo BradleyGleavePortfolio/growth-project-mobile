@@ -393,6 +393,7 @@ const PLACED: Record<string, { why: string; lines: string[] }> = {
   'src/db/workoutDb.ts': { why: 'on-device exercise volume; getDailyVolumeBreakdown has no caller (checked below)', lines: ['date: r.day'] },
   'src/screens/client/WorkoutAssignmentDetailScreen.tsx': { why: "completed_at read only as done or not done; its day (scheduled_for) through Train's dayTitle, which asks the rule", lines: [] },
   'src/screens/client/train/useWorkoutStart.ts': { why: 'completed_at read only as done or not done', lines: [] },
+  'src/screens/consultation/useSessionMinutes.ts': { why: 'completed_at read only as done or not done', lines: [] },
   'src/screens/client/home/RingsHomeScreen.tsx': { why: "today's date line and a style name; the movements come from movements.ts", lines: ['styles.date', 'date: { marginBottom'] },
   'src/screens/client/LogScreen.tsx': { why: 'meal days (food log calendar dates), not a workout', lines: ['date: day', 'repeatMeal.date === addDays(selectedDate, -1)', 'new Date(`${repeatMeal.date}T00:00:00`)'] },
   'src/screens/client/ProgressScreen.tsx': { why: 'weigh-in days (calendar dates), not a workout', lines: ['a.date.localeCompare(b.date)', 'l.date === dateStr', 'date: getTodayString()', 'formatSince(firstLog.date)', 'new Date(`${log.date}T00:00:00`)', 'lastLog.date', 'formatLogDate(log.date)'] },
