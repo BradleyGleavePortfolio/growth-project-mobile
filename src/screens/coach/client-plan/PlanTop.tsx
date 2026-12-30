@@ -1,6 +1,7 @@
 /**
  * PLAN-DAY-PAGE-M: the green top of the coach's page of one client's days: whose they are, the ring and the week, the way
  * to other weeks, the strip whose days open, and beside the name the arrow that takes the last change back.
+ * PLAN-DAY-MOVE-M: while a workout gets a new day, the same strip and arrows choose it.
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,7 +14,8 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useScreenInsets } from '../../../ui/layout/Screen';
 import { DAY_LABELS } from '../../client/habits/constants';
 import { doneLine } from '../client-detail/thisWeek';
-import type { PlanWeek } from './planTypes';
+import { canGoTo, moveTop, weekAfter } from './planMove';
+import type { PlanDay, PlanWeek } from './planTypes';
 import { ownCopy, plusDays, spokenDay, stripOf, topOf, weekdayName, weekWords, type Place } from './planWeek';
 
 const CAP = 1.3;
@@ -29,21 +31,24 @@ interface PlanTopProps {
   /** Null: there is nothing to take back. */
   onUndo: (() => void) | null;
   sending: boolean;
+  /** The workout that gets a new day, and the day that is tapped. `week` and `data` are then those of the strip. */
+  move?: { own: PlanDay; to: string | null; today: string };
 }
 
-export function PlanTop({ name, first, week, data, place, failed, last, onBack, onDay, onWeek, onUndo, sending }: PlanTopProps) {
+export function PlanTop({ name, first, week, data, place, failed, last, onBack, onDay, onWeek, onUndo, sending, move }: PlanTopProps) {
   const sc = useTheme().semanticColors;
   const top = useScreenInsets().top;
   const light = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
   const bar = { backgroundColor: sc.surface.forestBand };
   const strip = data ? stripOf(data) : null;
-  const words = data && place ? topOf(data, place, first) : null;
+  const words = move && week ? moveTop(move.own, week, move.today) : data && place ? topOf(data, place, first) : null;
   const arrow = (way: 'back' | 'forward') => {
-    const off = way === 'forward' && !!week && !!last && week >= last;
+    const days = way === 'back' ? -7 : 7;
+    const off = move && week ? weekAfter(week, days, move.today) === week : way === 'forward' && !!week && !!last && week >= last;
     return (
       <Pressable
-        onPress={() => { void HapticService.selection(); onWeek(way === 'back' ? -7 : 7); }} disabled={off}
+        onPress={() => { void HapticService.selection(); onWeek(days); }} disabled={off}
         accessibilityRole="button" accessibilityLabel={way === 'back' ? 'Previous week' : 'Next week'}
         style={[s.icon, off && s.off]}
       >
@@ -74,7 +79,7 @@ export function PlanTop({ name, first, week, data, place, failed, last, onBack, 
         ) : null}
       </View>
       <View style={s.week}>
-        {strip?.total ? (
+        {move ? null : strip?.total ? (
           <SegmentedRing onDark size={54} segments={strip.segments} label={doneLine(strip)} testID="plan-ring">
             <Text maxFontSizeMultiplier={1.15} style={[typography.bodySmall, s.count, light]}>{`${strip.done}/${strip.total}`}</Text>
           </SegmentedRing>
@@ -95,9 +100,10 @@ export function PlanTop({ name, first, week, data, place, failed, last, onBack, 
       <View style={s.strip}>
         {DAY_LABELS.map((letter, i) => {
           const day = week ? plusDays(week, i) : null;
-          const open = !!data && !!day && place?.day === day;
+          const open = !!data && !!day && (move ? move.to : place?.day) === day;
+          const off = !!move && !!day && !canGoTo(move.own, move.today, day);
           const state = strip?.days[i] ?? 'rest';
-          const label = !day ? '' : data ? spokenDay(data, day) : `${weekdayName(day)} ${Number(day.slice(8))}`;
+          const label = !day ? '' : data ? spokenDay(data, day, !!move) : `${weekdayName(day)} ${Number(day.slice(8))}`;
           const hidden = !!data || !day; // the button says the day, and a bar says nothing
           const inner = (
             <View style={s.dayInner} importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={hidden} aria-hidden={hidden}>
@@ -107,7 +113,8 @@ export function PlanTop({ name, first, week, data, place, failed, last, onBack, 
           );
           return data && day ? (
             <Pressable
-              key={i} style={s.day} testID={`plan-day-${i}`} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: open }}
+              key={i} style={[s.day, off && s.off]} testID={`plan-day-${i}`} accessibilityRole="button" accessibilityLabel={label}
+              disabled={off || (!!move && sending)} accessibilityState={move ? { selected: open, disabled: off || sending } : { selected: open }}
               onPress={() => { void HapticService.selection(); onDay(day); }}
             >
               {inner}

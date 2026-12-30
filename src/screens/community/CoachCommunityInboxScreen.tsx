@@ -519,7 +519,7 @@ function InboxCaughtUp({
 }
 
 /** K2 inline card: a calm line and, when there is one, a "Try again" button. */
-export function InboxNoticeCard({
+function InboxNoticeCard({
   message,
   onRetry,
   retrying,
@@ -577,7 +577,7 @@ function focusRow(node: View | null): void {
   AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
 }
 
-/** "1 member", "3 members": the count words on the Cohorts row and page. */
+/** "1 member", "3 members": the count words of a space in Search. */
 export function membersLabel(count: number): string {
   return `${count} ${count === 1 ? 'member' : 'members'}`;
 }
@@ -1160,6 +1160,3 @@ const styles = StyleSheet.create({
     color: colors.forest,
   },
 });
-
-// Cohorts and a cohort draw the same K2 page, title, monogram and card.
-export { styles as k2Styles };

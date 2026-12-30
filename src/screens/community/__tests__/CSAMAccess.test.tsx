@@ -95,6 +95,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
 /* eslint-disable @typescript-eslint/no-var-requires */
 const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavigator').default;
 const { describeCommunityFailure } = require('../../../api/communityErrors');
+const { clearUserCache, setUserCache } = require('../../../lib/userCache');
 const { useBlockedUsersStore } = require('../../../store/blockedUsersStore');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
@@ -138,7 +139,7 @@ const client = (id: string, name: string, archived = false) => ({ id, name, arch
 const CLIENTS = [client(RILEY, 'Riley Hart'), client(AVERY, 'Avery Stone'), client(JORDAN, 'Jordan Blake'), client(DREW, 'Drew Park', true), client(uuid(35), ' ')];
 const asClient = (id: string, name: string) => member(id, name, { reason: 'client', package_id: null, until: null });
 const roster = (members: unknown[]) => ({ members, next_cursor: null });
-const axiosErr = (status: number) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: {} } });
+const axiosErr = (status: number, data: Record<string, unknown> = {}) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data } });
 const PENDING = Symbol('pending');
 type Answer = unknown | (() => unknown);
 let http: Record<string, Answer> = {};
@@ -618,6 +619,19 @@ describe('A5 and A6: Remove from the row menu', () => {
     const words = describeCommunityFailure(err, 'moderate');
     expect(Alert.alert).toHaveBeenCalledWith(words.title, words.message);
     await waitFor(() => expect(view.getByTestId(`space-access-member-${JORDAN}`)).toBeTruthy());
+  });
+
+  it('A5: a remove refused because the space is gone says so in the coach\'s words (#CABO-E6)', async () => {
+    serve();
+    await setUserCache({ id: 'coach-sam', email: 'coach-sam', role: 'coach' });
+    mockDelete.mockReset().mockRejectedValue(axiosErr(404, { code: 'community.cohort.not_found' }));
+    const view = await openAccess();
+    await loaded(view);
+    await press(view, `space-access-options-${JORDAN}`);
+    await press(view, 'space-access-remove');
+    await press(view, 'space-access-remove-confirm-confirm');
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith(expect.any(String), 'This space is no longer available. Go back and refresh.'));
+    await clearUserCache();
   });
 
   it('A6: a person the rule lets in with no membership row has no menu (the server has nothing to remove)', async () => {

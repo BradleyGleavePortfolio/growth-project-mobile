@@ -133,7 +133,7 @@ const failedQuoted = async (r: R) => {
   expect(r.getByText(ROMAN_HELD_NOT_SENT)).toBeTruthy();
 };
 
-it('MERGEUP-950 N7 (a): a quoted send stored with no answer yet keeps the quote; Send again sends the same words under the same key', async () => {
+it('MERGEUP-950 N7 (a): a quoted send stored with no answer yet keeps the quote with its words on the card; Send again sends the same words under the same key', async () => {
   answers = [{ outcome: 'stored-no-reply', keep: true }, { outcome: 'stored-no-reply', keep: true }];
   const r = await open();
   await pick(r);
@@ -141,8 +141,9 @@ it('MERGEUP-950 N7 (a): a quoted send stored with no answer yet keeps the quote;
   await send(r);
   expect(calls[0].content).toBe(QUOTED_A);
   expect(r.getByText(ROMAN_HELD_NO_ANSWER)).toBeTruthy();
-  expect(quoting(r)).toBe(true);
-  expect(box(r)).toBe(WORDS);
+  // ROMAN-CHAT-CLEAR-M (owner #DYN-E90): the message with its quote stands in the chat, not in the box; the card has both.
+  expect(quoting(r)).toBe(false);
+  expect(box(r)).toBe('');
   await sendAgain(r);
   expect(calls).toHaveLength(2);
   expect(calls[1]).toEqual(calls[0]);
@@ -163,14 +164,14 @@ it('MERGEUP-950 N7 (b): when that replay is answered, the quote goes, the box em
   expect(calls[2].key).not.toBe(calls[0].key);
 });
 
-it('MERGEUP-950 N7 (c): a stored turn whose key is spent drops the quote and keeps the words; Send again has no quote and a new key', async () => {
+it('MERGEUP-950 N7 (c): a stored turn whose key is spent drops the quote and keeps the words on the card; Send again has no quote and a new key', async () => {
   answers = [{ outcome: 'stored-no-reply' }, { outcome: 'sent' }];
   const r = await open();
   await pick(r);
   await type(r, WORDS);
   await send(r);
   expect(quoting(r)).toBe(false);
-  expect(box(r)).toBe(WORDS);
+  expect(box(r)).toBe('');
   await sendAgain(r);
   expect(calls[1].content).toBe(WORDS);
   expect(calls[1].key).not.toBe(calls[0].key);
@@ -206,6 +207,8 @@ it('MERGEUP-950 N7 (f): another Roman reply picked after (d), same words: a new 
 });
 
 it('MERGEUP-950 N7 (g): after (d) and Cancel reply, a chip goes unquoted under its own key; the draft keeps its key', async () => {
+  // Only a chat with no message of the client shows suggestions (ROMAN-CHAT-CLEAR-M, owner #DYN-E90: they "dont go away").
+  state.messages = state.messages.filter((m) => m.role === 'assistant');
   const r = await open();
   await failedQuoted(r);
   await act(async () => { fireEvent.press(r.getByLabelText('Cancel reply')); });
@@ -243,7 +246,7 @@ it('MERGEUP-950 N7 (i): a plain message stored with no answer yet: Send again se
   await type(r, WORDS);
   await send(r);
   expect(r.getByText(ROMAN_HELD_NO_ANSWER)).toBeTruthy();
-  expect(box(r)).toBe(WORDS);
+  expect(box(r)).toBe('');
   await sendAgain(r);
   expect(calls[0].content).toBe(WORDS);
   expect(calls[1]).toEqual(calls[0]);

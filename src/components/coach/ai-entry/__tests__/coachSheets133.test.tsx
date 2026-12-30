@@ -49,8 +49,8 @@ describe.each(SHEETS)('%s sheet', (file) => {
 
 it('the client-copy action is outlined, so the builder keeps one filled forest button', () => {
   const code = read('ai-entry/ClientCopyBar.tsx');
-  expect(code).not.toMatch(/backgroundColor:\s*busy \|\| done \? sc\.disabledBg : sc\.accent/);
-  expect(code).toMatch(/borderColor: busy \|\| done \? sc\.border : sc\.accentText/);
+  expect(code).not.toMatch(/backgroundColor:\s*(busy \|\| done|off) \? sc\.disabledBg : sc\.accent/);
+  expect(code).toMatch(/borderColor: off \? sc\.border : sc\.accentText/);
 });
 
 describe('RevisionHistorySheet render', () => {
