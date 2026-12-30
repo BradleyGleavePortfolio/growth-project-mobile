@@ -160,10 +160,10 @@ function Bond({ id, fresh, s }: { id: string | null; fresh: string | null; s: St
   return <Animated.View testID={`line-${id}`} pointerEvents="none" style={[s.bond, { transform: [{ scaleY: grown }] }]} />;
 }
 
-const Letter = ({ letter, s }: { letter: string; s: Styles }) => <View style={s.mark}><Text maxFontSizeMultiplier={1.3} style={s.letter}>{letter}</Text></View>;
+export const Letter = ({ letter, s }: { letter: string; s: Styles }) => <View style={s.mark}><Text maxFontSizeMultiplier={1.3} style={s.letter}>{letter}</Text></View>;
 
 /** Over the exercises of a superset: its letter, their names, its rounds. */
-function Together({ rows, letter, name, arrows, s }: { rows: DraftExerciseRow[]; letter: string; name: string; arrows: boolean; s: Styles }) {
+export function Together({ rows, letter, name, arrows, s }: { rows: DraftExerciseRow[]; letter: string; name: string; arrows: boolean; s: Styles }) {
   const rounds = TRAIN_COPY.rounds(Math.max(...rows.map((r) => r.sets)));
   return (
     <View accessible accessibilityLabel={[letter, name, TRAIN_COPY.superset, rounds].join(', ')} style={[s.row, s.words, !arrows && s.under]}>
@@ -201,7 +201,8 @@ function Row({ row, at, letter, inner, names, off, arrows, onOpen, s }: Pick<Sha
   );
 }
 
-const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
+/** The rows of Roman's draft stand in the same letters, names and numbers (RomanDraftRows). */
+export const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   dim: { opacity: 0.5 },
   block: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: wsc.letterGap, paddingVertical: spacing.md },

@@ -2,6 +2,12 @@ import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import { layout, radius } from '../../../theme/tokens';
 
+/**
+ * Summary, from the next step of the text size after 130 percent (135 on an iPhone) on: two buttons, three macro cards or
+ * a label and its value no longer fit beside each other on a phone, so each takes a row of its own (`wholeRow`, `wraps`).
+ */
+export const LARGE_TEXT = 1.4;
+
 export const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
   // The top comes from ClientDetailScreen: useScreenInsets().top + 12, never a fixed 56 (B13 B28).
@@ -73,6 +79,8 @@ export const makeStyles = (colors: ThemeColors) =>
     marginBottom: 12,
     marginTop: 4,
   },
+  wraps: { flexWrap: 'wrap', rowGap: 0 },
+  wholeRow: { flexBasis: '100%' },
   // Calorie card
   calorieCard: {
     backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, marginBottom: 16, alignItems: 'center',
