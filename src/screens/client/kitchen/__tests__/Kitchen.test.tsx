@@ -251,7 +251,7 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
     expect(mockHaptics.success).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId('kitchen-see-today'));
     expect(mockStore.loadDayData).toHaveBeenCalledWith('jordan', '2026-10-13');
-    expect(mockParent.navigate).toHaveBeenCalledWith('Log');
+    expect(mockParent.navigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     expect(screen.queryByTestId('kitchen-added')).toBeNull();
   });
 
@@ -545,7 +545,7 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
     expect(button.props.accessibilityHint).toBe('Opens today on the Food tab');
     await fireEvent.press(button);
     expect(mockStore.loadDayData).toHaveBeenCalledWith('jordan', '2026-10-13');
-    expect(mockParent.navigate).toHaveBeenCalledWith('Log');
+    expect(mockParent.navigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     await screen.unmount();
     mockNet = { isOnline: false, isInternetReachable: false };
     mockParent.navigate.mockClear();

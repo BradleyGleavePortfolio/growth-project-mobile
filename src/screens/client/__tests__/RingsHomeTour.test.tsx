@@ -274,7 +274,7 @@ describe('the tour on the new Home', () => {
     await start();
     await walk('macros');
     await fireEvent.press(screen.getByTestId('home-dial-calories'));
-    expect(mockNavigate).toHaveBeenCalledWith('Log');
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     expect(tour().outcomes.macros).toBe('done');
     expect(stepId()).toBe('first_message');
   });

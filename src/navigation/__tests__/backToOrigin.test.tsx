@@ -115,6 +115,8 @@ const HomeRomanLine = require('../../components/home/rings/HomeRomanLine').defau
 const HomeHeaderActions = require('../../components/home/HomeHeaderActions').default;
 const PlanExplanationCard = require('../../components/tutorial/PlanExplanationCard').default;
 const TrainMessageCoach = require('../../screens/client/train/TrainMessageCoach').default;
+const { FoodDayMenu } = require('../../screens/client/kitchen/KitchenMenu');
+const { openFood } = require('../openFood');
 const RefusedWorkoutCard = require('../../components/workout/RefusedWorkoutCard').default;
 const { LockedWeekSheet } = require('../../screens/client/learn/CourseMomentSheet');
 const { useOpenMessages } = require('../../screens/client/calendar/calendarUi');
@@ -155,6 +157,7 @@ const parts: Record<string, React.ComponentType> = {
   planCard: () => <PlanExplanationCard />,
   trainMessage: () => <TrainMessageCoach coachId="k1" />,
   refused: () => <RefusedWorkoutCard />,
+  foodDay: function FoodDayPart() { return <FoodDayMenu navigation={React.useContext(NavigationContext)} profile={null} />; },
   week: () => <CalendarWeekPage data={DAY} onRefresh={nothing} onSession={nothing} onBook={nothing} />,
   calendarMessage: function CalendarMessage() { return <Pressable testID="calendar-message" onPress={useOpenMessages()} />; },
   you: You,
@@ -220,6 +223,8 @@ const TAPS: Tap[] = [
   ['Train, Message Sam', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'trainMessage', 'train-message-coach', 'Messages'],
   ['Train, Tell Sam on a refused workout', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'refused', 'refused-card-tell', 'Messages'],
   ['Train, Message Sam on a locked week of a course', 'WorkoutTab', 'Course', 'CourseHomeScreen', 'course', 'locked-week-message', 'Messages', { flags: { learnCourses: true } }],
+  ['Food, Recipes', 'Log', 'FoodDay', 'LogScreen', 'foodDay', 'kitchen-row-Recipes', 'Recipes'],
+  ['Food, Prep guide', 'Log', 'FoodDay', 'LogScreen', 'foodDay', 'kitchen-row-Prep guide', 'PrepGuide'],
   ['Calendar, a planned workout', 'CalendarTab', 'CalendarHome', 'CalendarWeekScreen', 'week', 'week-workout-a1', 'WorkoutAssignmentDetail', { params: DETAIL }],
   ['Calendar, message the coach', 'CalendarTab', 'CalendarHome', 'CalendarWeekScreen', 'calendarMessage', 'calendar-message', 'Messages'],
   ['Calendar, message the coach from a session', 'CalendarTab', 'CalendarSession', 'CalendarSessionScreen', 'calendarMessage', 'calendar-message', 'Messages'],
@@ -231,6 +236,7 @@ const TAPS: Tap[] = [
   ['Community, the coach under Direct messages', 'CommunityTab', 'CommunityTab', 'CommunityHomeScreen', 'spaces', 'space-row-coach', 'Messages'],
   ['Community, the coach in the drawer of a space', 'CommunityTab', 'CommunitySpaceChat', 'CommunitySpaceChatScreen', 'spacesDrawer', 'space-row-coach', 'Messages'],
 ];
+/** The first page of each tab that holds the chat; Food holds none. */
 const ROOTS: Record<string, string> = { Home: 'HomeMain', WorkoutTab: 'WorkoutMain', CalendarTab: 'CalendarHome', MoreTab: 'MoreIndex', CommunityTab: 'CommunityTab' };
 
 describe.each([['You was never opened', false], ['You holds another page', true]])('the page opens in the tab the client is in (%s)', (_you, youOpen) => {
@@ -240,7 +246,7 @@ describe.each([['You was never opened', false], ['You holds another page', true]
     mockBody[module] = parts[draws];
     const view = await start();
     if (youOpen) await go('MoreTab', { screen: 'Membership', initial: false });
-    await go(from, page === ROOTS[from] ? undefined : { screen: page, initial: false });
+    await go(from, page === ROOTS[from] || page === 'FoodDay' ? undefined : { screen: page, initial: false });
     if (page === ROOTS[from] && from === 'MoreTab' && youOpen) await go('MoreTab', { screen: 'MoreIndex', pop: true });
     const before = stack(from) as string[];
     const others = root().routes.filter((r) => r.name !== from).map((r) => [r.name, stack(r.name)]);
@@ -260,14 +266,15 @@ describe.each([['You was never opened', false], ['You holds another page', true]
   });
 });
 
-it.each([['Home', 'Progress'], ['WorkoutTab', 'YourWeeks'], ['CalendarTab', 'Habits'], ['CommunityTab', 'Habits'], ['MoreTab', 'Habits']])(
+it.each([['Home', 'Progress'], ['WorkoutTab', 'YourWeeks'], ['CalendarTab', 'Habits'], ['CommunityTab', 'Habits'], ['MoreTab', 'Habits'],
+  ...['Recipes', 'RecipeDetail', 'PrepGuide', 'Kitchen', 'GroceryList', 'PlanMeal', 'FoodWeek', 'ClientDailyMealPlan'].map((page) => ['Log', page])])(
   'a second tap on the button of %s, with %s open in it, leads to its first page', async (from, page) => {
     const view = await start();
     await go(from, { screen: page, params: DETAIL, initial: false });
     expect(front().name).toBe(page);
-    const label = { Home: 'Home', WorkoutTab: 'Train', CalendarTab: 'Calendar', CommunityTab: 'Community', MoreTab: 'You' }[from] as string;
+    const label = { Home: 'Home', WorkoutTab: 'Train', CalendarTab: 'Calendar', CommunityTab: 'Community', MoreTab: 'You', Log: 'Log food' }[from] as string;
     await fireEvent.press(view.getByLabelText(label));
-    await waitFor(() => expect([tab(), front().name]).toEqual([from, ROOTS[from]]));
+    await waitFor(() => expect([tab(), front().name]).toEqual([from, ROOTS[from] ?? 'FoodDay']));
   });
 
 type Host = { type?: unknown; parent: Host | null; props: Record<string, unknown>; queryAll: (match: (n: Host) => boolean) => Host[] };
@@ -287,6 +294,7 @@ describe('a shared page is the same page in every tab that holds it', () => {
     ['WorkoutTab', ['WorkoutAssignmentDetail', 'ClientWorkoutViewer', 'YourWeeks', 'Messages', 'ContactView', 'ExerciseLibrary', 'ExerciseDetail', 'Habits']],
     ['CalendarTab', ['WorkoutAssignmentDetail', 'Messages', 'ContactView', 'Habits']],
     ['CommunityTab', ['Messages', 'ContactView', 'Habits']],
+    ['Log', ['GroceryList', 'PlanMeal', 'FoodWeek', 'ClientDailyMealPlan']],
   ];
   it.each(SHARED)('%s holds them with the bar, the words and the props they have in You', async (holder, pages) => {
     const view = await start();
@@ -751,5 +759,83 @@ describe('the count on the Community tab where the phone puts it', () => {
     expect(at(within(wrap as never).getByTestId('chatbubbles-outline'))).toMatchObject({ x: 2, y: 2, width: 24, height: 24 });
     expect(at(round).x + at(round).width).toBeCloseTo(34, 3); // 6 pt past the box, over its top right corner
     expect(at(round).y).toBe(-4);
+  });
+});
+
+// RECIPES-FOOD-M (owner #CABO-E34): "The recipes should be under food, not yet another crammed overflow item inside the general You bucket".
+describe('Recipes, a recipe, the Prep guide and the Kitchen are pages of Food', () => {
+  const MOVED = [['Recipes', undefined], ['RecipeDetail', { recipeId: 'r1' }], ['PrepGuide', undefined], ['Kitchen', undefined]] as const;
+  /** The Food day counts how often it began: what stands on it, the day and what was typed, is kept as long as it does not begin again. */
+  let began = 0;
+  beforeEach(() => {
+    began = 0;
+    mockBody.LogScreen = function Counted() { React.useEffect(() => { began += 1; }, []); return <parts.foodDay />; };
+  });
+
+  it('Recipes, a recipe, its grocery list and all the way back: Food stays lit, and the Food day is the one that was left', async () => {
+    const view = await start();
+    await go('Log');
+    await fireEvent.press(await view.findByTestId('kitchen-row-Recipes'));
+    for (const [page, params] of [['RecipeDetail', { recipeId: 'r1' }], ['GroceryList', undefined]] as const) {
+      await act(async () => { (mockNavs.get(front().key) as unknown as { navigate: (to: string, p?: object) => void }).navigate(page, params); });
+      expect([tab(), front().name]).toEqual(['Log', page]);
+    }
+    expect(stack('Log')).toEqual(['FoodDay', 'Recipes', 'RecipeDetail', 'GroceryList']);
+    expect(view.getByLabelText('Log food').props.accessibilityState).toMatchObject({ selected: true });
+    for (const page of ['RecipeDetail', 'Recipes', 'FoodDay']) { await back(); expect([tab(), front().name]).toEqual(['Log', page]); }
+    expect([began, stack('MoreTab')]).toEqual([1, undefined]);
+  });
+
+  it.each([...MOVED])('what still names You with %s opens it in Food over the Food day, and You is as it was', async (screen, params) => {
+    const view = await start();
+    const arrives = async (over: string[]) => {
+      await waitFor(() => expect([tab(), stack('Log'), stack('MoreTab')]).toEqual(['Log', ['FoodDay', screen], over]));
+      if (params) expect(front().params).toEqual(params);
+      await back();
+      expect([tab(), front().name]).toEqual(['Log', 'FoodDay']);
+    };
+    await go('MoreTab', { screen, params }); // You never opened, and nothing said of what lies under it
+    await arrives(['MoreIndex']);
+    await go('MoreTab', { screen: 'Membership', initial: false });
+    await go('MoreTab', { screen, params, initial: false });
+    await arrives(['MoreIndex', 'Membership']);
+    await fireEvent.press(view.getByLabelText('You'));
+    expect([tab(), front().name]).toEqual(['MoreTab', 'Membership']);
+  });
+
+  it('what asks for food finds the Food day, also with a recipe left open over it: a tile of Home, the first page of a push', async () => {
+    /* eslint-disable-next-line @typescript-eslint/no-var-requires */
+    const push = require('../../services/pushTapRouter') as typeof import('../../services/pushTapRouter');
+    mockBody.HomeScreen = parts.tiles;
+    const view = await start();
+    push.attachPushNavigator(ref as never);
+    push.setPushSession({ kind: 'app', userId: 'c1', role: 'student' });
+    const ways = [
+      async () => fireEvent.press(await view.findByTestId('home-tile-water')),
+      () => act(async () => { push.routePushTap('Log', undefined, 'push-food'); }),
+      () => act(async () => { openFood(ref); }),
+    ];
+    for (const way of ways) {
+      await go('Log', { screen: 'Recipes', initial: false });
+      await go('Home');
+      await way();
+      await waitFor(() => expect([tab(), stack('Log')]).toEqual(['Log', ['FoodDay']]));
+    }
+    expect(began).toBe(1);
+    push.__resetPushTapRouterForTests();
+  });
+
+  it('a tap on Food from another tab brings back the page left open there, as every tab does', async () => {
+    const view = await start();
+    await go('Log', { screen: 'Recipes', initial: false });
+    await fireEvent.press(view.getByLabelText('Home'));
+    await fireEvent.press(view.getByLabelText('Log food'));
+    expect([tab(), stack('Log')]).toEqual(['Log', ['FoodDay', 'Recipes']]);
+  });
+
+  it('nothing in the app opens the tab without saying which page of it (openFood)', () => {
+    const src = path.join(__dirname, '..', '..');
+    const files = (fs.readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.includes('__tests__'));
+    expect(files.filter((f) => /navigate\(\s*['"]Log['"]\s*\)/.test(fs.readFileSync(path.join(src, f), 'utf8')))).toEqual([]);
   });
 });

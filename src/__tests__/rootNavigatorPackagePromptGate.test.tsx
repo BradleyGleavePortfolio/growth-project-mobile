@@ -359,7 +359,7 @@ describe('RootNavigator Day 1 Win skip is remembered per user', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
     mockNavigationReady = true;
     await act(async () => mockOnNavigationReady());
-    expect(mockNavigate).toHaveBeenCalledWith('Log');
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     await act(async () => mockOnNavigationReady());
     expect(mockNavigate).toHaveBeenCalledTimes(1);
   });

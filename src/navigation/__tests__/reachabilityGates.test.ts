@@ -181,9 +181,9 @@ describe('the retired Shopping list screen stays cut (SHOPPING-CUT-M, owner 203-
     expect(fs.existsSync(path.join(SRC, 'screens', 'client', 'ShoppingListScreen.tsx'))).toBe(false);
   });
 
-  it('G4 (control): the same walk finds GroceryList registered once and opened from More and the Prep guide', () => {
+  it('G4 (control): the same walk finds GroceryList registered in You and in Food, and opened from More and the Prep guide', () => {
     const nav = code.find((f) => f.file === path.join('navigation', 'ClientNavigator.tsx'));
-    expect(nav?.text.match(REGISTERS('GroceryList')) ?? []).toHaveLength(1);
+    expect(nav?.text.match(REGISTERS('GroceryList')) ?? []).toHaveLength(2);
     const openers = code.filter((f) => OPENS('GroceryList').test(f.text)).map((f) => f.file);
     expect(openers).toEqual(expect.arrayContaining([
       path.join('screens', 'client', 'MoreScreen.tsx'),
@@ -199,8 +199,8 @@ describe('no door to a page that is empty for everybody (STORE-ROWS-M, #203-E221
     .map(({ file }) => path.relative(path.join(SRC, 'screens'), file)).sort();
 
   it.each([
-    ['Recipes', [path.join('client', 'MoreScreen.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
-    ['PrepGuide', [path.join('client', 'MoreScreen.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
+    ['Recipes', [path.join('client', 'kitchen', 'KitchenMenu.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
+    ['PrepGuide', [path.join('client', 'kitchen', 'KitchenMenu.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
     ['CoachGuidelines', [path.join('client', 'learn', 'LearnScreen.tsx')], null], // Learn itself waits for learnHub
     ['ImportData', [path.join('coach', 'SettingsScreen.tsx')], 'IMPORT_FROM_OTHER_APPS_READY'],
   ])('%s: only these files hold a door, and each asks whether the page is ready', (route, files, ready) => {

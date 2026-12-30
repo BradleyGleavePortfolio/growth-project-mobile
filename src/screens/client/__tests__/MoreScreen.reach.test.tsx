@@ -28,10 +28,6 @@ jest.mock("../../../config/featureFlags", () => ({
   ),
 }));
 let mockHealthConnectBuild = false;
-let mockRecipesReady = true;
-jest.mock("../../../config/recipesAvailability", () => ({
-  get RECIPES_READY() { return mockRecipesReady; },
-}));
 jest.mock("../../../config/healthConnect", () => ({
   isAndroidHealthConnectEnabled: () => mockHealthConnectBuild,
 }));
@@ -72,7 +68,6 @@ function stackRoutes(stackVar: string): string[] {
 // The Style C Timeline flag is off for every test unless one turns it on.
 afterEach(() => {
   mockFlags.clientTimelineV2 = false;
-  mockRecipesReady = true;
 });
 
 describe("More: your plan rows (S-REACH)", () => {
@@ -211,7 +206,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
     ["Timeline", "Timeline"], ["Membership", "Membership"],
     ["Fasting", "Fast"], ["Community", "Community"],
     ["Profile", "ProfileMain"], ["Settings", "Settings"], ["Report", "Report"],
-    ["Shortcuts", "Widgets"], ["Recipes", "Recipes"], ["Grocery list", "GroceryList"], ["Prep guide", "PrepGuide"],
+    ["Shortcuts", "Widgets"], ["Grocery list", "GroceryList"],
   ];
   afterEach(() => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
@@ -264,25 +259,17 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       ...(tutorial ? healthLabels : []), ...(roman ? guidanceLabels : []),
       "Meal plan", "Macro targets", "Food this week", "Progress", "Habits and check-in", "Timeline",
       "Exercise library", "Membership", "Report", ...(!tutorial ? healthLabels : []),
-      ...(!roman ? guidanceLabels : []), "Recipes", "Fasting", "Grocery list", "Prep guide",
+      ...(!roman ? guidanceLabels : []), "Fasting", "Grocery list",
       "Profile", "Settings", "Shortcuts",
     ]);
   });
 
-  // RECIPES-ON-M: on, as in the app of today; off takes both rows and every word of them away (STORE-ROWS-M).
-  it("Recipes and Prep guide: both at their places; with recipes off neither row and no word of them", async () => {
+  // RECIPES-FOOD-M (owner #CABO-E34): Recipes and the Prep guide are under Food; neither row and no word of them, by no switch.
+  it("no Recipes and no Prep guide; the food group is Fasting and Grocery list", async () => {
     const beforeProfile = (n: number) => { // the food group ends where Profile begins, wherever Community stands
       const all = screen.getAllByRole("button").map((b) => b.props.accessibilityLabel);
       return all.slice(all.indexOf("Profile") - n, all.indexOf("Profile"));
     };
-    await render(<MoreScreen />);
-    expect(beforeProfile(4)).toEqual(["Recipes", "Fasting", "Grocery list", "Prep guide"]);
-    for (const [label, route] of [["Recipes", "Recipes"], ["Prep guide", "PrepGuide"]]) {
-      await fireEvent.press(screen.getByLabelText(label));
-      expect(mockNavigate).toHaveBeenLastCalledWith(route);
-    }
-    await screen.unmount();
-    mockRecipesReady = false;
     await render(<MoreScreen />);
     expect(beforeProfile(2)).toEqual(["Fasting", "Grocery list"]);
     expect(screen.queryByText(/recipe|prep guide|meal prep/i)).toBeNull(); // the group is "Food and preparation"
