@@ -4,8 +4,8 @@
  * has answered counts in its day until a read that began after the answer lands (utils/log/answeredFood). Here the two pages that read
  * the day by themselves follow the same rule, both ways round: a food taken out does not count again because an old read still holds it.
  *
- * P1 to P3 are the review's own cases (LS of #1328, round 2), red on main as well. The small "Log this meal" under an eaten meal of the
- * plan page is main's design (GOAL-927) and stays; what is offered here is the big button, "Ate it as planned".
+ * P1 to P3 are the review's own cases (LS of #1328, round 2), red on main as well. The small "Log this meal" of the plan page stands
+ * under a meal still open only (MEAL-AGAIN-LINK-M); what is offered here is the big button, "Ate it as planned".
  * Real pieces: LogScreen with the Food day, both plan pages, the button, the day store, the save itself and the app's query client. The
  * server is played: it keeps what is logged, and `reads`, `writes` and `removes` say whether a call gets an answer. Names are fictional.
  */
