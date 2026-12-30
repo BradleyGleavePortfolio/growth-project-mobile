@@ -742,6 +742,9 @@ export function Wheel<T extends string | number>({
   useEffect(() => { if (fit) say?.(label, fit); }, [say, label, fit]);
   const grow = fit ? Math.min(fontScale, 1.6, fit, beside?.least ?? fit) : 1;
   const row = Math.max(ROW_H, Math.ceil(s.wheelTextOn.lineHeight * grow) + 4);
+  // One stop for each row: Android cuts a single interval to whole pixels, and a hundred rows on that is half a row.
+  const count = values.length;
+  const stops = useMemo(() => Array.from({ length: count }, (_, i) => i * row), [count, row]);
   const letters = (on: boolean) => {
     const { fontSize, lineHeight } = on ? s.wheelTextOn : s.wheelText;
     return { fontSize: fontSize * grow, lineHeight: lineHeight * grow };
@@ -751,10 +754,19 @@ export function Wheel<T extends string | number>({
     ref.current?.scrollTo?.({ y: idx * row, animated: false });
   }, [idx, row]);
 
+  // Only a finger's turn picks a row. An iPhone says the end of a scroll also when the page itself moved the wheel.
+  const finger = useRef(false);
+  const turned = useRef(false);
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!turned.current) return;
     const i = Math.round(e.nativeEvent.contentOffset.y / row);
     const clamped = Math.min(values.length - 1, Math.max(0, i));
     if (unset || values[clamped] !== value) onChange(values[clamped]);
+  };
+
+  const settleAtRest = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    settle(e);
+    turned.current = finger.current; // a finger that holds the wheel again is still turning it
   };
 
   // ONB-SWEEP U4: a flick settles on momentum end. Settling at the release
@@ -762,6 +774,7 @@ export function Wheel<T extends string | number>({
   // velocity (or, on iOS, one already at its snap target) has no momentum
   // to wait for, so it settles at once.
   const settleAfterDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    finger.current = false;
     const { velocity, targetContentOffset, contentOffset } = e.nativeEvent;
     const flick = Math.abs(velocity?.y ?? 0) > 0 && targetContentOffset?.y !== contentOffset.y;
     if (!flick) settle(e);
@@ -791,9 +804,10 @@ export function Wheel<T extends string | number>({
         // Android: the wheel keeps its own drag inside the scrolling page.
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
-        snapToInterval={row}
+        snapToOffsets={stops}
         decelerationRate="fast"
-        onMomentumScrollEnd={settle}
+        onScrollBeginDrag={() => { finger.current = true; turned.current = true; }}
+        onMomentumScrollEnd={settleAtRest}
         onScrollEndDrag={settleAfterDrag}
         contentOffset={{ x: 0, y: idx * row }}
         contentContainerStyle={{ paddingVertical: row * 2 }}
