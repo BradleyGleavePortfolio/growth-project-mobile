@@ -114,7 +114,7 @@ describe('a food asked away and mistyped is never shown', () => {
   const shown = (typed: string, listed: RegExp) => withWords(LIBRARY, typed).filter((one) => listed.test(listedAllergens(one).join(' '))).map(({ title }) => `${typed}: ${title}`);
 
   it.each(FOODS)('the food itself: no, without, non and free with "%s"', (food, listed) => {
-    const wrong = slips(food).flatMap((slip) => ['no %', 'without %', '% free', 'non %', 'healthy no %', 'protein without %'].flatMap((way) => shown(way.replace('%', slip), listed)));
+    const wrong = slips(food).flatMap((slip) => ['no %', 'without %', '% free', 'non %', 'healthy no %', 'protein without %'].flatMap((way) => shown(way.split('%').join(slip), listed)));
     expect(wrong).toEqual([]);
   });
   it.each(FOODS)('the word before or behind "%s"', (food, listed) => {
