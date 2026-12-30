@@ -36,6 +36,12 @@ const colors = lineColors.light;
 const NOT_READ = { accessible: false, focusable: false, importantForAccessibility: 'no' } as const;
 const HIDDEN = { ...NOT_READ, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 
+/** True for half a second after a page opened: its numbers, its button and "Not done" (LineRows) take no tap then. */
+export function useJustOpened(): () => boolean {
+  const [since] = useState(Date.now);
+  return () => Math.abs(Date.now() - since) < JUST_OPENED_MS;
+}
+
 /**
  * What a set shows, last time's set at its place, and whether its weight has to be asked for. A weight that nobody knows is
  * not shown as 0 lb: the count stands alone. `zero`: the fields in which the client typed a 0 of their own; it is a number,
@@ -129,8 +135,7 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
   const zero = zeros.of(at);
   const { numbers, last, asks } = numbersAt(engine, at, zero);
 
-  const [since] = useState(Date.now);
-  const justOpened = () => Math.abs(Date.now() - since) < JUST_OPENED_MS;
+  const justOpened = useJustOpened();
 
   const weight = useRef<TextInput>(null);
   const reps = useRef<TextInput>(null);
