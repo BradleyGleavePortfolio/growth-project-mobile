@@ -95,28 +95,28 @@ it('uses self-only reads, exact week bounds, logged days for protein and only re
   expect(mockWorkouts).toHaveBeenCalledWith(50);
   expect(d).toMatchObject({ workouts: 1, food: 2, protein: 132, habits: { done: 16, planned: 21 }, checkIns: 3, sleepMinutes: 435, empty: false });
   expect(d.training).toMatchObject({ done: 1, total: 2 });
-  expect(d.weights.map((w) => w.id)).toEqual(['w1', 'w2']);
-  expect(reviewTrend(d.weights, week, 'lb')).toBe('Down 0.2 lb');
+  expect(d.weights?.map((w) => w.id)).toEqual(['w1', 'w2']);
+  expect(reviewTrend(d.weights ?? [], week, 'lb')).toBe('Down 0.2 lb');
   expect(sleepLine(d.sleepMinutes ?? null)).toBe('7 h 15 m');
   expect(sleepLine(null)).toBe('No sleep logged');
 });
 
 it.each<WeightUnit>(['lb', 'kg'])('reuses the full-history smoothed trend in %s, equally for a gain and a loss', async (unit) => {
   const d = await read();
-  const up = d.weights.map((w) => ({ ...w, weight: 360 - w.weight }));
+  const up = (d.weights ?? []).map((w) => ({ ...w, weight: 360 - w.weight }));
   const n = toUnit(0.2, unit).toFixed(1);
-  expect(reviewTrend(d.weights, week, unit)).toBe(`Down ${n} ${unit}`);
+  expect(reviewTrend(d.weights ?? [], week, unit)).toBe(`Down ${n} ${unit}`);
   expect(reviewTrend(up, week, unit)).toBe(`Up ${n} ${unit}`);
   expect(reviewTrend([], week, unit)).toBe('No weigh-ins this week.');
-  expect(reviewTrend(d.weights.slice(0, 1), week, unit)).toBe('No weigh-ins this week.');
+  expect(reviewTrend((d.weights ?? []).slice(0, 1), week, unit)).toBe('No weigh-ins this week.');
 });
 
 it('Monday counts: Monday-only weigh-ins measure from the trend before the week, not after Monday', async () => {
   mockWeight.mockResolvedValue({ data: { logs: [['2026-09-21', 182], ['2026-09-28', 180], ['2026-10-05', 177]]
     .map(([date, weight_lbs], i) => ({ id: `m${i}`, date, weight_lbs })) } });
   const d = await read();
-  expect(reviewTrend(d.weights, week, 'lb')).toBe('Down 0.5 lb');
-  expect(reviewTrend(d.weights, week, 'kg')).toBe('Down 0.2 kg');
+  expect(reviewTrend(d.weights ?? [], week, 'lb')).toBe('Down 0.5 lb');
+  expect(reviewTrend(d.weights ?? [], week, 'kg')).toBe('Down 0.2 kg');
   const v = await render(<WeekInReviewScreen navigation={navigation} />);
   await waitFor(() => expect(v.getByLabelText('Weight trend: Down 0.5 lb')).toBeTruthy());
   expect(v.queryByText(/Steady/)).toBeNull();
@@ -167,7 +167,7 @@ describe('ONE-NEWEST-WEIGHT-M: the weight trend is that of the one line of Progr
   it('a scale only', async () => {
     typed();
     scale(['2026-09-30', 182], ['2026-10-04', 180], ['2026-10-08', 177], ['2026-10-13', 150]);
-    expect(await open()).toBe('Weight trend: Down 0.3 lb'); // the weight of the week after it does not count
+    expect(await open()).toBe('Weight trend: Down 0.5 lb'); // 182, 181.8 on Sunday, 181.32 (a day moves the trend a tenth of the way); the weight of the week after it does not count
   });
 
   it('both: the typed one wins its day, and a day only the scale knows counts', async () => {

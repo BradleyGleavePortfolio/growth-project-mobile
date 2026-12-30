@@ -67,6 +67,13 @@ export function useDeviceWeights(userId: string | undefined, enabled = true) {
     staleTime: WEARABLE_SAMPLES_STALE_MS,
   }, cache ?? ALONE);
 }
+/** For a page that reads all it shows in one go: an answer of the last minute, a new one, or the kept one when none comes; undefined: none. */
+export const deviceWeightsOnce = (userId: string, cache: QueryClient | undefined): Promise<DeviceReading[] | undefined> => {
+  const queryKey = deviceWeightsKey(userId);
+  return (cache ? cache.fetchQuery({ queryKey, queryFn: readDeviceWeights, staleTime: WEARABLE_SAMPLES_STALE_MS }) : readDeviceWeights())
+    .catch(() => cache?.getQueryData(queryKey));
+};
+
 type DeviceRead = Pick<ReturnType<typeof useDeviceWeights>, 'data' | 'failureCount' | 'errorUpdateCount'>;
 /** The devices did not answer at the first try. Reading again after that takes nothing away: each new read counts its tries from zero. */
 export const devicesLost = (device: DeviceRead) => !device.data && (device.failureCount > 0 || device.errorUpdateCount > 0);
