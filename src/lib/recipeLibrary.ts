@@ -331,7 +331,7 @@ function mayRefuse(text: string[], words: () => string[]): boolean {
     if (near(word) && refused && !text.slice(0, i).includes(X_FREE)) return true;
     // Beside the own name of one a short word of a dish is none: "tuna in water".
     return named && (/^(?:skin|minis)$/.test(word) || (word === 'skim' && NAMED.test(text[i + 1]) && !MILKS.test(text[i + 1])) || (!last && word.length < (whole(word) ? (nine ? 3 : 0) : 4))
-      || (!whole(word) && (word === 'gree' || /^(?:fres?|les|not|without|minus|skip)$/.test(single(word)) || ['free', 'fre', 'less', 'not', 'without', 'minus', 'skip'].some((no) => isSlip(word, no)))));
+      || (!whole(word) && (word === 'gree' || /^(?:fres?|les|not|without|minus|skip)$/.test(single(word)) || ['free', 'fre', 'less', 'not', 'without', ...(last ? [] : ['minus', 'skip'])].some((no) => isSlip(word, no)))));
   });
 }
 
