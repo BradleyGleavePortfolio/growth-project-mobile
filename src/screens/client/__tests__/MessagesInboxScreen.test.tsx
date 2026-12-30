@@ -6,7 +6,9 @@ import React from 'react';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Animated, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../components/roman/romanVoice';
+import { heardOfRoman } from '../../../testSupport/whatRomanIs';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { COMMUNITY_REPORT_CRISIS_LINE } from '../../../api/communitySafetyApi';
 import type { InboxThread } from '../../../api/messagingV2Api';
@@ -99,7 +101,8 @@ const http = (failing: string[] = []) => mockGet.mockImplementation(async (u: st
 });
 const flat = (el: { props: object }) => StyleSheet.flatten((el.props as { style?: StyleProp<ViewStyle> }).style) as unknown as Record<string, unknown>;
 const COACH_LABEL = 'Sam, your coach, 2 unread. Yes, move it to Friday.';
-const ROMAN_LABEL = 'Roman, your assistant, 36 left today';
+const ROMAN_LABEL = `Roman, your assistant, 36 left today. ${ROMAN_DISCLOSURE}`;
+const ROMAN_ALONE = `Roman, your assistant. ${ROMAN_DISCLOSURE}`; // the count could not be read
 
 async function show() {
   const navigation = { navigate: jest.fn(), goBack: jest.fn() };
@@ -144,6 +147,14 @@ describe('Messages list, client with a coach', () => {
     expect(flat(u.getByTestId('inbox-unread'))).toMatchObject({ borderColor: '#C9A961', minWidth: 44, minHeight: 44 });
   });
 
+  it('what Roman is stands on the card, under "Ask Roman anything.", and is heard once, with the card (ROMAN-NOTICE-M)', async () => {
+    const { u } = await show();
+    const card = within(await u.findByLabelText(ROMAN_LABEL));
+    expect(card.getByText('Ask Roman anything.')).toBeTruthy();
+    expect(card.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy();
+    expect(heardOfRoman(u)).toEqual([ROMAN_LABEL]);
+  });
+
   it('every tap lands on a real screen, with a selection haptic on each row', async () => {
     const { u, navigation } = await show();
     await fireEvent.press(await u.findByLabelText(COACH_LABEL));
@@ -161,7 +172,7 @@ describe('Messages list, client with a coach', () => {
     ['/v1/clients/me/coach', 'Your coach, 2 unread. Yes, move it to Friday.', ROMAN_LABEL],
     ['/messages/unread-count', 'Sam, your coach. Yes, move it to Friday.', ROMAN_LABEL],
     ['inbox', 'Sam, your coach, 2 unread', ROMAN_LABEL],
-    ['/me/roman/usage', COACH_LABEL, 'Roman, your assistant'],
+    ['/me/roman/usage', COACH_LABEL, ROMAN_ALONE],
   ])('a failed %s hides only its own part', async (failed, coachLabel, romanLabel) => {
     http([failed]);
     if (failed === 'inbox') mockInbox.mockRejectedValue(new Error('503'));
@@ -183,7 +194,7 @@ describe('Messages list, client with a coach', () => {
     expect(navigation.navigate).toHaveBeenLastCalledWith('Messages');
     expect(u.getByText('Message your coach')).toBeTruthy();
     expect(u.getByTestId('icon-person-outline')).toBeTruthy();
-    await fireEvent.press(u.getByLabelText('Roman, your assistant'));
+    await fireEvent.press(u.getByLabelText(ROMAN_ALONE));
     expect(navigation.navigate).toHaveBeenLastCalledWith('RomanChat');
     expect(u.getByLabelText('Your coach never sees this chat, with one safety exception.')).toBeTruthy();
   });
@@ -279,7 +290,7 @@ describe('Messages list, the coach chat closed', () => {
     mockGet.mockRejectedValue(new Error('offline')); // coach, count, usage and thread reads all fail
     mockInbox.mockRejectedValue(new Error('offline'));
     const { u } = await show();
-    expect(await u.findByLabelText('Roman, your assistant')).toBeTruthy();
+    expect(await u.findByLabelText(ROMAN_ALONE)).toBeTruthy();
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(u.queryByTestId('inbox-coach')).toBeNull();
     expect(u.queryByText('Your coach')).toBeNull();

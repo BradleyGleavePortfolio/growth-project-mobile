@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBand';
+import { ROMAN_DISCLOSURE_LINES } from '../../../components/roman/romanVoice';
 import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { lightTokens, radius } from '../../../theme/tokens';
@@ -181,7 +182,7 @@ it('what is read, and in which order: the bar, the name, the line, each exercise
   const v = await open('p1');
   const page = up(v.getByTestId('builder-top-bar')).find((n) => flat(n).paddingTop === IPHONE.top + UNDER_CLOCK) as Node;
   expect(spoken(page)).toEqual([
-    'Back', 'Edit workout plan', 'Undo last change', 'Workout actions', 'Plan name', 'Saved', 'Roman, AI assistant', 'Ask Roman to change this workout', '2 exercises \u00b7 about 55 min',
+    'Back', 'Edit workout plan', 'Undo last change', 'Workout actions', 'Plan name', 'Saved', 'Roman, AI assistant', 'Ask Roman to change this workout', ROMAN_DISCLOSURE_LINES, '2 exercises \u00b7 about 55 min',
     'Reorder', 'A, Back Squat, 3 by 10, rest 1 minute. Pause one second at the bottom.', 'Reorder Back Squat', 'B, Bench Press, 3 by 10, rest 1 minute', 'Reorder Bench Press',
     'Add exercise',
   ]);
@@ -301,8 +302,8 @@ describe('on the phone', () => {
     mockEnv.exercises = DRAWN;
     const v = await open('p1');
     const { at } = await laid(v, IPHONE, 1, 94);
-    // ASK-ROMAN-BESIDE-M: Roman's strip takes 94 points over the rows, so the superset under these three only begins here.
-    expect([end(at('row-2-header')), at('block-10000000-0000-4000-8000-000000000003').y + 44].filter((y) => y > end(at('builder-page')))).toEqual([]);
+    // Roman's strip takes 138 points over the rows (ASK-ROMAN-BESIDE-M, and the 44 of what Roman is, ROMAN-NOTICE-M), so of the superset under these three only the top edge is here.
+    expect([end(at('row-2-header')), at('block-10000000-0000-4000-8000-000000000003').y + 16].filter((y) => y > end(at('builder-page')))).toEqual([]);
     // Five exercises were four screens long; as rows they are not two.
     expect(at('builder-rows').height).toBeLessThan(at('builder-page').height);
   });
