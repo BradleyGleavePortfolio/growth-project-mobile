@@ -1,7 +1,7 @@
 /**
  * COACH-EDIT-LAYOUT-M (order of 12-27, GOAL "Settled" 10: the bottom bar "is hidden in a chat, a thread and on forms"; it
- * cost 60 of 780 points on a small Samsung). The real CoachNavigator over a stand-in community stack that has all fourteen
- * pages, two of which (CommunitySpaceThread, CoachAnnounce) come with later orders: the bar is gone on ten, there on four.
+ * cost 60 of 780 points on a small Samsung). The real CoachNavigator over a stand-in community stack that has all fifteen
+ * pages, two of which (CommunitySpaceThread, CoachAnnounce) come with later orders: the bar is gone on eleven, there on four.
  * Then the pages that never had to clear the phone's own edge, because the bar did it for them.
  */
 import * as fs from 'fs';
@@ -44,6 +44,7 @@ const BAR = [HOME, 'CoachCommunityDmList', 'CoachCommunityInbox', 'CoachCommunit
 const NO_BAR = [
   'CommunitySpaceChat', 'CommunitySpaceThread', 'CoachAnnounce', 'CoachCommunityNewSpace', 'CoachCommunityEditLayout',
   'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch',
+  'CoachChallengeEdit',
 ];
 jest.doMock('../CoachCommunityNavigator', () => {
   const Stack = createNativeStackNavigator();
