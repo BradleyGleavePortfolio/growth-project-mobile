@@ -141,8 +141,9 @@ it('MERGEUP-950C N7 (a) at the wire: a quoted reply answered "not ready yet" kee
   expect(first.content).toBe(QUOTED);
   await waitFor(() => expect(r.getByTestId('roman-send-retry')).toBeTruthy());
   expect(r.getByText(ROMAN_HELD_NOT_READY)).toBeTruthy();
-  expect(quoting(r)).toBe(true);
-  expect(boxOf(r)).toBe(WORDS);
+  // ROMAN-CHAT-CLEAR-M (owner #DYN-E90): the message with its quote stands in the chat, not in the box; the card has both.
+  expect(quoting(r)).toBe(false);
+  expect(boxOf(r)).toBe('');
   await act(async () => { fireEvent.press(r.getByTestId('roman-send-retry')); });
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(sent(1)).toEqual(first);

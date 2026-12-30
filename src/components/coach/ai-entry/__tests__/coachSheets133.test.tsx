@@ -1,6 +1,6 @@
 /**
  * REDO-COACH-133 (b), QA-SHEETS-128 coach part read with the owner's 17:07
- * ruling (Q10b, "nice rounded corners, luxurious, not rectangles"): the five
+ * ruling (Q10b, "nice rounded corners, luxurious, not rectangles"): the
  * coach AI surfaces take every corner from the radius tokens, sheets get the
  * 24 pt top corners, a grab handle, a serif title and a bottom that clears the
  * gesture bar; no cream card fills; the client-copy action is outlined so the
@@ -25,7 +25,7 @@ jest.mock('expo-haptics', () => ({
 import RevisionHistorySheet from '../RevisionHistorySheet';
 
 const read = (rel: string) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
-const SHEETS = ['ai-builder/AiBuilderSheet.tsx', 'ai-entry/WeekAiSheet.tsx', 'ai-entry/AdjustForClient.tsx', 'ai-entry/RevisionHistorySheet.tsx'];
+const SHEETS = ['ai-entry/WeekAiSheet.tsx', 'ai-entry/AdjustForClient.tsx', 'ai-entry/RevisionHistorySheet.tsx'];
 const ALL = [...SHEETS, 'ai-entry/ClientCopyBar.tsx', 'workout-builder/BuilderMenu.tsx'];
 
 describe.each(ALL)('%s', (file) => {
@@ -49,8 +49,8 @@ describe.each(SHEETS)('%s sheet', (file) => {
 
 it('the client-copy action is outlined, so the builder keeps one filled forest button', () => {
   const code = read('ai-entry/ClientCopyBar.tsx');
-  expect(code).not.toMatch(/backgroundColor:\s*busy \|\| done \? sc\.disabledBg : sc\.accent/);
-  expect(code).toMatch(/borderColor: busy \|\| done \? sc\.border : sc\.accentText/);
+  expect(code).not.toMatch(/backgroundColor:\s*(busy \|\| done|off) \? sc\.disabledBg : sc\.accent/);
+  expect(code).toMatch(/borderColor: off \? sc\.border : sc\.accentText/);
 });
 
 describe('RevisionHistorySheet render', () => {

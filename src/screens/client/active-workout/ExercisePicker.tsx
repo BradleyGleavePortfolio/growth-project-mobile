@@ -2,7 +2,7 @@
  * The list of exercises over the live workout: to add one, or to choose the replacement of one. Moved here unchanged from
  * ActiveWorkoutScreen (LINE-FRAME-M), so today's page and the "Line by line" pages open the same one.
  */
-import React from 'react';
+import React, { useState } from 'react';
 import { FlatList, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
@@ -33,6 +33,11 @@ export function ExercisePicker({
   open, swapping, searchQuery, selectedMuscle, filteredExercises, onSearch, onMuscle, onPick, onClose, colors, styles,
 }: ExercisePickerProps): React.ReactElement {
   const sheet = useSandSheet(open);
+  // LINE-MENU-M: opened on a muscle, that chip stands beside All, or it would be on out of sight. No chip moves until the list opens
+  // again: an iPhone still draws it while it goes down.
+  const [began, setBegan] = useState({ open, muscle: selectedMuscle });
+  if (began.open !== open) setBegan({ open, muscle: open ? selectedMuscle : began.muscle });
+  const chips = [...new Set([MUSCLES[0], began.muscle, ...MUSCLES])];
   return (
     <>
       {sheet.clock}
@@ -68,7 +73,7 @@ export function ExercisePicker({
             style={styles.muscleFilter}
             contentContainerStyle={styles.muscleFilterContent}
           >
-            {MUSCLES.map((m) => (
+            {chips.map((m) => (
               <HapticPressable
                 key={m}
                 intent="light"

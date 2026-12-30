@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-nati
 import { lineWidth } from '../ui/text/FitText';
 import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout';
 
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../config/featureFlags', () => ({
   featureFlags: { romanChat: true, romanP3Lock: true, shareSheetV2: true },
 }));

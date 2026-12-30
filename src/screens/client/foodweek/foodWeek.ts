@@ -5,8 +5,8 @@
  * says what the Food day says for that date. Nothing here reads, writes or stores anything.
  */
 import type { ClientTodayResponse, DailyMealPlan } from '../../../api/mealTemplatesApi';
+import type { FoodLog } from '../../../types';
 import { addDays } from '../../../utils/date';
-import { foodLogFromDailyEntry, type DailyLogEntry } from '../../../utils/log/dailyEntry';
 import { buildPlanDay } from '../../../utils/log/foodDay';
 import { countsInDay } from '../../../utils/log/queuedDay';
 import { formatPlanNumber as n } from '../mealplan/planStyleC';
@@ -52,18 +52,16 @@ export function weekAverage(totals: Array<DayTotals | null>, days: string[], tod
 
 /**
  * R6: the day's plan meals and how many were done, by the Food day's own rule: its plans listed as FoodDayView
- * lists them (one per plan, plans with meals only), its log mapped as the Food day maps it, counted by buildPlanDay.
+ * lists them (one per plan, plans with meals only), its foods as the Food day counts them (foodDayOf), counted by buildPlanDay.
  * No plan, or a read missing: null, so no dots and no count (never "0 of 4" from a read that failed).
  */
-export function planDots(plan: ClientTodayResponse | null | undefined, daily: unknown, day: string): PlanDots | null {
-  if (!plan || !daily || typeof daily !== 'object') return null;
+export function planDots(plan: ClientTodayResponse | null | undefined, foodLogs: FoodLog[] | null): PlanDots | null {
+  if (!plan || !foodLogs) return null;
   const plans: DailyMealPlan[] = [...new Map((plan.assignments ?? [])
     .flatMap((a) => (a?.daily_meal_plan ? [[a.daily_meal_plan.id, a.daily_meal_plan] as const] : []))).values()]
     .filter((x) => x.slots.length > 0);
   if (plans.length === 0) return null;
-  const entries = (daily as { entries?: unknown }).entries;
-  const logs = (Array.isArray(entries) ? entries as DailyLogEntry[] : []).map((e) => foodLogFromDailyEntry(e, day)).filter(countsInDay);
-  const built = buildPlanDay(plans, logs);
+  const built = buildPlanDay(plans, foodLogs.filter(countsInDay));
   return { done: built.slots.filter((s) => s.logs.length > 0).length, total: built.slots.length };
 }
 

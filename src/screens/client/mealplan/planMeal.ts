@@ -9,6 +9,7 @@ import type {
 import type { SearchResult } from '../../../utils/log/types';
 import { clockOf } from '../../../utils/log/foodTimeline';
 import { firstNameOrNull } from '../../../utils/userName';
+import { AT_HOME, readLine } from '../grocery/amounts';
 
 /** Grouped whole numbers, as the meal plan page writes them (planStyleC formatPlanNumber). */
 const n = (v: number) => Math.round(v).toLocaleString('en-US');
@@ -150,14 +151,21 @@ export function ingredientRows(recipe: RecipeLines | null, items: MealTemplateIt
   return named(items).map((i) => ({ name: i.name.trim(), amount: finite(i.grams) ? `${i.grams} g` : i.portion?.trim() || null }));
 }
 
-export type GroceryItem = { name: string; quantity?: number; unit?: string; source_recipe_id?: string };
-/** R9: the grocery list items for the page's ingredients; never an invented quantity and never a plan slot id. */
-export function groceryItems(recipe: RecipeLines | null, items: MealTemplateItem[] | null | undefined): GroceryItem[] {
-  if (recipe) return lines(recipe).map((name) => ({ name: name.slice(0, 200), source_recipe_id: recipe.id }));
+export type GroceryItem = { name: string; quantity?: number; unit?: string; source_recipe_id?: string; source_plan_slot_id?: string };
+/**
+ * R9: the grocery list items for the page's ingredients; never an invented quantity. Each names what it is from, so the list can add
+ * up one food and take one recipe off (GROCERY-PAGE-M): a recipe's lines the recipe, a meal of foods its place in the plan. What is
+ * at home already, water, is not bought.
+ */
+export function groceryItems(recipe: RecipeLines | null, items: MealTemplateItem[] | null | undefined, slotId?: string): GroceryItem[] {
+  if (recipe) {
+    return lines(recipe).filter((line) => !AT_HOME.has(readLine(line).name.toLowerCase())).map((name) => ({ name: name.slice(0, 200), source_recipe_id: recipe.id }));
+  }
+  const from = slotId ? { source_plan_slot_id: slotId } : null;
   return named(items).map((i) => {
     const name = i.name.trim().slice(0, 200);
-    if (finite(i.grams) && i.grams >= 0) return { name, quantity: i.grams, unit: 'g' };
+    if (finite(i.grams) && i.grams >= 0) return { name, quantity: i.grams, unit: 'g', ...from };
     const portion = i.portion?.trim();
-    return portion ? { name, unit: portion.slice(0, 50) } : { name };
+    return { name, ...(portion ? { unit: portion.slice(0, 50) } : null), ...from };
   });
 }

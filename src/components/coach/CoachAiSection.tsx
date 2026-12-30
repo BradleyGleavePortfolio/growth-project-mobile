@@ -338,7 +338,6 @@ export default function CoachAiSection({
           style={styles.inboxBtn}
           onPress={openInbox}
           accessibilityRole="button"
-          accessibilityLabel="Check pending drafts"
           testID="coach-ai-inbox-btn"
         >
           <Ionicons name="albums-outline" size={14} color={colors.textMuted} />
@@ -692,15 +691,18 @@ const makeStyles = (colors: ThemeColors) =>
       marginTop: 8,
       marginBottom: 8,
     },
+    // In very large text on a narrow phone the badge goes under the names; it never takes their room.
     sectionTitleRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
       alignItems: 'center',
       justifyContent: 'space-between',
       marginBottom: 8,
       marginTop: 4,
     },
-    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-    sectionNames: { flex: 1 },
+    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
+    sectionNames: { flexShrink: 1 },
     sectionSub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: colors.textMuted },
     sectionTitle: {
       fontFamily: 'CormorantGaramond_500Medium',

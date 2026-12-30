@@ -168,7 +168,7 @@ it('FIX-950R1 KT-13: the same chat re-rendered keeps the quote (no needless drop
   expect(r.getByText('Replying to Roman')).toBeTruthy();
 });
 
-it('FIX-950R1 LO-950 C1: a send the server stored without a reply drops the quote, keeps the draft; the next send has no quote', async () => {
+it('FIX-950R1 LO-950 C1: a send the server stored without a reply drops the quote; the next send, the same words typed again, has no quote', async () => {
   state.send = jest.fn(async () => 'stored-no-reply' as const);
   const r = await open();
   await pickReply(r);
@@ -176,7 +176,9 @@ it('FIX-950R1 LO-950 C1: a send the server stored without a reply drops the quot
   await act(async () => { fireEvent.press(r.getByTestId('roman-composer-send')); });
   expect((state.send as jest.Mock).mock.calls[0][0]).toMatch(/^> Keep Thursday easy/);
   expect(r.queryByText('Replying to Roman')).toBeNull();
-  expect(r.getByTestId(INPUT).props.value).toBe('Can I do it indoors?');
+  // ROMAN-CHAT-CLEAR-M, the owner (#DYN-E90): the box never "stays full of the message sent"; it stands in the chat.
+  expect(r.getByTestId(INPUT).props.value).toBe('');
+  await fireEvent.changeText(r.getByTestId(INPUT), 'Can I do it indoors?');
   await act(async () => { fireEvent.press(r.getByTestId('roman-composer-send')); });
   expect((state.send as jest.Mock).mock.calls[1][0]).toBe('Can I do it indoors?');
 });

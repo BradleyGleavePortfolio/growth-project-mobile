@@ -159,7 +159,7 @@ jest.mock('../hooks/useNetworkStatus', () => ({
   isEffectivelyOnline: () => true,
 }));
 jest.mock('../utils/authEvents', () => ({
-  authEvents: { onAuthChange: jest.fn(() => () => {}) },
+  authEvents: { onAuthChange: jest.fn(() => () => {}), on: jest.fn(() => () => {}) },
 }));
 jest.mock('../screenshots', () => ({ isScreenshotMode: () => false }));
 
