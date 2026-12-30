@@ -36,6 +36,11 @@ const mockConnectionReads = {
 let mockConnections: keyof typeof mockConnectionReads = 'connected';
 const mockUser: { id: string; coach_id: string; profile: Record<string, unknown> } = { id: 'u1', coach_id: 'c1', profile: {} };
 let mockUserRead = true;
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const mockDay = {
   foodLogs: [], dailyTotals: { calories: 1030, protein: 73, carbs: 100, fat: 38 }, waterOz: 48, selectedDate: getTodayString(),
   hasLoadedDay: true, loadDayData: jest.fn(), loadProfile: jest.fn(), isLoading: false, loadError: null as string | null,

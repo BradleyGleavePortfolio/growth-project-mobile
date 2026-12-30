@@ -121,7 +121,7 @@ export function StyleCDashes({ total, done, label }: { total: number; done: numb
   return (
     <View style={s.prog}>
       {n > 0 ? (
-        <View style={s.dashes} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <View style={[s.dashes, { flexBasis: n * 17 - 5, maxWidth: n * 27 - 5 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           {Array.from({ length: n }, (_, i) => <View key={i} style={[s.dash, { backgroundColor: i < on ? sc.textOnAccent : withAlpha(sc.textOnAccent, 0.22) }]} />)}
         </View>
       ) : null}
@@ -278,7 +278,8 @@ const s = StyleSheet.create({
   mastEye: { marginTop: 20, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14, letterSpacing: 2 },
   flat: { marginTop: 0 },
   prog: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 10 },
-  dashes: { flexDirection: 'row', gap: 5, flexShrink: 1, minWidth: 0 },
+  // A dash gives way from 22 down to 12, so that the words stand beside twelve of them, as drawn.
+  dashes: { flexDirection: 'row', gap: 5, flexGrow: 1, flexShrink: 1, minWidth: 0 },
   dash: { width: 22, flexShrink: 1, minWidth: 0, height: 4, borderRadius: radius.chip },
   scrim: { flex: 1, marginBottom: -radius.sheet },
   sheet: { flexShrink: 1, alignItems: 'center', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 10 },

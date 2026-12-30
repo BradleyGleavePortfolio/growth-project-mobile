@@ -26,6 +26,7 @@ import { NavigationContainer, createNavigationContainerRef, type ParamListBase }
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { allAnswered } from '../../../testSupport/answers';
 import { coachSpaceTree } from '../coachSpaceTree';
 import { forestPop as fp } from '../../../theme/tokens';
 import type { CoachCohort } from '../../../api/coachCommunityApi';
@@ -182,15 +183,17 @@ async function openHome(ready = 'coach-home-new-space'): Promise<View> {
       </NavigationContainer>
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(view.getByTestId(ready)).toBeTruthy());
+  await allAnswered(qc);
+  expect(view.getByTestId(ready)).toBeTruthy();
   return view;
 }
 /** The Home's own "Edit layout" row is COACH-COMMUNITY-HOME-M's (its sheet behind the name); here the route is opened as that row does. */
 async function openEdit(view?: View): Promise<View> {
   const v = view ?? await openHome();
   await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEditLayout' }); });
-  await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityEditLayout'));
-  await waitFor(() => expect(v.getAllByTestId(/^edit-layout-row-/).length).toBeGreaterThan(0));
+  await allAnswered(qc);
+  expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityEditLayout');
+  expect(v.getAllByTestId(/^edit-layout-row-/).length).toBeGreaterThan(0);
   return v;
 }
 /**
@@ -499,11 +502,12 @@ describe('New section and New space (l1 foot)', () => {
     });
     const view = await openHome('coach-home-error');
     await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEditLayout' }); });
-    await waitFor(() => expect(view.getByTestId('edit-layout-error')).toBeTruthy());
+    await allAnswered(qc);
     expect(within(view.getByTestId('edit-layout-error')).getByText('Your community did not load. Check your connection, then try again.')).toBeTruthy();
     mockGet.mockImplementation(ok);
     await press(view, 'edit-layout-retry');
-    await waitFor(() => expect(rows(view)).toEqual(ORDER.map(uuid)));
+    await allAnswered(qc);
+    expect(rows(view)).toEqual(ORDER.map(uuid));
   });
 });
 
@@ -877,6 +881,7 @@ describe('a newer list while the page is open', () => {
   const newer = async (list: Row[]) => {
     served = list;
     await act(async () => { await qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() }); });
+    await allAnswered(qc);
   };
   /** Another phone put Everyone first. */
   const elsewhere = () => LAYERS().map((c) => (c.id === uuid(12) ? { ...c, sort_order: 0 } : c.id === uuid(11) ? { ...c, sort_order: 1 } : c));
@@ -885,7 +890,7 @@ describe('a newer list while the page is open', () => {
     serve();
     const view = await openEdit();
     await newer(elsewhere());
-    await waitFor(() => expect(rows(view)).toEqual([12, 11, ...ORDER.slice(2)].map(uuid)));
+    expect(rows(view)).toEqual([12, 11, ...ORDER.slice(2)].map(uuid));
     await act(async () => { ref.goBack(); });
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
     expect(Alert.alert).not.toHaveBeenCalled();
@@ -901,7 +906,7 @@ describe('a newer list while the page is open', () => {
     await menuFor(view, 17);
     await press(view, 'edit-layout-menu-up');
     await newer([...LAYERS(), space(30, 'Food on the go', { sort_order: 9 })]);
-    await waitFor(() => expect(rows(view)).toEqual([11, 12, 30, 13, 14, 17, 15, 16, 21, 18, 19, 20].map(uuid)));
+    expect(rows(view)).toEqual([11, 12, 30, 13, 14, 17, 15, 16, 21, 18, 19, 20].map(uuid));
     await press(view, 'edit-layout-done');
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
     expect(patchBody().spaces.map((r: Row) => r.id)).toEqual([30, 13, 18, 20, 17, 15].map(uuid)); // the top level's own order too: the server had 30 last

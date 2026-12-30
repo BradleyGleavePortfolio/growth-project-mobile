@@ -38,6 +38,7 @@ import { appQueryClient } from '../../../../lib/blockSync';
 import type { ClientsStackParamList } from '../../../../navigation/CoachNavigator';
 import { useCoachStore } from '../../../../store/coachStore';
 import { useGiving } from '../../../../store/givingStore';
+import { drawn } from '../../../../testSupport/answers';
 import ClientLookupScreen from '../../lookup/ClientLookupScreen';
 import MealPlanAssignScreen from '../../meals/MealPlanAssignScreen';
 import ProgramAssignScreen from '../../programs/ProgramAssignScreen';
@@ -47,6 +48,13 @@ import SeveralChooseScreen from '../SeveralChooseScreen';
 import SeveralGivenScreen from '../SeveralGivenScreen';
 
 type Row = Record<string, any>;
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+const oneDay = () => jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
+oneDay();
+beforeEach(() => { oneDay(); }); // a case with a clock of its own ends with the real one
 const today = toIsoDate(new Date());
 const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return toIsoDate(d); };
 const said = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -85,7 +93,7 @@ const Clients = () => (
 );
 type Node = { children: (Node | string)[] };
 const read = (node: unknown): string => (typeof node === 'string' ? node : (node as Node).children.map(read).join(''));
-const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0)); });
+const settle = () => drawn(qc);
 const pages = () => (ref.getRootState().routes[0].state?.routes ?? []).map((r) => r.name);
 const press = (id: string) => fireEvent.press(screen.getByTestId(id));
 const label = (id: string) => String(screen.getByTestId(id).props.accessibilityLabel);
@@ -562,7 +570,7 @@ describe('7 to 10: who got it', () => {
     await press('give-submit');
     await act(async () => ref.goBack());
     await settle();
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: Date.now() });
     await act(async () => { done({ data: { results: [{ client_id: 'ben', status }] } }); await jest.advanceTimersByTimeAsync(10); });
     expect(screen.getByText(line)).toBeTruthy();
     await act(async () => { await jest.advanceTimersByTimeAsync(6100); });
