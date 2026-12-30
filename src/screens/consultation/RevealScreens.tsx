@@ -397,6 +397,8 @@ export function PausedScreen({ ctx, onResume, ...exits }: { ctx: CopyContext; on
 // ─── Macro reveal ────────────────────────────────────────────────────────────
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+/** The server's name for the method, as people write it. */
+const METHOD_NAME: Record<string, string> = { mifflin_st_jeor: 'Mifflin-St Jeor' };
 
 export function MacroRevealScreen({
   result,
@@ -459,7 +461,7 @@ export function MacroRevealScreen({
         )}
         <Text style={s.small}>{'How to use these numbers: log what you eat, and aim to land close to each target by the end of the day. A little over or under is normal.'}</Text>
         <Text style={s.small}>{"If you're hungry, add vegetables, protein or water before more carbs or fat. If you're tired, check your carbs first, then your sleep and water."}</Text>
-        <Text style={[s.small, s.grey]}>{`Method: ${m.method}.`}</Text>
+        <Text style={[s.small, s.grey]}>{`Method: ${METHOD_NAME[m.method] ?? m.method}.`}</Text>
         {questionsLine ? <Text style={s.small}>{questionsLine}</Text> : null}
       </Disclosure>
     </Frame>
