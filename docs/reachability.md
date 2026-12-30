@@ -95,17 +95,6 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `Notifications` | New client | Day 1 onboarding | GoalsScreen | `PATCH /notifications/preferences` on backend main<br>`PATCH /users/me/preferences` on backend main<br>`PUT /profile` on backend main |  | Works, reachable |
 | `CheckInTime` | New client | Day 1 onboarding | NotificationsScreen | `PATCH /notifications/preferences` on backend main<br>`PATCH /users/me/preferences` on backend main<br>`PUT /profile` on backend main |  | Works, reachable |
 | `Ready` | New client | Day 1 onboarding | CheckInTimeScreen | `PATCH /notifications/preferences` on backend main<br>`PATCH /users/me/preferences` on backend main<br>`PUT /profile` on backend main |  | Works, reachable |
-| `Step1` | None (legacy) | Legacy onboarding | none found | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step2` | None (legacy) | Legacy onboarding | OnboardingStep1 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step3` | None (legacy) | Legacy onboarding | OnboardingStep2 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step4` | None (legacy) | Legacy onboarding | OnboardingStep3 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step5` | None (legacy) | Legacy onboarding | OnboardingStep4 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step6` | None (legacy) | Legacy onboarding | OnboardingStep5 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step7` | None (legacy) | Legacy onboarding | OnboardingStep6 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step8` | None (legacy) | Legacy onboarding | OnboardingStep7 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step9` | None (legacy) | Legacy onboarding | OnboardingStep8 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step10` | None (legacy) | Legacy onboarding | OnboardingStep9 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Results` | None (legacy) | Legacy onboarding | OnboardingStep10 | `PUT /profile` on backend main |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
 
 ## Client (with a coach, and coachless)
 
@@ -280,6 +269,7 @@ holds it). The files stay in `src` until they are deleted.
 
 | Route | What it was |
 |---|---|
+| `Step1` to `Step10`, `Results` | The first onboarding; every new client gets the consultation |
 | `BothPillars` | The second product's roster and insights; its row in Settings showed only when the server called a coach's practice "both" |
 | `Dashboard` | The old coach Home |
 | `Billing` | The old coach subscription page; only the old coach Home opened it |
@@ -290,13 +280,13 @@ holds it). The files stay in `src` until they are deleted.
 | `CommunityToday` | The page is a part of the Community tab, which draws it itself |
 | `CoachCommunityWearablePrompts` | A second route to `ClientWearablePrompts` |
 
+A notice or a saved route that names one of them opens Notifications, or the
+first page of its tab.
+
 The insight on the client's Home that set workouts against the finance product
 (a tile, or Roman's sentence on the rings Home) left the build too: only an
 answer of the server could wake it. Git keeps the second product as it was on
 the branch `keep/both-pillars`.
-
-A notice or a saved route that names one of them opens Notifications, or the
-first page of its tab.
 
 ## Open items for other lanes (recorded, not edited here)
 
