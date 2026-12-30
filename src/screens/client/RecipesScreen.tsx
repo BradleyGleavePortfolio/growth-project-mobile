@@ -351,7 +351,7 @@ export default function RecipesScreen() {
                 <View style={low ? styles.emptyLow : searching && styles.emptySearch}>
                   <StyleCEmpty icon="restaurant-outline" title="No matches" subtitle="Try a different search or filter." />
                 </View>
-                {all.length > 0 ? <PrimaryButton label="Show all" onPress={() => { setSearch(''); setChip(ALL); }} haptic={false} /> : null}
+                {all.length > 0 || showingSaved ? <PrimaryButton label="Show all" onPress={() => { setSearch(''); setChip(ALL); }} haptic={false} /> : null}
               </>
             ) : (
               <StyleCEmpty icon="restaurant-outline" title="No recipes yet" subtitle="Recipes available to this account appear here." />

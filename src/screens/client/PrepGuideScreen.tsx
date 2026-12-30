@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { prepGuideApi, listsApi, recipesApi } from '../../services/api';
+import { prepGuideApi, listsApi } from '../../services/api';
 import { typedWords } from './grocery/amounts';
 import { groceryItems } from './mealplan/planMeal';
 
@@ -27,6 +27,7 @@ import {
 } from '../../ui/layout/StyleCPage';
 import { getLocalWeekStart } from '../../utils/date';
 import { amountWords, type LibraryRecipe } from '../../lib/recipeLibrary';
+import { given, recipeRead } from '../../lib/recipeRead';
 import RecipeRow, { PerServing } from '../../components/recipes/RecipeRow';
 import { useComeBack } from '../../hooks/useComeBack';
 import { namesWithoutAmount, type PageRecipe } from './recipePage';
@@ -101,11 +102,9 @@ export default function PrepGuideScreen() {
   // asked for its own lines, where it has a food that is only counted.
   const counted = (data?.aggregated_ingredients ?? []).filter((food) => !food.unit);
   const persons = (data?.recipes ?? []).filter((recipe) => !recipe.library_key && counted.some((food) => food.recipe_ids?.includes(recipe.id)));
-  const read = useQueries({ queries: persons.map(({ id }) => ({
-    queryKey: ['recipe', id], queryFn: () => recipesApi.getById(id).then((r) => r.data as PageRecipe), staleTime: 5 * 60 * 1000,
-  })) });
+  const read = useQueries({ queries: persons.map(({ id }) => recipeRead<PageRecipe>(id)) }).map(({ data: answer }) => given(answer));
   const amountOf = ({ name, quantity, unit, recipe_ids: ids = [] }: AggregatedIngredient): string => {
-    const without = unit ? [] : persons.flatMap(({ id }, i) => (ids.includes(id) ? [read[i].data && namesWithoutAmount(read[i].data, name)] : []));
+    const without = unit ? [] : persons.flatMap(({ id }, i) => (ids.includes(id) ? [read[i] && namesWithoutAmount(read[i], name)] : []));
     // Not known, or not yet: as many as there are recipes may be no amount at all.
     return without.includes(true) || (without.includes(undefined) && quantity <= ids.length) ? '' : amountWords(quantity, unit);
   };
@@ -123,9 +122,8 @@ export default function PrepGuideScreen() {
     // GROCERY-PAGE-M: each recipe's own lines, so the grocery list knows which recipe a food is for and can take it off. The list
     // adds one food up itself. A recipe that cannot be read: this page's sums go, as before.
     mutationFn: async (guide: PrepGuideData) => {
-      const lines = await Promise.all(guide.recipes.map(({ id }) => queryClient.fetchQuery({
-        queryKey: ['recipe', id], queryFn: () => recipesApi.getById(id).then((r) => r.data as { id: string; ingredients?: string[] }), staleTime: 5 * 60 * 1000,
-      }).then((recipe) => groceryItems(recipe, null)))).then((all) => all.flat(), () => []);
+      const answers = await Promise.all(guide.recipes.map(({ id }) => queryClient.fetchQuery(recipeRead<PageRecipe>(id)))).catch(() => []);
+      const lines = answers.every(given) ? answers.flatMap((answer) => groceryItems(given(answer) ?? null, null)) : [];
       await listsApi.bulkAdd('grocery', lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => {
         const [quantity, unit, words] = [Math.round(i.quantity * 10) / 10, i.unit || undefined, amountOf(i)];
         // Where the list would say another amount than this page ("0.3 cup" for 1/4 cup, none for one egg), the words go.

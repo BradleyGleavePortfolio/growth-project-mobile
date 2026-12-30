@@ -15,8 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listsApi, recipesApi } from '../../services/api';
-import { errorStatus } from '../../types/common';
-import { isHiddenForAllergens, recipeAllergenDetail } from '../../lib/recipeAllergens';
+import { recipeAllergenDetail } from '../../lib/recipeAllergens';
+import { given, notGivenWords, recipeRead, whyNot, type RecipeAnswer } from '../../lib/recipeRead';
 import { useComeBack } from '../../hooks/useComeBack';
 import { startOfToday, useToday } from '../../hooks/useToday';
 
@@ -128,11 +128,18 @@ function LogFoot({ recipe }: { recipe: PageRecipe }) {
 /** How long quiet lines may stand for ingredients that the phone has. */
 const QUIET_MS = 2000;
 
-const holds = (recipe: PageRecipe) => JSON.stringify([recipe.ingredients, recipe.allergens, recipe.allergens_may_contain, recipe.allergens_declared]);
+const holds = (recipe: PageRecipe | undefined) => recipe && JSON.stringify([recipe.ingredients, recipe.allergens, recipe.allergens_may_contain, recipe.allergens_declared]);
 interface Copy { recipe: PageRecipe; at: number }
-/** The list was read after the recipe itself, and says something else of what it holds. */
-const isNewer = (copy: Copy | undefined, { data, dataUpdatedAt }: { data?: PageRecipe; dataUpdatedAt: number }): copy is Copy =>
-  !!copy && !!data && copy.at > dataUpdatedAt && holds(copy.recipe) !== holds(data);
+/**
+ * The list says something else of what the recipe holds, and is the newer of the two: by the time of the recipe's last change on the
+ * server, as the older one can come last on a slow line; without it, or for a recipe that was not given, by the time of the read.
+ */
+function isNewer(copy: Copy | undefined, answer: RecipeAnswer<PageRecipe> | undefined, at: number): copy is Copy {
+  const own = given(answer);
+  if (!copy || !answer || holds(copy.recipe) === holds(own)) return false;
+  const [listed, read] = [copy.recipe.updated_at, own?.updated_at];
+  return listed && read && listed !== read ? listed > read : copy.at > at;
+}
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function RecipeDetailScreen() {
@@ -155,18 +162,19 @@ export default function RecipeDetailScreen() {
     return read && own ? [{ recipe: own, at: read.dataUpdatedAt }] : [];
   }).sort((one, other) => other.at - one.at);
 
-  const { data, dataUpdatedAt, isLoading, isError, error, refetch, isFetching, failureCount } = useQuery<PageRecipe>({
-    queryKey: ['recipe', recipeId],
-    queryFn: () => recipesApi.getById(recipeId).then((r) => r.data as PageRecipe),
+  const read = recipeRead<PageRecipe>(recipeId);
+  const { data: answer, dataUpdatedAt, isLoading, isError, refetch, isFetching, failureCount } = useQuery({
+    ...read,
     enabled: !!recipeId,
     initialData: copy?.recipe,
     initialDataUpdatedAt: 0,
     // What the list has read since then says something else: ask at once.
-    staleTime: (query) => (isNewer(copy, query.state) ? 0 : 5 * 60 * 1000),
+    staleTime: (query) => (isNewer(copy, query.state.data, query.state.dataUpdatedAt) ? 0 : read.staleTime(query)),
   });
+  const data = given(answer);
 
   // One read as a whole, the newest: what a recipe is said to hold never stands beside the ingredients of another read.
-  const recipe = isNewer(copy, { data, dataUpdatedAt }) ? copy.recipe : data;
+  const recipe = isNewer(copy, answer, dataUpdatedAt) ? copy.recipe : data;
   // An allergy may have been saved on another page or phone while this one was open: the server then hides the recipe.
   useComeBack(navigation, () => { if (recipeId) void refetch(); }, { foreground: true });
 
@@ -212,24 +220,18 @@ export default function RecipeDetailScreen() {
     return <Screen edges={['top']} scroll={false} {...page}><StyleCMasthead loading onBack={() => navigation.goBack()} backLabel="Go back" /><StyleCPaper style={styles.errorContainer}><StyleCLoadingLines rows={6} label="Loading" /></StyleCPaper></Screen>;
   }
 
-  // A 404 wins over a cached copy (list cache or an earlier open): the recipe is
-  // gone, or now declares an allergen saved on the profile. Other failures keep
-  // the cached copy on screen.
-  const gone = isError && errorStatus(error) === 404;
-  if (!recipe || gone) {
-    const unavailable = !recipeId || gone || !isError;
+  // A recipe that is gone, or now lists an allergen saved on the profile, wins over any older copy (recipeRead). A read that fails
+  // keeps the copy on screen.
+  if (!recipe) {
+    const why = whyNot(answer) ?? (recipeId && isError ? undefined : 'gone');
     return (
       <Screen edges={['top']} scroll={false} {...page}>
         <StyleCMasthead onBack={() => navigation.goBack()} backLabel="Go back" />
         <StyleCPaper style={styles.errorContainer}>
         <StyleCNotice>
-          {isHiddenForAllergens(error)
-            ? 'This recipe is hidden because it lists an allergen saved on your profile.'
-            : unavailable
-            ? 'This recipe is no longer available.'
-            : 'Could not load this recipe. Check your connection and try again.'}
+          {notGivenWords(why)}
         </StyleCNotice>
-        {!unavailable && (
+        {!why && (
           <PrimaryButton label="Try again" accessibilityLabel="Retry recipe" onPress={() => void refetch()} haptic={false} />
         )}
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button">
