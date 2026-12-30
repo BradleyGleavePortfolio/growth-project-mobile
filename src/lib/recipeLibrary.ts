@@ -164,44 +164,84 @@ const placeIn = ({ words, food }: Line, asked: Asked): number => Math.max(0, ...
 /**
  * A food to stay away from is one ask: "egg free", "no eggs", "without eggs", "free of eggs". So is a list of them, "egg and
  * milk free", "no dairy, almonds", also where an allergen's name stands beside another with nothing between: "egg dairy free".
- * What stands after "x free" is wanted: "dairy free fish".
  */
-const AND = '(?:and|or|nor|&|\\+|,)';
+const AND = '(?:and|or|nor|&|\\+|,|DASH)'; // the last is a dash that stands alone
 const NINE = '(?:tree|nuts?|peanuts?|dairy|milk|eggs?|fish|shellfish|soy|sesame|gluten|wheat)';
 const ALLERGEN = `(?:${NINE}(?= |$))`;
 const ONE_OF_NINE = new RegExp(`^${NINE}$`);
 const FREE = '(?:fre+|less)'; // "fre" is "free" while it is typed
-const FOOD = `(?!(?:no|not|without|${FREE}|${AND})(?= |$))\\S+`;
+const NO = '(?:no|not|without|sans)';
+const FOOD = `(?!(?:${NO}|${FREE}|${AND})(?= |$))\\S+`;
 // "no dairy, almonds" asks both away; a meal behind the comma is wanted: "no dairy, dinner".
 const MEAL = `(?:${[...new Set(CHIPS.flatMap(({ label, tag }) => (tag && !tag.endsWith('-free') ? wordsOf(label) : [])))].join('|')})`;
-const AFTER = `(?:no|not|without|wo|free of|free from|(?:non|low|cut|${FREE})(?= ${ALLERGEN})) (${FOOD}(?:(?: ${AND})+ (?!${MEAL}(?= |$))${FOOD}(?! ${FREE}(?= |$))| ${ALLERGEN})*)`;
-const BEFORE = `((?:${FOOD} (?:and|or|nor|&|\\+) |${ALLERGEN} (?:, )?)*${FOOD}) ${FREE}(?! (?:of|from)(?= |$))`;
-const AWAY = new RegExp(`(?:^| )(${AFTER}|${BEFORE})(?: ${AND}(?= ))?(?= |$)`, 'g');
+const AFTER = `(?:${NO}|free of|free from|(?:non|low|cut|${FREE})(?= ${ALLERGEN})) (${FOOD}(?:(?: ${AND})+ (?!${MEAL}(?= |$))${FOOD}(?! ${FREE}(?= |$))| ${ALLERGEN})*)`;
+const BEFORE = `((?:${FOOD} (?:and|or|nor|&|\\+) |${ALLERGEN} (?:(?:,|DASH) )?)*${FOOD}) ${FREE}(?! (?:of|from)(?= |$))`;
+const AWAY = new RegExp(`(?:^| )(${AFTER}|${BEFORE})(?= |$)`, 'g');
 const JOINS = new RegExp(`^${AND}$`);
+
+/**
+ * The one rule under every ask to stay away: a food of the nine that is named beside it, also by its own name, is asked away too, and then
+ * nothing is shown. Wanted it is only in a clear shape: right behind "x free" ("dairy free salmon", "gluten free mac and cheese"), or
+ * before a "no" ("salmon, no dairy", "eggs without dairy"). An ask that is not understood shows nothing at all.
+ */
+const FOOD_NAME = `(?:${NINE}|(?:almond|walnut|pecan|cashew|pistachio|hazelnut|macadamia|salmon|tuna|cod|tilapia|trout|sardine|anchovy|anchovie|shrimp|prawn|crab|lobster|scallop|clam|mussel|oyster|`
+  + 'cheese|butter|cream|yogurt|yoghurt|cheddar|feta|mozzarella|parmesan|ricotta|tofu|edamame|miso|tempeh|soybean|tahini|flour)s?)';
+const NAMED = new RegExp(`^${FOOD_NAME}$`);
+const NOT_CLEAR = /^(?:no|not|without|sans|fre+|x|minus|avoid\w*|except|exclud\w*|skip|never|cant|cannot|dont|allerg\w*|intoleran\w*|sin)$/;
+const MISTYPED_NO = /^(?:\p{L}|on|ex|cut) |(?: fe| f r.*)$/u; // "n nuts", "on nuts", "nuts fe": beside one of the foods
+/** "low", "zero" and the like are about these; before any other word they are not clear either. */
+const MEASURED = ['fat', 'carb', 'sugar', 'salt', 'sodium', 'calorie', 'protein'];
+const isMeasure = (word: string, next = '') => (/^(?:low|less|reduced)$/.test(word) && next === '') || (next !== '' && MEASURED.some((one) => one.startsWith(next) || next.startsWith(one)));
+const NO_X = 'NO', X_FREE = 'FREE'; // they stand where an ask stood; what is typed is read in small letters
+const isAsk = (word: string) => word === NO_X || word === X_FREE;
+const parts = (word: string) => /^(?:,|DASH|n?or)$/.test(word);
+function isWanted(text: string[], at: number): boolean {
+  let from = at - 1;
+  while (from >= 0 && !isAsk(text[from]) && !parts(text[from])) from -= 1;
+  if (from >= 0) return text[from] === X_FREE && !JOINS.test(text[from + 1]);
+  const next = text.findIndex((word, i) => i > at && (isAsk(word) || parts(word)));
+  return text[/^(?:,|DASH)$/.test(text[next]) ? next + 1 : next] === NO_X && !JOINS.test(text[next - 1]);
+}
+
+const DASH = '[-\u2010-\u2015\u2212]';
+/** What the marks in a search mean, one after the other. */
+const MARKS = ([
+  [/[\p{Cf}\uFE0E\uFE0F\u20E3]/gu, ''], [/(\p{L})'(?=\p{L})/gu, '$1'], // nothing to see; "shepherd's"
+  [/(^|[^\p{L}\p{N}])w(?:[^\p{L}\p{N}]{1,3}o(?:ut)?(?![\p{L}\p{N}])|o(?=\s+\S))/gu, '$1without'], // "w/o", "wo"
+  [/(^|[^\p{L}\p{N}])w\//gu, '$1w '], // "w/ eggs"
+  [new RegExp(`(^|\\s)(?:${DASH}+|!)(?=\\p{L}|\\s+${FOOD_NAME})(?!free|less)`, 'gu'), '$1no '], // "-nuts"
+  [new RegExp(`(^|\\s)${DASH}+(?=\\s|$)`, 'g'), ' DASH '], [new RegExp(`([\\p{L}\\p{N}])${DASH}(?=[\\p{L}\\p{N}])`, 'gu'), '$1 '],
+  [new RegExp(`[/|\\\\\u2044]\\s*(?=${FREE}(?![\\p{L}\\p{N}]))`, 'gu'), ' '], [/[/|\\\u2044]/g, ' or '], // "dairy/free", "dairy/walnuts"
+  [new RegExp(`(?:[\\n\\r,;:.!?\u00bf\u00a1()\\[\\]{}'"\u201c-\u201e\u00ab\u00bb*_#%\u2022\u00b7\u3001\u3002]|${DASH})+`, 'g'), ' , '],
+] as const);
 const GLUED = new RegExp(`(^| )(${NINE})(free|less)(?= |$)`, 'g');
 const HALF = new RegExp(`(^| )(${NINE}) fr?$`); // on the way to "nut free"
-const MINUS = new RegExp(`(^|\\s)[-\u2212!](?=\\p{L}|\\s+${NINE})(?!free|less)`, 'gu');
+/** Marks that say nothing: a second one, one between an ask and its meaning ("dairy - free", "no: dairy"). */
+const IDLE = ([
+  [new RegExp(`(?: ${AND})+( (?:and|or|nor|&|\\+))(?= )`, 'g'), '$1'], [new RegExp(` (?:,|DASH)(?: (?:,|DASH))* (?=${FREE}(?: (?!of |from )|$))`, 'g'), ' '],
+  [new RegExp(`(^| )(${NO}|non|free of|free from)(?: ${AND})+(?= )`, 'g'), '$1$2'], [GLUED, '$1$2 $3'], [HALF, '$1$2 free'],
+] as const);
 
-/** What was typed, in the words that the recipes and the ask above are written in; one after the other. */
+/** What was typed, in the words that the recipes are written in, one after the other. */
 const REWRITTEN = ([
-  [GLUED, '$1$2 $3'], [HALF, '$1$2 free'], [/(^| )w (?:o|out)(?= |$)/g, '$1without'],
-  [/(\S )w(?:ith)?(?= )/g, '$1and'], // "rice w/ eggs"
   [new RegExp(`(^| )[nw] o(${NINE})(?= |$)`, 'g'), '$1no $2'], // "n onuts", "w/ onuts"
   // "mac n cheese", "nut n dairy free"; before one of the nine alone it stays: "n nuts" is a mistyped "no nuts"
   [new RegExp(`(\\S )n(?= (?!${NINE}(?: |$)))`, 'g'), '$1and'], [new RegExp(`(${NINE} )n(?= ${NINE}(?: |$))`, 'g'), '$1and'],
+  [/(\S )w(?:ith)? (?=\S)/g, '$1'], // "rice w/ eggs"
+  [/(^| )low fat (?=(?:plain |greek )*(?:milk|yogh?urt|cheese|cheddar|cream|cottage)(?: |$))/g, '$1fat '], // a pack says "lowfat", "nonfat", "reduced-fat"
   [/(^| )omelettes?(?= |$)/g, '$1omelet'], [/(^| )scrambled(?= |$)/g, '$1scramble'], [/(^| )crock(?: ?p(?:o|ots?)?)?(?= |$)/g, '$1slow cooker'],
   [/(^| )bbq(?= |$)/g, '$1barbecue'], [/(^| )stirfry(?= |$)/g, '$1stir fry'],
 ] as const);
 
 /**
- * What was typed as words with one space between, and nothing else but what joins two foods: no mark or dash may stand between an ask
- * and its meaning ("peanut free.", "(no nuts)", "dairy-free / gluten free"). "nutfree" is two words, and "-nuts" is "no nuts".
+ * What was typed as words with one space between. A mark between two foods makes a list of them. "nutfree" is two words. A picture or
+ * any other sign stays a word of its own: it is in no recipe, so what is not understood finds nothing.
  */
-const askOf = (search: string) => REWRITTEN.reduce((text, [typed, stands]) => text.replace(typed, stands),
-  (plain(search).replace(/'/g, '').replace(MINUS, '$1no ').replace(/;/g, ',').match(/[\p{L}\p{N}]+|[&+,]/gu) ?? []).join(' '));
+function askOf(search: string): string {
+  const typed = MARKS.reduce((text, [mark, means]) => text.replace(mark, means), plain(search.replace(/[`\u00b4]/g, "'").normalize('NFKC')));
+  return [...REWRITTEN, ...IDLE].reduce((text, [mark, means]) => text.replace(mark, means), (typed.match(/[\p{L}\p{N}]+|\S/gu) ?? []).join(' '));
+}
 
-// They stand where such an ask stood, and no typed word is one. What stands after "x free" is wanted, what stands beside "no x" may be a second x.
-const NO_X = '-', X_FREE = '=';
 const NAMES = 'tree nut nuts peanut peanuts dairy milk egg eggs fish shellfish soy sesame gluten wheat'.split(' ');
 /** "eggss", "peanu", "uts": on the way to the name of one of the nine foods, or a slip away from it. */
 const nearNine = (word: string) => NAMES.some((name) => isSlip(word, name) || name.slice(1) === word || (word.length > 2 && name.startsWith(word)));
@@ -220,8 +260,8 @@ function mayRefuse(text: string[], words: string[]): boolean {
     const last = i === text.length - 1;
     if (word === NO_X || word === X_FREE || ONE_OF_NINE.test(word) || /^\d+$/.test(word)) return false;
     if (/^(?:n+o*|nor|on)$/.test(word) && (nine || !last)) return true;
-    if (near(word) && (text[i - 1] === 'low' || (refused && !text.slice(0, i).includes(X_FREE)))) return true;
-    return nine && (/^(?:less|skin)$/.test(word) || (!last && word.length < (whole(word) ? 3 : 4))
+    if (near(word) && refused && !text.slice(0, i).includes(X_FREE)) return true;
+    return nine && (word === 'skin' || (!last && word.length < (whole(word) ? 3 : 4))
       || (!whole(word) && ['free', 'fre', 'less', 'not', 'without'].some((no) => isSlip(word, no))));
   });
 }
@@ -257,24 +297,26 @@ export function withWords<T extends LibraryRecipe>(recipes: T[], search: string)
   if (search.trim() === '') return recipes;
   const away: { phrase: string; foods: string[] }[] = [];
   const text = askOf(search).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
-    if (away.every((ask) => ask.phrase !== spaced(phrase))) away.push({ phrase: spaced(phrase), foods: [...new Set((after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word)))] });
-    return ` ${after ? NO_X : X_FREE} `;
-  }).split(' ').filter((word) => word === 'nor' || (word && !JOINS.test(word))); // "chicken and rice"
-  const typed = text.filter((word) => word !== NO_X && word !== X_FREE && word !== 'nor');
-  // "nuts without" and "free almonds" ask to stay away in a way that is not understood here: nothing, never the food.
-  const unclear = typed.length > 1 && typed.some((word, i) => /^(?:not|without|fre+)$/.test(word) || (word === 'non' && !/^fa?t?$/.test(typed[i + 1] ?? 'fat')));
+    const foods = (after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word));
+    if (away.every((ask) => ask.phrase !== spaced(phrase))) away.push({ phrase: spaced(phrase), foods: [...new Set(foods)] });
+    return ` ${after ? NO_X : X_FREE}`;
+  }).split(' ').filter(Boolean);
+  const typed = text.filter((word) => !JOINS.test(word) && !isAsk(word)); // "chicken and rice"
+  const unclear = typed.length > 1 && typed.some((word, i) => NOT_CLEAR.test(word) || (/^(?:non|0|zero|low|less|reduced)$/.test(word) && !isMeasure(word, typed[i + 1])));
   if (unclear || (typed.length === 0 && away.length === 0)) return []; // "(" is in no recipe
   const wanted = recipes.filter((recipe) => away.every(({ phrase, foods }) => !foods.some((food) => lists(recipe, food))
     && (foods.every((food) => goesWithout(recipe, food)) || bears(recipe, `${foods.join('-')}-free`) || spaced(recipe.title).includes(phrase))));
   const words = [...new Set(wanted.flatMap((recipe) => linesOf(recipe).flatMap((line) => line.words)))];
-  if (mayRefuse(text, words)) return [];
-  const asked: Asked[] = [];
-  for (const word of new Set(typed)) {
-    const read = readAs(askedWord(word), words);
-    if (!read) return []; // one word that no dish answers is enough
-    asked.push(read);
+  const read = new Map(typed.map((word) => [word, askedWord(word)] as const));
+  for (const [word, itself] of read) {
+    const meant = readAs(itself, words);
+    if (!meant) return []; // one word that no dish answers is enough
+    read.set(word, meant);
   }
-  return ranked(wanted, asked);
+  const named = (word: string) => NAMED.test(word) || NAMED.test(read.get(word)?.typed ?? '');
+  if (away.length > 0 ? text.some((word, i) => named(word) && !isWanted(text, i)) : text.includes('DASH') || (typed.some(named) && MISTYPED_NO.test(typed.join(' ')))) return [];
+  if (mayRefuse(text.filter((word) => word === 'nor' || !JOINS.test(word)), words)) return [];
+  return ranked(wanted, [...read.values()]);
 }
 
 const together = (lines: Line[], asked: Asked[]): boolean =>

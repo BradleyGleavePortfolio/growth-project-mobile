@@ -94,9 +94,12 @@ describe('no dish that does not fit', () => {
     expect(titles('low carbs').sort()).toEqual(titles('low carb').sort());
     expect(titles('high protein low carb')).toHaveLength(LIBRARY.filter(({ tags }) => tags!.includes('high-protein') && tags!.includes('low-carb')).length);
   });
-  it('"no" behind a food that is none of the nine is on the way to another word', () => {
-    expect(titles('beef no')[0]).toBe('Beef Noodle Stew');
-    expect(titles('chicken no').length).toBeGreaterThan(5);
+  it('"sans" is "without", and "low" at the end is on the way to "low carb"', () => {
+    expect(titles('sans dairy')).toEqual(titles('no dairy'));
+    expect([titles('sans dairy').length > 0, titles('chicken low').length > 0]).toEqual([true, true]);
+  });
+  it('a "no" at the end shows nothing for one letter, on the way to "noodle"', () => {
+    expect([titles('beef no'), titles('beef noo')[0]]).toEqual([[], 'Beef Noodle Stew']);
   });
 });
 
@@ -148,8 +151,8 @@ describe('a food asked away and mistyped is never shown', () => {
   it('what stands beside one of the nine and is a word of a dish is wanted, also while the last one is typed', () => {
     expect(titles('fish tacos gluten free')).toEqual([]); // the dish lists gluten
     expect(titles('fish tacos')).toEqual(titles('tacos fish'));
-    for (const typed of ['egg s', 'egg so', 'egg muf', '2 eggs', 'egg bowl gluten free', 'fish dinner no dairy', 'egg french', 'eggs brocoli', 'grill fish']) expect([typed, titles(typed).length > 0]).toEqual([typed, true]);
-    expect(titles('egg bowl gluten free')[0]).toBe('Potato and Egg Bowl');
+    for (const typed of ['egg s', 'egg so', 'egg muf', '2 eggs', 'gluten free egg bowl', 'fish dinner no dairy', 'egg french', 'eggs brocoli', 'grill fish']) expect([typed, titles(typed).length > 0]).toEqual([typed, true]);
+    expect(titles('gluten free egg bowl')[0]).toBe('Potato and Egg Bowl');
   });
   it('"with", "w/" and "n" join two foods', () => {
     expect(titles('chicken with rice')).toEqual(titles('chicken and rice'));
