@@ -107,6 +107,27 @@ function answer(word: string, { typed, forms }: Asked): number {
 }
 const answers = (words: string[], asked: Asked): number => Math.max(0, ...words.map((word) => answer(word, asked)));
 
+/** Behind the same first letter one letter too many, too few or another, or two that changed places. */
+function isSlip(typed: string, word: string): boolean {
+  let from = 0;
+  while (from < typed.length && typed[from] === word[from]) from += 1;
+  let a = typed.slice(from), b = word.slice(from);
+  while (a && a.at(-1) === b.at(-1)) { a = a.slice(0, -1); b = b.slice(0, -1); }
+  return from > 0 && (Math.max(a.length, b.length) === 1 || (a.length === 2 && b.length === 2 && a[0] === b[1] && a[1] === b[0]));
+}
+/**
+ * A typed word that no dish answers, read as the word of a dish that it is one slip away from: "chiken", "protien". A short one is
+ * more often another food ("pears" is not "peas"): from six letters on, with five only where a letter is missing ("omlet"). It is
+ * never read as "free", or "peanut feree" would show the peanuts. null: nothing is near.
+ */
+function mended(words: string[], asked: Asked): Asked | null {
+  if (answers(words, asked) > 0) return asked;
+  const { typed } = asked;
+  const meant = words.filter((word) => !/^(?:free|less|no|not|without)$/.test(word)
+    && [typed, `${typed}s`, typed.replace(/s$/, '')].some((form) => (typed.length > 5 || (typed.length === 5 && word.length > form.length)) && isSlip(form, word)));
+  return meant.length > 0 ? { typed: meant[0], forms: meant.flatMap(oneAndMany) } : null;
+}
+
 /** One line of a recipe: its words, and which of them are a food itself. */
 interface Line { words: string[]; food: boolean[] }
 /**
@@ -146,12 +167,19 @@ const GLUED = new RegExp(`(^| )(${NINE})(free|less)(?= |$)`, 'g');
 const HALF = new RegExp(`(^| )(${NINE}) fr?$`); // on the way to "nut free"
 const MINUS = new RegExp(`(^|\\s)[-\u2212!](?=\\p{L}|\\s+${NINE})(?!free|less)`, 'gu');
 
+/** Another way of writing what the recipes write so. */
+const SAME = [['omelett(?:es?)?', 'omelet'], ['scrambled', 'scramble'], ['crock(?: ?p(?:o|ots?)?)?', 'slow cooker'], ['bbq', 'barbecue'], ['stirfry', 'stir fry'], ['n(?= \\S)', 'and']]
+  .map(([typed, stands]) => [new RegExp(`(^| )${typed}(?= |$)`, 'g'), `$1${stands}`] as const);
+
 /**
  * What was typed as words with one space between, and nothing else but what joins two foods: no mark or dash may stand between an ask
  * and its meaning ("peanut free.", "(no nuts)", "dairy-free / gluten free"). "nutfree" is two words, and "-nuts" is "no nuts".
  */
-const askOf = (search: string) => (plain(search).replace(/'/g, '').replace(MINUS, '$1no ').replace(/;/g, ',').match(/[\p{L}\p{N}]+|[&+,]/gu) ?? [])
-  .join(' ').replace(GLUED, '$1$2 $3').replace(HALF, '$1$2 free').replace(/(^| )w (?:o|out)(?= |$)/g, '$1without');
+const askOf = (search: string) => SAME.reduce((text, [typed, stands]) => text.replace(typed, stands), (plain(search).replace(/'/g, '').replace(MINUS, '$1no ').replace(/;/g, ',').match(/[\p{L}\p{N}]+|[&+,]/gu) ?? [])
+  .join(' ').replace(GLUED, '$1$2 $3').replace(HALF, '$1$2 free').replace(/(^| )w (?:o|out)(?= |$)/g, '$1without'));
+
+/** Words that say nothing of a dish: "egg recipes", "easy dinner", "healthy snacks", "dinner ideas". Every dish answers them. */
+const ANY = 'recipe idea meal dish easy simple healthy homemade';
 
 /** The lines of a recipe, the title first; read once for a recipe, not again for each letter that is typed. */
 const LINES = new WeakMap<LibraryRecipe, Line[]>();
@@ -160,7 +188,9 @@ function linesOf(recipe: LibraryRecipe): Line[] {
   if (known) return known;
   const tags = (recipe.tags ?? []).filter((tag) => bears(recipe, fold(tag))); // "dairy f", on the way to "dairy free"
   const chips = CHIPS.filter(({ tag }) => tag && bears(recipe, tag)).map(({ label }) => label);
-  const lines = [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, 'recipe'].map((text) => lineOf(String(text ?? ''))); // "recipe": "egg recipes"
+  // "protein shake" asks for a dish with protein in it, 10 g and more; "high protein" keeps to the tag, and dishes with the tag stand first.
+  const protein = (recipe.protein ?? 0) >= 10 ? ['protein dish'] : [];
+  const lines = [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, ...protein, ANY].map((text) => lineOf(String(text ?? '')));
   LINES.set(recipe, lines);
   return lines;
 }
@@ -183,15 +213,34 @@ export function withWords<T extends LibraryRecipe>(recipes: T[], search: string)
   const unclear = typed.some((word) => /^(?:not|without|fre+)$/.test(word)) ? typed.length > 1 : typed.includes('no') && typed.some((word) => ONE_OF_NINE.test(word));
   if (unclear || (typed.length === 0 && away.length === 0)) return []; // "(" is in no recipe
   const asked = [...new Set(typed)].map(askedWord);
+  const fit = (recipe: T): boolean => away.every(({ phrase, foods }) => !foods.some((food) => lists(recipe, food))
+    && (foods.every((food) => bears(recipe, `${food}-free`)) || bears(recipe, `${foods.join('-')}-free`) || spaced(recipe.title).includes(phrase)));
+  const wanted = recipes.filter(fit);
+  const found = ranked(wanted, asked);
+  if (found.length > 0) return found;
+  // Nothing: one of the words may be mistyped. The first that is near no word of a dish ends it.
+  const words = [...new Set(wanted.flatMap((recipe) => linesOf(recipe).flatMap((line) => line.words)))];
+  const meant: Asked[] = [];
+  for (const word of asked) {
+    const read = mended(words, word);
+    if (!read) return [];
+    meant.push(read);
+  }
+  return ranked(wanted, meant);
+}
+
+const together = (lines: Line[], asked: Asked[]): boolean =>
+  lines.some(({ words }) => words.some((_, i) => asked.every((word, k) => answers(words.slice(i + k, i + k + 1), word) > 0)));
+
+/** The dishes that answer every word, the best first. "high" and "low" belong to the word behind them: "low protein" is no low carb dish. */
+function ranked<T extends LibraryRecipe>(recipes: T[], asked: Asked[]): T[] {
   const found = recipes.flatMap((recipe) => {
-    if (!away.every(({ phrase, foods }) => !foods.some((food) => lists(recipe, food))
-      && (foods.every((food) => bears(recipe, `${food}-free`)) || bears(recipe, `${foods.join('-')}-free`) || spaced(recipe.title).includes(phrase)))) return [];
     const [title, ...rest] = linesOf(recipe);
     const named = asked.map((word) => answers(title.words, word));
     const held = asked.map((word, k) => (named[k] > 1 ? named[k] + 10 : Math.max(named[k], ...rest.map((line) => placeIn(line, word)))));
     if (held.includes(0)) return [];
-    const together = [title, ...rest].some(({ words }) => words.some((_, i) => asked.every((word, k) => answers(words.slice(i + k, i + k + 1), word) > 0)));
-    return [{ recipe, place: (named.every((how) => how > 1) ? 2000 : together ? 1000 : 0) + held.reduce((sum, how) => sum + how, 0) }];
+    if (!asked.every(({ typed }, k) => !/^(?:high|low)$/.test(typed) || together(linesOf(recipe), asked.slice(k, k + 2)))) return [];
+    return [{ recipe, place: (named.every((how) => how > 1) ? 2000 : together(linesOf(recipe), asked) ? 1000 : 0) + held.reduce((sum, how) => sum + how, 0) }];
   });
   return found.sort((a, b) => b.place - a.place).map(({ recipe }) => recipe);
 }
