@@ -11,7 +11,7 @@ import { communityKeys, useCommunityMe } from './useCommunity';
 
 /** The save waits this long at most, and so does the one look at the server after a save that failed. */
 export const FULL_NAME_WAIT_MS = 10_000;
-const SAVES = [...communityKeys.all, 'full-name-save'] as const;
+const SAVES = ['community', 'full-name-save'] as const; // written out: nothing of useCommunity is read while this file loads
 type Answer = { show: boolean; mark: string };
 
 export interface FullNameChoiceState {
