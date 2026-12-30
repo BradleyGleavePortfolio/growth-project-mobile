@@ -733,15 +733,15 @@ export function Wheel<T extends string | number>({
   const unset = value === null;
   const idx = Math.max(0, values.indexOf(value ?? anchor ?? values[0]));
   const fmt = useMemo(() => format ?? ((v: T) => String(v)), [format]);
-  // As large as the phone asks, while the longest value of the wheel still stands on one line in its own row.
+  // As large as the phone asks, up to 1.6 (five rows still stand over Continue) and while the longest value stays on one line.
   const [room, setRoom] = useState(0);
   const widest = Math.max(...values.map((v) => lineWidth([[fmt(v), [s.wheelText, s.wheelTextOn]]])));
   const fit = (room * 0.98) / widest;
   const beside = useContext(Beside);
   const say = beside?.say;
   useEffect(() => { if (fit) say?.(label, fit); }, [say, label, fit]);
-  const grow = fit ? Math.min(fontScale, fit, beside?.least ?? fit) : 1;
-  const row = ROW_H * Math.max(1, grow);
+  const grow = fit ? Math.min(fontScale, 1.6, fit, beside?.least ?? fit) : 1;
+  const row = Math.max(ROW_H, Math.ceil(s.wheelTextOn.lineHeight * grow) + 4);
   const letters = (on: boolean) => {
     const { fontSize, lineHeight } = on ? s.wheelTextOn : s.wheelText;
     return { fontSize: fontSize * grow, lineHeight: lineHeight * grow };
