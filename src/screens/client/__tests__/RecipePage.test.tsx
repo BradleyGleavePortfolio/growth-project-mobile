@@ -10,7 +10,7 @@ const mockNav = { goBack: jest.fn(), navigate: jest.fn(), isFocused: () => true,
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNav, useRoute: () => ({ params: { recipeId: 'r1' } }), useFocusEffect: () => undefined, useIsFocused: () => true }));
 const mockApi = { recipe: jest.fn(), bulk: jest.fn(), create: jest.fn(), log: jest.fn(), list: jest.fn(), put: jest.fn(), change: jest.fn(), lists: jest.fn(), remove: jest.fn() };
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {}, recipesApi: { getById: () => mockApi.recipe(), save: jest.fn(), unsave: jest.fn() }, listsApi: { bulkAdd: (...a: unknown[]) => mockApi.bulk(...a),
-    getShoppingList: () => mockApi.list(), putShoppingRecipe: (id: string) => mockApi.put(id), changeShoppingList: (body: unknown) => mockApi.change(body), getList: (type: string) => mockApi.lists(type), deleteItem: (id: string) => mockApi.remove(id) },
+    getOneList: () => mockApi.list(), putRecipeOnOneList: (id: string) => mockApi.put(id), changeOneList: (body: unknown) => mockApi.change(body), getList: (type: string) => mockApi.lists(type), deleteItem: (id: string) => mockApi.remove(id) },
   foodApi: { create: (...a: unknown[]) => mockApi.create(...a) }, logApi: { logFood: (...a: unknown[]) => mockApi.log(...a), deleteEntry: async () => ({ data: {} }) } }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.useFakeTimers({ now: new Date(2026, 11, 4, 17, 42), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime',

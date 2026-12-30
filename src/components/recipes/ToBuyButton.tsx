@@ -16,7 +16,7 @@ import { PrimaryButton } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { SpaceToast } from '../community/space-chat/SpaceToast';
 
-export default function ShoppingListButton({ recipe }: { recipe: PageRecipe }) {
+export default function ToBuyButton({ recipe }: { recipe: PageRecipe }) {
   const { semanticColors: sc } = useTheme();
   const s = useMemo(() => makeStyles(sc), [sc]);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();

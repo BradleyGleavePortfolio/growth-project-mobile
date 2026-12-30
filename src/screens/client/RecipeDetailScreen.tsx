@@ -22,7 +22,7 @@ import { startOfToday, useToday } from '../../hooks/useToday';
 
 import FadeInView from '../../components/FadeInView';
 import LogPlannedMealButton from '../../components/mealplan/LogPlannedMealButton';
-import ShoppingListButton, { TakenOffToast } from '../../components/recipes/ShoppingListButton';
+import ToBuyButton, { TakenOffToast } from '../../components/recipes/ToBuyButton';
 import { useTheme } from '../../theme/ThemeProvider';
 import { gold, typography, radius, SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen } from '../../ui';
@@ -71,7 +71,7 @@ function Foot({ recipe }: { recipe: PageRecipe }) {
   useToday(); // drawn again when the day turns: "Added to today's snacks." is then yesterday's
   return (
     <View style={styles.foot} testID="recipe-foot">
-      {groceryOf(recipe).length > 0 ? <ShoppingListButton recipe={recipe} /> : null}
+      {groceryOf(recipe).length > 0 ? <ToBuyButton recipe={recipe} /> : null}
       <LogPlannedMealButton slot={now.meal}
         meal={{ name: recipe.title, calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat }}
         own={{ link: 'Log a serving', source: 'recipe', day: now.day,

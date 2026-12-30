@@ -35,7 +35,7 @@ export const oneListRead = () => ({
   queryFn: async ({ client }: { client: QueryClient }): Promise<OneList | null> => {
     const began = await beginRead(client, client.getQueryData<OneList | null>(ONE_LIST_KEY)?.began);
     try {
-      return { ...((await listsApi.getShoppingList(getTodayString())).data as Omit<OneList, 'began'>), began };
+      return { ...((await listsApi.getOneList(getTodayString())).data as Omit<OneList, 'began'>), began };
     } catch (err) {
       if (statusOf(err) === 404) return null;
       throw err;
@@ -82,7 +82,7 @@ export function useRecipeOnList(recipe: PageRecipe): { onList: boolean; add: () 
       finishTakeOff(client);
       if (!(await sendAll(client))) throw new Error('changes wait on this phone');
       const has = await client.fetchQuery({ ...oneListRead(), staleTime: list === undefined ? 0 : Infinity });
-      if (has) await listsApi.putShoppingRecipe(recipe.id);
+      if (has) await listsApi.putRecipeOnOneList(recipe.id);
       else {
         const now = await client.fetchQuery<ListItem[]>({ queryKey: GROCERY_KEY, queryFn: fetchOneList });
         // The recipe's own answer has its food in parts; opened from the list, the page may still wait for it.

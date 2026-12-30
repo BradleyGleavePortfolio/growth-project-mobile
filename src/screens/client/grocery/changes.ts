@@ -205,7 +205,7 @@ async function sendOnesNow(phone: Phone): Promise<void> {
     const asked = waiting.filter(([, c]) => c.checked === checked && c.off === off).slice(0, IDS_IN_A_CALL);
     let end: 'done' | 'later' | 'refused' = 'done';
     try {
-      await listsApi.changeShoppingList({ ids: asked.map(([id]) => id), ...(checked === undefined ? null : { is_checked: checked }), ...(off === undefined ? null : { off }) });
+      await listsApi.changeOneList({ ids: asked.map(([id]) => id), ...(checked === undefined ? null : { is_checked: checked }), ...(off === undefined ? null : { off }) });
     } catch (err) {
       end = isRetryLater(err) ? 'later' : 'refused';
     }
