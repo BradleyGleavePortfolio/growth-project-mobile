@@ -72,8 +72,24 @@ export function withChip<T extends LibraryRecipe>(recipes: T[], label: string): 
 
 /** The iPhone's keyboard types a curly apostrophe. */
 const plain = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
-/** Whole words alone, a space around each: "No-Bake Bites" is " no bake bites ". */
-const spaced = (text: string) => ` ${plain(text).replace(/[^\p{L}\p{N}']+/gu, ' ').trim()} `;
+/** Whole words alone: "No-Bake Bites" is no, bake, bites, and "Shepherd's" is found without its apostrophe. */
+const wordsOf = (text: string) => plain(text).replace(/'/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
+const spaced = (text: string) => ` ${wordsOf(text).join(' ')} `;
+
+/** One of a thing and many of it are one word, whichever was typed: "egg" and "eggs", "potato" and "potatoes", "berry" and "berries", "loaf" and "loaves". */
+const oneAndMany = (word: string) => [word, `${word}s`, `${word}es`, word.replace(/y$/, 'ies'), word.replace(/fe?$/, 'ves'),
+  word.replace(/s$/, ''), word.replace(/es$/, ''), word.replace(/ies$/, 'y'), word.replace(/ves$/, 'f')];
+interface Asked { typed: string; forms: string[] }
+
+/**
+ * How the words of a dish answer a typed one: 3 it is one of them; 2 one begins so, "chick" and "sandwiche" while they are typed;
+ * 1 one ends so, "blueberries" for "berry" and "lowfat" for "fat"; 0 not at all: "oats" is not in "boats", nor "egg" in "veggie".
+ */
+function answers(words: string[], { typed, forms }: Asked): 0 | 1 | 2 | 3 {
+  if (words.some((word) => forms.includes(word))) return 3;
+  if (words.some((word) => `${word}es`.startsWith(typed))) return 2;
+  return words.some((word) => forms.some((form) => form.length > 2 && word.length > form.length + 2 && word.endsWith(form))) ? 1 : 0;
+}
 
 /**
  * A food to stay away from is one ask: "egg free", "no eggs", "without eggs", "free of eggs". So is a list of them, "egg and
@@ -88,28 +104,44 @@ const BEFORE = `((?:${FOOD} ${AND} |${ALLERGEN} )*${FOOD}) (?:free|less)`;
 const AWAY = new RegExp(`(?:^| )(${AFTER}|${BEFORE})(?: ${AND}(?= ))?(?= |$)`, 'g');
 const JOINS = new RegExp(`^${AND}$`);
 
+/** The words of a recipe line by line, the title first; read once for a recipe, not again for each letter that is typed. */
+const LINES = new WeakMap<LibraryRecipe, string[][]>();
+function linesOf(recipe: LibraryRecipe): string[][] {
+  const known = LINES.get(recipe);
+  if (known) return known;
+  const tags = recipe.tags ?? [];
+  const chips = CHIPS.filter(({ tag }) => tag && hasTag(recipe, tag)).map(({ label }) => label);
+  const lines = [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, 'recipe'].map((text) => wordsOf(String(text ?? ''))); // "recipe": "egg recipes"
+  LINES.set(recipe, lines);
+  return lines;
+}
+
 /**
  * Every word asked for, in the title, the tags, the ingredients or the chips that hold the recipe. An ask to stay away from a
  * food is never answered by the food's own name: it takes the tag "x-free" for each, or a title that says the same as one phrase.
- * A dish that has the words in its title stands before one that only holds the food.
+ * On top stand the dishes with every word in the title, then those where the words stand together in one line ("ground beef"),
+ * then the rest; in each part the one whose title says more of them first.
  */
 export function withWords<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
   const away: { phrase: string; tags: string[] }[] = [];
-  const line = plain(search).replace(/[,;]/g, ' ').replace(/-free\b/g, ' free').replace(/(^|\s)(no|non)-/g, '$1$2 ').replace(/\s+/g, ' ').trim();
-  const asked = line.replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
+  const ask = plain(search).replace(/[,;]/g, ' ').replace(/-free\b/g, ' free').replace(/(^|\s)(no|non)-/g, '$1$2 ').replace(/\s+/g, ' ').trim();
+  if (!ask) return recipes;
+  const typed = wordsOf(ask.replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
     const foods = (after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word));
     away.push({ phrase: spaced(phrase), tags: foods.map((food) => `${food}-free`) });
     return ' ';
-  }).split(' ').filter(Boolean);
-  if (asked.length === 0 && away.length === 0) return recipes;
-  const found = recipes.filter((recipe) => {
-    const own = (recipe.tags ?? []).map(fold);
-    const chips = CHIPS.filter(({ tag }) => tag && own.includes(tag)).map(({ label }) => label);
-    const text = plain([recipe.title, ...(recipe.tags ?? []), ...(recipe.ingredients ?? []), ...chips].join('\n'));
-    return asked.every((word) => text.includes(word)) && away.every(({ phrase, tags }) => tags.every((tag) => own.includes(tag)) || spaced(recipe.title).includes(phrase));
+  }));
+  if (typed.length === 0 && away.length === 0) return []; // "(" is in no recipe
+  const asked = typed.filter((word) => !JOINS.test(word)).map((word) => ({ typed: word, forms: oneAndMany(word) })); // "chicken and rice"
+  const found = recipes.flatMap((recipe) => {
+    if (!away.every(({ phrase, tags }) => tags.every((tag) => hasTag(recipe, tag)) || spaced(recipe.title).includes(phrase))) return [];
+    const lines = linesOf(recipe);
+    if (!asked.every((word) => lines.some((line) => answers(line, word) > 0))) return [];
+    const named = asked.map((word) => answers(lines[0], word)).filter((how) => how > 1);
+    const together = lines.some((line) => line.some((_, i) => asked.every((word, k) => answers(line.slice(i + k, i + k + 1), word) > 1)));
+    return [{ recipe, place: (named.length === asked.length ? 200 : together ? 100 : 0) + named.reduce((sum, how) => sum + how, 0) }];
   });
-  const named = (recipe: T) => asked.every((word) => plain(recipe.title).includes(word));
-  return [...found.filter(named), ...found.filter((recipe) => !named(recipe))];
+  return found.sort((a, b) => b.place - a.place).map(({ recipe }) => recipe);
 }
 
 /**

@@ -201,7 +201,7 @@ it('M05-M12: prep uses the drawn paper, overline, names, metadata, ingredients a
   expect(styles).toContainEqual(expect.objectContaining({ paddingHorizontal: 24, paddingTop: 22, paddingBottom: 24 }));
   expect(flat(ui.getByText('Recipes to prep (1)').props.style)).toMatchObject({ fontSize: 11.5, fontWeight: '600', letterSpacing: 2, fontVariant: ['tabular-nums'] });
   expect(flat(ui.getByText('Lentil soup').props.style)).toMatchObject({ lineHeight: 26.25, letterSpacing: 0 });
-  expect(flat(ui.getByText(/30 min · 2 servings/).props.style)).toMatchObject({ lineHeight: 20.3, fontVariant: ['tabular-nums'] });
+  expect(flat(ui.getByText('30 min').props.style)).toMatchObject({ lineHeight: 20.3, fontVariant: ['tabular-nums'] });
   expect(flat(ui.getByText('Declared free of 9 common allergens').props.style)).toMatchObject({ marginTop: 1, lineHeight: 18.85 });
   expect(flat(ui.getByText('Red lentils').props.style)).toMatchObject({ lineHeight: 22.4, letterSpacing: 0 });
   expect(flat(ui.getByText('400 g').props.style)).toMatchObject({ letterSpacing: 0, fontVariant: ['tabular-nums'] });

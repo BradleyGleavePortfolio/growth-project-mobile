@@ -34,7 +34,7 @@ const FORTY: [typed: string, meaning: Meaning][] = [
   ['chicken and rice', { first: /\bchicken\b/i, holds: [/\bchicken\b/i, /\brice\b/i] }],
   ['pasta', { first: /\bpasta\b/i, holds: /\bpasta\b/i }],
   ['quick breakfast', { tags: ['quick', 'breakfast'] }],
-  ['high protein snacks', { tags: ['high-protein', 'snack'] }],
+  ['high protein snacks', { tags: ['high-protein', 'snack'], last: /\bseaweed snack\b/i }],
   ['low carb dinner', { tags: ['low-carb', 'dinner'] }],
   ['vegetarian lunches', { tags: ['vegetarian', 'lunch'] }],
   ['sandwiches', { first: /\bsandwich(es)?\b/i, holds: /\bsandwich(es)?\b/i }],

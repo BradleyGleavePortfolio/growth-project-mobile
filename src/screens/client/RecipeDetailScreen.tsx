@@ -125,6 +125,15 @@ function LogFoot({ recipe }: { recipe: PageRecipe }) {
   );
 }
 
+/** How long quiet lines may stand for ingredients that the phone has. */
+const QUIET_MS = 2000;
+
+const holds = (recipe: PageRecipe) => JSON.stringify([recipe.ingredients, recipe.allergens, recipe.allergens_may_contain, recipe.allergens_declared]);
+interface Copy { recipe: PageRecipe; at: number }
+/** The list was read after the recipe itself, and says something else of what it holds. */
+const isNewer = (copy: Copy | undefined, { data, dataUpdatedAt }: { data?: PageRecipe; dataUpdatedAt: number }): copy is Copy =>
+  !!copy && !!data && copy.at > dataUpdatedAt && holds(copy.recipe) !== holds(data);
+
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function RecipeDetailScreen() {
   const page = useStyleCScreen();
@@ -138,36 +147,47 @@ export default function RecipeDetailScreen() {
   const { width, height, fontScale } = useWindowDimensions();
   const allergensFirst = fontScale >= 1.12 || height < 780 || (width <= 360 && fontScale > 1);
 
-  // Cache-first paint: a recipe opened from the list paints from the list
-  // cache, but that cache has no `isSaved`, so it counts as already stale and
-  // GET /recipes/:id always runs once to supply the saved state.
-  const initialFromCache = (() => {
-    const list = queryClient.getQueryData<PageRecipe[]>(['recipes']);
-    return list?.find((r) => r.id === recipeId);
-  })();
+  // Cache-first paint: a recipe opened from the list paints from the list cache (or from Saved), but that cache has no `isSaved`, so it
+  // counts as already stale and GET /recipes/:id always runs once to supply the saved state.
+  const [copy] = [['recipes'], ['recipes', 'saved']].flatMap((queryKey) => {
+    const read = queryClient.getQueryState<PageRecipe[]>(queryKey);
+    const own = read?.data?.find((r) => r.id === recipeId);
+    return read && own ? [{ recipe: own, at: read.dataUpdatedAt }] : [];
+  }).sort((one, other) => other.at - one.at);
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<PageRecipe>({
+  const { data, dataUpdatedAt, isLoading, isError, error, refetch, isFetching, failureCount } = useQuery<PageRecipe>({
     queryKey: ['recipe', recipeId],
     queryFn: () => recipesApi.getById(recipeId).then((r) => r.data as PageRecipe),
     enabled: !!recipeId,
-    initialData: initialFromCache,
+    initialData: copy?.recipe,
     initialDataUpdatedAt: 0,
-    staleTime: 5 * 60 * 1000,
+    // What the list has read since then says something else: ask at once.
+    staleTime: (query) => (isNewer(copy, query.state) ? 0 : 5 * 60 * 1000),
   });
 
-  const recipe = data;
+  // One read as a whole, the newest: what a recipe is said to hold never stands beside the ingredients of another read.
+  const recipe = isNewer(copy, { data, dataUpdatedAt }) ? copy.recipe : data;
   // An allergy may have been saved on another page or phone while this one was open: the server then hides the recipe.
   useComeBack(navigation, () => { if (recipeId) void refetch(); }, { foreground: true });
 
   // undefined = the server has not said yet; the bookmark waits for it.
-  const [isSaved, setIsSaved] = useState<boolean | undefined>(recipe?.isSaved);
+  const [isSaved, setIsSaved] = useState<boolean | undefined>(data?.isSaved);
   const savedPending = isSaved === undefined && isFetching;
+  // The copy has no parts of the ingredients. Quiet lines stand for the first answer, or each row would change its shape before one's
+  // eyes: two seconds at most, or until a try has failed. Then the whole lines of the copy, and no quiet line again while the page stands.
+  const [waited, setWaited] = useState(false);
+  const failed = failureCount > 0 || isError;
+  useEffect(() => {
+    if (failed) setWaited(true);
+    const timer = setTimeout(() => setWaited(true), QUIET_MS);
+    return () => clearTimeout(timer);
+  }, [failed]);
   const [saving, setSaving] = useState(false);
 
   // Keep local saved-state in sync if the underlying record refreshes.
   useEffect(() => {
-    if (recipe?.isSaved !== undefined) setIsSaved(recipe.isSaved);
-  }, [recipe?.isSaved]);
+    if (data?.isSaved !== undefined) setIsSaved(data.isSaved);
+  }, [data?.isSaved]);
 
   const handleToggleSave = useCallback(async () => {
     if (saving || !recipe) return;
@@ -177,7 +197,8 @@ export default function RecipeDetailScreen() {
       await (next ? recipesApi.save(recipe.id) : recipesApi.unsave(recipe.id));
       setIsSaved(next);
       // Reopening this recipe and the Saved filter both show the new state.
-      queryClient.setQueryData<PageRecipe>(['recipe', recipe.id], (old) => (old ? { ...old, isSaved: next } : old));
+      // The bookmark alone is new: the rest is as old as it was, and is read again where it was to be.
+      queryClient.setQueryData<PageRecipe>(['recipe', recipe.id], (old) => (old ? { ...old, isSaved: next } : old), { updatedAt: queryClient.getQueryState(['recipe', recipe.id])?.dataUpdatedAt });
       void queryClient.invalidateQueries({ queryKey: ['recipes', 'saved'] });
       void queryClient.invalidateQueries({ queryKey: ['prep-guide'] }); // it stands on what is saved
     } catch {
@@ -221,8 +242,7 @@ export default function RecipeDetailScreen() {
 
   const metas = ([['time-outline', pageTime(recipe)], ['restaurant-outline', servingsWords(recipe.servings)]] as const).filter(([, words]) => words);
   const numbers = numbersOf(recipe);
-  // The list's copy has no parts of the ingredients: quiet lines until the first answer, or each row would change its shape before one's eyes.
-  const partsComing = savedPending && !!recipe.library_key && !recipe.ingredient_lines;
+  const partsComing = !waited && !failed && savedPending && !!recipe.library_key && !recipe.ingredient_lines;
   const source = sourceWords(recipe);
   // Only what the recipe itself declares, never guessed from the text. Drawn after the numbers; with larger
   // text and on a short phone they come first on the paper (allergensFirst).

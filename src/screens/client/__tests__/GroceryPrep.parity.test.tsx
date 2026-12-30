@@ -241,7 +241,7 @@ describe('Add all adds once (NUTR-AUD-128 U3)', () => {
   });
 });
 describe('RECIPE-LIST-M: what the Prep guide says', () => {
-  it.each([['saved', '1 recipe you saved.'], ['suggested', '1 to cook ahead this week.']])('source %s says "%s"', async (source, words) => {
+  it.each([['saved', 'The last recipe you saved.'], ['suggested', '1 to cook ahead this week.']])('source %s says "%s"', async (source, words) => {
     respond({ ...guide, source, week_filter_applied: false });
     const view = await mount(PrepGuideScreen);
     expect(await view.findByText(words)).toBeTruthy();
@@ -252,8 +252,9 @@ describe('RECIPE-LIST-M: what the Prep guide says', () => {
     respond({ ...guide, recipes: [{ ...guide.recipes[0], prep_time_min: 15, cook_time_min: 180, servings: 1, protein: 24.4, carbs: 40, fat: 8 }, { ...guide.recipes[0], id: 'stew', title: 'Stew' }],
       aggregated_ingredients: [{ name: 'shredded cheddar', quantity: 0.67, unit: 'cup' }, { name: 'salt', quantity: 1, unit: '', recipe_ids: ['stew'] }] });
     const view = await mount(PrepGuideScreen);
-    expect(await view.findByText('3 hr 15 min \u00b7 1 serving')).toBeTruthy();
-    expect(view.getByText('320 kcal \u00b7 24 g protein 40 g carbs \u00b7 8 g fat')).toBeTruthy(); // the window of these tests has text at 200 percent
+    expect(await view.findByText('3 hr 15 min')).toBeTruthy();
+    for (const words of ['1 serving', '24 g protein', '40 g carbs', '8 g fat']) expect(view.getByText(words)).toBeTruthy();
+    expect(view.getAllByText('320 kcal')).toHaveLength(2); // on both rows, among the other numbers: the window of these tests has text at 200 percent
     expect(view.getAllByText('Per serving')).toHaveLength(1);
     expect([view.getByText('Shredded cheddar'), view.getByText('2/3 cup'), view.getByText('Salt')]).toHaveLength(3);
     expect(view.queryByText('1')).toBeNull();

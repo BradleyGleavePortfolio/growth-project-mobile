@@ -26,6 +26,7 @@ import {
 import { getLocalWeekStart } from '../../utils/date';
 import { amountWords, type LibraryRecipe } from '../../lib/recipeLibrary';
 import RecipeRow, { PerServing } from '../../components/recipes/RecipeRow';
+import { useComeBack } from '../../hooks/useComeBack';
 import { namesWithoutAmount, type PageRecipe } from './recipePage';
 
 
@@ -51,6 +52,8 @@ interface PrepGuideData {
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** The server sends the newest saved recipes, six at most, and not how many there are: these words hold for whoever saved more. */
+const lastSaved = (n: number) => (n === 1 ? 'The last recipe you saved.' : `The last ${n} recipes you saved.`);
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 function formatWeekLabel(weekStart: string): string {
@@ -89,6 +92,8 @@ export default function PrepGuideScreen() {
     staleTime: 5 * 60 * 1000,
   });
   const { pulling, onRefresh } = usePullToRefresh(refetch);
+  // As Recipes: an allergy may have been saved on another page or phone while this one stood behind another. A guide that is there stays while it is read.
+  useComeBack(navigation, () => { void queryClient.invalidateQueries({ queryKey: ['prep-guide'] }); }, { foreground: true });
 
   // The server counts a food without an amount ("Salt") as one. The app's own recipes give every food its amount; a person's recipe is
   // asked for its own lines, where it has a food that is only counted.
@@ -171,7 +176,8 @@ export default function PrepGuideScreen() {
         {shown ? (
           <StyleCMastText>
             {data?.source === 'suggested' ? `${shown.recipes.length} to cook ahead this week.`
-              : `${plural(shown.recipes.length, 'recipe')} ${fromPlan ? 'from your meal plan.' : data?.source === 'saved' ? 'you saved.' : 'available to this account.'}`}
+              : data?.source === 'saved' ? lastSaved(shown.recipes.length)
+              : `${plural(shown.recipes.length, 'recipe')} ${fromPlan ? 'from your meal plan.' : 'available to this account.'}`}
           </StyleCMastText>
         ) : null}
         {shown && data?.source === 'suggested' ? <StyleCMastText kind="muted">Save a recipe and it stands here instead.</StyleCMastText> : null}

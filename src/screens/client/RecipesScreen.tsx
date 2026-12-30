@@ -308,7 +308,8 @@ export default function RecipesScreen() {
               ) : allergenGuide.rule === 'on' && currentUser && !foodAnswered(profile) ? (
                 <LineButton words="Any food allergies?" link="Add them" after=" and those recipes stay out." onPress={() => setAllergyPromptVisible(true)} />
               ) : null}
-              {!diet || nothingFits ? null : everything ? (
+              {/* Not over an empty list: there the one way out stands under the reason, and its "Show all" is another. */}
+              {!diet || rows.length === 0 ? null : everything ? (
                 <LineButton words="Showing all recipes." link={diet.undo} onPress={() => setEverything(false)} />
               ) : (
                 <LineButton words={`${diet.is}, as on your profile.`} link="Show all" onPress={() => setEverything(true)} />

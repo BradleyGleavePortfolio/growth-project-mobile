@@ -133,3 +133,50 @@ it('a recipe that stands only on Saved is on the phone too', async () => {
   await pass(2000);
   expect(now()).toEqual(['2 lines', 'Contains dairy.']);
 });
+
+describe('the list was read after the recipe itself, and says that it holds peanuts now', () => {
+  const again = { ...listed, ingredients: NEW, allergens: ['peanuts', 'dairy'] };
+  const reopen = async () => { await screen.unmount(); await render(<QueryClientProvider client={client}><RecipeDetailScreen /></QueryClientProvider>); await pass(1); };
+  const lines = () => NEW.filter((line) => screen.queryByText(line) !== null).length;
+  it.each([['never answered', () => new Promise(() => undefined), 'quiet'], ['answered a minute ago', async () => ({ data: same }), '2 lines']])('the recipe itself was %s: opened again on a line that hangs the page says so, with the ingredients of that list', async (_, first, atFirst) => {
+    mockApi.recipe.mockImplementation(first);
+    await open();
+    await pass(60000);
+    client.setQueryData(['recipes'], [again]);
+    mockApi.recipe.mockClear().mockReturnValue(new Promise(() => undefined));
+    await reopen();
+    expect(now()).toEqual([atFirst, 'Contains peanuts and dairy.']);
+    await pass(2000);
+    expect([lines(), rows(), now()[1]]).toEqual([3, 0, 'Contains peanuts and dairy.']);
+  });
+  it('it asks at once, though its own answer is not five minutes old, and then has its rows again', async () => {
+    mockApi.recipe.mockResolvedValue({ data: same });
+    await open();
+    await pass(60000);
+    client.setQueryData(['recipes'], [again]);
+    mockApi.recipe.mockClear().mockResolvedValue({ data: newer });
+    await reopen();
+    expect([mockApi.recipe.mock.calls.length, now()]).toEqual([1, ['3 rows', 'Contains peanuts and dairy.']]);
+  });
+  it('the same words in both: the page keeps its rows and asks nothing for five minutes', async () => {
+    mockApi.recipe.mockResolvedValue({ data: same });
+    await open();
+    await pass(60000);
+    client.setQueryData(['recipes'], [listed]);
+    mockApi.recipe.mockClear();
+    await reopen();
+    expect([mockApi.recipe.mock.calls.length, now()]).toEqual([0, ['2 rows', 'Contains dairy.']]);
+  });
+  it('a tap on Save does not make an old read new', async () => {
+    mockApi.recipe.mockResolvedValue({ data: same });
+    mockApi.save.mockResolvedValue({});
+    await open();
+    await pass(60000);
+    client.setQueryData(['recipes'], [again]);
+    mockApi.recipe.mockImplementation(down);
+    await reopen();
+    await pass(4000);
+    await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'Save recipe' })); await jest.advanceTimersByTimeAsync(1); });
+    expect([lines(), now()[1]]).toEqual([3, 'Contains peanuts and dairy.']);
+  });
+});
