@@ -196,10 +196,11 @@ describe.each([[390, 844, 1], [320, 568, 1.3]])('case 4 at %i x %i, text %f: the
     expect(say.mock.calls.filter(([w]) => w === 'Usual breakfast added to Breakfast.')).toHaveLength(1);
   });
 
-  it('a sheet on yesterday\'s Lunch ("Add to Lunch", the day\'s own meal Add) sends yesterday and lunch', async () => {
+  it('a sheet on yesterday\'s Lunch ("Add to Lunch", a tap on that meal) sends yesterday and lunch', async () => {
     useClientStore.getState().setSelectedDate(YESTERDAY);
     await render(tree());
-    await fireEvent.press(await screen.findByLabelText('Add food to lunch'));
+    // FOOD-DAY-ONE-M: yesterday is the Food day's own page, not the older log with its "Add food".
+    await fireEvent.press(await screen.findByTestId('food-day-first-lunch'));
     expect(await screen.findByTestId('food-search-title')).toHaveTextContent('Add to Lunch');
     await fireEvent.press(within(screen.getByTestId('food-search-tabs')).getByText('Saved meals'));
     await screen.findByTestId('saved-meal-m3');

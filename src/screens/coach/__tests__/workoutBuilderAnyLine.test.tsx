@@ -1421,6 +1421,19 @@ describe('Assign to (first name) for today, tapped again after no answer came', 
     await pass(3_000);
     expect([await tap(), [...given.values()].pop()?.rows]).toEqual([DONE, [row]]);
   });
+  it('GIVE-REASON-M 3: refused because the client is not on the list, what was changed stays on the page, and a press sends nothing', async () => {
+    mockEnv.params = { clientId: 'c1', clientName: 'Sam Lee' };
+    mockEnv.world.plan('w1', [{}]);
+    let asked = 0;
+    mockEnv.world.post = async () => { asked += 1; throw { isAxiosError: true, message: 'no', response: { status: 403, data: { message: 'Client does not belong to this coach', error: 'Forbidden' } } }; };
+    const p = await open();
+    await p.press('Increase sets'); await pass(3_000);
+    const before = shown(p);
+    const tap = async () => { await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); }); await pass(3_000); return p.v.getByTestId('client-copy-note').props.children as string; };
+    const NOT_GIVEN = 'This person is not on your client list, so nothing was given.';
+    expect([await tap(), await tap(), asked]).toEqual([NOT_GIVEN, NOT_GIVEN, 1]);
+    expect([shown(p), brief(), mockEnv.goBack, mockEnv.replaced]).toEqual([before, ['bench|4x10|60|'], 0, []]);
+  });
   it('given, and the same asked for once more: that is another one, under a key of its own', async () => {
     const keys: string[] = [];
     mockEnv.world.post = async (_: string, __: unknown, config?: any) => { keys.push(config.headers['Idempotency-Key']); return { data: { id: 'a' } } as never; };

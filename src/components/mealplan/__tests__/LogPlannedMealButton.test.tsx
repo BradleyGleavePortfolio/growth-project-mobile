@@ -9,6 +9,8 @@ import LogPlannedMealButton, {
 import type { DailyMealPlanSlot } from '../../../api/mealTemplatesApi';
 
 const mockRefreshShownDay = jest.fn();
+const mockHold = jest.fn();
+const mockTakeOut = jest.fn();
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ semanticColors: jest.requireActual('../../../theme/tokens').lightTokens }),
 }));
@@ -23,7 +25,8 @@ jest.mock('../../../services/foodLogQueue', () => ({ enqueue: jest.fn() }));
 jest.mock('../../../services/foodLogSync', () => ({ notifyPendingFoodLogs: jest.fn() }));
 jest.mock('../../../services/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn() } }));
 jest.mock('../../../store/clientStore', () => ({
-  useClientStore: { getState: () => ({ selectedDate: '2026-10-07', refreshShownDay: mockRefreshShownDay }) },
+  useClientStore: { getState: () => ({ selectedDate: '2026-10-07', refreshShownDay: mockRefreshShownDay,
+    holdAnsweredFoods: mockHold, removeFoodLogLocally: mockTakeOut }) },
 }));
 jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => ({ id: 'client-1' }) }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
@@ -88,11 +91,15 @@ describe('LogPlannedMealButton', () => {
     }));
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['food', 'log'] });
     expect(mockRefreshShownDay).toHaveBeenCalledWith('client-1', '2026-10-07');
+    // FOOD-DAY-ONE-M (B1): the Food day counts it from the answer on, before that refresh, until its Undo.
+    expect(mockHold.mock.calls).toEqual([[[expect.objectContaining({ id: 'entry-1', foodName: 'Chicken rice bowl', mealType: 'lunch', calories: 520 })]]]);
+    expect(mockTakeOut).not.toHaveBeenCalled();
     expect(screen.queryByText('Adds one entry to today\'s food log.')).toBeNull();
 
     await fireEvent.press(screen.getByText('Undo'));
     await screen.findByText("Removed from today's lunch.");
     expect(logApi.deleteEntry).toHaveBeenCalledWith('entry-1');
+    expect(mockTakeOut.mock.calls).toEqual([['entry-1']]);
     expect(screen.getByText('Log this meal')).toBeTruthy();
   });
 

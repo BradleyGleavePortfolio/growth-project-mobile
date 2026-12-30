@@ -114,7 +114,6 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/client-detail/WearableInsightPanel.tsx': ['MODAL', 1, '<Modal> :506'],
   'screens/coach/payments/contents/ContentAttachForm.tsx': ['MODAL', 1, '<Modal> :371'],
   'screens/coach/payments/contents/QuestionSheet.tsx': ['MODAL', 1, '<Modal> :105'],
-  'screens/community/CoachCommunityCohortDetailScreen.tsx': ['MODAL', 1, '<Modal> :294'],
   'screens/community/CoachCommunityEventsScreen.tsx': ['MODAL', 2, '<Modal> :437 and :711'],
   'screens/settings/RomanChatsConfirmSheet.tsx': ['MODAL', 1, '<Modal> :48'],
 };

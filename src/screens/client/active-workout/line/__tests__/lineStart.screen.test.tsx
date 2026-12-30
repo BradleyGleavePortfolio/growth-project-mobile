@@ -15,7 +15,7 @@ const mockNavigate = jest.fn();
 const mockBack = jest.fn();
 jest.mock('@react-navigation/native', () => {
   const R = jest.requireActual('react');
-  const navigation = { navigate: (...a: unknown[]) => mockNavigate(...a), goBack: () => mockBack(), addListener: () => () => undefined, getParent: () => ({ navigate: (...a: unknown[]) => mockNavigate(...a) }) };
+  const navigation = { navigate: (...a: unknown[]) => mockNavigate(...a), goBack: () => mockBack(), isFocused: () => true, addListener: () => () => undefined, getParent: () => ({ navigate: (...a: unknown[]) => mockNavigate(...a) }) };
   return {
     ...jest.requireActual('@react-navigation/native'),
     useNavigation: () => navigation,

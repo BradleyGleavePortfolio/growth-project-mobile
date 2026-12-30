@@ -26,6 +26,7 @@ import type { DailyMealPlanSlot } from '../../api/mealTemplatesApi';
 import { MEAL_SECTIONS } from '../../utils/log/types';
 import { logMealOfSlot, type MealFood } from '../../utils/log/foodDay';
 import { hasParts, type Eaten } from '../../utils/log/mealFoods';
+import { uncountAnswered } from '../../utils/log/answeredFood';
 import { FoodLogValidationError, submitManualLogOffline, submitManualLogOnlineWithId } from '../../utils/log/logSubmit';
 import { logApi } from '../../services/api';
 import { notifyPendingFoodLogs } from '../../services/foodLogSync';
@@ -236,6 +237,7 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
     setNote(null);
     try {
       await logApi.deleteEntry(entryId);
+      uncountAnswered(entryId);
       setEntryId(null);
       setPhase('idle');
       setNote(`Removed from ${loggedDay} ${mealLabel(loggedTo)}.`);
