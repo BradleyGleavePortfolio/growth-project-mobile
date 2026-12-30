@@ -77,6 +77,9 @@ export interface RingsHomeScreenProps {
 /** The plan page's own line, without its second sentence on the coach. */
 const PHYSICIAN_LINE = fillCopy(REVEAL_COPY.physicianStart, { coachless: true });
 
+/** The finger's reach past "I have the OK": nothing on the upper side, where the day's button ends 3 pt above it. */
+const PHYSICIAN_OK_REACH = { top: 0, bottom: 8, left: 8, right: 8 };
+
 const readState = (q: { isSuccess: boolean; isError: boolean }): ReadState => (q.isSuccess ? 'ok' : q.isError ? 'failed' : 'pending');
 
 /** A screen reader passes over a lone dash: "Movements, — done" would be heard as "Movements, done". */
@@ -121,8 +124,11 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const coached = !!currentUser?.coach_id;
   const pageArea = useRef<ScrollView>(null);
   // FIRST-WEEK-M (#CABO-E27): the plan page's own line stands beside the button until the client says the OK is there. Nothing is locked.
-  const physician = usePhysicianOk();
+  const physician = usePhysicianOk(workout);
+  const { ask: askPhysician } = physician;
   const waits = physician.waits && workout.starts;
+  // Until the health answers are known a button that starts a workout is in outline too, without the line: same place, same size.
+  const quiet = waits || (workout.starts && !physician.known);
   // TOUR-STEP5-M: the tour's targets step points at the Calories dial here (the older Home has its targets card).
   const tourTargets = useTutorialStore((s) =>
     featureFlags.clientTutorial && s.tutorial.status === 'active' && currentGate(s.tutorial)?.target === 'macro-card');
@@ -143,8 +149,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const { refetch: refetchCheckIn } = checkIn;
   const { refetch: refetchConnections } = connections;
   const refresh = useCallback(async () => {
-    await Promise.all([onRefresh(), refetchSleep(), refetchCheckIn(), refetchConnections()]);
-  }, [onRefresh, refetchSleep, refetchCheckIn, refetchConnections]);
+    await Promise.all([onRefresh(), askPhysician(), refetchSleep(), refetchCheckIn(), refetchConnections()]);
+  }, [onRefresh, askPhysician, refetchSleep, refetchCheckIn, refetchConnections]);
 
   // Refresh on open: Home's reads again on each refocus and return to the foreground; Health on this phone
   // on first open and on each return to the app, so last night reaches the Sleep tile without opening Health.
@@ -226,9 +232,9 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               <>
                 {/* It grows as far as the words of the button under it, so that the button stays over the tab bar at the largest letters. */}
                 {waits ? <Text testID="home-physician-line" maxFontSizeMultiplier={1.6} style={[styles.physicianLine, { color: sc.textPrimary }]}>{PHYSICIAN_LINE}</Text> : null}
-                <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} tone={waits ? 'outline' : 'forest'} testID="home-continue-cta" />
+                <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} tone={quiet ? 'outline' : 'forest'} testID="home-continue-cta" />
                 {waits ? (
-                  <TextLink label="I have the OK" tone="accent" labelStyle={styles.physicianOk} onPress={physician.haveIt} style={styles.physicianLink} testID="home-physician-ok" />
+                  <TextLink label="I have the OK" tone="accent" labelStyle={styles.physicianOk} onPress={physician.haveIt} hitSlop={PHYSICIAN_OK_REACH} style={styles.physicianLink} testID="home-physician-ok" />
                 ) : null}
               </>
             ) : (

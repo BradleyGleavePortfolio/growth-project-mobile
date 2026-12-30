@@ -248,14 +248,15 @@ describe("4: before the doctor's OK", () => {
   it('only the health answers are lost: the button waits in outline, and Home asks again by itself after a few seconds', async () => {
     jest.useFakeTimers();
     try {
-      mockState.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(YES);
+      mockState.mockRejectedValue(new Error('timeout'));
       const page = await render(<HomeScreen />);
       await screen.findByLabelText(START);
+      await act(async () => { await jest.advanceTimersByTimeAsync(1_000); });
       expect(inOutline()).toEqual(OUTLINE);
-      expect(mockState).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(LINE)).toBeNull();
+      mockState.mockResolvedValue(YES);
       await act(async () => { await jest.advanceTimersByTimeAsync(5_000); });
       expect(screen.getByText(LINE)).toBeTruthy();
-      expect(mockState).toHaveBeenCalledTimes(2);
       await page.unmount();
     } finally {
       jest.useRealTimers();
