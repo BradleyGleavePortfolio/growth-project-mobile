@@ -516,7 +516,7 @@ describe.each(PLACES)('NAME-ASK-3-M: %s', (_who, user, question) => {
       await fireEvent.press(await view.findByRole('button', { name: 'Not now' }));
     } else {
       for (const [wheel, row] of [['month', 0], ['day', 0], ['year', 60]] as const) {
-        await turnWheel(view.getByTestId(`wheel-dob-${wheel}-scroll`, { includeHiddenElements: true }), row * 44);
+        await turnWheel(fireEvent, view.getByTestId(`wheel-dob-${wheel}-scroll`, { includeHiddenElements: true }), row * 44);
       }
       await fireEvent.press(view.getByTestId('consult-continue'));
     }

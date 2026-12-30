@@ -81,7 +81,7 @@ type R = Awaited<ReturnType<typeof render>>;
 
 async function pickUnder16(r: R) {
   await r.findByTestId('consult-screen-B2');
-  await turnWheel(r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 0);
+  await turnWheel(fireEvent, r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 0);
   for (const w of ['wheel-dob-day', 'wheel-dob-year']) {
     await fireEvent(r.getByTestId(w), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
   }
