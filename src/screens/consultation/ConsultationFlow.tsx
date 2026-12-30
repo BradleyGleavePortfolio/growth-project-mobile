@@ -126,6 +126,7 @@ import {
 } from './RevealScreens';
 import { nameOrNull } from '../../utils/userName';
 import { MastheadBand } from '../client/workouts/workoutStyleC';
+import { useSessionMinutes } from './useSessionMinutes';
 
 export type ConsultationApi = Pick<typeof consultationApi, 'save' | 'getState' | 'complete'> & {
   /** Box 2 on P0 shows the ledger's state: GET /me/ai-consent (R2a). */
@@ -1223,6 +1224,8 @@ export default function ConsultationFlow({
     onFinished(result);
   }, [onFinished, result, userId]);
 
+  const sessionMinutes = useSessionMinutes(phase === 'macro' || phase === 'plan' ? phase : null);
+
   // ── Render ─────────────────────────────────────────────────────────────
   return <AnalyticsExcluded>{renderPhase()}</AnalyticsExcluded>;
 
@@ -1279,7 +1282,7 @@ export default function ConsultationFlow({
       return <MacroRevealScreen result={result} held={held} answers={answers} ctx={ctx} onNext={() => setPhaseBoth('plan')} />;
     }
     if (phase === 'plan' && result) {
-      return <PlanRevealScreen result={result} answers={answers} ctx={ctx} now={now} onBack={() => setPhaseBoth('macro')} onFinish={finish} />;
+      return <PlanRevealScreen result={result} minutes={sessionMinutes} answers={answers} ctx={ctx} now={now} onBack={() => setPhaseBoth('macro')} onFinish={finish} />;
     }
 
     const screen = screenById(screenId) ?? screenById('W1')!;

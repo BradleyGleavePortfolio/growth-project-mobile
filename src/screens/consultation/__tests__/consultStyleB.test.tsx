@@ -182,7 +182,7 @@ describe('the questions', () => {
   it('W1: the greeting, Roman on forest, how long it takes in a pill (B_consult)', async () => {
     const { r, onNext } = await renderQ('W1');
     expect(ground(r.getByTestId('roman-line-text'))).toBe(FOREST);
-    expect(ground(r.getByText('About five minutes.'))).toBe(colors.cream);
+    expect(ground(r.getByText('About 30 short questions.'))).toBe(colors.cream);
     await fireEvent.press(r.getByTestId('consult-continue'));
     expect(onNext).toHaveBeenCalledTimes(1);
   });
