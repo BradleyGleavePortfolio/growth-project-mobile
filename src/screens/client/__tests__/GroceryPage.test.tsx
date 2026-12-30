@@ -270,6 +270,12 @@ describe('the prep guide\'s Add all', () => {
     expect(listsApi.bulkAdd).toHaveBeenCalledWith('grocery', [{ name: 'onion', quantity: 1.3, unit: undefined }, { name: 'corn', quantity: 1, unit: 'can' }]);
   });
 
+  it('sends the page\'s sums, too, when the server hides one of the recipes: no food goes missing without a word', async () => {
+    jest.mocked(recipesApi.getById).mockRejectedValueOnce(Object.assign(new Error('404'), { response: { status: 404 } }));
+    await addAll(await open(PrepGuideScreen));
+    expect(listsApi.bulkAdd).toHaveBeenCalledWith('grocery', [{ name: 'onion', quantity: 1.3, unit: undefined }, { name: 'corn', quantity: 1, unit: 'can' }]);
+  });
+
   it('those sums stand on the list in the words of the page: "1/4 cup" is no 0.3 cup, one egg is 1, and salt that has no amount gets none', async () => {
     const food = (name: string, quantity: number, unit = '', recipe_ids = ['mini-meatloaves']) => ({ name, quantity, unit, recipe_ids });
     const said = [[food('olive oil', 0.25, 'cup'), '1/4 cup'], [food('rolled oats', 1 / 3, 'cup'), '1/3 cup'], [food('egg', 1), '1'], [food('onion', 1.5), '1 1/2'], [food('corn, 15 oz', 2, 'can'), '2 cans'],

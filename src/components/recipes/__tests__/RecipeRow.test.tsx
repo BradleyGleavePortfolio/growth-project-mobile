@@ -16,9 +16,9 @@ const skillet: LibraryRecipe & { description: string } = {
 const text = (fontScale: number) => { const window = { width: 390, height: 844, scale: 2, fontScale }; Dimensions.set({ window, screen: window }); };
 const press = jest.fn();
 const show = async (more: Partial<LibraryRecipe> = {}, servings?: boolean) => { await render(<RecipeRow recipe={{ ...skillet, ...more }} servings={servings} onPress={press} />); };
-/** The grams of a serving as the row writes them: a number and its word never part at the end of a line. */
-const grams = (...all: string[]) => all.map((words) => words.replace(/ /g, '\u00a0')).join(' \u00b7 ');
-const THREE = grams('36 g protein', '43 g carbs', '22 g fat'), SAID = '36 g protein, 43 g carbs, 22 g fat';
+/** Words with a dot between as the row writes them, the dot before each (RecipeRow.phone.test.tsx: none is seen at an edge): a number and its word never part. */
+const dotted = (...all: string[]) => all.flatMap((words) => ['\u00b7', words.replace(/ /g, '\u00a0')]);
+const THREE = dotted('36 g protein', '43 g carbs', '22 g fat'), SAID = '36 g protein, 43 g carbs, 22 g fat';
 type Node = { type: string; props: Record<string, unknown>; children: (Node | string)[] | null };
 const words = () => {
   const own = (node: Node | string): string => (typeof node === 'string' ? node : (node.children ?? []).map(own).join(''));
@@ -29,7 +29,7 @@ beforeEach(() => { press.mockClear(); text(1); });
 
 it('1: tile, title, the time, the kcal at the right, the protein, carbs and fat, the allergen line, and nothing else', async () => {
   await show();
-  expect(words()).toEqual(['Turkey Sweet Potato Skillet', '45 min', '1,511', 'kcal', THREE, 'Contains dairy.']);
+  expect(words()).toEqual(['Turkey Sweet Potato Skillet', ...dotted('45 min'), '1,511', 'kcal', ...THREE, 'Contains dairy.']);
   const tile = StyleSheet.flatten(screen.getByTestId('stylec-thumb', { includeHiddenElements: true }).props.style);
   expect(tile).toMatchObject({ width: 64, height: 64 });
   expect(StyleSheet.flatten(screen.getByText('Turkey Sweet Potato Skillet').props.style)).toMatchObject({ fontFamily: 'CormorantGaramond_500Medium', fontSize: 21, color: lightTokens.textPrimary });
@@ -47,20 +47,20 @@ it('1: one button that says everything on it, and hands over the id alone', asyn
 it('1: with large text the tile is smaller and the kcal stands before the other numbers, two on a line', async () => {
   text(1.3);
   await show();
-  expect(words()).toEqual(['Turkey Sweet Potato Skillet', '45 min', `${grams('1,511 kcal', '36 g protein')}\n${grams('43 g carbs', '22 g fat')}`, 'Contains dairy.']);
+  expect(words()).toEqual(['Turkey Sweet Potato Skillet', ...dotted('45 min', '1,511 kcal', '36 g protein', '43 g carbs', '22 g fat'), 'Contains dairy.']);
   expect(StyleSheet.flatten(screen.getByTestId('stylec-thumb', { includeHiddenElements: true }).props.style)).toMatchObject({ width: 52, height: 52 });
 });
 
 const KCAL = ['1,511', 'kcal'];
 it.each<[string, Partial<LibraryRecipe>, boolean, string[], string]>([
-  ['the servings on the Prep guide', {}, true, ['45 min \u00b7 4 servings', ...KCAL, THREE], `45 min, 4 servings, 1,511 kcal, ${SAID}`],
-  ['one serving', { servings: 1 }, true, ['45 min \u00b7 1 serving', ...KCAL, THREE], `45 min, 1 serving, 1,511 kcal, ${SAID}`],
-  ['overnight', { tags: ['breakfast', 'overnight'] }, false, ['Overnight', ...KCAL, THREE], `Overnight, 1,511 kcal, ${SAID}`],
-  ['no time', { cook_time_min: null }, false, [...KCAL, THREE], `1,511 kcal, ${SAID}`],
-  ['no protein', { protein: null }, false, ['45 min', ...KCAL, grams('43 g carbs', '22 g fat')], '45 min, 1,511 kcal, 43 g carbs, 22 g fat'],
-  ['no carbs and no fat', { carbs: null, fat: undefined }, false, ['45 min', ...KCAL, grams('36 g protein')], '45 min, 1,511 kcal, 36 g protein'],
-  ['no kcal', { calories: null }, false, ['45 min', THREE], `45 min, ${SAID}`],
-  ['stored zeros', { calories: 0, protein: 0, carbs: 0, fat: 0 }, false, ['45 min', '0', 'kcal', grams('0 g protein', '0 g carbs', '0 g fat')], '45 min, 0 kcal, 0 g protein, 0 g carbs, 0 g fat'],
+  ['the servings on the Prep guide', {}, true, [...dotted('45 min', '4 servings'), ...KCAL, ...THREE], `45 min, 4 servings, 1,511 kcal, ${SAID}`],
+  ['one serving', { servings: 1 }, true, [...dotted('45 min', '1 serving'), ...KCAL, ...THREE], `45 min, 1 serving, 1,511 kcal, ${SAID}`],
+  ['overnight', { tags: ['breakfast', 'overnight'] }, false, [...dotted('Overnight'), ...KCAL, ...THREE], `Overnight, 1,511 kcal, ${SAID}`],
+  ['no time', { cook_time_min: null }, false, [...KCAL, ...THREE], `1,511 kcal, ${SAID}`],
+  ['no protein', { protein: null }, false, [...dotted('45 min'), ...KCAL, ...dotted('43 g carbs', '22 g fat')], '45 min, 1,511 kcal, 43 g carbs, 22 g fat'],
+  ['no carbs and no fat', { carbs: null, fat: undefined }, false, [...dotted('45 min'), ...KCAL, ...dotted('36 g protein')], '45 min, 1,511 kcal, 36 g protein'],
+  ['no kcal', { calories: null }, false, [...dotted('45 min'), ...THREE], `45 min, ${SAID}`],
+  ['stored zeros', { calories: 0, protein: 0, carbs: 0, fat: 0 }, false, [...dotted('45 min'), '0', 'kcal', ...dotted('0 g protein', '0 g carbs', '0 g fat')], '45 min, 0 kcal, 0 g protein, 0 g carbs, 0 g fat'],
 ])('1: %s', async (_, more, servings, between, said) => {
   await show(more, servings);
   expect(words()).toEqual(['Turkey Sweet Potato Skillet', ...between, 'Contains dairy.']);
