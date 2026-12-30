@@ -176,7 +176,7 @@ describe('You home', () => {
     const rows = screen.getAllByTestId(/^you-row-/).filter((r) => !/-(plans|notifications)$/.test(r.props.testID));
     expect(rows.map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual([
       'Health and sleep', 'Connected devices', 'Meal plan', 'Macro targets', 'Food this week', 'Progress', 'Habits and check-in', 'Timeline',
-      'Exercise library', 'Community', 'Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list',
+      'Exercise library', 'Community', 'Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts',
     ]);
     for (const r of rows) {
       mockNavigate.mockClear();
@@ -200,8 +200,8 @@ describe('You home', () => {
     }
   });
 
-  // RECIPES-FOOD-M (owner #CABO-E34): Recipes and the Prep guide are under Food. You has neither row and no word of them, by no switch.
-  it.each([['coached', true], ['coachless', false]])('%s: no Recipes, no Prep guide; every other row is at its place', async (_who, coached) => {
+  // RECIPES-FOOD-M, GROCERY-FOOD-M (owner #CABO-E34, #CABO-E38): Recipes, the Grocery list and the Prep guide are under Food. You has no row and no word of them, by no switch.
+  it.each([['coached', true], ['coachless', false]])('%s: no Recipes, no Grocery list, no Prep guide; every other row is at its place', async (_who, coached) => {
     mockUser = coached ? COACHED : { ...COACHED, coach_id: undefined };
     mockNeedsCoach = !coached;
     const support = () => {
@@ -209,8 +209,8 @@ describe('You home', () => {
       return all.slice(all.indexOf('Membership'));
     };
     await draw();
-    expect(support()).toEqual(['Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts', 'Grocery list']);
-    expect(screen.queryByText(/recipe|prep/i)).toBeNull();
+    expect(support()).toEqual(['Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts']);
+    expect(screen.queryByText(/recipe|grocery|prep/i)).toBeNull();
   });
 
   // STORE-ROWS-M (Apple 2.3.10): each phone reads only the health store it has. No cloud wearable can be connected in v1.

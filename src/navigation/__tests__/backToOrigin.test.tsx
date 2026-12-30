@@ -224,6 +224,7 @@ const TAPS: Tap[] = [
   ['Train, Tell Sam on a refused workout', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'refused', 'refused-card-tell', 'Messages'],
   ['Train, Message Sam on a locked week of a course', 'WorkoutTab', 'Course', 'CourseHomeScreen', 'course', 'locked-week-message', 'Messages', { flags: { learnCourses: true } }],
   ['Food, Recipes', 'Log', 'FoodDay', 'LogScreen', 'foodDay', 'kitchen-row-Recipes', 'Recipes'],
+  ['Food, Grocery list', 'Log', 'FoodDay', 'LogScreen', 'foodDay', 'kitchen-row-Grocery list', 'GroceryList'],
   ['Food, Prep guide', 'Log', 'FoodDay', 'LogScreen', 'foodDay', 'kitchen-row-Prep guide', 'PrepGuide'],
   ['Calendar, a planned workout', 'CalendarTab', 'CalendarHome', 'CalendarWeekScreen', 'week', 'week-workout-a1', 'WorkoutAssignmentDetail', { params: DETAIL }],
   ['Calendar, message the coach', 'CalendarTab', 'CalendarHome', 'CalendarWeekScreen', 'calendarMessage', 'calendar-message', 'Messages'],
@@ -294,7 +295,7 @@ describe('a shared page is the same page in every tab that holds it', () => {
     ['WorkoutTab', ['WorkoutAssignmentDetail', 'ClientWorkoutViewer', 'YourWeeks', 'Messages', 'ContactView', 'ExerciseLibrary', 'ExerciseDetail', 'Habits']],
     ['CalendarTab', ['WorkoutAssignmentDetail', 'Messages', 'ContactView', 'Habits']],
     ['CommunityTab', ['Messages', 'ContactView', 'Habits']],
-    ['Log', ['GroceryList', 'PlanMeal', 'FoodWeek', 'ClientDailyMealPlan']],
+    ['Log', ['PlanMeal', 'FoodWeek', 'ClientDailyMealPlan']],
   ];
   it.each(SHARED)('%s holds them with the bar, the words and the props they have in You', async (holder, pages) => {
     const view = await start();
@@ -763,8 +764,9 @@ describe('the count on the Community tab where the phone puts it', () => {
 });
 
 // RECIPES-FOOD-M (owner #CABO-E34): "The recipes should be under food, not yet another crammed overflow item inside the general You bucket".
-describe('Recipes, a recipe, the Prep guide and the Kitchen are pages of Food', () => {
-  const MOVED = [['Recipes', undefined], ['RecipeDetail', { recipeId: 'r1' }], ['PrepGuide', undefined], ['Kitchen', undefined]] as const;
+// GROCERY-FOOD-M (owner #CABO-E38): "may it move from You into the Food menu - yes".
+describe('Recipes, a recipe, the Grocery list, the Prep guide and the Kitchen are pages of Food', () => {
+  const MOVED = [['Recipes', undefined], ['RecipeDetail', { recipeId: 'r1' }], ['GroceryList', undefined], ['PrepGuide', undefined], ['Kitchen', undefined]] as const;
   /** The Food day counts how often it began: what stands on it, the day and what was typed, is kept as long as it does not begin again. */
   let began = 0;
   beforeEach(() => {
