@@ -22,6 +22,7 @@ jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => tr
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { turnWheel } from '../../../testSupport/turnWheel';
 import AgeCheckScreen from '../AgeCheckScreen';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { setUserCache } from '../../../lib/userCache';
@@ -41,7 +42,7 @@ async function pickStartDate(r: Awaited<ReturnType<typeof render>>) {
     ['wheel-dob-year', 70],
   ];
   for (const [id, row] of rows) {
-    await fireEvent(r.getByTestId(`${id}-scroll`, { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: row * 44 } } });
+    await turnWheel(r.getByTestId(`${id}-scroll`, { includeHiddenElements: true }), row * 44);
   }
 }
 
@@ -91,8 +92,8 @@ describe('AgeCheckScreen', () => {
       expect(new Set(looks.map((st) => `${st.opacity}/${st.fontSize}`))).toEqual(new Set(['1/20']));
     }
     await fireEvent.press(r.getByTestId('consult-continue'));
-    await fireEvent(r.getByTestId('wheel-dob-year-scroll', { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: 70 * 44 } } });
-    await fireEvent(r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: 0 } } });
+    await turnWheel(r.getByTestId('wheel-dob-year-scroll', { includeHiddenElements: true }), 70 * 44);
+    await turnWheel(r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 0);
     expect(off()).toBe(true);
     expect(r.queryByTestId('consult-validation')).toBeNull();
     await fireEvent(r.getByTestId('wheel-dob-day'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });

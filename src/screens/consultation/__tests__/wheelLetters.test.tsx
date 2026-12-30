@@ -6,6 +6,7 @@
 import React from 'react';
 import { Dimensions, StyleSheet, type TextStyle } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { turnWheel } from '../../../testSupport/turnWheel';
 import { lineWidth } from '../../../ui/text/FitText';
 import { Wheel, Wheels } from '../components';
 import { lightTokens } from '../../../theme/tokens';
@@ -30,8 +31,8 @@ async function wheel(fontScale: number, width: number) {
   const text = (words: string) => r.getByText(words, HIDDEN);
   const style = (words: string) => StyleSheet.flatten(text(words).props.style as TextStyle) as { fontSize: number; lineHeight: number };
   const scroll = r.getByTestId('wheel-scroll', HIDDEN);
-  const row = scroll.props.snapToInterval as number;
-  return { r, change, text, style, scroll, row, height: (StyleSheet.flatten(r.getByTestId('wheel').props.style) as { height: number }).height };
+  const { height } = StyleSheet.flatten(r.getByTestId('wheel').props.style) as { height: number };
+  return { r, change, text, style, scroll, row: height / 5, height };
 }
 
 it('at 100 percent it is as drawn: rows of 44, 28 for the chosen value, 20 for its neighbours', async () => {
@@ -46,7 +47,7 @@ it.each([[1.3, 140], [1.3, 118], [2, 140], [2, 118], [2, 300]])('text of %f in %
   expect(w.text('5 ft 5 in').props.allowFontScaling).toBe(false);
   expect(chosen.lineHeight).toBeLessThanOrEqual(w.row);
   expect(w.style('5 ft 6 in').lineHeight).toBeLessThanOrEqual(w.row);
-  expect(w.height).toBeCloseTo(5 * w.row, 5);
+  expect(w.scroll.props.snapToOffsets).toEqual(INCHES.map((_, i) => i * w.row));
   expect(w.row).toBeLessThanOrEqual(59);
   // The longest value fits as the chosen one, and the letters are as large as that allows.
   const longest = lineWidth([['7 ft 10 in', chosen]]);
@@ -74,6 +75,6 @@ it('wheels side by side have one size of letters and one height: that of the one
 it('a turn of the larger wheel picks the row that stands in the band', async () => {
   const w = await wheel(2, 300);
   expect(w.row).toBeGreaterThan(44);
-  await fireEvent(w.scroll, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 20 * w.row } } });
+  await turnWheel(w.scroll, 20 * w.row);
   expect(w.change.mock.calls).toEqual([[68]]);
 });
