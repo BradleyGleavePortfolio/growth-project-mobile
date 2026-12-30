@@ -460,7 +460,7 @@ describe('3b. a weight that was carried over follows the set it came from', () =
     expect(all(fifty)).toEqual(['65', '50', '50']);
   });
 
-  it('M5: last time\'s numbers that arrive after the tick take the place of the carried ones, not of a typed or a done one', async () => {
+  it('M5: last time\'s numbers that arrive after the tick change no number that stands there: carried, typed or done (LINE-WEIGHT-CARRY-M)', async () => {
     const arrive = slowHistory();
     const view = await firstSet('40', { ...PRESS, sets: 5 });
     await tap(view, 'set-done-0-1');
@@ -468,14 +468,14 @@ describe('3b. a weight that was carried over follows the set it came from', () =
     await tap(view, 'set-done-0-2');
     expect(all(view)).toEqual(['40', '40', '35', '40', '40']);
     await arrive([60, 65, 70, 75]);
-    expect(all(view)).toEqual(['40', '40', '35', '75', '40']); // set 5 is one last time did not have
+    expect(all(view)).toEqual(['40', '40', '35', '40', '40']);
     await correct(view, 0, '42');
-    expect(all(view)).toEqual(['42', '40', '35', '75', '42']);
+    expect(all(view)).toEqual(['42', '40', '35', '42', '42']);
     for (const set of [3, 4]) await tap(view, `set-done-0-${set}`);
-    expect((await finished(view))[0]).toMatchObject({ weight_per_set: [42, 40, 35, 75, 42] });
+    expect((await finished(view))[0]).toMatchObject({ weight_per_set: [42, 40, 35, 42, 42] });
   });
 
-  it('M6: the workout closed and opened again: the carried sets still follow a correction, and take last time\'s numbers late', async () => {
+  it('M6: the workout closed and opened again: the carried sets still follow a correction, and last time\'s numbers that come late leave them alone', async () => {
     jest.useFakeTimers();
     let view = await firstSet('400', { ...PRESS, sets: 4 });
     await type(view, 'set-weight-0-1', '30');
@@ -491,7 +491,7 @@ describe('3b. a weight that was carried over follows the set it came from', () =
     await correct(view, 0, '40');
     expect(all(view)).toEqual(['40', '30', '40', '40']);
     await arrive([50, 50, 55]);
-    expect(all(view)).toEqual(['40', '30', '55', '40']);
+    expect(all(view)).toEqual(['40', '30', '40', '40']);
   });
 
   it('M7: with a set removed or added, each set still follows the one its number came from', async () => {
