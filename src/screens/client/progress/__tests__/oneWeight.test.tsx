@@ -811,9 +811,28 @@ describe("5: Home's tile Weight says what Progress says", () => {
       expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
     });
 
-    it('5: Progress over Home asks as it did, and Home behind it asks for nothing twice', async () => {
+    it('5: the devices did not answer the last time: the kept line stays, and the next opening asks again', async () => {
       await open('Home');
+      down = 'scale';
+      pulled = true;
+      await v.rerender(tree(['Home']));
+      await wait(60);
+      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+      down = 'no';
       questions();
+      await leave();
+      await back();
+      expect(questions()).toEqual([1, 3]);
+    });
+
+    it('5: Home opened anew asks for both once; Progress over it asks as it did, and Home behind it for nothing twice', async () => {
+      await open('Home');
+      await v.unmount();
+      await wait(2 * 60 * SECOND);
+      questions();
+      v = await render(tree(['Home']));
+      await wait(60);
+      expect(questions()).toEqual([1, 3]);
       await v.rerender(tree(['Home', 'Progress']));
       await wait(60);
       expect(questions()).toEqual([1, 0]); // the devices answered this minute
@@ -850,10 +869,10 @@ describe("5: Home's tile Weight says what Progress says", () => {
       await v.rerender(tree(['Home']));
       await wait(60);
       expect(tile()).toBe('Weight, —');
-      [down, rows, scale] = ['no', [{ id: 'z', date: '2026-12-22', weight_lbs: 140 }], []];
+      [down, rows, scale] = ['no', [{ id: 'z', date: '2026-12-21', weight_lbs: 142 }], [{ at: '2026-12-22T16:00:00.000Z', lbs: 140 }]];
       await leave();
       await back();
-      expect(tile()).toBe('Weight, 140.0 lb');
+      expect(tile()).toBe('Weight, 140.0 lb, Down 0.2 lb in 30 days');
     });
   });
 });
