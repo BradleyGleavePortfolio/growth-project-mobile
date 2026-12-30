@@ -100,7 +100,6 @@ src/hooks/useWearableConnections.sessionEpoch.test.tsx
 src/hooks/useWearableSamples.test.tsx
 src/lib/__tests__/romanQuiet.test.tsx
 src/navigation/__tests__/bookDoor.test.tsx
-src/navigation/__tests__/chatCommunityM.test.tsx
 src/navigation/__tests__/coachRowChatPushM.test.tsx
 src/navigation/__tests__/trainOneStart.nav.test.tsx
 src/screens/auth/__tests__/AuthFailuresFixRound6.test.tsx
@@ -176,7 +175,6 @@ src/screens/coach/programs/__tests__/copyWeekPage.test.tsx
 src/screens/coach/programs/__tests__/programPageStyleC.test.tsx
 src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
 src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx
-src/screens/coach/several/__tests__/severalGive.test.tsx
 src/screens/coach/several/__tests__/severalGivePhone.test.tsx
 src/screens/coach/several/__tests__/severalGiveUntil.test.tsx
 src/screens/coach/several/__tests__/severalPhone.test.tsx

@@ -283,7 +283,8 @@ describe('opened again with no signal: the list this phone keeps from today', ()
   });
 
   it('Home puts its good read in the kept list and holds it, past the ten minutes an unused read stays', async () => {
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: new Date(2026, 4, 2, 12, 0, 0) }); // noon: in the last half hour of a day the new one begins meanwhile, and Home rightly reads it
+    mockDay.selectedDate = getTodayString();
     mockAssignments.mockResolvedValue([given('A', 8)]);
     mockHistory.mockResolvedValue({ data: [] });
     await render(<HomeScreen />);
