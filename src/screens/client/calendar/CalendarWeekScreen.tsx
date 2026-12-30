@@ -25,6 +25,7 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useToday } from '../../../hooks/useToday';
 import { formatDayLabel, formatRange, formatTime, zonesDiffer } from '../../../calendar/calendarTime';
 import { addDays, bucketDateLocal, getLocalWeekStart, getTodayString } from '../../../utils/date';
+import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import { assignmentDay, instantDay, workoutDay } from '../../../utils/workout/workoutDay';
 import type { CalendarStackParamList } from '../../../navigation/calendarRoutes';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -271,11 +272,11 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   const logs = pairDoneAssignments(data.workouts, data.logs ?? [], planName);
   const workoutsOn = (day: string) => [
     ...data.workouts.filter((w) => assignmentDay(w) === day).map((w) => ({
-      id: w.id, testID: `week-workout-${w.id}`, name: planName(w), done: !!w.completed_at,
+      id: w.id, testID: `week-workout-${w.id}`, name: drawnPlanName(planName(w), 'card'), done: !!w.completed_at,
       open: () => nav.navigate('WorkoutAssignmentDetail', { assignmentId: w.id }),
     })),
     ...logs.filter((l) => workoutDay(l) === day).map((l) => ({
-      id: l.id, testID: `week-log-${l.id}`, name: l.workout_name || c['C4-S-84'], done: true,
+      id: l.id, testID: `week-log-${l.id}`, name: l.workout_name ? drawnPlanName(l.workout_name, 'card') : c['C4-S-84'], done: true,
       open: () => nav.navigate('WorkoutTab', { screen: 'WorkoutHistoryEdit', params: { workout: JSON.stringify(l) }, initial: false }),
     })),
   ];
