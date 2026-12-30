@@ -136,7 +136,7 @@ interface Copy { recipe: PageRecipe; at: number }
  */
 function isNewer(copy: Copy | undefined, answer: RecipeAnswer<PageRecipe> | undefined, at: number): copy is Copy {
   const own = given(answer);
-  if (!copy || !answer || holds(copy.recipe) === holds(own)) return false;
+  if (!copy || holds(copy.recipe) === holds(own)) return false;
   const [listed, read] = [copy.recipe.updated_at, own?.updated_at];
   return listed && read && listed !== read ? listed > read : copy.at > at;
 }

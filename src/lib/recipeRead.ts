@@ -22,7 +22,7 @@ export const recipeRead = <T extends object>(id: string) => ({
     return { notGiven: isHiddenForAllergens(error) ? 'allergens' : 'gone' };
   }),
   // One that is not given is asked for at each visit: an allergy may have been taken off the profile.
-  staleTime: ({ state }: { state: { data?: object } }) => (whyNot(state.data) ? 0 : 5 * 60 * 1000),
+  staleTime: ({ state }: { state: { data?: RecipeAnswer<T> } }) => (whyNot(state.data) ? 0 : 5 * 60 * 1000),
 });
 
 /** What a page says in the recipe's place. */
