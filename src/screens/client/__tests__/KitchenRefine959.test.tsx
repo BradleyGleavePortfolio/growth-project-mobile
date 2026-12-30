@@ -232,7 +232,7 @@ it.each(EACH)('D12: a Recipes row follows the drawn kitchen row (%s)', async (_s
   expect(inside.filter((st) => st.paddingTop === 14 || st.paddingVertical === 14)).toHaveLength(1);
   expect(inside.some((st) => st.paddingVertical === 20 || st.paddingTop === 20)).toBe(false);
   expect(flat(ui.getByText('Lentil soup') as unknown as Host)).toMatchObject({ fontSize: 21, lineHeight: 26.25 });
-  expect(flat(ui.getByText(/^Declared free of/) as unknown as Host)).toMatchObject({ fontSize: 13, lineHeight: 18.85 });
+  expect(flat(ui.getByText(/^Lists none of/) as unknown as Host)).toMatchObject({ fontSize: 13, lineHeight: 18.85 });
 });
 
 it.each(EACH)('D13: Recipes loads with the row\'s own shape, as Prep does (%s)', async (_s, size) => {

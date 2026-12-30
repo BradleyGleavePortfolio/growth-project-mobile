@@ -31,7 +31,7 @@ it.each([[320, 568, 20, 0, 1], [360, 780, 28, 48, 1], [360, 780, 28, 48, 1.3], [
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   await render(<SafeAreaProvider initialMetrics={{ insets: { top, bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}><QueryClientProvider client={client}><PrepGuideScreen /></QueryClientProvider></SafeAreaProvider>);
-  expect(await screen.findAllByText('3 hr 15 min \u00b7 12 servings')).toHaveLength(2);
+  expect(await screen.findAllByText('12 servings')).toHaveLength(2);
   await allAnswered(client);
   const all = onPhone([screen.toJSON()].flat() as unknown as Part[], { width, height: height - TAB_BAR - bottom, fontScale });
   const texts = all.filter((p) => p.part.type === 'Text' && [...words(p)].length > 1); // an icon is one letter
