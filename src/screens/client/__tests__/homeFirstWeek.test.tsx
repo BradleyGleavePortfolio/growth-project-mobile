@@ -84,6 +84,7 @@ jest.mock('../../../components/join/FinishJoining', () => () => null);
 import HomeScreen from '../HomeScreen';
 import { queryClient } from '../../../services/queryClient';
 import { SIGN_OUT_KEYS } from '../../../services/authActions';
+import { workoutSyncEvents } from '../../../offline';
 import { allAnswered } from '../../../testSupport/answers';
 
 const LINE = 'Start once your physician gives you the OK.';
@@ -95,6 +96,22 @@ const kept = (SecureStore as unknown as { __store: Map<string, string> }).__stor
 const flat = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never) as Record<string, unknown>;
 const settle = () => allAnswered(queryClient);
 const reopen = async () => { await act(async () => { mockFocus.forEach((again) => again()); }); await settle(); };
+/** Pulls Home down and lets it go: the day's read is held until the pull is on its way. */
+const pull = async () => {
+  let dayRead: () => void = () => undefined;
+  mockDay.loadDayData.mockReturnValueOnce(new Promise<void>((done) => { dayRead = done; }));
+  await act(async () => { void screen.getByTestId('home-scroll').props.refreshControl.props.onRefresh(); });
+  await act(async () => { dayRead(); });
+  await settle();
+};
+/** The queue on the phone has sent a workout: Home reads the workouts again. */
+const sent = async () => {
+  const synced = (workoutSyncEvents.on as jest.Mock).mock.calls.filter(([event]) => event === 'synced').pop()![1] as () => void;
+  await act(async () => { synced(); });
+  await settle();
+};
+const inOutline = () => ({ fill: flat(screen.getByLabelText(START)).backgroundColor, edge: flat(screen.getByLabelText(START)).borderColor });
+const OUTLINE = { fill: 'transparent', edge: lightTokens.accent };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -188,19 +205,73 @@ describe("4: before the doctor's OK", () => {
   ])('does not stand there when %s', async (_why, arrange, button) => {
     arrange();
     await render(<HomeScreen />);
-    expect(flat(await screen.findByLabelText(button)).backgroundColor).toBe(lightTokens.accent);
+    await screen.findByLabelText(button);
     await settle();
+    expect(flat(screen.getByLabelText(button)).backgroundColor).toBe(lightTokens.accent);
     expect(screen.queryByText(LINE)).toBeNull();
     expect(screen.queryByText(OK)).toBeNull();
   });
 
-  it('with no signal the workout can be started as before, and Home asks again when it is opened again', async () => {
-    mockState.mockRejectedValueOnce(new Error('offline'));
+  // LO B1, LS C1 of growth-project-mobile#1385: an answer that is late or lost is never drawn as "no need to wait".
+  it('while the answers are on their way the button is in outline with no line, starts the workout, and does not move when they are good', async () => {
+    let answer: (state: unknown) => void = () => undefined;
+    mockState.mockReturnValue(new Promise((done) => { answer = done; }));
+    const page = await render(<HomeScreen />);
+    await screen.findByLabelText(START);
+    const box = () => {
+      const { x, y, width, height } = onPhone([page.toJSON() as unknown as Part].flat(), { width: 393, height: 852, fontScale: 1, insets: { top: 59, bottom: 34, left: 0, right: 0 } })
+        .find((p) => p.part.props.testID === 'home-continue-cta')!;
+      return { x, y, width, height };
+    };
+    const before = box();
+    expect(inOutline()).toEqual(OUTLINE);
+    expect([screen.queryByText(LINE), screen.queryByText(OK)]).toEqual([null, null]);
+    await fireEvent.press(screen.getByLabelText(START));
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a1' });
+    await act(async () => { answer(NO); });
+    await settle();
+    expect(inOutline().fill).toBe(lightTokens.accent);
+    expect(box()).toEqual(before);
+  });
+
+  it.each([['a pull', pull], ['a workout sent from the phone', sent], ['opening Home again', reopen]])('no signal at first: %s asks for the health answers with the workouts, and the line stands', async (_what, again) => {
+    mockState.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(YES);
+    mockHistory.mockRejectedValueOnce(new Error('offline'));
+    mockAssignments.mockRejectedValueOnce(new Error('offline'));
     await render(<HomeScreen />);
-    expect(flat(await screen.findByLabelText(START)).backgroundColor).toBe(lightTokens.accent);
+    await screen.findByLabelText('Open Train');
+    await again();
+    expect(screen.getByText(LINE)).toBeTruthy();
+    expect(inOutline()).toEqual(OUTLINE);
+  });
+
+  it('only the health answers are lost: the button waits in outline, and Home asks again by itself after a few seconds', async () => {
+    jest.useFakeTimers();
+    try {
+      mockState.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(YES);
+      const page = await render(<HomeScreen />);
+      await screen.findByLabelText(START);
+      expect(inOutline()).toEqual(OUTLINE);
+      expect(mockState).toHaveBeenCalledTimes(1);
+      await act(async () => { await jest.advanceTimersByTimeAsync(5_000); });
+      expect(screen.getByText(LINE)).toBeTruthy();
+      expect(mockState).toHaveBeenCalledTimes(2);
+      await page.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('the finger for "I have the OK" does not reach over the button above it', async () => {
     mockState.mockResolvedValue(YES);
-    await reopen();
-    expect(await screen.findByText(LINE)).toBeTruthy();
+    const page = await render(<HomeScreen />);
+    await screen.findByText(LINE);
+    const all = onPhone([page.toJSON() as unknown as Part].flat(), { width: 393, height: 852, fontScale: 1, insets: { top: 59, bottom: 34, left: 0, right: 0 } });
+    const box = (id: string) => all.find((p) => p.part.props.testID === id)!;
+    const reach = box('home-physician-ok').part.props.hitSlop as number | { top?: number };
+    const up = typeof reach === 'number' ? reach : reach?.top ?? 0;
+    const button = box('home-continue-cta');
+    expect(box('home-physician-ok').y - up).toBeGreaterThanOrEqual(button.y + button.height);
   });
 
   it('is there for a client with a coach too', async () => {
