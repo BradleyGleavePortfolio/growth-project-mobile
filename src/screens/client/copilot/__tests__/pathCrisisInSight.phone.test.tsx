@@ -6,11 +6,12 @@
  */
 import React from 'react';
 import { AccessibilityInfo, Dimensions, ScrollView } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '../../../../services/api';
 import { openOrResumeSession, sendMessage } from '../../../../api/romanApi';
+import { allAnswered } from '../../../../testSupport/answers';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import ClientPathCopilotScreen from '../../ClientPathCopilotScreen';
 
@@ -41,8 +42,7 @@ const REPLY = 'I am sorry you are carrying this, and I am glad you said it here 
 const BUTTONS = ['call_988', 'text_988', 'call_911', 'message_coach'] as const;
 const WEEK = { number: 3, coach_first_name: 'Sam', target: { kcal: 2150, from: '2020-01-06T00:00:00Z', previous_kcal: 2300 }, workouts: { done: 1, total: 4 }, last_check_in: '2026-10-18' };
 const real = Dimensions.get('window');
-afterEach(() => { Dimensions.set({ window: real, screen: real }); jest.restoreAllMocks(); });
-const settle = () => act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
+afterEach(() => { Dimensions.set({ window: real, screen: real }); jest.mocked(sendMessage).mockReset(); jest.restoreAllMocks(); });
 const foot = (p: Placed) => p.y + p.height;
 
 /** How many points of "Call 988" (54 high) stand on the glass once the reply to this question is in. */
@@ -56,12 +56,13 @@ async function call988([width, height, top, bottom, covers]: readonly [number, n
   jest.mocked(sendMessage).mockImplementation(() => new Promise((done) => { answer = () => done({ text: REPLY, messageId: 'm1', interrupted: false, safetyActions: [...BUTTONS] } as never); }));
   let rests = 0; // where the page's own rule puts the list; the top of the page until it says so
   jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(((to: { y: number }) => { rests = to.y; }) as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const r = await render(
     <SafeAreaProvider initialMetrics={{ insets: { top, bottom: 0, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ClientPathCopilotScreen /></QueryClientProvider>
+      <QueryClientProvider client={client}><ClientPathCopilotScreen /></QueryClientProvider>
     </SafeAreaProvider>,
   );
-  await settle();
+  await allAnswered(client);
   const room = height - (keyboard ? covers : 64 + bottom); // the tab bar gives way to the keyboard
   const drawn = () => {
     const all = onPhone([r.toJSON() as unknown as Part].flat() as Part[], { width, height: room, fontScale, insets: { top, bottom: 0, left: 0, right: 0 } });
@@ -80,13 +81,14 @@ async function call988([width, height, top, bottom, covers]: readonly [number, n
     return at;
   };
   await told();
-  for (const words of ['I do not want to be here', 'I mean it'].slice(0, question === 'first' ? 1 : 2)) {
+  for (const [i, words] of ['I do not want to be here', 'I mean it'].slice(0, question === 'first' ? 1 : 2).entries()) {
     await act(async () => { fireEvent.changeText(r.getByTestId('roman-composer-input'), words); });
     await act(async () => { fireEvent.press(r.getByTestId('roman-composer-send')); });
-    await settle();
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(i + 1));
     await told(); // the question stands there, Roman writes
     await act(async () => { answer(); });
-    await settle();
+    await waitFor(() => expect(r.getAllByText('Message Sam')).toHaveLength(i + 1)); // the last button, by the coach's name
+    await allAnswered(client);
     await told();
   }
   const at = drawn();
