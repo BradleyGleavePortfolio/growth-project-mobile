@@ -20,7 +20,6 @@ const mockAssignments = jest.fn();
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
 jest.mock('../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: () => mockAssignments() } }));
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
-jest.mock('../../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({}), isEffectivelyOnline: () => false }));
 
 const HIDDEN = { includeHiddenElements: true };
 const noop = () => undefined;
@@ -90,11 +89,8 @@ describe('17: how long a session takes', () => {
 
   const session = (minutes: number | null, over = {}) => ({ id: `a${Math.random()}`, client_id: 'u1', scheduled_for: '2026-10-01', completed_at: null, exercises: [], workout_plan: { name: 'Session A', duration_estimate_minutes: minutes, exercises: [] }, ...over });
   const toPlan = async () => {
-    const { C1: _date, ...rest } = fullAnswers({ T4: '30_45' });
-    await seedLocal({ ...rest, C1: _date }, 'C1');
+    await seedLocal(fullAnswers({ T4: '30_45' }), 'SUM');
     const r = await render(<ConsultationFlow userId="u1" firstName="Maya" coachName="Bradley" api={makeApi()} onFinished={jest.fn()} now={() => NOW} autoAdvanceMs={0} prepMinMs={0} />);
-    await waitFor(() => r.getByTestId('consult-screen-C1'));
-    await fireEvent.press(r.getByTestId('consult-continue'));
     await waitFor(() => r.getByTestId('consult-prepare'));
     await fireEvent.press(r.getByTestId('consult-prepare'));
     await waitFor(() => r.getByTestId('consult-macro-next'));
