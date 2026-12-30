@@ -129,11 +129,43 @@ it('11: an older server: whole lines as written, no fiber, no source, and it log
   expect([screen.getByText('Contains dairy.'), screen.getByText('Brands differ. Read the labels before you cook.')]).toHaveLength(2);
   expect([screen.queryByText('Fiber') === null, screen.queryByText(/^From /) === null]).toEqual([true, true]);
   await fireEvent.press(screen.getByRole('button', { name: 'Add ingredients to grocery list' }));
-  await screen.findByText('4 ingredients added to your grocery list.');
-  expect(mockApi.bulk.mock.calls[0][1]).toEqual(coachs.ingredients.map((name) => ({ name, source_recipe_id: 'r1' })));
+  await screen.findByText('3 ingredients added to your grocery list.'); // GROCERY-PAGE-M: the water is not bought, with the server's parts or without
+  expect(mockApi.bulk.mock.calls[0][1]).toEqual(coachs.ingredients.slice(0, 3).map((name) => ({ name, source_recipe_id: 'r1' })));
   await fireEvent.press(screen.getByText('OK'));
   await fireEvent.press(screen.getByText("Add 1 serving to today's dinner"));
   expect(await screen.findByText("Added to today's dinner.")).toBeTruthy();
+});
+
+/** Opened from the list: its copy has no parts of the ingredients (GET /recipes sends none), and the page's own answer comes later. */
+async function fromList(answer: Promise<{ data: object }>, copy: object = apps) {
+  const { ingredient_lines: _lines, isSaved: _saved, ...listed } = copy as typeof apps;
+  mockApi.recipe.mockReturnValue(answer);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  client.setQueryData(['recipes'], [listed]);
+  await render(<QueryClientProvider client={client}><RecipeDetailScreen /></QueryClientProvider>);
+}
+describe('C2 of #1357: the ingredients do not change shape after the page has opened', () => {
+  const whole = () => coachs.ingredients.filter((line) => screen.queryByText(line) !== null).length;
+  it('quiet lines until the parts are there, and no way to send whole lines to the grocery list meanwhile', async () => {
+    let answer: (value: { data: object }) => void = () => undefined;
+    await fromList(new Promise((done) => { answer = done; }));
+    expect(screen.getByText('Contains dairy. May contain gluten.')).toBeTruthy(); // the rest of the page stands at once
+    expect(screen.getByLabelText('Loading ingredients')).toBeTruthy();
+    expect([whole(), !!screen.queryByRole('button', { name: 'Add ingredients to grocery list' })]).toEqual([0, false]);
+    await act(async () => answer({ data: apps }));
+    expect(await screen.findByLabelText('Onion, 1/2 cup, 80 g, diced')).toBeTruthy();
+    expect([whole(), !!screen.queryByLabelText('Loading ingredients')]).toEqual([0, false]);
+    expect(screen.getByRole('button', { name: 'Add ingredients to grocery list' })).toBeTruthy();
+  });
+  it('without a connection the whole lines of the copy stand', async () => {
+    await fromList(Promise.reject(new Error('down')));
+    await waitFor(() => expect(whole()).toBe(4));
+    expect(screen.queryByLabelText('Loading ingredients')).toBeNull();
+  });
+  it("a coach's recipe has no parts on any server: its lines stand at once", async () => {
+    await fromList(new Promise(() => undefined), coachs);
+    expect([whole(), !!screen.queryByLabelText('Loading ingredients')]).toEqual([4, false]);
+  });
 });
 
 const refused = (code?: string) => Object.assign(new Error('x'), { response: { status: 404, data: { error: code } } });

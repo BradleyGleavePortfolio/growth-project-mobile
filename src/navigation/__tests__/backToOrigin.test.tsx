@@ -229,7 +229,7 @@ const TAPS: Tap[] = [
 const ROOTS: Record<string, string> = { Home: 'HomeMain', WorkoutTab: 'WorkoutMain', CalendarTab: 'CalendarHome', MoreTab: 'MoreIndex', CommunityTab: 'CommunityTab' };
 
 describe.each([['You was never opened', false], ['You holds another page', true]])('the page opens in the tab the client is in (%s)', (_you, youOpen) => {
-  it.each(TAPS)('%s: the bar stays (away in a chat), Back leads to where the tap was, and two fast taps open one page', async (_name, from, page, module, draws, press, opens, more = {}) => {
+  it.each(TAPS)('%s: the bar stays (away in a chat and on the page before a workout), Back leads to where the tap was, and two fast taps open one page', async (_name, from, page, module, draws, press, opens, more = {}) => {
     setFlags(more.flags);
     if (more.plans) mockPlans = more.plans;
     mockBody[module] = parts[draws];
@@ -246,7 +246,7 @@ describe.each([['You was never opened', false], ['You holds another page', true]
     await waitFor(() => expect([tab(), front().name]).toEqual([from, opens]));
     expect(stack(from)).toEqual([...before, opens]);
     if (more.params) expect(front().params).toEqual(more.params);
-    expect(barShows(view)).toBe(opens !== 'Messages');
+    expect(barShows(view)).toBe(!['Messages', 'WorkoutAssignmentDetail'].includes(opens));
     expect(root().routes.filter((r) => r.name !== from).map((r) => [r.name, stack(r.name)])).toEqual(others); // no other tab moved
 
     await back();
@@ -255,7 +255,7 @@ describe.each([['You was never opened', false], ['You holds another page', true]
   });
 });
 
-it.each([['Home', 'Progress'], ['WorkoutTab', 'YourWeeks'], ['CalendarTab', 'WorkoutAssignmentDetail'], ['CommunityTab', 'Habits'], ['MoreTab', 'Habits']])(
+it.each([['Home', 'Progress'], ['WorkoutTab', 'YourWeeks'], ['CalendarTab', 'Habits'], ['CommunityTab', 'Habits'], ['MoreTab', 'Habits']])(
   'a second tap on the button of %s, with %s open in it, leads to its first page', async (from, page) => {
     const view = await start();
     await go(from, { screen: page, params: DETAIL, initial: false });

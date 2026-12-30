@@ -1,8 +1,13 @@
-/** useAiBuilder (AIB-5): idle -> thinking (staged reveal) -> review -> applying. Nothing reaches the plan before Apply. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+/**
+ * useAiBuilder (AIB-5): idle -> thinking (staged reveal) -> review -> applying. Nothing reaches the plan before Apply.
+ * ASK-ROMAN-BESIDE-M: in review the changes come in one after another (`shown`), and `acceptedIds` follows the rules of sentOf.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { aiBuilderApi, applyAnswer, toAiBuilderError, type AiBuilderInjuryArea, type AiBuilderProposal, type AiBuilderQuickAction, type AiBuilderRef, type AiBuilderStatus } from '../../../api/aiBuilderApi';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { useReduceMotion } from '../../../screens/client/wearables/components/useReduceMotion';
 import { AI_STAGES, aiStages, APPLY_LOST, describeAiBuilderError, WAIT_FOR_SAVE_COPY } from './aiBuilderCopy';
+import { refsAfter, savedRefs, sentOf } from './romanDraft';
 
 export type AiHaptic = 'light' | 'medium' | 'success' | 'warning' | 'error' | 'selection';
 
@@ -10,19 +15,33 @@ export function fireAiHaptic(kind: AiHaptic): void {
   void HapticService[kind === 'light' ? 'softImpact' : kind === 'medium' ? 'mediumImpact' : kind]();
 }
 
-const AI_STAGE_MS = 700; // staged reveal step; card ticks capped at 5 per reveal
+const AI_STAGE_MS = 700; // staged reveal step; ticks capped at 5 per reveal
+/** From one row of the draft to the next. The answer is whole by then, so a long one does not take longer than it must. */
+export const rowStepMs = (rows: number) => (rows > 12 ? 150 : 200);
+
+/** What the server calls the rows since the last Apply, by workout: Roman's own names, until the next save, which brings another token.
+ * Without one of the two tokens (the page was opened again, or the answer was lost) the phone does not know. */
+const appliedTo = new Map<string, { token?: string; refs: string[] | null }>();
+function refsNow(planId: string, token: string | undefined, rows = 0): string[] | null {
+  const last = appliedTo.get(planId);
+  if (last && !(token && last.token)) return null;
+  return last && last.token === token ? last.refs : savedRefs(rows);
+}
 
 export interface UseAiBuilderArgs {
   planId: string | undefined;
   isBlank: boolean;
-  prepare: () => Promise<{ ok: boolean; lockToken?: string }>; // land pending edits; ok=false while one is unsaved
+  prepare: () => Promise<{ ok: boolean; lockToken?: string; rows?: number }>; // land pending edits; ok=false while one is unsaved. rows: how many exercises were saved
   onApplied: (ref: AiBuilderRef, count: number) => void | Promise<void>; // fold the server copy into the screen
+  known?: AiBuilderStatus; // read by the page before this one: Roman stands there at once, and the status is read again
+  held?: MutableRefObject<boolean>; // up from the tap that asks until the draft is gone: the page changes nothing meanwhile, also for two taps in one moment
   clientId?: string; // job 6: the client's copy; the server checks the coach-client link and consent and uses that client's limits
 }
 
-export function useAiBuilder({ planId, isBlank, prepare, onApplied, clientId }: UseAiBuilderArgs) {
+export function useAiBuilder({ planId, isBlank, prepare, onApplied, known, held, clientId }: UseAiBuilderArgs) {
+  const reduceMotion = useReduceMotion();
   // value null = route absent (404): the ONLY hide case. error = status unreadable: the entry stays visible with a retry.
-  const [status, setStatus] = useState<{ loaded: boolean; value?: AiBuilderStatus | null; error?: string; checking?: boolean }>({ loaded: false });
+  const [status, setStatus] = useState<{ loaded: boolean; value?: AiBuilderStatus | null; error?: string; checking?: boolean }>({ loaded: !!known, value: known });
   const live = useRef(true);
   const loadStatus = useCallback(() => {
     setStatus((s) => ({ ...s, checking: true }));
@@ -37,13 +56,20 @@ export function useAiBuilder({ planId, isBlank, prepare, onApplied, clientId }: 
     return () => void (live.current = false);
   }, [loadStatus]);
 
-  const [phase, setPhase] = useState<'idle' | 'thinking' | 'review' | 'applying'>('idle');
+  const [phase, drawPhase] = useState<'idle' | 'thinking' | 'review' | 'applying'>('idle');
+  const setPhase = useCallback((next: typeof phase) => {
+    if (held) held.current = next !== 'idle';
+    drawPhase(next);
+  }, [held]);
   const [stage, setStage] = useState(0);
   const [stages, setStages] = useState<readonly string[]>(AI_STAGES); // U1: the labels match what the server screens for this ask
   const [proposal, setProposal] = useState<AiBuilderProposal | null>(null);
+  const [refs, setRefs] = useState<string[] | null>(null); // the server's names of the rows this draft was made for
   const [kept, setKept] = useState<Record<string, boolean>>({});
+  const [shown, setShown] = useState(0); // how many changes of the draft stand in the plan so far
+  const [lastOut, setLastOut] = useState<string | null>(null); // the change that was taken out last; null once one was put back
   const [error, setError] = useState<string | null>(null);
-  const [romanOff, setRomanOff] = useState(false); // COACH-AI-CONSENT: the coach's own Roman is off; the sheet shows CAC-5
+  const [romanOff, setRomanOff] = useState(false); // COACH-AI-CONSENT: the coach's own Roman is off; the page shows CAC-5
   const run = useRef(0); // each ask and each discard starts the next one: a late answer of an older one writes nothing here
   const busy = useRef(false); // one ask or one Apply at a time, also for two taps in one moment
   const lost = useRef(0); // the changes sent with an Apply whose answer did not arrive; 0 = none
@@ -56,7 +82,8 @@ export function useAiBuilder({ planId, isBlank, prepare, onApplied, clientId }: 
     fireAiHaptic('error');
     setError(describeAiBuilderError(e.code, e.resetsAt));
     setRomanOff(e.code === 'coach_consent_required');
-  }, []);
+    if (e.code === 'no_credits' || e.code === 'paused') loadStatus(); // Roman rests from now on, not only for this ask
+  }, [loadStatus]);
 
   const propose = useCallback(
     async (args: { instruction: string; quickAction?: AiBuilderQuickAction; injuryArea?: AiBuilderInjuryArea }) => {
@@ -84,9 +111,11 @@ export function useAiBuilder({ planId, isBlank, prepare, onApplied, clientId }: 
           return;
         }
         setProposal(res);
+        setRefs(refsNow(planId, ready.lockToken, ready.rows));
         setKept(Object.fromEntries(res.changes.map((c) => [c.change_id, true])));
+        setLastOut(null);
+        setShown(reduceMotion ? res.changes.length : Math.min(1, res.changes.length));
         setPhase('review');
-        res.changes.slice(0, 5).forEach((_, i) => setTimeout(() => fireAiHaptic('light'), i * 60));
       } catch (err) {
         if (mine !== run.current) return;
         fail(err);
@@ -98,18 +127,42 @@ export function useAiBuilder({ planId, isBlank, prepare, onApplied, clientId }: 
         }
       }
     },
-    [planId, prepare, isBlank, stopStages, fail, clientId],
+    [planId, prepare, isBlank, stopStages, fail, setPhase, clientId, reduceMotion],
   );
 
+  const all = proposal?.changes.length ?? 0;
+  const full = shown >= all;
+  // One change after another, each with a tick for the first five; without motion all at once.
+  useEffect(() => {
+    if (!proposal || !shown) return undefined;
+    if (shown <= 5 || full) fireAiHaptic('light');
+    if (full) return undefined;
+    const next = setTimeout(() => setShown((s) => s + 1), rowStepMs(all));
+    return () => clearTimeout(next);
+  }, [proposal, shown, full, all]);
+
   const toggle = useCallback((changeId: string) => {
+    if (busy.current) return;
     fireAiHaptic(kept[changeId] ? 'warning' : 'selection');
+    setLastOut(kept[changeId] ? changeId : null);
+    if (!lost.current) setError(null); // "Tap Apply again" stays true
     setKept((cur) => ({ ...cur, [changeId]: !cur[changeId] }));
   }, [kept]);
 
-  const acceptedIds = proposal ? proposal.changes.filter((c) => kept[c.change_id]).map((c) => c.change_id) : [];
+  const acceptedIds = useMemo(() => (proposal ? sentOf(proposal.changes, (id) => !!kept[id]) : []), [proposal, kept]);
+
+  /** On the page already, and wanted. */
+  const isIn = (id: string) => acceptedIds.includes(id) && !!proposal?.changes.slice(0, shown).some((c) => c.change_id === id);
+
+  /** The changes stand in the workout; `ref` is empty when only a second answer said so, and then their ids are not known for sure. */
+  const landed = useCallback((ref: AiBuilderRef, count: number) => {
+    const sent = proposal?.changes.filter((c) => acceptedIds.includes(c.change_id)) ?? [];
+    if (planId) appliedTo.set(planId, { token: ref?.lock_token, refs: ref && refs ? refsAfter(refs, sent) : null });
+    return onApplied(ref, count);
+  }, [proposal, acceptedIds, planId, refs, onApplied]);
 
   const apply = useCallback(async () => {
-    if (!proposal?.draft_id || phase !== 'review' || acceptedIds.length === 0 || busy.current) return false;
+    if (!proposal?.draft_id || phase !== 'review' || !full || acceptedIds.length === 0 || busy.current) return false;
     busy.current = true;
     setPhase('applying');
     setError(null);
@@ -134,13 +187,13 @@ export function useAiBuilder({ planId, isBlank, prepare, onApplied, clientId }: 
     }
     fireAiHaptic('success');
     lost.current = 0;
+    await landed(ref, count); // the draft stands until the page has the workout as it is now
     setProposal(null);
     setPhase('idle');
-    await onApplied(ref, count);
     return true;
-  }, [proposal, phase, acceptedIds, onApplied, fail]);
+  }, [proposal, phase, full, acceptedIds, landed, fail, setPhase]);
 
-  /** Discard, or the sheet closed: also in the middle of an ask, whose answer is then turned down. */
+  /** Discard, Stop, or the page left: also in the middle of an ask, whose answer is then turned down. */
   const discard = useCallback(async () => {
     fireAiHaptic('warning');
     const count = lost.current || acceptedIds.length;
@@ -152,11 +205,14 @@ export function useAiBuilder({ planId, isBlank, prepare, onApplied, clientId }: 
     } catch (err) {
       // An Apply before it did arrive: the page reads the workout again. Any other failure leaves the draft pending
       // server-side (it expires).
-      if (applyAnswer(err) === 'sent') await onApplied(null, count);
+      if (applyAnswer(err) === 'sent') await landed(null, count);
     }
-  }, [proposal, acceptedIds, onApplied, stopStages]);
+  }, [proposal, acceptedIds, landed, stopStages, setPhase]);
 
-  return { visible: status.loaded && status.value !== null, status: status.value ?? null, statusError: status.error ?? null, checking: !!status.checking, retryStatus: loadStatus, phase, stage, stages, proposal, kept, acceptedIds, error, romanOff, propose, toggle, apply, discard };
+  /** What Roman said has been read. */
+  const hush = useCallback(() => { setError(null); setRomanOff(false); }, []);
+
+  return { visible: status.loaded && status.value !== null, status: status.value ?? null, statusError: status.error ?? null, checking: !!status.checking, retryStatus: loadStatus, phase, stage, stages, proposal, refs, kept, shown, full, lastOut, isIn, acceptedIds, error, unanswered: error === APPLY_LOST, romanOff, propose, toggle, apply, discard, hush };
 }
 
 export type AiBuilderController = ReturnType<typeof useAiBuilder>;

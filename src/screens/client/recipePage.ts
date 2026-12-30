@@ -4,6 +4,8 @@
  * list's copy on the phone send none, and the page is whole without them. No amount is ever worked out on the phone.
  */
 import { recipeTime, type LibraryRecipe } from '../../lib/recipeLibrary';
+import { AT_HOME } from './grocery/amounts';
+import { BY_THE_PIECE } from './grocery/shopGroups';
 import { groceryItems, type GroceryItem } from './mealplan/planMeal';
 
 /** One line of `ingredients`, read into its parts by the server (GET /recipes/:id alone). */
@@ -19,8 +21,6 @@ interface IngredientLine {
 }
 export interface PageRecipe extends LibraryRecipe {
   description?: string | null;
-  carbs?: number | null;
-  fat?: number | null;
   fiber?: number | null;
   ingredients: string[];
   instructions: string[];
@@ -64,6 +64,17 @@ function linesOf(recipe: PageRecipe): { raw: string; parts: IngredientLine | nul
   }).filter(({ raw }) => raw !== '');
 }
 
+/**
+ * Whether this recipe names a food without an amount ("Salt"): the Prep guide's sums count such a line as one. undefined where a
+ * line was not taken apart (an older server). The guide says "eggs" where two recipes say "egg" and "eggs".
+ */
+export function namesWithoutAmount(recipe: PageRecipe, food: string): boolean | undefined {
+  const lines = linesOf(recipe);
+  if (lines.some(({ parts }) => !parts)) return undefined;
+  const name = food.trim().toLowerCase();
+  return lines.some(({ parts }) => parts && !isNumber(parts.quantity) && ['', 's', 'es'].some((end) => parts.name.trim().toLowerCase() + end === name));
+}
+
 export interface IngredientRow { name: string; amount?: string; note?: string; grams?: string }
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -76,13 +87,11 @@ export function ingredientRows(recipe: PageRecipe): IngredientRow[] {
   });
 }
 
-/** What nobody buys for a recipe. "Tuna in water" is no water. */
-const AT_HOME = new Set(['water', 'ice cubes', 'cooking spray']);
-
 /** What the grocery list gets; without the parts the whole line is the name, as on the page of a plan meal. */
 export function groceryOf(recipe: PageRecipe): GroceryItem[] {
   return linesOf(recipe).flatMap(({ raw, parts }): GroceryItem[] => {
-    if (!parts) return groceryItems({ id: recipe.id, ingredients: [raw] }, null);
+    // The list keeps 1 for a food without an amount too: a counted 1 it would not know ("1 large egg", "1 8 inch tortilla") goes as the whole line.
+    if (!parts || (parts.quantity === 1 && !parts.unit && !BY_THE_PIECE.has(parts.name.trim().toLowerCase()))) return groceryItems({ id: recipe.id, ingredients: [raw] }, null);
     if (AT_HOME.has(parts.name.trim().toLowerCase())) return [];
     return [{
       name: (parts.size ? `${parts.name}, ${parts.size}` : parts.name).slice(0, 200),

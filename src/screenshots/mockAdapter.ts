@@ -22,6 +22,7 @@ import type { LtvMetrics } from '../components/command-center/CoachLtvDashboard'
 import type { CoachAIBudgetResponse } from '../api/types/coachAIBudget';
 import type { ApiHabitLog } from '../hooks/useApi';
 import { getTodayString } from '../utils/date';
+import { exerciseByName, PICKER_ROWS } from '../utils/workout/exerciseSearch';
 import {
   DEMO_AUTH_ME,
   DEMO_COMMUNITY_FEED,
@@ -53,6 +54,12 @@ interface Route {
   pattern: RegExp;
   handler: Handler;
 }
+
+// The workout asks for the clip of the exercise in front under the id of the app's own list, found by its name (LINE-ON-M).
+const CLIP_READS = Object.values(DEMO_EXERCISES).flatMap((one) => {
+  const id = exerciseByName(PICKER_ROWS, one.name)?.id;
+  return id ? [{ ...one, id }] : [];
+});
 
 const ROUTES: Route[] = [
   ...COACH_ANSWERS,
@@ -132,6 +139,8 @@ const ROUTES: Route[] = [
   // Only the demo workout's ids match; any other id stays a loud miss.
   { method: 'GET', pattern: new RegExp(`^/exercises/(${Object.keys(DEMO_EXERCISES).join('|')})$`),
     handler: (_c, m) => DEMO_EXERCISES[m[1] as keyof typeof DEMO_EXERCISES] },
+  // No row has a clip, so the frame shows the page as it is without one.
+  ...CLIP_READS.map((row): Route => ({ method: 'GET', pattern: new RegExp(`^/exercises/${encodeURIComponent(row.id)}$`), handler: () => row })),
   { method: 'GET', pattern: /^\/assignments\/me$/, handler: workoutsPlanned },
   { method: 'GET', pattern: /^\/scheduling\/my-coaches$/, handler: myCoaches },
   { method: 'GET', pattern: /^\/scheduling\/sessions$/, handler: callsOf },

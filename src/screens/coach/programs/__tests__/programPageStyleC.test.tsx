@@ -757,7 +757,7 @@ describe("one week at a time (DECISION 7989170425)", () => {
     expect(screen.queryByTestId("sign-sparkles-outline")).toBeNull();
     await press("Ask Roman");
     await press("Apply to the week");
-    const APPLIED = "Applied 4 changes across 3 days in week 5. AI-suggested, coach-approved.";
+    const APPLIED = "Applied 4 changes across 3 days in week 5.";
     const place = () => said().slice(said().indexOf(APPLIED) - 1, said().indexOf(APPLIED) + 2);
     expect(place()).toEqual(["Ask Roman", APPLIED, "Week 5, Day 1: Full body A, 6 exercises"]);
     expect(screen.getByText(APPLIED).props.accessibilityLiveRegion).toBe("polite");

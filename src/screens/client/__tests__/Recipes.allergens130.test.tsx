@@ -201,6 +201,6 @@ it('prep guide recipe rows carry the same allergen line', async () => {
   const ui = await mount(newClient(), <PrepGuideScreen />);
   expect(await ui.findByText('Contains peanuts and tree nuts')).toBeTruthy();
   expect(ui.getByText('Allergens not declared')).toBeTruthy();
-  await fireEvent.press(ui.getByRole('button', { name: 'Open Peanut satay' }));
+  await fireEvent.press(ui.getByRole('button', { name: /^Peanut satay, / }));
   expect(mockNavigate).toHaveBeenCalledWith('RecipeDetail', { recipeId: 'satay' });
 });

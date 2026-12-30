@@ -9,7 +9,7 @@
 import type { ClientTodayResponse, DailyMealPlan } from '../../../api/mealTemplatesApi';
 import type { SavedMeal, SavedMealItem } from '../../../api/savedFoodsApi';
 import { RECIPES_READY } from '../../../config/recipesAvailability';
-import type { MealType } from '../../../types';
+import type { FoodLog, MealType } from '../../../types';
 import { foodLogFromDailyEntry, type DailyLogEntry } from '../../../utils/log/dailyEntry';
 import { buildPlanDay, joinNames, nextSlot } from '../../../utils/log/foodDay';
 import { formatPortion } from '../../../utils/log/quickLog';
@@ -194,16 +194,14 @@ const KM5: Record<string, string> = {
 };
 export interface PlanCard { slotId: string; name: string; line: string; kcal: number | null }
 
-/** The first plan meal of today still to eat, built as the Food day builds it; null when there is none to show. */
-export function planCard(plan: ClientTodayResponse | null | undefined, daily: unknown, today: string): PlanCard | null {
-  if (!plan || !daily || typeof daily !== 'object') return null;
+/** The first plan meal of today still to eat, built as the Food day builds it; null when there is none to show, or no read of the day (`foodLogs` null). */
+export function planCard(plan: ClientTodayResponse | null | undefined, foodLogs: FoodLog[] | null): PlanCard | null {
+  if (!plan || !foodLogs) return null;
   const plans: DailyMealPlan[] = [...new Map((plan.assignments ?? [])
     .flatMap((a) => (a?.daily_meal_plan ? [[a.daily_meal_plan.id, a.daily_meal_plan] as const] : []))).values()]
     .filter((x) => Array.isArray(x.slots) && x.slots.length > 0);
   if (plans.length === 0) return null;
-  const entries = (daily as { entries?: unknown }).entries;
-  const logs = (Array.isArray(entries) ? entries as DailyLogEntry[] : []).map((e) => foodLogFromDailyEntry(e, today)).filter(countsInDay);
-  const slot = nextSlot(buildPlanDay(plans, logs));
+  const slot = nextSlot(buildPlanDay(plans, foodLogs.filter(countsInDay)));
   if (!slot) return null;
   return { slotId: slot.key, name: slot.name, line: KM5[slot.label] ?? KM5.Snack,
     kcal: typeof slot.kcal === 'number' && Number.isFinite(slot.kcal) ? slot.kcal : null };

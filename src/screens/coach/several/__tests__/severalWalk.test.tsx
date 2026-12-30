@@ -37,12 +37,20 @@ jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, d
 import type { ClientsStackParamList } from '../../../../navigation/CoachNavigator';
 import { appQueryClient } from '../../../../lib/blockSync';
 import { useCoachStore } from '../../../../store/coachStore';
+import { drawn } from '../../../../testSupport/answers';
 import BroadcastComposerScreen from '../../broadcasts/BroadcastComposerScreen';
 import ClientLookupScreen from '../../lookup/ClientLookupScreen';
 import AskCheckInScreen from '../AskCheckInScreen';
 import SelectClientsScreen from '../SelectClientsScreen';
 import SeveralActionsScreen from '../SeveralActionsScreen';
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+const oneDay = () => jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
+oneDay();
+beforeEach(() => { oneDay(); }); // a case with a clock of its own ends with the real one
 const pad = (n: number) => String(n).padStart(2, '0');
 const day = (back: number) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 /** A client of the server's list, who logged `ago` days ago. */
@@ -81,7 +89,7 @@ async function open(rows = LONG) {
 }
 const press = async (id: string) => {
   await fireEvent.press(screen.getByTestId(id));
-  if (id === 'composer-send' || id === 'ask-send') await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); // the look at the press
+  if (id === 'composer-send' || id === 'ask-send') await drawn(qc); // the look at the press
 };
 const goSelect = async () => { await waitFor(() => screen.getByTestId('lookup-select')); await press('lookup-select'); await waitFor(() => screen.getByTestId('select-next')); await act(async () => undefined); };
 const shownRows = () => screen.queryAllByTestId(/^select-row-/).map((r) => String(r.props.testID).slice(11));
@@ -390,7 +398,7 @@ describe('8 to 10, 12: the message', () => {
     await press('composer-send');
     expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe('Send to 3 clients now?');
     expect(creates()).toHaveLength(0);
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: Date.now() });
     await answer('Send');
     await act(async () => { await jest.advanceTimersByTimeAsync(10); });
     expect(creates()).toHaveLength(1);
@@ -592,7 +600,7 @@ describe('FIX ROUND 1: what is sent is what is said', () => {
   const enter = async (w: Way) => {
     await press(w.page);
     await waitFor(() => screen.getByTestId(w.button));
-    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    await drawn(qc);
     if (w.button === 'composer-send') await fireEvent.changeText(screen.getByTestId('composer-body'), 'Hi');
   };
   const looks = () => mockPost.mock.calls.filter(([url]) => String(url).endsWith('/preview')).length;
@@ -652,7 +660,7 @@ describe('FIX ROUND 1: what is sent is what is said', () => {
     expect(heldNow()).toEqual([true, true, true, true]);
     expect(screen.getByTestId('composer-body').props.editable).toBe(false);
     await press('composer-send');
-    await act(async () => { go(); await new Promise((r) => setTimeout(r, 5)); });
+    go(); await drawn(qc);
     expect(questions()).toEqual(['Send to 4 clients now?']);
     expect(heldNow().some(Boolean)).toBe(false);
     await answer('Send');
@@ -662,7 +670,7 @@ describe('FIX ROUND 1: what is sent is what is said', () => {
     await press('composer-repeat-daily');
     await press('picked-change');
     expect(pages().at(-1)).toBe('CoachBroadcastComposer');
-    await act(async () => { go(); await new Promise((r) => setTimeout(r, 5)); });
+    go(); await drawn(qc);
     await waitFor(() => expect(pages()).toEqual(['ClientsList']));
     expect([creates()[0][1].send_at, creates()[0][1].recurrence, words('lookup-said')]).toEqual([null, null, 'Sent to 4 clients.']);
   });
@@ -674,7 +682,7 @@ describe('FIX ROUND 1: what is sent is what is said', () => {
     through(() => new Promise<void>((r) => { go = r; }));
     await press('ask-send');
     await act(async () => ref.goBack());
-    await act(async () => { go(); await new Promise((r) => setTimeout(r, 5)); });
+    go(); await drawn(qc);
     expect([pages().at(-1), questions()]).toEqual(['SeveralActions', []]);
   });
 
@@ -716,7 +724,7 @@ describe('FIX ROUND 1: what is sent is what is said', () => {
     expect(screen.getByTestId('ask-send').props.accessibilityState).toMatchObject({ disabled: true, busy: true });
     await press('ask-send');
     expect(questions()).toEqual([]);
-    await act(async () => { go(); await new Promise((r) => setTimeout(r, 5)); });
+    go(); await drawn(qc);
     await waitFor(() => expect(words('ask-send')).toBe('Ask 4 clients'));
   });
 

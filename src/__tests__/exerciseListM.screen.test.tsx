@@ -13,6 +13,7 @@ import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout
 import { routineToSessionExercises } from '../utils/workout/workoutLogging';
 import type { ClientWorkoutAssignmentWithPlan } from '../api/workoutBuilderApi';
 
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../config/featureFlags', () => ({ featureFlags: { romanChat: false } }));
 jest.mock('../utils/date', () => ({ ...jest.requireActual('../utils/date'), getTodayString: () => '2026-12-22' }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'member-list', role: 'student', coach_id: 'coach-fixture' }) }));
