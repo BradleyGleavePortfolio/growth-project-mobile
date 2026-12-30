@@ -14,6 +14,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { bucketDateLocal } from '../../utils/date';
 
 const mockUser = { id: 'client-save-later', role: 'client', coach_id: 'coach', profile: {} };
+jest.mock('../../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }),
 }));

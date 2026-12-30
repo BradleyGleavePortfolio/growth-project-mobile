@@ -21,7 +21,7 @@ import { useScreenInsets } from '../../../../ui/layout/Screen';
 import { useScreenAreaKeyboardOffset } from '../../../../ui/layout/ScreenArea';
 import { MastheadBand, useCoachItalic } from '../../workouts/workoutStyleC';
 import {
-  BUTTON, FADE, GUTTER, TOP_ROW, figureOf, fitButton, foot, interLine, lineColors, lookOf, serifLine, sizes, steps,
+  BUTTON, FADE, GUTTER, TOP_ROW, figureOf, fitButton, foot, interLine, leftEdge, lineColors, lookOf, serifLine, sizes, steps,
   type LineColors, type LinePageName, type LinePiece, type LineRow,
 } from './lineRules';
 import { lineWords } from './lineWords';
@@ -41,6 +41,8 @@ export interface LineDraw extends LinePiece {
   onPress?: () => void;
   /** What a screen reader says in place of the text. */
   spoken?: string;
+  /** A large number that counts: what it says now, in the place and the size of `text`. */
+  shown?: string;
   /** Draws the piece itself (a clip, chips, numbers to tap), or puts something round what the frame drew (`drawn`). */
   draw?: (row: LineRow<LineDraw>, colors: LineColors, drawn: React.ReactElement | null) => React.ReactNode;
 }
@@ -196,8 +198,10 @@ function BigButton({ label, look = 'full', onPress, busy = false, off = false, s
 
 /** A large number with its unit beside it, both on one foot (no clip: the numbers take its place). */
 function Figure({ row, unitSize, color }: { row: LineRow<LineDraw>; unitSize: number; color: string }) {
-  const { size = 0, left = 0, height } = row;
-  const [figure, unit] = figureOf(row.text ?? '');
+  const { size = 0, height } = row;
+  // One that counts stands where a 0 does, from the first second to the last: none of its figures passes the margin.
+  const left = row.piece?.shown ? leftEdge('0', size) : row.left;
+  const [figure, unit] = figureOf(row.piece?.shown ?? row.text ?? '');
   // The foot of the letters stands .6435 of the figure's size under the top of its box.
   const base = (s: number) => (serifLine(s) - BOX * s) / 2 + 0.924 * s;
   const at = (s: number): TextStyle => ({ fontSize: s, lineHeight: serifLine(s), marginTop: 0.6435 * size - base(s), color });
@@ -225,6 +229,9 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
   const italic = StyleSheet.flatten(useCoachItalic('CormorantGaramond_500Medium_Italic')) ?? null;
   const note = groups?.flat().find((piece) => piece.kind === 'coach')?.text;
   const { rows } = steps<LineDraw>({ page, groups: groups ?? [], typing, W, H, room, scale, italic: !!italic, whole: note !== undefined && opened === note });
+  // A pair has no room for it (lineRules): the name of the exercise says it, and a tap there opens and closes it.
+  const away = note !== undefined && !typing && !rows.some(({ piece }) => piece?.kind === 'coach');
+  const byName = page === 'pair' && !typing && note !== undefined && (away || opened === note);
   // What a phone drew is taller than the room: the foot of the page fades, so it is plain there is more.
   const [content, setContent] = useState(0);
   const tall = groups ? rows.reduce((sum, row) => sum + row.height, 0) : content;
@@ -251,8 +258,9 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
       const figure = <Figure row={row} unitSize={s.name} color={colors.ink} />;
       return <React.Fragment key={row.key}>{own ? own(row, colors, figure) : figure}</React.Fragment>;
     }
-    const cut = kind === 'coach' && (row.text !== piece.text || opened === piece.text);
-    const onPress = piece.onPress ?? (cut ? () => setOpened(opened === piece.text ? null : piece.text ?? null) : undefined);
+    const opens = kind === 'coach' && (row.text !== piece.text || opened === piece.text) ? piece.text : kind === 'name' && byName ? note : undefined;
+    const onPress = piece.onPress ?? (opens === undefined ? undefined : () => setOpened(opened === opens ? null : opens));
+    const spoken = piece.spoken ?? (kind === 'name' && away ? `${piece.text}. ${note}` : piece.text);
     const color = kind === 'then' ? colors.pale : kind === 'last' || piece.soft ? colors.soft : colors.ink;
     const text = (
       <Text
@@ -272,7 +280,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
     // not the empty room beside them.
     const slop = Math.max(0, Math.ceil((48 - row.height) / 2));
     const drawn = onPress ? (
-      <Pressable onPress={onPress} hitSlop={{ top: slop, bottom: slop }} accessibilityRole="button" accessibilityLabel={piece.spoken ?? piece.text} testID={`line-${kind}`} style={(state) => [kind === 'last' && styles.words, pressed(state)]}>{text}</Pressable>
+      <Pressable onPress={onPress} hitSlop={{ top: slop, bottom: slop }} accessibilityRole="button" accessibilityLabel={spoken} testID={`line-${kind}`} style={(state) => [kind === 'last' && styles.words, pressed(state)]}>{text}</Pressable>
     ) : text;
     return <React.Fragment key={row.key}>{own ? own(row, colors, drawn) : drawn}</React.Fragment>;
   };
@@ -289,7 +297,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
           <ScrollView
             ref={scroll}
             style={styles.fill}
-            contentContainerStyle={[styles.content, groups ? styles.shared : null]}
+            contentContainerStyle={styles.content}
             onLayout={(e) => setLaid(e.nativeEvent.layout.height)}
             onContentSizeChange={(_width, height) => setContent(height)}
             alwaysBounceVertical={!!refreshControl}
@@ -321,8 +329,7 @@ const styles = StyleSheet.create({
   part: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden' },
   partDone: { height: 4, borderRadius: 2 },
   middle: { flex: 1, minHeight: 0 },
-  content: { paddingHorizontal: GUTTER },
-  shared: { flexGrow: 1 },
+  content: { paddingHorizontal: GUTTER, flexGrow: 1 },
   clip: { borderRadius: radius.card, overflow: 'hidden', alignItems: 'center' },
   film: { flex: 1 },
   figure: { flexDirection: 'row', alignItems: 'flex-start' },

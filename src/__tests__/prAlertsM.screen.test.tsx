@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout';
 
 const mockFlags: Record<string, boolean> = { romanChat: false, romanP3Lock: true, shareSheetV2: false, clientTrainV2: false };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 let mockUser: { id: string; role: string; coach_id: string | null } = { id: 'client-pra', role: 'student', coach_id: 'coach-sam' };
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));

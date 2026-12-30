@@ -13,6 +13,7 @@ import { countWord, unitField, unitOf } from '../utils/workout/exerciseUnit';
 
 const NAMES: Record<string, string> = { plank: 'front plank', squat: 'back squat' };
 const mockGetById = jest.fn();
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: { getById: (...a: unknown[]) => mockGetById(...a) },
 }));

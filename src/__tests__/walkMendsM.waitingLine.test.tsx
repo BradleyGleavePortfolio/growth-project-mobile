@@ -38,6 +38,7 @@ const mockDb = {
     return { n: mockRows.filter((r) => r.user_id === user && !left.includes(r.client_key) && (r.sync_status === 'pending' || (/dead_letter/.test(raw) && r.sync_status === 'dead_letter'))).length };
   },
 };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../offline/database', () => ({ getDatabase: async () => mockDb, getDatabaseIfInitialised: async () => mockDb }));
 jest.mock('../offline', () => ({ ...jest.requireActual('../offline/sync/sync-engine') }));
 const mockUser = { id: 'client-1', role: 'student' };

@@ -17,6 +17,7 @@
 import { z } from 'zod';
 import { captureError } from '../../../services/sentry';
 import { SUPPORT_EMAIL } from '../../../constants/support';
+import { lineWords } from '../../../screens/client/active-workout/line/lineWords';
 import type { RomanAdjustChange, RomanAdjustSignal } from '../../../api/romanAdjustApi';
 
 /** Seconds a decision waits on the card, undoable, before it is sent. */
@@ -174,7 +175,8 @@ export function signalLabel(s: RomanAdjustSignal): string {
     case 'load_spike':
       return `Load ${s.value}x usual`;
     case 'high_effort':
-      return `Effort ${s.value} of 10`;
+      // The server says so from an average of 9 on: what "Hard" is saved as. LINE-ON-M: nobody answers with a number any more.
+      return lineWords.felt(9);
   }
 }
 

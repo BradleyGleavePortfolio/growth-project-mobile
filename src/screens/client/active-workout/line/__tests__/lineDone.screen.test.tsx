@@ -488,14 +488,14 @@ describe('not saved, for a reason without a code: the words name the button that
     await open([row(BENCH, 2, 100, 'seed:push-001')]);
     await tap('line-button');
     await tap('line-dots');
-    expect(button()).toBe('Finish workout');
-    await tap('line-button');
+    expect(screen.getByText('Finish workout')).toBeTruthy();
+    await tap('line-finish');
     await tap('line-button');
     expect(await told()).toMatch(/The sets stay on this screen\. Check the connection, then tap Finish workout again\.$/);
     expect(button()).toBe('Done');
     await tap('line-dots');
-    expect(button()).toBe('Finish workout');
-    await tap('line-button');
+    expect(screen.getByText('Finish workout')).toBeTruthy();
+    await tap('line-finish');
     expect(screen.getByText('1\u00a0of\u00a02\u00a0sets')).toBeTruthy();
   });
 });
