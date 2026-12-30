@@ -17,7 +17,7 @@
  *     recreated connection) starts its own 30-day import. Holds a per-type
  *     "completed through" instant and, for Health Connect, a per-type resume
  *     page token, so a failed or truncated read is retried instead of being
- *     marked complete.
+ *     marked complete. For Apple Health also {@link HandedWeights}.
  *
  * Every stored authorization is also bound to this phone's consent session
  * ({@link ON_DEVICE_CONSENT_SESSION_KEY}); sign-out replaces that session
@@ -85,6 +85,23 @@ export interface ResumePoint {
   pageToken: string;
 }
 
+/**
+ * HEALTH-WEIGHT-GONE-M (Apple Health only, `healthkit/weightList.ts`): which weights this phone handed over itself.
+ * Holds the ids and times of the records, never a weight.
+ */
+export interface HandedWeights {
+  /** The Connect it belongs to ({@link LocalAuthorization.grantedAt}); after another Connect it counts for nothing. */
+  connectedAt: string;
+  /** The records handed over since then: id in Apple Health, start (ms). */
+  records: Record<string, number>;
+  /** Those of them that were gone together with many others, and since when (ms). */
+  missingSince: Record<string, number>;
+  /** The gone ones a list went out for, like {@link records}: handed over again when Health has one again. */
+  taken: Record<string, number>;
+  /** When a request went out that no answer came back for (ISO). */
+  unansweredAt?: string;
+}
+
 /** Per-scope sync progress. */
 export interface SyncProgress {
   v: 1;
@@ -92,6 +109,7 @@ export interface SyncProgress {
   completedThrough: Record<string, string>;
   /** Per data type: a truncated read to resume (Health Connect only). */
   resume: Record<string, ResumePoint>;
+  weights?: HandedWeights;
 }
 
 export function emptyProgress(): SyncProgress {
@@ -399,6 +417,26 @@ export async function retireOnDeviceSource(
   if (doomed.length > 0) await serialStorage(() => AsyncStorage.removeMany(doomed));
 }
 
+function isTime(x: unknown): x is string {
+  return typeof x === 'string' && !Number.isNaN(Date.parse(x));
+}
+
+function isTimesById(x: unknown): x is Record<string, number> {
+  return isRecord(x) && Object.values(x).every((v) => Number.isFinite(v));
+}
+
+function readHandedWeights(x: unknown): HandedWeights | undefined {
+  if (!isRecord(x) || !isTime(x.connectedAt)) return undefined;
+  if (!isTimesById(x.records) || !isTimesById(x.missingSince) || !isTimesById(x.taken)) return undefined;
+  return {
+    connectedAt: x.connectedAt,
+    records: x.records,
+    missingSince: x.missingSince,
+    taken: x.taken,
+    ...(isTime(x.unansweredAt) ? { unansweredAt: x.unansweredAt } : {}),
+  };
+}
+
 /** Read the progress for a scope (empty when none or unreadable). */
 export async function getSyncProgress(scope: OnDeviceScope): Promise<SyncProgress> {
   const parsed = await readJson(progressKey(scope));
@@ -406,7 +444,7 @@ export async function getSyncProgress(scope: OnDeviceScope): Promise<SyncProgres
   const completedThrough: Record<string, string> = {};
   if (isRecord(parsed.completedThrough)) {
     for (const [k, v] of Object.entries(parsed.completedThrough)) {
-      if (typeof v === 'string' && !Number.isNaN(Date.parse(v))) completedThrough[k] = v;
+      if (isTime(v)) completedThrough[k] = v;
     }
   }
   const resume: Record<string, ResumePoint> = {};
@@ -423,7 +461,8 @@ export async function getSyncProgress(scope: OnDeviceScope): Promise<SyncProgres
       }
     }
   }
-  return { v: 1, completedThrough, resume };
+  const weights = readHandedWeights(parsed.weights);
+  return { v: 1, completedThrough, resume, ...(weights ? { weights } : {}) };
 }
 
 /** Persist the progress for a scope. */

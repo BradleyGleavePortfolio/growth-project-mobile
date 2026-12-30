@@ -13,7 +13,7 @@ import TgpSparkline from '../../../../ui/charts/TgpSparkline';
 import { colors, spacing, typography } from '../../../../theme/tokens';
 import type { SampleSeries } from '../../../../api/wearablesSamplesApi';
 import { metricMeta, toneTokens, type BucketTone } from '../wearablesTheme';
-import { seriesPoints, summariseValue } from '../seriesSummary';
+import { seriesPoints, summariseValue, type SparkPoint } from '../seriesSummary';
 import WearableCard from '../components/WearableCard';
 
 interface Props {
@@ -23,6 +23,8 @@ interface Props {
   readonly onPress?: () => void;
   /** HEALTH-1: what a connected source that sends no weight says. */
   readonly emptyText?: string;
+  /** ONE-WEIGHT-M: the client's own line in their unit, in place of weightSeries; the headline is null without a weigh-in. */
+  readonly weight?: { readonly headline: string | null; readonly points: SparkPoint[] };
 }
 
 export default function BodyCard({
@@ -31,6 +33,7 @@ export default function BodyCard({
   tone,
   onPress,
   emptyText,
+  weight,
 }: Props) {
   const toneTk = toneTokens(tone);
   const weightMeta = metricMeta('BODY_WEIGHT_KG');
@@ -42,13 +45,13 @@ export default function BodyCard({
     const fPoints = seriesPoints(bodyFatSeries);
     const fValue = summariseValue(fPoints, fatMeta.summary);
     return {
-      weightHeadline:
+      weightHeadline: weight ? weight.headline :
         wValue === null ? null : weightMeta.format(wValue, weightSeries?.unit ?? 'kg'),
-      weightSpark: wPoints,
+      weightSpark: weight ? weight.points : wPoints,
       fatHeadline:
         fValue === null ? null : fatMeta.format(fValue, bodyFatSeries?.unit ?? '%'),
     };
-  }, [weightSeries, bodyFatSeries, weightMeta, fatMeta]);
+  }, [weightSeries, bodyFatSeries, weightMeta, fatMeta, weight]);
 
   const hasAny = weightHeadline !== null || fatHeadline !== null;
 
