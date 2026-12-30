@@ -2,10 +2,11 @@
  * C8 slice 3, Style C with v2 greens. Emotional target (5.1): reassured by
  * the week, not judged by it. Existing Report door; no forms or coach notes.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
+import { QueryClientContext } from '@tanstack/react-query';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useCoachlessClient } from '../../../hooks/useCoachlessClient';
@@ -42,6 +43,7 @@ function WeekReviewPage({ userId, unit, initial, navigation }: { userId?: string
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const request = useRef(0);
+  const cache = useContext(QueryClientContext);
   const week = reviewWeek(getTodayString());
   const { start, end } = week;
   const load = useCallback(async () => {
@@ -50,14 +52,14 @@ function WeekReviewPage({ userId, unit, initial, navigation }: { userId?: string
     setBusy(true);
     setError(null);
     try {
-      const next = await loadWeekReview(userId, { start, end });
+      const next = await loadWeekReview(userId, { start, end }, cache);
       if (mine === request.current) setData(next);
     } catch (err) {
       if (mine === request.current) setError(loadFailureMessage(err, 'Your week'));
     } finally {
       if (mine === request.current) setBusy(false);
     }
-  }, [userId, start, end]);
+  }, [userId, start, end, cache]);
   useEffect(() => {
     void load();
     return () => { request.current += 1; };
@@ -74,7 +76,7 @@ function WeekReviewPage({ userId, unit, initial, navigation }: { userId?: string
     ['Workouts', workoutLine(data)],
     ['Food logged', `${data.food} of 7 days`],
     ['Protein, average', data.protein === null ? 'No food logged' : `${Math.round(data.protein)} g`],
-    ['Weight trend', reviewTrend(data.weights, week, unit)],
+    ...(data.weights ? [['Weight trend', reviewTrend(data.weights, week, unit)]] : []),
     ['Habits', count?.planned ? `${count.done} of ${count.planned}` : 'Nothing planned'],
     // #WEEK-SLEEP-FAIL op 2: no sleep row when the watch read failed.
     ...(data.sleepMinutes === undefined ? [] : [['Sleep, average', sleepLine(data.sleepMinutes)]]),
