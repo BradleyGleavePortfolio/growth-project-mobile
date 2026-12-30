@@ -397,6 +397,43 @@ describe('what a tap does while the server is asked', () => {
     expect(tags(r, 'ben')).toEqual(['Like 2']);
   });
 
+  it('a tag given and taken back before the answer, and that answer is lost: the space is read, and then it is taken back there too', async () => {
+    const r = await open();
+    await r.findByTestId('space-chat-row-sam');
+    const first = later<never>();
+    mockApi.post.mockImplementationOnce((url: string, body: { emoji: string }) => { answerOf(url, body.emoji, true); return first.wait; });
+    await tapTag(r, 'sam', 'strength');
+    await tapTag(r, 'sam', 'strength');
+    expect(tags(r, 'sam')).toEqual(['Strong 5', 'Like 2']);
+    await act(async () => { first.no(new Error('no answer')); });
+    await waitFor(() => expect(wire().map((w) => w.on)).toEqual([true, false]));
+    await waitFor(() => expect(held.sam).toEqual([sign(STRONG, 5), sign(LIKE, 2, true)]));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(tags(r, 'sam')).toEqual(['Strong 5', 'Like 2']);
+  });
+
+  it('the second of two quick taps is done but its answer is lost: the space\'s next read stands, not the first tap', async () => {
+    const r = await open();
+    await r.findByTestId('space-chat-row-sam');
+    const serve = mockApi.get.getMockImplementation()!;
+    mockApi.get.mockImplementationOnce(() => new Promise(() => undefined)); // a read on its way all the while
+    await act(async () => { void client.invalidateQueries({ queryKey: ['community', 'space-chat'] }); });
+    mockApi.get.mockImplementation(serve);
+    const first = later<unknown>();
+    mockApi.delete.mockImplementationOnce(() => first.wait);
+    mockApi.post.mockImplementationOnce(async (url: string, body: { emoji: string }) => { answerOf(url, body.emoji, true); throw new Error('no answer'); });
+    await tapTag(r, 'sam', 'like'); // takes mine back
+    await tapTag(r, 'sam', 'like'); // and wants it again
+    const before = reads();
+    await act(async () => { first.go(answerOf('/community/messages/sam/reactions', LIKE, false)); await first.wait; });
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(wire().map((w) => w.on)).toEqual([false, true]);
+    expect(held.sam).toEqual([sign(STRONG, 5), sign(LIKE, 2, true)]);
+    expect(tags(r, 'sam')).toEqual(['Strong 5', 'Like 2']);
+    expect(css(within(tag(r, 'sam', 'like')!).getByTestId('reaction-tag', hidden))).toMatchObject({ borderColor: fp.forest });
+  });
+
   it('two different signs on one message go one after the other, so the first answer never takes the second away', async () => {
     const r = await open();
     await r.findByTestId('space-chat-row-sam');

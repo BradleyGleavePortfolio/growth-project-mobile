@@ -286,15 +286,21 @@ const deferred = (): { gate: Promise<void>; open: () => void } => {
 };
 
 // C1: red at 91f847cf (the failure re-filed the quote it read at the send's start, RomanChatScreen.tsx:404).
-it('C1. Cancel reply while the first send is out, then it fails keeping its key: Back, reopen: no strip (R3); Send: the bare words under a new key', async () => {
+// ROMAN-CHAT-CLEAR-M (owner #DYN-E90: "while roman thinks the text box stays full of the message sent and freezes"): the
+// strip leaves the box with its words at Send, so while the send is out there is none to cancel; it is back with them.
+it('C1. no reply to cancel while the first send is out; it fails keeping its key; reopened, Cancel reply: Back, reopen: no strip (R3); Send: the bare words under a new key', async () => {
   first = 'hold';
-  const a = await open();
+  let a = await open();
   await quotedSend(a);
   const firstSend = sent(0);
-  await cancelReply(a);
   expect(quoting(a)).toBe(false);
   await act(async () => { release?.('lost'); }); // the send fails in a way that keeps its key
   await settle();
+  expect([boxOf(a), quoting(a)]).toEqual(['', false]); // stored: it stands in the chat, the card has the words
+  await a.unmount();
+  a = await open();
+  await waitFor(() => expect(quoting(a)).toBe(true));
+  await cancelReply(a);
   await a.unmount();
   const b = await open();
   await settle();
@@ -306,18 +312,23 @@ it('C1. Cancel reply while the first send is out, then it fails keeping its key:
   expect(sent(1).key).not.toBe(firstSend.key);
 });
 
-it('C1. another reply picked while the first send is out, then it fails keeping its key: Back, reopen: no strip for the first reply', async () => {
+it('C1. another reply picked while the first send is out is for the next message: the first fails keeping its key and its own quote; Back, reopen: its words and strip, the same send', async () => {
   first = 'hold';
   const a = await open();
   await quotedSend(a);
+  const firstSend = sent(0);
   await pick(a, 'r-2');
   await act(async () => { release?.('lost'); });
   await settle();
+  expect([boxOf(a), quoting(a)]).toEqual(['', true]); // the pick stays, the card has the first words
   await a.unmount();
   const b = await open();
   await settle();
   expect(boxOf(b)).toBe(WORDS);
-  expect(quoting(b)).toBe(false);
+  expect(quoting(b)).toBe(true);
+  await sendFrom(b);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(sent(1)).toEqual(firstSend);
 });
 
 it('C1. Cancel reply in the reopened room while the closed room\'s send is still out: after it fails keeping its key, the next reopen draws no strip', async () => {
@@ -338,13 +349,16 @@ it('C1. Cancel reply in the reopened room while the closed room\'s send is still
 });
 
 // LO-988R1 (AUDIT 6873008435) C1's P3, the same order in one room: red at 91f847cf.
-it('C1 (LO-988R1 P3). Cancel reply while the first send is out, then it fails keeping its key: in the same room, typing the old words back draws no strip', async () => {
+it('C1 (LO-988R1 P3). the first send fails keeping its key; reopened, Cancel reply: in the same room, typing the old words back draws no strip', async () => {
   first = 'hold';
-  const a = await open();
+  let a = await open();
   await quotedSend(a);
-  await cancelReply(a);
   await act(async () => { release?.('lost'); });
   await settle();
+  await a.unmount();
+  a = await open();
+  await waitFor(() => expect(quoting(a)).toBe(true));
+  await cancelReply(a);
   expect(quoting(a)).toBe(false);
   await type(a, `${WORDS} x`);
   await type(a, WORDS);
@@ -353,14 +367,14 @@ it('C1 (LO-988R1 P3). Cancel reply while the first send is out, then it fails ke
   expect(quoting(a)).toBe(false);
 });
 
-it('C1. Cancel reply, then the same reply picked again and Send again (the same words, the kept key): it fails keeping its key; Back, reopen: the strip is back', async () => {
+it('C1. the same reply picked again and the same words sent again (the kept key): it fails keeping its key; Back, reopen: the strip is back', async () => {
   first = 'pending';
   const a = await open();
   await quotedSend(a);
   await waitFor(() => expect(a.getByText(ROMAN_HELD_NOT_READY)).toBeTruthy());
   const firstSend = sent(0);
-  await cancelReply(a);
   await pick(a, 'r-1');
+  await type(a, WORDS);
   await sendFrom(a);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(sent(1)).toEqual(firstSend);

@@ -68,6 +68,43 @@ describe('buildTimeline', () => {
     expect(items[0].min).toBe(485);
   });
 
+  it('shows no time for a food written down on another day than its own: the coach time, or the meal\'s place (FOOD-DAY-ONE-M)', () => {
+    const nextMorning = '2026-10-14T07:30:00.000';
+    const b = slot('b', 'Breakfast', [log('1', 'breakfast', 'Breakfast meal', at('08:05'))]);
+    const l = slot('l', 'Lunch', [log('2', 'lunch', 'Lunch meal', nextMorning)], '12:30');
+    const d = slot('d', 'Dinner', [log('3', 'dinner', 'Dinner meal', nextMorning)]);
+    const items = buildTimeline({ day: day([b, l, d], [log('x', 'snack', 'Flat white', nextMorning)]), nowMin: null });
+    expect(order(items)).toEqual(['b', 'l', 'd', 'x:x']);
+    expect(items.map((x) => x.min)).toEqual([485, 750, null, null]);
+  });
+
+  it('a lunch or a dinner with no time stands at midday or in the evening, so an afternoon snack comes before dinner (FOOD-DAY-ONE-M)', () => {
+    const snack = log('x', 'snack', 'Flat white', at('15:10'));
+    const nextMorning = '2026-10-14T07:30:00.000';
+    const b = slot('b', 'Breakfast', [log('1', 'breakfast', 'Breakfast meal', at('08:05'))]);
+    const l = slot('l', 'Lunch', [log('2', 'lunch', 'Lunch meal', at('12:40'))]);
+    const lLate = slot('l', 'Lunch', [log('2', 'lunch', 'Lunch meal', nextMorning)]);
+    const dLate = slot('d', 'Dinner', [log('3', 'dinner', 'Dinner meal', nextMorning)]);
+    const on = (slots: DaySlot[], extras = [snack], nowMin: number | null = null) => order(buildTimeline({ day: day(slots, extras), nowMin }));
+    expect(on([b, l, slot('d', 'Dinner')])).toEqual(['b', 'l', 'x:x', 'd']);
+    expect(on([b, l, dLate])).toEqual(['b', 'l', 'x:x', 'd']);
+    // A morning coffee stands before a lunch with no time, an evening one after the dinner.
+    expect(on([b, lLate, dLate], [log('m', 'snack', 'Flat white', at('10:15')), snack, log('e', 'snack', 'Tea', at('20:30'))]))
+      .toEqual(['b', 'x:m', 'l', 'x:x', 'd', 'x:e']);
+    // Meals eaten late keep their order: no dinner stands above a lunch.
+    expect(on([b, slot('l', 'Lunch', [log('2', 'lunch', 'Lunch meal', at('18:45'))]), dLate], [])).toEqual(['b', 'l', 'd']);
+    // Today a dinner written down the day before is the evening's too; one still to eat waits after the now line, as ever.
+    const ahead = slot('d', 'Dinner', [log('3', 'dinner', 'Dinner meal', '2026-10-12T21:00:00.000')]);
+    expect(on([b, l, ahead], [snack], 16 * 60)).toEqual(['b', 'l', 'x:x', 'now', 'd']);
+    expect(on([b, slot('l', 'Lunch'), slot('d', 'Dinner')], [], 9 * 60)).toEqual(['b', 'now', 'l', 'd']);
+    expect(order(buildTimeline({ day: day([b, slot('l', 'Lunch')]), nowMin: 9 * 60, workout: { name: 'Full body A', time: '11:00' } }))).toEqual(['b', 'now', 'l', 'workout']);
+  });
+
+  it('a plan meal with no time never passes a later meal of the plan that has one', () => {
+    const plan = [slot('b', 'Breakfast', [], '08:00'), slot('l', 'Lunch'), slot('p', 'Pre-workout', [], '11:30'), slot('d', 'Dinner'), slot('s', 'Snack', [], '17:00')];
+    expect(order(buildTimeline({ day: day(plan), nowMin: null }))).toEqual(['b', 'l', 'p', 'd', 's']);
+  });
+
   it('draws no now line on another day', () => {
     expect(order(buildTimeline({ day: day([slot('b', 'Breakfast', [], '07:30')]), nowMin: null }))).toEqual(['b']);
   });

@@ -33,7 +33,6 @@
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { CommonActions, RouteProp, StackActions, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -114,6 +113,7 @@ import type { PageRoom } from '../../components/coach/workout-builder/useBlockDr
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { createFoundNames } from '../../components/coach/workout-builder/foundNames';
 import { openSupportFrom } from '../../components/ai/useOpenSupport';
+import RomanFace from '../../components/roman/RomanFace';
 import AiBuilderSheet from '../../components/coach/ai-builder/AiBuilderSheet';
 import { ClientCopyBar } from '../../components/coach/ai-entry/ClientCopyBar';
 import { AiMomentumLine, AiWinToast } from '../../components/coach/ai-builder/AiFunLayer';
@@ -1231,7 +1231,7 @@ export default function CoachWorkoutBuilderScreen() {
   // credits, the sheet opens straight away with that state and nothing is saved.
   const aiOnNew = !isEditing && featureFlags.mwbAutosave;
   const savingNew = saving !== 'no' && askedFor === 'ai';
-  const aiBarLabel = savingNew ? NEW_WORKOUT_SAVING : isBlank ? NEW_WORKOUT_PROMPT : 'Ask AI to change this workout';
+  const aiBarLabel = savingNew ? NEW_WORKOUT_SAVING : isBlank ? NEW_WORKOUT_PROMPT : 'Ask Roman to change this workout';
   const openAi = useCallback(() => {
     if ((!autosaveEnabled && !aiOnNew) || savingRef.current || overRef.current) return;
     fireAiHaptic('light');
@@ -1329,7 +1329,7 @@ export default function CoachWorkoutBuilderScreen() {
   /** A line runs once the sheet has gone: nothing lies over the page then. */
   const line = (key: string, words: string, run: () => void, off = false): MenuLine => ({ key, words, off, onPress: () => { if (otherRef.current) return; overRef.current = false; run(); } });
   const lines: MenuLine[] = [
-    ...(ai.visible && (autosaveEnabled || aiOnNew) ? [line('ai', 'Ask AI to change this workout', openAi, saving !== 'no')] : []),
+    ...(ai.visible && (autosaveEnabled || aiOnNew) ? [line('ai', 'Ask Roman to change this workout', openAi, saving !== 'no')] : []),
     line('rename', 'Rename', rename, boxesOff),
     { key: 'minutes', words: 'Type and minutes', end: planLoading ? undefined : [typeWord(type), minutesOf(duration) && `${minutesOf(duration)} min`].filter(Boolean).join(', '), off: planLoading || buttonsOff, onPress: 'minutes' },
     line('link', 'Link as superset', openLink, buttonsOff || rows.length < 2),
@@ -1476,9 +1476,9 @@ export default function CoachWorkoutBuilderScreen() {
                   {emptyUnread ? 'Loading workout plan' : 'No exercises yet. Add the first one below.'}
                 </Text>
                 {ai.visible && (autosaveEnabled || aiOnNew) && !emptyUnread ? (
-                  <Pressable testID="ai-prompt-bar" accessibilityRole="button" accessibilityLabel={aiBarLabel} accessibilityHint={aiOnNew ? 'Saves this workout, then opens Ask AI' : undefined}
+                  <Pressable testID="ai-prompt-bar" accessibilityRole="button" accessibilityLabel={aiBarLabel} accessibilityHint={aiOnNew ? 'Saves this workout, then opens Ask Roman' : undefined}
                     accessibilityState={{ disabled: savingNew || saving !== 'no', busy: savingNew }} disabled={savingNew || saving !== 'no'} onPress={openAi} style={({ pressed }) => [styles.aiBar, pressed && styles.pressed]}>
-                    <Ionicons name="sparkles-outline" size={20} color={sc.accentText} accessible={false} />
+                    <RomanFace size={24} />
                     <Text style={[typography.body, styles.aiBarText]}>{aiBarLabel}</Text>
                   </Pressable>
                 ) : null}

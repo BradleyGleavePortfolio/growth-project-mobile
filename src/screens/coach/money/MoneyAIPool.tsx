@@ -83,7 +83,7 @@ const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     card: {
       borderWidth: 1, borderColor: colors.border, borderRadius: radius.card,
-      backgroundColor: colors.surface, padding: 16, marginBottom: 12,
+      backgroundColor: colors.background, padding: 16, marginBottom: 12,
     },
     label: { ...typography.body, color: colors.textSecondary },
     amount: {

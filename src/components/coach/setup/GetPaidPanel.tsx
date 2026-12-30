@@ -48,10 +48,12 @@ interface Props {
   onChange?: (view: ConnectView) => void;
   /** The wizard keeps Continue as its only filled action. agent 132 */
   secondaryAction?: boolean;
+  /** White, as the pages of Money are (MONEY-WHITE-M); without it the card is sand. */
+  white?: boolean;
   testID?: string;
 }
 
-export default function GetPaidPanel({ onChange, secondaryAction = false, testID = "get-paid" }: Props) {
+export default function GetPaidPanel({ onChange, secondaryAction = false, white = false, testID = "get-paid" }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [view, setView] = useState<ConnectView | null>(null);
@@ -211,7 +213,7 @@ export default function GetPaidPanel({ onChange, secondaryAction = false, testID
 
   if (loading && !view) {
     return (
-      <View style={styles.card} testID={`${testID}-loading`}>
+      <View style={[styles.card, white && styles.white]} testID={`${testID}-loading`}>
         <ActivityIndicator
           color={colors.primary}
           accessibilityLabel="Loading your payout setup"
@@ -223,7 +225,7 @@ export default function GetPaidPanel({ onChange, secondaryAction = false, testID
   const unavailable = error?.code === "CONNECT_NOT_CONFIGURED";
   const copy = view && (!unavailable || view.state !== "not_started") ? connectCopy(view) : null;
   return (
-    <View style={unavailable ? styles.unavailable : styles.card} testID={testID}>
+    <View style={unavailable ? styles.unavailable : [styles.card, white && styles.white]} testID={testID}>
       {copy ? (
         <>
           <Text
@@ -308,6 +310,7 @@ const makeStyles = (colors: ThemeColors) =>
       padding: 16,
       marginVertical: 8,
     },
+    white: { backgroundColor: colors.background },
     title: {
       fontFamily: "Inter_600SemiBold",
       fontSize: 17,

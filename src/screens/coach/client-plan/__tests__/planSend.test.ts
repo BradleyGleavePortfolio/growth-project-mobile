@@ -42,6 +42,8 @@ describe('what a refusal means', () => {
     [refusal(409, 'day_left_out'), 'Jordan left this day out.', 'Your client left this day out.'],
     [refusal(404, 'not_found'), "This workout is no longer on Jordan's plan.", "This workout is no longer on your client's plan."],
     [refusal(404), "This workout is no longer on Jordan's plan.", "This workout is no longer on your client's plan."],
+    // Only adding a saved workout can hear this one: the workout is gone from the library, and the plan is as it was.
+    [refusal(404, 'saved_workout_not_found'), 'That saved workout is no longer in your library.', 'That saved workout is no longer in your library.'],
   ])('%j ends the change, with its line', (error, named, nameless) => {
     expect([refusalLine(error, 'Jordan'), refusalLine(error, null)]).toEqual([named, nameless]);
   });

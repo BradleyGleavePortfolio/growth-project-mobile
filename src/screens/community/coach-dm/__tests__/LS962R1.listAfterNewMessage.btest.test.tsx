@@ -72,17 +72,7 @@ jest.mock('../../../../components/community/CommunityTermsGate', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
-// Today's home reads its own dashboard; its three cards are not under test, only the one Direct messages row beside them.
-jest.mock('../../../../hooks/useCoachCommunity', () => ({
-  ...jest.requireActual('../../../../hooks/useCoachCommunity'),
-  useCoachDashboard: () => ({
-    data: { unread_inbox_count: 2, active_cohort_count: 1, flagged_today_count: 0 },
-    isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(),
-  }),
-  useCoachEmptyStatePayload: () => ({ status: 'loading', retry: jest.fn() }),
-}));
-for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityCohortsScreen', 'CoachCommunityCohortDetailScreen',
-  'CoachCommunityPostDetailScreen', 'CoachCommunityModerationScreen', 'CoachCommunityEventsScreen',
+for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityPostDetailScreen', 'CoachCommunityModerationScreen', 'CoachCommunityEventsScreen',
   'CommunityWearablePromptsScreen', 'CommunityVoiceNoteDetail']) {
   jest.doMock(`../../${name}`, () => ({ __esModule: true, default: function Screen() { return null; }, InboxNoticeCard: () => null }));
 }

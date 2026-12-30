@@ -16,6 +16,7 @@ import {
 import * as Clipboard from "expo-clipboard";
 import { NavigationContext } from "@react-navigation/native";
 import { useTheme, ThemeColors } from "../../../theme/ThemeProvider";
+import { radius } from "../../../theme/tokens";
 import { useShareStop } from "../../../lib/coachSetup/shareStop";
 import {
   describeError,
@@ -34,6 +35,8 @@ interface Props {
   /** Called each time the link has come in open: the server has asked Stripe by then. */
   onOpen?: () => void;
   packageName?: string | null;
+  /** White, as the pages of Money are (MONEY-WHITE-M); without it the card is sand. */
+  white?: boolean;
   testID?: string;
 }
 
@@ -41,6 +44,7 @@ export default function InviteShareCard({
   onShared,
   onOpen,
   packageName,
+  white = false,
   testID = "invite-share",
 }: Props) {
   const { colors } = useTheme();
@@ -93,9 +97,10 @@ export default function InviteShareCard({
     }
   }, [link, markShared]);
 
+  const card = [styles.card, white && styles.white];
   if (state === "stop")
     return (
-      <View style={styles.card} testID={testID}>
+      <View style={card} testID={testID}>
         <Text style={styles.label}>Your invite link</Text>
         <FinishGetPaid navigation={navigation} />
       </View>
@@ -110,7 +115,7 @@ export default function InviteShareCard({
     );
   if (!link) {
     return (
-      <View style={styles.card}>
+      <View style={card}>
         <ActivityIndicator
           color={colors.primary}
           accessibilityLabel="Loading your invite link"
@@ -119,7 +124,7 @@ export default function InviteShareCard({
     );
   }
   return (
-    <View style={styles.card} testID={testID}>
+    <View style={card} testID={testID}>
       <Text style={styles.label}>Your invite link</Text>
       <Text style={styles.link} selectable testID={`${testID}-url`}>
         {link.url}
@@ -188,6 +193,7 @@ const makeStyles = (colors: ThemeColors) =>
       padding: 16,
       marginVertical: 8,
     },
+    white: { backgroundColor: colors.background, borderRadius: radius.card },
     label: {
       fontFamily: "Inter_600SemiBold",
       fontSize: 13,

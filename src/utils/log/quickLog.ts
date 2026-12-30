@@ -5,6 +5,8 @@ import { SearchResult } from './types';
 import { planLink, type PlanLink } from './planLink';
 import { foodSaveIntent, withSaveKey } from './saveKey';
 import { enqueue as enqueueFoodLog, type QueuedFoodShown } from '../../services/foodLogQueue';
+import { sessionGeneration } from '../../services/sessionFence';
+import { answeredRow, countAnswered } from './answeredFood';
 import { entryIdOf } from './logSubmit';
 import { mealPhotoAfterSave } from './mealPhoto';
 
@@ -83,6 +85,7 @@ export interface RepeatMealResult {
  */
 /** `link`: the plan meal or usual-day meal this repeat fills (FOODLINK), sent on every food. */
 export async function repeatPastMeal(meal: PastMeal, date: string, mealType: MealType, link?: PlanLink): Promise<RepeatMealResult> {
+  const session = sessionGeneration();
   const settled = await Promise.allSettled(
     meal.entries.map((e) => {
       const log = {
@@ -96,14 +99,18 @@ export async function repeatPastMeal(meal: PastMeal, date: string, mealType: Mea
       // FR-916 F1: each food is its own save, keyed by what it sends (foodSaveIntent), so the same food
       // sent again after a lost answer, by Repeat or from Recent as the alert says, sends the same key.
       // The same food twice in this meal is two saves of one intent: each takes its own key (withSaveKey).
-      return withSaveKey(foodSaveIntent(log, e.foodItemId), (key) =>
-        logApi.logFood({ ...log, food_item_id: e.foodItemId, client_uuid: key }));
+      return withSaveKey(foodSaveIntent(log, e.foodItemId), async (key) => {
+        const res = await logApi.logFood({ ...log, food_item_id: e.foodItemId, client_uuid: key });
+        return { id: entryIdOf(res), row: answeredRow(key, { log, shown: e.shown ?? shownOfEntry(e), foodItemId: e.foodItemId }, res) };
+      });
     }),
   );
+  // One step for the whole meal; an answer that comes after a sign-out counts for nobody.
+  const saved = settled.map((s) => (s.status === 'fulfilled' ? s.value : null));
+  if (sessionGeneration() === session) countAnswered(saved.map((s) => s?.row ?? null));
   // FIX-992R2 (LO-992R1 B1, LS-992R1 B1): as logSubmit's two online saves, the meal's first saved food, in the meal's
   // order, takes a photo the open sheet keeps for this meal and day. Never awaited; the saves above are as before.
-  const ids = settled.map((s) => (s.status === 'fulfilled' ? entryIdOf(s.value) : null));
-  mealPhotoAfterSave({ date, meal_type: mealType }, ids.find((id) => id !== null) ?? null);
+  mealPhotoAfterSave({ date, meal_type: mealType }, saved.find((s) => s?.id)?.id ?? null);
   const failedNames = meal.entries
     .filter((_e, i) => settled[i].status === 'rejected')
     .map((e) => e.name);

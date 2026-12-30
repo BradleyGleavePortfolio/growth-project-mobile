@@ -42,6 +42,8 @@ it.each([
   ['the same clock', 'America/Toronto', 'Jordan', null], ['no zone', null, 'Jordan', null], ['a zone the phone does not know', 'Mars/Base', 'Jordan', null],
   ['another clock', 'America/Los_Angeles', 'Jordan', '7:00 AM for Jordan'], ['another day', 'Asia/Tokyo', 'Jordan', 'Sat 12:00 AM for Jordan'],
   ['no name', 'Europe/London', ' ', '3:00 PM for your client'], ['5: an hour that comes twice there', 'America/Los_Angeles', 'Jordan', '1:30 AM PST for Jordan', '2027-11-07T09:30:00Z'],
+  ['COACH-SESSION-C-M: summer there, winter here', 'Australia/Sydney', 'Jordan', 'Sat 2:00 AM for Jordan'],
+  ['COACH-SESSION-C-M: Paris in the week its clocks have turned and these have not', 'Europe/Paris', 'Jordan', '2:00 PM for Jordan', '2026-10-26T13:00:00Z'],
 ])('2: the client\u2019s clock: %s', (_name, zone, name, words, start = day(1, 15, 10).toISOString()) => {
   expect(clientWords(start, zone, name)).toBe(words);
 });

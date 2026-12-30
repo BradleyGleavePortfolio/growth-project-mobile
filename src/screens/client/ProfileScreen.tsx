@@ -41,7 +41,7 @@ import {
   StyleCGroup, StyleCSection, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCCard, styleCRow, styleCYouContent, useRowRoom,
 } from '../../ui/layout/StyleCYouPage';
 import { useTheme } from '../../theme/ThemeProvider';
-import { getProfileCompletion } from '../../lib/profileCompletion';
+import { getProfileCompletion, resolveProfileFields } from '../../lib/profileCompletion';
 import { buildProfileRows, buildTargetRows, type ProfileValues } from './profileDisplay';
 import { nameOrNull } from '../../utils/userName';
 type Nav = NativeStackNavigationProp<MoreStackParamList>;
@@ -87,10 +87,11 @@ export default function ProfileScreen() {
         if (!res.data || typeof res.data !== 'object') return;
         keep({ profile: res.data, wrote: read.current.wrote });
         // PROFILE-DATE-M: the copy can lack an allergy this row has (a save whose answer was lost, a sign-up whose last read
-        // failed). It learns it here, or Edit profile would go on from the old "None". An empty list says nothing (nobody
-        // may have asked), and a row that is older than a food save, or than the page's next read, never goes over it.
-        const list = res.data.dietary_restrictions;
-        if (own === read.current && Array.isArray(list) && list.length > 0 && !('diet_restrictions' in own.wrote) && readUserCacheSync()?.id === userId) {
+        // failed). It learns it here, or Edit profile would go on from the old "None". An empty list says "None" only of a
+        // client who was asked (resolveProfileFields), so an allergy whose take-off had no answer goes on Edit profile too.
+        // A row that is older than a food save, or than the page's next read, never goes over it.
+        const list = resolveProfileFields(res.data).diet_restrictions;
+        if (own === read.current && Array.isArray(list) && !('diet_restrictions' in own.wrote) && readUserCacheSync()?.id === userId) {
           patchUserCache({ profile: { dietary_restrictions: list, diet_restrictions: list } }).catch(() => logger.warn('ProfileScreen', 'Food answers not kept on this phone'));
         }
       })

@@ -1,7 +1,7 @@
 /**
  * CoachSpaceAccessScreen (COACH-SPACE-ACCESS-M; C6CHAT-S-V2 k04): Who has access, for one space, in the shared Screen
  * wrapper (its top bar the header: Back and the space's name). Route CoachSpaceAccess { cohortId, cohortName? },
- * registered with the S v2 Home; Space settings' Visibility and Members rows both open it, so there is one list.
+ * Space settings' Visibility and Members rows both open it, so there is one list.
  *
  * Top to bottom: WHO HAS ACCESS; the current choice as k04's sage card: "Included with a
  * package" with the names of its packages and "Access ends on its own when a client's package ends.", "All my
@@ -17,7 +17,8 @@
  * what came of it, from the list read again after the add, and it goes as soon as the list says otherwise. It is the end
  * of the page, and the page goes there when it comes: on a long list it would stand under the edge.
  *
- * KT-2: a person in my block store leaves the list and the count at once (useBlockedUsersStore), with no new read.
+ * A person the coach blocked keeps their row, with Remove (#ALM-E243): "Blocked" stands where why they are in stood, at once
+ * and with no new read (useBlockedUsersStore; the server's list holds them too). Community safety is where a block ends.
  * States: the s01 still skeleton ("Loading your community"); s03 (its cloud tile, words and Try again, as the Home
  * draws it) when the space or its roster does not load (an error tick when the retry fails too). The package names
  * come from the coach's own package list; a name it does not hold is left out, never guessed.
@@ -65,7 +66,7 @@ function shortDate(iso: string | null): string | null {
 }
 const membersLine = (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`;
 
-/** A remove that failed: the shared community words (alertCoachFailure's), as the K2 cohort page. */
+/** A remove that failed: the shared community words (alertCoachFailure's). */
 function alertRemoveFailure(err: unknown): void {
   const f = describeCommunityFailure(err, 'moderate');
   Alert.alert(f.title, f.message);
@@ -95,8 +96,8 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
   const name = cohort?.name ?? route.params?.cohortName ?? '';
   const titles = new Map((packages.data ?? []).map((p) => [p.id, p.title] as const));
   const blockedIds = new Set(blocked.map((b) => b.id));
-  // The coach is the one looking, so the coach's own row is not listed. A person I blocked leaves at once (KT-2).
-  const rows = (detail.data?.members ?? []).filter((m) => m.role !== 'owner' && !blockedIds.has(m.user_id)).sort((a, b) => a.name.localeCompare(b.name));
+  // The coach is the one looking, so the coach's own row is not listed.
+  const rows = (detail.data?.members ?? []).filter((m) => m.role !== 'owner').sort((a, b) => a.name.localeCompare(b.name));
   const visibility = cohort?.visibility ?? '';
   const choice = CHOICES[visibility];
   const linked = cohort?.package_ids ?? [];
@@ -188,7 +189,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
           const access = m.access;
           const pkg = access?.reason === 'package' && access.package_id ? titles.get(access.package_id) : undefined;
           const until = shortDate(access?.until ?? null);
-          const why = pkg ? (until ? `${pkg} · until ${until}` : pkg) : null;
+          const why = blockedIds.has(m.user_id) ? 'Blocked' : pkg ? (until ? `${pkg} · until ${until}` : pkg) : null;
           const removable = m.role === 'client' && m.id != null;
           return (
             <View key={m.user_id} style={s.member} testID={`space-access-member-${m.user_id}`}>
@@ -228,7 +229,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
           visible={adding.visible} onClose={() => adding.close()} onGone={adding.onGone} onAnswer={onAnswer} />
       ) : null}
       {/* The row menu: Remove only, then the confirm (no one-tap remove). The scrim is a plain Pressable filling the
-          modal, as the K2 cohort page's sheet. */}
+          modal. */}
       <Modal key={menu.opening} visible={menu.visible} transparent animationType="fade" onRequestClose={() => menu.close()}
         onDismiss={menu.onGone} testID="space-access-menu">
         <View style={[s.sheetRoot, { paddingBottom: 16 + bottom }]}>

@@ -231,12 +231,15 @@ describe('the coach Roman room keeps the room and the draft through the typed re
     await fireEvent.press(r.getByTestId('roman-composer-send'));
     expect(await r.findByText('Roman is off')).toBeTruthy();
     const draftKept = () => expect(r.getByTestId('roman-composer-input').props.value).toBe(DRAFT);
-    draftKept();
+    // ROMAN-CHAT-CLEAR-M (owner #DYN-E90): the box does not stay "full of the message sent". Not stored: the words are back
+    // in it. Stored: the message stands in the chat, and its words are back once the line asks to send it again.
+    const waiting = () => (refused.turnStored ? expect(r.getByTestId('roman-composer-input').props.value).toBe('') : draftKept());
+    waiting();
     await fireEvent.press(r.getByTestId('roman-ai-refusal-turn-on'));
     await fireEvent.press(await r.findByTestId('roman-ai-refusal-coach-sheet-not-now'));
     expect(decline).toHaveBeenCalledTimes(1);
     expect(r.queryByTestId('roman-consent-gate-off')).toBeNull();
-    draftKept();
+    waiting();
     await fireEvent.press(r.getByTestId('roman-ai-refusal-turn-on'));
     await fireEvent.press(await r.findByTestId('roman-ai-refusal-coach-sheet-allow'));
     expect(grant).toHaveBeenCalledTimes(1);
@@ -245,6 +248,8 @@ describe('the coach Roman room keeps the room and the draft through the typed re
       expect(await r.findByTestId('roman-ask-again')).toBeTruthy();
       expect(mockSend).toHaveBeenCalledTimes(1);
       draftKept();
+      await fireEvent.press(r.getByTestId('roman-composer-send'));
+      expect(mockSend).toHaveBeenLastCalledWith('s1', DRAFT, { idempotencyKey: expect.any(String) });
     } else {
       await waitFor(() => expect(r.getByTestId('roman-composer-input').props.value).toBe(''));
       // SEND-ONCE-PHONE: nothing was stored, so Allow resumes the same send with the same send-once key.

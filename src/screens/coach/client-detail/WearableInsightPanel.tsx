@@ -47,6 +47,7 @@ import { useWindowInsets } from '../../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { Ionicons } from '@expo/vector-icons';
 import AiRefusalNotice from '../../../components/ai/AiRefusalNotice';
+import RomanFace from '../../../components/roman/RomanFace';
 import { aiRefusalOf } from '../../../lib/ai/aiRefusal';
 import { sendAnswer } from '../../../lib/ai/draftAnswer';
 import { ZodError } from 'zod';
@@ -244,7 +245,7 @@ export function WearableInsightPanel({
     return (
       <View
         style={[styles.card, { borderColor: tone.track }]}
-        accessibilityLabel="Loading coach AI insight"
+        accessibilityLabel="Loading Roman's insight"
         testID="coach-insight-loading"
       >
         <View style={styles.headerRow}>
@@ -325,13 +326,13 @@ export function WearableInsightPanel({
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
-        accessibilityLabel={`Coach AI insight, ${CONFIDENCE_LABEL[level]}, ${insight.observation}, tap to expand`}
+        accessibilityLabel={`Roman's insight, ${CONFIDENCE_LABEL[level]}, ${insight.observation}, tap to expand`}
         style={[styles.card, { borderColor: tone.track, backgroundColor: tone.tint }]}
         testID="coach-insight-panel"
       >
         <View style={styles.headerRow}>
           <View style={styles.titleWrap}>
-            <Ionicons name="sparkles-outline" size={14} color={tone.accent} />
+            <RomanFace size={20} />
             <Text style={styles.observation} numberOfLines={expanded ? undefined : 1}>
               {insight.observation}
             </Text>
@@ -408,7 +409,7 @@ function EmptyPanel({ tone }: { tone: ReturnType<typeof toneTokens> }) {
         <Text style={styles.primary}>Not enough data yet — keep syncing.</Text>
       </View>
       <Text style={styles.secondary}>
-        Once there are about 3 days of data, your AI will flag patterns.
+        Once there are about 3 days of data, Roman will flag patterns.
       </Text>
     </View>
   );
@@ -716,7 +717,7 @@ const styles = StyleSheet.create({
   titleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
     flex: 1,
   },
   row: {

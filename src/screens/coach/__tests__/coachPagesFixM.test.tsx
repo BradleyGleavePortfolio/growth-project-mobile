@@ -607,19 +607,20 @@ describe("Workout editor (WE_A)", () => {
     );
   });
 
-  it("W6: the AI bar is outlined (1 pt accent, radius 12) with sparkles-outline 20 and accent words", async () => {
+  it("W6: the AI bar is outlined (1 pt accent, radius 12) with Roman's face 24 and accent words", async () => {
     const view = await mountBuilder(47);
     const bar = await view.findByTestId("ai-prompt-bar");
     const s = flat(bar.props.style);
     expect(s.borderWidth).toBe(1);
     expect(s.borderColor).toBe(lightTokens.accent);
     expect(s.borderRadius).toBe(radius.button);
-    const words = view.getByText("Ask AI to build this workout");
+    const words = view.getByText("Ask Roman to build this workout");
     expect(hostAncestors(words)).toContain(bar);
     expect(flat(words.props.style).color).toBe(lightTokens.accentText);
-    const icon = view.getByTestId("icon-sparkles-outline");
-    expect(hostAncestors(icon)).toContain(bar);
-    expect(icon.props.iconSize).toBe(20);
+    const face = view.getByTestId("roman-face", { includeHiddenElements: true });
+    expect(hostAncestors(face)).toContain(bar);
+    expect(flat(view.getByLabelText("Roman", { includeHiddenElements: true }).props.style).width).toBe(24);
+    expect(view.queryByTestId("icon-sparkles-outline")).toBeNull();
     expect(view.queryByText("Describe the workout to build")).toBeNull();
   });
 });

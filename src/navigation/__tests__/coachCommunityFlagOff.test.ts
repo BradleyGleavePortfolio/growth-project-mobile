@@ -1,7 +1,7 @@
 /**
  * Flag-off guarantees for the v1-6 coach Community tab.
  *
- * The CommunityStack tab + its six CoachCommunity routes must NOT exist when
+ * The CommunityStack tab + its CoachCommunity routes must NOT exist when
  * featureFlags.coachCommunity is OFF (the default). We assert this STATICALLY
  * by reading the navigator source and pinning the flag gate, rather than
  * mounting React Navigation (which pulls in reanimated / gesture-handler).
@@ -29,10 +29,6 @@ const COACH_COMMUNITY_NAV = fs.readFileSync(
   path.join(ROOT, 'navigation', 'CoachCommunityNavigator.tsx'),
   'utf8',
 );
-const COACH_HOME = fs.readFileSync(
-  path.join(ROOT, 'screens', 'community', 'CoachCommunityHomeScreen.tsx'),
-  'utf8',
-);
 
 describe('Coach Community EVENTS route — flag-gated registration (F1)', () => {
   it('registers the CoachCommunityEvents <Stack.Screen> only behind featureFlags.communityEvents', () => {
@@ -53,16 +49,6 @@ describe('Coach Community EVENTS route — flag-gated registration (F1)', () => 
     const occurrences =
       COACH_COMMUNITY_NAV.match(/name=["']CoachCommunityEvents["']/g) ?? [];
     expect(occurrences).toHaveLength(1);
-  });
-
-  it('gates the coach Home events discovery card behind featureFlags.communityEvents', () => {
-    // The visible Events entry point on coach Home is flag-gated, so the card
-    // and its navigation never appear in a flag-off build (F1 + F9).
-    expect(COACH_HOME).toMatch(/featureFlags\.communityEvents/);
-    const guardIdx = COACH_HOME.search(/featureFlags\.communityEvents\s*\?/);
-    const navIdx = COACH_HOME.search(/navigate\(['"]CoachCommunityEvents['"]/);
-    expect(guardIdx).toBeGreaterThan(-1);
-    expect(navIdx).toBeGreaterThan(guardIdx);
   });
 });
 
@@ -133,10 +119,9 @@ describe('build-role hygiene', () => {
       path.join(ROOT, 'hooks', 'useCoachCommunity.ts'),
       path.join(ROOT, 'navigation', 'CoachCommunityNavigator.tsx'),
       path.join(ROOT, 'navigation', 'CoachNavigator.tsx'),
-      path.join(ROOT, 'screens', 'community', 'CoachCommunityHomeScreen.tsx'),
+      path.join(ROOT, 'screens', 'community', 'CoachSpacesHomeScreen.tsx'),
       path.join(ROOT, 'screens', 'community', 'CoachCommunityInboxScreen.tsx'),
-      path.join(ROOT, 'screens', 'community', 'CoachCommunityCohortsScreen.tsx'),
-      path.join(ROOT, 'screens', 'community', 'CoachCommunityCohortDetailScreen.tsx'),
+      path.join(ROOT, 'screens', 'community', 'CoachSpaceAccessScreen.tsx'),
       path.join(ROOT, 'screens', 'community', 'CoachCommunityPostDetailScreen.tsx'),
       path.join(ROOT, 'screens', 'community', 'CoachCommunityModerationScreen.tsx'),
       path.join(ROOT, 'screens', 'community', 'coachCommunityNavTypes.ts'),
