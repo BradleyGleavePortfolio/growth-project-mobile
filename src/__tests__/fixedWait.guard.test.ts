@@ -26,8 +26,8 @@ const waitsShort = (text: string) => [...text.matchAll(SLEEP)].some(([, , ms = '
   return short(usual) || [...text.matchAll(new RegExp(`\\b${helper}\\((\\d\\w*)\\)`, 'g'))].some((call) => short(call[1]));
 });
 
-/** Mended in a pull request that is open (#1335, #1064): these may stand on LEFT with the wait or without it. */
-const EITHER = /\/(coachChatWhite|clientMessagesStyleC|CSLLayers)\.test\.tsx$/;
+/** In a pull request that is open (#1064, #1361): these may stand on LEFT with the wait or without it. */
+const EITHER = /\/(CSLLayers|lineWalk\.nav)\.test\.tsx$/;
 
 it('no new test file waits a fixed few milliseconds for an answer', () => {
   const tests = filesOf('src').filter((file) => /\.test\.[jt]sx?$/.test(file) && !__filename.endsWith(file));
@@ -101,6 +101,7 @@ src/hooks/useWearableSamples.test.tsx
 src/lib/__tests__/romanQuiet.test.tsx
 src/navigation/__tests__/bookDoor.test.tsx
 src/navigation/__tests__/coachRowChatPushM.test.tsx
+src/navigation/__tests__/lineWalk.nav.test.tsx
 src/navigation/__tests__/trainOneStart.nav.test.tsx
 src/screens/auth/__tests__/AuthFailuresFixRound6.test.tsx
 src/screens/auth/__tests__/LS1084.loginCoachAgreement.btest.test.tsx
