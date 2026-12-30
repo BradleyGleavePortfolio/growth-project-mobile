@@ -2,7 +2,7 @@
  * GROCERY-PAGE-M: the rows of the list as the lines of the page. Rows that came from a recipe or a plan and name one food are one
  * line, ticked and not ticked apart; a row a person typed is a line of its own, never read, joined or changed.
  */
-import { readRow, sumWords, typedWords } from './amounts';
+import { longest, readRow, sumWords, toBuy, typedWords, type Food } from './amounts';
 import { groupOf, nameKey, SHOP_GROUPS, type ShopGroup } from './shopGroups';
 
 export interface ListItem {
@@ -18,6 +18,8 @@ export interface ListItem {
   /** The plan it came with (ROMAN-MEAL-DRAFT-BE; a server without it sends none). */
   plan_assignment_id?: string | null;
   list_type?: 'grocery' | 'shopping';
+  /** SHOP-V1-M: a row of the one list comes read, in the portion of its meal. */
+  food?: Food;
 }
 
 export interface GroceryLine {
@@ -41,19 +43,20 @@ const byName = (a: GroceryLine, b: GroceryLine) => { const [x, y] = [a.name.toLo
 /** Typed lines first, in the server's order (the newest on top), then the foods A to Z: to get, then ticked. */
 export function linesOf(items: ListItem[]): GroceryLine[] {
   const typed: GroceryLine[] = [];
-  const foods = new Map<string, { row: ListItem; food: ReturnType<typeof readRow> }[]>();
+  const foods = new Map<string, { row: ListItem; food: Food }[]>();
   for (const row of items) {
     if (!sourceOf(row)) {
       typed.push({ key: row.id, name: row.name, amount: typedWords(row.quantity, row.unit), checked: row.is_checked, typed: true, group: 'Other', rows: [row], from: [] });
       continue;
     }
-    const food = readRow(row, !!row.source_recipe_id);
+    const food = row.food ?? readRow(row, !!row.source_recipe_id);
     const key = `${row.is_checked ? 'checked' : 'to-get'}:${nameKey(food.name)}`;
     foods.set(key, [...(foods.get(key) ?? []), { row, food }]);
   }
   const added = [...foods].map(([key, same]): GroceryLine => {
-    const name = same.map(({ food }) => food.name).reduce((a, b) => (b.length > a.length ? b : a)); // "eggs", whichever came first
-    return { key, name: capital(name), amount: sumWords(same.map(({ food }) => food)), checked: same[0].row.is_checked, typed: false, group: groupOf(name),
+    const its = same.map(({ food }) => food);
+    const { name, amount } = same.some(({ row }) => row.food) ? toBuy(its) : { name: longest(its), amount: sumWords(its) };
+    return { key, name: capital(name), amount, checked: same[0].row.is_checked, typed: false, group: groupOf(name),
       rows: same.map(({ row }) => row), from: [...new Set(same.map(({ row }) => sourceOf(row) as string))].sort() };
   });
   const all = [...typed, ...added.sort(byName)];
