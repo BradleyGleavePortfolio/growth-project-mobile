@@ -68,7 +68,7 @@ it('a dash before a food that is not "free" still asks it away', () => {
 });
 it('a slip of "minus" and "skip", and "skim" before a food that is no milk, show no dish with the food', () => {
   const wrong = ['% frreee', '% ffreee', '% frrees', '% freees', '% ffrree dinner', 'withhoutt %', 'minius %', 'minis %', 'mius %', 'mins %', 'minuss %', 'skiip %', 'skim %', 'dinner skim %', 'minius % dinner', '% minis'].flatMap((way) => [['eggs', /\beggs\b/], ['nuts', /nuts/], ['salmon', /\bfish\b/], ['tofu', /\bsoy\b/]].flatMap(([food, listed]) => {
-    const typed = way.replace(/%/, String(food));
+    const typed = way.split('%').join(String(food));
     return withWords(LIBRARY, typed).filter((one) => (listed as RegExp).test(listedAllergens(one).join('\n'))).map(({ title }) => `${typed}: ${title}`);
   }));
   expect(wrong).toEqual([]);
