@@ -29,7 +29,7 @@ export async function readWeighIns(userId: string): Promise<WeightLog[]> {
     .filter((l): l is WeightLog => l !== null).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Every reading of every device, 90 days at a time, back until there was none for 180 days: the trend needs the first ones too. */
+/** Every reading of every device, 90 days at a time, back until two such spans in a row hold none: the trend needs the first ones too. */
 async function readDeviceWeights(): Promise<DeviceReading[]> {
   const found: DeviceReading[] = [];
   let to = Date.now() + HOUR;

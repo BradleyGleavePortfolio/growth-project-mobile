@@ -14,7 +14,8 @@ import { formatWeight } from './progressFormat';
 export interface WeighInRow {
   id: string;
   day: string; // already formatted, e.g. "Wed 7 Oct"
-  weight: number;
+  /** A number goes without its ".0"; a text stands as it is, so that every row of a list can have its tenth. */
+  weight: number | string;
   notes?: string;
   onPress?: () => void;
   spoken?: string;
@@ -34,7 +35,7 @@ export default function WeighInRows({ rows, unit = 'lb' }: { rows: WeighInRow[];
             ) : null}
           </View>
           <Text style={[styles.weight, { color: sc.textPrimary }]}>
-            {row.onPress ? row.weight.toFixed(1) : formatWeight(row.weight)}
+            {typeof row.weight === 'string' ? row.weight : formatWeight(row.weight)}
             <Text style={[styles.unit, { color: sc.textMuted }]}> {unit}</Text>
           </Text>
         </>);

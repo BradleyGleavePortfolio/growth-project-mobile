@@ -19,7 +19,7 @@ it('the typed weigh-in wins its day, whenever the device was read', () => {
 
 it('a day without one takes the last reading of any device, in any order they come', () => {
   const [early, late] = [reading('2026-12-20T12:00:00Z', 80), reading('2026-12-20T20:00:00Z', 79, 'WITHINGS')];
-  expect(short(oneWeight([], [late, early]))).toEqual(['2026-12-20 174.2 WITHINGS']);
+  for (const both of [[late, early], [early, late]]) expect(short(oneWeight([], both))).toEqual(['2026-12-20 174.2 WITHINGS']);
 });
 
 it('a day is the day of the phone: half past eight in the evening in New York is not tomorrow', () => {

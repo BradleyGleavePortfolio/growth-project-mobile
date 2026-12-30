@@ -242,7 +242,7 @@ export function WeighIns({ w }: { w: Weight }) {
     <View style={s.list} testID="progress-recent">
       <Headline level="h2">Recent weigh-ins</Headline>
       {logs ? <WeighInRows unit={unit} rows={rows.map((l) => ({
-        id: l.id, day: P.rowDay(l.date, today), weight: Number(num(l.weight)), notes: l.source ? configFor(l.source).displayName : l.notes,
+        id: l.id, day: P.rowDay(l.date, today), weight: num(l.weight), notes: l.source ? configFor(l.source).displayName : l.notes,
         // One that is on this phone alone has no id of the server yet: it can be looked at.
         ...(l.source || l.id === l.clientUuid ? null : { onPress: () => w.open(l),
           spoken: [P.dayYear(l.date, today), `${num(l.weight)} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, l.notes].filter(Boolean).join(', ') }),
@@ -256,7 +256,7 @@ export function WeighIns({ w }: { w: Weight }) {
       {Platform.OS === 'ios' && apple ? (
         <Text style={small}>{`${apple === rows.length ? 'These weights come from Apple Health.' : 'The weights marked Apple Health come from there.'} To change or remove one, open the Health app.`}</Text>
       ) : null}
-      {w.lost && !w.offline ? <Text style={small}>Weights from a connected device did not load. Pull down to try again.</Text> : null}
+      {w.lost && !w.offline ? <Text style={small}>Weights from a connected device may be missing here. Pull down to try again.</Text> : null}
     </View>
   );
 }

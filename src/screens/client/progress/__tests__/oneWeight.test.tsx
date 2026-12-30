@@ -262,6 +262,7 @@ describe('2: one line, not two', () => {
     rows = [{ id: 'e', date: '2026-12-20', weight_lbs: 170, notes: null }];
     await open('Health');
     expect(line()).toEqual(['12-16 171.6', '12-18 175.0', '12-20 170.0']);
+    expect(list()).toMatch(/Dec 18 Apple Health 175\.0 lb/); // with its tenth, as every row
   });
 
   it('2: when the typed one is taken away the reading of that day stands there again, and Undo brings the typed one back', async () => {
@@ -445,12 +446,13 @@ describe('4: without a signal', () => {
     cache = new QueryClient();
     await open('Health');
     expect(line()).toEqual(['12-14 172.0', '12-18 171.0', '12-22 170.2']);
-    expect(v.getByText('Weights from a connected device did not load. Pull down to try again.')).toBeTruthy();
-    down = 'no';
+    expect(v.getByText('Weights from a connected device may be missing here. Pull down to try again.')).toBeTruthy();
+    [down, asked] = ['no', []];
     await pull('metric-detail-scroll');
+    expect(asked.some((a) => a.url.startsWith('/weight/history'))).toBe(true); // the pull reads the typed ones anew too
     await wait(1000); // the read that is waiting for its own second try is the one the pull waits for
     expect(line()).toEqual(ONE_LINE);
-    expect(says()).not.toMatch(/did not load/);
+    expect(says()).not.toMatch(/did not load|may be missing/);
     down = 'scale';
     await v.unmount();
     [rows, cache] = [[], newCache()];

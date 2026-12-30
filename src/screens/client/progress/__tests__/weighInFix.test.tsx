@@ -420,7 +420,7 @@ describe('8 to 11: what waits on the phone, right after logging, one answer at a
     await enqueueWaterWeight('u1', { kind: 'weight', log: { date: day(0), weight_lbs: 150 } }, 'k-new');
     await notifyPendingFoodLogs();
     await open();
-    expect([list(), v.getByText(/^150\s*lb$/) === null]).toEqual([[D23, D22, D18], false]);
+    expect([list(), v.getByText(/^150\.0\s*lb$/) === null]).toEqual([[D23, D22, D18], false]);
   });
   it('9: a lost answer left a copy in the queue: removed, signal back, sent, read: it is gone', async () => {
     await enqueueWaterWeight('u1', kept, 'k-b');
