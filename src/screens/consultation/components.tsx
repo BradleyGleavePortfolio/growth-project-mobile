@@ -710,6 +710,36 @@ export function Wheels(view: ViewProps) {
   return <Beside.Provider value={beside}><View {...view} style={[s.wheels, view.style]} /></Beside.Provider>;
 }
 
+/** Told by each wheel of a page when it starts to run and when it has come to rest. */
+export const WheelRuns = createContext<((label: string, runs: boolean) => void) | null>(null);
+/** Longer than any flick takes to come to rest: a phone that never says the end does not hold the client. */
+const REST_MS = 4000;
+
+/**
+ * Continue, tapped while a wheel still runs, waits for it: the row it comes to rest on is what the client turned it to, not
+ * the one it was let go at. `goOn` sees the newest values. Give `told` to the wheels through WheelRuns.
+ */
+export function useWheelsAtRest(goOn: () => void) {
+  const running = useRef(new Set<string>());
+  const [asked, setAsked] = useState<'no' | 'waits' | 'goes'>('no');
+  const told = useCallback((label: string, runs: boolean) => {
+    if (runs) running.current.add(label);
+    else running.current.delete(label);
+    if (!running.current.size) setAsked((was) => (was === 'waits' ? 'goes' : was));
+  }, []);
+  useEffect(() => {
+    if (asked !== 'waits') return undefined;
+    const enough = setTimeout(() => setAsked('goes'), REST_MS);
+    return () => clearTimeout(enough);
+  }, [asked]);
+  useEffect(() => {
+    if (asked !== 'goes') return;
+    setAsked('no');
+    goOn();
+  }, [asked, goOn]);
+  return { told, next: () => (running.current.size ? setAsked('waits') : goOn()) };
+}
+
 export function Wheel<T extends string | number>({
   label,
   values,
@@ -752,14 +782,18 @@ export function Wheel<T extends string | number>({
     return { fontSize: fontSize * grow, lineHeight: lineHeight * grow };
   };
 
+  // Another list (the other unit) is a new wheel: the one that may still run on the old rows is gone, with its turn.
+  const list = String(values[0]);
   useEffect(() => {
     ref.current?.scrollTo?.({ y: idx * row, animated: false });
-  }, [idx, row]);
+  }, [idx, row, list]);
 
   // A row is picked by a finger's turn, or by a tap on the one in the band. An iPhone says the end of a scroll also when the page
   // itself moved the wheel.
   const finger = useRef(false);
   const turned = useRef(false);
+  const told = useContext(WheelRuns);
+  useEffect(() => () => { finger.current = false; turned.current = false; told?.(label, false); }, [told, label, list]);
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!turned.current) return;
     const i = Math.round(e.nativeEvent.contentOffset.y / row);
@@ -770,6 +804,7 @@ export function Wheel<T extends string | number>({
   const settleAtRest = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     settle(e);
     turned.current = finger.current; // a finger that holds the wheel again is still turning it
+    if (!finger.current) told?.(label, false);
   };
 
   // ONB-SWEEP U4: a flick settles on momentum end. Settling at the release
@@ -780,7 +815,11 @@ export function Wheel<T extends string | number>({
     finger.current = false;
     const { velocity, targetContentOffset, contentOffset } = e.nativeEvent;
     const flick = Math.abs(velocity?.y ?? 0) > 0 && targetContentOffset?.y !== contentOffset.y;
-    if (!flick) settle(e);
+    if (flick) return;
+    settle(e);
+    told?.(label, false);
+    // An iPhone says no other end after this one: its turn is over. (Android still moves to the nearest row.)
+    if (targetContentOffset?.y === contentOffset.y) turned.current = false;
   };
 
   // Nothing chosen yet, and the row in the band may be the right one: a tap takes it. The double tap of a screen reader comes as
@@ -807,6 +846,7 @@ export function Wheel<T extends string | number>({
     >
       <View pointerEvents="none" style={[s.wheelBand, { top: row * beyond, height: row }]} />
       <ScrollView
+        key={list}
         ref={ref}
         testID={testID ? `${testID}-scroll` : undefined}
         // Android: the wheel keeps its own drag inside the scrolling page.
@@ -814,7 +854,7 @@ export function Wheel<T extends string | number>({
         showsVerticalScrollIndicator={false}
         snapToOffsets={stops}
         decelerationRate="fast"
-        onScrollBeginDrag={() => { finger.current = true; turned.current = true; }}
+        onScrollBeginDrag={() => { finger.current = true; turned.current = true; told?.(label, true); }}
         onMomentumScrollEnd={settleAtRest}
         onScrollEndDrag={settleAfterDrag}
         contentOffset={{ x: 0, y: idx * row }}
