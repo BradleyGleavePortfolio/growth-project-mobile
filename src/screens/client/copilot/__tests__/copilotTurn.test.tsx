@@ -190,10 +190,11 @@ describe('where the page rests under a crisis reply', () => {
     const s = await render(wrap(<ClientPathCopilotScreen />));
     const sv = await s.findByTestId('copilot-scroll');
     const long = (h: number) => act(async () => { fireEvent(sv, 'contentSizeChange', 390, h); });
-    const lay = (height: number) => act(async () => { fireEvent(s.getByTestId('copilot-turn'), 'layout', { nativeEvent: { layout: { y: 100, height } } }); });
+    const lay = (height: number, y = 100, i = 0) => act(async () => { fireEvent(s.getAllByTestId('copilot-turn')[i], 'layout', { nativeEvent: { layout: { y, height } } }); });
+    const tall = (height: number) => act(async () => { fireEvent(sv, 'layout', { nativeEvent: { layout: { height } } }); });
     const drag = () => act(async () => { fireEvent(sv, 'scrollBeginDrag'); });
-    await act(async () => { fireEvent(sv, 'layout', { nativeEvent: { layout: { height: 600 } } }); });
-    return { s, long, lay, drag };
+    await tall(600);
+    return { s, long, lay, tall, drag };
   };
   const asked = async () => {
     let answer: (v: unknown) => void = () => undefined;
@@ -250,15 +251,62 @@ describe('where the page rests under a crisis reply', () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
+  test('at its foot too when the keyboard is opened afterwards, and back where it rested when it closes; not once the client has moved the page', async () => {
+    const { lay, long, tall, drag, answer } = await asked();
+    await answer();
+    await lay(700);
+    await long(900);
+    await tall(350);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 450, animated: true });
+    await tall(600);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 200, animated: true });
+    await drag();
+    scrollTo.mockClear();
+    await tall(350);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test('an ordinary answer stays where it is when the keyboard is opened', async () => {
+    const { s, lay, long, tall } = await page();
+    send.mockResolvedValueOnce({ text: 'Protein first.', messageId: 'm8', interrupted: false, copilot: { sources: [], suggestion: null } } as never);
+    await act(async () => { fireEvent.press(await s.findByText('Explain my targets')); });
+    await lay(700);
+    await long(900);
+    await tall(350);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test.each(['ordinary', 'crisis'])('Try again on an earlier question over a crisis reply: the page is with the question asked again (%s answer)', async (kind) => {
+    send.mockRejectedValueOnce(new RomanApiError('generic', 'no answer'));
+    const { s, lay, long } = await page();
+    await act(async () => { fireEvent.press(await s.findByText('Explain my targets')); });
+    await lay(160);
+    await long(400);
+    send.mockResolvedValueOnce(HELP as never);
+    await act(async () => { fireEvent.changeText(s.getByPlaceholderText('Ask Roman anything.'), 'I do not want to be here'); });
+    await act(async () => { fireEvent.press(s.getByLabelText('Send message')); });
+    await lay(300, 280, 1);
+    await long(640);
+    scrollTo.mockClear();
+    send.mockResolvedValueOnce((kind === 'crisis' ? HELP : { text: 'Protein first.', messageId: 'm9', interrupted: false, copilot: { sources: [], suggestion: null } }) as never);
+    await act(async () => { fireEvent.press(s.getByText('Try again')); });
+    await lay(700);
+    await lay(300, 820, 1);
+    await long(1180);
+    if (kind === 'crisis') expect(scrollTo).toHaveBeenLastCalledWith({ y: 200, animated: true });
+    else expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   test('a page that opens with such a reply already on it does not move', async () => {
     jest.spyOn(jest.requireActual('../useCopilotAsk'), 'useCopilotAsk').mockReturnValue({
       turns: [{ id: 't1', question: 'Hello', askedAt: new Date(), answer: { text: HELP.text, reply: null, safety: HELP.safetyActions }, error: null }],
       busy: false, ask: jest.fn(), erased: 0,
     });
-    const { s, lay, long } = await page();
+    const { s, lay, long, tall } = await page();
     expect(s.getByText('crisis buttons')).toBeTruthy();
     await lay(700);
     await long(900);
+    await tall(350);
     expect(scrollTo).not.toHaveBeenCalled();
   });
 });
