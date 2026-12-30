@@ -148,6 +148,19 @@ it('so it does in a long chat, of which only the newest 30 turns are read anew',
   expect(closes).toHaveBeenCalledTimes(1);
 });
 
+it('a crisis reply that has closed it comes back under the server\'s id after the next send, whose stream was cut: it is not closed again', async () => {
+  const r = await open();
+  await send(r, 'I do not want to be here');
+  mockList.mockImplementationOnce(async () => { throw new Error('offline'); }); // the read after the reply fails, so the page knows no id
+  await answered(r, answer(CRISIS), CRISIS);
+  expect(closes).toHaveBeenCalledTimes(1);
+  await send(r, 'and I am alone');
+  thread = [turn('s1', 'user', 'I do not want to be here'), turn('s2', 'assistant', CRISIS), turn('s3', 'user', 'and I am alone')];
+  await act(async () => { arrive(new TypeError('Network request failed')); });
+  await waitFor(() => expect(r.getByTestId('roman-message-s2')).toBeTruthy());
+  expect(closes).toHaveBeenCalledTimes(1);
+});
+
 it('an ordinary reply never closes it', async () => {
   const r = await open();
   await send(r, 'Swap my run for a ride?');
