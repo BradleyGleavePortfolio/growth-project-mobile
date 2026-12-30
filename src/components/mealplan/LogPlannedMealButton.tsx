@@ -133,7 +133,7 @@ type Phase = 'idle' | 'saving' | 'logged' | 'queued' | 'undoing';
  * `planned` (GOAL-927-M, RULING 6): today's next meal on the meal plan draws C2 C_day's filled forest button,
  * "Ate it as planned"; its tap, write, sheet, Undo and accessibility label are the link's.
  * `foods` (MEAL-FOODS-EAT-M): the meal's foods; with two or more that have their numbers, "Only part of it" logs some of them.
- * `eaten` (MEAL-AGAIN-M): the page counts the meal as eaten; `instead` then stands in the button's place (none: the link stays).
+ * `eaten` (MEAL-AGAIN-M): the page counts the meal as eaten; `instead` then stands in the button's place (null: nothing).
  * `own` (RECIPE-PAGE-M): a recipe's words, its link to the sheet and the sheet's servings row; `slot` is then the meal of now.
  */
 export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, foods, own, eaten = false, instead }: {
@@ -274,7 +274,7 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
         <Text style={styles.muted} accessibilityLiveRegion="polite">
           {`Saved offline. It syncs to ${loggedDay} ${mealLabel(loggedTo)} when the connection returns.`}
         </Text>
-      ) : eaten && instead && !busy ? instead : openPart ? (
+      ) : eaten && instead !== undefined && !busy ? instead : openPart ? (
         <View style={planned ? undefined : styles.row}>
           {button}
           <HapticPressable onPress={openPart} disabled={busy} accessibilityRole="button" accessibilityLabel={`Only part of it: ${name}`}

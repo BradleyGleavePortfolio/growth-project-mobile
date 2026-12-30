@@ -3,7 +3,7 @@
  * (only 'ok' shows numbers; a meal with any other has no total), R5's meal of the hour, R8's plan card by the Food
  * day's own nextSlot, and the words. Fixtures fictional (client Jordan, coach Sam).
  */
-import { foodLogFromDailyEntry } from '../../../../utils/log/dailyEntry';
+import { foodLogFromDailyEntry, type DailyLogEntry } from '../../../../utils/log/dailyEntry';
 import type { SavedMeal, SavedMealItem } from '../../../../api/savedFoodsApi';
 import {
   addIntent, failureOf, foodsLine, heldNote, mealOfHour, mealView, planCard, recipesDetail, rowSpoken, savedMealsOf, sheetLine,
@@ -127,18 +127,18 @@ const samPlan = () => ({ date: '2026-10-13', assignments: [{ id: 'a1', daily_mea
       slot('s3', 'dinner', 'Salmon, potatoes and green beans', 620, 2)] } }] });
 const ate = (id: string, meal: string, name: string, slotId: string) => ({ id, food_item_id: `f-${id}`, user_id: 'jordan', meal_type: meal,
   quantity_multiplier: 1, food_item: { id: `f-${id}`, name, calories: 400, protein_g: 30 }, plan_slot_id: slotId });
-const samDay = (eaten = 2) => ({ entries: [ate('e1', 'breakfast', 'Oats and berries', 's1'), ate('e2', 'lunch', 'Chicken bowl', 's2'),
-  ate('e3', 'dinner', 'Salmon, potatoes and green beans', 's3')].slice(0, eaten) });
+const samDay = (eaten = 2) => [ate('e1', 'breakfast', 'Oats and berries', 's1'), ate('e2', 'lunch', 'Chicken bowl', 's2'),
+  ate('e3', 'dinner', 'Salmon, potatoes and green beans', 's3')].slice(0, eaten).map((e) => foodLogFromDailyEntry(e as DailyLogEntry, '2026-10-13'));
 
 describe('R8: From {coach} is today\'s first plan meal still to eat, by the Food day\'s own rule', () => {
   it('breakfast and lunch logged with their plan links: the card is the dinner, "Tonight\'s dinner", 620 kcal', () => {
-    expect(planCard(samPlan() as never, samDay(), '2026-10-13')).toEqual({ slotId: 's3', name: 'Salmon, potatoes and green beans',
+    expect(planCard(samPlan() as never, samDay())).toEqual({ slotId: 's3', name: 'Salmon, potatoes and green beans',
       line: "Tonight's dinner", kcal: 620 });
   });
   it('every plan meal eaten, no plan, or a read that did not succeed: no card', () => {
-    expect(planCard(samPlan() as never, samDay(3), '2026-10-13')).toBeNull();
-    expect(planCard({ date: '2026-10-13', assignments: [] }, samDay(), '2026-10-13')).toBeNull();
-    expect(planCard(undefined, samDay(), '2026-10-13')).toBeNull();
-    expect(planCard(samPlan() as never, undefined, '2026-10-13')).toBeNull();
+    expect(planCard(samPlan() as never, samDay(3))).toBeNull();
+    expect(planCard({ date: '2026-10-13', assignments: [] }, samDay())).toBeNull();
+    expect(planCard(undefined, samDay())).toBeNull();
+    expect(planCard(samPlan() as never, null)).toBeNull();
   });
 });

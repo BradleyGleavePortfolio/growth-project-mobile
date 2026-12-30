@@ -7,12 +7,15 @@ import { sessionGeneration } from '../../services/sessionFence';
  * server error) keeps its key here, so the same food or water tapped again sends the same key and the
  * server keeps one row. A save the server answered, or refused, lets its key go.
  */
-const unanswered = new Map<string, { session: number; key: string }[]>();
+const unanswered = new Map<string, SaveKey[]>();
+interface SaveKey { session: number; key: string; answered?: true }
+/** DAY-READ-REST-M: the keys of the saves that are still out, of what is one save whoever sends it (`once`: a planned meal of a day). */
+const onItsWay = new Map<string, SaveKey>();
 /** Only the keys of the sign-in of now, as services/saveKeys.ts (LATE-ANSWERS-M): the next person never takes one. */
-const keptNow = (id: string) => (unanswered.get(id) ?? []).filter((k) => k.session === sessionGeneration());
+const keptNow = (id: string) => (unanswered.get(id) ?? []).filter((k) => k.session === sessionGeneration() && !k.answered);
 
 /** Sign-out (clientStore.reset): a key never passes from one account to the next on the same phone. */
-export const forgetSaveKeys = (): void => unanswered.clear();
+export const forgetSaveKeys = (): void => { unanswered.clear(); onItsWay.clear(); };
 
 /** The same shape as the offline queue's ids, so one key can pass from the online try to the queue. */
 export const newSaveKey = (): string => `pfl_${randomUUID()}`;
@@ -46,20 +49,28 @@ export const isSaveKeyKept = (intent: unknown): boolean => keptNow(JSON.stringif
  * Runs one intended save with its key. `intent` is everything the save sends except the key. Each lost
  * answer keeps its own key, so the same food twice in one repeated meal, both lost, are two kept keys: each
  * later save of that intent takes one (the occurrence), and a save after an answered one gets a new key.
+ * `once` (DAY-READ-REST-M): while the save is out, the same one sent again, from another page or the page opened anew, carries its key.
  */
-export async function withSaveKey<T>(intent: unknown, save: (key: string) => Promise<T>): Promise<T> {
+export async function withSaveKey<T>(intent: unknown, save: (key: string) => Promise<T>, once = false): Promise<T> {
   const id = JSON.stringify(intent);
   const session = sessionGeneration();
-  const [first, ...rest] = keptNow(id);
-  const key = first?.key ?? newSaveKey();
+  const kept = keptNow(id);
+  const out = once ? onItsWay.get(id) : undefined;
+  const mine: SaveKey = (out?.session === session ? out : kept[0]) ?? { session, key: newSaveKey() };
+  const rest = kept.filter((k) => k !== mine);
   if (rest.length === 0) unanswered.delete(id);
   else unanswered.set(id, rest);
+  if (once) onItsWay.set(id, mine);
   try {
-    return await save(key);
+    const answer = await save(mine.key);
+    mine.answered = true;
+    return answer;
   } catch (err) {
     const status = (err as { response?: { status?: number } } | null)?.response?.status;
-    if ((!status || status >= 500) && session === sessionGeneration()) unanswered.set(id, [...keptNow(id), { session, key }]);
+    if ((!status || status >= 500) && session === sessionGeneration()) unanswered.set(id, [...keptNow(id).filter((k) => k !== mine), mine]);
     throw err;
+  } finally {
+    if (onItsWay.get(id) === mine) onItsWay.delete(id);
   }
 }
 
