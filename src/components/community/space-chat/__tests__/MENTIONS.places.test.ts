@@ -33,7 +33,17 @@ describe('COMMUNITY-MENTIONS-M: places, trim and pieces (mentions.ts)', () => {
     expect(Array.from(text).indexOf('@')).toBe(2); // what a code-point count would send: the wrong letters
     expect(m.placesFor(text, [{ ...jordan, start: 3 }])).toEqual([{ user_id: 'u-jordan', start: 3, length: 7 }]);
     const pieces = m.mentionPieces(`${text} hi`, [{ id: 'u-jordan', name: 'Jordan Lee', places: [{ start: 3, length: 7 }] }], null);
-    expect(pieces.map((p: { text: string }) => p.text)).toEqual(['\u{1F600} ', '@Jordan', ' hi']);
+    expect(pieces.map((p: { text: string }) => p.text)).toEqual(['\u{1F600} ', '@Jordan Lee', ' hi']);
+  });
+
+  it('NAMES-OPT-IN: a tag is drawn with the name the server gives this reader now, whatever words the message holds', () => {
+    const m = load();
+    const drawn = (body: string, name: string, length: number) =>
+      m.mentionPieces(body, [{ id: 'u-jordan', name, places: [{ start: 3, length }] }], null).map((p: { text: string }) => p.text);
+    // Written while Jordan showed the full name, read after a "no": the full name is nowhere in what is drawn.
+    expect(drawn('hi @Jordan Lee, ready?', 'Jordan', 11)).toEqual(['hi ', '@Jordan', ', ready?']);
+    // Written with the first name, read by the coach, or after a "yes".
+    expect(drawn('hi @Jordan, ready?', 'Jordan Lee', 7)).toEqual(['hi ', '@Jordan Lee', ', ready?']);
   });
 
   it('T3: backspace at the end of a tag deletes it whole; any other edit inside makes it plain', () => {
@@ -129,9 +139,10 @@ describe('COMMUNITY-MENTIONS-M: places, trim and pieces (mentions.ts)', () => {
       const local = m.sentAsRead(kept, body);
       // The server reads them back per reader as { id, name, places }.
       const read: Read[] = r.sent.map((s) => ({ id: s.user_id, name: 'Jordan Lee', places: [{ start: s.start, length: s.length }] }));
-      for (const list of [local, read]) {
+      // The tag is drawn with the list's own name: as typed while it waits, then the server's.
+      for (const [list, name] of [[local, '@Jordan'], [read, '@Jordan Lee']] as const) {
         const pieces = m.mentionPieces(body, list, null);
-        expect(pieces ? pieces.map((p: { text: string }) => p.text) : [body]).toEqual(r.drawn);
+        expect(pieces ? pieces.map((p: { text: string }) => p.text) : [body]).toEqual(r.drawn.map((w) => (w === '@Jordan' ? name : w)));
       }
     }
     // A malformed kept value is dropped; the row keeps its text.

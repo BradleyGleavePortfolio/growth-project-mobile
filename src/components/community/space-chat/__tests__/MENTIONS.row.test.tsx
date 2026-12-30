@@ -42,19 +42,19 @@ describe('COMMUNITY-MENTIONS-M: the row', () => {
     const tag = r.getByTestId('space-chat-tag-m-1-0', hidden);
     expect(look(tag)).toMatchObject({ backgroundColor: colors.forest, borderColor: colors.forest, borderWidth: 1, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 0 });
     expect(look(tag).borderColor).toBeDefined();
-    expect(look(r.getByText('@Jordan', hidden))).toMatchObject({ color: fp.onDeep, fontWeight: '600' });
+    expect(look(r.getByText('@Jordan Lee', hidden))).toMatchObject({ color: fp.onDeep, fontWeight: '600' });
     expect(r.getByLabelText(/^Riley Park, .+, mentions Jordan Lee: what did you add to the oats\?$/)).toBeTruthy();
     // A tag inside the words is read as the name, without its "@".
     const mid = 'thanks @Jordan for the tip';
     const r2 = await render(wrap(<Row {...BASE} id="m-2" body={mid} mentions={[{ id: 'u-jordan', name: 'Jordan Lee', places: [{ start: 7, length: 7 }] }]} />));
-    expect(r2.getByLabelText(/^Riley Park, .+, mentions Jordan Lee: thanks Jordan for the tip$/)).toBeTruthy();
+    expect(r2.getByLabelText(/^Riley Park, .+, mentions Jordan Lee: thanks Jordan Lee for the tip$/)).toBeTruthy();
     // Two people, each said once, in the order they were named.
     const two = '@Jordan and @Sam, oats at 7';
     const r3 = await render(wrap(<Row {...BASE} id="m-3" body={two} mentions={[
       { id: 'u-sam', name: 'Sam Ortiz', places: [{ start: 12, length: 4 }] },
       { id: 'u-jordan', name: 'Jordan Lee', places: [{ start: 0, length: 7 }] },
     ]} />));
-    expect(r3.getByLabelText(/^Riley Park, .+, mentions Jordan Lee, mentions Sam Ortiz: and Sam, oats at 7$/)).toBeTruthy();
+    expect(r3.getByLabelText(/^Riley Park, .+, mentions Jordan Lee, mentions Sam Ortiz: and Sam Ortiz, oats at 7$/)).toBeTruthy();
     expect(r3.getByTestId('space-chat-tag-m-3-1', hidden)).toBeTruthy();
   });
 
@@ -73,7 +73,7 @@ describe('COMMUNITY-MENTIONS-M: the row', () => {
     const tag = r.getByTestId('space-chat-tag-m-1-0', hidden);
     expect(look(tag).backgroundColor).toBe(fp.leaf);
     expect(look(tag).borderColor).toBe(fp.moss);
-    expect(look(r.getByText('@Jordan', hidden)).color).toBe(fp.ink);
+    expect(look(r.getByText('@Jordan Lee', hidden)).color).toBe(fp.ink);
     expect(r.getByLabelText(/^Riley Park, .+, mentions you: what did you add to the oats\?$/)).toBeTruthy();
     // Someone else's tag on the same row keeps the plain look.
     const r2 = await render(wrap(<Row {...BASE} id="m-2" viewerUserId="u-sam" body={BODY} mentions={JORDAN} />));

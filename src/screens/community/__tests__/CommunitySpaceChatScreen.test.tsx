@@ -85,12 +85,14 @@ const cohorts = () => [
   ...(mockChatSpace ? [{ id: 'c-chat', workspace_id: 'ws', name: 'Morning crew', is_default: false, kind: 'chat', member_count: 14, my_role: mockRole, left_at: null }] : []),
 ];
 const mockCohorts = { failed: false, refetch: jest.fn() };
+// NAMES-OPT-IN: the client's answer to "Show my full name" (GET /community/me full_name_choice); undefined = an older server.
+let mockNameChoice: unknown;
 jest.mock('../../../hooks/useCommunity', () => ({
   useCommunityCohorts: () => (mockCohorts.failed
     ? { data: undefined, isLoading: false, isError: true, error: Object.assign(new Error('HTTP 500'), { isAxiosError: true, response: { status: 500, data: {} } }), refetch: mockCohorts.refetch }
     : { data: { feature_flag_state: 'on', cohorts: cohorts() }, isLoading: false, isError: false, refetch: mockCohorts.refetch }),
-  useCommunityMe: () => ({ dataUpdatedAt: 0 }),
-  communityKeys: { cohorts: () => ['community', 'cohorts'], me: () => ['community', 'me'] },
+  useCommunityMe: () => ({ dataUpdatedAt: 0, refetch: jest.fn(async () => ({ isSuccess: false })), data: mockNameChoice === undefined ? undefined : { full_name_choice: mockNameChoice } }),
+  communityKeys: { all: ['community'], cohorts: () => ['community', 'cohorts'], me: () => ['community', 'me'] },
 }));
 jest.mock('../../../components/community/VoiceNotePlayer', () => {
   const { Text, View } = jest.requireActual('react-native');
@@ -201,6 +203,7 @@ beforeEach(() => {
   readAnswer = { last_read_at: '2026-10-22T09:00:00.000Z', last_read_message_id: 'm1' };
   mockPurpose = undefined;
   mockVisibility = undefined;
+  mockNameChoice = undefined;
   membersAnswer = { members: [person('coach-1', 'Sam', 'coach'), person('u-2', 'Jo'), person('me-1', 'Dana')], next_cursor: null };
   mockApi.get.mockReset().mockImplementation(async (url: string) => {
     if (url.endsWith('/read')) {
@@ -489,17 +492,52 @@ it('a send in flight says Sending…', async () => {
   expect(r.getByTestId('space-chat-composer-field').props.value).toBe('');
 });
 
+// NAMES-OPT-IN: a client's first visit to a space for all of the coach's clients asks once about the full name.
+describe('NAMES-OPT-IN: the question about the full name', () => {
+  const never = { on: false, asked: false, first_name: 'Dana', full_name: 'Dana Reyes' };
+  const ask = (r: Shown) => r.queryByTestId('full-name-ask', { includeHiddenElements: true });
+
+  it('asked in a space for all of the coach\'s clients; put away, it stays away on this visit', async () => {
+    mockVisibility = 'clients'; mockNameChoice = never;
+    const r = await open();
+    await r.findByTestId('full-name-ask');
+    await act(async () => { fireEvent.press(r.getByTestId('full-name-ask-keep')); });
+    expect(ask(r)).toBeNull();
+    await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+    expect(ask(r)).toBeNull();
+  });
+
+  it.each([
+    ['a space some clients are in', () => { mockVisibility = 'members'; }],
+    ['a server that sends no visibility', () => { mockVisibility = undefined; }],
+    ['the coach', () => { mockUser = { ...mockUser, id: 'coach-1', role: 'coach' } as typeof mockUser; mockRole = 'coach'; }],
+    ['a client who answered', () => { mockNameChoice = { ...never, asked: true }; }],
+    ['an older server', () => { mockNameChoice = undefined; }],
+    ['a page that is not in front', () => { mockStack.focused = false; }],
+  ])('not asked: %s', async (_who, set) => {
+    mockVisibility = 'clients'; mockNameChoice = never;
+    set();
+    const r = await open();
+    await r.findByTestId('space-chat-row-m3');
+    expect(ask(r)).toBeNull();
+  });
+});
+
 // NAME-LEFTOVERS-M: a person's own waiting message reads the name the message that replaces it will carry. `answered` is
-// the server's name for the sender (member-display-name.ts): the full name in a 'clients' space, else the first word.
+// the server's name for the sender (member-display-name.ts): the first word, and in a 'clients' space the full name of a
+// client who agreed to show it (NAMES-OPT-IN; `agreed`).
 it.each([
   ['an address', { name: 'dana@example.org' }, undefined, 'dana@example.org', 'Member'],
   ['an Apple relay address, in a space of all clients', { name: 'x7k2q9@privaterelay.example.org' }, 'clients', 'x7k2q9@privaterelay.example.org', 'Member'],
   ['nothing', { name: '' }, 'clients', 'Member', 'Member'],
   ['an address as the first name only', { name: undefined, firstName: 'dana@example.org' }, 'clients', 'dana@example.org', 'Member'],
-  ['a real name, in a space of all clients', { name: 'Dana Reyes' }, 'clients', 'Dana Reyes', 'Dana Reyes'],
+  ['a real name, in a space of all clients', { name: 'Dana Reyes' }, 'clients', 'Dana', 'Dana'],
+  ['a real name, in a space of all clients, after a yes', { name: 'Dana Reyes' }, 'clients', 'Dana Reyes', 'Dana Reyes', true],
   ['a real name, in a space some clients are in', { name: 'Dana Reyes' }, 'members', 'Dana', 'Dana'],
+  ['a real name, in a space some clients are in, after a yes', { name: 'Dana Reyes' }, 'members', 'Dana', 'Dana', true],
   ['a real name, from a server that sends no visibility', { name: 'Dana Reyes' }, undefined, 'Dana Reyes', 'Dana Reyes'],
-])('own waiting message, saved as %s: the same name before and after the server answers', async (_label, saved, visibility, answered, shown) => {
+])('own waiting message, saved as %s: the same name before and after the server answers', async (_label, saved, visibility, answered, shown, agreed = false) => {
+  if (agreed) mockNameChoice = { on: true, asked: true, first_name: 'Dana', full_name: 'Dana Reyes' };
   mockUser = { id: 'me-1', coach_id: 'coach-1', ...saved } as typeof mockUser;
   mockVisibility = visibility;
   let answer = () => {};
