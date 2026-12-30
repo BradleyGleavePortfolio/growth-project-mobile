@@ -1,5 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { deviceWeightsKey } from '../../../../lib/weightKeys';
 import ReportScreen from '../../ReportScreen';
 import WeekInReviewScreen from '../WeekInReviewScreen';
 import { loadWeekReview, reviewTrend, reviewWeek, sleepLine, weekDates } from '../weekReview';
@@ -17,6 +19,7 @@ const mockWeight = jest.fn();
 const mockChecks = jest.fn();
 const mockBack = jest.fn();
 const mockSleep = jest.fn();
+const mockScale = jest.fn();
 jest.mock('../../../../services/api', () => ({
   __esModule: true, default: { get: (...args: unknown[]) => mockGet(...args) },
   workoutApi: { getAll: (...args: unknown[]) => mockWorkouts(...args) },
@@ -25,7 +28,7 @@ jest.mock('../../../../services/api', () => ({
   checkInsApi: { list: (...args: unknown[]) => mockChecks(...args) },
 }));
 jest.mock('../../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: () => mockAssignments() } }));
-jest.mock('../../../../api/wearablesSamplesApi', () => ({ wearablesSamplesApi: { getSamples: (...args: unknown[]) => mockSleep(...args) } }));
+jest.mock('../../../../api/wearablesSamplesApi', () => ({ wearablesSamplesApi: { getSamples: (asked: { metric?: string }) => (asked.metric === 'BODY_WEIGHT_KG' ? mockScale(asked) : mockSleep(asked)) } }));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => mockCoachless }));
 jest.mock('../../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'c1', name: mockCoachName, timezone: null }] }) }));
 jest.mock('../../../../api/macrosApi', () => ({ macrosApi: { currentForSelf: jest.fn() } }));
@@ -54,6 +57,7 @@ beforeEach(() => {
   mockCoachless = false;
   mockCoachName = 'Sam Rivera';
   mockSleep.mockResolvedValue({ series: [] });
+  mockScale.mockResolvedValue({ series: [] });
   mockGet.mockResolvedValue({ data: { habits: [{ done: 16, planned: 21 }] } });
   mockWorkouts.mockResolvedValue({ data: [{ date: '2026-10-07' }, { date: '2026-10-13' }] });
   mockAssignments.mockResolvedValue([
@@ -143,6 +147,64 @@ it('a week with only watch sleep is not called empty', async () => {
   mockChecks.mockResolvedValue({ data: [] });
   mockSleep.mockResolvedValue(watch(night('2026-10-08', 450)));
   expect((await read()).empty).toBe(false);
+});
+
+describe('ONE-NEWEST-WEIGHT-M: the weight trend is that of the one line of Progress, typed or of a device', () => {
+  const kg = (lbs: number) => lbs * 0.45359237;
+  const weighed = (...of: Array<[string, number]>) => of.map(([day, lbs]) => ({ start_at: `${day}T15:00:00.000Z`, end_at: `${day}T15:00:00.000Z`, value: kg(lbs), provider: 'WITHINGS' }));
+  /** The scale's weights come with the first span asked for; the spans before it hold none. */
+  const scale = (...of: Array<[string, number]>) => mockScale.mockReset().mockResolvedValue({ series: [] })
+    .mockResolvedValueOnce({ series: [{ metric: 'BODY_WEIGHT_KG', samples: weighed(...of) }] });
+  const typed = (...of: Array<[string, number]>) => mockWeight.mockResolvedValue({ data: { logs: of.map(([date, weight_lbs]) => ({ id: date, date, weight_lbs })) } });
+  const failed = { response: { status: 503 } };
+  const newCache = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const open = async (cache = newCache()) => {
+    const v = await render(<QueryClientProvider client={cache}><WeekInReviewScreen navigation={navigation} /></QueryClientProvider>);
+    await waitFor(() => expect(v.getByLabelText('Protein, average: 132 g')).toBeTruthy());
+    return v.queryByLabelText(/^Weight trend: /)?.props.accessibilityLabel as string | undefined;
+  };
+
+  it('a scale only', async () => {
+    typed();
+    scale(['2026-09-30', 182], ['2026-10-04', 180], ['2026-10-08', 177], ['2026-10-13', 150]);
+    expect(await open()).toBe('Weight trend: Down 0.3 lb'); // the weight of the week after it does not count
+  });
+
+  it('both: the typed one wins its day, and a day only the scale knows counts', async () => {
+    scale(['2026-10-08', 150], ['2026-10-10', 175]);
+    expect(await open()).toBe('Weight trend: Down 0.7 lb');
+  });
+
+  it('a week in which the client only stepped on the scale is not empty', async () => {
+    typed();
+    mockGet.mockResolvedValue({ data: { habits: [] } });
+    [mockWorkouts, mockFood, mockChecks].forEach((m) => m.mockResolvedValue({ data: [] }));
+    mockAssignments.mockResolvedValue([]);
+    scale(['2026-10-08', 177]);
+    expect(await read()).toMatchObject({ empty: false });
+  });
+
+  it('the devices do not answer: what was typed in the week has its words, as on Progress; "No weigh-ins" is not said of a week nobody could read', async () => {
+    mockScale.mockRejectedValue(failed);
+    expect(await open()).toBe('Weight trend: Down 0.2 lb');
+    typed(['2026-10-04', 180]);
+    expect(await open()).toBeUndefined();
+    mockScale.mockResolvedValue({ series: [] });
+    expect(await open()).toBe('Weight trend: No weigh-ins this week.');
+  });
+
+  it('what Progress read of the devices a moment ago is not asked for again, and stands in when they do not answer now', async () => {
+    typed();
+    const cache = newCache();
+    const kept = weighed(['2026-10-04', 180], ['2026-10-08', 177]).map((s) => ({ at: s.start_at, kg: s.value, provider: s.provider }));
+    cache.setQueryData(deviceWeightsKey('client-a'), kept);
+    expect(await open(cache)).toBe('Weight trend: Down 0.3 lb');
+    expect(mockScale).not.toHaveBeenCalled();
+    cache.setQueryData(deviceWeightsKey('client-a'), kept, { updatedAt: Date.now() - 5 * 60 * 1000 });
+    mockScale.mockRejectedValue(failed);
+    expect(await open(cache)).toBe('Weight trend: Down 0.3 lb');
+    expect(mockScale).toHaveBeenCalledTimes(1);
+  });
 });
 
 // #WEEK-SLEEP-FAIL op 2: only the watch read may fail and still show the week.
