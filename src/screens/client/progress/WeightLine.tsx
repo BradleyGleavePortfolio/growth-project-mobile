@@ -37,7 +37,7 @@ import { useWeighInChanges } from './useWeighInChanges';
 import { removalsFirst } from './removalFirst';
 import { oneWeight, type DeviceReading } from './oneWeight';
 import { deviceWeightsKey, weighInsKey } from '../../../lib/weightKeys';
-import { askAgain, readWeighIns, useDeviceWeights } from './weightReads';
+import { askAgain, devicesLost, readWeighIns, useDeviceWeights } from './weightReads';
 import { SpaceToast } from '../../../components/community/space-chat/SpaceToast';
 import * as P from './progressV2';
 import { firstNameOrNull } from '../../../utils/userName';
@@ -124,9 +124,8 @@ export function useWeightLine({ onSaved, also }: { onSaved?: () => void; also?: 
   // OFFLINE-WATER-WEIGHT-M: this phone's weigh-ins (waiting, and sent until a read holds their key) count once.
   const typed = useWeighInsOnPhone(read, userId);
   const readings = device.data ?? NONE;
-  // Half a line has another trend number: nothing is said before the devices have answered too, or did not at the first try. Reading
-  // again after that takes nothing away: each new read counts its tries from zero.
-  const lost = !device.data && (device.failureCount > 0 || device.errorUpdateCount > 0);
+  // Half a line has another trend number: nothing is said before the devices have answered too, or did not at the first try.
+  const lost = devicesLost(device);
   const logs = typed && (lost || !device.isLoading) ? oneWeight(typed.filter((l) => !isGone(l)), readings) : null;
   // OFFLINE-WATER-WEIGHT-M (G2): a weigh-in this phone sent is read back once the history holds it.
   const sentKeys = useSentWeighInKeys();
@@ -258,7 +257,7 @@ export function WeighIns({ w }: { w: Weight }) {
       <Headline level="h2">Recent weigh-ins</Headline>
       {logs ? <WeighInRows unit={unit} rows={rows.map((l) => ({
         id: l.id, day: P.rowDay(l.date, today), weight: num(l.weight), notes: l.source ? configFor(l.source).displayName : l.notes,
-        spoken: [P.dayYear(l.date, today), `${num(l.weight)} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, l.source ? configFor(l.source).displayName : l.notes].filter(Boolean).join(', '),
+        spoken: P.spokenWeighIn(l, unit, today, l.source ? configFor(l.source).displayName : l.notes),
         // One that is on this phone alone has no id of the server yet: it can be looked at.
         onPress: l.source || l.id === l.clientUuid ? undefined : () => w.open(l),
       }))} /> : (
