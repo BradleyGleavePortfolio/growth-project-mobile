@@ -429,15 +429,15 @@ function idempotentHeaders(key?: string): { headers: Record<string, string> } {
 
 export const communityApi = {
   /** GET /community/me — caller's community state envelope (always reachable). */
-  getMe(): Promise<CommunityMeResponse> {
+  getMe(timeout?: number): Promise<CommunityMeResponse> {
     return call(CommunityMeResponseSchema, () =>
-      api.get<unknown>('/community/me'),
+      timeout ? api.get<unknown>('/community/me', { timeout }) : api.get<unknown>('/community/me'),
     );
   },
 
   /** PUT /community/me/full-name — may this client's full name be shown to the coach's other clients. `mark`: the question's. */
-  setFullName(show: boolean, mark: string): Promise<FullNameChoice> {
-    return call(FullNameChoiceSchema, () => api.put<unknown>('/community/me/full-name', { show, mark }));
+  setFullName(show: boolean, mark: string, timeout: number): Promise<FullNameChoice> {
+    return call(FullNameChoiceSchema, () => api.put<unknown>('/community/me/full-name', { show, mark }, { timeout }));
   },
 
   /** GET /community/today — bounded Today envelope (always reachable). */

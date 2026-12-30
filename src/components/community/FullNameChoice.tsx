@@ -4,12 +4,13 @@
  *
  * - FullNameRow, the quiet row over Community safety on Community home: the switch, and the name others read now. That
  *   name is the server's answer, never what was only tapped.
- * - FullNameAsk, once, the first time a client opens a space for all of the coach's clients. The first name is the filled
- *   button; Android's Back, a tap outside and VoiceOver's scrub keep the first name too. An answer that did not reach the
- *   server is asked again on a later visit; only a yes waits for the server here, because only a yes changes anything.
+ * - FullNameAsk, once, the first time a client opens a space for all of the coach's clients, from an answer the server gave
+ *   on this visit. The first name is the filled button; Android's Back, a tap outside and VoiceOver's scrub keep the first name
+ *   too. An answer that did not reach the server is asked again on a later visit; only a yes waits for the server here, because
+ *   only a yes changes anything. While it waits the sheet can still be closed: the yes goes on, and the row says what came of it.
  * Neither draws anything while the server has nothing to choose (useFullNameChoice).
  */
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFullNameChoice } from '../../hooks/useFullNameChoice';
@@ -66,18 +67,24 @@ export function FullNameRow(): React.ReactElement | null {
 export function FullNameAsk({ onDone }: { onDone: () => void }): React.ReactElement | null {
   const insets = useSafeAreaInsets();
   const viewer = useCurrentUser();
-  const { choice, saving, failed, save } = useFullNameChoice();
-  const question = useRef(choice?.mark);
-  question.current ??= choice?.mark;
-  // Another coach while the sheet is open: that is another question, for a later visit.
-  if (!choice || choice.mark !== question.current || (choice.asked && !saving)) return null;
+  const { choice, readAt, reread, saving, save } = useFullNameChoice();
+  const [opened] = useState(Date.now);
+  const [mine, setMine] = useState<'saving' | 'failed' | null>(null);
+  // Answered on another phone, or the coach changed, since the last read: the server is asked before the client is.
+  const old = !!choice && !choice.asked && readAt < opened;
+  useEffect(() => { if (old) void reread(); }, [old, reread]);
+  const question = useRef<string | undefined>(undefined);
+  if (!old) question.current ??= choice?.mark;
+  // Another coach while the sheet is open is another question, for a later visit; a save from another page is an answer.
+  if (!choice || old || choice.mark !== question.current || (mine !== 'saving' && (choice.asked || saving))) return null;
   const keep = () => {
-    if (saving) return;
     onDone();
-    void save(false);
+    void save(false); // nothing while a yes is on its way
   };
   const show = async () => {
+    setMine('saving');
     if (await save(true)) onDone();
+    else setMine('failed');
   };
   const tile = tileFor(viewer?.id ?? '');
   return (
@@ -98,10 +105,10 @@ export function FullNameAsk({ onDone }: { onDone: () => void }): React.ReactElem
               </View>
             </View>
             <Text style={s.body}>{FULL_NAME_COPY.body(choice.full_name)}</Text>
-            {failed ? <Problem testID="full-name-ask-problem" /> : null}
-            <PrimaryButton label={FULL_NAME_COPY.keep} onPress={keep} disabled={saving} wrap testID="full-name-ask-keep" />
-            <TouchableOpacity onPress={() => void show()} disabled={saving} accessibilityRole="button" accessibilityLabel={FULL_NAME_COPY.show}
-              accessibilityState={{ disabled: saving, busy: saving }} style={s.outline} testID="full-name-ask-show">
+            {mine === 'failed' ? <View style={s.over}><Problem testID="full-name-ask-problem" /></View> : null}
+            <PrimaryButton label={FULL_NAME_COPY.keep} onPress={keep} disabled={mine === 'saving'} wrap testID="full-name-ask-keep" />
+            <TouchableOpacity onPress={() => void show()} disabled={mine === 'saving'} accessibilityRole="button" accessibilityLabel={FULL_NAME_COPY.show}
+              accessibilityState={{ disabled: mine === 'saving', busy: mine === 'saving' }} style={s.outline} testID="full-name-ask-show">
               <Text style={s.outlineText}>{FULL_NAME_COPY.show}</Text>
             </TouchableOpacity>
             <Text style={s.foot}>{FULL_NAME_COPY.foot}</Text>
@@ -120,6 +127,7 @@ const s = StyleSheet.create({
   label: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 19, color: fp.ink },
   now: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: fp.n700 },
   under: { paddingLeft: 50, paddingRight: 20, paddingBottom: 8 },
+  over: { marginBottom: 12 },
   problem: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 20, color: fp.ink },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.ink, 0.4) },
   sheet: { maxHeight: '92%', backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 20, paddingTop: 8 },

@@ -91,7 +91,7 @@ jest.mock('../../../hooks/useCommunity', () => ({
   useCommunityCohorts: () => (mockCohorts.failed
     ? { data: undefined, isLoading: false, isError: true, error: Object.assign(new Error('HTTP 500'), { isAxiosError: true, response: { status: 500, data: {} } }), refetch: mockCohorts.refetch }
     : { data: { feature_flag_state: 'on', cohorts: cohorts() }, isLoading: false, isError: false, refetch: mockCohorts.refetch }),
-  useCommunityMe: () => ({ dataUpdatedAt: 0, refetch: jest.fn(async () => ({ isSuccess: false })), data: mockNameChoice === undefined ? undefined : { full_name_choice: mockNameChoice } }),
+  useCommunityMe: () => ({ dataUpdatedAt: Infinity, refetch: jest.fn(async () => ({ isSuccess: false })), data: mockNameChoice === undefined ? undefined : { full_name_choice: mockNameChoice } }),
   communityKeys: { all: ['community'], cohorts: () => ['community', 'cohorts'], me: () => ['community', 'me'] },
 }));
 jest.mock('../../../components/community/VoiceNotePlayer', () => {
@@ -520,6 +520,25 @@ describe('NAMES-OPT-IN: the question about the full name', () => {
     const r = await open();
     await r.findByTestId('space-chat-row-m3');
     expect(ask(r)).toBeNull();
+  });
+
+  it('never over another sheet, and never while they type', async () => {
+    mockVisibility = 'clients'; mockNameChoice = never;
+    const heard: Record<string, () => void> = {};
+    const add = jest.spyOn(Keyboard, 'addListener').mockImplementation((name, tell) => {
+      heard[name] = tell as () => void;
+      return { remove: () => {} } as ReturnType<typeof Keyboard.addListener>;
+    });
+    const r = await open();
+    await r.findByTestId('full-name-ask');
+    await act(async () => heard.keyboardDidShow());
+    expect(ask(r)).toBeNull();
+    await act(async () => heard.keyboardDidHide());
+    expect(ask(r)).toBeTruthy();
+    await fireEvent.press(r.getByTestId('space-chat-info', { includeHiddenElements: true }));
+    expect(r.getByTestId('space-info-sheet')).toBeTruthy();
+    expect(ask(r)).toBeNull();
+    add.mockRestore();
   });
 });
 
