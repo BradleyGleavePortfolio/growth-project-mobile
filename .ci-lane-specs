@@ -1,0 +1,16 @@
+--config=zznight.config.json
+src/__tests__/ringsReopenedNoSignal.home.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx
+src/screens/client/__tests__/MealPlanOfflineJoin.noLogHeld.test.tsx
+src/screens/client/__tests__/MealPlanPageFresh.foodTabWrites.test.tsx
+src/screens/client/__tests__/RingsHomeScreen.test.tsx
+src/screens/client/__tests__/coachChatWhite.test.tsx
+src/screens/client/__tests__/mealFoods.test.tsx
+src/screens/coach/meals/__tests__/mealPlansV2.test.tsx
+src/screens/coach/several/__tests__/severalGive.test.tsx
+src/screens/coach/several/__tests__/severalWalk.test.tsx
+src/screens/community/coach-dm/__tests__/coachDm.test.tsx
+src/screens/community/coach-dm/__tests__/coachDmStudio962.test.tsx
+src/services/__tests__/mealPlanRefresh.test.tsx
+src/services/__tests__/sweepMealPlans.B2.resumeRereadsPlan.test.tsx
+src/store/__tests__/clientStore.dayLogCache.test.tsx
