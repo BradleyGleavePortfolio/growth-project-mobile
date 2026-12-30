@@ -52,12 +52,15 @@ const cases = (Object.keys(WHEELS) as (keyof typeof WHEELS)[]).flatMap((id) => P
 it.each(cases)('%s at %i wide, text times %f', async (id, wide, text, phone) => {
   const { r, all, at } = await page(id, phone, text, { B2: '1964-09-30', B3: { height_cm: 210.8, weight_lbs: 600, unit: 'imperial' }, B4: 172 });
   const sizes = new Set<number>();
+  const foot = at(all, id === 'B4' ? 'consult-skip' : 'consult-continue').y;
   for (const w of WHEELS[id]) {
     const box = at(all, w);
     const [first, second] = r.getByTestId(`${w}-scroll`, HIDDEN).props.snapToOffsets as number[];
     const row = second - first;
     expect(row).toBe(Math.round(row));
-    expect(box.height).toBeCloseTo(row * 5, 0);
+    expect(box.height).toBeCloseTo(row * (text > 1.3 ? 3 : 5), 0);
+    // Seen whole over the foot, as Continue waits for it (under 700 high the page slides).
+    if (phone[1] >= 780) expect(box.y + (box.height + row) / 2).toBeLessThanOrEqual(foot);
     const value = r.getByTestId(w).props.accessibilityValue.text as string;
     const chosen = StyleSheet.flatten(r.getAllByText(value, HIDDEN)[0].props.style) as TextStyle;
     sizes.add(chosen.fontSize!);
@@ -67,10 +70,5 @@ it.each(cases)('%s at %i wide, text times %f', async (id, wide, text, phone) => 
   expect(sizes.size).toBe(1);
   // At large text the month has more of the card, so the three grow and do not stop at the size drawn for 100 percent.
   if (text > 1 && wide >= 360) expect([...sizes][0]).toBeGreaterThan(33);
-  // The goal is lit from the start, so the row it stands in is seen whole (under 700 high the page slides).
-  if (id === 'B4' && phone[1] >= 780) {
-    const box = at(all, 'wheel-goal');
-    expect(box.y + (box.height * 3) / 5).toBeLessThanOrEqual(Math.min(at(all, 'consult-skip').y, at(all, 'consult-continue').y));
-  }
   await r.unmount();
 });
