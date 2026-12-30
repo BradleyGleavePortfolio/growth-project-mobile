@@ -128,6 +128,8 @@ const announced = (line: string): number =>
   jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.filter(([s]) => s === line).length;
 
 /** Cases 1 and 2, then 3: the first send's stream is cut after the 200, Send again gets the exact frame. */
+// ROMAN-CHAT-CLEAR-M, the owner (#DYN-E90): the box never "stays full of the message sent". A stored message stands in the
+// chat; its words and key wait on the card for Send again.
 describe.each(['client', 'coach'] as const)('the %s Roman room', (surface) => {
   it('Send again answered "still being written" shows the true line with Send again, and keeps the words and the key; then the stored answer shows and nothing more is sent', async () => {
     wire = [CUT_STREAM, PENDING, OK];
@@ -141,7 +143,7 @@ describe.each(['client', 'coach'] as const)('the %s Roman room', (surface) => {
     expect(rowLine(r)).toBe(STILL);
     expect(shows(r, STORED)).toBe(false);
     expect(announced(STILL)).toBe(1); // spoken once, the same words
-    expect(boxOf(r)).toBe(WORDS);
+    expect(boxOf(r)).toBe('');
     expect(keyOf(1)).toBe(keyOf(0));
     expect(mockDisk.get(DRAFT_KEY)).toContain(keyOf(0));
     // Case 3: the first answer is stored by now; the same key replays it.
@@ -153,13 +155,13 @@ describe.each(['client', 'coach'] as const)('the %s Roman room', (surface) => {
       nextCursor: null,
     });
     await sendAgain(r);
-    await waitFor(() => expect(boxOf(r)).toBe(''));
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(r.getAllByText('Swap it.').length).toBeGreaterThan(0));
+    expect(boxOf(r)).toBe('');
     expect(keyOf(2)).toBe(keyOf(0));
     expect(wordsOf(2)).toBe(WORDS);
     expect(r.queryByTestId('roman-send-error')).toBeNull();
     expect(shows(r, STILL)).toBe(false);
-    expect(r.getAllByText('Swap it.').length).toBeGreaterThan(0);
     expect(mockDisk.get(DRAFT_KEY)).toBeUndefined();
   });
 
@@ -189,7 +191,7 @@ describe.each(['client', 'coach'] as const)('the %s Roman room', (surface) => {
     expect(rowLine(b)).toBe(STILL);
     expect(shows(b, STORED)).toBe(false);
     expect(keyOf(1)).toBe(keyOf(0));
-    expect(boxOf(b)).toBe(WORDS);
+    expect(boxOf(b)).toBe('');
     await act(async () => { loseFirst(); });
   });
 
@@ -272,14 +274,20 @@ it('case 8: each line is announced once when it appears, not again on a re-rende
   expect(since(mark)).toEqual([STORED]);
 });
 
-it('case 9: typing in the box clears the line drawn for the exact frame', async () => {
-  wire = [CUT_STREAM, PENDING];
+it('case 9: typing the next message leaves the line drawn for the exact frame, whose Send again has the words; sending it clears the line', async () => {
+  wire = [CUT_STREAM, PENDING, OK];
   const r = await open('client');
   await fireEvent.changeText(r.getByTestId(INPUT), WORDS);
   await sendFrom(r);
   await sendAgain(r);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(r.getByTestId('roman-send-error')).toBeTruthy());
-  await act(async () => { fireEvent.changeText(r.getByTestId(INPUT), `${WORDS} Or a swim?`); });
+  await act(async () => { fireEvent.changeText(r.getByTestId(INPUT), 'Or a swim?'); });
+  expect(rowLine(r)).toBe(STILL);
+  expect(r.getByTestId('roman-send-retry')).toBeTruthy();
+  await sendFrom(r);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  expect(wordsOf(2)).toBe('Or a swim?');
+  expect(keyOf(2)).not.toBe(keyOf(0));
   expect(r.queryByTestId('roman-send-error')).toBeNull();
 });

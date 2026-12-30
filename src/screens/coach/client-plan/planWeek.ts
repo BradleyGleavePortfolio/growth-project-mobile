@@ -89,13 +89,13 @@ export const stripOf = (w: PlanWeek): WorkoutWeek => workoutWeek({
   week_start: w.week_start, today: w.today,
   assignments: w.days.map((d) => ({ day: d.day, completed_at: d.state === 'done' ? d.day : null, skipped_at: d.state === 'left_out' ? d.day : null })),
 }, true);
-/** "Tuesday 13, today, Full body A", "Monday 12, done, Upper body", "Friday 16, rest day". */
-export function spokenDay(w: PlanWeek, day: string): string {
+/** "Tuesday 13, today, Full body A", "Monday 12, done, Upper body", "Friday 16, rest day". `full`: "Tuesday, Oct 13, today, Full body A". */
+export function spokenDay(w: PlanWeek, day: string, full = false): string {
   const on = workoutsOn(w, day);
   const mark = stripOf(w).days[(Date.parse(day) - Date.parse(w.week_start)) / 86_400_000];
   const state = on.length && on.every((d) => d.state === 'left_out') ? 'left out' : mark === 'today' || mark === 'rest' ? null : mark;
   const what = on.length > 1 ? `${on.length} workouts` : on.length ? workoutName(on[0]) : 'rest day';
-  return [`${weekdayName(day)} ${date(day)}`, day === w.today ? 'today' : null, state, what].filter(Boolean).join(', ');
+  return [full ? `${weekdayName(day)}, ${dateWords(day)}` : `${weekdayName(day)} ${date(day)}`, day === w.today ? 'today' : null, state, what].filter(Boolean).join(', ');
 }
 /** A to Z, then numbers, as the blocks on the client's page. */
 export const letterAt = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : String(i + 1));

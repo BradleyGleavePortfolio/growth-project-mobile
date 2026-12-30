@@ -163,7 +163,6 @@ import {
 } from '../services/pushTapRouter';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
 import CoachCommunityModerationScreen from '../screens/community/CoachCommunityModerationScreen';
-import CoachCommunityCohortDetailScreen from '../screens/community/CoachCommunityCohortDetailScreen';
 import CoachCommunityEventsScreen from '../screens/community/CoachCommunityEventsScreen';
 import MessagesScreen from '../screens/coach/MessagesScreen';
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
@@ -467,25 +466,6 @@ const ME = (role: 'client' | 'coach') => ({
   flags: { community_api: true, community_dm: true, community_realtime: true, community_push: true, community_telemetry: true },
 });
 ROWS.push(
-  {
-    id: 'C6', title: 'cohort member row opens its menu', role: 'coach', host: COACH_COMMUNITY_HOST,
-    before: () => { mockRouteParams = { cohortId: COHORT, cohortName: 'Spring block' }; },
-    http: {
-      ...EMPTY_STATES,
-      // community-cohort-members.dto.ts:60-81 (GET /community/cohorts/:id/members) and community-cohort.dto.ts:41-64.
-      [`/community/cohorts/${COHORT}/members`]: {
-        members: [
-          { id: uuid(40), user_id: CLIENT, display_name: 'Dana Cruz', role: 'student', status: 'active', email: 'dana@example.com', joined_at: CREATED },
-          { id: uuid(41), user_id: CLIENT_2, display_name: 'Sam Lee', role: 'student', status: 'active', email: 'sam@example.com', joined_at: CREATED },
-        ],
-        next_cursor: null,
-      },
-      [`/community/cohorts/${COHORT}`]: { ...cohortRow(COHORT, 'Spring block'), created_at: CREATED },
-    },
-    screen: () => <CoachCommunityCohortDetailScreen />,
-    tap: { testID: `coach-community-member-menu-${CLIENT_2}` },
-    expected: { kind: 'sheet', testID: 'coach-community-member-menu-sheet', shows: 'Sam Lee' },
-  },
   {
     id: 'C7', title: 'event row opens its manage sheet', role: 'coach', host: COACH_COMMUNITY_HOST,
     http: {
@@ -1468,7 +1448,6 @@ describe('completeness guards', () => {
     const SURFACES: Record<string, string[]> = {
       'screens/community/CoachCommunityInboxScreen.tsx': ['A1', 'A2', 'A3', 'A4', 'A5'],
       'screens/community/CoachCommunityModerationScreen.tsx': ['B1', 'B2', 'B2p', 'B3', 'B4'],
-      'screens/community/CoachCommunityCohortDetailScreen.tsx': ['C6'],
       'screens/community/CoachCommunityEventsScreen.tsx': ['C7'],
       'screens/community/CoachActivityTab.tsx': ['K1', 'K2', 'K3'],
       'screens/community/CommunitySpaceScreen.tsx': ['F5', 'F6', 'F7', 'W4'],

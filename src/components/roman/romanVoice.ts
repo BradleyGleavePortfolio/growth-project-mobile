@@ -212,8 +212,11 @@ export const ROMAN_HELD_NO_ANSWER = 'I could not answer this one.';
  */
 export const ROMAN_HELD_NOT_READY = 'My answer is not ready yet.';
 
-/** W10: the send did not complete and nothing was stored; the words stay in the composer (brief §3). */
+/** W10: the send did not complete and nothing was stored; the words are back in the composer (brief §3). */
 export const ROMAN_HELD_NOT_SENT = 'That did not go through. Your words are still in the box.';
+
+/** ROMAN-CHAT-CLEAR-M: the same while the box holds other words: the card keeps the first ones for its Send again. */
+export const ROMAN_HELD_NOT_SENT_KEPT = 'That did not go through. Tap Send again.';
 
 /**
  * W11 and W12: the same on Path Copilot's card, whose screen has no Send again (LO-963R1 C3): the question goes back
