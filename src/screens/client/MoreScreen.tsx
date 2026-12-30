@@ -17,7 +17,6 @@ import { spacing as Spacing, typography, SemanticTokens, radius as Radius } from
 import { useTheme } from '../../theme/ThemeProvider';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { featureFlags } from '../../config/featureFlags';
-import { RECIPES_READY } from '../../config/recipesAvailability';
 import { isAndroidHealthConnectEnabled } from '../../config/healthConnect';
 // FACE+VOICE contract (D-012): the Roman entry row is a Roman-branded surface,
 // so it carries Roman's actual face rather than a disembodied sparkles glyph.
@@ -150,14 +149,6 @@ export const MORE_ITEMS: MoreItem[] = [
     a11yHint: 'Opens membership and access details',
   },
   {
-    icon: 'restaurant-outline',
-    label: 'Recipes',
-    description: 'Browse recipes and meal ideas',
-    section: 'Food and preparation',
-    target: { type: 'stack', screen: 'Recipes' },
-    a11yHint: 'Opens the recipes browser',
-  },
-  {
     icon: 'timer-outline',
     label: 'Fasting',
     description: 'Track fasting windows',
@@ -214,14 +205,6 @@ export const MORE_ITEMS: MoreItem[] = [
     a11yHint: 'Opens your grocery list',
   },
   // One list (owner 10-07, CF-ONE-LIST-128): no Shopping list row; its saved items show on the Grocery list.
-  {
-    icon: 'clipboard-outline',
-    label: 'Prep guide',
-    description: 'View meal preparation guidance',
-    section: 'Food and preparation',
-    target: { type: 'stack', screen: 'PrepGuide' },
-    a11yHint: 'Opens your weekly prep guide',
-  },
 ];
 
 /**
@@ -288,10 +271,9 @@ export const WEARABLE_MORE_ITEMS: MoreItem[] = [
 
 /**
  * LEARN-A: Learn is a row only with learnHub on (More and You); off, the build has no Learn page.
- * STORE-ROWS-M: Recipes and Prep guide are rows only when a recipe can be written (RECIPES_READY).
+ * RECIPES-FOOD-M (owner #CABO-E34): Recipes and the Prep guide are no rows here; they are at the foot of the Food day.
  */
-export const moreItems = (): MoreItem[] => MORE_ITEMS.filter(({ target: { screen } }) =>
-  (featureFlags.learnHub || screen !== 'Learn') && (RECIPES_READY || (screen !== 'Recipes' && screen !== 'PrepGuide')));
+export const moreItems = (): MoreItem[] => MORE_ITEMS.filter(({ target: { screen } }) => featureFlags.learnHub || screen !== 'Learn');
 
 export default function MoreScreen() {
   const { semanticColors: colors } = useTheme();

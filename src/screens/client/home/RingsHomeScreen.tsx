@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography, withAlpha, type SemanticTokens } from '../../../theme/tokens';
+import { openFood } from '../../../navigation/openFood';
 import { openTrain } from '../../../navigation/openTrain';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useTodayCheckIn } from '../../../hooks/useApi';
@@ -205,9 +206,9 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               <TutorialTarget id="macro-card" style={styles.caloriesSpot}><View testID="home-dial-calories-spot" /></TutorialTarget>
             ) : null}
             <HomeDial label="Calories" view={calories} testID="home-dial-calories" accessibilityLabel={dialLabel('Calories', calories, 'Food')}
-              onPress={() => { emitTutorialSignal('macro_card_opened'); navigation.navigate('Log'); }} />
+              onPress={() => { emitTutorialSignal('macro_card_opened'); openFood(navigation); }} />
             <HomeDial label="Protein" view={protein} testID="home-dial-protein" accessibilityLabel={dialLabel('Protein', protein, 'Food')}
-              onPress={() => navigation.navigate('Log')} />
+              onPress={() => openFood(navigation)} />
             <HomeDial label="Movements" view={movements} testID="home-dial-movements" accessibilityLabel={dialLabel('Movements', movements, 'Train')}
               onPress={() => openTrain(navigation)} />
           </View>
@@ -231,7 +232,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               </>
             ) : (
               // With no workout yet, food logging is the primary action (as on today's Home).
-              <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => navigation.navigate('Log')} testID="home-explore-cta" />
+              <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} testID="home-explore-cta" />
             )}
           </View>
           {buttonFirst ? romanLine : null}

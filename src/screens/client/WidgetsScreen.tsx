@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
+import { openFood } from '../../navigation/openFood';
 
 import FadeInView from '../../components/FadeInView';
 import { fastingApi } from '../../services/api';
@@ -89,7 +90,7 @@ export default function WidgetsScreen() {
         return;
       }
       if (id === 'quick-log') {
-        navigation.navigate('Log');
+        openFood(navigation);
       }
     },
     [navigation, handleStartFast],

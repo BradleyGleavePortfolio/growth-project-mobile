@@ -319,7 +319,7 @@ describe('RootNavigator Day 1 Win skip is remembered per user', () => {
   });
 
   it.each([
-    ['first_meal', 'Log', undefined],
+    ['first_meal', 'Log', { screen: 'FoodDay', pop: true }],
     ['first_checkin', 'Home', { screen: 'Habits' }],
     ['logged_first_weight', 'MoreTab', { screen: 'Progress', initial: false }],
   ] as const)('%s opens the real destination and returns only for its matching save', async (winType, route, params) => {
@@ -359,7 +359,7 @@ describe('RootNavigator Day 1 Win skip is remembered per user', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
     mockNavigationReady = true;
     await act(async () => mockOnNavigationReady());
-    expect(mockNavigate).toHaveBeenCalledWith('Log');
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     await act(async () => mockOnNavigationReady());
     expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
