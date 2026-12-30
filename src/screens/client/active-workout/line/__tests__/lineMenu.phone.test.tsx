@@ -32,7 +32,7 @@ const engineOf = (exercises: SessionExercise[], clock = '24:18'): LineEngine => 
 }) as unknown as LineEngine;
 const zeros = { of: () => [], keep: nothing };
 const menu = (exercises: SessionExercise[], clock?: string) => (
-  <LineMenu engine={engineOf(exercises, clock)} at={{ exercise: 1, set: 1 }} onList={nothing} onNotes={nothing} onPick={nothing} onRemoved={nothing} onSwapped={nothing} onClose={nothing} />
+  <LineMenu engine={engineOf(exercises, clock)} at={{ exercise: 1, set: 1 }} block={[1]} onList={nothing} onSets={nothing} onNotes={nothing} onPick={nothing} onRemoved={nothing} onSwapped={nothing} onClose={nothing} />
 );
 const list = (exercises: SessionExercise[]) => <LineList engine={engineOf(exercises)} zeros={zeros} onPick={nothing} onClose={nothing} />;
 
@@ -85,7 +85,7 @@ describe.each(FIVE.flatMap((phone) => [1, 1.3].map((scale) => [phone, scale] as 
   it('More: the drawn rows; on the phone of the drawing the whole page without a scroll', async () => {
     const { rows, scrolls } = stands(await lay(phone, scale, menu(DAY)), phone);
     expect(rows.map((one) => one.part.props.testID)).toEqual([
-      'line-cross', 'line-how', 'line-swap', 'line-add-set', 'line-remove-set', 'line-exercise-notes', 'line-rest-60', 'line-rest-90', 'line-rest-120', 'line-skip',
+      'line-cross', 'line-how', 'line-swap', 'line-change-set', 'line-add-set', 'line-remove-set', 'line-exercise-notes', 'line-rest-60', 'line-rest-90', 'line-rest-120', 'line-skip',
       'line-all', 'line-notes-row', 'line-later', 'line-finish',
     ]);
     if (scale === 1 && ['MEDIUM', 'LARGE', '412x915'].includes(phone)) expect(scrolls).toBe(false);
@@ -111,6 +111,11 @@ describe.each(FIVE.flatMap((phone) => [1, 1.3].map((scale) => [phone, scale] as 
     const done = [exercise(LONG, 135, 12, 12), ...DAY];
     const { rows } = stands(await lay(phone, scale, list(done), async () => fireEvent.press(screen.getByTestId('line-entry-0'))), phone);
     expect(rows.filter((one) => /^line-set-/.test(String(one.part.props.testID)))).toHaveLength(12);
+    await cleanup();
+    // From the dots, half way: of the two together only what is done, each under its own name.
+    const half = [exercise(LONG, 135, 2, 4, { superset: 1 }), exercise(`${LONG} left`, 135, 1, 4, { superset: 1 }), ...DAY];
+    const some = stands(await lay(phone, scale, <LineList engine={engineOf(half)} zeros={zeros} only={[0, 1]} onPick={nothing} onClose={nothing} />), phone);
+    expect(some.rows.map((one) => one.part.props.testID)).toEqual(['line-cross', 'line-set-0-0', 'line-set-0-1', 'line-set-1-0']);
     await cleanup();
     const all = await lay(phone, scale, <LineNotes engine={engineOf(done)} of={0} onClose={nothing} />);
     stands(all, phone);
