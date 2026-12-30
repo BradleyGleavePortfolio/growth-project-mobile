@@ -48,7 +48,7 @@ export interface LineEngine {
   /** The exercise is known to take a weight, so a set without one asks for it once. */
   needsWeight: (exercise: number) => boolean;
   /** Changes a number of a set; a typed weight goes on to the sets after it. */
-  enter: (exercise: number, set: number, field: 'weight' | 'reps' | 'startedWith', value: number) => void;
+  enter: <K extends 'weight' | 'reps' | 'startedWith' | 'typed0'>(exercise: number, set: number, field: K, value: SessionSet[K]) => void;
   /** Done, and not done again. After Done: the rest, or the last page when it was the last set. */
   toggle: (exercise: number, set: number) => void;
   addSet: (exercise: number) => void;

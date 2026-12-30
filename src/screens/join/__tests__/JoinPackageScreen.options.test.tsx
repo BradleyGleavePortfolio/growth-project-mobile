@@ -14,7 +14,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import type { JoinOutcome } from '../../../lib/joinPackage';
 import { presentJoinFrom, readPendingJoin, takePresentedJoin } from '../../../lib/joinPackage';
 import { PACKAGE_PAYMENT_COPY } from '../../../lib/packagePayment';
@@ -447,6 +447,16 @@ describe("F5 the picked package's terms sit in its row's place (LO C2, LS C1)", 
 
   // FIX-1087-1 C2: in the picked row's place, beside its radio (not inside it, so screen readers reach them).
   const inRow = (id: string) => ['join-package', 'join-package-scroll', `join-package-terms-${id}`, 'plan-terms'];
+
+  it('REFUND-WORDS-M with rows: the picked plan says its own words in its card, over its terms; a new pick changes them', async () => {
+    const said = (p: Pkg, description: string): Pkg => ({ ...p, description });
+    const ui = await render(<JoinPackageScreen join={withOptions({ ...BASE, package: said(A, 'What A holds.') }, [said(A, 'What A holds.'), said(B, 'What B holds.'), C])} onClose={onClose} />);
+    for (const [id, words] of [['pkg-a', 'What A holds.'], ['pkg-b', 'What B holds.'], ['pkg-c', null]] as const) {
+      await fireEvent.press(row(ui, id));
+      expect(ui.queryAllByTestId('join-package-words').map((n) => n.props.children)).toEqual(words ? [words] : []);
+      if (words) expect(within(ui.getByTestId(`join-package-terms-${id}`)).getByText(words)).toBeTruthy();
+    }
+  });
 
   it('F5 with rows: the terms render once, in the picked row (beside its radio); a new pick moves them', async () => {
     const ui = await render(<JoinPackageScreen join={THREE} onClose={onClose} />);
