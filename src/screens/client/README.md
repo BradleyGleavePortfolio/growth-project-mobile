@@ -29,6 +29,12 @@ growth-project-backend#1436 takes no day; the sheet says so, puts the old day ba
 opens; once touched, no read, answer or removal fills it anew. Timeline and the report let a removal go first
 (`progress/removalFirst.ts`). Tests: `weighInFix*.test.tsx`, `logWeightTyped.test.tsx`.
 
+ONE-WEIGHT-M: one line of weights on Progress, on Body weight of Health (`wearables/BodyWeightPage.tsx`) and on the card
+of Health and sleep, with or without a connected device. `progress/oneWeight.ts` holds the one rule (a typed weigh-in wins
+its day, else the last reading of any device; the phone's own day), `progress/weightReads.ts` both reads,
+`progress/WeightLine.tsx` the parts both pages draw. A weight of a device names it and is no button.
+Tests: `oneWeight.rule.test.ts`, `oneWeight.test.tsx`.
+
 Chart contract (PEAKCHARTS): Health & Fitness, Sleep & Recovery, metric detail
 and Progress use lines or daily-total bars, never area fills, gradients or
 glow. Shared chart fixes cover the client screens and coach health embeds;
