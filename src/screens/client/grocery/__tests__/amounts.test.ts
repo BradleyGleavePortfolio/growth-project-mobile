@@ -145,7 +145,7 @@ describe('a row as the list keeps it', () => {
     ['1 can (330 ml)', '2 cans (330 ml)'], ['1 container (150 g)', '2 containers (150 g)'], ['1 slice (28g)', '2 slices (28g)'], ['1 large (50g)', '2 large (50g)'], ['2 x 1 large (50g)', '4 large (50g)'],
     ['5 cans of 15 oz', '10 cans (15 oz)'], ['1 medium', '2 medium'], ['1 can, 330 ml', '2 cans (330 ml)'], ['2 x 1 can (330 ml)', '4 cans (330 ml)'],
     // The words behind the amount go with it.
-    ['1 cup cooked', '2 cups cooked'], ['1/2 cup dry (40g)', '1 cup dry'], ['4 oz cooked (113g)', '8 oz cooked'], ['1 cup, chopped', '2 cups, chopped'], ['1 cup (cooked)', '2 cups (cooked)'], ['1 cup, chopped or diced', '2 cups, chopped or diced'],
+    ['1 cup cooked', '2 cups cooked'], ['1/2 cup dry (40g)', '1 cup dry'], ['4 oz cooked (113g)', '8 oz cooked'], ['1 cup, chopped', '2 cups, chopped'], ['1 cup (cooked)', '2 cups (cooked)'], ['1 cup (cooked) (240 g)', '2 cups (cooked)'], ['1 cup, chopped or diced', '2 cups, chopped or diced'],
     // No word for many of them is known: counted in the words of the meal's own page.
     ['1 scoop (30g)', '2 x 1 scoop (30g)'], ['1.5 x 1 scoop (30g)', '3 x 1 scoop (30g)'], ['1 bottle (500 ml)', '2 x 1 bottle (500 ml)'], ['1 stalk, large (64g)', '2 x 1 stalk, large (64g)'], ['1/2 avocado', '2 x 1/2 avocado'],
     ['1 Shake (11.5 fl oz) (345 ml)', '2 x 1 Shake (11.5 fl oz) (345 ml)'], ['1 waffle, round (4"dia)', '2 x 1 waffle, round (4"dia)'], ['1 slice (1 oz) (4" x 3")', '2 slices (1 oz) (4" x 3")'],
@@ -176,6 +176,12 @@ describe('a row as the list keeps it', () => {
     expect(rows([33.33, 'g'])).toBe('33.33 g');
     expect(rows([1, 'can'], [6, 'tbsp'])).toBe('1 can and 6 tbsp');
     expect(rows([6, 'tbsp'], [2, 'tbsp'])).toBe('1/2 cup');
+  });
+
+  it('brackets that never close, five thousand of them, are read at once', () => {
+    const [words, from] = ['1 cup ' + '(0'.repeat(5000), Date.now()];
+    expect(sumWords([plan(words)])).toBe(words);
+    expect(Date.now() - from).toBeLessThan(1000);
   });
 
   it('a plan\'s food without an amount brings none, and its name stands whole', () => {

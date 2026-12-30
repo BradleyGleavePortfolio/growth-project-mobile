@@ -89,13 +89,16 @@ const exact = (q: number) => { const part = partOf(q, 0.007); return part ? Math
 
 /** A second amount among the words: "1 scoop, 30 g", "1 large or two small". */
 const SECOND = /[\d\u00BC-\u00BE\u2150-\u215E+&/]|\b(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|half|dozen)\b/i;
+const BRACKET = /^\([^()]*\)?$/;
 const BY_SIZE = /^(?:extra )?(?:small|medium|large)$/i;
 /** A plan's amount in words: "2 lb", "1 can (330 ml)", "2 x 1 large (50g)", "1/2 cup dry (40g)". */
 function readPortion(said: string): Amount {
   const [, times = '1', one] = /^(?:(\d{1,4}(?:\.\d{1,2})?) x )?(.*)$/.exec(said) ?? [];
   // "(28 g)", "(11.5 fl oz) (345 ml)"; the last one may be cut off, the list takes 50 letters.
-  const brackets = /(?:\s*\([^()]*\d[^()]*\)?)+$/.exec(one);
-  const read = readAmount(brackets ? one.slice(0, brackets.index) : one);
+  let head = one;
+  for (let at = head.lastIndexOf('('); at >= 0 && BRACKET.test(head.slice(at)) && /\d/.test(head.slice(at)); at = head.lastIndexOf('(')) head = head.slice(0, at).trimEnd();
+  const brackets = one.slice(head.length).trim();
+  const read = readAmount(head);
   if (!read) return { q: 1, unit: '', said, loose: true };
   const q = Number(times) * exact(read.q);
   const { unit, rest } = read;
@@ -106,7 +109,7 @@ function readPortion(said: string): Amount {
   const size = unit === '' ? undefined : /^,? ?(.*?)(?: each)?$/i.exec(rest)?.[1];
   if (rest && !free) return each && !brackets && size && SIZE.exec(size)?.[0] === size ? { q, unit, size, said } : { q: 1, unit: '', said, loose: true };
   const counts = !free || (!unit && (BY_SIZE.test(free) || free === 'fl oz' || (read.q > 1 && !brackets)));
-  return counts && (each || !brackets) ? { q, unit: unit || free, size: brackets?.[0].trim().replace(/^\(|\)$/g, ''), said } : { q: Number(times), unit: '', one, said };
+  return counts && (each || !brackets) ? { q, unit: unit || free, size: brackets.replace(/^\(|\)$/g, '') || undefined, said } : { q: Number(times), unit: '', one, said };
 }
 
 /** A row that came from a recipe or a plan: a line kept whole, a line the server took apart, or a plan's amount in words. Only a
