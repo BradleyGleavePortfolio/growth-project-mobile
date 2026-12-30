@@ -38,7 +38,8 @@ import RomanAvatar from '../../components/roman/RomanAvatar';
 // Metro bundles an image only through a static require (as romanAvatarAssets does).
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const ROMAN_GREY = require('../../../assets/roman/neutral-grey.png') as ImageSourcePropType;
-import { ROMAN_COMPOSER_PLACEHOLDER } from '../../components/roman/romanVoice';
+import RomanDisclosure from '../../components/roman/RomanDisclosure';
+import { ROMAN_COMPOSER_PLACEHOLDER, ROMAN_DISCLOSURE } from '../../components/roman/romanVoice';
 import { ROMAN_CHATS_COPY } from '../settings/romanChatsCopy';
 import { romanChatsApi, ROMAN_CHATS_MAX_LIMIT, type RomanChatsApi } from '../../api/romanChatsApi';
 import { bindingIsCurrent, captureAccountBinding, type AccountBinding } from '../../services/accountBinding';
@@ -285,7 +286,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
         {roman ? (
           <>
             <Rise index={1}>
-              <Pressable onPress={tap(() => navigation.navigate('RomanChat'))} accessibilityRole="button" accessibilityLabel={`Roman, your assistant${left !== null ? `, ${left} left today` : ''}`} testID="inbox-roman" style={({ pressed }) => [s.card, { backgroundColor: palette.cream }, pressed && s.pressed]}>
+              <Pressable onPress={tap(() => navigation.navigate('RomanChat'))} accessibilityRole="button" accessibilityLabel={`Roman, your assistant${left !== null ? `, ${left} left today` : ''}. ${ROMAN_DISCLOSURE}`} testID="inbox-roman" style={({ pressed }) => [s.card, { backgroundColor: palette.cream }, pressed && s.pressed]}>
                 <View style={[s.top, s.wrapTop]}>
                   <View style={[s.ringed, { borderColor: palette.romanAccent }]}><RomanAvatar crop="neutral" size={52} /></View>
                   <View style={[s.who, s.whoMin]}>
@@ -300,6 +301,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
                   ) : null}
                 </View>
                 <Text style={[s.body, { color: sc.textPrimary }]} testID="inbox-roman-line">{ROMAN_COMPOSER_PLACEHOLDER}</Text>
+                <RomanDisclosure style={s.what} />
               </Pressable>
             </Rise>
             <Rise index={2}>
@@ -356,6 +358,7 @@ const s = StyleSheet.create({
   whoMin: { minWidth: 128 },
   count: { ...typography.h1, fontVariant: ['lining-nums', 'tabular-nums'] },
   body: { ...typography.body },
+  what: { marginTop: -8 }, // close under the line it explains, inside the card's gap of 12
   lockBody: { ...typography.bodySmall, lineHeight: 20 },
   small: { ...typography.bodySmall },
   crisis: { borderLeftWidth: 2, paddingLeft: 12 },

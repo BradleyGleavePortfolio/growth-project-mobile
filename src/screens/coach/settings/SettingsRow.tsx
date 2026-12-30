@@ -27,7 +27,7 @@ export interface SettingsRowProps {
   note?: string | null;
   /** At the right, or under the words with large text; its testID is the row's with "-value". */
   value?: string;
-  /** What a screen reader says where it is not "label, detail". */
+  /** What a screen reader says where it is not "label, detail, note". */
   spoken?: string;
   hint?: string;
   role?: 'button' | 'link';
@@ -62,7 +62,7 @@ export function SettingsRow({
       {onPress && end ? <Ionicons name={end} size={20} color={sc.textMuted} /> : null}
     </>
   );
-  const says = spoken ?? [label, detail].filter(Boolean).join(', ');
+  const says = spoken ?? [label, detail, note].filter(Boolean).join(', ');
   if (!onPress) return <View testID={testID} accessible accessibilityLabel={says} style={styleCRow.row}>{body}</View>;
   return (
     <Pressable testID={testID} disabled={disabled} onPress={() => { void HapticService.selection(); onPress(); }}
