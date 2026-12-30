@@ -24,7 +24,7 @@ type Size = [width: number, height: number, top: number, bottom: number, fontSca
 const PHONES = [[320, 568, 20, 0], [375, 667, 20, 0], [390, 844, 47, 34]] as const;
 const SIZES = PHONES.flatMap((phone) => [1, 1.3, 2].map((text): Size => [...phone, text]));
 const LONG = 'Slow Cooker Butter Chicken with Basmati Rice and Green Beans'; // 60 letters
-const recipe = (title: string, tags: string[], more: object = {}) => ({ id: title, title, tags, library_key: `tgp/${title}`, created_by_id: null, ingredients: [], prep_time_min: 15, cook_time_min: 180, servings: 4, calories: 1511, protein: 136,
+const recipe = (title: string, tags: string[], more: object = {}) => ({ id: title, title, tags, library_key: `tgp/${title}`, created_by_id: null, ingredients: [], prep_time_min: 15, cook_time_min: 180, servings: 4, calories: 1511, protein: 136, carbs: 143.4, fat: 122.4,
   allergens: ['peanuts', 'tree_nuts', 'dairy', 'eggs', 'fish', 'shellfish', 'soy', 'sesame', 'gluten'], allergens_declared: true, ...more });
 const LIST = [recipe('Salmon, sweet potato, asparagus', ['dinner'], { library_key: null, created_by_id: 'sam', allergens_declared: false }), recipe(LONG, ['dinner', 'high-protein']),
   recipe('Overnight oats', ['breakfast', 'overnight', 'vegan']), recipe('Tofu', ['dinner', 'vegan'], { prep_time_min: null, calories: null, allergens: [] })];
@@ -109,4 +109,30 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
     expect(faults(all, width)).toEqual([]);
     if (width >= 375 && fontScale < 2) expect(end(button(all, 'Show all'))).toBeLessThanOrEqual(floor);
   });
+  it('RECIPE-LIST-M: nothing found: the reason and Show all are in sight, and Clear search is a finger wide beside the words', async () => {
+    await open(size, { diet_restrictions: [] });
+    await fireEvent.changeText(screen.getByLabelText('Search recipes'), 'zzz');
+    const all = laid(size);
+    expect(faults(all, width)).toEqual([]);
+    if (width >= 375 && fontScale < 2) expect(end(button(all, 'Show all'))).toBeLessThanOrEqual(floor);
+    const clear = button(all, 'Clear search'), field = all.find((p) => p.part.props.accessibilityLabel === 'Search recipes')!;
+    expect([clear.width, clear.height]).toEqual([44, 44]);
+    expect([field.x + field.width <= clear.x + 0.5, clear.x + clear.width <= width]).toEqual([true, true]);
+  });
+  it('RECIPE-LIST-M: "Per serving" stands at the right edge, on the line of the first heading while both fit', async () => {
+    await open(size, { diet_restrictions: [] });
+    const all = laid(size);
+    const heading = all.find((p) => words(p) === 'From Sam')!, per = all.find((p) => words(p) === 'Per serving')!;
+    expect(per.x + per.width).toBeCloseTo(width - 24, 0);
+    if (fontScale < 2) expect(Math.abs(end(per) - end(heading))).toBeLessThanOrEqual(1);
+  });
+});
+
+/** One of the library's widest rows, "Turkey Sweet Potato Skillet": its three numbers stay on one line at 360 wide. */
+it.each([[360, 780, 28, 24, 1], [390, 844, 47, 34, 1], [412, 915, 28, 24, 1]] as const)('RECIPE-LIST-M: protein, carbs and fat stand on one line at %i by %i', async (...phone) => {
+  await open([...phone], { diet_restrictions: [] }, [recipe('Turkey Sweet Potato Skillet', ['dinner'], { calories: 511, protein: 35.9, carbs: 43.4, fat: 22.4, allergens: ['dairy'] })]);
+  const all = laid([...phone]);
+  const line = all.find((p) => p.part.type === 'Text' && /^36.g.protein/.test(words(p)))!;
+  expect(words(line).replace(/\u00a0/g, ' ')).toBe('36 g protein · 43 g carbs · 22 g fat');
+  expect(line.height).toBeLessThan(21);
 });
