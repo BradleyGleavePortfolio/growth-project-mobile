@@ -2,9 +2,9 @@
  * RingsHomeScreen — UI-1 client Home, "rings and tiles" (owner 10-09; V1_1_UI_SPEC UI-1),
  * rendered by HomeScreen when featureFlags.clientHomeRings is on. HomeScreen keeps the
  * day and workout reads; this layout shows the coach row and bell (coachless: Roman
- * locked), the date, three dials (calories, protein and today's movements, RINGS-TODAY-M; sleep is a tile), Join a coach for a
- * coachless client (m#654), Roman's line (coachless: locked), the day's one forest
- * button, the tiles and the one notice slot (today's Home notices, most urgent first, one at
+ * locked), the date, three dials (calories, protein and today's movements, RINGS-TODAY-M; sleep is a tile), Roman's line
+ * (coached only), the day's one forest button, the tiles, Join a coach for a coachless client (m#654; under the tiles, so
+ * that the first page has one clear next step, FIRST-WEEK-M #CABO-E27) and the one notice slot (today's Home notices, most urgent first, one at
  * a time); an ended plan's "Renew now" banner sits above the dials (RENEWAL3 B1) and a failed
  * payment shows alone under them (#RINGS-PAY-SLOT). Every read refreshes on open: focus
  * and a return to the foreground. Edit tiles follows in the next UI-1 pull request.
@@ -106,6 +106,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
+  const coached = !!currentUser?.coach_id;
   const pageArea = useRef<ScrollView>(null);
   // TOUR-STEP5-M: the tour's targets step points at the Calories dial here (the older Home has its targets card).
   const tourTargets = useTutorialStore((s) =>
@@ -193,11 +194,9 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
         <View style={styles.page} testID="home-page"><StyleCPaper scrolls style={styles.paper}>
           {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
-          <CoachlessHomeSlot part="join" />
-          {/* Once the user is known, so a coached client never sees Roman locked first. */}
           {currentUser ? <TourTip id="home" page={pageArea} style={{ marginTop: 24 }} /> : null}
-          {currentUser ? <HomeRomanLine coached={!!currentUser.coach_id} /> : null}
-          <View style={styles.cta}>
+          {coached ? <HomeRomanLine /> : null}
+          <View style={coached ? styles.cta : styles.ctaFirst}>
             {workout.exists === 'loading' ? (
               <QuietLoading label="Loading" rows={1} testID="cta-skeleton" />
             ) : workout.exists ? (
@@ -208,6 +207,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
             )}
           </View>
           <HomeTiles day={{ ...day, ready: dayRead }} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
+          <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>
             <PendingInviteBanner />
@@ -236,6 +236,7 @@ const styles = StyleSheet.create({
   dials: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 11 },
   caloriesSpot: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '33%' }, // the Calories dial's own box (HomeDial)
   cta: { marginTop: 20 },
+  ctaFirst: { marginTop: 24 }, // the first thing on the page
   pay: { marginTop: 24, marginBottom: 0, paddingTop: 0, paddingBottom: 0, borderTopWidth: 0 }, // the page's own top edge stands for its rule; the Roman line or the button below brings its own gap
   notices: { marginTop: layout.sectionGap },
   // The real parts' own heights (the 44 pt row, the date, the dials with their two lines), so nothing jumps when Home comes.

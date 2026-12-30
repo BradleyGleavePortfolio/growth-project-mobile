@@ -242,7 +242,7 @@ it.each([
   ['Steps, only a disconnected or expired connection', 'disconnected or expired', 'nothing', null, 'ok', 'Steps, Connect', CONNECTIONS],
   ['Steps, connections loading', 'loading', 'nothing', null, 'ok', 'Steps, —', FITNESS],
   ['Steps, connections failed', 'failed', 'nothing', null, 'ok', 'Steps, —', FITNESS],
-  ['Check-in', 'connected', 'nothing', null, 'ok', 'Check-in, —', ['Habits', { initialTab: 'checkin' }]],
+  ['Check-in', 'connected', 'nothing', null, 'ok', 'Check-in, Check in', ['Habits', { initialTab: 'checkin' }]],
 ] as const)('%s: the tap lands on a real screen, with a light haptic', async (_, connections, health, hours, checkInRead, label, to) => {
   mockConnections = connections;
   mockSleepRead = health === 'loading' ? 'pending' : health === 'failed' ? 'failed' : 'ok';
