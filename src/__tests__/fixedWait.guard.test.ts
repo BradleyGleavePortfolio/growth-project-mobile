@@ -16,8 +16,27 @@ const filesOf = (at: string): string[] => fs.readdirSync(path.join(ROOT, at), { 
   .flatMap((d) => (d.isDirectory() ? filesOf(`${at}/${d.name}`) : [`${at}/${d.name}`]));
 /** `new Promise((done) => setTimeout(done, 5))`, in any spelling of it; the length is a number, a name, or left out. */
 const SLEEP = /new Promise(?:<[^>]*>)?\(\s*\(?(\w+)\)?\s*=>\s*\{?\s*setTimeout\(\s*\1\s*(?:,\s*(\w+)\s*)?\)/g;
-/** What a played server does from here to the end of the line: an answer that comes late is no wait of the test, these tests need more of them. */
-const PLAYED = /(?:\bjest\.fn|\.mock\w+)\(.*/g;
+/** What a played server does: an answer that comes late is no wait of the test, these tests need more of them. */
+const PLAYED = /(?:\bjest\.fn|\.mock\w+)\(/g;
+/** Where the bracket that is open at `from` closes; one inside a string does not count. 0: it never does. */
+const closes = (text: string, from: number) => {
+  let open = 1;
+  for (const part of text.slice(from).matchAll(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|\\.|[()]/g)) {
+    if (part[0] === '(') open += 1;
+    if (part[0] === ')') open -= 1;
+    if (!open) return from + part.index + 1;
+  }
+  return 0;
+};
+/** The text without those calls. Only the call goes, up to its own bracket: a wait behind it on the same line is the test's. */
+const ownPart = (text: string) => {
+  let [own, at] = ['', 0];
+  for (const call of text.matchAll(PLAYED)) {
+    const end = call.index < at ? 0 : closes(text, call.index + call[0].length); // one inside a call that is gone already
+    if (end) [own, at] = [own + text.slice(at, call.index), end];
+  }
+  return own + text.slice(at);
+};
 const short = (ms?: string) => ms !== undefined && Number(ms.replace(/_/g, '')) <= 50;
 const waitsShort = (text: string) => [...text.matchAll(SLEEP)].some(([, , ms = '0']) => {
   if (/^\d/.test(ms)) return short(ms);
@@ -33,11 +52,19 @@ it('no new test file waits a fixed few milliseconds for an answer', () => {
   const tests = filesOf('src').filter((file) => /\.test\.[jt]sx?$/.test(file) && !__filename.endsWith(file));
   const found = tests.filter((file) => {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    return /queryClient\b/i.test(text) && !/jest\.mock\(\s*['"]@tanstack\/react-query/.test(text) && waitsShort(text.replace(PLAYED, ''));
+    return /queryClient\b/i.test(text) && !/jest\.mock\(\s*['"]@tanstack\/react-query/.test(text) && waitsShort(ownPart(text));
   });
   expect({ 'wait with src/testSupport/answers.ts': found.filter((file) => !LEFT.includes(file)) }).toEqual({ 'wait with src/testSupport/answers.ts': [] });
   expect({ 'mended, take it off LEFT': LEFT.filter((file) => tests.includes(file) && !found.includes(file) && !EITHER.test(file)) }).toEqual({ 'mended, take it off LEFT': [] });
   expect(tests.length).toBeGreaterThan(1000); // it did look
+});
+
+it('a late answer of a played server is no wait of the test, and a wait behind that call is one', () => {
+  const wait = 'await act(async () => { await new Promise((done) => setTimeout(done, 5)); });';
+  const late = '() => new Promise((done) => setTimeout(done, 5))';
+  const lines = [`mockGet.mockImplementation(${late});`, `const mockGet = jest.fn(\n  ${late},\n);`,
+    `mockGet.mockResolvedValue('here'); ${wait}`, `mockGet.mockRejectedValue(new Error('no signal :(')); ${wait}`];
+  expect(lines.map((line) => waitsShort(ownPart(line)))).toEqual([false, false, true, true]);
 });
 
 const LEFT = `
@@ -172,7 +199,6 @@ src/screens/coach/client-detail/__tests__/skippedSeen.test.tsx
 src/screens/coach/client-detail/__tests__/wearableInsightLost.test.tsx
 src/screens/coach/meals/__tests__/foodLimits.pages.test.tsx
 src/screens/coach/meals/__tests__/useFoodBank.test.tsx
-src/screens/coach/programs/__tests__/copyWeekPage.test.tsx
 src/screens/coach/programs/__tests__/programPageStyleC.test.tsx
 src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
 src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx
