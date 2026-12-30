@@ -196,7 +196,7 @@ function mayRefuse(text: string[], words: string[]): boolean {
   if (!text.some((word) => ONE_OF_NINE.test(word))) return false;
   return text.some((word, i) => {
     if (word === ASKED_AWAY || ONE_OF_NINE.test(word) || /^\d+$/.test(word)) return false;
-    if (/^(?:n+o*|on|less)$/.test(word)) return true;
+    if (/^(?:n+o*|nor|on|less)$/.test(word)) return true;
     const whole = answers(words, askedWord(word)) > 2;
     return (!whole && ['free', 'less', 'not', 'without'].some((no) => isSlip(word, no)))
       || (i < text.length - 1 && word.length < (whole ? 3 : 4));
@@ -233,8 +233,8 @@ export function withWords<T extends LibraryRecipe>(recipes: T[], search: string)
   const text = askOf(search).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
     away.push({ phrase: spaced(phrase), foods: (after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word)) });
     return ` ${ASKED_AWAY} `;
-  }).split(' ').filter((word) => word && !JOINS.test(word)); // "chicken and rice"
-  const typed = text.filter((word) => word !== ASKED_AWAY);
+  }).split(' ').filter((word) => word === 'nor' || (word && !JOINS.test(word))); // "chicken and rice"
+  const typed = text.filter((word) => word !== ASKED_AWAY && word !== 'nor');
   // "nuts without" and "free almonds" ask to stay away in a way that is not understood here: nothing, never the food.
   const unclear = typed.length > 1 && typed.some((word, i) => /^(?:not|without|fre+)$/.test(word) || (word === 'non' && !/^fa?t?$/.test(typed[i + 1] ?? 'fat')));
   if (unclear || (typed.length === 0 && away.length === 0)) return []; // "(" is in no recipe
