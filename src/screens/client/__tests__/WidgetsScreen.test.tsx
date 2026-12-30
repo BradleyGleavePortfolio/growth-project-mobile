@@ -46,7 +46,7 @@ describe('Shortcuts (WidgetsScreen): every action still works', () => {
     await fireEvent.press(screen.getByLabelText('Back'));
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByText('Quick log'));
-    expect(mockNavigate).toHaveBeenCalledWith('Log');
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
   });
 
   it('Start fast starts 16:8, schedules the same end alert, and opens the timer', async () => {
