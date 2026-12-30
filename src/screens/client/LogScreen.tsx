@@ -40,6 +40,7 @@ import { SAVED_MEALS_KEY, type SavedMeal } from '../../api/savedFoodsApi';
 import { addSavedMeal, keptAddMeal } from './kitchen/kitchenAdd';
 import MealChoiceRow from '../../components/log/MealChoiceRow';
 import { FoodDayFrame, FoodDayGate } from '../../components/log/FoodDayView';
+import { FoodDayMenu } from './kitchen/KitchenMenu';
 import { featureFlags } from '../../config/featureFlags';
 import type { DaySlot } from '../../utils/log/foodDay';
 import { QuantityPickerContent, portionStyles, PORTION_UNIT_ORDER } from '../../components/log/QuantityPickerModal';
@@ -649,7 +650,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       setFoodSaving(false);
     }
   };
-  // R8: the sheet closes, then the Kitchen opens in the You stack, popping back to a Kitchen already there (never two).
+  // R8: the sheet closes, then the Kitchen opens over the Food day (RECIPES-FOOD-M: in Food's own stack).
   const savedPart: SavedPart = {
     mealType: activeMealType, onAdd: (meal) => void addSavedMealTo(meal), savingId: savingMealId, failure: savedFailure,
     // B1: the meal the row's next send goes to while its lost add keeps a key (the same read as the tap's, no side effect).
@@ -658,7 +659,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     onOpenKitchen: navigation ? () => {
       if (foodSaving) return;
       setModalVisible(false);
-      navigation.navigate('MoreTab', { screen: 'Kitchen', initial: false, pop: true });
+      navigation.navigate('Kitchen');
     } : undefined,
   };
 
@@ -917,6 +918,9 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const summary = (part?: 'hero' | 'macros') => (
     <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} part={part} />
   );
+  // RECIPES-FOOD-M (owner #CABO-E34): Recipes and the Prep guide, under every day that has been read or could not be read. While a
+  // day loads they wait and come with it, so they never stand somewhere first and move.
+  const menu = navigation ? <FoodDayMenu navigation={navigation} profile={currentUser?.profile} /> : null;
   const water = { currentOz: waterOz, onAdd: handleAddWater, entries: waterEntries, onRemove: handleRemoveWater, removingId: removingWaterId };
 
   return (
@@ -966,8 +970,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual, manual === false)}
           onPhotoOfMeal={mealPhotoOffered() ? (meal) => void openAddFood(meal, undefined, true, false, false, true) : undefined}
           onEditFood={handleEditFood}
-          // R7: the Food tab has no stack; the plan meal page opens in the You stack over its home (HomeTiles.tsx:128).
-          onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('MoreTab', { screen: 'PlanMeal', params: planMealParams(selectedDate, slotId), initial: false }) : undefined}
+          onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('PlanMeal', planMealParams(selectedDate, slotId)) : undefined}
+          menu={menu}
         >
             {/* FOODEDIT-C-M: the older food log (the switch off) on the Food day's forest masthead and paper page (C2 C_day,
                 C_error, C_offline): the same parts in the same order. While the day has an error, its numbers stay under it. */}
@@ -1030,6 +1034,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
               />
             ))}
             {hasLoadedDay ? <WaterTracker {...water} /> : null}
+            {menu}
           </>
         )}
                 </ThemeContext.Provider>

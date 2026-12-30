@@ -149,8 +149,8 @@ describe('the three rings', () => {
     // Figures of one height: the serif's own zero reads like the letter o.
     for (const figure of ['1,170', '99 g', '3 of 8']) expect(StyleSheet.flatten(screen.getByText(figure).props.style).fontVariant).toEqual(['lining-nums', 'tabular-nums']);
     for (const [label, to] of [
-      ['Calories, 1,170 kcal left, 1,030 of 2,200. Opens Food', ['Log']],
-      ['Protein, 99 g left, 66 of 165 g. Opens Food', ['Log']],
+      ['Calories, 1,170 kcal left, 1,030 of 2,200. Opens Food', ['Log', { screen: 'FoodDay', pop: true }]],
+      ['Protein, 99 g left, 66 of 165 g. Opens Food', ['Log', { screen: 'FoodDay', pop: true }]],
       [movements('3 of 8 done'), ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
     ] as const) {
       await fireEvent.press(screen.getByLabelText(label));
@@ -411,7 +411,7 @@ describe('the tiles', () => {
     expect(tiles()).toHaveLength(8);
     expect(screen.getByLabelText('Sleep, 7.3 h asleep')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-tile-carbs'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('Log');
+    expect(mockNavigate).toHaveBeenLastCalledWith('Log', { screen: 'FoodDay', pop: true });
     await fireEvent.press(screen.getByTestId('home-tile-sleep'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Health', { bucket: 'recovery' });
   });

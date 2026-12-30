@@ -216,7 +216,7 @@ describe('the roads', () => {
 });
 
 describe('what comes back', () => {
-  const step = (page, found, at) => ({ road: 'food', page, route: 'Log', phone: 'large', walk: 'client', found, seconds: 2, picture: `${at}.png` });
+  const step = (page, found, at) => ({ road: 'food', page, route: 'FoodDay', phone: 'large', walk: 'client', found, seconds: 2, picture: `${at}.png` });
   const run = (over = {}) => ({
     steps: [step('food-day', true, 1), step('food-search', true, 2)], videos: ['client-large.mp4'],
     log: 'x [stand-in] sign-in kept: no\ny [screenshot mock] no route for GET /a\n[screenshot mock] no route for GET /a\n'

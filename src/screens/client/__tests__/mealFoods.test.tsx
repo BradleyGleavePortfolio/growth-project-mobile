@@ -150,7 +150,7 @@ it('point 2: the door stands under a meal eaten, the next one and a later one, n
   expect(screen.getByTestId('food-day-recipe-s-d')).toHaveTextContent('Recipe and grocery list');
   expect(screen.queryByTestId('food-day-foods-s-d')).toBeNull();
   await fireEvent.press(screen.getByTestId('food-day-foods-s-l'));
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'PlanMeal', params: { date: mockToday, slotId: 's-l' }, initial: false });
+  expect(mockNavigate).toHaveBeenCalledWith('PlanMeal', { date: mockToday, slotId: 's-l' });
 });
 
 /** Point 4: what one tap on the whole meal sends, the same with and without foods. */
