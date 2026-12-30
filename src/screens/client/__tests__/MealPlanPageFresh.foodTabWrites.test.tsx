@@ -29,6 +29,11 @@ import { syncFoodLogQueue } from '../../../services/foodLogSync';
 import { useClientStore } from '../../../store/clientStore';
 import { addDays, getTodayString } from '../../../utils/date';
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const mockDay = getTodayString();
 const yesterday = addDays(mockDay, -1);
 const tmpl = (id: string, name: string, kcal: number, p: number, c: number, f: number) => ({

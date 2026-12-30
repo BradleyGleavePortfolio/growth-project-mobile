@@ -14,13 +14,11 @@ import { useFocusEffect, useNavigation, useRoute, type NavigationProp, type Para
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api, { listsApi, recipesApi } from '../../../services/api';
 import { mealTemplatesApi, type ClientTodayResponse } from '../../../api/mealTemplatesApi';
-import { useTodayLog } from '../../../hooks/useApi';
-import { useAnsweredDay } from '../../../hooks/useAnsweredDay';
+import { useFoodDay } from '../../../hooks/useFoodDay';
 import { featureFlags } from '../../../config/featureFlags';
 import { getTodayString } from '../../../utils/date';
 import { buildPlanDay, foodsOf } from '../../../utils/log/foodDay';
-import { countsInDay, withQueuedFoods } from '../../../utils/log/queuedDay';
-import { useClientStore } from '../../../store/clientStore';
+import { countsInDay } from '../../../utils/log/queuedDay';
 import type { FoodLog } from '../../../types';
 import { errorStatus } from '../../../types/common';
 import { isHiddenForAllergens, recipeAllergenDetail, type RecipeAllergenFields } from '../../../lib/recipeAllergens';
@@ -90,15 +88,10 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   });
   // R8: the meal plan page's eaten rule (buildPlanDay over the day's log), today only.
   const dayOn = isToday && !!slot;
-  const day = useTodayLog(dayOn ? date : '');
-  const known = !!day.data && typeof day.data === 'object';
-  const server = useAnsweredDay(date, known ? day.data : null);
+  const { daily: day, known, foodLogs } = useFoodDay(date, dayOn);
   // (b) FIX-PSM-2: this meal's foods saved on the phone count as eaten, joined as the Food day joins them (clientStore
   // shownDay: withQueuedFoods over the waiting and sent foods, OFFLINE-FOOD-M #191-E3); a refused food counts nowhere.
-  const queue = useClientStore((st) => st.queuedFoods);
-  const sent = useClientStore((st) => st.sentFoods);
-  const logs = withQueuedFoods(server.foodLogs, { calories: 0, protein: 0, carbs: 0, fat: 0 },
-    [...queue, ...sent], date, '').foodLogs.filter(countsInDay);
+  const logs = foodLogs.filter(countsInDay);
   const eaten = found && featureFlags.foodPlanChecklist
     ? buildPlanDay([found.plan], logs).slots.find((x) => x.key === slotId) ?? null : null;
   const isEaten = (eaten?.logs.length ?? 0) > 0;

@@ -25,6 +25,11 @@ import { foodApi, logApi } from '../../services/api';
 import { useClientStore } from '../clientStore';
 import { getTodayString } from '../../utils/date';
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const mockDay = getTodayString();
 const OTHER_DAY = '2026-10-01';
 const tmpl = (id: string, name: string, kcal: number, p: number, c: number, f: number) => ({
@@ -359,7 +364,7 @@ describe('MEALPLAN-STORE-DAY-M: the store writes its good day answer into the da
     let store: Promise<void> = Promise.resolve();
     await act(async () => { store = useClientStore.getState().loadDayData('client', mockDay); });
     // The store's read began before breakfast reached the server; a page's read after it holds breakfast.
-    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    jest.advanceTimersByTime(5); // the played date goes on in steps of 20 ms: what follows is later by the clock too
     breakfastOnServer();
     await act(async () => { await readerRead(mockDay); });
     const newer = queryClient.getQueryState(DAY_KEY);
@@ -375,7 +380,7 @@ describe('MEALPLAN-STORE-DAY-M: the store writes its good day answer into the da
   it('a change marked after the store read began (m#1043) keeps every reader due to read again', async () => {
     // A page holds the day with nothing logged; then breakfast reaches the server unmarked here (another phone).
     await act(async () => { await readerRead(mockDay); });
-    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    jest.advanceTimersByTime(5); // the played date goes on in steps of 20 ms: what follows is later by the clock too
     breakfastOnServer();
     holdNextRead = true;
     let store: Promise<void> = Promise.resolve();

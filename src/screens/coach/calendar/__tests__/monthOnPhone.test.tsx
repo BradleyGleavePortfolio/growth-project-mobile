@@ -18,6 +18,7 @@ jest.mock('../../../../api/schedulingApi', () => ({
 
 import { schedulingApi } from '../../../../api/schedulingApi';
 import { LINK, NOW, asks, jan, one } from '../../../../testSupport/coachDay';
+import { drawn as answersDrawn } from '../../../../testSupport/answers';
 import { answer, monthOf, row } from '../../../../testSupport/coachMonth';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import CoachBookingInboxScreen from '../../CoachBookingInboxScreen';
@@ -82,7 +83,8 @@ async function phone(width: number, room: number, fontScale: number) {
   await fireEvent.press(view.getByTestId('calendar-tab-month'));
   await waitFor(() => expect(view.queryByLabelText('Loading your month')).toBeNull());
   await tell();
-  const press = async (testID: string) => { await fireEvent.press(view.getByTestId(testID)); await tell(); };
+  /** The phone tells where a row stands once it is drawn, so what the press asked for is drawn first: the played clock brings the answer in steps of 20 ms, now before `tell`, now after it. */
+  const press = async (testID: string) => { await fireEvent.press(view.getByTestId(testID)); await answersDrawn(client); await tell(); };
   /** An arrow of the bar, which the navigator draws. */
   const turn = async (at: 0 | 1 | 2, read = true) => {
     const bar = left!() as React.ReactElement<{ children: React.ReactElement<{ onPress: () => void }>[] }>;
