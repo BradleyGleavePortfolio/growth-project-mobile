@@ -13,6 +13,8 @@ import type { WeightLog } from '../../../types';
 export interface TileView { value: string; small: string; sub: string; progress: number | null }
 
 const DASH: TileView = { value: '—', small: '', sub: '', progress: null };
+/** FIRST-WEEK-M: a read that answered with nothing. The tile says what a tap does; a dash is only for "not known". */
+export const TILE_PROMPT = { weight: 'Log weight', habits: 'Start with one', checkIn: 'Check in' } as const;
 const ML_PER_OZ = 29.5735;
 const KG_PER_LB = 0.45359237;
 const one = (n: number): string => String(Math.round(n * 10) / 10);
@@ -68,7 +70,7 @@ export function waterTile(i: { ready: boolean; oz: number; goalOz: number; metri
 export function weightTile(rows: WeightLog[] | null, metric: boolean): TileView & { points: number[] } {
   const logs = (rows ?? []).filter((r) => Number.isFinite(r.weight) && r.weight > 0)
     .sort((a, b) => (a.date === b.date ? a.createdAt.localeCompare(b.createdAt) : a.date.localeCompare(b.date)));
-  if (logs.length === 0) return { ...DASH, points: [] };
+  if (logs.length === 0) return { ...DASH, ...(rows ? { value: TILE_PROMPT.weight } : null), points: [] };
   const unit = metric ? 'kg' : 'lb';
   const points = logs.map((l) => (metric ? l.weight * KG_PER_LB : l.weight));
   const latest = points[points.length - 1] as number;
@@ -121,6 +123,7 @@ export function habitsTile(
   today: string,
 ): TileView {
   if (!rows || !logs) return DASH;
+  if (rows.length === 0) return { ...DASH, value: TILE_PROMPT.habits };
   const doneIds = new Set(logs.filter((l) => l.completed).map((l) => l.habit_id));
   // A habit ticked today stays in today's ring even on a day it was not planned.
   const habits = rows.filter((h) => doneIds.has(h.id) || plannedToday(h, today));
@@ -131,10 +134,11 @@ export function habitsTile(
   return { value: String(done.length), small: `of ${habits.length}`, sub, progress: null };
 }
 
-/** Today's check-in: the mood, or "Done" (the Calendar's word) for one without it, over the energy and the sleep it holds. */
+/** Today's check-in: the mood, or "Done" (the Calendar's word) for one without it, over the energy and the sleep it holds.
+ *  undefined: not read; null: there is none today. */
 export function checkInTile(checkIn: unknown): TileView {
   const c = (checkIn ?? null) as { mood?: number | null; energy?: number | null; sleep_hours?: number | string | null } | null;
-  if (!c) return DASH;
+  if (!c) return checkIn === null ? { ...DASH, value: TILE_PROMPT.checkIn } : DASH;
   const mood = typeof c.mood === 'number' ? MOOD_LABELS[c.mood] : undefined;
   const energy = typeof c.energy === 'number' ? ENERGY_LABELS[c.energy] : undefined;
   const slept = Number(c.sleep_hours);
