@@ -116,6 +116,11 @@ export function romanRoomOverline(surface: RomanGreetingSurface, hasCoach: boole
   return hasCoach ? 'AI assistant · Working with your coach' : 'AI assistant';
 }
 
+/** ROMAN-NOTICE-M (the owner's words, 12-30): what Roman is. The one text, at every door to Roman and in the chat. */
+export const ROMAN_DISCLOSURE = 'Roman is an AI, not a human. Replies are artificially generated.';
+/** As it is drawn: each sentence on a line of its own. */
+export const ROMAN_DISCLOSURE_LINES = ROMAN_DISCLOSURE.replace('. ', '.\n');
+
 /** Prototype 69: the composer placeholder. */
 export const ROMAN_COMPOSER_PLACEHOLDER = 'Ask Roman anything.';
 

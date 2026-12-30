@@ -5,7 +5,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Alert, Platform } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../components/roman/romanVoice';
+import { heardOfRoman } from '../../../testSupport/whatRomanIs';
 
 const mockNavigate = jest.fn();
 const mockParentNavigate = jest.fn();
@@ -270,6 +272,17 @@ describe('You home', () => {
     mockSheet?.onMessageCoach();
     expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
     expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it.each([['with a coach', false], ['with no coach', true]])('%s: the Roman row says what Roman is, under what Roman is for, and it is heard once, with the row (ROMAN-NOTICE-M)', async (_who, alone) => {
+    mockUser = alone ? { ...COACHED, coach_id: undefined } : COACHED;
+    mockNeedsCoach = alone;
+    mockFlags.romanChat = true;
+    const page = await draw();
+    const said = `Roman, Ask Roman about your plan and targets, ${ROMAN_DISCLOSURE}`;
+    const row = within(await screen.findByLabelText(said));
+    expect(row.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy();
+    expect(heardOfRoman(page)).toEqual([said]);
   });
 
   it('coach error: says so, and Try again reads the coach again', async () => {

@@ -57,9 +57,8 @@ it('the coach Settings Privacy section opens the list', () => {
 });
 
 it('the Roman chat header carries the entry', () => {
-  const chat = read('screens/roman/RomanChatScreen.tsx');
-  const header = chat.slice(chat.indexOf('const header = ('), chat.indexOf('if (phase ==='));
-  expect(header).toMatch(/<RomanConversationsButton \/>/);
+  expect(read('screens/roman/RomanChatScreen.tsx')).toMatch(/const header = <RomanRoomHead /);
+  expect(read('screens/roman/RomanRoomHead.tsx')).toMatch(/trailing=\{<RomanConversationsButton \/>\}/);
   expect(read('components/roman/RomanConversationsButton.tsx')).toMatch(/navigation\.navigate\('RomanConversations'\)/);
 });
 

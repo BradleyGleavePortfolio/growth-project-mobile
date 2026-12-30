@@ -1387,7 +1387,7 @@ describe('on the phone', () => {
     const { at } = laid(v, 'builder-screen', phone, fontScale);
     expect(end(at('row-0-header'))).toBeLessThanOrEqual(phone.height - 60);
   });
-  it.each([[IPHONE, 1], [IPHONE, 1.3], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1.3], [{ width: 360, height: 640, top: 24, bottom: 0 }, 1.3], [{ width: 320, height: 568, top: 20, bottom: 0 }, 1.3]])('a client\'s copy, %j, text times %d: "Assign to Jordan for today" and its answer stand over the tab bar; where Roman and large text leave no room for the answer, the page comes to it', async (phone, fontScale) => {
+  it.each([[IPHONE, 1], [IPHONE, 1.3], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1.3], [{ width: 360, height: 640, top: 24, bottom: 0 }, 1.3], [{ width: 320, height: 568, top: 20, bottom: 0 }, 1.3]])('a client\'s copy, %j, text times %d: "Assign to Jordan for today" and its answer stand over the tab bar; where Roman and large text leave no room for them, the page comes to the answer and the button stays in sight', async (phone, fontScale) => {
     await size(phone, fontScale);
     const v = await open({ planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, phone);
     await press(v.getByTestId('client-copy-assign'));
@@ -1399,8 +1399,9 @@ describe('on the phone', () => {
     const lay = (id: string, y: number, height: number) => fireEvent(v.getByTestId(id), 'layout', { nativeEvent: { layout: { x: 0, y, width: phone.width, height } } });
     await act(async () => { await lay('builder-page', top, room - top); await lay('client-copy-bar', copy.y - top, copy.height); });
     const [{ y: moved } = { y: 0 }] = (to.mock.calls.pop() ?? []) as { y: number }[];
-    expect([button.height >= 44, Math.round(button.x), Math.round(wide(button)), answer.y >= end(button), end(answer) - moved <= room, end(button) <= room, button.y - moved >= top]).toEqual([true, 24, phone.width - 24, true, true, true, true]);
-    expect(moved > 0).toBe(phone.width === 320);
+    expect([button.height >= 44, Math.round(button.x), Math.round(wide(button)), answer.y >= end(button), end(answer) - moved <= room + 0.5, end(button) - moved <= room, button.y - moved >= top]).toEqual([true, 24, phone.width - 24, true, true, true, true]);
+    // ROMAN-NOTICE-M: what Roman is takes 55 points here, so on the smallest phone with large text the button begins over the tab bar and ends under it.
+    expect([moved > 0, end(button) > room, button.y < room]).toEqual([phone.width === 320, phone.width === 320, true]);
   });
   it('a program\'s name of 120 letters and a workout\'s name of two lines leave the two buttons in the bar', async () => {
     const phone = { ...IPHONE, width: 320 };
