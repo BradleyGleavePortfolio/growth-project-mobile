@@ -66,6 +66,7 @@ import {
   type NormalizationContext,
   type NormalizedSample,
 } from './healthKitNormalizer';
+import { WeightList } from './weightList';
 
 /**
  * Legacy provider-global `secureStorage` cursor key (pre-S14). No longer read:
@@ -210,6 +211,8 @@ export interface HealthKitSyncResult {
   complete: boolean;
   /** Metrics whose read failed; their progress was kept for a retry. */
   failedMetrics: HealthKitMetricKey[];
+  /** Set when weights were removed or added after the ingest (`weightList.ts`), so the pages are read again. */
+  weightsChanged?: boolean;
 }
 
 /**
@@ -268,11 +271,13 @@ export class HealthKitSyncService {
       v: 1,
       completedThrough: { ...progress.completedThrough },
       resume: {},
+      weights: progress.weights,
     };
     const failed = new Set<HealthKitMetricKey>();
     // C-370-2: one pacer for every request of this run (the app passes the
     // process-wide one through ingestDeps).
     const pacer = options.ingestDeps?.pacer ?? createIngestPacer({ sleep: options.ingestDeps?.sleep });
+    const weightList = await WeightList.begin({ client: this.client, scope, fence, pacer, ctx, progress: next, now: options.now });
     let postedCount = 0;
     let cursorAdvanced = false;
     let savedThrough = since.getTime();
@@ -334,6 +339,7 @@ export class HealthKitSyncService {
       if (samples.length > 0) {
         // 4) POST in request-sized batches. The fence runs before every
         //    request so a sign-out or account switch stops the upload.
+        await weightList.beforePost(samples);
         await postIngestBatches(samples, {
           ...options.ingestDeps,
           pacer,
@@ -351,6 +357,9 @@ export class HealthKitSyncService {
     }
     if (cursorAdvanced && savedThrough < until.getTime()) await save(until.getTime());
 
+    // 6) The ingest only adds: what was changed or deleted in Health follows here.
+    const weightsChanged = await weightList.send();
+
     const failedMetrics = HEALTHKIT_METRIC_KEYS.filter((key) => failed.has(key));
     return {
       postedCount,
@@ -359,6 +368,7 @@ export class HealthKitSyncService {
       cursorAdvanced,
       complete: failedMetrics.length === 0,
       failedMetrics,
+      ...(weightsChanged ? { weightsChanged } : {}),
     };
   }
 }

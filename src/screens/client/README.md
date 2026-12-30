@@ -29,6 +29,13 @@ growth-project-backend#1436 takes no day; the sheet says so, puts the old day ba
 opens; once touched, no read, answer or removal fills it anew. Timeline and the report let a removal go first
 (`progress/removalFirst.ts`). Tests: `weighInFix*.test.tsx`, `logWeightTyped.test.tsx`.
 
+ONE-WEIGHT-M: one line of weights on Progress, on Body weight of Health (`wearables/BodyWeightPage.tsx`) and on the card
+of Health and sleep, with or without a connected device. `progress/oneWeight.ts` holds the one rule (a typed weigh-in wins
+its day, else the last reading of any device; the phone's own day), `progress/weightReads.ts` both reads,
+`progress/WeightLine.tsx` the parts both pages draw. A weight of a device names it and is no button; one outside what can be
+typed (40 to 1,500 lb) is left out. Both reads stay on the phone for a day (`src/lib/weightKeys.ts`).
+Tests: `oneWeight.rule.test.ts`, `oneWeight.test.tsx`, `wearables/__tests__/bodyWeightPage.test.tsx`.
+
 Chart contract (PEAKCHARTS): Health & Fitness, Sleep & Recovery, metric detail
 and Progress use lines or daily-total bars, never area fills, gradients or
 glow. Shared chart fixes cover the client screens and coach health embeds;
@@ -198,6 +205,8 @@ Trust Center policy links (2026-09-30): the footer links to the **Privacy Policy
 | `ClientMacrosScreen.tsx` | Calories and Protein, plus a neutral note naming the current view; no claim about what a client needs. |
 
 Health pages in Style C (HEALTH-C-M, owner #ALM-E182): `wearables/healthStyleC.tsx` holds the green top (`HealthBar`, `HealthMasthead`, the green named once), the white `HealthCard`, the dashed place for an empty or failed chart and the `LetterTile`. `wearables/MetricDetailScreen.tsx` (every metric without the Steps page's daily goal, and a coach's view), `wearables/ConnectionsScreen.tsx` and `ConnectProviderSheet.tsx` are built from it. Weight shows the Progress page's `WeightTrendChartDark` in pounds (the samples are kilograms; `toLbs` turns them in the last step, US-UNITS-M) with Week and Month over the 30 days the page reads; there is no All, as the read holds no older day. The chart ends today by the phone's own day (`dayX(bucketDateLocal(...))`), the day of the last hour its answer covers. `wearables/WearablesShell.tsx` and `wearables/MetricDetailV2.tsx` paint their green to the very top (`MastheadBand`, flag on). In `ConnectProviderSheet.tsx` the words scroll and the buttons stand in a foot under them, with what Continue answers right over the button. In a device row the words are one stop for a screen reader and the button is the next. The Recovery tab asks its cards for Style C with `SrStyleC` (`wearables/cards/SrCard.tsx`); the coach's client file mounts the same cards without it and keeps its look. Tests: `wearables/__tests__/healthStyleC.test.tsx`, `healthTopStrip.test.tsx`, `weightChartEndsToday.test.tsx`. Every page of Health but Recovery reads the 30 days of `hooks/useLast30Days.ts` (WEIGH-IN-NOW-M): `wearables/__tests__/weighInNow.test.tsx`.
+
+Weights from Apple Health (HEALTH-WEIGHT-GONE-M): a weight changed or deleted in the Health app is changed or gone in TGP too, also on the day of Connect. `services/health/healthkit/weightList.ts` keeps the ids and times of the weights this phone handed over, never a weight. A run ends with one more read of the weights: what Health has of the last 30 days and this phone never handed over goes through the ingest, which only adds; for one that is gone from Health the server gets a list, from that weight to the nearest one Health still has, and removes what the list does not name. More than five gone at once wait until they are still gone a day later; a read that failed or is empty sends nothing. Under "Recent days" the own Weight page says where to change one, only on an iPhone and only while the source shown is Apple Health. Known limits: a weight deleted in Health stays while Health has no other one within 31 days of it, when it is older than 90 days, and when it is deleted between a Disconnect and the next Connect. On a phone put back from a backup whose Health still lacks weights a day later, TGP shows what Health shows until Health has them again. Tests: `services/health/healthkit/__tests__/weightList.test.ts`, `wearables/__tests__/appleWeightsLine.test.tsx`.
 
 Rules and persistence: `src/macros/README.md`.
 | `wearables/ConnectProviderSheet.tsx` | Emits the tutorial `wearable_connected` signal on an on-device grant or OAuth success. |

@@ -22,10 +22,10 @@ import {
   firstSessionLine,
   firstSessionWeekday,
   macroRomanLine,
+  planWeekdays,
   proteinExample,
   REVEAL_COPY,
   sessionLengthLine,
-  trainingDayPattern,
   weeksEyebrow,
 } from '../../lib/consultation/copy';
 import { FadeIn, FOREST_CARD_PAD, ForestCard, Frame, PREP_BAR, PrimaryButton, RomanCard, RomanLine, TextLink, useConsultationStyles, useFittedTitle } from './components';
@@ -490,10 +490,10 @@ export function PlanRevealScreen({
   const p = result.program;
   const coach = nameOrNull(result.coach?.display_name) ?? ctx.coachName ?? null;
   const c2 = { ...ctx, coachName: coach };
-  const days = trainingDayPattern(p.days_per_week);
   const screened = anyScreeningYes(answers);
   const first = firstSessionLine(answers.C1, now);
   const firstDay = firstSessionWeekday(answers.C1);
+  const days = planWeekdays(p.key, p.days_per_week, firstDay);
   const length = sessionLengthLine(answers.T4);
   const why = p.why.filter(Boolean).join(' ');
   const nameSize = useFittedTitle(p.name, 44);
@@ -524,7 +524,7 @@ export function PlanRevealScreen({
           {DAY_LETTERS.map((l, i) => {
             // B_plan: a ring and a dumbbell on each training day, the first one filled; a faint ring on the others.
             const isFirst = i === firstDay;
-            const train = isFirst || days.includes(i);
+            const train = days.includes(i);
             return (
               <View key={i} style={{ alignItems: 'center', gap: 6 }}>
                 <Text style={[s.small, s.onTileMuted]} maxFontSizeMultiplier={1.4}>{l}</Text>

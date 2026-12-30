@@ -10,7 +10,7 @@
  * CONSULT-C-M (owner #ALM-E182, C7 Style B): Frame `look`, the round Back,
  * the pill, Roman's forest card and the forest card are the first-day look.
  */
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityActionEvent,
   Animated,
@@ -47,6 +47,7 @@ import { CHAPTER_NAMES } from '../../lib/consultation/definitions';
 import { styleBFieldStyles } from '../auth/AuthStyleB';
 import { MastheadBand } from '../client/workouts/workoutStyleC';
 import { useInSight } from './inSight';
+import { lineWidth } from '../../ui/text/FitText';
 
 /** Step motion: 280ms decelerate (approved prototype decision C-D7). */
 export const STEP_MS = 280;
@@ -684,6 +685,7 @@ export function UnitTabs({
 
 // ─── Wheel ───────────────────────────────────────────────────────────────────
 
+/** A wheel's row at 100 percent text; it grows with the letters. */
 const ROW_H = 44;
 
 /**
@@ -696,6 +698,16 @@ const ROW_H = 44;
 export function wheelOpacity(distance: number): number {
   const d = Math.abs(distance);
   return d === 0 ? 1 : d === 1 ? 0.6 : 0.3;
+}
+
+/** Wheels side by side have one size of letters: each says how large its own could be, and the least counts for all. */
+const Beside = createContext<{ least: number; say: (label: string, fit: number) => void } | null>(null);
+export function Wheels(view: ViewProps) {
+  const { s } = useConsultationStyles();
+  const [fits, setFits] = useState<Record<string, number>>({});
+  const say = useCallback((label: string, fit: number) => setFits((was) => (was[label] === fit ? was : { ...was, [label]: fit })), []);
+  const beside = useMemo(() => ({ least: Math.min(...Object.values(fits)), say }), [fits, say]);
+  return <Beside.Provider value={beside}><View {...view} style={[s.wheels, view.style]} /></Beside.Provider>;
 }
 
 export function Wheel<T extends string | number>({
@@ -716,17 +728,31 @@ export function Wheel<T extends string | number>({
   testID?: string;
 }) {
   const { s } = useConsultationStyles();
+  const { fontScale } = useWindowDimensions();
   const ref = useRef<ScrollView>(null);
   const unset = value === null;
   const idx = Math.max(0, values.indexOf(value ?? anchor ?? values[0]));
   const fmt = useMemo(() => format ?? ((v: T) => String(v)), [format]);
+  // As large as the phone asks, up to 1.6 (five rows still stand over Continue) and while the longest value stays on one line.
+  const [room, setRoom] = useState(0);
+  const widest = Math.max(...values.map((v) => lineWidth([[fmt(v), [s.wheelText, s.wheelTextOn]]])));
+  const fit = (room * 0.98) / widest;
+  const beside = useContext(Beside);
+  const say = beside?.say;
+  useEffect(() => { if (fit) say?.(label, fit); }, [say, label, fit]);
+  const grow = fit ? Math.min(fontScale, 1.6, fit, beside?.least ?? fit) : 1;
+  const row = Math.max(ROW_H, Math.ceil(s.wheelTextOn.lineHeight * grow) + 4);
+  const letters = (on: boolean) => {
+    const { fontSize, lineHeight } = on ? s.wheelTextOn : s.wheelText;
+    return { fontSize: fontSize * grow, lineHeight: lineHeight * grow };
+  };
 
   useEffect(() => {
-    ref.current?.scrollTo?.({ y: idx * ROW_H, animated: false });
-  }, [idx]);
+    ref.current?.scrollTo?.({ y: idx * row, animated: false });
+  }, [idx, row]);
 
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.round(e.nativeEvent.contentOffset.y / ROW_H);
+    const i = Math.round(e.nativeEvent.contentOffset.y / row);
     const clamped = Math.min(values.length - 1, Math.max(0, i));
     if (unset || values[clamped] !== value) onChange(values[clamped]);
   };
@@ -748,7 +774,8 @@ export function Wheel<T extends string | number>({
 
   return (
     <View
-      style={s.wheelFrame}
+      style={[s.wheelFrame, { height: row * 5 }]}
+      onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
@@ -757,24 +784,25 @@ export function Wheel<T extends string | number>({
       onAccessibilityAction={onAction}
       testID={testID}
     >
-      <View pointerEvents="none" style={s.wheelBand} />
+      <View pointerEvents="none" style={[s.wheelBand, { top: row * 2, height: row }]} />
       <ScrollView
         ref={ref}
         testID={testID ? `${testID}-scroll` : undefined}
         // Android: the wheel keeps its own drag inside the scrolling page.
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
-        snapToInterval={ROW_H}
+        snapToInterval={row}
         decelerationRate="fast"
         onMomentumScrollEnd={settle}
         onScrollEndDrag={settleAfterDrag}
-        contentOffset={{ x: 0, y: idx * ROW_H }}
-        contentContainerStyle={{ paddingVertical: ROW_H * 2 }}
+        contentOffset={{ x: 0, y: idx * row }}
+        contentContainerStyle={{ paddingVertical: row * 2 }}
         importantForAccessibility="no-hide-descendants"
       >
         {values.map((v, i) => (
-          <View key={String(v)} style={s.wheelRow}>
-            <Text style={[s.wheelText, { opacity: unset ? 1 : wheelOpacity(i - idx) }, !unset && i === idx && s.wheelTextOn]}>{fmt(v)}</Text>
+          <View key={String(v)} style={[s.wheelRow, { height: row }]}>
+            <Text numberOfLines={1} allowFontScaling={false}
+              style={[s.wheelText, { opacity: unset ? 1 : wheelOpacity(i - idx) }, !unset && i === idx && s.wheelTextOn, letters(!unset && i === idx)]}>{fmt(v)}</Text>
           </View>
         ))}
       </ScrollView>
@@ -1029,18 +1057,16 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   wheelCardLabel: { textAlign: 'center', color: palette.small },
   wheels: { flexDirection: 'row', gap: spacing.md },
   wheelCol: { flex: 1 },
-  wheelFrame: { height: ROW_H * 5, overflow: 'hidden', marginTop: spacing.sm },
+  wheelFrame: { overflow: 'hidden', marginTop: spacing.sm },
   wheelBand: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: ROW_H * 2,
-    height: ROW_H,
     borderTopWidth: 1,
     borderBottomWidth: 1,
     borderColor: palette.border,
   },
-  wheelRow: { height: ROW_H, alignItems: 'center', justifyContent: 'center' },
+  wheelRow: { alignItems: 'center', justifyContent: 'center' },
   // Serif wheel values (prototype 07-09): neighbours muted at 20 pt, the
   // selected value in ink at 28 pt; both keep lineHeight >= 1.2 x size.
   wheelText: {
