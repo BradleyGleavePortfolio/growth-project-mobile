@@ -281,7 +281,7 @@ async function saveDateLate() {
   const view = await open();
   await view.findByTestId('consult-screen-B2');
   for (const [id, row] of [['month', 0], ['day', 0], ['year', 60]] as const) {
-    await turnWheel(view.getByTestId(`wheel-dob-${id}-scroll`, { includeHiddenElements: true }), row * 44);
+    await turnWheel(fireEvent, view.getByTestId(`wheel-dob-${id}-scroll`, { includeHiddenElements: true }), row * 44);
   }
   await fireEvent.press(view.getByTestId('consult-continue'));
   await waitFor(() => expect(routes()).toContain('PUT /profile'));

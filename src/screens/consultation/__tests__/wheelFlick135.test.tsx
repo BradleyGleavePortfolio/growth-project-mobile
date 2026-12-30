@@ -79,10 +79,10 @@ it('takes no value from a scroll that no finger made', async () => {
 
 it('after a turn has come to rest, the next end of a scroll counts only for a new finger', async () => {
   const { scroll, change } = await mount();
-  await turnWheel(scroll, 52 * ROW);
+  await turnWheel(fireEvent, scroll, 52 * ROW);
   await fireEvent(scroll, 'momentumScrollEnd', at(0));
   expect(change.mock.calls).toEqual([[2002]]);
-  await turnWheel(scroll, 45 * ROW);
+  await turnWheel(fireEvent, scroll, 45 * ROW);
   expect(change.mock.calls).toEqual([[2002], [1995]]);
 });
 
@@ -98,7 +98,7 @@ it('a finger that takes hold again before the first turn has ended still picks w
 
 it('a nudge that ends where the wheel stood picks that row when nothing was chosen; a spoken step picks too', async () => {
   const nudged = await mount(null);
-  await turnWheel(nudged.scroll, 40 * ROW);
+  await turnWheel(fireEvent, nudged.scroll, 40 * ROW);
   expect(nudged.change.mock.calls).toEqual([[1990]]);
   const spoken = await mount(null);
   await fireEvent(spoken.r.getByTestId('wheel'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });

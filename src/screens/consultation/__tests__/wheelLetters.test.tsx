@@ -75,6 +75,6 @@ it('wheels side by side have one size of letters and one height: that of the one
 it('a turn of the larger wheel picks the row that stands in the band', async () => {
   const w = await wheel(2, 300);
   expect(w.row).toBeGreaterThan(44);
-  await turnWheel(w.scroll, 20 * w.row);
+  await turnWheel(fireEvent, w.scroll, 20 * w.row);
   expect(w.change.mock.calls).toEqual([[68]]);
 });
