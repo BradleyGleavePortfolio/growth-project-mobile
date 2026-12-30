@@ -23,6 +23,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me', name: 'Margaret Ellison', role: 'student' }) }));
 
 import { FullNameAsk, FullNameRow, FULL_NAME_COPY } from '../FullNameChoice';
+import { communityKeys } from '../../../hooks/useCommunity';
 import { queryClient } from '../../../services/queryClient';
 import { allAnswered } from '../../../testSupport/answers';
 
@@ -355,6 +356,13 @@ describe('the question and a change of coach', () => {
     await settle();
     expect(mockPut.mock.calls).toEqual([['/community/me/full-name', { show: false, mark: 'coach-2' }, SOON]]);
   });
+});
+
+it('the save stands under the key that every read of the community begins with', async () => {
+  const r = await draw(<FullNameRow />, answer(false));
+  await turnRow(r, true);
+  await settle();
+  expect(qc.getMutationCache().getAll().map((save) => save.options.mutationKey)).toEqual([[...communityKeys.all, 'full-name-save']]);
 });
 
 it('the words: no "we", "us" or "our", no exclamation mark', () => {
