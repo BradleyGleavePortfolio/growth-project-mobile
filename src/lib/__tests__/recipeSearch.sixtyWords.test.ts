@@ -122,10 +122,15 @@ describe('a food asked away and mistyped is never shown', () => {
       .flatMap((typed) => shown(typed, listed));
     expect(wrong).toEqual([]);
   });
-  it.each(['no dairy penuts', 'no dairy wheatt', 'no dairy seasme', 'non penuts', 'eggess', 'on nuts', 'n peanuts', 'healthy on eggs', 'w/e nut', 'penut free', 'glutten free',
+  it.each(['non penuts', 'eggess', 'on nuts', 'n peanuts', 'healthy on eggs', 'w/e nut',
     'nuts e dairy free', 'egg fren', 'eggs on toast', 'peanut n', 'peanut butter less', 'noo soup eggs', 'nor egg',
-    'skin eggs', 'eggs fri', 'low eggss', 'low peanu', 'no dairy eggss', 'no dairy peanu', 'no dairy uts', 'eggss dairy free', 'peanute n dairy free', 'n eg', 'on shrimp', 'n almonds'])(
+    'skin eggs', 'eggs fri', 'low eggss', 'low peanu', 'no dairy uts', 'peanute n dairy free', 'n eg', 'on shrimp', 'n almonds'])(
     '"%s" shows nothing', (typed) => expect(titles(typed)).toEqual([]));
+  // Read through its slip beside a clear "no" or "free" (RECIPE-SEARCH-3-M); before, they showed nothing.
+  it.each([['no dairy penuts', /dairy|peanuts/], ['no dairy wheatt', /dairy|gluten/], ['no dairy seasme', /dairy|sesame/], ['penut free', /peanuts/], ['glutten free', /gluten/], ['no dairy eggss', /dairy|eggs/], ['no dairy peanu', /dairy|peanuts/],
+    ['eggss dairy free', /dairy|eggs/]])('"%s" shows dishes, and none that lists what it names', (typed, listed) => {
+    expect([titles(typed).length > 10, shown(typed, listed)]).toEqual([true, []]);
+  });
   it.each([['healthy n onuts', 'no nuts'], ['w/ onuts', 'no nuts'], ['peanuts less', 'no peanuts'], ['no milk', 'dairy free'], ['no wheat', 'gluten free']])('"%s" is "%s"', (typed, meant) => {
     expect(titles(typed)).toEqual(titles(meant));
     expect(titles(typed).length).toBeGreaterThan(0);
