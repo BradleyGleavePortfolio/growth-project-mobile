@@ -43,9 +43,12 @@ export const noteForCoach = (notes: string | null | undefined): string | undefin
 
 /** How a row of a ready program begins: "RPE 2. WARM-UP. " or "WORK. RPE 4-5. "; one begins "RPE 2. Warm-up/cooldown replacement". */
 const PARTS = 'WORK|WARM-UP|COOLDOWN|PRACTICE|MOBILITY|CONDITIONING';
-const START = new RegExp(`^(?:(RPE [\\d-]+)\\. (?:(${PARTS})\\.|(?=Warm-up/cooldown replacement))|(${PARTS})\\. (RPE [\\d-]+)\\.(?!\\s*\\d)) ?`);
+/** A coach may have changed the number, also to one with a half. */
+const RPE = 'RPE \\d+(?:\\.5)?(?:-\\d+(?:\\.5)?)?';
+const START = new RegExp(`^(?:(${RPE})\\. (?:(${PARTS})\\.|(?=Warm-up/cooldown replacement))|(${PARTS})\\. (${RPE})\\.(?!\\s*\\d)) ?`);
+const CARE = new RegExp(`(Extra-care: )(${RPE})(?=, )`);
 const LEFT = new RegExp(`\\b(?:[Rr][Pp][Ee]|(?:${PARTS})\\.)`);
-const LEVEL = /^RPE (10|[1-9])(?:-(10|[1-9]))?$/;
+const LEVEL = /^RPE (10|[1-9](?:\.5)?)(?:-(10|[1-9](?:\.5)?))?$/;
 const PART: Record<string, string> = { 'WARM-UP': 'warm-up, ', COOLDOWN: 'cool-down, ' };
 /** "effort 2 to 3 of 10": it never turns onto a new line inside, and is never cut in two. */
 const effort = (level: string): string => {
@@ -68,7 +71,7 @@ export function noteForClient(notes: string | null | undefined): string | undefi
   if (!start) return text;
   const head = `${PART[start[2] ?? start[3]] ?? ''}${effort(start[1] ?? start[4])}`;
   const rest = text.slice(start[0].length)
-    .replace(/(Extra-care: )(RPE [\d-]+)(?=, )/, (_, before: string, level: string) => before + effort(level))
+    .replace(CARE, (_, before: string, level: string) => before + effort(level))
     .replace(/(\bcomfortable (?:and )?)within RPE\./g, '$1within that effort.')
     .replace(/(\btechnique changes? or (?:the )?)RPE cap(?=\.| is exceeded\.)/g, '$1effort cap');
   const read = `${head[0].toUpperCase()}${head.slice(1)}. ${rest}`.trim();
