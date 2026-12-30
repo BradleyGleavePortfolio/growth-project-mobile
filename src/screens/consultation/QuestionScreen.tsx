@@ -4,7 +4,7 @@
  * from `lib/consultation/definitions.ts`.
  */
 import React, { useMemo, useState } from 'react';
-import { Alert, Linking, Text, View } from 'react-native';
+import { Alert, Linking, Text, useWindowDimensions, View } from 'react-native';
 import { PRIVACY_POLICY_URL } from '../../config/env';
 import { featureFlags } from '../../config/featureFlags';
 import type { AiConsentUpgradeCopy } from '../../api/aiConsentApi';
@@ -55,6 +55,7 @@ import {
   TextLink,
   UnitTabs,
   Wheel,
+  Wheels,
   s,
   useFittedTitle,
 } from './components';
@@ -414,6 +415,8 @@ function DobBody(props: BodyProps) {
   const age = iso ? ageOn(iso, now) : NaN;
   const under = !Number.isNaN(age) && age < minAge;
   const [stopped, setStopped] = useState(false);
+  // Large letters: the month, the longest of the three, gets more of the card.
+  const large = useWindowDimensions().fontScale > 1;
   if (stopped) {
     const Card = tiles ? ForestCard : View;
     return (
@@ -460,17 +463,17 @@ function DobBody(props: BodyProps) {
       }
     >
       {/* Quiet Tiles: the three wheels sit in one cream card. */}
-      <View style={[s.wheels, tiles && s.wheelCard]} testID={tiles ? 'consult-card-dob' : undefined}>
-        <View style={[s.wheelCol, { flex: 1.6 }]}>
+      <Wheels style={tiles && s.wheelCard} testID={tiles ? 'consult-card-dob' : undefined}>
+        <View style={[s.wheelCol, { flex: large ? 2 : 1.6 }]}>
           <Wheel label="Birth month" values={MONTHS} value={m ? MONTHS[m - 1] : null} anchor={MONTHS[now.getMonth()]} onChange={(x) => { const nm = MONTHS.indexOf(x) + 1; setM(nm); commit(y, nm, d); }} testID="wheel-dob-month" />
         </View>
-        <View style={[s.wheelCol, { flex: 0.8 }]}>
+        <View style={[s.wheelCol, { flex: large ? 0.65 : 0.8 }]}>
           <Wheel label="Birth day" values={range(1, 31)} value={d} anchor={Math.min(28, now.getDate())} onChange={(x) => { setD(x); commit(y, m, x); }} testID="wheel-dob-day" />
         </View>
         <View style={s.wheelCol}>
           <Wheel label="Birth year" values={range(now.getFullYear() - 100, now.getFullYear() - 10)} value={y} anchor={now.getFullYear() - 30} onChange={(x) => { setY(x); commit(x, m, d); }} testID="wheel-dob-year" />
         </View>
-      </View>
+      </Wheels>
       {iso && v.message && !under ? <InSight><Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consult-validation">{v.message}</Text></InSight> : null}
       {props.escape?.(false)}
     </BodyFrame>
@@ -492,7 +495,7 @@ function MeasureBody(props: BodyProps) {
   return (
     <BodyFrame props={props} header={header} footer={<PrimaryButton label="Continue" onPress={() => onNext({ B3: value })} testID="consult-continue" />}>
       <UnitTabs unit={unit} tiles={tiles} onChange={(u) => { setUnit(u); commit({ unit: u }); }} />
-      <View style={s.wheels}>
+      <Wheels>
         <View style={[s.wheelCol, tiles && s.wheelCard]} testID={tiles ? 'consult-card-height' : undefined}>
           <Text style={[s.eyebrow, tiles && s.wheelCardLabel]}>Height</Text>
           {unit === 'imperial' ? (
@@ -513,7 +516,7 @@ function MeasureBody(props: BodyProps) {
               onChange={(x) => { const lb = Math.round(x / 0.453592); setWeightLbs(lb); commit({ weight_lbs: lb }); }} testID="wheel-weight" />
           )}
         </View>
-      </View>
+      </Wheels>
     </BodyFrame>
   );
 }

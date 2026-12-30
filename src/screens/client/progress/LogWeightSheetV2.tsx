@@ -84,6 +84,8 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
 
   const [lo, hi] = BOUNDS[unit];
   const value = parseFloat(text.replace(',', '.'));
+  // The first weigh-in: with no number there and none before it, less and more have nothing to step from.
+  const still = Number.isNaN(value) && !from;
   const step = (d: number) => {
     void HapticService.selection();
     touch();
@@ -160,8 +162,8 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
   const size = Math.min(56, width * 0.15);
   const muted = { color: sc.textOnMastheadMuted };
   const stepper = (d: number, icon: 'remove' | 'add', label: string) => (
-    <Pressable onPress={() => step(d)} accessibilityRole="button" accessibilityLabel={label} testID={`log-weight-${icon}`}
-      style={[s.step, { borderColor: sc.textOnMastheadMuted }]}>
+    <Pressable onPress={() => step(d)} disabled={still} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: still }} testID={`log-weight-${icon}`}
+      style={[s.step, { borderColor: sc.textOnMastheadMuted }, still && s.still]}>
       <Ionicons name={icon} size={22} color={sc.textOnAccent} />
     </Pressable>
   );
@@ -269,6 +271,7 @@ const s = StyleSheet.create({
   date: { ...typography.body, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   band: { borderRadius: radius.card, padding: 16, gap: 8 },
   step: { width: 48, height: 48, borderRadius: radius.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  still: { opacity: 0.4 },
   number: { flexDirection: 'row', alignItems: 'baseline', flexShrink: 1, minWidth: 0, gap: 6, borderBottomWidth: 2, paddingHorizontal: 8 },
   value: { fontFamily: 'CormorantGaramond_400Regular', fontWeight: '400', fontVariant: ['lining-nums', 'tabular-nums'], flexShrink: 1, minWidth: 0, textAlign: 'center', padding: 0 },
   unit: { ...typography.bodyMd },
