@@ -7,7 +7,7 @@ import type { MealType } from '../types';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 import { restrictionNames } from './foodRestrictions';
 import { resolveProfileFields } from './profileCompletion';
-import { allergenName, listWords, type RecipeAllergenFields } from './recipeAllergens';
+import { allergenName, isListWhole, listedAllergens, listWords, type RecipeAllergenFields } from './recipeAllergens';
 
 export interface LibraryRecipe extends RecipeAllergenFields {
   id: string;
@@ -62,54 +62,138 @@ export const CHIPS: readonly { label: string; tag?: string }[] = [
   { label: ALL }, { label: SAVED }, // not tags: everything, and GET /recipes/saved
   { label: 'Breakfast', tag: 'breakfast' }, { label: 'Lunch', tag: 'lunch' }, { label: 'Dinner', tag: 'dinner' }, { label: 'Snacks', tag: 'snack' },
   { label: 'High protein', tag: 'high-protein' }, { label: 'Low carb', tag: 'low-carb' }, { label: 'Quick', tag: 'quick' }, { label: 'Cook ahead', tag: 'meal-prep' },
-  { label: 'Vegetarian', tag: 'vegetarian' }, { label: 'Vegan', tag: 'vegan' }, { label: 'Dairy free', tag: 'dairy-free' }, { label: 'Gluten free', tag: 'gluten-free' },
+  { label: 'Vegetarian', tag: 'vegetarian' }, { label: 'Vegan', tag: 'vegan' }, { label: 'No dairy listed', tag: 'dairy-free' }, { label: 'No gluten listed', tag: 'gluten-free' },
 ];
 
 export function withChip<T extends LibraryRecipe>(recipes: T[], label: string): T[] {
   const tag = CHIPS.find((chip) => chip.label === label)?.tag;
-  return tag ? recipes.filter((recipe) => hasTag(recipe, tag)) : recipes;
+  return tag ? recipes.filter((recipe) => bears(recipe, tag)) : recipes;
+}
+
+/** The same food under another name on the list of nine. */
+const LISTED_AS: Record<string, string> = { milk: 'dairy', wheat: 'gluten' };
+/** Its own list names the food, or says that a brand may add it: "fish" also where the list says shellfish. */
+const lists = (recipe: LibraryRecipe, food: string) => answers(wordsOf(listedAllergens(recipe).join(' ')), askedWord(LISTED_AS[food] ?? food)) > 0;
+/**
+ * The tag; and where the tag says that one of the nine is not in it, the recipe's own list too: it must be whole and not name the
+ * food. A list that says nothing never counts as a list without it.
+ */
+function bears(recipe: LibraryRecipe, tag: string): boolean {
+  const foods = tag.endsWith('-free') ? wordsOf(tag).filter((word) => ONE_OF_NINE.test(word)) : []; // "tree-nut-free" and "dairy/egg free" too
+  return hasTag(recipe, tag) && (foods.length === 0 || (isListWhole(recipe) && !foods.some((food) => lists(recipe, food))));
 }
 
 /** The iPhone's keyboard types a curly apostrophe. */
 const plain = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
-/** Whole words alone, a space around each: "No-Bake Bites" is " no bake bites ". */
-const spaced = (text: string) => ` ${plain(text).replace(/[^\p{L}\p{N}']+/gu, ' ').trim()} `;
+/** Whole words alone: "No-Bake Bites" is no, bake, bites, and "Shepherd's" is found without its apostrophe. */
+const wordsOf = (text: string) => plain(text).replace(/'/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
+const spaced = (text: string) => ` ${wordsOf(text).join(' ')} `;
+
+/** One of a thing and many of it are one word, whichever was typed: "egg" and "eggs", "potato" and "potatoes", "berry" and "berries", "loaf" and "loaves". */
+const oneAndMany = (word: string) => [word, `${word}s`, `${word}es`, word.replace(/y$/, 'ies'), word.replace(/fe?$/, 'ves'),
+  word.replace(/s$/, ''), word.replace(/es$/, ''), word.replace(/ies$/, 'y'), word.replace(/ves$/, 'f')];
+interface Asked { typed: string; forms: string[] }
+const askedWord = (word: string): Asked => ({ typed: word, forms: oneAndMany(word) });
+
+/**
+ * How a word of a dish answers a typed one: 4 it is the word as it was typed; 3 its other form; 2 it begins so, "chick" and "sandwiche"
+ * while they are typed; 1 it ends so, "blueberries" for "berry" and "lowfat" for "fat"; 0 not at all: "oats" is not in "boats", nor "egg" in "veggie".
+ */
+function answer(word: string, { typed, forms }: Asked): number {
+  if (word === typed) return 4;
+  if (forms.includes(word)) return 3;
+  if (`${word}es`.startsWith(typed)) return 2;
+  return forms.some((form) => form.length > 2 && word.length > form.length + 2 && word.endsWith(form)) ? 1 : 0;
+}
+const answers = (words: string[], asked: Asked): number => Math.max(0, ...words.map((word) => answer(word, asked)));
+
+/** One line of a recipe: its words, and which of them are a food itself. */
+interface Line { words: string[]; food: boolean[] }
+/**
+ * A food itself is the last word of a name, and more than a seasoning of it. In "1 tbsp olive oil" and "red pepper flakes" that is the
+ * oil and the flakes, never the olive or the pepper; in "1/4 tsp black pepper" it is none.
+ */
+function lineOf(text: string): Line {
+  const line = plain(text).replace(/'/g, '');
+  const found = [...line.matchAll(/[\p{L}\p{N}]+/gu)];
+  const seasoning = found.some(([word]) => /^(?:tsp|teaspoons?|pinch|dash)$/.test(word));
+  return { words: found.map(([word]) => word), food: found.map(({ 0: word, index }) => !seasoning && /^\s*(?:$|[^\s\p{L}\p{N}-]|(?:and|or|with|in)\b)/u.test(line.slice(index + word.length))) };
+}
+/** How a line answers a typed word: the food itself before what is made of it, each as it was typed before its other form; for "nut" walnuts before nutritional yeast. */
+const placeIn = ({ words, food }: Line, asked: Asked): number => Math.max(0, ...words.map((word, i) => {
+  const how = answer(word, asked);
+  return how === 1 ? 2.5 : how > 2 && food[i] ? how + 2 : how;
+}));
 
 /**
  * A food to stay away from is one ask: "egg free", "no eggs", "without eggs", "free of eggs". So is a list of them, "egg and
- * milk free", also where an allergen's name stands beside another with nothing between: "egg dairy free", "no dairy, eggs".
+ * milk free", "no dairy, almonds", also where an allergen's name stands beside another with nothing between: "egg dairy free".
  * What stands after "x free" is wanted: "dairy free fish".
  */
-const AND = '(?:and|or|nor|&|\\+)';
-const ALLERGEN = '(?:(?:tree|nuts?|peanuts?|dairy|milk|eggs?|fish|shellfish|soy|sesame|gluten|wheat)(?= |$))';
-const FOOD = '(?!(?:free|less|no|without)(?= |$))\\S+';
-const AFTER = `(?:no|without|free of|free from|non(?= ${ALLERGEN})) (${FOOD}(?: ${AND} ${FOOD}| ${ALLERGEN})*)`;
-const BEFORE = `((?:${FOOD} ${AND} |${ALLERGEN} )*${FOOD}) (?:free|less)`;
+const AND = '(?:and|or|nor|&|\\+|,)';
+const NINE = '(?:tree|nuts?|peanuts?|dairy|milk|eggs?|fish|shellfish|soy|sesame|gluten|wheat)';
+const ALLERGEN = `(?:${NINE}(?= |$))`;
+const ONE_OF_NINE = new RegExp(`^${NINE}$`);
+const FREE = '(?:fre+|less)'; // "fre" is "free" while it is typed
+const FOOD = `(?!(?:no|not|without|${FREE}|${AND})(?= |$))\\S+`;
+// "no dairy, almonds" asks both away; a meal behind the comma is wanted: "no dairy, dinner".
+const MEAL = `(?:${[...new Set(CHIPS.flatMap(({ label, tag }) => (tag && !tag.endsWith('-free') ? wordsOf(label) : [])))].join('|')})`;
+const AFTER = `(?:no|not|without|wo|free of|free from|(?:non|low|cut|${FREE})(?= ${ALLERGEN})) (${FOOD}(?:(?: ${AND})+ (?!${MEAL}(?= |$))${FOOD}(?! ${FREE}(?= |$))| ${ALLERGEN})*)`;
+const BEFORE = `((?:${FOOD} (?:and|or|nor|&|\\+) |${ALLERGEN} (?:, )?)*${FOOD}) ${FREE}(?! (?:of|from)(?= |$))`;
 const AWAY = new RegExp(`(?:^| )(${AFTER}|${BEFORE})(?: ${AND}(?= ))?(?= |$)`, 'g');
 const JOINS = new RegExp(`^${AND}$`);
+const GLUED = new RegExp(`(^| )(${NINE})(free|less)(?= |$)`, 'g');
+const HALF = new RegExp(`(^| )(${NINE}) fr?$`); // on the way to "nut free"
+const MINUS = new RegExp(`(^|\\s)[-\u2212!](?=\\p{L}|\\s+${NINE})(?!free|less)`, 'gu');
+
+/**
+ * What was typed as words with one space between, and nothing else but what joins two foods: no mark or dash may stand between an ask
+ * and its meaning ("peanut free.", "(no nuts)", "dairy-free / gluten free"). "nutfree" is two words, and "-nuts" is "no nuts".
+ */
+const askOf = (search: string) => (plain(search).replace(/'/g, '').replace(MINUS, '$1no ').replace(/;/g, ',').match(/[\p{L}\p{N}]+|[&+,]/gu) ?? [])
+  .join(' ').replace(GLUED, '$1$2 $3').replace(HALF, '$1$2 free').replace(/(^| )w (?:o|out)(?= |$)/g, '$1without');
+
+/** The lines of a recipe, the title first; read once for a recipe, not again for each letter that is typed. */
+const LINES = new WeakMap<LibraryRecipe, Line[]>();
+function linesOf(recipe: LibraryRecipe): Line[] {
+  const known = LINES.get(recipe);
+  if (known) return known;
+  const tags = (recipe.tags ?? []).filter((tag) => bears(recipe, fold(tag))); // "dairy f", on the way to "dairy free"
+  const chips = CHIPS.filter(({ tag }) => tag && bears(recipe, tag)).map(({ label }) => label);
+  const lines = [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, 'recipe'].map((text) => lineOf(String(text ?? ''))); // "recipe": "egg recipes"
+  LINES.set(recipe, lines);
+  return lines;
+}
 
 /**
  * Every word asked for, in the title, the tags, the ingredients or the chips that hold the recipe. An ask to stay away from a
- * food is never answered by the food's own name: it takes the tag "x-free" for each, or a title that says the same as one phrase.
- * A dish that has the words in its title stands before one that only holds the food.
+ * food is never answered by the food's own name: it takes the tag "x-free" for each, with the recipe's own list (bears), or a title
+ * that says the same as one phrase, and never a recipe whose own list names the food.
+ * On top stand the dishes with every word in the title, then those where the words stand together in one line ("ground beef"),
+ * then the rest; in each part the one whose title says more of them first, then the one that holds the food itself (placeIn).
  */
 export function withWords<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
-  const away: { phrase: string; tags: string[] }[] = [];
-  const line = plain(search).replace(/[,;]/g, ' ').replace(/-free\b/g, ' free').replace(/(^|\s)(no|non)-/g, '$1$2 ').replace(/\s+/g, ' ').trim();
-  const asked = line.replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
-    const foods = (after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word));
-    away.push({ phrase: spaced(phrase), tags: foods.map((food) => `${food}-free`) });
+  if (search.trim() === '') return recipes;
+  const away: { phrase: string; foods: string[] }[] = [];
+  const typed = askOf(search).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
+    away.push({ phrase: spaced(phrase), foods: (after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word)) });
     return ' ';
-  }).split(' ').filter(Boolean);
-  if (asked.length === 0 && away.length === 0) return recipes;
-  const found = recipes.filter((recipe) => {
-    const own = (recipe.tags ?? []).map(fold);
-    const chips = CHIPS.filter(({ tag }) => tag && own.includes(tag)).map(({ label }) => label);
-    const text = plain([recipe.title, ...(recipe.tags ?? []), ...(recipe.ingredients ?? []), ...chips].join('\n'));
-    return asked.every((word) => text.includes(word)) && away.every(({ phrase, tags }) => tags.every((tag) => own.includes(tag)) || spaced(recipe.title).includes(phrase));
+  }).split(' ').filter((word) => word && !JOINS.test(word)); // "chicken and rice"
+  // "nuts without" and "free almonds" ask to stay away in a way that is not understood here: nothing, never the food.
+  const unclear = typed.some((word) => /^(?:not|without|fre+)$/.test(word)) ? typed.length > 1 : typed.includes('no') && typed.some((word) => ONE_OF_NINE.test(word));
+  if (unclear || (typed.length === 0 && away.length === 0)) return []; // "(" is in no recipe
+  const asked = [...new Set(typed)].map(askedWord);
+  const found = recipes.flatMap((recipe) => {
+    if (!away.every(({ phrase, foods }) => !foods.some((food) => lists(recipe, food))
+      && (foods.every((food) => bears(recipe, `${food}-free`)) || bears(recipe, `${foods.join('-')}-free`) || spaced(recipe.title).includes(phrase)))) return [];
+    const [title, ...rest] = linesOf(recipe);
+    const named = asked.map((word) => answers(title.words, word));
+    const held = asked.map((word, k) => (named[k] > 1 ? named[k] + 10 : Math.max(named[k], ...rest.map((line) => placeIn(line, word)))));
+    if (held.includes(0)) return [];
+    const together = [title, ...rest].some(({ words }) => words.some((_, i) => asked.every((word, k) => answers(words.slice(i + k, i + k + 1), word) > 0)));
+    return [{ recipe, place: (named.every((how) => how > 1) ? 2000 : together ? 1000 : 0) + held.reduce((sum, how) => sum + how, 0) }];
   });
-  const named = (recipe: T) => asked.every((word) => plain(recipe.title).includes(word));
-  return [...found.filter(named), ...found.filter((recipe) => !named(recipe))];
+  return found.sort((a, b) => b.place - a.place).map(({ recipe }) => recipe);
 }
 
 /**
