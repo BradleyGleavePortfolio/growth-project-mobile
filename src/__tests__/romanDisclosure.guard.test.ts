@@ -28,7 +28,7 @@ const DRAFTS: [place: string, file: string, says: string][] = [
 ];
 const DOORS: Record<string, Door> = {
   // with the line; a second one is its words in the label of what is tapped
-  'components/home/rings/HomeRomanLine.tsx': { doors: 3, lines: 2 }, // the third is Roman locked for a client with no coach
+  'components/home/rings/HomeRomanLine.tsx': { doors: 4, lines: 2 }, // one button, its words seen and heard; the fourth is Roman locked for a client with no coach
   'screens/client/MessagesInboxScreen.tsx': { doors: 2, lines: 2 },
   'screens/client/YouScreen.tsx': { doors: 1, lines: 2 },
   'components/copilot/CopilotComposer.tsx': { doors: 1, lines: 2 },

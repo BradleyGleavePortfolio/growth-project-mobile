@@ -17,6 +17,7 @@ import HapticPressable from '../../HapticPressable';
 import RomanAvatar from '../../roman/RomanAvatar';
 import RomanDisclosure from '../../roman/RomanDisclosure';
 import { romanArtAsset } from '../../roman/romanAvatarAssets';
+import { ROMAN_DISCLOSURE } from '../../roman/romanVoice';
 import { applyLabel, comingWords, DRAFT_WORDS, fullWords, INJURY_AREA_LABELS, noCreditsCopy, outWords, PAUSED_COPY, QUICK_ACTIONS, SCREENING_COPY } from './aiBuilderCopy';
 import type { AiBuilderController } from './useAiBuilder';
 
@@ -111,7 +112,7 @@ export default function RomanStrip({ ai, wish, blank, prompt, hint, busy, off, o
 
   const works = phase !== 'idle';
   const field = state === 'asking' ? <OpenField wish={wish} prompt={prompt} narrow={narrow} /> : (
-    <HapticPressable testID="ai-prompt-bar" accessibilityRole="button" accessibilityLabel={busy || !wish.text ? prompt : `${prompt}. ${wish.text}`} accessibilityHint={hint}
+    <HapticPressable testID="ai-prompt-bar" accessibilityRole="button" accessibilityLabel={`${prompt}. ${ROMAN_DISCLOSURE}${busy || !wish.text ? '' : ` ${wish.text}`}`} accessibilityHint={hint}
       accessibilityState={{ disabled: off || works, busy }} disabled={off || works} onPress={onOpen} containerStyle={!wide && s.grow} style={[s.field, wide && s.wideField]}>
       <Text style={s.fieldWords}>{(!busy && wish.text) || prompt}</Text>
     </HapticPressable>
@@ -138,20 +139,22 @@ export default function RomanStrip({ ai, wish, blank, prompt, hint, busy, off, o
       {wide ? <><Text style={s.name}>Roman</Text><Text style={s.small}>AI assistant</Text></> : null}
     </View>
   );
-  const what = gray ? null : <RomanDisclosure color={mast.muted} style={!wide && s.what} />; // while Roman can be asked, and while the answer stands here
+  const fieldIn = gray || (wide ? works && !wish.text : talk !== null && state !== 'said') ? null : field;
+  // While Roman can be asked, and while the answer stands here. The field says it in its label, before the tap; without a field it is heard by itself.
+  const what = gray ? null : <RomanDisclosure inLabel={!!fieldIn} color={mast.muted} style={!wide && s.what} />;
   if (wide) {
     return (
       <ScrollView testID="roman-strip" style={s.column} contentContainerStyle={s.columnIn} keyboardShouldPersistTaps="handled">
         {who}
         {talk}
-        <View style={s.columnFoot}>{at}{buttons}{chips}{gray || (works && !wish.text) ? null : field}{what}</View>
+        <View style={s.columnFoot}>{at}{buttons}{chips}{fieldIn}{what}</View>
       </ScrollView>
     );
   }
   return (
     <View testID="roman-strip" style={s.strip}>
-      <View style={[s.row, state === 'asking' && s.low, talk !== null && s.talks]}>{who}{talk ?? field}{at}</View>
-      {state === 'said' ? <View style={s.under}>{field}</View> : null}
+      <View style={[s.row, state === 'asking' && s.low, talk !== null && s.talks]}>{who}{talk ?? fieldIn}{at}</View>
+      {state === 'said' ? <View style={s.under}>{fieldIn}</View> : null}
       {what}
       {chips}
       {buttons}
@@ -176,7 +179,7 @@ function OpenField({ wish, prompt, narrow }: { wish: Wish; prompt: string; narro
   const canSend = !!wish.text.trim();
   return (
     <View style={[s.asks, s.grow]}>
-      <TextInput testID="ai-builder-input" accessibilityLabel={prompt} placeholder={prompt} placeholderTextColor={forestPop.n700} value={wish.text} onChangeText={wish.write} maxLength={AI_BUILDER_INSTRUCTION_MAX}
+      <TextInput testID="ai-builder-input" accessibilityLabel={`${prompt}. ${ROMAN_DISCLOSURE}`} placeholder={prompt} placeholderTextColor={forestPop.n700} value={wish.text} onChangeText={wish.write} maxLength={AI_BUILDER_INSTRUCTION_MAX}
         multiline autoFocus submitBehavior="submit" returnKeyType="send" onSubmitEditing={() => wish.send()} onBlur={shut} cursorColor={forestPop.forest} selectionColor={forestPop.forest} style={[s.input, narrow && s.inputNarrow]} />
       <HapticPressable testID="ai-builder-send" accessibilityRole="button" accessibilityLabel="Send to Roman" accessibilityState={{ disabled: !canSend }} disabled={!canSend} onPress={() => wish.send()} style={[s.send, !canSend && s.dim]}>
         <Ionicons name="arrow-up" size={24} color={forestPop.ink} />

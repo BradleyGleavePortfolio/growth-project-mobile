@@ -19,6 +19,7 @@ import { useHolisticInsights } from '../../../hooks/useHolisticInsights';
 import { TextLink } from '../../../ui';
 import RomanAvatar from '../../roman/RomanAvatar';
 import RomanDisclosure from '../../roman/RomanDisclosure';
+import { ROMAN_DISCLOSURE } from '../../roman/romanVoice';
 import { LockedRomanAvatar } from '../HomeHeaderActions';
 
 export const ROMAN_LOCKED_TITLE = 'Roman works with a coach';
@@ -59,8 +60,8 @@ function CoachedRomanLine() {
         {featureFlags.romanChat ? (
           <>
             <TextLink label="Ask Roman" tone="accent" size="small" underline={false} align="start" testID="home-ask-roman" style={[styles.ask, sentence ? null : styles.askAlone]}
-              onPress={() => navigation.navigate('RomanChat')} />
-            <RomanDisclosure style={styles.what} />
+              accessibilityLabel={`Ask Roman. ${ROMAN_DISCLOSURE}`} onPress={() => navigation.navigate('RomanChat')} />
+            <RomanDisclosure inLabel style={styles.what} />
           </>
         ) : null}
       </View>

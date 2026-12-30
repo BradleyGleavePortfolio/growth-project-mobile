@@ -32,6 +32,7 @@ import { featureFlags } from '../../../config/featureFlags';
 import { safetyGold } from '../../../theme/safetyGold';
 import { PlanEndedHomeRow, PlanEndedList } from './PlanEnded';
 import RomanDisclosure from '../../../components/roman/RomanDisclosure';
+import { ROMAN_DISCLOSURE } from '../../../components/roman/romanVoice';
 import { RomanMark } from './RomanMark';
 import { draftChips } from '../romanDraftsCount';
 
@@ -262,7 +263,7 @@ export default function CoachHomeV11(p: Props) {
       </Pressable>
     ) : null;
     const ask = p.onAskRoman ? ( // beside the title while drafts wait (first-screen fold, LS B2); last row otherwise
-      <Pressable style={s.askRoman} onPress={tap(p.onAskRoman)} accessibilityRole="button" accessibilityLabel="Ask Roman" testID="home-ask-roman">
+      <Pressable style={s.askRoman} onPress={tap(p.onAskRoman)} accessibilityRole="button" accessibilityLabel={`Ask Roman. ${ROMAN_DISCLOSURE}`} testID="home-ask-roman">
         <Text style={[cs.strong, s.small, { color: sc.accentText }]}>Ask Roman</Text>
       </Pressable>
     ) : null;
@@ -292,7 +293,7 @@ export default function CoachHomeV11(p: Props) {
           </View>
         ) : null}
         {bigText ? null : approve}
-        {!ask ? null : askUp || bigText ? <><RomanDisclosure />{askUp ? null : ask}</> : <View style={s.askRow}><RomanDisclosure style={s.grow} />{ask}</View>}
+        {!ask ? null : askUp || bigText ? <><RomanDisclosure inLabel />{askUp ? null : ask}</> : <View style={s.askRow}><RomanDisclosure inLabel style={s.grow} />{ask}</View>}
       </View>
     );
   })();
