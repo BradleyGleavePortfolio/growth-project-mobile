@@ -50,6 +50,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as fs from 'fs';
 import * as path from 'path';
+import { drawn } from '../../testSupport/answers';
 import { engine, findParts, pageLayout, type Part } from '../../testSupport/pageLayout';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -205,12 +206,7 @@ const DANAS_CHAT = ['Messages', 'ClientMessages', DANA.id, DANA.name];
 const ENTRIES = ['messages-community-entry', 'messages-community-reports-entry', 'messages-broadcasts-entry'];
 
 let qc: QueryClient;
-const settle = () => act(async () => {
-  for (let i = 0; i < 40; i += 1) {
-    await new Promise((r) => setTimeout(r, 0));
-    if (i >= 6 && qc.isFetching() === 0) break;
-  }
-});
+const settle = () => drawn(qc);
 async function mount() {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const view = await render(

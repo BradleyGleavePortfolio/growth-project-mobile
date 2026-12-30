@@ -12,11 +12,12 @@ import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, Sty
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
-import api, { logApi, recipesApi } from '../../../services/api';
+import api, { recipesApi } from '../../../services/api';
 import { mealTemplatesApi } from '../../../api/mealTemplatesApi';
 import { SAVED_MEALS_KEY, savedFoodsApi, type SavedMeal } from '../../../api/savedFoodsApi';
 import { RECIPES_READY } from '../../../config/recipesAvailability';
 import { useCurrentUser, type CurrentUser } from '../../../hooks/useCurrentUser';
+import { useFoodDay } from '../../../hooks/useFoodDay';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { dietOf, forDiet, type LibraryRecipe } from '../../../lib/recipeLibrary';
 import { useClientStore } from '../../../store/clientStore';
@@ -65,18 +66,14 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
     staleTime: 5 * 60 * 1000,
     enabled: RECIPES_READY,
   });
-  // R8: the Food day's reads under its keys and shapes (FoodDayView.tsx, useApi.ts useTodayLog), coached only.
+  // R8: the Food day's reads under its keys and shapes (FoodDayView.tsx, useFoodDay.ts), coached only.
   const plan = useQuery({
     queryKey: ['meal-plan', 'today', today],
     queryFn: () => mealTemplatesApi.todayForClient(today).then((r) => r.data),
     staleTime: 5 * 60 * 1000,
     enabled: coached,
   });
-  const daily = useQuery({
-    queryKey: ['food', 'log', today],
-    queryFn: async () => (await logApi.getDaily(today)).data as unknown,
-    enabled: coached,
-  });
+  const { daily, known, foodLogs } = useFoodDay(today, coached);
   const coach = useQuery({
     queryKey: ['clients', 'me', 'coach'],
     queryFn: () => api.get<{ name?: string }>('/v1/clients/me/coach').then((r) => r.data),
@@ -115,7 +112,7 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
   // fails keeps From {coach}, its card and the counts; a read with no answer still shows none (data is undefined).
   const meals = savedMealsOf(saved.data);
   const first = coached ? coachFirst(coach.data) : null;
-  const card = coached ? planCard(plan.data, daily.data, today) : null;
+  const card = coached ? planCard(plan.data, known ? foodLogs : null) : null;
   // RECIPES-M: what the Recipes page shows on All, by its own function: the client's diet leaves some of the app's out.
   const recipeList = Array.isArray(recipes.data) ? forDiet(recipes.data, dietOf(profile)) : null;
   const recipeCount = recipeList

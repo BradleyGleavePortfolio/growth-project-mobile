@@ -38,6 +38,11 @@ import { useFoodLogQueueSync } from '../../hooks/useFoodLogQueueSync';
 import { drawn } from '../../testSupport/answers';
 import { addDays, getTodayString } from '../../utils/date';
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 type Answer = { date: string; assignments: Array<{ daily_meal_plan: { slots: Array<{ meal_template: { name: string } }> } }> };
 const answer = (dinner: string, date = getTodayString()): Answer =>
   ({ date, assignments: [{ daily_meal_plan: { slots: [{ meal_template: { name: dinner } }] } }] });
