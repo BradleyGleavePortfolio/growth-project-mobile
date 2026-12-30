@@ -29,6 +29,7 @@ jest.mock('../../../hooks/useNetworkStatus', () => ({
   isEffectivelyOnline: () => true,
 }));
 jest.mock('../../../hooks/useCommunity', () => ({
+  useCommunityMe: () => ({}),
   useCommunityCohorts: () => ({
     data: { cohorts: [{ id: 'space-a', name: 'space-a', member_count: 4, my_role: 'client', kind: 'chat' }] },
     isLoading: false, isError: false,
