@@ -15,6 +15,7 @@ import { forestPop, layout, lightTokens, neutral, radius, spacing, typography } 
 import AiRefusalNotice from '../../ai/AiRefusalNotice';
 import HapticPressable from '../../HapticPressable';
 import RomanAvatar from '../../roman/RomanAvatar';
+import RomanDisclosure from '../../roman/RomanDisclosure';
 import { romanArtAsset } from '../../roman/romanAvatarAssets';
 import { applyLabel, comingWords, DRAFT_WORDS, fullWords, INJURY_AREA_LABELS, noCreditsCopy, outWords, PAUSED_COPY, QUICK_ACTIONS, SCREENING_COPY } from './aiBuilderCopy';
 import type { AiBuilderController } from './useAiBuilder';
@@ -137,12 +138,13 @@ export default function RomanStrip({ ai, wish, blank, prompt, hint, busy, off, o
       {wide ? <><Text style={s.name}>Roman</Text><Text style={s.small}>AI assistant</Text></> : null}
     </View>
   );
+  const what = gray ? null : <RomanDisclosure color={mast.muted} style={!wide && s.what} />; // while Roman can be asked, and while the answer stands here
   if (wide) {
     return (
       <ScrollView testID="roman-strip" style={s.column} contentContainerStyle={s.columnIn} keyboardShouldPersistTaps="handled">
         {who}
         {talk}
-        <View style={s.columnFoot}>{at}{buttons}{chips}{gray || (works && !wish.text) ? null : field}</View>
+        <View style={s.columnFoot}>{at}{buttons}{chips}{gray || (works && !wish.text) ? null : field}{what}</View>
       </ScrollView>
     );
   }
@@ -150,6 +152,7 @@ export default function RomanStrip({ ai, wish, blank, prompt, hint, busy, off, o
     <View testID="roman-strip" style={s.strip}>
       <View style={[s.row, state === 'asking' && s.low, talk !== null && s.talks]}>{who}{talk ?? field}{at}</View>
       {state === 'said' ? <View style={s.under}>{field}</View> : null}
+      {what}
       {chips}
       {buttons}
     </View>
@@ -215,6 +218,7 @@ const s = StyleSheet.create({
   sayWord: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: mast.ink },
   dim: { opacity: 0.45 },
   under: { flexDirection: 'row', marginTop: spacing.md },
+  what: { marginTop: spacing.sm },
   field: { minHeight: 50, justifyContent: 'center', borderRadius: 25, paddingVertical: 11, paddingHorizontal: 18, backgroundColor: neutral[0] },
   fieldWords: { ...said, color: forestPop.n700 },
   asks: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },

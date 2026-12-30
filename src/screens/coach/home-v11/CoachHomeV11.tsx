@@ -31,6 +31,7 @@ import { needsLead } from '../../../utils/coach/needsYou';
 import { featureFlags } from '../../../config/featureFlags';
 import { safetyGold } from '../../../theme/safetyGold';
 import { PlanEndedHomeRow, PlanEndedList } from './PlanEnded';
+import RomanDisclosure from '../../../components/roman/RomanDisclosure';
 import { RomanMark } from './RomanMark';
 import { draftChips } from '../romanDraftsCount';
 
@@ -291,7 +292,7 @@ export default function CoachHomeV11(p: Props) {
           </View>
         ) : null}
         {bigText ? null : approve}
-        {askUp ? null : ask}
+        {!ask ? null : askUp || bigText ? <><RomanDisclosure />{askUp ? null : ask}</> : <View style={s.askRow}><RomanDisclosure style={s.grow} />{ask}</View>}
       </View>
     );
   })();
@@ -436,6 +437,7 @@ const s = StyleSheet.create({
   approveText: { ...typography.bodyMd, fontSize: 17, lineHeight: 22, flexShrink: 1, textAlign: 'center' },
   approveBadge: { minWidth: 28, height: 28, borderRadius: radius.chip, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: forestPop.leaf },
   approveBadgeText: { ...typography.bodyMd, fontSize: 15, lineHeight: 18, color: forestPop.deep },
+  askRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }, // what Roman is, beside the words that are tapped
   askRoman: { minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center', paddingLeft: 4 },
   // A `.mon`, `.dol`, `.mv2`: the glance card, its 40-point mark and the amount.
   biz: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },

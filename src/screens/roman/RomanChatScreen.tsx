@@ -98,6 +98,7 @@ import {
 } from '../../components/roman/romanReply';
 import { spacing, typography } from '../../theme/tokens';
 import RomanConversationsButton from '../../components/roman/RomanConversationsButton';
+import RomanDisclosure from '../../components/roman/RomanDisclosure';
 import JoinCoachState, { ROMAN_LOCK_BODY, ROMAN_LOCK_TITLE, useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 import { useTheme } from '../../theme/useTheme';
 import { featureFlags } from '../../config/featureFlags';
@@ -676,6 +677,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       <View style={styles.titleBlock}>
         <Headline level="h1">Roman</Headline>
         <Overline testID="roman-chat-overline">{romanRoomOverline(surface, !coachless)}</Overline>
+        <RomanDisclosure />
       </View>
     </View>
   );

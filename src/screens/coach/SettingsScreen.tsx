@@ -35,6 +35,7 @@ import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
 // surface, so it must carry Roman's actual face — never a disembodied sparkles
 // glyph. Canonical avatar lives in the roman/ lane (D-013).
 import RomanAvatar from '../../components/roman/RomanAvatar';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../components/roman/romanVoice';
 
 import { COACH_SETTINGS_KEY, DEFAULT_SETTINGS, type CoachSettings } from './settings/types';
 import { ProfileSection } from './settings/ProfileSection';
@@ -64,6 +65,9 @@ export function formatClientCount(count: number | null): string {
   if (count === null) return '—';
   return count >= CLIENT_COUNT_PAGE ? `${CLIENT_COUNT_PAGE}+` : String(count);
 }
+
+/** What Roman is for on the coach's side: read in the row, and said with it. */
+const ROMAN_DETAIL = 'Ask about programming, nutrition or running your practice.';
 
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -454,8 +458,8 @@ export default function SettingsScreen() {
                   {/* Coach register: operational, not the generic "ask anything"
                       client copy (R1 UX finding P2). */}
                   <SettingsRow face={<RomanAvatar crop="neutral" size={28} testID="coach-roman-entry-avatar" />} label="Roman"
-                    detail="Ask about programming, nutrition or running your practice."
-                    hint="Ask about programming, nutrition or running your practice." onPress={() => navigation.navigate('RomanChat')} />
+                    detail={ROMAN_DETAIL} note={ROMAN_DISCLOSURE_LINES} spoken={`Roman, ${ROMAN_DETAIL} ${ROMAN_DISCLOSURE}`} testID="coach-roman-entry"
+                    hint={ROMAN_DETAIL} onPress={() => navigation.navigate('RomanChat')} />
                 </View>
               </StyleCGroup>
             </View>
