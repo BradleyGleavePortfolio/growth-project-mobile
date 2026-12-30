@@ -35,7 +35,7 @@ it('keeps list navigation, all filters, search/clear, and refresh reachable as t
   await fireEvent.press(ui.getByRole('button', { name: 'Go back' }));
   expect(mockBack).toHaveBeenCalledTimes(1);
   // RECIPES-M point 2: the chips in words, in their order.
-  for (const tag of ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free']) {
+  for (const tag of ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'No dairy listed', 'No gluten listed']) {
     await fireEvent.press(ui.getByRole('button', { name: tag }));
     expect(Boolean(ui.queryByText('Lentil soup'))).toBe(tag === 'All' || tag === 'Saved' || tag === 'Vegan');
   }

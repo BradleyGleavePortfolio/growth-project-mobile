@@ -103,13 +103,23 @@ afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
 describe('1 and 2: rows and chips', () => {
   it('1: a row opens its recipe by its id alone, and says its four numbers, no description and no tag', async () => {
     await open();
-    await fireEvent.press(screen.getByRole('button', { name: 'Salmon from Sam, 30 min, 400 kcal, 30 g protein, 41 g carbs, 12 g fat, Declared free of 9 common allergens' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Salmon from Sam, 30 min, 400 kcal, 30 g protein, 41 g carbs, 12 g fat, Lists none of the 9 common allergens.' }));
     expect(mockNav.navigate.mock.calls).toEqual([['RecipeDetail', { recipeId: 'Salmon from Sam' }]]);
     expect(allWords()).not.toMatch(/About|servings/);
   });
+  it.each([['No dairy listed', 'dairy-free'], ['No gluten listed', 'gluten-free']])('RECIPES-READY-M: "%s" leaves out a recipe of the coach whose list says nothing, whatever its tag', async (name, tag) => {
+    const sams = (title: string, more: object) => recipe(title, ['dinner', tag], { library_key: null, created_by_id: 'sam', ...more });
+    await open(answered, 'sam', [sams('Says none', {}), sams('Says nothing', { allergens_declared: false }), recipe('Of the app', ['dinner', tag])]);
+    expect(recipesShown()).toEqual(['Says none', 'Says nothing', 'Of the app']);
+    await chip(name);
+    expect(recipesShown()).toEqual(['Says none', 'Of the app']);
+    await chip('All');
+    await search(name);
+    expect(recipesShown()).toEqual(['Says none', 'Of the app']);
+  });
   it('2: the chips stand in their order, one is chosen and filled forest, and no raw tag is seen', async () => {
     await open();
-    const names = ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free'];
+    const names = ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'No dairy listed', 'No gluten listed'];
     const chips = screen.getAllByRole('button').filter((b) => names.includes(String(b.props.accessibilityLabel)));
     expect(chips.map((b) => b.props.accessibilityLabel)).toEqual(names);
     const chosen = () => names.filter((name) => button(name)!.props.accessibilityState.selected);

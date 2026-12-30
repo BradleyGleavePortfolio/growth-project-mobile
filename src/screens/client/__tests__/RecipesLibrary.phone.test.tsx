@@ -77,7 +77,7 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   it('2: the chips stand whole on their line, over the list', async () => {
     await open(size, { diet_restrictions: [] });
     const all = laid(size);
-    for (const name of ['All', 'Saved', 'Breakfast', 'Gluten free']) {
+    for (const name of ['All', 'Saved', 'Breakfast', 'No gluten listed']) {
       const chip = button(all, name), label = inside(all, chip).find((p) => p.part.type === 'Text')!;
       expect([label.y >= chip.y - 0.5, end(label) <= end(chip) + 0.5, end(chip) <= all.find((p) => p.part.props.testID === 'recipes-list')!.y]).toEqual([true, true, true]);
     }
