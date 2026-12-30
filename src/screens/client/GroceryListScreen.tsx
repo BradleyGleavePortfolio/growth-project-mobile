@@ -17,7 +17,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
-import { listsApi, recipesApi } from '../../services/api';
+import { listsApi } from '../../services/api';
+import { given, recipeRead } from '../../lib/recipeRead';
 
 import FadeInView from '../../components/FadeInView';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
@@ -198,9 +199,9 @@ export default function GroceryListScreen() {
 
   const recipeIds = sources.flatMap(({ id }) => (id === PLAN ? [] : [id]));
   const recipes = useQueries({
-    queries: recipeIds.map((id) => ({ queryKey: ['recipe', id], queryFn: () => recipesApi.getById(id).then((r) => r.data as { title?: string }), staleTime: Infinity })),
+    queries: recipeIds.map((id) => ({ ...recipeRead<{ title?: string }>(id), staleTime: Infinity })),
   });
-  const titleOf = (id: string) => (id === PLAN ? 'your meal plan' : recipes[recipeIds.indexOf(id)]?.data?.title?.trim() || 'a recipe');
+  const titleOf = (id: string) => (id === PLAN ? 'your meal plan' : given(recipes[recipeIds.indexOf(id)]?.data)?.title?.trim() || 'a recipe');
 
   const choose = useCallback((type: ListType) => {
     if (type === chosen) return;

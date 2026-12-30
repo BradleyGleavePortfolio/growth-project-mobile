@@ -241,7 +241,7 @@ describe('Add all adds once (NUTR-AUD-128 U3)', () => {
   });
 });
 describe('RECIPE-LIST-M: what the Prep guide says', () => {
-  it.each([['saved', '1 recipe you saved.'], ['suggested', '1 to cook ahead this week.']])('source %s says "%s"', async (source, words) => {
+  it.each([['saved', 'The last recipe you saved.'], ['suggested', '1 to cook ahead this week.']])('source %s says "%s"', async (source, words) => {
     respond({ ...guide, source, week_filter_applied: false });
     const view = await mount(PrepGuideScreen);
     expect(await view.findByText(words)).toBeTruthy();
@@ -252,8 +252,9 @@ describe('RECIPE-LIST-M: what the Prep guide says', () => {
     respond({ ...guide, recipes: [{ ...guide.recipes[0], prep_time_min: 15, cook_time_min: 180, servings: 1, protein: 24.4, carbs: 40, fat: 8 }, { ...guide.recipes[0], id: 'stew', title: 'Stew' }],
       aggregated_ingredients: [{ name: 'shredded cheddar', quantity: 0.67, unit: 'cup' }, { name: 'salt', quantity: 1, unit: '', recipe_ids: ['stew'] }] });
     const view = await mount(PrepGuideScreen);
-    expect(await view.findByText('3 hr 15 min \u00b7 1 serving')).toBeTruthy();
-    expect(view.getByText('320 kcal \u00b7 24 g protein 40 g carbs \u00b7 8 g fat')).toBeTruthy(); // the window of these tests has text at 200 percent
+    expect(await view.findByText('3 hr 15 min')).toBeTruthy();
+    for (const words of ['1 serving', '24 g protein', '40 g carbs', '8 g fat']) expect(view.getByText(words)).toBeTruthy();
+    expect(view.getAllByText('320 kcal')).toHaveLength(2); // on both rows, among the other numbers: the window of these tests has text at 200 percent
     expect(view.getAllByText('Per serving')).toHaveLength(1);
     expect([view.getByText('Shredded cheddar'), view.getByText('2/3 cup'), view.getByText('Salt')]).toHaveLength(3);
     expect(view.queryByText('1')).toBeNull();
@@ -290,8 +291,9 @@ describe('RECIPE-LIST-M: a count of one stands like any other', () => {
     expect(foods(view, ['Lemon', 'Salt', 'Eggs', 'Rice'])).toEqual(['Lemon 1', 'Salt', 'Eggs 3', 'Rice 2 cups']);
     expect(jest.mocked(recipesApi.getById).mock.calls.map(([id]) => id).sort()).toEqual(['soup', 'stew']); // nothing in the bowl is only counted
   });
-  it.each<[string, Parameters<typeof reads>[0]]>([['cannot be read', { soup: null }], ['comes without the parts', { soup: [] }]])("a coach's recipe that %s: a one that may be no amount is not said", async (_, byId) => {
+  it.each<[string, Parameters<typeof reads>[0]]>([['cannot be read', { soup: null }], ['is not given', { soup: null }], ['comes without the parts', { soup: [] }]])("a coach's recipe that %s: a one that may be no amount is not said", async (how, byId) => {
     reads(byId);
+    if (how === 'is not given') jest.mocked(recipesApi.getById).mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404 } }));
     if (byId.soup) jest.mocked(recipesApi.getById).mockResolvedValue({ data: { ...own, ingredients: ['Salt', '3 eggs'] } } as Awaited<ReturnType<typeof recipesApi.getById>>);
     respond({ ...guide, source: 'saved', aggregated_ingredients: [row('Salt', 1, ['soup']), row('eggs', 3, ['soup'])] });
     const view = await mount(PrepGuideScreen);
