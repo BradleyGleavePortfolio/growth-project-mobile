@@ -193,7 +193,7 @@ describe('Invites', () => {
   });
 });
 
-describe('Pending AI drafts', () => {
+describe('Roman\'s drafts', () => {
   const base = { data: undefined, isLoading: false, isError: false, isFetching: false, error: null, refetch: jest.fn() };
 
   it('loads as a skeleton, not an empty state titled "Loading"', async () => {
@@ -208,7 +208,7 @@ describe('Pending AI drafts', () => {
     mockDrafts.mockReturnValue({ ...base, isError: true, error: offline, refetch });
     const r = await withQuery(<PendingAiDraftsScreen />);
     const state = r.getByTestId('pending-ai-drafts-error');
-    expect(within(state).getByText('Pending AI drafts could not load. Check your connection, then try again.')).toBeTruthy();
+    expect(within(state).getByText('Roman\'s drafts could not load. Check your connection, then try again.')).toBeTruthy();
     await fireEvent.press(expectCalm(state));
     expect(refetch).toHaveBeenCalled();
   });

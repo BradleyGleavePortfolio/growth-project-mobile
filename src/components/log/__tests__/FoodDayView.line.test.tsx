@@ -3,10 +3,12 @@
 // phone's own layout engine (testSupport/phoneLayout).
 import React from 'react';
 import { StyleSheet, Text, type ViewStyle } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FoodDayGate } from '../FoodDayView';
 import DayTools from '../day/DayTools';
+import WaterRow from '../day/WaterRow';
 import { buildPhoneLayout, phoneLayout, removePhoneLayout, type Part } from '../../../testSupport/phoneLayout';
 import { layout } from '../../../theme/tokens';
 import { addDays, getTodayString } from '../../../utils/date';
@@ -62,7 +64,8 @@ async function show(day: Day, over: object = {}) {
       </FoodDayGate>
     </QueryClientProvider>,
   );
-  await screen.findByTestId('food-day-workout');
+  // The workout of the day is today's: another day has none.
+  await screen.findByTestId('selectedDate' in over ? 'food-day-end' : 'food-day-workout');
 }
 beforeEach(() => {
   jest.clearAllMocks();
@@ -154,4 +157,59 @@ it.each([[412, 1], [360, 1.3]])('%s wide at %sx text: the glyphs of a row stand 
   expect(photo > quick).toBe(fontScale > 1);
   // 1 of border and 10.5 of room over them, to the pixel.
   for (const [glyph] of parts) expect(Math.abs(glyph.y - 11.5)).toBeLessThan(1 / 6 + 0.01);
+});
+
+/** FOOD-DAY-ONE-M (LS C3 of growth-project-mobile#1313): at the largest text of an iPhone the second amount ran past the edge. */
+it.each([320, 360, 393].flatMap((width) => [1, 1.3, 2, 3.1].flatMap((fontScale) => [['oz', 'lbs'], ['ml', 'kg']].map(([unit, set]) => [width, fontScale, unit, set] as const))))(
+  '%s wide at %sx text, in %s: both water amounts stand inside the page, 44 high and 8 apart', async (width, fontScale, unit, set) => {
+    mockWindow = { ...mockWindow, width, fontScale };
+    await AsyncStorage.setItem('gp_client_settings', JSON.stringify({ unit: set }));
+    await render(<WaterRow today currentOz={67} onAdd={jest.fn()} />);
+    await screen.findByLabelText(unit === 'oz' ? /^Water, .* ounces/ : /^Water, .* milliliters/);
+    const row = screen.getByTestId('water-row');
+    const frames = framesOf(row);
+    const [words, small, large] = within(row).getAllByRole('button').map((b) => frames.get(b)!);
+    for (const f of [words, small, large]) {
+      expect(f.x).toBeGreaterThanOrEqual(0);
+      expect(f.x + f.width).toBeLessThanOrEqual(roomOf() + 0.01);
+      expect(f.height).toBeGreaterThanOrEqual(44);
+    }
+    // Beside each other while they fit, else one under the other.
+    const beside = Math.abs(large.y - small.y) < 0.5;
+    expect(beside ? large.x - small.x - small.width : large.y - small.y - small.height).toBeCloseTo(8, 0);
+    if (fontScale <= 1.3) expect(beside).toBe(true);
+  });
+
+/** What stands under the last meal: the carbs and fat, and on another day the "Add" that the now line carries today. */
+it.each([[412, 1], [360, 1], [360, 1.3], [320, 2]])('%s wide at %sx text: the carbs and fat stand in line with the names, "Add" at the right edge, nothing past it', async (width, fontScale) => {
+  mockWindow = { ...mockWindow, width, fontScale };
+  const day = addDays(today, -1);
+  await show('first', { selectedDate: day, foodLogs: [], totals: { carbs: 140, fat: 110, targets: { carbs: 230, fat: 170 }, mode: 'full' } });
+  const end = screen.getByTestId('food-day-end');
+  const frames = framesOf(end);
+  const amounts = within(end).getByText('Carbs 140 of 230 g. Fat 110 of 170 g.');
+  const line = frames.get(amounts)!;
+  const over = Number(styleOf(amounts).paddingVertical ?? 0);
+  const add = frames.get(within(end).getByRole('button', { name: 'Add' }))!;
+  const gutter = Math.round(56 * Math.min(fontScale, 1.6));
+  expect(line.x).toBeCloseTo(gutter + 8 + 26, 0);
+  expect(line.x + line.width).toBeLessThanOrEqual(roomOf() + 0.01);
+  expect(add.x + add.width).toBeCloseTo(roomOf(), 0);
+  expect(add.height).toBeGreaterThanOrEqual(44);
+  // It is never squeezed by the "Add": one line for each amount at most, and at 2x, where an amount has no room at all, two.
+  expect(line.height - 2 * over).toBeLessThanOrEqual((fontScale > 1.3 ? 4 : 2) * 18 * fontScale + 1);
+  // And the letters keep off the meal's words above, also when they take two lines (the row itself starts 9 up).
+  expect(line.y + over).toBeGreaterThanOrEqual(-1);
+  // Beside the line while the longer amount has its room there, else under it: they never lie over each other.
+  expect(add.y >= line.y + line.height - 0.5).toBe(fontScale > 1);
+  expect(fontScale > 1 || add.x >= line.x + line.width).toBe(true);
+  // On today the now line has the "Add": here stands the line alone, in the middle of a row as high as with it.
+  await screen.unmount();
+  await show('first', { totals: { carbs: 140, fat: 110, targets: null, mode: 'full' } });
+  const alone = screen.getByTestId('food-day-end');
+  expect(within(alone).queryByRole('button')).toBeNull();
+  const own = framesOf(alone);
+  const [row, words] = [own.get(alone)!, own.get(within(alone).getByText('Carbs 140 g. Fat 110 g.'))!];
+  expect(row.height).toBeGreaterThanOrEqual(44);
+  expect(words.y + words.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
 });

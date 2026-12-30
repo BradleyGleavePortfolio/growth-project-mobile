@@ -97,7 +97,11 @@ it('12: after a slash was taken away and the rest from the end, the slashes come
 
 it('12: a sign typed where a slash was taken away is a slash again', () => {
   for (const sign of '/-.') expect(phoneBox('10/05/2026', 10, typeDate).at(3).put('<', sign).text()).toBe('10/05/2026');
-  expect(typeDate('1-5/2026', '15/2026')).toBe('01/05/2026');
+  // C1 of the LO audit of growth-project-mobile#1276: only the sign becomes a slash; the digits beside it stay as they stand.
+  expect(typeDate('1-5/2026', '15/2026')).toBe('1/5/2026');
+  for (const sign of '/-.') expect(phoneBox('1/5/2026', 10, typeDate).at(2).put('<', sign).text()).toBe('1/5/2026');
+  // The 0 and the slash before the 5 taken away, then a slash and 15 typed: the box is not full after the slash.
+  expect(phoneBox('10/05/2026', 10, typeDate).at(4).put('<', '<', '/', '1', '5').text()).toBe('10/15/2026');
 });
 
 it('12: digits typed faster than the box answers get their slashes', () => {

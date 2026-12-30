@@ -102,8 +102,8 @@ describe('coach win moment', () => {
 describe('momentum line', () => {
   // BUILDER-TOP-M: the count line over the list says the exercises and the minutes; this one says only what Ask AI changed.
   it('singular and plural, and nothing at all before the first one; no first person or exclamation', async () => {
-    expect(momentumLine(1)).toBe('1 change applied with Ask AI this session.');
-    expect(momentumLine(5)).toBe('5 changes applied with Ask AI this session.');
+    expect(momentumLine(1)).toBe('1 change applied with Roman this session.');
+    expect(momentumLine(5)).toBe('5 changes applied with Roman this session.');
     expect(momentumLine(9)).not.toMatch(/!|\b(I|we|We|my|our)\b/);
     expect((await render(<AiMomentumLine applied={0} sc={lightTokens} />)).toJSON()).toBeNull();
   });
@@ -116,6 +116,6 @@ describe('momentum line', () => {
     [expect(spring).toHaveBeenCalledTimes(1), expect(s.getByTestId('ai-momentum-line').props.children).toMatch(/2 changes applied/)];
     mockReduceMotion = true;
     await s.rerender(<AiMomentumLine applied={3} sc={lightTokens} />);
-    [expect(spring).toHaveBeenCalledTimes(1), expect(s.getByLabelText('3 changes applied with Ask AI this session.')).toBeTruthy()];
+    [expect(spring).toHaveBeenCalledTimes(1), expect(s.getByLabelText('3 changes applied with Roman this session.')).toBeTruthy()];
   });
 });

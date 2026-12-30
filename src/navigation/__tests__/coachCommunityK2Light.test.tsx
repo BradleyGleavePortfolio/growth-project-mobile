@@ -1,5 +1,5 @@
 /**
- * FIN-868R5 B3: the K2 coach pages (Home, Inbox, Cohorts, a cohort) are drawn
+ * FIN-868R5 B3: the K2 coach pages (Home, Inbox, a space's page) are drawn
  * light (bone, cream, forest). With the phone theme dark, every themed part
  * inside them (the Ack pill, the triage card, Roman's empty and error states,
  * the create and invite modals) must keep the light tokens: no dark part on a
@@ -15,10 +15,7 @@ import CoachAckBadge from '../../components/community/CoachAckBadge';
 import { coachCommunityScreenLayout } from '../CoachCommunityNavigator';
 
 jest.mock('../../components/community/CommunityTermsGate', () => () => null);
-jest.mock('../../screens/community/CoachCommunityHomeScreen', () => () => null);
 jest.mock('../../screens/community/CoachCommunityInboxScreen', () => () => null);
-jest.mock('../../screens/community/CoachCommunityCohortsScreen', () => () => null);
-jest.mock('../../screens/community/CoachCommunityCohortDetailScreen', () => () => null);
 jest.mock('../../screens/community/CoachCommunityPostDetailScreen', () => () => null);
 jest.mock('../../screens/community/CoachCommunityModerationScreen', () => () => null);
 jest.mock('../../screens/community/CoachCommunityEventsScreen', () => () => null);
@@ -27,7 +24,6 @@ jest.mock('../../screens/community/CommunityWearablePromptsScreen', () => () => 
 const K2 = [
   'CoachCommunityHome',
   'CoachCommunityInbox',
-  'CoachCommunityCohorts',
   'CoachCommunityCohortDetail',
 ];
 

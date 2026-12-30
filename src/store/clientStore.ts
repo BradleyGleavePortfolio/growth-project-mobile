@@ -13,7 +13,7 @@ import {
   dropQueued, enqueueWaterWeight, flush, readQueue, readSent, readWaterWeight, settleSent, settleSentWater,
   type PendingFoodLog, type PendingWaterWeightLog, type SentFoodLog, type SentWaterWeightLog,
 } from '../services/foodLogQueue';
-import { withQueuedFoods, withQueuedWater, type ShownWaterEntry } from '../utils/log/queuedDay';
+import { isWaterNotSaved, waterNotSaved, withAnsweredFoods, withQueuedFoods, withQueuedWater, type ShownWaterEntry } from '../utils/log/queuedDay';
 
 interface DailyTotals {
   calories: number;
@@ -43,6 +43,9 @@ interface ClientStore {
   // Foods a sync sent, kept in their day until a good read of it (which holds them). FIX-931R2: the
   // phone's copy (foodLogQueue.readSent), every day's, so a restart or a day revisit keeps them.
   sentFoods: SentFoodLog[];
+  // FOOD-DAY-ONE-M (B1): foods the server has answered online (utils/log/answeredFood), in their day until a good read of it that
+  // began after the answer (`step`, a count and not a clock: a save and a read can fall in one millisecond).
+  answeredFoods: { row: FoodLog; step: number }[];
   // OFFLINE-WATER-WEIGHT-M: the server's own water read of the day on screen (null until one lands), and this
   // phone's glasses and weigh-ins: waiting and refused (queue), and sent but not read back yet (sent).
   serverWater: { date: string; userId: string; totalMl: number; entries: WaterEntry[] } | null;
@@ -74,6 +77,8 @@ interface ClientStore {
   // OFFLINE-FOOD-M: the phone's queue changed (a food saved offline, sent, refused or removed).
   showQueuedFoods: (queue: PendingFoodLog[]) => void;
   holdSentFoods: (sent: SentFoodLog[]) => void;
+  // FOOD-DAY-ONE-M (B1): the server holds these foods (a save it answered, a Remove it did not take); they count until a read lands.
+  holdAnsweredFoods: (rows: FoodLog[]) => void;
   // OFFLINE-WATER-WEIGHT-M: the phone's glasses and weigh-ins changed (saved offline, sent, refused, removed).
   showQueuedWaterWeight: (lists: { queue: PendingWaterWeightLog[]; sent: SentWaterWeightLog[] }) => void;
   // Security: reset all in-memory state on logout so the next user on the
@@ -94,6 +99,7 @@ const initialClientState = {
   serverDay: null as ClientStore['serverDay'],
   queuedFoods: [] as PendingFoodLog[],
   sentFoods: [] as SentFoodLog[],
+  answeredFoods: [] as ClientStore['answeredFoods'],
   serverWater: null as ClientStore['serverWater'],
   queuedWaterWeight: [] as PendingWaterWeightLog[],
   sentWaterWeight: [] as SentWaterWeightLog[],
@@ -117,10 +123,11 @@ const tellPendingCount = () => Promise.resolve()
   .then(() => (require('../services/foodLogSync') as typeof import('../services/foodLogSync')).notifyPendingFoodLogs())
   .catch((err: unknown) => logger.warn('ClientStore', 'telling the pending count failed', err));
 
-/** The day on screen: the server's read, plus this phone's queued foods of that day when the flag is on. */
-function shownDay(serverDay: NonNullable<ClientStore['serverDay']>, queue: PendingFoodLog[], sent: PendingFoodLog[] = []) {
-  if (!featureFlags.offlineFoodInDay) return { foodLogs: serverDay.logs, dailyTotals: serverDay.totals };
-  return withQueuedFoods(serverDay.logs, serverDay.totals, [...queue, ...sent], serverDay.date, serverDay.userId);
+/** The day on screen: the server's read and what it answered since, plus this phone's queued foods of that day when the flag is on. */
+function shownDay(serverDay: NonNullable<ClientStore['serverDay']>, queue: PendingFoodLog[], sent: PendingFoodLog[], answered: ClientStore['answeredFoods']) {
+  const day = withAnsweredFoods(serverDay.logs, serverDay.totals, answered.map((a) => a.row), serverDay.date);
+  if (!featureFlags.offlineFoodInDay) return day;
+  return withQueuedFoods(day.foodLogs, day.dailyTotals, [...queue, ...sent], serverDay.date, serverDay.userId);
 }
 
 // LS-PAYFAIL B10: one generation per signed-in account. reset() runs on every
@@ -137,6 +144,8 @@ let view = 0;
 let queueRev = 0;
 // OFFLINE-WATER-WEIGHT-M: the same for the phone's glasses and weigh-ins (showQueuedWaterWeight).
 let phoneRev = 0;
+// FOOD-DAY-ONE-M (B1): one step per food the server answered; a day read settles only the ones answered before it began.
+let answerStep = 0;
 // MEALPLAN-STORE-DAY-M (LS-MEALPLAN-OFFLINE-JOIN-M-1 C1, OPERATOR RULING 7237750248): a good day read is every reader's
 // day log (['food','log',d], useTodayLog's key and shape: the meal plan page, the plan meal page, Food this week, the
 // Kitchen, Macro targets), so a meal logged online shows as eaten on a page that never read the day, offline too. A
@@ -199,6 +208,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
     const d = date || get().selectedDate;
     let rev = queueRev;
     const startedAt = Date.now();
+    const answeredAtStart = answerStep;
     const markedAtStart = !!appQueryClient()?.getQueryState(['food', 'log', d])?.isInvalidated;
     let queueRead: Promise<PendingFoodLog[]> | null = null;
     let sentRead: Promise<SentFoodLog[]> | null = null;
@@ -300,11 +310,13 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       const keep = (s: SentFoodLog) => s.sentAt >= startedAt && !onServer.has(s.id);
       const { queue } = latest(...foodsAt);
       const sentFoods = latest(...foodsAt).sent.filter((s) => !s.log || s.log.date !== d || keep(s));
+      const answeredFoods = get().answeredFoods.filter((a) => a.row.date !== d || a.step > answeredAtStart);
       set({
-        ...shownDay(serverDay, queue, sentFoods),
+        ...shownDay(serverDay, queue, sentFoods, answeredFoods),
         serverDay,
         queuedFoods: queue,
         sentFoods,
+        answeredFoods,
         ...water,
         serverWater,
         queuedWaterWeight: phone.queue,
@@ -358,7 +370,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
         // OFFLINE-WATER-WEIGHT-M (W6): water joins only a water read this day already had; none, no number.
         const sw = state.serverWater && state.serverWater.date === d ? state.serverWater : null;
         return {
-          serverDay, queuedFoods: queue, sentFoods: sent, ...shownDay(serverDay, queue, sent),
+          serverDay, queuedFoods: queue, sentFoods: sent, ...shownDay(serverDay, queue, sent, state.answeredFoods),
           queuedWaterWeight: wQueue, sentWaterWeight: wSent, ...(sw ? shownWater(sw, wQueue, wSent) : {}),
         };
       });
@@ -402,15 +414,17 @@ export const useClientStore = create<ClientStore>((set, get) => ({
 
   removeFoodLogLocally: (entryId: string) =>
     set((state) => {
+      const answeredFoods = state.answeredFoods.filter((a) => a.row.id !== entryId);
       const removed = state.foodLogs.find((f) => f.id === entryId);
-      if (!removed) return {};
+      if (!removed) return { answeredFoods };
       // OFFLINE-FOOD-M: the day is the server's read joined with the queue; take the row off the
       // side it came from and join again, so the totals stay the sum of what is shown.
       if (state.serverDay && state.serverDay.date === state.selectedDate) {
         const sd = state.serverDay;
         const fromServer = !removed.offline;
         const t0 = sd.totals;
-        const serverDay = fromServer
+        // A food answered since the read is not in the read's rows or totals: it only leaves the held ones.
+        const serverDay = fromServer && sd.logs.some((f) => f.id === entryId)
           ? {
               ...sd,
               logs: sd.logs.filter((f) => f.id !== entryId),
@@ -425,10 +439,11 @@ export const useClientStore = create<ClientStore>((set, get) => ({
         if (!fromServer) queueRev += 1;
         const queuedFoods = fromServer ? state.queuedFoods : state.queuedFoods.filter((q) => q.id !== entryId);
         const sentFoods = fromServer ? state.sentFoods : state.sentFoods.filter((q) => q.id !== entryId);
-        return { serverDay, queuedFoods, sentFoods, ...shownDay(serverDay, queuedFoods, sentFoods) };
+        return { serverDay, queuedFoods, sentFoods, answeredFoods, ...shownDay(serverDay, queuedFoods, sentFoods, answeredFoods) };
       }
       const t = state.dailyTotals;
       return {
+        answeredFoods,
         foodLogs: state.foodLogs.filter((f) => f.id !== entryId),
         dailyTotals: {
           calories: Math.max(0, t.calories - removed.calories),
@@ -443,7 +458,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
     set((state) => {
       queueRev += 1;
       if (!state.serverDay || state.serverDay.date !== state.selectedDate) return { queuedFoods: queue };
-      return { queuedFoods: queue, ...shownDay(state.serverDay, queue, state.sentFoods) };
+      return { queuedFoods: queue, ...shownDay(state.serverDay, queue, state.sentFoods, state.answeredFoods) };
     }),
 
   // FIX-931R2: `sent` is the phone's whole sent list (foodLogQueue.readSent); it replaces the held one.
@@ -452,7 +467,16 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       queueRev += 1;
       const sentFoods = sent;
       if (!state.serverDay || state.serverDay.date !== state.selectedDate) return { sentFoods };
-      return { sentFoods, ...shownDay(state.serverDay, state.queuedFoods, sentFoods) };
+      return { sentFoods, ...shownDay(state.serverDay, state.queuedFoods, sentFoods, state.answeredFoods) };
+    }),
+
+  holdAnsweredFoods: (rows: FoodLog[]) =>
+    set((state) => {
+      answerStep += 1;
+      const again = (a: FoodLog) => rows.some((r) => (r.clientUuid && a.clientUuid ? r.clientUuid === a.clientUuid : r.id === a.id));
+      const answeredFoods = [...state.answeredFoods.filter((a) => !again(a.row)), ...rows.map((row) => ({ row, step: answerStep }))];
+      if (!state.serverDay || state.serverDay.date !== state.selectedDate) return { answeredFoods };
+      return { answeredFoods, ...shownDay(state.serverDay, state.queuedFoods, state.sentFoods, answeredFoods) };
     }),
 
   showQueuedWaterWeight: ({ queue, sent }) =>
@@ -489,13 +513,13 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           enqueueWaterWeight(userId, { kind: 'water', log: { date, amount_ml: amountMl } }, key));
       } catch (err) {
         logger.error('ClientStore', 'logWater queue failed', err);
-        if (ours()) set({ loadError: `${Math.round(amountOz)} oz of water was not saved. Check the connection, then add it again.` });
+        if (ours()) set({ loadError: waterNotSaved(amountOz) });
         return;
       }
       const lists = await readWaterWeight().catch(() => null);
       if (lists && mine === session) get().showQueuedWaterWeight(lists);
       if (ours()) {
-        set((state) => state.loadError?.endsWith(' oz of water was not saved. Check the connection, then add it again.')
+        set((state) => isWaterNotSaved(state.loadError)
           ? { loadError: null }
           : {});
       }
@@ -520,7 +544,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           return { waterEntries: [...state.waterEntries, saved], serverWater };
         });
       }
-      set((state) => state.loadError?.endsWith(' oz of water was not saved. Check the connection, then add it again.')
+      set((state) => isWaterNotSaved(state.loadError)
         ? { loadError: null }
         : {});
     } catch (err) {
@@ -530,7 +554,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       if (!ours()) return settleElsewhere();
       set((state) => ({
         waterOz: Math.max(0, state.waterOz - amountOz),
-        loadError: `${Math.round(amountOz)} oz of water was not saved. Check the connection, then add it again.`,
+        loadError: waterNotSaved(amountOz),
       }));
     }
   },

@@ -138,7 +138,6 @@ src/screens/client/__tests__/MealPlanPageFresh.foodTabWrites.test.tsx
 src/screens/client/__tests__/MealPlanPageFresh.noMarkHeld.test.tsx
 src/screens/client/__tests__/MealPlanPageFresh.noSignalRefresh.lo.test.tsx
 src/screens/client/__tests__/MessagesInboxScreen.test.tsx
-src/screens/client/__tests__/RecipePage.phone.test.tsx
 src/screens/client/__tests__/RecipesAllergyLine.LO1267.btest.test.tsx
 src/screens/client/__tests__/RecipesLibrary.phone.test.tsx
 src/screens/client/__tests__/RingsHomeScreen.today.test.tsx

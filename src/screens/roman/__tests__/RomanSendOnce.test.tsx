@@ -121,17 +121,20 @@ const sendAgain = async (r: Awaited<ReturnType<typeof open>>) => {
   await act(async () => { fireEvent.press(r.getByTestId('roman-send-retry')); });
 };
 
+// ROMAN-CHAT-CLEAR-M, the owner (#DYN-E90): "the text box stays full of the message sent". Words that did not go through
+// are back in the box; words the server stored stand in the chat, and the box stays empty.
 it.each([
-  ['no answer', NO_ANSWER],
-  ['a timeout', TIMEOUT],
-  ['a 5xx', SERVER_DOWN],
-  ['a cut stream after the 200', CUT_STREAM],
-])('Send again after %s sends the same words with the same key', async (_label, failure) => {
+  ['no answer', NO_ANSWER, 'Swap my Thursday run for a ride?'],
+  ['a timeout', TIMEOUT, 'Swap my Thursday run for a ride?'],
+  ['a 5xx', SERVER_DOWN, 'Swap my Thursday run for a ride?'],
+  ['a cut stream after the 200', CUT_STREAM, ''],
+])('Send again after %s sends the same words with the same key', async (_label, failure, inBox) => {
   wire = [failure, OK];
   const r = await open();
   await fireEvent.changeText(r.getByTestId(INPUT), 'Swap my Thursday run for a ride?');
   await sendFrom(r);
-  expect(boxOf(r)).toBe('Swap my Thursday run for a ride?');
+  await waitFor(() => expect(r.getByTestId('roman-send-retry')).toBeTruthy());
+  expect(boxOf(r)).toBe(inBox);
   await sendAgain(r);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(sent(1)).toEqual(sent(0));
@@ -211,17 +214,19 @@ it('new words after a failed send are a new key', async () => {
 });
 
 it.each([
-  ['a 400', REFUSED_400],
-  ['a 409', REUSED_409],
-  ['a coded no-reply frame after the stream opened', NO_REPLY_FRAME],
-])('after %s the same words sent again are a new key', async (_label, failure) => {
+  ['a 400', REFUSED_400, 'Swap my Thursday run for a ride?'],
+  ['a 409', REUSED_409, 'Swap my Thursday run for a ride?'],
+  ['a coded no-reply frame after the stream opened', NO_REPLY_FRAME, ''], // stored: it stands in the chat
+])('after %s the same words sent again are a new key', async (_label, failure, inBox) => {
   wire = [failure, OK];
   const r = await open();
   await fireEvent.changeText(r.getByTestId(INPUT), 'Swap my Thursday run for a ride?');
   await sendFrom(r);
-  expect(boxOf(r)).toBe('Swap my Thursday run for a ride?');
+  await waitFor(() => expect(r.getByTestId('roman-send-retry')).toBeTruthy());
+  expect(boxOf(r)).toBe(inBox);
   await sendAgain(r);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(sent(1).content).toBe(sent(0).content);
   expect(sent(1).key).not.toBe(sent(0).key);
 });
 
@@ -265,7 +270,7 @@ it('leaving after a failed send and coming back keeps the words and the key', as
   await waitFor(() => expect(mockDisk.get(`${CHAT_DRAFT_KEY_PREFIX}client-1:roman`)).toBeUndefined());
 });
 
-it('LS-953R2 B1: reopening while the first answer is pending replays the kept draft key', async () => {
+it('LS-953R2 B1: reopening while the first answer is pending replays the kept draft key (the owner: "while roman thinks" the box neither "stays full" nor "freezes")', async () => {
   let finishFirst!: (text: string) => void;
   const pendingBody = new Promise<string>((resolve) => { finishFirst = resolve; });
   fetchMock.mockImplementationOnce(async () => ({
@@ -279,9 +284,9 @@ it('LS-953R2 B1: reopening while the first answer is pending replays the kept dr
   await fireEvent.changeText(a.getByTestId(INPUT), 'Swap my Thursday run for a ride?');
   await sendFrom(a);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-  expect(a.getByTestId('roman-composer-input').props.editable).toBe(false);
+  expect([boxOf(a), a.getByTestId('roman-composer-input').props.editable]).toEqual(['', true]);
   const first = sent(0);
-  // No answer has settled. Back/reopen retains the existing draft, not a new intent.
+  // No answer has settled. Back/reopen brings the same words back, not a new intent.
   await a.unmount();
   const b = await open();
   expect(boxOf(b)).toBe(first.content);
@@ -329,7 +334,7 @@ it('FIX-953R3: reopened while the first send is out, a "still being written" ans
   expect(sent(1)).toEqual(first);
   await waitFor(() => expect(b.getByTestId('roman-send-retry')).toBeTruthy());
   expect(b.getByText(ROMAN_HELD_NOT_READY)).toBeTruthy();
-  expect(boxOf(b)).toBe(first.content);
+  expect(boxOf(b)).toBe(''); // the message is stored: the card keeps its words and key, not the box (#DYN-E90)
   expect(mockDisk.get(`${CHAT_DRAFT_KEY_PREFIX}client-1:roman`)).toContain(first.key);
   await sendAgain(b); // the first answer is stored by now: the same key replays it
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
@@ -402,9 +407,9 @@ it('LS-953R2 B2: Send again after an in-flight no-reply replay never creates a s
   expect(sent(1)).toEqual(sent(0));
   expect(stored.size).toBe(1);
   // The first answer can finish before the next tap: there is no tight race
-  // at the third send. The visible Send again action and unchanged draft remain.
+  // at the third send. The visible Send again action keeps the words; the box does not "stay full" of them (#DYN-E90).
   firstReplyReady = true;
-  expect(boxOf(r)).toBe('Swap my Thursday run for a ride?');
+  expect(boxOf(r)).toBe('');
   await sendAgain(r);
   expect(fetchMock).toHaveBeenCalledTimes(3);
   expect(stored.size).toBe(1);

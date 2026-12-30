@@ -12,20 +12,16 @@ import type {
 
 export type CoachCommunityStackParamList = {
   /**
-   * Top-level coach landing: unread inbox, active cohorts, flagged today. COACH-PUBLIC-SPACE-M: `invite` opens the
-   * invite sheet for a public space New space just created (the S v2 Home reads it once and clears it).
+   * The coach's one community page (CoachSpacesHomeScreen). COACH-PUBLIC-SPACE-M: `invite` opens the
+   * invite sheet for a public space New space just created (the Home reads it once and clears it).
    */
   CoachCommunityHome: { invite?: { cohortId: string; name: string } } | undefined;
   /** Aggregated unanswered items across the coach's cohorts. */
   CoachCommunityInbox: undefined;
-  /** List of the coach's cohorts with a create-cohort FAB. */
-  CoachCommunityCohorts: undefined;
-  /** Cohort header + member list + invite / remove flows. */
+  /** One space's settings (CoachSpaceSettingsScreen). */
   CoachCommunityCohortDetail: { cohortId: string; cohortName?: string };
-  /** COACH-SPACE-SETTINGS-M: Posting (k05) for one space; registered with the S v2 Home only. */
+  /** COACH-SPACE-SETTINGS-M: Posting (k05) for one space. */
   CoachSpacePosting: { cohortId: string };
-  /** COACH-SPACE-SETTINGS-M: the K2 roster page (invite, remove) from Space settings' Members row; S v2 Home only. */
-  CoachSpaceMembers: { cohortId: string; cohortName?: string };
   /** SC-M1: one space as a chat stream. Registered only behind communitySpaceChat. */
   CommunitySpaceChat: { cohortId: string; messageId?: string };
   /** A single post: title, body, author, timestamp, reply thread. */
@@ -34,7 +30,7 @@ export type CoachCommunityStackParamList = {
   CoachCommunityModeration: undefined;
   /** Coach event list + lifecycle management (v2-3). */
   CoachCommunityEvents: undefined;
-  /** COACH-COMMUNITY-SEARCH-M: Search across the community (c10); registered with the S v2 Home and communitySearch. */
+  /** COACH-COMMUNITY-SEARCH-M: Search across the community (c10); registered only behind communitySearch. */
   CoachCommunitySearch: undefined;
   /**
    * COACH-ONLY wearable coaching prompts for a single client (v3-4).
@@ -46,7 +42,7 @@ export type CoachCommunityStackParamList = {
    * Registered only behind `featureFlags.communityVoiceNotes`.
    */
   CommunityVoiceNoteDetail: { voiceNoteId: string; excerpt?: string };
-  /** COACH-EDIT-LAYOUT-M: Edit layout (C6CHAT-S-V2 l1); registered with the S v2 Home, by the change that brings the page. */
+  /** COACH-EDIT-LAYOUT-M: Edit layout (C6CHAT-S-V2 l1). */
   CoachCommunityEditLayout: undefined;
   /** COACH-DM-M: the coach's community DM list (behind featureFlags.communityDm). */
   CoachCommunityDmList: undefined;
@@ -55,13 +51,13 @@ export type CoachCommunityStackParamList = {
   /** New message: pick one of the coach's active clients. */
   CoachCommunityDmNew: undefined;
   /**
-   * D10-BUILD-COMMUNITY: New space (name and kind, then who can join); registered with the S v2 Home only.
+   * D10-BUILD-COMMUNITY: New space (name and kind, then who can join).
    * COACH-SPACE-ACCESS-M: with `edit`, Change visibility for that space (steps 2 and 3 with its current choice).
    * COACH-EDIT-LAYOUT-M: from Edit layout, `kind: 'section'` for New section, and `levels`, each section's level in the
    * coach's draft.
    */
   CoachCommunityNewSpace: { edit?: SpaceAccessEdit; kind?: 'section'; levels?: Record<string, number> } | undefined;
-  /** COACH-SPACE-ACCESS-M: Who has access (k04) for one space; registered with the S v2 Home only. */
+  /** COACH-SPACE-ACCESS-M: Who has access (k04) for one space. */
   CoachSpaceAccess: { cohortId: string; cohortName?: string };
 };
 

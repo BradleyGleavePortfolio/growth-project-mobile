@@ -141,7 +141,7 @@ export default function CoachDmThreadScreen(): React.ReactElement {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   // Studio .msgs padding 6px 16px 8px, gap 6px; .mrow2; .sep margin 10px 0 6px (S_thread_ios.html:69-:73)
-  list: { paddingTop: 6, paddingBottom: 8 },
+  list: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: 6, paddingBottom: 8 }, // turned over: its end is the top, where a short talk stands
   messageRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 3 },
   mineRow: { justifyContent: 'flex-end' },
   bubbleBox: { maxWidth: '74%', flexShrink: 1 },

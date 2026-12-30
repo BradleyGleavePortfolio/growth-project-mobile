@@ -724,6 +724,7 @@ export default function MoneyScreen({
                       : copy.actionLabel
                   }
                   onPress={act}
+                  style={styles.attention}
                   testID={`money-attention-${a.kind}-${a.id}`}
                 />
               );
@@ -1187,12 +1188,20 @@ export const makeStyles = (colors: ThemeColors) =>
       marginTop: 20,
       marginBottom: 8,
     },
+    // MONEY-WHITE-M: a card is as white as the page; its line and round corners set it apart.
     card: {
       borderWidth: 1,
       borderColor: colors.border,
-      backgroundColor: colors.surface,
+      borderRadius: radius.card,
+      backgroundColor: colors.background,
       padding: 16,
       marginBottom: 12,
+    },
+    attention: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.card,
+      backgroundColor: colors.background,
     },
     packages: {
       flexDirection: "row",
@@ -1200,8 +1209,6 @@ export const makeStyles = (colors: ThemeColors) =>
       gap: 12,
       minHeight: 60,
       paddingVertical: 10,
-      borderRadius: radius.card,
-      backgroundColor: colors.background,
     },
     packagesText: {
       flex: 1,
@@ -1346,9 +1353,10 @@ export const makeStyles = (colors: ThemeColors) =>
     offline: {
       borderWidth: 1,
       borderColor: colors.warning,
+      borderRadius: radius.card,
       padding: 12,
       marginBottom: 12,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
     },
     offlineTitle: {
       fontFamily: "Inter_600SemiBold",
