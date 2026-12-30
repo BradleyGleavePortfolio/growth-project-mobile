@@ -61,7 +61,7 @@ it.each([['dairy free salmon', 'salmon'], ['gluten free salmon salad', 'salmon']
   expect(withWords(LIBRARY, typed).map(FOODS[food])).toEqual(expect.arrayContaining([true]));
   expect(withWords(LIBRARY, typed).map(FOODS[food])).not.toContain(false);
 });
-it.each(['dairy free oats, walnuts', 'dairy free breakfast, walnuts', 'dairy free dinner, sesame', 'walnuts - breakfast', 'salmon -', 'no dairy walnts', 'dairy free, slamon', 'salmon and no dairy'])('"%s" is no clear shape: nothing', (typed) => {
+it.each(['dairy free oats, walnuts', 'dairy free breakfast, walnuts', 'dairy free dinner, sesame', 'walnuts - fr', 'salmon -', 'no dairy walnts', 'dairy free, slamon', 'salmon and no dairy'])('"%s" is no clear shape: nothing', (typed) => {
   expect(titles(typed)).toEqual([]);
 });
 it('an "x" beside a food is a cross, also where a dish has a word with it', () => {

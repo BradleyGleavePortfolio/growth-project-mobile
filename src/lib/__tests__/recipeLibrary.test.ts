@@ -146,7 +146,7 @@ describe('4: a food to stay away from', () => {
   const FOODS: Record<string, string[]> = { peanuts: ['peanut', 'peanuts'], tree_nuts: ['nut', 'nuts', 'tree nut', 'tree nuts'], dairy: ['dairy', 'milk'], eggs: ['egg', 'eggs'], fish: ['fish'], shellfish: ['shellfish'],
     soy: ['soy'], sesame: ['sesame'], gluten: ['gluten', 'wheat'] };
   const free = (code: string) => ['dairy', 'gluten'].filter((food) => food !== code).map((food) => `${food}-free`);
-  const dishes = Object.entries(FOODS).map(([code, words]) => recipe(`${words[0]} noodles`, ['dinner', ...free(code)], { allergens: [code], ingredients: [`1 cup ${words.join(' or ')}, no salt added`, '1 cup tofu and rice'] }));
+  const dishes = Object.entries(FOODS).map(([code, words]) => recipe(`${words[0]} noodles`, ['dinner', ...free(code)], { allergens: [code], ingredients: [`1 cup ${words.join(' or ')}, no salt added`, '1 cup beans and rice'] }));
   const plainRice = recipe('Plain rice', ['dinner', ...free('')]);
   const list = [...dishes, plainRice];
   const without = (...codes: string[]) => list.filter((r) => codes.every((code) => (['dairy', 'gluten'].includes(code) ? r.tags!.includes(`${code}-free`)
