@@ -242,7 +242,7 @@ export default function RecipeDetailScreen() {
 
   const metas = ([['time-outline', pageTime(recipe)], ['restaurant-outline', servingsWords(recipe.servings)]] as const).filter(([, words]) => words);
   const numbers = numbersOf(recipe);
-  const partsComing = !waited && !failed && savedPending && !!recipe.library_key && !recipe.ingredient_lines;
+  const partsComing = !waited && savedPending && !!recipe.library_key && !recipe.ingredient_lines;
   const source = sourceWords(recipe);
   // Only what the recipe itself declares, never guessed from the text. Drawn after the numbers; with larger
   // text and on a short phone they come first on the paper (allergensFirst).

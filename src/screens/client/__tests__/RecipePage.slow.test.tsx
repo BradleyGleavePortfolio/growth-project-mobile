@@ -133,6 +133,18 @@ it('a recipe that stands only on Saved is on the phone too', async () => {
   await pass(2000);
   expect(now()).toEqual(['2 lines', 'Contains dairy.']);
 });
+it.each([['Saved', 0, 60000], ['the list', 60000, 0]])('both have it and they differ: the page opens with what %s says, which was read last', async (_, list, saved) => {
+  mockApi.recipe.mockReturnValue(new Promise(() => undefined));
+  const peanuts = { ...listed, ingredients: NEW, allergens: ['peanuts', 'dairy'] };
+  client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  client.setQueryData(['recipes'], [list > saved ? peanuts : listed], { updatedAt: Date.now() - 90000 + list });
+  client.setQueryData(['recipes', 'saved'], [saved > list ? peanuts : listed], { updatedAt: Date.now() - 90000 + saved });
+  await render(<QueryClientProvider client={client}><RecipeDetailScreen /></QueryClientProvider>);
+  await pass(1);
+  expect(now()).toEqual(['quiet', 'Contains peanuts and dairy.']);
+  await pass(2000);
+  expect([NEW.filter((line) => screen.queryByText(line) !== null).length, now()[1]]).toEqual([3, 'Contains peanuts and dairy.']);
+});
 
 describe('the list was read after the recipe itself, and says that it holds peanuts now', () => {
   const again = { ...listed, ingredients: NEW, allergens: ['peanuts', 'dairy'] };

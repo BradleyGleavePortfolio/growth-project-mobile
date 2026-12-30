@@ -34,6 +34,7 @@ it.each(SIZES)('%i wide, text %f: the numbers, the time and the servings', async
     return [
       ...dots.filter((dot) => !beside(dot, -1)).map(() => `${said}: a dot at the start of a line`),
       ...dots.filter((dot) => !beside(dot, 1)).map(() => `${said}: a dot at the end of a line`),
+      ...dots.filter((dot) => dot.width < 11 * fontScale).map(() => `${said}: a dot without room`),
       ...texts.filter((p) => / \u00b7 /.test(own(p.part)) && p.height > lineHigh(p) * fontScale * 1.5).map((p) => `${own(p.part)}: turns, and a dot stands where it does`),
       ...words.filter((p) => /^[\d,]+ (g|kcal|min|servings?)\b/.test(own(p.part)) && p.height > 20.3 * fontScale * 1.5).map((p) => `${own(p.part)}: broken in two`),
       ...['g protein', 'g carbs', 'g fat', 'servings'].filter((unit) => said.includes(unit) && !words.some((p) => own(p.part).includes(unit))).map((unit) => `${said}: no ${unit}`),

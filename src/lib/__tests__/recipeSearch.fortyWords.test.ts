@@ -70,3 +70,22 @@ it('letter by letter: from the third letter on "No matches" never stands where a
   const empty = FORTY.flatMap(([typed]) => (withWords(LIBRARY, typed).length === 0 ? [] : Array.from({ length: typed.length - 2 }, (_, i) => typed.slice(0, i + 3)).filter((part) => withWords(LIBRARY, part).length === 0)));
   expect(empty).toEqual([]);
 });
+
+/** Dishes made up for the rule itself, in the order the server sent them. */
+const dish = (title: string, ...ingredients: string[]): LibraryRecipe => ({ id: title, title, tags: [], ingredients });
+
+it.each([['egg', 'eggs'], ['potato', 'potatoes'], ['berry', 'berries'], ['loaf', 'loaves']])('one %s and many %s are one word, also at the end of a longer one', (one, many) => {
+  for (const [typed, stands] of [[one, many], [many, one], [one, one], [many, many]]) {
+    expect(titles(withWords([dish(`${one}xyz`), dish('plain'), dish(`wild${stands}`), dish(stands)], typed))).toEqual([stands, ...(typed === one ? [`${one}xyz`] : []), `wild${stands}`]);
+  }
+});
+it('two letters are no end of a word', () => expect(withWords([dish('Baked Salad', '1 roasted beet')], 'ed')).toEqual([]));
+it('all the words in the title, then the words together in one line, then the rest; in each part the title that says more of them', () => {
+  const list = [dish('Stew', '1 beef bone', '1 lb ground pork'), dish('Beef Pie', '1 tsp ground cumin'), dish('Meatballs', '1 lb ground beef'), dish('Beef Tacos', '1 lb ground beef'), dish('Beef, Freshly Ground', 'salt')];
+  expect(titles(withWords(list, 'ground beef'))).toEqual(['Beef, Freshly Ground', 'Beef Tacos', 'Meatballs', 'Beef Pie', 'Stew']);
+});
+it('"black beans": every dish that holds them stands before a dish with other beans and black pepper', () => {
+  const found = withWords(LIBRARY, 'black beans').map((recipe) => /\bblack beans?\b/i.test(text(recipe)));
+  expect(found).toEqual([...found].sort((a, b) => Number(b) - Number(a)));
+  expect([found.filter(Boolean).length, found.length > found.filter(Boolean).length]).toEqual([LIBRARY.filter((recipe) => /\bblack beans?\b/i.test(text(recipe))).length, true]);
+});
