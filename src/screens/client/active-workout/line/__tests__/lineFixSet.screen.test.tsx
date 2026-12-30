@@ -83,6 +83,49 @@ it('the usual tap: from the list the exercise under way opens at its next set, a
   expect([page(), says('Set 2 of 3')]).toEqual(['now', true]);
 });
 
+it('an exercise left half done for another: the list goes to its next set, and from there to the one that is wrong', async () => {
+  await open([three(SQUAT), three(ROW)]);
+  await doneSet();
+  await tap('line-dots');
+  await tap('line-all');
+  await tap('line-entry-1');
+  expect(says('Dumbbell Row')).toBe(true);
+  await tap('line-dots');
+  expect(screen.queryByTestId('line-change-set')).toBeNull(); // nothing of Dumbbell Row is done
+  await tap('line-all');
+  await tap('line-entry-0');
+  await tap('line-dots');
+  await tap('line-change-set');
+  await typed('reps', '9');
+  await tap('line-button');
+  expect((await onThisPhone())[0].sets[0]).toEqual(expect.objectContaining({ reps: 9, completed: true }));
+});
+
+it('one of the two was skipped after a set: that set can be changed, and it stays skipped', async () => {
+  await open([A, B]);
+  await doneSet(); // Dumbbell Row, round 1
+  await doneSet(); // Push-up, round 1
+  await tap('line-dots');
+  await tap('line-skip'); // Dumbbell Row
+  await tap('line-dots');
+  await tap('line-change-set');
+  await tap('line-set-0-0');
+  await typed('reps', '9');
+  await tap('line-button');
+  const [row] = await onThisPhone();
+  expect([row.skipped, row.sets.map((s) => [s.reps, s.completed])]).toEqual([true, [[9, true], [10, false], [10, false]]]);
+  expect(says('Push-up')).toBe(true);
+});
+
+it('"Not done" on a set reached this way puts it in front again', async () => {
+  await open([three(SQUAT), three(ROW)]);
+  await doneSet();
+  await tap('line-dots');
+  await tap('line-change-set');
+  await tap('line-not-done');
+  expect([page(), says('Set 1 of 3'), button(), (await onThisPhone())[0].sets.map((s) => s.completed)]).toEqual(['now', true, 'Done', [false, false, false]]);
+});
+
 it('stands there only when there is another set to change', async () => {
   await open([three(SQUAT), three(ROW)]);
   const offered = async () => { await tap('line-dots'); const is = !!screen.queryByTestId('line-change-set'); await tap('line-cross'); return is; };

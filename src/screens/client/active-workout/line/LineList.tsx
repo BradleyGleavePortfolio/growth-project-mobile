@@ -1,7 +1,8 @@
 /**
  * LINE-MENU-M: all exercises of the workout, how far each is, and the way to any of them. A superset is one entry; with one of its
  * exercises skipped it is two until that one is back. A tap goes to the exercise's next set; a skipped one is brought back first;
- * of a done one the sets stand on a page of their own; from the dots that page opens at once, with the sets done so far. "Change order" puts arrows in place of what was done.
+ * of a done one the sets stand on a page of their own; from the dots that page opens at once, with the sets done so far. "Change
+ * order" puts arrows in place of what was done.
  */
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
