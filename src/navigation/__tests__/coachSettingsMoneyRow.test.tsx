@@ -8,7 +8,9 @@ import React from "react";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { act } from "@testing-library/react-native";
+import { ROMAN_DISCLOSURE_LINES } from "../../components/roman/romanVoice";
 import { featureFlags } from "../../config/featureFlags";
+import { heardOfRoman } from "../../testSupport/whatRomanIs";
 
 // Pins EXPO_PUBLIC_FF_COACH_TABS_V2 off: this file is Money inside Settings, the five-tab layout (with six tabs Money is its own tab).
 beforeEach(() => { jest.replaceProperty(featureFlags, "coachTabsV2", false); });
@@ -167,7 +169,11 @@ describe("coach Settings Roman row", () => {
     const CoachSettings = require("../../screens/coach/SettingsScreen").default;
     const r = await render(<CoachSettings />);
     const copy = "Ask about programming, nutrition or running your practice.";
-    const row = r.getByLabelText(`Roman, ${copy}`);
+    // ROMAN-NOTICE-M: what Roman is, under what Roman is for, heard once, with the row.
+    const said = `Roman, ${copy}, ${ROMAN_DISCLOSURE_LINES}`;
+    const row = r.getByLabelText(said);
+    expect(r.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy();
+    expect(heardOfRoman(r)).toEqual([said]);
     expect(row.props.accessibilityHint).toBe(copy);
     expect(r.getByText(copy)).toBeTruthy();
     expect(r.queryByText(/client read/)).toBeNull();
