@@ -10,7 +10,7 @@ import { featureFlags } from '../../config/featureFlags';
 import type { AiConsentUpgradeCopy } from '../../api/aiConsentApi';
 import { SCREENS } from '../../lib/consultation/definitions';
 import { crisisWords } from '../../lib/crisisDial';
-import { schemeCard } from '../../theme/tokens';
+import { layout, schemeCard } from '../../theme/tokens';
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
 import type {
   AnswerValue,
@@ -511,7 +511,7 @@ function MeasureBody(props: BodyProps) {
         <>
           <PrimaryButton label="Continue" disabled={!value} accessibilityHint={value ? undefined : MEASURE_HINT} onPress={() => value && onNext({ B3: value })} testID="consult-continue" />
           {asks ? (
-            <Text style={[s.mutedSmall, tiles && s.grey, { textAlign: 'center', marginTop: -4, opacity: value ? 0 : 1 }]} maxFontSizeMultiplier={1.3} accessibilityElementsHidden={!!value}
+            <Text style={[s.mutedSmall, tiles && s.grey, { lineHeight: 18, textAlign: 'center', marginTop: -4, marginBottom: -layout.footerBottomGap, opacity: value ? 0 : 1 }]} maxFontSizeMultiplier={1.3} accessibilityElementsHidden={!!value}
               importantForAccessibility={value ? 'no-hide-descendants' : 'auto'} testID="consult-measure-hint">{MEASURE_HINT}</Text>
           ) : null}
         </>

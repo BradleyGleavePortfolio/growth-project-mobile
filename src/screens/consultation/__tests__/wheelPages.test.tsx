@@ -51,22 +51,22 @@ beforeEach(async () => { await resetStores(); });
 const cases = (Object.keys(WHEELS) as (keyof typeof WHEELS)[]).flatMap((id) => PHONES.flatMap((phone) => [1, 1.3, 2].map((text) => [id, phone[0], text, phone] as const)));
 it.each(PHONES.flatMap((phone) => [1, 1.3, 2].map((text) => [phone[0], text, phone] as const)))('B3 at %i wide, text times %f, nothing chosen: the rows in the bands and the line that says what is missing are in sight', async (_wide, text, phone) => {
   const { r, all, at } = await page('B3', phone, text);
-  const foot = at(all, 'consult-continue').y;
   for (const w of WHEELS.B3) {
     const box = at(all, w);
     const [first, second] = r.getByTestId(`${w}-scroll`, HIDDEN).props.snapToOffsets as number[];
-    if (phone[1] >= 780) expect(box.y + (box.height + second - first) / 2).toBeLessThanOrEqual(foot);
+    if (phone[1] >= 780) expect(box.y + (box.height + second - first) / 2).toBeLessThanOrEqual(at(all, 'consult-footer').y);
   }
   const line = at(all, 'consult-measure-hint');
-  expect(line.y).toBeGreaterThanOrEqual(foot + at(all, 'consult-continue').height);
-  expect(line.y + line.height).toBeLessThanOrEqual(phone[1] - phone[3]);
+  const button = at(all, 'consult-continue');
+  expect(line.y).toBeGreaterThanOrEqual(button.y + button.height);
+  expect(line.y + line.height).toBeLessThanOrEqual(phone[1] - phone[3] + 0.5); // half a point for rounding
   await r.unmount();
 });
 
 it.each(cases)('%s at %i wide, text times %f', async (id, wide, text, phone) => {
   const { r, all, at } = await page(id, phone, text, { B2: '1964-09-30', B3: { height_cm: 210.8, weight_lbs: 600, unit: 'imperial' }, B4: 172 });
   const sizes = new Set<number>();
-  const foot = at(all, id === 'B4' ? 'consult-skip' : 'consult-continue').y;
+  const foot = at(all, 'consult-footer').y;
   for (const w of WHEELS[id]) {
     const box = at(all, w);
     const [first, second] = r.getByTestId(`${w}-scroll`, HIDDEN).props.snapToOffsets as number[];
