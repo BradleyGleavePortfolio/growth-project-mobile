@@ -376,8 +376,8 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   // Announce a freshly arrived Roman reply for screen-reader users, deduped by
   // message id so the same reply is announced at most once (U4).
   // ROMAN-NOTICE-M: when it is a crisis reply and the keyboard is up, the keyboard closes, so that all its buttons are in
-  // sight; the words in the box stay. Once, on arrival: the newest turn before was the person's own (the read after a send
-  // may give the same reply another id). What an opened chat holds has not just arrived.
+  // sight; the words in the box stay. Once, on arrival: the reply is the newest turn, and the one before was the person's
+  // own (a later read may give the same reply another id). What an opened chat holds has not just arrived.
   const awaited = useRef(false);
   useEffect(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -385,7 +385,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       if (m.role !== 'assistant') continue;
       if (m.id !== lastAnnouncedId.current) {
         lastAnnouncedId.current = m.id;
-        if (m.safetyActions && awaited.current && Keyboard.isVisible()) {
+        if (m.safetyActions && awaited.current && i === messages.length - 1 && Keyboard.isVisible()) {
           followLatest.current = true; // the list grows as the keyboard goes
           Keyboard.dismiss();
         }

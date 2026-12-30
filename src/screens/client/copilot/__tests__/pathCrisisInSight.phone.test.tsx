@@ -46,7 +46,7 @@ afterEach(() => { Dimensions.set({ window: real, screen: real }); jest.mocked(se
 const foot = (p: Placed) => p.y + p.height;
 
 /** How many points of "Call 988" (54 high) stand on the glass once the reply to this question is in. */
-async function call988([width, height, top, bottom, covers]: readonly [number, number, number, number, number], fontScale: number, question: 'first' | 'second', keyboard: boolean) {
+async function call988([width, height, top, bottom, covers]: readonly [number, number, number, number, number], fontScale: number, question: 'first' | 'second', keyboard: 'down' | 'up' | 'opened afterwards') {
   const phone = { width, height, scale: 2, fontScale };
   Dimensions.set({ window: phone, screen: phone });
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
@@ -63,21 +63,28 @@ async function call988([width, height, top, bottom, covers]: readonly [number, n
     </SafeAreaProvider>,
   );
   await allAnswered(client);
-  const room = height - (keyboard ? covers : 64 + bottom); // the tab bar gives way to the keyboard
+  let up = keyboard === 'up';
   const drawn = () => {
-    const all = onPhone([r.toJSON() as unknown as Part].flat() as Part[], { width, height: room, fontScale, insets: { top, bottom: 0, left: 0, right: 0 } });
+    const all = onPhone([r.toJSON() as unknown as Part].flat() as Part[], { width, height: height - (up ? covers : 64 + bottom), fontScale, insets: { top, bottom: 0, left: 0, right: 0 } }); // the tab bar gives way to the keyboard
     return (id: string) => all.filter((p) => p.part.props.testID === id);
   };
   const box = (p: Placed, y: number) => ({ nativeEvent: { layout: { x: 0, y, width: p.width, height: p.height } } });
-  /** Jest lays nothing out: tell the page where its parts stand, as the phone does after each change. */
+  const heard = new Map<string, string>();
+  const tell = async (part: string, frame: unknown, event: () => void) => {
+    if (heard.get(part) === JSON.stringify(frame)) return;
+    heard.set(part, JSON.stringify(frame));
+    await act(async () => { event(); });
+  };
+  /** Jest lays nothing out: tell the page where its parts stand, as the phone does: a part is told only when its own frame has changed. */
   const told = async () => {
     const at = drawn();
     const [scroll, body, turns, end] = [at('copilot-scroll')[0], at('copilot-body')[0], at('copilot-turn'), foot(at('copilot-footer')[0])];
     const list = r.getByTestId('copilot-scroll');
-    await act(async () => { fireEvent(list, 'layout', box(scroll, 0)); });
-    await act(async () => { fireEvent(r.getByTestId('copilot-body'), 'layout', box(body, body.y - scroll.y)); });
-    for (const [i, turn] of turns.entries()) await act(async () => { fireEvent(r.getAllByTestId('copilot-turn')[i], 'layout', box(turn, turn.y - body.y)); });
-    await act(async () => { fireEvent(list, 'contentSizeChange', width, end + 24 - scroll.y); });
+    const [view, inner, long] = [box(scroll, 0), box(body, body.y - scroll.y), end + 24 - scroll.y];
+    await tell('view', view, () => fireEvent(list, 'layout', view));
+    await tell('body', inner, () => fireEvent(r.getByTestId('copilot-body'), 'layout', inner));
+    for (const [i, turn] of turns.entries()) await tell(`turn ${i}`, box(turn, turn.y - body.y), () => fireEvent(r.getAllByTestId('copilot-turn')[i], 'layout', box(turn, turn.y - body.y)));
+    await tell('page', long, () => fireEvent(list, 'contentSizeChange', width, long));
     return at;
   };
   await told();
@@ -91,6 +98,7 @@ async function call988([width, height, top, bottom, covers]: readonly [number, n
     await allAnswered(client);
     await told();
   }
+  if (keyboard === 'opened afterwards') { up = true; await told(); }
   const at = drawn();
   const [scroll, button] = [at('copilot-scroll')[0], at('copilot-crisis-call_988').pop()!];
   await r.unmount();
@@ -100,16 +108,32 @@ async function call988([width, height, top, bottom, covers]: readonly [number, n
 
 const A = [360, 780, 32, 24, 290] as const;
 const S = [360, 800, 32, 24, 290] as const;
+const I = [390, 844, 47, 34, 336] as const;
+const P = [393, 852, 59, 34, 336] as const;
+const L = [412, 915, 32, 24, 310] as const;
 it.each([
-  ['360x780, letters 100, the first question', A, 1, 'first', false],
-  ['360x800, letters 100, the first question', S, 1, 'first', false],
-  ['393x852, letters 115, the first question', [393, 852, 59, 34, 336], 1.15, 'first', false],
-  ['412x915, letters 130, the first question', [412, 915, 32, 24, 310], 1.3, 'first', false],
-  ['375x667, letters 115, a second question', [375, 667, 20, 0, 260], 1.15, 'second', false],
-  ['360x780, letters 130, a second question', A, 1.3, 'second', false],
-  ['360x800, letters 130, a second question', S, 1.3, 'second', false],
-  ['360x800, letters 100, a second question, the keyboard up', S, 1, 'second', true],
-  ['390x844, letters 100, a second question, the keyboard up', [390, 844, 47, 34, 336], 1, 'second', true],
+  ['360x780, letters 100, the first question', A, 1, 'first', 'down'],
+  ['360x800, letters 100, the first question', S, 1, 'first', 'down'],
+  ['393x852, letters 115, the first question', P, 1.15, 'first', 'down'],
+  ['412x915, letters 130, the first question', L, 1.3, 'first', 'down'],
+  ['375x667, letters 115, a second question', [375, 667, 20, 0, 260], 1.15, 'second', 'down'],
+  ['360x780, letters 130, a second question', A, 1.3, 'second', 'down'],
+  ['360x800, letters 130, a second question', S, 1.3, 'second', 'down'],
+  ['360x800, letters 100, a second question, the keyboard up', S, 1, 'second', 'up'],
+  ['390x844, letters 100, a second question, the keyboard up', I, 1, 'second', 'up'],
 ] as const)('Your path, %s: "Call 988" under a crisis reply stands whole, as it did before the line', async (_name, phone, letters, question, keyboard) => {
   expect(await call988(phone, letters, question, keyboard)).toBe(54);
+});
+
+// ROMAN-NOTICE-2-M: the buttons are in sight, and the person taps the box to write on. Before the line main showed 45, 23, 54, 38,
+// 29 and 19 of the 54 points then; with the line the page showed 0, 0, 38, 15, 15 and 0.
+it.each([
+  ['402x874, letters 115, a second question', [402, 874, 62, 34, 336], 1.15, 'second'],
+  ['393x852, letters 115, a second question', P, 1.15, 'second'],
+  ['390x844, letters 100, a second question', I, 1, 'second'],
+  ['412x915, letters 130, a second question', L, 1.3, 'second'],
+  ['412x915, letters 100, the first question', L, 1, 'first'],
+  ['430x932, letters 130, a second question', [430, 932, 59, 34, 346], 1.3, 'second'],
+] as const)('Your path, %s: "Call 988" stays whole when the keyboard is opened after the reply has arrived', async (_name, phone, letters, question) => {
+  expect(await call988(phone, letters, question, 'opened afterwards')).toBe(54);
 });
