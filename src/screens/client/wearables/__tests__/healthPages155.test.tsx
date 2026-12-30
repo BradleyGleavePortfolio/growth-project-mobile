@@ -5,6 +5,7 @@
  * offline, error) and the coach line.
  */
 import React from 'react';
+import { Text } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { dehydrate, hydrate, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -109,6 +110,17 @@ it('board 8: no device yet says No sample yet, never zero, and offers Connect Ap
   expect(screen.queryByTestId('week-step-bars')).toBeNull();
   await fireEvent.press(screen.getByText('Connect Apple Health'));
   expect(mockNavigate).toHaveBeenLastCalledWith('Connections', undefined);
+});
+
+it.each([
+  ['no sample', [], 0],
+  ['a sample', [series('STEPS', [[0, 1200]])], 1],
+])('HEALTH-EMPTY: Roman\'s card on the page of a client with %s', async (_name, samples, cards) => {
+  mockSamples = (p) => ok(p.bucket === 'SLEEP_RECOVERY' ? [] : samples);
+  mockConnections = [];
+  await render(<QueryClientProvider client={newClient()}><HealthFitnessTab aiPanelSlot={<Text>AI panel fixture</Text>} /></QueryClientProvider>);
+  expect(screen.queryAllByText('Connect Apple Health')).toHaveLength(1 - cards);
+  expect(screen.queryAllByText('AI panel fixture')).toHaveLength(cards);
 });
 
 it('board 9: missing days are dashed slots with a No data key; a coached client gets the coach line', async () => {

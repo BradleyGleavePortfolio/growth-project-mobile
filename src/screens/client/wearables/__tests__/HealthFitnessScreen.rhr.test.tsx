@@ -197,8 +197,9 @@ describe('HealthFitnessScreen resting heart rate (S14)', () => {
   it('no data keeps connect navigation, absent values and the single goal constants', async () => {
     expect(STARTER_GOALS).toEqual({ STEPS: 5000, WORKOUT_DURATION_MIN: 20, ACTIVE_ENERGY_KCAL: 250 });
     mockUseWearableSamples.mockReturnValue({ data: response('HEALTH_FITNESS', []), isLoading: false });
-    await render(<HealthFitnessScreen />);
+    await render(<HealthFitnessScreen aiPanelSlot={<Text>AI panel fixture</Text>} />);
     expect(screen.getAllByText('No sample yet')).toHaveLength(3);
+    expect(screen.queryByText('AI panel fixture')).toBeNull(); // HEALTH-EMPTY: nothing for Roman to read
     await fireEvent.press(screen.getByLabelText('Connect a tracker'));
     expect(mockNavigate).toHaveBeenCalledWith('Connections');
   });

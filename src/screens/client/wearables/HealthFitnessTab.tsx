@@ -329,7 +329,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
             </>
           )}
           {featureFlags.clientProgressV2 && !sourceName && !hasAnyData ? bodyCard : null}
-          {aiPanelSlot}
+          {hasAnyData ? aiPanelSlot : null}
         </View>
       )}
     </ScrollView>

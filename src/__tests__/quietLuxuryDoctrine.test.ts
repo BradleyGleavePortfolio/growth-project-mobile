@@ -45,6 +45,8 @@ const ALLOWLIST_LEADERBOARD_REFERENCE: Set<string> = new Set([
   path.join(ROOT, 'components', 'community', 'SpaceTree.tsx'),
   path.join(ROOT, 'screens', 'community', '__tests__', 'CommunityHomeScreen.test.tsx'),
   path.join(ROOT, 'screens', 'community', '__tests__', 'ClientCommunityHome.test.tsx'),
+  // COACH-CHALLENGE-START-M: the coach's own switch for that opt-in board, off at first (owner 12-27, #ALM-E205, pages B2 and B7).
+  path.join(ROOT, 'components', 'community', 'coach', 'ChallengeFormParts.tsx'),
   // CHALLENGES-TAB-M: the same row on the Challenges tab, as the goal picture draws it.
   path.join(ROOT, 'components', 'community', 'challenges', 'ChallengesTab.tsx'),
   path.join(ROOT, 'components', 'community', 'challenges', '__tests__', 'ChallengesTab.test.tsx'),

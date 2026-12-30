@@ -639,8 +639,8 @@ function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
       <FoodStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
       <FoodStackNav.Screen name="PrepGuide" component={PrepGuideScreen} />
       <FoodStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
-      {/* You holds these four too, behind its own rows. */}
       <FoodStackNav.Screen name="GroceryList" component={GroceryListScreen} />
+      {/* You holds these three too, behind its own rows. */}
       <FoodStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <FoodStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <FoodStackNav.Screen name="FoodWeek" component={ProtectedFoodWeekScreen} options={backOnlyHeader('', PLAN_BAND)} />
@@ -648,8 +648,8 @@ function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
   );
 }
 
-/** RECIPES-FOOD-M: these stood in You. What still names You with one of them is led to the page in Food, and You stays as it was. */
-const MOVED_TO_FOOD = ['Kitchen', 'Recipes', 'RecipeDetail', 'PrepGuide'] as const;
+/** RECIPES-FOOD-M, GROCERY-FOOD-M: these stood in You. What still names You with one of them is led to the page in Food, and You stays as it was. */
+const MOVED_TO_FOOD = ['Kitchen', 'Recipes', 'RecipeDetail', 'PrepGuide', 'GroceryList'] as const;
 function MovedToFood({ navigation, route }: NativeStackScreenProps<MoreStackParamList, (typeof MOVED_TO_FOOD)[number]>) {
   React.useEffect(() => {
     // Once Food is in front, not before: a page a link named is only then in You's own list and can be taken out of it.
@@ -683,7 +683,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="EditProfile"  component={EditProfileScreen} />
       {MOVED_TO_FOOD.map((name) => <MoreStackNav.Screen key={name} name={name} component={MovedToFood} />)}
       <MoreStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
-      <MoreStackNav.Screen name="GroceryList"  component={GroceryListScreen} />
       <MoreStackNav.Screen name="Community"    component={ProtectedCommunityScreen} />
       <MoreStackNav.Screen name="CommunitySafety" component={CommunitySafetyScreen} />
       {/* The pages Home holds too. */}
