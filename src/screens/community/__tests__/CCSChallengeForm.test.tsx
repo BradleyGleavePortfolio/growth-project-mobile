@@ -560,6 +560,32 @@ describe('B7, Change challenge', () => {
     expect(changed()).toEqual({ title: '12 sessions', ends_at: at(2026, 11, 9) });
   });
 
+  it.each(['Pacific/Honolulu', 'America/New_York', 'Pacific/Kiritimati'])('CHALLENGE-DAY-LOG-M: a coach of Los Angeles who is in %s reads the days as set; a save moves none, and one that has begun keeps its first day', async (phone) => {
+    const zone = (tz?: string) => require('vm').runInThisContext(tz ? `process.env.TZ = '${tz}'` : 'delete process.env.TZ');
+    const was = process.env.TZ;
+    zone(phone);
+    try {
+      jest.setSystemTime(new Date('2026-10-01T07:30:00Z')); // half an hour after it began
+      const view = await change({ starts_at: '2026-10-01T07:00:00.000Z', ends_at: '2026-11-01T07:00:00.000Z' });
+      expect(dates(view)).toBe('Oct 1 to Oct 31');
+      expect(checked(view, 'challenge-length-month')).toBe(true);
+      await press(view, 'challenge-dates');
+      expect(view.queryByText('First day')).toBeNull();
+      await act(async () => { view.getByTestId('challenge-picker').props.onClose(); });
+      await press(view, 'challenge-more');
+      await press(view, 'challenge-send');
+      expect(changed()).toEqual({ title: '13 sessions in October', target_value: 13, description: '' });
+      await view.unmount();
+    } finally { zone(was); }
+  });
+  it('one that has ended: one sentence, and nothing says to try again', async () => {
+    const view = await change();
+    mockPatch.mockRejectedValue(refused(409, 'community.challenge.ended'));
+    await press(view, 'challenge-more');
+    await press(view, 'challenge-send');
+    expect(view.getByTestId('challenge-failed')).toHaveTextContent('This challenge has ended.');
+  });
+
   it('not begun: both days can be picked; a month that would move the first day of one that runs cannot', async () => {
     const soon = await change({ title: '12 sessions in 2 weeks', starts_at: at(2026, 10, 10), ends_at: at(2026, 10, 24) });
     expect(checked(soon, 'challenge-length-two')).toBe(true);
