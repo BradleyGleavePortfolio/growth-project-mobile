@@ -61,13 +61,13 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-it('is the one full button, 12 points over "I verified my email" in outline, and the steps are named as those of the account', async () => {
+it('is the one full button, 20 points over "I verified my email" in outline, and the steps are named as those of the account', async () => {
   const view = await inbox();
   const [mail, check] = [flat(view.getByTestId('verify-open-mail')), flat(view.getByTestId('verify-check'))];
   expect(view.getByText('Open mail')).toBeTruthy();
   expect(mail).toMatchObject({ backgroundColor: lightTokens.accent, minHeight: layout.buttonHeight });
   expect(check).toMatchObject({ backgroundColor: 'transparent', borderColor: lightTokens.accent, minHeight: layout.buttonHeight });
-  expect(layout.footerItemGap + Number(mail.marginBottom ?? 0)).toBe(12);
+  expect(layout.footerItemGap + Number(mail.marginBottom ?? 0)).toBe(20);
   expect(view.getByTestId('signup-step-pill')).toHaveTextContent('Account, step 3 of 4');
 });
 

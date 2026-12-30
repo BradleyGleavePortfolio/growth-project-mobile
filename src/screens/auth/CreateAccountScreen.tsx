@@ -1865,7 +1865,7 @@ const makeStyles = (colors: SemanticTokens) =>
   legalLink: { color: colors.accentText, textDecorationLine: 'underline' },
   signInTarget: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.sm },
   signupLink: { ...typography.bodyMd, color: colors.accentText },
-  openMail: { marginBottom: 4 }, // 12 with the footer's own gap: two buttons, not a button and its link
+  openMail: { marginBottom: 12 }, // 20 with the footer's own gap: two buttons, not a button and its link
   verifyContent: { gap: Spacing.md, paddingTop: Spacing.lg },
   verifySubBody: {
     ...typography.bodySmall,
