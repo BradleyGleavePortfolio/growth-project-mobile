@@ -2,6 +2,8 @@
  * HEALTH-C-M (owner #ALM-E182): the Metric detail without a daily goal (Weight, Resting heart rate), Connected devices
  * with its sheet, and the Recovery tab's cards wear Style C. The look only: words, order and actions are held by the
  * older suites of these pages. Real navigator, so the status-bar band is the app's own.
+ * ONE-WEIGHT-M: Body weight is read here as a coach reads it, with a client in the route: with clientProgressV2 on, a client's own
+ * is BodyWeightPage, and the same cases stand for it in bodyWeightPage.test.tsx.
  */
 import React from 'react';
 import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native';
@@ -98,7 +100,7 @@ async function open(name: 'Metric' | 'Connections' | 'Health', params?: object) 
   await act(async () => { nav.navigate(name, params); });
   return view;
 }
-const WEIGHT = { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS' };
+const WEIGHT = { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS', clientId: 'client-1' };
 const HEART = { metric: 'RESTING_HEART_RATE_BPM', bucket: 'SLEEP_RECOVERY' };
 const DAY = 86400000;
 const series = (metric: string, unit: string, values: number[], providers = ['APPLE_HEALTHKIT']) => ({
@@ -232,7 +234,7 @@ describe('Metric detail without a daily goal', () => {
   });
 
   it('the coach side (a client in the route) wears the same page', async () => {
-    await open('Metric', { ...WEIGHT, clientId: 'client-1' });
+    await open('Metric', WEIGHT);
     expect(mockSamples).toHaveBeenLastCalledWith(expect.objectContaining({ clientId: 'client-1' }));
     expect(ground(screen.getByRole('header', { name: 'Body weight' }))).toBe(GREEN);
   });

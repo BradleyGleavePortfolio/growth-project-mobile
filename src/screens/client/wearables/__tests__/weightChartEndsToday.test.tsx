@@ -8,6 +8,8 @@
  * From the two reviews of round 1: "October 14" (btest/LO-1142-r1 at 6e136c18) and the two evening cases of December 22
  * (btest/LS-1142-r1 at 52591b96). From round 2: the week after an evening weigh-in (btest/LS-1142-r2 at dd653c8c). From
  * round 3: the two cases of Month (btest/LS-1142-r3 at 6de43b06). The whole file runs with the clock of Los Angeles.
+ * ONE-WEIGHT-M: this is the page as a coach reads it, with a client in the route: with clientProgressV2 on, a client's own is
+ * BodyWeightPage, and the same cases stand for it in bodyWeightPage.test.tsx.
  */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -21,7 +23,7 @@ jest.mock('../../../../hooks/useWearablePreference', () => ({
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true }),
-  useRoute: () => ({ params: { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS' } }),
+  useRoute: () => ({ params: { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS', clientId: 'c1' } }),
 }));
 jest.mock('../components/useReduceMotion', () => ({ useReduceMotion: () => true }));
 

@@ -489,6 +489,17 @@ describe('4: without a signal', () => {
     expect(says()).not.toMatch(/No weigh-ins/);
   });
 
+  it('4: the first opening after the update without a signal: the card still has the weight that the phone kept for Health and sleep', async () => {
+    await open('Tab');
+    await v.unmount();
+    cache.removeQueries({ queryKey: ['weight', 'history'] });
+    cache.removeQueries({ predicate: ({ queryKey: [, , c] }) => !!(c as { weightsOf?: string })?.weightsOf });
+    again();
+    await signal(false);
+    await open('Tab');
+    expect(says()).toMatch(/You're offline\..* 170\.6 lb Latest weight/);
+  });
+
   it.each(['Health', 'Tab'])('4: the phone keeps both answers of %s for a day', async (page) => {
     await open(page);
     const kept = cache.getQueryCache().findAll().filter(({ queryKey: [a, , c] }) => a === 'weight' || (a === 'wearables' && !!(c as { weightsOf?: string })?.weightsOf));

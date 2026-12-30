@@ -32,7 +32,6 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import {
   useNavigation,
   useRoute,
@@ -40,11 +39,10 @@ import {
   type ParamListBase,
   type RouteProp,
 } from '@react-navigation/native';
-import { layout, radius, semantic, spacing, typography, withAlpha } from '../../../theme/tokens';
+import { layout, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
 import { featureFlags } from '../../../config/featureFlags';
 import { useTheme } from '../../../theme/ThemeProvider';
-import HapticPressable from '../../../components/HapticPressable';
-import { Overline, PrimaryButton, Screen, quietActions } from '../../../ui';
+import { Overline, PrimaryButton, Screen } from '../../../ui';
 import { loadFailureMessage } from '../../../ui/states/QuietStates';
 import type { WearableProvider } from '../../../api/wearablesConnectionsApi';
 import type {
@@ -64,6 +62,7 @@ import RevolutGlowChart, {
 import PeriodTabs from '../../../components/progress/PeriodTabs';
 import WeightTrendChartDark from '../../../components/progress/WeightTrendChartDark';
 import { WEIGHT_DAY, type WeightPeriod } from '../../../components/progress/weightTrend';
+import HealthNotice from './components/HealthNotice';
 import ProviderOverlapChips from './components/ProviderOverlapChips';
 import MetricDetailV2 from './MetricDetailV2';
 import BodyWeightPage from './BodyWeightPage';
@@ -431,25 +430,7 @@ function MetricDetailLegacy() {
           </HealthCard>
         )}
 
-        {toast && (
-          <View
-            style={[styles.toast, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-          >
-            <Ionicons name="alert-circle-outline" size={18} color={semantic.warning.fg} />
-            <Text style={[styles.toastText, { color: sc.textPrimary }]}>{toast}</Text>
-            <HapticPressable
-              intent="light"
-              onPress={() => setToast(null)}
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss"
-              style={({ pressed }) => [quietActions.action, styles.toastDismissCta, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Text style={[quietActions.label, { color: sc.accentText }]}>Dismiss</Text>
-            </HapticPressable>
-          </View>
-        )}
+        {toast && <HealthNotice text={toast} onDismiss={() => setToast(null)} />}
       </View>
     </Screen>
   );
@@ -533,22 +514,5 @@ const styles = StyleSheet.create({
   // The chips bring their own space above.
   sources: {
     paddingTop: 0,
-  },
-  // The toast sits on the page surface with a hairline, not a tinted box.
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.card,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  toastText: {
-    ...typography.bodySmall,
-    flex: 1,
-  },
-  toastDismissCta: {
-    marginRight: 0,
   },
 });

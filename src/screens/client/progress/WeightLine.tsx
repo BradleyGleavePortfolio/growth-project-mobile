@@ -63,6 +63,8 @@ export function useWeightLine({ onSaved, also }: { onSaved?: () => void; also?: 
     : `On this phone. Goes to ${coachName ?? 'your coach'} when you are back online.`;
   const unit = P.unitOf(user?.profile?.weight_unit);
   const today = getTodayString();
+  // The line ends on the day it was read: left open over midnight, the page calls no day missed that was never read.
+  const [readOn, setReadOn] = useState(today);
   const [read, setLogs] = useState<WeightLog[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [period, setPeriod] = useState<WeightPeriod>('30D');
@@ -90,6 +92,7 @@ export function useWeightLine({ onSaved, also }: { onSaved?: () => void; also?: 
         setLogs(rows);
         setFailed(false);
         setReadAt(new Date());
+        setReadOn(getTodayString());
         cache?.setQueryDefaults(key, { gcTime: KEPT_MS });
         cache?.setQueryData(key, rows);
         void settleWeighInsHeld(rows);
@@ -103,7 +106,10 @@ export function useWeightLine({ onSaved, also }: { onSaved?: () => void; also?: 
   const { refetch } = device;
   const reread = useCallback(() => Promise.all([load(), cache && refetch()]), [load, cache, refetch]);
   const { isFocused } = useNavigation<NavigationProp<ParamListBase>>();
-  useComeBack(useMemo(() => ({ isFocused }), [isFocused]), () => { if (cache && device.isStale) void refetch(); }, { foreground: true });
+  useComeBack(useMemo(() => ({ isFocused }), [isFocused]), () => {
+    if (getTodayString() !== readOn) void reread();
+    else if (cache && device.isStale) void refetch();
+  }, { foreground: true });
   const { isGone, change, remove, line } = useWeighInChanges(useCallback((next) => {
     setLogs((rows) => rows && next(rows));
     if (userId) cache?.setQueryData<WeightLog[]>(weighInsKey(userId), (rows) => rows && next(rows));
@@ -119,6 +125,7 @@ export function useWeightLine({ onSaved, also }: { onSaved?: () => void; also?: 
   useEffect(() => { if (sentKeys) void load(); }, [sentKeys, load]);
 
   const logged = (lbs: number, queued?: boolean, row?: unknown) => {
+    setReadOn(today);
     if (queued) {
       // OFFLINE-WATER-WEIGHT-M: no saved moment for a weigh-in the coach cannot see yet. REFINE-972 (index-v2.md:232):
       // with offlineFoodInDay on the page draws it (the ring, its callout, the line under the chart) and says the line.
@@ -141,7 +148,7 @@ export function useWeightLine({ onSaved, also }: { onSaved?: () => void; also?: 
   };
   const has = !!logs?.length;
   return {
-    user, coachless, coachName, offline, phoneLine, unit, today, period, setPeriod, sheet, setSheet, chosen, open, refreshing, readAt, saved, setSaved,
+    user, coachless, coachName, offline, phoneLine, unit, today, readOn, period, setPeriod, sheet, setSheet, chosen, open, refreshing, readAt, saved, setSaved,
     logs, readings, has, lost, isGone, change, remove, line, logged,
     failed: !has && (failed || lost),
     since: logs?.[0] ? `Since ${P.monthDay(logs[0].date)}` : null,
@@ -165,8 +172,8 @@ export function WeightTop({ w, label }: { w: Weight; label: string }) {
   }, [saved, reduce, fade]);
   const light = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
-  const trend = logs && has ? P.trendNow(logs, w.today) : null;
-  const sentence = logs && has ? P.trendSentence(logs, w.period, unit, w.today) : null;
+  const trend = logs && has ? P.trendNow(logs, w.readOn) : null;
+  const sentence = logs && has ? P.trendSentence(logs, w.period, unit, w.readOn) : null;
   // The saved moment ends with its weigh-in: a removed one is spoken of no more, and Undo brings both back.
   const moment = saved && !(saved.log && w.isGone(saved.log)) ? saved : null;
   const ofSaved = moment?.log && (logs?.find((l) => l.id === moment.log?.id) ?? moment.log);
@@ -188,7 +195,7 @@ export function WeightTop({ w, label }: { w: Weight; label: string }) {
         </Pressable>
       </View>
       {w.failed ? (
-        <View style={[s.fail, { borderColor: sc.textOnMastheadMuted }]}>
+        <View style={[s.fail, { borderColor: sc.textOnMastheadMuted }]} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="progress-failed">
           <Text style={[typography.body, light, s.center]}>The weight chart did not load. Pull down to try again.</Text>
           <Pressable onPress={w.retry} disabled={w.refreshing} accessibilityRole="button" accessibilityLabel="Try again" testID="progress-retry"
             style={[s.row, s.chip, { borderColor: sc.textOnMastheadMuted }]}>
@@ -225,11 +232,11 @@ export function WeightTop({ w, label }: { w: Weight; label: string }) {
 
 export function WeightChart({ w }: { w: Weight }) {
   const goal = w.user?.profile?.target_weight_lbs;
-  return w.logs && w.has ? <WeightTrendChartDark data={P.samplesOf(w.logs)} period={w.period} through={P.dayX(w.today)} unit={w.unit}
+  return w.logs && w.has ? <WeightTrendChartDark data={P.samplesOf(w.logs)} period={w.period} through={P.dayX(w.readOn)} unit={w.unit}
     goal={goal ? { value: goal } : undefined} phoneLine={w.logs.some((l) => l.pending) ? w.phoneLine : undefined} testID="progress-weight-chart" /> : null;
 }
 
-/** The recent weigh-ins, newest first. One from a device names it and is no button: it is changed where it comes from. */
+/** The recent weigh-ins, newest first, each one stop for a screen reader. One from a device names it and is no button: it is changed where it comes from. */
 export function WeighIns({ w }: { w: Weight }) {
   const { semanticColors: sc } = useTheme();
   const { logs, unit, today, num } = w;
@@ -243,14 +250,18 @@ export function WeighIns({ w }: { w: Weight }) {
       <Headline level="h2">Recent weigh-ins</Headline>
       {logs ? <WeighInRows unit={unit} rows={rows.map((l) => ({
         id: l.id, day: P.rowDay(l.date, today), weight: num(l.weight), notes: l.source ? configFor(l.source).displayName : l.notes,
+        spoken: [P.dayYear(l.date, today), `${num(l.weight)} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, l.source ? configFor(l.source).displayName : l.notes].filter(Boolean).join(', '),
         // One that is on this phone alone has no id of the server yet: it can be looked at.
-        ...(l.source || l.id === l.clientUuid ? null : { onPress: () => w.open(l),
-          spoken: [P.dayYear(l.date, today), `${num(l.weight)} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, l.notes].filter(Boolean).join(', ') }),
-      }))} /> : [0, 1].map((i) => (
-        <View key={i} style={[s.row, s.apart, s.waits, { borderBottomColor: sc.border }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={[s.bar, { backgroundColor: sc.border }]} /><View style={[s.bar, s.barShort, { backgroundColor: sc.border }]} />
+        onPress: l.source || l.id === l.clientUuid ? undefined : () => w.open(l),
+      }))} /> : (
+        <View style={s.list} accessible accessibilityLabel="Loading body weight" testID="progress-loading">
+          {[0, 1].map((i) => (
+            <View key={i} style={[s.row, s.apart, s.waits, { borderBottomColor: sc.border }]}>
+              <View style={[s.bar, { backgroundColor: sc.border }]} /><View style={[s.bar, s.barShort, { backgroundColor: sc.border }]} />
+            </View>
+          ))}
         </View>
-      ))}
+      )}
       {logs && logs.length > shown ? <TextLink label="Show older" tone="accent" underline={false} onPress={() => setShown((n) => n + OLDER)} testID="progress-show-older" /> : null}
       {/* HEALTH-WEIGHT-GONE-M: TGP only reads Apple Health; the change made there follows here (weightList.ts). */}
       {Platform.OS === 'ios' && apple ? (

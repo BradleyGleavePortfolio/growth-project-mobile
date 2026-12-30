@@ -31,6 +31,7 @@ jest.mock('../components/useReduceMotion', () => ({ useReduceMotion: () => true 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 
 import HealthFitnessTab, { savedAt } from '../HealthFitnessTab';
+import { featureFlags } from '../../../../config/featureFlags';
 import type { GetSamplesParams } from '../../../../api/wearablesSamplesApi';
 
 const { wearableSamplesQueryKey } = jest.requireActual('../../../../hooks/useWearableSamples') as typeof import('../../../../hooks/useWearableSamples');
@@ -180,7 +181,8 @@ it('offline in a later hour restores the newest own Fitness and heart data with 
     expect(screen.getByText('55 bpm')).toBeTruthy();
     expect(screen.getByText(`You're offline. Showing your last synced data from ${savedAt(saved)}.`)).toBeTruthy();
     expect(screen.queryByTestId('health-fitness-error')).toBeNull();
-    expect(client.getQueryCache().findAll().filter((q) => q.state.fetchStatus === 'paused')).toHaveLength(2);
+    // The page's own two wait for the signal; with clientProgressV2 on so do the two of the card Body (ONE-WEIGHT-M).
+    expect(client.getQueryCache().findAll().filter((q) => q.state.fetchStatus === 'paused')).toHaveLength(featureFlags.clientProgressV2 ? 4 : 2);
     await view.unmount();
   } finally {
     client.clear();
