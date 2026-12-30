@@ -10,7 +10,7 @@
  * CONSULT-C-M (owner #ALM-E182, C7 Style B): Frame `look`, the round Back,
  * the pill, Roman's forest card and the forest card are the first-day look.
  */
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityActionEvent,
   Animated,
@@ -700,6 +700,16 @@ export function wheelOpacity(distance: number): number {
   return d === 0 ? 1 : d === 1 ? 0.6 : 0.3;
 }
 
+/** Wheels side by side have one size of letters: each says how large its own could be, and the least counts for all. */
+const Beside = createContext<{ least: number; say: (label: string, fit: number) => void } | null>(null);
+export function Wheels(view: ViewProps) {
+  const { s } = useConsultationStyles();
+  const [fits, setFits] = useState<Record<string, number>>({});
+  const say = useCallback((label: string, fit: number) => setFits((was) => (was[label] === fit ? was : { ...was, [label]: fit })), []);
+  const beside = useMemo(() => ({ least: Math.min(...Object.values(fits)), say }), [fits, say]);
+  return <Beside.Provider value={beside}><View {...view} style={[s.wheels, view.style]} /></Beside.Provider>;
+}
+
 export function Wheel<T extends string | number>({
   label,
   values,
@@ -726,7 +736,11 @@ export function Wheel<T extends string | number>({
   // As large as the phone asks, while the longest value of the wheel still stands on one line in its own row.
   const [room, setRoom] = useState(0);
   const widest = Math.max(...values.map((v) => lineWidth([[fmt(v), [s.wheelText, s.wheelTextOn]]])));
-  const grow = room ? Math.min(fontScale, (room * 0.98) / widest) : 1;
+  const fit = (room * 0.98) / widest;
+  const beside = useContext(Beside);
+  const say = beside?.say;
+  useEffect(() => { if (fit) say?.(label, fit); }, [say, label, fit]);
+  const grow = fit ? Math.min(fontScale, fit, beside?.least ?? fit) : 1;
   const row = ROW_H * Math.max(1, grow);
   const letters = (on: boolean) => {
     const { fontSize, lineHeight } = on ? s.wheelTextOn : s.wheelText;

@@ -6,7 +6,7 @@ import React from 'react';
 import { Dimensions, StyleSheet, type TextStyle } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { lineWidth } from '../../../ui/text/FitText';
-import { Wheel } from '../components';
+import { Wheel, Wheels } from '../components';
 import { lightTokens } from '../../../theme/tokens';
 
 const mockTokens = lightTokens;
@@ -50,6 +50,23 @@ it.each([[1.3, 140], [1.3, 118], [2, 140], [2, 118], [2, 300]])('text of %f in %
   const longest = lineWidth([['7 ft 10 in', chosen]]);
   expect(longest).toBeLessThanOrEqual(width);
   expect(chosen.fontSize === 28 * fontScale || longest > width * 0.9).toBe(true);
+});
+
+it('wheels side by side have one size of letters and one height: that of the one with the least room', async () => {
+  window(2);
+  const r = await render(
+    <Wheels>
+      <Wheel label="Height" values={INCHES} value={65} format={ftIn} onChange={jest.fn()} testID="height" />
+      <Wheel label="Weight" values={[170, 171, 172]} value={172} format={(x) => `${x} lb`} onChange={jest.fn()} testID="weight" />
+    </Wheels>);
+  for (const id of ['height', 'weight']) {
+    await act(async () => { fireEvent(r.getByTestId(id), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 132, height: 220 } } }); });
+  }
+  const size = (words: string) => (StyleSheet.flatten(r.getByText(words, HIDDEN).props.style as TextStyle) as { fontSize: number }).fontSize;
+  const height = (id: string) => (StyleSheet.flatten(r.getByTestId(id).props.style) as { height: number }).height;
+  expect(size('172 lb')).toBeGreaterThan(28);
+  expect(size('172 lb')).toBe(size('5 ft 5 in'));
+  expect(height('weight')).toBe(height('height'));
 });
 
 it('a turn of the larger wheel picks the row that stands in the band', async () => {
