@@ -4,7 +4,7 @@
  * with or without a connected device. A coach who opens a client's weight keeps the page of MetricDetailScreen.
  */
 import React, { useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { WEIGHT_DAY } from '../../../components/progress/weightTrend';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -12,8 +12,9 @@ import { spacing } from '../../../theme/tokens';
 import { QuietRow, Screen } from '../../../ui';
 import { WeighIns, WeightChart, WeightSheet, WeightTop, useWeightLine } from '../progress/WeightLine';
 import type { DeviceReading } from '../progress/oneWeight';
+import HealthNotice from './components/HealthNotice';
 import ProviderOverlapChips from './components/ProviderOverlapChips';
-import { HealthBar, HealthCard, HealthMasthead, healthBody, healthContent, healthText } from './healthStyleC';
+import { HealthBar, HealthCard, HealthMasthead, healthBody, healthContent } from './healthStyleC';
 
 /** The devices of the last 30 days, the newest reading first, as the other pages of Health compare them. */
 function sourcesOf(readings: readonly DeviceReading[]) {
@@ -44,9 +45,9 @@ export default function BodyWeightPage({ onSaved }: { onSaved?: () => void }) {
           {sources.length > 1 ? (
             <HealthCard style={s.sources} testID="metric-sources">
               <ProviderOverlapChips metric="BODY_WEIGHT_KG" providers={sources} activeProvider={sources[0]} isAuto tone="warm" onError={setNotSet} />
-              {notSet ? <Text style={healthText.small} accessibilityRole="alert">{notSet}</Text> : null}
             </HealthCard>
           ) : null}
+          {notSet ? <HealthNotice text={notSet} onDismiss={() => setNotSet(null)} /> : null}
         </View>
       </Screen>
       <WeightSheet w={w} />

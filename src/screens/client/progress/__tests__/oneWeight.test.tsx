@@ -46,6 +46,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, d
 
 import api from '../../../../services/api';
 import { notifyPendingFoodLogs } from '../../../../services/foodLogSync';
+import { createIdentityPersistence, queryClient as ofApp } from '../../../../services/queryClient';
 import { useClientStore } from '../../../../store/clientStore';
 import MetricDetailScreen from '../../wearables/MetricDetailScreen';
 import HealthFitnessTab from '../../wearables/HealthFitnessTab';
@@ -287,6 +288,14 @@ describe('2: one line, not two', () => {
     expect(v.queryByTestId('metric-sources')).toBeNull();
   });
 
+  it.each([0, 1.5, 22, 2000])('2: %d lb from a device is no weight: not a point, not a row, not the reading of its day', async (lbs) => {
+    scale.push({ at: '2026-12-21T06:00:00.000Z', lbs }, { at: '2026-12-23T15:00:00.000Z', lbs });
+    await open('Progress');
+    expect(line()).toEqual(ONE_LINE);
+    expect(says()).toMatch(/171\.6 lb trend/);
+    expect(list()).not.toContain('December 23');
+  });
+
   it('2: older readings are read too, 90 days at a time, over a pause, and the asking ends', async () => {
     scale.push({ at: '2026-11-01T15:00:00.000Z', lbs: 176 }, { at: '2026-05-20T15:00:00.000Z', lbs: 180 });
     await open('Health');
@@ -348,6 +357,21 @@ describe('2: one line, not two', () => {
     expect(sent.map((x) => x.is)).toEqual(['DELETE /weight/c']);
     expect(line()).toEqual(ONE_LINE.slice(0, 4));
     if (page === 'Tab') expect(says()).toMatch(/170\.6 lb Latest weight/);
+  });
+
+  it.each(['Health', 'Progress'])('2: %s over Health and sleep: one taken away and another changed right after, and Undo is still there', async (page) => {
+    await open('Tab', page);
+    await press('December 22, 170.2 pounds');
+    await press('Remove weigh-in');
+    await press('December 14, 172.0 pounds');
+    await act(async () => { fireEvent.changeText(v.getByLabelText('Weight in pounds'), '173'); });
+    await press('Save');
+    await wait(60);
+    expect(sent.map((x) => x.is)).toEqual(['PATCH /weight/a']);
+    await press('Undo');
+    await wait(9000);
+    expect(sent.map((x) => x.is)).toEqual(['PATCH /weight/a']);
+    expect(line()?.at(-1)).toBe('12-22 170.2');
   });
 
   it('2: logged on Body weight, it is on the card of Health and sleep that lies under it', async () => {
@@ -415,6 +439,7 @@ describe('4: without a signal', () => {
     await signal(false);
     await open('Health');
     expect(v.getByText('Updated December 23')).toBeTruthy();
+    expect(mockChart.mock.calls.at(-1)?.[0]).toMatchObject({ through: Date.UTC(2026, 11, 24) });
   });
 
   it('4: a weigh-in typed on Health without a signal waits on the phone and is on the line, and on the card', async () => {
@@ -464,6 +489,24 @@ describe('4: without a signal', () => {
     expect(says()).not.toMatch(/No weigh-ins/);
   });
 
+  it('4: the readings of the device did not come at all: what stands there stays while they are asked for again', async () => {
+    down = 'scale';
+    await open('Health');
+    const typed = ['12-14 172.0', '12-18 171.0', '12-22 170.2'];
+    expect(line()).toEqual(typed);
+    down = 'no';
+    let answer: () => void = () => undefined;
+    hold = new Promise((r) => { answer = r; });
+    await pull('metric-detail-scroll');
+    expect(says()).toMatch(/171\.7 lb trend/);
+    expect(v.getByTestId('progress-weigh-ins')).toBeTruthy();
+    expect(v.getByText('Weights from a connected device may be missing here. Pull down to try again.')).toBeTruthy();
+    await act(async () => { answer(); });
+    await wait(60);
+    expect(line()).toEqual(ONE_LINE);
+    expect(says()).not.toMatch(/may be missing/);
+  });
+
   it('4: without a signal the card on top says it all: not a word about a device that this client may not have', async () => {
     down = 'scale';
     await open('Health');
@@ -489,11 +532,59 @@ describe('4: without a signal', () => {
     expect(says()).not.toMatch(/No weigh-ins/);
   });
 
-  it.each(['Health', 'Tab'])('4: the phone keeps both answers of %s for a day', async (page) => {
-    await open(page);
-    const kept = cache.getQueryCache().findAll().filter(({ queryKey: [a, , c] }) => a === 'weight' || (a === 'wearables' && !!(c as { weightsOf?: string })?.weightsOf));
-    expect(kept.map((q) => [q.queryKey[0], q.gcTime])).toEqual(expect.arrayContaining([['weight', DAY], ['wearables', DAY]]));
-    expect(kept.length).toBe(2);
+  it('4: the first opening after the update without a signal: the card still has the weight that the phone kept for Health and sleep', async () => {
+    await open('Tab');
+    await v.unmount();
+    cache.removeQueries({ queryKey: ['weight', 'history'] });
+    cache.removeQueries({ queryKey: ['wearables', 'samples', 'weights'] });
+    again();
+    await signal(false);
+    await open('Tab');
+    expect(says()).toMatch(/You're offline\..* 170\.6 lb Latest weight/);
+  });
+
+  describe('what was read stays for the day, with the settings and the saved file of the app (queryClient.ts)', () => {
+    const MINUTE = 60_000;
+    let file: ReturnType<typeof createIdentityPersistence>;
+    const start = async () => {
+      cache = new QueryClient({ defaultOptions: ofApp.getDefaultOptions() });
+      file = createIdentityPersistence('u1', { client: cache });
+      return file.restore();
+    };
+    const end = async () => { await wait(3000); file.retire(); await act(async () => { await file.drain(); }); cache.clear(); };
+    const look = async (page: string) => { await open(page); await v.unmount(); };
+
+    it('4: the first start: a quarter of an hour later, without a signal, the line stands', async () => {
+      expect(await start()).toBe('empty');
+      await look('Progress');
+      await wait(15 * MINUTE);
+      await signal(false);
+      await open('Progress');
+      expect(line()).toEqual(ONE_LINE);
+      await v.unmount();
+      await end();
+    });
+
+    it.each(['Progress', 'Health', 'Tab'])('4: the second start and %s: a quarter of an hour later, and the next morning, without a signal, the line stands', async (page) => {
+      await start();
+      await look('Progress');
+      await end();
+      expect(await start()).toBe('restored');
+      await look(page);
+      await wait(15 * MINUTE);
+      await signal(false);
+      await open('Progress');
+      expect(line()).toEqual(ONE_LINE);
+      await v.unmount();
+      await end();
+      await wait(20 * 60 * MINUTE);
+      expect(await start()).toBe('restored');
+      await open('Health');
+      expect(line()).toEqual(ONE_LINE);
+      expect(says()).not.toMatch(/did not load/);
+      await v.unmount();
+      await end();
+    });
   });
 
   it('4: a weigh-in that was taken away is not in what the phone keeps, also when the signal goes in that moment', async () => {

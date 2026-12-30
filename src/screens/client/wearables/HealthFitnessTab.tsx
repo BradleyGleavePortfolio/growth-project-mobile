@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
+import { useComeBack } from '../../../hooks/useComeBack';
 import { useLast30Days } from '../../../hooks/useLast30Days';
 import { useWearableConnections } from '../../../hooks/useWearableConnections';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
@@ -151,6 +152,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
   const [weight, bodyFat, workouts] = [find(data, 'BODY_WEIGHT_KG'), find(data, 'BODY_FAT_PCT'), find(data, 'WORKOUT_DURATION_MIN')];
   // ONE-WEIGHT-M: the client's one line of weights (oneWeight.ts), typed and from a device; the card is always there and opens it.
   const own = useOneWeight(featureFlags.clientProgressV2 ? user?.id : undefined);
+  useComeBack(navigation, () => void own.again(), { foreground: true });
   const oneLine = featureFlags.clientProgressV2 && !own.failed;
   const unit = unitOf(user?.profile?.weight_unit);
   const newest = own.line?.at(-1);
@@ -246,7 +248,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
         <RefreshControl
           refreshing={isRefetching}
           tintColor={sc.textOnAccent}
-          onRefresh={() => void Promise.all([...(renew() ? [] : [query.refetch(), rhrQuery.refetch()]), connectionsQuery.refetch()])}
+          onRefresh={() => void Promise.all([...(renew() ? [] : [query.refetch(), rhrQuery.refetch()]), connectionsQuery.refetch(), own.again(true)])}
         />
       ) : undefined}
     >
