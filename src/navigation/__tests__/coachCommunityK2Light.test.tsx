@@ -16,7 +16,6 @@ import { coachCommunityScreenLayout } from '../CoachCommunityNavigator';
 
 jest.mock('../../components/community/CommunityTermsGate', () => () => null);
 jest.mock('../../screens/community/CoachCommunityInboxScreen', () => () => null);
-jest.mock('../../screens/community/CoachCommunityCohortDetailScreen', () => () => null);
 jest.mock('../../screens/community/CoachCommunityPostDetailScreen', () => () => null);
 jest.mock('../../screens/community/CoachCommunityModerationScreen', () => () => null);
 jest.mock('../../screens/community/CoachCommunityEventsScreen', () => () => null);

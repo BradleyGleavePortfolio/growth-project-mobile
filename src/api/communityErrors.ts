@@ -22,6 +22,8 @@ import { extractRequestId, REQUEST_ID_HEADER } from '../utils/correlation';
 import { randomUuid } from '../utils/idempotency';
 import { SUPPORT_EMAIL } from '../constants/support';
 import { withCrisisLine } from '../lib/communityCrisisLine';
+import { isCoachLikeRole } from '../lib/roleSelectionGate';
+import { readUserCacheSync } from '../lib/userCache';
 
 /**
  * Published support path when /community/safety has not loaded: the app's one
@@ -215,6 +217,11 @@ const BY_CODE: Record<string, string> = {
   PHOTO_NOT_ALLOWED: "This photo can't be posted. It didn't pass the automatic check.",
 };
 
+/** What a coach reads instead of BY_CODE's sentence (#CABO-E6): "Contact your coach" is no way out for a coach. */
+const FOR_COACH: Record<string, string> = {
+  'community.cohort.not_found': 'This space is no longer available. Go back and refresh.',
+};
+
 /**
  * Every machine code this module maps, for the contract test against the
  * codes the backend emits (C-314-4: a mapped code the server never sends is
@@ -326,6 +333,7 @@ export function describeCommunityFailure(
   });
 
   if (code && SERVER_WORDED.has(code)) return known(serverMessage ?? BY_CODE[code]);
+  if (code && FOR_COACH[code] && isCoachLikeRole(readUserCacheSync()?.role)) return known(FOR_COACH[code]);
   if (code && BY_CODE[code]) return known(BY_CODE[code]);
 
   switch (status) {

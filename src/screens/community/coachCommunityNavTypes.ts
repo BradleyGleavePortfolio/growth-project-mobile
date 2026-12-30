@@ -22,8 +22,6 @@ export type CoachCommunityStackParamList = {
   CoachCommunityCohortDetail: { cohortId: string; cohortName?: string };
   /** COACH-SPACE-SETTINGS-M: Posting (k05) for one space. */
   CoachSpacePosting: { cohortId: string };
-  /** COACH-SPACE-SETTINGS-M: the K2 roster page (invite, remove) from Space settings' Members row. */
-  CoachSpaceMembers: { cohortId: string; cohortName?: string };
   /** SC-M1: one space as a chat stream. Registered only behind communitySpaceChat. */
   CommunitySpaceChat: { cohortId: string; messageId?: string };
   /** A single post: title, body, author, timestamp, reply thread. */
