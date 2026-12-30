@@ -87,9 +87,9 @@ export const SCREENS: readonly ScreenDef[] = [
     eyebrow: 'Your consultation',
     question: '{greeting},\n{first}.',
     roman:
-      "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. It takes about five minutes. You can pause at any point, and I'll keep your place.",
+      "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are about 30 short questions. You can pause at any point, and I'll keep your place.",
     sub: "You'll leave with your daily targets and a plan built around your week.",
-    timeLeft: 'About five minutes.',
+    timeLeft: 'About 30 short questions.',
     cta: 'Begin my consultation',
   },
 
@@ -571,8 +571,8 @@ export const SCREENS: readonly ScreenDef[] = [
  */
 export const COACHLESS_COPY: Readonly<Record<string, string>> = {
   // W1
-  "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. It takes about five minutes. You can pause at any point, and I'll keep your place.":
-    "I'm Roman. Before anything is built for you, I'd like to understand you properly, the way a good trainer would at a first consultation. It takes about five minutes. You can pause at any point, and I'll keep your place.",
+  "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are about 30 short questions. You can pause at any point, and I'll keep your place.":
+    "I'm Roman. Before anything is built for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are about 30 short questions. You can pause at any point, and I'll keep your place.",
   // G2, T2, T3, N5, P1-P7 notes
   'Your reasons help Roman and {coach} keep you going on harder days.': 'Your reasons help Roman keep you going on harder days.',
   '{Coach} can build around what you already like.': 'Your plan can build around what you already like.',

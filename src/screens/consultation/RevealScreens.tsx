@@ -25,7 +25,7 @@ import {
   planWeekdays,
   proteinExample,
   REVEAL_COPY,
-  sessionLengthLine,
+  sessionMinutesLine,
   weeksEyebrow,
 } from '../../lib/consultation/copy';
 import { FadeIn, FOREST_CARD_PAD, ForestCard, Frame, PREP_BAR, PrimaryButton, RomanCard, RomanLine, TextLink, useConsultationStyles, useFittedTitle } from './components';
@@ -444,7 +444,7 @@ export function MacroRevealScreen({
         {rows.map(([l, v]) => <NumberTile key={l} label={l} value={fmt(v)} unit="g" testID={`macro-${l.toLowerCase()}`} />)}
       </FadeIn>
       <FadeIn delayIndex={3} style={{ marginTop: 8 }}>
-        <RomanLine onForest text={macroRomanLine(answers.G1, ctx.firstName, m.floor_applied, held)} />
+        <RomanLine onForest text={macroRomanLine(answers.G1, ctx.firstName, m.floor_applied, held, anyScreeningYes(answers))} />
       </FadeIn>
       <Disclosure label="Why these numbers" testID="macro-why">
         <Text style={s.small}>Calories are your overall energy budget for the day, set from your height, weight, age, activity and goal.</Text>
@@ -475,6 +475,7 @@ const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 
 export function PlanRevealScreen({
   result,
+  minutes = [],
   answers,
   ctx,
   now,
@@ -482,6 +483,8 @@ export function PlanRevealScreen({
   onFinish,
 }: {
   result: CompleteOnboardingResponse;
+  /** The length of each session of the plan, as Train shows it; none while it is not known. */
+  minutes?: readonly (number | null)[];
   answers: Answers;
   ctx: CopyContext;
   now: Date;
@@ -496,7 +499,7 @@ export function PlanRevealScreen({
   const first = firstSessionLine(answers.C1, now);
   const firstDay = firstSessionWeekday(answers.C1);
   const days = planWeekdays(p.key, p.days_per_week, firstDay);
-  const length = sessionLengthLine(answers.T4);
+  const length = sessionMinutesLine(minutes);
   // Each reason once: Roman says the first, "Why this plan" has the others. None speaks of a coach to a client who has none.
   const [why, ...more] = p.why.filter((one) => one && !(ctx.coachless && /\byour coach\b/i.test(one)));
   const nameSize = useFittedTitle(p.name, 44);
