@@ -284,6 +284,11 @@ describe('two exercises in turn: a set changed over the one the client went to b
     expect(front()).toEqual(UNDER_WAY);
     await back();
     expect(front()).toEqual(['now', 'Dumbbell Row', 'Set 2 of 3']);
+    // From one to do to another one to do: Back goes to the next set of the workout, not from one to the other.
+    await go(0);
+    await go(1);
+    await back();
+    expect(front()).toEqual(['now', 'Dumbbell Row', 'Set 2 of 3']);
   });
 
   it('two sets looked at one after the other, one by the list: still the squat', async () => {
