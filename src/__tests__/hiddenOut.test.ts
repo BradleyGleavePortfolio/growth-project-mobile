@@ -18,6 +18,7 @@ it.each([
   ['the admin room', /^src\/screens\/coach\/AdminControlRoomScreen/],
   ['the private community hub', /^src\/screens\/client\/PrivateCommunityHubScreen/],
   ['old pages no row opens', /^src\/screens\/(coach\/ClientRiskDetailScreen|client\/(PreferencesScreen|ClientUpcomingSessionsScreen|CoachGuidelinesScreen))/],
+  ['the fitness against finances insight on Home', /^src\/(components\/home\/HolisticInsightsTile|hooks\/useHolisticInsights|api\/holisticInsightsApi)/],
   ['the list of trackers a server names', /^src\/(hooks\/useConnectableCloudProviders|screens\/client\/wearables\/cloudCopy)/],
 ])('%s: not in the build', (_what, files) => {
   expect([...inBuild].filter((at) => files.test(at))).toEqual([]);
