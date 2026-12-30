@@ -41,6 +41,8 @@ export interface SessionSet {
   completed: boolean;
   /** The coach prescribed 0 lb (bodyweight): shown as 0, never filled from the last weight. */
   prescribedZero?: boolean;
+  /** LINE-WEIGHT-CARRY-M: the numbers in which the client typed a 0: it is a number, no blank for another one to fill. Never sent. */
+  typed0?: ReadonlyArray<'weight' | 'reps'>;
   /** Order the client marked sets done in (1, 2, ...): Roman reads back the latest. */
   doneOrder?: number;
   /** LINE-ON-M: the seconds a hold was started with, while `reps` says how many were held. "Not done" gives them back. */

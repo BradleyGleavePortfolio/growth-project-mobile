@@ -21,7 +21,7 @@ import { LineRest } from './LineRest';
 import { useBack } from './LineRows';
 import { lastDone, nextAt, pairAt, type Cursor, type LineEngine } from './lineModel';
 import { lineColors } from './lineRules';
-import type { NumberField, Zeros } from './LitNumbers';
+import type { Zeros } from './LitNumbers';
 import { useHold } from './useHold';
 
 /** The first name of the coach who set this workout, as today's last page reads it; "your coach" without one. */
@@ -55,26 +55,23 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     setBehind(null);
   };
   const at = nextAt(exercises, cursor);
-  const [typed0, setTyped0] = useState<Record<string, readonly NumberField[]>>({});
-  // The same exercise can stand in a workout twice: each has 0s of its own.
+  // The same exercise can stand in a workout twice: a hold is of one of them.
   const placeOf = ({ exercise, set }: Cursor) => {
     const { exerciseId } = exercises[exercise];
     return `${exerciseId}-${exercises.slice(0, exercise).filter((one) => one.exerciseId === exerciseId).length}-${set}`;
   };
   const zeros: Zeros = {
-    of: (one) => typed0[placeOf(one)] ?? [],
-    keep: (one, fields) => setTyped0((was) => ({ ...was, [placeOf(one)]: fields })),
+    of: ({ exercise, set }) => exercises[exercise].sets[set]?.typed0 ?? [],
+    keep: (one, fields) => { if (fields.length || zeros.of(one).length) engine.enter(one.exercise, one.set, 'typed0', fields.length ? fields : undefined); },
   };
   // A hold belongs to the set in front, so the dots do not stop it.
   const hold = useHold(at && !finished.open ? placeOf(at) : null);
-  // A set is out of the workout: the ones after it move up, each with its 0s, and a hold that counted is over. The one it was
-  // opened over moves up too; in this place it is the one in front.
+  // A set is out of the workout: the ones after it move up, and a hold that counted is over. The one it was opened over moves up
+  // too; in this place it is the one in front. The last set of an exercise leaves none in its place: it closes as after "Done".
   const removed = ({ exercise, set }: Cursor) => {
     hold.end();
-    setTyped0((was) => ({
-      ...was, ...Object.fromEntries(exercises[exercise].sets.slice(set).map((_, i) => [placeOf({ exercise, set: set + i }), was[placeOf({ exercise, set: set + i + 1 })] ?? []])),
-    }));
-    if (cursor && under?.exercise === exercise && under.set > set) setPicked({ ...cursor, under: under.set - 1 > set ? { ...under, set: under.set - 1 } : null });
+    if (set === exercises[exercise].sets.length - 1) setPicked(under);
+    else if (cursor && under?.exercise === exercise && under.set > set) setPicked({ ...cursor, under: under.set - 1 > set ? { ...under, set: under.set - 1 } : null });
   };
   // One clip for the page in front, asked for once here: on Rest `at` is what comes next, so a set and its rest keep the same one,
   // and behind the dots none plays unseen.
