@@ -26,7 +26,7 @@ import { PrimaryButton, TextLink, Screen } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { SpaceToast } from '../../components/community/space-chat/SpaceToast';
-import { bringBackChanges, fetchOneList, GROCERY_KEY as QUERY_KEY, ownerNow, remove, sendAll, tick, useChangesWait } from './grocery/changes';
+import { bringBackChanges, fetchOneList, GROCERY_KEY as QUERY_KEY, ownerNow, remove, sendAll, tick, untick, useChangesWait } from './grocery/changes';
 import { linesOf, PLAN, sectionsOf, sourceOf, sourcesOf, type GroceryLine, type ListItem } from './grocery/lines';
 import { StyleCCheck, StyleCDashes, StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, useBottomInset, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
 
@@ -210,9 +210,11 @@ export default function GroceryListScreen() {
 
   // The list rides with the add, so the row lands on the list chosen at the tap even if the client switches before it is sent.
   const addMutation = useMutation({
-    // The single add joins a row of the same name on the server. A typed line never goes into a recipe's: it is added beside it.
+    // The single add joins a row of the same name on the server. A typed line never goes into a recipe's, also not of a recipe whose
+    // Undo still stands, nor into a row that this phone has ticked or taken off and the server still has as open: it is added beside it.
     mutationFn: async ({ type, ...item }: { type: ListType; name: string; quantity: number; unit?: string }) => {
-      const beside = items.some((row) => !row.is_checked && sourceOf(row) && row.name.trim().toLowerCase() === item.name.toLowerCase());
+      const beside = !(await sendAll(queryClient))
+        || (data ?? []).filter(onList(type)).some((row) => !row.is_checked && sourceOf(row) && row.name.trim().toLowerCase() === item.name.toLowerCase());
       await (beside ? listsApi.bulkAdd(type, [item]) : listsApi.addItem(type, item));
     },
     onSuccess: () => {
@@ -248,7 +250,8 @@ export default function GroceryListScreen() {
 
   const handleToggle = (line: GroceryLine) => {
     void HapticService.selection(); // C2 section 5: a check is a selection tick
-    tick(queryClient, line.rows.map((row) => row.id), !line.checked);
+    const ids = line.rows.map((row) => row.id);
+    if (line.checked) untick(queryClient, ids); else tick(queryClient, ids, true);
   };
   const handleDelete = (line: GroceryLine) => {
     void HapticService.mediumImpact();

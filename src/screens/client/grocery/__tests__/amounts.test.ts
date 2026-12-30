@@ -148,6 +148,10 @@ describe('a row as the list keeps it', () => {
     ['1 cup cooked', '2 cups cooked'], ['1/2 cup dry (40g)', '1 cup dry'], ['4 oz cooked (113g)', '8 oz cooked'], ['1 cup, chopped', '2 cups, chopped'], ['1 cup (cooked)', '2 cups (cooked)'], ['1 cup, chopped or diced', '2 cups, chopped or diced'],
     // No word for many of them is known: counted in the words of the meal's own page.
     ['1 scoop (30g)', '2 x 1 scoop (30g)'], ['1.5 x 1 scoop (30g)', '3 x 1 scoop (30g)'], ['1 bottle (500 ml)', '2 x 1 bottle (500 ml)'], ['1 stalk, large (64g)', '2 x 1 stalk, large (64g)'], ['1/2 avocado', '2 x 1/2 avocado'],
+    ['1 Shake (11.5 fl oz) (345 ml)', '2 x 1 Shake (11.5 fl oz) (345 ml)'], ['1 waffle, round (4"dia)', '2 x 1 waffle, round (4"dia)'], ['1 slice (1 oz) (4" x 3")', '2 slices (1 oz) (4" x 3")'],
+    // The list takes 50 letters of it.
+    ['1 chop without refuse (Yield from 1 cooked chop, wi', '2 x 1 chop without refuse (Yield from 1 cooked chop, wi'],
+    ['1 fl oz', '2 fl oz'], ['1.2 fl oz', '2.4 fl oz'], ['0.66 cup', '1 1/3 cups'],
     // The weight may be of all three, so it stays with them.
     ['3 slices (84 g)', '2 x 3 slices (84 g)'], ['1/2 can (120 g)', '2 x 1/2 can (120 g)'],
     // A second number, or words that are no amount: nobody can add them.
@@ -157,7 +161,8 @@ describe('a row as the list keeps it', () => {
   });
 
   it.each([
-    [['1 can (330 ml)', '1 can (500 ml)'], '1 can (500 ml) and 1 can (330 ml)'], [['1 cup dry', '1 cup cooked'], '1 cup cooked and 1 cup dry'], [['1 cup', '1 cup cooked'], '1 cup and 1 cup cooked'],
+    [['1 can (330 ml)', '1 can (500 ml)'], '1 can (500 ml) and 1 can (330 ml)'], [['1 cup dry', '1 cup cooked'], '1 cup cooked and 1 cup dry'], [['1 cup', '1 cup cooked'], '1 cup and 1 cup cooked'], [['1 cup cooked (198g)', '4 oz cooked (113g)'], '4 oz cooked (113g) and 1 cup cooked (198g)'],
+    [['1 large (50g)', '6 tbsp'], '1 large (50g) and 6 tbsp'],
     [['1 large (50g)', '2 x 1 large (50g)'], '3 large (50g)'], [['1 scoop (30g)', '1.5 x 1 scoop (30g)'], '2.5 x 1 scoop (30g)'], [['2 lb', '8 oz'], '2 1/2 lb'], [['About 12 chips', '2 oz'], '2 oz and About 12 chips'],
     [['1/2 cup cooked (98 g)', '1 cup cooked (195 g)'], '1 1/2 cups cooked'], [['1 slice (28g)', '3 slices (84 g)'], '1 slice (28g) and 3 slices (84 g)'], [['1 scoop (30g)', '1 scoop (25g)'], '1 scoop (25g) and 1 scoop (30g)'],
   ])('two of a plan, %j, read "%s", whichever came first', (words, said) => {
@@ -169,6 +174,7 @@ describe('a row as the list keeps it', () => {
     expect(rows([16, 'oz'])).toBe('16 oz');
     expect(rows([0.13, 'tsp'])).toBe('1/8 tsp');
     expect(rows([33.33, 'g'])).toBe('33.33 g');
+    expect(rows([1, 'can'], [6, 'tbsp'])).toBe('1 can and 6 tbsp');
     expect(rows([6, 'tbsp'], [2, 'tbsp'])).toBe('1/2 cup');
   });
 

@@ -23,7 +23,7 @@ export const GROCERY_CHANGES_KEY_PREFIX = 'grocery_changes_';
 
 /** `done`: the server has it, since this step. `late`: a send of it came back without an answer. */
 interface Change { checked?: boolean; remove?: true; done?: number; late?: true }
-interface Phone { owner: string | undefined; changes: Map<string, Change>; flying: Map<string, Promise<void>>; ready: Promise<void>; writes: Promise<void>; step: number }
+interface Phone { owner: string | undefined; changes: Map<string, Change>; flying: Map<string, Promise<void>>; taps: Map<string, number>; ready: Promise<void>; writes: Promise<void>; step: number }
 
 let phones = new WeakMap<QueryClient, Phone>();
 authEvents.on('logout', () => { phones = new WeakMap(); });
@@ -37,7 +37,7 @@ function phoneOf(client: QueryClient): Phone {
   const known = phones.get(client);
   const owner = ownerNow();
   if (known && known.owner === owner) return known;
-  const phone: Phone = { owner, changes: new Map(), flying: new Map(), ready: Promise.resolve(), writes: Promise.resolve(), step: 0 };
+  const phone: Phone = { owner, changes: new Map(), flying: new Map(), taps: new Map(), ready: Promise.resolve(), writes: Promise.resolve(), step: 0 };
   phones.set(client, phone);
   if (owner) phone.ready = bringBack(phone, owner);
   return phone;
@@ -108,7 +108,18 @@ function change(client: QueryClient, ids: string[], next: Pick<Change, 'checked'
   void stopped.then(() => draw(client, phone));
   void Promise.all(ids.map((id) => send(phone, id))).then(() => reread(client, phone));
 }
-export const tick = (client: QueryClient, ids: string[], checked: boolean): void => change(client, ids, { checked });
+export function tick(client: QueryClient, ids: string[], checked: boolean): void {
+  const phone = phoneOf(client);
+  const tap = (phone.step += 1);
+  for (const id of ids) if (checked) phone.taps.set(id, tap); else phone.taps.delete(id);
+  change(client, ids, { checked });
+}
+/** Of the rows of one ticked line, the ones its last tap had ticked: what was bought before stays bought. After a new start all. */
+export function untick(client: QueryClient, ids: string[]): void {
+  const { taps } = phoneOf(client);
+  const last = Math.max(0, ...ids.map((id) => taps.get(id) ?? 0));
+  tick(client, ids.filter((id) => (taps.get(id) ?? 0) === last), false);
+}
 export const remove = (client: QueryClient, ids: string[]): void => change(client, ids, { remove: true });
 
 const reread = (client: QueryClient, phone: Phone) => (phones.get(client) === phone ? client.invalidateQueries({ queryKey: GROCERY_KEY }) : undefined);

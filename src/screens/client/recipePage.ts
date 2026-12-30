@@ -5,6 +5,7 @@
  */
 import { recipeTime, type LibraryRecipe } from '../../lib/recipeLibrary';
 import { AT_HOME } from './grocery/amounts';
+import { BY_THE_PIECE } from './grocery/shopGroups';
 import { groceryItems, type GroceryItem } from './mealplan/planMeal';
 
 /** One line of `ingredients`, read into its parts by the server (GET /recipes/:id alone). */
@@ -80,7 +81,8 @@ export function ingredientRows(recipe: PageRecipe): IngredientRow[] {
 /** What the grocery list gets; without the parts the whole line is the name, as on the page of a plan meal. */
 export function groceryOf(recipe: PageRecipe): GroceryItem[] {
   return linesOf(recipe).flatMap(({ raw, parts }): GroceryItem[] => {
-    if (!parts) return groceryItems({ id: recipe.id, ingredients: [raw] }, null);
+    // The list keeps 1 for a food without an amount too: a counted 1 it would not know ("1 large egg", "1 8 inch tortilla") goes as the whole line.
+    if (!parts || (parts.quantity === 1 && !parts.unit && !BY_THE_PIECE.has(parts.name.trim().toLowerCase()))) return groceryItems({ id: recipe.id, ingredients: [raw] }, null);
     if (AT_HOME.has(parts.name.trim().toLowerCase())) return [];
     return [{
       name: (parts.size ? `${parts.name}, ${parts.size}` : parts.name).slice(0, 200),
