@@ -204,7 +204,7 @@ describe('a row a person typed', () => {
   it.each([
     [2, null, '2'], [12, undefined, '12'], [1, null, null], [0.5, '', '0.5'], [3, 'can', '3 cans'], [1, 'can', '1 can'], [2, 'cup', '2 cups'], [2, 'litres', '2 litres'],
     [320, 'g', '320 g'], [2, 'rolls', '2 rolls'], [1, 'kg tub', '1 kg tub'], [1, '6 oz', '6 oz'], [2, '6 oz', '2 6 oz'], [1, '\u00BD cup (43 g)', '\u00BD cup (43 g)'],
-    [1, 'About 12 chips', 'About 12 chips'], [2, '\u00BD cup', '2 \u00BD cup'],
+    [1, 'About 12 chips', 'About 12 chips'], [2, '\u00BD cup', '2 \u00BD cup'], [0, null, null], [1, '1/4 cup', '1/4 cup'], [1, '3', '3'],
   ] as [number, string | null | undefined, string | null][])('%s and %s reads %s', (quantity, unit, words) => {
     expect(typedWords(quantity, unit)).toBe(words);
   });

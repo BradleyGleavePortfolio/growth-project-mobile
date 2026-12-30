@@ -269,4 +269,22 @@ describe('the prep guide\'s Add all', () => {
     await addAll(await open(PrepGuideScreen));
     expect(listsApi.bulkAdd).toHaveBeenCalledWith('grocery', [{ name: 'onion', quantity: 1.3, unit: undefined }, { name: 'corn', quantity: 1, unit: 'can' }]);
   });
+
+  it('those sums stand on the list in the words of the page: "1/4 cup" is no 0.3 cup, one egg is 1, and salt that has no amount gets none', async () => {
+    const food = (name: string, quantity: number, unit = '', recipe_ids = ['mini-meatloaves']) => ({ name, quantity, unit, recipe_ids });
+    const said = [[food('olive oil', 0.25, 'cup'), '1/4 cup'], [food('rolled oats', 1 / 3, 'cup'), '1/3 cup'], [food('egg', 1), '1'], [food('onion', 1.5), '1 1/2'], [food('corn, 15 oz', 2, 'can'), '2 cans'],
+      [food('chicken breast', 0.75, 'lb'), '3/4 lb'], [food('lowfat milk', 5 / 6, 'cup'), '0.8 cup'], [food('salt', 2, '', ['chicken-fajitas', 'mini-meatloaves']), '']] as const;
+    jest.mocked(prepGuideApi.getWeeklyGuide).mockImplementation(() => call(() => ({ ...guide, aggregated_ingredients: said.map(([f]) => f),
+      recipes: [{ ...guide.recipes[0], library_key: null }, { ...guide.recipes[1], library_key: 'tgp/mini-meatloaves' }] })));
+    jest.mocked(recipesApi.getById).mockRejectedValue(new Error('500'));
+    const view = await open(PrepGuideScreen);
+    await view.findByText('Olive oil');
+    for (const [, words] of said) if (words) expect(view.getByText(words)).toBeTruthy();
+    await fireEvent.press(view.getByText('Add all'));
+    await act(async () => jest.mocked(Alert.alert).mock.calls.at(-1)?.[2]?.find((b) => b.text === 'Add')?.onPress?.());
+    await view.findByText('8 ingredients added to your grocery list.');
+    const list = await open();
+    await list.findByText('8 to get.');
+    expect(lines(list)).toEqual(said.map(([{ name }, words]) => [name, words].filter(Boolean).join(' | ')));
+  });
 });
