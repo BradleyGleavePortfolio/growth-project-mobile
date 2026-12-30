@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 import { render, waitFor } from '@testing-library/react-native';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../config/featureFlags', () => ({ featureFlags: { coachBrief: true, romanChat: true } }));
 let mockUser: CurrentUser;
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));

@@ -8,6 +8,7 @@ import React from "react";
 import fs from "fs";
 import path from "path";
 import {
+  Dimensions,
   Platform,
   StyleSheet,
   type StyleProp,
@@ -18,8 +19,10 @@ import type { TestInstance } from "test-renderer";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import {
   colors as tokenColors,
+  forestPop,
   layout,
   lightTokens,
+  neutral,
   radius,
 } from "../../../theme/tokens";
 import { coachCodesApi, type CoachCode } from "../../../api/coachCodesApi";
@@ -607,21 +610,22 @@ describe("Workout editor (WE_A)", () => {
     );
   });
 
-  it("W6: the AI bar is outlined (1 pt accent, radius 12) with Roman's face 24 and accent words", async () => {
+  it("W6 (ASK-ROMAN-BESIDE-M): the field is white and round beside Roman's face of 56, on the green of the head", async () => {
+    const window0 = Dimensions.get("window");
+    await act(async () => { Dimensions.set({ window: { ...window0, width: 390, height: 844 }, screen: window0 }); });
     const view = await mountBuilder(47);
     const bar = await view.findByTestId("ai-prompt-bar");
     const s = flat(bar.props.style);
-    expect(s.borderWidth).toBe(1);
-    expect(s.borderColor).toBe(lightTokens.accent);
-    expect(s.borderRadius).toBe(radius.button);
+    expect([s.borderWidth, s.backgroundColor, s.borderRadius, s.minHeight]).toEqual([undefined, neutral[0], 25, 50]);
+    expect(flat(view.getByTestId("roman-strip").props.style).backgroundColor).toBe(lightTokens.surface.forestBand);
     const words = view.getByText("Ask Roman to build this workout");
     expect(hostAncestors(words)).toContain(bar);
-    expect(flat(words.props.style).color).toBe(lightTokens.accentText);
-    const face = view.getByTestId("roman-face", { includeHiddenElements: true });
-    expect(hostAncestors(face)).toContain(bar);
-    expect(flat(view.getByLabelText("Roman", { includeHiddenElements: true }).props.style).width).toBe(24);
+    expect(flat(words.props.style).color).toBe(forestPop.n700);
+    expect(view.getByLabelText("Roman, AI assistant")).toBeTruthy();
+    expect(flat(view.getByLabelText("Roman", { includeHiddenElements: true }).props.style).width).toBe(56);
     expect(view.queryByTestId("icon-sparkles-outline")).toBeNull();
     expect(view.queryByText("Describe the workout to build")).toBeNull();
+    await act(async () => { Dimensions.set({ window: window0, screen: window0 }); });
   });
 });
 

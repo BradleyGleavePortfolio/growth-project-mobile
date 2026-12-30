@@ -3,6 +3,8 @@
  * (Now, Rest, Now), and the player keeps the clip for its own rounds (useCaching), so a workout loads each clip once: without
  * that Android loads it again for every round. A clip is never on two pages at once: the page in front has it.
  */
+import { Platform } from 'react-native';
+import { Paths } from 'expo-file-system';
 import type * as ExpoVideo from 'expo-video';
 import { authEvents } from '../../../../utils/authEvents';
 import type { ClipShape } from './lineRules';
@@ -87,7 +89,8 @@ function change(film: Held, state: Film['state']): void {
   film.state = state;
   if (state === 'ready') {
     late.delete(film.id);
-    noSignal = false;
+    // One that comes from its copy says nothing about the signal.
+    if (film.link !== links.get(film.id)) noSignal = false;
     if (film.link.startsWith('http')) links.set(film.id, film.link);
   }
   if (state === 'failed') late.add(film.id);
@@ -101,7 +104,11 @@ function measure(film: Held, size?: { width: number; height: number } | null): v
   film.shape = latest;
 }
 
-const sourceOf = (link: string): ExpoVideo.VideoSource => ({ uri: link, useCaching: link.startsWith('http') });
+/** A workout's clips are 15 to 30 MB. */
+const LEAST_FREE = 100 * 1024 * 1024;
+/** On a full iPhone writing the copy closes the app (expo-video 56.1.4); Android passes over a copy that does not fit. */
+const hasRoom = () => Platform.OS !== 'ios' || Paths.availableDiskSpace >= LEAST_FREE;
+const sourceOf = (link: string): ExpoVideo.VideoSource => ({ uri: link, useCaching: link.startsWith('http') && hasRoom() });
 
 function newPlayer(film: Held, link: string): ExpoVideo.VideoPlayer {
   const player = videoPart()!.createVideoPlayer(sourceOf(link));
@@ -150,8 +157,8 @@ async function load(film: Held, again: boolean): Promise<void> {
     }
   } catch (error) {
     if (films.get(film.id) !== film) return;
-    // An answer of the server is one about this clip only.
-    if (!(error as { response?: unknown } | null)?.response) noSignal = true;
+    // Only "not found" is about this clip; a server that is down is as good as no signal.
+    if ((error as { response?: { status?: number } } | null)?.response?.status !== 404) noSignal = true;
     change(film, 'failed');
   }
 }
@@ -173,12 +180,12 @@ function keep(count: number): void {
   free.slice(0, Math.max(0, free.length - count)).forEach(drop);
 }
 
-/** Deletes the copies from before. The phone refuses while any player is left; then the next time does it. */
+/** Deletes the copies from before, and never those of this workout with them. The phone refuses while any player is left; then the next time does it. */
 function empty(): Promise<void> {
   emptied = emptied.then(async () => {
     const video = videoPart();
     if (!video) stale = false;
-    if (!video || !stale || [...films.values()].some((film) => film.player)) return;
+    if (!video || !stale || links.size || [...films.values()].some((film) => film.player)) return;
     const size = () => video.getCurrentVideoCacheSize();
     // An iPhone gives up after each clip it has deleted (expo-video 56.1.4 looks for its second file twice): on while it gets less.
     for (let was = Infinity, now = size(); now > 0 && now < was; now = size()) {
@@ -194,6 +201,8 @@ function empty(): Promise<void> {
 async function emptySoon(): Promise<void> {
   stale = true;
   links.clear();
+  late.clear();
+  noSignal = false; // the next workout may have one
   for (let times = 0; stale && times < 5; times += 1) {
     if (times) await new Promise((next) => { setTimeout(next, 1000); });
     await empty();

@@ -11,6 +11,7 @@ import { isWorkoutDoneToday } from '../utils/workout/workoutDoneToday';
 import { displayExerciseName } from '../hooks/useExerciseNames';
 
 const mockGetById = jest.fn();
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: { getById: (...a: unknown[]) => mockGetById(...a) },
 }));

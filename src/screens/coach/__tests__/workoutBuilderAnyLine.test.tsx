@@ -996,7 +996,7 @@ const countOf = (p: Page) => p.v.queryByText(/^\d+ exercises?( \u00b7 about \d+ 
 const shown = (p: Page) => ({
   name: p.planName(), count: countOf(p), page: !!p.v.queryByTestId('builder-exercise'), typed: !!p.v.queryByLabelText('Rest in seconds'),
   rows: rowsOf(p.v), type: p.v.queryAllByRole('radio', { checked: true }).length && p.v.getByRole('radio', { name: 'Strength' }).props.accessibilityState.checked,
-  picking: !!p.v.queryByTestId('exercise-picker'), sheet: !!p.v.queryByTestId('ai-builder-sheet'), undone: p.v.queryAllByText(/undone|again/i).some((t) => !/^Try again$|not saved yet/.test(String(t.props.children))),
+  picking: !!p.v.queryByTestId('exercise-picker'), sheet: !!p.v.queryByTestId('ai-builder-input'), undone: p.v.queryAllByText(/undone|again/i).some((t) => !/^Try again$|not saved yet/.test(String(t.props.children))),
 });
 const isOff = (el: any) => el.props.editable === false || el.props.accessibilityState?.disabled === true;
 const button = (name: string | RegExp, i = 0) => (p: Page) => p.v.getAllByRole('button', { name })[i];
@@ -1421,6 +1421,19 @@ describe('Assign to (first name) for today, tapped again after no answer came', 
     await pass(3_000);
     expect([await tap(), [...given.values()].pop()?.rows]).toEqual([DONE, [row]]);
   });
+  it('GIVE-REASON-M 3: refused because the client is not on the list, what was changed stays on the page, and a press sends nothing', async () => {
+    mockEnv.params = { clientId: 'c1', clientName: 'Sam Lee' };
+    mockEnv.world.plan('w1', [{}]);
+    let asked = 0;
+    mockEnv.world.post = async () => { asked += 1; throw { isAxiosError: true, message: 'no', response: { status: 403, data: { message: 'Client does not belong to this coach', error: 'Forbidden' } } }; };
+    const p = await open();
+    await p.press('Increase sets'); await pass(3_000);
+    const before = shown(p);
+    const tap = async () => { await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); }); await pass(3_000); return p.v.getByTestId('client-copy-note').props.children as string; };
+    const NOT_GIVEN = 'This person is not on your client list, so nothing was given.';
+    expect([await tap(), await tap(), asked]).toEqual([NOT_GIVEN, NOT_GIVEN, 1]);
+    expect([shown(p), brief(), mockEnv.goBack, mockEnv.replaced]).toEqual([before, ['bench|4x10|60|'], 0, []]);
+  });
   it('given, and the same asked for once more: that is another one, under a key of its own', async () => {
     const keys: string[] = [];
     mockEnv.world.post = async (_: string, __: unknown, config?: any) => { keys.push(config.headers['Idempotency-Key']); return { data: { id: 'a' } } as never; };
@@ -1549,7 +1562,7 @@ describe('a new workout is made once, however often its first save is tried', ()
     await ask(); await pass(2_000);
     expect(!!p.v.queryByTestId('ai-save-error')).toBe(true);
     await ask(); await pass(2_000);
-    expect([made(), mockEnv.replaced]).toEqual([['made-1'], [{ planId: 'made-1', openAi: true }]]);
+    expect([made(), mockEnv.replaced]).toEqual([['made-1'], [{ planId: 'made-1', openAi: true, roman: mockEnv.ai }]]);
   });
 });
 
@@ -1596,9 +1609,11 @@ describe('"No exercises yet." is said of a workout that has none, and of no othe
     const back = async () => { await act(async () => { mockEnv.front.forEach((f) => f()); }); };
     mockEnv.world.delay = { get: 1_000, patch: 180 };
     await back(); await pass(500);
-    expect([said(p), mockEnv.world.gets - gets]).toEqual([[false, false, true, false], 1]);
+    // ASK-ROMAN-BESIDE-M: Roman's strip keeps its place, so that the page does not jump at every return, and rests until the read is back.
+    const rests = () => p.v.getByTestId('ai-prompt-bar').props.accessibilityState.disabled;
+    expect([said(p), rests(), mockEnv.world.gets - gets]).toEqual([[false, true, true, false], true, 1]);
     await pass(1_500);
-    expect(said(p)).toEqual([true, true, false, false]);
+    expect([said(p), rests()]).toEqual([[true, true, false, false], false]);
     mockEnv.world.other('w1', () => [{ id: '', ex: 'squat', sets: 3, reps: 10, unit: 'reps', rest: 60, w: null, ss: null, note: null }]);
     await back();
     const heard = new Set<boolean>();

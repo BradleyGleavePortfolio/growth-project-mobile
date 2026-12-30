@@ -7,6 +7,7 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../utils/date', () => ({ ...jest.requireActual('../utils/date'), getTodayString: () => '2026-12-22' }));
 jest.mock('../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: { getById: (id: string) => Promise.resolve({ data: { id, name: id === 'run' ? 'Treadmill Run' : 'Back Squat' } }) },

@@ -19,18 +19,24 @@ const StatusSchema = z.object({
 export type AiBuilderStatus = z.infer<typeof StatusSchema>;
 
 const n = z.number().nullable().optional();
+// ASK-ROMAN-BESIDE-M: where a change belongs. Read only to place it, so a shape the phone does not know never turns an answer away.
+const told = z.string().optional().catch(undefined);
+const count = n.catch(undefined);
 // TIMED-SETS-M: a change row may carry its unit (b#1211); anything else reads reps.
-const RowSchema = z.object({ exercise_external_id: z.string().optional(), sets: n, reps_or_duration_seconds: n, unit: z.string().nullable().optional(), rest_seconds: n, weight_lbs: n }).nullable().optional();
+const RowSchema = z.object({ exercise_external_id: z.string().optional(), sets: n, reps_or_duration_seconds: n, unit: z.string().nullable().optional(), rest_seconds: n, weight_lbs: n,
+  client_ref: told, order: count, notes: z.string().nullish().catch(undefined), superset_group_id: z.string().nullish().catch(undefined) }).nullable().optional();
+/** What the phone draws a name, the minutes and a new order from; the server applies the change itself by draft id. */
+const OpSchema = z.object({ client_ref: told, name: told, type: told, duration_estimate_minutes: count, ordered_client_refs: z.array(z.string()).optional().catch(undefined) }).catch({});
 
 const ChangeSchema = z.object({
   change_id: z.string().min(1), kind: z.enum(['added', 'changed', 'removed', 'moved', 'meta']),
-  op: z.unknown(), // applied server-side by draft id; display only here. b#809: exercise is null for remove, reorder and meta.
+  op: OpSchema, // b#809: exercise is null for remove, reorder and meta.
   before: RowSchema, after: RowSchema, reason: z.string(), warnings: z.array(z.string()),
   exercise: z.object({ id: z.string(), name: z.string(), thumbnail_url: z.string().nullable() }).nullable(),
 });
 export type AiBuilderChange = z.infer<typeof ChangeSchema>;
 
-// b#809: draft_id is null for explain (no draft is written): the sheet shows the summary and Done, with no apply or discard call.
+// b#809: draft_id is null for explain (no draft is written): Roman says the summary, with Done and no apply or discard call.
 const ProposalSchema = z.object({
   draft_id: z.string().min(1).nullable(), summary: z.string(), changes: z.array(ChangeSchema), dropped: z.array(z.object({ reason: z.string() })),
   context_used: z.array(z.string()), screening_flag: z.boolean(), credits_remaining_pct: z.number().nullable().optional(),

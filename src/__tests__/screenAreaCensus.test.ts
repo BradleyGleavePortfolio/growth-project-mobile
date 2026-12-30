@@ -82,7 +82,6 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/consultation/components.tsx': ['SCREEN', 1, "a consultation page with buttons under it: the page and its buttons rise together"],
   'components/coach/workout-builder/BuilderMenu.tsx': ['MODAL', 1, '<Modal> around the sheet behind the three dots'],
   'components/coach/workout-builder/ExercisePicker.tsx': ['MODAL', 1, '<Modal> around the page that adds exercises'],
-  'components/coach/ai-builder/AiBuilderSheet.tsx': ['MODAL', 1, '<Modal> :110'],
   'screens/coach/SubCoachInviteModal.tsx': ['MODAL', 1, '<Modal>: the invite card (Team Mode)'],
   'screens/coach/ClientReassignModal.tsx': ['SHEET', 1, "the root stack's modal page (Team Mode)"],
   'components/coach/ai-execution/AskAiActionSheet.tsx': ['MODAL', 1, '<Modal> :183'],
@@ -114,7 +113,6 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/client-detail/WearableInsightPanel.tsx': ['MODAL', 1, '<Modal> :506'],
   'screens/coach/payments/contents/ContentAttachForm.tsx': ['MODAL', 1, '<Modal> :371'],
   'screens/coach/payments/contents/QuestionSheet.tsx': ['MODAL', 1, '<Modal> :105'],
-  'screens/community/CoachCommunityCohortDetailScreen.tsx': ['MODAL', 1, '<Modal> :294'],
   'screens/community/CoachCommunityEventsScreen.tsx': ['MODAL', 2, '<Modal> :437 and :711'],
   'screens/settings/RomanChatsConfirmSheet.tsx': ['MODAL', 1, '<Modal> :48'],
 };

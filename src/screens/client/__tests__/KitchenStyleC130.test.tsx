@@ -105,9 +105,9 @@ it('the prep guide keeps Add all, the counts and the amounts at 130%', async () 
   const ui = await mount(PrepGuideScreen);
   await waitFor(() => expect(ui.getByText('Add all')).toBeTruthy());
   expect(ui.getByRole('button', { name: 'Add all ingredients' })).toBeTruthy();
-  expect(ui.getByRole('button', { name: `Open ${recipe.title}` })).toBeTruthy();
-  // REFINE-929: at large text (the jest window has fontScale 2) the kcal joins the meta line (ctx#457 130%).
-  expect(ui.getByText(/· 1,234 kcal/)).toBeTruthy();
+  expect(ui.getByRole('button', { name: new RegExp(`^${recipe.title}, `) })).toBeTruthy();
+  // REFINE-929: at large text (the jest window has fontScale 2) the kcal stands before the other numbers (RECIPE-LIST-M).
+  expect(ui.getByText('1,234 kcal · 56 g protein 140 g carbs · 38 g fat')).toBeTruthy();
   expect(ui.getByText(/2\.5 kg/)).toBeTruthy();
   expect(ui.getByText('Ingredients (1)')).toBeTruthy();
   expectNothingClamped(ui);

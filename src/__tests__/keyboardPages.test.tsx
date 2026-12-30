@@ -15,6 +15,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const mockDrawn = { cards: 0, sets: 0 };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../screens/client/active-workout/ExerciseCard', () => {
   const actual = jest.requireActual('../screens/client/active-workout/ExerciseCard');
   return { ...actual, ExerciseCard: (props: object) => { mockDrawn.cards += 1; return actual.ExerciseCard(props); } };
