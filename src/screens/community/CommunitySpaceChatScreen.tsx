@@ -98,11 +98,12 @@ import { CommunityApiError } from '../../api/apiCall';
 import { memberName } from '../../api/memberName';
 import { membersCount } from '../../components/community/space-chat/spaceMembers';
 import { firstNameOrNull } from '../../utils/userName';
-import { useCommunityCohorts } from '../../hooks/useCommunity';
+import { useCommunityCohorts, useCommunityMe } from '../../hooks/useCommunity';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { isEffectivelyOnline, useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { featureFlags } from '../../config/featureFlags';
+import { FullNameAsk } from '../../components/community/FullNameChoice';
 import { SpaceBell } from '../../components/community/space-chat/SpaceBellMenu';
 import { SpaceToast, showLeftToast } from '../../components/community/space-chat/SpaceToast';
 import { FoldLine, FollowLink, LeftLine, MutedMark } from '../../components/community/space-chat/SpaceStreamLines';
@@ -180,13 +181,15 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   // SC-M4: her photos into this space (iPhone), in memory only, until the server list carries them.
   const photos = useSpacePhotos(cohortId, client?.id ?? null, isOnline, chat.messages, chat.noAccess);
 
-  // NAME-LEFTOVERS-M: a row still on the phone reads the name the server's row will carry: the space's rule (tagName),
+  // NAME-LEFTOVERS-M, NAMES-OPT-IN: a row still on the phone reads the name the server's row will carry: the coach's in
+  // full in a space for all clients, a client's only when they agreed to show it (full_name_choice), else the first word;
   // then "Member" for an address or no name (memberName). A server that sends no visibility: the whole name, as before.
+  const fullNameOn = useCommunityMe().data?.full_name_choice?.on === true;
   const myName = useMemo(() => {
     const saved = client?.name ?? [client?.firstName, client?.lastName].filter(Boolean).join(' ');
     return chat.messages.find((m) => m.sender_user_id === client?.id)?.sender?.name
-      ?? memberName(visibility === undefined ? saved : tagName(saved, visibility));
-  }, [chat.messages, client, visibility]);
+      ?? memberName(visibility === undefined ? saved : tagName(saved, isCoachViewer || fullNameOn ? visibility : undefined));
+  }, [chat.messages, client, visibility, isCoachViewer, fullNameOn]);
 
   // Oldest -> newest with day lines and the New messages line, then reversed for the inverted list.
   const items = useMemo(() => {
@@ -507,6 +510,10 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const members = cohort ? membersCount(cohort.member_count) : '';
   const sign = (color: string, size?: number) => <SpaceSign kind={cohort?.kind} visibility={visibility} color={color} size={size} />;
   const [info, setInfo] = useState(false);
+  // NAMES-OPT-IN: a client's first visit to a space for all of the coach's clients asks once about the full name, never
+  // over another sheet or while they type.
+  const asksName = admitted && !left && !isCoachViewer && !coachStack && visibility === 'clients' && focused;
+  const [nameAsked, setNameAsked] = useState(false);
   const heldNow = held && live(held) ? held : undefined;
   // A voice note folded for its reporter has nothing to answer: its sheet keeps Block and Remove for everyone.
   const heldFolded = !!heldNow?.voice_note && reportedIds.has(heldNow.voice_note.id);
@@ -731,6 +738,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         ) : null}
       </View>
       </KeyboardAvoidingView>
+      {asksName && !nameAsked && !info && !held && !keyboardUp ? <FullNameAsk onDone={() => setNameAsked(true)} /> : null}
       {info && cohort && !coachStack ? (
         <SpaceInfoSheet cohortId={cohortId} name={cohort.name} members={members} count={cohort.member_count} sign={sign(SMALL_GREY)} description={cohort.description} viewerId={client?.id}
           coachId={isCoachViewer ? null : client?.coach_id} onMessageCoach={!isCoachViewer && client?.coach_id ? () => navigation.navigate('Messages') : undefined}
