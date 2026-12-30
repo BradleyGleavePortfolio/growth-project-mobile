@@ -136,6 +136,16 @@ it('a crisis reply that is there only when the chat is read anew (its stream was
   expect(closes).toHaveBeenCalledTimes(1);
 });
 
+it('so it does in a long chat, of which only the newest 30 turns are read anew', async () => {
+  const before = Array.from({ length: 30 }, (_, i) => turn(`s${i}`, i % 2 ? 'assistant' : 'user', i % 2 ? `Answer ${i}` : `Question ${i}`));
+  thread = before;
+  const r = await open();
+  await send(r, 'I do not want to be here');
+  thread = [...before, turn('s30', 'user', 'I do not want to be here'), turn('s31', 'assistant', CRISIS)].slice(-30);
+  await answered(r, new TypeError('Network request failed'), CRISIS);
+  expect(closes).toHaveBeenCalledTimes(1);
+});
+
 it('an ordinary reply never closes it', async () => {
   const r = await open();
   await send(r, 'Swap my run for a ride?');
