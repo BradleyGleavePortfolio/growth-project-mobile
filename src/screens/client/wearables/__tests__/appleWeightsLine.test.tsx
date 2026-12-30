@@ -1,4 +1,10 @@
-/** HEALTH-WEIGHT-GONE-M, point 8 (sheet 45, panel 12): where to change a weight that comes from Apple Health. */
+/**
+ * HEALTH-WEIGHT-GONE-M, point 8 (sheet 45, panel 12): where to change a weight that comes from Apple Health.
+ *
+ * ONE-WEIGHT-M: the page of MetricDetailScreen itself, so clientProgressV2 is pinned off: with it on, a client's own weight is
+ * BodyWeightPage, and what stands here stands for that page in bodyWeightPage.test.tsx and
+ * oneWeight.test.tsx (3).
+ */
 import React from 'react';
 import { Platform } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
@@ -15,6 +21,9 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 import MetricDetailScreen from '../MetricDetailScreen';
+import { featureFlags } from '../../../../config/featureFlags';
+
+beforeEach(() => { jest.replaceProperty(featureFlags, 'clientProgressV2', false); });
 
 const LINE = 'These weights come from Apple Health. To change or remove one, open the Health app.';
 const WEIGHT = { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS' };

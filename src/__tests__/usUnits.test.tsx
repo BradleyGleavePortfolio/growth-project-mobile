@@ -26,6 +26,7 @@ let mockRegion: string | null = 'GB';
 jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: mockRegion }] }));
 
 import MetricDetailScreen from '../screens/client/wearables/MetricDetailScreen';
+import { featureFlags } from '../config/featureFlags';
 import BodyCard from '../screens/client/wearables/cards/BodyCard';
 import { metricMeta } from '../screens/client/wearables/wearablesTheme';
 import { one, toUnit } from '../screens/client/progress/progressV2';
@@ -58,10 +59,13 @@ beforeEach(() => {
   mockParams = CLIENT;
   jest.useFakeTimers({ now: TODAY + 19 * 3_600_000, doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask', 'nextTick', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
 });
-afterEach(() => jest.useRealTimers());
+afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
 
+// ONE-WEIGHT-M: the page of MetricDetailScreen itself, so clientProgressV2 is pinned off: with it on, a client's own weight is
+// BodyWeightPage, and what stands here stands for that page in bodyWeightPage.test.tsx.
 describe.each([['the client', CLIENT], ['the coach', { ...CLIENT, clientId: 'c1' }]])('Body weight, read by %s', (_who, params) => {
   it('1: 80.19513 kg is 176.8 lb as the large number, on a picked day, in Recent days and in the spoken words', async () => {
+    jest.replaceProperty(featureFlags, 'clientProgressV2', false);
     mockParams = params;
     weights([81.6466266, 81, 80.19513]);
     await render(<MetricDetailScreen />);
@@ -81,6 +85,7 @@ describe.each([['the client', CLIENT], ['the coach', { ...CLIENT, clientId: 'c1'
   });
 
   it('3: the chart says lb in Usual range today, in the change line and in its spoken words, over numbers in pounds', async () => {
+    jest.replaceProperty(featureFlags, 'clientProgressV2', false);
     mockParams = params;
     weights(Array.from({ length: 14 }, (_, i) => 82 - i * 0.2));
     await render(<MetricDetailScreen />);
