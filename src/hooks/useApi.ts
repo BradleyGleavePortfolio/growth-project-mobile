@@ -35,7 +35,6 @@ import {
   nudgesApi,
   notificationsApi,
   weightApi,
-  logApi,
   checkInsApi,
   coachApi,
   messagesApi,
@@ -44,6 +43,7 @@ import { createWorkoutOnce } from '../offline/sync/workoutSaveKey';
 import { workoutDay } from '../utils/workout/workoutDay';
 import { readUserCacheSync } from '../lib/userCache';
 import { errorMessage, errorStatus } from '../types/common';
+import { readDayLog } from '../utils/log/dayLog';
 import { askedCheckIn, type AskedCheckIn, type OwnValue } from '../screens/client/habits/checkInPayload';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -369,7 +369,8 @@ export function useDeleteRoutine() {
 export function useTodayLog(date: string) {
   return useQuery<unknown>({
     queryKey: ['food', 'log', date],
-    queryFn: async () => (await logApi.getDaily(date)).data,
+    queryFn: () => readDayLog(date),
+    structuralSharing: false, // MEAL-AGAIN-M: the answer itself, not a copy of it: dayLog.ts knows when it was asked
     enabled: !!date,
   });
 }
