@@ -13,6 +13,7 @@ import { useScreenInsets } from '../../ui';
 import { SetLogger } from './active-workout/SetLogger';
 import type { SessionSet } from './active-workout/types';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
+import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } from './active-workout/sessionQuality';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
@@ -157,7 +158,7 @@ export default function WorkoutHistoryEditScreen() {
       {under ? title : null}
     </View>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-      <Text style={[typography.h2, { color: sc.textPrimary, marginHorizontal: spacing.xl, marginBottom: spacing.sm }]}>{workout.workout_name || 'Saved workout'}</Text>
+      <Text style={[typography.h2, { color: sc.textPrimary, marginHorizontal: spacing.xl, marginBottom: spacing.sm }]}>{drawnPlanName(workout.workout_name, 'card') || 'Saved workout'}</Text>
       <Text style={[styles.previousSetText, { marginHorizontal: 20, marginBottom: 12 }]}>Correct saved sets, weights, reps and notes.</Text>
       {exercises.map((exercise, exIdx) => <View key={exIdx} style={styles.exerciseCard}>
         <Text style={own.cardTitle}>{exercise.exerciseName}</Text>
