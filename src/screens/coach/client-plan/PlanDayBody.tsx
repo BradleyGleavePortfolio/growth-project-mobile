@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, schemeCard, spacing, typography } from '../../../theme/tokens';
-import { noteForClient } from '../../../utils/coach/exerciseNote';
+import { noteForCoach } from '../../../utils/coach/exerciseNote';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 import { coachLine, coachTakenOutLine, restSpoken, restWords, setsWords, weightWords } from '../../../utils/workout/changeLine';
 import { TRAIN_COPY } from '../../client/train/TrainToday';
@@ -216,7 +216,7 @@ function Exercise({ row, name, inner, mark, onPress, off }: ExerciseProps) {
   const italic = useCoachItalic();
   const sets = setsWords(row);
   const weight = row.weight_lbs ? weightWords(row.weight_lbs) : null;
-  const note = noteForClient(row.notes);
+  const note = noteForCoach(row.notes);
   const said = [[name, sets.spoken, weight?.spoken, restSpoken(row.rest_seconds)].filter(Boolean).join(', '), note, mark?.spoken];
   const label = said.filter(Boolean).map((t) => t?.replace(/\.$/, '')).join('. ');
   const look = mark && [schemeCard, s.changed, inner && s.changedInner];

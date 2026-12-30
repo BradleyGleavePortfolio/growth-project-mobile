@@ -21,7 +21,7 @@ import { useScreenInsets } from '../../../../ui/layout/Screen';
 import { useScreenAreaKeyboardOffset } from '../../../../ui/layout/ScreenArea';
 import { MastheadBand, useCoachItalic } from '../../workouts/workoutStyleC';
 import {
-  BUTTON, FADE, GUTTER, TOP_ROW, figureOf, fitButton, foot, interLine, leftEdge, lineColors, lookOf, serifLine, sizes, steps,
+  BUTTON, FADE, GUTTER, READ_ALL, TOP_ROW, figureOf, fitButton, foot, interLine, leftEdge, lineColors, lookOf, serifLine, sizes, steps,
   type LineColors, type LinePageName, type LinePiece, type LineRow,
 } from './lineRules';
 import { lineWords } from './lineWords';
@@ -258,7 +258,8 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
       const figure = <Figure row={row} unitSize={s.name} color={colors.ink} />;
       return <React.Fragment key={row.key}>{own ? own(row, colors, figure) : figure}</React.Fragment>;
     }
-    const opens = kind === 'coach' && (row.text !== piece.text || opened === piece.text) ? piece.text : kind === 'name' && byName ? note : undefined;
+    const wasCut = kind === 'coach' && !!row.text?.endsWith(READ_ALL);
+    const opens = wasCut || (kind === 'coach' && opened === piece.text) ? piece.text : kind === 'name' && byName ? note : undefined;
     const onPress = piece.onPress ?? (opens === undefined ? undefined : () => setOpened(opened === opens ? null : opens));
     const spoken = piece.spoken ?? (kind === 'name' && away ? `${piece.text}. ${note}` : piece.text);
     const color = kind === 'then' ? colors.pale : kind === 'last' || piece.soft ? colors.soft : colors.ink;
@@ -273,7 +274,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
         textBreakStrategy="balanced"
         lineBreakStrategyIOS="push-out"
       >
-        {row.text}
+        {wasCut ? <>{row.text?.slice(0, -READ_ALL.length)}<Text style={styles.link}>{READ_ALL}</Text></> : row.text}
       </Text>
     );
     // A line is a tap area of 48 at least; the words do not move for it. "Last time" changes numbers: only its words take a tap,
@@ -322,6 +323,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   pressed: { opacity: 0.6 },
   words: { alignSelf: 'flex-start' },
+  link: { textDecorationLine: 'underline' },
   top: { height: TOP_ROW, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: GUTTER },
   icon: { width: TOP_ROW, height: TOP_ROW, justifyContent: 'center' },
   iconRight: { alignItems: 'flex-end', marginLeft: 'auto' },

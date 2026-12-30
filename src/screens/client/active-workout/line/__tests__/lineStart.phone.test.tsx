@@ -84,7 +84,9 @@ describe.each(cases)('%s, text %s', (phone, scale) => {
     const { title = 'Session A', count = 8, minutes = 40, note = SHORT } = content;
     expect(texts[0].text).toBe(title);
     expect(texts[1].text).toBe(`${count === 1 ? '1 exercise' : `${count} exercises`}, about ${minutes}\u00a0min`);
-    if (note) expect([texts[3].text, note.startsWith(texts[2].text.replace('…', ''))]).toEqual(['Sam', true]);
+    // A cut note keeps the sentences that say when to stop, and says that a tap opens it (FIRST-WEEK-M).
+    if (note) expect([texts[3].text, texts[2].text === note || note.startsWith(texts[2].text.split('…')[0]) || note === SIX]).toEqual(['Sam', true]);
+    if (note && texts[2].text !== note) expect(texts[2].text).toMatch(note === SIX ? /(^|… )Stop if it hurts\. Read\u00a0all$/ : /… Read\u00a0all$/);
     expect(texts).toHaveLength(note ? 5 : 3);
     // Four lines of a coach's note at most.
     if (note) expect(Math.round((texts[2].bottom - texts[2].top) / texts[2].line)).toBeLessThanOrEqual(4);

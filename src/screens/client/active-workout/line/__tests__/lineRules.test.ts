@@ -206,7 +206,9 @@ describe('fitting words', () => {
 });
 
 describe('when space is short', () => {
-  const crowded = [[clip()], set('Smith Machine Incline Bench Press', lead('225 lb, 12 times'), LAST), [{ kind: 'coach' as const, text: `${NOTE} If your left shoulder pinches, go down 20 lb.` }]];
+  // A note that never says stop: it can be cut (lineStop.phone.test.tsx has the others).
+  const QUIET = NOTE.replace('stop the set', 'rest');
+  const crowded = [[clip()], set('Smith Machine Incline Bench Press', lead('225 lb, 12 times'), LAST), [{ kind: 'coach' as const, text: `${QUIET} If your left shoulder pinches, go down 20 lb.` }]];
   /** A phone just high enough, then point by point lower. */
   const lower = (groups: LinePiece[][], page: LinePageName, high = 760, low = 260) => {
     const seen: Array<{ room: number; fit: LineFit }> = [];
@@ -232,7 +234,8 @@ describe('when space is short', () => {
       expect(!!of(fit, 'last')).toBe(fit.step < 4);
       if (fit.step < 5) expect(of(fit, 'name')!.size).toBeGreaterThan(28);
       if (fit.step === 5) expect(of(fit, 'name')!.size).toBe(28);
-      if (fit.step < 6) expect(of(fit, 'coach')!.lines).toBe(4);
+      if (fit.step < 6) expect(of(fit, 'coach')!.lines).toBeGreaterThanOrEqual(4);
+      if (fit.step > 2 && fit.step < 6) expect(of(fit, 'coach')!.lines).toBe(4);
       if (fit.step === 6) expect(of(fit, 'coach')!.lines).toBeLessThan(4);
       if (fit.step === 7) expect(of(fit, 'coach')!.lines).toBe(4);
       for (const row of fit.rows) expect(row.height).toBeGreaterThanOrEqual(row.min - 0.01);
@@ -259,9 +262,9 @@ describe('when space is short', () => {
   it('a note the client opened is shown whole, and the page scrolls when it has no room', () => {
     const closed = lay('MEDIUM', 'H1');
     expect(of(closed, 'coach')!.lines).toBeLessThanOrEqual(4);
-    const long = `${NOTE} ${NOTE} ${NOTE}`;
+    const long = `${QUIET} ${QUIET} ${QUIET}`;
     const groups = [...PAGES.H1.groups.slice(0, 2), [{ kind: 'coach' as const, text: long }]];
-    expect(of(lay('MEDIUM', 'H1', { groups }), 'coach')!.text).toMatch(/…$/);
+    expect(of(lay('MEDIUM', 'H1', { groups }), 'coach')!.text).toMatch(/… Read\u00a0all$/);
     expect(lay('MEDIUM', 'H1', { groups, whole: true }).step).toBe(7);
     expect(of(lay('MEDIUM', 'H1', { groups, whole: true }), 'coach')!.text).toBe(long);
   });

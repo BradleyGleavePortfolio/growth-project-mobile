@@ -1,7 +1,7 @@
 /**
  * LS-LINE-FRAME-1-1 (mobile#1309, round 1): a coach's note with line breaks. Both boxes a coach writes a note in take the
- * return key (PlanExercisePage, PlanNotePage: multiline, 500 letters), and noteForClient keeps the breaks. SPEC: a note never
- * shows more than four lines, then three dots, and a tap opens it; the page scrolls only when nothing else helps.
+ * return key (PlanExercisePage, PlanNotePage: multiline, 500 letters), and noteForClient keeps the breaks. FIRST-WEEK-M: a
+ * note stands whole while there is room; then it is cut, and what says stop stays. The page scrolls only when nothing else helps.
  */
 import React from 'react';
 import { Dimensions, Platform, StyleSheet, type TextStyle } from 'react-native';
@@ -56,10 +56,10 @@ describe.each(Object.keys(PHONES) as LinePhone[])('%s', (phone) => {
     if (note.step < 7) expect(note.tooHigh).toBeLessThanOrEqual(1);
   });
 
-  it.each([['now', now], ['start', start]] as const)('%s: a note of six short lines shows four at most, then three dots, and the page does not scroll for it', async (page, groups) => {
+  it.each([['now', now], ['start', start]] as const)('%s: a note of six short lines stands whole, or keeps the line that says stop, and the page does not scroll for it', async (page, groups) => {
     const note = await open(phone, page, groups(SIX));
-    expect(note.lines).toBeLessThanOrEqual(4);
-    expect(note.shown).toMatch(/…$/);
+    expect(note).toMatchObject({ lines: note.counted });
+    if (note.shown.replace(/\s/g, ' ') !== SIX.replace(/\n/g, ' ')) expect(note.shown).toMatch(/… Stop at 8\. Read\u00a0all$/);
     if (note.step < 7) expect(note.tooHigh).toBeLessThanOrEqual(1);
   });
 });
