@@ -184,12 +184,12 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
-  it('1. the route: Kitchen in the More stack once, OWN, no options; open through the payment lockout; no You row (door from Food)', () => {
+  it('1. the route: Kitchen in the Food stack once, OWN, no options; open through the payment lockout; no You row (door from Food)', () => {
     const nav = fs.readFileSync(path.join(SRC, 'navigation', 'ClientNavigator.tsx'), 'utf8');
     expect(nav).toContain("import KitchenScreen from '../screens/client/kitchen/KitchenScreen';");
     expect(nav.match(/const ProtectedKitchenScreen = withProtectedScreen\(KitchenScreen, OWN\);/g)).toHaveLength(1);
     expect(nav.match(/name="Kitchen"/g)).toHaveLength(1);
-    expect(nav).toContain('<MoreStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />');
+    expect(nav).toContain('<FoodStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />');
     expect(nav).toMatch(/\n {2}Kitchen: undefined;\n/);
     const lockout = fs.readFileSync(path.join(SRC, 'entitlements', 'dunning', 'DunningLockoutProvider.tsx'), 'utf8');
     expect(lockout).toMatch(/OPEN_FOR_OWN_LOGGING[^]*?'Kitchen'[^]*?\]\);/);

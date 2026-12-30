@@ -173,7 +173,7 @@ const NAV = readFileSync(join(__dirname, '../../../navigation/ClientNavigator.ts
 const screensIn = (nav: string): Record<string, string> => Object.fromEntries(
   [...NAV.slice(NAV.indexOf(`<${nav}.Navigator`), NAV.indexOf(`</${nav}.Navigator>`))
     .matchAll(new RegExp(`<${nav}\\.Screen\\s+name="(\\w+)"(?:\\s+component=\\{(\\w+)\\})?`, 'g'))].map((m) => [m[1], m[2] ?? '']));
-const TAB_STACK: Record<string, string> = { Home: 'HomeStackNav', WorkoutTab: 'WorkoutStackNav', MoreTab: 'MoreStackNav' };
+const TAB_STACK: Record<string, string> = { Home: 'HomeStackNav', WorkoutTab: 'WorkoutStackNav', Log: 'FoodStackNav', MoreTab: 'MoreStackNav' };
 function lands([name, params]: readonly unknown[]): boolean {
   const nested = (params as { screen?: string } | undefined)?.screen;
   if (typeof name !== 'string') return false;

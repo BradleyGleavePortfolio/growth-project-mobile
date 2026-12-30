@@ -298,7 +298,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
     await render(<MoreScreen />);
     for (const copy of ["View meal plans", "View daily calorie and nutrient targets",
       "Browse exercise instructions", "View timeline entries",
-      "Membership and access details", "Quick log and start a fast", "View meal preparation guidance",
+      "Membership and access details", "Quick log and start a fast",
       "View weight trends and daily totals"]) {
       expect(screen.getByText(copy)).toBeTruthy();
     }
