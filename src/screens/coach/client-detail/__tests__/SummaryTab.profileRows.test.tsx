@@ -13,6 +13,8 @@ import { ProgressTab } from '../ProgressTab';
 import { SummaryTab } from '../SummaryTab';
 import { makeStyles } from '../styles';
 
+const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow }) }));
 jest.mock('../../../../hooks/useMacros', () => ({ useCurrentMacrosForClient: () => ({ data: null, isLoading: false, isError: false }) }));
 jest.mock('../../../../components/coach/CoachAiSection', () => () => null);
 jest.mock('../ConsultationSummaryCard', () => ({ ConsultationSummaryCard: () => null }));
@@ -70,11 +72,15 @@ describe('the weight is the one of the newest day the client weighed in on; the 
 });
 
 it('twelve limits and a word of 140 letters stay on the page at 320 wide, with text at 200 percent', async () => {
-  const view = await draw({ ...SIGNED_UP, dietary_restrictions: ['nuts', 'peanuts', 'shellfish', 'eggs', 'dairy', 'soy', 'sesame', 'fish', 'gluten', 'pork', 'halal', 'k'.repeat(140)] });
   for (const fontScale of [1, 1.3, 2]) {
+    Object.assign(mockWindow, { width: 320, height: 568, fontScale });
+    const view = await draw({ ...SIGNED_UP, dietary_restrictions: ['nuts', 'peanuts', 'shellfish', 'eggs', 'dairy', 'soy', 'sesame', 'fish', 'gluten', 'pork', 'halal', 'k'.repeat(140)] });
     const all = onPhone([view.toJSON() as unknown as Part].flat(), { width: 320, height: 568, fontScale });
     const limits = all.filter((a) => a.part.type === 'Text' && /^(Food limits|Nut allergy, )/.test(String(a.part.children?.join(''))));
     expect(limits.map((a) => a.x + a.width <= 304.5 && a.x >= 15.5)).toEqual([true, true]);
-    expect(limits[0].x + limits[0].width).toBeLessThanOrEqual(limits[1].x);
+    // Beside its label; at 200 percent, where there is no room beside, under it (#CABO-E10), to the pixel.
+    if (fontScale < 2) expect(limits[0].x + limits[0].width).toBeLessThanOrEqual(limits[1].x);
+    else expect(limits[0].y + limits[0].height).toBeLessThan(limits[1].y + 1);
+    await view.unmount();
   }
 });

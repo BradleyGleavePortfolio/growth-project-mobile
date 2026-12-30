@@ -8,7 +8,6 @@ import HapticPressable from '../../HapticPressable';
 import { layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { footerBottomPadding, useScreenInsets } from '../../../ui';
 import { listWorkoutRevisions, type WorkoutRevision } from '../../../api/workoutRevisionsApi';
-import { AI_LABEL } from '../ai-builder/aiBuilderCopy';
 import { useReduceMotion } from '../../../screens/client/wearables/components/useReduceMotion';
 
 export const HISTORY_COPY = {
@@ -19,10 +18,13 @@ export const HISTORY_COPY = {
 } as const;
 
 export function authorChip(kind: string): string {
-  if (kind === 'ai') return AI_LABEL;
+  if (kind === 'ai') return 'Roman';
   if (kind === 'sub_coach') return 'Team coach';
   return kind === 'coach' || kind === 'owner' ? 'Coach' : 'System';
 }
+
+/** What Roman changed, in the words of any other edit: the chip says who (ASK-ROMAN-BESIDE-M). The server leads with a label, up to the first colon or full stop. */
+export const revisionLine = ({ cause, summary }: Pick<WorkoutRevision, 'cause' | 'summary'>): string => (cause === 'ai_apply' ? summary.replace(/^[^:.]*/, 'Edited') : summary);
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -82,14 +84,14 @@ export default function RevisionHistorySheet({ planId, onClose, sc }: Props) {
             ) : (
               state.items.map((r) => (
                 <View key={r.revision_index} testID={`revision-${r.revision_index}`} style={[styles.item, { borderColor: sc.border }]}
-                  accessible accessibilityLabel={`${authorChip(r.author_kind)}, ${when(r.created_at)}. ${r.summary}`}>
+                  accessible accessibilityLabel={`${authorChip(r.author_kind)}, ${when(r.created_at)}. ${revisionLine(r)}`}>
                   <View style={styles.row}>
                     <Text style={[typography.caption, styles.chip, { color: sc.textPrimary, borderColor: r.author_kind === 'ai' ? sc.accentText : sc.border }]}>
                       {authorChip(r.author_kind)}
                     </Text>
                     <Text style={[typography.caption, { color: sc.textMuted }]}>{when(r.created_at)}</Text>
                   </View>
-                  <Text style={[typography.body, { color: sc.textPrimary }]}>{r.summary}</Text>
+                  <Text style={[typography.body, { color: sc.textPrimary }]}>{revisionLine(r)}</Text>
                 </View>
               ))
             )}
