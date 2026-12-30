@@ -32,6 +32,7 @@ import { colors, layout, radius, schemeCardOutline, spacing, typography } from '
 import { PrimaryButton, Screen, TextLink } from '../../../ui';
 import { QuietLoading } from '../../../ui/states/QuietStates';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { lineWidth } from '../../../ui/text/FitText';
 import { statusLabel } from './calendarUi';
 import { WEEK_COPY as c } from './calendarWeekCopy';
 import { nameOrNull, YOUR_COACH } from '../../../utils/userName';
@@ -243,7 +244,8 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   // Month rings fit their seventh of the page (LS-917R4 C2): 40 pt, scaled
   // with text, but never wider than the column less a 2 pt gap, so neighbours
   // never touch. The date's own line is tighter so it stays round inside.
-  const ringSize = Math.min(40 * fontScale, Math.floor((width - 2 * spacing.xl) / 7) - 2);
+  const column = (width - 2 * spacing.xl) / 7;
+  const ringSize = Math.min(40 * fontScale, Math.floor(column) - 2);
   useEffect(() => {
     if (data.failed && !data.offline) void HapticService.error();
   }, [data.failed, data.offline]);
@@ -425,19 +427,20 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
           <Text accessibilityRole="header" style={[styles.sessionTitle, styles.grow, { color: sc.textOnAccent }]}>
             {dayDate(month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>
           {chevron(c['917-W4'], 'chevron-back', -1)}{chevron(c['917-W5'], 'chevron-forward', 1)}
-        </View> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        </View> : <View style={styles.strip}>
           {days.map((day) => (
             <Pressable key={day} accessibilityRole="button" accessibilityState={{ selected: day === selected }}
               accessibilityLabel={`${dayLabel(day)}${day === today ? `, ${c['C4-S-82']}` : ''}`}
               testID={`week-day-${day}`} onPress={() => { void HapticService.selection(); setSelected(day); }}
-              style={[styles.day, { minWidth: 44 * fontScale }]}>
-              <Text style={[styles.small, { color: sc.textOnAccent }]}>
+              style={styles.day}>
+              {/* Seven columns at any text size, as the month has: the letters grow up to the column, the number up to its circle. */}
+              <Text numberOfLines={1} maxFontSizeMultiplier={column / lineWidth([['Wed ', styles.small]])} style={[styles.small, { color: sc.textOnAccent }]}>
                 {dayDate(day).toLocaleDateString('en-US', { weekday: 'short' })}
               </Text>
               {/* C4 Style C: the chosen day's number sits in a light circle. */}
-              <View testID={`week-day-circle-${day}`} style={[styles.dayCircle, { minWidth: 40 * fontScale, minHeight: 40 * fontScale,
-                borderRadius: 20 * fontScale, backgroundColor: day === selected ? sc.bgPrimary : 'transparent' }]}>
-                <Text style={[styles.dayNumber, { color: day === selected ? sc.textPrimary : sc.textOnAccent }]}>{dayDate(day).getDate()}</Text>
+              <View testID={`week-day-circle-${day}`} style={[styles.dayCircle, { minWidth: ringSize, minHeight: ringSize,
+                borderRadius: ringSize / 2, backgroundColor: day === selected ? sc.bgPrimary : 'transparent' }]}>
+                <Text maxFontSizeMultiplier={ringSize / typography.h2.lineHeight} style={[styles.dayNumber, { color: day === selected ? sc.textPrimary : sc.textOnAccent }]}>{dayDate(day).getDate()}</Text>
               </View>
               {/* C4 Style C marks: ring = session, dot = workout, square = check-in. */}
               <View style={styles.marks} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -447,7 +450,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
               </View>
             </Pressable>
           ))}
-        </ScrollView>}
+        </View>}
       </View>
       {/* Solid page to the footer; only its content inks in (LO-769R B1). */}
       <View style={[styles.page, { backgroundColor: sc.bgPrimary }]} testID="week-page">
@@ -478,8 +481,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.md },
   title: { ...typography.h1, flex: 1 },
   bell: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  strip: { flexGrow: 1, justifyContent: 'space-between', paddingVertical: spacing.sm, borderBottomWidth: 1, borderColor: colors.camel },
-  day: { minHeight: 88, alignItems: 'center', paddingVertical: spacing.sm },
+  strip: { flexDirection: 'row', paddingVertical: spacing.sm, borderBottomWidth: 1, borderColor: colors.camel },
+  day: { flex: 1, minHeight: 88, alignItems: 'center', paddingVertical: spacing.sm },
   dayNumber: { ...typography.h2 },
   dayCircle: { alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   marks: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 8, marginTop: 4 },
