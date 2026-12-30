@@ -28,7 +28,7 @@ it.each<[string, RegExp, number]>([
 ])('"%s": the food itself first', (words, says, n) => expect(say(words, says, n)).toBe(n));
 it('a dish with the food before one with its broth, its powder or a pinch of it; the order they came in stays among equals', () => {
   const dish = (title: string, ...ingredients: string[]): LibraryRecipe => ({ id: title, title, created_by_id: null, ingredients });
-  const list = [dish('A', '1 cup celery broth'), dish('B', '1 tsp ground celery'), dish('C', '1 cup celery, diced'), dish('D', '2 tbsp celery powder'), dish('E', '1 bag carrots and celery'), dish('F', '1 dash of celery'), dish('G', '3 celeries'), dish('H', '1 cup celery (100 g)')];
-  expect(withWords(list, 'celery').map(({ title }) => title).join('')).toBe('CEHGABDF');
-  expect(withWords(list, 'celeries').map(({ title }) => title).join('')).toBe('GCEHABDF');
+  const list = [dish('A', '1 cup celery broth'), dish('B', '1 tsp ground celery'), dish('C', '1 cup celery, diced'), dish('D', '2 tbsp celery powder'), dish('E', '1 bag carrots and celery'), dish('F', '1 dash of celery'), dish('G', '3 celeries'), dish('H', '1 cup celery (100 g)'), dish('I', '1 cup celery-root mash')];
+  expect(withWords(list, 'celery').map(({ title }) => title).join('')).toBe('CEHGABDFI');
+  expect(withWords(list, 'celeries').map(({ title }) => title).join('')).toBe('GCEHABDFI');
 });
