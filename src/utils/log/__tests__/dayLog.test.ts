@@ -1,6 +1,6 @@
 // MEAL-AGAIN-M: how a page reads the day by itself. An answer that a save or a Remove overtook is asked again.
 import { logApi } from '../../../services/api';
-import { nextStep, readDayLog, stepNow, stepOf } from '../dayLog';
+import { nextStep, readDayLog, setStepOf, stepNow, stepOf } from '../dayLog';
 import { useClientStore } from '../../../store/clientStore';
 
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {}, logApi: { getDaily: jest.fn() }, waterApi: {}, foodApi: {} }));
@@ -16,6 +16,12 @@ it('one that nothing overtook is asked once, and knows when it was asked; any ot
   expect(daily.mock.calls).toEqual([[DAY]]);
   expect(stepOf(day)).toBe(stepNow());
   expect([stepOf({ entries: [] }), stepOf(null), stepOf(undefined)]).toEqual([-1, -1, -1]);
+});
+
+it('an answer that is no log (the sign-in page of a hotel\'s network) is handed on and not marked', async () => {
+  daily.mockResolvedValue({ data: '<html></html>' });
+  expect(await readDayLog(DAY)).toBe('<html></html>');
+  expect(() => setStepOf('<html></html>', 1)).not.toThrow();
 });
 
 it.each([
