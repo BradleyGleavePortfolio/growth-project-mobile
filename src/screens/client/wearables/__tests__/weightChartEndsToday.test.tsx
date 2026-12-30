@@ -8,6 +8,9 @@
  * From the two reviews of round 1: "October 14" (btest/LO-1142-r1 at 6e136c18) and the two evening cases of December 22
  * (btest/LS-1142-r1 at 52591b96). From round 2: the week after an evening weigh-in (btest/LS-1142-r2 at dd653c8c). From
  * round 3: the two cases of Month (btest/LS-1142-r3 at 6de43b06). The whole file runs with the clock of Los Angeles.
+ *
+ * ONE-WEIGHT-M: the page of MetricDetailScreen itself, so clientProgressV2 is pinned off: with it on, a client's own weight is
+ * BodyWeightPage, and what stands here stands for that page in bodyWeightPage.test.tsx.
  */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -26,6 +29,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../components/useReduceMotion', () => ({ useReduceMotion: () => true }));
 
 import MetricDetailScreen from '../MetricDetailScreen';
+import { featureFlags } from '../../../../config/featureFlags';
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -48,6 +52,7 @@ const clock = (at: number) => jest.useFakeTimers({
   now: at,
   doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask', 'nextTick', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'],
 });
+beforeEach(() => { jest.replaceProperty(featureFlags, 'clientProgressV2', false); });
 afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
 
 it.each([
