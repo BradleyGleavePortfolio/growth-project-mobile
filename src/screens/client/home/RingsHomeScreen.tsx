@@ -155,9 +155,10 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
 
   // ROMAN-NOTICE-M: Roman's line says what Roman is, so it takes more room. Where the glass is too short for that at the phone's
   // letters (as laid out by the phone's own engine in RingsHomeScreen.test), the day's button comes first and stays whole.
+  // The physician line over the button takes its own room (FIRST-WEEK-M).
   const { height, fontScale } = useWindowDimensions();
   const { top, bottom } = useScreenInsets();
-  const buttonFirst = coached && height - top - bottom < 280 + 270 * fontScale;
+  const buttonFirst = coached && height - top - bottom < 280 + 270 * fontScale + (waits ? 40 : 0);
   const romanLine = coached ? <HomeRomanLine /> : null;
 
   const dayRead = day.ready && !day.error;
