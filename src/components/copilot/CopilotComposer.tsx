@@ -11,6 +11,7 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, useWi
 import { ROMAN_MESSAGE_MAX_LENGTH } from '../../api/romanApi';
 import { forestPop, layout, pathTint, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
+import RomanDisclosure from '../roman/RomanDisclosure';
 import { ROMAN_COMPOSER_PLACEHOLDER } from '../roman/romanVoice';
 import { footerBottomPadding, useScreenInsets } from '../../ui/layout/Screen';
 import { ledger, ledgerType } from '../../screens/client/copilot/ledger';
@@ -86,6 +87,7 @@ export default function CopilotComposer({ value, onChangeText, onSend, sending, 
           )}
         </TouchableOpacity>
       </View>
+      <RomanDisclosure color={ledger.muted} />
     </View>
   );
 }

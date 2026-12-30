@@ -55,7 +55,8 @@ import {
   View,
   type ListRenderItemInfo,
 } from 'react-native';
-import { Headline, Overline, Screen, ScreenTopBar } from '../../ui';
+import { Screen } from '../../ui';
+import RomanRoomHead from './RomanRoomHead';
 import RomanQuickStarts from '../../components/roman/RomanQuickStarts';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import RomanGreeting from '../../components/roman/RomanGreeting';
@@ -97,7 +98,6 @@ import {
   behindPlace, isInChat, isLocalRomanId, placeInChat, quotedReply, romanQuoteExcerpt, splitRomanQuote, typedWords, withRomanQuote,
 } from '../../components/roman/romanReply';
 import { spacing, typography } from '../../theme/tokens';
-import RomanConversationsButton from '../../components/roman/RomanConversationsButton';
 import JoinCoachState, { ROMAN_LOCK_BODY, ROMAN_LOCK_TITLE, useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 import { useTheme } from '../../theme/useTheme';
 import { featureFlags } from '../../config/featureFlags';
@@ -666,19 +666,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       <CreditPoolEmptyLinks inset={spacing.xl + 28 + spacing.sm} />
     ) : null;
 
-  const header = (
-    <View style={[styles.header, { borderBottomColor: sc.border }]}>
-      <ScreenTopBar
-        onBack={navigation ? () => navigation.goBack() : undefined}
-        trailing={<RomanConversationsButton />}
-        testID="roman-chat"
-      />
-      <View style={styles.titleBlock}>
-        <Headline level="h1">Roman</Headline>
-        <Overline testID="roman-chat-overline">{romanRoomOverline(surface, !coachless)}</Overline>
-      </View>
-    </View>
-  );
+  const header = <RomanRoomHead onBack={navigation ? () => navigation.goBack() : undefined} overline={romanRoomOverline(surface, !coachless)} />;
 
   if (phase === 'requiresCoach' || sendError?.kind === 'requiresCoach') {
     return <RomanCoachLock />;
@@ -876,15 +864,6 @@ const styles = StyleSheet.create({
   body: {
     paddingHorizontal: 0,
     paddingBottom: 0,
-  },
-  header: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  titleBlock: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
-    gap: spacing.xs,
   },
   listContent: {
     paddingBottom: spacing.lg,
