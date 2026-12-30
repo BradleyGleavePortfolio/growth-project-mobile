@@ -19,6 +19,7 @@ import { clearUserCache, setUserCache } from '../../../lib/userCache';
 import { queryClient as appClient } from '../../../services/queryClient';
 import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
+import { noAnswer } from '../../../testSupport/romanAnswers';
 import { as, freshPhone, phone as mockPhone } from '../../../testSupport/phoneWindows';
 import { lightTokens } from '../../../theme/tokens';
 import { authEvents } from '../../../utils/authEvents';
@@ -100,7 +101,10 @@ jest.mock('../../../services/api', () => {
   } };
 });
 jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { getById: () => new Promise(() => undefined) } }));
-jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => (mockWorld.ai ? { state: mockWorld.ai, create: true, edit: true, label: '', credits: { remaining_pct: 80, resets_at: null } } : null) } }));
+jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => (mockWorld.ai ? { state: mockWorld.ai, create: true, edit: true, label: '', credits: { remaining_pct: 80, resets_at: null } } : null),
+  propose: (ask: object) => mockRoman.propose(ask), apply: (id: string, ids: string[]) => mockRoman.apply(id, ids), discard: (id: string) => mockRoman.discard(id) } }));
+/** ASK-ROMAN-BESIDE-M: what Roman answers. */
+const mockRoman = { propose: jest.fn(), apply: jest.fn(), discard: jest.fn() };
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { get mwbAutosave() { return mockWorld.autosave; } }, isFeatureEnabled: () => false }));
 jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
 jest.mock('@expo/vector-icons', () => {
@@ -287,6 +291,7 @@ describe('the green top', () => {
     expect([!!mast(v).getByText('Week 3 \u00b7 Day 2'), v.queryByTestId('mwb-autosave-pill'), days(v).length, bar(v).queryByLabelText('Undo last change'), v.getByTestId('builder-save').props.accessibilityLabel]).toEqual([true, null, 0, null, 'Save changes']);
   });
   it('Undo from far down the list: its answer stands in the bar, where the arrow is; at the top it stands under the line', async () => {
+    await size(IPHONE, 1); // beside Roman, on a wide page, the head does not scroll away
     const v = await open();
     await type(v, 'Plan name', 'Legs');
     await wait(3_000);
@@ -557,11 +562,11 @@ describe('the days', () => {
     await wait(1_000);
     expect(place()).toBe('p3');
   });
-  it.each([['Ask AI', 'ai', 'ai-builder-sheet'], ['the history', 'history', 'revision-history-sheet']])('a tap that lands on a day while %s is open does nothing', async (_what, key, page) => {
+  it('a tap that lands on a day while the history is open does nothing', async () => {
     const v = await open();
     await openMenu(v);
-    await line(v, key);
-    expect(v.getByTestId(page)).toBeTruthy();
+    await line(v, 'history');
+    expect(v.getByTestId('revision-history-sheet')).toBeTruthy();
     await press(dayOf(v, 4));
     await wait(1_000);
     expect([place(), chosen(v)]).toEqual(['p2', 2]);
@@ -711,14 +716,14 @@ describe('the three dots', () => {
     await wait(400);
     expect([focus.mock.calls.length, to.mock.calls.pop()]).toEqual([1, [{ y: 0, animated: false }]]);
   });
-  it.each([['ai', 'ai-builder-sheet'], ['history', 'revision-history-sheet']])('"%s" opens its page once the sheet has gone, as an iPhone wants it', async (key, page) => {
+  it.each([['ai', 'ai-builder-input', false], ['history', 'revision-history-sheet', true]])('"%s" opens its page or its field once the sheet has gone, as an iPhone wants it', async (key, page, window) => {
     const v = await open();
     await openMenu(v);
     await press(v.getByTestId(`menu-${key}`));
-    expect(mockPhone.up?.props.testID).toBe('builder-menu');
+    expect([mockPhone.up?.props.testID, v.queryByTestId(page)]).toEqual(['builder-menu', null]);
     await wait(400);
     expect(v.getByTestId(page)).toBeTruthy();
-    expect([mockPhone.up !== null, mockPhone.up?.props.testID === 'builder-menu']).toEqual([true, false]);
+    expect([mockPhone.up !== null, mockPhone.up?.props.testID === 'builder-menu']).toEqual([window, false]); // Roman's field stands on the page itself
   });
   it('"History", and a row tapped while the sheet still leaves: one page; an iPhone that never says it has gone does not hold the page', async () => {
     const v = await open();
@@ -742,13 +747,13 @@ describe('the three dots', () => {
     await wait(400);
     expect([!!w.queryByTestId('builder-exercise'), w.queryByTestId('revision-history-sheet')]).toEqual([true, null]);
   });
-  it('Android, where the sheet goes at once: Ask AI opens', async () => {
+  it('Android, where the sheet goes at once: Roman\'s field opens', async () => {
     as('android');
     const v = await open();
     await openMenu(v);
     await press(v.getByTestId('menu-ai'));
     await wait(100);
-    expect(v.getByTestId('ai-builder-sheet')).toBeTruthy();
+    expect(v.getByTestId('ai-builder-input')).toBeTruthy();
   });
   it.each(['ios', 'android'])('"Redo" after an Undo (%s)', async (os) => {
     as(os);
@@ -929,21 +934,258 @@ describe('type and minutes', () => {
   });
 });
 
-describe('Ask AI', () => {
-  it('stands in the card of a workout without exercises, and nowhere else on the page', async () => {
-    mockWorld.plans.p2.exercises = [];
-    const v = await open();
-    const card = within(v.getByTestId('builder-list'));
-    expect([!!card.getByText('No exercises yet. Add the first one below.'), !!card.getByTestId('ai-prompt-bar')]).toEqual([true, true]);
-    await press(card.getByTestId('ai-prompt-bar'));
-    await wait(100);
-    expect(v.getByTestId('ai-builder-sheet')).toBeTruthy();
-    await v.unmount();
-    mockPhone.up = null;
-    const w = await open({ planId: 'p6' });
-    expect([w.queryByTestId('ai-prompt-bar'), w.queryByTestId('ai-momentum-line')]).toEqual([null, null]);
+describe('Roman beside the plan (ASK-ROMAN-BESIDE-M)', () => {
+  const [ROW, PLANK] = ['seed:pull-004', 'seed:core-001'];
+  const before = { order: 1, exercise_external_id: BENCH, sets: 4, reps_or_duration_seconds: 5, rest_seconds: 150, weight_lbs: 185 };
+  const added = (id: string, ref: string, exercise: string, name: string) => ({ change_id: id, kind: 'added', op: { client_ref: ref }, before: null, after: { client_ref: ref, order: 2, exercise_external_id: exercise, sets: 3, reps_or_duration_seconds: 12, rest_seconds: 75 }, exercise: { id: exercise, name, thumbnail_url: null }, reason: 'A pull for the press.', warnings: [] });
+  const CHANGES = [
+    { change_id: 'c0', kind: 'changed', op: {}, before, after: { ...before, sets: 3 }, exercise: { id: BENCH, name: 'Barbell Bench Press', thumbnail_url: null }, reason: 'One set less.', warnings: [] },
+    added('c1', 'n0', ROW, 'Dumbbell Row'), added('c2', 'n1', PLANK, 'Plank'),
+  ];
+  const DRAFT = { draft_id: 'd1', summary: 'A lighter day.', dropped: [], context_used: [], screening_flag: false, changes: CHANGES };
+  const strip = (v: Drawn) => v.queryByTestId('roman-strip');
+  const said = (v: Drawn) => wordsOf(v.getByTestId('roman-words'));
+  const page = (v: Drawn) => v.getByTestId('builder-page');
+  const buttonsOf = (at: number) => asked.mock.calls[at][2] as { text: string; onPress: () => void }[];
+  async function ask(v: Drawn, words = 'less for the chest') {
+    await press(v.getByTestId('ai-prompt-bar'));
+    await act(async () => { await fireEvent.changeText(v.getByTestId('ai-builder-input'), words); });
+    await press(v.getByTestId('ai-builder-send'));
+    await wait(200);
+  }
+  beforeEach(async () => {
+    mockRoman.propose.mockReset().mockResolvedValue(DRAFT);
+    mockRoman.discard.mockReset().mockResolvedValue({ status: 'rejected' });
+    mockRoman.apply.mockReset().mockImplementation(async () => {
+      const [squat, bench] = mockWorld.plans.p2.exercises;
+      mockWorld.plans.p2.exercises = [squat, { ...bench, sets: 3 }, { ...rowOf(2, ROW, 2), sets: 3, reps_or_duration_seconds: 12 }];
+      mockWorld.heads.p2 = (mockWorld.heads.p2 ?? 0) + 1;
+      return { status: 'approved', materialised_ref: { plan_id: 'p2', revision_index: mockWorld.heads.p2, lock_token: mockTok('p2') } };
+    });
+    await size(IPHONE, 1);
   });
-  it('the arrival with Ask AI waits while another page is open, and comes once that one has gone', async () => {
+
+  it.each([['with exercises', 'p2', 'Ask Roman to change this workout'], ['without any', 'p6', 'Ask Roman to build this workout']])('a workout %s: Roman stands under the green head and over the rows, and moves away with them', async (_what, planId, prompt) => {
+    if (planId === 'p6') mockWorld.plans.p6.exercises = [];
+    const v = await open({ planId });
+    const children = (page(v) as unknown as Node).children.flatMap((n) => (typeof n === 'string' ? [] : n.children)) as Node[];
+    const has = (n: Node | string, id: string): boolean => typeof n !== 'string' && (n.props.testID === id || (n.children ?? []).some((c) => has(c, id)));
+    expect(children.flatMap((n) => ['builder-masthead', 'roman-strip', 'builder-list'].filter((id) => has(n, id)))).toEqual(['builder-masthead', 'roman-strip', 'builder-list']);
+    expect([wordsOf(v.getByTestId('ai-prompt-bar')), page(v).props.stickyHeaderIndices, v.queryByTestId('ai-chip-deload')]).toEqual([prompt, undefined, null]);
+    expect(!!v.queryByText('No exercises yet. Add the first one below.')).toBe(planId === 'p6');
+  });
+  it('a coach whom Ask Roman is not for sees no strip, and the head keeps its round corners', async () => {
+    mockWorld.ai = '' as never;
+    const v = await open();
+    expect([strip(v), flat(v.getByTestId('builder-masthead')).borderBottomLeftRadius]).toEqual([null, flat(v.getByTestId('builder-masthead')).borderBottomRightRadius]);
+    expect(flat(v.getByTestId('builder-masthead')).borderBottomLeftRadius).toBeGreaterThan(0);
+  });
+  it('the open field: the head folds, the strip stays under the bar, Add exercise goes; Back closes it, and the words stay', async () => {
+    const v = await open();
+    await press(v.getByTestId('ai-prompt-bar'));
+    expect([days(v).length, page(v).props.stickyHeaderIndices, v.queryByTestId('builder-foot'), !!v.getByTestId('ai-chip-deload')]).toEqual([0, [1], null, true]);
+    expect(bar(v).getByText('Full body A')).toBeTruthy(); // the bar says whose workout it is
+    await act(async () => { await fireEvent.changeText(v.getByTestId('ai-builder-input'), 'no knee work'); });
+    await press(v.getByLabelText('Back'));
+    await wait(300);
+    expect([place(), v.queryByTestId('ai-builder-input'), days(v).length, wordsOf(v.getByTestId('ai-prompt-bar')), !!v.getByTestId('builder-foot')]).toEqual(['p2', null, 7, 'no knee work', true]);
+  });
+
+  it('the draft stands in the plan before anything is saved: both numbers, the new rows, "Not applied yet"; the coach\'s own rest', async () => {
+    const v = await open();
+    await ask(v);
+    expect([mockRoman.propose.mock.calls[0][0]]).toEqual([expect.objectContaining({ mode: 'edit', plan_id: 'p2', instruction: 'less for the chest' })]);
+    const [c0, c1] = [within(v.getByTestId('ai-change-c0')), within(v.getByTestId('ai-change-c1'))];
+    [c0.getByText(/^3 \u00d7 5 \u00b7 185 lb/), c0.getByText('was 4 \u00d7 5'), c1.getByText('Dumbbell Row')].forEach((el) => expect(el).toBeTruthy());
+    expect([said(v), wordsOf(mast(v).getByText(/Not applied yet/)), !!v.getByText("Roman's draft"), !!v.getByText(/^4 exercises/i)]).toEqual(['Here are 3 changes. Take out what you do not want.', expect.stringContaining('Not applied yet'), true, true]);
+    // Nothing of the coach's own can be opened, moved, renamed or undone meanwhile, and nothing was sent.
+    expect([v.queryByTestId('row-0-header'), v.queryByTestId('builder-reorder'), v.queryByTestId('builder-foot'), v.getByLabelText('Plan name').props.editable, bar(v).getByLabelText('Undo last change').props.accessibilityState.disabled]).toEqual([null, null, null, false, true]);
+    await openMenu(v);
+    expect(lines(v).filter((l) => !/dim/.test(l))).toEqual(['History']);
+    await wait(5_000);
+    expect([mockWorld.sent, mockWorld.patched, mockWorld.plans.p2.exercises.length]).toEqual([[], [], 2]);
+  });
+  it('one out, the others applied: only those are sent, the page has the workout as the server has it, and Roman says it for ten seconds', async () => {
+    const v = await open();
+    await ask(v);
+    await press(v.getByTestId('ai-keep-c2'));
+    expect(said(v)).toBe('The plank is out. Two are left.');
+    await press(v.getByTestId('ai-builder-apply'));
+    await wait(600);
+    expect(mockRoman.apply.mock.calls).toEqual([['d1', ['c0', 'c1']]]);
+    expect([said(v), v.queryByTestId('ai-builder-review'), rowsOf(v).map((r) => r.sets), !!v.getByTestId('builder-foot')]).toEqual(['Done. 2 changes are in your plan.', null, ['4', '3', '3'], true]);
+    expect(wordsOf(mast(v).getByText(/Day 2/))).toMatch(/Saved$/);
+    await wait(10_000);
+    expect([v.queryByTestId('roman-words'), wordsOf(v.getByTestId('ai-prompt-bar'))]).toEqual([null, 'Ask Roman to change this workout']); // the wish is done with
+    // The coach goes on from there: the next change is stored on top of it.
+    await type(v, 'Plan name', 'Legs');
+    await wait(3_000);
+    expect(mockWorld.plans.p2.name).toBe('Legs');
+  });
+  const moved = (id: string, ...refs: string[]) => ({ change_id: id, kind: 'moved', op: { ordered_client_refs: refs }, before: null, after: null, exercise: null, reason: 'The row goes first.', warnings: [] });
+  it('asked for a new order right after an Apply, and once more after a save: both orders stand there by name; the server calls the rows by Roman\'s names until that save', async () => {
+    const v = await open();
+    await type(v, 'Plan name', 'Legs');
+    await wait(3_000); // the page has a token of its own
+    await ask(v);
+    await press(v.getByTestId('ai-keep-c2'));
+    await press(v.getByTestId('ai-builder-apply'));
+    await wait(11_000);
+    const order = async (...refs: string[]) => {
+      mockRoman.propose.mockResolvedValue({ ...DRAFT, changes: [moved('c0', ...refs)] });
+      await ask(v, 'the row first');
+      const line = within(v.getByTestId('ai-change-c0'));
+      return [!!line.getByText('New order'), ...line.queryAllByText(/, /).map(wordsOf)];
+    };
+    const [now, was] = ['Dumbbell Row, Back Squat, Barbell Bench Press', 'was Back Squat, Barbell Bench Press, Dumbbell Row'];
+    expect(await order('n0', 'legacy-0', 'legacy-1')).toEqual([true, now, was]);
+    await press(v.getByTestId('ai-builder-discard'));
+    await type(v, 'Plan name', 'Legs and back');
+    await wait(3_000);
+    expect(await order('legacy-2', 'legacy-0', 'legacy-1')).toEqual([true, now, was]);
+  });
+  it('a workout that is opened again after Roman turned its order round: the phone does not know what the server calls its rows, so it tells no order, only why', async () => {
+    const v = await open();
+    await type(v, 'Plan name', 'Legs');
+    await wait(3_000);
+    mockRoman.propose.mockResolvedValue({ ...DRAFT, changes: [moved('c0', 'legacy-1', 'legacy-0')] });
+    mockRoman.apply.mockImplementation(async () => {
+      mockWorld.plans.p2.exercises.reverse().forEach((r, i) => { r.order = i + 1; });
+      mockWorld.heads.p2 += 1;
+      return { status: 'approved', materialised_ref: { plan_id: 'p2', revision_index: mockWorld.heads.p2, lock_token: mockTok('p2') } };
+    });
+    await ask(v, 'the bench first');
+    await press(v.getByTestId('ai-builder-apply'));
+    await wait(11_000);
+    await press(dayOf(v, 4)); await wait(1_000);
+    await press(dayOf(v, 2)); await wait(1_000);
+    expect(wordsOf(v.getByTestId('row-0-header'))).toContain('Barbell Bench Press');
+    mockRoman.propose.mockResolvedValue({ ...DRAFT, changes: [moved('c0', 'legacy-0', 'legacy-1')] }); // the squat first: by their places it would read as the bench
+    await ask(v, 'the squat first');
+    const line = within(v.getByTestId('ai-change-c0'));
+    expect([!!line.getByText('New order'), !!line.getByText('The row goes first.'), line.queryAllByText(/, /).map(wordsOf)]).toEqual([true, true, []]);
+  });
+  it('the coach\'s own exercise keeps its name when the server has only a stand-in for it', async () => {
+    mockRoman.propose.mockResolvedValue({ ...DRAFT, changes: [{ ...CHANGES[0], exercise: { id: BENCH, name: 'Exercise in this workout', thumbnail_url: null } }] });
+    const v = await open();
+    await ask(v);
+    expect([!!within(v.getByTestId('ai-change-c0')).getByText('Barbell Bench Press'), v.queryByText('Exercise in this workout')]).toEqual([true, null]);
+    await press(v.getByTestId('ai-builder-discard'));
+    await wait(300);
+    expect(wordsOf(v.getByTestId('row-1-header'))).toContain('Barbell Bench Press');
+  });
+  it('an Apply without an answer: the three dots do not wipe "Tap Apply again", and Back says that the changes may stand', async () => {
+    mockRoman.apply.mockRejectedValue(noAnswer());
+    const v = await open();
+    await ask(v);
+    await press(v.getByTestId('ai-builder-apply'));
+    await wait(300);
+    const LOST = 'The answer did not arrive. Tap Apply again. Nothing is applied twice.';
+    const told = () => wordsOf(v.getByTestId('ai-builder-error'));
+    expect(told()).toBe(LOST);
+    await openMenu(v);
+    await act(async () => { await fireEvent(v.getByTestId('builder-menu'), 'requestClose'); }); await wait(800);
+    expect([v.queryByTestId('builder-menu'), told()]).toEqual([null, LOST]);
+    await press(v.getByLabelText('Back'));
+    await wait(300);
+    expect(asked.mock.calls.map(([title, line]) => [title, line])).toEqual([['Leave without an answer?', "Roman's changes may already be in this workout."]]);
+    expect(buttonsOf(0).map((b) => b.text)).toEqual(['Keep looking', 'Leave']);
+  });
+  it('a strip taller than the page is not pinned, so that its last button can be reached; it stays so until that draft is gone', async () => {
+    mockRoman.propose.mockResolvedValue({ ...DRAFT, changes: [], draft_id: null, summary: 'Five big lifts first, then two small ones. '.repeat(6) });
+    const v = await open();
+    const lay = (n: unknown, height: number) => act(async () => { await fireEvent(n as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } }); });
+    await lay(page(v), 480);
+    await ask(v, 'explain it');
+    await lay(strip(v), 470);
+    expect([page(v).props.stickyHeaderIndices, wordsOf(v.getByTestId('ai-builder-discard'))]).toEqual([[1], 'Done']);
+    await lay(strip(v), 620);
+    expect(page(v).props.stickyHeaderIndices).toBeUndefined();
+    await lay(strip(v), 470);
+    expect(page(v).props.stickyHeaderIndices).toBeUndefined();
+    await press(v.getByTestId('ai-builder-discard'));
+    await press(v.getByTestId('ai-prompt-bar'));
+    expect(page(v).props.stickyHeaderIndices).toEqual([1]);
+  });
+  it('Undo beside Roman takes the workout back', async () => {
+    const v = await open();
+    await ask(v);
+    await press(v.getByTestId('ai-builder-apply'));
+    await wait(600);
+    await press(v.getByTestId('ai-toast-undo'));
+    await wait(1_000);
+    expect([mockWorld.asked.length > 0, v.queryByText(/^Done\./)]).toEqual([true, null]);
+    expect(mast(v).getByText('Undone. Redo puts the change back.')).toBeTruthy();
+  });
+
+  it.each([['Back', 'Program', undefined], ['another day', 'CoachWorkoutBuilder', 'p3']])('%s asks about the draft first; "Keep looking" keeps it, "Leave" turns it down and goes', async (way, route, planId) => {
+    const v = await open();
+    await ask(v);
+    const go = () => press(way === 'Back' ? v.getByLabelText('Back') : dayOf(v, 4));
+    await go(); await go(); // two taps ask once
+    await wait(300);
+    expect(asked.mock.calls.map(([title]) => title)).toEqual(["Leave without Roman's draft?"]);
+    expect(buttonsOf(0).map((b) => b.text)).toEqual(['Keep looking', 'Leave']);
+    await act(async () => buttonsOf(0)[0].onPress());
+    await wait(300);
+    expect([place(), !!v.getByTestId('ai-builder-review'), mockRoman.discard.mock.calls.length]).toEqual(['p2', true, 0]);
+    await go();
+    await act(async () => buttonsOf(1)[1].onPress());
+    await wait(1_000);
+    expect([nav.getCurrentRoute()?.name, place(), mockRoman.discard.mock.calls, mockWorld.sent]).toEqual([route, planId, [['d1']], []]);
+  });
+  it('left while Roman works: the answer that still comes is turned down', async () => {
+    let answer!: (d: object) => void;
+    mockRoman.propose.mockReturnValue(new Promise((done) => { answer = done; }));
+    const v = await open();
+    await ask(v);
+    expect([!!v.getByTestId('ai-waiting-rows', HIDDEN), !!v.getByText('This can take a minute.'), rowsOf(v).length]).toEqual([true, true, 2]); // the coach's own stay in sight
+    await press(v.getByLabelText('Back'));
+    await act(async () => buttonsOf(0)[1].onPress());
+    await wait(500);
+    await act(async () => { answer(DRAFT); });
+    expect([nav.getCurrentRoute()?.name, mockRoman.discard.mock.calls]).toEqual(['Program', [['d1']]]);
+  });
+  it('while an Apply is on its way nobody leaves: the answer says what the workout is', async () => {
+    let answer!: (d: object) => void;
+    mockRoman.apply.mockReturnValue(new Promise((done) => { answer = done; }));
+    const v = await open();
+    await ask(v);
+    await press(v.getByTestId('ai-builder-apply'));
+    await press(v.getByLabelText('Back'));
+    await wait(300);
+    expect([place(), asked.mock.calls.length, !!v.getByText('Applying')]).toEqual(['p2', 0, true]);
+    await act(async () => { answer({ status: 'approved', materialised_ref: null }); });
+    await wait(600);
+    await press(v.getByLabelText('Back'));
+    await wait(600);
+    expect(nav.getCurrentRoute()?.name).toBe('Program');
+  });
+
+  it('another day has Roman there from its first picture, with the status the page before had read', async () => {
+    const v = await open();
+    await press(dayOf(v, 4));
+    await wait(600);
+    expect([place(), (nav.getCurrentRoute()?.params as { roman?: { state: string } }).roman?.state, !!strip(v)]).toEqual(['p3', 'on', true]);
+  });
+  it.each([['a short page: the head folds beside a draft, so that the rows have room', { ...IPHONE, width: 375, height: 667 }, 1, 0], ['large text: the same', IPHONE, 1.3, 0], ['a long page: the seven days stay in sight', IPHONE, 1, 7]] as const)('%s', async (_what, phone, fontScale, seen) => {
+    await size(phone, fontScale);
+    const v = await open({ planId: 'p2' }, phone);
+    expect(days(v)).toHaveLength(7);
+    await ask(v);
+    expect([days(v).length, page(v).props.stickyHeaderIndices, !!v.getByTestId('ai-builder-apply')]).toEqual([seen, [1], true]);
+  });
+  it('an open folding phone: Roman at the left of the plan, outside what scrolls, with both buttons', async () => {
+    const phone = { ...IPHONE, width: 673, height: 841 };
+    await size(phone, 1);
+    const v = await open({ planId: 'p2' }, phone);
+    expect([page(v).props.stickyHeaderIndices, within(page(v)).queryByTestId('roman-strip'), within(page(v)).queryByTestId('builder-masthead'), !!strip(v)]).toEqual([undefined, null, null, true]);
+    await ask(v);
+    const column = within(strip(v) as never);
+    expect([days(v).length, !!column.getByTestId('ai-builder-apply'), !!column.getByTestId('ai-builder-discard'), !!within(page(v)).getByTestId('ai-change-c1')]).toEqual([7, true, true, true]);
+  });
+
+  it('the arrival with the field open waits while another page is open, and comes once that one has gone', async () => {
     let read: () => void = () => undefined;
     mockWorld.read = new Promise((done) => { read = done; });
     const v = await open({ planId: 'p6', openAi: true });
@@ -952,12 +1194,12 @@ describe('Ask AI', () => {
     expect(v.getByTestId('exercise-picker-page')).toBeTruthy();
     await act(async () => { read(); });
     await wait(1_000);
-    expect(v.queryByTestId('ai-builder-sheet')).toBeNull();
+    expect(v.queryByTestId('ai-builder-input')).toBeNull();
     await press(within(v.getByTestId('exercise-picker-page')).getByLabelText('Back'));
     await wait(200);
-    expect(v.queryByTestId('ai-builder-sheet')).toBeNull(); // it still slides away
+    expect(v.queryByTestId('ai-builder-input')).toBeNull(); // it still slides away
     await wait(1_500);
-    expect([!!v.getByTestId('ai-builder-sheet'), mockPhone.up !== null]).toEqual([true, true]);
+    expect([!!v.getByTestId('ai-builder-input'), mockPhone.up]).toEqual([true, null]);
   });
 });
 
@@ -997,6 +1239,24 @@ describe('the page that adds exercises', () => {
     await press(v.getByTestId('builder-add'));
     await wait(100);
     expect([!!v.getByTestId('exercise-picker-page'), rowsOf(v).length]).toEqual([true, 3]);
+  });
+  // SHEET-CLOSE-M: both counted from 1, so the two stood side by side under one number.
+  it('such an iPhone, and the page that links exercises comes next: the two go by a name of their own, also when the word comes late', async () => {
+    const v = await open();
+    await press(v.getByTestId('builder-add'));
+    await wait(100);
+    mockPhone.slide = null;
+    await tick(v, BENCH);
+    await press(v.getByTestId('picker-add'));
+    await wait(700);
+    const late = mockPhone.word;
+    mockPhone.up = null; mockPhone.slide = 300;
+    await openMenu(v);
+    await line(v, 'link');
+    expect(v.getByTestId('superset-page')).toBeTruthy();
+    expect((console.error as jest.Mock).mock.calls.filter(([words]) => /same key/.test(String(words)))).toEqual([]);
+    await act(async () => { late?.(); });
+    expect([!!v.queryByTestId('superset-page'), v.queryByTestId('exercise-picker-page', HIDDEN)]).toEqual([true, null]);
   });
 });
 
@@ -1127,14 +1387,20 @@ describe('on the phone', () => {
     const { at } = laid(v, 'builder-screen', phone, fontScale);
     expect(end(at('row-0-header'))).toBeLessThanOrEqual(phone.height - 60);
   });
-  it.each([[IPHONE, 1], [IPHONE, 1.3], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1.3], [{ width: 360, height: 640, top: 24, bottom: 0 }, 1.3], [{ width: 320, height: 568, top: 20, bottom: 0 }, 1.3]])('a client\'s copy, %j, text times %d: "Assign to Jordan for today" and its answer stand over the tab bar without a scroll', async (phone, fontScale) => {
+  it.each([[IPHONE, 1], [IPHONE, 1.3], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1.3], [{ width: 360, height: 640, top: 24, bottom: 0 }, 1.3], [{ width: 320, height: 568, top: 20, bottom: 0 }, 1.3]])('a client\'s copy, %j, text times %d: "Assign to Jordan for today" and its answer stand over the tab bar; where Roman and large text leave no room for the answer, the page comes to it', async (phone, fontScale) => {
     await size(phone, fontScale);
     const v = await open({ planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, phone);
     await press(v.getByTestId('client-copy-assign'));
     await wait(400);
     const { at } = laid(v, 'builder-screen', phone, fontScale);
     const [button, answer] = [at('client-copy-assign'), at('client-copy-note')];
-    expect([button.height >= 44, Math.round(button.x), Math.round(wide(button)), answer.y >= end(button), end(answer) <= phone.height - phone.bottom - 60]).toEqual([true, 24, phone.width - 24, true, true]);
+    const [room, top, copy] = [phone.height - phone.bottom - 60, at('builder-page').y, at('client-copy-bar')];
+    const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    const lay = (id: string, y: number, height: number) => fireEvent(v.getByTestId(id), 'layout', { nativeEvent: { layout: { x: 0, y, width: phone.width, height } } });
+    await act(async () => { await lay('builder-page', top, room - top); await lay('client-copy-bar', copy.y - top, copy.height); });
+    const [{ y: moved } = { y: 0 }] = (to.mock.calls.pop() ?? []) as { y: number }[];
+    expect([button.height >= 44, Math.round(button.x), Math.round(wide(button)), answer.y >= end(button), end(answer) - moved <= room, end(button) <= room, button.y - moved >= top]).toEqual([true, 24, phone.width - 24, true, true, true, true]);
+    expect(moved > 0).toBe(phone.width === 320);
   });
   it('a program\'s name of 120 letters and a workout\'s name of two lines leave the two buttons in the bar', async () => {
     const phone = { ...IPHONE, width: 320 };

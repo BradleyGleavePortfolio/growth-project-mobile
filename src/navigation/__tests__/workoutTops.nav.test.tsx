@@ -14,6 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 
 const mockUser = { id: 'client-tops', role: 'client', coach_id: 'coach', profile: {} };
+jest.mock('../../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active', openPlans: jest.fn(), messageCoach: jest.fn() }),
 }));

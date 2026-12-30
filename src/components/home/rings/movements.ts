@@ -22,8 +22,8 @@ import type { DialView } from './homeRings';
 
 /** An exercise as the coach planned it. */
 interface Row { name: string; sets: number; order?: number; id?: string }
-/** An exercise as it stands in a workout. `order`: its number on the plan, null when the client brought it; absent when the workout does not say. `of`: the number of the row it is or stands for, null when the client added it; absent as `order`. */
-interface Part { name: string; sets: number; marked: number; order?: number | null; id?: string | null; away?: boolean; of?: number | null }
+/** An exercise as it stands in a workout. `order`: its number on the plan, null when the client brought it; absent when the workout does not say. `of`: the number of the row it is or stands for, null when the client added it; absent as `order`. `asked`: the sets that row asked for, in a finished workout. */
+interface Part { name: string; sets: number; marked: number; order?: number | null; id?: string | null; away?: boolean; of?: number | null; asked?: number }
 
 /** A workout this phone holds: under way, or finished and not wholly answered by the server. */
 interface PhoneWork {
@@ -43,14 +43,14 @@ const trained = (parts: readonly Part[] | null): Part[] => (parts ?? []).filter(
 /** completion_payload, as Finish writes it: every exercise of the workout with its sets. Null when it cannot be read. */
 function finishedParts(payload: unknown): Part[] | null {
   const list = (payload as { exercises?: unknown } | null | undefined)?.exercises as
-    { exerciseName?: string; workoutPlanExerciseId?: string | null; plan_order?: number; instead_of?: number; sets?: { status?: string }[] }[] | undefined;
+    { exerciseName?: string; workoutPlanExerciseId?: string | null; plan_order?: number; instead_of?: number; asked_sets?: number; sets?: { status?: string }[] }[] | undefined;
   if (!Array.isArray(list) || list.length === 0 || !list.every((e) => Array.isArray(e?.sets))) return null;
   // An app before LINE-MENU-M wrote no numbers of the plan, so it does not say whose an exercise is.
   const of = (e: (typeof list)[number]) => e.plan_order ?? e.instead_of ?? null;
   const says = list.some((e) => of(e) !== null);
   return list.map((e) => ({
     name: e.exerciseName ?? '', id: e.workoutPlanExerciseId, sets: e.sets!.length, marked: e.sets!.filter((s) => s?.status === 'completed').length,
-    ...(says ? { order: e.plan_order ?? null, of: of(e) } : {}),
+    ...(says ? { order: e.plan_order ?? null, of: of(e), asked: e.asked_sets } : {}),
   }));
 }
 
@@ -125,8 +125,10 @@ function movementsOf(a: ClientWorkoutAssignmentWithPlan, phone: PhoneWork[], who
   // With nothing marked it knows no more than the server: opened again, it does not undo a finished one.
   const here = phone.find((w) => w.assignmentId === a.id && (!w.parts || trained(w.parts).length > 0));
   if (!here && !a.completed_at) return whole ? { done: 0, of: rows.length } : null;
-  const plan = here?.began?.length ? here.began : rows;
   const parts = here ? here.parts : finishedParts(a.completion_payload);
+  // A finish names every row it was trained by, with its sets: the coach can have saved the day since, and its rows have new numbers.
+  const trainedBy = new Map((parts ?? []).flatMap((p): [number, Row][] => (p.of != null && p.asked !== undefined ? [[p.of, { name: p.name, sets: p.asked, order: p.of }]] : [])));
+  const plan = here?.began?.length ? here.began : trainedBy.size ? [...trainedBy.values()] : rows;
   return { done: parts ? rowsDone(plan, parts.filter((p) => p.of !== null)) : plan.length, of: plan.length };
 }
 

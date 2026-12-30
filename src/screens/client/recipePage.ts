@@ -19,8 +19,6 @@ interface IngredientLine {
 }
 export interface PageRecipe extends LibraryRecipe {
   description?: string | null;
-  carbs?: number | null;
-  fat?: number | null;
   fiber?: number | null;
   ingredients: string[];
   instructions: string[];
@@ -62,6 +60,17 @@ function linesOf(recipe: PageRecipe): { raw: string; parts: IngredientLine | nul
     const name = all[i]?.name;
     return { raw, parts: typeof name === 'string' && name.trim() !== '' && raw.includes(name) ? all[i] : null };
   }).filter(({ raw }) => raw !== '');
+}
+
+/**
+ * Whether this recipe names a food without an amount ("Salt"): the Prep guide's sums count such a line as one. undefined where a
+ * line was not taken apart (an older server). The guide says "eggs" where two recipes say "egg" and "eggs".
+ */
+export function namesWithoutAmount(recipe: PageRecipe, food: string): boolean | undefined {
+  const lines = linesOf(recipe);
+  if (lines.some(({ parts }) => !parts)) return undefined;
+  const name = food.trim().toLowerCase();
+  return lines.some(({ parts }) => parts && !isNumber(parts.quantity) && ['', 's', 'es'].some((end) => parts.name.trim().toLowerCase() + end === name));
 }
 
 export interface IngredientRow { name: string; amount?: string; note?: string; grams?: string }

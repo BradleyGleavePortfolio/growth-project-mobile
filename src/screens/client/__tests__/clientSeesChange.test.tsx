@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, within } from '@testing-library/react-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const mockNavigate = jest.fn();
+jest.mock('../active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@react-navigation/native', () => {
   const R = jest.requireActual('react');
   const navigate = (...a: unknown[]) => mockNavigate(...a);

@@ -20,7 +20,11 @@ export const clientCopyCopy = (first: string) => ({
   failed: `The workout was not assigned to ${first}. Check your connection and try again.`,
 });
 
-export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
+export function ClientCopyBar({ planId, clientId, firstName, prepare, rests = false, onSaid }: {
+  /** Roman works on the copy, or a draft waits: it is not assigned meanwhile. */
+  rests?: boolean;
+  /** Where its answer ends on the page. */
+  onSaid?: (end: number) => void;
   planId: string; clientId: string; firstName: string; prepare: () => Promise<{ ok: boolean; content?: string }>;
 }) {
   const { semanticColors: sc } = useTheme();
@@ -32,7 +36,7 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
   const tell = (line: string) => { setNote(line); if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line); };
   const copy = clientCopyCopy(firstName);
   const busy = assign.isPending;
-  const off = busy || done || gone;
+  const off = busy || done || gone || rests;
   const onAssign = async () => {
     if (off) return;
     setNote(null);
@@ -52,7 +56,7 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
     }
   };
   return (
-    <View testID="client-copy-bar" style={styles.bar}>
+    <View testID="client-copy-bar" style={styles.bar} onLayout={({ nativeEvent: { layout: at } }) => { if (note) onSaid?.(at.y + at.height); }}>
       <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{copy.intro}</Text>
       {/* REDO-COACH-133: an outlined forest action; the builder's Save is the
           screen's one filled button. The press haptic comes from HapticPressable. */}
@@ -69,6 +73,6 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
 }
 
 const styles = StyleSheet.create({
-  bar: { gap: spacing.md, marginBottom: spacing.md },
+  bar: { gap: spacing.md, marginTop: spacing.md, marginBottom: spacing.md },
   button: { alignItems: 'center', borderWidth: 1, borderRadius: radius.button, paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
 });

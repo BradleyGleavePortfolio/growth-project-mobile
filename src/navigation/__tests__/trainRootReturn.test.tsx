@@ -19,6 +19,7 @@ const mockFlags = { clientCalendar: true, communityTab: true, romanChat: false, 
 let mockMutateOptions: { onSuccess?: (data: unknown) => void } | null = null;
 const mockLoadSession = jest.fn();
 
+jest.mock('../../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }),
 }));

@@ -6,10 +6,13 @@
  */
 import React from 'react';
 import { Alert } from 'react-native';
+import * as library from '@testing-library/react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { loggerOf } from '../testSupport/logger';
 
 const mockFlags = { romanChat: false, shareSheetV2: false, clientTrainV2: true };
+jest.mock('../screens/client/active-workout/line/clipSlot', () => ({ useClipSlot: () => null })); // the pages without a clip: it is no part of what a workout keeps and sends
 jest.mock('../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 const mockUser = { id: 'client-c5', role: 'student', coach_id: 'coach-sam' };
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
@@ -176,6 +179,8 @@ jest.mock('../offline', () => ({
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import { getTodayString } from '../utils/date';
 
+const { page, button, finish } = loggerOf(library);
+
 // ── Fixtures (fictional) ──────────────────────────────────────────────────────
 const ASSIGNMENT = 'asg-today';
 const START = Date.UTC(2026, 10, 11, 17, 0, 0);
@@ -207,17 +212,9 @@ async function openScreen(assignment: string | null = ASSIGNMENT) {
   mockStore.set(mockUser.id, stored(assignmentId));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const view = await render(<QueryClientProvider client={client}><ActiveWorkoutScreen /></QueryClientProvider>);
-  await waitFor(() => expect(view.getByText('Finish workout')).toBeTruthy());
+  // Every set is done: it opens on its last page. The coach's name comes from its own read (useMyCoaches): wait for it.
+  await waitFor(() => expect([page(), page() === 'done' && button()]).toEqual(['done', 'Send to Sam']));
   return Object.assign(view, { client });
-}
-async function openSummary(view: Awaited<ReturnType<typeof openScreen>>) {
-  await act(async () => { fireEvent.press(view.getByTestId('finish-workout')); });
-  await waitFor(() => expect(view.getByTestId('workout-summary-c5')).toBeTruthy());
-  // The coach's name comes from its own read (useMyCoaches): wait for it, so no case races it.
-  await waitFor(() => expect(view.getByText('Send to Sam')).toBeTruthy());
-}
-async function press(view: Awaited<ReturnType<typeof openScreen>>, testID: string) {
-  await act(async () => { fireEvent.press(view.getByTestId(testID)); });
 }
 // The completion as the queue stored it (the engine clears it once the server answers).
 const queuedInput = () => {
@@ -243,13 +240,12 @@ describe('S5: no signal at Send, then the app is killed and started again', () =
   it('the engine sends the workout, then the completion with post_rpe and post_notes, once', async () => {
     mockSaveAnswer = 'offline';
     const view = await openScreen();
-    await openSummary(view);
-    await press(view, 'effort-8');
-    await act(async () => { fireEvent.changeText(view.getByTestId('coach-note'), 'Last bench set was a grind.'); });
-    await press(view, 'send-to-coach');
+    await act(async () => { fireEvent.press(view.getByRole('radio', { name: 'Hard' })); });
+    await act(async () => { fireEvent.changeText(view.getByPlaceholderText('Add your own words'), 'Last bench set was a grind.'); });
+    await finish();
     await waitFor(() => expect(view.getByText('Not sent to Sam yet')).toBeTruthy());
     expect(mockRows).toHaveLength(1);
-    expect(queuedInput()).toMatchObject({ post_rpe: 8, post_notes: 'Last bench set was a grind.' });
+    expect(queuedInput()).toMatchObject({ post_rpe: 9, post_notes: 'Last bench set was a grind.' });
     expect(mockServer.workouts).toHaveLength(0);
     expect(mockComplete).not.toHaveBeenCalled();
     await view.unmount();
@@ -261,7 +257,7 @@ describe('S5: no signal at Send, then the app is killed and started again', () =
     await fresh.pushQueuedWorkouts();
     expect(mockServer.workouts).toHaveLength(1);
     expect(mockComplete).toHaveBeenCalledTimes(1);
-    expect(mockComplete).toHaveBeenCalledWith(ASSIGNMENT, expect.objectContaining({ post_rpe: 8, post_notes: 'Last bench set was a grind.' }));
+    expect(mockComplete).toHaveBeenCalledWith(ASSIGNMENT, expect.objectContaining({ post_rpe: 9, post_notes: 'Last bench set was a grind.' }));
     expect(mockCreate.mock.invocationCallOrder[mockCreate.mock.calls.length - 1]).toBeLessThan(mockComplete.mock.invocationCallOrder[0]);
     await fresh.pushQueuedWorkouts();
     expect(mockServer.workouts).toHaveLength(1);
