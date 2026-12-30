@@ -57,8 +57,8 @@ const push = require('../../services/pushTapRouter') as typeof import('../../ser
 
 const LEARN = ['Learn', 'LearnLesson'];
 const COURSE = ['Course', 'CourseWeek', 'CourseLesson', 'CourseComplete'];
-/** HIDDEN-OUT-M: recipes wait for RECIPES_READY, the guidelines for learnHub; the rest are old pages no row opened. */
-const OUT = ['Recipes', 'RecipeDetail', 'PrepGuide', 'CoachGuidelines', 'Preferences', 'PrivateCommunityHub', 'ClientUpcomingSessions', 'BrandedCheckoutWebView'];
+/** HIDDEN-OUT-M: the guidelines wait for learnHub; the rest are old pages no row opened. */
+const OUT = ['CoachGuidelines', 'Preferences', 'PrivateCommunityHub', 'ClientUpcomingSessions', 'BrandedCheckoutWebView'];
 const GONE = [...LEARN, ...COURSE, 'Bloodwork', 'BloodworkReviewQueue', ...OUT];
 const INBOX = { tab: 'Home', stack: ['HomeMain', 'NotificationCenter'], page: 'NotificationCenterScreen' };
 

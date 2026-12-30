@@ -89,8 +89,8 @@ it.each([
   ['active-only', 'One meal logged. A workout is in progress.', 'Resume workout', mockResumeDestination],
   ['active-assigned', 'One meal logged. A workout is in progress.', 'Resume workout', mockResumeDestination],
   ['done', 'One meal logged. Workout complete.', 'Open Train', ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
-  ['empty', 'One meal logged.', 'Log a meal', ['Log']],
-  ['coachless', 'One meal logged.', 'Log a meal', ['Log']],
+  ['empty', 'One meal logged.', 'Log a meal', ['Log', { screen: 'FoodDay', pop: true }]],
+  ['coachless', 'One meal logged.', 'Log a meal', ['Log', { screen: 'FoodDay', pop: true }]],
 ] as const)('%s: truthful line and a CTA that opens what it names', async (state, line, label, destination) => {
   if (state === 'assigned' || state === 'done' || state === 'active-assigned') mockAssignments.mockResolvedValue([
     { id: 'pending-assignment', completed_at: null, workout_plan: { name: 'Foundations' } },
@@ -175,7 +175,7 @@ it.each([['simple', 0], ['full', 24]] as const)('keeps coachless actions in %s m
   for (const [label, destination] of [['home-notification-bell', 'NotificationCenter'],
     ['Log a meal to see your protein', 'Log'], [mode === 'simple' ? 'Log a meal to see your calories' : 'Log a meal to see your carbs', 'Log'], ...(mode === 'full' ? [['Log a meal to see your fat', 'Log']] : [])]) {
     await fireEvent.press(label.startsWith('home-') ? screen.getByTestId(label) : screen.getByLabelText(label));
-    expect(mockNavigate).toHaveBeenLastCalledWith(destination);
+    expect(mockNavigate).toHaveBeenLastCalledWith(destination, ...(destination === 'Log' ? [{ screen: 'FoodDay', pop: true }] : []));
   }
   await act(async () => screen.getByTestId('home-scroll').props.refreshControl.props.onRefresh());
   for (const load of [mockDay.loadDayData, mockDay.loadProfile]) expect(load).toHaveBeenCalledTimes(2);

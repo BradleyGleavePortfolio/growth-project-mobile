@@ -238,7 +238,7 @@ describe('4: any other chip, or a search', () => {
   it('8: without a single recipe there is nothing to show, so no button says so', async () => {
     await open(answered, 'sam', []);
     await search('zzz');
-    expect([!!screen.queryByText('No matches'), !!button('Show all')]).toEqual([true, false]);
+    expect([!!screen.queryByText('No recipes yet'), !!screen.queryByText('No matches'), !!button('Show all')]).toEqual([true, false, false]);
   });
   it('4: Clear search empties the field and brings the list back; without words there is no such button', async () => {
     await open();
@@ -543,6 +543,13 @@ describe('8 and 9: loading, failed, empty, and coming back', () => {
     await open(answered, null, []);
     expect(screen.getByText('No recipes yet')).toBeTruthy();
     expect(screen.getByText('Recipes available to this account appear here.')).toBeTruthy();
+    // RECIPES-ON-M: a chip or typed words change nothing about that; "Try a different search" would lead nowhere.
+    await chip('Dinner');
+    await search('chicken');
+    expect(screen.getByText('No recipes yet')).toBeTruthy();
+    expect(allWords()).not.toMatch(/No matches|Try a different|Show all/);
+    await search('');
+    await chip('All');
     mockApi.list.mockResolvedValue({ data: LIBRARY });
     await leave();
     await comeBack();

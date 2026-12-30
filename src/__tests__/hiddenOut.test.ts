@@ -11,6 +11,11 @@ it('the walk finds the pages of the build (control)', () => {
   }
 });
 
+it('recipes are on: each of their pages is in the build', () => {
+  const pages = ['RecipesScreen', 'RecipeDetailScreen', 'PrepGuideScreen', 'GroceryListScreen', 'kitchen/KitchenScreen', 'kitchen/KitchenMenu', 'mealplan/PlanMealScreen'];
+  expect(pages.filter((page) => !inBuild.has(`src/screens/client/${page}.tsx`))).toEqual([]);
+});
+
 it.each([
   ['the pages of the second product (Both pillars)', /^src\/(screens\/coach\/(cross-pillar\/|BothPillarsScreen)|components\/coach\/UniversalClientSearch)/],
   ['the old coach Home', /^src\/(screens\/coach\/CoachHomeScreen|components\/coach\/StripeSetupBanner)/],

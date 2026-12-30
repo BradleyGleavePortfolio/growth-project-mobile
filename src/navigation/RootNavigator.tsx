@@ -92,7 +92,6 @@ import {
   setPushSession,
 } from '../services/pushTapRouter';
 import { isValidPackageShareToken } from '../utils/packageShare';
-import { RECIPES_READY } from '../config/recipesAvailability';
 import { extractJoinPathCode, writePendingInviteCode } from '../lib/pendingInviteCode';
 import {
   hasOnboardingDoneMark, keepOnboardingDone, noteOnboardingShown, profileOnboardingCompleted, refreshCachedProfile,
@@ -102,6 +101,7 @@ import { createLatestRunGuard, isStartupTimeout, withStartupTimeout } from '../l
 import { readDraft as readCoachConsultDraft } from '../lib/coachConsultation/draft';
 import { StartupErrorScreen, StartupPending } from '../components/StartupErrorScreen';
 import { incomingLinkPath, isPublicLinkPath } from './incomingLinks';
+import { openFood } from './openFood';
 
 // A-2 helper. Convert `https://app.trygrowthproject.com/<path>` to its
 // `tgp://<path>` equivalent so the post-signOut replay never escapes to
@@ -254,7 +254,8 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
       ...(isScreenshotMode()
         ? ({
             Home: 'home',
-            Log: 'log',
+            // RECIPES-FOOD-M: Food's own stack; a page opened over the day keeps it beneath.
+            Log: { initialRouteName: 'FoodDay', screens: { FoodDay: 'log', Recipes: 'recipes' } },
           } as Record<string, unknown>)
         : {}),
       // MoreTab linking — combines:
@@ -298,7 +299,6 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
           ...(isScreenshotMode()
             ? {
                 ClientDailyMealPlan: 'plan',
-                ...(RECIPES_READY ? { Recipes: 'recipes' } : {}),
                 Progress: 'progress',
                 Fast: 'fast',
               }
@@ -1066,7 +1066,7 @@ export default function RootNavigator() {
         navigate: (name: string, params?: object) => void;
       };
       if (target === 'first_meal') {
-        nav.navigate('Log');
+        openFood(nav);
       } else if (target === 'first_checkin') {
         nav.navigate('Home', { screen: 'Habits' });
       } else if (target === 'logged_first_weight') {

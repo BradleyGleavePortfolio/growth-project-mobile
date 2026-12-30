@@ -71,6 +71,8 @@ export interface FoodDayViewProps {
   saving: boolean;
   notes: React.ReactNode;
   water: React.ReactNode;
+  /** RECIPES-FOOD-M: the rows to Recipes and the Prep guide, under the water; under the meals of a day that could not be read. */
+  menu?: React.ReactNode;
   /** Minutes after midnight for the now line; the phone's clock by default (tests and renders pass one). */
   nowMin?: number;
   onDateChange: (date: string) => void;
@@ -277,7 +279,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   if (!day || !p.ready) {
     return (
       <FirstDay s={s} masthead={masthead} leftLine={leftLine} isToday={isToday} failed={!p.ready} problem={p.problem} notice={planNotice} counted={counted} refused={refused}
-        nowMin={nowMin} workout={workout} drawn={drawn} reduced={reduced} notes={p.notes} water={p.water} totals={p.totals} photoOf={photoOf}
+        nowMin={nowMin} workout={workout} drawn={drawn} reduced={reduced} notes={p.notes} water={p.water} menu={p.menu} totals={p.totals} photoOf={photoOf}
         onSomethingElse={p.onSomethingElse} onEditFood={p.onEditFood} onPhotoOfMeal={p.onPhotoOfMeal} />
     );
   }
@@ -444,6 +446,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
         {/* With no now line (another day) the extras still get their Add, under the day. */}
         <DayTotalsLine s={s} totals={p.totals} onAdd={nowMin == null ? () => p.onSomethingElse(next?.mealType ?? 'snack') : undefined} />
         <View style={s.water}>{p.water}</View>
+        {p.menu}
         {isPlan || p.coached ? null : (
           <View style={s.quiet} testID="food-day-join">
             <Text style={s.eyebrow}>MEAL PLANS COME FROM A COACH</Text>

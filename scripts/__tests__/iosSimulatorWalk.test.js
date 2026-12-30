@@ -216,7 +216,7 @@ describe('the roads', () => {
 });
 
 describe('what comes back', () => {
-  const step = (page, found, at) => ({ road: 'food', page, route: 'Log', phone: 'large', walk: 'client', found, seconds: 2, picture: `${at}.png` });
+  const step = (page, found, at) => ({ road: 'food', page, route: 'FoodDay', phone: 'large', walk: 'client', found, seconds: 2, picture: `${at}.png` });
   const run = (over = {}) => ({
     steps: [step('food-day', true, 1), step('food-search', true, 2)], videos: ['client-large.mp4'],
     log: 'x [stand-in] sign-in kept: no\ny [screenshot mock] no route for GET /a\n[screenshot mock] no route for GET /a\n'
@@ -235,7 +235,7 @@ describe('what comes back', () => {
 
   it('is red and names the page when a step was not found, and keeps the pictures so far', () => {
     const { dir, faults } = write(run({ steps: [step('food-day', true, 1), step('food-search', false, 2)] }));
-    expect(faults).toEqual(['food: "food-search" (Log) did not come up on the large phone']);
+    expect(faults).toEqual(['food: "food-search" (FoodDay) did not come up on the large phone']);
     expect(fs.readFileSync(path.join(dir, 'index.html'), 'utf8')).toContain('1.png');
   });
 

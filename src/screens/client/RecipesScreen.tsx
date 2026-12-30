@@ -206,6 +206,9 @@ export default function RecipesScreen() {
     };
   }, [data, hidden, me, profile, showingSaved, chip, search, searching, everything, coachId, coachHeading, now.meal, now.day]);
 
+  // The library is not loaded yet: no other word and no other chip would find more, and the page does not say so.
+  const noneYet = !showingSaved && Array.isArray(data) && data.length === 0;
+
   // A new chip or search starts at the top.
   const list = useRef<FlatList<RecipeListRow<LibraryRecipe>>>(null);
   useEffect(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); }, [chip, search]);
@@ -346,7 +349,7 @@ export default function RecipesScreen() {
                 title="No saved recipes"
                 subtitle="Recipes you save from a recipe page appear here."
               />
-            ) : searching || chip !== ALL ? (
+            ) : (searching || chip !== ALL) && !noneYet ? (
               <>
                 <View style={low ? styles.emptyLow : searching && styles.emptySearch}>
                   <StyleCEmpty icon="restaurant-outline" title="No matches" subtitle="Try a different search or filter." />

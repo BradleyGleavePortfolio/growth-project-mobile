@@ -21,6 +21,7 @@ import { useClientStore } from '../../store/clientStore';
 import { track } from '../../lib/analytics';
 import { radius, typography } from '../../theme/tokens';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { openFood } from '../../navigation/openFood';
 import { openTrain } from '../../navigation/openTrain';
 import { useTheme } from '../../theme/ThemeProvider';
 import PendingInviteBanner from '../../components/PendingInviteBanner';
@@ -361,7 +362,7 @@ export default function HomeScreen() {
 
   const goToLog = () => {
     track('home_macro_tapped', { surface: 'home_macro_grid' });
-    navigation.navigate('Log');
+    openFood(navigation);
   };
 
   if (!currentUser) {
@@ -451,7 +452,7 @@ export default function HomeScreen() {
         ) : (
           // With no workout yet, food logging is the primary action.
           <Pressable
-            onPress={() => navigation.navigate('Log')}
+            onPress={() => openFood(navigation)}
             accessibilityRole="button"
             accessibilityLabel="Log a meal"
             testID="home-explore-cta"
