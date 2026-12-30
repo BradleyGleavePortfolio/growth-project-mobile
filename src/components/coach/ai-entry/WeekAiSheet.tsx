@@ -15,10 +15,11 @@ import {
 } from '../../../api/aiBuilderApi';
 import type { SendAnswer } from '../../../lib/ai/draftAnswer';
 import {
-  AI_LABEL, AI_STAGES, appliedToast, APPLY_LOST, applyLabel, describeAiBuilderError, droppedLine, formatRow, KIND_LABELS, noCreditsCopy, PAUSED_COPY, QUICK_ACTIONS,
+  AI_STAGES, appliedToast, APPLY_LOST, applyLabel, describeAiBuilderError, DRAFT_WORDS, droppedLine, formatRow, KIND_LABELS, noCreditsCopy, PAUSED_COPY, QUICK_ACTIONS,
   SCREENING_COPY, UNNAMED_CHANGE,
 } from '../ai-builder/aiBuilderCopy';
 import { fireAiHaptic } from '../ai-builder/useAiBuilder';
+import { sentOf } from '../ai-builder/romanDraft';
 import CoachExerciseName from '../workout-builder/CoachExerciseName';
 import AiRefusalNotice from '../../ai/AiRefusalNotice';
 
@@ -116,7 +117,8 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
   const askAgain = () => { setRomanOff(false); setError(null); setAnswered(0); setPhase('thinking'); setRun((r) => r + 1); };
 
   const pending = results.filter((r) => r.proposal);
-  const accepted = (r: DayResult) => r.proposal?.changes.filter((c) => kept[selKey(r.day, c.change_id)]).map((c) => c.change_id) ?? [];
+  /** By the same rules as the builder: a new order goes only with all the others (ASK-ROMAN-BESIDE-M). */
+  const accepted = (r: DayResult) => (r.proposal ? sentOf(r.proposal.changes, (id) => !!kept[selKey(r.day, id)]) : []);
   const n = pending.reduce((sum, r) => sum + accepted(r).length, 0);
 
   /** Turns the days that are left down. One whose lost Apply did arrive is told to the page, so it never shows an old workout. */
@@ -193,9 +195,10 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
         <View testID="week-ai-sheet" style={[styles.sheet, { backgroundColor: sc.bgPrimary, borderColor: sc.border, paddingBottom: footerBottomPadding(insets.bottom) }]}>
           <View style={[styles.handle, { backgroundColor: sc.border }]} accessible={false} />
           <View style={styles.row}>
-            <Text accessibilityRole="header" style={[typography.h2, styles.grow, { color: sc.textPrimary }]}>
-              {`Week ${week + 1}: ${WEEK_AI_TITLES[action]}`}
-            </Text>
+            <View style={styles.grow}>
+              <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>{`Week ${week + 1}: ${WEEK_AI_TITLES[action]}`}</Text>
+              <Text testID="week-ai-who" style={[typography.caption, { color: sc.textMuted }]}>Roman, AI assistant</Text>
+            </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={12} disabled={phase === 'applying'}
               style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
               <Text style={[typography.bodyMd, { color: sc.accentText }]}>Close</Text>
@@ -222,7 +225,7 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
                 {r.error ? <Text style={[typography.caption, { color: sc.textMuted }]}>{r.error}</Text> : null}
                 {r.proposal ? <Text style={[typography.caption, { color: sc.textMuted }]}>{r.proposal.summary}</Text> : null}
                 {r.proposal?.changes.map((c, i) => (
-                  <WeekChangeRow key={c.change_id} id={selKey(r.day, c.change_id)} change={c} kept={!!kept[selKey(r.day, c.change_id)]}
+                  <WeekChangeRow key={c.change_id} id={selKey(r.day, c.change_id)} change={c} kept={accepted(r).includes(c.change_id)} waits={!!kept[selKey(r.day, c.change_id)]}
                     delay={reduceMotion ? 0 : (di * 3 + i) * 60} reduceMotion={reduceMotion} onToggle={toggle} />
                 ))}
                 {r.proposal?.dropped.length ? (
@@ -230,7 +233,6 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
                 ) : null}
               </View>
             )) : null}
-            {pending.length ? <Text style={[typography.caption, { color: sc.textMuted }]}>{AI_LABEL}</Text> : null}
           </ScrollView>
           {pending.length ? (
             <View style={styles.row}>
@@ -251,8 +253,9 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
   );
 }
 
-type RowProps = { id: string; change: AiBuilderChange; kept: boolean; delay: number; reduceMotion: boolean; onToggle: (id: string) => void };
-function WeekChangeRow({ id, change, kept, delay, reduceMotion, onToggle }: RowProps) {
+/** `waits`: it is wanted, and goes in again with the others it needs. */
+type RowProps = { id: string; change: AiBuilderChange; kept: boolean; waits: boolean; delay: number; reduceMotion: boolean; onToggle: (id: string) => void };
+function WeekChangeRow({ id, change, kept, waits, delay, reduceMotion, onToggle }: RowProps) {
   const { semanticColors: sc } = useTheme();
   const anim = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   useEffect(() => {
@@ -271,13 +274,13 @@ function WeekChangeRow({ id, change, kept, delay, reduceMotion, onToggle }: RowP
       <View style={styles.row}>
         <Text style={[typography.caption, styles.badge, { color: sc.accentText, borderColor: sc.accentText }]}>{kind}</Text>
         {removedId ? <CoachExerciseName id={removedId} fallback={removedId} prefix="" style={titleStyle} /> : <Text numberOfLines={2} style={titleStyle}>{name}</Text>}
-        <Switch testID={`week-ai-keep-${id}`} value={kept} onValueChange={() => onToggle(id)}
+        <Switch testID={`week-ai-keep-${id}`} value={kept} disabled={waits && !kept} onValueChange={() => onToggle(id)}
           accessibilityLabel={`Keep this change: ${kind} ${name}${delta ? `, ${delta}` : ''}. ${change.reason}`} />
       </View>
       {delta ? <Text style={[typography.body, { color: sc.textPrimary }]}>{delta}</Text> : null}
       <Text style={[typography.caption, { color: sc.textMuted }]}>{change.reason}</Text>
       {change.warnings.map((w) => <Text key={w} style={[typography.caption, { color: sc.textPrimary }]}>{`Warning: ${w}`}</Text>)}
-      {!kept ? <Text style={[typography.caption, { color: sc.textMuted }]}>Not applied.</Text> : null}
+      {!kept ? <Text style={[typography.caption, { color: sc.textMuted }]}>{waits ? DRAFT_WORDS.needsAll : 'Not applied.'}</Text> : null}
     </Animated.View>
   );
 }
