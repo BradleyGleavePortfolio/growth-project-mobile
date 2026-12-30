@@ -200,6 +200,39 @@ it('swapped away in a superset, and its old set "Not done": the list still leads
   expect((await onThisPhone())[0].sets.map((s) => [s.weight, s.reps, s.completed])).toEqual([[55, 10, true]]);
 });
 
+it('everything else is done, and that old set is in front: a look at another one leads back to it, and its "Done" to the last page', async () => {
+  world.catalog = [{ id: 'row', name: 'Cable Row', muscle: 'back', equipment: 'cable' }];
+  await open([{ ...A, sets: 1 }, { ...B, sets: 1 }]);
+  await doneSet(); // Dumbbell Row
+  await tap('line-dots'); // Push-up is lit
+  await tap('line-change-set');
+  await tap('line-set-0-0');
+  await tap('line-dots');
+  await tap('line-swap');
+  await answer('Choose replacement');
+  await choose('Cable Row');
+  await tap('line-button'); // "Add weight"
+  await typeIn('weight', '30');
+  await doneSet();
+  await doneSet();
+  expect(page()).toBe('done');
+  await tap('line-cross');
+  await answer('Keep training');
+  await tap('line-dots');
+  await tap('line-all');
+  await tap('line-entry-0');
+  await tap('line-set-0-0');
+  await tap('line-not-done');
+  await tap('line-dots');
+  await tap('line-change-set');
+  await tap('line-set-2-0');
+  expect([says('Push-up'), !!screen.queryByTestId('line-not-done')]).toEqual([true, true]);
+  await tap('line-button');
+  expect([page(), says('Dumbbell Row'), !!screen.queryByTestId('line-not-done')]).toEqual(['pair', true, false]);
+  await tap('line-button');
+  expect([page(), (await onThisPhone()).map((e) => e.sets.every((one) => one.completed))]).toEqual(['done', [true, true, true]]);
+});
+
 it('a second tap within half a second lands on "Not done" of the page that opened: the set stays done', async () => {
   await open([A, B]);
   await doneSet();
