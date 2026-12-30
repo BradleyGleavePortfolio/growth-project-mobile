@@ -119,10 +119,10 @@ function lineOf(text: string): Line {
   const seasoning = found.some(([word]) => /^(?:tsp|teaspoons?|pinch|dash)$/.test(word));
   return { words: found.map(([word]) => word), food: found.map(({ 0: word, index }) => !seasoning && /^\s*(?:$|[^\s\p{L}\p{N}-]|(?:and|or|with|in)\b)/u.test(line.slice(index + word.length))) };
 }
-/** How a line answers a typed word: the food itself before what is made of it, each as it was typed before its other form. */
+/** How a line answers a typed word: the food itself before what is made of it, each as it was typed before its other form; for "nut" walnuts before nutritional yeast. */
 const placeIn = ({ words, food }: Line, asked: Asked): number => Math.max(0, ...words.map((word, i) => {
   const how = answer(word, asked);
-  return how > 2 && food[i] ? how + 2 : how;
+  return how === 1 ? 2.5 : how > 2 && food[i] ? how + 2 : how;
 }));
 
 /**
@@ -190,7 +190,7 @@ export function withWords<T extends LibraryRecipe>(recipes: T[], search: string)
     const named = asked.map((word) => answers(title.words, word));
     const held = asked.map((word, k) => (named[k] > 1 ? named[k] + 10 : Math.max(named[k], ...rest.map((line) => placeIn(line, word)))));
     if (held.includes(0)) return [];
-    const together = [title, ...rest].some(({ words }) => words.some((_, i) => asked.every((word, k) => answers(words.slice(i + k, i + k + 1), word) > 1)));
+    const together = [title, ...rest].some(({ words }) => words.some((_, i) => asked.every((word, k) => answers(words.slice(i + k, i + k + 1), word) > 0)));
     return [{ recipe, place: (named.every((how) => how > 1) ? 2000 : together ? 1000 : 0) + held.reduce((sum, how) => sum + how, 0) }];
   });
   return found.sort((a, b) => b.place - a.place).map(({ recipe }) => recipe);

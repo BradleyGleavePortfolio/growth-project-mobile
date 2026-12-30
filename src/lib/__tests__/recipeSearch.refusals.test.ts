@@ -26,7 +26,7 @@ it.each(WAYS)('"%s", for each food of the nine: no dish that lists it', (way) =>
 });
 
 it.each([['dairy', 32], ['gluten', 37]])('%s: as many as its chip holds, however it is written', (food, count) => {
-  const ways = [...WAYS.slice(0, 15), '%sfree', '%s fre', 'no %s.', 'no. %s', 'non-%s', 'without %s.', 'w/o %s', 'w/ o %s', 'wo %s', 'free of %s.', 'free from: %s', '-%s', '\u2212%s', 'recipes without %s.'];
+  const ways = [...WAYS.slice(0, 15), '%sfree', '%s fre', 'no %s.', 'no. %s', 'non-%s', 'without %s.', 'w/o %s', 'w/ o %s', 'wo %s', 'free of %s.', 'free from: %s', '-%s', '\u2212%s', 'recipes without %s.', '%s -free', 'recipes free of %s.', 'recipes free from %s'];
   expect(ways.map((way) => [way, titles(way.replace('%s', food)).length])).toEqual(ways.map((way) => [way, count]));
 });
 it('two foods asked away, with any mark between', () => {
@@ -35,7 +35,7 @@ it('two foods asked away, with any mark between', () => {
   for (const words of ['dairy free / gluten free', 'dairy-free, gluten-free.', 'dairy/gluten free', 'no dairy, gluten', 'no dairy; no gluten', 'dairyfree glutenfree', 'dairy + gluten free']) expect([words, titles(words).sort()]).toEqual([words, both]);
 });
 it('a food that is no allergen of the nine: nothing, never the food', () => {
-  for (const words of ['almond free.', 'no almonds.', 'without almonds', 'almonds without', 'free almonds', 'no dairy, almonds', 'no dairy; almonds.', 'w/o almonds', '-almonds']) expect([words, titles(words)]).toEqual([words, []]);
+  for (const words of ['almond free.', 'no almonds.', 'without almonds', 'almonds without', 'free almonds', 'no dairy, onion', 'no dairy; onion.', 'w/o almonds', '-almonds']) expect([words, titles(words)]).toEqual([words, []]);
   expect(titles('almonds')).not.toEqual([]);
 });
 it('what is no refusal is still found, with any mark', () => {
@@ -45,6 +45,10 @@ it('what is no refusal is still found, with any mark', () => {
   expect(titles('no dairy, dinner').length).toBeGreaterThan(5);
   expect(titles('no-stir peanut butter')).toEqual([]); // "no stir" is read as an ask to stay away: nothing is the safe side
   for (const words of ['nonfat', 'boneless', 'low sodium soy sauce', 'unsweetened soy milk', 'low carb', 'free']) expect([words, titles(words).length > 0]).toEqual([words, true]);
+});
+it('a name that says it as one phrase, and a food asked away behind it', () => {
+  const bites: LibraryRecipe = { id: 'b', title: 'No-Bake Bites', created_by_id: null, tags: ['gluten-free'], allergens: [], allergens_declared: true, ingredients: ['1 cup oats'] };
+  for (const words of ['no bake', 'no bake, gluten free', 'no bake and gluten free', 'no bake no gluten']) expect([words, withWords([bites], words).length]).toEqual([words, 1]);
 });
 it.each(['...', '(', '-', '&', ','])('"%s" alone is in no recipe', (words) => expect(titles(words)).toEqual([]));
 it('a long text that was pasted is answered at once', () => {

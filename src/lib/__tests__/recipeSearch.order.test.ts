@@ -26,6 +26,11 @@ it.each<[string, RegExp, number]>([
   ['garlic', /cloves? garlic/, 10], ['onion', /onion/, 10], ['lemon', /lemon/i, 4], ['corn', /corn(?!starch)/i, 5], ['chicken', /chicken (?:breast|tenders|sausage)|ground chicken/, 13], ['tomatoes', /tomatoes|Tomato/, 15],
   ['beef', /ground beef/, 2], ['ginger', /fresh ginger/, 4], ['milk', /milk/, 10], ['eggs', /\beggs\b/, 10],
 ])('"%s": the food itself first', (words, says, n) => expect(say(words, says, n)).toBe(n));
+it('"nut": every dish with a nut before the one with nutritional yeast', () => {
+  const all = found('nut');
+  expect(all.length).toBeGreaterThan(5);
+  expect(all.map(({ ingredients }) => (ingredients ?? []).some((line) => /nuts?\b/i.test(line))).lastIndexOf(true)).toBeLessThan(all.findIndex(({ ingredients }) => !(ingredients ?? []).some((line) => /nuts?\b/i.test(line))));
+});
 it('a dish with the food before one with its broth, its powder or a pinch of it; the order they came in stays among equals', () => {
   const dish = (title: string, ...ingredients: string[]): LibraryRecipe => ({ id: title, title, created_by_id: null, ingredients });
   const list = [dish('A', '1 cup celery broth'), dish('B', '1 tsp ground celery'), dish('C', '1 cup celery, diced'), dish('D', '2 tbsp celery powder'), dish('E', '1 bag carrots and celery'), dish('F', '1 dash of celery'), dish('G', '3 celeries'), dish('H', '1 cup celery (100 g)'), dish('I', '1 cup celery-root mash')];
