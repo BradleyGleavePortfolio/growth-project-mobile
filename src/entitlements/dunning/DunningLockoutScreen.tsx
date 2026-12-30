@@ -130,7 +130,7 @@ export function endPlanAlertBody(status: ClientDunningStatus | null | undefined)
   if (inDunning(status)) {
     return `${amount ? `The unpaid ${amount} is canceled, so you are not charged for it.` : 'The unpaid balance is canceled, so you are not charged for it.'} Your access ends now. If a payment went through in the meantime, you keep the period you paid for instead. Your data stays in your account.`;
   }
-  return 'Your plan ends at the end of the period you already paid for, and you will not be charged again. There is no refund for the current period. Your data stays in your account.';
+  return 'Your plan ends at the end of the period you already paid for, and you will not be charged again. To ask for a refund, email support. Your data stays in your account.';
 }
 
 /** Subject of every support email from the payment screens. */
