@@ -72,3 +72,38 @@ it('a recipe is read once, not again for each letter that is typed', () => {
   for (const typed of ['r', 'ri', 'ric', 'rice b', 'no nuts', 'rice no eggs']) withWords([one], typed);
   expect(reads - first).toBeLessThanOrEqual(1); // the words of its foods, for the first "no nuts"
 });
+
+// LS round 1 at #1387 (AUDIT 8218032913) and LS at #1389.
+it('a word the coach writes as one, or a food that holds one of the nine, counts for "no eggs", "no nuts" and the like; three words do not', () => {
+  const holds: [asked: string[], lines: string[]][] = [
+    [['no eggs', 'egg free'], ['4 eggwhites', '2 tbsp aioli', '1 cup eggnog']], [['no nuts', 'nut free'], ['2 tbsp pesto', '1 tbsp Nutella', '2 tbsp peanutbutter']], [['no peanuts', 'peanut free'], ['2 tbsp peanutbutter']],
+    [['no soy', 'soy free'], ['1 cup soymilk', '1 cup soya milk', '1 cup soya']], [['no fish', 'fish free'], ['2 fishcakes', '5 oz halibut']], [['no shellfish'], ['5 oz squid']],
+  ];
+  const rice = dish('Rice', [], ['1 cup rice']);
+  for (const [asked, lines] of holds) for (const typed of asked) for (const line of lines) expect([typed, line, titles(typed, [dish('Forgotten', [], [line]), rice])]).toEqual([typed, line, ['Rice']]);
+  const none = [dish('Pudding', [], ['1 pinch nutmeg']), dish('Popcorn', [], ['1 tbsp nutritional yeast']), dish('Bake', [], ['1 eggplant', '2 eggplants'])];
+  for (const typed of ['no nuts', 'nut free', 'no eggs', 'egg free']) expect([typed, titles(typed, none)]).toEqual([typed, ['Pudding', 'Popcorn', 'Bake']]);
+});
+it('such a food beside another ask is asked away too, "x free" before it wants it', () => {
+  for (const [food, allergen] of [['aioli', 'eggs'], ['eggwhites', 'eggs'], ['pesto', 'tree_nuts'], ['halibut', 'fish'], ['fishcakes', 'fish'], ['squid', 'shellfish'], ['soymilk', 'soy'], ['soya', 'soy'], ['nutella', 'tree_nuts'], ['peanutbutter', 'peanuts']]) {
+    const one = [{ ...dish(`Bowl with ${food}`, [allergen]), tags: ['dairy-free'] }];
+    for (const typed of [`no dairy ${food}`, `dairy free, ${food}`, `n ${food}`, `on ${food}`]) expect([typed, titles(typed, one)]).toEqual([typed, []]);
+    expect([food, titles(food, one).length, titles(`dairy free ${food}`, one).length]).toEqual([food, 1, 1]);
+  }
+});
+it('a minus stuck to a food, whatever sign or hidden letter stands between', () => {
+  const toast = { ...dish('Breakfast - Eggs and Toast', ['eggs'], ['2 eggs']), tags: ['breakfast'] };
+  for (const typed of ['breakfast -eggs', 'breakfast (-eggs)', 'breakfast -\u200beggs', 'breakfast \u200b-eggs', 'breakfast \uff0deggs', 'breakfast -*eggs*', 'breakfast;-eggs', 'breakfast \u2014"eggs"', 'breakfast -[eggs']) expect([typed, titles(typed, [toast])]).toEqual([typed, []]);
+  expect(['Breakfast - Eggs', 'breakfast eggs'].map((typed) => titles(typed, [toast]))).toEqual([[toast.title], [toast.title]]);
+  expect(titles('breakfast -eggs', [dish('Breakfast -Eggs and Toast', ['eggs'])])).toEqual(['Breakfast -Eggs and Toast']); // the coach writes it so
+  for (const [typed, same] of [['dinner - (eggs)', 'dinner no eggs'], ['1%-fat milk', '1% fat milk'], ['egg -(free)', 'egg free'], ['egg (-free)', 'egg free']]) {
+    expect([typed, titles(typed, LIBRARY)]).toEqual([typed, titles(same, LIBRARY)]);
+    expect([typed, titles(typed, LIBRARY).length > 0]).toEqual([typed, true]);
+  }
+});
+it('a dish named after its minutes is found by its name, also where it takes longer', () => {
+  const slow = (title: string): LibraryRecipe => ({ ...dish(title), prep_time_min: 15, cook_time_min: 30 });
+  const list = [slow('15-Minute Chicken Bowl'), slow('10 Minute Tacos'), slow('20-Min Beef Stir Fry'), slow('12min Rolls'), slow('Chicken Stew')];
+  for (const { title } of list.slice(0, 4)) for (const typed of [title, title.toLowerCase(), title.replace('-', ' ')]) expect([typed, titles(typed, list)]).toEqual([typed, [title]]);
+  expect([titles('30 minute meals', list), titles('45 minute meals', list).length]).toEqual([[], 5]);
+});

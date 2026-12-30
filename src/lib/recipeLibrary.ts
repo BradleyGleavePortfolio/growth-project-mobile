@@ -106,8 +106,8 @@ function goesWithout(recipe: LibraryRecipe, food: string): boolean {
   if (bears(recipe, `${food}-free`) || bears(recipe, `${listed}-free`)) return true;
   if (ONE_OF_NINE.test(food)) {
     if (/^(?:dairy|gluten)$/.test(listed) || !isListWhole(recipe) || lists(recipe, food)) return false;
-    const asked = askedWord(food), own = new RegExp(`^(?:${OWN_NAMES[food.replace(/s$/, '')] ?? food})s?$`);
-    return !foodWords(recipe).some((word) => ![0, 2].includes(answer(word, asked)) || own.test(word)); // 2 is "nutmeg"
+    const one = food.replace(/s$/, ''), asked = askedWord(one), own = new RegExp(`^(?:${OWN_NAMES[one] ?? food})s?$`);
+    return !foodWords(recipe).some((word) => (answer(word, asked) > 0 && !/^(?:nutmeg|nutritional|eggplants?)$/.test(word)) || own.test(word)); // "eggwhites" is egg
   }
   return /^(?:pork|beef)$/.test(food) && isApps(recipe) && !hasTag(recipe, `has-${food}`);
 }
@@ -131,7 +131,8 @@ function askedWord(word: string): Asked {
   const before = ASKED.get(word);
   if (before) return before;
   if (ASKED.size > 40) ASKED.clear();
-  const asked = asking(word, KEBABS.includes(word) ? KEBABS : oneAndMany(word));
+  const minutes = Number(/^MAX(\d+)M$/.exec(word)?.[1]); // "12 min" is no more than 10, or a dish called so
+  const asked = asking(word, minutes ? [word, `MAX${Math.min(60, minutes - (minutes % 5))}M`] : KEBABS.includes(word) ? KEBABS : oneAndMany(word));
   ASKED.set(word, asked);
   return asked;
 }
@@ -174,7 +175,7 @@ function isSlip(typed: string, word: string): boolean {
  * for a dish without. null: nothing is near.
  */
 function readAs({ typed }: Asked, words: string[]): Asked | null {
-  const meant = words.filter((word) => word !== 'without' && !ONE_OF_NINE.test(word)
+  const meant = /^MAX/.test(typed) ? [] : words.filter((word) => word !== 'without' && !ONE_OF_NINE.test(word)
     && [typed, `${typed}s`, typed.replace(/s$/, '')].some((form) => (typed.length > 5 || (typed.length === 5 && word.length > form.length)) && isSlip(form, word)));
   return meant.length > 0 ? asking(meant[0], meant.flatMap(oneAndMany)) : null;
 }
@@ -225,8 +226,8 @@ const JOINS = new RegExp(`^${AND}$`);
  * before a "no" ("salmon, no dairy", "eggs without dairy"). An ask that is not understood shows nothing at all.
  */
 const OWN_NAMES: Record<string, string> = {
-  nut: 'almond|walnut|pecan|cashew|pistachio|hazelnut|macadamia', fish: 'salmon|tuna|cod|tilapia|trout|sardine|anchovy|anchovie', shellfish: 'shrimp|prawn|crab|lobster|scallop|clam|mussel|oyster',
-  dairy: 'cheese|butter|cream|yogurt|yoghurt|cheddar|feta|mozzarella|parmesan|ricotta', soy: 'tofu|edamame|miso|tempeh|soybean', sesame: 'tahini', gluten: 'flour', egg: 'mayo|mayonnaise|omelett?e?',
+  nut: 'almond|walnut|pecan|cashew|pistachio|hazelnut|macadamia|pesto|nutella|peanutbutter', fish: 'salmon|tuna|cod|tilapia|trout|sardine|anchovy|anchovie|halibut|fishcake', shellfish: 'shrimp|prawn|crab|lobster|scallop|clam|mussel|oyster|squid',
+  dairy: 'cheese|butter|cream|yogurt|yoghurt|cheddar|feta|mozzarella|parmesan|ricotta', soy: 'tofu|edamame|miso|tempeh|soybean|soya|soymilk', sesame: 'tahini', gluten: 'flour', egg: 'mayo|mayonnaise|omelett?e?|aioli|eggwhite',
 };
 const FOOD_NAME = `(?:${NINE}|(?:${Object.values(OWN_NAMES).join('|')})s?)`;
 const NAMED = new RegExp(`^${FOOD_NAME}$`);
@@ -248,12 +249,15 @@ function isWanted(text: string[], at: number): boolean {
 }
 
 const DASH = '[-\u2010-\u2015\u2212]';
+/** A dash stuck to the front of a word asks it away, "-eggs", also behind a sign and before one: "dinner (-eggs)", "dinner -(eggs)". "0%-fat" is none. */
+const BEHIND = '(^|[^\\p{L}\\p{N}%!\\-\u2010-\u2015\u2212])', SIGNS = '[^\\p{L}\\p{N}\\s\\-\u2010-\u2015\u2212]*';
+const STUCK = new RegExp(`${BEHIND}${DASH}+${SIGNS}\\p{L}`, 'u');
 /** What the marks in a search mean, one after the other. */
 const MARKS = ([
   [/[\p{Cf}\uFE0E\uFE0F\u20E3]/gu, ''], [/(\p{L})'(?=\p{L})/gu, '$1'], // nothing to see; "shepherd's"
   [/(^|[^\p{L}\p{N}])w(?:[^\p{L}\p{N}]{1,3}o(?:ut)?(?![\p{L}\p{N}])|o(?=\s+\S))/gu, '$1without'], // "w/o", "wo"
   [/(^|[^\p{L}\p{N}])w\//gu, '$1w '], // "w/ eggs"
-  [new RegExp(`(^|\\s)(?:${DASH}+|!)(?=\\p{L}|\\s+${FOOD_NAME})(?!free|less)`, 'gu'), '$1no '], // "-nuts"
+  [new RegExp(`${BEHIND}(?:${DASH}+|!)(?=${SIGNS}\\p{L}|\\s+${SIGNS}${FOOD_NAME})(?!${SIGNS}(?:free|less))`, 'gu'), '$1no '], // "-nuts"
   [new RegExp(`(^|\\s)${DASH}+(?=\\s|$)`, 'g'), ' DASH '], [new RegExp(`([\\p{L}\\p{N}])${DASH}(?=[\\p{L}\\p{N}])`, 'gu'), '$1 '],
   [new RegExp(`[/|\\\\\u2044]\\s*(?=${FREE}(?![\\p{L}\\p{N}]))`, 'gu'), ' '], [/[/|\\\u2044]/g, ' or '], // "dairy/free", "dairy/walnuts"
   [new RegExp(`(?:[\\n\\r,;:.!?\u00bf\u00a1()\\[\\]{}'"\u201c-\u201e\u00ab\u00bb*_#%\u2022\u00b7\u3001\u3002]|${DASH})+`, 'g'), ' , '],
@@ -276,7 +280,7 @@ const REWRITTEN = ([
   [/(^| )omelettes?(?= |$)/g, '$1omelet'], [/(^| )scrambled(?= |$)/g, '$1scramble'], [/(^| )crock(?: ?p(?:o|ots?)?)?(?= |$)/g, '$1slow cooker'],
   [/(^| )bbq(?= |$)/g, '$1barbecue'], [/(^| )stirfry(?= |$)/g, '$1stir fry'], [/(^| )(tomat|potat)os(?= |$)/g, '$1$2oes'],
   [/(^| )curry(?= |$)/g, '$1curr'], // "Curried Chicken Salad" too
-  [/(^| )(\d+) min(?:ut?|utes?|s)?(?= |$)/g, '$1under$2'], // "30 minute meals"
+  [/(^| )(?:(?:in|under|within) )*(\d+) ?min(?:ut?|utes?|s)?(?= |$)/g, '$1MAX$2M'], // "30 minute meals", "dinner in 30min", "under 30 minutes"
 ] as const);
 
 /**
@@ -326,9 +330,10 @@ const linesOf = once((recipe): Line[] => {
   // "protein shake" asks for a dish with protein in it, 10 g and more; "high protein" keeps to the tag, and dishes with the tag stand first.
   const protein = (recipe.protein ?? 0) >= 10 ? ['protein dish'] : [];
   const pasta = (recipe.ingredients ?? []).some((line) => PASTA.test(plain(String(line)))) ? ['pasta'] : [];
-  const time = hasTag(recipe, 'overnight') ? 0 : (recipe.prep_time_min ?? 0) + (recipe.cook_time_min ?? 0); // "under30": it can be eaten within 30 minutes
-  const within = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].filter((most) => time > 0 && time <= most).map((most) => `under${most}`).join(' ');
-  return [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, ...protein, ...pasta, ANY, within].map((text) => lineOf(String(text ?? '')));
+  const time = hasTag(recipe, 'overnight') ? 0 : (recipe.prep_time_min ?? 0) + (recipe.cook_time_min ?? 0); // "MAX30M": it can be eaten within 30 minutes; nobody types it, a search is read in small letters
+  const within = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].filter((most) => time > 0 && time <= most).map((most) => `MAX${most}M`);
+  for (const [, most] of nameOf(recipe).matchAll(/(?:^| )(\d+) ?min(?:ute)?s?(?= |$)/g)) within.push(`MAX${most}M`); // "15-Minute Chicken Bowl"
+  return [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, ...protein, ...pasta, ANY].map((text) => lineOf(String(text ?? ''))).concat({ text: within.join(' '), words: within });
 });
 const allWords = once((recipe) => [...new Set(linesOf(recipe).flatMap(({ words }) => words))]);
 const nameOf = once((recipe) => marked(String(recipe.title ?? '')));
@@ -353,7 +358,7 @@ function asksOf(search: string): { text: string[]; away: Away[] } {
 function byName<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
   const typed = marked(search).replace(/(?: ,)+$/, '');
   if (!typed.split(' ').some((word) => NAMED.test(word))) return [];
-  const own = recipes.filter((recipe) => nameOf(recipe).startsWith(typed));
+  const own = recipes.filter((recipe) => nameOf(recipe).startsWith(typed) && (!STUCK.test(search) || STUCK.test(String(recipe.title)))); // "breakfast -eggs" is no "Breakfast - Eggs"
   if (own.length === 0) return own;
   const { text, away } = asksOf(search.replace(new RegExp(DASH, 'g'), ' '));
   if (text.some((word, i) => NAMED.test(word) && [text[i - 1], text[i + 1]].some((beside) => NOT_CLEAR.test(beside) || ASKS_LESS.test(beside)))) return [];

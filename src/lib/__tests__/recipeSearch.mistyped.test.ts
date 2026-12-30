@@ -49,6 +49,11 @@ it('"30 minute meals": the dishes that can be eaten within that time, beside a f
   const list = [timed('Bowl', 10, 0), timed('Skillet', 10, 20), timed('Bake', 10, 21), timed('Stew', 20, 180), timed('Oats', 5, 0, ['overnight']), timed('Old', null, null)];
   for (const typed of ['30 minute meals', '30-minute meals', '30 min', '30 mins', '30 minutes', '30 min salmon', 'salmon 30 minutes', 'no eggs 30 min']) expect([typed, titles(typed, list)]).toEqual([typed, ['Bowl', 'Skillet']]);
   expect(['10 min', '45 minute salmon', '60 min'].map((typed) => titles(typed, list))).toEqual([['Bowl'], ['Bowl', 'Skillet', 'Bake'], ['Bowl', 'Skillet', 'Bake']]);
+  for (const typed of ['30min', '30min salmon', 'salmon in 30 minutes', 'salmon in 30min', 'salmon under 30 minutes', 'salmon in under 30 minutes', 'salmon within 30 minutes', '34 min']) expect([typed, titles(typed, list)]).toEqual([typed, ['Bowl', 'Skillet']]);
+  const steps = [timed('Five', 5, 0), ...[10, 30, 45, 50, 55, 60].map((minutes) => timed(`Made in ${minutes}`, minutes, 0))]; // "5" is the start of "50"
+  expect(['5 min', '5 minute meals', '12 min', '45 min', '90 minutes', '4 min'].map((typed) => titles(typed, steps).length)).toEqual([1, 1, 2, 4, 7, 0]);
+  expect(titles('5 min', steps.slice(1))).toEqual([]); // nor is it a slip of "50"
+  for (const typed of ['salmon under 30', 'max 30', 'max30m', 'ma', 'under']) expect([typed, titles(typed, list)]).toEqual([typed, []]); // without "minutes" it is no time, though a line says "(30 g)"
   for (const typed of ['no salmon 30 min', '30 min salmon free', 'on 30 min salmon']) expect([typed, titles(typed, list)]).toEqual([typed, []]);
 });
 it('kebab, kebob, kabob: one word, one of it and many', () => {
