@@ -181,14 +181,11 @@ describe('the retired Shopping list screen stays cut (SHOPPING-CUT-M, owner 203-
     expect(fs.existsSync(path.join(SRC, 'screens', 'client', 'ShoppingListScreen.tsx'))).toBe(false);
   });
 
-  it('G4 (control): the same walk finds GroceryList registered in You and in Food, and opened from More and the Prep guide', () => {
+  it('G4 (control): the same walk finds GroceryList registered once, in Food, and every page that opens it; You is none (GROCERY-FOOD-M)', () => {
     const nav = code.find((f) => f.file === path.join('navigation', 'ClientNavigator.tsx'));
-    expect(nav?.text.match(REGISTERS('GroceryList')) ?? []).toHaveLength(2);
-    const openers = code.filter((f) => OPENS('GroceryList').test(f.text)).map((f) => f.file);
-    expect(openers).toEqual(expect.arrayContaining([
-      path.join('screens', 'client', 'MoreScreen.tsx'),
-      path.join('screens', 'client', 'PrepGuideScreen.tsx'),
-    ]));
+    expect(nav?.text.match(/<\w+\.Screen name="GroceryList"/g)).toEqual(['<FoodStackNav.Screen name="GroceryList"']);
+    const openers = code.filter((f) => OPENS('GroceryList').test(f.text)).map((f) => path.basename(f.file)).sort();
+    expect(openers).toEqual(['KitchenMenu.tsx', 'KitchenScreen.tsx', 'PlanMealScreen.tsx', 'PrepGuideScreen.tsx', 'RecipeDetailScreen.tsx']);
   });
 });
 

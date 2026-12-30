@@ -175,9 +175,8 @@ describe('1. the door: "Food this week" right after Macro targets, opening FoodW
     expect(open).toMatch(/'YourWeeks'/);
     expect(open).toMatch(/'FoodWeek'/);
   });
-  it('the grocery row and its target are as they were; Recipes and the Prep guide are under Food (RECIPES-FOOD-M)', () => {
-    const kitchen = MORE_ITEMS.filter((i) => ['Recipes', 'Grocery list', 'Prep guide'].includes(i.label)).map((i) => [i.label, i.target]);
-    expect(kitchen).toEqual([['Grocery list', { type: 'stack', screen: 'GroceryList' }]]);
+  it('Recipes, the Grocery list and the Prep guide are under Food, no rows of You (RECIPES-FOOD-M, GROCERY-FOOD-M)', () => {
+    expect(MORE_ITEMS.filter((i) => ['Recipes', 'Grocery list', 'Prep guide'].includes(i.label))).toEqual([]);
   });
 });
 
