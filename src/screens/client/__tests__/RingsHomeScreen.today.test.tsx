@@ -40,7 +40,7 @@ jest.mock('../../../hooks/useHolisticInsights', () => ({ useHolisticInsights: ()
 let mockCheckIn: unknown;
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
-  useTodayCheckIn: () => mockRead(mockCheckIn), useWeightHistory: () => mockRead({ logs: [] }), useHabits: () => mockRead([]), useHabitLogs: () => mockRead([]),
+  useTodayCheckIn: () => mockRead(mockCheckIn), useHabits: () => mockRead([]), useHabitLogs: () => mockRead([]),
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }) }));
 jest.mock('../../../macros/macroDisplayStore', () => ({ useMacroDisplayMode: () => mockMode }));

@@ -21,10 +21,11 @@ const mockSpark = jest.fn();
 let mockParams: Record<string, unknown> = {};
 let mockUnit = 'lb';
 let mockLinked: object[] = [];
+let mockUser = 'u1';
 jest.mock('../../../../config/featureFlags', () => ({ __esModule: true, featureFlags: { clientProgressV2: true, clientTimelineV2: true, offlineFoodInDay: true, healthPages: true } }));
 jest.mock('../../../../lib/userCache', () => ({ ...jest.requireActual('../../../../lib/userCache'), readUserCacheSync: () => ({ id: 'u1' }) }));
 jest.mock('../../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: async () => [] } }));
-jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'u1', coach_id: 'c1', profile: { weight_unit: mockUnit } }) }));
+jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: mockUser, coach_id: 'c1', profile: { weight_unit: mockUnit } }) }));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => false }));
 jest.mock('../../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'c1', name: 'Kim Vance', timezone: null }] }) }));
 jest.mock('../../../../hooks/useWearableConnections', () => ({ useWearableConnections: () => ({ data: mockLinked, refetch: jest.fn() }) }));
@@ -45,9 +46,10 @@ jest.mock('../../../../ui/charts/TgpSparkline', () => (props: { data: object[] }
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null }));
 
 import api from '../../../../services/api';
-import { notifyPendingFoodLogs } from '../../../../services/foodLogSync';
+import { notifyPendingFoodLogs, syncFoodLogQueue } from '../../../../services/foodLogSync';
 import { createIdentityPersistence, queryClient as ofApp } from '../../../../services/queryClient';
 import { useClientStore } from '../../../../store/clientStore';
+import HomeTiles from '../../../../components/home/rings/HomeTiles';
 import MetricDetailScreen from '../../wearables/MetricDetailScreen';
 import HealthFitnessTab from '../../wearables/HealthFitnessTab';
 import ProgressV2 from '../ProgressV2';
@@ -108,7 +110,10 @@ const wait = (ms = 0) => act(async () => { await jest.advanceTimersByTimeAsync(m
 const net = jest.requireMock('@react-native-community/netinfo') as { __setState: (s: object) => void; __reset: () => void };
 const signal = async (on: boolean) => { down = on ? 'no' : 'all'; await act(async () => { net.__setState({ isConnected: on, isInternetReachable: on }); }); await wait(20); };
 const WEIGHT = { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS' };
-const PAGES: Record<string, () => React.ReactElement> = { Progress: () => <ProgressV2 />, Health: () => <MetricDetailScreen />, Tab: () => <HealthFitnessTab /> };
+let pulled = false;
+const Home = () => <HomeTiles day={{ ready: true, carbs: 0, simple: false, waterOz: 0 }} checkIn={null} refreshing={pulled} noSource={false}
+  sleep={{ value: '—', small: '', sub: '', progress: null, source: 'unknown' }} />;
+const PAGES: Record<string, () => React.ReactElement> = { Progress: () => <ProgressV2 />, Health: () => <MetricDetailScreen />, Tab: () => <HealthFitnessTab />, Home };
 const tree = (names: string[]) => <QueryClientProvider client={cache}>{names.map((n) => <React.Fragment key={n}>{PAGES[n]()}</React.Fragment>)}</QueryClientProvider>;
 const open = async (...names: string[]) => {
   mockParams = { ...WEIGHT, ...mockParams };
@@ -149,6 +154,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   net.__reset();
   [asked, sent, down, hold, slowDelete, lastDelete, mockParams, mockUnit, mockLinked] = [[], [], 'no', null, null, false, {}, 'lb', []];
+  [mockUser, pulled] = ['u1', false];
   both();
   api.defaults.adapter = server as never;
   useClientStore.getState().reset();
@@ -606,5 +612,397 @@ describe('4: without a signal', () => {
     await signal(false);
     await open('Health');
     expect(line()).toEqual(ONE_LINE.slice(0, 4));
+  });
+});
+
+describe("5: Home's tile Weight says what Progress says", () => {
+  /** What a screen reader hears of the tile, and it holds all that is seen there but the small line. */
+  const tile = () => v.getByTestId('home-tile-weight').props.accessibilityLabel as string;
+  /** The heights of the small line from left to right, a larger one is further down; null: none is drawn. */
+  const small = () => {
+    const drawn = (n: Node_): string[] => [n.props.d, ...n.children.flatMap((c) => (typeof c === 'string' ? [] : drawn(c)))].filter((d): d is string => typeof d === 'string');
+    const at = v.queryByTestId('home-tile-weight-trend') as unknown as Node_ | null;
+    return at && (drawn(at).join(' ').match(/[\d.]+[ ,]+-?[\d.]+/g) ?? []).map((xy) => Number(xy.split(/[ ,]+/)[1]));
+  };
+  /** The questions asked since the last look: how often for the typed weigh-ins, and for the weights of the devices. */
+  const questions = () => {
+    const of = [asked.filter((a) => a.url.startsWith('/weight')).length, asked.filter((a) => a.params.metric === 'BODY_WEIGHT_KG').length];
+    asked = [];
+    return of;
+  };
+  const leave = () => act(async () => { mockFocus.forEach((f) => f.leave()); });
+  const back = async () => { await act(async () => { mockFocus.forEach((f) => f.back()); }); await wait(60); };
+  const SECOND = 1000;
+  const NEW = { at: '2026-12-23T16:58:00.000Z', lbs: 169.4 };
+
+  it.each<[string, () => void, string, string]>([
+    ['typed only', () => { scale = []; }, 'Weight, 170.2 lb, Down 0.3 lb in 30 days', 'Down 0.3 lb in 30 days.'],
+    ['a scale only', () => { rows = []; scale = [{ at: '2026-12-16T15:00:00.000Z', lbs: 176.4 }, { at: '2026-12-20T15:00:00.000Z', lbs: 171.4 }]; }, 'Weight, 171.4 lb, Down 0.5 lb in 30 days', 'Down 0.5 lb in 30 days.'],
+    ['both, the newest one typed', () => undefined, 'Weight, 170.2 lb, Down 0.4 lb in 30 days', 'Down 0.4 lb in 30 days.'],
+    ['both, the newest one from the scale', () => { scale.push(NEW); }, 'Weight, 169.4 lb, Down 0.6 lb in 30 days', 'Down 0.6 lb in 30 days.'],
+    ['a whole number', () => { scale = []; rows[2].weight_lbs = 170; }, 'Weight, 170.0 lb, Down 0.3 lb in 30 days', 'Down 0.3 lb in 30 days.'],
+  ])('5: %s: the newest weigh-in of the line and the words of its trend', async (_which, has, home, sentence) => {
+    has();
+    await open('Home');
+    expect(tile()).toBe(home);
+    await v.unmount();
+    cache = newCache();
+    await open('Progress');
+    expect(v.getByText(sentence)).toBeTruthy();
+    expect(list()).toMatch(new RegExp(`^\\w+, Dec \\d+ (Apple Health )?${/[\d.]+ lb/.exec(home)?.[0]}`));
+  });
+
+  it('5: no weigh-in at all is a dash, and no line', async () => {
+    [rows, scale] = [[], []];
+    await open('Home');
+    expect(tile()).toBe('Weight, —');
+    expect(small()).toBeNull();
+  });
+
+  it("5: the unit is the client's own, as on Progress", async () => {
+    mockUnit = 'kg';
+    await open('Home');
+    expect(tile()).toBe('Weight, 77.2 kg, Down 0.2 kg in 30 days');
+  });
+
+  it('5: a trend that went up, or stood still, has its number and its line, and no words, as Home was drawn', async () => {
+    rows = [{ id: 'a', date: '2026-12-14', weight_lbs: 170 }, { id: 'b', date: '2026-12-22', weight_lbs: 172 }];
+    scale = [];
+    await open('Home');
+    expect(tile()).toBe('Weight, 172.0 lb');
+    expect(small()).not.toBeNull();
+  });
+
+  it('5: the small line is the line of Progress: it falls where the words say down, though the last morning was a high one', async () => {
+    scale = [];
+    rows = [['12-10', 180], ['12-12', 172], ['12-14', 172], ['12-22', 180.6]].map(([d, lbs]) => ({ id: `${d}`, date: `2026-${d}`, weight_lbs: Number(lbs) }));
+    await open('Home');
+    expect(tile()).toBe('Weight, 180.6 lb, Down 1.3 lb in 30 days');
+    const y = small() ?? [];
+    expect(y.length).toBe(14); // each day from the first weigh-in to today, as the chart has them
+    expect(y.at(-1)).toBeGreaterThan(y[0]); // down on the page is a larger number
+  });
+
+  it('5: the newest weigh-in is older than 30 days: its number as on Progress, no line and no words of 30 days nobody weighed in', async () => {
+    rows = [{ id: 'a', date: '2026-10-01', weight_lbs: 180 }, { id: 'b', date: '2026-10-20', weight_lbs: 176 }];
+    scale = [];
+    await open('Home');
+    expect(tile()).toBe('Weight, 176.0 lb');
+    expect(small()).toBeNull();
+  });
+
+  it('5: a weigh-in that waits on this phone counts, and beats the scale of its day', async () => {
+    scale.push(NEW);
+    await open('Home', 'Progress');
+    await signal(false);
+    await press('Log weight');
+    await act(async () => { fireEvent.changeText(v.getByLabelText('Weight in pounds'), '168.8'); });
+    await press('Save weight log entry');
+    await act(async () => { await notifyPendingFoodLogs(); });
+    await wait(20);
+    expect(tile()).toBe('Weight, 168.8 lb, Down 0.7 lb in 30 days');
+  });
+
+  it('5: one that waited is sent under Home: Home reads it back for Body weight too, also without a signal again', async () => {
+    await open('Home', 'Progress');
+    await signal(false);
+    await press('Log weight');
+    await act(async () => { fireEvent.changeText(v.getByLabelText('Weight in pounds'), '168.8'); });
+    await press('Save weight log entry');
+    await v.rerender(tree(['Home']));
+    await signal(true);
+    await act(async () => { await syncFoodLogQueue(); });
+    await wait(60);
+    expect(rows.at(-1)).toMatchObject({ weight_lbs: 168.8 });
+    expect(useClientStore.getState()).toMatchObject({ queuedWaterWeight: [], sentWaterWeight: [] });
+    expect(tile()).toMatch(/^Weight, 168\.8 lb/);
+    await signal(false);
+    await v.rerender(tree(['Home', 'Health']));
+    await wait(60);
+    expect(tile()).toMatch(/^Weight, 168\.8 lb/);
+    expect(line()?.at(-1)).toBe('12-23 168.8');
+  });
+
+  it('5: logged, changed and taken away on Progress, it is on the tile under it, without a new opening', async () => {
+    await open('Home', 'Progress');
+    await press('Log weight');
+    await act(async () => { fireEvent.changeText(v.getByLabelText('Weight in pounds'), '169'); });
+    await press('Save weight log entry');
+    await wait(60);
+    expect(tile()).toMatch(/^Weight, 169\.0 lb/);
+    await press('December 23, 169.0 pounds');
+    await act(async () => { fireEvent.changeText(v.getByLabelText('Weight in pounds'), '168'); });
+    await press('Save');
+    await wait(60);
+    expect(tile()).toMatch(/^Weight, 168\.0 lb/);
+    await press('December 23, 168.0 pounds');
+    await press('Remove weigh-in');
+    await wait(9 * SECOND);
+    expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+  });
+
+  describe('as fast as it was', () => {
+    it('5: nothing kept yet: the typed number is there while the device is still asked, and says no change of half a line', async () => {
+      let let_go: () => void = () => undefined;
+      hold = new Promise((r) => { let_go = r; });
+      scale.push(NEW);
+      await open('Home');
+      expect(tile()).toBe('Weight, 170.2 lb');
+      expect(small()).toBeNull();
+      await act(async () => { let_go(); });
+      await wait(60);
+      expect(tile()).toBe('Weight, 169.4 lb, Down 0.6 lb in 30 days');
+      expect(small()).not.toBeNull();
+    });
+
+    it('5: what the phone kept is there at once, while both are asked anew, and stays when neither answers', async () => {
+      await open('Home');
+      await v.unmount();
+      hold = new Promise(() => undefined);
+      await wait(2 * 60 * SECOND);
+      v = await render(tree(['Home']));
+      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+      down = 'all';
+      await wait(60);
+      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+    });
+
+    it('5: the device does not answer: the typed line has its words from the first failed try on, and the next opening asks again', async () => {
+      down = 'scale';
+      cache = new QueryClient(); // tries again by itself, later
+      await open('Home');
+      expect(tile()).toBe('Weight, 170.2 lb, Down 0.3 lb in 30 days');
+      await wait(20 * SECOND);
+      down = 'no';
+      await leave();
+      await back();
+      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+    });
+
+    it('5: the typed ones do not come: a dash and no number of half a line, until they do', async () => {
+      down = 'typed';
+      await open('Home');
+      expect(tile()).toBe('Weight, —');
+      down = 'no';
+      await leave();
+      await back();
+      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+    });
+
+    it('5: an opening asks for the typed ones once, as before, and for the devices only when there can be something new', async () => {
+      await open('Home');
+      expect(questions()).toEqual([1, 3]); // 90 days with readings and two such spans without
+      await leave();
+      await wait(5 * 60 * SECOND);
+      await back();
+      expect(questions()).toEqual([1, 0]);
+      // Steps came from the watch: every page of Health that is open reads again. No weight is among them.
+      await act(async () => { await cache.invalidateQueries({ queryKey: ['wearables', 'samples'] }); });
+      await wait(60);
+      expect(questions()).toEqual([0, 0]);
+      // The client stepped on the scale: the seven days of Fitness, which Home reads anyway, tell of it.
+      scale.push(NEW);
+      await leave();
+      await back();
+      expect(questions()).toEqual([1, 3]);
+      expect(tile()).toMatch(/^Weight, 169\.4 lb/);
+      // Taken away again in the Health app.
+      scale.pop();
+      await act(async () => { await cache.invalidateQueries({ queryKey: ['wearables', 'samples'] }); });
+      await wait(60);
+      expect(questions()).toEqual([0, 3]);
+      expect(tile()).toMatch(/^Weight, 170\.2 lb/);
+    });
+
+    it('5: an answer of the devices that is an hour old is asked for again at the next opening, and a pull asks at once', async () => {
+      await open('Home');
+      questions();
+      scale.push({ at: '2026-12-01T16:00:00.000Z', lbs: 190 }); // of a second device, or sent late: not in the seven days
+      await leave();
+      await wait(61 * 60 * SECOND);
+      await back();
+      expect(questions()).toEqual([1, 3]);
+      expect(tile()).toBe('Weight, 170.2 lb, Down 7.8 lb in 30 days');
+      scale.pop();
+      pulled = true;
+      await v.rerender(tree(['Home']));
+      await wait(60);
+      expect(questions()).toEqual([1, 3]);
+      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+    });
+
+    it('5: the devices did not answer the last time: the kept line stays, and the next opening asks again', async () => {
+      await open('Home');
+      down = 'scale';
+      pulled = true;
+      await v.rerender(tree(['Home']));
+      await wait(60);
+      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+      down = 'no';
+      questions();
+      await leave();
+      await back();
+      expect(questions()).toEqual([1, 3]);
+    });
+
+    it('5: Home opened anew asks for both once; Progress over it asks as it did, and Home behind it for nothing twice', async () => {
+      await open('Home');
+      await v.unmount();
+      await wait(2 * 60 * SECOND);
+      questions();
+      v = await render(tree(['Home']));
+      await wait(60);
+      expect(questions()).toEqual([1, 3]);
+      await v.rerender(tree(['Home', 'Progress']));
+      await wait(60);
+      expect(questions()).toEqual([1, 0]); // the devices answered this minute
+    });
+
+    it('5: the next morning without a signal, from the saved file of the app: the number and its words, no dash', async () => {
+      const start = async () => {
+        cache = new QueryClient({ defaultOptions: ofApp.getDefaultOptions() });
+        const file = createIdentityPersistence('u1', { client: cache });
+        return { file, was: await file.restore() };
+      };
+      const end = async (file: ReturnType<typeof createIdentityPersistence>) => { await wait(3 * SECOND); file.retire(); await act(async () => { await file.drain(); }); cache.clear(); };
+      scale.push(NEW);
+      const first = await start();
+      await open('Home');
+      await v.unmount();
+      await end(first.file);
+      await wait(20 * 60 * 60 * SECOND);
+      await signal(false);
+      const second = await start();
+      expect(second.was).toBe('restored');
+      v = await render(tree(['Home']));
+      expect(tile()).toBe('Weight, 169.4 lb, Down 0.6 lb in 30 days');
+      await wait(30 * SECOND);
+      expect(tile()).toBe('Weight, 169.4 lb, Down 0.6 lb in 30 days');
+      await v.unmount();
+      await end(second.file);
+    });
+
+    it('5: another person on this phone never sees the number of the first one', async () => {
+      await open('Home');
+      expect(tile()).toMatch(/170\.2/);
+      [mockUser, down] = ['u2', 'all'];
+      await v.rerender(tree(['Home']));
+      await wait(60);
+      expect(tile()).toBe('Weight, —');
+      [mockUser, down, rows, scale] = ['u3', 'no', [{ id: 'z', date: '2026-12-21', weight_lbs: 142 }], [{ at: '2026-12-22T16:00:00.000Z', lbs: 140 }]];
+      await v.rerender(tree(['Home'])); // the devices of the new one are asked for at once too
+      await wait(60);
+      expect(tile()).toBe('Weight, 140.0 lb, Down 0.2 lb in 30 days');
+    });
+  });
+});
+
+describe('6: Log weight never saves a number of a device as typed', () => {
+  const TODAY = { at: '2026-12-23T15:00:00.000Z', lbs: 169.4 };
+  const field = () => v.getByTestId('log-weight-input').props as { value: string; placeholder?: string; accessibilityHint?: string };
+  const saveIsOff = () => (v.getByRole('button', { name: 'Save weight log entry' }).props.accessibilityState as { disabled?: boolean }).disabled === true;
+  const type = (words_: string) => act(async () => { fireEvent.changeText(v.getByTestId('log-weight-input'), words_); });
+  const save = () => press('Save weight log entry');
+
+  it.each(['Progress', 'Health'])("6: on %s the scale's number stands pale in an empty field, and Save does nothing until the client typed or stepped", async (page) => {
+    scale.push(TODAY);
+    await open(page);
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '', placeholder: '169.4' });
+    // A screen reader hears whose number it is, as of the row below: the day, the weight, the device.
+    expect(field().accessibilityHint).toBe('December 23, 169.4 pounds, Apple Health');
+    expect(saveIsOff()).toBe(true);
+    await save();
+    await act(async () => { fireEvent.changeText(v.getByLabelText('Enter optional notes'), 'Before breakfast'); });
+    expect(saveIsOff()).toBe(true);
+    await save();
+    await press('Close log weight modal');
+    await wait(60_000);
+    expect(sent).toEqual([]);
+    expect(rows).toHaveLength(3);
+  });
+
+  it.each([['0.1 lb more', 169.5], ['0.1 lb less', 169.3]])('6: "%s" counts from it, and from then on it is the number of the client', async (step, lbs) => {
+    scale.push(TODAY);
+    await open('Progress');
+    await press('Log weight');
+    await press(step);
+    expect(field().value).toBe(String(lbs));
+    expect(field().accessibilityHint).toBeUndefined();
+    expect(saveIsOff()).toBe(false);
+    await save();
+    expect(sent).toEqual([{ is: 'POST /weight', body: expect.objectContaining({ weight_lbs: lbs, date: '2026-12-23' }) }]);
+  });
+
+  it('6: typed and taken out again, the field is as it was: pale, and Save is off', async () => {
+    scale.push(TODAY);
+    await open('Progress');
+    await press('Log weight');
+    await type('168');
+    expect(saveIsOff()).toBe(false);
+    await type('');
+    expect(field()).toMatchObject({ value: '', placeholder: '169.4' });
+    expect(saveIsOff()).toBe(true);
+    await type('169.4'); // the same number, entered by the client, is a weigh-in
+    await save();
+    expect(sent).toEqual([{ is: 'POST /weight', body: expect.objectContaining({ weight_lbs: 169.4 }) }]);
+  });
+
+  it('6: without a signal nothing waits on the phone, and nothing is sent when it comes back', async () => {
+    scale.push(TODAY);
+    await open('Progress');
+    await signal(false);
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '', placeholder: '169.4' });
+    await save();
+    expect(useClientStore.getState().queuedWaterWeight).toEqual([]);
+    await signal(true);
+    await act(async () => { await notifyPendingFoodLogs(); });
+    await wait(60_000);
+    expect(sent).toEqual([]);
+  });
+
+  it('6: the reading comes while the sheet is open: a number nobody touched makes room for it', async () => {
+    let let_go: () => void = () => undefined;
+    await open('Health');
+    scale.push(TODAY);
+    hold = new Promise((r) => { let_go = r; });
+    await pull('metric-detail-scroll');
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '170.2' });
+    await act(async () => { let_go(); });
+    await wait(60);
+    expect(field()).toMatchObject({ value: '', placeholder: '169.4' });
+    expect(saveIsOff()).toBe(true);
+  });
+
+  it("6: in the client's own unit", async () => {
+    mockUnit = 'kg';
+    scale.push(TODAY);
+    await open('Progress');
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '', placeholder: '76.8', accessibilityHint: 'December 23, 76.8 kilograms, Apple Health' });
+    await press('0.1 kg more');
+    expect(field().value).toBe('76.9');
+  });
+
+  it('6: Change weigh-in is of the typed one, also under a newer number of the scale', async () => {
+    scale.push(TODAY);
+    await open('Progress');
+    await press('December 22, 170.2 pounds');
+    expect(field()).toMatchObject({ value: '170.2' });
+    expect(field().placeholder).toBeUndefined();
+    expect(field().accessibilityHint).toBeUndefined();
+  });
+
+  it('6: the newest one is typed: the sheet is as it was, one tap on Save', async () => {
+    await open('Progress');
+    await press('Log weight');
+    expect(field()).toMatchObject({ value: '170.2' });
+    expect(field().placeholder).toBeUndefined();
+    expect(field().accessibilityHint).toBeUndefined();
+    expect(saveIsOff()).toBe(false);
+    await save();
+    expect(sent).toEqual([{ is: 'POST /weight', body: expect.objectContaining({ weight_lbs: 170.2, date: '2026-12-23' }) }]);
   });
 });
