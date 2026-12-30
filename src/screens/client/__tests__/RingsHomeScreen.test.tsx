@@ -6,7 +6,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StatusBarBand } from '../../../components/StatusBarBand';
 import { colors, lightTokens } from '../../../theme/tokens';
-import { getTodayString } from '../../../utils/date';
+import { addDays, getTodayString } from '../../../utils/date';
 import type { WearableSamplesResponse } from '../../../api/wearablesSamplesApi';
 
 const mockNavigate = jest.fn();
@@ -68,13 +68,11 @@ jest.mock('../../../hooks/useDeviceHealthOnOpen', () => ({ useDeviceHealthOnOpen
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
   useTodayCheckIn: () => ({ data: mockCheckIn, isSuccess: mockCheckInRead === 'ok', isError: mockCheckInRead === 'failed', refetch: jest.fn() }),
-  useWeightHistory: () => mockRead({ logs: [
-    { id: 'w1', weight_lbs: 169.6, date: '2026-09-14T00:00:00.000Z' },
-    { id: 'w2', weight_lbs: 168.4, date: '2026-10-12T00:00:00.000Z' },
-  ] }),
   useHabits: () => mockRead([{ id: 'h1', name: 'Water' }, { id: 'h2', name: 'Steps' }, { id: 'h3', name: 'Stretch' }]),
   useHabitLogs: () => mockRead([{ habit_id: 'h1', completed: true }, { habit_id: 'h2', completed: true }]),
 }));
+const mockLine = [[-28, 180.4], [-2, 168.4]].map(([days, weight]) => ({ id: `w${days}`, date: addDays(getTodayString(), days), weight }));
+jest.mock('../progress/weightReads', () => ({ useOneWeightAtHome: () => ({ line: mockLine, whole: true, askTyped: jest.fn(), again: jest.fn() }) }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }),
 }));

@@ -618,10 +618,11 @@ describe('4: without a signal', () => {
 describe("5: Home's tile Weight says what Progress says", () => {
   /** What a screen reader hears of the tile, and it holds all that is seen there but the small line. */
   const tile = () => v.getByTestId('home-tile-weight').props.accessibilityLabel as string;
+  /** The heights of the small line from left to right, a larger one is further down; null: none is drawn. */
   const small = () => {
-    const at = (v.queryByTestId('home-tile-weight-trend') as unknown as Node_ | null)?.children.find((c) => typeof c !== 'string') as Node_ | undefined;
-    const drawn = at && (JSON.stringify(at.props).match(/-?[\d.]+,-?[\d.]+/g) ?? []);
-    return drawn?.map((xy) => Number(xy.split(',')[1])) ?? null;
+    const drawn = (n: Node_): string[] => [n.props.d, ...n.children.flatMap((c) => (typeof c === 'string' ? [] : drawn(c)))].filter((d): d is string => typeof d === 'string');
+    const at = v.queryByTestId('home-tile-weight-trend') as unknown as Node_ | null;
+    return at && (drawn(at).join(' ').match(/[\d.]+[ ,]+-?[\d.]+/g) ?? []).map((xy) => Number(xy.split(/[ ,]+/)[1]));
   };
   /** The questions asked since the last look: how often for the typed weigh-ins, and for the weights of the devices. */
   const questions = () => {
@@ -676,7 +677,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
     scale = [];
     rows = [['12-10', 180], ['12-12', 172], ['12-14', 172], ['12-22', 180.6]].map(([d, lbs]) => ({ id: `${d}`, date: `2026-${d}`, weight_lbs: Number(lbs) }));
     await open('Home');
-    expect(tile()).toBe('Weight, 180.6 lb, Down 1.2 lb in 30 days');
+    expect(tile()).toBe('Weight, 180.6 lb, Down 1.3 lb in 30 days');
     const y = small() ?? [];
     expect(y.length).toBe(14); // each day from the first weigh-in to today, as the chart has them
     expect(y.at(-1)).toBeGreaterThan(y[0]); // down on the page is a larger number
@@ -699,7 +700,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
     await press('Save weight log entry');
     await act(async () => { await notifyPendingFoodLogs(); });
     await wait(20);
-    expect(tile()).toBe('Weight, 168.8 lb, Down 0.6 lb in 30 days');
+    expect(tile()).toBe('Weight, 168.8 lb, Down 0.7 lb in 30 days');
   });
 
   it('5: logged, changed and taken away on Progress, it is on the tile under it, without a new opening', async () => {
@@ -738,7 +739,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
       await open('Home');
       await v.unmount();
       hold = new Promise(() => undefined);
-      await wait(5 * 60 * SECOND);
+      await wait(2 * 60 * SECOND);
       v = await render(tree(['Home']));
       expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
       down = 'all';
@@ -801,7 +802,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
       await wait(61 * 60 * SECOND);
       await back();
       expect(questions()).toEqual([1, 3]);
-      expect(tile()).toBe('Weight, 170.2 lb, Down 9.4 lb in 30 days');
+      expect(tile()).toBe('Weight, 170.2 lb, Down 7.8 lb in 30 days');
       scale.pop();
       pulled = true;
       await v.rerender(tree(['Home']));

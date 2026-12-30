@@ -34,6 +34,8 @@ of Health and sleep, with or without a connected device. `progress/oneWeight.ts`
 its day, else the last reading of any device; the phone's own day), `progress/weightReads.ts` both reads,
 `progress/WeightLine.tsx` the parts both pages draw. A weight of a device names it and is no button; one outside what can be
 typed (40 to 1,500 lb) is left out. Both reads stay on the phone for a day (`src/lib/weightKeys.ts`).
+ONE-NEWEST-WEIGHT-M: Home's tile Weight reads the same line (`useOneWeightAtHome`): the kept one at once, the devices beside
+it and only when there can be something new; its number, its words and its small line are those of Progress over Month.
 Tests: `oneWeight.rule.test.ts`, `oneWeight.test.tsx`, `wearables/__tests__/bodyWeightPage.test.tsx`.
 
 Chart contract (PEAKCHARTS): Health & Fitness, Sleep & Recovery, metric detail
