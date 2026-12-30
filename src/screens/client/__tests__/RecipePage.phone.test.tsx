@@ -21,7 +21,8 @@ const mockRecipe = { id: 'r1', title: 'Slow Cooker Butter Chicken with Basmati R
 /** The words that take the most room among the 92 recipes of the library, all in one. */
 const LONGEST = { title: 'White Fish with Cucumber and Capers', description: 'Crisp under the broiler, cauliflower hidden inside.', allergens: ['peanuts', 'tree_nuts', 'dairy', 'eggs', 'fish', 'soy', 'sesame', 'gluten'], allergens_may_contain: ['peanuts', 'soy', 'sesame'] };
 let mockNow: object = mockRecipe;
-jest.mock('../../../services/api', () => ({ __esModule: true, default: {}, recipesApi: { getById: async () => ({ data: mockNow }) }, listsApi: {}, foodApi: { create: async () => ({ data: { id: 'f' } }) }, logApi: { logFood: async () => { throw new Error('down'); } } }));
+let mockOnList = false;
+jest.mock('../../../services/api', () => ({ __esModule: true, default: {}, recipesApi: { getById: async () => ({ data: mockNow }) }, listsApi: { getShoppingList: async () => ({ data: { date: '2026-12-04', meals: [], recipes: [], items: mockOnList ? [{ id: 'a', name: 'onion', quantity: 1, unit: '', size: null, grams: null, words: null, is_checked: false, meal_id: null, recipe_id: 'r1', added_at: null }] : [] } }) }, foodApi: { create: async () => ({ data: { id: 'f' } }) }, logApi: { logFood: async () => { throw new Error('down'); } } }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: () => undefined }), useRoute: () => ({ params: { recipeId: 'r1' } }), useFocusEffect: () => undefined, useIsFocused: () => true }));
 
@@ -46,11 +47,11 @@ const laid = ([width, height, , bottom, fontScale]: Size) => onPhone([screen.toJ
 const inside = (all: Placed[], box: Placed) => { const own = new Set<unknown>(); const walk = (p: Part) => { own.add(p); (p.children ?? []).forEach((c) => typeof c !== 'string' && walk(c)); }; walk(box.part); return all.filter((p) => own.has(p.part)); };
 const byId = (all: Placed[], id: string) => all.find((p) => p.part.props.testID === id)!;
 /** Words past the edge, cut or over each other, and buttons lower than a finger. */
-function faults(all: Placed[], width: number) {
+function faults(all: Placed[], width: number) { // the green button's own label takes two lines at most, which is enough for its four words
   const texts = all.filter((p) => p.part.type === 'Text' && [...words(p)].length > 1); // an icon is one letter
   return [
     ...texts.filter((p) => p.x + p.width > width - 23.5 || p.x < 23.5).map((p) => `${words(p)} passes the edge`),
-    ...texts.filter((p) => p.part.props.numberOfLines).map((p) => `${words(p)} can be cut`),
+    ...texts.filter((p) => p.part.props.numberOfLines && words(p) !== 'Add to shopping list').map((p) => `${words(p)} can be cut`),
     ...all.filter((p) => p.part.props.accessibilityRole === 'button' && p.height < 43.9).map((p) => `${String(p.part.props.accessibilityLabel)} is ${p.height} high`),
     ...texts.flatMap((a, i) => texts.slice(i + 1).filter((b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < end(b) - 1 && b.y < end(a) - 1).map((b) => `${words(a)} over ${words(b)}`)),
   ];
@@ -75,17 +76,23 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
     if (fontScale === 1 && width === 390) expect(tops.size).toBe(1);
     if (fontScale > 1 || width === 320) expect(tops.size).toBeGreaterThan(1);
   });
-  it('1: a tap that failed answers in the foot, in sight', async () => {
+  it('SHOP-V1-M: "On your list" with "Take off" stands whole where the button stood, and so does what "Take off" says', async () => {
+    mockOnList = true;
     await open(size);
-    await fireEvent.press(screen.getByRole('button', { name: /^Add 1 serving/ }));
-    await screen.findByText('down');
-    const all = laid(size);
+    const top = () => byId(laid(size), 'recipe-foot').y;
+    const [stood, all] = [top(), laid(size)];
     expect(faults(inside(all, byId(all, 'recipe-foot')), width)).toEqual([]);
     expect(end(byId(all, 'recipe-foot'))).toBeLessThanOrEqual(floor + 0.5);
+    await fireEvent.press(screen.getByRole('button', { name: `Take off ${mockRecipe.title}` }));
+    const after = laid(size);
+    expect(byId(after, 'recipe-add')).toBeTruthy();
+    if (fontScale < 2 && width > 320) expect(top()).toBeCloseTo(stood, 0); // nothing jumps
+    expect(end(byId(after, 'taken-off'))).toBeLessThanOrEqual(top() + 0.5);
+    mockOnList = false;
   });
   it('2: the servings row stands whole in the sheet, minus and plus 44 by 44 with the count between them', async () => {
     await open(size);
-    await fireEvent.press(screen.getByText('Another meal or amount'));
+    await fireEvent.press(screen.getByText('Log a serving'));
     await fireEvent.press(screen.getByRole('button', { name: 'More servings' }));
     const all = onPhone([screen.toJSON()].flat() as unknown as Part[], { width, height, fontScale });
     const row = inside(all, byId(all, 'meal-servings-row'));

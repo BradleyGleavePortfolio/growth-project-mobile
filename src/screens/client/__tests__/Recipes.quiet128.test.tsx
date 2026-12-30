@@ -16,6 +16,7 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: m
 jest.mock('../../../components/StatusBarBand', () => ({ useStatusBarBand: () => undefined }));
 jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({ data: mockData, isError: mockError, isLoading: mockLoading, refetch: mockRefetch }), useQueryClient: () => ({ getQueryData: () => undefined, getQueryState: () => undefined, setQueryData: jest.fn(), invalidateQueries: jest.fn() }) }));
 jest.mock('../../../theme/ThemeProvider', () => ({ useTheme: () => ({ semanticColors: require('../../../theme/tokens').lightTokens, colors: new Proxy({}, { get: () => 'legacy' }) }) }));
+jest.mock('../../../components/recipes/ShoppingListButton', () => ({ __esModule: true, default: () => null, TakenOffToast: () => null })); // SHOP-V1-M: it asks for a list of its own
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client', profile: { diet_restrictions: mockRestrictions } }) }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../services/api', () => ({ recipesApi: { save: jest.fn(async () => ({})), unsave: jest.fn(async () => ({})) }, profileApi: { update: jest.fn(async () => ({})) },
