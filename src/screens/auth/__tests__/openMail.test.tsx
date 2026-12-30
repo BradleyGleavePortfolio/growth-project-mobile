@@ -23,6 +23,10 @@ jest.mock('../../../services/api', () => ({
 jest.mock('../../../services/secureStorage', () => ({
   secureStorage: { getItem: jest.fn(() => Promise.resolve(null)), setItem: jest.fn(() => Promise.resolve()), removeItem: jest.fn(() => Promise.resolve()) },
 }));
+jest.mock('../../../config/featureFlags', () => {
+  const actual = jest.requireActual('../../../config/featureFlags');
+  return { ...actual, featureFlags: { ...actual.featureFlags, firstRunV2: true } };
+});
 jest.mock('../../../utils/appleAuth', () => ({ signInWithApple: jest.fn() }));
 jest.mock('../../../utils/googleAuth', () => ({ signInWithGoogle: jest.fn() }));
 jest.mock('../../../components/AppleSignInButton', () => ({ __esModule: true, default: () => null }));

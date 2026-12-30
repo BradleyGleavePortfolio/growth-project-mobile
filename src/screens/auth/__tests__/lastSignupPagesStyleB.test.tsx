@@ -97,7 +97,7 @@ async function inbox(): Promise<View> {
 }
 
 describe('Check your inbox', () => {
-  it('is the forest hero card with cream words, the last step and one pinned button', async () => {
+  it('is the forest hero card with cream words, the last step and one full pinned button', async () => {
     const view = await inbox();
     expect(flat(view.getByTestId('verify-hero'))).toMatchObject({ backgroundColor: GREEN, borderRadius: radius.sheet });
     expect(flat(view.getByText('Check your inbox')).color).toBe(lightTokens.textOnAccent);
@@ -106,7 +106,8 @@ describe('Check your inbox', () => {
     expect(flat(view.getByText('Confirm the link, then return here to continue.')).color).toBe(colors.graphite);
     expect(view.getByTestId('signup-step-pill')).toHaveTextContent('Account, step 3 of 4');
     expect(view.getByTestId('signup-step-bars', { includeHiddenElements: true }).children).toHaveLength(4);
-    primary(view, 'verify-check', lightTokens.accent);
+    primary(view, 'verify-open-mail', lightTokens.accent);
+    primary(view, 'verify-check', 'transparent');
     expect(flat(view.getByText('Use a different email'))).toMatchObject({ textDecorationLine: 'underline', color: lightTokens.accentText });
   });
   it('keeps the look with the first-run switch off, with no step count', async () => {
