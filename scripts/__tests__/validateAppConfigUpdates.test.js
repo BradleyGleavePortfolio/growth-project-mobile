@@ -72,8 +72,8 @@ describe('validate-app-config — EAS Update gate', () => {
     expect(eas.build['clinic-apk'].channel).toBe('clinic-apk');
     expect(eas.build['clinic-apk'].environment).toBe('production');
     expect(app.ios.buildNumber).toBe('11');
-    // Build 11 (STORE-BUILD-M): 10 installs over the versionCode 9 build 10 Android app.
-    expect(app.android.versionCode).toBe(10);
+    // 13: number 12 is with Google, and a crash report says "1.0.0+number" for both phones, and iOS build 11 has that name already.
+    expect(app.android.versionCode).toBe(13);
     withWorkspace((dir) => {
       const r = run(dir);
       expect(r.status).toBe(0);
