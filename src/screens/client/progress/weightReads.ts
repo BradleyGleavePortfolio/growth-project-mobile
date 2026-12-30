@@ -3,7 +3,7 @@
  * device. What was answered is kept for a day with the app's other answers, under this client's name, for a phone without a signal
  * (lib/weightKeys.ts).
  */
-import { useContext, useEffect } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientContext, useQuery, type QueryKey } from '@tanstack/react-query';
 import { weightApi } from '../../../services/api';
 import { wearablesSamplesApi } from '../../../api/wearablesSamplesApi';
@@ -58,13 +58,32 @@ export const askAgain = (cache: QueryClient | undefined, keys: readonly QueryKey
     predicate: (read) => pulled || read.isStaleByTime(WEARABLE_SAMPLES_STALE_MS), // one that failed is stale at once
   }, { cancelRefetch: false })));
 
-export function useDeviceWeights(userId: string | undefined) {
+export function useDeviceWeights(userId: string | undefined, enabled = true) {
   const cache = useContext(QueryClientContext);
   return useQuery({
     queryKey: deviceWeightsKey(userId),
     queryFn: readDeviceWeights,
-    enabled: !!cache && !!userId,
+    enabled: enabled && !!cache && !!userId,
     staleTime: WEARABLE_SAMPLES_STALE_MS,
+  }, cache ?? ALONE);
+}
+/** For a page that reads all it shows in one go: an answer of the last minute, a new one, or the kept one when none comes; undefined: none. */
+export const deviceWeightsOnce = (userId: string, cache: QueryClient | undefined): Promise<DeviceReading[] | undefined> => {
+  const queryKey = deviceWeightsKey(userId);
+  return (cache ? cache.fetchQuery({ queryKey, queryFn: readDeviceWeights, staleTime: WEARABLE_SAMPLES_STALE_MS }) : readDeviceWeights())
+    .catch(() => cache?.getQueryData(queryKey));
+};
+
+type DeviceRead = Pick<ReturnType<typeof useDeviceWeights>, 'data' | 'failureCount' | 'errorUpdateCount'>;
+/** The devices did not answer at the first try. Reading again after that takes nothing away: each new read counts its tries from zero. */
+export const devicesLost = (device: DeviceRead) => !device.data && (device.failureCount > 0 || device.errorUpdateCount > 0);
+
+function useTypedWeights(userId: string | undefined) {
+  const cache = useContext(QueryClientContext);
+  return useQuery({
+    queryKey: weighInsKey(userId ?? ''),
+    queryFn: async () => { await removalsSent(); return readWeighIns(userId ?? ''); },
+    enabled: !!cache && !!userId,
   }, cache ?? ALONE);
 }
 
@@ -73,14 +92,45 @@ export function useOneWeight(userId: string | undefined) {
   const cache = useContext(QueryClientContext);
   // What Progress holds back for Undo goes out as the card opens. Not at each read: the card also reads again under a page that holds one.
   useEffect(() => { if (userId) void removalsFirst(); }, [userId]);
-  const typed = useQuery({
-    queryKey: weighInsKey(userId ?? ''),
-    queryFn: async () => { await removalsSent(); return readWeighIns(userId ?? ''); },
-    enabled: !!userId,
-  });
+  const typed = useTypedWeights(userId);
   const device = useDeviceWeights(userId);
   const own = useWeighInsOnPhone(typed.data ?? null, userId);
   const line = own && !device.isLoading ? oneWeight(own, device.data ?? []) : null;
   const again = (pulled?: boolean) => askAgain(cache, [weighInsKey(userId ?? ''), deviceWeightsKey(userId)], pulled);
   return { again, line, failed: (typed.isError && !typed.data) || (device.isError && !device.data && !line?.length) };
+}
+
+/**
+ * ONE-NEWEST-WEIGHT-M: the line for Home, which opens with the app and stays under every other page. What the phone kept is there at
+ * once. The typed weigh-ins are asked for at each opening, as Home always did. The weights of the devices are many questions (90 days
+ * each), so after their first answer they are asked for again only when there can be something new: `week`, the weight in the seven days
+ * of Fitness that Home reads anyway, has changed; the last try failed; the answer is an hour old; or the client pulls. Progress and
+ * Body weight read as before, and what they read is Home's too.
+ *
+ * `line`: null until the typed weigh-ins have answered; the devices never hold it back. `whole`: they are in it, or did not answer:
+ * half a line has another trend, so no change is told before.
+ */
+export function useOneWeightAtHome(userId: string | undefined, week: unknown) {
+  const [answered, setAnswered] = useState<string>();
+  const typed = useTypedWeights(userId);
+  // Turned off, a read is still there and can be asked for, but not each time a watch brings steps (useDeviceHealthOnOpen).
+  const device = useDeviceWeights(userId, answered !== userId);
+  const { isFetchedAfterMount, dataUpdatedAt, isError, refetch: askDevices } = device;
+  useEffect(() => { if (isFetchedAfterMount) setAnswered(userId); }, [isFetchedAfterMount, userId]);
+  const seen = useRef<string>(undefined);
+  const now = week === undefined ? undefined : JSON.stringify(week);
+  useEffect(() => {
+    if (now === undefined) return;
+    if (seen.current !== undefined && seen.current !== now) void askDevices();
+    seen.current = now;
+  }, [now, askDevices]);
+  const own = useWeighInsOnPhone(typed.data ?? null, userId);
+  const readings = device.data;
+  const line = useMemo(() => own && oneWeight(own, readings ?? []), [own, readings]);
+  const { refetch: askTyped } = typed;
+  const again = useCallback((pulled: boolean) => Promise.all([
+    askTyped(),
+    pulled || isError || Date.now() - dataUpdatedAt > HOUR ? askDevices() : undefined,
+  ]), [askTyped, askDevices, isError, dataUpdatedAt]);
+  return { line, whole: devicesLost(device) || !device.isLoading, typed: typed.data, askTyped, again };
 }

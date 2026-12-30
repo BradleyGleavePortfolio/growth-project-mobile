@@ -2,7 +2,7 @@
 
 | Slice | Behavior |
 |---|---|
-| C8-WEEK (`progress/WeekInReviewScreen`, `weekReview`) | With `clientProgressV2` on, the existing `Report` route reviews the last completed Monday–Sunday; off, `ReportScreen` keeps its legacy report. Self-only workout/assignment, weekly food, weight history, habit-summary, daily check-in and Home's Sleep and recovery samples reads; no writes, sharing or persisted summary. The ring uses server habit planned/done counts and its header shows only when habits are planned; averages use recorded days; sleep reads each night like Home (watch first, check-in hours second; #WEEK-SLEEP-FAIL op 2: if only the watch read fails, the rest of the week shows and the sleep row is left out even when check-ins have sleep; any other failed read shows the error state); weight reuses C8-2B smoothing from the trend before Monday. The masthead shows the Progress coach initial (none when coachless) and names Progress on Back only when Progress opened it. Empty, loading, error/offline retry and account changes are explicit. No weekly form, coach reply or historical protein-target claim. |
+| C8-WEEK (`progress/WeekInReviewScreen`, `weekReview`) | With `clientProgressV2` on, the existing `Report` route reviews the last completed Monday–Sunday; off, `ReportScreen` keeps its legacy report. Self-only workout/assignment, weekly food, weight history, habit-summary, daily check-in and Home's Sleep and recovery samples reads; no writes, sharing or persisted summary. The ring uses server habit planned/done counts and its header shows only when habits are planned; averages use recorded days; sleep reads each night like Home (watch first, check-in hours second; #WEEK-SLEEP-FAIL op 2: if only the watch read fails, the rest of the week shows and the sleep row is left out even when check-ins have sleep; any other failed read shows the error state); weight is the one line of Progress up to Sunday, typed or of a device, and reuses C8-2B smoothing from the trend before Monday (ONE-NEWEST-WEIGHT-M: when the devices do not answer it is what was typed, and with nothing typed that week the row is left out). The masthead shows the Progress coach initial (none when coachless) and names Progress on Back only when Progress opened it. Empty, loading, error/offline retry and account changes are explicit. No weekly form, coach reply or historical protein-target claim. |
 
 C8V2-2B: with `clientProgressV2` on (off in every build) `ProgressScreen` renders
 `progress/ProgressV2.tsx`: the deep forest masthead (coach initial, "Since" overline,
@@ -34,6 +34,10 @@ of Health and sleep, with or without a connected device. `progress/oneWeight.ts`
 its day, else the last reading of any device; the phone's own day), `progress/weightReads.ts` both reads,
 `progress/WeightLine.tsx` the parts both pages draw. A weight of a device names it and is no button; one outside what can be
 typed (40 to 1,500 lb) is left out. Both reads stay on the phone for a day (`src/lib/weightKeys.ts`).
+ONE-NEWEST-WEIGHT-M: Home's tile Weight reads the same line (`useOneWeightAtHome`): the kept one at once, the devices beside
+it and only when there can be something new; its number, its words and its small line are those of Progress over Month.
+Log weight: when the newest weight is one of a device it stands pale in the empty field, the steps count from it, and Save is
+off until the client typed or stepped, so the coach only gets weigh-ins the client entered.
 Tests: `oneWeight.rule.test.ts`, `oneWeight.test.tsx`, `wearables/__tests__/bodyWeightPage.test.tsx`.
 
 Chart contract (PEAKCHARTS): Health & Fitness, Sleep & Recovery, metric detail
