@@ -114,7 +114,13 @@ const movements = (words: string) => `Movements, ${words}. Opens Train`;
 const sees = (label: string) => waitFor(() => expect(screen.getByLabelText(label)).toBeTruthy());
 const offline = () => { mockAssignments.mockRejectedValue(new Error('offline')); mockHistory.mockRejectedValue(new Error('offline')); };
 
+// One day for every case: over midnight Home rightly turns to the new day, and what a case gave it is then yesterday's.
+// Only the date is played, and it goes on; every timer is real, but where a case plays a clock of its own.
+const oneDay = () => jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 beforeEach(() => {
+  oneDay();
   jest.clearAllMocks();
   queryClient.clear();
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
@@ -283,7 +289,7 @@ describe('opened again with no signal: the list this phone keeps from today', ()
   });
 
   it('Home puts its good read in the kept list and holds it, past the ten minutes an unused read stays', async () => {
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: Date.now() }); // from noon on: in the last half hour of a day the new one begins meanwhile, and Home rightly reads it
     mockAssignments.mockResolvedValue([given('A', 8)]);
     mockHistory.mockResolvedValue({ data: [] });
     await render(<HomeScreen />);
