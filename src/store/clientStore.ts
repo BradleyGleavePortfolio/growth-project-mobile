@@ -155,7 +155,7 @@ let phoneRev = 0;
 // the store's last written day (a query no reader holds is dropped after gcTime, counted from its creation, not from a
 // write); let go on sign-out (reset) and when another day is written. The hold never reads and arms no timer.
 let heldDay: (() => void) | null = null;
-function writeDayLog(d: string, data: object, startedAt: number, asked: number, markedAtStart: boolean) {
+function writeDayLog(d: string, data: unknown, startedAt: number, asked: number, markedAtStart: boolean) {
   const qc = appQueryClient();
   if (!qc) return;
   const key = ['food', 'log', d];

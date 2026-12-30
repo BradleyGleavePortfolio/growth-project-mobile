@@ -14,13 +14,13 @@ export const nextStep = () => (step += 1);
 const askedAt = new WeakMap<object, number>();
 /** The step a log was asked at; one that is not known (one kept from the last start) is older than any food held. */
 export const stepOf = (log: unknown) => askedAt.get(log as object) ?? -1;
-export const setStepOf = (log: object, asked: number) => { askedAt.set(log, asked); };
+export const setStepOf = (log: unknown, asked: number) => { if (log && typeof log === 'object') askedAt.set(log, asked); };
 
 /** The day as a page reads it by itself. An answer that a save or a Remove overtook is asked again, so an old one never lands last. */
 export async function readDayLog(date: string, client?: QueryClient): Promise<unknown> {
   const asked = step;
   const { data } = await logApi.getDaily(date);
-  if (data && typeof data === 'object') askedAt.set(data, asked);
+  setStepOf(data, asked);
   if (asked === step) return data;
   try {
     return await readDayLog(date, client);
