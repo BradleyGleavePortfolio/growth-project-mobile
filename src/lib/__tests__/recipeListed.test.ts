@@ -50,6 +50,10 @@ describe('a food of the nine that is asked away by its tag', () => {
       const tagged = (more: Partial<LibraryRecipe>) => withWords([coachs({ tags: [`${food}-free`], ...more })], `${food} free`).length;
       expect([tagged({}), tagged({ allergens: [code] }), tagged({ allergens: [code], allergens_declared: false }), tagged({ allergens_declared: false })]).toEqual([1, 0, 0, 0]);
     });
+  it.each([['Tree nut free', 'tree_nuts', 'tree nut fr'], ['egg and dairy free', 'eggs', 'egg and dair'], ['egg and dairy free', 'dairy', 'egg and dair']])('the tag "%s" of a recipe that lists %s is no word of it', (tag, code, words) => {
+    const found = (more: Partial<LibraryRecipe>) => withWords([coachs({ tags: [tag], ...more })], words).length;
+    expect([found({}), found({ allergens: [code] }), found({ allergens_declared: false })]).toEqual([1, 0, 0]);
+  });
   it('fish on the list says nothing about shellfish', () => expect(withWords([coachs({ tags: ['shellfish-free'], allergens: ['fish'] })], 'shellfish free')).toHaveLength(1));
   it('the list knows nothing of sugar: there the tag of the author is all there is', () => expect(withWords([coachs({ tags: ['sugar-free'], allergens_declared: false })], 'sugar free')).toHaveLength(1));
 });
