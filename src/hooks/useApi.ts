@@ -34,7 +34,6 @@ import {
   workoutApi,
   nudgesApi,
   notificationsApi,
-  weightApi,
   checkInsApi,
   coachApi,
   messagesApi,
@@ -368,13 +367,6 @@ export function useDeleteRoutine() {
 
 export function useTodayLog(date: string) {
   return useQuery<unknown>({ ...dayLogQuery(date), enabled: !!date });
-}
-
-export function useWeightHistory(days = 30) {
-  return useQuery<unknown[]>({
-    queryKey: ['weight', 'history', days],
-    queryFn: async () => (await weightApi.getHistory(days)).data,
-  });
 }
 
 // Today's check-in is fetched as a single-row range scan against the list

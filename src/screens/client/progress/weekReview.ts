@@ -1,11 +1,13 @@
 /** C8 slice 3: the last completed Monday–Sunday, from existing self-only reads. */
-import api, { checkInsApi, logApi, weightApi, workoutApi } from '../../../services/api';
+import type { QueryClient } from '@tanstack/react-query';
+import api, { checkInsApi, logApi, workoutApi } from '../../../services/api';
 import { workoutBuilderApi } from '../../../api/workoutBuilderApi';
 import { wearablesSamplesApi } from '../../../api/wearablesSamplesApi';
 import { formatHm, lastNightSleep } from '../../../components/home/rings/homeRings';
 import { weightTrend } from '../../../components/progress/weightTrend';
 import type { WeightLog } from '../../../types';
-import { parseWeightLogRow, weightHistoryRows } from './weightHistory';
+import { oneWeight } from './oneWeight';
+import { deviceWeightsOnce, readWeighIns } from './weightReads';
 import * as P from './progressV2';
 import { workoutDay } from '../../../utils/workout/workoutDay';
 import { removalsFirst } from './removalFirst';
@@ -19,7 +21,8 @@ export interface WeekReviewData {
   training: ReturnType<typeof P.trainingWeek>;
   food: number;
   protein: number | null;
-  weights: WeightLog[];
+  /** The one line of Progress up to Sunday. undefined: the devices did not answer and nothing was typed this week, so the row is left out. */
+  weights: WeightLog[] | undefined;
   habits: HabitCount;
   checkIns: number;
   /** null: no night this week. undefined: the watch read failed, so the row is left out. */
@@ -46,25 +49,26 @@ export const weekDates = ({ start, end }: ReviewWeek) =>
   `${P.monthDay(start)} to ${start.slice(0, 7) === end.slice(0, 7) ? Number(end.slice(8, 10)) : P.monthDay(end)}`;
 const mean = (values: number[]) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 
-/** No client id is sent: these routes derive ownership from the signed-in session. */
-export async function loadWeekReview(userId: string, week: ReviewWeek): Promise<WeekReviewData> {
-  const [workouts, assignments, food, weight, habits, checkIns, health] = await Promise.all([
+/** No client id is sent: these routes derive ownership from the signed-in session. `cache`: of the app, for the weights of the devices. */
+export async function loadWeekReview(userId: string, week: ReviewWeek, cache?: QueryClient): Promise<WeekReviewData> {
+  const [workouts, assignments, food, typed, readings, habits, checkIns, health] = await Promise.all([
     workoutApi.getAll(P.SESSIONS),
     workoutBuilderApi.listMyAssignments(),
     logApi.getWeekly(week.start),
-    removalsFirst().then(() => weightApi.getHistory(3650)),
+    removalsFirst().then(() => readWeighIns(userId)),
+    deviceWeightsOnce(userId, cache),
     api.get<{ habits: HabitCount[] }>('/habits/summary', { params: { from: week.start, to: week.end } }),
     checkInsApi.list({ from: week.start, to: week.end, limit: 7 }),
-    // Home's Sleep read (RingsHomeScreen), over this week's nights. #WEEK-SLEEP-FAIL op 2: only this read may
-    // fail and still leave the week; the sleep row is then left out, even when check-ins have sleep.
+    // Home's Sleep read (RingsHomeScreen), over this week's nights. #WEEK-SLEEP-FAIL op 2: only this read, and that of the
+    // devices' weights, may fail and still leave the week; the sleep row is then left out, even when check-ins have sleep.
     wearablesSamplesApi.getSamples({ bucket: 'SLEEP_RECOVERY', from: localAt(week.start).toISOString(),
       to: localAt(week.end, 1).toISOString(), granularity: 'day', preferredOnly: true }).catch(() => undefined),
   ]);
   const sessions: P.Session[] = workouts.data;
   const foodDays = (food.data as FoodDay[]).filter((d) => inWeek(d.date, week));
   const checks = (checkIns.data as ReviewCheckIn[]).filter((c) => inWeek(c.date, week));
-  const weights = weightHistoryRows(weight.data).map((r) => parseWeightLogRow(r, userId))
-    .filter((r): r is WeightLog => r !== null && r.date <= week.end);
+  const line = oneWeight(typed, readings ?? []).filter((r) => r.date <= week.end);
+  const weighed = line.some((w) => inWeek(w.date, week));
   const counts = habits.data.habits.reduce((sum, h) => ({ done: sum.done + h.done, planned: sum.planned + h.planned }),
     { done: 0, planned: 0 });
   // Each night as Home's Sleep tile reads it: the watch first, the daily check-in's hours second.
@@ -79,9 +83,9 @@ export async function loadWeekReview(userId: string, week: ReviewWeek): Promise<
   const training = P.trainingWeek(assignments, week.end);
   return {
     workouts: done, training, food: new Set(foodDays.map((d) => d.date.slice(0, 10))).size,
-    protein: mean(foodDays.map((d) => d.protein_g)), weights, habits: counts, checkIns: checks.length,
+    protein: mean(foodDays.map((d) => d.protein_g)), weights: readings || weighed ? line : undefined, habits: counts, checkIns: checks.length,
     sleepMinutes: health === undefined ? undefined : sleep !== null ? Math.round(sleep) : null,
-    empty: done === 0 && !training?.done && !foodDays.length && !weights.some((w) => inWeek(w.date, week))
+    empty: done === 0 && !training?.done && !foodDays.length && !weighed
       && counts.done === 0 && !checks.length && !nights.length,
   };
 }
