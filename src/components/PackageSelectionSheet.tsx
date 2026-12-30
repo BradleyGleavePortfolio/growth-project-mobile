@@ -105,7 +105,7 @@ async function readPackages(houseId: string | undefined): Promise<PackageList> {
     if (!p) continue;
     list.push(p);
     const d = (row as { description?: unknown }).description;
-    if (typeof d === 'string' && d) desc[p.id] = d;
+    if (typeof d === 'string' && d.trim()) desc[p.id] = d;
   }
   return { list, desc };
 }
@@ -405,9 +405,15 @@ export default function PackageSelectionSheet({
           ) : (
             packages.map((pkg) => {
               const isSelected = pkg.id === selectedId;
-              const description = descriptions[pkg.id];
               // As on Plans, a current plan shows no terms to buy it.
               const withTerms = isSelected && !alreadyBought;
+              // REFUND-WORDS-M: the coach's own words, a refund rule with them, whole for the picked plan and beside its
+              // radio like the terms, so that nobody pays without them and a screen reader hears them.
+              const words = descriptions[pkg.id] ? (
+                <Text style={styles.packageDesc} numberOfLines={isSelected ? undefined : 2} testID={`package-card-words-${pkg.id}`}>
+                  {descriptions[pkg.id]}
+                </Text>
+              ) : null;
               // FIX-1087-1 (LO C2 = LS C2): the picked plan's terms sit right after its radio, outside it, so
               // screen readers reach them; the card's bottom moves below them, so it looks as one.
               return (
@@ -430,14 +436,11 @@ export default function PackageSelectionSheet({
                   >
                     <Text style={styles.packageName}>{pkg.name}</Text>
                     <Text style={styles.packagePrice}>{priceLabel(pkg)}</Text>
-                    {description ? (
-                      <Text style={styles.packageDesc} numberOfLines={2}>
-                        {description}
-                      </Text>
-                    ) : null}
+                    {withTerms ? null : words}
                   </Pressable>
                   {withTerms ? (
                     <View style={styles.packageTerms} testID={`package-card-terms-${pkg.id}`}>
+                      {words}
                       <PlanTermsBlock pkg={pkg} />
                     </View>
                   ) : null}

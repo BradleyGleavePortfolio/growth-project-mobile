@@ -39,6 +39,8 @@ const JoinPackageSchema = z
     recurring_interval_count: z.number().nullable(),
     trial_days: z.number(),
     is_free: z.boolean(),
+    /** The coach's own words about the plan, a refund rule with them (REFUND-WORDS-M); an older server sends none. */
+    description: z.string().nullable().optional().catch(undefined),
   })
   .passthrough();
 

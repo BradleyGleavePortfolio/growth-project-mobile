@@ -31,8 +31,7 @@
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   useNavigation,
   useRoute,
@@ -40,11 +39,10 @@ import {
   type ParamListBase,
   type RouteProp,
 } from '@react-navigation/native';
-import { layout, radius, semantic, spacing, typography, withAlpha } from '../../../theme/tokens';
+import { layout, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
 import { featureFlags } from '../../../config/featureFlags';
 import { useTheme } from '../../../theme/ThemeProvider';
-import HapticPressable from '../../../components/HapticPressable';
-import { Overline, PrimaryButton, Screen, quietActions } from '../../../ui';
+import { Overline, PrimaryButton, Screen } from '../../../ui';
 import { loadFailureMessage } from '../../../ui/states/QuietStates';
 import type { WearableProvider } from '../../../api/wearablesConnectionsApi';
 import type {
@@ -64,8 +62,10 @@ import RevolutGlowChart, {
 import PeriodTabs from '../../../components/progress/PeriodTabs';
 import WeightTrendChartDark from '../../../components/progress/WeightTrendChartDark';
 import { WEIGHT_DAY, type WeightPeriod } from '../../../components/progress/weightTrend';
+import HealthNotice from './components/HealthNotice';
 import ProviderOverlapChips from './components/ProviderOverlapChips';
 import MetricDetailV2 from './MetricDetailV2';
+import BodyWeightPage from './BodyWeightPage';
 import { dayX, toLbs } from '../progress/progressV2';
 import { bucketDateLocal, dateText } from '../../../utils/date';
 import {
@@ -172,9 +172,13 @@ const RECENT_DAYS = 7;
 /** The Steps page's bars (MetricDetailV2). */
 const CHART_HEIGHT = 150;
 
-/** HEALTH-2: with healthPages on, a daily total with a starter goal, on the client's own data, opens MetricDetailV2. */
-export default function MetricDetailScreen() {
+/**
+ * HEALTH-2: with healthPages on, a daily total with a starter goal, on the client's own data, opens MetricDetailV2.
+ * ONE-WEIGHT-M: with clientProgressV2 on, the client's own weight is the page of BodyWeightPage. `onSaved`: a weigh-in was logged there.
+ */
+export default function MetricDetailScreen({ onSaved }: { onSaved?: () => void }) {
   const { metric, bucket, clientId } = useRoute<RouteProp<Record<string, MetricDetailParams>, string>>().params;
+  if (metric === 'BODY_WEIGHT_KG' && !clientId && featureFlags.clientProgressV2) return <BodyWeightPage onSaved={onSaved} />;
   const goal = featureFlags.healthPages && !clientId ? starterGoalFor(metric) : null;
   return goal
     ? <MetricDetailV2 metric={metric} bucket={bucket} title={sentenceLabel(metricMeta(metric).label)} goal={goal.target} unit={goal.unit} />
@@ -405,6 +409,13 @@ function MetricDetailLegacy() {
           </HealthCard>
         )}
 
+        {/* HEALTH-WEIGHT-GONE-M: TGP only reads Apple Health; the change made there follows here (weightList.ts). */}
+        {Platform.OS === 'ios' && recent.length > 0 && isWeight && !clientId && activeProvider === 'APPLE_HEALTHKIT' && (
+          <Text style={healthText.small}>
+            These weights come from Apple Health. To change or remove one, open the Health app.
+          </Text>
+        )}
+
         {/* The chips draw only when two sources overlap: no card without them. */}
         {providers.length > 1 && (
           <HealthCard style={styles.sources} testID="metric-sources">
@@ -419,25 +430,7 @@ function MetricDetailLegacy() {
           </HealthCard>
         )}
 
-        {toast && (
-          <View
-            style={[styles.toast, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-          >
-            <Ionicons name="alert-circle-outline" size={18} color={semantic.warning.fg} />
-            <Text style={[styles.toastText, { color: sc.textPrimary }]}>{toast}</Text>
-            <HapticPressable
-              intent="light"
-              onPress={() => setToast(null)}
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss"
-              style={({ pressed }) => [quietActions.action, styles.toastDismissCta, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Text style={[quietActions.label, { color: sc.accentText }]}>Dismiss</Text>
-            </HapticPressable>
-          </View>
-        )}
+        {toast && <HealthNotice text={toast} onDismiss={() => setToast(null)} />}
       </View>
     </Screen>
   );
@@ -521,22 +514,5 @@ const styles = StyleSheet.create({
   // The chips bring their own space above.
   sources: {
     paddingTop: 0,
-  },
-  // The toast sits on the page surface with a hairline, not a tinted box.
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.card,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  toastText: {
-    ...typography.bodySmall,
-    flex: 1,
-  },
-  toastDismissCta: {
-    marginRight: 0,
   },
 });

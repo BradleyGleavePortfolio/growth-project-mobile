@@ -33,8 +33,8 @@
  * When no assignment is active for the chosen day we render an honest
  * empty state — no fabricated suggestions, no "ask your coach" CTA
  * that cannot do anything from here. The plan is read-only for the
- * client (the coach assigns plans from `CoachDailyMealPlanScreen`); each
- * slot offers "Log this meal" (components/mealplan/LogPlannedMealButton),
+ * client (the coach assigns plans from `CoachDailyMealPlanScreen`); a meal
+ * still open offers "Log this meal" (components/mealplan/LogPlannedMealButton),
  * which adds it to today's food log.
  *
  * GOAL-927-M (203-D20 op 1): a round toward C2 Style C C_day. The masthead says the day as the Food day
@@ -417,7 +417,7 @@ function MealStop({ stop, ctx }: { stop: Stop; ctx: DayCtx }) {
             {isNext && s.meal_template.description ? <Text style={planStyleC.nextText}>{s.meal_template.description}</Text> : null}
             {isNext ? foodRows : null}
             {/* A meal eaten already offers no part of it: what was left is added as any other food. */}
-            <LogPlannedMealButton meal={plannedMealFromSlot(s)} slot={s.slot_label} planSlotId={s.id} planned={isNext} eaten={done} foods={done ? undefined : foods} />
+            <LogPlannedMealButton meal={plannedMealFromSlot(s)} slot={s.slot_label} planSlotId={s.id} planned={isNext} eaten={done} instead={null} foods={done ? undefined : foods} />
           </View>
         </TimelineRow>
       </View>

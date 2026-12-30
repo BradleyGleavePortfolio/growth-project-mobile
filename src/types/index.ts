@@ -1,3 +1,5 @@
+import type { WearableProvider } from '../api/wearablesConnectionsApi';
+
 export interface User {
   id: string;
   role: 'coach' | 'client';
@@ -120,6 +122,8 @@ export interface WeightLog {
   clientUuid?: string;
   /** REFINE-972: a weigh-in waiting on this phone (queued, not sent yet): the chart's dashed hollow ring. */
   pending?: boolean;
+  /** ONE-WEIGHT-M: the device this weight came from (oneWeight.ts). None: the client typed it in TGP. */
+  source?: WearableProvider;
 }
 
 export interface MealPlan {

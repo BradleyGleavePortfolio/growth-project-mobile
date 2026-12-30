@@ -11,6 +11,7 @@ import type { LineDraw } from './LinePage';
 import type { Cursor, LineEngine } from './lineModel';
 import { FADE, entrySizes, fitTitle, foot, interLine, lineColors, linesOf, serifLine, sizes } from './lineRules';
 import { lineWords } from './lineWords';
+import { useJustOpened } from './LitNumbers';
 
 const c = lineColors.light;
 export const ROW = 52;
@@ -83,8 +84,9 @@ export function notDone(engine: LineEngine, at: Cursor): LineDraw | null {
 }
 function NotDone({ onPress }: { onPress: () => void }) {
   const { label } = useRowSizes();
+  const justOpened = useJustOpened();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={lineWords.notDone} testID="line-not-done" style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
+    <Pressable onPress={() => { if (!justOpened()) onPress(); }} accessibilityRole="button" accessibilityLabel={lineWords.notDone} testID="line-not-done" style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
       <Text allowFontScaling={false} numberOfLines={1} style={inter(label)}>{lineWords.notDone}</Text>
     </Pressable>
   );

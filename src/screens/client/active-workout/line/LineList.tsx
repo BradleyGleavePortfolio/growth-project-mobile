@@ -13,7 +13,7 @@ import { nextSet, partsOf, roundOf, sessionBlocks } from '../supersetRounds';
 import type { SessionExercise } from '../types';
 import { LinePage } from './LinePage';
 import { Heading, ROW, Row, inter, serif, useBack, useRowSizes } from './LineRows';
-import { barParts, doneOf, doneSets, roundsDone, type Cursor, type LineEngine } from './lineModel';
+import { barParts, doneOf, roundsDone, type Cursor, type LineEngine } from './lineModel';
 import { lineColors } from './lineRules';
 import { lineWords, numbersLine } from './lineWords';
 import { numbersAt, type Zeros } from './LitNumbers';
@@ -46,13 +46,15 @@ export function LineList({ engine, zeros, onPick, onClose, only }: LineListProps
   const numbers = (at: Cursor) => numbersAt(engine, at, zeros.of(at)).numbers;
 
   if (sets) {
+    // From the dots only what is done. From the list all: a set "Not done" of an exercise that was swapped away has no other way to it.
+    const rowsOf = (i: number) => exercises[i].sets.flatMap((s, set) => (only && !s.completed ? [] : [set]));
     return (
       <LinePage page="now" top="cross" onTop={up} bar={bar} testID="line-sets">
-        {sets.filter((i) => doneSets(exercises, [i]).length).map((i, nth) => (
+        {sets.filter((i) => rowsOf(i).length).map((i, nth) => (
           <React.Fragment key={i}>
             {nth ? <View style={styles.apart} /> : null}
             <Heading text={exercises[i].exerciseName} />
-            {doneSets(exercises, [i]).map(({ set }) => (
+            {rowsOf(i).map((set) => (
               <Row key={set} words={lineWords.setLine(roundOf(exercises[i], set) + 1, numbersLine(numbers({ exercise: i, set })))} testID={`line-set-${i}-${set}`} onPress={() => onPick({ exercise: i, set })} />
             ))}
           </React.Fragment>
