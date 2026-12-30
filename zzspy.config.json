@@ -1,0 +1,14 @@
+{
+ "preset": "jest-expo",
+ "setupFilesAfterEnv": [
+  "<rootDir>/zznight.setup.js",
+  "<rootDir>/jest.setup.js",
+  "<rootDir>/zzspy.setup.js"
+ ],
+ "testPathIgnorePatterns": [
+  "/node_modules/",
+  "/.expo/",
+  "/scripts/__tests__/fixtures/"
+ ],
+ "workerIdleMemoryLimit": "1000MB"
+}

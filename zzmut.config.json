@@ -1,0 +1,32 @@
+{
+ "preset": "jest-expo",
+ "setupFilesAfterEnv": [
+  "<rootDir>/zznight.setup.js",
+  "<rootDir>/jest.setup.js"
+ ],
+ "testPathIgnorePatterns": [
+  "/node_modules/",
+  "/.expo/",
+  "/scripts/__tests__/fixtures/"
+ ],
+ "workerIdleMemoryLimit": "1000MB",
+ "transform": {
+  "^.+\\.(bmp|gif|jpg|jpeg|mp4|png|psd|svg|webp)$": "/home/user/growth-project-mobile/node_modules/@react-native/jest-preset/jest/assetFileTransformer.js",
+  "\\.[jt]sx?$": [
+   "/tmp/claude-0/s/821790387385/scratchpad/o27/scratch/LO-TS3/zzmut.transform.js",
+   {
+    "root": "/home/user/alm/wt/LO-TESTS-STEADY-3-M",
+    "babelrcRoots": "/home/user/alm/wt/LO-TESTS-STEADY-3-M",
+    "babelrc": true,
+    "configFile": true,
+    "extends": "/home/user/alm/wt/LO-TESTS-STEADY-3-M/babel.config.js",
+    "caller": {
+     "name": "metro",
+     "bundler": "metro",
+     "platform": "ios"
+    }
+   }
+  ],
+  "^.+\\.(bmp|gif|jpg|jpeg|png|psd|svg|webp|xml|m4v|mov|mp4|mpeg|mpg|webm|aac|aiff|caf|m4a|mp3|wav|html|pdf|yaml|yml|otf|ttf|zip|heic|avif|db)$": "/home/user/growth-project-mobile/node_modules/jest-expo/src/preset/assetFileTransformer.js"
+ }
+}
