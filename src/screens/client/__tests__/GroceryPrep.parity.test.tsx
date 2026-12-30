@@ -291,8 +291,9 @@ describe('RECIPE-LIST-M: a count of one stands like any other', () => {
     expect(foods(view, ['Lemon', 'Salt', 'Eggs', 'Rice'])).toEqual(['Lemon 1', 'Salt', 'Eggs 3', 'Rice 2 cups']);
     expect(jest.mocked(recipesApi.getById).mock.calls.map(([id]) => id).sort()).toEqual(['soup', 'stew']); // nothing in the bowl is only counted
   });
-  it.each<[string, Parameters<typeof reads>[0]]>([['cannot be read', { soup: null }], ['comes without the parts', { soup: [] }]])("a coach's recipe that %s: a one that may be no amount is not said", async (_, byId) => {
+  it.each<[string, Parameters<typeof reads>[0]]>([['cannot be read', { soup: null }], ['is not given', { soup: null }], ['comes without the parts', { soup: [] }]])("a coach's recipe that %s: a one that may be no amount is not said", async (how, byId) => {
     reads(byId);
+    if (how === 'is not given') jest.mocked(recipesApi.getById).mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404 } }));
     if (byId.soup) jest.mocked(recipesApi.getById).mockResolvedValue({ data: { ...own, ingredients: ['Salt', '3 eggs'] } } as Awaited<ReturnType<typeof recipesApi.getById>>);
     respond({ ...guide, source: 'saved', aggregated_ingredients: [row('Salt', 1, ['soup']), row('eggs', 3, ['soup'])] });
     const view = await mount(PrepGuideScreen);
