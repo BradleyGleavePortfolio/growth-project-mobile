@@ -116,7 +116,7 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `Log` | Client | Client tabs | Tab bar | `GET /foods/search` live (401)<br>`GET /log/daily` live (401)<br>`GET /me/macros/current` live (401)<br>`GET /nutrition/water` live (401)<br>+5 more, none missing |  | Works, reachable |
 | `MoreTab` | Client | Client tabs | Tab bar | none (local or static) |  | Works, reachable |
 | `CommunityTab` | Client | Client tabs | Tab bar (flag on) | `GET /community/challenges/:p/comments` live (401)<br>`GET /community/challenges/:p/leaderboard` live (401)<br>`GET /community/challenges/:p` live (401)<br>`GET /community/classroom/:p` live (401)<br>+35 more, none missing | `communityTab` | Flag `communityTab`: ON in clinic profile, OFF elsewhere. Gate confirmed. Owned by #314 |
-| `HomeMain` | Client | Home tab | Home tab root | `GET /insights/holistic` live (401)<br>`GET /log/daily` live (401)<br>`GET /notifications/preferences` live (401)<br>`GET /notifications/unread-count` live (401)<br>+10 more, none missing |  | Works, reachable |
+| `HomeMain` | Client | Home tab | Home tab root | `GET /log/daily` live (401)<br>`GET /notifications/preferences` live (401)<br>`GET /notifications/unread-count` live (401)<br>+10 more, none missing |  | Works, reachable |
 | `Habits` | Client | Home tab, More tab | More > Habits and check-in; push tap | `GET /check-ins` live (401)<br>`GET /community/feed` live (401)<br>`GET /habits/logs` live (401)<br>`GET /habits` live (401)<br>+21 more, none missing |  | Wired in this PR (push tap only before) |
 | `Notifications` | Client | Home tab | GoalsScreen | `GET /check-ins` live (401)<br>`GET /community/feed` live (401)<br>`GET /habits/logs` live (401)<br>`GET /habits` live (401)<br>+21 more, none missing |  | Works, reachable |
 | `Messages` | Client | Home tab | TutorialHomeSlot, HomeHeaderActions, MembershipScreen +3; push tap | `GET /messages/coach-review` live (401)<br>`GET /messages` live (401)<br>`GET /profile` live (401)<br>`GET /users/blocks` live (401)<br>+5 more, none missing |  | Works, reachable |
@@ -289,6 +289,11 @@ holds it). The files stay in `src` until they are deleted.
 | `BrandedCheckoutWebView` | Checkout opens in the browser; the file stays in the build for the AI credit checkout, which uses its helpers |
 | `CommunityToday` | The page is a part of the Community tab, which draws it itself |
 | `CoachCommunityWearablePrompts` | A second route to `ClientWearablePrompts` |
+
+The insight on the client's Home that set workouts against the finance product
+(a tile, or Roman's sentence on the rings Home) left the build too: only an
+answer of the server could wake it. Git keeps the second product as it was on
+the branch `keep/both-pillars`.
 
 A notice or a saved route that names one of them opens Notifications, or the
 first page of its tab.

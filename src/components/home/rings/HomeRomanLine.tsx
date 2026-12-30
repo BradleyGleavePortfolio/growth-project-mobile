@@ -1,12 +1,12 @@
 /**
  * HomeRomanLine — Roman's one line on the rings Home (UI-1), over a hairline. The page's own top edge or the notice above it
  *   stands for the old upper hairline (HOME-C-M).
- *   - Coached: the existing holistic insight sentence (no new AI call; the UI-6
- *     daily brief redo revisits it) and "Ask Roman", which opens Roman chat.
+ *   - Coached: "Ask Roman", which opens Roman chat; nothing while Roman chat is
+ *     off. No server sentence stands here (HIDDEN-OUT-M).
  *   - Coachless (139-15: no Roman without a coach): Roman shown locked with the
  *     mockup's two lines. The tap opens Roman's existing lock screen (Join a
  *     coach), never a chat (owner 10-17: no dead tap); hidden while Roman chat
- *     is off, as for a coached client. The insights read is never made.
+ *     is off, as for a coached client.
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -14,7 +14,6 @@ import { useNavigation, type NavigationProp, type ParamListBase } from '@react-n
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors, typography } from '../../../theme/tokens';
 import { featureFlags } from '../../../config/featureFlags';
-import { useHolisticInsights } from '../../../hooks/useHolisticInsights';
 import { TextLink } from '../../../ui';
 import RomanAvatar from '../../roman/RomanAvatar';
 import { LockedRomanAvatar } from '../HomeHeaderActions';
@@ -46,18 +45,13 @@ function LockedRomanLine() {
 function CoachedRomanLine() {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { data } = useHolisticInsights();
-  const sentence = data?.status === 'ok' ? data.insights[0]?.text?.trim() ?? '' : '';
-  if (!sentence && !featureFlags.romanChat) return null;
+  if (!featureFlags.romanChat) return null;
   return (
     <View style={[styles.row, { borderColor: sc.border }]} testID="home-roman-line">
       <RomanAvatar size={28} />
       <View style={styles.text}>
-        {sentence ? <Text style={[styles.read, { color: sc.textPrimary }]} testID="home-roman-sentence">{sentence}</Text> : null}
-        {featureFlags.romanChat ? (
-          <TextLink label="Ask Roman" tone="accent" size="small" underline={false} align="start" testID="home-ask-roman" style={[styles.ask, sentence ? null : styles.askAlone]}
-            onPress={() => navigation.navigate('RomanChat')} />
-        ) : null}
+        <TextLink label="Ask Roman" tone="accent" size="small" underline={false} align="start" testID="home-ask-roman" style={styles.ask}
+          onPress={() => navigation.navigate('RomanChat')} />
       </View>
     </View>
   );
@@ -69,9 +63,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   text: { flex: 1, minWidth: 0, marginLeft: 12 },
-  // The link is 44 tall with a 4 pt inset: its first letter stands under the sentence's, and the space below it is the row's.
-  ask: { marginLeft: -4, marginBottom: -8 },
-  askAlone: { marginTop: -8 }, // no sentence: on the avatar's middle line
+  // The link is 44 tall with a 4 pt inset: its first letter stands at the column's edge, on the avatar's middle line.
+  ask: { marginLeft: -4, marginVertical: -8 },
   title: { ...typography.bodyMd, fontSize: 14, lineHeight: 22 },
-  read: { ...typography.h2, fontStyle: 'italic', fontSize: 19, lineHeight: 26, letterSpacing: 0.2 },
 });

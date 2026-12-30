@@ -53,9 +53,6 @@ import { chatHidesTabBar } from './chatTabBar';
 import CoachCommunityModerationScreen from '../screens/community/CoachCommunityModerationScreen';
 import CoachCommunityPostDetailScreen from '../screens/community/CoachCommunityPostDetailScreen';
 import CommunityWearablePromptsScreen from '../screens/community/CommunityWearablePromptsScreen';
-// Stage 3 — cross-pillar federated coach surface. Mounted as a nested
-// navigator so the practice-selection picker, dashboard, roster, detail
-// view, messages, and assignments all live under one settings entry.
 // Phase 11 Track 9 — Support Inbox (Crisp)
 import SupportInboxScreen from '../screens/support/SupportInboxScreen';
 // Phase 11 / Track 7 — sub-coach team management (no coach plan gate, owner TM-P1)
