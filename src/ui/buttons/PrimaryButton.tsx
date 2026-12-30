@@ -38,8 +38,10 @@ export interface PrimaryButtonProps {
   awaitable?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
-  /** 'cream': cream fill and forest label, only on a full-forest screen (C7 Style B Welcome). */
-  tone?: 'forest' | 'cream';
+  /** 'cream': cream fill and forest label, only on a full-forest screen (C7 Style B Welcome).
+   *  'outline': the same button with a forest edge and words and no fill, where it is there to press but is not what the
+   *  page asks for now. */
+  tone?: 'forest' | 'cream' | 'outline';
   /** A button that opens a section: screen readers hear whether it is open. */
   expanded?: boolean;
   /** Still looks and reads disabled, but a press runs this (no haptic) to show what the button waits for. */
@@ -69,7 +71,8 @@ export function PrimaryButton({
   const { semanticColors: sc } = useTheme();
   const inert = disabled || loading;
   const cream = tone === 'cream' && !disabled;
-  const labelColor = disabled ? sc.textOnDisabled : cream ? sc.surface.forestBand : sc.textOnAccent;
+  const outline = tone === 'outline' && !disabled;
+  const labelColor = disabled ? sc.textOnDisabled : outline ? sc.accentText : cream ? sc.surface.forestBand : sc.textOnAccent;
   const waiting = disabled && !loading && onDisabledPress !== undefined;
   const labelled = (text: React.ReactElement) => (icon ? (
     <View style={styles.iconRow}>
@@ -97,7 +100,8 @@ export function PrimaryButton({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inert, busy, ...(expanded === undefined ? null : { expanded }) }}
       testID={testID}
-      style={[wrap ? [styles.primary, styles.primaryWrap] : styles.primary, { backgroundColor: disabled ? sc.disabledBg : cream ? sc.textOnAccent : sc.accent }, style]}
+      style={[wrap ? [styles.primary, styles.primaryWrap] : styles.primary, { backgroundColor: disabled ? sc.disabledBg : outline ? 'transparent' : cream ? sc.textOnAccent : sc.accent },
+        tone === 'outline' ? { borderWidth: 1, borderColor: disabled ? sc.disabledBg : sc.accent } : null, style]}
     >
       {({ pressed }) => (
         <>
