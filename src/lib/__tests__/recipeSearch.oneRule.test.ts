@@ -49,7 +49,7 @@ it('two hundred mixes at random', () => {
   const mixes = Array.from({ length: 200 }, () => {
     const foods = Array.from({ length: 2 + (seed % 3) }, () => any(NAMES));
     const list = foods.map((food, i) => (i ? any(between) : '') + any([food, food.toUpperCase(), `"${food}"`, `${food} `])).join('');
-    const ask = any(['no %', 'without %', '% free', '%-free', 'free of %', 'w/o %', 'no: %', '(%) free', 'free from %.', 'non %, no dairy', '% \u{1F6AB}', 'avoid %', '% - free']).replace('%', list);
+    const ask = any(['no %', 'without %', '% free', '%-free', 'free of %', 'w/o %', 'no: %', '(%) free', 'free from %.', 'non %, no dairy', '% \u{1F6AB}', 'avoid %', '% - free']).split('%').join(list);
     return { typed: any(['', '', 'dinner, ', 'quick ', 'High protein ', '* ']) + ask + any(['', '', '.', '!', ' please', ' \u{1F64F}']), foods };
   });
   expect(new Set(mixes.map(({ typed }) => typed)).size).toBeGreaterThan(195);
@@ -61,7 +61,15 @@ it.each([['dairy free salmon', 'salmon'], ['gluten free salmon salad', 'salmon']
   expect(withWords(LIBRARY, typed).map(FOODS[food])).toEqual(expect.arrayContaining([true]));
   expect(withWords(LIBRARY, typed).map(FOODS[food])).not.toContain(false);
 });
+it.each(['dairy free oats, walnuts', 'dairy free breakfast, walnuts', 'dairy free dinner, sesame', 'walnuts - breakfast', 'salmon -', 'no dairy walnts', 'dairy free, slamon', 'salmon and no dairy'])('"%s" is no clear shape: nothing', (typed) => {
+  expect(titles(typed)).toEqual([]);
+});
+it('an "x" beside a food is a cross, also where a dish has a word with it', () => {
+  const cake: LibraryRecipe = { id: 'c', title: 'Cake', ingredients: ['1 cup walnuts', '1 tsp xanthan gum'], allergens: ['tree_nuts'] };
+  expect([withWords([cake], 'walnuts x'), withWords([cake], 'cake x'), withWords([cake], 'walnuts')]).toEqual([[], [], [cake]]);
+});
 it('without an ask to stay away nothing changes', () => {
+  expect(titles('a salad').length).toBeGreaterThan(0); // a letter alone is a mistyped "no" only beside one of the foods
   for (const [marked, words] of [['salmon!', 'salmon'], ['(eggs)', 'eggs'], ['eggs, cheese', 'eggs cheese'], ['eggs/cheese', 'eggs cheese'], ['reduced fat cheddar', 'reduced-fat cheddar'], ['low-fat yogurt', 'low fat yogurt'], ['shepherd`s', 'shepherds']]) {
     expect([marked, titles(marked)]).toEqual([marked, titles(words)]);
     expect([marked, titles(marked).length > 0]).toEqual([marked, true]);
