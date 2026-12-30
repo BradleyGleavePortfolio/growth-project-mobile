@@ -37,7 +37,7 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   // The set the client picked, by its exercise too: it is let go when that exercise moved, was swapped or removed.
   const [picked, setPicked] = useState<(Cursor & { id: string }) | null>(null);
   // What stands behind the dots, one page at a time: a cross or Back leads to the workout. `notes`: of an exercise, or of all (null).
-  const [behind, setBehind] = useState<'menu' | 'list' | { notes: number | null } | null>(null);
+  const [behind, setBehind] = useState<'menu' | 'list' | 'sets' | { notes: number | null } | null>(null);
   const pick = (at: Cursor | null) => {
     setPicked(at && { ...at, id: exercises[at.exercise].exerciseId });
     setBehind(null);
@@ -86,10 +86,12 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   if (finished.open) return <LineDone engine={engine} coach={coach} />;
   const close = () => setBehind(null);
   if (behind === 'list' || !at) return <LineList engine={engine} zeros={zeros} onPick={pick} onClose={behind ? close : engine.leave} />;
+  const block = engine.blocks.find((one) => one.includes(at.exercise)) ?? [at.exercise];
+  if (behind === 'sets') return <LineList engine={engine} zeros={zeros} only={block} onPick={pick} onClose={close} />;
   if (behind === 'menu') {
     return (
       <LineMenu
-        engine={engine} at={at} onList={() => setBehind('list')} onNotes={(notes) => setBehind({ notes })} onPick={pick} onRemoved={removed} onClose={close}
+        engine={engine} at={at} block={block} onList={() => setBehind('list')} onSets={() => setBehind('sets')} onNotes={(notes) => setBehind({ notes })} onPick={pick} onRemoved={removed} onClose={close}
         // Picked by the client, the one in its place stays in front; else the next set is of it by itself.
         onSwapped={(exercise, id) => { if (cursor) setPicked({ exercise, set: 0, id }); }}
       />

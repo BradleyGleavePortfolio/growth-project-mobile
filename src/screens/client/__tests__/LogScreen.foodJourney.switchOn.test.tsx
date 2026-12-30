@@ -122,7 +122,8 @@ beforeEach(() => {
   });
   jest.mocked(logApi.logFood).mockImplementation(async (data) => {
     mockEntries.push({
-      id: 'entry', food_item_id: String(data.food_item_id), user_id: 'client',
+      id: jest.mocked(logApi.deleteEntry).mock.calls.length ? 'entry-after' : 'entry', // an id that was taken out is never given again
+      food_item_id: String(data.food_item_id), user_id: 'client',
       meal_type: data.meal_type as MealType, quantity_multiplier: data.quantity_multiplier ?? 1,
       original_quantity: data.original_quantity, original_unit: data.original_unit,
       food_item: data.food_item_id === 'banana' ? mockBanana : mockFood,

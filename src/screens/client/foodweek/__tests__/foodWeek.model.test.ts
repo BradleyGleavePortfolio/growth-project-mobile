@@ -5,6 +5,7 @@
  * Wednesday October 7 to Tuesday October 13, today the Tuesday.
  */
 import type { ClientTodayResponse } from '../../../../api/mealTemplatesApi';
+import { foodLogFromDailyEntry, type DailyLogEntry } from '../../../../utils/log/dailyEntry';
 import {
   CHART, averageLine, chartGeometry, chartLabel, legendLine, planDots, rowNumbers, rowSentence, weekAverage, weekRange,
   weekdayName, weeklyTotals,
@@ -92,32 +93,32 @@ describe('the numbers (R5)', () => {
 });
 
 describe('plan meals done per day: the Food day\'s own rule (R6, buildPlanDay)', () => {
-  const daily = (entries: unknown[]) => ({ entries, total_calories: 0, total_protein_g: 0 });
+  const daily = (entries: unknown[]) => entries.map((e) => foodLogFromDailyEntry(e as DailyLogEntry, '2026-10-09'));
   it('counts plan meals whose foods were logged for them: 2 of 4', () => {
     const dots = planDots(planRead([assignment('a1')]), daily([entry('breakfast', 'Oats and berries', 's1'),
-      entry('lunch', 'Chicken bowl', 's2')]), '2026-10-09');
+      entry('lunch', 'Chicken bowl', 's2')]));
     expect(dots).toEqual({ done: 2, total: 4 });
   });
   it('two entries for one plan meal count once', () => {
-    const dots = planDots(planRead([assignment('a1')]), daily([entry('breakfast', 'Oats', 's1'), entry('breakfast', 'Berries', 's1')]), '2026-10-09');
+    const dots = planDots(planRead([assignment('a1')]), daily([entry('breakfast', 'Oats', 's1'), entry('breakfast', 'Berries', 's1')]));
     expect(dots).toEqual({ done: 1, total: 4 });
   });
   it('an entry with no plan meal counts none', () => {
-    expect(planDots(planRead([assignment('a1')]), daily([entry('lunch', 'Chicken bowl', null)]), '2026-10-09')).toEqual({ done: 0, total: 4 });
+    expect(planDots(planRead([assignment('a1')]), daily([entry('lunch', 'Chicken bowl', null)]))).toEqual({ done: 0, total: 4 });
   });
   it('an entry whose meal no longer matches its plan meal counts none', () => {
-    expect(planDots(planRead([assignment('a1')]), daily([entry('dinner', 'Oats and berries', 's1')]), '2026-10-09')).toEqual({ done: 0, total: 4 });
+    expect(planDots(planRead([assignment('a1')]), daily([entry('dinner', 'Oats and berries', 's1')]))).toEqual({ done: 0, total: 4 });
   });
   it('a plan assigned twice shows its meals once, as the Food day lists it', () => {
-    expect(planDots(planRead([assignment('a1'), assignment('a2')]), daily([]), '2026-10-09')).toEqual({ done: 0, total: 4 });
+    expect(planDots(planRead([assignment('a1'), assignment('a2')]), daily([]))).toEqual({ done: 0, total: 4 });
   });
   it('a day with no plan, or a plan with no meals, has no dots', () => {
-    expect(planDots(planRead([]), daily([]), '2026-10-09')).toBeNull();
-    expect(planDots(planRead([assignment('a1', { ...PLAN, slots: [] })]), daily([]), '2026-10-09')).toBeNull();
+    expect(planDots(planRead([]), daily([]))).toBeNull();
+    expect(planDots(planRead([assignment('a1', { ...PLAN, slots: [] })]), daily([]))).toBeNull();
   });
   it('no plan read or no daily read: no dots, never 0 of 4', () => {
-    expect(planDots(undefined, daily([]), '2026-10-09')).toBeNull();
-    expect(planDots(planRead([assignment('a1')]), undefined, '2026-10-09')).toBeNull();
+    expect(planDots(undefined, daily([]))).toBeNull();
+    expect(planDots(planRead([assignment('a1')]), null)).toBeNull();
   });
 });
 
