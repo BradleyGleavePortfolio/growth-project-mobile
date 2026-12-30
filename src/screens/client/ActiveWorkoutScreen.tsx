@@ -791,7 +791,8 @@ export default function ActiveWorkoutScreen() {
       updated[exIdx] = {
         ...updated[exIdx],
         sets: [...updated[exIdx].sets, {
-          reps: lastSet?.reps || 10,
+          // After a hold that was stopped early: the seconds it was started with, not the ones that were held.
+          reps: (lastSet?.completed && lastSet.startedWith) || lastSet?.reps || 10,
           weight: lastSet?.weight || 0,
           completed: false,
           // Another set of a coach's bodyweight exercise stays at the coach's 0.

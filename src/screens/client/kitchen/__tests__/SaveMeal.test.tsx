@@ -69,7 +69,7 @@ jest.mock('../../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../../services/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn() } }));
 jest.mock('../../../../lib/userCache', () => ({ readUserCacheSync: () => ({ id: 'jordan' }) }));
 const mockStore = { selectedDate: '2026-10-13', setSelectedDate: jest.fn(), refreshShownDay: jest.fn() };
-jest.mock('../../../../store/clientStore', () => ({ useClientStore: Object.assign(() => mockStore, { getState: () => mockStore }) }));
+jest.mock('../../../../store/clientStore', () => ({ useClientStore: Object.assign((pick: (st: object) => unknown) => pick(mockStore), { getState: () => mockStore }) }));
 const mockEnqueue = jest.fn();
 jest.mock('../../../../services/foodLogQueue', () => ({ ...jest.requireActual('../../../../services/foodLogQueue'), enqueue: (...a: unknown[]) => mockEnqueue(...a) }));
 
