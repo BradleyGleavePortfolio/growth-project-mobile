@@ -32,8 +32,9 @@ opens; once touched, no read, answer or removal fills it anew. Timeline and the 
 ONE-WEIGHT-M: one line of weights on Progress, on Body weight of Health (`wearables/BodyWeightPage.tsx`) and on the card
 of Health and sleep, with or without a connected device. `progress/oneWeight.ts` holds the one rule (a typed weigh-in wins
 its day, else the last reading of any device; the phone's own day), `progress/weightReads.ts` both reads,
-`progress/WeightLine.tsx` the parts both pages draw. A weight of a device names it and is no button.
-Tests: `oneWeight.rule.test.ts`, `oneWeight.test.tsx`.
+`progress/WeightLine.tsx` the parts both pages draw. A weight of a device names it and is no button; one outside what can be
+typed (40 to 1,500 lb) is left out. Both reads stay on the phone for a day (`src/lib/weightKeys.ts`).
+Tests: `oneWeight.rule.test.ts`, `oneWeight.test.tsx`, `wearables/__tests__/bodyWeightPage.test.tsx`.
 
 Chart contract (PEAKCHARTS): Health & Fitness, Sleep & Recovery, metric detail
 and Progress use lines or daily-total bars, never area fills, gradients or
