@@ -457,7 +457,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
         <TourTip id="calendar" page={pageArea} style={{ marginBottom: 20 }} />
         <Animated.View style={{ opacity: fade }}>
           {data.offline ? <Text accessibilityRole="alert" style={body}>{c[data.hasData ? 'C4S1-S-01' : 'C4S1-S-03']}</Text> : null}
-          {data.loading ? <QuietLoading label={c['C4-S-136']} rows={3} testID="week-loading" /> : null}
+          {data.loading && !data.failed ? <QuietLoading label={c['C4-S-136']} rows={3} testID="week-loading" /> : null}
           {data.failed && !data.offline ? <View testID="week-error" accessibilityRole="alert">
             <Text style={body}>{c['C4-S-130']}</Text>
             <TextLink label={c['C1-S-47']} tone="ink" onPress={onRefresh} testID="week-retry" />
