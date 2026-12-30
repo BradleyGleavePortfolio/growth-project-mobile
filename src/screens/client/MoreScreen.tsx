@@ -196,15 +196,6 @@ export const MORE_ITEMS: MoreItem[] = [
     target: { type: 'stack', screen: 'Widgets' },
     a11yHint: 'Opens shortcuts',
   },
-  {
-    icon: 'cart-outline',
-    label: 'Grocery list',
-    description: 'Your synced grocery list',
-    section: 'Food and preparation',
-    target: { type: 'stack', screen: 'GroceryList' },
-    a11yHint: 'Opens your grocery list',
-  },
-  // One list (owner 10-07, CF-ONE-LIST-128): no Shopping list row; its saved items show on the Grocery list.
 ];
 
 /**
@@ -271,7 +262,8 @@ export const WEARABLE_MORE_ITEMS: MoreItem[] = [
 
 /**
  * LEARN-A: Learn is a row only with learnHub on (More and You); off, the build has no Learn page.
- * RECIPES-FOOD-M (owner #CABO-E34): Recipes and the Prep guide are no rows here; they are at the foot of the Food day.
+ * RECIPES-FOOD-M and GROCERY-FOOD-M (owner #CABO-E34, #CABO-E38): Recipes, the Grocery list and the Prep guide are no rows here;
+ * they are at the foot of the Food day.
  */
 export const moreItems = (): MoreItem[] => MORE_ITEMS.filter(({ target: { screen } }) => featureFlags.learnHub || screen !== 'Learn');
 
