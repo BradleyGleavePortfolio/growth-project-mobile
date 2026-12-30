@@ -3,7 +3,7 @@
  * width with every step of larger text: a dot stands only between two words of one line, never at the end of a line or at its start.
  */
 import React from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, View, type ViewStyle } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import type { LibraryRecipe } from '../../../lib/recipeLibrary';
@@ -27,7 +27,7 @@ it.each(SIZES)('%i wide, text %f: the numbers, the time and the servings', async
     const texts = all.filter((p) => p.part.type === 'Text' && holds(row.part, p.part));
     const said = String(row.part.props.accessibilityLabel);
     // What the box around it cuts off is not seen.
-    const seen = (p: Placed) => all.every((box) => StyleSheet.flatten(box.part.props.style as object | undefined)?.overflow !== 'hidden' || !holds(box.part, p.part) || (p.x >= box.x - 0.5 && p.x + p.width <= box.x + box.width + 0.5));
+    const seen = (p: Placed) => all.every((box) => StyleSheet.flatten(box.part.props.style as ViewStyle | undefined)?.overflow !== 'hidden' || !holds(box.part, p.part) || (p.x >= box.x - 0.5 && p.x + p.width <= box.x + box.width + 0.5));
     const words = texts.filter((p) => /[a-z0-9]/i.test(own(p.part)) && seen(p));
     const dots = texts.filter((p) => own(p.part) === '\u00b7' && seen(p));
     const beside = (dot: Placed, side: -1 | 1) => words.some((p) => Math.abs(p.y - dot.y) < 1 && (side < 0 ? Math.abs(p.x + p.width - dot.x) < 2 : Math.abs(dot.x + dot.width - p.x) < 2));

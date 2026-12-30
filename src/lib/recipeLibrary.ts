@@ -85,7 +85,7 @@ interface Asked { typed: string; forms: string[] }
  * How the words of a dish answer a typed one: 3 it is one of them; 2 one begins so, "chick" and "sandwiche" while they are typed;
  * 1 one ends so, "blueberries" for "berry" and "lowfat" for "fat"; 0 not at all: "oats" is not in "boats", nor "egg" in "veggie".
  */
-function answers(words: string[], { typed, forms }: Asked): 0 | 1 | 2 | 3 {
+function answers(words: string[], { typed, forms }: Asked): number {
   if (words.some((word) => forms.includes(word))) return 3;
   if (words.some((word) => `${word}es`.startsWith(typed))) return 2;
   return words.some((word) => forms.some((form) => form.length > 2 && word.length > form.length + 2 && word.endsWith(form))) ? 1 : 0;
