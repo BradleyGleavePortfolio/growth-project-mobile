@@ -172,9 +172,10 @@ const MINUS = new RegExp(`(^|\\s)[-\u2212!](?=\\p{L}|\\s+${NINE})(?!free|less)`,
 const REWRITTEN = ([
   [GLUED, '$1$2 $3'], [HALF, '$1$2 free'], [/(^| )w (?:o|out)(?= |$)/g, '$1without'],
   [/(\S )w(?:ith)?(?= )/g, '$1and'], // "rice w/ eggs"
+  [new RegExp(`(^| )n o(${NINE})(?= |$)`, 'g'), '$1no $2'], // "n onuts"
   // "mac n cheese", "nut n dairy free"; before one of the nine alone it stays: "n nuts" is a mistyped "no nuts"
-  [new RegExp(`(\\S )n(?= (?!${NINE}(?: |$))|$)`, 'g'), '$1and'], [new RegExp(`(${NINE} )n(?= ${NINE}(?: |$))`, 'g'), '$1and'],
-  [/(^| )omelett(?:es?)?(?= |$)/g, '$1omelet'], [/(^| )scrambled(?= |$)/g, '$1scramble'], [/(^| )crock(?: ?p(?:o|ots?)?)?(?= |$)/g, '$1slow cooker'],
+  [new RegExp(`(\\S )n(?= (?!${NINE}(?: |$)))`, 'g'), '$1and'], [new RegExp(`(${NINE} )n(?= ${NINE}(?: |$))`, 'g'), '$1and'],
+  [/(^| )omelettes?(?= |$)/g, '$1omelet'], [/(^| )scrambled(?= |$)/g, '$1scramble'], [/(^| )crock(?: ?p(?:o|ots?)?)?(?= |$)/g, '$1slow cooker'],
   [/(^| )bbq(?= |$)/g, '$1barbecue'], [/(^| )stirfry(?= |$)/g, '$1stir fry'],
 ] as const);
 
@@ -184,6 +185,23 @@ const REWRITTEN = ([
  */
 const askOf = (search: string) => REWRITTEN.reduce((text, [typed, stands]) => text.replace(typed, stands),
   (plain(search).replace(/'/g, '').replace(MINUS, '$1no ').replace(/;/g, ',').match(/[\p{L}\p{N}]+|[&+,]/gu) ?? []).join(' '));
+
+const ASKED_AWAY = '-'; // stands where such an ask stood; no typed word is one
+/**
+ * Whether a text with one of the nine foods in it may be a mistyped "no", "free" or "without": "on nuts", "egg fren", "nuts e dairy
+ * free". Then a dish too few is better than one with the food. A word that stands whole in a dish is none; else one that is a slip away
+ * from a refusal may be one, and so may each of up to three letters, but for the last one, which is still typed ("egg s").
+ */
+function mayRefuse(text: string[], words: string[]): boolean {
+  if (!text.some((word) => ONE_OF_NINE.test(word))) return false;
+  return text.some((word, i) => {
+    if (word === ASKED_AWAY || ONE_OF_NINE.test(word) || /^\d+$/.test(word)) return false;
+    if (/^(?:n+o*|on|less)$/.test(word)) return true;
+    const whole = answers(words, askedWord(word)) > 2;
+    return (!whole && ['free', 'less', 'not', 'without'].some((no) => isSlip(word, no)))
+      || (i < text.length - 1 && word.length < (whole ? 3 : 4));
+  });
+}
 
 /** Words that say nothing of a dish: "egg recipes", "easy dinner", "healthy snacks", "dinner ideas". Every dish answers them. */
 const ANY = 'recipe idea meal dish easy simple healthy homemade';
@@ -212,18 +230,18 @@ function linesOf(recipe: LibraryRecipe): Line[] {
 export function withWords<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
   if (search.trim() === '') return recipes;
   const away: { phrase: string; foods: string[] }[] = [];
-  const typed = askOf(search).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
+  const text = askOf(search).replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
     away.push({ phrase: spaced(phrase), foods: (after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word)) });
-    return ' ';
+    return ` ${ASKED_AWAY} `;
   }).split(' ').filter((word) => word && !JOINS.test(word)); // "chicken and rice"
+  const typed = text.filter((word) => word !== ASKED_AWAY);
   // "nuts without" and "free almonds" ask to stay away in a way that is not understood here: nothing, never the food.
-  // So does "on nuts", a mistyped "no nuts": one or two letters before one of the nine are no word of a dish.
-  const unclear = typed.some((word, i) => /^(?:not|without|fre+)$/.test(word) || (word === 'non' && !/^fa?t?$/.test(typed[i + 1] ?? 'fat'))) ? typed.length > 1
-    : typed.some((word, i) => ONE_OF_NINE.test(word) && (typed.includes('no') || /^(?:n+o+n?|\p{L}{1,2})$/u.test(typed[i - 1] ?? '')));
+  const unclear = typed.length > 1 && typed.some((word, i) => /^(?:not|without|fre+)$/.test(word) || (word === 'non' && !/^fa?t?$/.test(typed[i + 1] ?? 'fat')));
   if (unclear || (typed.length === 0 && away.length === 0)) return []; // "(" is in no recipe
   const wanted = recipes.filter((recipe) => away.every(({ phrase, foods }) => !foods.some((food) => lists(recipe, food))
     && (foods.every((food) => bears(recipe, `${food}-free`)) || bears(recipe, `${foods.join('-')}-free`) || spaced(recipe.title).includes(phrase))));
   const words = [...new Set(wanted.flatMap((recipe) => linesOf(recipe).flatMap((line) => line.words)))];
+  if (mayRefuse(text, words)) return [];
   const asked: Asked[] = [];
   for (const word of new Set(typed)) {
     const read = readAs(askedWord(word), words);

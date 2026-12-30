@@ -64,6 +64,10 @@ it('a word that says nothing of a dish changes nothing', () => {
   expect(titles('healthy').length).toBe(108);
 });
 
+it('"scrambled" finds a scramble too where another dish is scrambled', () => {
+  const dish = (title: string): LibraryRecipe => ({ id: title, title });
+  expect(withWords([dish('Scrambled Tofu'), dish('Egg Scramble')], 'scrambled')).toHaveLength(2);
+});
 it('one mistyped where a dish has many of it, and the other way round', () => {
   expect(titles('enchilladas')).toEqual(titles('enchilada'));
   expect(titles('quesadilas')).toEqual(titles('quesadillas'));
@@ -113,13 +117,20 @@ describe('a food asked away and mistyped is never shown', () => {
   it.each(FOODS)('the word before or behind "%s"', (food, listed) => {
     const wrong = [...slips('no').map((slip) => `${slip} ${food}`), ...slips('no').map((slip) => `healthy ${slip} ${food}`), ...slips('without').map((slip) => `${slip} ${food}`), ...slips('free').map((slip) => `${food} ${slip}`)]
       .flatMap((typed) => shown(typed, listed));
-    expect(wrong.filter((line) => !/ fren: .*French Toast$/.test(line))).toEqual([]); // "egg fren" is on the way to it
+    expect(wrong).toEqual([]);
   });
-  it.each(['no dairy penuts', 'no dairy wheatt', 'no dairy seasme', 'non penuts', 'eggess', 'on nuts', 'n peanuts', 'healthy on eggs', 'w/e nut', 'penut free', 'glutten free'])(
+  it.each(['no dairy penuts', 'no dairy wheatt', 'no dairy seasme', 'non penuts', 'eggess', 'on nuts', 'n peanuts', 'healthy on eggs', 'w/e nut', 'penut free', 'glutten free',
+    'nuts e dairy free', 'healthy n onuts', 'egg fren', 'eggs on toast', 'peanut n', 'peanuts less', 'noo soup eggs', 'nor egg'])(
     '"%s" shows nothing', (typed) => expect(titles(typed)).toEqual([]));
   it('a slip is not read as the "without" on a pack', () => {
     const soup: LibraryRecipe = { id: 's', title: 'Soup', ingredients: ['1 cup broth, without salt', '1/2 cup peanuts'], allergens: ['peanuts'] };
     for (const typed of ['wihout peanuts', 'peanuts witout']) expect([typed, withWords([soup], typed)]).toEqual([typed, []]);
+  });
+  it('what stands beside one of the nine and is a word of a dish is wanted, also while the last one is typed', () => {
+    expect(titles('fish tacos gluten free')).toEqual([]); // the dish lists gluten
+    expect(titles('fish tacos')).toEqual(titles('tacos fish'));
+    for (const typed of ['egg s', 'egg so', 'egg muf', '2 eggs', 'egg bowl gluten free', 'fish dinner no dairy', 'egg french', 'eggs brocoli', 'grill fish']) expect([typed, titles(typed).length > 0]).toEqual([typed, true]);
+    expect(titles('egg bowl gluten free')[0]).toBe('Potato and Egg Bowl');
   });
   it('"with", "w/" and "n" join two foods', () => {
     expect(titles('chicken with rice')).toEqual(titles('chicken and rice'));
