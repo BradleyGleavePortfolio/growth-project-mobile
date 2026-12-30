@@ -192,3 +192,66 @@ describe('the list was read after the recipe itself, and says that it holds pean
     expect([lines(), now()[1]]).toEqual([3, 'Contains peanuts and dairy.']);
   });
 });
+
+describe('a list that was asked for earlier and came later', () => {
+  const at = (day: number) => ({ updated_at: `2026-12-0${day}T09:00:00.000Z` });
+  const peanuts = { ...listed, ingredients: NEW, allergens: ['peanuts', 'dairy'] };
+  const late = async (own: object, list: object) => {
+    mockApi.recipe.mockResolvedValue({ data: own });
+    mockApi.save.mockResolvedValue({});
+    await open();
+    await pass(4000);
+    client.setQueryData(['recipes'], [list]);
+    mockApi.recipe.mockImplementation(down);
+    await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'Save recipe' })); await jest.advanceTimersByTimeAsync(1); }); // the page is drawn anew
+    return now();
+  };
+  it('an older one never takes the newer allergens off the page', async () => expect(await late({ ...newer, ...at(3) }, { ...listed, ...at(1) })).toEqual(['3 rows', 'Contains peanuts and dairy.']));
+  it('a newer one brings its own', async () => expect(await late({ ...same, ...at(1) }, { ...peanuts, ...at(3) })).toEqual(['2 lines', 'Contains peanuts and dairy.']));
+  it('without the time of the change on both, or with the same: the one that was read last', async () => {
+    expect(await late({ ...same, ...at(3) }, peanuts)).toEqual(['2 lines', 'Contains peanuts and dairy.']);
+    await screen.unmount();
+    expect(await late({ ...same, ...at(3) }, { ...peanuts, ...at(3) })).toEqual(['2 lines', 'Contains peanuts and dairy.']);
+  });
+});
+
+describe('the server hides it, or no longer has it', () => {
+  const notGiven = (error: string) => () => Promise.reject(Object.assign(new Error('x'), { response: { status: 404, data: { error } } }));
+  const HIDDEN = 'This recipe is hidden because it lists an allergen saved on your profile.', GONE = 'This recipe is no longer available.';
+  const notice = (words: string) => [screen.queryByText(words) !== null, screen.queryByText(/^Contains /) !== null, whole() + rows(), screen.queryByRole('button', { name: 'Try again' }) !== null];
+  const reopen = async () => { await screen.unmount(); await render(<QueryClientProvider client={client}><RecipeDetailScreen /></QueryClientProvider>); await pass(1); };
+  it.each([['RECIPE_HIDDEN_FOR_ALLERGENS', HIDDEN], ['RECIPE_NOT_FOUND', GONE]])('%s: the notice stands after the first answer, and stays without a signal at each unlock and each time it is opened', async (code, words) => {
+    mockApi.recipe.mockResolvedValueOnce({ data: same }).mockImplementation(notGiven(code));
+    await open();
+    expect(now()).toEqual(['2 rows', 'Contains dairy.']);
+    await pass(6 * 60000);
+    await unlock();
+    expect([mockApi.recipe.mock.calls.length, notice(words)]).toEqual([2, [true, false, 0, false]]);
+    mockApi.recipe.mockImplementation(down);
+    for (let time = 0; time < 3; time += 1) {
+      await unlock();
+      for (const ms of [0, 1000, 5000]) { await pass(ms); expect(notice(words)).toEqual([true, false, 0, false]); }
+    }
+    await reopen();
+    await pass(5000);
+    expect(notice(words)).toEqual([true, false, 0, false]);
+  });
+  it('given again, as after the allergy is off the profile: the next visit asks and shows it', async () => {
+    mockApi.recipe.mockImplementation(notGiven('RECIPE_HIDDEN_FOR_ALLERGENS'));
+    await open();
+    expect(notice(HIDDEN)).toEqual([true, false, 0, false]);
+    mockApi.recipe.mockResolvedValue({ data: same });
+    await reopen();
+    expect(now()).toEqual(['2 rows', 'Contains dairy.']);
+  });
+  it('a list that came after the notice has it again: the page shows that copy', async () => {
+    mockApi.recipe.mockImplementation(notGiven('RECIPE_HIDDEN_FOR_ALLERGENS'));
+    await open();
+    await pass(60000);
+    client.setQueryData(['recipes'], [listed]);
+    mockApi.recipe.mockImplementation(down);
+    await reopen();
+    await pass(5000);
+    expect(now()).toEqual(['2 lines', 'Contains dairy.']);
+  });
+});
