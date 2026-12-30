@@ -43,3 +43,20 @@ it('with a weigh-in before it they step from that one, also when the field was e
   await press(v, 'log-weight-add');
   expect(shown(v)).toBe('172.5');
 });
+
+// The first digit of "172" is no weight: from it, plus wrote 40.0 as well.
+it.each([['a first weigh-in', null], ['a later one', LAST]])('%s: they wait until what is typed can be a weight', async (_when, last) => {
+  const v = await sheet(last);
+  for (const words of ['1', '17', '0', '1600']) {
+    await type(v, words);
+    await press(v, 'log-weight-add');
+    await press(v, 'log-weight-remove');
+    expect([shown(v), ...waits(v)]).toEqual([words, true, true]);
+  }
+  await type(v, '172');
+  await press(v, 'log-weight-remove');
+  expect([shown(v), ...waits(v)]).toEqual(['171.9', false, false]);
+  await type(v, '40');
+  await press(v, 'log-weight-remove');
+  expect(shown(v)).toBe('40.0');
+});

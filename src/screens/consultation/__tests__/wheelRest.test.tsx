@@ -25,7 +25,7 @@ it.each([3, 2.625, 2.75, 2.8125, 3.5, 3.75].flatMap((d) => [1, 1.15, 1.3, 2].map
   const r = await render(<Wheel label="Weight" values={POUNDS} value={172} format={(x) => `${x} lb`} onChange={jest.fn()} testID="wheel" />);
   await act(async () => { fireEvent(r.getByTestId('wheel'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 132, height: 220 } } }); });
   const { snapToInterval, snapToOffsets } = r.getByTestId('wheel-scroll', HIDDEN).props as { snapToInterval?: number; snapToOffsets?: number[] };
-  const row = (StyleSheet.flatten(r.getByTestId('wheel').props.style as ViewStyle).height as number) / 5;
+  const row = (StyleSheet.flatten(r.getByTestId('wheel').props.style as ViewStyle).height as number) / (fontScale > 1.3 ? 3 : 5);
   const top = 102 * row * DENSITY;
   const step = Math.trunc(Math.fround(Math.fround(snapToInterval ?? 0) * DENSITY));
   const stops = snapToOffsets ? snapToOffsets.map((y) => Math.trunc(y * DENSITY)) : POUNDS.map((_, k) => k * step);

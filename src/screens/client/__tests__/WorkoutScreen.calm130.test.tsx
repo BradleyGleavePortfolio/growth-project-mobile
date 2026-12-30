@@ -15,7 +15,8 @@ import { Alert, AppState, StyleSheet, type StyleProp, type TextStyle } from 'rea
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { lightTokens, typography } from '../../../theme/tokens';
 
-jest.mock('../../../config/featureFlags', () => ({ featureFlags: { romanChat: false, clientTutorial: false } }));
+const mockFlags = { romanChat: false, clientTutorial: false, clientHomeRings: false };
+jest.mock('../../../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 
 let mockUser: { id: string; email: string; role: string; coach_id?: string } = { id: 'c1', email: 'c1@example.test', role: 'client' };
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
@@ -264,4 +265,17 @@ describe('Train tab sync rows (TRAIN-TAB-FIN-130)', () => {
     expect(view.getByText('2 workouts are saved on this phone and will be sent once the phone is back online.')).toBeTruthy();
     expect(view.queryByText(/coach/)).toBeNull();
   });
+});
+
+// FIRST-WEEK-M: Recent workouts names a workout of a ready program as Home and Train do, seen, heard and asked about.
+it('a workout of a ready program goes by its own name in Recent workouts', async () => {
+  mockFlags.clientHomeRings = true;
+  mockGetAll.mockResolvedValue({ data: [{ ...lifted('a'), workout_name: 'Week 1 · Steady Foundations · Session A' }] });
+  const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const view = await render(<WorkoutScreen />);
+  await waitFor(() => expect(view.getByText('Session A')).toBeTruthy());
+  expect(view.getByLabelText('Edit workout Session A')).toBeTruthy();
+  await fireEvent.press(view.getByLabelText('Delete workout Session A'));
+  expect(ask.mock.calls[0][1]).toBe('Session A will be removed from your history.');
+  mockFlags.clientHomeRings = false;
 });

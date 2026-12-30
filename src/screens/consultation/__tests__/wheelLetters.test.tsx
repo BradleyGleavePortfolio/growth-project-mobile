@@ -1,7 +1,7 @@
 /**
  * FIRST-WEEK-M, row 7: at the phone's large letters a wheel's rows grow with them, and what is chosen stays on one line in
- * its own row. The letters are as large as the phone asks, up to 1.6, or as large as the longest value lets them be; five rows
- * of 59 at most still stand over Continue.
+ * its own row. The letters are as large as the phone asks, up to 1.6, or as large as the longest value lets them be. Over 130
+ * percent the wheel has three rows in place of five, so that what is chosen stands over the foot (wheelPages.test.tsx).
  */
 import React from 'react';
 import { Dimensions, StyleSheet, type TextStyle } from 'react-native';
@@ -32,7 +32,7 @@ async function wheel(fontScale: number, width: number) {
   const style = (words: string) => StyleSheet.flatten(text(words).props.style as TextStyle) as { fontSize: number; lineHeight: number };
   const scroll = r.getByTestId('wheel-scroll', HIDDEN);
   const { height } = StyleSheet.flatten(r.getByTestId('wheel').props.style) as { height: number };
-  return { r, change, text, style, scroll, row: height / 5, height };
+  return { r, change, text, style, scroll, row: height / (fontScale > 1.3 ? 3 : 5), height };
 }
 
 it('at 100 percent it is as drawn: rows of 44, 28 for the chosen value, 20 for its neighbours', async () => {

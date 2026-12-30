@@ -247,7 +247,7 @@ describe('the result pages', () => {
     expect(r.getByLabelText('Protein 150 grams')).toBeTruthy();
     expect(r.queryByLabelText(/^Carbs/)).toBeNull();
     expect(flat(r.getByTestId('consult-finish')).backgroundColor).toBe(lightTokens.textOnAccent);
-    expect(r.getByLabelText(`Roman says: ${RESULT.program.why.join(' ')}`)).toBeTruthy();
+    expect(r.getByLabelText(`Roman says: ${RESULT.program.why[0]}`)).toBeTruthy();
   });
 
   it('paused and could not save: the words on a forest card, one forest button', async () => {

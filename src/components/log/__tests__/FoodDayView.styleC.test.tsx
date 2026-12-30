@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FoodDayGate } from '../FoodDayView';
 import { getTodayString } from '../../../utils/date';
 import type { FoodLog } from '../../../types';
+import { featureFlags } from '../../../config/featureFlags';
 
 const mockGet = jest.fn();
 const mockDaily = jest.fn();
@@ -170,6 +171,16 @@ describe('C_workout: the workout from Train on the same line', () => {
     serve(timed);
     await show(cDay);
     expect(await screen.findByText('Before Full body A. Logs under Snacks.')).toBeTruthy();
+  });
+
+  it('a workout of a ready program goes by its own name, as on Home and in Train', async () => {
+    const flag = jest.replaceProperty(featureFlags as { clientHomeRings: boolean }, 'clientHomeRings', true);
+    workouts = [{ id: 'w1', scheduled_for: today, scheduled_time: '18:00', completed_at: null, workout_plan: { name: 'Week 1 · Steady Foundations · Session A' } }];
+    serve(timed);
+    await show(cDay);
+    expect(within(await screen.findByTestId('food-day-workout')).getByText('Session A')).toBeTruthy();
+    expect(within(screen.getByTestId('food-day-next')).getByText('Before Session A at 6:00 pm. Logs under Snacks.')).toBeTruthy();
+    flag.restore();
   });
 });
 
