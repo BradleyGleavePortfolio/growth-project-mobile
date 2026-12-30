@@ -34,6 +34,7 @@ jest.mock('../../../ui/skeletons/Skeleton', () => ({ Skeleton: () => null }));
 
 import AiRefusalNotice, { type AiRefusalNoticeProps } from '../AiRefusalNotice';
 import RomanConsentGate from '../../roman/RomanConsentGate';
+import { ROMAN_DISCLOSURE } from '../../roman/romanVoice';
 import RomanChatScreen from '../../../screens/roman/RomanChatScreen';
 import { own, RomanBeside } from '../../../testSupport/romanBeside';
 import { useAiBuilder } from '../../coach/ai-builder/useAiBuilder';
@@ -283,7 +284,7 @@ describe('workout builder Ask AI', () => {
     await fireEvent.press(r.getByTestId('ai-builder-send'));
     expect(await r.findByText('Roman is off')).toBeTruthy();
     expect(r.queryByTestId('ai-builder-error')).toBeNull();
-    expect(r.getByTestId('ai-prompt-bar').props.accessibilityLabel).toBe('Ask Roman to change this workout. swap squats');
+    expect(r.getByTestId('ai-prompt-bar').props.accessibilityLabel).toBe(`Ask Roman to change this workout. ${ROMAN_DISCLOSURE} swap squats`);
     await fireEvent.press(r.getByTestId('ai-builder-roman-off-turn-on'));
     await fireEvent.press(await r.findByTestId('ai-builder-roman-off-coach-sheet-allow'));
     expect(await r.findByTestId('ai-builder-review')).toBeTruthy();
