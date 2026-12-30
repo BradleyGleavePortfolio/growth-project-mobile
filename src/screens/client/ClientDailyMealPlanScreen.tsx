@@ -33,8 +33,8 @@
  * When no assignment is active for the chosen day we render an honest
  * empty state — no fabricated suggestions, no "ask your coach" CTA
  * that cannot do anything from here. The plan is read-only for the
- * client (the coach assigns plans from `CoachDailyMealPlanScreen`); each
- * slot offers "Log this meal" (components/mealplan/LogPlannedMealButton),
+ * client (the coach assigns plans from `CoachDailyMealPlanScreen`); a meal
+ * still open offers "Log this meal" (components/mealplan/LogPlannedMealButton),
  * which adds it to today's food log.
  *
  * GOAL-927-M (203-D20 op 1): a round toward C2 Style C C_day. The masthead says the day as the Food day
