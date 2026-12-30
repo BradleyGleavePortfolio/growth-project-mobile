@@ -90,7 +90,7 @@ describe('8: allergens', () => {
   });
   it.each([
     [{ allergens: ['peanuts', 'dairy'], allergens_declared: true }, 'Contains peanuts and dairy', 'Contains peanuts and dairy.'],
-    [{ allergens: [], allergens_declared: true }, 'Declared free of 9 common allergens', 'Declared free of peanuts, tree nuts, dairy, eggs, fish, shellfish, soy, sesame and gluten.'],
+    [{ allergens: [], allergens_declared: true }, 'Lists none of the 9 common allergens.', 'The author lists no peanuts, tree nuts, dairy, eggs, fish, shellfish, soy, sesame or gluten.'],
     [{ allergens: ['dairy'], allergens_declared: false }, 'Contains dairy; other allergens not declared', 'Contains dairy; other allergens not declared.'],
     [{}, 'Allergens not declared', 'Allergens not declared.'],
   ])('a recipe a person wrote keeps its words: %j', (fields, row, page) => {

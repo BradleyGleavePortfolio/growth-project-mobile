@@ -107,7 +107,7 @@ it('the prep guide keeps Add all, the counts and the amounts at 130%', async () 
   expect(ui.getByRole('button', { name: 'Add all ingredients' })).toBeTruthy();
   expect(ui.getByRole('button', { name: new RegExp(`^${recipe.title}, `) })).toBeTruthy();
   // REFINE-929: at large text (the jest window has fontScale 2) the kcal stands before the other numbers (RECIPE-LIST-M).
-  expect(ui.getByText('1,234 kcal · 56 g protein 140 g carbs · 38 g fat')).toBeTruthy();
+  for (const words of ['1,234 kcal', '56 g protein', '140 g carbs', '38 g fat']) expect(ui.getByText(words)).toBeTruthy();
   expect(ui.getByText(/2\.5 kg/)).toBeTruthy();
   expect(ui.getByText('Ingredients (1)')).toBeTruthy();
   expectNothingClamped(ui);

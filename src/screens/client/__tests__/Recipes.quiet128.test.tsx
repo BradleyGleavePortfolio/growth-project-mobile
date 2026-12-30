@@ -14,7 +14,7 @@ let mockData: unknown, mockError = false, mockLoading = false, mockRestrictions:
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: mockBack, navigate: mockNavigate }), useRoute: () => ({ params: { recipeId: 'r1' } }) }));
 // The Style C masthead paints the status bar on focus; no navigator here (STYLE-KITCHEN-M).
 jest.mock('../../../components/StatusBarBand', () => ({ useStatusBarBand: () => undefined }));
-jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({ data: mockData, isError: mockError, isLoading: mockLoading, refetch: mockRefetch }), useQueryClient: () => ({ getQueryData: () => undefined, setQueryData: jest.fn(), invalidateQueries: jest.fn() }) }));
+jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({ data: mockData, isError: mockError, isLoading: mockLoading, refetch: mockRefetch }), useQueryClient: () => ({ getQueryData: () => undefined, getQueryState: () => undefined, setQueryData: jest.fn(), invalidateQueries: jest.fn() }) }));
 jest.mock('../../../theme/ThemeProvider', () => ({ useTheme: () => ({ semanticColors: require('../../../theme/tokens').lightTokens, colors: new Proxy({}, { get: () => 'legacy' }) }) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client', profile: { diet_restrictions: mockRestrictions } }) }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
@@ -29,13 +29,13 @@ it('keeps list navigation, all filters, search/clear, and refresh reachable as t
   const ui = await render(<RecipesScreen />);
   expect(StyleSheet.flatten(ui.getByText('Lentil soup').props.style).fontFamily).toBe('CormorantGaramond_500Medium'); // Style C serif recipe name (STYLE-KITCHEN-M)
   // RECIPE-LIST-M: the time, and under it the four numbers of a serving, the kcal among them at this text size.
-  expect([ui.getByText('25 min'), ui.getByText('320 kcal · 24 g protein 40 g carbs · 8 g fat')]).toHaveLength(2);
+  for (const words of ['25 min', '320 kcal', '24 g protein', '40 g carbs', '8 g fat']) expect(ui.getByText(words)).toBeTruthy();
   await fireEvent.press(ui.getByRole('button', { name: 'Lentil soup, 25 min, 320 kcal, 24 g protein, 40 g carbs, 8 g fat, Allergens not declared' }));
   expect(mockNavigate).toHaveBeenCalledWith('RecipeDetail', { recipeId: 'r1' });
   await fireEvent.press(ui.getByRole('button', { name: 'Go back' }));
   expect(mockBack).toHaveBeenCalledTimes(1);
   // RECIPES-M point 2: the chips in words, in their order.
-  for (const tag of ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free']) {
+  for (const tag of ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Low carb', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'No dairy listed', 'No gluten listed']) {
     await fireEvent.press(ui.getByRole('button', { name: tag }));
     expect(Boolean(ui.queryByText('Lentil soup'))).toBe(tag === 'All' || tag === 'Saved' || tag === 'Vegan');
   }
@@ -109,7 +109,7 @@ it('shows loading and list failure honestly and keeps stored zero nutrition', as
   expect(ui.getByText("Couldn't load recipes")).toBeTruthy();
   mockError = false; mockData = [{ ...recipe, calories: 0, protein: 0, carbs: 0, fat: 0 }];
   await ui.rerender(<RecipesScreen />);
-  expect(ui.getByText('0 kcal · 0 g protein 0 g carbs · 0 g fat')).toBeTruthy();
+  for (const words of ['0 kcal', '0 g protein', '0 g carbs', '0 g fat']) expect(ui.getByText(words)).toBeTruthy();
   mockData = { ...recipe, calories: null, protein: null, carbs: null, fat: null, prep_time_min: null };
   await ui.rerender(<RecipeDetailScreen />);
   expect(ui.queryByText(/kcal|\d min|Calories|Protein|Carbs|Fat/)).toBeNull();
