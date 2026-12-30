@@ -869,9 +869,9 @@ describe("5: Home's tile Weight says what Progress says", () => {
       await v.rerender(tree(['Home']));
       await wait(60);
       expect(tile()).toBe('Weight, —');
-      [down, rows, scale] = ['no', [{ id: 'z', date: '2026-12-21', weight_lbs: 142 }], [{ at: '2026-12-22T16:00:00.000Z', lbs: 140 }]];
-      await leave();
-      await back();
+      [mockUser, down, rows, scale] = ['u3', 'no', [{ id: 'z', date: '2026-12-21', weight_lbs: 142 }], [{ at: '2026-12-22T16:00:00.000Z', lbs: 140 }]];
+      await v.rerender(tree(['Home'])); // the devices of the new one are asked for at once too
+      await wait(60);
       expect(tile()).toBe('Weight, 140.0 lb, Down 0.2 lb in 30 days');
     });
   });
