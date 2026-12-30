@@ -398,6 +398,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
   },
 
   refreshShownDay: async (userId: string, date: string, changed = false) => {
+    keepAnswered(get().answeredFoods); // every save and Remove comes here once its answer is known
     // MEALPLAN-PAGE-FRESH-M (SWEEP-INT-CLIENT B1): a change the server took to this day's log, so every other reader of
     // the day's log (['food','log',date]: the meal plan page, the plan meal page, Food this week, the Kitchen, Macro
     // targets) reads it again, an open one now and the next one on open. Shown day or not: the write happened either
@@ -432,7 +433,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
     }
   },
 
-  removeFoodLogLocally: (entryId: string) => {
+  removeFoodLogLocally: (entryId: string) =>
     set((state) => {
       const answeredFoods = [...state.answeredFoods.filter((a) => a.row.id !== entryId), { row: { id: entryId } as FoodLog, step: nextStep(), gone: true as const }];
       const removed = state.foodLogs.find((f) => f.id === entryId);
@@ -472,9 +473,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           fat: Math.max(0, t.fat - removed.fat),
         },
       };
-    });
-    keepAnswered(get().answeredFoods);
-  },
+    }),
 
   showQueuedFoods: (queue: PendingFoodLog[]) =>
     set((state) => {
@@ -493,16 +492,14 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       return { sentFoods, ...shownDay(state.serverDay, state.queuedFoods, sentFoods, state.answeredFoods) };
     }),
 
-  holdAnsweredFoods: (rows: FoodLog[]) => {
+  holdAnsweredFoods: (rows: FoodLog[]) =>
     set((state) => {
       const step = nextStep();
       const again = (a: FoodLog) => rows.some((r) => (r.clientUuid && a.clientUuid ? r.clientUuid === a.clientUuid : r.id === a.id));
       const answeredFoods = [...state.answeredFoods.filter((a) => !again(a.row)), ...rows.map((row) => ({ row, step }))];
       if (!state.serverDay || state.serverDay.date !== state.selectedDate) return { answeredFoods };
       return { answeredFoods, ...shownDay(state.serverDay, state.queuedFoods, state.sentFoods, answeredFoods) };
-    });
-    keepAnswered(get().answeredFoods);
-  },
+    }),
 
   showQueuedWaterWeight: ({ queue, sent }) =>
     set((state) => {

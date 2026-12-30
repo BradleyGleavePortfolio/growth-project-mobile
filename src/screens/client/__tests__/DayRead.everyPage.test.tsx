@@ -239,7 +239,8 @@ describe('the save is answered and no read after it is: every page says what was
     await reopened();
     expect(eaten()).toBe(true);
     expect(on('plan').getByText('1,580 kcal and 126 g protein left.')).toBeTruthy();
-    await act(async () => { store().removeFoodLogLocally(rows()[0].id); });
+    await act(async () => { store().removeFoodLogLocally(rows()[0].id); void store().refreshShownDay('client', mockDay, true); }); // the Food page's Remove, taken by the server
+    await allReads(lose);
     await reopened();
     expect(eaten()).toBe(false);
     expect(on('plan').getByText('2,000 kcal and 150 g protein left.')).toBeTruthy();

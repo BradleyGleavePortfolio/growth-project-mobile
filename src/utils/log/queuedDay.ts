@@ -104,12 +104,13 @@ export function withQueuedFoods(
   return { foodLogs: [...serverLogs, ...added], dailyTotals: totals };
 }
 
-/** A food the server has answered at `step` (utils/log/dayLog), or, `gone`, one it took out again: only its id. */
+/** A food the server has answered at `step` (utils/log/dayLog), or, `gone`, one taken out again: only its id. */
 export interface AnsweredFood { row: FoodLog; step: number; gone?: true }
 
 /**
  * FOOD-DAY-ONE-M (B1): the server's read of `date` with the foods it has answered since (utils/log/answeredFood), each once: one the
- * read holds already, by its key or its id, is not added again. DAY-READ-REST-M: and without the ones taken out, which an older read holds.
+ * read holds already, by its key or its id, is not added again. DAY-READ-REST-M: and without the ones taken out, which a read
+ * asked before the server had done it still holds.
  */
 export function withAnsweredFoods(logs: FoodLog[], totals: DayTotals, answered: AnsweredFood[], date: string): { foodLogs: FoodLog[]; dailyTotals: DayTotals } {
   const out = logs.filter((l) => answered.some((a) => a.gone && a.row.id === l.id));
