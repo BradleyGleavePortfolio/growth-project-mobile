@@ -26,8 +26,9 @@ const plan = (key: string, days: number, first: string) => render(
 it('two days a week from Tuesday: two days are marked, Tuesday and Friday', async () => {
   const r = await plan('steady-foundations', 2, '2027-01-05');
   expect(r.getByTestId('plan-week-line').props.children).toMatch(/^2 days a week\./);
-  expect(r.getAllByTestId('plan-day-on', HIDDEN)).toHaveLength(1);
-  expect(r.getAllByTestId('plan-day', HIDDEN)).toHaveLength(5);
+  // A marked day holds a dumbbell: the first session's, and one of the other six.
+  expect(r.getByTestId('plan-first-day-ring', HIDDEN).children).toHaveLength(1);
+  expect(r.getAllByTestId('plan-day', HIDDEN).map((day) => day.children.length)).toEqual([0, 0, 0, 1, 0, 0]);
   expect(r.getByTestId('plan-week-strip').props.accessibilityLabel).toBe('Suggested training days: Tuesday, Friday. First session: Tuesday');
 });
 
