@@ -142,7 +142,9 @@ it('so it does in a long chat, of which only the newest 30 turns are read anew',
   const r = await open();
   await send(r, 'I do not want to be here');
   thread = [...before, turn('s30', 'user', 'I do not want to be here'), turn('s31', 'assistant', CRISIS)].slice(-30);
-  await answered(r, new TypeError('Network request failed'), CRISIS);
+  await act(async () => { arrive(new TypeError('Network request failed')); });
+  // The list draws a long chat in steps, so the reply is looked for in what it was given.
+  await waitFor(() => expect(r.getByTestId('roman-message-list').props.data.at(-1).id).toBe('s31'));
   expect(closes).toHaveBeenCalledTimes(1);
 });
 

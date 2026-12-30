@@ -376,17 +376,16 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   // Announce a freshly arrived Roman reply for screen-reader users, deduped by
   // message id so the same reply is announced at most once (U4).
   // ROMAN-NOTICE-M: when it is a crisis reply and the keyboard is up, the keyboard closes, so that all its buttons are in
-  // sight; the words in the box stay. Once, on arrival: Roman has one reply more than before (the read after a send may give
-  // the same reply another id). Infinity until the chat is open: what an opened chat holds has not just arrived.
-  const repliesSeen = useRef(Infinity);
+  // sight; the words in the box stay. Once, on arrival: the newest turn before was the person's own (the read after a send
+  // may give the same reply another id). What an opened chat holds has not just arrived.
+  const awaited = useRef(false);
   useEffect(() => {
-    const replies = messages.filter((m) => m.role === 'assistant').length;
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const m = messages[i];
       if (m.role !== 'assistant') continue;
       if (m.id !== lastAnnouncedId.current) {
         lastAnnouncedId.current = m.id;
-        if (m.safetyActions && replies > repliesSeen.current && Keyboard.isVisible()) {
+        if (m.safetyActions && awaited.current && Keyboard.isVisible()) {
           followLatest.current = true; // the list grows as the keyboard goes
           Keyboard.dismiss();
         }
@@ -396,7 +395,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       }
       break;
     }
-    repliesSeen.current = phase === 'ready' ? replies : Infinity;
+    awaited.current = phase === 'ready' && messages[messages.length - 1]?.role === 'user';
   }, [messages, phase]);
 
   const isEmpty = messages.length === 0;
