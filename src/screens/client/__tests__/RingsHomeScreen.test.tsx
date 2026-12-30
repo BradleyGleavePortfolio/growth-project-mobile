@@ -6,7 +6,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StatusBarBand } from '../../../components/StatusBarBand';
 import { colors, lightTokens } from '../../../theme/tokens';
-import { addDays, getTodayString } from '../../../utils/date';
+import { getTodayString } from '../../../utils/date';
 import type { WearableSamplesResponse } from '../../../api/wearablesSamplesApi';
 
 const mockNavigate = jest.fn();
@@ -71,6 +71,7 @@ jest.mock('../../../hooks/useApi', () => ({
   useHabits: () => mockRead([{ id: 'h1', name: 'Water' }, { id: 'h2', name: 'Steps' }, { id: 'h3', name: 'Stretch' }]),
   useHabitLogs: () => mockRead([{ habit_id: 'h1', completed: true }, { habit_id: 'h2', completed: true }]),
 }));
+const { addDays } = jest.requireActual<typeof import('../../../utils/date')>('../../../utils/date');
 const mockLine = [[-28, 180.4], [-2, 168.4]].map(([days, weight]) => ({ id: `w${days}`, date: addDays(getTodayString(), days), weight }));
 jest.mock('../progress/weightReads', () => ({ useOneWeightAtHome: () => ({ line: mockLine, whole: true, askTyped: jest.fn(), again: jest.fn() }) }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
