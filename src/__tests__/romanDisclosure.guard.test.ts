@@ -1,9 +1,10 @@
 /**
  * ROMAN-NOTICE-M (owner 12-30): "Roman is an AI, not a human. Replies are artificially generated." stands at every door to
- * Roman and under the title of the chat. Every product file under src is read with the TypeScript parser. A door is a place
- * that opens the chat ('RomanChat'), draws the box in which Roman is asked, or says "Ask Roman". Each file with doors stands
- * in DOORS with how many it has and where its line is. A new door, in a new file or in a known one, turns this red: draw
- * <RomanDisclosure /> beside it, then count it here. A line that goes turns it red as well.
+ * Roman and under the title of the chat. Every product file under src is read with the TypeScript parser. What it finds is a
+ * place that opens the chat ('RomanChat'), draws the box in which Roman is asked, or says "Ask Roman". Each file with such
+ * doors stands in DOORS with how many it has and where its line is. One more of these three kinds, in a new file or in a known
+ * one, turns this red: draw <RomanDisclosure /> beside it, then count it here. A line that goes turns it red as well.
+ * What it does not find: a button that leads to Roman in other words or by a picture alone. The three known today are in DRAFTS.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -14,15 +15,25 @@ const SRC = path.resolve(__dirname, '..');
 const CHAT = 'screens/roman/RomanRoomHead.tsx'; // the head of the chat, in every state of it
 type Door = { doors: number } & ({ lines: number } | { lineIn: string } | { why: string });
 
-const DRAFT = 'a coach asks for one draft to check, there is no chat: not in the picture the owner approved (#CABO-E23)';
+const DRAFT = 'a coach asks for one draft, reads it and sends it, there is no talk with Roman: no line (operator, 12-30)';
+/** The seven places of that kind, by name, with words that stand on each. The first four say "Ask Roman" and are in DOORS too. */
+const DRAFTS: [place: string, file: string, says: string][] = [
+  ["a client's summary, and the sheet it opens", 'screens/coach/client-detail/SummaryTab.tsx', 'Ask Roman to draft a check-in nudge'],
+  ['a client whose plan ended, and the draft sheet', 'screens/coach/home-v11/PlanEnded.tsx', 'Ask Roman to write'],
+  ['the lookup of clients, and the same sheet', 'screens/coach/lookup/ClientLookupScreen.tsx', 'Ask Roman to write to'],
+  ['a week in the program editor', 'screens/coach/programs/ProgramEditorScreen.tsx', 'label="Ask Roman"'],
+  ["a client's workouts", 'screens/coach/client-detail/WorkoutsTab.tsx', 'with Roman`}'],
+  ["a client's check-in", 'screens/coach/client-detail/TimelineTab.tsx', 'Draft a reply'],
+  ["the section Roman on a client's page", 'components/coach/CoachAiSection.tsx', 'Generate workout program'],
+];
 const DOORS: Record<string, Door> = {
-  // with the line
-  'components/home/rings/HomeRomanLine.tsx': { doors: 3, lines: 1 }, // the third is Roman locked for a client with no coach
+  // with the line; a second one is its words in the label of what is tapped
+  'components/home/rings/HomeRomanLine.tsx': { doors: 3, lines: 2 }, // the third is Roman locked for a client with no coach
   'screens/client/MessagesInboxScreen.tsx': { doors: 2, lines: 2 },
   'screens/client/YouScreen.tsx': { doors: 1, lines: 2 },
-  'components/copilot/CopilotComposer.tsx': { doors: 1, lines: 1 },
-  'screens/coach/home-v11/CoachHomeV11.tsx': { doors: 3, lines: 2 },
-  'components/coach/ai-builder/RomanStrip.tsx': { doors: 0, lines: 1 },
+  'components/copilot/CopilotComposer.tsx': { doors: 1, lines: 2 },
+  'screens/coach/home-v11/CoachHomeV11.tsx': { doors: 3, lines: 3 },
+  'components/coach/ai-builder/RomanStrip.tsx': { doors: 0, lines: 3 }, // the closed field and the open one
   'screens/coach/SettingsScreen.tsx': { doors: 1, lines: 1 }, // the row's second small line
   [CHAT]: { doors: 0, lines: 1 },
   // the line stands where they lead, or where what they hold is drawn
@@ -83,7 +94,7 @@ describe('what Roman is stands at every door to Roman', () => {
   );
   const own = 'components/roman/RomanDisclosure.tsx';
 
-  it('each file has the doors and the lines that DOORS says: a new door needs its line first', () => {
+  it('each file has the doors and the lines that DOORS says: one more way into the chat, box or "Ask Roman" needs its line first', () => {
     const { [own]: _line, ...files } = seen;
     const said = Object.entries(DOORS).map(([file, d]) => [file, { doors: d.doors, lines: 'lines' in d ? d.lines : file === 'components/roman/romanVoice.ts' ? 3 : 0 }]);
     expect(files).toEqual(Object.fromEntries(said));
@@ -96,7 +107,11 @@ describe('what Roman is stands at every door to Roman', () => {
     }
   });
 
-  it('every route of the chat draws the chat page, and the page draws its head: a notification, a link or a new route ends under the line', () => {
+  it('the seven places where a coach asks for one draft stand by name: one that goes, changes its words or gets the line is looked at again', () => {
+    expect(DRAFTS.map(([place, file, says]) => [place, fs.readFileSync(path.join(SRC, file), 'utf8').includes(says), seen[file]?.lines ?? 0])).toEqual(DRAFTS.map(([place]) => [place, true, 0]));
+  });
+
+  it('every route of the chat draws the chat page, and the page draws its head: a notification, a link or one more route ends under the line', () => {
     const read = (file: string) => fs.readFileSync(path.join(SRC, file), 'utf8');
     const [client, coach] = ['navigation/ClientNavigator.tsx', 'navigation/CoachNavigator.tsx'].map(read);
     const routes = [...`${client}${coach}`.matchAll(/name="RomanChat">\s*\{([^}]*)\}/g)].map((m) => m[1]);

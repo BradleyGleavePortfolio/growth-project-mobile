@@ -145,7 +145,7 @@ describe('romanVoice — what Roman is (ROMAN-NOTICE-M)', () => {
   it('is the owner\'s sentence, and is drawn as the same words with each sentence on its own line', () => {
     expect(ROMAN_DISCLOSURE).toBe('Roman is an AI, not a human. Replies are artificially generated.');
     expect(ROMAN_DISCLOSURE_LINES.split('\n')).toEqual(['Roman is an AI, not a human.', 'Replies are artificially generated.']);
-    expect(ROMAN_DISCLOSURE_LINES.replace('\n', ' ')).toBe(ROMAN_DISCLOSURE);
+    expect(ROMAN_DISCLOSURE_LINES.split('\n').join(' ')).toBe(ROMAN_DISCLOSURE);
   });
 });
 

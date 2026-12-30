@@ -8,8 +8,7 @@ import { StatusBarBand } from '../../../components/StatusBarBand';
 import { colors, lightTokens } from '../../../theme/tokens';
 import { heardOfRoman } from '../../../testSupport/whatRomanIs';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
-import { reached, type Drawn } from '../../../testSupport/voiceOver';
-import { ROMAN_DISCLOSURE_LINES } from '../../../components/roman/romanVoice';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../components/roman/romanVoice';
 import { getTodayString } from '../../../utils/date';
 import type { WearableSamplesResponse } from '../../../api/wearablesSamplesApi';
 
@@ -551,14 +550,13 @@ describe('the forest top of Style C', () => {
     expect(link.minHeight).toBe(44);
   });
 
-  it.each([['', "alone"], ['Your protein held steady this week.', "under Roman's sentence"]])('what Roman is stands right under Ask Roman (%s), read once (ROMAN-NOTICE-M)', async (text) => {
+  it.each([['', "alone"], ['Your protein held steady this week.', "under Roman's sentence"]])('what Roman is stands right under Ask Roman (%s), and is heard with it, before the tap, once (ROMAN-NOTICE-M)', async (text) => {
     mockInsights.mockReturnValue({ data: { status: 'ok', insights: [{ text }] } });
     const page = await render(<HomeScreen />);
     const told = within(await screen.findByTestId('home-roman-line')).getByText(ROMAN_DISCLOSURE_LINES);
-    const stops = reached(page.container as unknown as Drawn).map((stop) => stop.says);
-    expect(stops[stops.indexOf('Ask Roman') + 1]).toBe(ROMAN_DISCLOSURE_LINES);
     expect(flat(told)).toMatchObject({ fontSize: 13, lineHeight: 18, color: lightTokens.textMuted });
-    expect(heardOfRoman(page)).toEqual([ROMAN_DISCLOSURE_LINES]);
+    expect(heardOfRoman(page)).toEqual([`Ask Roman. ${ROMAN_DISCLOSURE}`]);
+    expect(screen.getByTestId('home-ask-roman').props.accessibilityLabel).toBe(heardOfRoman(page)[0]);
   });
 
   it('a client with no coach has no Roman to ask, and no such line', async () => {

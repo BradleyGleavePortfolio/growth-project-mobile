@@ -11,7 +11,7 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react-
 import {
   parseHomeDay, ringSpecs, ringsCaption, winLine, winsHeadline, type HomeWin,
 } from '../screens/coach/home-v11/homeDay';
-import { ROMAN_DISCLOSURE_LINES } from '../components/roman/romanVoice';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../components/roman/romanVoice';
 import { needsAndSteady } from '../screens/coach/home-v11/useCoachHomeV11';
 import { heardOfRoman } from '../testSupport/whatRomanIs';
 import { useBlockedUsersStore } from '../store/blockedUsersStore';
@@ -226,7 +226,7 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
     const seen = v.getAllByText(/^(Approve Roman|Ask Roman)|Workouts$/).map((n) => /^(Approve|Ask|Workouts)/.exec(String(n.props.children))?.[1]); // screen order
     expect([[...new Set(seen.filter(Boolean))].join(), !!v.queryByTestId('home-win-w1'), label(v, 'home-wins-all')]).toEqual([order, winLine, '12 wins this week. See all']);
   });
-  it.each([[1, 0], [1.3, 0], [2, 0], [1, 3], [1.3, 3]])('what Roman is stands on the Roman card with Ask Roman, at %sx text with %s drafts, and is heard once (ROMAN-NOTICE-M)', async (scale, drafts) => {
+  it.each([[1, 0], [1.3, 0], [2, 0], [1, 3], [1.3, 3]])('what Roman is stands on the Roman card with Ask Roman, at %sx text with %s drafts, and is heard with it, before the tap, once (ROMAN-NOTICE-M)', async (scale, drafts) => {
     mockWindow.fontScale = scale;
     if (!drafts) mockDrafts.mockReturnValue({ data: { drafts: [] }, refetch: jest.fn() });
     const v = await renderHome();
@@ -236,7 +236,8 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
     const line = card.getByText(ROMAN_DISCLOSURE_LINES);
     // Beside the words that are tapped, in the row that was there: no height. With large text, or with drafts, on lines of its own.
     expect((StyleSheet.flatten((line.parent as unknown as { props: { style?: ViewStyle } }).props.style) as ViewStyle).flexDirection === 'row').toBe(scale === 1 && !drafts);
-    expect(heardOfRoman(v)).toEqual([ROMAN_DISCLOSURE_LINES]);
+    expect(heardOfRoman(v)).toEqual([`Ask Roman. ${ROMAN_DISCLOSURE}`]);
+    expect(label(v, 'home-ask-roman')).toBe(heardOfRoman(v)[0]);
   });
   it("labels Roman's drafts", async () => {
     const v = await renderHome();
