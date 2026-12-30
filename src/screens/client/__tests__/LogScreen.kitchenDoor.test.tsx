@@ -35,6 +35,8 @@ jest.mock('../../../config/featureFlags', () => {
   return { ...actual, featureFlags: { ...actual.featureFlags, foodPlanChecklist: true, youTabV2: true, clientTimelineV2: true,
     clientPathCopilot: true, romanChat: true } };
 });
+let mockRecipesReady = true;
+jest.mock('../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }));
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => {
   const R = jest.requireActual('react');
@@ -426,8 +428,9 @@ describe('case 12: reads', () => {
   });
 });
 
-// RECIPES-FOOD-M (owner #CABO-E34): "The recipes should be under food".
-describe('Recipes and the Prep guide stand at the foot of the Food page itself, no sheet opened', () => {
+// RECIPES-FOOD-M (owner #CABO-E34): "The recipes should be under food". GROCERY-FOOD-M (#CABO-E38): the Grocery list between them.
+describe('Recipes, the Grocery list and the Prep guide stand at the foot of the Food page itself, no sheet opened', () => {
+  afterEach(() => { mockRecipesReady = true; });
   const PLAN = { date: TODAY, changes_today: [], assignments: [{ daily_meal_plan: { id: 'p1', name: 'Training day', notes: null, slots: [
     { id: 's-b', slot_label: 'breakfast', order: 0, time_of_day: '07:30', meal_template_id: 'm-b', swaps: [], recipe_id: null,
       meal_template: { id: 'm-b', coach_id: 'sam', name: 'Eggs on toast', description: null, calories_kcal: 420, protein_g: 30, carbs_g: 40,
@@ -451,15 +454,26 @@ describe('Recipes and the Prep guide stand at the foot of the Food page itself, 
     const menu = await screen.findByTestId('food-day-menu');
     expect(screen.getAllByTestId('food-day-menu')).toHaveLength(1);
     expect(screen.queryByTestId('food-day') === null).toBe(state.includes('older'));
-    expect(within(menu).getAllByRole('button').map((row) => row.props.testID)).toEqual(['kitchen-row-Recipes', 'kitchen-row-Prep guide']);
+    expect(within(menu).getAllByRole('button').map((row) => row.props.testID)).toEqual(['kitchen-row-Recipes', 'kitchen-row-Grocery list', 'kitchen-row-Prep guide']);
     expect(screen.getAllByText(/^(Water|Recipes)$/).map((word) => word.props.children)).toEqual(water ? ['Water', 'Recipes'] : ['Recipes']); // in the page's order
     expect(sheetOpen()).toBe(false);
-    await fireEvent.press(within(menu).getByTestId('kitchen-row-Recipes'));
-    await fireEvent.press(within(menu).getByTestId('kitchen-row-Prep guide'));
-    expect(mockNavigate.mock.calls).toEqual([['Recipes'], ['PrepGuide']]);
+    for (const row of within(menu).getAllByRole('button')) await fireEvent.press(row);
+    expect(mockNavigate.mock.calls).toEqual([['Recipes'], ['GroceryList'], ['PrepGuide']]);
   });
 
-  it('beside Recipes stands how many there are; none loaded and a read that failed leave the row without a number', async () => {
+  it.each([['the Food day', true], ['the older food log', false]])('%s, recipes switched off: the Grocery list stands alone, as a first row, and still opens', async (_page, on) => {
+    mockRecipesReady = false;
+    foodDayPage(on);
+    await render(tree());
+    const rows = within(await screen.findByTestId('food-day-menu')).getAllByRole('button');
+    expect(rows.map((row) => row.props.accessibilityLabel)).toEqual(['Grocery list']);
+    expect(rows[0]).not.toHaveStyle({ borderTopWidth: 1 });
+    await fireEvent.press(rows[0]);
+    expect(mockNavigate.mock.calls).toEqual([['GroceryList']]);
+    expect(recipesApi.list).not.toHaveBeenCalled();
+  });
+
+  it('beside Recipes stands how many there are; none loaded and a read that failed leave the row without a number, the Grocery list under it', async () => {
     await render(tree());
     expect(await screen.findByLabelText('Recipes, 2')).toBeTruthy();
     for (const answer of [async () => ({ data: [] }), async () => { throw lostAnswer(); }]) {
@@ -470,6 +484,7 @@ describe('Recipes and the Prep guide stand at the foot of the Food page itself, 
       expect(await screen.findByLabelText('Recipes')).toBeTruthy();
       await waitFor(() => expect(client.isFetching({ queryKey: ['recipes'] })).toBe(0));
       expect(screen.getByLabelText('Recipes')).toBeTruthy();
+      expect(screen.getByTestId('kitchen-row-Grocery list')).toBeTruthy();
     }
   });
 
