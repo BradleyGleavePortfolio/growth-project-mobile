@@ -14,6 +14,7 @@ import { TRAIN_COPY } from '../../client/train/TrainToday';
 import { useCoachItalic, wsc } from '../../client/workouts/workoutStyleC';
 import { blocksIn, canAdd, takenOut, wasOf, type DraftRow, type PlanDraft } from './planDraft';
 import { keepsItsOwn, type LaterChoice } from './planLater';
+import { MOVE, PUTS_BACK } from './planMove';
 import type { PlanDay, PlanWeek } from './planTypes';
 import { dayLine, letterAt, weekdayName, workoutName, workoutsOn } from './planWeek';
 import { JUST_THIS_DAY, KEEPS_ITS_OWN, laterWords, leftOutWords, sentWords, TOO_MANY, type Reached } from './planSend';
@@ -38,12 +39,15 @@ interface PlanDayBodyProps {
   later: DayLater;
   onMessage: () => void;
   taps: DayTaps | null;
+  /** PLAN-DAY-MOVE-M: the row that gives the workout another day; null where it cannot. */
+  onMove: (() => void) | null;
+  off: boolean;
 }
 
 /** How a workout ended, after its name or number where a day has two; an open one says nothing. */
 const ending = (d: PlanDay): string => (d.state === 'done' ? ', done' : d.state === 'left_out' ? ', left out' : '');
 
-export function PlanDayBody({ week, day, draft, first, names, onOpen, card, later, onMessage, taps }: PlanDayBodyProps) {
+export function PlanDayBody({ week, day, draft, first, names, onOpen, card, later, onMessage, taps, onMove, off }: PlanDayBodyProps) {
   const sc = useTheme().semanticColors;
   const on = workoutsOn(week, day);
   const quiet = { color: sc.textMuted };
@@ -81,8 +85,8 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, late
               words={[...(keepsItsOwn(draft) ? [KEEPS_ITS_OWN] : []), getsOnDay(first)]} off={taps?.off === true}
             />
           ) : null}
-          <StateCard day={draft.day} first={first} />
-          <Exercises draft={draft} first={first} names={names} taps={taps} />
+          <StateCard day={draft.day} first={first} moves={!!onMove} />
+          <Exercises draft={draft} first={first} names={names} taps={taps} onMove={onMove} off={off} />
         </>
       ) : <SendCard card={card} tooMany={false} first={first} onMessage={onMessage} />}
       {draft ? null : on.map((w, i) => {
@@ -132,7 +136,7 @@ function SendCard({ card, tooMany, first, onMessage }: { card: DayCard; tooMany:
 }
 
 /** Why a day is not to be changed. */
-function StateCard({ day, first }: { day: PlanDay; first: string | null }) {
+function StateCard({ day, first, moves }: { day: PlanDay; first: string | null; moves: boolean }) {
   const sc = useTheme().semanticColors;
   const text = [typography.bodySmall, { color: sc.textPrimary }];
   const Who = first ?? 'Your client';
@@ -146,12 +150,13 @@ function StateCard({ day, first }: { day: PlanDay; first: string | null }) {
           {day.kept_earlier ? <Text style={[text, s.kept, { borderTopColor: sc.border }]}>{`${Who} trained the version from before your change.`}</Text> : null}
         </>
       ) : <Text style={text}>{day.state === 'left_out' ? leftOutWords(first) : 'This workout cannot be changed here.'}</Text>}
+      {day.state === 'left_out' && moves ? <Text style={text}>{PUTS_BACK}</Text> : null}
     </View>
   );
 }
 
 /** The exercises with letters, as on the client's page, with the marks of what is changed for this client. */
-function Exercises({ draft, first, names, taps }: { draft: PlanDraft; first: string | null; names: Record<string, string>; taps: DayTaps | null }) {
+function Exercises({ draft, first, names, taps, onMove, off }: Pick<PlanDayBodyProps, 'first' | 'names' | 'taps' | 'onMove' | 'off'> & { draft: PlanDraft }) {
   const sc = useTheme().semanticColors;
   const gone = useMemo(() => takenOut(draft), [draft]);
   const known = (id: string): string | undefined => names[id];
@@ -186,15 +191,23 @@ function Exercises({ draft, first, names, taps }: { draft: PlanDraft; first: str
         );
       })}
       {out ? <Text style={[typography.bodySmall, s.out, { borderTopColor: sc.border, color: sc.textPrimary }]}>{out}</Text> : null}
-      {taps && canAdd(draft) ? (
-        <Pressable onPress={taps.onAdd} disabled={taps.off} accessibilityRole="button" accessibilityLabel="Add exercise" style={[s.add, { borderTopColor: sc.border }, taps.off && s.off]}>
-          <View style={s.plus}><Ionicons name="add" size={22} color={sc.accentText} /></View>
-          <Text style={[typography.bodySmall, s.shrink, s.strong, { color: sc.accentText }]}>Add exercise</Text>
-        </Pressable>
+      {(taps && canAdd(draft)) || onMove ? (
+        <View style={[s.rows, { borderTopColor: sc.border }]}>
+          {taps && canAdd(draft) ? <Row icon="add" size={22} label="Add exercise" color={sc.accentText} onPress={taps.onAdd} off={taps.off} /> : null}
+          {onMove ? <Row icon="calendar-outline" size={20} label={MOVE} color={sc.textPrimary} onPress={onMove} off={off} /> : null}
+        </View>
       ) : null}
     </View>
   );
 }
+
+interface RowProps { icon: 'add' | 'calendar-outline'; size: number; label: string; color: string; onPress: () => void; off: boolean }
+const Row = ({ icon, size, label, color, onPress, off }: RowProps) => (
+  <Pressable onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label} style={[s.row, off && s.off]}>
+    <View style={s.sign}><Ionicons name={icon} size={size} color={color} /></View>
+    <Text style={[typography.bodySmall, s.shrink, s.strong, { color }]}>{label}</Text>
+  </Pressable>
+);
 
 interface ExerciseProps { row: DraftRow; name: string; inner: boolean; mark: ReturnType<typeof coachLine>; onPress: (() => void) | null; off: boolean }
 /** One exercise, said in one piece; a button of its own where the day can be changed. */
@@ -240,8 +253,9 @@ const s = StyleSheet.create({
   next: { marginTop: 6 },
   sent: { paddingBottom: spacing.xs }, // the button under the words has its own room
   tap: { minHeight: layout.touchMin },
-  add: { flexDirection: 'row', alignItems: 'center', gap: wsc.letterGap, borderTopWidth: StyleSheet.hairlineWidth, minHeight: 58 },
-  plus: { width: wsc.letterChip, alignItems: 'center' },
+  rows: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 7 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: wsc.letterGap, minHeight: layout.touchMin },
+  sign: { width: wsc.letterChip, alignItems: 'center' },
   kept: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: spacing.md, paddingTop: spacing.md },
   pick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 78, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.md },
   last: { borderBottomWidth: StyleSheet.hairlineWidth },

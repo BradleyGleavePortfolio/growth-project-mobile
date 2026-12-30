@@ -10,7 +10,7 @@ import type { LineDraw } from './LinePage';
 import { useClip, type ClipOf } from './useClips';
 
 /** NEW, spoken only. */
-const howItGoes = (name: string) => `${name}, how it goes`;
+export const howItGoes = (name: string) => `${name}, how it goes`;
 
 export function useClipSlot(exercise: ClipOf | null | undefined): LineDraw | null {
   const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();

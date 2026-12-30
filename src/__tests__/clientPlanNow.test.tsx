@@ -88,7 +88,7 @@ describe('what stands there', () => {
     const v = await open(plan([program()]));
     expect(mockGet.mock.calls.map(([url]) => url)).toEqual(['/coach/clients/client-a/planned-workouts']);
     const all = v.getAllByText(/[\s\S]/).map((t) => say(t as never));
-    expect(all.slice(0, 8)).toEqual(['THIS WEEK', '0 shared workouts this week', HEAD, ...BASE, 'Build a program for Maya with AI']);
+    expect(all.slice(0, 8)).toEqual(['THIS WEEK', '0 shared workouts this week', HEAD, ...BASE, 'Build a program for Maya with Roman']);
     expect(v.getByRole('header', { name: HEAD })).toBeTruthy();
     expect(within(v.getByTestId('client-plan-now')).getAllByRole('button')).toHaveLength(1); // no Edit yet, and the row is none
   });

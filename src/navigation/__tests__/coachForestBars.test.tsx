@@ -123,7 +123,6 @@ const GREEN_BARS: [tab: string, screen: string, bar: Record<string, unknown>][] 
   ['Messages', 'CoachCommunityModeration', { title: 'Community reports', ...BACK }],
   ['Messages', 'CoachCommunityPostDetail', { title: 'Reported post', ...BACK }],
   ['CommunityStack', 'CoachCommunityInbox', { title: '' }],
-  ['CommunityStack', 'CoachSpaceMembers', { title: '' }],
   ['CommunityStack', 'CoachCommunityPostDetail', { title: 'Post' }],
   ['CommunityStack', 'CoachCommunityModeration', { title: 'Moderation' }],
   ['CommunityStack', 'CoachCommunityEvents', { title: 'Events' }],
@@ -158,14 +157,6 @@ it.each(['MoneyStack', 'CalendarStack', 'Messages', 'ClientsStack', 'CommunitySt
     if (ref.canGoBack()) await back(); // one page at a time over the tab's first
   }
   expect(green).toEqual([]);
-});
-
-it('with both community switches off the K2 Home, Cohorts and a cohort keep the page colour in the bar and the strip', async () => {
-  const view = await mount(0, { ...ON, communityHomeV2: false, communitySpaceChat: false });
-  for (const screen of ['CoachCommunityHome', 'CoachCommunityCohorts', 'CoachCommunityCohortDetail']) {
-    await go('CommunityStack', screen);
-    expect([bar(view).backgroundColor, strip(view)]).toEqual([STATUS_BAR_BONE, STATUS_BAR_BONE]);
-  }
 });
 
 it('a tab change while a green page is open, and a green page over a green page: the strip follows the page in front', async () => {

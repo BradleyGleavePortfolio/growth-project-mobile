@@ -149,15 +149,15 @@ beforeEach(() => {
 afterEach(async () => { await cleanup(); client.clear(); jest.restoreAllMocks(); jest.useRealTimers(); Dimensions.set({ window: wasWindow, screen: wasWindow }); Platform.OS = wasOs; });
 
 describe("the button", () => {
-  it("1: stands beside Ask AI while the week on show has a workout, also without Ask AI", async () => {
+  it("1: stands beside Ask Roman while the week on show has a workout, also without Ask Roman", async () => {
     await show(program(4, fullWeek(0)));
-    const row = screen.getByLabelText("Ask AI").parent?.parent;
+    const row = screen.getByLabelText("Ask Roman").parent?.parent;
     expect(screen.getByLabelText("Copy week 1").parent?.parent === row).toBe(true);
     await press("Next week");
     expect(!!screen.queryByLabelText(/^Copy week/)).toBe(false);
     mockAi = false;
     await press("Previous week");
-    expect([!!screen.queryByLabelText("Copy week 1"), !!screen.queryByLabelText("Ask AI")]).toEqual([true, false]);
+    expect([!!screen.queryByLabelText("Copy week 1"), !!screen.queryByLabelText("Ask Roman")]).toEqual([true, false]);
   });
   it.each([["shared by another coach", { can_edit: false }], ["archived", { archived_at: "2026-12-01T00:00:00Z" }]])("1: not in a program that is %s", async (_what, over) => {
     await show(program(4, fullWeek(0), over));

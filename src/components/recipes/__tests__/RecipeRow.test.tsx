@@ -26,7 +26,7 @@ beforeEach(() => { press.mockClear(); text(1); });
 
 it('1: tile, title, time and protein, the allergen line, the kcal at the right, and nothing else', async () => {
   await show();
-  expect(words()).toEqual(['Turkey Sweet Potato Skillet', '45 min \u00b7 36 g protein', 'Contains dairy', '1,511', 'kcal']);
+  expect(words()).toEqual(['Turkey Sweet Potato Skillet', '45 min \u00b7 36 g protein', 'Contains dairy.', '1,511', 'kcal']);
   const tile = StyleSheet.flatten(screen.getByTestId('stylec-thumb', { includeHiddenElements: true }).props.style);
   expect(tile).toMatchObject({ width: 64, height: 64 });
   expect(StyleSheet.flatten(screen.getByText('Turkey Sweet Potato Skillet').props.style)).toMatchObject({ fontFamily: 'CormorantGaramond_500Medium', fontSize: 21, color: lightTokens.textPrimary });
@@ -36,7 +36,7 @@ it('1: one button that says everything on it, and hands over the id alone', asyn
   await show();
   const buttons = screen.getAllByRole('button');
   expect(buttons).toHaveLength(1);
-  expect(buttons[0].props.accessibilityLabel).toBe('Turkey Sweet Potato Skillet, 45 min, 36 g protein, 1,511 kcal, Contains dairy');
+  expect(buttons[0].props.accessibilityLabel).toBe('Turkey Sweet Potato Skillet, 45 min, 36 g protein, 1,511 kcal, Contains dairy.');
   await fireEvent.press(buttons[0]);
   expect(press.mock.calls).toEqual([['r1']]);
 });
@@ -44,7 +44,7 @@ it('1: one button that says everything on it, and hands over the id alone', asyn
 it('1: with large text the tile is smaller and the kcal joins the line, as on the Prep guide', async () => {
   text(1.3);
   await show();
-  expect(words()).toEqual(['Turkey Sweet Potato Skillet', '45 min \u00b7 36 g protein \u00b7 1,511\u00a0kcal', 'Contains dairy']);
+  expect(words()).toEqual(['Turkey Sweet Potato Skillet', '45 min \u00b7 36 g protein \u00b7 1,511\u00a0kcal', 'Contains dairy.']);
   expect(StyleSheet.flatten(screen.getByTestId('stylec-thumb', { includeHiddenElements: true }).props.style)).toMatchObject({ width: 52, height: 52 });
 });
 
@@ -58,8 +58,8 @@ it.each<[string, Partial<LibraryRecipe>, 'protein' | 'servings' | undefined, str
   ['stored zeros', { calories: 0, protein: 0 }, undefined, ['45 min \u00b7 0 g protein', '0', 'kcal'], '45 min, 0 g protein, 0 kcal'],
 ])('1: %s', async (_, more, second, line, said) => {
   await show(more, second);
-  expect(words()).toEqual(['Turkey Sweet Potato Skillet', ...line.slice(0, 1), 'Contains dairy', ...line.slice(1)]);
-  expect(screen.getByRole('button').props.accessibilityLabel).toBe(`Turkey Sweet Potato Skillet, ${said}, Contains dairy`);
+  expect(words()).toEqual(['Turkey Sweet Potato Skillet', ...line.slice(0, 1), 'Contains dairy.', ...line.slice(1)]);
+  expect(screen.getByRole('button').props.accessibilityLabel).toBe(`Turkey Sweet Potato Skillet, ${said}, Contains dairy.`);
 });
 
 it('1: without a number, a tag or a declaration only the title and the allergen line stand', async () => {

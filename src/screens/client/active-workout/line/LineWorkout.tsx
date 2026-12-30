@@ -10,6 +10,7 @@ import { useMyWorkoutAssignments } from '../../../../hooks/useWorkoutBuilder';
 import { YOUR_COACH, firstNameOrNull } from '../../../../utils/userName';
 import { previousSets } from '../sessionQuality';
 import { nextSet } from '../supersetRounds';
+import { useClipSlot } from './clipSlot';
 import { LineDone } from './LineDone';
 import { LineList } from './LineList';
 import { LineMenu } from './LineMenu';
@@ -50,8 +51,8 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     keep: (one, fields) => setTyped0((was) => ({ ...was, [placeOf(one)]: fields })),
   };
   // One clip for the page in front, asked for once here: on Rest `at` is what comes next, so a set and its rest keep the same one,
-  // and behind the dots none plays unseen. LINE-CLIPS-M: useClipSlot(ready && at && !finished.open && !behind ? exercises[at.exercise] : null).
-  const clip: LineSetProps['clip'] = null;
+  // and behind the dots none plays unseen.
+  const clip: LineSetProps['clip'] = useClipSlot(ready && at && !finished.open && !behind ? exercises[at.exercise] : null);
 
   // A workout that comes back with every set done, but was never sent, opens on its last page. Once: Back from there is Back.
   const looked = useRef(false);

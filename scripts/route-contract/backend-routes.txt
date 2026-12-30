@@ -1,4 +1,4 @@
-# backend-main 5a0ca830f3eb5537d372ee6af0ca80fb9cc13c1f
+# backend-main f80b09b8b399a02fe31a1b26bfb5e286aec0d74c
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -13,6 +13,7 @@ DELETE /api/community/blocks/:id
 DELETE /api/community/cohorts/:id
 DELETE /api/community/cohorts/:id/members/:id
 DELETE /api/community/cohorts/:id/notifications/silence
+DELETE /api/community/cohorts/:id/pin
 DELETE /api/community/cohorts/:id/threads/:id/leave
 DELETE /api/community/cohorts/:id/threads/:id/mute
 DELETE /api/community/messages/:id
@@ -223,7 +224,9 @@ GET /api/community/leaderboard
 GET /api/community/me
 GET /api/community/me/activity
 GET /api/community/me/coach-inbox
+GET /api/community/me/threads
 GET /api/community/messages/:id
+GET /api/community/messages/:id/replies
 GET /api/community/moderation/flagged
 GET /api/community/plan-context/resolve
 GET /api/community/posts/:id
@@ -439,6 +442,7 @@ GET /api/v1/coach/programs/:id/assignees
 GET /api/v1/coach/programs/:id/revisions
 GET /api/v1/coach/programs/saved-workouts
 GET /api/v1/coach/purchases
+GET /api/v1/coach/unpaid-choices
 GET /api/v1/connect/accounts/me
 GET /api/v1/connect/onboarding/refresh
 GET /api/v1/connect/onboarding/return
@@ -469,6 +473,7 @@ GET /billing/update-card
 GET /checkout
 GET /consumer-health-privacy
 GET /download/android
+GET /download/android/:id
 GET /download/ios
 GET /email/unsubscribe
 GET /health
@@ -605,6 +610,8 @@ POST /api/coach/clients/:id/messages/photos/upload-url
 POST /api/coach/clients/:id/messages/read
 POST /api/coach/clients/:id/messages/voice-upload
 POST /api/coach/clients/:id/nudges
+POST /api/coach/clients/:id/plan-days
+POST /api/coach/clients/:id/plan-days/move
 POST /api/coach/clients/:id/plan-days/undo
 POST /api/coach/clients/:id/planned-workouts/remove
 POST /api/coach/clients/:id/time-offers
@@ -668,6 +675,7 @@ POST /api/community/events/:id/replay
 POST /api/community/events/:id/rsvp
 POST /api/community/me/activity/read
 POST /api/community/messages/:id/reactions
+POST /api/community/messages/:id/replies/read
 POST /api/community/moderation/reports
 POST /api/community/posts/:id/comments
 POST /api/community/posts/:id/reactions
@@ -844,6 +852,7 @@ POST /api/v1/coach/programs/:id/weeks/:id/copy
 POST /api/v1/coach/programs/:id/weeks/copy/undo
 POST /api/v1/coach/purchases/:id/dispute-restart
 POST /api/v1/coach/purchases/:id/refund
+POST /api/v1/coach/unpaid-choices/:id
 POST /api/v1/connect/accounts/create
 POST /api/v1/connect/accounts/dashboard-link
 POST /api/v1/connect/accounts/onboarding-link
@@ -911,6 +920,7 @@ PUT /api/coach/team
 PUT /api/community/challenges/:id/leaderboard-opt-in
 PUT /api/community/challenges/:id/progress
 PUT /api/community/cohorts/:id/notifications
+PUT /api/community/cohorts/:id/pin
 PUT /api/community/cohorts/:id/threads/:id/leave
 PUT /api/community/cohorts/:id/threads/:id/mute
 PUT /api/contracts/templates/:id

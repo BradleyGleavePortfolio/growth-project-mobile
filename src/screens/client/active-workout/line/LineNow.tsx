@@ -16,7 +16,7 @@ export interface LineSetProps {
   /** The dots. */
   onMore: () => void;
   zeros: Zeros;
-  /** The clip of this exercise. None: the numbers take its place. LINE-CLIPS-M hands it over; until then there is none. */
+  /** The clip of this exercise. None: the numbers take its place. */
   clip?: Pick<LineDraw, 'shape' | 'sidesMayGo' | 'draw'> | null;
 }
 

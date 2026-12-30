@@ -1,8 +1,7 @@
 /**
  * FR-868 round 2: the coach community stack shows ONE header per screen.
- * Screens that draw their own title (the K2 inbox, Cohorts and cohort page
- * titles) keep only the back control in the bar, in the page colour with no
- * shadow.
+ * A screen that draws its own title (the K2 inbox) keeps only the back control
+ * in the bar, with no shadow.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -20,21 +19,8 @@ function screenBlock(name: string): string {
 }
 
 describe('coach community headers (FR-868)', () => {
-  // FX4-868: Cohorts and a cohort draw their own serif title too (K2, #172-10).
-  it.each([
-    ['CoachCommunityCohorts', 'Cohorts'],
-    ['CoachCommunityCohortDetail', 'Cohort'],
-  ])('the %s bar keeps only the back control and blends into the bone page', (name, title) => {
-    const block = screenBlock(name);
-    // The title stays for the back button and screen readers; the bar draws none.
-    expect(block).toMatch(new RegExp(`title: '${title}'`));
-    expect(block).toMatch(/headerTitle: ''/);
-    expect(block).toMatch(/headerShadowVisible: false/);
-    expect(block).toMatch(/headerStyle: \{ backgroundColor: tokenColors\.bone \}/);
-  });
-
   // COACH-BARS-C-M (owner #DYN-E31): the Inbox's bar is the shared forest bar, no longer the bone one.
-  it('the Inbox bar keeps only the back control too, in the masthead forest with no shadow', () => {
+  it('the Inbox bar keeps only the back control, in the masthead forest with no shadow', () => {
     const block = screenBlock('CoachCommunityInbox');
     expect(block).toMatch(/title: 'Inbox'/);
     expect(block).toMatch(/headerTitle: ''/);
