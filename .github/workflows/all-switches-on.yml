@@ -99,7 +99,7 @@ jobs:
 
       - name: The files jest has read before
         # As in ci.yml. This suite has other setup files, so a cache of its own.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/jest
           key: jest-all-switches-on-${{ matrix.part }}-of-${{ strategy.job-total }}-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
