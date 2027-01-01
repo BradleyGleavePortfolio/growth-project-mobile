@@ -357,6 +357,23 @@ describe("coachMoneyApi parsing", () => {
     expect(y.compareTo).toEqual(new Date(2025, 9, 2, 15, 0, 0));
   });
 
+  it("Today and Year to date begin and compare on the right days on January 1, January 31 and December 31", () => {
+    const at = (y: number, m: number, d: number) => new Date(y, m, d, 15, 0, 0);
+    const days = (range: "today" | "ytd", now: Date) => {
+      const w = windowsFor(range, now);
+      return [w.from, w.to, w.compareFrom, w.compareTo];
+    };
+    const newYear = at(2027, 0, 1);
+    expect(days("today", newYear)).toEqual([new Date(2027, 0, 1), newYear, new Date(2026, 11, 31), at(2026, 11, 31)]);
+    expect(days("ytd", newYear)).toEqual([new Date(2027, 0, 1), newYear, new Date(2026, 0, 1), at(2026, 0, 1)]);
+    const jan31 = at(2027, 0, 31);
+    expect(days("today", jan31)).toEqual([new Date(2027, 0, 31), jan31, new Date(2027, 0, 30), at(2027, 0, 30)]);
+    expect(days("ytd", jan31)).toEqual([new Date(2027, 0, 1), jan31, new Date(2026, 0, 1), at(2026, 0, 31)]);
+    const dec31 = at(2027, 11, 31);
+    expect(days("today", dec31)).toEqual([new Date(2027, 11, 31), dec31, new Date(2027, 11, 30), at(2027, 11, 30)]);
+    expect(days("ytd", dec31)).toEqual([new Date(2027, 0, 1), dec31, new Date(2026, 0, 1), at(2026, 11, 31)]);
+  });
+
   it("reads the summary and feature-detects the amount held from the next sale", () => {
     const s = toSummary(SUMMARY);
     expect(s.totals.netCents).toBe(9480);
@@ -883,6 +900,21 @@ describe("B-332-1 a period switch never relabels another period's money", () => 
     expect(queryByTestId("money-net-amount")).toBeNull();
   });
 
+  // The day is the test's own, and the last days and the first day of a year are in it: on January 1 Today and Year to date begin at the same moment.
+  // Only the date is set, every timer stays real.
+  describe.each([
+    ["October 2", new Date(2026, 9, 2, 15, 0)],
+    ["January 1", new Date(2027, 0, 1, 15, 0)],
+    ["January 31", new Date(2027, 0, 31, 15, 0)],
+    ["December 31", new Date(2027, 11, 31, 15, 0)],
+  ])("on %s", (_day, now) => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now, advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+      'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime',
+      'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] });
+  });
+  afterEach(() => jest.useRealTimers());
+
   it("out of order answers: only the period on screen is shown", async () => {
     routeGets();
     const base = mockGet.getMockImplementation()!;
@@ -892,10 +924,10 @@ describe("B-332-1 a period switch never relabels another period's money", () => 
     mockGet.mockImplementation(
       async (url: string, cfg?: { params?: Record<string, string> }) => {
         if (url !== SUMMARY_URL) return base(url, cfg);
-        const fromIso = cfg?.params?.from ?? "";
+        // Today is the period that is compared with yesterday.
         const isToday =
-          Date.now() - Date.parse(fromIso) < 2 * 86_400_000 &&
-          new Date(fromIso).getHours() === 0;
+          Date.parse(cfg?.params?.compare_from ?? "") ===
+          new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
         if (isToday) {
           const late = (await today.promise) as object;
           return { data: echoWindow(late, cfg) };
@@ -929,6 +961,7 @@ describe("B-332-1 a period switch never relabels another period's money", () => 
       });
     });
     expect(getByTestId("money-net-amount").props.children).toBe("$1,200.00");
+  });
   });
 
   it("a failed refresh of the same period keeps the numbers, says when they are from and offers retry", async () => {
