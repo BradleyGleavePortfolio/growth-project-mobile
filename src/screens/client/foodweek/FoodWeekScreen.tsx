@@ -3,7 +3,8 @@
  * KITCHEN-WEEK-M). You > "Food this week" opens it in the More stack under the stack's Back row on the forest band.
  *
  * The masthead is the Food day's with a week in place of a day: the range with Previous week and Next week together at
- * its right (as the Calendar's month has them; dimmed on this week), the serif title, the week's average and the gold rule. The paper holds one forest line through the days
+ * its right (as the Calendar's month has them; dimmed on this week), the serif title, the week's average and the gold
+ * rule. The paper holds one forest line through the days
  * with entries against the dashed calorie target (today's point gold), then one row per day: its calories and
  * protein and, for a client with a coach while the plan checklist switch is on, one dot per plan meal, filled when
  * done by the Food day's own rule. A client with no coach gets the same page without the coach's parts (C6) and
