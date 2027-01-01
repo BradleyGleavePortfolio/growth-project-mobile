@@ -177,7 +177,7 @@ const s = StyleSheet.create({
   cancel: { minHeight: layout.touchMin, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center' },
   cancelText: { ...typography.bodyMd, color: colors.forest },
   // A picture of 72 with the middle of its x on the corner: a full tap reaches 18 over it, and three fit in 320.
-  tray: { flexDirection: 'row', paddingHorizontal: spacing.lg },
+  tray: { flexDirection: 'row', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   cell: { width: 90, height: 90, marginRight: -6, justifyContent: 'flex-end' },
   small: { width: 72, height: 72, borderRadius: radius.input, overflow: 'hidden', backgroundColor: forestPop.sage },
   made: { alignItems: 'center', justifyContent: 'center' },
