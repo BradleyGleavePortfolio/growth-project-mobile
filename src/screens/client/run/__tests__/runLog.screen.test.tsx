@@ -342,7 +342,7 @@ it('without a signal it is kept and says so, stands on Train, and goes out once 
   await next();
   expect((await screen.findByTestId('train-run-0')).props.accessibilityLabel).toBe('Outdoor run. 3.1 miles, 28 min');
   signal = true;
-  await act(async () => { await triggerSync(MAYA); });
+  await act(async () => { await triggerSync(); });
   expect(held).toHaveLength(1);
   await waitFor(() => expect(screen.getAllByTestId(/^train-run-\d/)).toHaveLength(1));
 });
@@ -354,7 +354,7 @@ it('without a coach no line names one', async () => {
   await theRun();
   await waitFor(() => expect(says('run-sent')).toBe('Kept on this phone. It is sent as soon as there is a signal.'));
   signal = true;
-  await act(async () => { await triggerSync(MAYA); });
+  await act(async () => { await triggerSync(); });
   await next();
   await tap('train-run-0');
   await waitFor(() => expect(says('run-sent').trim()).toBe(''));
