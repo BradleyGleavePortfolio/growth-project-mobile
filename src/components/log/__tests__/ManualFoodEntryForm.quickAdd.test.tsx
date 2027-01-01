@@ -10,6 +10,7 @@ beforeEach(() => jest.clearAllMocks());
 
 it('asks for three things, and they are enough to log', async () => {
   await render(<ManualFoodEntryForm {...props} carbsFatOptional />);
+  expect(screen.getByText('Quick add')).toBeTruthy();
   expect(screen.getByText('For the whole portion you ate.')).toBeTruthy();
   for (const label of ['Food name', 'Calories', 'Protein (g)']) expect(screen.getByText(label)).toBeTruthy();
   for (const label of ['Carbs (g)', 'Fat (g)', 'Portion quantity', 'Unit']) expect(screen.queryByText(label)).toBeNull();

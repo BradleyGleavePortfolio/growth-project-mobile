@@ -69,7 +69,7 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
         <Ionicons name="chevron-back" size={20} color={sc.accentText} />
         <Text style={styles.backToSearchText}>Back to search</Text>
       </HapticPressable>
-      <Text style={styles.title} accessibilityRole="header">Food details</Text>
+      <Text style={styles.title} accessibilityRole="header">{carbsFatOptional ? 'Quick add' : 'Food details'}</Text>
       <Text style={styles.portionHelp}>{carbsFatOptional ? 'For the whole portion you ate.' : 'Enter nutrition for the whole portion below, not per serving.'}</Text>
 
       <Text style={styles.label}>Food name</Text>
@@ -96,7 +96,7 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
             {field('unit', 'Unit', 'serving')}
           </View>
         </>
-      ) : <TextLink label="Add carbs and fat" onPress={() => setOpened(true)} tone="accent" align="start" testID="manual-carbs-fat" />}
+      ) : <TextLink label="Add carbs and fat" onPress={() => setOpened(true)} tone="accent" align="start" style={styles.more} testID="manual-carbs-fat" />}
 
       {nutritionMessage && <Text style={[styles.portionHelp, styles.message]} accessibilityRole="alert">{nutritionMessage}</Text>}
       <PrimaryButton
@@ -169,6 +169,8 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     borderColor: sc.accent,
     borderRadius: radius.card,
   },
+  // The link's own 4 pt of padding: its words start where the boxes do.
+  more: { marginLeft: -4 },
   message: { marginTop: 8, marginBottom: 0 },
   logButton: {
     marginTop: 16,
