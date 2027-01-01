@@ -139,8 +139,9 @@ const AS_BEFORE = { flexDirection: 'row', justifyContent: 'space-between', margi
 
 describe('who gets the doors', () => {
   it('the server says that this coach may change the days: seven days to tap, and Edit on each row before Remove', async () => {
-    await open();
+    await open({}, 'This week');
     expect(strip().map((p) => [p?.accessibilityLabel, p?.accessibilityRole, p?.accessibilityHint])).toEqual(SPOKEN.map((l) => [l, 'button', "Opens this day on Maya's plan"]));
+    await press('Workouts');
     expect(edits()).toEqual(['Edit Strength foundations', 'Edit Hypertrophy', 'Edit Push day']);
     const part = within(screen.getByTestId('client-plan-now'));
     expect(part.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Edit Strength foundations', 'Remove', 'Edit Hypertrophy', 'Remove', 'Edit Push day', 'Remove']);
@@ -153,13 +154,14 @@ describe('who gets the doors', () => {
     ['a number', () => week({ can_edit_days: 1 }), 3], ['null', () => week({ can_edit_days: null }), 3],
   ])('the week says %s: the file as it was, no button and no word of it', async (_, answer, removes) => {
     mockWeek.mockResolvedValue(answer());
-    await open();
+    await open({}, 'This week');
     expect(strip().map((p) => [p?.accessibilityLabel, p?.accessibilityRole, p?.accessibilityHint])).toEqual(SPOKEN.map((l) => [l, 'text', undefined]));
-    expect([edits(), screen.queryAllByText('Edit').length, screen.queryAllByLabelText('Remove').length]).toEqual([[], 0, removes]);
     const holder = day(0)!.parent!.parent!;
     expect(StyleSheet.flatten(holder.props.style)).toEqual(AS_BEFORE);
     await fireEvent.press(day(1)!);
     expect(pages()).toEqual(['ClientsList', 'ClientDetail']);
+    await press('Workouts');
+    expect([edits(), screen.queryAllByText('Edit').length, screen.queryAllByLabelText('Remove').length]).toEqual([[], 0, removes]);
   });
   it('the week is still on its way, or could not be read: no strip and no Edit; the plan stands with Remove', async () => {
     mockWeek.mockReturnValue(new Promise(() => undefined));
@@ -199,7 +201,7 @@ describe('the strip', () => {
     expect(parts.getByTestId('file-day-3').props.accessibilityHint).toBe('Opens this day on the plan');
   });
   it('a pressed day gives way as the round buttons of the app do, and says itself once', async () => {
-    await open();
+    await open({}, 'This week');
     const flat = () => StyleSheet.flatten(day(1)!.props.style) as { opacity?: number };
     expect(flat().opacity).toBeUndefined();
     await act(async () => { day(1)!.props.onResponderGrant({ persist: () => undefined, dispatchConfig: {}, nativeEvent: { timestamp: 0, touches: [], changedTouches: [] }, currentTarget: 1 }); await jest.advanceTimersByTimeAsync(200); });
@@ -207,7 +209,7 @@ describe('the strip', () => {
     expect(screen.getAllByLabelText('Tue 29 today')).toHaveLength(1); // the mark inside is hidden
   });
   it('a screen reader comes from the name through the week to the tabs', async () => {
-    await open();
+    await open({}, 'This week');
     const heard = [...screen.getAllByRole(/^(header|button|tab)$/)].map((n) => n.props.accessibilityLabel ?? n.children.join(''));
     expect(heard.slice(0, 13)).toEqual(['Back', 'More', 'Maya Lopez', ...SPOKEN, 'This week', 'Summary', 'Logs']);
   });
@@ -335,14 +337,14 @@ describe('Edit', () => {
 describe('one tap, one page, and the way back', () => {
   const twice = (label: string) => act(async () => { const { onClick } = screen.getByLabelText(label).props; for (let i = 0; i < 3; i += 1) onClick({ stopPropagation: () => undefined }); });
   it.each(['Edit Strength foundations', 'Tue 29 today'])('%s tapped three times in one moment opens one page', async (label) => {
-    await open();
+    await open({}, label.startsWith('Edit') ? 'Workouts' : 'This week');
     await twice(label);
     await settle();
     expect(pages()).toEqual(['ClientsList', 'ClientDetail', 'ClientPlan']);
   });
   it('two doors in one moment: the first one counts', async () => {
     await open();
-    const [a, b] = ['Edit Push day', 'Wed 30'].map((l) => screen.getByLabelText(l).props.onClick);
+    const [a, b] = ['Edit Push day', 'Edit Hypertrophy'].map((l) => screen.getByLabelText(l).props.onClick);
     await act(async () => { a({ stopPropagation: () => undefined }); b({ stopPropagation: () => undefined }); });
     await settle();
     expect([pages().length, inside().title]).toEqual([3, 'Push day']);
@@ -355,8 +357,9 @@ describe('one tap, one page, and the way back', () => {
     mockWeek.mockReturnValue(new Promise((yes) => { come = yes; }));
     await back();
     expect([pages(), mockWeek.mock.calls.length, mockPlan.mock.calls.length]).toEqual([['ClientsList', 'ClientDetail'], 2, 2]);
-    expect([!!day(0), edits().length, screen.getByLabelText('Workouts').props.accessibilityState]).toEqual([true, 3, { selected: true }]); // nothing goes while it is read
+    expect([edits().length, screen.getByLabelText('Workouts').props.accessibilityState]).toEqual([3, { selected: true }]); // nothing goes while it is read
     await settle(() => come(week({ assignments: [{ day: TODAY, completed_at: '2026-12-30T01:00:00.000Z' }] })));
+    await press('This week');
     expect(day(1)!.props.accessibilityLabel).toBe('Tue 29 done');
   });
   it('no other return, and not the app coming back to the front, reads the week', async () => {
@@ -376,11 +379,11 @@ describe('one tap, one page, and the way back', () => {
     await press('Edit Push day');
     mockWeek.mockRejectedValue(new Error('Network Error'));
     await back();
-    expect([!!day(0), edits().length]).toEqual([true, 3]);
+    expect(edits()).toHaveLength(3);
     await press('Edit Push day');
     mockWeek.mockRejectedValue(refusal(403));
     await back();
-    expect([day(0), edits()]).toEqual([null, []]);
+    expect(edits()).toEqual([]);
   });
   it('access ends between the file and the page: the page says that the plan did not load', async () => {
     await open();
@@ -389,8 +392,9 @@ describe('one tap, one page, and the way back', () => {
     expect([!!screen.getByText('The plan did not load.'), screen.queryByTestId('plan-day-title')]).toEqual([true, null]);
   });
   it('a file opened from a notice without a name gives the page the name it shows itself', async () => {
-    await open({ clientName: undefined });
+    await open({ clientName: undefined }, 'This week');
     expect(day(1)!.props.accessibilityHint).toBe("Opens this day on Maya's plan");
+    await press('Workouts');
     await press('Edit Push day');
     expect(inside().params).toMatchObject({ clientName: 'Maya Lopez' });
   });

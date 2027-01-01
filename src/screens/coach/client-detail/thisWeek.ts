@@ -80,7 +80,7 @@ export function checkInWeek(rows: ReadonlyArray<CheckInRow>, weekStart: string):
 
 // ── Words (K1 section 11; every one is listed under "Wording needed") ──
 
-const kcalText = (n: number) => n.toLocaleString('en-US');
+export const kcalText = (n: number) => n.toLocaleString('en-US');
 
 /** K1-S-38 */
 export const doneLine = (w: WorkoutWeek) => `${w.done} of ${w.total} done`;
