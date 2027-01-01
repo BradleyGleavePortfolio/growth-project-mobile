@@ -4,8 +4,8 @@
  * (no Stripe -> setup action), error with reference, offline.
  */
 import React from "react";
-import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
-import { Share } from "react-native";
+import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
+import { Dimensions, Share, StyleSheet } from "react-native";
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -168,6 +168,7 @@ import {
   describeError,
   isSubCoachBillingBlocked,
 } from "../../../../lib/coachSetup/errors";
+import { lineWidth } from "../../../../ui/text/FitText";
 import MoneyScreen from "../MoneyScreen";
 import MoneyChargesScreen from "../MoneyChargesScreen";
 import MoneyChargeScreen from "../MoneyChargeScreen";
@@ -553,6 +554,34 @@ describe("MoneyScreen", () => {
     expect(mockNavigate).toHaveBeenCalledWith("CoachMoneyCharges", {});
     await fireEvent.press(getByTestId("money-packages"));
     expect(mockNavigate).toHaveBeenCalledWith("CoachPackagesList");
+  });
+
+  it("REFINE-2-4: a payout keeps its amount on one line beside what happened to it, with letters at 200 percent", async () => {
+    const before = Dimensions.get("window");
+    Dimensions.set({ window: { width: 360, height: 640, scale: 3, fontScale: 2 } });
+    const po = (id: string, amount: number, status: string, arrival: string) => ({
+      id, amount, currency: "usd", status, arrival_date: arrival, created_at: "2026-09-28T00:00:00Z", description: null,
+    });
+    routeGets({
+      "/coach/connect/payouts": [
+        po("a", 812.4, "in_transit", "2026-10-06T00:00:00Z"),
+        po("b", 1043.15, "failed", "2026-09-30T00:00:00Z"),
+      ],
+    });
+    const r = await render(<MoneyScreen />);
+    const half = (360 - 2 * 33) / 2; // the page and the card at the sides
+    for (const [amount, state] of [["$812.40", "On the way to your bank"], ["$1,043.15", PAYOUT_LABEL.failed]]) {
+      const row = within(await r.findByLabelText(new RegExp(`^\\${amount}, ${state}`)));
+      const number = row.getByText(amount);
+      expect(number.props.numberOfLines).toBe(1);
+      expect(lineWidth([[amount, number.props.style]]) * 2).toBeLessThanOrEqual(half - 8);
+      const words = row.getByText(state);
+      expect(StyleSheet.flatten(words.parent!.props.style)).toMatchObject({ maxWidth: "50%", flexShrink: 1 });
+      expect(StyleSheet.flatten(words.props.style).textAlign).toBe("right");
+    }
+    const color = (words: string) => StyleSheet.flatten(r.getByText(words).props.style).color;
+    expect(color(PAYOUT_LABEL.failed)).not.toBe(color("On the way to your bank"));
+    Dimensions.set({ window: before });
   });
 
   it("PK-2a: Buy more credits is one tap from the Money root and opens the credit pack checkout", async () => {

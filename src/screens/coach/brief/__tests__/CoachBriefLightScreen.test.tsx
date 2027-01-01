@@ -43,7 +43,7 @@ jest.mock('../../../../api/coachBriefApi', () => ({
   },
 }));
 
-import CoachBriefLightScreen from '../CoachBriefLightScreen';
+import CoachBriefLightScreen, { needsOneScroll } from '../CoachBriefLightScreen';
 import { CoachBriefApiError } from '../../../../api/coachBriefApi';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
 
@@ -275,7 +275,7 @@ describe('CoachBriefLightScreen: folded rows', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(mockTab).toHaveBeenCalledWith('ClientsStack', {
       screen: 'ClientDetail',
-      params: { clientId: 'r-1', clientName: 'Rev1 Lee' },
+      params: { clientId: 'r-1', clientName: 'Rev1 Lee', initialTab: 'timeline' },
       initial: false,
     });
     expect(HapticService.softImpact).toHaveBeenCalledTimes(2);
@@ -320,5 +320,52 @@ describe('CoachBriefLightScreen: folded rows', () => {
     await fireEvent.press(s.getByTestId('brief-row-checkins'));
     expect(s.queryByTestId('brief-fold-checkins')).toBeNull();
     expect(mockNavigate).toHaveBeenCalledWith('CoachBriefList', { kind: 'checkins', items: reviews(5).reverse() });
+  });
+});
+
+// REFINE-2-4: a small phone or large letters. Words and rows that do not fit together are one page that scrolls.
+describe('CoachBriefLightScreen: one scroll when words and rows do not fit together', () => {
+  it('the rule: words, the 18 between, and rows against the room; nothing is decided before all three are measured', () => {
+    expect(needsOneScroll(640, 300, 322)).toBe(false);
+    expect(needsOneScroll(640, 300, 323)).toBe(false); // a hair, as the phone rounds
+    expect(needsOneScroll(640, 300, 324)).toBe(true);
+    expect([needsOneScroll(0, 300, 900), needsOneScroll(640, 0, 900), needsOneScroll(640, 900, 0)]).toEqual([false, false, false]);
+  });
+
+  const items = [...six('message_unread'), client('weight_flag', 0, 'Maya Chen')];
+  const show = async (rows: number) => {
+    const b = brief(items);
+    mockToday.mockResolvedValue({ ...b, summary: b.summary && { ...b.summary, brief_context: { checkins_to_review: 0 } } });
+    const s = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(s.getByTestId('brief-row-messages')).toBeTruthy());
+    const measure = async (to: number) => {
+      await fireEvent(s.getByTestId('brief-page'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 640 } } });
+      await fireEvent(s.getByTestId('brief-words'), 'contentSizeChange', 360, 300);
+      await fireEvent(s.getByTestId('brief-rows'), 'contentSizeChange', 360, to);
+    };
+    await measure(rows);
+    const scrolls = () => ['brief-page', 'brief-words', 'brief-rows'].map((id) => s.getByTestId(id).props.scrollEnabled !== false);
+    return { s, measure, scrolls };
+  };
+
+  it('too much for the phone: the page scrolls whole, and goes on so while a group is open', async () => {
+    const { s, measure, scrolls } = await show(700);
+    expect(scrolls()).toEqual([true, false, false]);
+    await fireEvent.press(s.getByTestId('brief-row-messages'));
+    expect(s.getByTestId('brief-fold-messages')).toBeTruthy();
+    await measure(900);
+    expect(scrolls()).toEqual([true, false, false]);
+    await fireEvent.press(s.getByTestId('brief-row-messages'));
+    expect(s.queryByTestId('brief-fold-messages')).toBeNull();
+    expect(scrolls()).toEqual([true, false, false]);
+    expect(s.getByTestId('brief-row-out')).toBeTruthy();
+  });
+
+  it('it fits: the page itself never scrolls, a group that opens scrolls in the rows as before', async () => {
+    const { s, measure, scrolls } = await show(300);
+    expect(scrolls()).toEqual([false, true, true]);
+    await fireEvent.press(s.getByTestId('brief-row-messages'));
+    await measure(500);
+    expect(scrolls()).toEqual([false, true, true]);
   });
 });
