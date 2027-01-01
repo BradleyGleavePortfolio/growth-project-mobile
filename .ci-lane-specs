@@ -1,0 +1,14 @@
+src/screenshots/__tests__/captureDriver.test.ts
+src/screenshots/__tests__/doing.test.ts
+src/screenshots/__tests__/mockAdapter.test.ts
+src/screenshots/__tests__/screenshotHarness.test.ts
+src/screenshots/__tests__/storeFrameFacts.test.ts
+src/screenshots/__tests__/screenshotClientHome.test.tsx
+src/screenshots/__tests__/screenshotCoachHome.test.tsx
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
+scripts/__tests__/iosSimulatorWalk.lo1203r1.test.js
+scripts/__tests__/iosSimulatorWalk.ls1203.test.js
+scripts/__tests__/iosSimulatorWalk.ls1203r2.test.js
+scripts/__tests__/iosSimulatorWalk.run.test.js
+scripts/__tests__/iosSimulatorWalk.test.js
+src/navigation/__tests__/tourTips.nav.test.tsx
