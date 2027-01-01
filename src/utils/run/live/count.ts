@@ -1,7 +1,7 @@
 /**
  * LIVE-RUN: how far somebody went, from the points the phone hands over. Pure rules, no phone and no clock of their own.
  *
- * Only the sum is kept (`Sum`). Places live in `Count.last` and `Count.recent` for at most a minute of the run, in memory
+ * Only the sum is kept (`Sum`). Places live in `Count.last` and `Count.recent`, the last minute that was measured, in memory
  * alone: what is saved is made by `sumOf`, which has no place in it.
  */
 import type { GapReason } from './types';

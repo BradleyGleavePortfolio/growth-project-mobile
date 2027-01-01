@@ -197,6 +197,17 @@ it('nobody taps Stop: after half an hour without a way it stands paused at its l
   expect(run.get()).toMatchObject({ state: 'running', rested: false, seconds: (stands?.seconds ?? 0) + 100, gap: null });
 });
 
+it('a run that never went anywhere keeps its clock: it may be a treadmill after all; with the app away the phone measures no more', async () => {
+  const { p, run } = await started();
+  const table = (from: number, to: number) => { now(to); return p.hand(Array.from({ length: to - from }, (_, i) => at(from + i, 0))); };
+  await table(0, 2000);
+  expect([run.get()?.state, p.on]).toEqual(['running', true]);
+  front('background');
+  await table(2001, 2010);
+  expect(run.get()).toMatchObject({ rested: false, seconds: 2010, clock: { startedAt: T0, pausedMs: 0 } });
+  expect(p.on).toBe(false);
+});
+
 it('a slow walk and one with rests go on', async () => {
   const { p, run } = await started('yes', 'Hiking');
   await goes(p, 0, 1200);
