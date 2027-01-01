@@ -14,11 +14,6 @@ import AuthNavigator from './AuthNavigator';
 import ClientNavigator from './ClientNavigator';
 import CoachNavigator from './CoachNavigator';
 import CoachWizardNavigator from './CoachWizardNavigator';
-// OnboardingNavigator (legacy 10-step) is intentionally imported but not
-// mounted — kept so the legacy screens stay in the build for reference
-// implementation and future rollback. See the file header for context.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import OnboardingNavigator from './OnboardingNavigator';
 // B14 (CONSULT-ALL-M-133): the lean flow is no longer mounted; every new
 // client gets the consultation. LEAN-CUT-133 deletes the lean files.
 import ConsultationOnboardingNavigator from './ConsultationOnboardingNavigator';
@@ -31,6 +26,7 @@ import { Colors } from '../constants/colors';
 import { useNetworkStatus, isEffectivelyOnline } from '../hooks/useNetworkStatus';
 import { useFoodLogQueueSync } from '../hooks/useFoodLogQueueSync';
 import { useGroceryChangesSync } from '../hooks/useGroceryChangesSync';
+import { useClientNotesSync } from '../hooks/useClientNotesSync';
 import { isScreenshotMode } from '../screenshots';
 // v1-5 Community tab deep-link gate. The CommunityTab link is registered ONLY
 // when featureFlags.communityTab is true; when the flag is OFF the spread below
@@ -707,6 +703,7 @@ export default function RootNavigator() {
   const network = useNetworkStatus();
   useFoodLogQueueSync(authState === 'student', isEffectivelyOnline(network));
   useGroceryChangesSync(authState === 'student', isEffectivelyOnline(network));
+  useClientNotesSync(authState === 'coach', isEffectivelyOnline(network));
   const wasOnlineRef = useRef<boolean>(true);
   useEffect(() => {
     const online = isEffectivelyOnline(network);

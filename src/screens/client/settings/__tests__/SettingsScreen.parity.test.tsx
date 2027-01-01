@@ -84,7 +84,7 @@ it('groups every existing row into seven ordered sections without disclosure tap
   // Part-1 row inventory, regrouped only. Existing action tests below prove effects.
   const groups = [
     ['account', 'Account', ['Name', 'Email', 'Change password', 'Haptics enabled', 'Biometric unlock',
-      'Delete account', 'Sign out']],
+      'Delete account']],
     ['training-food', 'Training and food', ['Meals per day', 'Water goal (fl oz)']],
     // CF-SETTINGS-128: each switch names what it controls; Meal Reminders is gone
     // (rule 2: no meal reminder is ever sent, eat_enabled is read by nothing).
@@ -105,6 +105,9 @@ it('groups every existing row into seven ordered sections without disclosure tap
     expect(section.getByRole('header', { name: title })).toBeTruthy();
     for (const row of rows) expect(section.getByText(row)).toBeTruthy();
   }
+  // SIGN-OUT: alone at the foot, in no section, so never beside "Delete account".
+  expect(view.getByText('Sign out')).toBeTruthy();
+  for (const [id] of groups) expect(within(view.getByTestId(`settings-section-${id}`)).queryByText('Sign out')).toBeNull();
   // SMALL-TRUTHS-M, 5: true with e-mail and with a chat.
   expect(within(view.getByTestId('settings-section-support')).getByLabelText('Support, Write to the support team.').props.accessibilityHint)
     .toBe('Opens the support page');

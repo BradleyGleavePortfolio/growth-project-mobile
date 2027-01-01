@@ -225,7 +225,8 @@ function priceChangeFor(
     adopted.currency === pkg.currency &&
     adopted.interval === pkg.interval &&
     adopted.intervalCount === pkg.intervalCount &&
-    adopted.trialDays === pkg.trialDays;
+    adopted.trialDays === pkg.trialDays &&
+    adopted.words === pkg.words;
   if (onlyPrice) {
     return {
       pkg: adopted,

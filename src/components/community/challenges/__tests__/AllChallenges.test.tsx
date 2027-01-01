@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.useFakeTimers({ now: new Date('2026-10-17T16:00:00Z'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate',
@@ -55,10 +55,10 @@ const challenge = (id: string, title: string, target_value: number, unit: string
   id, workspace_id: 'ws-1', cohort_id: 'co-1', created_by_user_id: 'coach-1', title, description: null, status: 'active', starts_at, ends_at, metric_key: null, target_value, unit,
   leaderboard_enabled: true, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', archived: false, space: PROGRAM, ...over,
 });
-const october = (over: Partial<CommunityChallenge> = {}) => challenge('oct', '12 sessions in October', 12, 'sessions', '2026-10-01T12:00:00Z', '2026-10-31T22:00:00Z', { my_participation: mine('oct', 7, 12), ...over });
-const walking = (over: Partial<CommunityChallenge> = {}) => challenge('km', '100 km walking month', 100, 'km', '2026-10-10T12:00:00Z', '2026-11-09T22:00:00Z', { my_participation: null, ...over });
-const winter = (over: Partial<CommunityChallenge> = {}) => challenge('win', 'Winter base: 20 mobility sessions', 20, 'sessions', '2026-11-01T12:00:00Z', '2026-12-20T22:00:00Z', { my_participation: null, ...over });
-const plank = (over: Partial<CommunityChallenge> = {}) => challenge('sep', 'September plank minutes', 300, 'minutes', '2026-09-01T12:00:00Z', '2026-09-30T22:00:00Z', { my_participation: mine('sep', 300, 300, '2026-09-28T18:00:00Z'), ...over });
+const october = (over: Partial<CommunityChallenge> = {}) => challenge('oct', '12 sessions in October', 12, 'sessions', '2026-10-01T04:00:00Z', '2026-10-31T22:00:00Z', { my_participation: mine('oct', 7, 12), ...over });
+const walking = (over: Partial<CommunityChallenge> = {}) => challenge('km', '100 km walking month', 100, 'km', '2026-10-10T04:00:00Z', '2026-11-09T22:00:00Z', { my_participation: null, ...over });
+const winter = (over: Partial<CommunityChallenge> = {}) => challenge('win', 'Winter base: 20 mobility sessions', 20, 'sessions', '2026-11-01T04:00:00Z', '2026-12-20T22:00:00Z', { my_participation: null, ...over });
+const plank = (over: Partial<CommunityChallenge> = {}) => challenge('sep', 'September plank minutes', 300, 'minutes', '2026-09-01T04:00:00Z', '2026-09-30T22:00:00Z', { my_participation: mine('sep', 300, 300, '2026-09-28T18:00:00Z'), ...over });
 const answers = (...challenges: CommunityChallenge[]) => api.listChallenges.mockResolvedValue({ challenges, next_cursor: null });
 async function openList() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -182,6 +182,19 @@ describe('open to join', () => {
     await fireEvent.press(screen.getByTestId('community-challenge-join-win'));
     expect(await item('win').findByTestId('community-challenge-problem')).toBeTruthy();
     expect(item('km').queryByTestId('community-challenge-problem')).toBeNull();
+  });
+  it('a join of one that has ended: its card stays in place with one sentence and no Join, the others keep theirs', async () => {
+    answers(walking(), winter());
+    api.join.mockImplementation(async () => {
+      answers(walking({ status: 'completed', ends_at: '2026-10-17T15:59:00.123Z' }), winter());
+      throw new CommunityApiError('conflict', 409, 'refused', { isAxiosError: true, config: {}, response: { status: 409, data: { code: 'community.challenge.ended' } } });
+    });
+    await openList();
+    await fireEvent.press(screen.getByTestId('community-challenge-join-km'));
+    await waitFor(() => expect(screen.queryByTestId('community-challenge-join-km')).toBeNull());
+    expect(item('km').getByTestId('community-challenge-problem')).toHaveTextContent('This challenge has ended.');
+    expect(order()).toEqual(['km', 'win']);
+    expect(screen.getByTestId('community-challenge-join-win')).toBeTruthy();
   });
 });
 

@@ -94,6 +94,7 @@ import PackageDetailSurface, {
 import { useScreenAreaKeyboardOffset, useWindowInsets } from "../../../ui/layout/ScreenArea";
 import { KeyboardAvoidingView } from "../../../ui/layout/KeyboardAvoidingView";
 import { isShareable, ShareButtons, usePackageLink, usePayGate } from "./packageSharing";
+import WelcomeLine from "./WelcomeLine";
 
 type ParamList = {
   CoachPackageEdit: {
@@ -996,6 +997,10 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                     title: original.title,
                   })
                 }
+              />
+              <WelcomeLine
+                pkg={original}
+                onSaved={(welcome) => setOriginal((o) => (o ? { ...o, welcome } : o))}
               />
               <ActionRow
                 styles={styles}

@@ -12,7 +12,7 @@ import HapticPressable from '../../HapticPressable';
 import { useTheme } from '../../../theme/ThemeProvider';
 import type { FoodLog, MealType } from '../../../types';
 import { joinNames, type DaySlot } from '../../../utils/log/foodDay';
-import { buildTimeline, clockOf } from '../../../utils/log/foodTimeline';
+import { buildTimeline, clockOf, mealOfClock } from '../../../utils/log/foodTimeline';
 import type { FoundPhoto } from '../../../utils/log/mealPhotoLinks';
 import type { FoodDayViewProps, Styles } from '../FoodDayView';
 import DayTotalsLine from './DayTotalsLine';
@@ -26,10 +26,8 @@ const FIRST_MEALS: Array<{ type: MealType; label: string; word: string }> = [
   { type: 'breakfast', label: 'Breakfast', word: 'Morning' }, { type: 'lunch', label: 'Lunch', word: 'Midday' },
   { type: 'dinner', label: 'Dinner', word: 'Evening' },
 ];
-/** C_first: the meal a search or a now-line Add goes to, the first of the three with nothing logged. */
+/** The meal an Add goes to on a day with no clock (any but today): the first of the three with nothing logged. */
 const nextFirst = (logs: FoodLog[]): MealType => FIRST_MEALS.find((m) => !logs.some((l) => l.mealType === m.type))?.type ?? 'snack';
-/** Today when it was not read: which meals have something is not known, so the clock chooses. Morning to 11, midday to 4 pm, then evening. */
-const mealNow = (min: number): MealType => (min < 11 * 60 ? 'breakfast' : min < 16 * 60 ? 'lunch' : 'dinner');
 
 type Props = Pick<FoodDayViewProps, 'problem' | 'notes' | 'water' | 'menu' | 'totals' | 'onSomethingElse' | 'onEditFood' | 'onPhotoOfMeal'> & {
   s: Styles;
@@ -56,7 +54,7 @@ type Props = Pick<FoodDayViewProps, 'problem' | 'notes' | 'water' | 'menu' | 'to
 export default function FirstDay({ s, masthead, leftLine, isToday, failed, notice, loggedBefore, counted, refused, nowMin, workout, drawn, reduced, photoOf, ...p }: Props) {
   const { semanticColors: sc } = useTheme();
   const [open, setOpen] = useState<MealType | null>(null);
-  const next = failed && nowMin != null ? mealNow(nowMin) : nextFirst(counted);
+  const next = nowMin != null ? mealOfClock(nowMin) : nextFirst(counted);
   // FOOD-FIRST (BETTER-13 number 2): nearly everybody searches, so search is the box; typing the numbers, and the photo where
   // the phone has one, are links under it.
   const links = [

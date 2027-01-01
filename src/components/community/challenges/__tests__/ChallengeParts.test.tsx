@@ -6,7 +6,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { forestPop as fp } from '../../../../theme/tokens';
-import { ChallengeProgress, daysLeftWords, logWords, phaseOf, weekWords } from '../ChallengeParts';
+import { ChallengeProgress, daysLeftWords, logWords, phaseOf, spanWords, weekWords } from '../ChallengeParts';
 
 /** The phone's zone, as the machine reads it (process.env inside a suite is a copy). */
 const zone = (tz?: string) => require('vm').runInThisContext(tz ? `process.env.TZ = '${tz}'` : 'delete process.env.TZ');
@@ -44,6 +44,41 @@ describe('how long it still runs', () => {
     expect(c(null, null)).toBe('running');
     expect(c('2026-09-01T00:00:00Z', '2026-09-30T00:00:00Z')).toBe('over'); // a status nobody closed says "active" for good
     expect(c('2026-10-01T00:00:00Z', END, 'completed')).toBe('over');
+  });
+});
+
+describe('its first and its last day are those of the coach who set it, on every phone', () => {
+  // October 1 to 31, from 0:00 to 0:00 on the coach's clock, as the coach's form sends it.
+  const COACHES = {
+    'Los Angeles': ['2026-10-01T07:00:00.000Z', '2026-11-01T07:00:00.000Z'],
+    Sydney: ['2026-09-30T14:00:00.000Z', '2026-10-31T13:00:00.000Z'], // over the change of the clock
+  } as const;
+  const PHONES = ['Pacific/Honolulu', 'America/Los_Angeles', 'America/New_York', 'Pacific/Kiritimati'];
+  const pairs = PHONES.flatMap((phone) => (['Los Angeles', 'Sydney'] as const).map((coach) => [phone, coach] as const));
+
+  it.each(pairs)('%s, a coach in %s: it opens and closes with the server, and says Oct 1 and Oct 31', (phone, coach) => {
+    zone(phone);
+    const [starts_at, ends_at] = COACHES[coach];
+    const c = { status: 'active' as const, starts_at, ends_at };
+    const said = (now: number) => [phaseOf(c, now), spanWords(c, now)];
+    expect(said(at(starts_at) - 1)).toEqual(['soon', 'Starts Oct 1']);
+    expect(said(at(starts_at))).toEqual(['running', 'Oct 1 to Oct 31']);
+    expect(said(at(ends_at) - 1)).toEqual(['running', 'Oct 1 to Oct 31']);
+    expect(said(at(ends_at))).toEqual(['over', 'Oct 1 to Oct 31']);
+  });
+  it.each([
+    ['Auckland in summer, 13 hours ahead', '2026-12-31T11:00:00.000Z', '2027-01-31T11:00:00.000Z'],
+    ['Honolulu', '2027-01-01T10:00:00.000Z', '2027-02-01T10:00:00.000Z'],
+    ['Delhi, five and a half hours ahead', '2026-12-31T18:30:00.000Z', '2027-01-31T18:30:00.000Z'],
+    ['London, an end written as its last second', '2027-01-01T00:00:00.000Z', '2027-01-31T23:59:59.000Z'],
+  ])('a coach in %s: Jan 1 to Jan 31', (_coach, starts_at, ends_at) => {
+    zone('America/Los_Angeles');
+    expect(spanWords({ status: 'active', starts_at, ends_at }, at('2027-01-15T12:00:00Z'))).toBe('Jan 1 to Jan 31');
+  });
+  it('ended by the coach in the middle of a day: that day, on the phone\'s own clock', () => {
+    zone('America/Los_Angeles');
+    const c = { status: 'completed' as const, starts_at: '2026-10-01T07:00:00.000Z', ends_at: '2026-10-16T01:36:49.256Z' };
+    expect(spanWords(c, at('2026-10-20T12:00:00Z'))).toBe('Oct 1 to Oct 15');
   });
 });
 
@@ -100,6 +135,13 @@ describe('the number and its pieces', () => {
     expect(screen.getByLabelText('14 of 12 sessions')).toBeTruthy();
     await more.rerender(<ChallengeProgress value={400} target={300} unit="minutes" />);
     expect(bar().width).toBe('100%');
+  });
+  it('at nought the bar is empty, also on a deep card, whose filled part has a line of its own', async () => {
+    await render(<ChallengeProgress deep people value={0} target={24} unit="joined" />);
+    expect(screen.getByText('of 24 joined')).toBeTruthy();
+    expect(bar().borderWidth).toBeUndefined();
+    await screen.rerender(<ChallengeProgress deep people value={18} target={24} unit="joined" />);
+    expect(bar()).toMatchObject({ width: '75%', borderWidth: 1 });
   });
   it('without a goal there is a number and no bar', async () => {
     await render(<ChallengeProgress value={1200} target={null} unit="steps" />);

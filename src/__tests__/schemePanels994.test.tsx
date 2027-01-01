@@ -357,6 +357,9 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   // COACH-NEW-SPACE-M: New space's picked cards and boxes are sage as coach_5, coach_6, v3 and v4 draw them (#ALM-E202 "goal
   // pics approved"), in place of the cream card.
   ['screens/community/CoachChallengeEditScreen.tsx', 2, 'sheet grab, skeleton'],
+  // CHALLENGE-DOOR: as challenge_B6_one and B8_end draw them.
+  ['screens/community/CoachChallengeScreen.tsx', 3, 'letter tile on the board, skeleton, sheet grab'],
+  ['screens/community/CoachChallengesTab.tsx', 1, 'hairline between two rows'],
   ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab'],
   ['screens/community/CoachMoveSheet.tsx', 3, 'sheet grab, the one line on visibility as drawn (l3, order of 12-27), comment'],
   ['screens/community/CoachNewSpaceScreen.tsx', 7, 'hairline on a white field, comment, hairline on a white card (an unpicked kind, visibility or package card), the drawn picked card, icon tile, skeleton, the drawn total box'],

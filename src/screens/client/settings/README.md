@@ -4,7 +4,7 @@
 
 | Group | Existing rows and controls |
 |---|---|
-| Account | Initial, name, email, password modal (sign-up and reset rules, plain failure copy), haptics, supported-device biometric unlock, account deletion, sign out |
+| Account | Initial, name, email, password modal (sign-up and reset rules, plain failure copy), haptics, supported-device biometric unlock, account deletion |
 | Training and food | Meals-per-day and water-goal steppers with the existing bounds and profile writes |
 | Notifications | Check-in reminders, retained account-specific check-in time, Fasting alerts, Summary emails (each with one line saying what it does), detailed Notification preferences destination |
 | Privacy and data | Trust & Privacy, Coach sharing, Blocked users, My data export destination |
@@ -14,7 +14,7 @@
 
 No "Redo profile setup" (PROFILE-CACHE-M): once the server keeps setup done at sign-in (backend #1323), a redo would be undone at the next sign-in, and a client who finished setup must not be asked again. The row, its confirm and its `PUT /profile` with `onboardingCompleted: false` are gone; nothing on this screen marks setup undone.
 
-Sign out (SESSION-KEEP-130): before the confirm opens, one bounded try (4 s) sends the foods saved offline, the finished workouts and the coach messages still waiting on this phone. The confirm then names anything still unsent, for example "1 workout and 2 foods have not synced yet and will be removed from this phone.", and otherwise asks "Are you sure you want to sign out?" (`prepareSignOutConfirm` in `services/authActions.ts`; Profile uses the same confirm).
+Sign out (SIGN-OUT) is the shared `components/SignOutButton`, alone between Support and About. SESSION-KEEP-130: before the confirm opens, one bounded try (4 s) sends the foods saved offline, the finished workouts and the coach messages still waiting on this phone. The confirm then names anything still unsent, for example "1 workout and 2 foods have not synced yet and will be removed from this phone.", and otherwise asks "Are you sure you want to sign out?" (`prepareSignOutConfirm` in `services/authActions.ts`; Profile uses the same confirm).
 
 `ClientTutorialSetting` is a flat row within Support, with no separate Tutorial heading or filled card. It reads "Show the tips again" in every state and is never dead: the account forgets the skip and what was seen (`restartTour`, `src/tour`), and the tour starts with Roman's three pages on Home. It is the only way back after a skip (#203-E165).
 

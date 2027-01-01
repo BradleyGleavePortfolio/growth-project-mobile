@@ -5,7 +5,7 @@
  * (conditions, validation, navigation order, chapter progress, resume) is
  * unit-tested directly in `__tests__/consultationEngine.test.ts`.
  */
-import { COACHLESS_COPY, SCREENS, SCREENING_KEYS, TOTAL_CHAPTERS } from './definitions';
+import { COACHLESS_COPY, QUESTIONS, SCREENS, SCREENING_KEYS, TOTAL_CHAPTERS } from './definitions';
 import {
   CONSULT_CONSENT_COACH_FREE_COPY_VERSION,
   CONSULT_CONSENT_COACH_FREE_CRISIS_COPY_VERSION,
@@ -54,6 +54,11 @@ import type {
 
 export function answerKeyOf(screen: ScreenDef): string {
   return screen.answerKey ?? screen.id;
+}
+
+/** The questions a page asks: its parts, or the page itself. */
+export function questionsOf(screen: ScreenDef): readonly ScreenDef[] {
+  return screen.parts ?? [screen];
 }
 
 export function hasValue(v: AnswerValue | undefined): boolean {
@@ -171,6 +176,11 @@ export function validateScreen(screen: ScreenDef, answers: Answers, now: Date = 
   const v = answers[key];
 
   if (screen.template === 'intro' || screen.template === 'message') return { valid: true };
+
+  if (screen.parts) {
+    const open = screen.parts.find((p) => isVisible(p, answers) && !isSatisfied(p, answers, now));
+    return open ? validateScreen(open, answers, now) : { valid: true };
+  }
 
   if (screen.template === 'consent') {
     return isConsentAnswerCurrent(answers.P0)
@@ -338,7 +348,7 @@ export function completedChapters(answers: Answers, now: Date = new Date()): Cha
   const done: ChapterId[] = [];
   for (let c = 1; c <= TOTAL_CHAPTERS; c += 1) {
     const ch = c as ChapterId;
-    const inCh = visibleScreens(answers).filter((s) => s.chapter === ch);
+    const inCh = visibleScreens(answers).filter((s) => s.chapter === ch).flatMap(questionsOf).filter((s) => isVisible(s, answers));
     const answeredSomething = inCh.some(
       (s) => s.template === 'message' || hasValue(answers[answerKeyOf(s)]) || s.skippable,
     );
@@ -362,7 +372,8 @@ export function resumeScreenId(
 ): string {
   const vis = visibleScreens(answers);
   const firstGap = firstIncompleteScreenId(answers, now);
-  const savedIdx = savedScreenId ? vis.findIndex((s) => s.id === savedScreenId) : -1;
+  // A start left in an older version may name a question that now stands on a page with others (START-SHORT).
+  const savedIdx = savedScreenId ? vis.findIndex((s) => s.id === savedScreenId || s.parts?.some((p) => p.id === savedScreenId)) : -1;
   if (savedScreenId === 'SUM') return firstGap ?? 'SUM';
   if (savedIdx < 0) {
     // Nothing answered yet: start at the welcome.
@@ -390,7 +401,7 @@ export function resumeScreenId(
  */
 export function answersForSave(answers: Answers): Answers {
   const out: Answers = {};
-  for (const s of SCREENS) {
+  for (const s of QUESTIONS) {
     const visible = isVisible(s, answers);
     const key = answerKeyOf(s);
     if (visible) {

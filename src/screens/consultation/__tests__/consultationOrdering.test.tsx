@@ -78,47 +78,47 @@ describe('B-01 auto-advance timer', () => {
       expect(r.getByTestId('consult-continue').props.accessibilityState.disabled).toBe(true);
       await pastTheAdvance();
       expect(r.getByTestId('consult-screen-T3')).toBeTruthy();
-      expect(r.queryByTestId('consult-screen-T4')).toBeNull();
+      expect(r.queryByTestId('consult-screen-S')).toBeNull();
       // The required area is still asked for; choosing one allows Continue.
       await fireEvent.press(r.getByTestId('consult-detail-chip-knee'));
       await fireEvent.press(r.getByTestId('consult-continue'));
-      await waitFor(() => r.getByTestId('consult-screen-T4'));
+      await waitFor(() => r.getByTestId('consult-screen-S'));
     }));
 
   it('changing a single select inside the delay advances once, with the last choice', () =>
     onHeldClock(async () => {
-      await seedLocal(answersBeforeSafety(), 'L1');
+      await seedLocal(answersBeforeSafety(), 'G1');
       const r = await renderFlow(makeApi(), { autoAdvanceMs: ADVANCE_MS });
-      await waitFor(() => r.getByTestId('consult-screen-L1'));
-      await fireEvent.press(r.getByTestId('consult-option-light'));
-      await fireEvent.press(r.getByTestId('consult-option-active'));
+      await waitFor(() => r.getByTestId('consult-screen-G1'));
+      await fireEvent.press(r.getByTestId('consult-option-maintenance'));
+      await fireEvent.press(r.getByTestId('consult-option-muscle_gain'));
       await pastTheAdvance();
-      await waitFor(() => r.getByTestId('consult-screen-L2'));
+      await waitFor(() => r.getByTestId('consult-screen-B2'));
       const stored = await readLocalState('u1', NOW);
-      expect(stored?.answers.L1).toBe('active');
-      expect(stored?.screenId).toBe('L2');
+      expect(stored?.answers.G1).toBe('muscle_gain');
+      expect(stored?.screenId).toBe('B2');
     }));
 
   it('Back or Pause during the delay cancels the advance', () =>
     onHeldClock(async () => {
-      await seedLocal(answersBeforeSafety(), 'L1');
+      await seedLocal(answersBeforeSafety(), 'T3');
       const r = await renderFlow(makeApi(), { autoAdvanceMs: ADVANCE_MS });
-      await waitFor(() => r.getByTestId('consult-screen-L1'));
-      await fireEvent.press(r.getByTestId('consult-option-light'));
+      await waitFor(() => r.getByTestId('consult-screen-T3'));
+      await fireEvent.press(r.getByTestId('consult-option-no'));
       await fireEvent.press(r.getByTestId('consult-back'));
-      await waitFor(() => r.getByTestId('consult-screen-B4'));
+      await waitFor(() => r.getByTestId('consult-screen-T'));
       await pastTheAdvance();
-      expect(r.getByTestId('consult-screen-B4')).toBeTruthy();
-      expect(r.queryByTestId('consult-screen-L2')).toBeNull();
+      expect(r.getByTestId('consult-screen-T')).toBeTruthy();
+      expect(r.queryByTestId('consult-screen-S')).toBeNull();
 
       await fireEvent.press(r.getByTestId('consult-continue'));
-      await waitFor(() => r.getByTestId('consult-screen-L1'));
-      await fireEvent.press(r.getByTestId('consult-option-moderate'));
+      await waitFor(() => r.getByTestId('consult-screen-T3'));
+      await fireEvent.press(r.getByTestId('consult-option-no'));
       await fireEvent.press(r.getByTestId('consult-finish-later'));
       await waitFor(() => r.getByTestId('consult-paused'));
       await pastTheAdvance();
       expect(r.getByTestId('consult-paused')).toBeTruthy();
-      expect(r.queryByTestId('consult-screen-L2')).toBeNull();
+      expect(r.queryByTestId('consult-screen-S')).toBeNull();
     }));
 });
 
@@ -160,9 +160,7 @@ describe('B-02 ordered, serialized saves', () => {
     await fireEvent.press(r.getByTestId('summary-edit-1'));
     await waitFor(() => r.getByTestId('consult-screen-G1'));
     await fireEvent.press(r.getByTestId('consult-option-muscle_gain'));
-    await waitFor(() => r.getByTestId('consult-screen-G2'));
-    await fireEvent.press(r.getByTestId('consult-continue')); // chapter-1 save, queued (coalesced)
-    await waitFor(() => r.getByTestId('consult-screen-SUM'));
+    await waitFor(() => r.getByTestId('consult-screen-SUM')); // chapter-1 save, queued (coalesced)
     await fireEvent.press(r.getByTestId('consult-prepare'));
     await tick(10);
     // Completion waits for the queue: nothing has completed while the old save is open.
@@ -187,9 +185,9 @@ describe('B-02 ordered, serialized saves', () => {
       return { saved_at: '2026-09-30T19:00:00Z', completed_chapters: [] };
     });
     const api = makeApi({ save });
-    await seedLocal(answersBeforeSafety(), 'N3');
+    await seedLocal(answersBeforeSafety(), 'S');
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-N3'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     await fireEvent.press(r.getByTestId('consult-finish-later'));
     await fireEvent.press(r.getByTestId('consult-resume'));
     await fireEvent.press(r.getByTestId('consult-finish-later'));
@@ -217,9 +215,9 @@ describe('B-02 ordered, serialized saves', () => {
 
   it('a successful save marks the draft clean with the server revision; a later edit marks it dirty', async () => {
     const api = makeApi({ save: jest.fn(async () => ({ saved_at: '2026-09-30T19:10:00Z', completed_chapters: [], revision: 7 })) });
-    await seedLocal(answersBeforeSafety(), 'N3');
+    await seedLocal(answersBeforeSafety(), 'S');
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-N3'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     await fireEvent.press(r.getByTestId('consult-finish-later'));
     await tick(10);
     let stored = await readLocalState('u1', NOW);
@@ -240,9 +238,9 @@ describe('B-03 resume reconciliation', () => {
     const api = makeApi({
       getState: jest.fn(async () => ({ answers: fullAnswers({ S1: '4' }), completed: false, saved_at: '2026-09-30T20:00:00Z', revision: 5 })),
     });
-    await seedLocal(fullAnswers({ S1: '2' }), 'S1', { dirty: false, synced: { saved_at: '2026-09-29T19:00:00Z', revision: 2 } });
+    await seedLocal(fullAnswers({ S1: '2' }), 'S', { dirty: false, synced: { saved_at: '2026-09-29T19:00:00Z', revision: 2 } });
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-S1'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     expect(r.getByTestId('consult-chip-4').props.accessibilityState.selected).toBe(true);
     expect(r.getByTestId('consult-chip-2').props.accessibilityState.selected).toBe(false);
   });
@@ -251,9 +249,9 @@ describe('B-03 resume reconciliation', () => {
     const api = makeApi({
       getState: jest.fn(async () => ({ answers: fullAnswers({ S1: '4' }), completed: false, saved_at: '2026-09-30T20:00:00Z' })),
     });
-    await seedLocal(fullAnswers({ S1: '2' }), 'S1', { dirty: true, editedAt: '2026-09-29T19:00:00Z' });
+    await seedLocal(fullAnswers({ S1: '2' }), 'S', { dirty: true, editedAt: '2026-09-29T19:00:00Z' });
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-S1'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     expect(r.getByTestId('consult-chip-4').props.accessibilityState.selected).toBe(true);
     // The stale local set is not sent back over the newer server copy.
     expect(api.save).not.toHaveBeenCalled();
@@ -263,9 +261,9 @@ describe('B-03 resume reconciliation', () => {
     const api = makeApi({
       getState: jest.fn(async () => ({ answers: fullAnswers({ S1: '4' }), completed: false, saved_at: '2026-09-30T18:00:00Z', revision: 3 })),
     });
-    await seedLocal(fullAnswers({ S1: '2' }), 'S1', { dirty: true, editedAt: '2026-09-30T19:30:00Z', synced: { saved_at: '2026-09-30T18:00:00Z', revision: 3 } });
+    await seedLocal(fullAnswers({ S1: '2' }), 'S', { dirty: true, editedAt: '2026-09-30T19:30:00Z', synced: { saved_at: '2026-09-30T18:00:00Z', revision: 3 } });
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-S1'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     expect(r.getByTestId('consult-chip-2').props.accessibilityState.selected).toBe(true);
     await fireEvent.press(r.getByTestId('consult-finish-later'));
     await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
@@ -279,10 +277,10 @@ describe('B-04 safe-area insets', () => {
   const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 
   it('the frame pads the notch and the home indicator', async () => {
-    await seedLocal(answersBeforeSafety(), 'G2');
+    await seedLocal(answersBeforeSafety(), 'N');
     const r = await render(<SafeAreaProvider initialMetrics={metrics}>{flow(makeApi())}</SafeAreaProvider>);
-    await waitFor(() => r.getByTestId('consult-screen-G2'));
-    const root = StyleSheet.flatten(r.getByTestId('consult-screen-G2').props.style);
+    await waitFor(() => r.getByTestId('consult-screen-N'));
+    const root = StyleSheet.flatten(r.getByTestId('consult-screen-N').props.style);
     expect(root.paddingTop).toBe(47 + layout.statusBarGap);
     const footer = StyleSheet.flatten(r.getByTestId('consult-footer').props.style);
     expect(footer.paddingBottom).toBe(footerBottomPadding(34));

@@ -145,10 +145,7 @@ async function reopen(r: Shown, api: ConsultationApi, screenId = 'G1') {
 }
 async function finishChapterOne(r: Shown) {
   await fireEvent.press(r.getByTestId('consult-option-fat_loss'));
-  await waitFor(() => r.getByTestId('consult-screen-G2'));
-  await fireEvent.press(r.getByTestId('consult-chip-energy'));
-  await fireEvent.press(r.getByTestId('consult-continue'));
-  await waitFor(() => r.getByTestId('consult-screen-B1'));
+  await waitFor(() => r.getByTestId('consult-screen-B2'));
   await settle();
 }
 async function settingsSwitch(): Promise<boolean> {
@@ -346,10 +343,6 @@ describe('as today otherwise', () => {
     await agree(r, true);
     const again = await reopen(r, server.api, 'G1');
     await fireEvent.press(again.getByTestId('consult-option-fat_loss'));
-    await waitFor(() => again.getByTestId('consult-screen-G2'));
-    await fireEvent.press(again.getByTestId('consult-continue'));
-    await waitFor(() => again.getByTestId('consult-screen-B1'));
-    await fireEvent.press(again.getByTestId('consult-option-female'));
     await waitFor(() => again.getByTestId('consult-screen-B2'));
     const wheel = (id: string) => fireEvent(again.getByTestId(id), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
     for (let i = 0; i < 16; i += 1) await wheel('wheel-dob-year');
@@ -381,7 +374,7 @@ describe('a server without the new versions', () => {
     expect(server.P0()).toMatchObject({ agreed: true, copy_version: 'consult-consent-v19', text_sha256: '0959f38db47448d99d943c995b0a857454d181f3ec803e96967882b3d575ccea' });
     expect(server.P0()).not.toHaveProperty('plan_renewal_offers');
     await finishChapterOne(r);
-    expect(server.kept.answers).toMatchObject({ G1: 'fat_loss', G2: ['energy'] });
+    expect(server.kept.answers).toMatchObject({ G1: 'fat_loss' });
   });
 
   it('the one-box page refused as well is as today: the client goes on and is not asked a third time', async () => {
@@ -415,7 +408,7 @@ describe('a server without the new versions', () => {
     await agree(r, true);
     server.save.mockRejectedValueOnce(refusal(400, 'invalid_answers'));
     await finishChapterOne(r);
-    for (const id of ['G2', 'G1', 'P0']) {
+    for (const id of ['G1', 'P0']) {
       await fireEvent.press(r.getByTestId('consult-back'));
       await waitFor(() => r.getByTestId(`consult-screen-${id}`));
     }

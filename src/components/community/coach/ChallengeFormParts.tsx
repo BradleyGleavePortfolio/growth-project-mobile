@@ -3,10 +3,10 @@
  * page CoachChallengeEditScreen is made of, and the arithmetic of its goal and its days.
  *
  * A day here is a Date at 0:00 of the phone's own calendar. A challenge runs from 0:00 of its first day to 0:00 after its
- * last, so an end at midnight belongs to the day before.
+ * last; the days of one that stands are read by utils/challengeDays.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputProps } from 'react-native';
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputProps } from 'react-native';
 import HapticPressable from '../../HapticPressable';
 import CoachGlyph, { type CoachGlyphName } from './CoachGlyph';
 import { Sign } from '../../../screens/community/CoachInsideSheet';
@@ -41,8 +41,6 @@ const count = (n: number): string => n.toLocaleString('en-US');
 export const dayOf = (at: Date): Date => new Date(at.getFullYear(), at.getMonth(), at.getDate());
 export const addDays = (day: Date, n: number): Date => new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
 export const sameDay = (a: Date | null, b: Date | null): boolean => a?.getTime() === b?.getTime();
-/** The last day of something that ends then. */
-export const lastDayOf = (endsAt: string): Date => dayOf(new Date(Date.parse(endsAt) - 1));
 const dayWords = (day: Date): string => day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 export const LENGTHS = ['two', 'four', 'month'] as const;
@@ -168,7 +166,7 @@ export function GoalRow({ goal, onGoal, onBlank, unit, own, onOwn, fixed, asked,
   };
   const now = { text: `${count(goal)} ${unit ?? own}` };
   const step = (key: 'less' | 'more', label: string, to: number) => (
-    <HapticPressable intent="light" onPress={() => { done(); onGoal(to); }} disabled={to === goal} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={now}
+    <HapticPressable intent="light" onPress={() => { Keyboard.dismiss(); done(); onGoal(to); }} disabled={to === goal} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={now}
       accessibilityState={{ disabled: to === goal }} style={[s.square, to === goal && s.dim]} testID={`challenge-${key}`}>
       <CoachGlyph name={key === 'less' ? 'minus' : 'plus'} weight={2} color={fp.forest} />
     </HapticPressable>

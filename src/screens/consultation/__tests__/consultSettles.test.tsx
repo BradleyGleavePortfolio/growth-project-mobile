@@ -8,8 +8,8 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import ConsultationFlow from '../ConsultationFlow';
 import QuestionScreen from '../QuestionScreen';
 import { SCREENS, screenById } from '../../../lib/consultation/definitions';
-import { chapterProgress } from '../../../lib/consultation/engine';
-import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
+import { chapterProgress, questionsOf } from '../../../lib/consultation/engine';
+import { answersBeforeSafety, fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
 import { makeApi, resetStores, RESULT, seedLocal } from '../../../lib/consultation/__fixtures__/flowHarness';
 import type { Answers, ScreenDef } from '../../../lib/consultation/types';
 
@@ -72,7 +72,7 @@ function Question({ id, from }: { id: string; from: Answers }) {
   const screen = screenById(id) as ScreenDef;
   return (
     <QuestionScreen screen={screen} answers={answers} progress={chapterProgress(id, answers)} ctx={{ firstName: 'Maya', coachName: 'Bradley', now: NOW }} now={NOW}
-      onAnswer={(k, v) => setAnswers((a) => ({ ...a, [k]: v }))} onNext={onNext} onBack={noop} onFinishLater={noop} />
+      onAnswer={(k, v) => setAnswers((a) => ({ ...a, [k]: v }))} onAnswers={(patch) => setAnswers((a) => ({ ...a, ...patch }))} onNext={onNext} onBack={noop} onFinishLater={noop} />
   );
 }
 /** A question that has stood for a while. `moves`: a small phone, where the answer to a press brings the page up. */
@@ -115,13 +115,13 @@ describe('two quick taps on Yes', () => {
     }
   });
 
-  it.each(['P1', 'P4', 'P7'])('safety %s: the Continue that comes with the note is not pressed before 350 ms', async (id) => {
+  it('safety: "One or more apply" brings the list, and a tap meant for the page before ticks nothing until 350 ms', async () => {
     for (const ms of [...TOO_SOON, 400]) {
-      const r = await question(id, {});
-      await tap(r, 'consult-option-yes');
+      const r = await question('P', {}, true);
+      await tap(r, 'consult-screening-some');
       await later(ms);
-      await tap(r, 'consult-continue');
-      expect([ms, onNext.mock.calls.length]).toEqual([ms, ms === 400 ? 1 : 0]);
+      await tap(r, 'consult-tick-P4');
+      expect([ms, got().P4]).toEqual([ms, ms === 400 ? 'yes' : null]);
       await r.unmount();
     }
   });
@@ -134,9 +134,10 @@ describe('an answer that moves on, and the last buttons', () => {
     const r = await render(<ConsultationFlow userId="u1" firstName="Maya" coachName="Bradley" api={api as never} onFinished={onFinished} now={() => NOW} />);
     return { r, onFinished };
   };
-  const upTo = (last: string): Answers => {
+  /** The answers of somebody who has come to this page. */
+  const upTo = (page: string): Answers => {
     const a = fullAnswers();
-    for (const k of ['S3', 'S3b', 'N1', 'N2', 'N3', 'N4', 'N5', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'C1']) if (k >= last || k > 'N') delete a[k];
+    for (const q of SCREENS.slice(SCREENS.findIndex((s) => s.id === page)).flatMap(questionsOf)) delete a[q.id];
     return a;
   };
   const tiles = (r: R) => r.getAllByRole('radio');
@@ -144,30 +145,48 @@ describe('an answer that moves on, and the last buttons', () => {
   const tapThird = async (r: R) => { const el = tiles(r)[2]; if (!covered(el)) await fireEvent.press(el); };
   const chosen = (r: R) => tiles(r).filter((x) => x.props.accessibilityState.selected).length;
 
-  it.each(TOO_SOON)('where you train: a second tap after %i ms does not answer how you eat', async (ms) => {
-    await seedLocal(upTo('S3'), 'S3');
+  it.each(TOO_SOON)('injuries: a second tap after %i ms does not answer how many days you can train', async (ms) => {
+    await seedLocal(upTo('T3'), 'T3');
     const { r } = await flow();
-    await stood(r, 'consult-screen-S3');
-    await tapThird(r);
+    await stood(r, 'consult-screen-T3');
+    await tap(r, 'consult-option-no');
     await later(ms);
-    await tapThird(r);
+    if (r.queryByTestId('consult-screen-S')) await tapThird(r);
     await later(2000);
-    expect(r.getByTestId('consult-screen-N1')).toBeTruthy();
+    expect(r.getByTestId('consult-screen-S')).toBeTruthy();
     expect(chosen(r)).toBe(0);
   });
 
-  it('400 ms after the next question came, one tap answers it and moves on', async () => {
-    await seedLocal(upTo('S3'), 'S3');
+  it('the health page: "None" is not reached by a second tap on the Continue before it, and never goes on by itself', async () => {
+    for (const ms of [...TOO_SOON, 400]) {
+      jest.useRealTimers();
+      await resetStores();
+      await seedLocal(answersBeforeSafety(), 'N');
+      const { r } = await flow();
+      await stood(r, 'consult-screen-N');
+      await tap(r, 'consult-continue');
+      expect(r.getByTestId('consult-screen-P')).toBeTruthy();
+      await later(ms);
+      await tap(r, 'consult-screening-none');
+      await later(2000);
+      expect(r.getByTestId('consult-screen-P')).toBeTruthy();
+      expect([ms, chosen(r)]).toEqual([ms, ms === 400 ? 1 : 0]);
+      await r.unmount();
+    }
+  });
+
+  it('400 ms after the next page came, one tap answers its first question, and the page stays for the second', async () => {
+    await seedLocal(upTo('T3'), 'T3');
     const { r } = await flow();
-    await stood(r, 'consult-screen-S3');
-    await tapThird(r);
+    await stood(r, 'consult-screen-T3');
+    await tap(r, 'consult-option-no');
     await later(280);
-    expect(r.getByTestId('consult-screen-N1')).toBeTruthy();
+    expect(r.getByTestId('consult-screen-S')).toBeTruthy();
     await later(400);
     await tapThird(r);
     expect(chosen(r)).toBe(1);
-    await later(280);
-    expect(r.getByTestId('consult-screen-N2')).toBeTruthy();
+    await later(2000);
+    expect(r.getByTestId('consult-screen-S')).toBeTruthy();
   });
 
   /**
@@ -175,17 +194,10 @@ describe('an answer that moves on, and the last buttons', () => {
    * in that moment still lands on the old answer. It must not count for a page its reader has not seen.
    */
   it.each([
-    ['G1', 'consult-option-muscle_gain', 'G2'],
-    ['L1', 'consult-option-moderate', 'L2'],
-    ['T3', 'consult-option-no', 'T4'],
-    ['S1', 'consult-chip-4', 'S2'],
-    ['N3', 'consult-chip-5', 'N4'],
-    ['N4', 'consult-option-some', 'N5'],
+    ['G1', 'consult-option-muscle_gain', 'B2'],
+    ['T3', 'consult-option-no', 'S'],
   ])('%s: a second tap while the page changes does not leave the next question unseen', async (id, answer, next) => {
-    const from = SCREENS.map((x) => x.id);
-    const a = fullAnswers() as Record<string, unknown>;
-    for (const k of Object.keys(a)) if (from.indexOf(k.split('_')[0]) >= from.indexOf(id)) delete a[k];
-    await seedLocal(a as Answers, id);
+    await seedLocal(upTo(id), id);
     const { r } = await flow();
     await stood(r, `consult-screen-${id}`);
     const old = r.getByTestId(answer);
@@ -223,11 +235,11 @@ describe('a fast person on a page that did not move', () => {
   });
 
   it('Yes put right to No counts at once', async () => {
-    const r = await question('P1', {});
+    const r = await question('T3', {});
     await tap(r, 'consult-option-yes');
     await later(120);
     await tap(r, 'consult-option-no');
-    expect(got()).toEqual({ P1: 'no' });
+    expect(got()).toEqual({ T3: 'no' });
   });
 
   it('when the page did move, what is now under the finger waits', async () => {

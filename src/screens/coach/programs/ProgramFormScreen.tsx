@@ -96,11 +96,14 @@ const SILENT = { importantForAccessibility: "no-hide-descendants", accessibility
 export function ProgramTop({
   weeks = null,
   silent = false,
+  square = false,
   under,
   children,
 }: {
   weeks?: number | null;
   silent?: boolean;
+  /** Roman's strip stands right under it (ROMAN-WEEK). */
+  square?: boolean;
   under?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -112,6 +115,7 @@ export function ProgramTop({
       <View {...SILENT} style={styles.pull} pointerEvents="none" testID="program-pull" />
       <Masthead
         underBar
+        square={square}
         title={
           children ? (
             <View style={[styles.top, over && styles.topOver]}>

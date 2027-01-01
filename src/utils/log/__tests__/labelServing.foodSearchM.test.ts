@@ -25,6 +25,8 @@ describe('hasLabelServing: a row with words and grams for one serving, marked or
     ['zero grams', { ...label, serving_size_grams: 0 }, false],
     ['blank words', { ...label, serving_description: '  ' }, false],
     ["a USDA row with its package serving ('1 bottle', 340)", { ...unmarked, id: 'usda_9900001', serving_description: '1 bottle' }, true],
+    // MEAL-CLOCK: the server sends 100 where a source gives a piece no weight, so how much it holds is not known.
+    ["a USDA bottle with no weight ('1 bottle', 100)", { ...unmarked, id: 'usda_9900001', serving_description: '1 bottle', serving_size_grams: 100 }, false],
     ['a catalog row (118 g)', { ...unmarked, id: '6f1c2a90-0000-4000-8000-00000000b4a1', serving_description: '1 medium (118 g)', serving_size_grams: 118 }, true],
     ['words with no mark that weigh exactly 100 grams (an old import\'s "1 serving")', { ...unmarked, serving_description: '1 serving', serving_size_grams: 100 }, false],
     ['a per-serving off_ row', { ...label, nutrient_basis: 'PER_SERVING' }, false],

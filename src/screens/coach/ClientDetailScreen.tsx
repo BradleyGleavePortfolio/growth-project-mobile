@@ -486,7 +486,7 @@ function ClientFile({ navigation, route }: Props) {
           reloadKey={planReloadKey}
           colors={colors}
         />
-        {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={setActiveTab} onRetry={thisWeek.retry} />}
+        {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={setActiveTab} onCall={() => navigation.navigate('CallPage', { clientId, clientName })} onRetry={thisWeek.retry} />}
         {activeTab === 'summary' && (
           <SummaryTab
             profile={profile}
@@ -519,6 +519,7 @@ function ClientFile({ navigation, route }: Props) {
                 ? () => navigation.navigate('ClientPayments', { clientId, clientName })
                 : undefined
             }
+            onBook={nudgeGate.open && isArchived === false ? () => navigation.navigate('CoachBook', { clientId }) : undefined}
             openWorkoutRequest={aiProgramRequest}
             onWorkoutRequestHandled={clearAiProgramRequest}
             colors={colors}

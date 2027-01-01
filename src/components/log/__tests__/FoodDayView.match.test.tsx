@@ -131,7 +131,7 @@ describe('first days: the links under the search box', () => {
     expect([screen.queryByText(/photo/i, H), screen.queryByLabelText(/photo/i, H)]).toEqual([null, null]);
   });
 
-  it('with a photo to offer: "Photo of a meal" is a second link beside it; each opens the next meal with nothing yet', async () => {
+  it('with a photo to offer: "Photo of a meal" is a second link beside it; each opens the meal of the clock (5 pm)', async () => {
     const onPhotoOfMeal = jest.fn();
     await show({ foodLogs: [yogurt], onPhotoOfMeal });
     const row = await screen.findByTestId('food-day-first-tools');
@@ -140,9 +140,9 @@ describe('first days: the links under the search box', () => {
     expect([manual, photo].map(words)).toEqual(['Enter manually', 'Photo of a meal']);
     for (const link of [manual, photo]) expect(flat(link).borderWidth).toBeUndefined();
     await fireEvent.press(photo);
-    expect(onPhotoOfMeal.mock.calls).toEqual([['lunch']]);
+    expect(onPhotoOfMeal.mock.calls).toEqual([['dinner']]);
     await fireEvent.press(manual);
-    expect(props.onSomethingElse.mock.calls).toEqual([['lunch', undefined, true]]);
+    expect(props.onSomethingElse.mock.calls).toEqual([['dinner', undefined, true]]);
   });
 });
 
