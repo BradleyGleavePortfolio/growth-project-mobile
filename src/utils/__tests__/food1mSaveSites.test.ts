@@ -10,7 +10,7 @@ import * as ts from 'typescript';
 
 const SRC = path.join(__dirname, '..', '..');
 /** Files worth parsing: any that names the save routes, the save calls or the save-layer modules. */
-const MENTIONS = /logApi|waterApi|foodLogQueue|logFood|submit(Search|Manual)Log|repeatPastMeal|logWater|\/log\/food|\/nutrition\/water/;
+const MENTIONS = /logApi|waterApi|builtMealApi|foodLogQueue|logFood|submit(Search|Manual)Log|sendBuilt|saveBuiltMeal|repeatPastMeal|logWater|\/log\/food|\/nutrition\/water|\/me\/foods\/built/;
 
 function files(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
@@ -23,12 +23,14 @@ const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 const parse = (rel: string) => ts.createSourceFile(rel, read(rel), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
 /** FR-916 F3: the files that pass on a day and key they were handed; the screens must take theirs. */
-const SAVE_LAYER = ['services/api.ts', 'services/foodLogQueue.ts', 'utils/log/logSubmit.ts', 'utils/log/quickLog.ts', 'store/clientStore.ts'];
+const SAVE_LAYER = ['services/api.ts', 'services/foodLogQueue.ts', 'utils/log/logSubmit.ts', 'utils/log/quickLog.ts', 'store/clientStore.ts',
+  'services/builtMealSend.ts', 'utils/log/builtMealSave.ts'];
 /** The day each save call carries: which argument, and where in it. Names are the exported names. */
 const DAY_AT: Record<string, [number, string[]]> = {
   submitSearchLogOnline: [0, ['date']], submitSearchLogOffline: [0, ['date']],
   submitManualLogOnline: [0, ['date']], submitManualLogOnlineWithId: [0, ['date']], submitManualLogOffline: [0, ['date']],
   repeatPastMeal: [1, []], queuePastMeal: [1, []], logFood: [0, ['date']], 'queue.enqueue': [0, ['log', 'date']], 'waterApi.log': [0, ['date']],
+  saveBuiltMeal: [0, ['date']], sendBuilt: [0, ['log', 'date']], 'builtMealApi.log': [0, ['date']],
 };
 /**
  * FR-916R2 F2: save-layer functions that reach a save but take no day: each says where its day comes from.
@@ -37,6 +39,7 @@ const DAY_AT: Record<string, [number, string[]]> = {
 const DAYLESS: Record<string, string> = {
   flush: 'foodLogQueue: sends each queued entry with the day stored when it was queued',
   logWater: 'clientStore: its day is dayForNewLog(get()) inside the store, checked as a waterApi.log call',
+  'builtMealApi.usuals': 'api: reads the usual meals (GET) at the address a built meal is posted to',
 };
 const DAY_RULE = ['takeLogDay', 'dayForNewLog'];
 
@@ -57,7 +60,11 @@ function importsOf(sf: ts.SourceFile): Map<string, { name: string; from: string 
   return out;
 }
 const isQueueModule = (from: string) => /(^|\/)foodLogQueue$/.test(from);
-const isSaveModule = (from: string) => /(^|\/)(foodLogQueue|logSubmit|quickLog|api|clientStore)$/.test(from);
+const isSaveModule = (from: string) => /(^|\/)(foodLogQueue|logSubmit|quickLog|builtMealSend|builtMealSave|api|clientStore)$/.test(from);
+
+/** The saves named `log` of their API object: the object is part of the name. */
+const LOG_OF = ['waterApi.log', 'builtMealApi.log'];
+const LOG_APIS = ['logApi', 'waterApi', 'builtMealApi'];
 
 /** The save a call makes, by its exported name ('' when it is none of ours). */
 function calleeName(c: ts.CallExpression): string {
@@ -67,7 +74,7 @@ function calleeName(c: ts.CallExpression): string {
     if (imp && isQueueModule(imp.from)) return `queue.${imp.name}`;
     return imp ? imp.name : e.text;
   }
-  if (ts.isPropertyAccessExpression(e)) return e.getText() === 'waterApi.log' ? 'waterApi.log' : e.name.text;
+  if (ts.isPropertyAccessExpression(e)) return LOG_OF.includes(e.getText()) ? e.getText() : e.name.text;
   return '';
 }
 function eachCall(node: ts.Node, visit: (c: ts.CallExpression) => void) {
@@ -80,10 +87,12 @@ function eachNode(node: ts.Node, visit: (n: ts.Node) => void) {
 }
 const isCallee = (n: ts.Node) => ts.isCallExpression(n.parent) && n.parent.expression === n;
 const sendsFood = (c: ts.CallExpression) => calleeName(c) === 'logFood';
-const sendsKeyArg = (c: ts.CallExpression) => calleeName(c) === 'waterApi.log' || calleeName(c) === 'queue.enqueue';
+const sendsKeyArg = (c: ts.CallExpression) => LOG_OF.includes(calleeName(c)) || calleeName(c) === 'queue.enqueue';
+/** BOWL-PHONE: the one sender of a built meal, online and from the queue: its key is the `id` it is handed. */
+const sendsId = (c: ts.CallExpression) => calleeName(c) === 'sendBuilt';
 /** The saves a file can call by name (flush only sends what the queue already holds, with its key and day). */
 const SAVE_NAMES = new Set([...Object.keys(DAY_AT), 'logWater']);
-const isRoute = (n: ts.Node) => ts.isStringLiteralLike(n) && /^\/(log\/food|nutrition\/water)$/.test(n.text);
+const isRoute = (n: ts.Node) => ts.isStringLiteralLike(n) && /^\/(log\/food|nutrition\/water|me\/foods\/built)$/.test(n.text);
 const unwrap = (e: ts.Expression): ts.Expression =>
   ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e) ? unwrap(e.expression) : e;
 
@@ -278,6 +287,12 @@ function isSaveKey(key: ts.Expression | undefined, rel: string): boolean {
   if (rel === 'services/foodLogQueue.ts' && key.getText() === 'item.id') return true;
   if (!ts.isIdentifier(key)) return false;
   const d = declOf(key.text, key);
+  // sendBuilt passes on the `id` it was handed; every call of sendBuilt is checked for that id.
+  if (rel === 'services/builtMealSend.ts' && d && ts.isBindingElement(d) && !isWritten(d)) {
+    const p = d.parent.parent;
+    return (d.propertyName?.getText() ?? key.text) === 'id' && ts.isParameter(p) && ts.isFunctionDeclaration(p.parent)
+      && p.parent.name?.text === 'sendBuilt' && p.parent.parameters[0] === p;
+  }
   if (!d || !ts.isParameter(d) || isWritten(d)) return false;
   const fn = d.parent;
   const call = fn.parent;
@@ -307,7 +322,7 @@ function escapes(sf: ts.SourceFile, rel: string): string[] {
     if (!ts.isIdentifier(n) || ts.isImportSpecifier(n.parent)) return;
     const p = n.parent;
     const imp = imports.get(n.text);
-    if (n.text === 'logApi' || n.text === 'waterApi') {
+    if (LOG_APIS.includes(n.text)) {
       if (ts.isPropertyAccessExpression(p) && p.expression === n) {
         if (p.name.text === (n.text === 'logApi' ? 'logFood' : 'log') && !isCallee(p)) out.push(`${rel}: ${p.parent.getText().slice(0, 80)} (a save taken out of its call)`);
         return;
@@ -351,8 +366,8 @@ function savesHere(rel: string): boolean {
     if (n.text === 'logFood') saves = !style;
     else if ((imp && isQueueModule(imp.from) && (imp.name === 'enqueue' || imp.name === '*'))) saves = true;
     else if (SAVE_NAMES.has(imp?.name ?? n.text)) saves = true;
-    else if ((n.text === 'logApi' || n.text === 'waterApi') && !ts.isImportSpecifier(n.parent)
-      && !(ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n && !(n.text === 'waterApi' && n.parent.name.text === 'log'))) saves = true;
+    else if (LOG_APIS.includes(n.text) && !ts.isImportSpecifier(n.parent)
+      && !(ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n && !LOG_OF.includes(n.parent.getText()))) saves = true;
   });
   return saves;
 }
@@ -403,6 +418,9 @@ const SITES: Record<string, string> = {
   'store/clientStore.ts': 'logWater (and logFood, no app caller): withSaveKey; logWater day: dayForNewLog (LogScreen.food1mMidnight.test.tsx)',
   'screens/client/LogScreen.tsx': 'search, manual, plan and repeat food, and water through the store: day takeLogDay -> dayForNewLog (LogScreen.food1mMidnight.test.tsx, loFoodNextMorning)',
   'components/mealplan/LogPlannedMealButton.tsx': 'a plan meal, online or queued: logSubmit keys; day dayForNewLog() (LogPlannedMealButton.test.tsx)',
+  'services/builtMealSend.ts': 'BOWL-PHONE: a meal built at a counter, its picks or the same meal as a food: the key and the day it is handed (foodLogQueue.builtMeal.test.ts)',
+  'utils/log/builtMealSave.ts': 'BOWL-PHONE: a built meal, online or queued: withSaveKey (builtMealSave.test.ts)',
+  'screens/client/builtmeal/BuiltMealScreen.tsx': 'BOWL-PHONE: a built meal: day dayForNewLog at the tap (BuiltMealScreen.day.test.tsx)',
   'components/home/rings/HomeTiles.tsx': 'a glass of water through store.logWater (key and day in the store)',
 };
 
@@ -429,14 +447,14 @@ describe('FOOD-1-M every food and water save', () => {
     const wrong = Object.keys(SITES).flatMap((rel) => {
       const out: string[] = [];
       eachCall(parse(rel), (c) => {
-        if (!sendsFood(c) && !sendsKeyArg(c)) return;
+        if (!sendsFood(c) && !sendsKeyArg(c) && !sendsId(c)) return;
         checked += 1;
         let key: ts.Expression | undefined = c.arguments[1];
-        if (sendsFood(c)) {
-          // The key is the body's last client_uuid, with nothing spread after it that could put another.
+        if (sendsFood(c) || sendsId(c)) {
+          // The key is the body's last client_uuid (sendBuilt: id), with nothing spread after it that could put another.
           const arg = c.arguments[0];
           const props = arg && ts.isObjectLiteralExpression(arg) ? [...arg.properties] : [];
-          const at = props.map((p) => p.name?.getText()).lastIndexOf('client_uuid');
+          const at = props.map((p) => p.name?.getText()).lastIndexOf(sendsId(c) ? 'id' : 'client_uuid');
           const p = props[at];
           key = at >= 0 && !props.slice(at + 1).some((q) => ts.isSpreadAssignment(q) || !q.name || ts.isComputedPropertyName(q.name))
             ? (p && ts.isPropertyAssignment(p) ? p.initializer : p && ts.isShorthandPropertyAssignment(p) ? p.name : undefined)
