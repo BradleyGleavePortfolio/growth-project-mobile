@@ -147,8 +147,9 @@ describe('in the shop', () => {
     await fireEvent.press(screen.getByText('Kidney beans'));
     expect([screen.getByText('5 to get.'), screen.getByLabelText('Uncheck Kidney beans')]).toHaveLength(2);
     expect(heads()).toEqual(['To get (6)']);
+    await act(async () => { await jest.advanceTimersByTimeAsync(2900); });
     expect(lines()[3]).toContain('Kidney beans');
-    await act(async () => { await jest.advanceTimersByTimeAsync(3000); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(100); });
     expect(heads()).toEqual(['To get (5)', 'Checked (1)']);
     expect(screen.getByText('Your changes are saved on this phone and sync when you reconnect.')).toBeTruthy();
     expect(screen.queryByText('Tap what you need to buy.')).toBeNull(); // from the first tick on one line
@@ -168,7 +169,8 @@ describe('in the shop', () => {
   it('everything bought: one button clears the page at once, Undo brings it back, and it is sent when Undo is gone', async () => {
     server.items = server.items.map((item) => (['olive oil', 'salt'].includes(item.name) ? item : { ...item, is_checked: true }));
     await openPage();
-    expect([screen.getByText('Everything is bought'), screen.getByText('All items checked.'), screen.queryByText(/^From /)]).toEqual([expect.anything(), expect.anything(), null]);
+    expect([screen.getByText('Everything is bought'), screen.getByText('All items checked.')]).toHaveLength(2);
+    expect(screen.queryByText(/^From /)).toBeNull();
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     await fireEvent.press(screen.getByText('Clear checked'));
     expect([screen.getByText('Checked items are off the list.'), screen.getByText('Your shopping list is empty')]).toHaveLength(2);
@@ -218,7 +220,8 @@ describe('the Prep guide puts its recipes on the one list', () => {
   it('the week of a plan is on the list by itself: there is nothing to add', async () => {
     guide('plan');
     await openPage(PrepGuideScreen);
-    expect([screen.getByText('Chicken Fajitas') !== null, screen.queryByLabelText('Add all ingredients')]).toEqual([true, null]);
+    expect(screen.getByText('Chicken Fajitas')).toBeTruthy();
+    expect(screen.queryByLabelText('Add all ingredients')).toBeNull();
   });
 });
 
@@ -243,7 +246,8 @@ describe('the two tabs, and a server without the list', () => {
     await openPage();
     expect(screen.getByRole('header', { name: name === 'Recipes' ? 'Recipes' : 'Grocery list' })).toBeTruthy();
     expect(screen.queryAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(name === 'Recipes' ? [] : ['Grocery, 1 to get', 'Shopping, 0 to get']);
-    expect([screen.queryByText('Shopping list'), screen.queryByText(/Couldn't load/)]).toEqual([null, null]);
+    expect(screen.queryByText('Shopping list')).toBeNull();
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
   });
 
   it('not loaded: it says so, and Try again brings the list', async () => {
