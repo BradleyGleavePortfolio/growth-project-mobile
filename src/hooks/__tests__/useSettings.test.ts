@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { clearUserCache, setUserCache } from '../../lib/userCache';
-import { resetSettingsAtSignOut, useSettings } from '../useSettings';
+import { DEFAULT_SETTINGS, resetSettingsAtSignOut, useSettings } from '../useSettings';
 
 const mockGetProfile = jest.fn();
 jest.mock('../../services/api', () => ({
@@ -79,6 +79,34 @@ describe('useSettings', () => {
     mockGetProfile.mockClear();
     const next = await opens({ water_goal_oz: 80, meals_per_day: 3 }, first.kept); // the app is opened again
     expect(next.shown).toMatchObject({ mealsPerDay: 3, waterGoalOz: 80 });
+  });
+
+  // OVER-12-B, 1: version 12 kept every setting, so a 4 or a 100 in its file may be only its default. The profile has what was chosen.
+  it.each<[string, object, { water_goal_oz: number | null; meals_per_day: number | null }, { mealsPerDay: number; waterGoalOz: number }]>([
+    ['its 4 beside a water goal is not an answer', { waterGoalOz: 80 }, { water_goal_oz: 80, meals_per_day: 3 }, { mealsPerDay: 3, waterGoalOz: 80 }],
+    ['its 4 and its 100 beside a switch are not answers', { hapticsEnabled: false }, { water_goal_oz: 80, meals_per_day: 3 }, { mealsPerDay: 3, waterGoalOz: 80 }],
+    ['a 5 that was chosen stays', { mealsPerDay: 5 }, { water_goal_oz: 80, meals_per_day: 3 }, { mealsPerDay: 5, waterGoalOz: 80 }],
+    ['a 4 and a 100 that were chosen are on the profile too', {}, { water_goal_oz: 100, meals_per_day: 4 }, { mealsPerDay: 4, waterGoalOz: 100 }],
+  ])('the file of version 12: %s', async (_what, changed, profile, expected) => {
+    const { shown, kept } = await opens(profile, { ...DEFAULT_SETTINGS, ...changed });
+    expect(shown).toMatchObject({ ...changed, ...expected });
+    expect(kept).toMatchObject({ ...changed, ...expected });
+  });
+
+  it('a 4 and a 100 chosen on this version are answers after the next start too, and nothing is asked', async () => {
+    await setUserCache({ id: 'client-1', email: 'client@example.test' });
+    mockGetProfile.mockRejectedValue(new Error('offline')); // the profile never got them
+    const first = await renderHook(() => useSettings());
+    await waitFor(() => expect(first.result.current.loaded).toBe(true));
+    await act(async () => { first.result.current.updateSetting('mealsPerDay', 4); first.result.current.updateSetting('waterGoalOz', 100); });
+    await first.unmount();
+    resetSettingsAtSignOut(); // the app starts again; what the phone keeps stays
+    mockGetProfile.mockReset().mockResolvedValue({ data: { water_goal_oz: 80, meals_per_day: 3 } });
+    const next = await renderHook(() => useSettings());
+    await waitFor(() => expect(next.result.current.loaded).toBe(true));
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    expect(next.result.current.settings).toMatchObject({ mealsPerDay: 4, waterGoalOz: 100 });
+    expect(mockGetProfile).not.toHaveBeenCalled();
   });
 
   // LO B1: a changed switch says nothing about meals or water.
