@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { HomeNoticeSlot } from '../HomeNoticeSlot';
 import ProfileNudge from '../ProfileNudge';
-import { resetSettingsAtSignOut, useSettings } from '../../../hooks/useSettings';
+import { resetSettingsAtSignOut, SETTINGS_KEY, useSettings, type ClientSettings } from '../../../hooks/useSettings';
 import { clearUserCache, setUserCache } from '../../../lib/userCache';
 import { SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
 import type { Answers } from '../../../lib/consultation/types';
@@ -46,31 +46,37 @@ beforeEach(async () => {
   await setUserCache({ id: 'client-1', email: 'client-1@example.test', role: 'student', profile: row } as unknown as CurrentUser);
 });
 
-const quiet = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+const onPhone = async () => JSON.parse((await AsyncStorage.getItem(SETTINGS_KEY)) ?? '{}') as Partial<ClientSettings>;
 /** Home is open (it reads the settings), and the client answers 3. */
 async function homeAnswersThree(before?: (home: ReturnType<typeof useSettings>) => void) {
   const home = await renderHook(() => useSettings());
-  await quiet();
-  expect(mockProfile).toHaveBeenCalled();
-  if (before) { await act(async () => { before(home.result.current); }); await quiet(); }
+  await waitFor(() => expect(mockProfile).toHaveBeenCalled());
+  await act(async () => { before?.(home.result.current); });
   await render(<HomeNoticeSlot><ProfileNudge hasCoachPlan={false} hasTargets /></HomeNoticeSlot>);
   await waitFor(() => screen.getByTestId('later-N3'));
   await fireEvent.press(screen.getByTestId('consult-chip-3'));
-  await quiet();
+  await waitFor(() => expect(screen.queryByTestId('later-N3')).toBeNull()); // saved: the next question, or none
   expect(mockSave).toHaveBeenCalledTimes(1);
   expect(row.meals_per_day).toBe(3);
   return home;
 }
-const settingsPage = async () => { const page = await renderHook(() => useSettings()); await quiet(); return page.result.current.settings.mealsPerDay; };
+/** Settings is opened, and has read what the phone keeps. */
+async function settingsPage() {
+  const page = await renderHook(() => useSettings());
+  await waitFor(() => expect(page.result.current.loaded).toBe(true));
+  return page.result.current.settings;
+}
 
 it('answered 3 on Home: Settings, opened next, says 3', async () => {
-  await homeAnswersThree();
-  expect(await settingsPage()).toBe(3);
+  const home = await homeAnswersThree();
+  expect(home.result.current.settings.mealsPerDay).toBe(3); // a page that is open sees it at once
+  expect(await settingsPage()).toMatchObject({ mealsPerDay: 3 });
 });
 
 it('a switch was turned before the answer: Settings says 3 after the next start of the app too', async () => {
   const home = await homeAnswersThree((s) => s.updateSetting('fastingAlerts', false));
   await home.unmount();
   resetSettingsAtSignOut(); // the app starts again; what the phone keeps stays
-  expect(await settingsPage()).toBe(3);
+  expect(await onPhone()).toMatchObject({ mealsPerDay: 3, fastingAlerts: false });
+  expect(await settingsPage()).toMatchObject({ mealsPerDay: 3, fastingAlerts: false });
 });
