@@ -38,33 +38,40 @@ const listeners = new Set<(s: ClientSettings) => void>();
 // The newest settings of the person signed in. A change builds on these, never on the copy its page held at the tap.
 let newest: ClientSettings | null = null;
 
-// Settings > Water Goal also saves the goal to the profile (water_goal_oz).
-// A phone with no goal saved on it (new install, second phone) takes the
-// profile's goal instead of showing the 100 oz default. At most one profile
-// read per app session; a failed read (offline, signed out) is tried again
-// the next time settings load.
+// Settings > Water goal and Meals per day also save to the profile (water_goal_oz,
+// meals_per_day), and the consultation writes the meals there. A phone without one
+// of the two saved on it (new install, second phone) takes the profile's instead
+// of showing the default. At most one profile read per app session, for both; a
+// failed read (offline, signed out) is tried again the next time settings load.
 let profileSeed: Promise<ClientSettings | null> | null = null;
 // Moved by signOut: a seed started, or a page opened, for the person signing out writes nothing.
 let seedEpoch = 0;
 
-async function seedWaterGoalFromProfile(epoch: number): Promise<ClientSettings | null> {
+const answered = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+async function seedFromProfile(epoch: number): Promise<ClientSettings | null> {
   if (!(await readUserCache())) throw new Error('not signed in');
   const res = await profileApi.get();
-  const goal = (res.data as { water_goal_oz?: unknown } | undefined)?.water_goal_oz;
-  if (typeof goal !== 'number' || !Number.isFinite(goal) || goal <= 0) return null;
+  const { water_goal_oz: goal, meals_per_day: meals } = (res.data ?? {}) as { water_goal_oz?: unknown; meals_per_day?: unknown };
   const stored = await AsyncStorage.getItem(SETTINGS_KEY);
   const saved: Partial<ClientSettings> = stored ? JSON.parse(stored) : {};
-  // A goal saved on this phone in the meantime wins.
-  if (typeof saved.waterGoalOz === 'number' || epoch !== seedEpoch) return null;
-  const next: ClientSettings = { ...DEFAULT_SETTINGS, ...saved, waterGoalOz: Math.round(goal) };
+  // What is saved on this phone, also in the meantime, wins.
+  const found: Partial<ClientSettings> = {};
+  if (answered(goal) && typeof saved.waterGoalOz !== 'number') found.waterGoalOz = Math.round(goal);
+  // Settings' stepper runs from 2 to 6.
+  if (answered(meals) && typeof saved.mealsPerDay !== 'number') found.mealsPerDay = Math.min(6, Math.max(2, Math.round(meals)));
+  if (!Object.keys(found).length || epoch !== seedEpoch) return null;
+  const known = { ...saved, ...found };
+  const next: ClientSettings = { ...DEFAULT_SETTINGS, ...known };
   newest ??= next;
-  await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  // A default of these two is not kept as if it were an answer: the client may answer later (JSON leaves out undefined).
+  await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...next, waterGoalOz: known.waterGoalOz, mealsPerDay: known.mealsPerDay }));
   return next;
 }
 
 /**
  * signOut() (services/authActions), before it removes SETTINGS_KEY: the next person on this phone starts from
- * DEFAULT_SETTINGS and her own profile's water goal (a new seed), and haptics go back to the default.
+ * DEFAULT_SETTINGS and her own profile's water goal and meals (a new seed), and haptics go back to the default.
  */
 export function resetSettingsAtSignOut(): void {
   seedEpoch += 1;
@@ -92,16 +99,16 @@ export function useSettings() {
       const stored = await AsyncStorage.getItem(SETTINGS_KEY);
       if (openedIn !== seedEpoch) return;
       const saved: Partial<ClientSettings> | null = stored ? JSON.parse(stored) : null;
-      const hasGoal = typeof saved?.waterGoalOz === 'number';
+      const hasBoth = typeof saved?.waterGoalOz === 'number' && typeof saved.mealsPerDay === 'number';
       if (saved) {
         const parsed: ClientSettings = { ...DEFAULT_SETTINGS, ...saved };
-        if (hasGoal) newest ??= parsed;
+        if (hasBoth) newest ??= parsed;
         setSettings(parsed);
         // Sync haptics service with persisted preference on load
         setHapticsEnabled(parsed.hapticsEnabled);
       }
-      if (!hasGoal && !profileSeed) {
-        profileSeed = seedWaterGoalFromProfile(seedEpoch);
+      if (!hasBoth && !profileSeed) {
+        profileSeed = seedFromProfile(seedEpoch);
         void profileSeed.then(
           (seeded) => { if (seeded) listeners.forEach((notify) => notify(seeded)); },
           () => { profileSeed = null; },
