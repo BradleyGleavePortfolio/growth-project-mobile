@@ -83,6 +83,13 @@ function daysAgo(day: string, today: Date): number {
   return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86_400_000);
 }
 
+/** True when the day on the page ("Last logged") is before today; a client who never logged counts from the day they
+ *  joined. False when the day is not known. */
+export function notSeenToday(c: RosterClient, today: Date = new Date()): boolean {
+  const day = c.activity ? c.activity.lastActiveOn ?? c.createdAt?.slice(0, 10) : null;
+  return !!day && DAY_RE.test(day) && daysAgo(day, today) > 0;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function shortDay(day: string): string {
   const [, m, d] = day.split('-').map(Number);

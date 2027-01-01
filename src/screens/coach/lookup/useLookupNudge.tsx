@@ -12,6 +12,7 @@
  * to present one modal while another fades out. The refusal goes through the chat gate's close(err), so the line is
  * also announced (LS-933R4 N2). A send's answer only acts on the form it was sent from, and a second Send while one
  * is in flight sends nothing.
+ * The words are those of `nudgeWords`: a sentence picked, or the coach's own; the title is the coach's first name.
  */
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { closedRefusals } from '../../../components/messaging/closedRefusal';
@@ -24,9 +25,11 @@ import {
 import { coachApi } from '../../../services/api';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import { errorMessage } from '../../../types/common';
+import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import { rosterDisplayName, type RosterClient } from '../../../utils/coach/clientRoster';
+import { rosterActivityLine, rosterDisplayName, type RosterClient } from '../../../utils/coach/clientRoster';
 import { NudgeModal } from '../client-detail/NudgeModal';
+import { nudgeFirst, nudgeSentences, nudgeTitle, useNudgeWords } from '../client-detail/nudgeWords';
 import { makeStyles } from '../client-detail/styles';
 import type { PeekPair } from './ClientPeekSheet';
 
@@ -38,8 +41,8 @@ export function useLookupNudge(
 ) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [client, setClient] = useState<RosterClient | null>(null);
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const coach = useCurrentUser();
+  const words = useNudgeWords();
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const draftFor = useRef<string | null>(null); // the draft belongs to one client: Cancel keeps it for that client only
@@ -62,8 +65,8 @@ export function useLookupNudge(
   const send = async () => {
     if (!client || !live || inFlight.current) return;
     setError('');
-    if (!title.trim() || !body.trim()) {
-      setError('Title and message are both required.');
+    if (!words.text.trim()) {
+      setError('Write the message first.');
       void HapticService.warning();
       return;
     }
@@ -71,9 +74,9 @@ export function useLookupNudge(
     inFlight.current = true;
     setSending(true);
     try {
-      await coachApi.sendNudge(to.id, { title: title.trim(), body: body.trim() });
+      await coachApi.sendNudge(to.id, { title: nudgeTitle(coach), body: words.text.trim() });
       void HapticService.success();
-      if (draftFor.current === to.id) { setTitle(''); setBody(''); } // sent: these words are gone, another client's stay
+      if (draftFor.current === to.id) words.sent(); // sent: these words are gone, another client's stay
       if (shown.current === to.id) close();
     } catch (err) {
       // Remembered (the peek's and the chat's gates read it), warned and announced; the form it was sent from says why.
@@ -94,11 +97,9 @@ export function useLookupNudge(
     <NudgeModal
       visible={live || saysWhy}
       onClose={close}
-      clientName={name}
-      nudgeTitle={title}
-      setNudgeTitle={setTitle}
-      nudgeBody={body}
-      setNudgeBody={setBody}
+      clientName={client ? nudgeFirst(client) ?? name : ''}
+      lastLogged={client ? rosterActivityLine(client).text : undefined}
+      words={words}
       nudgeError={error}
       nudgeSending={sending}
       onSend={send}
@@ -121,7 +122,8 @@ export function useLookupNudge(
   /** Opens the form only for a pair known open; false otherwise, so the caller can show why instead. */
   const open = (c: RosterClient): boolean => {
     if (pairOf(c) !== 'open' || closedRefusals.has(c.id)) return false;
-    if (draftFor.current !== c.id) { draftFor.current = c.id; setTitle(''); setBody(''); }
+    words.open(nudgeSentences(nudgeFirst(c), c), draftFor.current === c.id);
+    draftFor.current = c.id;
     setError('');
     shown.current = c.id;
     setClient(c);
