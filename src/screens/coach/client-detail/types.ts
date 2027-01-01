@@ -5,6 +5,7 @@ import type { IoniconName } from '../../../types/common';
 import type { OwnAnswer } from '../../client/habits/checkInPayload';
 import type { NotDoneRow, Replaced } from '../../../utils/workout/notDone';
 import type { SavedRun } from '../../../utils/run/runLog';
+import type { SavedOwn } from '../../../utils/own/ownWorkout';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 export interface SessionSet {
@@ -51,6 +52,8 @@ export interface WorkoutSession {
   run?: SavedRun | null;
   /** This coach's own line under the workout ('' when none). */
   comment?: string;
+  /** OWN-WORKOUT-M: a workout the client put together; null for every other. */
+  own?: SavedOwn | null;
 }
 
 export interface WeekSummary {

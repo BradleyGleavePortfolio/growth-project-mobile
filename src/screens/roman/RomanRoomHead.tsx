@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Headline, ScreenTopBar } from '../../ui';
+import { ScreenTopBar } from '../../ui';
 import RomanConversationsButton from '../../components/roman/RomanConversationsButton';
 import { ROMAN_NAME_NOTE } from '../../components/roman/romanVoice';
 import { spacing, typography } from '../../theme/tokens';
@@ -16,9 +16,10 @@ import { useTheme } from '../../theme/useTheme';
 
 export default function RomanRoomHead({ onBack }: { onBack?: () => void }): React.ReactElement {
   const { semanticColors: sc } = useTheme();
+  // The row is the heading, once: a Headline in it would be a second one inside the first, which a web page refuses.
   const name = (
     <View style={styles.name} accessible accessibilityRole="header" accessibilityLabel={`Roman, ${ROMAN_NAME_NOTE}`} testID="roman-chat-name">
-      <Headline level="h2" style={styles.roman}>Roman</Headline>
+      <Text maxFontSizeMultiplier={1.4} style={[typography.h2, { color: sc.textPrimary, textAlign: 'left' }, styles.roman]}>Roman</Text>
       <Text style={[styles.note, { color: sc.textMuted }]} testID="roman-chat-note">{ROMAN_NAME_NOTE}</Text>
     </View>
   );

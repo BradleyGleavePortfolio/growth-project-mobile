@@ -104,14 +104,12 @@ describe.each(['light', 'dark'] as const)('the Broadcasts button, %s', (scheme) 
     expect(drawn(button).minHeight).toBe(drawn(invite).minHeight);
   });
 
-  // COACH-CLIENTS-C-M: the title's pills are on the forest top. Invite is filled, At risk is an outline on the green itself.
-  it('leaves Invite and At risk readable on the green, and a pull shows green above it with a light spinner', async () => {
+  // COACH-CLIENTS-C-M: the title's pills are on the forest top. Invite is filled.
+  it('leaves Invite readable on the green, and a pull shows green above it with a light spinner', async () => {
     const { invite } = await clients(scheme);
     const forest = String((scheme === 'light' ? phone.semanticColors : darkTokens).surface.masthead);
-    const risk = screen.getByTestId('lookup-risk');
     expect(drawn(within(screen.getByTestId('lookup-masthead')).getByRole('header').parent?.parent as unknown as Node).backgroundColor).toBe(forest);
     expect(contrast(String(drawn(within(invite).getByText('Invite')).color), String(drawn(invite).backgroundColor))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(String(drawn(within(risk).getByText('At risk')).color), String(drawn(risk).backgroundColor ?? forest))).toBeGreaterThanOrEqual(4.5);
     expect(drawn(screen.getByTestId('lookup-pull', { includeHiddenElements: true }))).toMatchObject({ backgroundColor: forest, position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 });
     expect(contrast(String(screen.getByTestId('lookup-scroll').props.refreshControl.props.tintColor), forest)).toBeGreaterThanOrEqual(4.5);
   });

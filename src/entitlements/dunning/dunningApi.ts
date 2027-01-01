@@ -1,5 +1,6 @@
 import api from '../../services/api';
 import { generateIdempotencyKey } from '../../utils/idempotency';
+import { currencyMinorUnits, formatCurrencyCents } from '../../utils/currency';
 import { nameOrNull } from '../../utils/userName';
 
 /**
@@ -28,6 +29,10 @@ export interface ClientDunningStatus {
    */
   reason?: 'dispute_paused' | 'refund_paused' | 'payment_failed' | null;
   billing_paused?: boolean;
+  /** The plan closed by itself on day 10 and a free package keeps the app open (UNPAID-PLAN-CLOSES-BE). Left out by an older server. */
+  plan_closed?: boolean;
+  plan_name?: string | null;
+  kept_plan_name?: string | null;
   /** The cycle is locked but another live plan keeps access (show the banner, not the lock). */
   lock_waived?: boolean;
   purchase_id: string | null;
@@ -105,6 +110,8 @@ export function normalizeDunningStatus(raw: unknown): ClientDunningStatus {
     card_last4: str(r.card_last4),
     card_brand: str(r.card_brand),
     ...(typeof r.billing_paused === 'boolean' ? { billing_paused: r.billing_paused } : {}),
+    ...(typeof r.plan_closed === 'boolean'
+      ? { plan_closed: r.plan_closed, plan_name: str(r.plan_name), kept_plan_name: str(r.kept_plan_name) } : {}),
   };
 }
 
@@ -533,6 +540,20 @@ export function formatDunningDate(iso: string | null): string | null {
     month: 'long',
     day: 'numeric',
   });
+}
+
+/** "$79", "$1,250", "$79.50": the amount in a sentence, without cents where there are none; null when unknown. */
+export function formatPlainAmount(cents: number | null, currency: string | null): string | null {
+  if (cents == null || !Number.isFinite(cents)) return null;
+  const { exponent, fractionDigits } = currencyMinorUnits(currency);
+  const full = formatCurrencyCents(cents, currency);
+  return fractionDigits > 0 && cents % 10 ** exponent === 0 ? full.replace(/\D0+(?=\D*$)/, '') : full;
+}
+
+/** "December 18", the day it was where the phone is; null when unknown. */
+export function formatPlainDay(iso: string | null): string | null {
+  const d = new Date(iso ?? NaN);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 }
 
 /** "$150.00 and 80.00 EUR" for per-currency totals (never summed across currencies). */

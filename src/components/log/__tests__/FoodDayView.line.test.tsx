@@ -128,23 +128,19 @@ it.each([[412, 1], [360, 1], [393, 1.3]])('%s wide at %sx text: the tile stands 
   expect(name.width).toBeGreaterThanOrEqual(120);
 });
 
-it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: one tool is as wide as the page, two share it equally with 8 between them', async (width, fontScale) => {
+it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: the search box is as wide as the page, the two links stand side by side under it, 44 tall', async (width, fontScale) => {
   mockWindow = { ...mockWindow, width, fontScale };
-  await show('first');
-  const wide = () => {
-    const tools = screen.getByTestId('food-day-first-tools');
-    const frames = framesOf(tools);
-    return within(tools).getAllByRole('button').map((b) => frames.get(b)!);
-  };
-  expect(wide().map((f) => [f.x, f.width])).toEqual([[0, roomOf()]]);
-  await screen.unmount();
   await show('first', { onPhotoOfMeal: jest.fn() });
-  const [photo, manual] = wide();
-  expect(photo.width).toBeCloseTo((roomOf() - 8) / 2, 0);
-  expect(manual.width).toBeCloseTo(photo.width, 0);
-  expect(manual.x - photo.width).toBeCloseTo(8, 0);
-  expect(photo.height).toBe(manual.height);
-  expect(photo.height).toBeGreaterThanOrEqual(72);
+  const page = framesOf(screen.getByTestId('food-day-page'));
+  expect(page.get(screen.getByTestId('food-day-first-search'))!.width).toBe(roomOf());
+  const tools = screen.getByTestId('food-day-first-tools');
+  const frames = framesOf(tools);
+  const [manual, photo] = within(tools).getAllByRole('button').map((b) => frames.get(b)!);
+  expect(manual.x).toBe(0);
+  expect(photo.x).toBeGreaterThanOrEqual(manual.width + 16);
+  expect(photo.x + photo.width).toBeLessThanOrEqual(roomOf());
+  expect(photo.y).toBe(manual.y);
+  expect(Math.min(manual.height, photo.height)).toBeGreaterThanOrEqual(44);
 });
 
 it.each([[412, 1], [360, 1.3]])('%s wide at %sx text: the glyphs of a row stand at one height, also where the words of one take a second line', async (width, fontScale) => {

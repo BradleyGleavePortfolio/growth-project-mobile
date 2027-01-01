@@ -135,6 +135,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
     else void HapticService.success();
   };
 
+  // LEFT-CLIENT (#CABO-E70): with neither of the two there, one tile asks for both, as both open the same page. With a number
+  // for one of them the other asks alone.
+  const askBoth = sleep.source === 'none' && steps.value === 'Connect';
   const tiles = [
     // The lighter start (simple macro mode) shows calories and protein only, in their rings.
     ...(day.simple ? [] : [<HomeTile key="carbs" label="Carbs" view={carbs} testID="home-tile-carbs" onPress={() => openFood(navigation)} />]),
@@ -149,7 +152,8 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
       } />,
     // #RINGS-CONNECT: Connections only when the client's connections list none connected and Health has no number for last
     // night; every other state opens Recovery. Both sit in the Home stack, so Back lands on Home.
-    <HomeTile key="sleep" label="Sleep" view={sleep} testID="home-tile-sleep" prompt={sleep.source === 'none'}
+    askBoth ? <HomeTile key="connect" label="Sleep and steps" view={steps} testID="home-tile-connect" prompt onPress={() => navigation.navigate('Connections')} />
+    : <HomeTile key="sleep" label="Sleep" view={sleep} testID="home-tile-sleep" prompt={sleep.source === 'none'}
       onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />,
     // "Log weight" opens the sheet it names (ClientNavigator, progressPage).
     <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" prompt={body.value === TILE_PROMPT.weight}
@@ -172,8 +176,8 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
     <HomeTile key="habits" label="Habits" view={habitView} testID="home-tile-habits" prompt={habitView.value === TILE_PROMPT.habits} onPress={() => navigation.navigate('Habits')} />,
     // #RINGS-CONNECT (the Sleep tile's rule): Connections only when the client's connections list none connected and
     // Health has no steps today; every other state opens Health and fitness. Both sit in the Home stack.
-    <HomeTile key="steps" label="Steps" view={steps} testID="home-tile-steps" prompt={steps.value === 'Connect'}
-      onPress={() => (noSource && !todaySteps ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'fitness' }))} />,
+    ...(askBoth ? [] : [<HomeTile key="steps" label="Steps" view={steps} testID="home-tile-steps" prompt={steps.value === 'Connect'}
+      onPress={() => (noSource && !todaySteps ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'fitness' }))} />]),
     <HomeTile key="checkin" label="Check-in" view={checkedIn} testID="home-tile-checkin" prompt={checkedIn.value === TILE_PROMPT.checkIn} onPress={() => navigation.navigate('Habits', { initialTab: 'checkin' })} />,
   ];
   const pairs: React.ReactNode[][] = [];

@@ -42,6 +42,7 @@ import { workoutApi } from '../../services/api';
 import { workoutBuilderApi } from '../../api/workoutBuilderApi';
 import type { ClientWorkoutAssignment, ClientWorkoutAssignmentWithPlan, CompleteAssignmentInput } from '../../api/workoutBuilderApi';
 import { generateId } from '../../utils/date';
+import { OWN_TYPE } from '../../utils/own/ownWorkout';
 import { workoutDay } from '../../utils/workout/workoutDay';
 import type { WorkoutRowLike } from '../../utils/workout/workoutDoneToday';
 import { readUserCache, readUserCacheSync } from '../../lib/userCache';
@@ -94,11 +95,16 @@ const heldKeys = new Set<string>();
 // key is never replaced under it (LS-917 B2).
 const inFlight = new Map<string, Promise<PushOutcome>>();
 
-// Keys whose queued body changed after a send under the key that may have
-// reached the server unanswered. The server keeps the first body for a key, so
-// once a POST answers with the workout's id the newer body follows as an
-// update (PUT) to it (LO-917 C4). A second key is never used.
-const correctAfterPost = new Set<string>();
+// A row's correct_after_post: its body changed after a send under its key that
+// may have reached the server unanswered. The server keeps the first body for
+// a key, so once a POST answers with the workout's id the newer body follows
+// as an update (PUT) to it (LO-917 C4). A second key is never used. The mark
+// stands in the row, so it is there after the app was closed.
+
+/** Waits until no send of this key is on its way. */
+async function answered(key: string): Promise<void> {
+  for (let sending = inFlight.get(key); sending; sending = inFlight.get(key)) await sending.catch(() => undefined);
+}
 
 // ---------------------------------------------------------------------------
 // Write path
@@ -205,11 +211,12 @@ export interface QueueWorkoutResult {
   serverId: string | null;
 }
 
-/** True when two bodies carry the same sets, notes and day (what the client edits). */
+/** True when two bodies carry the same sets, notes and day (what the client edits); of an own workout its length too, which Finish never changes. */
 function sameEdits(storedJson: string | null, next: Record<string, unknown>): boolean {
   try {
     const prev = JSON.parse(storedJson ?? '{}') as Record<string, unknown>;
-    return JSON.stringify([prev.exercises, prev.notes, prev.date]) === JSON.stringify([next.exercises, next.notes, next.date]);
+    const long = (body: Record<string, unknown>) => (next.workout_type === OWN_TYPE ? body.duration_minutes : undefined);
+    return JSON.stringify([prev.exercises, prev.notes, prev.date, long(prev)]) === JSON.stringify([next.exercises, next.notes, next.date, long(next)]);
   } catch {
     return false;
   }
@@ -228,22 +235,15 @@ export async function queueWorkout(
   input: QueueWorkoutInput,
 ): Promise<QueueWorkoutResult> {
   const clientKey = (input.clientKey ?? '').trim();
-  if (!clientKey) {
-    throw new Error('queueWorkout: clientKey is required');
-  }
+  // Written down before the wait, which can take half a minute: the app may be closed in it.
+  if (inFlight.has(clientKey)) await keepWorkout(input);
   // Let a background send of this key finish first, then hold the key before
   // reading the row so neither sender starts while this one decides.
-  for (let sending = inFlight.get(clientKey); sending; sending = inFlight.get(clientKey)) {
-    await sending.catch(() => undefined);
-  }
+  await answered(clientKey);
   heldKeys.add(clientKey);
   let keepHold = false;
   try {
-    const db = await getDatabase();
-    const userId = input.userId || readUserCacheSync()?.id || null;
-    const payloadJson = JSON.stringify(input.payload);
-    const assignmentJson = input.assignment ? JSON.stringify(input.assignment) : null;
-    const queued = await queueOnce(db, input, clientKey, userId, payloadJson, assignmentJson);
+    const queued = await keepWorkout(input);
     keepHold = !queued.alreadySynced;
     // TRAIN-DONE: it is safe on this phone, so the coach's day is done on it from now on, with or without a signal.
     if (input.assignment) keepFinish({ ...input.assignment, minutes: input.durationMinutes, at: new Date().toISOString() });
@@ -254,14 +254,19 @@ export async function queueWorkout(
   }
 }
 
-async function queueOnce(
-  db: Awaited<ReturnType<typeof getDatabase>>,
-  input: QueueWorkoutInput,
-  clientKey: string,
-  userId: string | null,
-  payloadJson: string,
-  assignmentJson: string | null,
-): Promise<QueueWorkoutResult> {
+/**
+ * Writes the workout down at once, also while an earlier body of it is on its way (that sender looks at the row again once it
+ * is answered: markSent). `sendQueuedWorkout` sends it. A caller with a POST of its own takes `queueWorkout`.
+ */
+export async function keepWorkout(input: QueueWorkoutInput): Promise<QueueWorkoutResult> {
+  const clientKey = (input.clientKey ?? '').trim();
+  if (!clientKey) {
+    throw new Error('queueWorkout: clientKey is required');
+  }
+  const db = await getDatabase();
+  const userId = input.userId || readUserCacheSync()?.id || null;
+  const payloadJson = JSON.stringify(input.payload);
+  const assignmentJson = input.assignment ? JSON.stringify(input.assignment) : null;
   const existing = await db.getFirstAsync<{
     id: string;
     sync_status: string;
@@ -280,12 +285,12 @@ async function queueOnce(
   if (existing) {
     // An earlier send under this key may be on the server unanswered: the
     // changed body follows the POST's answer as an update.
-    if (!sent && !sameEdits(existing.payload, input.payload)) correctAfterPost.add(clientKey);
+    const follows = !sent && !sameEdits(existing.payload, input.payload);
     // A sent row keeps its server_id, so pushQueuedRow sends a PUT.
     await db.runAsync(
       `UPDATE workout_logs
           SET payload = ?, assignment_json = ?, sync_status = 'pending', refusal = NULL,
-              duration_minutes = ?, user_id = ?
+              duration_minutes = ?, user_id = ?${follows ? ", correct_after_post = '1'" : ''}
         WHERE id = ?`,
       [payloadJson, assignmentJson, input.durationMinutes ?? null, userId, existing.id],
     );
@@ -321,7 +326,7 @@ async function queueOnce(
  * failed done call is retried by the next sync without reposting the
  * workout. Resolves true when the server answered the completion.
  * When the row's body changed after an earlier send under the key
- * (correctAfterPost), the answer may be that earlier workout: the latest body
+ * (correct_after_post), the answer may be that earlier workout: the latest body
  * is sent to it as an update first, and stays queued as one until it lands.
  */
 export async function settleQueuedWorkout(
@@ -337,19 +342,11 @@ export async function settleQueuedWorkout(
     );
     if (!row) return false;
     const owner = row.user_id ?? finishedAs;
-    if (await keepForUpdate(row.id, clientKey, serverId)) {
-      await sendQueuedRow({
-        id: row.id,
-        payload: row.payload ?? null,
-        server_id: serverId,
-        assignment_json: row.assignment_json ?? null,
-        client_key: clientKey,
-        user_id: owner,
-      } as QueuedRow, clientKey);
+    if (!(await markSent(row.id, serverId, row.payload ?? null))) {
+      await sendQueuedRow(row.id, clientKey, owner);
       // sendQueuedRow sends the completion after the update and refreshes the list itself.
       return false;
     }
-    await markSynced(row.id, serverId);
     return row.assignment_json ? await sendAssignmentCompletion(row.id, row.assignment_json, owner) : false;
   } finally {
     heldKeys.delete(clientKey);
@@ -381,21 +378,43 @@ export async function releaseQueuedWorkout(clientKey: string, error?: unknown): 
 }
 
 /**
- * RUN-LOG-M: sends one workout that `queueWorkout` keeps, now, through the same sender as the whole queue. 'kept' when there
- * was no answer: it waits here, and the background sync sends it.
+ * RUN-LOG-M: sends one workout that `keepWorkout` or `queueWorkout` wrote down, now, through the same sender as the whole
+ * queue, after the answer to an earlier send of it. 'kept' when there was no answer: it waits here, and the background sync
+ * sends it.
  */
 export async function sendQueuedWorkout(clientKey: string): Promise<PushOutcome> {
+  await answered(clientKey);
   heldKeys.delete(clientKey);
   const db = await getDatabase();
-  const row = await db.getFirstAsync<QueuedRow>(
-    `SELECT id, exercise_id, sets_data, sync_status, logged_at, server_id, session_name, duration_minutes, user_id,
-            payload, client_key, assignment_json
-       FROM workout_logs WHERE client_key = ? AND sync_status = 'pending'`,
-    [clientKey],
-  );
-  const outcome: PushOutcome = !row ? 'sent' : waitingOutRetryAfter() ? 'kept' : await pushQueuedRow(row);
+  const row = await db.getFirstAsync<{ id: string; sync_status: string }>(`SELECT id, sync_status FROM workout_logs WHERE client_key = ? LIMIT 1`, [clientKey]);
+  const outcome: PushOutcome = row?.sync_status === 'dead_letter' ? 'dead_letter'
+    : row?.sync_status !== 'pending' ? 'sent'
+      : waitingOutRetryAfter() ? 'kept' : await pushQueuedRow({ id: row.id, client_key: clientKey });
   workoutSyncEvents.emit(outcome === 'sent' ? 'synced' : 'queued', { count: 1 });
   return outcome;
+}
+
+/**
+ * OWN-WORKOUT-M: takes one workout away whole, from the server if it is there and from this phone. Throws when the server did
+ * not answer: then it stays where it is, in both.
+ */
+export async function deleteQueuedWorkout(clientKey: string, serverId: string | null): Promise<void> {
+  await answered(clientKey);
+  heldKeys.add(clientKey); // the background sync does not send it meanwhile
+  try {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{ server_id: string | null }>(`SELECT server_id FROM workout_logs WHERE client_key = ? LIMIT 1`, [clientKey]);
+    const id = row?.server_id || serverId;
+    if (id) {
+      await workoutApi.deleteWorkout(id).catch((err: unknown) => {
+        if ((err as { response?: { status?: number } } | null)?.response?.status !== 404) throw err; // 404: it is gone already
+      });
+    }
+    await db.runAsync(`DELETE FROM workout_logs WHERE client_key = ?`, [clientKey]);
+  } finally {
+    heldKeys.delete(clientKey);
+  }
+  workoutSyncEvents.emit('synced', { count: 1 });
 }
 
 /**
@@ -505,6 +524,26 @@ async function markSynced(id: string, serverId: string): Promise<void> {
   workoutSyncEvents.emit('queued', { count: 1 });
 }
 
+/**
+ * The server holds the body `sent` of this row, under `serverId`. False when the row holds a newer one by now, or one that was
+ * changed after a send without an answer (correct_after_post): it keeps the id and stays queued, so that the newest body is
+ * sent as an update, now and, without an answer, by the next sync.
+ */
+async function markSent(id: string, serverId: string, sent: string | null): Promise<boolean> {
+  if (!serverId) { await markSynced(id, serverId); return true; } // no id, no update
+  const db = await getDatabase();
+  const { changes } = await db.runAsync(
+    `UPDATE workout_logs SET sync_status = 'synced', server_id = ? WHERE id = ? AND payload IS ? AND correct_after_post IS NULL`,
+    [serverId, id, sent],
+  );
+  if (changes > 0) {
+    workoutSyncEvents.emit('queued', { count: 1 });
+    return true;
+  }
+  await db.runAsync(`UPDATE workout_logs SET server_id = ?, correct_after_post = NULL WHERE id = ?`, [serverId, id]);
+  return false;
+}
+
 async function markConflict(id: string): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
@@ -513,14 +552,17 @@ async function markConflict(id: string): Promise<void> {
   );
 }
 
-async function markDeadLetter(id: string, err?: unknown): Promise<void> {
+/** `refused`: the body the server refused. False when the row holds another one by now: that one is not refused. */
+async function markDeadLetter(id: string, err?: unknown, refused?: string | null): Promise<boolean> {
   const db = await getDatabase();
-  await db.runAsync(
-    `UPDATE workout_logs SET sync_status = 'dead_letter' WHERE id = ?`,
-    [id],
+  const { changes } = await db.runAsync(
+    `UPDATE workout_logs SET sync_status = 'dead_letter' WHERE id = ?${refused ? ' AND payload = ?' : ''}`,
+    refused ? [id, refused] : [id],
   );
+  if (refused && !changes) return false;
   workoutSyncEvents.emit('queued', { count: 1 });
   await keepRefusal(err, 'id = ?', id);
+  return true;
 }
 
 /**
@@ -786,12 +828,12 @@ async function isSignedIn(owner: string | null | undefined): Promise<boolean> {
 /** POST one queued whole workout, then its coach-assignment completion. */
 type PushOutcome = 'sent' | 'dead_letter' | 'kept';
 
-async function pushQueuedRow(row: QueuedRow): Promise<PushOutcome> {
+async function pushQueuedRow(row: { id: string; client_key?: string | null }): Promise<PushOutcome> {
   const key = row.client_key ?? '';
-  if (!key) return sendQueuedRow(row, key);
+  if (!key) return sendQueuedRow(row.id, key);
   if (heldKeys.has(key)) return 'kept';
   heldKeys.add(key);
-  const sending = sendQueuedRow(row, key);
+  const sending = sendQueuedRow(row.id, key);
   inFlight.set(key, sending);
   try {
     return await sending;
@@ -802,56 +844,51 @@ async function pushQueuedRow(row: QueuedRow): Promise<PushOutcome> {
 }
 
 /**
- * A POST under `key` answered with the workout's `serverId`. When the row's
- * body changed after an earlier unanswered send under the key, the row keeps
- * that id and stays queued, so the latest body is sent as an update to it now
- * and, without an answer, by the next sync. Resolves true in that case.
+ * The row is read right before each request: since the queue was read it may have been corrected, sent or deleted, and while a
+ * request was on its way too. Then the newest body follows.
  */
-async function keepForUpdate(rowId: string, key: string, serverId: string): Promise<boolean> {
-  if (!key || !serverId || !correctAfterPost.has(key)) return false;
+async function sendQueuedRow(rowId: string, key: string, finishedAs?: string): Promise<PushOutcome> {
   const db = await getDatabase();
-  await db.runAsync(`UPDATE workout_logs SET server_id = ? WHERE id = ?`, [serverId, rowId]);
-  correctAfterPost.delete(key);
-  return true;
-}
-
-async function sendQueuedRow(row: QueuedRow, key: string): Promise<PushOutcome> {
-  let body: Record<string, unknown>;
-  try {
-    body = JSON.parse(row.payload as string) as Record<string, unknown>;
-  } catch {
-    await markDeadLetter(row.id);
-    return 'dead_letter';
-  }
-  try {
-    // server_id is set when an earlier copy is on the server: update it.
-    let serverId = row.server_id;
-    // Somebody else's row stays as it is, for its own person.
-    if (!(await isSignedIn(row.user_id))) return 'kept';
-    if (!serverId) {
-      const response = await createWorkoutOnce(body, key);
-      const data = response.data as { id?: string; workout?: { id?: string } };
-      serverId = data?.id ?? data?.workout?.id ?? '';
-      if (await keepForUpdate(row.id, key, serverId)) {
-        if (!(await isSignedIn(row.user_id))) return 'kept';
-        await updateWorkoutOnce(serverId, body);
-      }
-    } else {
-      await updateWorkoutOnce(serverId, body);
+  for (;;) {
+    const row = await db.getFirstAsync<QueuedRow>(
+      `SELECT id, server_id, user_id, payload, assignment_json FROM workout_logs WHERE id = ? AND sync_status = 'pending'`,
+      [rowId],
+    );
+    if (!row) return 'sent'; // nothing is left to send
+    const owner = row.user_id ?? finishedAs;
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(row.payload as string) as Record<string, unknown>;
+    } catch {
+      await markDeadLetter(row.id);
+      return 'dead_letter';
     }
-    await markSynced(row.id, serverId);
-  } catch (err: unknown) {
-    const errorClass = classifyPushError(err);
-    if (errorClass === 'transient') return 'kept';
-    // A queued workout is created fresh, so a 409 is a refusal too.
-    await markDeadLetter(row.id, err);
-    logRefusal('queued workout refused', err);
-    return 'dead_letter';
+    try {
+      // Somebody else's row stays as it is, for its own person.
+      if (!(await isSignedIn(owner))) return 'kept';
+      // server_id is set when an earlier copy is on the server: update it.
+      let serverId = row.server_id;
+      if (serverId) {
+        await updateWorkoutOnce(serverId, body);
+      } else {
+        const response = await createWorkoutOnce(body, key);
+        const data = response.data as { id?: string; workout?: { id?: string } };
+        serverId = data?.id ?? data?.workout?.id ?? '';
+      }
+      if (!(await markSent(row.id, serverId, row.payload ?? null))) continue;
+    } catch (err: unknown) {
+      const errorClass = classifyPushError(err);
+      if (errorClass === 'transient') return 'kept';
+      logRefusal('queued workout refused', err);
+      // A queued workout is created fresh, so a 409 is a refusal too.
+      if (!(await markDeadLetter(row.id, err, row.payload))) continue;
+      return 'dead_letter';
+    }
+    if (row.assignment_json) {
+      await sendAssignmentCompletion(row.id, row.assignment_json, owner);
+    }
+    return 'sent';
   }
-  if (row.assignment_json) {
-    await sendAssignmentCompletion(row.id, row.assignment_json, row.user_id);
-  }
-  return 'sent';
 }
 
 /**
@@ -894,8 +931,8 @@ async function sendAssignmentCompletion(
     }
   }
   await db.runAsync(
-    `UPDATE workout_logs SET assignment_json = NULL WHERE id = ?`,
-    [rowId],
+    `UPDATE workout_logs SET assignment_json = NULL WHERE id = ? AND assignment_json = ?`,
+    [rowId, assignmentJson],
   );
   try {
     if (parsed && answered) keepFinish({ ...parsed, at: new Date().toISOString() }, answered);

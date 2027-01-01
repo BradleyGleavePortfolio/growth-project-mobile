@@ -182,7 +182,7 @@ describe('the three rings', () => {
     mockUnsent.mockResolvedValue([finished('A', 8, 8)]);
     await render(<HomeScreen />);
     await sees(movements('8 of 8 done'));
-    expect(screen.getByLabelText('Open Train')).toBeTruthy();
+    expect(screen.getByLabelText('Log lunch')).toBeTruthy(); // noon (HOME-NEXT-STEP)
   });
 
   it('a rest day, and a client without a plan', async () => {
@@ -424,10 +424,10 @@ describe('the tiles', () => {
     expect(screen.queryByText(/Carbs|Fat/)).toBeNull();
   });
 
-  it('Sleep with nothing connected and no hours: Connect, and its tap', async () => {
+  it('Sleep and steps with nothing connected and no hours: one Connect, and its tap', async () => {
     mockSource = false; mockCheckIn = null;
     await render(<HomeScreen />);
-    await fireEvent.press(await screen.findByLabelText('Sleep, Connect'));
+    await fireEvent.press(await screen.findByLabelText('Sleep and steps, Connect'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Connections');
   });
 });

@@ -2,6 +2,7 @@ import type { Exercise, SessionExercise, SessionSet } from './types';
 import { partsOf, roundOf, sessionBlocks, withoutLone } from './supersetRounds';
 import { exerciseNameKey, savedName } from '../../../utils/workout/exerciseSearch';
 import { toServerMuscleGroup } from '../../../utils/workout/muscleGroup';
+import { unitOf as ownUnitOf } from '../../../utils/own/ownWorkout';
 import { setVolume, unitField, unitOf } from '../../../utils/workout/exerciseUnit';
 import { beganOf } from '../../../utils/run/runAnswers';
 import { readRunExercise, readWords, runExercise, runKind } from '../../../utils/run/runLog';
@@ -40,6 +41,9 @@ export interface LoggedWorkout {
   exercises: LoggedExercise[];
 }
 
+/** What is not known of an own workout stays empty in its row (utils/own/ownWorkout.ts): that is no 0 to offer, nor to save. */
+const isKnown = (e: LoggedExercise): boolean => e.reps_per_set.length > 0 && (e.weight_per_set.length > 0 || ownUnitOf(e.exercise_name) !== 'lb');
+
 /**
  * API returns newest first. Match names because saved workouts have no catalog id. Under the list's own name: the
  * newest sets of the exercise, whatever name they were saved with (EXERCISE-LIST-M). Under an old name: that exact name
@@ -52,7 +56,7 @@ export function previousSets(history: LoggedWorkout[], name: string, unit?: unkn
   for (const keyOf of savedName(name) === exerciseNameKey(name) ? [exerciseNameKey] : [savedName, exerciseNameKey]) {
     for (const workout of history) {
       const exercise = workout.exercises?.find((e) => keyOf(e.exercise_name) === keyOf(name)
-        && unitOf({ unit: e.asked_unit }) === today);
+        && unitOf({ unit: e.asked_unit }) === today && isKnown(e));
       if (exercise?.sets_completed) {
         return Array.from({ length: exercise.sets_completed }, (_, i) => ({
           weight: exercise.weight_per_set[i] ?? 0,

@@ -56,7 +56,7 @@ import { firstPortion } from '../../utils/log/firstPortion';
 import { quantityMultiplier, parseQuantityInput } from '../../utils/log/macros';
 import { initialEditPortion, editUnitsFor, editPortionMultiplier } from '../../utils/log/editPortion';
 import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
-import { mealPhotoOffered } from '../../utils/log/mealPhoto';
+import { handOnMealPhoto, mealPhotoOffered } from '../../utils/log/mealPhoto';
 import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal } from '../../utils/log/quickLog';
 import { dropQueued } from '../../services/foodLogQueue';
 import { sessionGeneration } from '../../services/sessionFence';
@@ -82,13 +82,22 @@ import TourTip from '../../components/tour/TourTip';
 import { errorMessage } from '../../types/common';
 import { Skeleton } from '../../ui/skeletons/Skeleton';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import ChainDoor from '../../components/builtMeal/ChainDoor';
+import { doorFor } from '../../lib/builtMeal/findChain';
+import { refreshMenus, useKeptMenus } from '../../lib/builtMeal/keptMenus';
+import type { BuiltMeal, Menu, Usual } from '../../lib/builtMeal/types';
+import { usualFood } from '../../utils/log/builtMealSave';
 
 // PLAN-SWAPS-M: the tab's navigation (R7) and the app's query cache (R4) where there are any (FoodDayView's pattern);
 // none outside a navigator or a query provider (a test, a render harness).
 const NONE = React.createContext<unknown>(undefined);
 const contextOf = (c: unknown) => (c as React.Context<unknown> | undefined) ?? NONE;
 
-export default function LogScreen({ onSaved, suspended = false }: { onSaved?: () => void; suspended?: boolean }) {
+export default function LogScreen({ onSaved, suspended = false, editEntry, onEditEntry }: {
+  onSaved?: () => void; suspended?: boolean;
+  /** BOWL-PHONE: a line of the day whose edit sheet opens once; `onEditEntry` takes the wish away. */
+  editEntry?: string; onEditEntry?: () => void;
+}) {
   const theme = useTheme();
   const { semanticColors: colors } = theme;
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -139,6 +148,11 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     pendingFoods > 0,
   );
 
+  // BOWL-PHONE: the restaurant menus and usual meals kept on this phone, asked for again with every opening of the page
+  // or its sheet that has a signal. None on a server without them, and then nothing of the builder shows.
+  const kept = useKeptMenus(currentUser?.id);
+  useEffect(() => { if (currentUser?.id && online) void refreshMenus(currentUser.id); }, [currentUser?.id, online]);
+
   const [modalVisible, setModalVisible] = useState(false);
   const [activeMealType, setActiveMealType] = useState<MealType>('breakfast');
   const [searchQuery, setSearchQuery] = useState('');
@@ -170,6 +184,13 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const [foodSaving, setFoodSaving] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [addedFoodName, setAddedFoodName] = useState<string | null>(null);
+  // LEFT-CLIENT (#CABO-E70): "... added to Breakfast." is about the food just logged. The next log, another day and leaving
+  // the page take it away. It is read out once: Android reads the live line, iOS has no live region and is told.
+  const startSaving = () => { setSavedMessage(null); setFoodSaving(true); };
+  const sayAdded = (line: string) => {
+    setSavedMessage(line);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
+  };
 
   // Quantity modal state
   const [selectedFood, setSelectedFood] = useState<SearchResult | null>(null);
@@ -278,7 +299,17 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     ? findPlanSlot(cache?.getQueryData<ClientTodayResponse>(['meal-plan', 'today', selectedDate]), sheetLink.planSlotId)?.slot : undefined;
   const planSheet = sheetPlanSlot
     ? somethingElseSheet(sheetPlanSlot, firstName(cache?.getQueryData<{ name?: string }>(['clients', 'me', 'coach'])?.name)) : undefined;
-  const navigation = React.useContext(contextOf(Navigation.NavigationContext)) as { navigate: (name: string, params?: object) => void } | undefined;
+  const navigation = React.useContext(contextOf(Navigation.NavigationContext)) as {
+    navigate: (name: string, params?: object) => void; setParams?: (params: object) => void;
+    addListener?: (event: 'blur' | 'focus', heard: () => void) => () => void;
+  } | undefined;
+  // Also on the way back: a food may have been saved after the client left.
+  useEffect(() => {
+    const off = (['blur', 'focus'] as const).map((event) => navigation?.addListener?.(event, () => setSavedMessage(null)));
+    return () => off.forEach((stop) => stop?.());
+  }, [navigation]);
+  // HOME-NEXT-STEP: the meal Home's button asked for; FoodDayView takes it once.
+  const askedMeal = (React.useContext(contextOf(Navigation.NavigationRouteContext)) as { params?: { meal?: MealType } } | undefined)?.params?.meal;
   // FOOD-PAGES-WEEK-ONE-M (part 1): the sheet opens on the foods. The search box takes the keyboard by itself only when the
   // sheet stands, its foods have answered and there is nothing to choose, or at once for a client who came in through the
   // first day's "Search foods..."; once, and never when the client has touched the sheet.
@@ -319,10 +350,11 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     setAddedFoodName(null);
     resetManualFields();
     setModalVisible(true);
+    if (currentUser?.id && online) void refreshMenus(currentUser.id);
     // One parallel fetch fills Recent, Frequent and the repeat-meal card.
     if (await loadBrowseFoods()) opened.wants = true;
     keyboardIfWanted();
-  }, [loadBrowseFoods]);
+  }, [loadBrowseFoods, currentUser?.id, online]);
 
   // Debounced food search via REST API
   const handleSearch = (query: string) => {
@@ -440,7 +472,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       clearSearch();
     };
     setSaveFailure(null);
-    setFoodSaving(true);
+    startSaving();
 
     if (!online) {
       try {
@@ -474,7 +506,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       setSelectedFood(null);
       startAfresh();
       setAddedFoodName(selectedFood.name);
-      setSavedMessage(`${selectedFood.name} added to ${MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}.`);
+      sayAdded(`${selectedFood.name} added to ${MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}.`);
       onSaved?.();
       if (addSheetAfterLog.current === 'close') setModalVisible(false);
     } catch (err) {
@@ -495,7 +527,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     }
     const day = takeLogDay();
     const args = { ...manualFields, date: day, mealType: activeMealType, link: sheetLink };
-    setFoodSaving(true);
+    startSaving();
 
     if (!online) {
       try {
@@ -520,7 +552,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       // Psych Report #4: Analytics — meal_logged (manual flow)
       track(AnalyticsEvents.MEAL_LOGGED, { meal_type: activeMealType, source: 'manual' });
       setModalVisible(false);
-      setSavedMessage(`${manualFields.foodName.trim()} added to ${MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}.`);
+      sayAdded(`${manualFields.foodName.trim()} added to ${MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}.`);
       onSaved?.();
     } catch (err) {
       console.error('LogScreen: handleManualLog failed', err);
@@ -533,12 +565,14 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   };
 
   const mealLabel = (type: MealType) => MEAL_SECTIONS.find((s) => s.type === type)?.label ?? 'Meal';
+  const mealIsEmpty = !foodLogs.some((f) => f.mealType === activeMealType && countsInDay(f));
+  const door = navigation ? doorFor(kept, searchQuery, activeMealType, mealIsEmpty) : null;
   // Offered only while this meal is still empty on the selected day, so a
   // second open of Add Food cannot add the same meal twice by accident.
   // FIX-931R2 (LS-931R2B B3): a refused food (shown, in no total) leaves the meal empty for Repeat.
-  const repeatMeal = foodLogs.some((f) => f.mealType === activeMealType && countsInDay(f))
-    ? null
-    : lastMeals[activeMealType] ?? null;
+  const lastMeal = mealIsEmpty ? lastMeals[activeMealType] ?? null : null;
+  // BOWL-PHONE: "Your usual at ..." over it offers that very meal already.
+  const repeatMeal = door?.kind === 'usual' && lastMeal?.entries.length === 1 && lastMeal.entries[0].foodItemId === door.usual.food_item_id ? null : lastMeal;
   const repeatMealDay = repeatMeal
     ? selectedDate === getTodayString() && repeatMeal.date === addDays(selectedDate, -1)
       ? 'yesterday'
@@ -557,7 +591,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     const day = takeLogDay();
     // OFFLINE-FOOD-M: no signal: each food goes to the offline queue with its own key.
     if (!online) {
-      setFoodSaving(true);
+      startSaving();
       let queued = 0;
       try {
         queued = await queuePastMeal(meal, day, mealType, link);
@@ -581,7 +615,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       }
       return;
     }
-    setFoodSaving(true);
+    startSaving();
     try {
       const { added, failedNames } = await repeatPastMeal(meal, day, mealType, link);
       await refreshShownDay(currentUser.id, day, added > 0);
@@ -589,7 +623,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         HapticService.success();
         track(AnalyticsEvents.MEAL_LOGGED, { meal_type: mealType, source: 'repeat_meal' });
         setModalVisible(false);
-        setSavedMessage(`${added} ${added === 1 ? 'food' : 'foods'} added to ${target}.`);
+        sayAdded(`${added} ${added === 1 ? 'food' : 'foods'} added to ${target}.`);
         onSaved?.();
       } else {
         HapticService.error();
@@ -624,7 +658,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     }
     savedSending.current = true;
     setSavingMealId(meal.id);
-    setFoodSaving(true);
+    startSaving();
     try {
       const outcome = await addSavedMeal(meal.id, day, mealType);
       if (outcome !== 'added') {
@@ -641,9 +675,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       await refreshShownDay(currentUser.id, day);
       onSaved?.();
       setModalVisible(false);
-      const line = `${meal.name} added to ${mealLabel(mealType)}.`;
-      setSavedMessage(line);
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
+      sayAdded(`${meal.name} added to ${mealLabel(mealType)}.`);
     } finally {
       savedSending.current = false;
       setSavingMealId(null);
@@ -663,6 +695,46 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     } : undefined,
   };
 
+  // BOWL-PHONE: the sheet closes, then the builder opens over the Food day, as the Kitchen does. A photo it keeps goes along.
+  const openBuilder = (menu: Menu, meal?: BuiltMeal) => {
+    if (foodSaving) return;
+    handOnMealPhoto();
+    setModalVisible(false);
+    navigation?.navigate('BuiltMeal', { chain: menu.key, date: takeLogDay(), mealType: activeMealType, link: sheetLink, meal });
+  };
+  // "Log it": the usual is a food of the client's own; one tap logs it as any food, offline too, and closes the sheet.
+  const logUsual = async (usual: Usual) => {
+    if (!currentUser || foodSaving) return;
+    const day = takeLogDay();
+    const args = {
+      food: usualFood(usual), date: day, mealType: activeMealType, multiplier: 1, originalQuantity: 1, originalUnit: 'serving', link: sheetLink,
+    };
+    startSaving();
+    try {
+      if (!online) {
+        await submitSearchLogOffline(args);
+        void notifyPendingFoodLogs();
+        HapticService.success();
+        setModalVisible(false);
+        Alert.alert('Saved offline', `${usual.name} will sync to your log when you reconnect.`);
+        return;
+      }
+      await submitSearchLogOnline(args);
+      await refreshShownDay(currentUser.id, day, true);
+      HapticService.success();
+      track(AnalyticsEvents.MEAL_LOGGED, { meal_type: activeMealType, source: 'usual_meal' });
+      sayAdded(`${usual.name} added to ${mealLabel(activeMealType)}.`);
+      setModalVisible(false);
+      onSaved?.();
+    } catch (err) {
+      console.error('LogScreen: usual meal log failed', err);
+      HapticService.error();
+      Alert.alert("Couldn't log food", errorMessage(err, 'This food was not added. Check the connection and try again.'));
+    } finally {
+      setFoodSaving(false);
+    }
+  };
+
   // UI-3 "Ate it as planned": one tap logs the plan meal with LogPlannedMealButton's write (offline queue included).
   // MEAL-FOODS-EAT-M: `eaten` is a part of it, from the sheet of the meal's foods; the same write, under its own name and numbers.
   const [partOf, setPartOf] = useState<DaySlot | null>(null);
@@ -676,7 +748,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       foodName: eaten.name, calories: v(eaten.kcal), protein: v(eaten.protein), carbs: v(eaten.carbs), fat: v(eaten.fat),
       quantity: '1', unit: 'serving', date: day, mealType: slot.mealType, link: { planSlotId: slot.key },
     };
-    setFoodSaving(true);
+    startSaving();
     try {
       if (!online) {
         const name = await submitManualLogOffline(args);
@@ -690,7 +762,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       await refreshShownDay(currentUser.id, day, true);
       HapticService.success();
       track(AnalyticsEvents.MEAL_LOGGED, { meal_type: slot.mealType, source: 'meal_plan' });
-      setSavedMessage(`${eaten.name} added to ${mealLabel(slot.mealType)}.`);
+      sayAdded(`${eaten.name} added to ${mealLabel(slot.mealType)}.`);
       setPartOf(null);
       onSaved?.();
     } catch (err) {
@@ -714,12 +786,29 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       handleDeleteFood(log);
       return;
     }
+    // BOWL-PHONE: a meal built at a counter opens its parts. Without a signal, or without its menu, it is a food as any.
+    const chain = log.foodItem?.built_at;
+    if (chain && log.foodItemId && online && navigation && kept.menus[chain]) {
+      navigation.navigate('BuiltMeal', { chain, date: selectedDate, mealType: log.mealType, entry: { id: log.id, foodItemId: log.foodItemId } });
+      return;
+    }
+    openEditSheet(log);
+  };
+
+  const openEditSheet = (log: FoodLog) => {
     setEditLog(log);
     const portion = initialEditPortion(log);
     setEditQty(String(portion.quantity));
     setEditUnit(portion.unit);
     setEditMealType(log.mealType);
   };
+
+  useEffect(() => {
+    if (!editEntry) return;
+    onEditEntry?.();
+    const line = foodLogs.find((l) => l.id === editEntry);
+    if (line) openEditSheet(line);
+  }, [editEntry]);
 
   const handleEditCancel = () => {
     if (editSaving) return;
@@ -972,6 +1061,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           onEditFood={handleEditFood}
           onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('PlanMeal', planMealParams(selectedDate, slotId)) : undefined}
           menu={menu}
+          askedMeal={askedMeal}
+          onAsked={() => { navigation?.setParams?.({ meal: undefined }); pageArea.current?.scrollTo({ y: 0, animated: false }); }}
         >
             {/* FOODEDIT-C-M: the older food log (the switch off) on the Food day's forest masthead and paper page (C2 C_day,
                 C_error, C_offline): the same parts in the same order. While the day has an error, its numbers stay under it. */}
@@ -1074,6 +1165,19 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         onRecentTabChange={(tab) => { sheet.current.touched = true; setSavedFailure(null); setRecentTab(tab); }}
         // R3: a plan meal's or a usual meal's Something else (a link) has no Saved meals tab.
         saved={sheetLink ? undefined : savedPart}
+        underSearch={door ? (
+          <ChainDoor
+            door={door}
+            left={hasLoadedDay && selectedDate === getTodayString() && macroTargets && macroTargets.calories > 0
+              ? { kcal: macroTargets.calories - dailyTotals.calories, protein: macroTargets.protein - dailyTotals.protein } : null}
+            saving={foodSaving}
+            textSize={textScale}
+            onBuild={openBuilder}
+            onLogUsual={(usual) => void logUsual(usual)}
+            onPart={handleSelectFood}
+            onQuickAdd={() => setManualMode(true)}
+          />
+        ) : null}
         recentFoods={recentFoods}
         frequentFoods={frequentFoods}
         browseUnavailable={browseUnavailable}

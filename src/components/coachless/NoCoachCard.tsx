@@ -1,7 +1,6 @@
 /**
  * The green coach card of a client with no coach (MOCK-C3 style B, B_coachless): what is missing, then Join a coach and
- * Contact support. One card for the Messages list, which drew it first, and for the thread's own page
- * (MESSAGES-NO-COACH-C-M). The buttons' words come from the page; it imports no other part of the coachless pages.
+ * Contact support. Drawn by the thread's own page (MESSAGES-NO-COACH-C-M). The buttons' words come from the page; it imports no other part of the coachless pages.
  * Every text grows with the phone's text size, up to where its longest word still fits a line 320 pt wide.
  */
 import React from 'react';

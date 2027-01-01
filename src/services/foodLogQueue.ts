@@ -25,10 +25,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { foodApi, logApi, waterApi, weightApi } from './api';
+import { sendBuilt } from './builtMealSend';
 import { authEpoch, captureAccountBinding } from './accountBinding';
 import { sendQueued, type QueuedSendOwner } from './saveKeys';
 import { sessionGeneration } from './sessionFence';
 import { readUserCacheSync } from '../lib/userCache';
+import type { SentMeal } from '../lib/builtMeal/types';
 import { logger } from '../utils/logger';
 import { emitTutorialSignal } from '../tutorial/tutorialEvents';
 import { isHeld, isRetryLater, retryAfterMs } from '../offline/sync/retryLater';
@@ -97,6 +99,11 @@ export interface PendingManualLog {
   shown?: QueuedFoodShown;
   food: PendingSearchLog['food'];
   log: PendingSearchLog['log'];
+  /**
+   * BOWL-PHONE: a meal built at a restaurant counter: its picks, sent in place of `food`. `food` is the same meal with the
+   * numbers the client saw; it is sent when the server refuses the picks for good (builtMealSend.ts).
+   */
+  built?: SentMeal;
 }
 
 export type PendingFoodLog = (PendingSearchLog | PendingManualLog) & {
@@ -522,6 +529,14 @@ async function flush(): Promise<FlushResult> {
           : await sendAs(() => weightApi.log({ weight_lbs: item.log.weight_lbs, date: item.log.date, notes: item.log.notes }, item.id));
         const answerId = (answer?.data as { id?: unknown } | undefined)?.id;
         if (!(await keepSent(item, typeof answerId === 'string' ? answerId : undefined))) break;
+        if (await commit((q) => q.filter((x) => x.id !== item.id))) flushed++;
+        continue;
+      }
+      // BOWL-PHONE: a built meal goes with its picks, as an ordinary food only when the server refuses them for good.
+      if (item.kind === 'manual' && item.built && item.food) {
+        await sendBuilt({ id: item.id, food: item.food, log: item.log, built: item.built }, sendAs);
+        if (!(await keepSent(item))) break;
+        days.add(item.log.date);
         if (await commit((q) => q.filter((x) => x.id !== item.id))) flushed++;
         continue;
       }

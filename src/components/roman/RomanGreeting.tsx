@@ -77,8 +77,11 @@ export default function RomanGreeting({
   );
 }
 
+/** Where the greeting's words begin: a line under them stands on the same edge. */
+export const ROMAN_GREETING_INSET = spacing.xl + 40 + spacing.md;
+
 /** Whether the keyboard is up. An iPhone says it before the keyboard moves and after; Android says only the second. */
-function useTyping(): boolean {
+export function useTyping(): boolean {
   const [up, setUp] = useState(() => Keyboard.isVisible());
   useEffect(() => {
     const subs = [

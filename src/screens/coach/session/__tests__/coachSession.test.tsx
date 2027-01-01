@@ -284,6 +284,33 @@ describe('4: before the call', () => {
     set();
     expect((await mount()).words('session-before')).toEqual(words);
   });
+  it('CALL-PAGE: with a session today or tomorrow the card opens the page before the call, where the server has it; later, or on an older server, the file', async () => {
+    const door = () => week({ call_page: true });
+    take({ start_at: at('15T13:00'), end_at: at('15T13:30') });
+    door();
+    let p = await mount();
+    expect(p.words('session-before').slice(-1)).toEqual(['Your notes and the numbers']);
+    await p.press('session-before');
+    expect([p.navigation.navigate.mock.calls, p.tabs.navigate.mock.calls]).toEqual([[['CallPage', { clientId: 'c1', clientName: 'Jordan Fox' }]], []]);
+    await cleanup();
+    for (const [day, server] of [['16', door], ['15', () => week({})]] as const) {
+      take({ start_at: at(`${day}T13:00`), end_at: at(`${day}T13:30`) });
+      server();
+      p = await mount();
+      expect(p.has('session-call-page')).toBe(false);
+      await p.press('session-before');
+      expect([p.navigation.navigate.mock.calls.length, p.tabs.navigate.mock.calls.length]).toEqual([0, 1]);
+      await cleanup();
+    }
+  });
+  it('CALL-PAGE: a client who shares neither still has the door to the coach\'s own notes', async () => {
+    week({ shared: false, call_page: true });
+    food(false);
+    take({ start_at: at('14T13:00'), end_at: at('14T13:30') });
+    const p = await mount();
+    expect(p.words('session-before')).toEqual(['Before the call', 'Your notes and the numbers']);
+    expect(p.buttons()).toContain('Before the call: Opens your notes and the numbers.');
+  });
   it('while the read is under way only the head stands, and says nothing of the week', async () => {
     reads.getClientWeek.mockImplementation(() => new Promise(() => undefined));
     expect((await mount()).words('session-before')).toEqual(['Before the call']);
