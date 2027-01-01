@@ -486,7 +486,7 @@ describe('another account, or none', () => {
     expect([mockServer.out, mockPhone.saved.get(LINE), kept()]).toEqual([[], saved, 3]);
   });
 
-  it.each(['put', 'send'] as Kind[])('sign-out in the middle of the %s: counted as a text, one try of 4 s, then the line and the whole folder are gone', async (kind) => {
+  it.each(['put', 'send'] as Kind[])('sign-out in the middle of the %s: the words and the photos are named, one try of 4 s, then the line and the whole folder are gone', async (kind) => {
     mockServer.always = { [kind]: 'hold' };
     await write(3);
     await photos.keep(A, 'picked-0', 1, 1); // one more in the tray
@@ -495,7 +495,7 @@ describe('another account, or none', () => {
     const auth = require('../authActions') as typeof import('../authActions');
     const said = auth.prepareSignOutConfirm(A);
     await wait(4000);
-    await expect(said).resolves.toBe('1 message has not synced yet and will be removed from this phone.');
+    await expect(said).resolves.toBe('1 message and 3 photos have not synced yet and will be removed from this phone.');
     const out = auth.signOut(A);
     await wait(20_000);
     await out;
@@ -503,6 +503,23 @@ describe('another account, or none', () => {
     mockServer.hold.forEach((go) => go());
     await wait(MIN);
     expect([mockPhone.saved.has(LINE), kept(), mockPhone.dirs.has(`chat-photos/${A}/`), kept('client-B'), mockServer.out]).toEqual([false, 0, false, 1, []]);
+  });
+});
+
+describe('the sign-out question with no signal', () => {
+  it.each([
+    ['one photo without words', [1, ''], '1 photo has'],
+    ['three with words', [3, 'form check'], '1 message and 3 photos have'],
+  ] as Array<[string, [number, string], string]>)('%s: named as what they are, after one try', async (_what, [n, words], named) => {
+    mockServer.always = { link: { status: 503 } };
+    await write(n, words);
+    await wait();
+    mockServer.out = [];
+    const auth = require('../authActions') as typeof import('../authActions');
+    const said = auth.prepareSignOutConfirm(A);
+    await wait(4000);
+    await expect(said).resolves.toBe(`${named} not synced yet and will be removed from this phone.`);
+    expect([mockServer.out, items().length]).toEqual([['link'], 1]);
   });
 });
 
