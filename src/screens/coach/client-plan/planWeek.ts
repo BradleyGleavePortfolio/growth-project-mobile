@@ -21,10 +21,19 @@ export const isDay = (v: unknown): v is string =>
 export interface Place { week: string; day: string; id: string | null }
 const placeAt = (day: string, id: string | null = null): Place => ({ week: mondayOf(day), day, id });
 
-/** The day that opens: the one asked for; else today while a workout of it is open; else the next open one; else the latest before today. */
-export function placeFor(w: PlanWeek, ask: { day?: string; workoutId?: string }): Place {
-  const found = ask.workoutId ? [...w.days, ...(w.ahead ?? [])].find((d) => d.id === ask.workoutId) : undefined;
+/**
+ * The day that opens: the one asked for; else today while a workout of it is open; else the next open one; else the latest
+ * before today. For a program: its next open workout, wherever it stands; with none left, or none that the server names,
+ * the last one it still has to change in the week of `day`, its last day; else that day.
+ */
+export function placeFor(w: PlanWeek, ask: { day?: string; workoutId?: string; programId?: string }): Place {
+  const found = ask.workoutId ? [...w.days, ...(w.ahead ?? [])].find((d) => d.id === ask.workoutId)
+    : ask.programId ? w.ahead?.find((d) => d.program_id === ask.programId) : undefined;
   if (found) return placeAt(found.day, found.id);
+  if (ask.programId && isDay(ask.day)) {
+    const missed = mondayOf(ask.day) === w.week_start ? w.days.filter((d) => d.can_change && d.program?.id === ask.programId).pop() : undefined;
+    return placeAt(missed?.day ?? ask.day, missed?.id);
+  }
   if (isDay(ask.day) && mondayOf(ask.day) === w.week_start) return placeAt(ask.day);
   const next = w.days.find((d) => d.state === 'open' && d.day >= w.today);
   const before = w.days.filter((d) => d.day < w.today);
@@ -69,22 +78,24 @@ export function topOf(w: PlanWeek, place: Pick<Place, 'day' | 'id'>, first: stri
     large: `Week ${program.week}`, quiet: program.weeks ? `of ${program.weeks}` : null,
   };
 }
+/** "Nov 3". */
+export const dateWords = (day: string): string => `${month(day)} ${date(day)}`;
 /** "Today · Tue, Oct 13", "Wed, Oct 14". */
 export const dayLine = (day: string, today: string): string =>
-  `${day === today ? 'Today · ' : ''}${DAY_NAMES[(Date.parse(day) - Date.parse(mondayOf(day))) / 86_400_000]}, ${month(day)} ${date(day)}`;
+  `${day === today ? 'Today · ' : ''}${DAY_NAMES[(Date.parse(day) - Date.parse(mondayOf(day))) / 86_400_000]}, ${dateWords(day)}`;
 
 /** The marks of the strip and the ring, by the rules of the coach's pages. */
 export const stripOf = (w: PlanWeek): WorkoutWeek => workoutWeek({
   week_start: w.week_start, today: w.today,
   assignments: w.days.map((d) => ({ day: d.day, completed_at: d.state === 'done' ? d.day : null, skipped_at: d.state === 'left_out' ? d.day : null })),
 }, true);
-/** "Tuesday 13, today, Full body A", "Monday 12, done, Upper body", "Friday 16, rest day". */
-export function spokenDay(w: PlanWeek, day: string): string {
+/** "Tuesday 13, today, Full body A", "Monday 12, done, Upper body", "Friday 16, rest day". `full`: "Tuesday, Oct 13, today, Full body A". */
+export function spokenDay(w: PlanWeek, day: string, full = false): string {
   const on = workoutsOn(w, day);
   const mark = stripOf(w).days[(Date.parse(day) - Date.parse(w.week_start)) / 86_400_000];
   const state = on.length && on.every((d) => d.state === 'left_out') ? 'left out' : mark === 'today' || mark === 'rest' ? null : mark;
   const what = on.length > 1 ? `${on.length} workouts` : on.length ? workoutName(on[0]) : 'rest day';
-  return [`${weekdayName(day)} ${date(day)}`, day === w.today ? 'today' : null, state, what].filter(Boolean).join(', ');
+  return [full ? `${weekdayName(day)}, ${dateWords(day)}` : `${weekdayName(day)} ${date(day)}`, day === w.today ? 'today' : null, state, what].filter(Boolean).join(', ');
 }
 /** A to Z, then numbers, as the blocks on the client's page. */
 export const letterAt = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : String(i + 1));

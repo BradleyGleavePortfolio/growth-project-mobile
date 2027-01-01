@@ -36,7 +36,8 @@ import { coachHomeSources } from './coachHomeSources';
 import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCenterApi';
 import { featureFlags } from '../../../config/featureFlags';
 import CoachHomeV11 from '../home-v11/CoachHomeV11';
-import { openInboxChat } from '../../../navigation/coachInbox';
+import { openClientsList, openInboxChat } from '../../../navigation/coachInbox';
+import { openCommunityAlert } from '../../../navigation/communityAlert';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import CreditMomentsHost from '../../../components/coach/credits/CreditMomentsHost';
 
@@ -121,13 +122,12 @@ export default function CommandCenterScreen({
       <Ionicons name="settings-outline" size={22} color={sc.textPrimary} />
     </TouchableOpacity>
   ) : null;
-  // LO-773 N4: back to the open list (`pop`), never a second copy over a client's file.
-  const openClients = () => navigation.navigate('ClientsStack', { screen: 'ClientsList', pop: true });
+  const openClients = () => openClientsList(navigation);
   // UI-2: the new Home's drafts, bell and Roman.
   const openDrafts = () => navigation.navigate('ClientsStack', { screen: 'PendingAiDrafts', initial: false });
   const openNotifications = () => navigation.navigate('ClientsStack', { screen: 'NotificationCenter', initial: false });
   // Spec #688 6295886580: the Needs you tile opens the vertical Needs you list (ClientLookupScreen, view 'needs').
-  const openNeedsYou = () => navigation.navigate('ClientsStack', { screen: 'ClientsList', params: { view: 'needs' }, pop: true });
+  const openNeedsYou = () => openClientsList(navigation, { view: 'needs' });
   const openSettings = () => navigation.navigate('SettingsStack', { screen: 'SettingsHome', pop: true });
   const askRoman = featureFlags.romanChat
     ? () => navigation.navigate('SettingsStack', { screen: 'RomanChat', initial: false })
@@ -146,6 +146,8 @@ export default function CommandCenterScreen({
       initial: false,
     });
   };
+  const openFromCommunity = (item: ActionQueueItem) =>
+    openCommunityAlert(navigation, item, () => selectClient(item.client_id, item.client_name));
 
   const renderContent = () => {
     switch (activeTab) {
@@ -187,7 +189,13 @@ export default function CommandCenterScreen({
       case 'inbox':
         return <InboxScreen onOpenThread={openThread} />;
       case 'action-queue':
-        return <ActionQueueScreen onSelectClient={selectClient} onOpenSafetyAlert={openSafetyAlert} />;
+        return (
+          <ActionQueueScreen
+            onSelectClient={selectClient}
+            onOpenSafetyAlert={openSafetyAlert}
+            onOpenCommunityAlert={openFromCommunity}
+          />
+        );
     }
   };
 

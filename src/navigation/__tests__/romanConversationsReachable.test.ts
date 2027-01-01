@@ -48,18 +48,17 @@ it('Settings > Privacy > Roman and AI opens the list', () => {
 
 it('the coach Settings Privacy section opens the list', () => {
   const s = read('screens/coach/SettingsScreen.tsx');
-  const privacy = s.indexOf('<Overline style={styles.sectionHeader}>Privacy</Overline>');
+  const privacy = s.indexOf('<StyleCSection title="Privacy">');
   const row = s.indexOf("navigation.navigate('RomanConversations')");
-  const next = s.indexOf('<Overline style={styles.sectionHeader}>', privacy + 1);
+  const next = s.indexOf('<StyleCSection ', privacy + 1);
   expect(privacy).toBeGreaterThan(-1);
   expect(row).toBeGreaterThan(privacy);
   expect(row).toBeLessThan(next);
 });
 
 it('the Roman chat header carries the entry', () => {
-  const chat = read('screens/roman/RomanChatScreen.tsx');
-  const header = chat.slice(chat.indexOf('const header = ('), chat.indexOf('if (phase ==='));
-  expect(header).toMatch(/<RomanConversationsButton \/>/);
+  expect(read('screens/roman/RomanChatScreen.tsx')).toMatch(/const header = <RomanRoomHead /);
+  expect(read('screens/roman/RomanRoomHead.tsx')).toMatch(/trailing=\{<RomanConversationsButton \/>\}/);
   expect(read('components/roman/RomanConversationsButton.tsx')).toMatch(/navigation\.navigate\('RomanConversations'\)/);
 });
 

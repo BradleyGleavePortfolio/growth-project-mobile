@@ -10,11 +10,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import type { SaveMealBody, SavedMeal } from '../../../api/savedFoodsApi';
 import { useTodayLog } from '../../../hooks/useApi';
+import { usePhoneFoods } from '../../../hooks/useFoodDay';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { typography, type SemanticTokens } from '../../../theme/tokens';
 import { PrimaryButton } from '../../../ui';
 import { StyleCCheck, StyleCLoadingLines, StyleCNotice } from '../../../ui/layout/StyleCPage';
 import { getTodayString } from '../../../utils/date';
+import { answeredLog } from '../../../utils/log/dayLog';
 import { formatPlanNumber as n } from '../mealplan/planStyleC';
 import { SAVE_WORDS, WORDS, kcalWords, saveFoodsWords, savedMealsOf, untickWords } from './kitchen';
 import {
@@ -52,13 +54,16 @@ export default function SaveMealSheet({ meals, writes, onClose }: {
   const limited = limitHit || atLimit(meals);
   // R3: today's foods as the server holds them, read only while the sheet is open (it is mounted only then), and read
   // again on every open: a fresh cache is fetched anyway and a read already running is joined, not doubled.
-  const day = useTodayLog(limited ? '' : getTodayString());
+  const today = getTodayString();
+  const day = useTodayLog(limited ? '' : today);
   const refetchDay = useRef(day.refetch);
   refetchDay.current = day.refetch;
   useEffect(() => { if (!atLimit(meals)) void refetchDay.current({ cancelRefetch: false }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const entries = todayEntries(day.data);
-  const groups = useMemo(() => (entries ? dayGroups(entries) : []), [day.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // DAY-READ-REST-M: with the foods the server has saved since that read. One that waits on this phone has no food there yet to save.
+  const { answered } = usePhoneFoods();
+  const entries = useMemo(() => todayEntries(day.data && typeof day.data === 'object' ? answeredLog(today, day.data, answered) : null), [today, day.data, answered]);
+  const groups = useMemo(() => (entries ? dayGroups(entries) : []), [entries]);
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const picks = picked ?? new Set(firstPicks(groups));
   const chosen = pickedFoods(groups, picks);

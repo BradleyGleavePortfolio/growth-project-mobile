@@ -13,6 +13,7 @@ const mockNavigate = jest.fn();
 let mockFocused = true;
 let mockAssignmentId = 'wed';
 const mockVisits = new Set<() => void>();
+jest.mock('../active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@react-navigation/native', () => {
   const R = jest.requireActual('react');
   const navigate = (...a: unknown[]) => mockNavigate(...a);

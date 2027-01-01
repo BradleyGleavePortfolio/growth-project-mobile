@@ -1,11 +1,14 @@
 import React from 'react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StatusBarBand } from '../../../components/StatusBarBand';
 import { colors, lightTokens } from '../../../theme/tokens';
+import { heardOfRoman } from '../../../testSupport/whatRomanIs';
+import { onPhone, type Part } from '../../../testSupport/phoneScreen';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../components/roman/romanVoice';
 import { getTodayString } from '../../../utils/date';
 import type { WearableSamplesResponse } from '../../../api/wearablesSamplesApi';
 
@@ -32,6 +35,11 @@ const mockConnectionReads = {
 let mockConnections: keyof typeof mockConnectionReads = 'connected';
 const mockUser: { id: string; coach_id: string; profile: Record<string, unknown> } = { id: 'u1', coach_id: 'c1', profile: {} };
 let mockUserRead = true;
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const mockDay = {
   foodLogs: [], dailyTotals: { calories: 1030, protein: 73, carbs: 100, fat: 38 }, waterOz: 48, selectedDate: getTodayString(),
   hasLoadedDay: true, loadDayData: jest.fn(), loadProfile: jest.fn(), isLoading: false, loadError: null as string | null,
@@ -63,13 +71,12 @@ jest.mock('../../../hooks/useDeviceHealthOnOpen', () => ({ useDeviceHealthOnOpen
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
   useTodayCheckIn: () => ({ data: mockCheckIn, isSuccess: mockCheckInRead === 'ok', isError: mockCheckInRead === 'failed', refetch: jest.fn() }),
-  useWeightHistory: () => mockRead({ logs: [
-    { id: 'w1', weight_lbs: 169.6, date: '2026-09-14T00:00:00.000Z' },
-    { id: 'w2', weight_lbs: 168.4, date: '2026-10-12T00:00:00.000Z' },
-  ] }),
   useHabits: () => mockRead([{ id: 'h1', name: 'Water' }, { id: 'h2', name: 'Steps' }, { id: 'h3', name: 'Stretch' }]),
   useHabitLogs: () => mockRead([{ habit_id: 'h1', completed: true }, { habit_id: 'h2', completed: true }]),
 }));
+const { addDays } = jest.requireActual<typeof import('../../../utils/date')>('../../../utils/date');
+const mockLine = [[-28, 180.4], [-2, 168.4]].map(([days, weight]) => ({ id: `w${days}`, date: addDays(getTodayString(), days), weight }));
+jest.mock('../progress/weightReads', () => ({ useOneWeightAtHome: () => ({ line: mockLine, whole: true, askTyped: jest.fn(), again: jest.fn() }) }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }),
 }));
@@ -86,6 +93,7 @@ jest.mock('../../../services/api', () => ({
 }));
 jest.mock('../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: () => mockAssignments() } }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
+jest.mock('../../../offline', () => ({ listUnsentCompletions: async () => [], listSentAssignments: async () => [], workoutSyncEvents: { on: jest.fn(), off: jest.fn() } }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({
   HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), success: jest.fn(), error: jest.fn() },
@@ -105,14 +113,19 @@ jest.mock('../../../components/tutorial/TutorialHomeSlot', () => () => null);
 jest.mock('../../../components/PendingInviteBanner', () => () => null);
 jest.mock('../../../components/join/FinishJoining', () => () => null);
 import HomeScreen from '../HomeScreen';
+import { queryClient } from '../../../services/queryClient';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 
-const { start: weekStart } = require('../../../components/home/rings/homeRings').weekBounds(new Date());
+const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ exercise_external_id: `lift-${i}`, order: i + 1, sets: 3, reps_or_duration_seconds: 8 }));
+const today = getTodayString();
+/** A workout of the client's own, as the server stores it. */
+const OWN = { id: 'w1', date: today, exercises: [{ exercise_name: 'Squat', sets_completed: 3 }, { exercise_name: 'Lunge', sets_completed: 2 }] };
 
 beforeEach(() => {
   jest.clearAllMocks();
+  queryClient.clear(); // the list of workouts Home keeps lives on between the cases
   mockUserRead = true; mockBell = 0;
-  mockUser.coach_id = 'c1'; mockUser.profile = { workout_days_per_week: 3 };
+  mockUser.coach_id = 'c1'; mockUser.profile = {};
   mockRomanChat = true; mockSleepData = undefined; mockCheckIn = null; mockFitness = undefined;
   mockSleepRead = 'ok'; mockCheckInRead = 'ok';
   mockConnections = 'connected';
@@ -120,8 +133,8 @@ beforeEach(() => {
   mockInsights.mockReturnValue({ data: undefined });
   mockHistory.mockResolvedValue({ data: [] });
   mockAssignments.mockResolvedValue([
-    { id: 'a1', scheduled_for: weekStart, completed_at: 'done', workout_plan: { name: 'Lower A' } },
-    { id: 'a2', scheduled_for: weekStart, completed_at: null, workout_plan: { name: 'Full Body A' } },
+    { id: 'a1', scheduled_for: today, completed_at: 'done', workout_plan: { name: 'Lower A' }, exercises: rows(5) },
+    { id: 'a2', scheduled_for: today, completed_at: null, workout_plan: { name: 'Full Body A' }, exercises: rows(3) },
   ]);
 });
 
@@ -145,13 +158,14 @@ it('coached: three dials with their own numbers and one forest button', async ()
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Start Full Body A')).toBeTruthy();
   expect(screen.getByText('Message Jordan')).toBeTruthy();
-  expect(screen.getByLabelText('Food, 820 kcal left, 1,030 of 1,850')).toBeTruthy();
-  expect(screen.getByLabelText('Train, 1 of 2 workouts, This week')).toBeTruthy();
+  expect(screen.getByLabelText('Calories, 820 kcal left, 1,030 of 1,850. Opens Food')).toBeTruthy();
+  expect(screen.getByLabelText('Protein, 77 g left, 73 of 150 g. Opens Food')).toBeTruthy();
+  expect(screen.getByLabelText('Movements, 5 of 8 done, 2 workouts. Opens Train')).toBeTruthy();
   expect(screen.queryByText('Opens with a coach')).toBeNull();
   // The ring is a fixed 92 pt: its number and unit stop at 115% text; the label under it keeps growing.
   expect(screen.getByText('820').props.maxFontSizeMultiplier).toBe(1.15);
   expect(screen.getByText('kcal left').props.maxFontSizeMultiplier).toBe(1.15);
-  expect(screen.getByText('Food').props.maxFontSizeMultiplier).toBeUndefined();
+  expect(screen.getByText('Calories').props.maxFontSizeMultiplier).toBeUndefined();
   await fireEvent.press(screen.getByLabelText('Start Full Body A'));
   expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a2' });
 });
@@ -161,7 +175,7 @@ const NAV = readFileSync(join(__dirname, '../../../navigation/ClientNavigator.ts
 const screensIn = (nav: string): Record<string, string> => Object.fromEntries(
   [...NAV.slice(NAV.indexOf(`<${nav}.Navigator`), NAV.indexOf(`</${nav}.Navigator>`))
     .matchAll(new RegExp(`<${nav}\\.Screen\\s+name="(\\w+)"(?:\\s+component=\\{(\\w+)\\})?`, 'g'))].map((m) => [m[1], m[2] ?? '']));
-const TAB_STACK: Record<string, string> = { Home: 'HomeStackNav', WorkoutTab: 'WorkoutStackNav', MoreTab: 'MoreStackNav' };
+const TAB_STACK: Record<string, string> = { Home: 'HomeStackNav', WorkoutTab: 'WorkoutStackNav', Log: 'FoodStackNav', MoreTab: 'MoreStackNav' };
 function lands([name, params]: readonly unknown[]): boolean {
   const nested = (params as { screen?: string } | undefined)?.screen;
   if (typeof name !== 'string') return false;
@@ -197,8 +211,9 @@ const CONNECTIONS = ['Connections'] as const;
 // a connected client with nothing for a dial or tile keeps "—" and opens Health (Recovery, or fitness for Steps).
 // [state, connections, what Health returned, check-in hours, check-in read, the dial's or tile's spoken label, where the tap lands]
 it.each([
-  ['Food', 'connected', 'nothing', null, 'ok', 'Food, 820 kcal left, 1,030 of 1,850', ['Log']],
-  ['Train', 'none', 'nothing', null, 'ok', 'Train, 1 of 2 workouts, This week', ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
+  ['Calories', 'connected', 'nothing', null, 'ok', 'Calories, 820 kcal left, 1,030 of 1,850. Opens Food', ['Log', { screen: 'FoodDay', pop: true }]],
+  ['Protein', 'connected', 'nothing', null, 'ok', 'Protein, 77 g left, 73 of 150 g. Opens Food', ['Log', { screen: 'FoodDay', pop: true }]],
+  ['Movements', 'none', 'nothing', null, 'ok', 'Movements, 5 of 8 done, 2 workouts. Opens Train', ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
   ['Sleep, connected, last night', 'connected', 'last night', null, 'ok', 'Sleep, 78% recovered, 7 h 20 m asleep', HEALTH],
   ['Sleep, connected, only an older night', 'connected', 'older night', null, 'ok', 'Sleep, —', HEALTH],
   ['Sleep, connected, no sleep in Health (steps only)', 'connected', 'steps today', null, 'ok', 'Sleep, —', HEALTH],
@@ -214,8 +229,8 @@ it.each([
   ['Sleep, no connection, check-in failed', 'none', 'nothing', null, 'failed', 'Sleep, —', CONNECTIONS],
   ['Sleep, connections loading', 'loading', 'nothing', null, 'ok', 'Sleep, —', HEALTH],
   ['Sleep, connections failed', 'failed', 'nothing', null, 'ok', 'Sleep, —', HEALTH],
-  ['Protein', 'connected', 'nothing', null, 'ok', 'Protein, 73 g of 150, Carbs 100 g, Fat 38 g', ['Log']],
-  ['Water', 'connected', 'nothing', null, 'ok', 'Water, 48 of 100 oz', ['Log']],
+  ['Carbs', 'connected', 'nothing', null, 'ok', 'Carbs, 100 g of 200, Fat 38 g of 60', ['Log', { screen: 'FoodDay', pop: true }]],
+  ['Water', 'connected', 'nothing', null, 'ok', 'Water, 48 of 100 oz', ['Log', { screen: 'FoodDay', pop: true }]],
   ['Weight', 'connected', 'nothing', null, 'ok', 'Weight, 168.4 lb, Down 1.2 lb in 30 days', ['Progress']],
   ['Habits', 'connected', 'nothing', null, 'ok', 'Habits, 2 of 3, Water and Steps done. Stretch open.', ['Habits']],
   ['Steps, connected, steps today', 'connected', 'steps today', null, 'ok', 'Steps, 6,412, Of 5,000, Apple Health', FITNESS],
@@ -229,7 +244,7 @@ it.each([
   ['Steps, only a disconnected or expired connection', 'disconnected or expired', 'nothing', null, 'ok', 'Steps, Connect', CONNECTIONS],
   ['Steps, connections loading', 'loading', 'nothing', null, 'ok', 'Steps, —', FITNESS],
   ['Steps, connections failed', 'failed', 'nothing', null, 'ok', 'Steps, —', FITNESS],
-  ['Check-in', 'connected', 'nothing', null, 'ok', 'Check-in, —', ['Habits', { initialTab: 'checkin' }]],
+  ['Check-in', 'connected', 'nothing', null, 'ok', 'Check-in, Check in', ['Habits', { initialTab: 'checkin' }]],
 ] as const)('%s: the tap lands on a real screen, with a light haptic', async (_, connections, health, hours, checkInRead, label, to) => {
   mockConnections = connections;
   mockSleepRead = health === 'loading' ? 'pending' : health === 'failed' ? 'failed' : 'ok';
@@ -251,10 +266,10 @@ it.each([
   ['the live workout', ['WorkoutMain', 'ActiveWorkout'], ['WorkoutTab']],
   ['an exercise over the live workout', ['WorkoutMain', 'ActiveWorkout', 'ExerciseDetail'], ['WorkoutTab']],
   ['the chat', ['WorkoutMain', 'Messages'], ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
-])('Train, with %s open there', async (_, open, to) => {
+])('Movements, with %s open in Train', async (_, open, to) => {
   mockTabs = { index: 0, routes: [{ name: 'Home' }, { name: 'WorkoutTab', state: { index: open.length - 1, routes: open.map((name) => ({ name })) } }] };
   await render(<HomeScreen />);
-  await fireEvent.press(await screen.findByLabelText('Train, 1 of 2 workouts, This week'));
+  await fireEvent.press(await screen.findByLabelText('Movements, 5 of 8 done, 2 workouts. Opens Train'));
   expect(mockNavigate.mock.calls).toEqual([to]);
 });
 
@@ -265,49 +280,48 @@ it('opened from Home, Back lands on Home: the Home stack holds the same Health p
   expect(home.Health).toBe('WearablesShell');
 });
 
-it('Sleep with only an older night shows the existing dash, no number and no fill, never Connect', async () => {
+it('Sleep with only an older night shows the existing dash, no number, never Connect', async () => {
   mockSleepData = sleepData('2020-01-01');
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Sleep, —')).toBeTruthy();
   expect(screen.queryByText('78%')).toBeNull();
   expect(screen.queryByText('7 h 20 m asleep')).toBeNull();
-  expect(screen.queryByTestId('home-dial-sleep-fill')).toBeNull();
   expect(screen.queryByText('Connect')).toBeNull();
 });
 
-it('Sleep keeps the ring text limit (115%, so 130% never runs into the ring) and two-line supporting layout', async () => {
+it('a number in a ring keeps the text limit (115%, so 130% never runs into the ring); Sleep reads whole in its tile', async () => {
   mockSleepData = sleepData(getTodayString());
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Sleep, 78% recovered, 7 h 20 m asleep')).toHaveStyle({ minHeight: 44, width: '33%' });
-  expect(screen.getByText('78%').props.maxFontSizeMultiplier).toBe(1.15);
-  expect(screen.getByText('recovered').props.maxFontSizeMultiplier).toBe(1.15);
-  expect(screen.getByText('7 h 20 m asleep').props.numberOfLines).toBe(2);
+  expect(await screen.findByLabelText('Sleep, 78% recovered, 7 h 20 m asleep')).toBeTruthy();
+  expect(screen.getByTestId('home-dial-protein')).toHaveStyle({ minHeight: 44, width: '33%' });
+  for (const words of ['77 g', 'left']) expect(screen.getByText(words).props.maxFontSizeMultiplier).toBe(1.15);
+  expect(screen.getByText('77 g')).toHaveStyle({ fontVariant: ['lining-nums', 'tabular-nums'] });
 });
 
 it.each([
   ['history', () => mockHistory.mockRejectedValue(new Error('offline'))],
   ['assignments', () => mockAssignments.mockRejectedValue(new Error('offline'))],
-] as const)('Train shows "—", not a count, when the %s read failed', async (_, fail) => {
+] as const)('Movements shows "—", not a count, when the %s read failed', async (_, fail) => {
   mockAssignments.mockResolvedValue([]);
-  mockHistory.mockResolvedValue({ data: [{ date: weekStart }] });
+  mockHistory.mockResolvedValue({ data: [OWN] });
   fail();
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Train, — workouts, This week')).toBeTruthy();
+  expect(await screen.findByLabelText('Movements, not loaded. Opens Train')).toBeTruthy();
 });
 
-it('coachless: Roman locked in the header opens his lock screen, not a chat; Join a coach under the dials', async () => {
+it('coachless: Roman locked in the header opens his lock screen, not a chat; Join a coach once, under the tiles', async () => {
   mockUser.coach_id = '';
   mockAssignments.mockResolvedValue([]);
-  mockHistory.mockResolvedValue({ data: [{ date: weekStart }] });
+  mockHistory.mockResolvedValue({ data: [OWN] });
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Open Train')).toBeTruthy();
   expect(screen.getByLabelText('Roman. Opens with a coach')).toBeTruthy();
   expect(screen.getByText('coachless-slot-join')).toBeTruthy();
-  expect(screen.getByLabelText('Train, 1 of 3 workouts, This week')).toBeTruthy();
+  expect(screen.getByLabelText('Movements, 2 done. Opens Train')).toBeTruthy();
   expect(screen.queryByText('Ask Roman')).toBeNull();
   expect(screen.queryByLabelText('Chat with Roman')).toBeNull();
   expect(screen.queryByText(/^Message /)).toBeNull();
-  expect(screen.getAllByTestId('roman-locked-avatar')).toHaveLength(2); // header and Roman's line
+  expect(screen.getAllByTestId('roman-locked-avatar')).toHaveLength(1); // in the header alone
   // RomanChatScreen renders the lock (JoinCoachState) for a client with no coach before any session opens.
   await fireEvent.press(screen.getByLabelText('Roman. Opens with a coach'));
   expect(mockNavigate).toHaveBeenCalledWith('RomanChat');
@@ -316,7 +330,7 @@ it('coachless: Roman locked in the header opens his lock screen, not a chat; Joi
 it('coachless with Roman chat off: no Roman at all, the same as a coached client, and no dead tap', async () => {
   mockUser.coach_id = ''; mockRomanChat = false;
   mockAssignments.mockResolvedValue([]);
-  mockHistory.mockResolvedValue({ data: [{ date: weekStart }] });
+  mockHistory.mockResolvedValue({ data: [OWN] });
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Open Train')).toBeTruthy();
   expect(screen.queryByLabelText('Roman. Opens with a coach')).toBeNull();
@@ -329,7 +343,7 @@ it('a failed day read shows the quiet error with Try again and dashes, not zero 
   mockDay.loadError = 'Today could not load. Try again.';
   await render(<HomeScreen />);
   expect(await screen.findByText('Today could not load. Try again.')).toBeTruthy();
-  expect(screen.getByLabelText('Food, — kcal left')).toBeTruthy();
+  expect(screen.getByLabelText('Calories, not loaded. Opens Food')).toBeTruthy();
   // Water is unknown, so its chip is off and looks off: no dead tap.
   const chip = screen.getByLabelText('Add 8 ounces of water');
   expect(chip.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
@@ -339,11 +353,11 @@ it('a failed day read shows the quiet error with Try again and dashes, not zero 
   expect(mockDay.loadDayData).toHaveBeenLastCalledWith('u1', getTodayString());
 });
 
-it('tiles show the real numbers: protein with carbs and fat, water to the Food log goal, weight, habits, check-in', async () => {
+it('tiles show the real numbers: carbs with fat, water to the Food log goal, weight, habits, check-in', async () => {
   mockCheckIn = { mood: 4, energy: 3, sleep_hours: 7.5 };
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Water, 48 of 100 oz')).toBeTruthy();
-  expect(screen.getByLabelText('Protein, 73 g of 150, Carbs 100 g, Fat 38 g')).toBeTruthy();
+  expect(screen.getByLabelText('Carbs, 100 g of 200, Fat 38 g of 60')).toBeTruthy();
   expect(screen.getByLabelText('Weight, 168.4 lb, Down 1.2 lb in 30 days')).toBeTruthy();
   expect(screen.getByTestId('home-tile-weight-trend')).toBeTruthy();
   expect(screen.getByLabelText('Habits, 2 of 3, Water and Steps done. Stretch open.')).toBeTruthy();
@@ -379,13 +393,13 @@ it("coached with Roman chat off and no sentence: no Roman's line", async () => {
   expect(screen.queryByTestId('home-roman-line')).toBeNull();
 });
 
-it("coachless: Roman's line is locked, makes no insights read and opens Roman's lock screen, not a chat", async () => {
+it("coachless: no line of Roman's on the page and no insights read", async () => {
   mockUser.coach_id = '';
   await render(<HomeScreen />);
-  const locked = await screen.findByLabelText("Roman works with a coach. Roman reads your rings with a coach's guidance. Your own logging stays open.");
+  await screen.findByLabelText('Start Full Body A');
+  expect(screen.queryByTestId('home-roman-line')).toBeNull();
+  expect(screen.queryByText('Roman works with a coach')).toBeNull();
   expect(mockInsights).not.toHaveBeenCalled();
-  await fireEvent.press(locked);
-  expect(mockNavigate).toHaveBeenCalledWith('RomanChat');
 });
 
 // HOME-C-M (#ALM-E182): the look only. Everything down to the dials stands on one forest masthead; the rest on the page.
@@ -426,7 +440,7 @@ describe('the forest top of Style C', () => {
     expect(flat(screen.getByTestId('home-page').children[0] as never)).toMatchObject({ backgroundColor: sc.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24 });
   });
 
-  it('before the signed-in person is read the same green top stands there, so no sand flashes ahead of Home', async () => {
+  it('before the signed-in person is read the same green top stands there, so no page flashes ahead of Home', async () => {
     mockUserRead = false;
     await render(<SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 0, left: 0, right: 0 }}><StatusBarBand /><HomeScreen /></SafeAreaInsetsContext.Provider>);
     const waiting = screen.getByTestId('home-waiting', { includeHiddenElements: true });
@@ -466,7 +480,7 @@ describe('the forest top of Style C', () => {
       const words = within(screen.getByTestId('home-dials')).getAllByText(/./);
       expect(words.length).toBeGreaterThanOrEqual(6);
       for (const word of words) expect(onGreen(String(flat(word).color))).toBeGreaterThanOrEqual(4.5);
-      for (const dial of ['food', 'train', 'sleep']) {
+      for (const dial of ['calories', 'protein', 'movements']) {
         const track = screen.getByTestId(`home-dial-${dial}-track`).props.stroke;
         expect(onGreen(String(ringColor(track)))).toBeGreaterThanOrEqual(3);
       }
@@ -476,7 +490,7 @@ describe('the forest top of Style C', () => {
   it('the filled part of a ring is 3:1 on the green and on its own empty track', async () => {
     await render(<HomeScreen />);
     await screen.findByLabelText('Start Full Body A');
-    for (const dial of ['food', 'train']) {
+    for (const dial of ['calories', 'protein', 'movements']) {
       const [fill, track] = ['fill', 'track'].map((part) => onGreen(ringColor(screen.getByTestId(`home-dial-${dial}-${part}`).props.stroke)));
       expect(fill).toBeGreaterThanOrEqual(3);
       expect(fill / track).toBeGreaterThanOrEqual(3);
@@ -535,10 +549,59 @@ describe('the forest top of Style C', () => {
     expect(link.minHeight).toBe(44);
   });
 
+  it.each([['', "alone"], ['Your protein held steady this week.', "under Roman's sentence"]])('what Roman is stands right under Ask Roman (%s), and is heard with it, before the tap, once (ROMAN-NOTICE-M)', async (text) => {
+    mockInsights.mockReturnValue({ data: { status: 'ok', insights: [{ text }] } });
+    const page = await render(<HomeScreen />);
+    const told = within(await screen.findByTestId('home-roman-line')).getByText(ROMAN_DISCLOSURE_LINES);
+    expect(flat(told)).toMatchObject({ fontSize: 13, lineHeight: 18, color: lightTokens.textMuted });
+    expect(heardOfRoman(page)).toEqual([`Ask Roman. ${ROMAN_DISCLOSURE}`]);
+    expect(screen.getByTestId('home-ask-roman').props.accessibilityLabel).toBe(heardOfRoman(page)[0]);
+  });
+
+  it('a client with no coach has no Roman to ask, and no such line', async () => {
+    mockUser.coach_id = '';
+    const page = await render(<HomeScreen />);
+    await screen.findByTestId('home-roman-locked-header');
+    expect(screen.queryByTestId('home-roman-line')).toBeNull();
+    expect(heardOfRoman(page)).toEqual([]);
+  });
+
   it('small words on the white tiles are the ink grey of the owner\'s rule', async () => {
     await render(<HomeScreen />);
     await screen.findByLabelText('Water, 48 of 100 oz');
     const tiles = within(screen.getByTestId('home-tiles'));
-    for (const word of ['Protein', 'Water', 'Down 1.2 lb in 30 days']) expect(flat(tiles.getByText(word)).color).toBe(colors.graphite);
+    for (const word of ['Carbs', 'Water', 'Sleep', 'Down 1.2 lb in 30 days']) expect(flat(tiles.getByText(word)).color).toBe(colors.graphite);
+  });
+});
+
+/**
+ * ROMAN-NOTICE-M: Home laid out by the phone's own engine. What Roman is takes room over the day's button; where that would
+ * push the button under the tab bar, the button comes first. So it stands whole wherever it did before, and on the smallest
+ * phones at some sizes of the letters where it did not. The last row is the one where it still does not, as before.
+ */
+describe("the day's button on the smallest phones", () => {
+  const real = Dimensions.get('window');
+  afterEach(() => Dimensions.set({ window: real, screen: real }));
+  it.each([
+    ['320 by 568', [320, 568, 20, 0], [1, 1.15, 1.3], [], []],
+    ['360 by 640', [360, 640, 24, 0], [1.3, 1.5, 1.8, 2], [1, 1.15], []],
+    ['360 by 640, three buttons of Android', [360, 640, 24, 48], [1.15, 1.3, 1.5], [1], []],
+    ['375 by 667', [375, 667, 20, 0], [1.5, 1.8, 2], [1, 1.15, 1.3], []],
+    ['390 by 844', [390, 844, 47, 34], [1.8, 2], [1, 1.15, 1.3, 1.5], []],
+    ['412 by 915', [412, 915, 24, 48], [], [1, 1.3, 1.5, 2], []],
+    ['320 by 568, the largest letters', [320, 568, 20, 0], [2], [], [2]],
+  ] as const)('%s: "Start" stands whole over the tab bar, and what Roman is stands with Ask Roman', async (_phone, [width, height, top, bottom], buttonFirst, romanFirst, cut) => {
+    for (const fontScale of [...buttonFirst, ...romanFirst]) {
+      const phone = { width, height, scale: 2, fontScale };
+      Dimensions.set({ window: phone, screen: phone });
+      const page = await render(<SafeAreaInsetsContext.Provider value={{ top, bottom, left: 0, right: 0 }}><HomeScreen /></SafeAreaInsetsContext.Provider>);
+      await waitFor(() => expect(screen.getAllByText(/^Start /).length).toBeGreaterThan(0));
+      const all = onPhone([page.toJSON() as unknown as Part].flat(), { width, height, fontScale, insets: { top, bottom, left: 0, right: 0 } });
+      const [ask, line, start] = ['home-ask-roman', 'roman-disclosure', 'home-continue-cta'].map((id) => all.find((p) => p.part.props.testID === id)!);
+      const whole = start.y + start.height <= height - bottom - 64; // the tab bar
+      expect([fontScale, start.y < ask.y, whole]).toEqual([fontScale, (buttonFirst as readonly number[]).includes(fontScale), !(cut as readonly number[]).includes(fontScale)]);
+      expect([line.x + line.width <= width - 24, line.y > ask.y, line.y < ask.y + ask.height]).toEqual([true, true, true]);
+      await page.unmount();
+    }
   });
 });

@@ -107,7 +107,7 @@ describe('Day 10+ lockout keeps the client own logging (owner ruling 23:5x)', ()
     expect(view.getByTestId('dunning-app-content', { includeHiddenElements: true }).props.importantForAccessibility).toBe('no-hide-descendants');
 
     await press(view, 'dunning-lockout-food');
-    expect(routeName()).toBe('Log');
+    expect(routeName()).toBe('FoodDay');
     expect(view.queryByTestId('dunning-lockout-overlay')).toBeNull();
     await press(view, 'stub-log-food');
     expect(mockLogFood).toHaveBeenCalledWith('oats');
@@ -160,6 +160,20 @@ describe('Day 10+ lockout keeps the client own logging (owner ruling 23:5x)', ()
     expect(view.getByTestId('dunning-banner')).toBeTruthy();
   });
 
+  // RECIPES-FOOD-M: the server holds recipes back from a plan that is not paid, so the page keeps the lock; Food under it stays open.
+  it('Recipes over the Food day keeps the lockout, and its Back leads to the Food day', async () => {
+    const view = await openApp(LOCKED);
+    await go('Log', { screen: 'Recipes', initial: false });
+    expect(routeName()).toBe('Recipes');
+    await press(view, 'dunning-lockout-back');
+    expect(routeName()).toBe('FoodDay');
+    expect(view.queryByTestId('dunning-lockout-overlay')).toBeNull();
+    await go('Log', { screen: 'Recipes', initial: false });
+    await press(view, 'dunning-lockout-food'); // "Log food" on the lock
+    expect(routeName()).toBe('FoodDay');
+    expect(view.queryByTestId('dunning-lockout-overlay')).toBeNull();
+  });
+
   it('a disputed cycle keeps logging too: the paused-plan title, Message coach, no card path', async () => {
     const dispute: ClientDunningStatus = { ...LOCKED, kind: 'dispute' };
     const view = await openApp(dispute);
@@ -202,7 +216,7 @@ describe('Day 10+ lockout keeps the client own logging (owner ruling 23:5x)', ()
     }
   });
 
-  it('the open set is every remaining ClientNavigator OWN route, plus the Train tab', () => {
+  it('the open set is every remaining ClientNavigator OWN route, plus the Train and Food tabs', () => {
     const own = new Set([...navSource.matchAll(/const (\w+) = withProtectedScreen\(\w+, OWN\)/g)].map((m) => m[1]));
     // A protected screen can be registered as component=, a render child, or a page written once for two stacks (habitsPage).
     const draws = (text: string) => [...own].some((component) => new RegExp(`component=\\{${component}\\}|<${component}\\b`).test(text));
@@ -211,9 +225,9 @@ describe('Day 10+ lockout keeps the client own logging (owner ruling 23:5x)', ()
     const ownRoutes = navSource.split(/<\w+\.Screen\b(?!>)/).slice(1)
       .filter((registration) => draws(registration) || once.some((page) => registration.includes(`{${page}(`)))
       .map((registration) => registration.match(/name="(\w+)"/)![1]);
-    expect(ownRoutes).toEqual(expect.arrayContaining(['Log', 'WorkoutMain', 'Fast', 'Habits', 'RoutineBuilder']));
+    expect(ownRoutes).toEqual(expect.arrayContaining(['FoodDay', 'WorkoutMain', 'Fast', 'Habits', 'RoutineBuilder']));
     expect(ownRoutes).not.toContain('AIGuide');
-    expect([...OPEN_FOR_OWN_LOGGING].sort()).toEqual([...new Set(ownRoutes), 'WorkoutTab'].sort()); // some stand in several stacks
+    expect([...OPEN_FOR_OWN_LOGGING].sort()).toEqual([...new Set(ownRoutes), 'WorkoutTab', 'Log'].sort()); // some stand in several stacks
     const train = (names: string[]) => ({ type: 'tab', index: 1, routes: [{ name: 'Home' }, { name: 'WorkoutTab', state: { type: 'stack', index: names.length - 1, routes: names.map((name) => ({ name })) } }] });
     expect(backReachesOpenScreen(train(['WorkoutMain', 'ActiveWorkout', 'ExerciseDetail']))).toBe(true);
     expect(backReachesOpenScreen(train(['WorkoutMain', 'ExerciseLibrary', 'ExerciseDetail']))).toBe(false);

@@ -31,7 +31,7 @@ import { restoreOnboardingDoneAtSignIn } from '../../lib/profileOnboarding';
 import { clearRoleSelectionPending } from '../../lib/roleSelectionGate';
 import { isNetworkFailure, unknownAuthFailure } from '../../utils/authFailure';
 import { nameOrNull, YOUR_COACH } from '../../utils/userName';
-import { colors as palette, layout, typography } from '../../theme/tokens';
+import { layout, typography } from '../../theme/tokens';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
 import { paidJoinWaitsFor, presentJoinFrom } from '../../lib/joinPackage';
 import { STARTUP_STEP_TIMEOUT_MS } from '../../lib/startupTimebox';
@@ -49,14 +49,14 @@ type Props = {
 // RoleSelection: the last signup step, reached after a session exists.
 //
 // Who sees it:
-//   - Clients (chose "I'm here to train", or arrived with an invite / QR code
+//   - Clients (chose "I am a client", or arrived with an invite / QR code
 //     and are therefore always clients). They pair with a coach here: enter
 //     or paste a code, or continue without one when the live signup policy
 //     is codeless. This screen only ever selects the client ('student') role.
 //   - Retry: signup reported `invite_attached:false`, so the code is mandatory
 //     and the banner explains why (see inviteAttachError below).
 //   - A person whose signup role request did not end the way they chose
-//     (C13): they chose "I coach clients" but the server created a client
+//     (C13): they chose "I am a coach" but the server created a client
 //     account; or the Apple ID / Google account already existed so the
 //     choice did not apply; or Sign in with Apple / Google on the Login
 //     screen found no account and created a client one. The fact is shown
@@ -547,12 +547,6 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
           />
         ) : null}
 
-        <View style={styles.coachNote}>
-          <Ionicons name="information-circle-outline" size={16} color={palette.graphite} />
-          <Text style={[look.small, styles.coachNoteText]}>
-            Coach access is managed by the platform team. If you should be a coach, contact your administrator.
-          </Text>
-        </View>
       </View>
     </Screen>
   );
@@ -566,6 +560,4 @@ const styles = StyleSheet.create({
   coachName: { ...typography.h2 },
   // Under the fold line on a tall phone, one scroll away with the keyboard up or at large text.
   actions: { marginTop: 'auto', paddingTop: 8, gap: 8 },
-  coachNote: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  coachNoteText: { flex: 1 },
 });

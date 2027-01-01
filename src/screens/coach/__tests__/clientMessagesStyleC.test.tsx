@@ -16,7 +16,7 @@ import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBan
 import { MuteBell } from '../../../components/messaging/ThreadV2Parts';
 import { THREAD_PAGE } from '../../../components/messaging/threadPage';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
-import { colors, gold, lightTokens as sc } from '../../../theme/tokens';
+import { colors, forestPop as fp, gold, lightTokens as sc, neutral } from '../../../theme/tokens';
 import ClientMessagesScreen from '../ClientMessagesScreen';
 
 const mockServer = { v2: true, rows: [] as object[], blocked: [] as object[], headers: {} as object, read: async (): Promise<void> => undefined, blocks: async (): Promise<void> => undefined };
@@ -49,14 +49,16 @@ jest.mock('expo-status-bar', () => ({ StatusBar: ({ style }: { style: string }) 
   jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, `clock-${style}`) }));
 // An icon as the phone draws it: one letter of its own font, as wide as it is high. Its name is its test id.
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, size, color }: { name: string; size: number; color: string }) =>
-  jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { testID: `icon-${name}`, style: { fontFamily: 'ionicons', fontSize: size, color } }, '\ue000') }));
+  jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { testID: `icon-${name}`, allowFontScaling: false, style: { fontFamily: 'ionicons', fontSize: size, color } }, '\ue000') }));
 
 const Stack = createNativeStackNavigator();
 const nav = createNavigationContainerRef<Record<string, object | undefined>>();
 const Pale = () => <Text>a page with a top of its own</Text>;
-const chat = (clientName = 'Alice Smith') => render(
-  <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>
-    <NavigationContainer ref={nav} initialState={{ index: 1, routes: [{ name: 'MessagesInbox' }, { name: 'ClientMessages', params: { clientId: 'client-1', clientName } }] }}>
+const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
+const chat = (clientName = 'Alice Smith', under = [{ name: 'MessagesInbox' }]) => render(
+  <SafeAreaInsetsContext.Provider value={{ ...(mockWindow.height < 700 ? { top: 20, bottom: 0 } /* an iPhone with no notch */ : { top: 47, bottom: 34 }), left: 0, right: 0 }}>
+    <NavigationContainer ref={nav} initialState={{ index: under.length, routes: [...under, { name: 'ClientMessages', params: { clientId: 'client-1', clientName } }] }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="MessagesInbox" component={Pale} />
         <Stack.Screen name="ClientMessages" component={ClientMessagesScreen} />
@@ -78,9 +80,18 @@ const offline = async () => { throw new Error('offline'); };
 const row = (id: string, from: 'client' | 'coach', more: object = {}) => ({
   id, coach_id: 'coach-1', client_id: 'client-1', sender_id: `${from}-1`, body: `words of ${id}`, created_at: '2026-12-23T19:20:00.000Z', ...more,
 });
+const SHARED = { card_type: 'share', snapshot: { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' } };
+const PHOTO = { card_type: 'photo', snapshot: { photos: [{ url: 'https://photos.example.org/1.jpg', width: 900, height: 1200 }], words: false } };
+const CHECK_IN = { card_type: 'check_in', ref_id: null, snapshot: { title: 'Check-in', note: null } };
 const LINE = 'Client \u00b7 Tap for details';
 const ERROR = 'Could not load messages. Pull to retry.';
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+/** Hold a message and choose Reply in the iPhone's own menu. */
+const answer = async (u: RenderResult, words: RegExp) => {
+  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((asked, press) => press(asked.options.indexOf('Reply')));
+  await fireEvent(u.getByLabelText(words), 'longPress');
+  await settle();
+};
 
 const end = (p: Placed) => p.y + p.height;
 const right = (p: Placed) => p.x + p.width;
@@ -93,7 +104,7 @@ function laid(u: RenderResult, phone: { width: number; height: number }, text: n
   const page = [u.toJSON()].flat().flatMap((p) => partsOf(p as unknown as Part)).find((p) => p.children?.some((c) => typeof c !== 'string' && c.props?.testID === 'coach-thread-header')) as Part;
   const put = (part: Part): Part => ({ ...part, children: part.children && [...(more && part.children.some((c) => typeof c !== 'string' && c.props?.accessibilityLabel === 'Message text') ? [more] : []),
     ...part.children.map((c) => (typeof c === 'string' ? c : put(c)))] });
-  const all = onPhone([view({ flex: 1 }, [view({ flex: 1 }, [put(page)]), view({ height: phone.height > 700 ? 98 : 64 }, [])])], { ...phone, fontScale: text });
+  const all = onPhone([view({ flex: 1 }, [view({ flex: 1 }, [put(page)]), view({ height: 0 }, [])])], { ...phone, fontScale: text });
   const at = (name: string) => {
     const hit = all.find(({ part }) => sees(part, name));
     if (!hit) throw new Error(`nothing on the page is ${name}`);
@@ -103,6 +114,7 @@ function laid(u: RenderResult, phone: { width: number; height: number }, text: n
 }
 
 beforeEach(() => {
+  Object.assign(mockWindow, { width: 390, height: 844, fontScale: 1 });
   Object.assign(mockServer, { v2: true, rows: [row('m1', 'client'), row('m2', 'coach')], blocked: [], headers: {}, read: async () => undefined, blocks: async () => undefined });
   (api.get as unknown as jest.Mock).mockImplementation(async (url: string) => {
     if (url === '/users/blocks') { await mockServer.blocks(); return { data: { blocked: mockServer.blocked } }; }
@@ -188,15 +200,16 @@ describe('the messages', () => {
   const card = { card_type: 'share', snapshot: { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' } };
   const quote = { id: 'm1', sender_id: 'client-1', kind: 'text', preview: 'words of m1' };
   const KINDS: Array<[string, object, RegExp, string]> = [
-    ['plain, from the client', row('k', 'client'), /^Message: words of k\. Long press for actions\.$/, colors.cream],
+    ['plain, from the client', row('k', 'client'), /^Message: words of k\. Long press for actions\.$/, neutral[0]],
     ['plain, from the coach', row('k', 'coach', { read_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Long press for actions\.$/, sc.accent],
     ['edited', row('k', 'coach', { edited_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Edited\. Long press for actions\.$/, sc.accent],
-    ['pinned', row('k', 'client', { pinned_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Pinned\. Long press for actions\.$/, colors.cream],
-    ['deleted', row('k', 'client', { body: null, deleted: true }), /^Message deleted\.$/, colors.cream],
+    ['pinned', row('k', 'client', { pinned_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Pinned\. Long press for actions\.$/, neutral[0]],
+    ['deleted', row('k', 'client', { body: null, deleted: true }), /^Message deleted\.$/, neutral[0]],
     ['an answer to another', row('k', 'coach', { reply_to: quote }), /^Message: words of k\. Long press for actions\.$/, sc.accent],
-    ['a shared card', row('k', 'client', { body: '', card }), /^Shared progress: 14 days in a row.* Long press for actions\.$/, colors.cream],
+    ['a shared card', row('k', 'client', { body: '', card }), /^Shared progress: 14 days in a row.* Long press for actions\.$/, neutral[0]],
     ['written with Roman', row('k', 'coach', { ai_draft_id: 'd1' }), /^Message: words of k\. Long press for actions\.$/, sc.accent],
   ];
+  // COACH-CHAT-WHITE-M: "every page white" (#DYN-E101); the client's words stood on cream.
   it.each(KINDS)('%s: the shared bubble with its label and its time, and no Read or Sent line', async (name, message, label, ground) => {
     mockServer.rows = [message];
     const u = await chat();
@@ -204,17 +217,36 @@ describe('the messages', () => {
     const drawn = within(u.getByTestId('c3b-row-k'));
     expect(flat(drawn.getByLabelText(label)).backgroundColor).toBe(ground);
     expect(drawn.getByText(/^(Edited |Pinned )?\d{1,2}:\d\d (am|pm)$/)).toBeTruthy();
+    expect(!!within(drawn.getByLabelText(label)).queryByText(/ (am|pm)$/)).toBe(name !== 'a shared card'); // inside the bubble; a card has it under
     expect(drawn.queryByText(/Read|Sent/)).toBeNull();
     expect(!!drawn.queryByLabelText('Replying to: words of m1')).toBe(name === 'an answer to another');
     expect(!!drawn.queryByLabelText('Roman helped draft this message. You sent it.')).toBe(name === 'written with Roman');
   });
 
-  it('each day is named once, in the serif, over its first message', async () => {
+  // COACH-CHAT-WHITE-M: the day is small Inter on both sides of the chat, as drawn; it was in the serif.
+  it('each day is named once over its first message, in small Inter as drawn', async () => {
     mockServer.rows = [row('a', 'client'), row('b', 'coach'), row('c', 'coach', { created_at: '2026-12-25T19:20:00.000Z' })];
     const u = await chat();
     await settle();
     expect(u.getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), Dec \d\d$/).map((t) => [t.props.children, flat(t).fontFamily])).toEqual([
-      ['Wed, Dec 23', 'CormorantGaramond_400Regular'], ['Fri, Dec 25', 'CormorantGaramond_400Regular']]);
+      ['Wed, Dec 23', 'Inter_600SemiBold'], ['Fri, Dec 25', 'Inter_600SemiBold']]);
+  });
+
+  it('left open over midnight with no signal, "Today" turns to "Yesterday" by itself', async () => {
+    const late = new Date(); late.setHours(23, 50, 0, 0);
+    jest.useFakeTimers({ now: late });
+    const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    try {
+      mockServer.rows = [row('a', 'client', { created_at: new Date(late.getTime() - 3_600_000).toISOString() })];
+      const u = await chat();
+      await pass(2_000);
+      mockServer.read = async () => { throw new Error('Network Error'); };
+      await pass(9 * 60_000); // the page has said that it cannot read, long before the day turns
+      expect(u.getByText('Today')).toBeTruthy();
+      await pass(60_000);
+      expect([!!u.queryByText('Yesterday'), !!u.queryByText('Today')]).toEqual([true, false]);
+      await cleanup();
+    } finally { jest.useRealTimers(); }
   });
 
   it('Load older: forest, 44 high, the same words', async () => {
@@ -289,28 +321,65 @@ describe('the quiet states', () => {
     expect([u.queryAllByLabelText(/^Message: /).length, u.queryByLabelText('Message text'), u.queryByLabelText('Send message'), u.queryByText(/^Start a conversation/)]).toEqual([0, null, null, null]);
   });
 
-  it('the writing box is cream with no line; its button is grey with nothing to send, then forest', async () => {
+  it('"every page white" (#DYN-E101): no cream on the page, with a photo, a shared card and a question for a check-in in the chat', async () => {
+    mockServer.rows = [row('m1', 'client'), row('p', 'client', { body: '', card: PHOTO }), row('c', 'client', { body: '', card: SHARED }), row('q', 'coach', { card: CHECK_IN })];
+    const u = await chat();
+    await settle();
+    expect([!!u.getByTestId('chat-photo-p-0'), !!u.getByLabelText(/^Shared progress: /)]).toEqual([true, true]);
+    const fills = [u.toJSON()].flat().flatMap((p) => partsOf(p as unknown as Part)).map((p) => flat(p as never)?.backgroundColor);
+    expect(fills).not.toContain(colors.cream);
+  });
+
+  it("COACH-CHAT-BOX-M: writing an answer, the strip over the box is the page's white with a sage line", async () => {
+    mockServer.rows = [row('m1', 'client')];
+    const u = await chat();
+    await settle();
+    await answer(u, /^Message: words of m1/);
+    expect(flat(u.getByLabelText(/^Replying to /))).toMatchObject({ backgroundColor: colors.bone, borderTopWidth: 1, borderTopColor: fp.sageLine });
+    const fills = [u.toJSON()].flat().flatMap((p) => partsOf(p as unknown as Part)).map((p) => flat(p as never)?.backgroundColor);
+    expect(fills).not.toContain(colors.cream);
+  });
+
+  it("COACH-CHAT-BOX-M: the client's own box: a white pill with a sage line on a bar with one; Send is sage with nothing to send, then forest", async () => {
     const u = await chat();
     await settle();
     const box = u.getByLabelText('Message text');
-    expect(flat(box)).toMatchObject({ backgroundColor: colors.cream, borderRadius: 12, fontSize: 16, minHeight: 44, maxHeight: 100 });
-    expect([flat(box).borderWidth ?? 0, flat(box.parent as never).borderTopWidth ?? 0, flat(box.parent as never).backgroundColor]).toEqual([0, 0, sc.bgPrimary]);
-    const send = () => [flat(u.getByLabelText('Send message')).backgroundColor, inkOf(u.getByLabelText('Send message'), 'send-outline')];
-    expect(send()).toEqual([sc.disabledBg, sc.textOnDisabled]);
+    expect(flat(box)).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderColor: fp.sageLine, borderRadius: 22, fontSize: 15, lineHeight: 22, minHeight: 44, color: fp.ink });
+    expect(box.props.placeholderTextColor).toBe(fp.n700);
+    expect(flat(box.parent as never)).toMatchObject({ backgroundColor: sc.bgPrimary, borderTopWidth: 1, borderTopColor: fp.sageLine, paddingTop: 8 });
+    const send = () => [flat(u.getByLabelText('Send message')).backgroundColor, inkOf(u.getByLabelText('Send message'), 'arrow-up')];
+    expect(send()).toEqual([fp.sage, fp.brand400]);
     await fireEvent.changeText(box, '   ');
-    expect(send()).toEqual([sc.disabledBg, sc.textOnDisabled]);
+    expect(send()).toEqual([fp.sage, fp.brand400]);
     await fireEvent.changeText(box, 'See you at 6');
-    expect(send()).toEqual([sc.accent, sc.textOnAccent]);
+    expect(send()).toEqual([fp.forest, fp.onDeep]);
     expect(flat(u.getByLabelText('Send message'))).toMatchObject({ width: 44, height: 44, borderRadius: 999 });
+  });
+
+  // The bottom bar is away in the chat (chatTabBar.ts), so the page itself keeps clear of the home line.
+  it.each([
+    ['over the list', [{ name: 'MessagesInbox' }], 34],
+    ['as the first page of its tab, with the bar under it', [], 0],
+  ])('%s the box and the closed line end above the home line', async (_name, under, home) => {
+    const u = await chat('Alice Smith', under);
+    await settle();
+    expect(flat(u.getByLabelText('Message text').parent as never).paddingBottom).toBe(8 + home);
+    await u.unmount();
+    queryClient.clear();
+    mockServer.headers = { 'x-conversation-closed': 'blocked_by_them' };
+    const closed = await chat('Alice Smith', under);
+    await settle();
+    expect(flat(closed.getByTestId('client-messages-closed')).paddingBottom).toBe(home ? 12 + home : 36);
   });
 });
 
 describe('as the phone lays it out', () => {
   const LONG = 'Wilhelmina Weatherby-Featherstonehaughs'; // the widest letters, and a name that no phone has room for
   it.each([320, 375, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text] as const)))('%d wide, text times %d: nothing of the bar or the box is cut or meets its neighbour', async (width, text) => {
+    mockWindow.fontScale = text;
     const u = await chat(LONG);
     await settle();
-    await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour');
+    await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
     const phone = { width, height: 844 };
     const { at } = laid(u, phone, text);
     const [bar, back, who, bell, letters, name, line, box, send] = ['coach-thread-header', 'Go back', `View ${LONG} contact details`, 'thread-mute-button', 'WW', LONG, LINE, 'Message text', 'Send message'].map(at);
@@ -324,12 +393,30 @@ describe('as the phone lays it out', () => {
     expect(u.getByText(LINE).props.numberOfLines).toBeUndefined(); // it turns, it is never cut
     for (const words of [name, line]) expect([words.x > letters.x + 38, right(words) <= right(who), words.y >= 59, end(words) <= end(bar) - 12]).toEqual([true, true, true, true]);
     if (text === 1) expect([line.height, bar.height]).toEqual([18, 59 + 44 + 12]);
-    expect([box.x, right(send), send.width, send.height, right(box) < send.x]).toEqual([24, width - 24, 44, 44, true]);
-    expect([box.height, Math.round(end(box) - end(send))]).toEqual([100, 0]);
+    expect([box.x, right(send), send.width, send.height, right(box) < send.x]).toEqual([16, width - 10, 44, 44, true]);
+    expect([Math.round(box.height - Math.min(5 * 22 * text + 22, 844 / 4)), Math.round(end(box) - end(send)), Math.round(844 - end(box))]).toEqual([0, 0, 8 + 34]); // five of six lines, at most a quarter of the phone, over the home line
     // One more round button at its left: the box alone gives the room.
     const plus = { type: 'View', props: { testID: 'plus', style: { width: 44, height: 44 } }, children: null } as Part;
     const wider = laid(u, phone, text, plus).at;
-    expect([wider('plus').width, wider('Send message').x, wider('Send message').width, box.width - wider('Message text').width]).toEqual([44, send.x, 44, 54]);
+    expect([wider('plus').width, wider('Send message').x, wider('Send message').width, box.width - wider('Message text').width]).toEqual([44, send.x, 44, 52]);
+  });
+
+  // 200 percent is an Android's largest text. COACH-SPACE-SMALL-M: the words of the strip and of the pinned bar stop at 130 percent.
+  it.each([[375, 667, 2, false], [375, 667, 2, true], [375, 667, 2.75, true], [360, 640, 2, true]])('a small phone (%d by %d), text times %d, six lines in an answer (under a pinned message: %s): Send stays over the keyboard', async (width, height, fontScale, pinned) => {
+    Object.assign(mockWindow, { width, height, fontScale });
+    const { get } = api as unknown as { get: jest.Mock }; const read = get.getMockImplementation() as (url: string) => Promise<unknown>;
+    if (pinned) get.mockImplementation(async (url: string) => (/pins/.test(url) ? { data: { items: [row('old0', 'client', { pinned_at: '2026-12-23T19:24:00.000Z' })] } } : read(url)));
+    mockServer.rows = [...Array.from({ length: 8 }, (_, i) => row(`old${i}`, 'client')), row('m1', 'client', { body: 'words of m1 and a good deal more of them, so that the strip over the box has two lines to show' })];
+    const u = await chat();
+    await settle();
+    await answer(u, /^Message: words of m1/);
+    await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: height - 260, width, height: 260 } }); });
+    const left = height - 260; // the room over its keyboard
+    const { all, at } = laid(u, { width, height: left }, fontScale);
+    const strip = all.find(({ part }) => /^Replying to /.test(String(part.props?.accessibilityLabel))) as Placed;
+    const [box, send] = ['Message text', 'Send message'].map(at);
+    expect([end(send) <= left, end(box) <= left, box.y >= end(strip), box.height >= (pinned ? 44 : 2 * 22 + 22), all.some(({ part }) => sees(part, 'thread-pinned-bar'))]).toEqual([true, true, true, true, pinned]);
   });
 
   it('the place of the bell stays free where there is none: the name stands as it does beside one', async () => {
@@ -360,5 +447,6 @@ describe('as the phone lays it out', () => {
       expect(end(at(part))).toBeLessThanOrEqual(height - keys);
       expect(at(part).y).toBeGreaterThan(end(at('coach-thread-header')));
     }
+    expect(Math.round(height - keys - end(at('Message text')))).toBe(8); // the room of the home line is not kept twice
   });
 });

@@ -1,3 +1,5 @@
+import type { WearableProvider } from '../api/wearablesConnectionsApi';
+
 export interface User {
   id: string;
   role: 'coach' | 'client';
@@ -95,6 +97,16 @@ export interface FoodLog {
   // OFFLINE-FOOD-M: set only on a food saved offline and still on this phone: 'waiting' to send, or
   // 'refused' by the server (shown, not counted).
   offline?: 'waiting' | 'refused';
+  /** FOOD-PHOTO-M: the client's photo of this food. */
+  photo?: FoodPhoto;
+}
+
+/** FOOD-PHOTO-M: a photo of a meal as the server sends it. The link runs out at `expires_at` (15 minutes); null when none could be made. */
+export interface FoodPhoto {
+  url: string | null;
+  width: number;
+  height: number;
+  expires_at: string;
 }
 
 export interface WeightLog {
@@ -110,6 +122,8 @@ export interface WeightLog {
   clientUuid?: string;
   /** REFINE-972: a weigh-in waiting on this phone (queued, not sent yet): the chart's dashed hollow ring. */
   pending?: boolean;
+  /** ONE-WEIGHT-M: the device this weight came from (oneWeight.ts). None: the client typed it in TGP. */
+  source?: WearableProvider;
 }
 
 export interface MealPlan {

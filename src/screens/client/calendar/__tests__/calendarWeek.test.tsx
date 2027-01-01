@@ -212,7 +212,7 @@ const denyScheduling = () => schedulingReads.forEach((read) => jest.mocked(read)
   throw Object.assign(new Error('Access required'), { response: { status: 402 } });
 }));
 
-it('a coachless client sees their own week; scheduling never runs and Book opens the existing coach lock', async () => {
+it('a coachless client sees their own week; scheduling never runs, and nothing offers a session to book', async () => {
   mockEntitled = false;
   mockCoachless = true;
   const emit = jest.spyOn(entitlementEvents, 'emitRequired');
@@ -233,8 +233,8 @@ it('a coachless client sees their own week; scheduling never runs and Book opens
   expect(emit).not.toHaveBeenCalled();
   expect(r.queryByTestId('week-error')).toBeNull();
   expect(r.queryByText(COACHLESS_TITLE)).toBeNull();
-  await fireEvent.press(r.getByTestId('week-book'));
-  expect(mockNavigate).toHaveBeenCalledWith('CalendarBook', {});
+  // FIRST-WEEK-M: a session needs a coach, so no button leads to the page that says so.
+  expect(r.queryByTestId('week-book')).toBeNull();
   // CalendarBook is main's withProtectedScreen route: the existing coach lock line, never a booking read.
   const lock = await render(<ProtectedScreen><Text>booking</Text></ProtectedScreen>);
   expect(lock.getByText(COACHLESS_TITLE)).toBeTruthy();

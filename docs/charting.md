@@ -74,7 +74,7 @@ HRV remains a line. Scrubbing still snaps once per day crossed and clears
 the selected readout on release; Reduce Motion snaps the dot instantly.
 With `onDark` (HEALTH-C-M: MetricDetailScreen's green top) the line and bars are leaf over three
 quiet lines, the last mark leaf with a light ring, the chosen bar goal gold; without it nothing
-changes. Weight there is `WeightTrendChartDark` in kilograms, not this chart.
+changes. Weight there is `WeightTrendChartDark` in pounds, not this chart.
 Heart and Body use the shared unfilled TgpSparkline in forest.
 ProgressChartCard keeps its forest line and one gold record star, with no halo.
 
@@ -114,7 +114,7 @@ All chart wrappers read colors from `useTheme().colors` (ThemeProvider). This en
 | Line / bar fill       | `colors.primary`           | `#2C4A36`     |
 | Grid lines            | `colors.border`            | `#B08D57`     |
 | Axis labels           | `colors.textMuted`         | `#B1A89F`     |
-| Tooltip background    | `#F7EED9` (bone — hardcoded) | —           |
+| Tooltip background    | `#FFFDF8` (bone — hardcoded) | —           |
 | Tooltip text          | `#1A1A18` (ink — hardcoded)  | —           |
 | Tooltip border        | `#4A0404` (oxblood — hardcoded) | —        |
 

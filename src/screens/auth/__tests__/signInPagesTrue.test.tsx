@@ -150,7 +150,7 @@ describe('the step count on Check your inbox says what comes after it', () => {
     const pill = (view.getByTestId('signup-step-pill') as unknown as Drawn).children[0] as Drawn;
     const said = pill.children.join('');
     expect(view.getByTestId('signup-step-bars', { includeHiddenElements: true }).children).toHaveLength(Number(said.slice(-1)));
-    return said.replace('Step ', '');
+    return said.replace(/^(Account, step|Step) /, '');
   };
 
   it.each(PATHS)('%s', async (_name, path, [role, account, inbox], more) => {
@@ -169,7 +169,11 @@ describe('the step count on Check your inbox says what comes after it', () => {
     }
     await view.findByTestId('create-account-register');
     expect(count(view)).toBe(account);
-    if (path.code) await fireEvent.changeText(view.getByTestId('invite-code-input'), 'GP-TEST1');
+    if (path.code) {
+      const closed = view.queryByTestId('invite-code-open'); // open from the start when the rules ask for a code
+      if (closed) await fireEvent.press(closed);
+      await fireEvent.changeText(view.getByTestId('invite-code-input'), 'GP-TEST1');
+    }
     expect(count(view)).toBe(account); // it never changes while a code is typed
     await fillAndSend(view);
     await view.findByTestId('create-account-verify');
@@ -195,11 +199,19 @@ describe('the step count on Check your inbox says what comes after it', () => {
     await fireEvent.press(await view.findByTestId('role-choice-coach'));
     await fireEvent.press(view.getByTestId('role-choice-continue'));
     expect(count(view)).toBe('2 of 3');
-    await fireEvent.press(view.getByTestId('role-choice-change'));
+    await fireEvent.press(view.getByLabelText('Back'));
     expect(count(view)).toBe('1 of 3');
     await fireEvent.press(view.getByTestId('role-choice-client'));
     expect(count(view)).toBe('1 of 4');
     await fireEvent.press(view.getByTestId('role-choice-continue'));
+    expect(count(view)).toBe('2 of 4');
+  });
+
+  it('a coach who opens the other form with its link is counted as a client at once', async () => {
+    const view = await render(<CreateAccountScreen navigation={nav as never} />);
+    await fireEvent.press(await view.findByTestId('role-choice-coach'));
+    await fireEvent.press(view.getByTestId('role-choice-continue'));
+    await fireEvent.press(view.getByTestId('role-choice-change'));
     expect(count(view)).toBe('2 of 4');
   });
 });
@@ -220,11 +232,32 @@ describe('Create account: a mistyped address after another answer', () => {
   });
 });
 
+// FIRST-WEEK-M: one try tells all that a password still needs.
+describe('Create account: a password that is too weak', () => {
+  it.each([
+    ['garden', 'at least 8 characters, 1 uppercase letter, 1 number and 1 special character, such as # or ?'],
+    ['garden62', '1 uppercase letter and 1 special character, such as # or ?'],
+    ['Gardening', '1 number and 1 special character, such as # or ?'],
+    ['Garden6?', null],
+    ['garden6?', '1 uppercase letter'],
+  ])('%s', async (password, needs) => {
+    mockApi.register.mockRejectedValue(refuse(409, 'Email already registered'));
+    const view = await signUp();
+    await view.findByTestId('signup-issue-email_exists');
+    mockApi.register.mockClear();
+    await fireEvent.changeText(view.getByLabelText('Password'), password);
+    await fireEvent.press(view.getByTestId('create-account-submit'));
+    if (needs) expect(await view.findByText(`Password needs ${needs}.`)).toBeTruthy();
+    else await waitFor(() => expect(mockApi.register).toHaveBeenCalledTimes(1));
+    expect(mockApi.register).toHaveBeenCalledTimes(needs ? 0 : 1);
+  });
+});
+
 // Round 1 of growth-project-mobile#1234: the same, whatever the form refuses and whichever button was pressed.
 describe('Create account: the older answer goes away with the next press', () => {
   const old = 'signup-issue-email_exists';
   it.each<[string, string, string, string]>([
-    ['another address and a password that is too weak', 'Password', 'short', 'Password must be at least 8 characters'],
+    ['another address and a password that is too weak', 'Password', 'short', 'Password needs at least 8 characters, 1 uppercase letter, 1 number and 1 special character, such as # or ?.'],
     ['another address and no name', 'Full name', '', 'Please complete the required fields'],
   ])('%s', async (_name, box, text, says) => {
     mockApi.register.mockRejectedValue(refuse(409, 'Email already registered'));

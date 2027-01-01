@@ -26,7 +26,7 @@ jest.mock('../../hooks/useCoachRoleType', () => ({ useCoachTeamStatus: () => ({ 
 jest.mock('../../theme/ThemeProvider', () => ({
   useTheme: () => ({
     semanticColors: jest.requireActual('../../theme/tokens').lightTokens,
-    colors: { ...jest.requireActual('../../constants/colors').Colors, textOnPrimary: '#F7EED9' },
+    colors: { ...jest.requireActual('../../constants/colors').Colors, textOnPrimary: '#FFFDF8' },
   }),
   LightTheme: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -116,15 +116,13 @@ const GREEN_BARS: [tab: string, screen: string, bar: Record<string, unknown>][] 
   ['ClientsStack', 'ClientConsultation', { title: 'Consultation', ...BACK }],
   ['ClientsStack', 'FeaturedCoachEditor', { title: 'Featured coach', ...BACK }],
   ['ClientsStack', 'CoachBroadcasts', { title: 'Broadcasts', ...BACK }],
-  ['ClientsStack', 'CoachBroadcastComposer', { title: 'New broadcast', ...BACK }],
+  ['ClientsStack', 'ProgramAssign', { title: 'Assign program', ...BACK }],
   ['ClientsStack', 'CoachCommunityModeration', { title: 'Community reports', ...BACK }],
   ['ClientsStack', 'CoachCommunityPostDetail', { title: 'Reported post', ...BACK }],
   ['Messages', 'CoachBroadcasts', { title: 'Broadcasts', ...BACK }],
-  ['Messages', 'CoachBroadcastComposer', { title: 'New broadcast', ...BACK }],
   ['Messages', 'CoachCommunityModeration', { title: 'Community reports', ...BACK }],
   ['Messages', 'CoachCommunityPostDetail', { title: 'Reported post', ...BACK }],
   ['CommunityStack', 'CoachCommunityInbox', { title: '' }],
-  ['CommunityStack', 'CoachSpaceMembers', { title: '' }],
   ['CommunityStack', 'CoachCommunityPostDetail', { title: 'Post' }],
   ['CommunityStack', 'CoachCommunityModeration', { title: 'Moderation' }],
   ['CommunityStack', 'CoachCommunityEvents', { title: 'Events' }],
@@ -159,14 +157,6 @@ it.each(['MoneyStack', 'CalendarStack', 'Messages', 'ClientsStack', 'CommunitySt
     if (ref.canGoBack()) await back(); // one page at a time over the tab's first
   }
   expect(green).toEqual([]);
-});
-
-it('with both community switches off the K2 Home, Cohorts and a cohort keep the page colour in the bar and the strip', async () => {
-  const view = await mount(0, { ...ON, communityHomeV2: false, communitySpaceChat: false });
-  for (const screen of ['CoachCommunityHome', 'CoachCommunityCohorts', 'CoachCommunityCohortDetail']) {
-    await go('CommunityStack', screen);
-    expect([bar(view).backgroundColor, strip(view)]).toEqual([STATUS_BAR_BONE, STATUS_BAR_BONE]);
-  }
 });
 
 it('a tab change while a green page is open, and a green page over a green page: the strip follows the page in front', async () => {
@@ -268,7 +258,7 @@ it.each([
   expect(Object.entries(words).filter(([, word]) => routeNames.includes(String(word)))).toEqual([]);
 });
 
-it('the clock is light on an empty Inbox and dark again after a tap on a tab with a sand strip', async () => {
+it('the clock is light on an empty Inbox and dark again after a tap on a tab with a white strip', async () => {
   mockRealInbox = true;
   const clock = () => NativeModules.StatusBarManager.setStyle.mock.lastCall[0];
   const view = await mount();

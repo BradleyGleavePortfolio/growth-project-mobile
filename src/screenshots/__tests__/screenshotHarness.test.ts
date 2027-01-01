@@ -68,7 +68,7 @@ describe('screenshot targets', () => {
 
   it('has the six listing frames, both exact sizes, and the approved captions only as data', () => {
     expect(SCREENSHOT_TARGETS.map((t) => t.route)).toEqual(
-      ['HomeMain', 'RomanChat', 'ActiveWorkout', 'Log', 'Messages', 'CommandCenter'],
+      ['HomeMain', 'RomanChat', 'ActiveWorkout', 'FoodDay', 'Messages', 'CommandCenter'],
     );
     expect(SCREENSHOT_SIZES).toEqual([{ width: 1320, height: 2868 }, { width: 1206, height: 2622 }]);
     expect(SCREENSHOT_CAPTIONS.map((c) => c.id)).toEqual([1, 3, 5, 7, 9, 11]);

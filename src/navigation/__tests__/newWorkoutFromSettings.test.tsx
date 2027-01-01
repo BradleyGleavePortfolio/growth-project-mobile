@@ -1,7 +1,8 @@
 /**
  * BUILDER-ASKS-M, fix round 1. Settings, "Workout builder" opens a new workout in the Programs tab, where new workouts live. In
- * the Clients tab Home's rows "All N clients" and "Needs you" took it away with everything in it: they go to that tab's list by
- * a nested navigate with `pop`, which the library applies while it draws, so no page under it hears that it goes.
+ * the Clients tab Home's rows "All N clients" and "Needs you" took it away with everything in it: they went to that tab's list
+ * by a nested navigate with `pop`, which the library applies while it draws, so no page under it heard that it goes. Since
+ * DRAFT-JUMP-M a page with something unsaved is asked there too (openClientsList).
  *
  * Real: the coach tab bar (CoachNavigator) with its stacks, the Settings page with its row, the builder, and Home's own two calls
  * (CommandCenterScreen). Stand-ins: the network, the phone's question window, the look of Home (two rows with the calls it is
@@ -108,7 +109,7 @@ async function start(): Promise<View> {
 /** Home's gear (its own call), Settings, Coach tools, "Workout builder". */
 async function tapRow(v: View) {
   await go('SettingsStack', { screen: 'SettingsHome', pop: true });
-  await press(v.getByLabelText('Open workout builder'));
+  await press(v.getByLabelText('Workout builder'));
   expect(nav.getCurrentRoute()?.name).toBe('CoachWorkoutBuilder');
 }
 /** A new workout from that row, with a name and an exercise in it. */
@@ -230,7 +231,7 @@ it('BUILDER-TOP-M, a day of a program: another day opens in its place, it is sti
   expect([pagesOf('Templates'), names(v)]).toEqual([['ProgramsLibrary', 'ProgramEditor', 'CoachWorkoutBuilder'], ['Leg day4']]);
   await tab(v, 'Home');
   await tab(v, 'Programs');
-  expect([nav.getCurrentRoute()?.params, names(v)]).toEqual([{ planId: 'day4' }, ['Leg day4']]);
+  expect([nav.getCurrentRoute()?.params, names(v)]).toEqual([{ planId: 'day4', place: { programId: 'prog', week: 0, day: 3 }, name: 'Leg day4', roman: expect.objectContaining({ state: 'paused' }) }, ['Leg day4']]);
   await back();
   expect([nav.getCurrentRoute()?.name, questions()]).toEqual(['ProgramEditor', []]);
 });

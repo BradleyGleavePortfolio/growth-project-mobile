@@ -2,9 +2,11 @@
  * B-TEST LS-1052R2 B1 (m#1052 at 61c5c115): on an iPhone, the Members page opened from Space settings must not draw a
  * route name as its Back label.
  *
- * The coach stack is a native stack. With the S v2 Home on, Space settings takes the CoachCommunityCohortDetail route
- * with { headerShown: false } and no title (CoachCommunityNavigator.tsx:155-157), and its Members row opens
- * CoachSpaceMembers, the K2 roster page under the stack's own bar (:166-171), which sets no headerBackTitle. A native
+ * COACH-OLD-ROSTER-M: the old roster page this test was written for is gone. The Members row opens Who has access, and
+ * the page under it still hands over "Space settings", also to a page that would let the stack draw its bar.
+ *
+ * The coach stack is a native stack. Space settings takes the CoachCommunityCohortDetail route with
+ * { headerShown: false }; without a title its name would be the Back label of the page over it. A native
  * bar with no back title of its own takes the title of the page under it, and a page with no title option hands the
  * stack its route name instead, hidden bar or not (native-stack useHeaderConfigProps: title = getHeaderTitle(options,
  * route.name); react-native-screens RNSScreenStackHeaderConfig.mm: a hidden bar still sets navigationItem.title, and
@@ -137,7 +139,7 @@ function barOf(view: Shown, key: string | undefined): Record<string, unknown> {
 }
 const blank = (v: unknown): boolean => typeof v !== 'string' || v.trim() === '';
 
-it('B1: the Members bar over Space settings never titles its Back item with a route name', async () => {
+it('B1: Members in Space settings lands on Who has access, and Back over it reads Space settings, never a route name', async () => {
   for (const k of Object.keys(mockFlags)) if (typeof mockFlags[k] === 'boolean') mockFlags[k] = true;
   mockGet.mockImplementation(async (url: string) => {
     const key = url.split('?')[0];
@@ -158,15 +160,16 @@ it('B1: the Members bar over Space settings never titles its Back item with a ro
   // The coach chat's info button and the Home's space row open this route with these params.
   await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityCohortDetail', params: { cohortId: ANN, cohortName: 'Announcements' } }); });
   await waitFor(() => expect(view.getByTestId('space-settings-name').props.value).toBe('Announcements'));
-  await act(async () => { fireEvent.press(view.getByTestId('space-settings-row-members')); });
-  await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachSpaceMembers'));
+  await fireEvent.press(view.getByTestId('space-settings-row-members'));
+  await waitFor(() => expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachSpaceAccess', params: { cohortId: ANN, cohortName: 'Announcements' } })));
 
   const stack = ref.getRootState().routes[0].state as CoachStack;
+  expect(stack.routes.map((r) => r.name)).toEqual(['CoachCommunityHome', 'CoachCommunityCohortDetail', 'CoachSpaceAccess']);
+  expect(stack.routeNames).not.toContain('CoachSpaceMembers');
   const under = barOf(view, stack.routes.find((r) => r.name === 'CoachCommunityCohortDetail')?.key);
-  const members = barOf(view, stack.routes.find((r) => r.name === 'CoachSpaceMembers')?.key);
-  // RNSScreenStackHeaderConfig.mm configureBackItem: the bar's own backTitle, else the title of the page under it. A page
-  // that draws its own bar (hidden) has no native Back item at all.
-  const backLabel = members.hidden === true ? null : blank(members.backTitle) ? under.title : members.backTitle;
-  expect(stack.routeNames).toContain('CoachSpaceMembers');
-  expect(stack.routeNames).not.toContain(backLabel);
+  const access = barOf(view, stack.routes.find((r) => r.name === 'CoachSpaceAccess')?.key);
+  // RNSScreenStackHeaderConfig.mm configureBackItem: the bar's own backTitle, else the title of the page under it. Who
+  // has access draws its own bar (hidden here), so this title is what the phone reads out and shows on a held Back.
+  expect(access.hidden).toBe(true);
+  expect(blank(access.backTitle) ? under.title : access.backTitle).toBe('Space settings');
 });

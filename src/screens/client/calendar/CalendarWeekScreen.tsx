@@ -25,13 +25,15 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useToday } from '../../../hooks/useToday';
 import { formatDayLabel, formatRange, formatTime, zonesDiffer } from '../../../calendar/calendarTime';
 import { addDays, bucketDateLocal, getLocalWeekStart, getTodayString } from '../../../utils/date';
+import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import { assignmentDay, instantDay, workoutDay } from '../../../utils/workout/workoutDay';
 import type { CalendarStackParamList } from '../../../navigation/calendarRoutes';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { colors, layout, radius, spacing, typography } from '../../../theme/tokens';
+import { colors, layout, radius, schemeCardOutline, spacing, typography } from '../../../theme/tokens';
 import { PrimaryButton, Screen, TextLink } from '../../../ui';
 import { QuietLoading } from '../../../ui/states/QuietStates';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { lineWidth } from '../../../ui/text/FitText';
 import { statusLabel } from './calendarUi';
 import { WEEK_COPY as c } from './calendarWeekCopy';
 import { nameOrNull, YOUR_COACH } from '../../../utils/userName';
@@ -243,7 +245,8 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   // Month rings fit their seventh of the page (LS-917R4 C2): 40 pt, scaled
   // with text, but never wider than the column less a 2 pt gap, so neighbours
   // never touch. The date's own line is tighter so it stays round inside.
-  const ringSize = Math.min(40 * fontScale, Math.floor((width - 2 * spacing.xl) / 7) - 2);
+  const column = (width - 2 * spacing.xl) / 7;
+  const ringSize = Math.min(40 * fontScale, Math.floor(column) - 2);
   useEffect(() => {
     if (data.failed && !data.offline) void HapticService.error();
   }, [data.failed, data.offline]);
@@ -269,11 +272,11 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   const logs = pairDoneAssignments(data.workouts, data.logs ?? [], planName);
   const workoutsOn = (day: string) => [
     ...data.workouts.filter((w) => assignmentDay(w) === day).map((w) => ({
-      id: w.id, testID: `week-workout-${w.id}`, name: planName(w), done: !!w.completed_at,
+      id: w.id, testID: `week-workout-${w.id}`, name: drawnPlanName(planName(w), 'card'), done: !!w.completed_at,
       open: () => nav.navigate('WorkoutAssignmentDetail', { assignmentId: w.id }),
     })),
     ...logs.filter((l) => workoutDay(l) === day).map((l) => ({
-      id: l.id, testID: `week-log-${l.id}`, name: l.workout_name || c['C4-S-84'], done: true,
+      id: l.id, testID: `week-log-${l.id}`, name: l.workout_name ? drawnPlanName(l.workout_name, 'card') : c['C4-S-84'], done: true,
       open: () => nav.navigate('WorkoutTab', { screen: 'WorkoutHistoryEdit', params: { workout: JSON.stringify(l) }, initial: false }),
     })),
   ];
@@ -404,7 +407,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
     <Screen edges={['top']} style={{ backgroundColor: sc.surface.masthead }} contentStyle={styles.content}
       scrollRef={pageArea} testID="calendar-week"
       refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={onRefresh} tintColor={sc.textOnAccent} />}
-      footer={coach || data.coachless ? <View style={[styles.footer, { backgroundColor: sc.bgPrimary }]}>
+      footer={coach ? <View style={[styles.footer, { backgroundColor: sc.bgPrimary }]}>
         {/* Two coaches: name neither, the booking page asks (BOOK-PICK-M). */}
         <PrimaryButton label={c['C4-S-09']} onPress={() => onBook(data.coaches.length > 1 ? undefined : coach?.coach_id)}
           testID="week-book" disabled={data.offline} />
@@ -425,19 +428,20 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
           <Text accessibilityRole="header" style={[styles.sessionTitle, styles.grow, { color: sc.textOnAccent }]}>
             {dayDate(month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>
           {chevron(c['917-W4'], 'chevron-back', -1)}{chevron(c['917-W5'], 'chevron-forward', 1)}
-        </View> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        </View> : <View style={styles.strip}>
           {days.map((day) => (
             <Pressable key={day} accessibilityRole="button" accessibilityState={{ selected: day === selected }}
               accessibilityLabel={`${dayLabel(day)}${day === today ? `, ${c['C4-S-82']}` : ''}`}
               testID={`week-day-${day}`} onPress={() => { void HapticService.selection(); setSelected(day); }}
-              style={[styles.day, { minWidth: 44 * fontScale }]}>
-              <Text style={[styles.small, { color: sc.textOnAccent }]}>
+              style={styles.day}>
+              {/* Seven columns at any text size, as the month has: the letters grow up to the column, the number up to its circle. */}
+              <Text numberOfLines={1} maxFontSizeMultiplier={column / lineWidth([['Wed ', styles.small]])} style={[styles.small, { color: sc.textOnAccent }]}>
                 {dayDate(day).toLocaleDateString('en-US', { weekday: 'short' })}
               </Text>
               {/* C4 Style C: the chosen day's number sits in a light circle. */}
-              <View testID={`week-day-circle-${day}`} style={[styles.dayCircle, { minWidth: 40 * fontScale, minHeight: 40 * fontScale,
-                borderRadius: 20 * fontScale, backgroundColor: day === selected ? sc.bgPrimary : 'transparent' }]}>
-                <Text style={[styles.dayNumber, { color: day === selected ? sc.textPrimary : sc.textOnAccent }]}>{dayDate(day).getDate()}</Text>
+              <View testID={`week-day-circle-${day}`} style={[styles.dayCircle, { minWidth: ringSize, minHeight: ringSize,
+                borderRadius: ringSize / 2, backgroundColor: day === selected ? sc.bgPrimary : 'transparent' }]}>
+                <Text maxFontSizeMultiplier={ringSize / typography.h2.lineHeight} style={[styles.dayNumber, { color: day === selected ? sc.textPrimary : sc.textOnAccent }]}>{dayDate(day).getDate()}</Text>
               </View>
               {/* C4 Style C marks: ring = session, dot = workout, square = check-in. */}
               <View style={styles.marks} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -447,14 +451,14 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
               </View>
             </Pressable>
           ))}
-        </ScrollView>}
+        </View>}
       </View>
-      {/* Solid tan page to the footer; only its content inks in (LO-769R B1). */}
+      {/* Solid page to the footer; only its content inks in (LO-769R B1). */}
       <View style={[styles.page, { backgroundColor: sc.bgPrimary }]} testID="week-page">
         <TourTip id="calendar" page={pageArea} style={{ marginBottom: 20 }} />
         <Animated.View style={{ opacity: fade }}>
           {data.offline ? <Text accessibilityRole="alert" style={body}>{c[data.hasData ? 'C4S1-S-01' : 'C4S1-S-03']}</Text> : null}
-          {data.loading ? <QuietLoading label={c['C4-S-136']} rows={3} testID="week-loading" /> : null}
+          {data.loading && !data.failed ? <QuietLoading label={c['C4-S-136']} rows={3} testID="week-loading" /> : null}
           {data.failed && !data.offline ? <View testID="week-error" accessibilityRole="alert">
             <Text style={body}>{c['C4-S-130']}</Text>
             <TextLink label={c['C1-S-47']} tone="ink" onPress={onRefresh} testID="week-retry" />
@@ -478,8 +482,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.md },
   title: { ...typography.h1, flex: 1 },
   bell: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  strip: { flexGrow: 1, justifyContent: 'space-between', paddingVertical: spacing.sm, borderBottomWidth: 1, borderColor: colors.camel },
-  day: { minHeight: 88, alignItems: 'center', paddingVertical: spacing.sm },
+  strip: { flexDirection: 'row', paddingVertical: spacing.sm, borderBottomWidth: 1, borderColor: colors.camel },
+  day: { flex: 1, minHeight: 88, alignItems: 'center', paddingVertical: spacing.sm },
   dayNumber: { ...typography.h2 },
   dayCircle: { alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   marks: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 8, marginTop: 4 },
@@ -491,7 +495,8 @@ const styles = StyleSheet.create({
   bodyStrong: { ...typography.body, fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 23 },
   small: { ...typography.caption, letterSpacing: 0, flexShrink: 1 },
   overline: { ...typography.eyebrow, lineHeight: 18, marginBottom: spacing.md },
-  session: { borderRadius: radius.card, borderLeftWidth: 3, borderLeftColor: colors.camel, padding: spacing.lg, marginBottom: spacing.lg, minHeight: 44 },
+  session: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, borderLeftWidth: 3, borderLeftColor: colors.camel,
+    padding: spacing.lg, marginBottom: spacing.lg, minHeight: 44 },
   sessionTitle: { ...typography.h2 },
   coachWords: { ...typography.h3, fontStyle: 'italic', marginTop: spacing.md },
   daySection: { marginTop: spacing.lg },

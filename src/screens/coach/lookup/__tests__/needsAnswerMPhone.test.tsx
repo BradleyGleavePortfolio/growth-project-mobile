@@ -91,6 +91,6 @@ it('12: spoken: Done says what it does, Undo whose it is, and the row its time',
   const v = await render(list());
   const says = (id: string) => v.getByTestId(id).props.accessibilityLabel;
   expect(['needs-done-jordan', 'needs-done-done', 'needs-row-jordan', 'needs-row-done'].map(says)).toEqual([
-    'Done, Jordan Lee. No answer needed.', 'Undo, Jordan Lee', 'Jordan Lee, Tue 22 Dec, Read, not answered', 'Jordan Lee, Tue 22 Dec, No answer needed.',
+    'Done, Jordan Lee. No answer needed.', 'Undo, Jordan Lee', 'Jordan Lee, Tue, Dec 22, Read, not answered', 'Jordan Lee, Tue, Dec 22, No answer needed.',
   ]);
 });

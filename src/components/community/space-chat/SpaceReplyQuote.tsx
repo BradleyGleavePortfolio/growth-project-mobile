@@ -9,6 +9,7 @@
  */
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import type { SafetyHoldBinding } from '../SafetyHold';
 import { formatDuration } from '../voiceFormat';
 import { colors, forestPop as fp, neutral, radius, spacing, voiceShades } from '../../../theme/tokens';
 import type { SpaceReplyTarget } from './spaceChatOutbox';
@@ -26,12 +27,14 @@ export const PHOTO_WORD = 'Photo';
 /** LO-943 B1: a photo, quoted or reported, says its caption's first line, else the word Photo (as the inbox does). */
 export const photoLine = (caption?: string | null): string => firstLine(caption) || PHOTO_WORD;
 
-/** The server's parent block as a quote (the server quotes a photo as kind 'image', its caption the snippet). */
-export function quoteOf(parent: SpaceMessage['parent']): SpaceQuote | null {
+/** The server's parent block as a quote (the server quotes a photo as kind 'image', its caption the snippet). `title`
+ *  (CHAT-PIN-M): the message's own, where this page holds it, else as the server says it; a notice is quoted by its title. */
+export function quoteOf(parent: SpaceMessage['parent'], held?: string): SpaceQuote | null {
   if (!parent) return null;
   if (parent.gone) return { gone: true };
   const voiceMs = parent.kind === 'voice' ? parent.voice_duration_ms ?? 0 : null;
-  const text = voiceMs != null ? voiceLine(voiceMs) : parent.kind === 'image' ? photoLine(parent.snippet) : firstLine(parent.snippet);
+  const title = held ?? parent.title;
+  const text = voiceMs != null ? voiceLine(voiceMs) : title ? title : parent.kind === 'image' ? photoLine(parent.snippet) : firstLine(parent.snippet);
   return { gone: false, name: parent.sender_name ?? '', text, voiceMs };
 }
 /** A reply still on the phone: the quote it was written against. */
@@ -44,7 +47,8 @@ export function spokenQuote(q: SpaceQuote): string {
   return `Replying to ${q.name}: ${q.voiceMs != null ? `voice note, ${formatDuration(q.voiceMs)}` : q.text}. `;
 }
 
-export default function SpaceReplyQuote({ id, quote, onPress }: { id: string; quote: SpaceQuote; onPress?: () => void }): React.ReactElement {
+/** `hold`: the row's press and hold (CHAT-LOOK-M B1, round 1), for the quote takes the touch from the row. */
+export default function SpaceReplyQuote({ id, quote, onPress, hold }: { id: string; quote: SpaceQuote; onPress?: () => void; hold?: SafetyHoldBinding }): React.ReactElement {
   const chip = (
     <View style={s.chip}>
       <View style={s.bar} />
@@ -60,7 +64,7 @@ export default function SpaceReplyQuote({ id, quote, onPress }: { id: string; qu
   );
   if (onPress && !quote.gone) {
     return (
-      <TouchableOpacity onPress={onPress} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.touch} testID={`space-chat-quote-${id}`}>
+      <TouchableOpacity {...hold} onPress={onPress} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.touch} testID={`space-chat-quote-${id}`}>
         {chip}
       </TouchableOpacity>
     );

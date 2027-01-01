@@ -3,7 +3,7 @@
  * the road reads the phone's clock, and the hour that comes twice in the night the clocks go back carries the zone's name.
  */
 import { resolveClientTimezone } from '../../../api/schedulingApi';
-import { calendarDateInZone, formatTime, zoneAbbrev, zonesDiffer, type SlotDay } from '../../../calendar/calendarTime';
+import { calendarDateInZone, dayInWords, formatTime, zoneAbbrev, zonesDiffer, type SlotDay } from '../../../calendar/calendarTime';
 import { layout, spacing } from '../../../theme/tokens';
 
 const MINUTE = 60_000;
@@ -45,6 +45,12 @@ export const longWords = (start: string | Date) => `${dateWords(new Date(start))
 export function momentWords(start: string | Date, now: Date = new Date()): string {
   const ahead = daysFrom(now, dayKey(start));
   return ahead >= 0 && ahead <= 6 ? `${at(new Date(start), { weekday: 'short' })} ${clockWords(start)}` : longWords(start);
+}
+
+/** The start of a sentence about it: "Friday 1:00 PM" up to six days ahead, "Friday, October 23, 1:00 PM" beyond. */
+export function dayAndClock(start: string, now: Date): string {
+  const { day, near } = dayInWords(start, now);
+  return `${day}${near ? '' : ','} ${clockWords(start)}`;
 }
 
 /** "12:00 PM for Jordan", "Sat 1:00 AM for Jordan" when the client has another day; null when both clocks say the same. */

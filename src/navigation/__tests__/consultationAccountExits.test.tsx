@@ -54,6 +54,7 @@ import React from 'react';
 import { ActionSheetIOS, Alert, BackHandler, Linking, type AlertButton } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { turnWheel } from '../../testSupport/turnWheel';
 import ConsultationOnboardingNavigator from '../ConsultationOnboardingNavigator';
 import { deletionApi } from '../../services/api';
 import { dataExportApi, DOWNLOAD_ROUTE } from '../../services/dataExportApi';
@@ -80,7 +81,7 @@ type R = Awaited<ReturnType<typeof render>>;
 
 async function pickUnder16(r: R) {
   await r.findByTestId('consult-screen-B2');
-  await fireEvent(r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: 0 } } });
+  await turnWheel(fireEvent, r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 0);
   for (const w of ['wheel-dob-day', 'wheel-dob-year']) {
     await fireEvent(r.getByTestId(w), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
   }

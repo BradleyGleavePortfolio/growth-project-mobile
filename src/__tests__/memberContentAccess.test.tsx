@@ -269,6 +269,14 @@ const REGISTRY: Surface[] = [
   { file: 'components/community/SpaceTree.tsx', kind: 'list', what: 'the coach row unread in the space tree (useSpaceTree, drawn by SpaceTree)',
     how: 'blockSync reads [\'community\', \'home\', \'coach-unread\'] again at once; useCoachChatClosed drops the coach row when the chat is closed', proof: { by: 'cache', id: 'badge-coach-unread' },
     exports: ['useSpaceTree', 'SpaceTree'] },
+  // CLIENT-COMMUNITY-HOME-M: the client's Home reads All activity itself only to know that nothing is in it ("Nothing new").
+  { file: 'screens/community/CommunityHomeScreen.tsx', kind: 'list', what: 'whether the client\'s Activity tab has a row to show (CoachActivityTab draws the rows and counts them)',
+    how: 'a person in my block store counts as no row at once (a useBlockedUsersStore filter at render); the server leaves out the rest',
+    proof: { by: 'suite', file: 'screens/community/__tests__/ClientCommunityHome.test.tsx', titles: ['nothing new: one line; a person I blocked leaves it empty too'] },
+    report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx'] } },
+  { file: 'components/community/challenges/ChallengesTab.tsx', kind: 'list', what: 'the name and the days of the challenge\'s space (useCommunityCohorts), my own spaces as the coach made them',
+    how: 'a ban or a departure (the server refuses the challenges) draws "Challenges did not load" and none of what was saved',
+    proof: { by: 'suite', file: 'components/community/challenges/__tests__/ChallengesTab.test.tsx', titles: ['a community that is closed to the client shows none of what was saved'] } },
   { file: 'navigation/CoachNavigator.tsx', kind: 'list', what: 'the coach bell count',
     how: 'useCoachNotificationUnreadCount re-reads on a block or unblock (its effect depends on the block store)', proof: { by: 'state', id: 'coach-bell-source' } },
   { file: 'screens/community/CommunityDmThreadScreen.tsx', kind: 'list', what: 'the DM messages',
@@ -314,18 +322,28 @@ const REGISTRY: Surface[] = [
   { file: 'screens/community/CommunityVoiceNoteDetail.tsx', kind: 'list', what: 'one voice note page', how: 'server read only',
     proof: cacheGap('voiceKeys.note', 'voice-note', 'the cached note of a person I just blocked still opens and plays from the cache') },
   { file: 'screens/community/CommunityChallengeDetailScreen.tsx', kind: 'list', what: 'challenge notes and the leaderboard',
-    how: 'closed (ban, departure, challenge gone) hides the notes; a blocked person\'s cached notes are not dropped',
-    proof: cacheGap('[\'community\', \'challenge\', id, \'comments\']', 'challenge-notes', 'cached challenge notes keep a blocked author\'s rows until the next read') },
+    how: 'closed (ban, departure, challenge gone) hides the notes; the page draws neither the notes nor the place of a person I blocked, though the cache keeps the notes',
+    proof: cacheGap('[\'community\', \'challenge\', id, \'comments\']', 'challenge-notes', 'cached challenge notes keep a blocked author\'s rows until the next read; the page leaves them out (CHALLENGE-PAGE-M)') },
+  { file: 'components/community/challenges/ChallengeNotes.tsx', kind: 'list', what: 'the notes of a challenge as its page gives them (CHALLENGE-PAGE-M)',
+    how: 'drawn only by the challenge\'s page, which leaves out the notes of a person I blocked and gives none once the space is closed to me',
+    proof: { by: 'host', host: 'screens/community/CommunityChallengeDetailScreen.tsx' } },
   { file: 'screens/community/CoachCommunityInboxScreen.tsx', kind: 'list', what: 'the coach community inbox rows',
     how: 'filters my blocks from the block store at render (blockedIds)', proof: { by: 'state', id: 'coach-community-inbox-source' } },
   // FIX-D10C-1 (D10C-OP1, the operator's grant): the coach's S v2 Community Home reads two counts and his own community's name.
   { file: 'screens/community/CoachSpacesHomeScreen.tsx', kind: 'list',
-    what: 'the coach Home: the Reports count, the Inbox count of the first page, and the community\'s name',
+    what: 'the coach Home: the Reports count, the Inbox count of the first page (behind the name), each space\'s new messages as a number, and the community\'s name',
     how: 'the Inbox count leaves out my blocks at once by the Inbox page\'s rule (a useBlockedUsersStore filter) and drops a blocked or banned author\'s cached rows (dropAuthorFromCoachInbox); the Reports count is the moderation queue the coach must see, as CommunityReportsEntry\'s EXEMPT row; the name is his own community\'s',
     proof: { by: 'suite', file: 'screens/community/__tests__/D10CCoachHome.test.tsx', titles: [
       'KT-2: a client I block from another screen leaves the Inbox number on the Home at once, with no new inbox read',
       'KT-2: dropAuthorFromCoachInbox (a block or a ban) drops the rows of that author from the Inbox number on the Home before any re-read answers',
     ] } },
+  // COACH-SPACE-SETTINGS-M: after Add a client the hook asks who left the space (spaceLeaveMuteApi.listLeft).
+  { file: 'hooks/useCoachSpaceSettings.ts', kind: 'list', what: 'whether the one client the coach just added had left that package space, for the line under Add a client',
+    how: 'asked only after an add that did not get the client in, and nothing of the list is kept or handed on but that one answer; a client I block is not offered for an add, and a block takes the line at once; the server leaves blocked, banned and gone people out of GET .../left',
+    proof: { by: 'suite', file: 'screens/community/__tests__/CSAMAccess.test.tsx', titles: [
+      'who left is asked only after a miss, never when the client is in', 'KT-2: a client I blocked is not offered',
+      'KT-2: a client I block takes the line about them along',
+    ] }, exports: ['useAddClient', 'useSaveSpace'] },
   { file: 'screens/community/CoachCommunityPostDetailScreen.tsx', kind: 'list', what: 'a post and its comments, coach side', how: 'server read only',
     proof: cacheGap('coachCommunityKeys.post', 'coach-post-detail', 'the cached post detail keeps a blocked member\'s words until the next read') },
   // COACH-COMMUNITY-ACTIVITY-M: the coach Home's Activity tab and the number on its segment. The wire and the query hook
@@ -377,8 +395,6 @@ const REGISTRY: Surface[] = [
       { file: `${dir}CoachDmListScreen.tsx`, kind: 'list', what: 'the coach\'s DM rows: roster name, last active',
         how: 'blockSync drops a blocked client\'s row from the cached list at once (communityKeys.dmThreads prefix); the server leaves out theirs, bans and departures',
         proof: { by: 'suite', file, titles: [BLOCK] } },
-      { file: `${dir}CoachDmEntryRow.tsx`, kind: 'list', what: '"{n} conversations" on the coach Community home',
-        how: 'counts the same cached list, so a block drops it at once', proof: { by: 'suite', file, titles: [BLOCK] } },
       { file: `${dir}coachDm.tsx`, kind: 'list', what: 'useCoachDms: the coach\'s DM list read (useDmThreads with ?limit=100)',
         how: 'the client\'s hook under the same key prefix, which blockSync filters; the row stops nothing (exports: []), so each caller is named on its own', proof: { by: 'suite', file, titles: [BLOCK] }, exports: [] },
       { file: `${dir}CoachDmNewScreen.tsx`, kind: 'composer', what: 'New message: opens a DM with one client (communityApi.openDmThread); sends no words',
@@ -424,6 +440,9 @@ const REGISTRY: Surface[] = [
     how: 're-read on focus (a block is made on another screen, so coming back reads again); the server count leaves a closed chat out', proof: { by: 'state', id: 'focus-reread-coach-home' } },
   { file: 'screens/coach/lookup/ClientLookupScreen.tsx', kind: 'list', what: 'unread per client in the coach lookup',
     how: 're-read on focus; the server count leaves a closed chat out', proof: { by: 'state', id: 'focus-reread-lookup' } },
+  { file: 'screens/coach/several/SelectClientsScreen.tsx', kind: 'list', what: 'unread per client on the page where a coach picks several (the chip "New messages" and a row\'s line)',
+    how: 'read when it opens and on a pull; the server count leaves a closed chat out',
+    proof: { by: 'suite', file: 'screens/coach/several/__tests__/severalWalk.test.tsx', titles: ['the numbers are read again on a pull, and a chat the server closed meanwhile counts no more'] } },
   // FIX-940 (m#940 NUDGE-GATE-M): the client file's and the risk screen's nudge gate reads the unread counts only for
   // closed_client_ids, to decide open or closed; it draws no member words and no count.
   { file: 'screens/coach/client-detail/useNudgeGate.ts', kind: 'list', what: 'reads the coach unread counts only for closed_client_ids, to gate the nudge (draws no member words or counts)',
@@ -446,6 +465,22 @@ const REGISTRY: Surface[] = [
       { file: 'components/community/space-chat/useSpaceChat.ts', kind: 'list', what: 'one space\'s messages (text, voice, photo, quotes) and its read line',
         how: 'the server leaves out blocks (both ways), bans and departed authors; my block (dropAuthor) takes the author\'s rows and every quote of them (held this visit, or by who wrote it) from every kept list, reply mode and a waiting reply at once; a read or send refused with 403 / 404 closes the space, mid-visit too (noAccess: nothing readable, no sheet, no reply)',
         proof: { by: 'suite', file, titles: [BLOCK, BLOCK_UNHELD, READ, READ_HELD, SEND] } },
+      // CHAT-REACTIONS-M: a reaction holds no words, but it is written to a member's message, so it has its own row.
+      { file: 'components/community/space-chat/useSpaceChat.ts', kind: 'composer', what: 'one\'s own reaction to a space\'s message (react)',
+        how: 'taken only for a message the open space still holds and only for the sign-in it was tapped in; offered to nobody in a space they left; the server refuses a stranger, a ban and a block (404)',
+        proof: { by: 'suite', file: 'screens/community/__tests__/CHATREACTIONSSpace.test.tsx', titles: [
+          'KT-2: a tap still waiting is never sent once its message or its space is gone: %s',
+          'KT-2: a space this person left: the tags are read, nothing is sent and the sheet has no tiles',
+        ] } },
+      // CHAT-PIN-M: the line under the bar shows a member's words outside their message, so it has its own row.
+      { file: 'components/community/space-chat/useSpaceChat.ts', kind: 'list', what: 'the space\'s pinned message on the line under the bar (its title, or its first words)',
+        how: 'the server leaves out a pin whose author this reader may not see; removed, deleted or its author blocked here, the line goes at once; a space closed mid-visit has none',
+        proof: { by: 'suite', file: 'screens/community/__tests__/CHATPINSpace.test.tsx', titles: [
+          'the coach removes it for everyone: the line and the title are gone at once',
+          'its author is blocked: the line goes at once, also while the read after the block still holds it',
+          'a block also takes the pin of a message the phone never held, until the next read says whose it was',
+          'the server closes the space: no line',
+        ] } },
       // FIX-942 (LO-942 N2): the row claims only what SEND proves; the account binding is proven in
       // spaceChatOutbox.account.test.ts and LO938R2SameAccountLogin, the sign-out in LO942 / LS942SpaceSignOut.
       { file: 'components/community/space-chat/spaceChatOutbox.ts', kind: 'composer', what: 'the space chat text outbox (texts queued on the phone, sent one at a time; a chat key with no prefix is a space, a dm: / cc: key goes to its 1:1 chat\'s registered transport and waits until one is registered)',
@@ -499,6 +534,27 @@ const REGISTRY: Surface[] = [
         proof: { by: 'suite', file: 'screens/community/__tests__/CommunitySpaceChatScreen.test.tsx', titles: [
           'a space closed to them (403 on the chat): the sheet asks for no people and lists none',
         ] } },
+      // LEADERBOARD-M: the names and scores of the coach's clients who share. The read stops nothing (exports: []), so each
+      // page that takes it is named: the board leaves a blocked person out itself, the settings page draws the own row alone.
+      ...((): Surface[] => {
+        const LB = '__tests__/LeaderboardScreen.test.tsx';
+        return [
+          { file: 'services/leaderboardApi.ts', kind: 'list', what: 'the leaderboard read (names people chose to share, a score each)',
+            how: 'the server lists only those who share, under the same coach; kept in no cache and never on the disk',
+            proof: { by: 'suite', file: LB, titles: ['KT-2: leaves the board at once, with the count and the places of those below'] }, exports: [] },
+          { file: 'screens/client/LeaderboardScreen.tsx', kind: 'list', what: 'the board: the person, the two beside them, all who share',
+            how: 'private draws no other person; shared leaves a blocked person out at once (useBlockedUsersStore), with the count and the places, and waits for that list before it draws',
+            proof: { by: 'suite', file: LB, titles: [
+              'no name of another person anywhere, in words or for a screen reader, and one main button',
+              'KT-2: leaves the board at once, with the count and the places of those below',
+              'KT-2: is not counted for a private person either',
+              'KT-2: the board waits for the list of blocked people, so nobody shows and then goes',
+            ] } },
+          { file: 'screens/client/LeaderboardSettingsScreen.tsx', kind: 'list', what: 'the own row of the same read, for the name in the box',
+            how: 'takes the row that is the person\'s own and draws no other',
+            proof: { by: 'suite', file: LB, titles: ['KT-2: the settings page draws no other person of the answer'] } },
+        ];
+      })(),
       // LEAVE-MUTE-M (agent 203, b#1168): a space's left list ("{name} left"), her thread states and notification setting
       // (lists), and her own leave, join, thread and notification choices (no member words, but the scan counts a member
       // API's non-read methods as sends). The wire (spaceLeaveMuteApi) stops nothing, as spaceChatApi's row; the hook
@@ -568,6 +624,7 @@ const REGISTRY: Surface[] = [
   ...([
     ['screens/client/ProgressScreen.tsx', 'Share a progress card: ShareSheet ("Send to {coach}")', SHARE],
     ['screens/client/active-workout/WorkoutFinishSummary.tsx', 'Share a finished workout: ShareSheet ("Send to {coach}")', SHARE],
+    ['screens/client/active-workout/line/LineDone.tsx', 'Share a recent best from the last page: ShareSheet ("Send to {coach}")', SHARE],
     ['screens/client/wearables/MetricDetailV2.tsx', 'Share a metric card: ShareSheet ("Send to {coach}")', SHARE],
     ['navigation/CommunityNavigator.tsx', 'the voice note composer route', ['screens/community/CommunityVoiceComposerScreen.tsx']],
     ['navigation/ClientNavigator.tsx', 'the wins route (CommunityScreen)', ['screens/client/CommunityScreen.tsx']],
@@ -602,11 +659,17 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'hooks/useVoiceFeed.ts', kinds: ['list'], why: 'voice read hooks of the registered voice lists', passes: true },
   { file: 'hooks/useCommunitySearch.ts', kinds: ['list'], why: 'search hook of the registered search screen', passes: true },
   { file: 'hooks/useCoachCommunity.ts', kinds: ['list'], why: 'coach community read hooks of the registered coach screens', passes: true },
+  { file: 'api/coachChallengesApi.ts', kinds: ['list'], why: "wire wrapper: the coach's own challenge, no member's words", passes: true },
+  { file: 'hooks/useCoachChallenges.ts', kinds: ['list'], why: "read hook of the coach's own challenge form", passes: true },
   { file: 'hooks/useInboxTriage.ts', kinds: ['list'], why: 'triage hook of the registered coach community inbox', passes: true },
   { file: 'hooks/useCoachChatClosed.ts', kinds: ['list'], why: 'the closed gate itself (reads only the closed header)' },
   { file: 'hooks/useNotifications.ts', kinds: ['list'], why: 'first payment notice only (money, no member words)', exports: ['useFirstPaymentNotification'] },
   { file: 'components/messaging/ConversationClosed.tsx', kinds: ['list'], why: 'the closed gate itself (reads the coaching row)' },
   { file: 'components/messaging/ReportMessageSheet.tsx', kinds: ['composer'], why: 'a report to the safety team, never to the person' },
+  { file: 'components/community/coach/CommunityNameSheet.tsx', kinds: ['composer'], why: 'coach admin: the name of the coach\'s own community (COACH-COMMUNITY-NAME-M)' },
+  // COACH-CHALLENGE-START-M: the coach's own challenge form. It types to nobody and shows nobody's words but the coach's.
+  { file: 'components/community/coach/ChallengeFormParts.tsx', kinds: ['composer'], why: "coach admin: a challenge's name, goal, unit and words" },
+  { file: 'screens/community/CoachChallengeEditScreen.tsx', kinds: ['composer', 'list'], why: "coach admin: starts and changes the coach's own challenge; reads that one, never who takes part" },
   { file: 'components/community/SearchBar.tsx', kinds: ['composer'], why: 'a search field; sends nothing to anyone' },
   // SPLIT-938C: the file's one export is SpaceListButton (it has no default export and no export named like the file),
   // so the row stopped nothing until it named it: the space chat, the first new screen to draw the button, was named for the field.
@@ -615,12 +678,12 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'screens/coach/MessagesScreen.tsx', kinds: ['composer'], why: 'its only field searches clients' },
   { file: 'screens/coach/CoachBookingInboxScreen.tsx', kinds: ['composer'], why: 'a call link for a booking, not a chat' },
   { file: 'screens/coach/broadcasts/BroadcastComposerScreen.tsx', kinds: ['composer'], why: 'one to many: the server picks who gets it (the backend half of KT-2); the coach never types into a member\'s conversation here' },
-  { file: 'screens/community/CoachCommunityCohortsScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: a space name; the list of the coach\'s own spaces' },
+  { file: 'screens/coach/broadcasts/useBroadcastSend.ts', kinds: ['composer'], why: 'the send of the broadcast composer: one to many, the server picks who gets it' },
   { file: 'screens/community/CoachNewSpaceScreen.tsx', kinds: ['composer', 'list'], why: "coach admin: a new space's name" },
-  { file: 'screens/community/CoachCommunityCohortDetailScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: invites and the roster the coach needs to remove a member' },
   { file: 'screens/community/CoachCommunityEventsScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: event details; the coach\'s own events' },
   // COACH-SPACE-SETTINGS-M (CSSM-OP1, for the operator's grant, as D10C-OP2 for New space): Space settings' two text boxes.
   { file: 'screens/community/CoachSpaceSettingsScreen.tsx', kinds: ['composer'], why: 'coach admin: his own space\'s name and description' },
+  { file: 'components/community/coach/AddClientSheet.tsx', kinds: ['composer'], why: 'its only field searches the coach\'s own clients (a blocked one is left out); the tap sends a user id, no words' },
   { file: 'screens/settings/RomanChatsConfirmSheet.tsx', kinds: ['composer'], why: 'Roman (the assistant), not a member' },
   { file: 'screens/community/CoachCommunityModerationScreen.tsx', kinds: ['list'], why: 'moderation: the coach must see reported words to remove them (the removal path itself)' },
   { file: 'screens/coach/CommunityReportsEntry.tsx', kinds: ['list'], why: 'moderation: the count of reports waiting' },
@@ -636,6 +699,10 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'screens/community/CommunityClassroomScreen.tsx', kinds: ['list'], why: 'coach-made lessons' },
   { file: 'screens/community/CommunityWearablePromptsScreen.tsx', kinds: ['list'], why: 'coach-only prompts the server drafts from a client\'s own opted-in wearable insights' },
   { file: 'screens/roman/RomanChatScreen.tsx', kinds: ['list', 'composer'], why: 'Roman (the assistant), not a member' },
+  // CTM-OP1 (the operator's grant, 12-27, for CHALLENGES-TAB-M): the third tab opens the sheet with one number box. Its limit is
+  // the case "CTM-OP1" at the end of this file.
+  { file: 'components/community/challenges/ChallengesTab.tsx', kinds: ['composer'],
+    why: 'my own number in a challenge (ChallengeProgressSheet): a number, no words; others see it only on the board, when I share' },
   // FR-911R2 (F1): a services/api call whose path the scan cannot read fails closed; the ones in src/ today, each with why.
   { file: 'services/health/ingestBatching.ts', kinds: ['composer'], exports: ['postIngestBatches'],
     why: 'my own health samples to WEARABLES_INGEST_PATH (/v1/wearables/samples/ingest), through a post seam whose path is a parameter; no member words' },
@@ -722,6 +789,7 @@ const SEG = '(\\$\\{\\?\\}|[^/?$])+';
 const MEMBER_ROUTES = [
   'community', 'messages', 'nudges', 'coach/messages', `coach/clients/${SEG}/(messages|nudges)`, 'coach/command-center/inbox',
   'notifications(?!/(preferences|timezone)(/|\\?|$))',
+  'me/leaderboard', // LEADERBOARD-M: the names of the coach's clients who share
 ];
 const MEMBER_PATH = new RegExp(`^/(${MEMBER_ROUTES.join('|')})(/|\\?|$|\\$\\{)`);
 const WIRE_VERBS = new Set(['get', 'post', 'put', 'patch', 'delete']);
@@ -754,6 +822,9 @@ const NOT_CONTENT: Record<string, string> = {
   communityWearablePromptsApi: 'coach-only prompts the server drafts from a client\'s own opted-in wearable insights: no other member\'s words',
   communitySafetyApi: 'my own safety notices and the people I blocked (that list exists to unblock them); a report or block goes to the safety team, never to the person',
   'communityChallengesApi.listChallenges': 'coach-made challenges of a space (title, goal); the notes and leaderboard are the registered challenge screen',
+  'communityChallengesApi.getChallenge': 'one coach-made challenge and my own progress in it (CHALLENGES-TAB-M): no other member\'s words or rows',
+  'coachApi.getCard': 'the coach\'s own bio, read on their Settings: no member\'s words',
+  'coachApi.saveCard': 'the coach\'s own bio, saved from their Settings: it goes to no thread and no space',
   'coachCommunityApi.getDashboard': 'the coach\'s own spaces and totals, no row, name or words of a member; the rows behind them are the registered coach community inbox',
   'coachCommunityApi.getCohorts': 'coach admin: the coach\'s own spaces (names)',
   'coachCommunityApi.getCohortDetail': 'coach admin: a space and its roster, which the coach needs to invite or remove a member',
@@ -1552,6 +1623,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
     'screens/client/MessagesScreen.tsx', 'screens/community/CommunityDmThreadScreen.tsx', 'screens/community/CommunityThreadScreen.tsx',
     'screens/community/CommunitySpaceChatScreen.tsx'] },
   // Parts drawn only inside a surface above.
+  'components/community/challenges/ChallengeNotes.tsx': { by: 'host', host: 'screens/community/CommunityChallengeDetailScreen.tsx' },
   'components/community/space-chat/useSpaceChat.ts': { by: 'host', host: 'screens/community/CommunitySpaceChatScreen.tsx' },
   'components/community/space-chat/SpaceVoiceNote.tsx': { by: 'host', host: 'screens/community/CommunitySpaceChatScreen.tsx' },
   // No one's words, photo or voice.
@@ -1561,14 +1633,15 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'navigation/ClientNavigator.tsx': NO_WORDS('the Community tab badge, a count'),
   'screens/community/CommunityTabScreen.tsx': NO_WORDS('the Community tab badge, a count'),
   'components/community/SpaceTree.tsx': NO_WORDS('the coach row\'s unread count'),
+  'components/community/challenges/ChallengesTab.tsx': NO_WORDS('a challenge and the name of its space, both the coach\'s own, and my own number'),
   'navigation/CoachNavigator.tsx': NO_WORDS('the coach bell count'),
   'screens/community/CommunityComposerScreen.tsx': NO_WORDS('reads only to decide open or closed'),
-  'screens/community/coach-dm/CoachDmEntryRow.tsx': NO_WORDS('"{n} conversations", a count'),
   'screens/community/CoachSpacesHomeScreen.tsx': NO_WORDS('the Reports and Inbox counts, his community\'s name and his own spaces\' names; no member\'s words'),
   'screens/community/coach-dm/coachDm.tsx': NO_WORDS('the DM list read hook'),
   'screens/coach/cross-pillar/CrossPillarMessagesScreen.tsx': NO_WORDS('a total unread count'),
   'screens/coach/home-v11/useCoachHomeV11.ts': NO_WORDS('unread counts'),
   'screens/coach/lookup/ClientLookupScreen.tsx': NO_WORDS('unread per client, a count'),
+  'screens/coach/several/SelectClientsScreen.tsx': NO_WORDS('unread per client, a count'),
   'screens/coach/client-detail/useNudgeGate.ts': NO_WORDS('reads counts only to gate the nudge'),
   'components/community/space-chat/spaceChatApi.ts': NO_WORDS('the wire; draws nothing'),
   'components/community/space-chat/spaceMembers.ts': NO_WORDS('people\'s names and roles for Space info, none of their words'),
@@ -1576,7 +1649,11 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'components/community/space-chat/SpaceChatComposer.tsx': NO_WORDS('the @ list it draws: people\'s names and roles, none of their words'),
   'components/community/space-chat/SpaceInfoSheet.tsx': NO_WORDS('people\'s names and roles for Space info, none of their words'),
   'components/community/space-chat/spaceLeaveMuteApi.ts': NO_WORDS('the leave and mute wire; draws nothing'),
+  'hooks/useCoachSpaceSettings.ts': NO_WORDS('one client\'s name, which the coach just tapped, and whether they left; none of anyone\'s words'),
   'components/community/space-chat/useSpaceLeaveMute.ts': NO_WORDS('"{name} left" lines (people\'s names) and her own thread and notification settings, none of anyone\'s words'),
+  'services/leaderboardApi.ts': NO_WORDS('the wire; draws nothing'),
+  'screens/client/LeaderboardScreen.tsx': NO_WORDS('people\'s names (word-checked by the server) and scores, none of their words'),
+  'screens/client/LeaderboardSettingsScreen.tsx': NO_WORDS('the person\'s own name'),
   // Navigators: their parts' own.
   'navigation/CommunityNavigator.tsx': { by: 'via' },
   'navigation/CoachCommunityNavigator.tsx': { by: 'via' },
@@ -2337,7 +2414,7 @@ describe('FIX-911R4: a via row mutes its parts only at its root and in the expor
     return [s, `import React from 'react';\nimport { FIX911R4Wrap } from './${base}';\nexport default function FIX911R4Card() { return <FIX911R4Wrap />; }\n`] as const;
   };
   it('every via part is imported by a name the cases below draw', () => {
-    expect(cases.length).toBe(14);
+    expect(cases.length).toBe(15);
     expect(cases.filter(([, f, p]) => !localOf(f, p)).map(([k, f, p]) => `${k} ${f} ${p}`)).toEqual([]);
   });
   it.each(cases)('%s via %s: a new export drawing %s, drawn on a new screen, names that screen (the via file stays muted)', (kind, file, part) => {
@@ -2425,5 +2502,40 @@ describe('ROMAN-HOLD-M2: the RomanChatScreen composer exemption stops only Roman
       `composer ${roman}`, 'composer screenshots/ScreenshotNavigator.tsx',
     ]);
     expect(unnamed(scanCtx())).toEqual([]);
+  });
+});
+
+// CTM-OP1 (the operator's grant): ChallengesTab's EXEMPT row stands for one number box, never for a box with words.
+describe('CTM-OP1: the ChallengesTab composer exemption stands for the progress number alone', () => {
+  const tab = 'components/community/challenges/ChallengesTab.tsx';
+  /** What the tab sends: whether words of a member can go out (the folder rule off, so a number box alone is no reason),
+   * and each method it reaches that writes to the server, through any part or hook. */
+  const sends = (text: string) => {
+    const ctx = scanCtx({ [tab]: text }, { byPlace: false });
+    const words = classify(tab, text, ctx).composer;
+    const writes = new Set<string>();
+    for (const key of ctx.memo.keys()) {
+      const [mod, name] = key.split('|')[0].split(':');
+      if (/\bapi\s*\.\s*(post|put|patch|request)\b/.test(infoOf(ctx, mod).decls.get(name)?.getText() ?? '')) writes.add(name);
+    }
+    return { words, writes: [...writes].sort() };
+  };
+  const number = { words: false, writes: ['communityChallengesApi.join', 'communityChallengesApi.updateProgress'] };
+  it('one row stands for the file; it sends my place and my number, and a note, a comment or a post beside them is seen', () => {
+    expect(EXEMPT.filter((e) => e.file === tab)).toEqual([{ file: tab, kinds: ['composer'],
+      why: 'my own number in a challenge (ChallengeProgressSheet): a number, no words; others see it only on the board, when I share' }]);
+    expect(REGISTRY.filter((r) => r.file === tab).map((r) => r.kind)).toEqual(['list']);
+    const text = read(tab);
+    expect(classify(tab, text).composer).toBe(true); // the number box itself
+    expect(sends(text)).toEqual(number);
+    // made-up tabs: the same file, and it sends words too
+    const with_ = (imp: string, body: string) => `${text}\n${imp}\nexport function Words() {\n  ${body}\n}\n`;
+    const note = sends(with_("import { communityChallengesApi as wire } from '../../../api/communityChallengesApi';", "return wire.addComment('c', 'words');"));
+    expect(note).toEqual({ words: true, writes: ['communityChallengesApi.addComment', ...number.writes] });
+    expect(sends(with_("import { useAddComment as useSay } from '../../../hooks/useCommunity';", "return useSay('p');")).words).toBe(true);
+    expect(sends(with_("import raw from '../../../services/api';", "return raw.post('/community/posts', { body: 'words' });")).words).toBe(true);
+    // and the row stops this file only: another page with the same sheet is still named
+    const peek = 'screens/client/CtmOp1Peek.tsx';
+    expect(classify(peek, "import React from 'react';\nimport Sheet from '../../components/community/ChallengeProgressSheet';\nexport default () => <Sheet />;\n").composer).toBe(true);
   });
 });

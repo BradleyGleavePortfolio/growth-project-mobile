@@ -92,6 +92,7 @@ jest.mock('../lib/analytics', () => ({ track: jest.fn(), identify: jest.fn(), re
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, cleanup, configure, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { turnWheel } from '../testSupport/turnWheel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios';
@@ -219,7 +220,10 @@ afterAll(() => {
   __resetRefreshStateForTests();
 });
 
-const CHANGED = { height_cm: 171, dob: '1990-01-02', diet_restrictions: ['None'] };
+const CHANGED = { height_cm: 172.7, dob: '1990-01-02', diet_restrictions: ['None'] };
+/** The height the page shows, in feet and inches, and the inches as they are typed: 5 ft 8 in is 172.7 cm. */
+const FEET = 'Height, feet', INCHES = 'Height, inches';
+const height = (view: View) => [FEET, INCHES].map((label) => view.getByLabelText(label).props.value).join(' ft ');
 type Late = (r: Reply) => Promise<void>;
 /** The first person changes three values in Edit profile and taps Save; the save waits for its answer. */
 async function savesProfileLate(): Promise<{ view: View; answer: Late }> {
@@ -227,9 +231,9 @@ async function savesProfileLate(): Promise<{ view: View; answer: Late }> {
   await signsIn(JO);
   const view = await open();
   await fireEvent.press(await view.findByTestId('open-EditProfile'));
-  await waitFor(() => expect(view.getByLabelText('Height in centimeters').props.value).toBe('170'));
-  await fireEvent.changeText(view.getByLabelText('Height in centimeters'), '171');
-  await fireEvent.changeText(view.getByLabelText('Date of birth'), '1990-01-02');
+  await waitFor(() => expect(height(view)).toBe('5 ft 7'));
+  await fireEvent.changeText(view.getByLabelText(INCHES), '8');
+  await fireEvent.changeText(view.getByLabelText('Date of birth'), '01/02/1990');
   await fireEvent.press(view.getByLabelText('None'));
   await fireEvent.press(view.getByLabelText('Save profile'));
   await waitFor(() => expect(saves()).toHaveLength(1));
@@ -329,7 +333,7 @@ describe.each(PAGES)('%s, signed out before the answer', (_page, savesLate, page
       await expectNothingOf(ADULT);
       expect(view.queryByTestId('nav-client')).toBeNull(); // Home is behind the page
       if (page !== 'EditProfile') return;
-      expect(view.getByLabelText('Height in centimeters').props.value).toBe('190');
+      expect(height(view)).toBe('6 ft 3');
       expect(view.getByLabelText('Nut Allergy').props.accessibilityState.selected).toBe(true);
       await fireEvent.press(view.getByLabelText('Save profile'));
       await view.findByTestId('nav-client');
@@ -404,7 +408,7 @@ describe('one person on a slow line', () => {
     expect(await onPhone()).toEqual(JO);
     await fireEvent.press(view.getByLabelText('Save profile'));
     await view.findByTestId('nav-client');
-    expect((await kept())?.height_cm).toBe(171);
+    expect((await kept())?.height_cm).toBe(172.7);
   });
   it('Edit profile is left and opened again before the answer: the values are kept', async () => {
     const { view, answer } = await savesProfileLate();
@@ -412,14 +416,14 @@ describe('one person on a slow line', () => {
     await fireEvent.press(await view.findByTestId('open-EditProfile'));
     await settle();
     await answer({ status: 200 });
-    expect((await kept())?.height_cm).toBe(171);
+    expect((await kept())?.height_cm).toBe(172.7);
     expect(alert).not.toHaveBeenCalled();
   });
   it.each(['the read of the account', 'the save itself'])('Edit profile is left and opened again during %s: the late answer does not close the page that is open now', async (part) => {
     await signsIn(JO);
     const view = await open();
     await fireEvent.press(await view.findByTestId('open-EditProfile'));
-    await waitFor(() => expect(view.getByLabelText('Height in centimeters').props.value).toBe('170'));
+    await waitFor(() => expect(height(view)).toBe('5 ft 7'));
     const answer = answerLate(part === 'the save itself' ? 'PUT /profile' : 'GET /auth/me');
     await fireEvent.press(view.getByLabelText('Soy'));
     await fireEvent.press(view.getByLabelText('Save profile'));
@@ -430,7 +434,7 @@ describe('one person on a slow line', () => {
     await answer({ status: 200, data: JO });
     expect(saves().map((s) => s.body.diet_restrictions)).toEqual([['Soy']]);
     expect((await kept())?.diet_restrictions).toEqual(['Soy']);
-    expect(view.getByLabelText('Height in centimeters')).toBeTruthy();
+    expect(view.getByLabelText(FEET)).toBeTruthy();
     expect(view.queryByTestId('nav-client')).toBeNull(); // Home is behind the page
     await fireEvent.press(view.getByLabelText('Back')); // one page, not two
     await view.findByTestId('nav-client');
@@ -439,11 +443,11 @@ describe('one person on a slow line', () => {
     const { view, answer } = await savesProfileLate();
     await fireEvent.press(view.getByTestId('open-Recipes', { includeHiddenElements: true })); // as a tap on a push does
     await settle();
-    expect(view.queryByLabelText('Height in centimeters')).toBeNull();
+    expect(view.queryByLabelText(FEET)).toBeNull();
     await answer({ status: 200 });
-    expect((await kept())?.height_cm).toBe(171);
+    expect((await kept())?.height_cm).toBe(172.7);
     expect(view.queryByTestId('nav-client')).toBeNull(); // Recipes is still in front
-    expect(view.queryByLabelText('Height in centimeters', { includeHiddenElements: true })).toBeNull();
+    expect(view.queryByLabelText(FEET, { includeHiddenElements: true })).toBeNull();
   });
   it('signed out and in again before the answer: it is that person\'s own save, and is kept', async () => {
     const { view, answer } = await savesProfileLate();
@@ -480,7 +484,7 @@ describe('one read of this phone fails while the same person is signed in', () =
     const view = await open();
     await view.findByTestId('consult-screen-B2');
     for (const [id, row] of [['month', 0], ['day', 0], ['year', 60]] as const) {
-      await fireEvent(view.getByTestId(`wheel-dob-${id}-scroll`, { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: row * 44 } } });
+      await turnWheel(fireEvent, view.getByTestId(`wheel-dob-${id}-scroll`, { includeHiddenElements: true }), row * 44);
     }
     await fireEvent.press(view.getByTestId('consult-continue'));
     await waitFor(() => expect(saves()).toHaveLength(1));
@@ -511,12 +515,12 @@ describe('one read of this phone fails while the same person is signed in', () =
     await signsIn(JO);
     const view = await open();
     await fireEvent.press(await view.findByTestId('open-EditProfile'));
-    await waitFor(() => expect(view.getByLabelText('Height in centimeters').props.value).toBe('170'));
-    await fireEvent.changeText(view.getByLabelText('Height in centimeters'), '171');
+    await waitFor(() => expect(height(view)).toBe('5 ft 7'));
+    await fireEvent.changeText(view.getByLabelText(INCHES), '8');
     await readFails();
     await fireEvent.press(view.getByLabelText('Save profile'));
     await view.findByTestId('nav-client');
-    expect(await onPhone()).toMatchObject({ id: JO.id, email: JO.email, profile: { height_cm: 171 } });
+    expect(await onPhone()).toMatchObject({ id: JO.id, email: JO.email, profile: { height_cm: 172.7 } });
   });
   it('before the food answers are saved in Recipes: the record is kept whole and gets the answers', async () => {
     await signsIn(JO);

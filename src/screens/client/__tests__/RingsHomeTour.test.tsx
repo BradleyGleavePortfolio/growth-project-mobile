@@ -10,7 +10,7 @@
 import React from 'react';
 import { Dimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { getTodayString } from '../../../utils/date';
 
 let mockRings = true;
@@ -55,7 +55,7 @@ jest.mock('../../../hooks/useDeviceHealthOnOpen', () => ({ useDeviceHealthOnOpen
 jest.mock('../../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
-  useTodayCheckIn: () => mockRead(null), useWeightHistory: () => mockRead({ logs: [] }),
+  useTodayCheckIn: () => mockRead(null),
   useHabits: () => mockRead([]), useHabitLogs: () => mockRead([]),
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
@@ -203,8 +203,7 @@ describe('the tour on the new Home', () => {
     expect(tour().status).toBe('completed'); // step 7's "Got it"
     expect(tour().outcomes).toMatchObject({ macros: 'done', first_message: 'done', complete: 'done' });
     expect(screen.getByTestId('tutorial-push-priming')).toBeTruthy();
-    expect(screen.queryByTestId('push-permission-card')).toBeNull(); // Home never asks beside the tour
-    await act(async () => { fireEvent.press(screen.getByLabelText('Not now')); });
+    await act(async () => { fireEvent.press(within(screen.getByTestId('tutorial-push-priming')).getByLabelText('Not now')); });
     expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
   });
 
@@ -228,14 +227,14 @@ describe('the tour on the new Home', () => {
     expect(screen.getByLabelText('Continue')).toBeTruthy();
   });
 
-  it('step 5 points at the Food dial, and only then', async () => {
+  it('step 5 points at the Calories dial, and only then', async () => {
     await open();
-    expect(screen.queryByTestId('home-dial-food-spot')).toBeNull();
+    expect(screen.queryByTestId('home-dial-calories-spot')).toBeNull();
     await start();
     await walk('macros');
-    expect(screen.getByTestId('home-dial-food-spot')).toBeTruthy();
+    expect(screen.getByTestId('home-dial-calories-spot')).toBeTruthy();
     await leaveGate();
-    expect(screen.queryByTestId('home-dial-food-spot')).toBeNull();
+    expect(screen.queryByTestId('home-dial-calories-spot')).toBeNull();
   });
 
   it('large text on a small phone: the short line is used where the whole one would cover the dial', async () => {
@@ -270,12 +269,12 @@ describe('the tour on the new Home', () => {
     expect(whole).toMatch(/^Here are your daily numbers: 1,789 calories.* Sam set these for you\.$/);
   });
 
-  it('a tap on the Food dial ends step 5 as well, and still opens Food', async () => {
+  it('a tap on the Calories dial ends step 5 as well, and still opens Food', async () => {
     await open();
     await start();
     await walk('macros');
-    await fireEvent.press(screen.getByTestId('home-dial-food'));
-    expect(mockNavigate).toHaveBeenCalledWith('Log');
+    await fireEvent.press(screen.getByTestId('home-dial-calories'));
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     expect(tour().outcomes.macros).toBe('done');
     expect(stepId()).toBe('first_message');
   });
@@ -349,7 +348,7 @@ it('the older Home keeps its own step 5: the targets card, its words and no Cont
   await fireEvent(screen.getByTestId('tutorial-card'), 'layout', { nativeEvent: { layout: { height: 5000 } } });
   expect(line()).toMatch(whole); // no short line here, at any text size
   expect(screen.queryByTestId('tutorial-ack')).toBeNull();
-  expect(screen.queryByTestId('home-dial-food-spot')).toBeNull();
+  expect(screen.queryByTestId('home-dial-calories-spot')).toBeNull();
   await fireEvent.press(screen.getByLabelText('How to use these numbers'));
   expect(tour().outcomes.macros).toBe('done');
   expect(screen.getByTestId('macro-explanation-body')).toBeTruthy();

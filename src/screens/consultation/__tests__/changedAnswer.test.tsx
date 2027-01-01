@@ -16,7 +16,7 @@ import type { Answers } from '../../../lib/consultation/types';
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 
-const HELD = /hold your weight steady/;
+const HELD = /holds? your weight steady/;
 const LOSE = /lose fat at a steady pace/;
 
 /** Keeps the answers it is sent, makes one plan, and the answer that says so is lost once. */

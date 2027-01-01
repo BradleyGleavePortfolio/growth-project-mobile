@@ -75,8 +75,9 @@ it.each([false, true])('walks every governed message path on side isMe=%s', asyn
   expect(u.queryByTestId('roman-draft-mark')).toBeNull();
 });
 
-it('walks the same paths through the C3 Style B client bubble: the mark, and the time outside every bubble alike', async () => {
-  const timeOutside = new RegExp(timeB(base.created_at));
+// COACH-CHAT-WHITE-M: the time stands inside the bubble as drawn, where it stood under it ("keeps its bubbles", #203-E74).
+it('walks the same paths through the C3 Style B client bubble: the mark, and the time inside every bubble alike', async () => {
+  const timeInside = new RegExp(timeB(base.created_at));
   const styleB = (message: Parameters<typeof StyleBBubble>[0]['message'], ctx?: typeof context) => render(
     <StyleBBubble message={message} isMe={false} state="sent" groupEnd animateIn={false} reduceMotion={false}
       onLongPress={jest.fn()} onRetry={jest.fn()} draftContext={ctx} />);
@@ -84,8 +85,8 @@ it('walks the same paths through the C3 Style B client bubble: the mark, and the
     const message = { ...base, ...bubbleV2Fields(readThreadV2Fields(row), 'client', null) };
     const u = await styleB(message, row.sender_role === 'client' ? undefined : context);
     expect({ path: name, marked: Boolean(u.queryByTestId('roman-draft-mark')) }).toEqual({ path: name, marked: expected });
-    expect(u.getAllByText(timeOutside)).toHaveLength(1);
-    expect(within(u.getByLabelText(/^Message/)).queryByText(timeOutside)).toBeNull();
+    expect(u.getAllByText(timeInside)).toHaveLength(1);
+    expect(within(u.getByLabelText(/^Message/)).getByText(timeInside)).toBeTruthy();
     await u.unmount();
   }
   const u = await styleB({ ...base, drafted: true }, context);

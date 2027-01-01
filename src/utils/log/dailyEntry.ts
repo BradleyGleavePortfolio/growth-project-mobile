@@ -3,7 +3,7 @@
  * (GOAL-927-M, OPERATOR RULING 4) so the loader and the meal plan's eaten marks read one map; the
  * loader's day becomes the `day` parameter. Pure.
  */
-import type { FoodLog } from '../../types';
+import type { FoodLog, FoodPhoto } from '../../types';
 import { mapFoodItem, type RawFoodItem } from './mapFoodItem';
 
 // Wire shape returned by /v1/log/daily.
@@ -21,6 +21,7 @@ export interface DailyLogEntry {
   plan_slot_id?: string | null;
   fills_usual_meal?: boolean;
   client_uuid?: string | null;
+  photo?: FoodPhoto | null;
 }
 
 // The existing mapping intentionally writes both `foodName` (the
@@ -65,7 +66,18 @@ export function foodLogFromDailyEntry(e: DailyLogEntry, day: string): FoodLog {
     planSlotId: e.plan_slot_id || undefined,
     fillsUsualMeal: e.fills_usual_meal === true || undefined,
     clientUuid: e.client_uuid || undefined,
+    photo: e.photo || undefined,
     coachId: '',
     createdAt: e.logged_at || e.created_at || new Date().toISOString(),
   } as FoodLog & { name: string });
+}
+
+/** DAY-READ-REST-M: the way back, for a food the server has answered and no read has brought yet. */
+export function entryOfFoodLog(l: FoodLog): DailyLogEntry {
+  const m = l.quantityMultiplier || 1;
+  return {
+    id: l.id, food_item_id: l.foodItemId ?? '', user_id: l.userId, meal_type: l.mealType, quantity_multiplier: m, original_quantity: l.originalQuantity,
+    original_unit: l.originalUnit, logged_at: l.createdAt, plan_slot_id: l.planSlotId, fills_usual_meal: l.fillsUsualMeal, client_uuid: l.clientUuid, photo: l.photo,
+    food_item: { id: l.foodItemId, name: l.foodName, calories: l.calories / m, protein_g: l.protein / m, carbs_g: l.carbs / m, fat_g: l.fat / m },
+  };
 }

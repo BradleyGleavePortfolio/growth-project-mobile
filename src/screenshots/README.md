@@ -42,7 +42,7 @@ A run that would give a wrong picture fails instead:
 - A page that says something "did not load", "could not" be read or is "unavailable",
   or that asks to "try again" or to "finish setting up", is no picture (`TROUBLE` in
   the script). The run names the sentence.
-- Every image on the page has loaded whole, Roman's face is on the four pages that
+- Every image on the page has loaded whole, Roman's face is on the three pages that
   have it (`face` in `screens.ts`), and no font of the page is damaged.
 - The run stops when something else already answers on port 8081: that could be
   the Expo of another checkout.

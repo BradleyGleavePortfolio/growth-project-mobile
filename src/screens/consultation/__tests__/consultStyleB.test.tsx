@@ -182,7 +182,7 @@ describe('the questions', () => {
   it('W1: the greeting, Roman on forest, how long it takes in a pill (B_consult)', async () => {
     const { r, onNext } = await renderQ('W1');
     expect(ground(r.getByTestId('roman-line-text'))).toBe(FOREST);
-    expect(ground(r.getByText('About five minutes.'))).toBe(colors.cream);
+    expect(ground(r.getByText('About 30 short questions.'))).toBe(colors.cream);
     await fireEvent.press(r.getByTestId('consult-continue'));
     expect(onNext).toHaveBeenCalledTimes(1);
   });
@@ -247,7 +247,7 @@ describe('the result pages', () => {
     expect(r.getByLabelText('Protein 150 grams')).toBeTruthy();
     expect(r.queryByLabelText(/^Carbs/)).toBeNull();
     expect(flat(r.getByTestId('consult-finish')).backgroundColor).toBe(lightTokens.textOnAccent);
-    expect(r.getByLabelText(`Roman says: ${RESULT.program.why.join(' ')}`)).toBeTruthy();
+    expect(r.getByLabelText(`Roman says: ${RESULT.program.why[0]}`)).toBeTruthy();
   });
 
   it('paused and could not save: the words on a forest card, one forest button', async () => {

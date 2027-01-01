@@ -3,20 +3,23 @@
  * tile opens the screen that already exists for it; the water chip adds one
  * glass (8 oz, or 250 ml in metric, the Food log's first amount) with a haptic
  * for saved or not saved. Every tile read refreshes on pull and on open (focus,
- * foreground). Fasting sits 4th, as drawn (FASTING-TILE-M); the next session or
+ * foreground). Carbs first, Sleep after Water (RINGS-TODAY-M; protein has its ring); the next session or
  * logging run and Edit tiles follow in the first update.
+ * FIRST-WEEK-M (#CABO-E27): a tile with nothing in it yet says what a tap does, and "Start fast" is in outline, so that
+ * nothing here calls louder than the day's workout.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Polyline } from 'react-native-svg';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { openFood } from '../../../navigation/openFood';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useSettings } from '../../../hooks/useSettings';
-import { useHabitLogs, useHabits, useWeightHistory } from '../../../hooks/useApi';
+import { useHabitLogs, useHabits } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useClientStore } from '../../../store/clientStore';
@@ -24,15 +27,19 @@ import { getTodayString } from '../../../utils/date';
 import { PROVIDER_CONFIG } from '../../../api/wearablesConnectionsApi';
 import { STARTER_GOALS } from '../../../screens/client/wearables/starterGoals';
 import { seriesPoints } from '../../../screens/client/wearables/seriesSummary';
-import { parseWeightLogRow, weightHistoryRows } from '../../../screens/client/progress/weightHistory';
-import { settleWeighInsHeld, useSentWeighInKeys, useWeighInsOnPhone } from '../../../screens/client/progress/offlineWeighIn';
+import { settleWeighInsHeld, useSentWeighInKeys } from '../../../screens/client/progress/offlineWeighIn';
+import { unitOf } from '../../../screens/client/progress/progressV2';
+import { useOneWeightAtHome } from '../../../screens/client/progress/weightReads';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import HomeTile from './HomeTile';
-import { checkInTile, fastingTile, habitsTile, proteinTile, stepsTile, waterTile, weightTile } from './homeTiles';
+import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, TILE_PROMPT, waterTile, weightTile } from './homeTiles';
 import { useLatestFast } from './useLatestFast';
 
 export interface HomeTilesProps {
-  day: { ready: boolean; protein?: number; carbs?: number; fat?: number; proteinTarget?: number; simple: boolean; waterOz: number };
+  day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; simple: boolean; waterOz: number };
+  /** Last night, read on Home (Health and today's check-in). */
+  sleep: ReturnType<typeof sleepTile>;
+  /** Today's check-in; null with none today, undefined until it is read. */
   checkIn: unknown;
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
@@ -41,7 +48,7 @@ export interface HomeTilesProps {
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -50,10 +57,9 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
   // OFFLINE-WATER-WEIGHT-M: food's send decision, the call site's network state (LogScreen).
   const online = isEffectivelyOnline(useNetworkStatus());
   const today = getTodayString();
-  const weight = useWeightHistory(30);
   const habits = useHabits();
   const habitLogs = useHabitLogs(today);
-  // One window per local day (as the Sleep dial's), so the query key is stable and refresh refetches it.
+  // One window per local day (as the Sleep tile's), so the query key is stable and refresh refetches it.
   const range = useMemo(() => {
     const [y, m, d] = today.split('-').map(Number) as [number, number, number];
     return { from: new Date(y, m - 1, d - 7).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
@@ -62,47 +68,47 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
     { bucket: 'HEALTH_FITNESS', from: range.from, to: range.to, granularity: 'day', preferredOnly: true },
     { enabled: !!currentUser },
   );
+  // ONE-NEWEST-WEIGHT-M: the one line of Progress, with the phone's own weigh-ins and the weights of a scale or tracker.
+  const weekWeights = fitness.data && (fitness.data.series.find((s) => s.metric === 'BODY_WEIGHT_KG')?.samples ?? []);
+  const { line, whole, typed, askTyped, again: refetchWeight } = useOneWeightAtHome(currentUser?.id, weekWeights);
   // Pull to refresh on Home, and each open of Home, refetches every tile read (useQuery's refetch functions are stable).
-  const { refetch: refetchWeight } = weight;
   const { refetch: refetchHabits } = habits;
   const { refetch: refetchHabitLogs } = habitLogs;
   const { refetch: refetchFitness } = fitness;
   const { rows: fasts, refetch: refetchFasts } = useLatestFast(currentUser?.id);
-  const refetchAll = useCallback(() => {
-    void Promise.all([refetchWeight(), refetchHabits(), refetchHabitLogs(), refetchFitness(), refetchFasts()]);
+  const refetchAll = useCallback((pulled = false) => {
+    void Promise.all([refetchWeight(pulled), refetchHabits(), refetchHabitLogs(), refetchFitness(), refetchFasts()]);
   }, [refetchWeight, refetchHabits, refetchHabitLogs, refetchFitness, refetchFasts]);
   // One read per pull, keyed on the pull alone (as useRefreshOnOpen holds the latest refetchAll): a read that redraws
   // the grid (the Fasting tile's) never starts another while the pull is shown.
   const latestRefetchAll = useRef(refetchAll);
   latestRefetchAll.current = refetchAll;
   useEffect(() => {
-    if (refreshing) latestRefetchAll.current();
+    if (refreshing) latestRefetchAll.current(true);
   }, [refreshing]);
-  useRefreshOnOpen(refetchAll);
+  useRefreshOnOpen(() => refetchAll());
 
   const metric = settings.unit === 'kg';
-  const protein = proteinTile({ ready: day.ready, protein: day.protein, carbs: day.carbs, fat: day.fat, target: day.proteinTarget, simple: day.simple });
+  const carbs = carbsTile({ ready: day.ready, carbs: day.carbs, fat: day.fat, target: day.carbsTarget, fatTarget: day.fatTarget });
   const water = waterTile({ ready: day.ready && loaded, oz: day.waterOz, goalOz: settings.waterGoalOz, metric });
-  const read = useMemo(() => (weight.isSuccess
-    ? weightHistoryRows(weight.data).map((r) => parseWeightLogRow(r, currentUser?.id ?? '')).filter((r): r is NonNullable<typeof r> => r !== null)
-    : null), [weight.isSuccess, weight.data, currentUser?.id]);
-  // OFFLINE-WATER-WEIGHT-M (G1, G2): this phone's weigh-ins count once, joined by key; one sent is read back.
-  const rows = useWeighInsOnPhone(read, currentUser?.id);
+  // OFFLINE-WATER-WEIGHT-M (G2): a weigh-in this phone sent is read back.
   const sentWeighIns = useSentWeighInKeys();
   useEffect(() => {
-    if (sentWeighIns) void refetchWeight();
-  }, [sentWeighIns, refetchWeight]);
+    if (sentWeighIns) void askTyped();
+  }, [sentWeighIns, askTyped]);
   useEffect(() => {
-    if (read) void settleWeighInsHeld(read);
-  }, [read]);
-  const body = weightTile(loaded ? rows : null, metric);
+    if (typed) void settleWeighInsHeld(typed);
+  }, [typed]);
+  const weightUnit = unitOf(currentUser?.profile?.weight_unit);
+  const body = useMemo(() => weightTile(line, weightUnit, today, whole), [line, weightUnit, today, whole]);
   const habitView = habitsTile(habits.data, habitLogs.data, today);
+  const checkedIn = checkInTile(checkIn);
   const stepsSeries = fitness.data?.series.find((s) => s.metric === 'STEPS');
   // Day buckets are calendar days in UTC (as the Health screen reads them).
   const todaySteps = seriesPoints(stepsSeries).filter((p) => new Date(p.x).toISOString().slice(0, 10) === today).pop();
   const steps = stepsTile({
     today: todaySteps ? Math.round(todaySteps.y) : null,
-    // The Sleep dial's rule: "Connect" only once Health answered with no steps today and no source is connected.
+    // The Sleep tile's rule: "Connect" only once Health answered with no steps today and no source is connected.
     connected: !noSource || !fitness.isSuccess,
     goal: STARTER_GOALS.STEPS,
     source: stepsSeries?.provider_used ? PROVIDER_CONFIG[stepsSeries.provider_used]?.displayName ?? null : null,
@@ -130,8 +136,9 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
   };
 
   const tiles = [
-    <HomeTile key="protein" label="Protein" view={protein} testID="home-tile-protein" onPress={() => navigation.navigate('Log')} />,
-    <HomeTile key="water" label="Water" view={water} testID="home-tile-water" onPress={() => navigation.navigate('Log')}
+    // The lighter start (simple macro mode) shows calories and protein only, in their rings.
+    ...(day.simple ? [] : [<HomeTile key="carbs" label="Carbs" view={carbs} testID="home-tile-carbs" onPress={() => openFood(navigation)} />]),
+    <HomeTile key="water" label="Water" view={water} testID="home-tile-water" onPress={() => openFood(navigation)}
       accessory={
         <Pressable testID="home-tile-water-add" onPress={() => void addWater()} disabled={!waterReady}
           accessibilityRole="button" accessibilityLabel={`Add ${glass} ${metric ? 'milliliters' : 'ounces'} of water`}
@@ -140,10 +147,16 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
           <Text style={[styles.chipText, { color: sc.textPrimary }]}>{metric ? `${glass} ml` : `${glass} oz`}</Text>
         </Pressable>
       } />,
-    <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" onPress={() => navigation.navigate('Progress')}>
+    // #RINGS-CONNECT: Connections only when the client's connections list none connected and Health has no number for last
+    // night; every other state opens Recovery. Both sit in the Home stack, so Back lands on Home.
+    <HomeTile key="sleep" label="Sleep" view={sleep} testID="home-tile-sleep" prompt={sleep.source === 'none'}
+      onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />,
+    // "Log weight" opens the sheet it names (ClientNavigator, progressPage).
+    <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" prompt={body.value === TILE_PROMPT.weight}
+      onPress={() => (body.value === TILE_PROMPT.weight ? navigation.navigate('Progress', { logWeightAt: Date.now() }) : navigation.navigate('Progress'))}>
       {body.points.length > 1 ? <Sparkline points={body.points} color={sc.accent} /> : null}
     </HomeTile>,
-    // OR-1211-1 R1: a filled "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
+    // OR-1211-1 R1: a "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
     <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
       onPress={() => navigation.navigate('Fast')}
@@ -151,17 +164,17 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
         <Pressable testID="home-tile-fasting-start"
           onPress={() => { void HapticService.selection(); navigation.navigate('Fast'); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"
-          style={({ pressed }) => [styles.chip, { borderColor: sc.accent, backgroundColor: sc.accent, opacity: pressed ? 0.7 : 1 }]}>
-          <Ionicons name="play" size={16} color={sc.textOnAccent} />
-          <Text style={[styles.chipText, { color: sc.textOnAccent }]}>Start fast</Text>
+          style={({ pressed }) => [styles.chip, { borderColor: sc.accent, backgroundColor: sc.bgSurface, opacity: pressed ? 0.7 : 1 }]}>
+          <Ionicons name="play" size={16} color={sc.accentText} />
+          <Text style={[styles.chipText, { color: sc.accentText }]}>Start fast</Text>
         </Pressable>
       ) : undefined} />,
-    <HomeTile key="habits" label="Habits" view={habitView} testID="home-tile-habits" onPress={() => navigation.navigate('Habits')} />,
-    // #RINGS-CONNECT (the Sleep dial's rule): Connections only when the client's connections list none connected and
+    <HomeTile key="habits" label="Habits" view={habitView} testID="home-tile-habits" prompt={habitView.value === TILE_PROMPT.habits} onPress={() => navigation.navigate('Habits')} />,
+    // #RINGS-CONNECT (the Sleep tile's rule): Connections only when the client's connections list none connected and
     // Health has no steps today; every other state opens Health and fitness. Both sit in the Home stack.
     <HomeTile key="steps" label="Steps" view={steps} testID="home-tile-steps" prompt={steps.value === 'Connect'}
       onPress={() => (noSource && !todaySteps ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'fitness' }))} />,
-    <HomeTile key="checkin" label="Check-in" view={checkInTile(checkIn)} testID="home-tile-checkin" onPress={() => navigation.navigate('Habits', { initialTab: 'checkin' })} />,
+    <HomeTile key="checkin" label="Check-in" view={checkedIn} testID="home-tile-checkin" prompt={checkedIn.value === TILE_PROMPT.checkIn} onPress={() => navigation.navigate('Habits', { initialTab: 'checkin' })} />,
   ];
   const pairs: React.ReactNode[][] = [];
   for (let i = 0; i < tiles.length; i += 2) pairs.push(tiles.slice(i, i + 2));

@@ -13,7 +13,7 @@ import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { coverChat } from '../../hooks/useReadOnScreen';
 import { useTheme } from '../../theme/ThemeProvider';
-import { colors as palette, layout, radius, spacing, typography, withAlpha } from '../../theme/tokens';
+import { colors as palette, forestPop, layout, radius, spacing, typography, withAlpha } from '../../theme/tokens';
 import { THREAD_PAGE, withPhotosOf, withoutLink, type Row } from './threadPage';
 import type { ThreadPhotos } from './threadV2';
 
@@ -125,9 +125,11 @@ export function ChatPhotos({ id, photos, said, edge, onSendAgain, onLongPress, o
   );
 }
 
-/** The photos over the whole phone: a swipe goes to the next, two fingers zoom to three times, the clock is light. */
-function FullSize({ links, first, name, onFailed, onClose }: {
+/** The photos over the whole phone: a swipe goes to the next, two fingers zoom to three times, the clock is light. Also the Food day's (FOOD-PHOTO-M). */
+export function FullSize({ links, asking = false, first, name, onFailed, onClose }: {
   links: (string | null)[];
+  /** The links that are missing are being asked for: their photos load, they are not lost. */
+  asking?: boolean;
   first: number;
   name: (i: number) => string;
   onFailed: (i: number, url: string) => void;
@@ -164,8 +166,8 @@ function FullSize({ links, first, name, onFailed, onClose }: {
             showsHorizontalScrollIndicator={false}
             showsVerticalScrollIndicator={false}
           >
-            {url ? (
-              <FullPhoto url={url} i={i} size={{ width, height }} name={name(i)} onFailed={() => onFailed(i, url)} />
+            {url || asking ? (
+              <FullPhoto url={url} i={i} size={{ width, height }} name={name(i)} onFailed={(gone) => onFailed(i, gone)} />
             ) : <Ionicons name="image-outline" size={28} color={palette.bone} />}
           </ScrollView>
         ))}
@@ -191,13 +193,13 @@ function FullSize({ links, first, name, onFailed, onClose }: {
   );
 }
 
-/** One photo at full size, with a small spinner until it is there. Under a new link the photo that is there stays. */
-function FullPhoto({ url, i, size, name, onFailed }: { url: string; i: number; size: { width: number; height: number }; name: string; onFailed: () => void }): React.ReactElement {
+/** One photo at full size, with a small spinner until it is there, also while its link is still asked for. Under a new link the photo that is there stays. */
+function FullPhoto({ url, i, size, name, onFailed }: { url: string | null; i: number; size: { width: number; height: number }; name: string; onFailed: (url: string) => void }): React.ReactElement {
   const [there, setThere] = useState(false);
   return (
-    <View>
-      <Image source={{ uri: url }} style={size} resizeMode="contain" onLoad={() => setThere(true)} onError={onFailed} accessible accessibilityLabel={name} accessibilityIgnoresInvertColors testID={`chat-photo-full-${i}`} />
-      {there ? null : <ActivityIndicator size="small" color={palette.bone} style={StyleSheet.absoluteFill} testID={`chat-photo-loading-${i}`} />}
+    <View style={size}>
+      {url ? <Image source={{ uri: url }} style={size} resizeMode="contain" onLoad={() => setThere(true)} onError={() => onFailed(url)} accessible accessibilityLabel={name} accessibilityIgnoresInvertColors testID={`chat-photo-full-${i}`} /> : null}
+      {url && there ? null : <ActivityIndicator size="small" color={palette.bone} style={StyleSheet.absoluteFill} testID={`chat-photo-loading-${i}`} />}
     </View>
   );
 }
@@ -206,7 +208,7 @@ const s = StyleSheet.create({
   // One or two photos are 240 wide as drawn, three as wide as a shared card, and none wider than the bubble may be.
   row: { width: 240, maxWidth: '100%', flexDirection: 'row', gap: 4 },
   three: { width: 288 },
-  photo: { flex: 1, borderRadius: radius.card, overflow: 'hidden', backgroundColor: palette.cream, alignItems: 'center', justifyContent: 'center' },
+  photo: { flex: 1, borderRadius: radius.card, overflow: 'hidden', backgroundColor: forestPop.sage, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.85 },
   full: { flex: 1, backgroundColor: palette.ink },
   page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },

@@ -96,6 +96,7 @@ import {
   type CoachSignupMethod,
 } from '../../lib/coachSignupAttempt';
 import { layout, lightTokens, radius, typography, type SemanticTokens } from '../../theme/tokens';
+import { openMailApp } from '../../lib/openMailApp';
 import ResendVerificationLink from './ResendVerificationLink';
 import { useAnswerInSight } from './useAnswerInSight';
 import { authStyleB, GoogleMark, RoundBack, StepBars, StepPill, styleBFieldStyles, type SignupStep } from './AuthStyleB';
@@ -103,7 +104,7 @@ import { StyleBHero, StyleBNotice, useFirstDayText } from './FirstDayStyleB';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { Headline, Overline, PrimaryButton, Screen, ScreenTopBar, TextLink } from '../../ui';
 import { Checkbox } from '../consultation/components';
-import { firstNameOrNull, nameOrNull } from '../../utils/userName';
+import { nameOrNull } from '../../utils/userName';
 
 interface Props {
   navigation: NativeStackNavigationProp<AuthStackParamList>;
@@ -152,6 +153,10 @@ interface SignupAttempt {
 export const COACH_SIGNUP_AGREEMENT_LABEL =
   'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices. Photos I post in Community are checked for safety by OpenAI.';
 
+const CODE_LINE = 'Have a coach code? You can add it now or later.';
+const SECOND_TAP_MS = 500;
+const NO_MAIL_APP = 'This phone could not open a mail app. Open your email, tap the link, then return here.';
+
 function firstStep(arrivedWithCode: boolean, roleChoice: boolean | null): Step {
   if (arrivedWithCode) return 'register';
   if (roleChoice === null) return 'policy';
@@ -164,14 +169,6 @@ function firstStep(arrivedWithCode: boolean, roleChoice: boolean | null): Step {
  * RFC 5321 limit so a crafted deep link can't paste a 10kB blob
  * into the email field.
  */
-/**
- * First word of a coach name for the "Joining <name>" eyebrow; null when blank, or when the coach's saved name is an
- * email address (CLIENT-NAME-M, userName.ts).
- */
-function firstNameOf(raw: unknown): string | null {
-  return typeof raw === 'string' ? firstNameOrNull(raw) : null;
-}
-
 function sanitisePrefillEmail(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   let out = '';
@@ -223,6 +220,11 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [roleDraft, setRoleDraft] = useState<IntendedRole | null>(null);
   // "I have an invite code" on the role step: the code field takes focus.
   const [codeFirst, setCodeFirst] = useState(false);
+  // SIGN-UP-CHOICE-M (#DYN-E87): the code is a closed line under the client's fields. A tap opens the field; from then on,
+  // or once something was typed in it, it stays.
+  const [codeOpened, setCodeOpened] = useState<'tap' | 'typed' | null>(null);
+  const codeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const otherFormAt = useRef(0); // when the line under the title was last tapped
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState<string>(() =>
@@ -246,7 +248,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     return v2 ? { n: n + role, of: 2 + role + (more ? 1 : 0) } : undefined;
   };
   const [invitePreview, setInvitePreview] = useState<InvitePreview | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(() => arrivedWithCode && hasTypedCode); // a link's code is read at once
   // B-SHARE-127: with a code, the sign-up buttons are the join. The sentence
   // shows above them, and its version is sent, only when the server records it.
   const sharingVersion = useCoachSharingNotice();
@@ -254,6 +256,11 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [requireInviteCode, setRequireInviteCode] = useState(
     () => (getLastKnownSignupPolicy() ?? UNKNOWN_SIGNUP_POLICY).inviteCodeRequired,
   );
+  const codeOpen = codeOpened !== null || hasTypedCode || arrivedWithCode || codeFirst || requireInviteCode;
+  // The line that was tapped is gone: a screen reader goes on at the field. No keyboard, which would cover Paste code.
+  useEffect(() => {
+    if (codeOpened === 'tap' && codeRef.current) AccessibilityInfo.sendAccessibilityEvent?.(codeRef.current, 'focus');
+  }, [codeOpened]);
   const pairsLater = !arrivedWithCode && !requireInviteCode;
   const roleStep = stepAt(0, pairsLater && roleDraft !== 'coach');
   const registerStep = stepAt(1, pairsLater && !isCoachSignup);
@@ -266,21 +273,9 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [googleEnabled, setGoogleEnabled] = useState(
     () => getLastKnownSignupPolicy()?.googleEnabled === true,
   );
-  // The "or" divider needs a provider above it: Apple only once this device
+  // The "or" divider needs a provider under it: Apple only once this device
   // offers it (never on Android), Google only when advertised.
   const [appleShown, setAppleShown] = useState(false);
-  // With the keyboard open, the footer (sharing sentence, Create account,
-  // terms) moves to the end of the form so it never covers the fields (360x800).
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
-  useEffect(() => {
-    const ios = Platform.OS === 'ios';
-    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardOpen(true));
-    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardOpen(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
   // Set when signup succeeded but the backend reported
   // `invite_attached:false`. The raw reason is forwarded to the
   // RoleSelection retry step, which renders friendly copy for it.
@@ -296,18 +291,31 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [coachTermsAgreed, setCoachTermsAgreed] = useState(false);
   // PERM-W4: a coach signs up (email, Apple or Google) only once the box is ticked.
   const coachTermsMissing = isCoachSignup && !coachTermsAgreed;
+  const [coachTermsAsked, setCoachTermsAsked] = useState(false);
   // LO-E4 B2: a tap on a waiting sign-up button brings the unticked box into view and moves screen-reader focus to it.
+  // At the end of the page there is nothing left to roll, so the box also gets a forest edge, with the phone's short tap.
   const formScrollRef = useRef<ScrollView>(null);
   const coachTermsRef = useRef<View>(null);
   const coachTermsY = useRef(0);
   const reduceMotion = useReducedMotion();
   const showCoachTerms = useCallback(() => {
+    setCoachTermsAsked(true);
+    void HapticService.selection();
     formScrollRef.current?.scrollTo({ y: Math.max(0, coachTermsY.current - Spacing.lg), animated: !reduceMotion });
     // RNWeb has no native focus event; the web preview shows the scroll only.
     if (typeof AccessibilityInfo.sendAccessibilityEvent === 'function' && coachTermsRef.current) {
       AccessibilityInfo.sendAccessibilityEvent(coachTermsRef.current, 'focus');
     }
   }, [reduceMotion]);
+  // "I have an invite code": the code is the last field, and an Android phone brings a field over its keyboard only when it
+  // was in sight before. So the form opens there, once. A frame later: Android scrolls before it draws what is new.
+  const openedAtCode = useRef(false);
+  const openAtCode = (e: LayoutChangeEvent) => {
+    if (openedAtCode.current || !codeFirst || Platform.OS !== 'android') return;
+    openedAtCode.current = true;
+    const y = Math.max(0, e.nativeEvent.layout.y - Spacing.lg);
+    requestAnimationFrame(() => formScrollRef.current?.scrollTo({ y, animated: false }));
+  };
   const [verifyLoading, setVerifyLoading] = useState(false);
   // LO-1136 B1: "I verified my email" is pinned under the page, so its answer is brought into sight and said, once per
   // press, when its tile has its place. TalkBack reads the live tile itself.
@@ -333,7 +341,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const issueWords = !signupIssue ? '' : signupIssue === 'signup_pending'
     ? SIGNUP_PENDING_MESSAGE
     : signupIssue === 'email_exists_after_coach' ? COACH_SIGNUP_RETRY_EMAIL_EXISTS_MESSAGE : SIGNUP_EMAIL_EXISTS_MESSAGE;
-  // The register form's answers stand at its top, its button in the foot. Under an older issue a new error is the answer.
+  // The register form's answers stand at its top, its button at its end. Under an older issue a new error is the answer.
   const answer = useAnswerInSight(formScrollRef, error || issueWords);
   // #306 r6 (Sol B-306-4): a wrong password on the verify step offers Log in.
   const [errorLogIn, setErrorLogIn] = useState(false);
@@ -560,11 +568,15 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   };
 
   const validatePassword = (pw: string) => {
-    if (pw.length < 8) return 'Password must be at least 8 characters';
-    if (!/[A-Z]/.test(pw)) return 'Password must contain at least 1 uppercase letter';
-    if (!/[0-9]/.test(pw)) return 'Password must contain at least 1 number';
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pw)) return 'Password must contain at least 1 special character';
-    return null;
+    // All of it at once: one rule for each try is up to four tries.
+    const needs = [
+      pw.length < 8 && 'at least 8 characters',
+      !/[A-Z]/.test(pw) && '1 uppercase letter',
+      !/[0-9]/.test(pw) && '1 number',
+      !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pw) && '1 special character, such as # or ?',
+    ].filter((one): one is string => !!one);
+    const last = needs.pop();
+    return last ? `Password needs ${needs.length ? `${needs.join(', ')} and ` : ''}${last}.` : null;
   };
 
   /** A sign-up button was pressed: the older answer, and its way to support, are over, whatever the form says now. */
@@ -856,6 +868,17 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     }
   };
 
+  // The next thing to do is in another app, so it is the full button where the phone can open one (drawing 16).
+  const opensMail = Platform.OS !== 'android';
+  const openMail = async () => {
+    answerDue.current = true;
+    setError('');
+    if (await openMailApp(email)) return;
+    setErrorSupport(false);
+    setErrorLogIn(false);
+    setError(NO_MAIL_APP);
+  };
+
   const handleAppleSignup = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
     pressed();
@@ -1032,16 +1055,20 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         scrollRef={inboxScrollRef}
         header={inboxStep ? <StepBars step={inboxStep} /> : undefined}
         footer={
-          <PrimaryButton
-            wrap
-            label="I verified my email"
-            onPress={handleCheckVerified}
-            loading={verifyLoading}
-            testID="verify-check"
-          />
+          <>
+            {opensMail ? <PrimaryButton wrap label="Open mail" onPress={openMail} style={styles.openMail} testID="verify-open-mail" /> : null}
+            <PrimaryButton
+              wrap
+              tone={opensMail ? 'outline' : 'forest'}
+              label="I verified my email"
+              onPress={handleCheckVerified}
+              loading={verifyLoading}
+              testID="verify-check"
+            />
+          </>
         }
       >
-        {inboxStep ? <StepPill step={inboxStep} /> : null}
+        {inboxStep ? <StepPill of="Account" step={inboxStep} /> : null}
         <StyleBHero icon="mail-outline" testID="verify-hero">
           <Headline align="center" style={{ color: colors.textOnAccent }}>Check your inbox</Headline>
           <Text style={look.onForest}>
@@ -1311,22 +1338,33 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     );
   }
 
-  // Prototype CREATE (02): the eyebrow names the coach once a code or join
-  // link has resolved; otherwise it says which kind of account this is.
-  const joiningName = !isCoachSignup && invitePreview?.valid
-    ? firstNameOf(invitePreview.coach_name) ?? (invitePreview.business_name?.trim() || null)
-    : null;
-  const eyebrow = isCoachSignup
-    ? 'Joining as a coach'
-    : joiningName
-      ? `Joining ${joiningName}`
-      : 'Joining as a client';
+  // CLIENT-NAME-M: a coach saved under an email address has no name here (userName.ts): the sentences say "your coach".
+  const joinedCoach = invitePreview?.valid ? invitePreview.business_name || nameOrNull(invitePreview.coach_name) : null;
+  // SIGN-UP-CHOICE-M (#DYN-E87): one line under the title. The way to the other form; a code decides for the client's.
+  const offersSwap = roleChoiceEnabled === true && !arrivedWithCode && !hasTypedCode;
+  const joins = arrivedWithCode && !!invitePreview?.valid;
+  const meansClient = !joins && hasTypedCode && (arrivedWithCode ? !previewLoading : roleChoiceEnabled === true);
+  const line = joins
+    ? `You are joining ${joinedCoach ?? 'your coach'}.`
+    : meansClient
+      ? 'An invite code always means a client account.'
+      : requireInviteCode && !arrivedWithCode ? 'Enter the invite code your coach shared to begin.' : null;
+  const openOtherForm = () => {
+    // Never change the role while a signup request is in flight. The second of two quick taps would turn the form back.
+    if (attemptRef.current || Date.now() - otherFormAt.current < SECOND_TAP_MS) return;
+    otherFormAt.current = Date.now();
+    const other: IntendedRole = isCoachSignup ? 'client' : 'coach';
+    setIntendedRole(other);
+    setRoleDraft(other);
+    // What was typed stays; an answer to the form that is left does not.
+    setError('');
+    setErrorSupport(false);
+    setSignupIssue(null);
+  };
+
   // Apple renders on iOS only (AppleSignInButton); Google only when the
   // policy advertises it (same rule as LoginScreen).
   const showProviders = Platform.OS === 'ios' || googleEnabled;
-
-  // CLIENT-NAME-M: a coach saved under an email address has no name here (userName.ts): the sentence says "your coach".
-  const sharingCoachName = invitePreview?.valid ? invitePreview.business_name || nameOrNull(invitePreview.coach_name) : null;
 
   const backFromRegister = () => {
     // Never leave while a signup request is in flight.
@@ -1340,93 +1378,26 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     leaveCreateAccount();
   };
 
-  // Pinned under the form; inline at its end while the keyboard is open.
-  const footerContent = (
-    <>
-      {/* Pinned footer: the sharing sentence (B-SHARE-127) and the terms line
-          (B-IOSREV-2) stay on screen above or beside every join button. */}
-      <CoachSharingNotice
-        version={sharingNotice}
-        coachName={sharingCoachName}
-        style={styles.legalText}
-      />
-      <PrimaryButton
-        label="Create account"
-        onPress={handleRegister}
-        loading={loading}
-        disabled={coachTermsMissing}
-        onDisabledPress={coachTermsMissing ? showCoachTerms : undefined}
-        testID="create-account-submit"
-      />
-      {/* Apple 1.2 (B-IOSREV-2): covers email, Google and Apple sign-up. */}
-      <Text style={styles.legalText} testID="create-account-legal">
-        By continuing, you agree to the{' '}
-        <Text
-          style={styles.legalLink}
-          onPress={openTermsOfService}
-          accessibilityRole="link"
-          testID="create-account-terms-link"
-        >
-          Terms of Service
-        </Text>{' '}
-        and the{' '}
-        <Text
-          style={styles.legalLink}
-          onPress={openPrivacyPolicyPage}
-          accessibilityRole="link"
-          testID="create-account-privacy-link"
-        >
-          Privacy Policy
-        </Text>
-        .
-      </Text>
-    </>
-  );
-
   return (
     <Screen
       // Own key: a scroll area reused from the role step never hands its node to scrollRef (RNWeb, at least).
       key="register"
       testID="create-account-register"
       scrollRef={formScrollRef}
-      header={v2 ? <RoundBack onBack={backFromRegister} testID="create-account-back" step={registerStep} /> : <ScreenTopBar onBack={backFromRegister} testID="create-account-back" />}
-      footer={<>{keyboardOpen ? null : footerContent}</>}
+      header={v2 ? <RoundBack onBack={backFromRegister} testID="create-account-back" step={registerStep} pill /> : <ScreenTopBar onBack={backFromRegister} testID="create-account-back" />}
+      scrollClearsKeyboard
     >
-        <View style={styles.header}>
-          {registerStep ? <StepPill step={registerStep} /> : null}
-          <Overline style={styles.eyebrow} testID="create-account-eyebrow">{eyebrow}</Overline>
-          <Headline style={styles.title}>
-            {isCoachSignup ? 'Create your coach account.' : 'Create your account.'}
-          </Headline>
-          {isCoachSignup || requireInviteCode ? (
-            <Text style={styles.subtitle}>
-              {isCoachSignup
-                ? 'Set up your account, then your coaching practice. No code is needed.'
-                : 'Enter the invite code your coach shared to begin.'}
+        <View style={styles.formHeader}>
+          <Headline>{isCoachSignup ? 'Create a coach account.' : 'Create a client account.'}</Headline>
+          {offersSwap ? (
+            <Text style={styles.formLine} accessibilityRole="button" testID="role-choice-change" onPress={openOtherForm} disabled={loading}>
+              {isCoachSignup ? 'Are you a client? ' : 'Are you a coach? '}
+              <Text style={styles.legalLink}>{isCoachSignup ? 'Create a client account' : 'Create a coach account'}</Text>
             </Text>
-          ) : null}
-          {roleChoiceEnabled === true && !arrivedWithCode ? (
-            hasTypedCode ? (
-              <Text style={styles.subtitle} testID="invite-code-means-client">
-                An invite code always means a client account.
-              </Text>
-            ) : (
-              <Text
-                style={styles.changeRole}
-                accessibilityRole="button"
-                accessibilityLabel="Change how you will use the app"
-                testID="role-choice-change"
-                onPress={() => {
-                  // Never change the role while a signup request is in flight.
-                  if (attemptRef.current) return;
-                  setRoleDraft(intendedRole);
-                  setStep('role');
-                }}
-                disabled={loading}
-              >
-                {isCoachSignup ? 'Here to train instead?' : 'Coach clients instead?'}
-              </Text>
-            )
+          ) : line ? (
+            <Text style={styles.formLine} testID={meansClient ? 'invite-code-means-client' : undefined}>{line}</Text>
+          ) : arrivedWithCode ? (
+            <View style={styles.formLineRoom} />
           ) : null}
         </View>
 
@@ -1497,149 +1468,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
             ) : null}
           </View>
         ) : null}
-
-        {/* PERM-W4 box; owner #186-P3 op 1: just above Apple and Google, on screen whenever they are. */}
-        {isCoachSignup ? (
-          <View
-            style={styles.coachTermsPlace}
-            onLayout={(e) => { coachTermsY.current = e.nativeEvent.layout.y; }}
-            testID="create-account-coach-terms-place"
-          >
-            <Checkbox
-              variant="tan"
-              checked={coachTermsAgreed}
-              onToggle={() => setCoachTermsAgreed((v) => !v)}
-              label={COACH_SIGNUP_AGREEMENT_LABEL}
-              boxRef={coachTermsRef}
-              testID="create-account-coach-terms"
-            />
-          </View>
-        ) : null}
-
-        {showProviders ? (
-          <View
-            style={[styles.providers, coachTermsMissing && styles.providersOff]}
-            testID="create-account-providers"
-          >
-            {/* Apple Sign-In: required by App Store policy when any other
-                third-party sign-in is offered. Renders nothing on Android or
-                unsupported iOS configurations. */}
-            <AppleSignInButton
-              onPress={coachTermsMissing ? showCoachTerms : handleAppleSignup}
-              accessibilityState={{ disabled: coachTermsMissing }}
-              label="CONTINUE"
-              cornerRadius={radius.button}
-              style={v2 ? { height: layout.buttonHeight } : undefined}
-              onAvailable={() => setAppleShown(true)}
-            />
-            {googleEnabled ? (
-              // Pressable, not TouchableOpacity: a disabled state there would also block the tap that shows the box.
-              <Pressable
-                style={({ pressed }) => [styles.googleButton, pressed && styles.googlePressed]}
-                onPress={coachTermsMissing ? showCoachTerms : handleGoogleSignup}
-                accessibilityRole="button"
-                accessibilityLabel="Continue with Google"
-                accessibilityState={{ disabled: coachTermsMissing }}
-              >
-                {v2 ? <GoogleMark testID="create-account-google-mark" /> : <Text style={styles.googleG}>G</Text>}
-                <Text style={styles.googleButtonText}>Continue with Google</Text>
-              </Pressable>
-            ) : null}
-            {appleShown || googleEnabled ? (
-              <View
-                style={styles.divider}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                testID="create-account-or"
-              >
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>or</Text>
-                <View style={styles.dividerLine} />
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-
-        {isCoachSignup ? null : (
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>
-              {requireInviteCode ? 'INVITE CODE' : 'INVITE CODE (OPTIONAL)'}
-            </Text>
-            <TextInput
-              style={styles.input}
-              value={inviteCode}
-              onChangeText={(v) => {
-                setInviteCode(v);
-                setInvitePreview(null);
-              }}
-              onBlur={() => previewCode(inviteCode)}
-              placeholder="From your coach"
-              placeholderTextColor={colors.textMuted}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              autoFocus={codeFirst && !inviteCode}
-              accessibilityLabel="Coach invite code"
-              testID="invite-code-input"
-            />
-            <PasteInviteCodeButton
-              disabled={loading}
-              onCode={(code) => {
-                setError('');
-                setInviteCode(code);
-                setInvitePreview(null);
-                void previewCode(code);
-              }}
-              onNoCode={(message) => {
-                Keyboard.dismiss(); // it keeps the code box in sight, and would roll the answer away again
-                answer.asked();
-                setError(message);
-              }}
-            />
-            {previewLoading ? (
-              <Text style={styles.invitePreviewMuted}>Checking code…</Text>
-            ) : invitePreview?.valid ? (
-              <>
-                <Text style={styles.invitePreviewOk}>
-                  You will be paired with{' '}
-                  {invitePreview.business_name || nameOrNull(invitePreview.coach_name) || 'your coach'}.
-                </Text>
-                <InviteCoachCardDetails
-                  headline={invitePreview.headline}
-                  specialties={invitePreview.specialties}
-                  testID="create-coach-card"
-                />
-              </>
-            ) : invitePreview && !invitePreview.valid ? (
-              <Text style={styles.invitePreviewBad}>
-                {invitePreview.reason || 'This code is not currently active.'}
-              </Text>
-            ) : requireInviteCode ? (
-              <Text style={styles.invitePreviewMuted}>
-                Don't have a code?{' '}
-                <Text
-                  style={styles.requestAccessLink}
-                  accessibilityRole="link"
-                  accessibilityLabel="Request access by email"
-                  onPress={() => {
-                    void requestAccessEmail.open();
-                  }}
-                  testID="request-access-link"
-                >
-                  Request access
-                </Text>
-                .
-              </Text>
-            ) : null}
-            {requireInviteCode && requestAccessEmail.state !== 'idle' ? (
-              <SupportEmailFallback
-                handle={requestAccessEmail}
-                textStyle={styles.requestAccessFallbackText}
-                linkColor={colors.accentText}
-                testID="request-access-fallback"
-              />
-            ) : null}
-          </View>
-        )}
 
         <View style={styles.inputGroup}>
           <Text style={styles.inputLabel}>FULL NAME</Text>
@@ -1721,8 +1549,198 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
           />
         </View>
 
-        {keyboardOpen ? (
-          <View style={styles.inlineFooter} testID="create-account-inline-footer">{footerContent}</View>
+        {/* PERM-W4 box; owner #DYN-E87 and #ALM-E224 (in place of #186-P3 op 1): under the fields, above all three ways to sign up. */}
+        {isCoachSignup ? (
+          <View
+            style={styles.coachTermsPlace}
+            onLayout={(e) => { coachTermsY.current = e.nativeEvent.layout.y; }}
+            testID="create-account-coach-terms-place"
+          >
+            <Checkbox
+              variant="tan"
+              checked={coachTermsAgreed}
+              asked={coachTermsAsked}
+              onToggle={() => { setCoachTermsAgreed((v) => !v); setCoachTermsAsked(false); }}
+              label={COACH_SIGNUP_AGREEMENT_LABEL}
+              boxRef={coachTermsRef}
+              testID="create-account-coach-terms"
+            />
+          </View>
+        ) : null}
+
+        {isCoachSignup ? null : !codeOpen ? (
+          <Pressable
+            style={({ pressed }) => [styles.codeLine, pressed && styles.codeLinePressed]}
+            onPress={() => setCodeOpened('tap')}
+            accessibilityRole="button"
+            accessibilityLabel={CODE_LINE}
+            accessibilityState={{ expanded: false }}
+            testID="invite-code-open"
+          >
+            <Text style={styles.codeLineText}>{CODE_LINE}</Text>
+            <Ionicons name="chevron-down" size={18} color={colors.accentText} />
+          </Pressable>
+        ) : (
+          <View style={styles.inputGroup} onLayout={openAtCode} testID="invite-code-place">
+            <Text style={styles.inputLabel}>
+              {requireInviteCode ? 'INVITE CODE' : 'INVITE CODE (OPTIONAL)'}
+            </Text>
+            <TextInput
+              ref={codeRef}
+              style={styles.input}
+              value={inviteCode}
+              onChangeText={(v) => {
+                setInviteCode(v);
+                setCodeOpened('typed');
+                setInvitePreview(null);
+              }}
+              onBlur={() => previewCode(inviteCode)}
+              placeholder="From your coach"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              autoFocus={codeFirst && !inviteCode}
+              accessibilityLabel="Coach invite code"
+              testID="invite-code-input"
+            />
+            <PasteInviteCodeButton
+              disabled={loading}
+              onCode={(code) => {
+                setError('');
+                setInviteCode(code);
+                setInvitePreview(null);
+                void previewCode(code);
+              }}
+              onNoCode={(message) => {
+                Keyboard.dismiss(); // it keeps the code box in sight, and would roll the answer away again
+                answer.asked();
+                setError(message);
+              }}
+            />
+            {previewLoading ? (
+              <Text style={styles.invitePreviewMuted}>Checking code…</Text>
+            ) : invitePreview?.valid ? (
+              <>
+                <Text style={styles.invitePreviewOk}>
+                  You will be paired with{' '}
+                  {invitePreview.business_name || nameOrNull(invitePreview.coach_name) || 'your coach'}.
+                </Text>
+                <InviteCoachCardDetails
+                  headline={invitePreview.headline}
+                  specialties={invitePreview.specialties}
+                  testID="create-coach-card"
+                />
+              </>
+            ) : invitePreview && !invitePreview.valid ? (
+              <Text style={styles.invitePreviewBad}>
+                {invitePreview.reason || 'This code is not currently active.'}
+              </Text>
+            ) : requireInviteCode ? (
+              <Text style={styles.invitePreviewMuted}>
+                Don't have a code?{' '}
+                <Text
+                  style={styles.requestAccessLink}
+                  accessibilityRole="link"
+                  accessibilityLabel="Request access by email"
+                  onPress={() => {
+                    void requestAccessEmail.open();
+                  }}
+                  testID="request-access-link"
+                >
+                  Request access
+                </Text>
+                .
+              </Text>
+            ) : null}
+            {requireInviteCode && requestAccessEmail.state !== 'idle' ? (
+              <SupportEmailFallback
+                handle={requestAccessEmail}
+                textStyle={styles.requestAccessFallbackText}
+                linkColor={colors.accentText}
+                testID="request-access-fallback"
+              />
+            ) : null}
+          </View>
+        )}
+
+        {/* The sharing sentence (B-SHARE-127) and the terms line (B-IOSREV-2) stand right beside the button. */}
+        <View style={styles.formEnd} testID="create-account-end">
+          <CoachSharingNotice version={sharingNotice} coachName={joinedCoach} style={styles.legalText} />
+          <PrimaryButton
+            label="Create account"
+            onPress={handleRegister}
+            loading={loading}
+            disabled={coachTermsMissing}
+            onDisabledPress={coachTermsMissing ? showCoachTerms : undefined}
+            testID="create-account-submit"
+          />
+          {/* Apple 1.2 (B-IOSREV-2): covers email, Google and Apple sign-up. */}
+          <Text style={styles.legalText} testID="create-account-legal">
+            By continuing, you agree to the{' '}
+            <Text
+              style={styles.legalLink}
+              onPress={openTermsOfService}
+              accessibilityRole="link"
+              testID="create-account-terms-link"
+            >
+              Terms of Service
+            </Text>{' '}
+            and the{' '}
+            <Text
+              style={styles.legalLink}
+              onPress={openPrivacyPolicyPage}
+              accessibilityRole="link"
+              testID="create-account-privacy-link"
+            >
+              Privacy Policy
+            </Text>
+            .
+          </Text>
+        </View>
+
+        {appleShown || googleEnabled ? (
+          <View
+            style={styles.divider}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            testID="create-account-or"
+          >
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+        ) : null}
+
+        {showProviders ? (
+          <View
+            style={[styles.providers, coachTermsMissing && styles.providersOff]}
+            testID="create-account-providers"
+          >
+            {/* Apple Sign-In: required by App Store policy when any other
+                third-party sign-in is offered. Renders nothing on Android or
+                unsupported iOS configurations. */}
+            <AppleSignInButton
+              onPress={coachTermsMissing ? showCoachTerms : handleAppleSignup}
+              accessibilityState={{ disabled: coachTermsMissing }}
+              label="CONTINUE"
+              cornerRadius={radius.button}
+              style={v2 ? { height: layout.buttonHeight } : undefined}
+              onAvailable={() => setAppleShown(true)}
+            />
+            {googleEnabled ? (
+              // Pressable, not TouchableOpacity: a disabled state there would also block the tap that shows the box.
+              <Pressable
+                style={({ pressed }) => [styles.googleButton, pressed && styles.googlePressed]}
+                onPress={coachTermsMissing ? showCoachTerms : handleGoogleSignup}
+                accessibilityRole="button"
+                accessibilityLabel="Continue with Google"
+                accessibilityState={{ disabled: coachTermsMissing }}
+              >
+                {v2 ? <GoogleMark testID="create-account-google-mark" /> : <Text style={styles.googleG}>G</Text>}
+                <Text style={styles.googleButtonText}>Continue with Google</Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
 
         <View style={styles.signupRow}>
@@ -1747,7 +1765,23 @@ const makeStyles = (colors: SemanticTokens) =>
   title: { marginBottom: Spacing.sm },
   roleNote: { ...typography.bodySmall, color: colors.textMuted, marginTop: Spacing.md },
   subtitle: { ...typography.bodySmall, color: colors.textMuted },
-  changeRole: { ...typography.bodySmall, color: colors.accentText, minHeight: 44, paddingVertical: Spacing.sm, marginTop: Spacing.sm },
+  formHeader: { marginTop: Spacing.md, marginBottom: Spacing.md },
+  // As wide as its words: a tap beside the link puts the keyboard away and turns no form.
+  formLine: { ...typography.bodySmall, color: colors.textMuted, minHeight: 44, paddingVertical: 11, alignSelf: 'flex-start' },
+  formLineRoom: { height: 44 }, // while the coach of a link is read, so that the fields do not jump
+  codeLine: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    marginBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  codeLinePressed: { opacity: 0.6 },
+  codeLineText: { ...typography.bodySmall, color: colors.accentText, flex: 1 },
   errorBox: {
     paddingVertical: Spacing.md,
     marginBottom: Spacing.md,
@@ -1812,7 +1846,7 @@ const makeStyles = (colors: SemanticTokens) =>
   googleG: { ...typography.bodyMd, marginRight: Spacing.sm, color: colors.textPrimary },
   googleButtonText: { ...typography.bodyMd, color: colors.textPrimary },
   providers: { gap: Spacing.sm },
-  coachTermsPlace: { marginBottom: Spacing.lg },
+  coachTermsPlace: { marginTop: -12, marginBottom: Spacing.md }, // the box brings 16 of its own above it
   providersOff: { opacity: 0.4 },
   passwordRow: { flexDirection: 'row', alignItems: 'center' },
   passwordInput: { flex: 1 },
@@ -1822,16 +1856,16 @@ const makeStyles = (colors: SemanticTokens) =>
     justifyContent: 'center',
     alignItems: 'center',
     flexWrap: 'wrap',
-    marginTop: Spacing.xl,
-    marginBottom: Spacing.xl,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.sm,
   },
   signupText: { ...typography.bodySmall, color: colors.textMuted },
-  // Footer lines sit on the footer's 8 pt gap (no extra 16 pt margins: 360x800).
   legalText: { ...typography.bodySmall, color: colors.textMuted },
-  inlineFooter: { gap: layout.footerItemGap, marginTop: Spacing.lg },
+  formEnd: { gap: layout.footerItemGap },
   legalLink: { color: colors.accentText, textDecorationLine: 'underline' },
   signInTarget: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.sm },
   signupLink: { ...typography.bodyMd, color: colors.accentText },
+  openMail: { marginBottom: 12 }, // 20 with the footer's own gap: two buttons, not a button and its link
   verifyContent: { gap: Spacing.md, paddingTop: Spacing.lg },
   verifySubBody: {
     ...typography.bodySmall,

@@ -5,9 +5,9 @@
  *
  * Coached: a forest card for the coach (name, unread count, last message) opens the thread; a cream card for Roman
  * (messages left today, GET /me/roman/usage) opens Roman's chat; the line under it opens Your conversations with Roman,
- * which states the safety exception in full. No coach: the coach card offers Join a coach and Contact support, the
- * Roman card says Roman works with a coach (with the app's crisis line), and the client's old Roman chats stay one tap
- * away. Each read fails on its own and only hides its part (the last good value stays); every card still opens.
+ * which states the safety exception in full while there is one (romanPrivacyText). No coach: the coach card offers
+ * Join a coach and Contact support, the Roman card says Roman works with a coach (with the app's crisis line), and
+ * the client's old Roman chats stay one tap away. Each read fails on its own and only hides its part (the last good value stays); every card still opens.
  * FR-880 (owner 10-23, "Dissapear"): while the coach chat is closed (I blocked my coach, or the server's inbox leaves
  * the coach row out: it does while either person blocks; with messaging v2 off the thread read's closed header says it,
  * FR-880R2) the coach card leaves the list, with no name and no unread; an unblock reads again and the card comes back.
@@ -25,6 +25,7 @@ import { messagingV2Api, type InboxThread } from '../../api/messagingV2Api';
 import { inboxLine } from '../../components/messaging/threadV2';
 import { COMMUNITY_REPORT_CRISIS_LINE } from '../../api/communitySafetyApi';
 import { crisisWords } from '../../lib/crisisDial';
+import { romanPrivacyText, useCoachAlert } from '../../lib/romanCrisisSentence';
 import { featureFlags } from '../../config/featureFlags';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -37,7 +38,8 @@ import RomanAvatar from '../../components/roman/RomanAvatar';
 // Metro bundles an image only through a static require (as romanAvatarAssets does).
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const ROMAN_GREY = require('../../../assets/roman/neutral-grey.png') as ImageSourcePropType;
-import { ROMAN_COMPOSER_PLACEHOLDER } from '../../components/roman/romanVoice';
+import RomanDisclosure from '../../components/roman/RomanDisclosure';
+import { ROMAN_COMPOSER_PLACEHOLDER, ROMAN_DISCLOSURE } from '../../components/roman/romanVoice';
 import { ROMAN_CHATS_COPY } from '../settings/romanChatsCopy';
 import { romanChatsApi, ROMAN_CHATS_MAX_LIMIT, type RomanChatsApi } from '../../api/romanChatsApi';
 import { bindingIsCurrent, captureAccountBinding, type AccountBinding } from '../../services/accountBinding';
@@ -194,6 +196,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
   const { messageCoach } = useEntitlement();
   const openSupport = useOpenSupport();
   const roman = featureFlags.romanChat;
+  const coachAlert = useCoachAlert();
   const history = useRomanHistory(roman && needsCoach);
   const chatCount = history.count !== null && history.count > 0 ? history.count : null;
   const tap = (go: () => void) => () => {
@@ -252,7 +255,8 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
     const first = closed ? null : firstNameOrNull(coach.name);
     const unread = coach.unread > 99 ? '99+' : String(coach.unread);
     const coachLabel = `${first ? `${first}, your coach` : 'Your coach'}${coach.unread > 0 ? `, ${unread} unread` : ''}${coach.preview ? `. ${coach.preview}` : ''}`;
-    const privacy = `${first ?? 'Your coach'} never sees this chat, with one safety exception.`;
+    // Before the first answer of the flags the line promises nothing and only names where it leads.
+    const privacy = romanPrivacyText(`${first ?? 'Your coach'} never sees this chat.`, coachAlert) || ROMAN_CHATS_COPY.entryLabel;
     body = (
       <>
         {closed ? null : (
@@ -282,7 +286,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
         {roman ? (
           <>
             <Rise index={1}>
-              <Pressable onPress={tap(() => navigation.navigate('RomanChat'))} accessibilityRole="button" accessibilityLabel={`Roman, your assistant${left !== null ? `, ${left} left today` : ''}`} testID="inbox-roman" style={({ pressed }) => [s.card, { backgroundColor: palette.cream }, pressed && s.pressed]}>
+              <Pressable onPress={tap(() => navigation.navigate('RomanChat'))} accessibilityRole="button" accessibilityLabel={`Roman, your assistant${left !== null ? `, ${left} left today` : ''}. ${ROMAN_DISCLOSURE}`} testID="inbox-roman" style={({ pressed }) => [s.card, { backgroundColor: palette.cream }, pressed && s.pressed]}>
                 <View style={[s.top, s.wrapTop]}>
                   <View style={[s.ringed, { borderColor: palette.romanAccent }]}><RomanAvatar crop="neutral" size={52} /></View>
                   <View style={[s.who, s.whoMin]}>
@@ -297,6 +301,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
                   ) : null}
                 </View>
                 <Text style={[s.body, { color: sc.textPrimary }]} testID="inbox-roman-line">{ROMAN_COMPOSER_PLACEHOLDER}</Text>
+                <RomanDisclosure style={s.what} />
               </Pressable>
             </Rise>
             <Rise index={2}>
@@ -353,6 +358,7 @@ const s = StyleSheet.create({
   whoMin: { minWidth: 128 },
   count: { ...typography.h1, fontVariant: ['lining-nums', 'tabular-nums'] },
   body: { ...typography.body },
+  what: { marginTop: -8 }, // close under the line it explains, inside the card's gap of 12
   lockBody: { ...typography.bodySmall, lineHeight: 20 },
   small: { ...typography.bodySmall },
   crisis: { borderLeftWidth: 2, paddingLeft: 12 },

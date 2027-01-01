@@ -105,9 +105,9 @@ it('the prep guide keeps Add all, the counts and the amounts at 130%', async () 
   const ui = await mount(PrepGuideScreen);
   await waitFor(() => expect(ui.getByText('Add all')).toBeTruthy());
   expect(ui.getByRole('button', { name: 'Add all ingredients' })).toBeTruthy();
-  expect(ui.getByRole('button', { name: `Open ${recipe.title}` })).toBeTruthy();
-  // REFINE-929: at large text (the jest window has fontScale 2) the kcal joins the meta line (ctx#457 130%).
-  expect(ui.getByText(/· 1,234 kcal/)).toBeTruthy();
+  expect(ui.getByRole('button', { name: new RegExp(`^${recipe.title}, `) })).toBeTruthy();
+  // REFINE-929: at large text (the jest window has fontScale 2) the kcal stands before the other numbers (RECIPE-LIST-M).
+  for (const words of ['1,234 kcal', '56 g protein', '140 g carbs', '38 g fat']) expect(ui.getByText(words)).toBeTruthy();
   expect(ui.getByText(/2\.5 kg/)).toBeTruthy();
   expect(ui.getByText('Ingredients (1)')).toBeTruthy();
   expectNothingClamped(ui);
@@ -119,7 +119,7 @@ it('the recipe keeps Save, the long title and every per-serving number at 130%',
   await waitFor(() => expect(ui.getByRole('button', { name: 'Save recipe' })).toBeTruthy());
   expect(ui.getByRole('header', { name: recipe.title })).toBeTruthy();
   expect(ui.getByRole('button', { name: 'Go back' })).toBeTruthy();
-  for (const text of ['1,234 kcal', '56 g', '140 g', '38 g', '60 min total', '4 servings', '15 min prep']) expect(ui.getByText(text)).toBeTruthy();
+  for (const text of ['1,234', 'kcal', '56 g', '140 g', '38 g', '60 min', '4 servings']) expect(ui.getByText(text)).toBeTruthy(); // RECIPE-PAGE-M point 5
   expect(StyleSheet.flatten(ui.getByRole('button', { name: 'Save recipe' }).props.style).width).toBe(44);
   expectNothingClamped(ui);
 });

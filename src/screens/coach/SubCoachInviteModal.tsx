@@ -274,7 +274,7 @@ const makeStyles = (colors: ThemeColors) =>
     dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
     overlay: { flex: 1, justifyContent: 'center', padding: 20 },
     card: { flexGrow: 0 }, // as tall as the card, and it scrolls where the keyboard leaves less
-    content: { backgroundColor: colors.surface, borderRadius: 16, padding: 20 },
+    content: { backgroundColor: colors.background, borderRadius: 16, padding: 20 },
     title: { fontSize: 18, fontWeight: '600', color: colors.textPrimary, marginBottom: 12 },
     body: { fontSize: 14, color: colors.textSecondary, lineHeight: 20, marginBottom: 12 },
     urlText: {

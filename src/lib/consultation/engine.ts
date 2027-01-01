@@ -153,17 +153,6 @@ export function firstSessionOptions(now: Date): OptionDef[] {
   });
 }
 
-/**
- * B3 smart default (prototype 08, "Default from locale"): imperial where
- * people measure in feet and pounds (US, Liberia, Myanmar), metric elsewhere.
- * An unknown region keeps imperial, the app-wide default.
- */
-export function defaultMeasureUnit(regionCode: string | null | undefined): 'imperial' | 'metric' {
-  if (!regionCode) return 'imperial';
-  const r = regionCode.toUpperCase();
-  return r === 'US' || r === 'LR' || r === 'MM' ? 'imperial' : 'metric';
-}
-
 export function optionsFor(screen: ScreenDef, now: Date): OptionDef[] {
   if (screen.dynamicOptions === 'firstSessionDays') return firstSessionOptions(now);
   return screen.options ?? [];

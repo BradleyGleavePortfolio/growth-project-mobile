@@ -86,6 +86,7 @@ const MAYA = uuid(30); // her former coach
 const RILEY = uuid(31); // a second former coach
 const EVERYONE = uuid(60);
 const CARD = 'community-home-former-coach';
+const ALL = 'space-row-all-messages'; // the door to the list ends the section on Home (CLIENT-COMMUNITY-HOME-M)
 const COACH_CHAT = ['messaging', 'coach-chat-closed'];
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const FLAGS = { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false };
@@ -214,7 +215,7 @@ describe('her former coach on Community Home (Direct messages, Style 3 card)', (
     expect(within(card).queryByTestId(/badge/)).toBeNull();
     expect(within(card).queryByText(/^\d+\+?$/)).toBeNull(); // row 1b: no count, though her coach's row has its C3 count
     expect(screen.getByLabelText('Lee, Your coach, 2 new')).toBeTruthy();
-    expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD]);
+    expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD, ALL]);
     const all = idsIn(screen.toJSON());
     expect(all.indexOf(CARD)).toBeLessThan(all.indexOf('community-home-safety'));
   });
@@ -264,7 +265,7 @@ describe('her former coach on Community Home (Direct messages, Style 3 card)', (
     expect(screen.queryByTestId('space-row-coach')).toBeNull();
     expect(screen.queryByText(/Your coach/)).toBeNull();
     expect(screen.getByTestId('space-section-dms').props.accessibilityLabel).toBe('Direct messages');
-    expect(sectionIds('dms')).toEqual(['space-section-dms', CARD]);
+    expect(sectionIds('dms')).toEqual(['space-section-dms', CARD, ALL]);
   });
 
   it('H4: folding Direct messages by its header takes the card with it; unfolding brings it back', async () => {
@@ -277,7 +278,7 @@ describe('her former coach on Community Home (Direct messages, Style 3 card)', (
     expect(sectionIds('dms')).toEqual(['space-section-dms']);
     expect(screen.queryByTestId(CARD)).toBeNull();
     await fireEvent.press(screen.getByTestId('space-section-dms'));
-    expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD]);
+    expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD, ALL]);
   });
 
   it('WAIT: while her coach row\'s answer is out neither her coach\'s row nor the card is drawn; both appear together', async () => {
@@ -293,7 +294,7 @@ describe('her former coach on Community Home (Direct messages, Style 3 card)', (
     await act(async () => { release?.(); });
     expect(await screen.findByTestId('space-row-coach')).toBeTruthy();
     expect(screen.getByTestId(CARD)).toBeTruthy();
-    expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD]);
+    expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD, ALL]);
   });
 
   // FR-880R3's pattern (CommunityHomeScreen.test.tsx): a fresh launch reads the block list saved on this phone first.
@@ -359,7 +360,7 @@ describe('her former coach on Community Home (Direct messages, Style 3 card)', (
     expect(await screen.findByLabelText('Lee, Your coach, 2 new')).toBeTruthy();
     await settle();
     noCard();
-    expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach']);
+    expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', ALL]);
     expect(otherCommunityReads()).toEqual([]);
   });
 

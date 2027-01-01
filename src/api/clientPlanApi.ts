@@ -3,7 +3,7 @@
  * other file writes this path.
  */
 import api from '../services/api';
-import type { PlanDay, PlanWeek, SaveAnswer, SaveBody } from '../screens/coach/client-plan/planTypes';
+import type { MoveBody, PlanDay, PlanWeek, SaveAnswer, SaveBody, SentChange, UndoAnswer } from '../screens/coach/client-plan/planTypes';
 import { isDay } from '../screens/coach/client-plan/planWeek';
 
 /** What a server leaves out of a day is empty, not missing. */
@@ -26,4 +26,18 @@ export async function savePlanDay(clientId: string, dayId: string, body: SaveBod
   // Without the day there is nothing to go on from: for the page that is no answer, and the same key may ask again.
   if (!isDay(data?.day?.day)) throw new Error('plan-days: no day in the answer');
   return { change_id: data.change_id ?? '', day: whole(data.day as PlanDay), changed: data.changed ?? [], stayed: data.stayed ?? [] };
+}
+
+/** PLAN-DAY-UNDO-M: takes one sent change back from every day it still stands on, in one request. */
+export async function undoPlanDays(clientId: string, { change_id, ids, key }: SentChange): Promise<UndoAnswer> {
+  const { data } = await api.post<Partial<UndoAnswer>>(`/coach/clients/${clientId}/plan-days/undo`, { change_id, ids }, { headers: { 'Idempotency-Key': key } });
+  if (!data?.back || !data.stayed) throw new Error('plan-days: no days in the answer');
+  return { back: data.back, stayed: data.stayed };
+}
+
+/** PLAN-DAY-MOVE-M: one workout to another day, in one request; the day it stands on after that. */
+export async function movePlanDay(clientId: string, body: MoveBody, key: string): Promise<string> {
+  const { data } = await api.post<{ moved?: Array<{ id: string; day: string }> }>(`/coach/clients/${clientId}/plan-days/move`, body, { headers: { 'Idempotency-Key': key } });
+  if (!data?.moved) throw new Error('plan-days: no days in the answer');
+  return data.moved.find((d) => d.id === body.id)?.day ?? body.to; // none moved: it stood there already
 }

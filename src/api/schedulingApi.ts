@@ -369,6 +369,22 @@ export interface CoachingSession {
   } | null;
   coach_name?: string | null;
   client_name?: string | null;
+  /** COACH-SESSION-C-M: the client's own zone. The server does not send it yet; without it no line guesses it. */
+  client_time_zone?: string | null;
+}
+
+/** A session of the coach's month: what a count, a name and one line need. `name`: what kind it is. */
+export type CoachMonthSession = Pick<CoachingSession, 'id' | 'client_id' | 'client_name' | 'start_at' | 'end_at' | 'status' | 'meeting_link_status'>
+  & { name: string; repeats?: boolean };
+/** GET /scheduling/coach/calendar/month: the signed-in coach's own calendar for up to 42 days (backend #1424). */
+export interface CoachMonth {
+  from: string;
+  to: string;
+  /** The zone of the coach's hours, in which the days off are named; the phone's may differ. */
+  timezone: string;
+  generated_at: string;
+  sessions: CoachMonthSession[];
+  days_off: { date: string; note: string | null }[];
 }
 
 /** What a part of a coach's day without a session is. A later server may add one: leave out what is not known. */
@@ -478,6 +494,12 @@ export interface AttachManualVideoLinkInput {
   video_url: string;
 }
 
+/** An answer that is no list or no set of values (a sign-in page of a network) is a failed read: no page falls over it. */
+function read<T>(data: T, whole: boolean): T {
+  if (!whole) throw new Error('The scheduling answer held no data.');
+  return data;
+}
+
 // ─── Client methods ─────────────────────────────────────────────────────────
 
 export const schedulingApi = {
@@ -519,7 +541,7 @@ export const schedulingApi = {
     const res = opts.includeArchived
       ? await api.get<SessionType[]>(url, { params: { include_archived: 'true' } })
       : await api.get<SessionType[]>(url);
-    return res.data;
+    return read(res.data, Array.isArray(res.data));
   },
 
   // Open slots (server-computed; max 14-day range). With a session type the
@@ -547,7 +569,7 @@ export const schedulingApi = {
       '/scheduling/coach/availability-overrides',
       { params: args },
     );
-    return res.data;
+    return read(res.data, Array.isArray(res.data));
   },
 
   createAvailabilityOverride: async (
@@ -564,6 +586,12 @@ export const schedulingApi = {
     await api.delete(`/scheduling/coach/availability-overrides/${encodeURIComponent(id)}`);
   },
 
+  getCoachMonth: async (from: string, to: string): Promise<CoachMonth> => {
+    const res = await api.get<CoachMonth>('/scheduling/coach/calendar/month', { params: { from, to } });
+    if (!Array.isArray(res.data?.sessions)) throw new Error('The month answer held no sessions.');
+    return res.data;
+  },
+
   getCoachCalendar: async (from: string, to: string): Promise<CoachCalendar> => {
     const res = await api.get<CoachCalendar>('/scheduling/coach/calendar', { params: { from, to } });
     // An answer that is no calendar (a sign-in page of a network) is a failed read, never an empty week.
@@ -575,7 +603,7 @@ export const schedulingApi = {
   // daily_max_sessions removes the daily maximum. Both return the saved set.
   getMyBookingOptions: async (): Promise<BookingOptionsView> => {
     const res = await api.get<BookingOptionsView>('/scheduling/coach/booking-options');
-    return res.data;
+    return read(res.data, typeof res.data?.min_notice_minutes === 'number');
   },
 
   updateMyBookingOptions: async (
@@ -608,7 +636,7 @@ export const schedulingApi = {
     const res = await api.get<AvailabilityWindow[]>(
       `/scheduling/coaches/${encodeURIComponent(coachId)}/availability`,
     );
-    return res.data;
+    return read(res.data, Array.isArray(res.data));
   },
 
   setAvailability: async (
@@ -619,7 +647,7 @@ export const schedulingApi = {
       `/scheduling/coaches/${encodeURIComponent(coachId)}/availability`,
       input,
     );
-    return res.data;
+    return read(res.data, Array.isArray(res.data));
   },
 
   // Sessions. scope=upcoming (default): not ended, soonest first; page with

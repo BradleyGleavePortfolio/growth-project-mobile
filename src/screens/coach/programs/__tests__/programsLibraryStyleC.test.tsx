@@ -137,13 +137,13 @@ beforeEach(() => {
 afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 
 describe("the green top", () => {
-  it("holds the title, the three halves, the two pills and the search, in this order; the rest is under it on the sand", async () => {
+  it("holds the title, the three halves, the two pills and the search, in this order; the rest is under it on the page", async () => {
     await open();
     expect(ground(title())).toBe(GREEN);
     const top = above(title()).find((n) => flat(n).backgroundColor === GREEN) as Host;
     expect(read(top)).toEqual(["Programs", "Workouts", "Meal plans", "Meals", "Programs", "Saved workouts", "Search programs by name"]);
     expect(["Programs", "Saved workouts"].map((label) => flat(screen.getAllByLabelText(label).find((n) => n.props.accessibilityState) as unknown as Host).backgroundColor)).toEqual([lightTokens.data.leaf, "transparent"]);
-    for (const label of ["New workout with AI", "Active", "Archived", "All goals", /^Strength foundations/]) expect(ground(above(screen.getByLabelText(label))[0])).toBe(lightTokens.bgPrimary);
+    for (const label of ["New workout with Roman", "Active", "Archived", "All goals", /^Strength foundations/]) expect(ground(above(screen.getByLabelText(label))[0])).toBe(lightTokens.bgPrimary);
     expect(flat(list()).backgroundColor).toBeUndefined();
     expect(StyleSheet.flatten(list().props.contentContainerStyle as never)).not.toHaveProperty("paddingTop");
   });
@@ -507,15 +507,15 @@ describe("the saved half of the list", () => {
   });
 });
 
-describe("New workout with AI", () => {
+describe("New workout with Roman", () => {
   const after = (label: string | RegExp) => read(list()).slice(read(list()).findIndex((w) => (typeof label === "string" ? w === label : label.test(w))) + 1);
 
-  it("stands after the last program, and first on the sand in Saved workouts", async () => {
+  it("stands after the last program, and first on the page in Saved workouts", async () => {
     mockServer.programs = [program({ name: "One" }), program({ name: "Two" })];
     await open();
-    expect(after("Search programs by name")).toEqual(["Active", "Archived", "Filter by goal", expect.stringMatching(/^One, /), expect.stringMatching(/^Two, /), "New workout with AI"]);
+    expect(after("Search programs by name")).toEqual(["Active", "Archived", "Filter by goal", expect.stringMatching(/^One, /), expect.stringMatching(/^Two, /), "New workout with Roman"]);
     await press("Saved workouts");
-    expect(after("Search saved workouts by name")).toEqual(["New workout with AI", expect.stringMatching(/^Lower A, /)]);
+    expect(after("Search saved workouts by name")).toEqual(["New workout with Roman", expect.stringMatching(/^Lower A, /)]);
   });
 
   it("stands after the words when there is no program, after the still cards while they load, and after the last of 100", async () => {
@@ -523,16 +523,19 @@ describe("New workout with AI", () => {
     let answer = () => {};
     mockServer.hold = new Promise((done) => { answer = done; });
     await open();
-    expect(after("Loading programs")).toEqual(["New workout with AI"]);
+    expect(after("Loading programs")).toEqual(["New workout with Roman"]);
     await go(answer);
-    expect(after(/^No programs yet/)).toEqual(["New workout with AI"]);
+    expect(after(/^No programs yet/)).toEqual(["New workout with Roman"]);
     Object.assign(mockServer, { hold: null, programs: Array.from({ length: 60 }, (_, i) => program({ name: `Program ${i + 1}`, id: `p${i}` })) });
     await go(() => void client.invalidateQueries());
     mockServer.hold = new Promise((done) => { answer = done; });
     await go(host(list()).props.onEndReached as () => void ?? (() => fireEvent(list() as never, "endReached")));
-    expect(after("Loading more")).toEqual(["New workout with AI"]);
+    expect(after("Loading more")).toEqual(["New workout with Roman"]);
     await go(answer);
-    await press("New workout with AI");
+    const row = screen.getByLabelText("New workout with Roman");
+    expect(within(row).getByTestId("roman-face", { includeHiddenElements: true })).toBeTruthy();
+    expect(row.props.accessibilityHint).toBe("Saves a new workout and opens Ask Roman to build it");
+    await press("New workout with Roman");
     expect(screen.getByText('CoachWorkoutBuilder {"openAi":true}')).toBeTruthy();
   });
 });
@@ -798,7 +801,7 @@ describe("nothing to show", () => {
   it("a workout built from the Programs pill is on the saved half when the coach opens it: that half was read, empty, before", async () => {
     mockServer.saved = [];
     await open();
-    await press("New workout with AI");
+    await press("New workout with Roman");
     expect(screen.getByText('CoachWorkoutBuilder {"openAi":true}')).toBeTruthy();
     mockServer.saved = [workout()];
     await go(() => nav.goBack());
@@ -816,9 +819,9 @@ describe("a failed read", () => {
     expect(host(words).parent).toBe(failed());
     expect(flat(failed())).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: 16 });
     expect(screen.queryByText(/^No programs/)).toBeNull();
-    // Right under the green, over everything else on the sand: on a small phone the words are seen without a scroll.
+    // Right under the green, over everything else on the page: on a small phone the words are seen without a scroll.
     const page = read(list());
-    expect(page.slice(page.indexOf("Search programs by name") + 1)).toEqual([words.children[0], "Try again", "Contact support", "Active", "Archived", "New workout with AI"]);
+    expect(page.slice(page.indexOf("Search programs by name") + 1)).toEqual([words.children[0], "Try again", "Contact support", "Active", "Archived", "New workout with Roman"]);
     expect(screen.getByLabelText("Try again").props.accessibilityHint).toBe("Runs the action again");
     mockServer.fail = null;
     await press("Try again");

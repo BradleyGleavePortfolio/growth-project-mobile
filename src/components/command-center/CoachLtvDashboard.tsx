@@ -42,7 +42,7 @@ import { brand, colors, gold, layout, lightTokens, spacing, typography, radius, 
 import { FitText } from '../../ui/text/FitText';
 
 // #168-13 GREY-TEXT (owner: "use a nice dark grey like #2c2c2c"): small grey text on
-// light grounds is the theme token colors.graphite (11.47:1 on cream, 12.75:1 on bone).
+// light grounds is the theme token colors.graphite (11.47:1 on cream, 13.73:1 on bone).
 const GREY_TEXT = colors.graphite;
 
 // Shiny jewelry gold (OWNER DECISION 6353457652 on tgp-agent-context#185: "op 2 - but with gold
@@ -156,7 +156,7 @@ const TREND_ARROW: Record<'up' | 'flat' | 'down', string> = {
 
 const TREND_COLOR: Record<'up' | 'flat' | 'down', string> = {
   up: colors.forest,    // #2C4A36
-  flat: gold[800],      // #6B4F1A, 6.59:1 on bone (owner "Darker gold"; was warningInk, 4.36:1 on Sunlit sand)
+  flat: gold[800],      // #6B4F1A, 7.48:1 on bone (owner "Darker gold"; was warningInk)
   down: colors.error,   // #B91C1C
 };
 
@@ -181,7 +181,7 @@ interface HeroNumberProps {
 function HeroNumber({ label, value, sub, badge, testID, tone = 'light' }: HeroNumberProps) {
   const deep = tone === 'deep';
   return (
-    <View style={[heroStyles.container, deep && heroStyles.deepContainer]} testID={testID}>
+    <View style={[heroStyles.card, deep && heroStyles.deepContainer]} testID={testID}>
       <Text style={[heroStyles.label, deep && heroStyles.deepMuted]}>{label}</Text>
       <View style={heroStyles.valueRow}>
         {/* Half of coach Home less the card's padding, and less the RECORD badge beside it (24 pt and its word). */}
@@ -197,7 +197,7 @@ function HeroNumber({ label, value, sub, badge, testID, tone = 'light' }: HeroNu
 }
 
 const heroStyles = StyleSheet.create({
-  container: {
+  card: {
     flex: 1,
     backgroundColor: colors.cream,
     borderRadius: radius.lg,

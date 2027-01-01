@@ -11,7 +11,8 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, useWi
 import { ROMAN_MESSAGE_MAX_LENGTH } from '../../api/romanApi';
 import { forestPop, layout, pathTint, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
-import { ROMAN_COMPOSER_PLACEHOLDER } from '../roman/romanVoice';
+import RomanDisclosure from '../roman/RomanDisclosure';
+import { ROMAN_COMPOSER_PLACEHOLDER, ROMAN_DISCLOSURE } from '../roman/romanVoice';
 import { footerBottomPadding, useScreenInsets } from '../../ui/layout/Screen';
 import { ledger, ledgerType } from '../../screens/client/copilot/ledger';
 
@@ -65,7 +66,7 @@ export default function CopilotComposer({ value, onChangeText, onSend, sending, 
             placeholderTextColor={ledger.muted}
             multiline
             maxLength={ROMAN_MESSAGE_MAX_LENGTH + 1}
-            accessibilityLabel="Message Roman"
+            accessibilityLabel={`Message Roman. ${ROMAN_DISCLOSURE}`}
             testID="roman-composer-input"
           />
         </View>
@@ -86,6 +87,7 @@ export default function CopilotComposer({ value, onChangeText, onSend, sending, 
           )}
         </TouchableOpacity>
       </View>
+      <RomanDisclosure inLabel color={ledger.muted} />
     </View>
   );
 }

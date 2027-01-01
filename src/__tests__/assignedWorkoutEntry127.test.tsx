@@ -17,6 +17,7 @@ const mockNavigation = {
   }),
 };
 const mockUser = { id: 'client-entry-127', profile: {} };
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: require('react').createContext(undefined),
   useNavigation: () => mockNavigation,
@@ -120,7 +121,7 @@ describe('U-V1-5: assigned workout entry from Home', () => {
   it('offers Explore only when both history and pending assignments are empty', async () => {
     const screen = await render(<HomeScreen />);
     await fireEvent.press(await screen.findByTestId('home-explore-cta'));
-    expect(mockNavigate).toHaveBeenCalledWith('Log');
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
   });
 
   it('does not count completed assignments as pending', async () => {

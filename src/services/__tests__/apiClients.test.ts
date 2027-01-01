@@ -202,6 +202,11 @@ describe('new API wrappers', () => {
       await checkInsApi.get('c-9');
       expect(axiosMock.__instance.get).toHaveBeenCalledWith('/check-ins/c-9');
     });
+    // CHECKIN-KEPT-M: the open check-in of the coach, or the one of a chat message.
+    it.each([[undefined, '/check-ins/ask'], ['m 1', '/check-ins/ask?message=m%201']])('10 and 11: ask(%s) reads %s', async (message, url) => {
+      await checkInsApi.ask(message);
+      expect(axiosMock.__instance.get.mock.calls[0][0]).toBe(url);
+    });
   });
 
   describe('nudgesApi (client side)', () => {

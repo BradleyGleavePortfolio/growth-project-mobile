@@ -28,10 +28,6 @@ jest.mock("../../../config/featureFlags", () => ({
   ),
 }));
 let mockHealthConnectBuild = false;
-let mockRecipesReady = false;
-jest.mock("../../../config/recipesAvailability", () => ({
-  get RECIPES_READY() { return mockRecipesReady; },
-}));
 jest.mock("../../../config/healthConnect", () => ({
   isAndroidHealthConnectEnabled: () => mockHealthConnectBuild,
 }));
@@ -72,7 +68,6 @@ function stackRoutes(stackVar: string): string[] {
 // The Style C Timeline flag is off for every test unless one turns it on.
 afterEach(() => {
   mockFlags.clientTimelineV2 = false;
-  mockRecipesReady = false;
 });
 
 describe("More: your plan rows (S-REACH)", () => {
@@ -211,7 +206,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
     ["Timeline", "Timeline"], ["Membership", "Membership"],
     ["Fasting", "Fast"], ["Community", "Community"],
     ["Profile", "ProfileMain"], ["Settings", "Settings"], ["Report", "Report"],
-    ["Shortcuts", "Widgets"], ["Grocery list", "GroceryList"],
+    ["Shortcuts", "Widgets"],
   ];
   afterEach(() => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
@@ -264,28 +259,20 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       ...(tutorial ? healthLabels : []), ...(roman ? guidanceLabels : []),
       "Meal plan", "Macro targets", "Food this week", "Progress", "Habits and check-in", "Timeline",
       "Exercise library", "Membership", "Report", ...(!tutorial ? healthLabels : []),
-      ...(!roman ? guidanceLabels : []), "Fasting", "Grocery list",
+      ...(!roman ? guidanceLabels : []), "Fasting",
       "Profile", "Settings", "Shortcuts",
     ]);
   });
 
-  // STORE-ROWS-M (#203-E221): nobody can write a recipe yet, so both pages would be empty for everybody.
-  it("Recipes and Prep guide: no row while recipes are not ready; both back at their old places when they are", async () => {
+  // RECIPES-FOOD-M, GROCERY-FOOD-M (owner #CABO-E34, #CABO-E38): Recipes, the Grocery list and the Prep guide are under Food; no row and no word of them, by no switch.
+  it("no Recipes, no Grocery list and no Prep guide; the food group is Fasting alone", async () => {
     const beforeProfile = (n: number) => { // the food group ends where Profile begins, wherever Community stands
       const all = screen.getAllByRole("button").map((b) => b.props.accessibilityLabel);
       return all.slice(all.indexOf("Profile") - n, all.indexOf("Profile"));
     };
     await render(<MoreScreen />);
-    expect(beforeProfile(2)).toEqual(["Fasting", "Grocery list"]);
-    expect(screen.queryByText(/recipe|prep guide|meal prep/i)).toBeNull(); // the group is "Food and preparation"
-    await screen.unmount();
-    mockRecipesReady = true;
-    await render(<MoreScreen />);
-    expect(beforeProfile(4)).toEqual(["Recipes", "Fasting", "Grocery list", "Prep guide"]);
-    for (const [label, route] of [["Recipes", "Recipes"], ["Prep guide", "PrepGuide"]]) {
-      await fireEvent.press(screen.getByLabelText(label));
-      expect(mockNavigate).toHaveBeenLastCalledWith(route);
-    }
+    expect(beforeProfile(1)).toEqual(["Fasting"]);
+    expect(screen.queryByText(/recipe|grocery|prep guide|meal prep/i)).toBeNull(); // the group is "Food and preparation"
   });
 
   it("with learnHub off there is no Learn row and no Learning title (LEARN-OFF-M)", async () => {
@@ -297,22 +284,17 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
     expect(screen.getByLabelText("Shortcuts")).toBeTruthy();
   });
 
-  it("one list: Grocery list stays and no row opens the retired Shopping list (CF-ONE-LIST-128)", async () => {
-    jest.clearAllMocks();
+  it("no row opens the retired Shopping list (CF-ONE-LIST-128)", async () => {
     await render(<MoreScreen />);
     expect(screen.queryByLabelText("Shopping list")).toBeNull();
     expect(screen.queryByText(/shopping list/i)).toBeNull();
-    await fireEvent.press(screen.getByLabelText("Grocery list"));
-    expect(mockNavigate).toHaveBeenLastCalledWith("GroceryList");
-    expect(mockNavigate).not.toHaveBeenCalledWith("ShoppingList");
   });
 
   it("does not assume a coach, assigned plan, targets or video", async () => {
-    mockRecipesReady = true; // the Prep guide's line too (STORE-ROWS-M: that row waits for recipes)
     await render(<MoreScreen />);
     for (const copy of ["View meal plans", "View daily calorie and nutrient targets",
       "Browse exercise instructions", "View timeline entries",
-      "Membership and access details", "Quick log and start a fast", "View meal preparation guidance",
+      "Membership and access details", "Quick log and start a fast",
       "View weight trends and daily totals"]) {
       expect(screen.getByText(copy)).toBeTruthy();
     }

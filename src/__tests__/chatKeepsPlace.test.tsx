@@ -51,7 +51,9 @@ jest.mock('../hooks/useNetworkStatus', () => ({ ...jest.requireActual('../hooks/
 jest.mock('../hooks/useBlockedUsersHydration', () => ({ useBlockedUsersHydration: () => ({ serverHydrationComplete: true }) }));
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 const mockParams = { clientId: 'client-1', clientName: 'Alice Smith' };
-const mockFocus = { leave: () => undefined as void, back: () => undefined as void };
+/** Every part of the page that asked about its focus, as the real one tells them all: the chat, and its green bar for the clock. */
+const mockAsked = new Set<{ leave: () => void; back: () => void }>();
+const mockFocus = { leave: () => mockAsked.forEach((one) => one.leave()), back: () => mockAsked.forEach((one) => one.back()) };
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useRoute: () => ({ key: 'chat', name: 'Chat', params: { ...mockParams } }),
@@ -60,9 +62,9 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => { // as the real one: a page may have two, and one may hand back nothing
     jest.requireActual('react').useEffect(() => {
       let off = cb();
-      mockFocus.leave = () => off?.();
-      mockFocus.back = () => { off = cb(); };
-      return () => off?.();
+      const one = { leave: () => off?.(), back: () => { off = cb(); } };
+      mockAsked.add(one);
+      return () => { mockAsked.delete(one); off?.(); };
     }, [cb]);
   },
 }));

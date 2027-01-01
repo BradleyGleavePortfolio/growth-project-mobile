@@ -1,4 +1,7 @@
 /**
+ * @jest-environment ./src/__tests__/helpers/phoneZone.cjs
+ * @jest-environment-options {"tz": "America/New_York"}
+ *
  * CommunityChallengeDetailScreen — render + behavioral-design regression tests
  * (v3-1). These pin the contract the design doctrine (Part III) imposes on the
  * challenge surface:
@@ -12,13 +15,16 @@
  *      joined-but-not-opted-in caller sees only a calm opt-in affordance and
  *      NO standings are requested (§3.2 local + §3.4 no public failure).
  *
+ * The phone stands in New York, where a day made in UTC is another one: the made-up days below are the phone's own (TESTS-STEADY-3-M).
+ *
  * The data layer (`communityChallengesApi`) is mocked and a real QueryClient is
  * provided so the screen's own useQuery/useMutation branching is exercised
  * deterministically.
  */
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // ── Theme: real light tokens, no ThemeProvider ───────────────────────────────
@@ -38,7 +44,7 @@ jest.mock('@react-navigation/native', () => ({
 
 // ── Current user ─────────────────────────────────────────────────────────────
 jest.mock('../../../hooks/useCurrentUser', () => ({
-  useCurrentUser: () => ({ id: 'me-1', firstName: 'Dana', name: 'Dana' }),
+  useCurrentUser: () => ({ id: 'me-1', firstName: 'Dana', name: 'Dana', coach_id: 'coach-1' }),
 }));
 
 // ── Feature flags — overridden per test via the mutable holder ───────────────
@@ -52,7 +58,10 @@ jest.mock('../../../config/featureFlags', () => ({
 // ── Safe-area stub ───────────────────────────────────────────────────────────
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+// Who is in the space (GET /community/cohorts/:id/members) is the one read beside the challenge's own.
+jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 
 // ── API client mock ──────────────────────────────────────────────────────────
 jest.mock('../../../api/communityChallengesApi', () => ({
@@ -84,11 +93,19 @@ import type {
 // can assert its distinctive phrase is ABSENT from the rendered true-empty tree.
 import { ROMAN_COMMUNITY_LINES } from '../../../components/community/romanVoice';
 import CommunityChallengeDetailScreen from '../CommunityChallengeDetailScreen';
+import wire from '../../../services/api';
+import { CommunityApiError } from '../../../api/communityApi';
+import { openCacheValue } from '../../../services/queryCacheCrypto';
+import { createIdentityPersistence, persisterKeyForUser } from '../../../services/queryClient';
+import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
+import { drawn } from '../../../testSupport/answers';
+import { forestPop as fp } from '../../../theme/tokens';
 
 // F10: a properly typed mock surface via jest.mocked() rather than a double
 // type-cast through the unknown type. Each method is already a jest.fn() from
 // the module factory above, so jest.mocked() infers the mock types directly.
 const api = jest.mocked(communityChallengesApi);
+const get = (wire as unknown as { get: jest.Mock }).get;
 
 function challenge(
   overrides: Partial<CommunityChallenge> = {},
@@ -145,6 +162,8 @@ async function renderScreen() {
 beforeEach(() => {
   flags.communityChallenges = true;
   Object.values(api).forEach((fn) => (fn as jest.Mock).mockReset());
+  get.mockReset().mockResolvedValue({ data: { members: [], next_cursor: null } });
+  useBlockedUsersStore.setState({ blocked: [] });
   // Cursor envelopes per backend #392: comments/leaderboard return a paged
   // envelope (`next_cursor`), never a bare array.
   api.listComments.mockResolvedValue({ comments: [], next_cursor: null });
@@ -156,12 +175,14 @@ beforeEach(() => {
   });
 });
 
-it('shows a rank only from an opted-in self row and keeps opt-out reachable', async () => {
+it('the picked board ("this board design is chefs kiss"): the own place is the first row, and Stop sharing is behind the i', async () => {
   api.getChallenge.mockResolvedValue({ challenge: challenge({ leaderboard_enabled: true }), participation: participation({ leaderboard_opted_in: true }) });
   api.getLeaderboard.mockResolvedValue({ available: true, opted_in: true, rows: [{ user_id: 'me-1', rank: 2, progress_value: 25000, is_self: true }], next_cursor: null });
   await renderScreen();
   await waitFor(() => expect(api.getLeaderboard).toHaveBeenCalledWith('ch-1', { limit: 20 }));
-  expect(await screen.findByTestId('community-challenge-self-rank')).toHaveTextContent('Your rank: 2');
+  expect(await screen.findByTestId('community-challenge-self-rank')).toHaveTextContent('2');
+  expect(screen.queryByTestId('community-challenge-optout')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Challenge details'));
   await fireEvent.press(screen.getByTestId('community-challenge-optout'));
   expect(api.setLeaderboardOptIn).toHaveBeenCalledWith('ch-1', false);
 });
@@ -171,11 +192,11 @@ it('does not invent a first-place ranking or praise when the board is empty', as
   expect(await screen.findByText('No shared progress to show yet.')).toBeTruthy();
   expect(screen.queryByTestId('community-challenge-self-rank')).toBeNull();
 });
-it('keeps Log progress, sheet close and non-sharing choice reachable', async () => {
+it('the picked board ("this board design is chefs kiss"): sharing is off with one button, no second one to keep it off; Log progress and the sheet\'s close stay', async () => {
   api.getChallenge.mockResolvedValue({ challenge: challenge({ leaderboard_enabled: true }), participation: participation() });
   await renderScreen();
-  await fireEvent.press(await screen.findByTestId('community-challenge-keep-private'));
-  expect(api.setLeaderboardOptIn).toHaveBeenCalledWith('ch-1', false);
+  expect(await screen.findByText('Sharing is off')).toBeTruthy();
+  expect(screen.queryByTestId('community-challenge-keep-private')).toBeNull();
   await fireEvent.press(screen.getByTestId('community-challenge-primary-action'));
   expect(screen.getByTestId('community-challenge-progress-sheet')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('community-challenge-progress-sheet-close'));
@@ -196,14 +217,15 @@ describe('CommunityChallengeDetailScreen — flag off', () => {
 });
 
 describe('CommunityChallengeDetailScreen — joined caller', () => {
-  it('shows personal progress and a Log progress primary action', async () => {
+  it('the picked board ("this board design is chefs kiss"): the own number large, "of" the goal beside it, and Log progress', async () => {
     api.getChallenge.mockResolvedValue({
       challenge: challenge(),
       participation: participation(),
     });
     await renderScreen();
 
-    expect(await screen.findByText('25000 of 100000 steps')).toBeTruthy();
+    expect(await screen.findByText('25,000')).toBeTruthy();
+    expect(screen.getByText('of 100,000 steps')).toBeTruthy();
     const cta = await screen.findByTestId('community-challenge-primary-action');
     expect(cta).toBeTruthy();
     expect(screen.getByText('Log progress')).toBeTruthy();
@@ -211,7 +233,7 @@ describe('CommunityChallengeDetailScreen — joined caller', () => {
 });
 
 describe('CommunityChallengeDetailScreen — not joined', () => {
-  it('shows a Join primary action and a join prompt', async () => {
+  it('the picked board ("this board design is chefs kiss"): Join, and what joining means', async () => {
     api.getChallenge.mockResolvedValue({
       challenge: challenge(),
       participation: null,
@@ -221,7 +243,7 @@ describe('CommunityChallengeDetailScreen — not joined', () => {
     expect(await screen.findByText('Join this challenge')).toBeTruthy();
     expect(screen.queryByTestId('community-challenge-progress-track')).toBeNull();
     expect(
-      screen.getByText('Join to start logging your progress.'),
+      screen.getByText('Join to log your steps. Your progress stays private unless you share it.'),
     ).toBeTruthy();
   });
 });
@@ -863,5 +885,494 @@ describe('REMOVED-BY-M3: a challenge comment a coach removed (backend #1176 cont
     api.listComments.mockResolvedValue({ comments: [removed({ author_user_id: 'me-1' })], next_cursor: null });
     await renderScreen();
     expect(await screen.findByText('Your coach removed your comment')).toBeTruthy();
+  });
+});
+
+// ─── CHALLENGE-PAGE-M ────────────────────────────────────────────────────────────────────────────────────────────
+// The board of Style B, page 4 (owner: "I picked mockups for leaderboards/challenges", "this board design is chefs kiss").
+// As a client says it: "One look: 7 of 12, 5 to go. Whether others see me is my choice."
+describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', () => {
+  const SAM = { first_name: 'Sam', is_coach: true };
+  /** A moment on the phone's own clock, October 1 being (10, 1): a coach's challenge begins at a midnight of the phone, wherever this machine stands. */
+  const here = (month: number, day: number, hour = 0, minute = 0, second = 0) => new Date(2026, month - 1, day, hour, minute, second);
+  const october = (over: Partial<CommunityChallenge> = {}) => challenge({
+    title: '12 sessions in October', description: 'Train 12 times before Halloween. Any session from your plan counts.',
+    starts_at: here(10, 1).toISOString(), ends_at: here(10, 31, 23, 59, 59).toISOString(), metric_key: null, target_value: 12, unit: 'sessions',
+    leaderboard_enabled: true, created_by: SAM, sharing_count: 4, ...over,
+  });
+  /** What the live server sends today: none of the newer view's keys. */
+  const older = (over: Partial<CommunityChallenge> = {}) => october({ created_by: undefined, sharing_count: undefined, ...over });
+  const seven = (over: Partial<CommunityChallengeParticipation> = {}) => participation({ progress_value: 7, target_value: 12, progress_fraction: 7 / 12, ...over });
+  const person = (user_id: string, rank: number, progress_value: number, name?: string) => ({ user_id, rank, progress_value, is_self: user_id === 'me-1', ...(name ? { name } : null) });
+  /** Six share; Dana (me) stands third. */
+  const SIX = [person('ben', 1, 10, 'Ben O.'), person('kim', 2, 8, 'Kim R.'), person('me-1', 3, 7, 'Dana C.'), person('maya', 4, 6, 'Maya L.'), person('jo', 5, 4, 'Jordan P.'), person('ann', 6, 2, 'Ann T.')];
+  const note = (over: Partial<CommunityChallengeComment> = {}): CommunityChallengeComment => ({
+    id: 'cm-1', challenge_id: 'ch-1', author_user_id: 'coach-1', body: 'Halfway point is Thursday.', created_at: here(10, 15, 11).toISOString(), ...over,
+  });
+  const open = async (c: CommunityChallenge, mine: CommunityChallengeParticipation | null) => {
+    api.getChallenge.mockResolvedValue({ challenge: c, participation: mine });
+    await renderScreen();
+    await screen.findByText(c.title);
+  };
+  const board = (rows: ReturnType<typeof person>[], next_cursor: string | null = null) => api.getLeaderboard.mockResolvedValue({ available: true, opted_in: true, rows, next_cursor });
+  const onBoard = () => screen.queryAllByTestId(/^community-challenge-lb-(?!loading|retry)/).map((r) => String(r.props.testID).replace('community-challenge-lb-', ''));
+  const css = (node: { props: Record<string, unknown> }) => (StyleSheet.flatten(node.props.style as never) ?? {}) as Record<string, number | string>;
+  const press = async (target: Parameters<typeof fireEvent.press>[0]) => { await fireEvent.press(target); };
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: here(10, 17, 12), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate',
+      'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+  });
+  afterEach(() => { jest.useRealTimers(); });
+
+  describe('the card', () => {
+    it('7 of 12: a deep card with a 68 number, seven leaf pieces, "5 to go" and "14 days left", read aloud as one', async () => {
+      await open(october(), seven());
+      const card = screen.getByTestId('community-challenge-card');
+      expect(css(card)).toMatchObject({ backgroundColor: fp.deep, borderRadius: 20 });
+      expect(css(screen.getByText('7'))).toMatchObject({ fontSize: 68, fontFamily: 'CormorantGaramond_500Medium' });
+      expect(screen.getByText('of 12 sessions')).toBeTruthy();
+      expect(screen.getAllByTestId('challenge-piece-done')).toHaveLength(7);
+      expect(css(screen.getAllByTestId('challenge-piece-done')[0]).backgroundColor).toBe(fp.leaf);
+      expect(screen.getAllByTestId('challenge-piece-open')).toHaveLength(5);
+      expect(screen.getByText('5 to go · 14 days left')).toBeTruthy();
+      expect(screen.getByLabelText('12 sessions in October, 7 of 12 sessions, 5 to go, 14 days left')).toBeTruthy();
+    });
+    it('then the button, the coach\'s words, the board and the notes, in the order of the drawing', async () => {
+      await open(october(), seven());
+      const order = ['12 sessions in October', 'Log progress', 'Train 12 times before Halloween. Any session from your plan counts.', 'Sharing is off', 'Notes from the group'];
+      expect(screen.getAllByText(/./).map((n) => n.props.children).filter((words) => order.includes(words))).toEqual(order);
+      expect(css(screen.getByTestId('community-challenge-primary-action'))).toMatchObject({ minHeight: 52, backgroundColor: fp.forest });
+    });
+    it('the goal reached: it says so, and no number is left to go', async () => {
+      await open(october(), seven({ progress_value: 12, completed: true }));
+      expect(screen.getByText('Goal reached · 14 days left')).toBeTruthy();
+      expect(screen.queryByText(/to go/)).toBeNull();
+    });
+    it('no goal number: what was logged, no pieces and nothing to go', async () => {
+      await open(october({ target_value: null }), seven({ target_value: null, progress_fraction: null }));
+      expect(screen.getByText('7')).toBeTruthy();
+      expect(screen.getByText('sessions')).toBeTruthy();
+      expect(screen.queryAllByTestId(/^challenge-piece|^challenge-bar/)).toHaveLength(0);
+      expect(screen.getByText('14 days left')).toBeTruthy();
+    });
+    it('ended: "Ended Oct 31" in place of the days, the result stays, and nothing is left to log or to go', async () => {
+      jest.setSystemTime(here(11, 2, 12));
+      await open(october(), seven());
+      expect(screen.getByText('Ended Oct 31')).toBeTruthy();
+      expect(screen.getByText('7')).toBeTruthy();
+      expect(screen.queryByTestId('community-challenge-primary-action')).toBeNull();
+      expect(screen.queryByText(/to go|days left/)).toBeNull();
+    });
+    it('ended by the coach before its day: "Finished", never a day that has not been', async () => {
+      await open(october({ status: 'completed' }), seven());
+      expect(screen.getByText('Finished')).toBeTruthy();
+      expect(screen.queryByText(/Ended/)).toBeNull();
+    });
+    it('before its first day: when it starts, and nothing to log yet', async () => {
+      jest.setSystemTime(here(9, 28, 12));
+      await open(october(), seven({ progress_value: 0 }));
+      expect(screen.getByText('12 to go · Starts Oct 1')).toBeTruthy();
+      expect(screen.queryByTestId('community-challenge-primary-action')).toBeNull();
+    });
+    it('not joined: Join and what it means; no number, no board', async () => {
+      await open(october(), null);
+      expect(screen.getByText('Join to log your sessions. Your progress stays private unless you share it.')).toBeTruthy();
+      expect(screen.getByText('Join this challenge')).toBeTruthy();
+      expect(screen.getByText('12 sessions goal · 14 days left')).toBeTruthy();
+      expect(screen.queryAllByTestId(/^challenge-piece/)).toHaveLength(0);
+      expect(screen.queryByTestId('community-challenge-leaderboard')).toBeNull();
+    });
+    it('two quick taps on Join join once', async () => {
+      await open(october(), null);
+      api.join.mockReturnValue(new Promise(() => undefined));
+      const join = screen.getByTestId('community-challenge-primary-action');
+      await act(async () => { fireEvent.press(join); fireEvent.press(join); });
+      expect(api.join).toHaveBeenCalledTimes(1);
+    });
+    it('the number the server takes stands on the card before the page is read again', async () => {
+      await open(october(), seven());
+      api.getChallenge.mockReturnValue(new Promise(() => undefined));
+      api.updateProgress.mockResolvedValue(seven({ progress_value: 8 }));
+      await press(screen.getByTestId('community-challenge-primary-action'));
+      await fireEvent.changeText(await screen.findByTestId('community-challenge-progress-sheet-input'), '8');
+      await press(screen.getByTestId('community-challenge-progress-sheet-submit'));
+      await waitFor(() => expect(screen.getAllByTestId('challenge-piece-done')).toHaveLength(8));
+      expect(screen.getByText('4 to go · 14 days left')).toBeTruthy();
+    });
+    it('at 360 by 780 with letters at 130 percent the number is whole and the button in sight without scrolling', async () => {
+      await open(october(), seven());
+      expect(screen.getByText('7').props.maxFontSizeMultiplier).toBe(1); // 68 at every size of letters
+      type Drawn = { type: string; props: Record<string, unknown>; children: (Drawn | string)[] };
+      const num = (s: Record<string, number | string>, ...keys: string[]) => Number(keys.map((k) => s[k]).find((v) => v !== undefined) ?? 0);
+      const high = (n: Drawn): number => {
+        const s = css(n);
+        const around = num(s, 'marginTop', 'marginVertical', 'margin') + num(s, 'marginBottom', 'marginVertical', 'margin');
+        const within = num(s, 'paddingTop', 'paddingVertical', 'padding') + num(s, 'paddingBottom', 'paddingVertical', 'padding') + 2 * num(s, 'borderWidth');
+        if (n.type === 'Text') return around + Math.max(num(s, 'minHeight'), within + num(s, 'lineHeight') * (n.props.maxFontSizeMultiplier === 1 ? 1 : 1.3));
+        if (typeof s.height === 'number') return around + s.height;
+        const kids = n.children.filter((c): c is Drawn => typeof c !== 'string').map(high);
+        const inside = String(s.flexDirection ?? 'column').startsWith('row') ? Math.max(0, ...kids) : kids.reduce((a, b) => a + b, 0) + num(s, 'gap', 'rowGap') * Math.max(0, kids.length - 1);
+        return around + Math.max(num(s, 'minHeight'), within + inside);
+      };
+      const top = high(screen.getByTestId('community-challenge-top') as unknown as Drawn);
+      const [strip, bar, box, tabs] = [24, 70, 90, 60]; // above and below the page on a Samsung of 360 by 780: the note box and the tab bar stay in place
+      expect(top).toBeGreaterThan(250);
+      expect(top).toBeLessThan(780 - strip - bar - box - tabs);
+    });
+  });
+
+  describe('the bar and what is behind the i', () => {
+    it('says the days and who set it; the i opens them with the goal and the words about privacy', async () => {
+      await open(october(), seven());
+      expect(screen.getByText('Oct 1 to Oct 31 · Set by Sam')).toBeTruthy();
+      await press(screen.getByLabelText('Challenge details'));
+      const sheet = screen.getByTestId('community-challenge-details-sheet');
+      expect(sheet).toHaveTextContent(/Oct 1 to Oct 31/);
+      expect(sheet).toHaveTextContent(/12 sessions goal/);
+      expect(sheet).toHaveTextContent(/Set by Sam/);
+      expect(sheet).toHaveTextContent(/Your progress stays private unless you share it\./);
+      expect(screen.queryByText('Stop sharing')).toBeNull();
+      await press(screen.getByLabelText('Close'));
+      expect(screen.queryByTestId('community-challenge-details-sheet')).toBeNull();
+    });
+    it('before it starts the i has its last day too, in the words the page had', async () => {
+      jest.setSystemTime(here(9, 28, 12));
+      await open(october(), null);
+      await press(screen.getByLabelText('Challenge details'));
+      const sheet = within(screen.getByTestId('community-challenge-details-sheet'));
+      expect(sheet.getByText('Starts Oct 1')).toBeTruthy();
+      expect(sheet.getByText('Ends Oct 31')).toBeTruthy();
+    });
+    it('a coach without a saved name (the server says "Member"): no "Set by", and nobody reads "Member\'s clients"', async () => {
+      await open(october({ created_by: { first_name: 'Member', is_coach: true } }), seven());
+      expect(screen.getByText('Oct 1 to Oct 31')).toBeTruthy();
+      expect(screen.getByText('4 of your coach\'s clients share here. Share yours to see where you stand.')).toBeTruthy();
+      await press(screen.getByLabelText('Challenge details'));
+      expect(screen.queryByText(/Set by|Member/)).toBeNull();
+    });
+    it('a challenge with no days and no name has the title alone and still its i', async () => {
+      await open(older({ starts_at: null, ends_at: null, target_value: null }), seven({ target_value: null }));
+      expect(screen.queryByText(/Set by|Starts|Ends/)).toBeNull();
+      expect(screen.getByLabelText('Challenge details')).toBeTruthy();
+    });
+    it('Stop sharing closes the sheet and takes the place off at once; a refusal puts it back and says so', async () => {
+      board(SIX);
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      let refuse: (e: Error) => void = () => undefined;
+      api.setLeaderboardOptIn.mockReturnValue(new Promise((_ok, no) => { refuse = no; }));
+      await press(screen.getByLabelText('Challenge details'));
+      expect(screen.queryByText(/stays private/)).toBeNull(); // not said to a person who shares
+      await press(screen.getByText('Stop sharing'));
+      expect(api.setLeaderboardOptIn).toHaveBeenCalledWith('ch-1', false);
+      expect(screen.queryByTestId('community-challenge-details-sheet')).toBeNull();
+      expect(await screen.findByText('Sharing is off')).toBeTruthy();
+      expect(onBoard()).toEqual([]);
+      await act(async () => { refuse(new Error('down')); });
+      expect(await screen.findByText('Sharing did not change. Try again.')).toBeTruthy();
+      await waitFor(() => expect(onBoard()[0]).toBe('me-1'));
+    });
+  });
+
+  describe('the board: whether others see me is my choice', () => {
+    it('not shared: how many share, one button, no row and no name', async () => {
+      await open(october(), seven());
+      expect(screen.getByText('Sharing is off')).toBeTruthy();
+      expect(screen.getByText('4 of Sam\'s clients share here. Share yours to see where you stand.')).toBeTruthy();
+      expect(screen.getByText('Share my progress')).toBeTruthy();
+      expect(css(screen.getByTestId('community-challenge-leaderboard'))).toMatchObject({ backgroundColor: fp.sage, borderRadius: 20 });
+      expect(onBoard()).toEqual([]);
+      expect(api.getLeaderboard).not.toHaveBeenCalled();
+    });
+    it('one who shares is one client; nobody yet is not counted out', async () => {
+      await open(october({ sharing_count: 1 }), seven());
+      expect(screen.getByText('1 of Sam\'s clients shares here. Share yours to see where you stand.')).toBeTruthy();
+      await screen.unmount();
+      await open(october({ sharing_count: 0 }), seven());
+      expect(screen.getByText('Share yours to see where you stand.')).toBeTruthy();
+    });
+    it('shared: the own place first, then the two beside it; "Show the full board" adds the rest', async () => {
+      board(SIX);
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      await waitFor(() => expect(onBoard()).toEqual(['me-1', 'kim', 'maya']));
+      expect(screen.getByLabelText('Rank 3, you, Dana C., 7 sessions')).toBeTruthy();
+      expect(screen.getByText('Kim R.')).toBeTruthy();
+      expect(screen.queryByText('Sharing is off')).toBeNull();
+      await press(screen.getByText('Show the full board'));
+      expect(onBoard()).toEqual(['me-1', 'ben', 'kim', 'maya', 'jo', 'ann']);
+      expect(screen.queryByText('Show the full board')).toBeNull();
+    });
+    it('first or last on the board: the two nearest stand beside', async () => {
+      board([person('me-1', 1, 12, 'Dana C.'), person('ben', 2, 10, 'Ben O.'), person('kim', 3, 8, 'Kim R.'), person('maya', 4, 6, 'Maya L.')]);
+      await open(october(), seven({ progress_value: 12, leaderboard_opted_in: true }));
+      await waitFor(() => expect(onBoard()).toEqual(['me-1', 'ben', 'kim']));
+    });
+    it('an own place beyond the first page is looked for before the two beside it are shown', async () => {
+      api.getLeaderboard
+        .mockResolvedValueOnce({ available: true, opted_in: true, rows: SIX.slice(0, 2), next_cursor: '22222222-2222-4222-8222-222222222222' })
+        .mockResolvedValueOnce({ available: true, opted_in: true, rows: SIX.slice(2), next_cursor: null });
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      await waitFor(() => expect(onBoard()).toEqual(['me-1', 'kim', 'maya']));
+    });
+    it('while the own place is looked for, nobody else is drawn as if beside it', async () => {
+      api.getLeaderboard
+        .mockResolvedValueOnce({ available: true, opted_in: true, rows: SIX.slice(0, 2), next_cursor: '22222222-2222-4222-8222-222222222222' })
+        .mockReturnValueOnce(new Promise(() => undefined));
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      await waitFor(() => expect(api.getLeaderboard).toHaveBeenCalledTimes(2));
+      expect(onBoard()).toEqual(['me-1']);
+      expect(screen.getByTestId('community-challenge-lb-loading')).toBeTruthy();
+    });
+    it('a tap on Share shows the own number at once; a refusal puts "Sharing is off" back and says so', async () => {
+      await open(october(), seven());
+      let refuse: (e: Error) => void = () => undefined;
+      api.setLeaderboardOptIn.mockReturnValue(new Promise((_ok, no) => { refuse = no; }));
+      const share = screen.getByTestId('community-challenge-optin');
+      await act(async () => { fireEvent.press(share); fireEvent.press(share); });
+      expect(api.setLeaderboardOptIn).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByText('Sharing is off')).toBeNull());
+      expect(onBoard()).toEqual(['me-1']);
+      expect(api.getLeaderboard).not.toHaveBeenCalled(); // the board is asked for once the server has taken the yes
+      await act(async () => { refuse(new Error('down')); });
+      expect(await screen.findByText('Sharing did not change. Try again.')).toBeTruthy();
+      expect(screen.getByText('Sharing is off')).toBeTruthy();
+      expect(onBoard()).toEqual([]);
+    });
+    it('a board that does not load says so with Try again, and the own number stays', async () => {
+      api.getLeaderboard.mockRejectedValueOnce(new Error('down'));
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      expect(await screen.findByText('The leaderboard did not load just now.')).toBeTruthy();
+      expect(onBoard()).toEqual(['me-1']);
+      board(SIX);
+      await press(screen.getByTestId('community-challenge-lb-retry'));
+      await waitFor(() => expect(onBoard()).toEqual(['me-1', 'kim', 'maya']));
+    });
+    it('a challenge for the whole community: an older server cannot share there, so there is no board; the newer one can', async () => {
+      await open(older({ cohort_id: null }), seven());
+      expect(screen.queryByTestId('community-challenge-leaderboard')).toBeNull();
+      expect(screen.queryByText('Share my progress')).toBeNull();
+      await screen.unmount();
+      await open(october({ cohort_id: null, sharing_count: 0 }), seven());
+      expect(screen.getByText('Share my progress')).toBeTruthy();
+    });
+  });
+
+  // Round 1 of the reviews. The cases A1, A2, B1, B2, B4, B5, E1 and C2 are the LS seat's own.
+  describe('whether others see me, when an answer is late or lost', () => {
+    const offline = () => new CommunityApiError('network', 0, 'timeout of 30000ms exceeded');
+    const later = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+    /** A server of one person: what it holds, whether or not its answer reaches the phone. */
+    let server: { shares: boolean; value: number };
+    let phone: QueryClient;
+    const start = async (shares: boolean, on = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })) => {
+      server = { shares, value: 7 };
+      phone = on;
+      api.getChallenge.mockImplementation(async () => ({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares, progress_value: server.value }) }));
+      api.getLeaderboard.mockImplementation(async () => (server.shares
+        ? { available: true, opted_in: true, rows: SIX, next_cursor: null } : { available: false, opted_in: false, rows: [], next_cursor: null }));
+      await render(<QueryClientProvider client={phone}><CommunityChallengeDetailScreen /></QueryClientProvider>);
+      await screen.findByText('12 sessions in October');
+      if (shares) await waitFor(() => expect(onBoard()).toEqual(['me-1', 'kim', 'maya']));
+    };
+    const stop = async () => {
+      await press(screen.getByLabelText('Challenge details'));
+      await press(screen.getByText('Stop sharing'));
+    };
+    const said = () => !!screen.queryByText('Sharing did not change. Try again.');
+
+    it.each(['taken', 'taken, its answer lost', 'refused'])('Stop tapped while Share is on its way is never lost (Share is %s)', async (how) => {
+      await start(false);
+      let answer: () => void = () => undefined;
+      api.setLeaderboardOptIn.mockImplementationOnce(() => new Promise((ok, no) => {
+        answer = () => { server.shares = how !== 'refused'; if (how === 'taken') ok(seven({ leaderboard_opted_in: true })); else no(offline()); };
+      }));
+      api.setLeaderboardOptIn.mockImplementation(async (_id, next) => { server.shares = next; return seven({ leaderboard_opted_in: next }); });
+      await press(screen.getByTestId('community-challenge-optin'));
+      await waitFor(() => expect(screen.queryByText('Sharing is off')).toBeNull());
+      await stop();
+      expect(screen.getByText('Sharing is off')).toBeTruthy(); // the last tap shows at once
+      expect(onBoard()).toEqual([]);
+      await act(async () => { answer(); });
+      await drawn(phone);
+      expect(api.setLeaderboardOptIn.mock.calls.map((c) => c[1])).toEqual([true, false]);
+      expect({ server: server.shares, off: !!screen.queryByText('Sharing is off'), said: said() }).toEqual({ server: false, off: true, said: false });
+      expect(api.getLeaderboard).not.toHaveBeenCalled();
+    });
+    it('a log whose answer lands while Stop is on its way does not bring the others back', async () => {
+      await start(true);
+      let logged: () => void = () => undefined;
+      api.updateProgress.mockImplementation(() => new Promise((ok) => { logged = () => { server.value = 8; ok(seven({ progress_value: 8, leaderboard_opted_in: true })); }; }));
+      api.setLeaderboardOptIn.mockReturnValue(new Promise(() => undefined));
+      await press(screen.getByTestId('community-challenge-primary-action'));
+      await fireEvent.changeText(await screen.findByTestId('community-challenge-progress-sheet-input'), '8');
+      await press(screen.getByTestId('community-challenge-progress-sheet-submit'));
+      await press(screen.getByTestId('community-challenge-progress-sheet-close'));
+      await stop();
+      expect(onBoard()).toEqual([]);
+      expect(JSON.stringify(phone.getQueriesData({}))).not.toMatch(/Kim R\.|Maya L\./); // out of memory with the tap
+      await act(async () => { logged(); });
+      expect(screen.getByText('8')).toBeTruthy(); // the log stands on the card
+      expect(onBoard()).toEqual([]);
+      expect(screen.getByText('Sharing is off')).toBeTruthy();
+    });
+    it.each([[true, 'Stop'], [false, 'Share']])('taken, its answer lost (shared before: %s): the page reads what is true, and %s is not said to have failed', async (before) => {
+      await start(before);
+      api.setLeaderboardOptIn.mockImplementation(async (_id, next) => { server.shares = next; throw offline(); });
+      let read: () => void = () => undefined;
+      api.getChallenge.mockImplementationOnce(() => new Promise((ok) => {
+        read = () => ok({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares }) });
+      }));
+      if (before) await stop(); else await press(screen.getByTestId('community-challenge-optin'));
+      await drawn(phone);
+      expect(said()).toBe(false); // nothing is said to have failed while the page still reads what is true
+      await act(async () => { read(); });
+      await drawn(phone);
+      expect(said()).toBe(false);
+      expect(!!screen.queryByText('Sharing is off')).toBe(before);
+      expect(onBoard()).toEqual(before ? [] : ['me-1', 'kim', 'maya']);
+    });
+    it('Stop fails and what is true cannot be read: still shown as shared, with the sentence; the next read that knows better takes both away', async () => {
+      await start(true);
+      api.setLeaderboardOptIn.mockImplementation(async () => { server.shares = false; throw offline(); });
+      api.getChallenge.mockRejectedValue(offline());
+      await stop();
+      await waitFor(() => expect(said()).toBe(true));
+      expect(screen.queryByText('Sharing is off')).toBeNull(); // the way out stays behind the i
+      api.getChallenge.mockImplementation(async () => ({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares, progress_value: server.value }) }));
+      await act(async () => { await phone.invalidateQueries({ queryKey: ['community', 'challenge', 'ch-1'] }); });
+      expect(await screen.findByText('Sharing is off')).toBeTruthy();
+      expect(said()).toBe(false);
+    });
+    it('sharing again shows nobody else before the server has said yes, and nobody after a refusal', async () => {
+      await start(true);
+      api.setLeaderboardOptIn.mockImplementationOnce(async () => { server.shares = false; return seven(); });
+      await stop();
+      await drawn(phone);
+      let refuse: () => void = () => undefined;
+      api.setLeaderboardOptIn.mockReturnValue(new Promise((_ok, no) => { refuse = () => no(offline()); }));
+      await press(screen.getByTestId('community-challenge-optin'));
+      await waitFor(() => expect(screen.queryByText('Sharing is off')).toBeNull());
+      expect(onBoard()).toEqual(['me-1']);
+      expect(screen.getByTestId('community-challenge-lb-loading')).toBeTruthy();
+      await act(async () => { refuse(); });
+      expect(await screen.findByText('Sharing is off')).toBeTruthy();
+      expect(onBoard()).toEqual([]);
+      expect(said()).toBe(true);
+    });
+    it('the others are never in the phone\'s store: not while shared, not after Stop, not after a new start of the app', async () => {
+      await AsyncStorage.clear();
+      const store = async () => (await openCacheValue(await AsyncStorage.getItem(persisterKeyForUser('me-1')) ?? ''));
+      const first = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+      const saved = createIdentityPersistence('me-1', { client: first });
+      await saved.restore();
+      await start(true, first);
+      await later(1100); // the store is written once a second
+      expect(await store()).toContain('12 sessions in October'); // the page itself is kept, so this reads the right place
+      expect(await store()).not.toMatch(/Kim R\.|Maya L\./);
+      api.setLeaderboardOptIn.mockImplementation(async (_id, next) => { server.shares = next; return seven({ leaderboard_opted_in: next }); });
+      await stop();
+      await later(1100);
+      expect(await store()).toContain('"leaderboard_opted_in":false');
+      expect(await store()).not.toMatch(/Kim R\.|Maya L\./);
+      expect(JSON.stringify(first.getQueriesData({}))).not.toMatch(/Kim R\.|Maya L\./); // nor in memory
+      await screen.unmount();
+      saved.retire();
+      await saved.drain();
+      const again = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+      const next = createIdentityPersistence('me-1', { client: again });
+      expect(await next.restore()).toBe('restored');
+      expect(JSON.stringify(again.getQueriesData({}))).not.toMatch(/Kim R\.|Maya L\./);
+      api.getLeaderboard.mockClear();
+      await render(<QueryClientProvider client={again}><CommunityChallengeDetailScreen /></QueryClientProvider>);
+      expect(await screen.findByText('Sharing is off')).toBeTruthy();
+      expect(onBoard()).toEqual([]);
+      expect(api.getLeaderboard).not.toHaveBeenCalled();
+      next.retire();
+      await next.drain();
+    });
+    it('the coach on the board: a screen reader is not offered a Block that does nothing', async () => {
+      board([person('coach-1', 1, 9, 'Sam'), person('me-1', 2, 7, 'Dana C.'), person('maya', 3, 6, 'Maya L.')]);
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      await waitFor(() => expect(onBoard()).toEqual(['me-1', 'coach-1', 'maya']));
+      expect(screen.getByTestId('community-challenge-lb-coach-1').props.accessibilityActions ?? []).toEqual([]);
+      expect(screen.getByTestId('community-challenge-lb-maya').props.accessibilityActions).toEqual([{ name: 'block', label: 'Block Maya L.' }]);
+    });
+  });
+
+  describe('an older server', () => {
+    it('no "Set by", no number of clients, and a row without a name reads "Member", never an id', async () => {
+      await open(older(), seven());
+      expect(screen.getByText('Oct 1 to Oct 31')).toBeTruthy();
+      expect(screen.queryByText(/Set by|clients/)).toBeNull();
+      expect(screen.getByText('Share yours to see where you stand.')).toBeTruthy();
+      await screen.unmount();
+      board(SIX.map(({ user_id, rank, progress_value }) => person(user_id, rank, progress_value)));
+      await open(older(), seven({ leaderboard_opted_in: true }));
+      await waitFor(() => expect(onBoard()).toEqual(['me-1', 'kim', 'maya']));
+      expect(screen.getAllByText('Member')).toHaveLength(2);
+      expect(screen.queryByText(/kim|maya/)).toBeNull();
+    });
+  });
+
+  describe('notes from the group', () => {
+    it('the coach\'s note has the coach\'s name, the mark and the day, on a deep tile with a gold letter', async () => {
+      api.listComments.mockResolvedValue({ comments: [note()], next_cursor: null });
+      await open(october(), seven());
+      const row = await screen.findByTestId('community-challenge-comment-cm-1');
+      expect(row).toHaveTextContent(/Sam/);
+      expect(row).toHaveTextContent(/Coach/);
+      expect(row).toHaveTextContent(/Thu/);
+      expect(css(screen.getByTestId('community-challenge-comment-cm-1-tile', { includeHiddenElements: true }))).toMatchObject({ width: 40, height: 40, backgroundColor: fp.deep });
+      expect(css(screen.getByText('S', { includeHiddenElements: true })).color).toBe(fp.gold);
+    });
+    it('another person has the name the space\'s people see and no mark; no name known, "Member"', async () => {
+      get.mockImplementation(async (url: string) => ({ data: url === '/community/cohorts/co-1/members' ? { members: [{ user_id: 'kim', display_name: 'Kim R.', role: 'student' }], next_cursor: null } : {} }));
+      api.listComments.mockResolvedValue({ comments: [note({ author_user_id: 'kim', body: 'Two more this week.' }), note({ id: 'cm-2', author_user_id: 'gone', body: 'Same here.' })], next_cursor: null });
+      await open(october(), seven());
+      await waitFor(() => expect(screen.getByTestId('community-challenge-comment-cm-1')).toHaveTextContent(/Kim R\./));
+      expect(screen.getByTestId('community-challenge-comment-cm-2')).toHaveTextContent(/Member/);
+      expect(screen.queryByText('Coach')).toBeNull();
+      expect(screen.queryByText(/gone/)).toBeNull();
+    });
+    it('a person blocked on another page is gone from the notes and from the board, and the places are counted again', async () => {
+      board(SIX);
+      api.listComments.mockResolvedValue({ comments: [note({ author_user_id: 'kim', body: 'Words of Kim.' }), note({ id: 'cm-2', author_user_id: 'maya', body: 'Words of Maya.' })], next_cursor: null });
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      await screen.findByText('Words of Kim.');
+      await waitFor(() => expect(onBoard()).toEqual(['me-1', 'kim', 'maya']));
+      await act(async () => { useBlockedUsersStore.setState({ blocked: [{ id: 'kim', displayName: 'Kim R.', blockedAt: '2026-10-17T16:00:00Z' }] }); });
+      expect(screen.queryByText('Words of Kim.')).toBeNull();
+      expect(screen.getByText('Words of Maya.')).toBeTruthy();
+      expect(onBoard()).toEqual(['me-1', 'ben', 'maya']);
+      expect(screen.getByLabelText('Rank 2, you, Dana C., 7 sessions')).toBeTruthy();
+    });
+    it('a hold on a row of the board asks to block that person, in the community\'s own words', async () => {
+      board(SIX);
+      await open(october(), seven({ leaderboard_opted_in: true }));
+      await waitFor(() => expect(onBoard()).toEqual(['me-1', 'kim', 'maya']));
+      const { Alert } = jest.requireActual<typeof import('react-native')>('react-native');
+      const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      await fireEvent(screen.getByLabelText('Rank 2, Kim R., 8 sessions'), 'longPress');
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(String(ask.mock.calls[0][0])).toContain('Kim R.');
+      ask.mockRestore();
+    });
+  });
+
+  it('no signal when the page is read again: what was there stays', async () => {
+    api.listComments.mockResolvedValue({ comments: [note()], next_cursor: null });
+    await open(october(), seven());
+    await screen.findByText('Halfway point is Thursday.');
+    api.getChallenge.mockRejectedValue(new CommunityApiError('network', 0, 'No connection'));
+    await act(async () => { await screen.getByTestId('community-challenge-comments').props.refreshControl.props.onRefresh(); });
+    expect(screen.getByText('12 sessions in October')).toBeTruthy();
+    expect(screen.queryByTestId('community-challenge-error')).toBeNull();
+  });
+  it.each([['banned', 'forbidden', 403], ['gone', 'gone', 410], ['not found', 'unknown', 404]] as const)('closed to the client when it is read again (%s): nothing that was saved stays', async (_why, kind, status) => {
+    await open(october(), seven());
+    api.getChallenge.mockRejectedValue(new CommunityApiError(kind, status, 'refused'));
+    await act(async () => { await screen.getByTestId('community-challenge-comments').props.refreshControl.props.onRefresh(); });
+    expect(await screen.findByTestId('community-challenge-error')).toBeTruthy();
+    expect(screen.queryByText('12 sessions in October')).toBeNull();
   });
 });

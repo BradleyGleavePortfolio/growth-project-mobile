@@ -83,12 +83,15 @@ const SAVES_AND_READS: Array<[file: string, what: string, uses: RegExp]> = [
   ['src/offline/models/WorkoutLog.ts', 'legacy queued row: date is the local day it was logged', /date: instantDay\(/],
   ['src/components/coach/ai-entry/ClientCopyBar.tsx', "coach assigns a client copy: scheduled_for is the coach's local today", /scheduled_for: getTodayString\(\)/],
   ['src/screens/coach/programs/ProgramAssignScreen.tsx', 'program start day (local picker) and the assigned span shown back', /assignmentDay\(r\.first_scheduled_for\)/],
+  ['src/screens/coach/several/GiveWorkoutScreen.tsx', "coach gives one saved workout to the picked: scheduled_for is the calendar day of the chip or the picker, first the coach's local today", /useState\(getTodayString\)[\s\S]*scheduled_for: day \}/],
   // MISSED-DAY-CARD-M: Move on Train's missed-day card saves her own workout on the first free day this week.
   ['src/screens/client/train/MissedDayCard.tsx', "missed-day card's Move: scheduled_for is the free day moveDayFor finds by assigned day", /scheduled_for: moveTo/],
   // Client reads
   ['src/utils/workout/workoutDoneToday.ts', 'done today (Home, Train)', /workoutDay\(r\)/],
   ['src/screens/client/HomeScreen.tsx', 'Home: done today', /isWorkoutDoneToday\(rows, getTodayString\(\)\)/],
-  ['src/components/home/rings/homeRings.ts', 'Home rings: workouts and assignments this week', /assignmentDay\(/],
+  ['src/components/home/rings/movements.ts', "Home's Movements ring: today's assignments, and own workouts of today", /assignmentDay\(a\) === today[\s\S]*workoutDay\(r\) === today/],
+  ['src/components/home/rings/useWorkoutsToday.ts', "Home's button: today's other workout once one is done", /assignmentDay\(open\) === today/],
+  ['src/offline/sync/sync-engine.ts', 'finished workouts on this phone: the day in the stored body', /day: workoutDay\(body\)/],
   ['src/screens/client/train/TrainToday.tsx', "Train: today's coach workout, order and day label", /assignmentDay/],
   ['src/screens/client/WorkoutScreen.tsx', 'workout history: week counts, chart, day labels', /workoutDay\(/],
   ['src/screens/client/calendar/CalendarWeekScreen.tsx', 'calendar week: workouts and assignments per day', /assignmentDay\(/],
@@ -299,17 +302,19 @@ function parsesAStoredDate(file: string, source: string): boolean {
 const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/ActiveWorkoutScreen.tsx': [['started_at: sessionStartTimeRef.current.toISOString()', 'the start instant sent to the server, not a day read']],
   'src/offline/models/WorkoutLog.ts': [['loggedAt: new Date(row.logged_at)', 'the queued row keeps its logged instant']],
+  'src/offline/sync/sync-engine.ts': [['completed_at: answer.completed_at ?? new Date().toISOString()', 'the instant of the finish, as the server answered it, written into the kept list; no day is read']],
   'src/components/coach/ai-entry/ClientCopyBar.tsx': [['scheduled_for: getTodayString()', "the save of the coach's local today (listed above)"]],
+  'src/screens/coach/several/GiveWorkoutScreen.tsx': [['scheduled_for: day }', 'the save of the picked calendar day, sent as "YYYY-MM-DD" (listed above)']],
   'src/screens/client/train/MissedDayCard.tsx': [
     ['scheduled_for: moveTo', "Move's save: moveTo is a calendar day from moveDayFor (missedDay.ts, listed above), counted by assignmentDay"],
     ['scheduled_for: k.to', "a Move held until the week read shows it (FIX-MDC-1): k.to is the day that save sent, read back by assignmentDay"],
   ],
   'src/screens/client/calendar/CalendarWeekScreen.tsx': [["row.date.slice(0, 10) === day", 'a check-in day, not a workout'], ['styles.date', 'a style name'], ['date: { ...typography.h3', 'a style name']],
-  'src/screens/client/progress/progressV2.ts': [['dayX(l.date)', 'weigh-in days'], ['log.date === today', 'a weigh-in day'], ['dayX(log.date)', 'a weigh-in day'], ['monthDay(log.date)', 'a weigh-in day']],
+  'src/screens/client/progress/progressV2.ts': [['dayX(l.date)', 'weigh-in days'], ['log.date === today', 'a weigh-in day'], ['dayX(log.date)', 'a weigh-in day'], ['monthDay(log.date)', 'a weigh-in day'], ['dayYear(log.date, today)', 'a weigh-in day']],
   'src/screens/client/progress/weekReview.ts': [['inWeek(d.date, week)', 'a food day'], ['inWeek(c.date, week)', 'a check-in day'], ['r.date <= week.end', 'a weigh-in day'], ['c.date.slice(0, 10) === day', 'a check-in day'], ['foodDays.map((d) => d.date.slice(0, 10))', 'food days'], ['inWeek(w.date, week)', 'a weigh-in day']],
   'src/screens/client/ClientWorkoutViewerScreen.tsx': [['formatScheduled(a.scheduled_for)', 'formatScheduled reads assignmentDay (checked below)']],
   'src/components/workout/RefusedWorkoutCard.tsx': [
-    ['c.confirmBody(v.name, v.date)', "the card's day label (\"Sat 10 Oct\") from refusedView, made by the rule above"],
+    ['c.confirmBody(v.name, v.date)', "the card's day label (\"Sat, Oct 10\") from refusedView, made by the rule above"],
     ["[v.name, v.date].filter(Boolean).join(' · ')", 'the same label on the card'],
     ["[v.name, v.date].filter(Boolean).join(', ')", 'the same label in the count card list'],
     ['    date,\n    longDate:', "refusedView's label field, not a day read"],
@@ -388,10 +393,11 @@ const PLACED: Record<string, { why: string; lines: string[] }> = {
   'src/db/workoutDb.ts': { why: 'on-device exercise volume; getDailyVolumeBreakdown has no caller (checked below)', lines: ['date: r.day'] },
   'src/screens/client/WorkoutAssignmentDetailScreen.tsx': { why: "completed_at read only as done or not done; its day (scheduled_for) through Train's dayTitle, which asks the rule", lines: [] },
   'src/screens/client/train/useWorkoutStart.ts': { why: 'completed_at read only as done or not done', lines: [] },
-  'src/screens/client/home/RingsHomeScreen.tsx': { why: "today's date line and a style name; ring counts come from homeRings.ts", lines: ['styles.date', 'date: { marginBottom'] },
+  'src/screens/consultation/useSessionMinutes.ts': { why: 'completed_at read only as done or not done', lines: [] },
+  'src/screens/client/home/RingsHomeScreen.tsx': { why: "today's date line and a style name; the movements come from movements.ts", lines: ['styles.date', 'date: { marginBottom'] },
   'src/screens/client/LogScreen.tsx': { why: 'meal days (food log calendar dates), not a workout', lines: ['date: day', 'repeatMeal.date === addDays(selectedDate, -1)', 'new Date(`${repeatMeal.date}T00:00:00`)'] },
   'src/screens/client/ProgressScreen.tsx': { why: 'weigh-in days (calendar dates), not a workout', lines: ['a.date.localeCompare(b.date)', 'l.date === dateStr', 'date: getTodayString()', 'formatSince(firstLog.date)', 'new Date(`${log.date}T00:00:00`)', 'lastLog.date', 'formatLogDate(log.date)'] },
-  'src/screens/client/progress/ProgressV2.tsx': { why: 'weigh-in days and bests already dated by progressV2.ts', lines: ['a.date.localeCompare(b.date)', 'l.date !== today', "date: today, weight: lbs", 'P.monthDay(logs[0].date)', 'short(best.date)', 'short(l.date)'] },
+  'src/screens/client/progress/ProgressV2.tsx': { why: 'bests already dated by progressV2.ts', lines: ['short(best.date)'] },
 };
 
 // The mutation tests write fr917DayProbe* files into their own copy of src for

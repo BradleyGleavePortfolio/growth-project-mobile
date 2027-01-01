@@ -6,7 +6,8 @@
  * knowing. Every online save from the sheet takes it (search, Recent, Frequent, Quick add, Repeat), it follows the
  * sheet's meal choice, and a sheet that closes with it unused says one line (`closeMealPhoto`).
  */
-import { Alert, Linking } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { AccessibilityInfo, Alert, Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { deleteAsync, getInfoAsync } from 'expo-file-system/legacy';
 import { mealPhotoApi, MEAL_PHOTO_MAX_BYTES, MEAL_PHOTO_MAX_SIDE, type MealPhotoLink } from '../../api/mealPhotoApi';
@@ -14,8 +15,15 @@ import { readsPicked } from '../../services/pickedPhotos';
 import { useClientStore } from '../../store/clientStore';
 import { authEvents } from '../authEvents';
 import { dayForNewLog } from '../logDay';
+import { photoArrived } from './mealPhotoLinks';
 
 export type MealPhotoSource = 'camera' | 'library';
+
+/**
+ * Whether "Photo of a meal" stands anywhere on this phone: the iPhone. Android's picker copies the source's EXIF location
+ * into its re-encoded file (R3), so there no page offers it.
+ */
+export const mealPhotoOffered = (): boolean => Platform.OS === 'ios';
 
 /**
  * R3: a still photo, unedited, written as a new JPEG at 0.8 from its pixels (quality under 1 is what makes iOS re-encode
@@ -48,6 +56,22 @@ let busy = false;
 const attaching = new Set<string>(); // taken by a save: its file may have to go up again
 readsPicked(() => ({ picking: busy, files: [...attaching, ...(kept ? [kept.uri] : [])] }));
 
+/** FOOD-PHOTO-M: the one place the kept photo changes, so the row on the Add sheet always shows what is kept. */
+const told = new Set<() => void>();
+const keep = (photo: Kept | null) => {
+  kept = photo;
+  told.forEach((tell) => tell());
+};
+const listen = (tell: () => void) => {
+  told.add(tell);
+  return () => { told.delete(tell); };
+};
+/** The file of the photo that waits for the next food, or null; it stands from the pick on, while the upload still runs. */
+export const useKeptMealPhoto = (): string | null => useSyncExternalStore(listen, () => kept?.uri ?? null);
+
+/** What the Add sheet says of the kept photo (KeptPhotoRow). An iPhone has no live region, so the pick says it, once. */
+export const PHOTO_READY = 'Photo ready. It goes with the next food you add.';
+
 /** Operator ruling (a), approved (operator, #203-E15): what a sheet that closes with an unused photo says. */
 const notKept = () => Alert.alert('Photo not saved — add a food to keep it');
 
@@ -61,11 +85,11 @@ const forget = (uri: string) => {
   })();
 };
 
-/** The sheet closed or the account changed: nothing kept outlives it (R7). */
+/** The sheet closed, the account changed or the client took it away (Remove): nothing kept outlives it (R7). */
 export function dropMealPhoto(): void {
   sheet += 1;
   const was = kept;
-  kept = null;
+  keep(null);
   if (was) forget(was.uri);
 }
 
@@ -88,7 +112,7 @@ const accountChanged = () => {
 authEvents.on('logout', accountChanged);
 authEvents.on('login', accountChanged);
 
-/** True while a pick or its upload runs: the tile's second tap starts nothing (KT-3). */
+/** True while the picker is up: a second tap starts nothing (KT-3). A photo that still goes up is no bar: a new pick takes its place. */
 export const mealPhotoBusy = (): boolean => busy;
 
 const notAdded = (message: string) => Alert.alert('Photo not added', message);
@@ -110,6 +134,7 @@ export async function chooseMealPhoto(mealType: string, source: MealPhotoSource)
   busy = true;
   const mine = sheet;
   const signedIn = account;
+  let photo: Kept;
   try {
     if (source === 'camera') {
       const access = await ImagePicker.requestCameraPermissionsAsync();
@@ -150,34 +175,35 @@ export async function chooseMealPhoto(mealType: string, source: MealPhotoSource)
     }
     if (kept) forget(kept.uri); // its uploaded copy is left to the server's image_upload erasure
     const { selectedDate, selectedOn } = useClientStore.getState();
-    const photo: Kept = {
+    photo = {
       uri: asset.uri, width, height, size, mealType,
       date: dayForNewLog({ selectedDate, selectedOn }),
       link: mealPhotoApi.upload(asset.uri, size).catch(() => null),
     };
-    kept = photo;
-    // Uploaded, or let go meanwhile, or already taken by a save (whose attach reports any failure).
-    if ((await photo.link) || kept !== photo) return;
-    kept = null;
-    forget(photo.uri);
-    notAdded('The upload did not finish. Check the connection and try again.');
+    keep(photo);
+    AccessibilityInfo.announceForAccessibility(PHOTO_READY);
   } finally {
     busy = false;
   }
+  // Uploaded, or let go meanwhile, or already taken by a save (whose attach reports any failure).
+  if ((await photo.link) || kept !== photo) return;
+  keep(null);
+  forget(photo.uri);
+  notAdded('The upload did not finish. Check the connection and try again.');
 }
 
 const codeOf = (err: unknown): unknown =>
   (err as { response?: { data?: { code?: unknown } } } | null)?.response?.data?.code;
 
 /**
- * R5: logSubmit's two online saves and Repeat (quickLog.ts, FIX-992R2) call this once POST /log/food has answered. It
- * never throws and is never awaited, so each save settles as it did before. The first food logged to the kept photo's
+ * R5: logSubmit's two online saves, Repeat (quickLog.ts, FIX-992R2) and a saved meal (kitchenAdd.ts) call this once the
+ * server has answered with the entry. It never throws and is never awaited, so each save settles as it did before. The first food logged to the kept photo's
  * meal and day takes the photo.
  */
 export function mealPhotoAfterSave(log: { date: string; meal_type: string }, entryId: string | null): void {
   const photo = kept;
   if (!photo || !entryId || photo.date !== log.date || photo.mealType !== log.meal_type) return;
-  kept = null;
+  keep(null);
   void attach(photo, entryId, account);
 }
 
@@ -189,8 +215,11 @@ async function attach(photo: Kept, entryId: string, mine: number): Promise<void>
     renewed = true;
     return mealPhotoApi.upload(photo.uri, photo.size);
   };
-  const send = (link: MealPhotoLink) =>
-    mealPhotoApi.attach(entryId, { key: link.key, width: photo.width, height: photo.height });
+  // The answer brings the photo with its link, so the day shows it at once.
+  const send = async (link: MealPhotoLink) => {
+    const { data } = await mealPhotoApi.attach(entryId, { key: link.key, width: photo.width, height: photo.height });
+    if (account === mine) photoArrived(entryId, data?.photo);
+  };
   try {
     let link = await photo.link;
     if (!link) throw new Error('not uploaded');
