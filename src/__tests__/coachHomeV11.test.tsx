@@ -622,11 +622,16 @@ describe('NEW-CLIENTS: who is stuck in the first seven days', () => {
     expect(mockPost).not.toHaveBeenCalled(); // only the coach sends
   });
   it('the others are one quiet line; a tap shows them with day and marks, without a reason or a message', async () => {
-    mockStore.clients = [fresh('n4', 'Omar', week({ day: 6, workout: false }))];
-    const v = await open('New clients. Your new client is on the way.');
+    mockStore.clients = [fresh('n1', 'Jordan', week({ stuck: 'meal', meal: false })), fresh('n4', 'Omar', week({ day: 6, workout: false }))];
+    const v = await open('New clients, 1 stuck. Jordan New, No meal yet, day 3');
     expect(v.queryByTestId('new-row-n4')).toBeNull();
     await press(v, 'new-quiet');
     expect(label(v, 'new-row-n4')).toBe('Omar New, Day 6. Done: Signed up, Plan, Meal. Not yet: Workout');
     expect(v.queryByTestId('new-message-n4')).toBeNull();
+  });
+  it('nobody stuck: one calm sentence, and the others stand there without a tap', async () => {
+    mockStore.clients = [fresh('n4', 'Omar', week({ day: 6, workout: false }))];
+    const v = await open('New clients. Your new client is on the way.');
+    expect([!!v.getByTestId('new-row-n4'), v.queryByTestId('new-quiet'), !!within(v.getByTestId('new-list')).getByText('Your new client is on the way.')]).toEqual([true, null, true]);
   });
 });

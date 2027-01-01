@@ -63,7 +63,7 @@ function Marks({ week }: { week: FirstWeek }) {
         <View key={m.label} style={large ? s.markLarge : s.mark}>
           {!large && i > 0 ? <View style={[s.bar, { backgroundColor: m.done && marks[i - 1].done ? forestPop.deep : styleA.cardLine }]} /> : null}
           <View style={[s.dot, m.done ? s.dotDone : s.dotOpen]}>{m.done ? <Ionicons name="checkmark" size={14} color={forestPop.leaf} /> : null}</View>
-          <Text style={cs.muted}>{m.label}</Text>
+          <Text style={[cs.muted, m.done && { color: cs.title.color }]}>{m.label}</Text>
         </View>
       ))}
     </View>
@@ -94,8 +94,9 @@ export function NewClientsList({ data, refreshing, failed, onReload, onClose, no
   const { fontScale } = useWindowDimensions();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { x, close } = useOverHome(onClose);
-  const [open, setOpen] = useState(false);
+  const [tapped, setTapped] = useState(false);
   const n = data.stuck.length;
+  const open = tapped || n === 0; // nobody stuck: one calm sentence, and the others stand there at once
   const under = fontScale > 1.15; // Message stands under the name, so a name keeps its words
 
   const openFile = (r: NewClient) => {
@@ -149,15 +150,15 @@ export function NewClientsList({ data, refreshing, failed, onReload, onClose, no
             <Ionicons name="chevron-back" size={26} color={styleA.onDeep} />
           </Pressable>
           <Text style={s.title} accessibilityRole="header">New clients</Text>
-          {n > 0 ? <Text style={s.sub}>{stuckHeadline(n, data.total)}</Text> : null}
+          {data.total > 0 ? <Text style={s.sub}>{n > 0 ? stuckHeadline(n, data.total) : calmLine(data.total)}</Text> : null}
         </View>
         <View style={s.page}>
           {failed ? <QuietError layout="inline" message="Clients did not refresh. Pull down to try again." onRetry={onReload} testID="new-error" /> : null}
           {data.stuck.map(stuckCard)}
           {data.total === 0 && !failed ? <Text style={[cs.body, s.nobody]}>Nobody is new right now.</Text> : null}
-          {data.quiet.length > 0 ? (
+          {n > 0 && data.quiet.length > 0 ? (
             <Pressable
-              style={({ pressed }) => [s.quiet, pressed && s.pressed]} onPress={() => { void HapticService.selection(); setOpen(!open); }}
+              style={({ pressed }) => [s.quiet, pressed && s.pressed]} onPress={() => { void HapticService.selection(); setTapped(!tapped); }}
               accessibilityRole="button" accessibilityState={{ expanded: open }} testID="new-quiet"
             >
               <Text style={[cs.body, s.shrink]}>{quietLine(data.quiet.length)}</Text>
@@ -217,7 +218,7 @@ const s = StyleSheet.create({
   marksLarge: { flexWrap: 'wrap', rowGap: 8 },
   mark: { flex: 1, alignItems: 'center', gap: 5 },
   markLarge: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: 8 },
-  bar: { position: 'absolute', top: DOT / 2 - 1, right: '50%', width: '100%', height: 1.5 },
+  bar: { position: 'absolute', top: DOT / 2 - 1, left: '-50%', right: '50%', marginHorizontal: DOT / 2, height: 1.5 }, // from the dot before to this one
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   dotDone: { backgroundColor: forestPop.deep, borderColor: forestPop.deep },
   dotOpen: { backgroundColor: styleA.card, borderColor: styleA.checkLine },
