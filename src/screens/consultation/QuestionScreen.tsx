@@ -441,7 +441,7 @@ function GroupBody(props: BodyProps) {
     >
       {parts.map((p, i) => (
         <InSight key={p.id} on={i > 0 && hasValue(answers[answerKeyOf(parts[i - 1])])} style={i ? { marginTop: 32, gap: 16 } : undefined} testID={`consult-part-${p.id}`}>
-          {i ? <QuestionHeader question={fillCopy(p.question, ctx)} sub={p.skippable ? 'Optional' : undefined} why={fillCopy(p.why ?? '', ctx)} long tiles={tiles} /> : null}
+          {i ? <QuestionHeader question={fillCopy(p.question, ctx)} why={`${p.skippable ? 'Optional. ' : ''}${fillCopy(p.why ?? '', ctx)}`} long tiles={tiles} /> : null}
           <QuestionAnswers screen={p} answers={answers} ctx={ctx} now={now} onAnswer={props.onAnswer} together />
         </InSight>
       ))}
