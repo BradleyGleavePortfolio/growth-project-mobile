@@ -100,7 +100,7 @@ const CLIENT = [
     step('tour-end', 'HomeMain', tap('tour-tip-ok'), see('Message Sam')),
   ] },
   { name: 'roman', open: '02-roman', steps: [
-    step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman. Roman is AI-generated, not human. Not medical advice.'), type('What is for dinner tonight?'), see('What is for dinner tonight?')),
+    step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?'), see('What is for dinner tonight?')),
     step('roman-answer', 'RomanChat', press('Send message'), see('290 kcal for the evening')),
   ] },
   { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
