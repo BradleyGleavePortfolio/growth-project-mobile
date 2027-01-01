@@ -91,7 +91,7 @@ export function CoachOwnCard({ own, ...card }: CardProps & { own: SavedOwn }): R
   const { semanticColors: sc } = useTheme();
   const { body, meta } = card.look;
   return (
-    <AddedCard id={own.id} title={ownName(own.rounds)} day={own.day} noun="workout" {...card}>
+    <AddedCard id={own.rounds.length ? own.id : null /* only how long: the client's pages have no place for a line */} title={ownName(own.rounds)} day={own.day} noun="workout" {...card}>
       {own.min ? <Text style={meta}>{`${own.min} min`}</Text> : null}
       {byExercise(own.rounds).map(({ x, at }) => <Text key={x} style={[body, { color: sc.textPrimary }]}>{`${x}: ${saidOf(own.rounds, at)}`}</Text>)}
       {own.words ? <Text style={body}>{`Client note: ${own.words}`}</Text> : null}

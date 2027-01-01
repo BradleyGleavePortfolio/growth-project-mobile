@@ -23,6 +23,7 @@ import { lineColors } from '../active-workout/line/lineRules';
 import { RunAsk } from '../run/RunAsk';
 import type { Sent } from '../run/RunSaved';
 import { runWords } from '../run/runWords';
+import { useWorkoutComment } from '../run/useRuns';
 import { trainCoachName } from '../train/TrainToday';
 import { DayPage, HoldPage, NumberPage, PickPage, RestPage, SavedPage, type OwnPageProps } from './OwnPages';
 import { ownWords as w } from './ownWords';
@@ -49,6 +50,7 @@ export default function OwnWorkoutScreen(): React.ReactElement {
   const [ready, setReady] = useState(!!open);
   const here = useRef(true);
   useEffect(() => () => { here.current = false; }, []);
+  const comment = useWorkoutComment(o.w.rounds[0]?.x ?? '', o.saved ? o.w.id : null, coached);
   const past = before.filter(({ id }) => !id || id !== o.w.id);
 
   // The app was closed over it: it is there again, on the page it stood on.
@@ -212,7 +214,7 @@ export default function OwnWorkoutScreen(): React.ReactElement {
   }
   if (o.page === 'saved') {
     const note = sent === 'kept' ? runWords.kept(coached ? coach ?? w.yourCoach : null) : sent === 'dead_letter' ? runWords.refused : sent === 'sent' && coached ? w.sees(coach) : '';
-    return <SavedPage {...props} just={just} note={note} onDone={() => navigation.goBack()} onSame={() => void again()} onDelete={remove} />;
+    return <SavedPage {...props} just={just} note={note} comment={comment} onDone={() => navigation.goBack()} onSame={() => void again()} onDelete={remove} />;
   }
   if (o.page === 'day') return <DayPage {...props} />;
   if (o.page === 'hold') return <HoldPage {...props} />;

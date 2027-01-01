@@ -436,7 +436,7 @@ export default function WorkoutScreen() {
   const logRun = () => navigation.navigate('RunLog', { last: lastOfEachKind(runs) });
   const openRun = (run: SavedRun) => navigation.navigate('RunLog', { open: run });
   const runRows = <TrainRuns runs={todaysRuns} coached={!coachless} onLog={logRun} onOpen={openRun}>
-    <OwnToday own={own.filter(({ day }) => day === getTodayString())} onOpen={(one) => ownWorkout(false, one)} />
+    <OwnToday coached={!coachless} own={own.filter(({ day }) => day === getTodayString())} onOpen={(one) => ownWorkout(false, one)} />
   </TrainRuns>;
 
   // FU-WORKLOG-126: coach-assigned workouts. This tab stays mounted, and the
@@ -961,7 +961,7 @@ export default function WorkoutScreen() {
                 </View>
               </View>
               {run ? <RunLines run={run} coached={!coachless} style={styles.historyMeta} /> : null}
-              {mine ? <OwnLines own={mine} /> : null}
+              {mine ? <OwnLines own={mine} coached={!coachless} /> : null}
               {!run && !mine && session.duration_minutes ? (
                 <Text style={styles.historyMeta}>{formatDuration(session.duration_minutes)}</Text>
               ) : null}

@@ -69,10 +69,10 @@ export function useRuns(rows: readonly OwnRow[], userId: string | undefined): { 
   return { runs, clock, own, openOwn, past };
 }
 
-/** What the coach wrote back to a run, read where the app reads it already: in the history of its exercise. */
-export function useRunComment(run: SavedRun | null, on: boolean): { coach: string; body: string } | null {
-  const name = run?.kind.exercise ?? '';
-  const { data } = useQuery({ queryKey: ['workouts', 'exercise-history', name], queryFn: () => exerciseHistoryApi.get(name), enabled: on && !!run?.id, staleTime: 60_000, retry: false });
-  const said = run?.id ? data?.sessions?.find((one) => one.workout_id === run.id)?.coach_comments?.[0] : undefined;
+export const useRunComment = (run: SavedRun | null, on: boolean) => useWorkoutComment(run?.kind.exercise ?? '', run?.id, on);
+/** What the coach wrote back to a workout, read where the app reads it already: in the history of its (first) exercise. */
+export function useWorkoutComment(name: string, id: string | null | undefined, on: boolean): { coach: string; body: string } | null {
+  const { data } = useQuery({ queryKey: ['workouts', 'exercise-history', name], queryFn: () => exerciseHistoryApi.get(name), enabled: on && !!id && !!name, staleTime: 60_000, retry: false });
+  const said = id ? data?.sessions?.find((one) => one.workout_id === id)?.coach_comments?.[0] : undefined;
   return said?.body ? { coach: firstNameOrNull(said.coach_name) ?? atStart(YOUR_COACH), body: said.body } : null;
 }

@@ -115,3 +115,18 @@ it('a line written before stands there; every other workout is read as before, a
   expect(mixed.queryByText('1 set')).toBeNull();
   expect(mixed.queryByText(/Added by/)).toBeNull();
 });
+
+it('OWN-WORKOUT-M: a workout the client put together: what was done in words, and no 0 for what was not counted', async () => {
+  await openFile({
+    ...run({}, { id: 'own', workout_name: 'Pull Up and Goblet Squat', workout_type: 'own workout', duration_minutes: 31 }),
+    exercises: [
+      { ...lift, exercise_name: 'Pull Up', sets_completed: 2, reps_per_set: [8, 7], weight_per_set: [] },
+      { ...lift, exercise_name: 'Goblet Squat', sets_completed: 1, reps_per_set: [], weight_per_set: [], notes: '35 lb, not counted' },
+    ],
+  } as never);
+  const own = card('own');
+  for (const words of ['Pull Up and Goblet Squat', 'Added by Maya', '31 min', 'Pull Up: 8 and 7 times', 'Goblet Squat: 35 lb, not counted']) expect(own.getByText(words)).toBeTruthy();
+  expect(own.queryByText(/^0|× 0|Volume/)).toBeNull();
+  await fireEvent.changeText(screen.getByTestId('coach-run-own-line'), 'Strong.');
+  expect(own.getByText('Maya reads it under this workout.')).toBeTruthy();
+});

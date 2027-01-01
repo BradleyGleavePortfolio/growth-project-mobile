@@ -385,9 +385,11 @@ describe('a saved one', () => {
     await done();
     await cleanup();
     queryClient.clear();
+    held[0].comment = 'Strong.';
     await open();
     await tap('train-own-0');
     await saved();
+    await waitFor(() => expect(says('own-comment')).toBe('Sam: Strong.'));
     expect(screen.getByTestId('own-n-3').props.accessibilityLabel).toBe('The first time, 45. Change');
     expect(dark()).toBe('Do this again');
     await tap('own-delete');

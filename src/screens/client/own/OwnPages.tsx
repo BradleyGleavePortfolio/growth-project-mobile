@@ -251,8 +251,8 @@ export function RestPage({ o, onLeave, onAgain, onOther, onPick, onFinish, onFix
 }
 
 /** Just saved, or opened again later. What is underlined can be changed. */
-export function SavedPage({ o, just, note, onBack, onDone, onSame, onDelete, onDays, onFix, onFixRun, onOther }: OwnPageProps & {
-  just: boolean; /** Who can see it, or where it waits. */ note: string; onDone: () => void; onSame: () => void; onDelete: () => void;
+export function SavedPage({ o, just, note, comment, onBack, onDone, onSame, onDelete, onDays, onFix, onFixRun, onOther }: OwnPageProps & {
+  just: boolean; /** Who can see it, or where it waits. */ note: string; comment: { coach: string; body: string } | null; onDone: () => void; onSame: () => void; onDelete: () => void;
 }): React.ReactElement {
   const { grow, label, small } = useRunSizes();
   const { rounds, min, day, words } = o.w;
@@ -279,6 +279,7 @@ export function SavedPage({ o, just, note, onBack, onDone, onSame, onDelete, onD
         </View>
       ))}
       {words ? <Text allowFontScaling={false} style={[inter(small, c.soft), local.part]}>{words}</Text> : null}
+      {comment ? <Text allowFontScaling={false} style={[inter(label), local.part]} testID="own-comment">{`${comment.coach}: ${comment.body}`}</Text> : null}
       <Link words={w.addOne} onPress={onOther} testID="own-add-exercise" />
     </RunFrame>
   );

@@ -12,6 +12,7 @@ import { hourText } from '../../../utils/run/runLog';
 import type { OpenOwn } from '../../../utils/own/ownSteps';
 import { byExercise, ownName, saidOf, type SavedOwn } from '../../../utils/own/ownWorkout';
 import { RunRow } from '../run/TrainRuns';
+import { useWorkoutComment } from '../run/useRuns';
 import { ownWords as w } from './ownWords';
 
 export interface OwnWays { open: OpenOwn | null; onStart: () => void; onWrite: () => void }
@@ -53,17 +54,23 @@ export function OwnQuiet({ open, onStart, onWrite }: OwnWays): React.ReactElemen
 }
 
 /** The own workouts of today, each with its tick. */
-export function OwnToday({ own, onOpen }: { own: readonly SavedOwn[]; onOpen: (one: SavedOwn) => void }): React.ReactElement {
-  return <>{own.map((one, i) => <RunRow key={one.key || one.id || i} title={ownName(one.rounds)} line={one.min ? `${one.min} min` : undefined} icon="checkmark" onPress={() => onOpen(one)} testID={`train-own-${i}`} />)}</>;
+export function OwnToday({ own, coached, onOpen }: { own: readonly SavedOwn[]; coached: boolean; onOpen: (one: SavedOwn) => void }): React.ReactElement {
+  return <>{own.map((one, i) => <OwnRow key={one.key || one.id || i} own={one} coached={coached} onPress={() => onOpen(one)} testID={`train-own-${i}`} />)}</>;
+}
+function OwnRow({ own, coached, onPress, testID }: { own: SavedOwn; coached: boolean; onPress: () => void; testID: string }) {
+  const said = useWorkoutComment(own.rounds[0]?.x ?? '', own.id, coached);
+  return <RunRow title={ownName(own.rounds)} line={own.min ? `${own.min} min` : undefined} comment={said ? `${said.coach}: ${said.body}` : undefined} icon="checkmark" onPress={onPress} testID={testID} />;
 }
 /** One of them among the workouts before: every exercise with what was done. */
-export function OwnLines({ own }: { own: SavedOwn }): React.ReactElement {
+export function OwnLines({ own, coached }: { own: SavedOwn; coached: boolean }): React.ReactElement {
   const sc = useTheme().semanticColors;
+  const said = useWorkoutComment(own.rounds[0]?.x ?? '', own.id, coached);
   return (
     <>
       {own.min ? <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{`${own.min} min`}</Text> : null}
       {byExercise(own.rounds).map(({ x, at }) => <Text key={x} style={[typography.bodySmall, { color: sc.textPrimary }]}>{`${x}: ${saidOf(own.rounds, at)}`}</Text>)}
       {own.words ? <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{own.words}</Text> : null}
+      {said ? <Text style={[typography.bodySmall, { color: sc.textPrimary }]}>{`${said.coach}: ${said.body}`}</Text> : null}
     </>
   );
 }
