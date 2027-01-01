@@ -1,7 +1,7 @@
 // BOWL-PHONE: the real Food day, its Add sheet and the builder's route in one stack, over a made-up server that adds the picks
 // up with the menu's own rules. A program counts the taps: the order says ten the first time and two the next.
 import React from 'react';
-import { Alert } from 'react-native';
+import { ActionSheetIOS, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -17,6 +17,19 @@ import { addDays, getTodayString } from '../../../../utils/date';
 import LogScreen from '../../LogScreen';
 import BuiltMealScreen from '../BuiltMealScreen';
 
+const mockPhoto = { uri: 'file:///cache/made-up.jpg', width: 1200, height: 900, mimeType: 'image/jpeg' };
+jest.mock('expo-image-picker', () => ({
+  requestCameraPermissionsAsync: async () => ({ granted: true }),
+  launchCameraAsync: async () => ({ canceled: false, assets: [mockPhoto] }),
+  UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' },
+}));
+const mockDelete = jest.fn();
+jest.mock('expo-file-system/legacy', () => ({
+  FileSystemUploadType: { BINARY_CONTENT: 0 },
+  getInfoAsync: async () => ({ exists: true, size: 2_000_000 }),
+  deleteAsync: async (uri: string) => mockDelete(uri),
+  uploadAsync: async () => ({ status: 200, headers: {}, body: '' }),
+}));
 let mockOnline = true;
 let mockStyleC = false;
 jest.mock('../../../../config/featureFlags', () => {
@@ -247,6 +260,50 @@ it('a save that fails stays on the page, says so, and the next tap sends the sam
   await tap(() => screen.getByTestId('built-log'));
   await waitFor(() => expect(screen.queryByTestId('built-meal')).toBeNull());
   expect(logBuilt.mock.calls[1][1]).toBe(logBuilt.mock.calls[0][1]);
+});
+
+/** The iPhone's camera, from the open Add sheet: the photo stands there and waits for the next food. */
+async function photoOnTheSheet() {
+  jest.spyOn(api, 'post').mockImplementation(() => answer({ upload_url: 'https://storage.example.test/up', key: 'k1', expires_at: new Date(Date.now() + 600_000).toISOString() }));
+  const attach = jest.spyOn(api, 'put').mockImplementation(() => answer({ entry_id: 'e1', photo: null }));
+  const menu = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Photo of a meal' })); });
+  await act(async () => { menu.mock.calls[0][1](0); });
+  expect(await screen.findByText('Photo ready. It goes with the next food you add.')).toBeTruthy();
+  return attach;
+}
+
+it.each(['chain-build', 'chain-usual-change'])('a photo of the meal taken first goes with the meal built after it (%s)', async (way) => {
+  if (way === 'chain-usual-change') built({ ...owners, picks: [{ part: 'chicken', amount: 'normal' }] });
+  await openApp();
+  await addToLunch();
+  const attach = await photoOnTheSheet();
+  if (way === 'chain-build') {
+    await typed('chipotle');
+    await buildOwnersBowl();
+  } else {
+    await tap(() => screen.getByTestId(way));
+    await tap(() => screen.getByTestId('built-log'));
+  }
+  await waitFor(() => expect(screen.queryByTestId('built-meal')).toBeNull());
+  expect(lines).toHaveLength(1);
+  expect(attach).toHaveBeenCalledWith('/log/food/e1/photo', expect.objectContaining({ key: 'k1' }));
+  expect(Alert.alert).not.toHaveBeenCalled();
+});
+
+it('a builder that is left without a meal lets the photo go and says so, then and not before', async () => {
+  await openApp();
+  await addToLunch();
+  await photoOnTheSheet();
+  await typed('chipotle');
+  await tap(() => screen.getByTestId('chain-build'));
+  await waitFor(() => expect(screen.getByTestId('built-meal')).toBeTruthy());
+  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(mockDelete).not.toHaveBeenCalled();
+  await tap(() => label(/^(Back|Close)/));
+  await waitFor(() => expect(screen.queryByTestId('built-meal')).toBeNull());
+  expect(jest.mocked(Alert.alert).mock.calls).toEqual([['Photo not saved \u2014 add a food to keep it']]);
+  expect(mockDelete).toHaveBeenCalledWith(mockPhoto.uri);
 });
 
 it('a chain without numbers says so and leads to Quick add; a menu that has not come yet too', async () => {
