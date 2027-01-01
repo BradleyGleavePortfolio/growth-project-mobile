@@ -27,11 +27,16 @@ import { StyleCLoadingLines, StyleCMasthead, StyleCPaper, useStyleCScreen } from
 import { getTodayString } from '../../../utils/date';
 import { changeBuiltMeal, saveBuiltMeal } from '../../../utils/log/builtMealSave';
 import { countsInDay } from '../../../utils/log/queuedDay';
+import { dayForNewLog } from '../../../utils/logDay';
 import { MEAL_SECTIONS } from '../../../utils/log/types';
 import BuiltMealPages, { type BuiltMealPagesProps } from './BuiltMealPages';
 
 export default function BuiltMealScreen({ onSaved }: { onSaved?: () => void }) {
-  const { chain, date, mealType, link, meal: asked, entry } = useRoute<RouteProp<FoodStackParamList, 'BuiltMeal'>>().params;
+  const { chain, date: openedFor, mealType, link, meal: asked, entry } = useRoute<RouteProp<FoodStackParamList, 'BuiltMeal'>>().params;
+  // A new meal goes to the day it was opened for, or to the new today when the page was left open past midnight (FOOD-1-M R2).
+  const openedOn = useRef(getTodayString()).current;
+  const shownDay = { selectedDate: openedFor, selectedOn: openedOn };
+  const date = entry ? openedFor : dayForNewLog(shownDay);
   const navigation = useNavigation<NativeStackNavigationProp<FoodStackParamList, 'BuiltMeal'>>();
   const page = useStyleCScreen();
   const userId = useCurrentUser()?.id;
@@ -78,11 +83,12 @@ export default function BuiltMealScreen({ onSaved }: { onSaved?: () => void }) {
   const save = async (built: BuiltMeal, makeUsual: boolean) => {
     if (!userId || !menu || saving) return;
     const name = startOf(menu, built)?.line ?? menu.name;
+    const logDay = dayForNewLog(shownDay);
     setSaving(true);
     setProblem(null);
     try {
       if (entry) await changeBuiltMeal(entry.id, { menu, meal: built, makeUsual });
-      else await saveBuiltMeal({ menu, meal: built, date, mealType, link, makeUsual }, online);
+      else await saveBuiltMeal({ menu, meal: built, date: logDay, mealType, link, makeUsual }, online);
       HapticService.success();
       if (!online && !entry) {
         void notifyPendingFoodLogs();
@@ -94,7 +100,7 @@ export default function BuiltMealScreen({ onSaved }: { onSaved?: () => void }) {
         track(AnalyticsEvents.MEAL_LOGGED, { meal_type: mealType, source: 'built_meal' });
         if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${name} added to ${label}.`);
       }
-      await refreshShownDay(userId, date, true);
+      await refreshShownDay(userId, entry ? openedFor : logDay, true);
       // It may be the usual now.
       void refreshMenus(userId);
       navigation.goBack();
