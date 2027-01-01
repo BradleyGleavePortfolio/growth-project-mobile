@@ -76,7 +76,7 @@ MOBILE-DEEPLINK: `incomingLinks.ts` validates the complete URL before any routin
 
 `CoachMealTemplates` stays unregistered (MEAL-TEMPLATES-ROUTE-132). With `EXPO_PUBLIC_FF_MEAL_PLANS_V2` on (MEALBUILD), the Programs stack registers `MealEditor` (`CoachMealTemplatesScreen`, now the meal editor), `MealFoods` (its food search), `DayPlanBuilder`, `MealPicker` and `MealPlanAssign` and Programs shows Workouts, Meal plans and Meals; off, Programs is unchanged.
 
-`ClientsStack.ClientDetail` accepts optional `initialTab: 'workouts' | 'logs' | 'timeline'` (the UI-4 peek sheet opens Logs and Timeline). Omission opens Summary, and route updates also select the tab on an already-mounted screen.
+`ClientsStack.ClientDetail` accepts optional `initialTab: 'workouts' | 'logs' | 'timeline' | 'progress'` (each row of the UI-4 peek sheet opens its own). Omission opens Summary, and route updates also select the tab on an already-mounted screen.
 
 ```
 App.tsx mounts RootNavigator
@@ -189,7 +189,7 @@ Both `ClientNavigator` and `CoachNavigator` now inject a bell icon into the head
 ### ClientNavigator
 - Roman's tips (featureFlags.clientTutorial): the tab navigator stands inside `TourHost` (`src/components/tour/`), which draws nothing. Each of the six tabs' first pages has its own `<TourTip>`. With the flag OFF the host is a pass-through. See `src/tour/README.md`.
 
-Home renders the bell in `HomeHeaderActions` (not `headerRight`), alongside the coach-message entry with its unread count (clients with a coach only; a coachless client sees "Ask Roman" or nothing there, B25). The bell's `NotificationBadge` shows the live unread count (polled every 30 s, refreshed on foreground); tapping opens `HomeStack → NotificationCenter`. When `featureFlags.romanChat` is on, a 32 pt neutral Roman avatar in a 44 pt target opens `HomeStack → RomanChat`, so Back leads to Home. Roman chat has its own labelled 44 pt Back control in every load state for both client and coach stacks. The More entry, Messages and tab list remain unchanged. With `featureFlags.c3StyleB` and Roman chat on (C3B-S2, MOCK-C3 Style B), the coach entry, the Roman avatar and "Ask Roman" open `HomeStack → MessagesInbox` instead: the client's Messages list, whose coach card opens `HomeStack → Messages` and whose Roman card opens `HomeStack → RomanChat`. The route is registered always and reached only from those entries.
+Home renders the bell in `HomeHeaderActions` (not `headerRight`), alongside the coach-message entry with its unread count (clients with a coach only; a coachless client sees "Ask Roman" or nothing there, B25). The bell's `NotificationBadge` shows the live unread count (polled every 30 s, refreshed on foreground); tapping opens `HomeStack → NotificationCenter`. When `featureFlags.romanChat` is on, a 32 pt neutral Roman avatar in a 44 pt target opens `HomeStack → RomanChat`, so Back leads to Home. Roman chat has its own labelled 44 pt Back control in every load state for both client and coach stacks. The More entry, Messages and tab list remain unchanged. One tap opens either chat (CHAT-OPEN); the list with both that stood in between is gone.
 
 New screen names added to `HomeStackParamList`:
 
@@ -197,7 +197,6 @@ New screen names added to `HomeStackParamList`:
 | --- | --- | --- |
 | `NotificationCenter` | `NotificationCenterScreen` | Global notification list |
 | `NotificationPreferences` | `NotificationPreferencesScreen` | Per-kind channel toggles + the fixed quiet hours (read-only) |
-| `MessagesInbox` | `MessagesInboxScreen` | C3B-S2: the client's Messages list (coach and Roman), opened from Home while `c3StyleB` and Roman chat are on |
 | `Health`, `WearableMetricDetail`, `Connections` | `WearablesShell`, `MetricDetailScreen`, `ConnectionsScreen` | #HEALTH-PAGES: the same Health page and its two inner routes as You's, opened from the rings Home Sleep and Steps tiles, so Back lands on Home and reads "Back" (over the You menu it reads "Back to You") |
 | `HouseCoachConfirm`, `HouseCoach`, `HousePackage` | `HouseCoachConfirmScreen`, `HouseCoachScreen`, `HousePackageScreen` | RENEWAL-M and SWITCH-CONFIRM-M (owner #166-5): "Join TGP's Top Rated Coach" on the renewal pop-up or banner opens the one-coach confirm page (`{ coach, from }`), then the house coach's packages (`{ coach }`), then one package (`{ coach, pkg }`), whose button opens `PackageSelectionSheet`; the server moves the client only after payment |
 

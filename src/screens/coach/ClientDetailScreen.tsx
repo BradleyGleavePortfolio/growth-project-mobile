@@ -30,6 +30,7 @@ import { WorkoutsTab } from './client-detail/WorkoutsTab';
 import { ProgressTab } from './client-detail/ProgressTab';
 import { HealthFitnessTab } from './client-detail/HealthFitnessTab';
 import { NudgeModal } from './client-detail/NudgeModal';
+import { nudgeFirst, nudgeSentences, nudgeTitle, useNudgeWords } from './client-detail/nudgeWords';
 import { useNudgeGate } from './client-detail/useNudgeGate';
 import { ConversationClosedLine } from '../../components/messaging/ConversationClosed';
 import { useClientDetailData } from './client-detail/useClientDetailData';
@@ -50,6 +51,9 @@ import type { PlanDoor } from './client-detail/ClientPlanNow';
 import { SafetyAlertCard } from './client-detail/SafetyAlertCard';
 import { openInboxChat } from '../../navigation/coachInbox';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { useCoachStore } from '../../store/coachStore';
+import { rosterActivityLine, withDays } from '../../utils/coach/clientRoster';
+import { firstNameOrNull } from '../../utils/userName';
 
 /**
  * CLIENTFILE-FIX: the stack reuses this screen when another client's file opens over one (Overview, the brief, a
@@ -84,6 +88,7 @@ function ClientFile({ navigation, route }: Props) {
     dismissSafetyAlert,
     profile,
     answer,
+    foodLogs,
     totals,
     weightLogs,
     workoutSessions,
@@ -111,6 +116,10 @@ function ClientFile({ navigation, route }: Props) {
   } = useClientDetailData(clientId, colors, currentUser?.id);
   const clientName = route.params.clientName || profile?.name || '';
   const first = firstOf(clientName);
+  // The client's row on the coach's list, when it is loaded: the day of "Last logged", or a later one this page has read.
+  const listRow = useCoachStore((s) => s.clients.find((c) => c.id === clientId));
+  const rosterRow = listRow && withDays(listRow, [...foodLogs, ...weightLogs].map((l) => l.date), workoutSessions.flatMap((w) => w.day ?? []));
+  const nudgeCalled = (rosterRow && nudgeFirst(rosterRow)) ?? firstNameOrNull(clientName);
 
   const [activeTab, setActiveTab] = useState<TabKey>(route.params.initialTab ?? (styleC ? 'week' : 'summary'));
   const thisWeek = useThisWeek(clientId, styleC, activeTab === 'week');
@@ -137,8 +146,8 @@ function ClientFile({ navigation, route }: Props) {
   const [selectedDays, setSelectedDays] = useState<7 | 30 | 90>(90);
   const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(new Set());
   const [showNudgeModal, setShowNudgeModal] = useState(false);
-  const [nudgeTitle, setNudgeTitle] = useState('');
-  const [nudgeBody, setNudgeBody] = useState('');
+  const nudgeWords = useNudgeWords();
+  const nudgeOnItsWay = useRef(false); // two fast taps on Send send once
   const [nudgeSending, setNudgeSending] = useState(false);
   const [nudgeError, setNudgeError] = useState('');
   const [nudgeSuccess, setNudgeSuccess] = useState(false);
@@ -212,19 +221,20 @@ function ClientFile({ navigation, route }: Props) {
   }, [loadData, loadArchiveStatus, setRefreshing, styleC, thisWeek, nudgeGate]);
 
   const sendNudge = async () => {
+    if (!showNudgeModal || nudgeOnItsWay.current) return;
     setNudgeError('');
-    if (!nudgeTitle.trim() || !nudgeBody.trim()) {
-      setNudgeError('Title and message are both required.');
+    if (!nudgeWords.text.trim()) {
+      setNudgeError('Write the message first.');
       return;
     }
+    nudgeOnItsWay.current = true;
     setNudgeSending(true);
     try {
       await coachApi.sendNudge(clientId, {
-        title: nudgeTitle.trim(),
-        body: nudgeBody.trim(),
+        title: nudgeTitle(currentUser),
+        body: nudgeWords.text.trim(),
       });
-      setNudgeTitle('');
-      setNudgeBody('');
+      nudgeWords.sent();
       setNudgeSuccess(true);
       setShowNudgeModal(false);
       // Toast-like transient banner — auto-hide.
@@ -238,6 +248,7 @@ function ClientFile({ navigation, route }: Props) {
       }
       setNudgeError(errorMessage(err, 'Failed to send nudge.'));
     } finally {
+      nudgeOnItsWay.current = false;
       setNudgeSending(false);
     }
   };
@@ -509,6 +520,7 @@ function ClientFile({ navigation, route }: Props) {
             nudgeSuccess={nudgeSuccess}
             onOpenMessages={openThread}
             onOpenNudge={nudgeGate.open ? () => {
+              nudgeWords.open(nudgeSentences(nudgeCalled, rosterRow), true);
               setShowNudgeModal(true);
               setNudgeError('');
             } : undefined}
@@ -659,11 +671,9 @@ function ClientFile({ navigation, route }: Props) {
           setShowNudgeModal(false);
           setNudgeError('');
         }}
-        clientName={clientName}
-        nudgeTitle={nudgeTitle}
-        setNudgeTitle={setNudgeTitle}
-        nudgeBody={nudgeBody}
-        setNudgeBody={setNudgeBody}
+        clientName={nudgeCalled ?? clientName}
+        lastLogged={rosterRow ? rosterActivityLine(rosterRow).text : undefined}
+        words={nudgeWords}
         nudgeError={nudgeError}
         nudgeSending={nudgeSending}
         onSend={sendNudge}
