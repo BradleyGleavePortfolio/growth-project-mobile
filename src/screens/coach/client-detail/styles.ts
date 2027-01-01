@@ -184,7 +184,7 @@ export const makeStyles = (colors: ThemeColors) =>
   },
   nudgeSentenceOn: { borderColor: colors.primary, backgroundColor: colors.primaryPale + '99' },
   nudgeSentenceText: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 21, color: colors.textPrimary },
-  nudgeMark: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }, // its place is kept, so no sentence breaks anew
+  nudgeMark: { width: 22, height: 22, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' }, // its place is kept, so no sentence breaks anew
   nudgeMarkOn: { backgroundColor: colors.primary },
   nudgeLink: { alignSelf: 'flex-start', minHeight: layout.touchMin, justifyContent: 'center', marginTop: 4 },
   nudgeLinkText: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 21, color: colors.primary, textDecorationLine: 'underline' },
