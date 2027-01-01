@@ -20,9 +20,11 @@ export interface SleepStagesCardProps {
   stages: SleepStagesView | null;
   colors: ThemeColors;
   revealDelay?: number;
+  /** What stands here without a night, for a coach who looks at a client. */
+  emptyText?: string;
 }
 
-export function SleepStagesCard({ stages, colors, revealDelay = 0 }: SleepStagesCardProps) {
+export function SleepStagesCard({ stages, colors, revealDelay = 0, emptyText }: SleepStagesCardProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const c = useSrStyleC();
 
@@ -32,7 +34,7 @@ export function SleepStagesCard({ stages, colors, revealDelay = 0 }: SleepStages
   const headline =
     stages && asleepMin > 0
       ? `${formatMinutes(asleepMin)} asleep`
-      : "Sleep stages appear once your tracker syncs a night";
+      : emptyText ?? "Sleep stages appear once your tracker syncs a night";
 
   return (
     <SrCard title="Sleep stages" icon="bed-outline" colors={colors} revealDelay={revealDelay} testID="sleep-stages-card">

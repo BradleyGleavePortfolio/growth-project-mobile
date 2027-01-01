@@ -43,6 +43,7 @@ import { FoodDayFrame, FoodDayGate } from '../../components/log/FoodDayView';
 import { FoodDayMenu } from './kitchen/KitchenMenu';
 import { featureFlags } from '../../config/featureFlags';
 import type { DaySlot } from '../../utils/log/foodDay';
+import { useUnitChange } from '../../components/log/useUnitChange';
 import { QuantityPickerContent, portionStyles, PORTION_UNIT_ORDER } from '../../components/log/QuantityPickerModal';
 import PortionRuler from '../../components/log/PortionRuler';
 import SheetGrip from '../../components/log/SheetGrip';
@@ -53,7 +54,8 @@ import { useMacroDisplayMode } from '../../macros/macroDisplayStore';
 import { useFoodBrowse, type PastMeal } from '../../hooks/useFoodBrowse';
 import { SearchResult, MEAL_SECTIONS } from '../../utils/log/types';
 import { firstPortion } from '../../utils/log/firstPortion';
-import { quantityMultiplier, parseQuantityInput } from '../../utils/log/macros';
+import { amountIn, quantityMultiplier, parseQuantityInput, servingGrams, servingLine } from '../../utils/log/macros';
+import { eatenOf } from '../../utils/log/foodTimeline';
 import { initialEditPortion, editUnitsFor, editPortionMultiplier } from '../../utils/log/editPortion';
 import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
 import { handOnMealPhoto, mealPhotoOffered } from '../../utils/log/mealPhoto';
@@ -61,6 +63,7 @@ import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal
 import { dropQueued } from '../../services/foodLogQueue';
 import { sessionGeneration } from '../../services/sessionFence';
 import { countAnswered } from '../../utils/log/answeredFood';
+import { carbsFatWords, notKnownIn } from '../../utils/log/notKnown';
 import { countsInDay, isWaterNotSaved, type ShownWaterEntry } from '../../utils/log/queuedDay';
 import type { PlanLink } from '../../utils/log/planLink';
 import { addDays, getTodayString } from '../../utils/date';
@@ -129,12 +132,14 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     waterOz,
     waterEntries,
     hasLoadedDay,
+    carbsFatOptional,
     isLoading,
     loadError,
     setSelectedDate,
     loadDayData,
     refreshShownDay,
     logWater,
+    addWaterAgain,
     removeWaterEntry,
     removeFoodLogLocally,
     queuedFoods,
@@ -526,7 +531,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       return;
     }
     const day = takeLogDay();
-    const args = { ...manualFields, date: day, mealType: activeMealType, link: sheetLink };
+    const args = { ...manualFields, date: day, mealType: activeMealType, link: sheetLink, carbsFatOptional };
     startSaving();
 
     if (!online) {
@@ -948,6 +953,14 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     setRefreshing(false);
   }, [currentUser?.id, selectedDate, online]);
 
+  // LAST-MENDS-2: "Try again" under a glass that was not saved adds that glass; under a day that was not read it reads the day.
+  const tryAgain = async () => {
+    if (!currentUser || !isWaterNotSaved(loadError)) return onRefresh();
+    setRefreshing(true);
+    await addWaterAgain(currentUser.id, online);
+    setRefreshing(false);
+  };
+
   const clearSearch = () => {
     handleSearch('');
   };
@@ -967,6 +980,16 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   const digitsWidth = Math.max(1, editQty.length) * 28 * Math.min(textScale, 1.3) + 12;
   const amountFit = Math.min(1, (editRoom - 6 - Math.min(editRoom * 0.4, editUnit.length * 9 * textScale)) / digitsWidth);
   const editNumbers = editLog ? portionNumbers(editLog, editAmount, editUnit) : null;
+  const editInUnit = useUnitChange(editLog, (amount, from, to) => {
+    try {
+      return editLog && amountIn(editLog.foodItem, amount, from, to, (n, unit) => editPortionMultiplier(editLog, n, unit));
+    } catch {
+      return null;
+    }
+  });
+  // What a plate is added to: today's target and the day's foods. Known only of a day that was read, with a target.
+  const dayBefore = useMemo(() => (hasLoadedDay && macroTargets && macroTargets.calories > 0
+    ? { target: macroTargets, eaten: eatenOf(foodLogs.filter(countsInDay), dailyTotals) } : null), [hasLoadedDay, macroTargets, foodLogs, dailyTotals]);
 
   // FOOD-DAY-ONE-M (LS N1): a day that was not read shows no totals, so its notes name none.
   const [andTotals, orTotals] = hasLoadedDay ? [' and its totals', ' or its totals'] : ['', ''];
@@ -1002,10 +1025,10 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   );
   // The day could not be read, or something in it could not be saved: said first on the page, with the same re-read as a pull.
   const problem = loadError ? (
-    <DayNotice message={loadError} onRetry={() => void onRefresh()} busy={isLoading || refreshing} testID="log-day-data-error" />
+    <DayNotice message={loadError} onRetry={() => void tryAgain()} busy={isLoading || refreshing} testID="log-day-data-error" />
   ) : null;
   const summary = (part?: 'hero' | 'macros') => (
-    <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} part={part} />
+    <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} part={part} notKnown={notKnownIn(foodLogs)} />
   );
   // RECIPES-FOOD-M (owner #CABO-E34): Recipes and the Prep guide, under every day that has been read or could not be read. While a
   // day loads they wait and come with it, so they never stand somewhere first and move.
@@ -1042,7 +1065,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
           foodLogs={foodLogs}
           eaten={{ calories: dailyTotals.calories, protein: dailyTotals.protein }}
           targets={macroTargets ? { calories: macroTargets.calories, protein: macroTargets.protein } : null}
-          totals={{ carbs: dailyTotals.carbs, fat: dailyTotals.fat, targets: macroTargets ? { carbs: macroTargets.carbs, fat: macroTargets.fat } : null, mode: macroMode }}
+          totals={{ carbs: dailyTotals.carbs, fat: dailyTotals.fat, targets: macroTargets ? { carbs: macroTargets.carbs, fat: macroTargets.fat } : null, mode: macroMode, notKnown: notKnownIn(foodLogs) }}
           ready={hasLoadedDay}
           problem={problem}
           dayLoading={showDayLoading}
@@ -1168,8 +1191,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
         underSearch={door ? (
           <ChainDoor
             door={door}
-            left={hasLoadedDay && selectedDate === getTodayString() && macroTargets && macroTargets.calories > 0
-              ? { kcal: macroTargets.calories - dailyTotals.calories, protein: macroTargets.protein - dailyTotals.protein } : null}
+            day={selectedDate === getTodayString() ? dayBefore : null}
             saving={foodSaving}
             textSize={textScale}
             onBuild={openBuilder}
@@ -1193,12 +1215,13 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
         manualMode={manualMode}
         onEnterManualMode={(name?: string) => {
           setManualMode(true);
-          // FOOD-SEARCH-M (W5): "Not found? Quick add it" names Quick add with the typed words, after the open's reset
+          // FOOD-SEARCH-M (W5): "Not found? Enter manually" names the food with the typed words, after the open's reset
           // (openAddFood); only a string, never a press event.
           if (typeof name === 'string' && name.trim()) setManualFields((prev) => ({ ...prev, foodName: name.trim() }));
         }}
         onExitManualMode={() => setManualMode(false)}
         manualFields={manualFields}
+        carbsFatOptional={carbsFatOptional}
         onManualFieldChange={onManualFieldChange}
         onManualLog={handleManualLog}
         saving={foodSaving}
@@ -1210,12 +1233,11 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
             quantityInput={quantityInput}
             selectedUnit={selectedUnit}
             onQuantityChange={setQuantityInput}
-            onUnitChange={setSelectedUnit}
+            onUnitChange={(unit, quantity) => { setSelectedUnit(unit); setQuantityInput(quantity); }}
             onConfirm={() => { addSheetAfterLog.current = styleCDay ? 'close' : 'classic'; void handleConfirmLog(); }}
             saving={foodSaving}
             // What is left is known only of a day that was read (LO C3).
-            dayLeft={styleCDay && hasLoadedDay && macroTargets && macroTargets.calories > 0
-              ? { kcal: macroTargets.calories - dailyTotals.calories, protein: macroTargets.protein - dailyTotals.protein } : undefined}
+            day={styleCDay ? dayBefore : null}
             onAddAnother={styleCDay ? () => { addSheetAfterLog.current = 'keep'; void handleConfirmLog(); } : undefined}
             saveFailure={saveFailure}
             confirmLabel={saveFailure ? 'Try again' : undefined}
@@ -1269,7 +1291,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
                     accessibilityLabel={`Edit unit ${unit}`}
                     accessibilityState={{ selected: editUnit === unit }}
                     disabled={editSaving}
-                    onPress={() => setEditUnit(unit)}
+                    onPress={() => { setEditUnit(unit); setEditQty(editInUnit(editQty, editUnit, unit)); }}
                     style={[portion.unitTab, styles.unitTab, { minWidth: editTabs.minWidth, paddingHorizontal: editTabs.padding }, editUnit === unit && portion.unitTabActive]}
                   >
                     <Text allowFontScaling={false} style={[portion.unitTabText, { fontSize: Math.min(15 * textScale, editTabs.fontSize) },
@@ -1292,6 +1314,8 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
               <PortionRuler value={editAmount} unit={editUnit} label="Quantity" disabled={editSaving}
                 onChange={(next) => setEditQty(String(next))} />
               {editNumbers ? <Text style={portion.summary} testID="log-edit-numbers">{editNumbers}</Text> : null}
+              {editUnits.includes('serving') && servingGrams(editLog?.foodItem) != null
+                ? <Text style={portion.summary}>{servingLine(editLog?.foodItem)}</Text> : null}
               <Overline style={styles.mealLabel}>Meal</Overline>
               <MealChoiceRow testID="log-edit-meals" value={editMealType} onChange={setEditMealType} disabled={editSaving} />
               <PrimaryButton
@@ -1342,7 +1366,7 @@ function portionNumbers(log: FoodLog, amount: number | null, unit: string): stri
     return null;
   }
   const at = (value: number) => (Number.isFinite(value * share) ? String(Math.round(value * share)) : '\u2014');
-  return `${at(log.calories)}\u00A0kcal, ${at(log.protein)}\u00A0g protein, ${at(log.carbs)}\u00A0g carbs, ${at(log.fat)}\u00A0g fat.`;
+  return `${at(log.calories)}\u00A0kcal, ${at(log.protein)}\u00A0g protein, ${carbsFatWords(`${at(log.carbs)}\u00A0g`, `${at(log.fat)}\u00A0g`, log.notKnown)}.`;
 }
 
 const makeStyles = (colors: SemanticTokens) =>

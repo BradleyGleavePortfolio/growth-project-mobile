@@ -15,6 +15,7 @@ import { parseWeightLogRow, weightHistoryRows } from './progress/weightHistory';
 import { useWeighInsOnPhone } from './progress/offlineWeighIn';
 import { WeightLog } from '../../types';
 import { formatDate, getTodayString } from '../../utils/date';
+import { notKnownInEntries, notKnownLine } from '../../utils/log/notKnown';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { typography, radius } from '../../theme/tokens';
@@ -58,6 +59,7 @@ function LegacyReportScreen({ navigation }: { navigation: ReportNavigation }) {
   const [todayMacros, setTodayMacros] = useState({ calories: 0, protein: 0, carbs: 0, fat: 0 });
   // Until today's log has been read the totals are unknown, not zero.
   const [macrosRead, setMacrosRead] = useState(false);
+  const [without, setWithout] = useState<string | null>(null);
 
   useEffect(() => {
     loadReportData();
@@ -86,8 +88,8 @@ function LegacyReportScreen({ navigation }: { navigation: ReportNavigation }) {
       const today = getTodayString();
       const logRes = await logApi.getDaily(today);
       type Entry = {
-        food_item?: { calories?: number; protein_g?: number; carbs_g?: number; fat_g?: number };
-        foodItem?: { calories?: number; protein_g?: number; carbs_g?: number; fat_g?: number };
+        food_item?: { calories?: number; protein_g?: number; carbs_g?: number | null; fat_g?: number | null };
+        foodItem?: { calories?: number; protein_g?: number; carbs_g?: number | null; fat_g?: number | null };
         quantity_multiplier?: number;
       };
       const entries: Entry[] = (logRes.data?.entries as Entry[] | undefined) || [];
@@ -101,6 +103,7 @@ function LegacyReportScreen({ navigation }: { navigation: ReportNavigation }) {
         fat += (fi.fat_g || 0) * qty;
       });
       setTodayMacros({ calories: cals, protein: prot, carbs, fat });
+      setWithout(notKnownLine(notKnownInEntries(entries)));
       setMacrosRead(true);
     } catch (err) {
       // Read-only daily totals; they stay unknown (--) if the fetch fails.
@@ -168,6 +171,7 @@ function LegacyReportScreen({ navigation }: { navigation: ReportNavigation }) {
             <MacroBox label="Carbs" value={macrosRead ? `${Math.round(todayMacros.carbs)}` : '--'} unit="g" />
             <MacroBox label="Fat" value={macrosRead ? `${Math.round(todayMacros.fat)}` : '--'} unit="g" />
           </View>
+          {without ? <Text style={styles.targetHint}>{without}</Text> : null}
           {calorieTarget ? (
             <Text style={styles.targetHint}>
               Target: {calorieTarget} kcal / day

@@ -12,7 +12,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer, StackActions, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -300,4 +300,33 @@ it.each(BOTH)('coachTabsV2 %s: the pinned Message Sam opens the chat in Messages
   expect([stackOf('Messages'), stackOf('ClientsStack')]).toEqual(on
     ? [['MessagesInbox', 'ClientMessages'], ['ClientsList', 'ClientDetail']]
     : [undefined, ['ClientsList', 'ClientDetail', 'ClientMessages']]);
+});
+
+describe('LAST-MENDS 5: a file opened from New clients, over the Home', () => {
+  const here = () => [root().routes[root().index].name, stackOf('ClientsStack')];
+  const open = async (from?: 'home') => {
+    await render(
+      <NavigationContainer ref={ref}>
+        <Tab.Navigator screenOptions={{ headerShown: false }} backBehavior="history">
+          <Tab.Screen name="CommandCenter" component={Nothing} />
+          <Tab.Screen name="ClientsStack" component={ClientsTab} />
+        </Tab.Navigator>
+      </NavigationContainer>,
+    );
+    await act(async () => ref.navigate('ClientsStack', { screen: 'ClientDetail', params: { ...params, ...(from && { from }) }, initial: false }));
+    expect(here()).toEqual(['ClientsStack', ['ClientsList', 'ClientDetail']]);
+  };
+  it.each([['its arrow or the phone', () => ref.goBack()], ['the swipe', () => ref.dispatch(StackActions.pop())]])('Back by %s is the Home, and the file is gone from Clients', async (_by, back) => {
+    await open('home');
+    await act(async () => back());
+    expect(here()).toEqual(['CommandCenter', ['ClientsList']]);
+  });
+  it('a tap on the tab goes to the client list, and a file opened from that list goes back to it', async () => {
+    await open('home');
+    await act(async () => ref.dispatch(StackActions.popToTop()));
+    expect(here()).toEqual(['ClientsStack', ['ClientsList']]);
+    await act(async () => ref.navigate('ClientsStack', { screen: 'ClientDetail', params }));
+    await act(async () => ref.goBack());
+    expect(here()).toEqual(['ClientsStack', ['ClientsList']]);
+  });
 });

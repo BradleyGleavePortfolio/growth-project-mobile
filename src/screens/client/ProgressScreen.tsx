@@ -68,7 +68,8 @@ import {
   periodSummary,
   type Period,
 } from '../../components/progress/progressFormat';
-import TodayFood, { type TodayState } from '../../components/progress/TodayFood';
+import { notKnownInEntries } from '../../utils/log/notKnown';
+import TodayFood, { type TodayState, type TodayTotals } from '../../components/progress/TodayFood';
 import WeighInRows from '../../components/progress/WeighInRows';
 import BodyNumbers, { type BodyNumberCell } from '../../components/progress/BodyNumbers';
 import QuietBar from '../../ui/progress/QuietBar';
@@ -156,7 +157,7 @@ function LegacyProgressScreen({ onSaved, logWeightAt }: ProgressProps) {
   // second tap cannot create a duplicate entry.
   const [savingWeight, setSavingWeight] = useState(false);
   const savingWeightRef = useRef(false);
-  const [todayMacros, setTodayMacros] = useState({ calories: 0, protein: 0, carbs: 0, fat: 0 });
+  const [todayMacros, setTodayMacros] = useState<TodayTotals>({ calories: 0, protein: 0, carbs: 0, fat: 0 });
   // U3 (WEIGH-KB-128): until today's read lands (or if it fails) no number is claimed.
   const [todayState, setTodayState] = useState<TodayState>('loading');
   // U12 (WEIGH-KB-128): the first weigh-in ever, not the period's first.
@@ -234,6 +235,7 @@ function LegacyProgressScreen({ onSaved, logWeightAt }: ProgressProps) {
         protein: data.total_protein_g || 0,
         carbs: data.total_carbs_g || 0,
         fat: data.total_fat_g || 0,
+        notKnown: notKnownInEntries(data.entries),
       });
       setTodayState('ready');
     } catch (err) {

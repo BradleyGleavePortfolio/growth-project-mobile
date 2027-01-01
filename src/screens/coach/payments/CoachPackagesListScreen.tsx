@@ -37,6 +37,7 @@ import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import GreenBack from '../../../components/coach/GreenBack';
 import { colors, layout, radius, typography } from '../../../theme/tokens';
 import { Masthead, mealStyles } from '../meals/mealUi';
+import { isFreePackage } from '../../../utils/packagePrice';
 import { isShareable, priceWords, ShareButtons, usePackageLink, usePayGate } from './packageSharing';
 
 interface Props {
@@ -348,7 +349,7 @@ function PackageRow({
         <Text style={styles.cardMeta}>
           {pkg.statsAvailable === false
             ? 'Revenue unavailable'
-            : `${formatCurrencyCents(pkg.monthlyRevenueCents, pkg.currency)} / mo`}
+            : isFreePackage(pkg) ? null : `${formatCurrencyCents(pkg.monthlyRevenueCents, pkg.currency)} / mo`}
         </Text>
       </View>
     </TouchableOpacity>

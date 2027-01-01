@@ -406,7 +406,7 @@ function EmptyPanel({ tone }: { tone: ReturnType<typeof toneTokens> }) {
     >
       <View style={styles.row}>
         <Ionicons name="hourglass-outline" size={18} color={colors.stone} />
-        <Text style={styles.primary}>Not enough data yet — keep syncing.</Text>
+        <Text style={styles.primary}>Not enough data yet</Text>
       </View>
       <Text style={styles.secondary}>
         Once there are about 3 days of data, Roman will flag patterns.

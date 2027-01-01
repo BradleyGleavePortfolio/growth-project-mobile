@@ -21,7 +21,6 @@ import { isScreenshotMode } from './mode';
 import type { LtvMetrics } from '../components/command-center/CoachLtvDashboard';
 import type { CoachAIBudgetResponse } from '../api/types/coachAIBudget';
 import type { ApiHabitLog } from '../hooks/useApi';
-import type { OneList } from '../screens/client/grocery/oneList';
 import { getTodayString } from '../utils/date';
 import { exerciseByName, PICKER_ROWS } from '../utils/workout/exerciseSearch';
 import {
@@ -44,6 +43,7 @@ import {
 } from './fixtures';
 import { answerRoman, callsOf, completeWorkout, findFoods, foodsOfTheDay, keepFood, keepPreferences, messagesOfTheThread, messagesWithRoman, myCoaches, preferences, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
 import { COACH_ANSWERS } from './coaching';
+import { bookingDates, DEMO_RECIPE, DEMO_RECIPE_ID, openSlots, shoppingList } from './shopAndBook';
 
 type Handler = (
   config: InternalAxiosRequestConfig,
@@ -113,6 +113,7 @@ const ROUTES: Route[] = [
   // Recipes ──────────────────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/recipes$/,                 handler: () => DEMO_RECIPES },
   { method: 'GET',  pattern: /^\/recipes\/saved$/,          handler: () => DEMO_RECIPES.slice(0, 2) },
+  { method: 'GET',  pattern: new RegExp(`^/recipes/${DEMO_RECIPE_ID}$`), handler: () => DEMO_RECIPE },
   { method: 'GET',  pattern: /^\/recipes\/[^/]+$/,
     handler: (_c, m) => DEMO_RECIPES.find((r) => r.id === m[0].split('/').pop()) ?? DEMO_RECIPES[0] },
 
@@ -145,6 +146,9 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/assignments\/me$/, handler: workoutsPlanned },
   { method: 'GET', pattern: /^\/scheduling\/my-coaches$/, handler: myCoaches },
   { method: 'GET', pattern: /^\/scheduling\/sessions$/, handler: callsOf },
+  // Frame 09: the coach's open times, and what stands at the one that is chosen.
+  { method: 'GET', pattern: /^\/scheduling\/coaches\/[^/]+\/open-slots$/, handler: openSlots },
+  { method: 'GET', pattern: /^\/scheduling\/coach\/bookings\/dates$/, handler: bookingDates },
   { method: 'GET', pattern: /^\/assignments\/([^/]+)$/, handler: (_c, m) => workoutsPlanned().find((w) => w.id === m[1]) },
   { method: 'PATCH', pattern: /^\/assignments\/([^/]+)\/complete$/, handler: (config, m) => completeWorkout(config, m[1]) },
   // Home's rings layout (clientHomeRings): the Steps and Sleep tiles.
@@ -156,7 +160,7 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/notifications\/unread-count$/, handler: () => ({ count: 0 }) },
   { method: 'GET', pattern: /^\/coach\/messages\/unread-count$/, handler: () => demoCoachDay().unread },
   { method: 'GET', pattern: /^\/me\/ai-consent\/coach$/, handler: () => ({ granted: true, state: 'granted', asked: true }) },
-  { method: 'GET', pattern: /^\/me\/feature-flags$/, handler: () => ({ flags: {}, evaluated_at: new Date().toISOString() }) },
+  { method: 'GET', pattern: /^\/me\/feature-flags$/, handler: () => ({ flags: { messaging_core_v2: true }, evaluated_at: new Date().toISOString() }) },
   { method: 'GET', pattern: /^\/community\/me$/, handler: () => ({
     feature_flag_state: 'enabled', workspace_id: null, membership: null,
     unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
@@ -258,9 +262,7 @@ const ROUTES: Route[] = [
 
   // Lists / prep guide ───────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/lists\/(grocery|shopping)$/, handler: () => ({ items: [] }) },
-  // The one shopping list: no meal of the demo plan brings food, no recipe is chosen and nothing is typed.
-  { method: 'GET',  pattern: /^\/me\/shopping-list(\?|$)/,
-    handler: () => ({ date: getTodayString(), meals: [], recipes: [], items: [] } satisfies Omit<OneList, 'began'>) },
+  { method: 'GET',  pattern: /^\/me\/shopping-list(\?|$)/,  handler: shoppingList },
   { method: 'GET',  pattern: /^\/prep-guide/,               handler: () => ({ items: [] }) },
 
   // Check-ins ────────────────────────────────────────────────────────────────

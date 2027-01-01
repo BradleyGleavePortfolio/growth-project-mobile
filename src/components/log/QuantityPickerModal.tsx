@@ -17,8 +17,11 @@ import { QuietOverline } from '../../ui/sections/QuietSection';
 import { PrimaryButton, TextLink } from '../../ui';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { SearchResult, unitOptionsFor } from '../../utils/log/types';
-import { calcMacros, parseQuantityInput } from '../../utils/log/macros';
+import { amountIn, calcMacros, parseQuantityInput, quantityMultiplier, servingLine } from '../../utils/log/macros';
+import { carbsFatWords } from '../../utils/log/notKnown';
+import { dayLeft, type Fuel } from '../../utils/log/foodTimeline';
 import PortionRuler from './PortionRuler';
+import { useUnitChange } from './useUnitChange';
 import { fitTitle, fitUnitTabs, sheetRoom } from './portionFit';
 
 interface Props {
@@ -27,7 +30,8 @@ interface Props {
   quantityInput: string;
   selectedUnit: string;
   onQuantityChange: (value: string) => void;
-  onUnitChange: (unit: string) => void;
+  /** The unit tapped, and the same amount of the food in it; '' where nobody knows what a serving weighs. */
+  onUnitChange: (unit: string, quantity: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
   saving?: boolean;
@@ -40,10 +44,10 @@ interface Props {
   /** The meal this food goes to ("For Lunch"); the coach picker passes its slot name ("For Pre-workout"). */
   mealLabel?: string;
   /**
-   * FOOD-DAY-STYLEC-M (C2 C_portion, C2-S-32): what the day has left before this plate (target minus eaten).
+   * FOOD-DAY-STYLEC-M (C2 C_portion, C2-S-32): the day before this plate, its target and what was eaten.
    * Passed only by the Food tab behind featureFlags.foodPlanChecklist; without it no "After this plate" line.
    */
-  dayLeft?: { kcal: number; protein: number } | null;
+  day?: { target: Fuel; eaten: Fuel } | null;
   /** C2-S-33: "Add another food" logs this plate and keeps the add sheet open; it takes Cancel's place. */
   onAddAnother?: () => void;
   /** MEAL-FOODS-BASE-M: further rows of the page that opened this one, between the button and the last line. */
@@ -94,7 +98,7 @@ export function QuantityPickerContent({
   notice,
   blocked = false,
   mealLabel,
-  dayLeft,
+  day,
   onAddAnother,
   under,
   saveFailure,
@@ -125,15 +129,18 @@ export function QuantityPickerContent({
   const tabs = fitUnitTabs(units, room, screenSize.fontScale || 1);
   // No-break spaces keep each number with its unit when the line wraps (320 pt, 130% text).
   const summary = `${shown(previewMacros.calories)}\u00A0kcal, ${shown(previewMacros.protein)}\u00A0g protein, `
-    + `${shown(previewMacros.carbs)}\u00A0g carbs, ${shown(previewMacros.fat)}\u00A0g fat.`;
-  // C2-S-32: the plate as the summary shows it (rounded) taken from what the day has left. Once the plate passes
-  // the target there is no drawn sentence, so no line; protein still to go never reads below 0.
-  const plateKcal = Math.round(previewMacros.calories);
-  const afterKcal = dayLeft ? Math.round(dayLeft.kcal) - plateKcal : -1;
-  const afterProtein = dayLeft ? Math.max(0, Math.round(dayLeft.protein) - Math.round(previewMacros.protein)) : 0;
-  const afterPlate = dayLeft && quantity != null && Number.isFinite(plateKcal) && afterKcal >= 0
-    ? `After this plate: ${afterKcal.toLocaleString('en-US')} kcal left and ${afterProtein.toLocaleString('en-US')} g protein to go.`
+    + `${carbsFatWords(`${shown(previewMacros.carbs)}\u00A0g`, `${shown(previewMacros.fat)}\u00A0g`,
+      { carbs: !Number.isFinite(previewMacros.carbs), fat: !Number.isFinite(previewMacros.fat) })}.`;
+  // C2-S-32: what the day says once this plate is logged (dayLeft). Once the plate passes the target there is no drawn sentence,
+  // so no line; protein still to go never reads below 0.
+  const times = quantityMultiplier(selectedFood, quantity ?? 0, selectedUnit);
+  const after = day && selectedFood && quantity != null
+    ? dayLeft(day.target, day.eaten, { calories: selectedFood.calories * times, protein: selectedFood.protein * times }) : null;
+  const afterPlate = after && !after.over && Number.isFinite(after.kcal) && Number.isFinite(after.protein)
+    ? `After this plate: ${after.kcal.toLocaleString('en-US')} kcal left and ${after.protein.toLocaleString('en-US')} g protein to go.`
     : null;
+  const inUnit = useUnitChange(selectedFood, (amount, from, to) => amountIn(selectedFood, amount, from, to, (n, unit) => quantityMultiplier(selectedFood, n, unit)));
+  const serving = servingLine(selectedFood);
 
   return (
     <KeyboardAvoidingView
@@ -166,7 +173,7 @@ export function QuantityPickerContent({
               accessibilityLabel={`Portion unit ${u}`}
               accessibilityState={{ selected: selectedUnit === u }}
               style={[styles.unitTab, { minWidth: tabs.minWidth, paddingHorizontal: tabs.padding }, selectedUnit === u && styles.unitTabActive]}
-              onPress={() => onUnitChange(u)}
+              onPress={() => onUnitChange(u, inUnit(quantityInput, selectedUnit, u))}
             >
               <Text allowFontScaling={false} style={[styles.unitTabText, { fontSize: Math.min(15 * (screenSize.fontScale || 1), tabs.fontSize) },
                 selectedUnit === u && styles.unitTabTextActive]}>{u}</Text>
@@ -193,9 +200,7 @@ export function QuantityPickerContent({
 
         {quantity != null ? <Text style={styles.summary} testID="portion-summary">{summary}</Text> : null}
         {afterPlate ? <Text style={styles.afterPlate} testID="portion-after-plate">{afterPlate}</Text> : null}
-        {selectedFood?.serving_size ? (
-          <Text style={styles.servingSizeInfo}>1 serving = {selectedFood.serving_size}</Text>
-        ) : null}
+        {serving ? <Text style={styles.servingSizeInfo}>{serving}</Text> : null}
         {['cup', 'tbsp', 'tsp'].includes(selectedUnit) ? (
           <Text style={styles.servingSizeInfo}>Volume weights are estimates. Use grams for a weighed portion.</Text>
         ) : null}
@@ -217,7 +222,7 @@ export function QuantityPickerContent({
           loading={saving}
           onPress={saveFailure?.retry === 'addAnother' && onAddAnother ? onAddAnother : onConfirm}
           testID="quantity-log-food"
-          style={[styles.quantityLogButton, saveFailure || (afterPlate && !selectedFood?.serving_size
+          style={[styles.quantityLogButton, saveFailure || (afterPlate && !serving
             && !['cup', 'tbsp', 'tsp'].includes(selectedUnit) && !notice) ? styles.afterPlateButton : undefined]}
         />
         {under}

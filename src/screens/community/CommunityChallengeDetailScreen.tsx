@@ -527,7 +527,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         visible={sheet.open}
         challenge={challenge}
         participation={sheet.mine}
-        onSubmit={(next) => writes.log(challengeId, next)}
+        onSubmit={(next, correct) => writes.log(challengeId, next, correct)}
         onClose={() => setSheet((was) => ({ ...was, open: false }))}
         submitting={writes.logging}
         testID="community-challenge-progress-sheet"

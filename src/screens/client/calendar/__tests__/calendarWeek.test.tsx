@@ -295,6 +295,15 @@ it('a coach saved as an address, in the same zone: no "With" line, as with no na
 });
 
 // SMALL-TRUTHS-3-M, 2: open since Sunday 18 October 2026, 22:00, and in front again on Monday morning.
+// LAST-MENDS-4: a page mounted anew halfway through its fade stayed half faded in a browser (its views leave the running value at once).
+it("the coach's name brings \"Book a session\" under the page that stands there: the page is not mounted anew", async () => {
+  const r = await page({ coaches: [] });
+  const agenda = r.getByTestId(`week-agenda-${today}`);
+  await r.rerender(<CalendarWeekPage data={base} onRefresh={refresh} onSession={openSession} onBook={book} />);
+  expect(r.getByTestId('week-book')).toBeTruthy();
+  expect(r.getByTestId(`week-agenda-${today}`) === agenda).toBe(true);
+});
+
 it('left open over night: the new day, its week and Today are there before any read answers', async () => {
   let front: (() => void)[] = [];
   const { addEventListener } = AppState; // put back by hand: it is a mock already, and mockRestore would empty it

@@ -4,6 +4,8 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PhysicianStart } from '../../../components/workout/PhysicianStart';
+import type { PhysicianOk } from '../../../hooks/usePhysicianOk';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { radius } from '../../../theme/tokens';
@@ -258,8 +260,8 @@ export function RestPage({ o, system, onLeave, onAgain, onOther, onPick, onFinis
 }
 
 /** Just saved, or opened again later. What is underlined can be changed. */
-export function SavedPage({ o, system, just, note, onBack, onDone, onSame, onDelete, onDays, onFix, onOther }: OwnPageProps & {
-  just: boolean; /** Who can see it, or where it waits. */ note: string; onDone: () => void; onSame: () => void; onDelete: () => void;
+export function SavedPage({ o, system, just, note, physician, onBack, onDone, onSame, onDelete, onDays, onFix, onOther }: OwnPageProps & {
+  just: boolean; /** Who can see it, or where it waits. */ note: string; physician?: PhysicianOk; onDone: () => void; onSame: () => void; onDelete: () => void;
 }): React.ReactElement {
   const { grow, label, small } = useRunSizes();
   const { rounds, min, day, words } = o.w;
@@ -269,6 +271,7 @@ export function SavedPage({ o, system, just, note, onBack, onDone, onSame, onDel
     <RunFrame
       testID="own-saved" onBack={just ? undefined : onBack} button={again ? { label: w.doAgain, onPress: onSame } : { label: w.done, onPress: onDone }}
       under={<Text allowFontScaling={false} style={[inter(small, c.soft), local.note]} accessibilityLiveRegion="polite" testID="own-note">{[w.tapTo, note].filter(Boolean).join('\n')}</Text>}
+      wrapButton={(draw) => <PhysicianStart physician={physician} starts={again} on="own-again">{(quiet) => draw(quiet ? 'outline' : 'full')}</PhysicianStart>}
       after={just ? null : <Quiet words={w.delete} onPress={onDelete} testID="own-delete" />}
     >
       {just ? <View style={local.saved} accessible accessibilityRole="text" accessibilityLabel="Saved"><Ionicons name="checkmark" size={22} color={c.fill} /><Text allowFontScaling={false} style={inter(label)}>Saved</Text></View> : null}

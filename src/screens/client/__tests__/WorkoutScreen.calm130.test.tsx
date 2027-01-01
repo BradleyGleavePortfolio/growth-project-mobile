@@ -19,6 +19,7 @@ const mockFlags = { romanChat: false, clientTutorial: false, clientHomeRings: fa
 jest.mock('../../../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 
 let mockUser: { id: string; email: string; role: string; coach_id?: string } = { id: 'c1', email: 'c1@example.test', role: 'client' };
+jest.mock('../../../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: false, haveIt: jest.fn(), ask: jest.fn(async () => undefined) }) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 
 const mockNavigate = jest.fn();

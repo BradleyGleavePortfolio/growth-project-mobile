@@ -1,6 +1,6 @@
 /**
  * FOODEDIT-C-M: the food screens a person types in wear the food area's Style C: the add sheet's type, boxes and button
- * for Quick add (C2 C_add), and the portion sheet's frame (C2 C_portion) for the planned meal and the allergy question.
+ * for Enter manually (C2 C_add), and the portion sheet's frame (C2 C_portion) for the planned meal and the allergy question.
  * Words, labels, roles and what each tap does stay with the suites that already hold them.
  */
 import React from 'react';
@@ -38,7 +38,7 @@ const faceless = (node: Drawn | Drawn[] | string | null, face?: string): string[
 };
 const sheetTop = { backgroundColor: sc.bgPrimary, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet };
 
-describe('Quick add', () => {
+describe('Enter manually', () => {
   const fields = { foodName: 'Lentil soup', calories: '310', protein: '18', carbs: '44', fat: '7', quantity: '1', unit: 'bowl' };
   const show = (over = {}) => render(<ManualFoodEntryForm fields={{ ...fields, ...over }} onFieldChange={jest.fn()} onBack={jest.fn()} onSubmit={jest.fn()} />);
 
@@ -76,7 +76,7 @@ describe('The planned meal sheet', () => {
     // No meal named by the slot: none is chosen for the client.
     expect(sheet.getAllByRole('radio').map((m) => m.props.accessibilityState.checked)).toEqual([false, false, false, false]);
     expect(flat(sheet.getByText('Dinner')).color).toBe(colors.graphite);
-    // The four numbers in Quick add's tiles, so an empty one shows where to type.
+    // The four numbers in Enter manually's tiles, so an empty one shows where to type.
     for (const label of ['Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)']) {
       expect(flat(sheet.getByLabelText(label)).minHeight).toBe(44);
       expect(flat(sheet.getByText(label).parent)).toMatchObject({ borderWidth: 1, borderColor: sc.accent, borderRadius: radius.card, minHeight: 72 });
