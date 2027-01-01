@@ -41,7 +41,7 @@ function Counter({ stops, scale, width, onGo }: { stops: Stop[]; scale: number; 
   const room = width - 2 * layout.gutter;
   const fits = stops.reduce((sum, x) => sum + x.label.length * 6.9 * scale + 8, -8) <= room;
   const reached = now < 0 ? stops.length : now;
-  const rule = (i: number) => <View style={[s.rule, { backgroundColor: i < 0 || i >= stops.length - 1 ? 'transparent' : i < reached ? gold[300] : withAlpha(sc.textOnAccent, 0.38) }]} />;
+  const rule = (i: number) => <View style={[s.rule, { backgroundColor: i < 0 || i >= stops.length - 1 ? 'transparent' : i < reached && stops[i + 1].state !== 'ahead' ? gold[300] : withAlpha(sc.textOnAccent, 0.38) }]} />;
   return (
     <View style={s.counter}>
       <View style={s.stops}>
@@ -79,7 +79,7 @@ function Counter({ stops, scale, width, onGo }: { stops: Stop[]; scale: number; 
 // ─── The head ─────────────────────────────────────────────────────────────
 
 export function Head({ menu, meal, title, lead, total, stops, scale, width, onBack, onGo }: {
-  menu: Menu; meal: BuiltMeal; title: string; /** Under the title. */ lead?: [string, string]; /** The look at the whole meal: its numbers in place of the lead. */ total?: MealTotal;
+  menu: Menu; meal: BuiltMeal; title: string; /** Under the title; on the look at the whole meal only when nothing is in it. */ lead?: [string, string]; /** The look at the whole meal: its numbers. */ total?: MealTotal;
   stops: Stop[]; scale: number; width: number; onBack: () => void; onGo: (key: string) => void;
 }) {
   const sc = useTheme().semanticColors;
@@ -95,12 +95,12 @@ export function Head({ menu, meal, title, lead, total, stops, scale, width, onBa
         <HapticPressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={s.back} testID="built-back"><Ionicons name="chevron-back" size={26} color={sc.textOnAccent} /></HapticPressable>
         <Text style={[type.over, s.grow, { color: soft }, picture && { paddingRight: size - (total ? 60 : 0) }]}>{menu.name}</Text>
       </View>
-      <View style={picture ? { minHeight: 94, paddingRight: total ? 142 : 124 } : null}>
+      <View style={picture ? { minHeight: 94, paddingRight: total ? 122 : 124 } : null}>
         <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[typography.h1, s.title, { color: sc.textOnAccent }]}>{title}</Text>
         {total ? (
-          <View accessible accessibilityLabel={`${num(total.kcal)} kcal, ${num(total.protein_g)} g protein, ${num(total.carbs_g)} g carbs, ${num(total.fat_g)} g fat`}>
+          <View accessible accessibilityLabel={lead ? `0 kcal. ${lead.join(' ')}` : `${num(total.kcal)} kcal, ${num(total.protein_g)} g protein, ${num(total.carbs_g)} g carbs, ${num(total.fat_g)} g fat`}>
             <Text maxFontSizeMultiplier={1.3} style={[typography.display, lining, { color: sc.textOnAccent }]} testID="built-total">{num(total.kcal)}<Text style={[type.label, { color: sc.textOnAccent }]}> kcal</Text></Text>
-            <Text style={[type.meta, s.lead, { color: soft }]}>{`${num(total.protein_g)} g protein\n${num(total.carbs_g)} g carbs, ${num(total.fat_g)} g fat`}</Text>
+            <Text style={[type.meta, s.lead, { color: soft }]}>{lead ? lead.join('\n') : `${num(total.protein_g)} g protein\n${num(total.carbs_g)} g carbs, ${num(total.fat_g)} g fat`}</Text>
           </View>
         ) : lead && scale < LARGE ? <Text style={[type.meta, s.lead, { color: soft }]}>{lead.filter(Boolean).join('\n')}</Text> : null}
       </View>

@@ -96,7 +96,9 @@ export function StartDrawing({ menu, start, size }: { menu: Menu; start: string;
   const box = { width: size, height: size * 0.68, borderRadius: radius.button };
   if (!choice) return <Tray look={null} style={box} />;
   if (look) return <Tray look={look} style={box} />;
-  return <Tray look={null} style={box}><View style={s.middle}><MealDrawing menu={menu} meal={newMeal(menu, start)} size={size * 0.8} height={size * 0.68 - 14} /></View></Tray>;
+  // A 6 inch beside a footlong looks as short as it is.
+  const wide = choice.noun === 'sub' && choice.key === '6-inch' ? 0.52 : 0.8;
+  return <Tray look={null} style={box}><View style={s.middle}><MealDrawing menu={menu} meal={newMeal(menu, start)} size={size * wide} height={size * 0.68 - 14} /></View></Tray>;
 }
 
 /** Two that share a plate, each its own half; one alone fills it. */
