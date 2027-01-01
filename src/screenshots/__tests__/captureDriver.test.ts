@@ -42,7 +42,7 @@ module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: asy
   const seen = {};
   let slug = null;
   let start = 0;
-  const locator = (texts) => ({ texts, first: () => locator(texts), or: (other) => locator([...texts, ...other.texts]),
+  const locator = (texts) => ({ texts, filter: ({ visible }) => { if (!visible) throw new Error('only what is in sight counts'); return locator(texts); }, first: () => locator(texts), or: (other) => locator([...texts, ...other.texts]),
     innerText: async () => (slug === FAKE_WORDS_ON ? 'Home\\n' + FAKE_WORDS + '\\nMessages' : 'Home\\nMessages'), waitFor: async () => {
       if (slug === FAKE_MISSING_ON && texts.includes(FAKE_MISSING_TEXT)) throw new Error('Timeout waiting for ' + texts);
       log({ step: 'waitFor', texts });

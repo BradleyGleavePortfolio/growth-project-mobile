@@ -89,10 +89,12 @@ const TROUBLE = /did not load|could(?:n.t| not)|unavailable|try again|finish set
         try {
           await page.goto(`${url}/screenshot/${target.slug}${size.store === 'google' ? '?store=google' : ''}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
           await page.getByTestId(`screenshot-${target.slug}`).waitFor({ timeout: 180000 });
-          let ready = page.getByText(target.readyText, { exact: false });
-          if (target.readyTextSwitchOn) ready = ready.or(page.getByText(target.readyTextSwitchOn, { exact: false }));
+          // In sight: the page that 10 was opened from is still there behind it, with the same name on it.
+          const shown = (text) => page.getByText(text, { exact: false }).filter({ visible: true });
+          let ready = shown(target.readyText);
+          if (target.readyTextSwitchOn) ready = ready.or(shown(target.readyTextSwitchOn));
           await ready.first().waitFor({ timeout: 30000 });
-          for (const text of target.alsoReadyText ?? []) await page.getByText(text, { exact: false }).first().waitFor({ timeout: 30000 });
+          for (const text of target.alsoReadyText ?? []) await shown(text).first().waitFor({ timeout: 30000 });
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(Number(process.env.SCREENSHOT_SETTLE_MS || 1500));
           // The images on the settled page too (Roman's face): one that is still on its way would be missing. One that did not
