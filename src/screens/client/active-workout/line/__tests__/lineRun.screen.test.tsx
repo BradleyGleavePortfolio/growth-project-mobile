@@ -4,7 +4,8 @@
  */
 import * as library from '@testing-library/react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { SQUAT, asked, begin, end, onThisPhone, open, page, reopen, tap, wait, world, writes } from '../../../../../testSupport/lineWorkout';
+import { SQUAT, answer, asked, begin, end, onThisPhone, open, page, reopen, tap, wait, world, writes } from '../../../../../testSupport/lineWorkout';
+import { endRuns } from '../../runExercise';
 import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } from '../../sessionQuality';
 
 const RUN = { id: 'seed:cardio-008', name: 'Outdoor Run', sets: 3 };
@@ -72,11 +73,26 @@ describe('"Finish workout" from the dots', () => {
     await tap('run-answer-now');
     await wait(28 * 60_000);
     await finish();
-    await wait(5 * 60_000);
-    await tap('line-button');
     expect(asked()).toEqual([]);
-    expect(sent()).toMatchObject([{ exercise_name: 'Outdoor Run', duration_seconds: expect.any(Number), distance_meters: null }]);
+    // Back from the last page the questions go on where they were.
+    await tap('line-cross');
+    await answer('Keep training');
+    expect(question()).toBe('How far?');
+    await type('3.1');
+    await tap('line-button');
+    await wait(5 * 60_000);
+    await finish();
+    await tap('line-button');
+    expect(sent()).toMatchObject([{ exercise_name: 'Outdoor Run', duration_seconds: expect.any(Number), distance_meters: 4988.97 }]);
     expect(Math.round((sent()[0] as { duration_seconds: number }).duration_seconds / 60)).toBe(28);
+  });
+
+  it('a done run whose clock was let run on again keeps its time; what was skipped stays skipped', () => {
+    const clock = { startedAt: 1000, pausedMs: 0 };
+    const done = { exerciseId: 'r', exerciseName: 'Outdoor Run', sets: [{ weight: 0, reps: 0, completed: true, doneOrder: 4 }], run: { kind: 'Outdoor Run', when: 'now' as const, clock, meters: 5000 } };
+    const [run, skipped] = endRuns([done, { ...done, sets: [{ weight: 0, reps: 0, completed: false }], skipped: true as const }], 61_000);
+    expect(run).toMatchObject({ sets: [{ completed: true, doneOrder: 4 }], run: { seconds: 60, meters: 5000, clock: { stoppedAt: 61_000 } } });
+    expect(skipped).toMatchObject({ sets: [{ completed: false }], run: { clock } });
   });
 
   it('a run without a number is left out, as a set that was not done', async () => {

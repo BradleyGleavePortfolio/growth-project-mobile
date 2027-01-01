@@ -937,6 +937,7 @@ export default function WorkoutScreen() {
         ) : (
           historyRows.map((session, index) => {
             const run = readRun(session);
+            const note = run ? run.words : session.workout_name && session.notes;
             return (
             <View key={session.id} style={[styles.historyCard, index > 0 && styles.rowDivider]}>
               <View style={styles.historyHeader}>
@@ -982,8 +983,8 @@ export default function WorkoutScreen() {
               ))}
               {/* FU-WORKLOG2-126: the note written at Finish was only visible
                   inside Edit. */}
-              {session.workout_name && session.notes ? (
-                <Text style={styles.historyMeta} testID={`workout-note-${session.id}`}>Note: {session.notes}</Text>
+              {note ? (
+                <Text style={styles.historyMeta} testID={`workout-note-${session.id}`}>Note: {note}</Text>
               ) : null}
             </View>
             );

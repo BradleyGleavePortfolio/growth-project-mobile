@@ -229,11 +229,4 @@ describe('Recent Workouts history', () => {
     await waitFor(() => expect(view.getByTestId('workout-note-a')).toBeTruthy());
     expect(view.getByText('Note: Short on time')).toBeTruthy();
   });
-
-  it('shows what was written to a run that was the whole workout', async () => {
-    const run = { exercise_name: 'Outdoor Run', muscle_group: 'cardio', sets_completed: 1, reps_per_set: [], weight_per_set: [], notes: '3.1 miles, 28 min. Left knee hurt from mile 2.' };
-    mockGetAll.mockResolvedValue({ data: [{ ...session('r', 2), exercises: [run] }] });
-    const view = await render(<WorkoutScreen />);
-    await waitFor(() => expect(view.getByText('Note: Left knee hurt from mile 2.')).toBeTruthy());
-  });
 });

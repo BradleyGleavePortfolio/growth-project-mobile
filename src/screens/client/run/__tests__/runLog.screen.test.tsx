@@ -380,6 +380,21 @@ it('without a coach no line names one', async () => {
   expect(screen.queryByText(/coach|Sam/i)).toBeNull();
 });
 
+it('what was written to a run that was the whole workout is read on Train, and stays when an answer is changed', async () => {
+  held = [{
+    id: 'w-1', date: DAY, created_at: new Date(at(19, 0)).toISOString(), workout_name: 'Quick Workout', workout_type: 'strength', duration_minutes: 28, notes: '',
+    exercises: [{ exercise_name: 'Outdoor Run', muscle_group: 'cardio', sets_completed: 1, reps_per_set: [], weight_per_set: [], rpe: 6, notes: '3.1 miles, 28 min. Left knee hurt from mile 2.' }],
+  }];
+  await open();
+  expect(await screen.findByText('Note: Left knee hurt from mile 2.')).toBeTruthy();
+  await tap('train-run-0');
+  expect((await screen.findByTestId('run-words')).props.value).toBe('Left knee hurt from mile 2.');
+  await tap('run-saved-felt');
+  await tap('run-answer-9');
+  await waitFor(() => expect(held).toMatchObject([{ id: 'w-1', notes: 'Left knee hurt from mile 2.', exercises: [{ rpe: 9, notes: '3.1 miles, 28 min' }] }]));
+  expect((await screen.findByTestId('run-words')).props.value).toBe('Left knee hurt from mile 2.');
+});
+
 it('the new server gets the fields at once; kilometers by the setting; what the coach wrote back stands under the run', async () => {
   [knows, units] = [true, 'metric'];
   await open();

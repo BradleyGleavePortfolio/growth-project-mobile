@@ -6,7 +6,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { WorkoutStackParamList } from '../../navigation/ClientNavigator';
 import { useTheme } from '../../theme/ThemeProvider';
 import HapticPressable from '../../components/HapticPressable';
-import api from '../../services/api';
 import { makeStyles as makeActiveStyles } from './active-workout/styles';
 import { layout, radius, schemeCard, schemeCardOutline, spacing, typography } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
@@ -18,6 +17,7 @@ import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } 
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { canSendAgain, refusalLines, refusalOf } from '../../offline/sync/refusal';
+import { updateWorkoutOnce } from '../../offline/sync/workoutSaveKey';
 import { REFUSAL_COPY } from '../../components/workout/refusalCopy';
 import { mast, MastheadBand } from './workouts/workoutStyleC';
 import { readRunExercise } from '../../utils/run/runLog';
@@ -131,7 +131,7 @@ export default function WorkoutHistoryEditScreen() {
     sending.current = true;
     setSaving(true);
     try {
-      await api.put(`/workouts/${encodeURIComponent(workout.id)}`, loggedWorkoutEditPayload(workout, exercises, notes));
+      await updateWorkoutOnce(workout.id, loggedWorkoutEditPayload(workout, exercises, notes));
       void qc.invalidateQueries({ queryKey: ['workouts'] });
       changed.current = false;
       navigation.goBack();

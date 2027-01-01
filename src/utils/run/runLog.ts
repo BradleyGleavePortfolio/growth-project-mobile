@@ -131,7 +131,7 @@ export interface Run {
   seconds: number | null;
   meters: number | null;
   felt: number | null;
-  /** The client's own words. */
+  /** The client's own words, also those written to the run inside a workout. */
   words: string;
 }
 /** A saved one. `id`: the server's; `key`: its place in the phone's queue while the server does not have it as it is. */
@@ -170,17 +170,20 @@ export function runExercise(k: RunKind, { seconds, meters, felt }: Numbers & { f
     duration_seconds: seconds && Math.min(seconds, 604_800), distance_meters: meters,
   };
 }
+/** The server takes no longer note of a workout (backend workout.dto.ts). */
+const MOST_WORDS = 2000;
 /** POST and PUT /workouts of a run. */
 export function runPayload(run: Run, system: UnitSystem): Record<string, unknown> {
   const numbers = numbersText(run, unitFor(run.kind, system));
+  const words = run.words.trim();
   return {
     date: run.day,
     started_at: run.began === null ? null : new Date(run.began).toISOString(),
     workout_name: [run.kind.word, numbers].filter(Boolean).join(', '),
     workout_type: 'cardio',
     ...(run.seconds ? { duration_minutes: Math.min(1440, Math.max(1, Math.round(run.seconds / 60))) } : {}),
-    notes: run.words.trim(),
-    exercises: [runExercise(run.kind, run, system, run.began)],
+    notes: words.slice(0, MOST_WORDS),
+    exercises: [runExercise(run.kind, run, system, run.began, words.slice(MOST_WORDS))],
   };
 }
 
@@ -219,7 +222,7 @@ export function readRun(row: LoggedRunRow): SavedRun | null {
   const told = row.started_at ? Date.parse(row.started_at) : NaN;
   const began = Number.isNaN(told) ? atHour(day, e.beganAt) : told;
   return {
-    kind: e.kind, day, began, seconds: e.seconds, meters: e.meters, felt: e.felt, words: (row.notes ?? '').trim(), id: row.id ?? null, key: null,
+    kind: e.kind, day, began, seconds: e.seconds, meters: e.meters, felt: e.felt, words: [row.notes?.trim(), e.note].filter(Boolean).join('\n'), id: row.id ?? null, key: null,
     beganAt: e.beganAt ?? (began === null ? null : hourText(began)), writtenAt: writtenAt(day, told, e.beganAt, row.created_at),
   };
 }
