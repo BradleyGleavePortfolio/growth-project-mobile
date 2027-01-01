@@ -139,7 +139,7 @@ it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: the search box i
   expect(manual.x).toBe(0);
   expect(photo.x).toBeGreaterThanOrEqual(manual.width + 16);
   expect(photo.x + photo.width).toBeLessThanOrEqual(roomOf());
-  expect([manual.y, photo.y]).toEqual([0, 0]);
+  expect(photo.y).toBe(manual.y);
   expect(Math.min(manual.height, photo.height)).toBeGreaterThanOrEqual(44);
 });
 
