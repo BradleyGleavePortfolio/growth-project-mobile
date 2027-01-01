@@ -2,19 +2,20 @@
  * S&R card render tests. Focus on the binding UX gates:
  *   - plain-language sleep stages only (no medical jargon strings),
  *   - factual HRV and sleep-schedule copy without quality judgments,
- *   - recovery ring shows BOTH a number and a plain-language label,
+ *   - recovery ring shows BOTH a number and a plain-language label; without a score, last night's sleep,
  *   - SpO2 attention path shows a soft doctor-referral suffix.
  */
 
 import React from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { render, waitFor } from '@testing-library/react-native';
 
 import { RecoveryRingHero } from '../cards/RecoveryRingHero';
 import { SleepStagesCard } from '../cards/SleepStagesCard';
 import { HrvTrendCard } from '../cards/HrvTrendCard';
 import { RespirationCard } from '../cards/RespirationCard';
 import { SleepConsistencyCard } from '../cards/SleepConsistencyCard';
+import { colors } from '../../../../theme/tokens';
 import { testColors } from '../recoveryTestColors';
 import type { SleepStagesView } from '../recoveryData';
 import { makeAccessibilitySubscription } from '../testSupport/accessibilityMocks';
@@ -41,10 +42,31 @@ describe('RecoveryRingHero', () => {
     expect(getByTestId('recovery-state-label').props.children).toBe('Recovered');
   });
 
-  it('renders an em dash and the neutral Recovery label when score is null', async () => {
-    const { getByTestId } = await render(<RecoveryRingHero score={null} colors={testColors} />);
-    expect(getByTestId('recovery-percent').props.children).toEqual(['—', null]);
-    expect(getByTestId('recovery-state-label').props.children).toBe('Recovery');
+  it('without a score shows the hours asleep last night, never a percent, a judgment or a dash', async () => {
+    const { getByTestId, queryByTestId } = await render(<RecoveryRingHero score={null} night={{ asleepMin: 432, before: null }} colors={testColors} />);
+    expect(getByTestId('recovery-ring-hero')).toHaveTextContent('7 h 12 masleep last night');
+    expect(queryByTestId('recovery-percent')).toBeNull();
+    expect(getByTestId('sleep-ring-fill').props.stroke).toBe(colors.forest);
+  });
+
+  it.each([[240, 0.5], [480, 1], [600, 1]])('%i minutes fill %f of the ring: it is full at 8 hours', async (asleepMin, share) => {
+    const { getByTestId } = await render(<RecoveryRingHero score={null} night={{ asleepMin, before: null }} colors={testColors} />);
+    const fill = getByTestId('sleep-ring-fill').props;
+    const round = Number(String(fill.strokeDasharray).split(' ')[0]);
+    await waitFor(() => expect(getByTestId('sleep-ring-fill').props.strokeDashoffset).toBeCloseTo(round * (1 - share), 3));
+  });
+
+  it('without last night says what is missing and since when, on an empty ring', async () => {
+    const before = { asleepMin: 410, day: '2026-12-30' };
+    const { getByTestId, queryByTestId } = await render(<RecoveryRingHero score={null} night={{ asleepMin: null, before }} colors={testColors} />);
+    expect(getByTestId('sleep-ring-missing')).toHaveTextContent('No sleep for last night yet');
+    expect(getByTestId('sleep-ring-before')).toHaveTextContent('6 h 50 m asleep on Wed, Dec 30');
+    expect(queryByTestId('sleep-ring-fill')).toBeNull();
+  });
+
+  it('says nothing about a night while the read is on its way', async () => {
+    const { getByTestId } = await render(<RecoveryRingHero score={null} night={undefined} colors={testColors} />);
+    expect(getByTestId('recovery-ring-hero')).toHaveTextContent('Loading');
   });
 });
 
