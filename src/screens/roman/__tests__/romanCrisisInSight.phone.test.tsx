@@ -1,8 +1,8 @@
 /**
  * ROMAN-NOTICE-M (the second review): the buttons under Roman's fixed crisis reply, laid out by the phone's own engine. The
- * list rests at the foot of its last turn when the reply arrives, and the keyboard can be up. What Roman is stands under the
- * title now; it must not push the first button behind the head, on no phone further than the head did before this change
- * (`HeadBefore`, phone main 4e09b7ea). So while Roman's newest reply has buttons the title stands in the bar.
+ * list rests at the foot of its last turn when the reply arrives, and the keyboard can be up. What Roman is stands in the
+ * head; it must not push the first button behind the head, on no phone further than the head did before it stood there
+ * (`HeadBefore`, phone main 4e09b7ea). Since ROMAN-CHAT the head is one row in every state.
  */
 import React from 'react';
 import { AccessibilityInfo, DeviceEventEmitter, Dimensions, StyleSheet, View } from 'react-native';
@@ -10,7 +10,6 @@ import { act, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import RomanConversationsButton from '../../../components/roman/RomanConversationsButton';
-import { ROMAN_DISCLOSURE_LINES, romanRoomOverline } from '../../../components/roman/romanVoice';
 import { spacing } from '../../../theme/tokens';
 import { Headline, Overline, Screen, ScreenTopBar } from '../../../ui';
 import RomanChatScreen from '../RomanChatScreen';
@@ -62,7 +61,7 @@ const HeadBefore = () => (
         <ScreenTopBar onBack={jest.fn()} trailing={<RomanConversationsButton />} testID="roman-chat" />
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.xs }}>
           <Headline level="h1">Roman</Headline>
-          <Overline>{romanRoomOverline(mockCoach ? 'coach' : 'client', true)}</Overline>
+          <Overline>{mockCoach ? 'AI assistant · For your practice' : 'AI assistant · Working with your coach'}</Overline>
         </View>
       </View>
     )}
@@ -125,24 +124,4 @@ it.each([['client', false], ['client', true], ['coach', false], ['coach', true]]
     }
   }
   expect(less).toEqual([]);
-});
-
-it('the title stays in the bar while the person writes on after a crisis reply, and is back over the next ordinary one; what Roman is stays all along', async () => {
-  const big = { width: 412, height: 915, scale: 2, fontScale: 1 };
-  Dimensions.set({ window: big, screen: big });
-  const page = () => <SafeAreaProvider initialMetrics={{ insets: { top: 32, bottom: 0, left: 0, right: 0 }, frame: { x: 0, y: 0, ...big } }}><RomanChatScreen surface="client" /></SafeAreaProvider>;
-  mockState = chat();
-  const r = await render(page());
-  const over = async (...more: ReturnType<typeof said>[]) => {
-    mockState = chat(...more);
-    await r.rerender(page());
-    expect(r.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy();
-    expect(r.getAllByText('Roman')).toHaveLength(1);
-    return r.queryByTestId('roman-chat-overline') ? 'whole head' : 'in the bar';
-  };
-  expect(await over()).toBe('in the bar');
-  const on = said('u2', 'user', 'I called them');
-  expect(await over(on)).toBe('in the bar');
-  expect(await over(on, said('c2', 'assistant', 'Thank you for telling me.'))).toBe('whole head');
-  await r.unmount();
 });

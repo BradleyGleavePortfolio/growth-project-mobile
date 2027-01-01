@@ -1,6 +1,6 @@
 /**
  * ROMAN-NOTICE-M (owner 12-30): "Roman is an AI, not a human. Replies are artificially generated." stands at every door to
- * Roman and under the title of the chat. Every product file under src is read with the TypeScript parser. What it finds is a
+ * Roman; in the chat "AI, not a human" stands beside Roman's name (ROMAN-CHAT, 01-01). Every product file under src is read with the TypeScript parser. What it finds is a
  * place that opens the chat ('RomanChat', or 'AIGuide', the older name a notification brings), draws the chat page or talks to
  * Roman through its hook (<RomanChatScreen />, useRomanChat, whatever the page is called), draws the box in which Roman is
  * asked, or says "Ask Roman". Each file with such doors stands in DOORS with how many it has and where its line is. One more
@@ -12,7 +12,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import ts from 'typescript';
-import { ROMAN_DISCLOSURE } from '../components/roman/romanVoice';
+import { ROMAN_DISCLOSURE, ROMAN_NAME_NOTE } from '../components/roman/romanVoice';
 
 const SRC = path.resolve(__dirname, '..');
 const CHAT = 'screens/roman/RomanRoomHead.tsx'; // the head of the chat, in every state of it
@@ -38,7 +38,9 @@ const DOORS: Record<string, Door> = {
   'components/coach/ai-builder/RomanStrip.tsx': { doors: 0, lines: 3 }, // the closed field and the open one
   'components/coach/ai-entry/RomanWeekStrip.tsx': { doors: 0, lines: 1 },
   'screens/coach/SettingsScreen.tsx': { doors: 1, lines: 1 }, // the row's second small line
-  [CHAT]: { doors: 0, lines: 1 },
+  [CHAT]: { doors: 0, lines: 2 }, // beside the name, seen and heard
+  'components/coachless/JoinCoachState.tsx': { doors: 0, lines: 1 }, // the chat closed: the first sentence alone
+  'screens/client/ClientPathCopilotScreen.tsx': { doors: 0, lines: 2 }, // the same: a saved answer, the page closed
   // the line stands where they lead, or where what they hold is drawn
   'components/roman/romanVoice.ts': { doors: 2, lineIn: CHAT },
   'components/roman/RomanComposer.tsx': { doors: 1, lineIn: CHAT },
@@ -77,7 +79,7 @@ function productFiles(dir: string): string[] {
 const BOX = /^(?:ROMAN_COMPOSER_PLACEHOLDER|ROMAN_MORE_ITEM)$/;
 const ROUTE = /^(?:RomanChat|AIGuide)$/;
 const TALK = /^(?:useRomanChat|RomanChatScreen)$/;
-const LINE = /^(?:RomanDisclosure|ROMAN_DISCLOSURE|ROMAN_DISCLOSURE_LINES)$/;
+const LINE = /^(?:RomanDisclosure|ROMAN_DISCLOSURE|ROMAN_DISCLOSURE_LINES|ROMAN_IS_AI|ROMAN_NAME_NOTE)$/;
 
 function seenIn(file: string, text: string): Seen {
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -105,7 +107,7 @@ describe('what Roman is stands at every door to Roman', () => {
 
   it('each file has the doors and the lines that DOORS says: one more way into the chat, box or "Ask Roman" needs its line first', () => {
     const { [own]: _line, ...files } = seen;
-    const said = Object.entries(DOORS).map(([file, d]) => [file, { doors: d.doors, lines: 'lines' in d ? d.lines : file === 'components/roman/romanVoice.ts' ? 3 : 0 }]);
+    const said = Object.entries(DOORS).map(([file, d]) => [file, { doors: d.doors, lines: 'lines' in d ? d.lines : file === 'components/roman/romanVoice.ts' ? 7 : 0 }]);
     expect(files).toEqual(Object.fromEntries(said));
   });
 
@@ -132,7 +134,8 @@ describe('what Roman is stands at every door to Roman', () => {
     expect(page.match(/const header = <RomanRoomHead /g)).toHaveLength(1);
   });
 
-  it('the words are written once, so no door says them in another way', () => {
+  it('the words are written in one file, so no door says them in another way', () => {
+    expect(ROMAN_NAME_NOTE).toBe('AI, not a human');
     expect(ROMAN_DISCLOSURE).toBe('Roman is an AI, not a human. Replies are artificially generated.');
     const written = productFiles(SRC).filter((f) => /not a human|artificially generated/i.test(fs.readFileSync(f, 'utf8')));
     expect(written.map((f) => path.relative(SRC, f))).toEqual([path.join('components', 'roman', 'romanVoice.ts')]);

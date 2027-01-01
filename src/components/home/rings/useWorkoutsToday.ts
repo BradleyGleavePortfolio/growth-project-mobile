@@ -13,11 +13,13 @@ import { useQuery } from '@tanstack/react-query';
 import { listSentAssignments, listUnsentCompletions, workoutSyncEvents, type UnsentCompletion } from '../../../offline';
 import { workoutApi } from '../../../services/api';
 import { queryClient } from '../../../services/queryClient';
-import { workoutBuilderApi, type ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
+import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
+import { readMyAssignments } from '../../../hooks/useWorkoutBuilder';
 import { loadActiveWorkoutSession, type PersistedActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
 import { bucketDateLocal } from '../../../utils/date';
 import { assignmentPlanName } from '../../../utils/workout/assignmentPrescription';
-import { dayAssignment, drawnPlanName } from '../../../utils/workout/planDisplayName';
+import { dayPlan } from '../../../utils/workout/nextAssignment';
+import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import { isInProgress } from '../../../utils/workout/startedWorkout';
 import { assignmentDay } from '../../../utils/workout/workoutDay';
 import { isWorkoutDoneToday, type WorkoutRowLike } from '../../../utils/workout/workoutDoneToday';
@@ -49,7 +51,7 @@ const nothing = (userId: string | undefined, day: string): Known =>
 /** The saved list, held and never asked for here: Home reads the server itself and puts its answer in. */
 function useKeptList(userId: string | undefined, day: string): ClientWorkoutAssignmentWithPlan[] | null {
   const { data, dataUpdatedAt } = useQuery<ClientWorkoutAssignmentWithPlan[]>(
-    { queryKey: ASSIGNMENTS, queryFn: () => workoutBuilderApi.listMyAssignments(), enabled: false }, queryClient,
+    { queryKey: ASSIGNMENTS, queryFn: readMyAssignments, enabled: false }, queryClient,
   );
   const good = !!userId && Array.isArray(data) && bucketDateLocal(new Date(dataUpdatedAt)) === day && data.every((a) => a?.client_id === userId);
   return good ? data : null;
@@ -95,7 +97,7 @@ export function useWorkoutsToday(userId: string | undefined, day: string, again:
       // The server after the phone: a workout that is sent in between is in one of the two.
       const read = await readPhone();
       if (over) return;
-      const [history, assignments] = await Promise.allSettled([workoutApi.getAll(20), workoutBuilderApi.listMyAssignments()]);
+      const [history, assignments] = await Promise.allSettled([workoutApi.getAll(20), readMyAssignments()]);
       if (over) return;
       if (assignments.status === 'fulfilled') queryClient.setQueryData(ASSIGNMENTS, assignments.value);
       learn((k) => ({
@@ -142,19 +144,19 @@ export interface WorkoutOffer {
 }
 
 /**
- * CLIENT-DAY-FIXES-M: the rings Home offers Train's workout for the day. One that is finished and still on this phone is
- * done. Once a workout is done today only another one of today is offered, never the next day's (RINGS-TODAY-M).
+ * CLIENT-DAY-FIXES-M, TRAIN-DONE: the rings Home offers the workout Train's day leads with (dayPlan), and never the next
+ * day's. One that is finished and still on this phone is done. Once a workout is done today only another one of today is offered.
  */
 export function workoutOffer({ history, assignments, active, unsent, settled }: WorkoutsToday, today: string): WorkoutOffer {
   const finished = unsent ?? [];
-  const open = dayAssignment((assignments ?? []).filter((a) => !finished.some((u) => u.assignmentId === a.id)));
+  const { lead: open, next } = dayPlan((assignments ?? []).filter((a) => !finished.some((u) => u.assignmentId === a.id)), today);
   const done = finished.some((u) => u.day === today) || isWorkoutDoneToday(history ?? [], today);
   const name = open && drawnPlanName(assignmentPlanName(open)?.trim(), 'home');
   // CLIENT-FRESH-READ-M: opened with nothing entered, and the coach changed its exercises since: nothing to resume.
   const saved = active && isInProgress(active, assignments) ? active : null;
   return {
     // Only two good lists with nothing on them say that there is no workout; a failed read keeps workouts reachable.
-    exists: !settled ? 'loading' : !history || !assignments || history.length > 0 || finished.length > 0 || !!open || !!saved,
+    exists: !settled ? 'loading' : !history || !assignments || history.length > 0 || finished.length > 0 || !!open || !!next || !!saved,
     active: saved,
     next: open && name && (!done || assignmentDay(open) === today) ? { id: open.id, name } : null,
     hasCoachPlan: !!assignments?.some((a) => !!a.workout_plan),

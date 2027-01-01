@@ -12,6 +12,10 @@ jest.mock('../../../config/featureFlags', () => {
   return { ...actual, featureFlags: { ...actual.featureFlags, foodPlanChecklist: true } };
 });
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
+// The next meal follows the clock, so the clock stands in the morning; only Date is faked.
+jest.useFakeTimers({ now: new Date(2026, 11, 4, 8, 15), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime',
+  'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] });
+afterAll(() => jest.useRealTimers());
 const mockStore = {
   selectedDate: getTodayString(), foodLogs: [] as unknown[], hasLoadedDay: true,
   dailyTotals: { calories: 0, protein: 0, carbs: 0, fat: 0 }, waterOz: 24, waterEntries: [{ id: 'w-0', amount_ml: 237, logged_at: '' }],

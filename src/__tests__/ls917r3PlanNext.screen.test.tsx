@@ -5,7 +5,7 @@ import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import type { ClientWorkoutAssignmentWithPlan } from '../api/workoutBuilderApi';
 import PlanExplanationCard from '../components/tutorial/PlanExplanationCard';
-import { featuredWorkout } from '../screens/client/train/TrainToday';
+import { dayPlan } from '../utils/workout/nextAssignment';
 let mockRows: ClientWorkoutAssignmentWithPlan[] = [];
 const mockNavigate = jest.fn();
 jest.mock('../config/featureFlags', () => ({ featureFlags: { clientTutorial: true } }));
@@ -42,9 +42,10 @@ it.each([
   ['an overdue workout beside the next one', [row('missed', '2026-10-26'), row('next', '2026-11-02')]],
   ['a skipped workout beside the next one', [row('skipped', '2026-10-30', true), row('next', '2026-11-02')]],
   ['two overdue workouts', [row('older', '2026-10-26'), row('latest', '2026-10-28')]],
-] as const)('LS-917R3 B5: Next opens TrainToday first for %s', async (_name, rows) => {
+] as const)("LS-917R3 B5: Next opens what Train's day shows for %s: its workout, else its Next row (TRAIN-DONE)", async (_name, rows) => {
   mockRows = [...rows];
-  const expected = featuredWorkout(mockRows, '2026-10-30');
+  const { lead, next } = dayPlan(mockRows, '2026-10-30');
+  const expected = lead ?? next;
   expect(expected).not.toBeNull();
   const view = await render(<PlanExplanationCard />);
   await fireEvent.press(view.getByTestId('plan-next-day'));

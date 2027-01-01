@@ -52,6 +52,7 @@ import {
 import {
   AttachContentBody,
   coachPackageContentsApi,
+  MinutesRange,
   PackageContent,
   PatchContentBody,
   PushAudience,
@@ -120,6 +121,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const { packageId, title } = route.params;
 
   const [contents, setContents] = useState<PackageContent[]>([]);
+  const [afterMinutes, setAfterMinutes] = useState<MinutesRange>(); // what this server can do (MSG-TIME-M)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [formVisible, setFormVisible] = useState(false);
@@ -205,6 +207,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       const rows = res.data.contents ?? [];
       known.current = rows.length;
       setContents(rows);
+      setAfterMinutes(res.data.after_minutes);
       setError('');
     } catch (err) {
       if (read !== newestRead.current) return;
@@ -709,6 +712,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         visible={formVisible}
         content={editing}
         rowBefore={rowBefore}
+        afterMinutes={afterMinutes}
         saving={saving}
         onCancel={closeForm}
         onSubmitAttach={handleAttach}

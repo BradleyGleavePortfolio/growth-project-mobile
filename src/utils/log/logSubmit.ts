@@ -124,7 +124,7 @@ export async function submitSearchLogOffline(args: SearchLogArgs) {
 }
 
 // LATE-ANSWERS-M: once who tapped in `session` has signed out, no answer comes: it would raise a box, a haptic, an event or a photo for the next person.
-function forWhoTapped<T>(session: number, asked: Promise<T>): Promise<T> {
+export function forWhoTapped<T>(session: number, asked: Promise<T>): Promise<T> {
   const here = () => sessionGeneration() === session;
   return new Promise((resolve, reject) => { asked.then((value) => { if (here()) resolve(value); }, (err) => { if (here()) reject(err); }); });
 }
