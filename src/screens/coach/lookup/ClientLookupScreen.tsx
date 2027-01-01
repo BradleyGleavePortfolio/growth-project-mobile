@@ -556,7 +556,8 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const overlays = (
     <>
       {peek ? null : nudge.modal}
-      <ClientPeekSheet client={peek} onClose={() => setPeek(null)} onOpen={openTarget} onNudge={nudge.open} pair={peekPair}>
+      <ClientPeekSheet client={peek} onClose={() => setPeek(null)} onOpen={openTarget} onNudge={nudge.open} pair={peekPair}
+        unread={peek && closedKnown ? unread[peek.id] : undefined}>
         {peek ? nudge.modal : null}
       </ClientPeekSheet>
       <HomeSheet list={null} ask={ask} onCloseList={() => setAsk(null)} onCloseAsk={() => setAsk(null)} onSent={() => void loadSide()} />

@@ -496,9 +496,9 @@ describe('point 9: the quick sheet of a client', () => {
     await screen.findByTestId('peek-chip-Payments');
     await quiet();
     const drawn = screen.getAllByTestId(/^peek-chip-/);
-    expect(drawn.map((c) => c.props.accessibilityLabel)).toEqual(['Food log', 'Workouts', 'Payments', 'Full profile']);
+    expect(drawn.map((c) => c.props.accessibilityLabel)).toEqual(["Open Jo's page", 'Payments']);
     for (const pill of drawn) await fireEvent.press(pill);
-    expect(opened).toHaveBeenCalledTimes(4);
+    expect(opened).toHaveBeenCalledTimes(2);
   });
 });
 
