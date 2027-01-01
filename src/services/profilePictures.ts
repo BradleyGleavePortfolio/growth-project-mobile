@@ -8,7 +8,8 @@
  *   answer has no picture here any more, its file goes at once. With no answer the last one stands, or the initials.
  * - `people.json` beside the files says whose they are, so they stand with no signal too. It holds ids and file names,
  *   never a link. Everything is in the app's cache and goes at every sign-out.
- * - Nothing is asked for until the server says that it knows pictures (hooks/usePictures opens and closes this).
+ * - Nothing is asked for at the start of the app: the first page with a person on it asks. A server that knows no pictures
+ *   says so once (404) and is not asked again until the app is opened anew; every page is as it was before.
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { cacheDirectory, deleteAsync, downloadAsync, makeDirectoryAsync, moveAsync, readAsStringAsync, readDirectoryAsync, writeAsStringAsync } from 'expo-file-system/legacy';
@@ -34,6 +35,8 @@ export function pictureName(link: string | null | undefined): string | null {
 /** Whose pictures these are; null while the server knows none. */
 let account: string | null = null;
 let ask: AskForPeople | null = null;
+/** Whether this server knows pictures: null until it has answered. */
+let knows: boolean | null = null;
 /** Each person asked about: the file of their picture, or none, and when the server last said so. */
 const people = new Map<string, { name: string | null; at: number }>();
 /** How often the server has said something of a person: the last word counts, whichever picture is here first. */
@@ -156,40 +159,48 @@ async function askNow(): Promise<void> {
   try {
     const links = await ask(ids);
     if (mine === life) {
+      picturesKnown();
       // Not over what was learned since (this account's new picture, a block).
       await Promise.all(ids.filter((id) => (people.get(id)?.at ?? 0) < asked).map((id) => put(id, links[id] ?? null)));
     }
-  } catch {
-    // No answer: what is there stands, and the next page asks again.
+  } catch (err) {
+    if (mine === life) noAnswerFrom(err); // what is there stands, and the next page asks again
   }
 }
 
 function want(id: string): void {
-  if (!ask || fresh(id)) return;
+  if (!mayAsk() || fresh(id)) return;
   queue.add(id);
   timer ??= setTimeout(() => { void askNow(); }, 50); // the rows of one page go out together
 }
 
-/** The server knows pictures, and `reader` asks it for some people's. */
+/** The signed-in account, and how to ask the server for some people's pictures. */
 export function openPictures(of: string, reader: AskForPeople): void {
   if (account === of && ask) return;
   account = of;
   ask = reader;
+  knows = null;
   round += 1;
   void list();
   draw();
 }
-export const picturesOpen = (): boolean => !!ask;
-export const usePicturesOpen = (): boolean => useSyncExternalStore(listen, picturesOpen);
-/** Whether this account's pictures were open when the app was last here: then the kept ones may stand with no signal. */
-export async function keptFor(of: string): Promise<boolean> {
-  await cleared;
-  return (await readIndex())?.account === of;
+export const mayAsk = (): boolean => !!ask && knows !== false;
+/** It has answered: for the pages that draw a mark only with a server that knows pictures. */
+export const usePicturesOpen = (): boolean => useSyncExternalStore(listen, () => !!ask && knows === true);
+export function picturesKnown(): void {
+  if (!ask || knows) return;
+  knows = true;
+  draw();
+}
+/** 404 on either address of the pictures: a server from before them. Any other failure says nothing. */
+export function noAnswerFrom(err: unknown): void {
+  if (knows === null && (err as { status?: unknown } | null)?.status === 404) knows = false;
 }
 
 /** Every person a page shows is asked about again: the app came back, or a block was made or lifted. */
 export function askAgain(forget: string[] = [], all = false): void {
   if (!ask) return;
+  if (!all && knows === false) knows = null; // the app came back: perhaps to a newer server
   if (all) people.forEach((person) => { person.at = 0; });
   for (const id of forget) {
     const name = people.get(id)?.name;
@@ -210,9 +221,8 @@ export const learnPicture = (id: string, link: string | null): Promise<void> => 
  * who it is; by `link` where the row brings its own answer (a community), and until the server has answered for the person.
  */
 export function usePicture(personId: string | null | undefined, link?: string | null): { uri: string; lost: () => void } | null {
-  const open = usePicturesOpen();
   const turn = useSyncExternalStore(listen, () => round);
-  const who = open && personId ? personId : null;
+  const who = personId || null;
   const linked = pictureName(link);
   const name = useSyncExternalStore(listen, () => {
     const known = who ? people.get(who) : undefined;
@@ -231,13 +241,13 @@ export function usePicture(personId: string | null | undefined, link?: string | 
   } } : null;
 }
 
-/** Sign-out, or a server that knows none: every picture of everybody, and what is on its way. Never rejects. */
+/** Sign-out: every picture of everybody, and what is on its way. Never rejects. */
 export async function clearPictures(): Promise<void> {
   life += 1;
   clearTimeout(timer);
   timer = undefined;
   listed = undefined;
-  account = ask = null;
+  account = ask = knows = null;
   [there, coming, people, said, missed, queue].forEach((kept) => kept.clear());
   draw();
   cleared = erase(folder);

@@ -7,8 +7,9 @@
 import React from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CommunityApiError } from '../../api/apiCall';
+import { describeCommunityFailure } from '../../api/communityErrors';
 import { addOwnPicture, removeOwnPicture, showOwnPicture, useOwnPicture } from '../../services/ownPicture';
-import { usePicturesOpen } from '../../services/profilePictures';
 import { crisisWords } from '../../lib/crisisDial';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, typography, withAlpha } from '../../theme/tokens';
@@ -31,13 +32,30 @@ export const OWN_PICTURE_COPY = {
   seenByCoach: 'Only your coaches see it.',
   seenByAll: 'Your coaches and your community see it.',
   seenOfCoach: 'Your clients see it, and so does anyone who opens your invite link.',
+  refused: "This photo can't be used. It didn't pass the automatic check.",
+  unusable: "This photo can't be used. Choose another one.",
+  noAnswer: 'Pictures cannot be checked right now. Yours was not saved. Try again in a minute.',
+  notSaved: 'The request could not be completed. Try again in a moment.',
+  full: 'Free up some space on the device if it is full, then try again.',
 };
+
+/** What went wrong, in the words a community photo has today where they fit. */
+function troubleWords(trouble: NonNullable<ReturnType<typeof useOwnPicture>['trouble']>): string {
+  if (typeof trouble === 'string') return OWN_PICTURE_COPY[trouble];
+  const status = trouble instanceof CommunityApiError ? trouble.status : -1;
+  const code = (trouble as { cause?: { response?: { data?: { code?: unknown } } } }).cause?.response?.data?.code;
+  // The describer also puts the 911 and 988 line first when the check was worried about the person.
+  if (code === 'PHOTO_NOT_ALLOWED') return describeCommunityFailure(trouble, 'send_photo').message.replace("This photo can't be posted.", "This photo can't be used.");
+  if (code === 'profile.picture.not_jpeg' || code === 'profile.picture.too_large' || code === 'profile.picture.has_location') return OWN_PICTURE_COPY.unusable;
+  if (status === 0 || status === 429) return describeCommunityFailure(trouble, 'send_photo').message;
+  return status === 503 ? OWN_PICTURE_COPY.noAnswer : OWN_PICTURE_COPY.notSaved;
+}
 
 type Who = 'client' | 'coach';
 const useOwn = () => {
-  const open = usePicturesOpen();
-  const now = useOwnPicture(open);
-  return { ...now, ready: open && !!now.own };
+  const now = useOwnPicture();
+  const { own } = now;
+  return { ...now, ready: !!own && (own.can_add || !!own.picture) }; // neither: this server takes none
 };
 /** For a page that had no mark before: it gets one with the pictures. */
 export const useOwnPictureReady = (): boolean => useOwn().ready;
@@ -109,7 +127,7 @@ export function OwnPictureWords({ who }: { who: Who }): React.ReactElement | nul
       )}
       {trouble && !busy ? (
         <View style={[s.trouble, { backgroundColor: sc.surface.forestBand, borderLeftColor: sc.surface.forestBandLine }]}>
-          <Text testID="own-picture-trouble" accessibilityLiveRegion="polite" style={[typography.bodySmall, s.troubleText, { color: sc.textOnAccent }]} {...crisisWords(trouble)} />
+          <Text testID="own-picture-trouble" accessibilityLiveRegion="polite" style={[typography.bodySmall, s.troubleText, { color: sc.textOnAccent }]} {...crisisWords(troubleWords(trouble))} />
         </View>
       ) : null}
       <StyleCMastText kind="muted">{seen}</StyleCMastText>

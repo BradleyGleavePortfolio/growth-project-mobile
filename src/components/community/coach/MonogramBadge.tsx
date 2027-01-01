@@ -57,18 +57,7 @@ export default function MonogramBadge({
   children,
   testID,
 }: MonogramBadgeProps): React.ReactElement {
-  const { semanticColors } = useTheme();
   const picture = usePicture(personId, avatarUrl);
-
-  // A small, theme-anchored tint ramp. These are derived tints layered over the
-  // surface so the monogram reads on both light and dark backgrounds; the text
-  // always uses the high-contrast primary ink.
-  const tints = [
-    semanticColors.disabledBg,
-    semanticColors.border,
-    semanticColors.bgSurface,
-  ];
-
   if (picture) {
     const silent = children !== undefined;
     return (
@@ -87,8 +76,19 @@ export default function MonogramBadge({
       />
     );
   }
-  if (children !== undefined) return <>{children}</>;
+  return children !== undefined ? <>{children}</> : <Monogram name={name} size={size} testID={testID} />;
+}
 
+function Monogram({ name, size, testID }: { name: string; size: number; testID?: string }): React.ReactElement {
+  const { semanticColors } = useTheme();
+  // A small, theme-anchored tint ramp. These are derived tints layered over the
+  // surface so the monogram reads on both light and dark backgrounds; the text
+  // always uses the high-contrast primary ink.
+  const tints = [
+    semanticColors.disabledBg,
+    semanticColors.border,
+    semanticColors.bgSurface,
+  ];
   const bg = tints[hueIndex(name, tints.length)];
   return (
     <View

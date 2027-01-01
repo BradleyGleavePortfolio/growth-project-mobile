@@ -19,11 +19,12 @@ export function PersonRow({ id, name, heavy, line, spoken, first, end }: { id: s
   const quiet = useQuietInk();
   // Without the email that tells two of one name apart.
   const initials = name.replace(/ \(.*\)$/, '').split(/\s+/).filter(Boolean).map((w) => w[0]);
+  const disc = [s.disc, { borderColor: sc.surface.sageLine }];
   return (
     <View style={[s.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border }]} testID={`person-${id}`}>
       <View accessible accessibilityLabel={spoken} style={s.who}>
-        <MonogramBadge personId={id} name={name} tile={[s.disc, { borderColor: sc.surface.sageLine }]}>
-          <View style={[s.disc, { borderColor: sc.surface.sageLine }]}>
+        <MonogramBadge personId={id} name={name} tile={disc}>
+          <View style={disc}>
             <Text style={[s.initials, { color: sc.accentText }]} maxFontSizeMultiplier={1.3}>{[initials[0], initials.length > 1 ? initials[initials.length - 1] : ''].join('').toUpperCase()}</Text>
           </View>
         </MonogramBadge>

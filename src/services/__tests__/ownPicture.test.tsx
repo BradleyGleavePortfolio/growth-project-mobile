@@ -17,7 +17,7 @@ let mockMe: { id: string } | null = { id: 'me' };
 jest.mock('../api', () => ({ __esModule: true, get default() { return mockServer; } }));
 jest.mock('../../lib/userCache', () => ({ readUserCacheSync: () => mockMe }));
 const mockPick = jest.fn();
-jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: (o: unknown) => mockPick(o) }), { virtual: true });
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: (o: unknown) => mockPick(o) }));
 const mockSteps: string[] = [];
 jest.mock('expo-image-manipulator', () => {
   const ref = (width: number, height: number) => ({ width, height, release: () => undefined, saveAsync: async () => { mockPhone.files.add('file:///tmp/anew.jpg'); return { uri: 'file:///tmp/anew.jpg' }; } });
@@ -29,7 +29,7 @@ jest.mock('expo-image-manipulator', () => {
       resize: (r: { width?: number; height?: number }) => { mockSteps.push('resize'); const side = (r.width ?? r.height)!; size = [side, side]; return work; },
     }; return work; } },
   };
-}, { virtual: true });
+});
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///app/Caches/', documentDirectory: 'file:///app/Documents/',
   FileSystemUploadType: { BINARY_CONTENT: 0 },
@@ -42,10 +42,9 @@ jest.mock('expo-file-system/legacy', () => ({
   deleteAsync: async (f: string) => { mockPhone.files.delete(f); },
 }));
 
-import { OwnMark, OwnPictureSwitch, OwnPictureWords } from '../../components/profile/OwnPicture';
+import { OWN_PICTURE_COPY, OwnMark, OwnPictureSwitch, OwnPictureWords } from '../../components/profile/OwnPicture';
 import { authEvents } from '../../utils/authEvents';
 import { clearPictures, openPictures } from '../profilePictures';
-import { PICTURE_WORDS } from '../ownPicture';
 
 const fails = (status: number, code?: string) => new AxiosError('no', code, undefined, undefined, status ? { status, data: { code }, statusText: '', headers: {}, config: { headers: new AxiosHeaders() } } : undefined);
 const settle = () => act(async () => { for (let i = 0; i < 20; i += 1) await new Promise((r) => { setTimeout(r, 0); }); });
@@ -76,12 +75,16 @@ beforeEach(async () => {
   mockServer.put.mockResolvedValue({ data: own({ url: LINK }) });
 });
 
-it('an older server: the initials as they were, no door, and nothing is asked for', async () => {
-  await render(<Page />);
-  await settle();
+it.each([
+  ['an older server', () => mockServer.get.mockRejectedValue(fails(404))],
+  ['a server that cannot check pictures', () => mockServer.get.mockResolvedValue({ data: { ...own(null), can_add: false } })],
+  ['no answer', () => mockServer.get.mockRejectedValue(fails(0))],
+])('%s: the initials as they were, and no door', async (_what, answers) => {
+  answers();
+  await open();
   expect(screen.getByText('A')).toBeTruthy();
   expect(screen.queryByText('Add a picture')).toBeNull();
-  expect(mockServer.get).not.toHaveBeenCalled();
+  expect(screen.queryByText('Only your coaches see it.')).toBeNull();
 });
 
 it('adds a picture: a square written anew, uploaded, checked, then it stands with Change, Remove and the switch off', async () => {
@@ -109,10 +112,10 @@ it('adds a picture: a square written anew, uploaded, checked, then it stands wit
 });
 
 it.each([
-  ['the check said no', 422, 'PHOTO_NOT_ALLOWED', PICTURE_WORDS.refused],
-  ['the check did not answer', 503, 'PHOTO_CHECK_UNAVAILABLE', PICTURE_WORDS.noAnswer],
-  ['not a picture it takes', 422, 'profile.picture.not_jpeg', PICTURE_WORDS.unusable],
-  ['a key that is used', 422, 'profile.picture.key_used', PICTURE_WORDS.notSaved],
+  ['the check said no', 422, 'PHOTO_NOT_ALLOWED', OWN_PICTURE_COPY.refused],
+  ['the check did not answer', 503, 'PHOTO_CHECK_UNAVAILABLE', OWN_PICTURE_COPY.noAnswer],
+  ['not a picture it takes', 422, 'profile.picture.not_jpeg', OWN_PICTURE_COPY.unusable],
+  ['a key that is used', 422, 'profile.picture.key_used', OWN_PICTURE_COPY.notSaved],
 ])('%s: says so, and the one before stays', async (_what, status, code, words) => {
   mockServer.get.mockResolvedValue({ data: own({ url: LINK }) });
   mockServer.put.mockRejectedValue(fails(status, code));

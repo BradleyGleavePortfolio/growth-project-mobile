@@ -86,6 +86,14 @@ export async function pickFromLibrary(most: number): Promise<string[]> {
   return files;
 }
 
+/** PROFILE-PICTURE-M: one picture of the library through the phone's own square crop. Null: closed. */
+export async function pickSquare(): Promise<string | null> {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const picker = require('expo-image-picker') as typeof import('expo-image-picker');
+  const chosen = await picker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1, exif: false });
+  return chosen.canceled ? null : chosen.assets[0]?.uri ?? null;
+}
+
 /**
  * The picker's file as a JPEG of its own, written anew from the pixels: place, time and camera data are gone, a screenshot
  * and an HEIC become a JPEG too. Never larger than it was. Null for a picture that cannot be read; rejects when the phone

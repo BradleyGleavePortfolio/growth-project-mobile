@@ -25,7 +25,7 @@ jest.mock('expo-file-system/legacy', () => ({
 }));
 
 import MonogramBadge from '../../components/community/coach/MonogramBadge';
-import { askAgain, clearPictures, keptFor, openPictures, pictureName } from '../profilePictures';
+import { askAgain, clearPictures, openPictures, pictureName } from '../profilePictures';
 
 const link = (key: string, sign: string) => `https://store.example.org/object/sign/pictures/${key}.jpg?token=${sign}`;
 const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await new Promise((r) => { setTimeout(r, 0); }); });
@@ -137,11 +137,19 @@ describe('by person', () => {
     expect(screen.getByText('initials ben')).toBeTruthy();
   });
 
-  it('asks an older server for nothing', async () => {
-    await render(<Page ids={['ana']} />);
-    await act(async () => { await new Promise((r) => { setTimeout(r, 80); }); });
-    expect(ask).not.toHaveBeenCalled();
+  it('asks an older server once, until the app is opened anew', async () => {
+    ask.mockRejectedValue(Object.assign(new Error('none'), { status: 404 }));
+    const wait = () => act(async () => { await new Promise((r) => { setTimeout(r, 80); }); });
+    openPictures('coach-1', ask);
+    const view = await render(<Page ids={['ana']} />);
+    await wait();
+    await view.rerender(<Page ids={['ana', 'ben']} />);
+    await wait();
+    expect(ask).toHaveBeenCalledTimes(1);
     expect(screen.getByText('initials ana')).toBeTruthy();
+    await act(async () => askAgain());
+    await wait();
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 
   it('forgets the picture, and its file, when the person is no longer in the answer; no answer forgets nothing', async () => {
@@ -180,8 +188,6 @@ describe('by person', () => {
     await again();
     mockPhone.signal = false;
     ask.mockRejectedValue(new Error('offline'));
-    expect(await keptFor('coach-2')).toBe(false);
-    expect(await keptFor('coach-1')).toBe(true);
     openPictures('coach-1', ask);
     const next = await render(<Page ids={['ana']} />);
     await settle();
