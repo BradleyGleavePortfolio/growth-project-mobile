@@ -130,7 +130,7 @@ it("the system's Back closes the sheet, then goes back a page, and leaves only f
 
 it('a change opens on the whole meal, a line opens its step, the button leads straight back, and what is new is marked', async () => {
   const onMoveOrDelete = jest.fn();
-  await open(chipotle, { meal: meal('supergreens', 'chicken', 'cheese'), changing: true, usual: { kcal: 920 }, onMoveOrDelete });
+  await open(chipotle, { meal: meal('supergreens', 'chicken', 'cheese'), changing: true, usual: { kcal: 920, meal: meal('burrito', 'chicken') }, onMoveOrDelete });
   expect(screen.queryByText('Changed')).toBeNull();
   await press('built-line-protein', 'built-part-steak');
   expect(words()).toContain('See your bowl');
@@ -142,6 +142,17 @@ it('a change opens on the whole meal, a line opens its step, the button leads st
   expect(onLog).toHaveBeenCalledWith(expect.objectContaining({ start: 'supergreens' }), true);
   await press('built-move-delete');
   expect(onMoveOrDelete).toHaveBeenCalledTimes(1);
+});
+
+it('the bowl that is the usual says so, with no switch; a change to it offers the switch again', async () => {
+  const usual = { kcal: 640, meal: meal('supergreens', 'cheese', 'chicken') };
+  await open(chipotle, { meal: meal('supergreens', 'chicken', 'cheese'), changing: true, usual });
+  expect(screen.getByText('Your usual at Chipotle')).toBeTruthy();
+  expect(screen.queryByTestId('built-usual')).toBeNull();
+  expect(words()).not.toMatch(/Make this your usual|same calories/);
+  await press('built-line-protein', 'built-part-steak', 'built-next');
+  expect(screen.queryByText('Your usual at Chipotle')).toBeNull();
+  expect(screen.getByTestId('built-usual').props.accessibilityState).toMatchObject({ checked: false });
 });
 
 it('another start asks for what it needs before the meal can be logged', async () => {
