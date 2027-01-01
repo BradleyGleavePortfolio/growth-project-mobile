@@ -4,7 +4,8 @@
  * from `lib/consultation/definitions.ts`.
  */
 import React, { useMemo, useState } from 'react';
-import { Alert, Linking, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Linking, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { PRIVACY_POLICY_URL } from '../../config/env';
 import { featureFlags } from '../../config/featureFlags';
 import type { AiConsentUpgradeCopy } from '../../api/aiConsentApi';
@@ -62,6 +63,7 @@ import {
   useFittedTitle,
 } from './components';
 import { InSight, Settling } from './inSight';
+import { HapticService } from '../../ui/haptics/haptics.service';
 import { Headline } from '../../ui';
 
 export interface QuestionScreenProps {
@@ -72,6 +74,8 @@ export interface QuestionScreenProps {
   now: Date;
   /** Set an answer. `advance` asks the flow to move on (auto-advance). */
   onAnswer: (key: string, value: AnswerValue | undefined, opts?: { advance?: boolean }) => void;
+  /** Set several answers of this page at once (the seven of P); `undefined` takes one away. */
+  onAnswers?: (patch: Answers) => void;
   /** Continue / Skip: move to the next screen. */
   /**
    * `aiChoice` was box 2 of P0 (optional Roman and AI). Since STORE-E4 P0 has
@@ -312,6 +316,8 @@ export default function QuestionScreen(props: QuestionScreenProps) {
       );
     }
 
+    case 'screening':
+      return <ScreeningBody {...props} header={header} />;
     case 'dob':
       return <DobBody {...props} header={header} />;
     case 'measure':
@@ -486,7 +492,104 @@ function DobBody(props: BodyProps) {
   );
 }
 
-/** Shown under Continue while it waits for a height and a weight. */
+/**
+ * Why Continue waits, in one line under it. Once shown, the line keeps its room when it goes: Continue does not move
+ * under a finger on its way to it.
+ */
+function FootHint({ text, waits, tiles, testID }: { text: string; waits: boolean; tiles: boolean; testID: string }) {
+  return (
+    <Text style={[s.mutedSmall, tiles && s.grey, { lineHeight: 18, textAlign: 'center', marginTop: -4, marginBottom: -layout.footerBottomGap, opacity: waits ? 1 : 0 }]} maxFontSizeMultiplier={1.3} accessibilityElementsHidden={!waits}
+      importantForAccessibility={waits ? 'auto' : 'no-hide-descendants'} testID={testID}>{text}</Text>
+  );
+}
+
+const SCREENING_ANSWERS = [
+  { value: 'none', label: 'None of these apply to me' },
+  { value: 'some', label: 'One or more apply' },
+] as const;
+const SCREENING_HINT = { none: '', some: 'Tick each one that applies.', open: 'Choose an answer under the list.' } as const;
+
+/**
+ * START-SHORT: the seven screening questions on one page, with one answer for all of them. "One or more apply" turns the
+ * same list into boxes. Each question stays its own yes or no: until Continue only what was ticked is a yes and nothing
+ * is a no, so a page that was left half way asks again. The two answers stand under the list and never move on by
+ * themselves: "None" takes a tap of its own and then Continue.
+ */
+function ScreeningBody(props: BodyProps) {
+  const { screen, answers, ctx, onAnswer, onAnswers, onNext, header } = props;
+  const tiles = tilesOn(screen.id);
+  const parts = screen.parts ?? [];
+  const all = (value: (key: string) => AnswerValue | undefined): Answers => Object.fromEntries(parts.map((p) => [p.id, value(p.id)]));
+  const ticked = parts.some((p) => answers[p.id] === 'yes');
+  const [picks, setPicks] = useState(ticked);
+  const answer = picks ? 'some' : parts.every((p) => answers[p.id] === 'no') ? 'none' : 'open';
+  const goes = picks ? ticked : answer === 'none';
+  const choose = (next: 'none' | 'some') => {
+    if (next === answer) return;
+    setPicks(next === 'some');
+    // `null` takes an earlier "no" back at the server too, so a page that was left here never opens again as "None".
+    onAnswers?.(all(() => (next === 'none' ? 'no' : null)));
+  };
+  const hint = SCREENING_HINT[answer];
+  return (
+    <BodyFrame
+      props={props}
+      header={header}
+      footer={
+        <>
+          <PrimaryButton wrap label={screen.cta ?? 'Continue'} disabled={!goes} accessibilityHint={goes ? undefined : hint} testID="consult-continue"
+            onPress={() => onNext(all((key) => (answers[key] === 'yes' ? 'yes' : 'no')))} />
+          <FootHint text={hint || SCREENING_HINT.open} waits={!goes} tiles={tiles} testID="consult-screening-hint" />
+        </>
+      }
+    >
+      <InSight on={picks} style={s.screenCard} testID="consult-screening-list">
+        {parts.map((p, i) => {
+          const on = answers[p.id] === 'yes';
+          const line = (mark: React.ReactNode) => <>{mark}<Text style={[s.body, s.screenText]}>{p.question}</Text></>;
+          return (
+            <View key={p.id} style={i ? s.screenRowNext : undefined}>
+              {picks ? (
+                <Pressable
+                  onPress={() => { void HapticService.selection(); onAnswer(p.id, on ? undefined : 'yes'); }}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={p.question}
+                  accessibilityState={{ checked: on }}
+                  testID={`consult-tick-${p.id}`}
+                  style={({ pressed }) => [s.screenRow, pressed && s.pressed]}
+                >
+                  {line(<View style={[s.box, s.screenBox, on && s.boxOn]}>{on ? <Ionicons name="checkmark" size={16} color={s.onTile.color} /> : null}</View>)}
+                </Pressable>
+              ) : (
+                <View style={s.screenRow} accessible>{line(<Text style={s.screenNumber}>{i + 1}</Text>)}</View>
+              )}
+              {picks && on && p.detail?.textKey ? (
+                <InSight style={s.screenNote}>
+                  <LabeledInput
+                    label={fillCopy(p.detail.textLabel ?? '', ctx)}
+                    value={typeof answers[p.detail.textKey] === 'string' ? (answers[p.detail.textKey] as string) : ''}
+                    onChange={(t) => onAnswer(p.detail!.textKey!, t)}
+                    maxLength={p.detail.textMaxLength}
+                    multiline
+                    tiles={tiles}
+                    testID={`consult-detail-text-${p.id}`}
+                  />
+                </InSight>
+              ) : null}
+            </View>
+          );
+        })}
+      </InSight>
+      <View accessibilityRole="radiogroup" style={{ gap: 12, marginTop: 8 }}>
+        {SCREENING_ANSWERS.map((o) => (
+          <OptionRow key={o.value} option={o} selected={answer === o.value} tiles={tiles} onPress={() => choose(o.value)} testID={`consult-screening-${o.value}`} />
+        ))}
+      </View>
+    </BodyFrame>
+  );
+}
+
+/** Shown under Continue while it waits for a height and a weight: one line from 360 wide on, so that at the largest letters the rows in the bands still stand over the foot (wheelPages.test.tsx). */
 const MEASURE_HINT = 'Choose your height and weight.';
 
 function MeasureBody(props: BodyProps) {
@@ -506,8 +609,6 @@ function MeasureBody(props: BodyProps) {
     const next = chosen(patch.height_cm ?? heightCm, patch.weight_lbs ?? weightLbs, patch.unit ?? unit);
     if (next) onAnswer('B3', next);
   };
-  // Once shown, the line keeps its room when it goes: Continue does not move under a finger on its way to it. It is one
-  // line from 360 wide on, so that at the largest letters the rows in the bands still stand over the foot (wheelPages.test.tsx).
   const [asks] = useState(!value);
   const low = useWindowDimensions().height < 800;
   const within = (low: number, x: number | null, high: number) => (x === null ? null : Math.min(high, Math.max(low, Math.round(x))));
@@ -519,10 +620,7 @@ function MeasureBody(props: BodyProps) {
       footer={
         <>
           <PrimaryButton label="Continue" disabled={!value} accessibilityHint={value ? undefined : MEASURE_HINT} onPress={next} testID="consult-continue" />
-          {asks ? (
-            <Text style={[s.mutedSmall, tiles && s.grey, { lineHeight: 18, textAlign: 'center', marginTop: -4, marginBottom: -layout.footerBottomGap, opacity: value ? 0 : 1 }]} maxFontSizeMultiplier={1.3} accessibilityElementsHidden={!!value}
-              importantForAccessibility={value ? 'no-hide-descendants' : 'auto'} testID="consult-measure-hint">{MEASURE_HINT}</Text>
-          ) : null}
+          {asks ? <FootHint text={MEASURE_HINT} waits={!value} tiles={tiles} testID="consult-measure-hint" /> : null}
         </>
       }
     >

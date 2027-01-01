@@ -57,8 +57,9 @@ describe('definitions', () => {
     expect(SCREENS.map((s) => s.id)).toEqual([
       'W1', 'P0', 'G1', 'G2', 'B1', 'B2', 'B3', 'B4', 'L1', 'L2', 'T1', 'T2', 'T3', 'T4',
       'S1', 'S2', 'S3', 'S3b', 'N1', 'N2', 'N3', 'N4', 'N5',
-      'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'C1',
+      'P', 'P8', 'C1',
     ]);
+    expect(def('P').parts?.map((s) => s.id)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']);
     for (const s of SCREENS) {
       expect(typeof s.chapter).toBe('number');
       expect(s.template).toBeTruthy();
@@ -207,8 +208,8 @@ describe('conditions', () => {
     expect(previousScreenId('N1', gym)).toBe('S3');
     const home = fullAnswers();
     expect(nextScreenId('S3', home)).toBe('S3b');
-    expect(nextScreenId('P7', fullAnswers())).toBe('C1');
-    expect(nextScreenId('P7', fullAnswers({ P3: 'yes' }))).toBe('P8');
+    expect(nextScreenId('P', fullAnswers())).toBe('C1');
+    expect(nextScreenId('P', fullAnswers({ P3: 'yes' }))).toBe('P8');
     expect(nextScreenId('P8', fullAnswers({ P3: 'yes' }))).toBe('C1');
     expect(nextScreenId('C1', fullAnswers())).toBeNull();
     expect(previousScreenId('W1', {})).toBeNull();
@@ -270,7 +271,7 @@ describe('validation', () => {
     expect(SCREENS[1].id).toBe('P0');
     expect(def('P0').chapter).toBe(0);
     const safety = SCREENS.filter((x) => x.chapter === 7);
-    expect(safety.map((x) => x.id)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
+    expect(safety.map((x) => x.id)).toEqual(['P', 'P8']);
     expect(safety.some((x) => x.template === 'consent')).toBe(false);
     expect(SCREENS.filter((x) => x.template === 'consent')).toHaveLength(1);
     // With no answers at all, the first gap is the agreement.
@@ -362,7 +363,7 @@ describe('validation', () => {
   it('screening questions are required, never skippable', () => {
     for (const k of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']) {
       expect(def(k).skippable).toBeFalsy();
-      expect(validateScreen(def(k), {}).valid).toBe(false);
+      expect(validateScreen(def('P'), fullAnswers({ [k]: undefined })).valid).toBe(false);
     }
   });
 
@@ -382,8 +383,8 @@ describe('chapter progress', () => {
     expect(chapterProgress('B3', fullAnswers())).toEqual({ chapter: 2, position: 3, count: 4, totalChapters: 8 });
     expect(chapterProgress('S3', fullAnswers()).count).toBe(4);
     expect(chapterProgress('S3', fullAnswers({ S3: 'gym' })).count).toBe(3);
-    expect(chapterProgress('P1', fullAnswers()).count).toBe(7); // P1-P7 (P0 moved to the start)
-    expect(chapterProgress('P1', fullAnswers({ P1: 'yes' })).count).toBe(8); // + P8
+    expect(chapterProgress('P', fullAnswers()).count).toBe(1); // P1-P7 on one page (START-SHORT)
+    expect(chapterProgress('P', fullAnswers({ P1: 'yes' })).count).toBe(2); // + P8
   });
 
   it('fills completed chapters and the current one partially', () => {
@@ -408,7 +409,7 @@ describe('resume', () => {
 
   it('returns to the saved screen when it is still visible', () => {
     expect(resumeScreenId('P0', answersBeforeSafety(), NOW)).toBe('P0');
-    expect(resumeScreenId('P1', answersBeforeSafety(), NOW)).toBe('P1');
+    expect(resumeScreenId('P', answersBeforeSafety(), NOW)).toBe('P');
     expect(resumeScreenId('N3', answersBeforeSafety(), NOW)).toBe('N3');
   });
 
@@ -421,7 +422,7 @@ describe('resume', () => {
   it('falls back to the first gap when the saved screen is now hidden', () => {
     const a = answersBeforeSafety();
     a.S3 = 'gym';
-    expect(resumeScreenId('S3b', a, NOW)).toBe('P1');
+    expect(resumeScreenId('S3b', a, NOW)).toBe('P');
   });
 
   it('resumes at the summary when everything is answered', () => {
