@@ -1,5 +1,6 @@
 // LEARN-OFF-M: with Learn, courses, coach lessons and blood tests switched off, a push, an old link, an inbox row or a
-// saved route that names one of their pages opens a page that exists, and the coach's guidelines still open from Train.
+// saved route that names one of their pages opens a page that exists. HIDDEN-OUT-M: so does one that names a page no row
+// opens (OUT): the store build registers none of them, the coach's guidelines among them.
 // The real ClientNavigator (real tabs and native stacks), every leaf screen shallow by reading its own imports, as
 // trainRootReturn.test.tsx and inAppTapStack.test.tsx do. Each leaf shows its module's name, so a case reads the page.
 import * as fs from 'fs';
@@ -56,7 +57,9 @@ const push = require('../../services/pushTapRouter') as typeof import('../../ser
 
 const LEARN = ['Learn', 'LearnLesson'];
 const COURSE = ['Course', 'CourseWeek', 'CourseLesson', 'CourseComplete'];
-const GONE = [...LEARN, ...COURSE, 'Bloodwork', 'BloodworkReviewQueue'];
+/** HIDDEN-OUT-M: the guidelines wait for learnHub; the rest are old pages no row opened. */
+const OUT = ['CoachGuidelines', 'Preferences', 'PrivateCommunityHub', 'ClientUpcomingSessions', 'BrandedCheckoutWebView'];
+const GONE = [...LEARN, ...COURSE, 'Bloodwork', 'BloodworkReviewQueue', ...OUT];
 const INBOX = { tab: 'Home', stack: ['HomeMain', 'NotificationCenter'], page: 'NotificationCenterScreen' };
 
 const tabOf = (ref: ReturnType<typeof createNavigationContainerRef<ParamListBase>>) => {
@@ -83,16 +86,16 @@ async function open() {
 }
 
 describe('with the four switches off', () => {
-  it('no Learn, lesson, course or blood test page is registered for a client', async () => {
+  it('no Learn, lesson, course or blood test page is registered for a client, nor one no row opens', async () => {
     const { ref, routes } = await open();
     await act(async () => ref.navigate('WorkoutTab'));
     await act(async () => ref.navigate('MoreTab'));
-    expect(routes('WorkoutTab')).toContain('CoachGuidelines');
+    expect(routes('WorkoutTab')).toContain('RoutineBuilder');
     expect(routes('MoreTab')).toContain('ProfileMain');
     expect([...routes('WorkoutTab'), ...routes('MoreTab')].filter((name) => GONE.includes(name))).toEqual([]);
   });
 
-  it.each(LEARN)('a saved route to %s in the You tab shows the You home', async (screen) => {
+  it.each([...LEARN, ...OUT])('a saved route to %s in the You tab shows the You home', async (screen) => {
     const { ref, at } = await open();
     await act(async () => ref.navigate('MoreTab', { screen, params: { id: 'l1' } }));
     expect(at()).toEqual({ tab: 'MoreTab', stack: ['MoreIndex'], page: 'YouScreen' });
@@ -100,7 +103,7 @@ describe('with the four switches off', () => {
     expect(at()).toEqual({ tab: 'MoreTab', stack: ['MoreIndex'], page: 'YouScreen' });
   });
 
-  it.each(COURSE)('a saved route to %s in the Train tab shows Train', async (screen) => {
+  it.each([...COURSE, 'CoachGuidelines'])('a saved route to %s in the Train tab shows Train', async (screen) => {
     const { ref, at } = await open();
     await act(async () => ref.navigate('WorkoutTab', { screen, params: { id: 'c1' } }));
     expect(at()).toEqual({ tab: 'WorkoutTab', stack: ['WorkoutMain'], page: 'WorkoutScreen' });
@@ -144,13 +147,6 @@ describe('with the four switches off', () => {
       await act(async () => push.routePushTap(undefined, undefined, `n-${link}`, `tgp://${link}`));
       expect({ link, ...at() }).toEqual({ link, ...INBOX });
     }
-  });
-
-  it("the coach's guidelines open from Train on the guidelines page", async () => {
-    const { ref, at } = await open();
-    await act(async () => ref.navigate('WorkoutTab'));
-    await act(async () => ref.navigate('CoachGuidelines'));
-    expect(at()).toEqual({ tab: 'WorkoutTab', stack: ['WorkoutMain', 'CoachGuidelines'], page: 'CoachGuidelinesScreen' });
   });
 });
 

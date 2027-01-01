@@ -4,10 +4,10 @@ import { act, renderHook } from '@testing-library/react-native';
 import { unsyncedLogsMessage } from '../../services/authActions';
 import { queryClient } from '../../services/queryClient';
 import { signOutQueues } from '../../services/signOutQueues';
-import { sendAll } from '../../screens/client/grocery/changes';
+import { finishTakeOff, sendAll } from '../../screens/client/grocery/changes';
 import { useGroceryChangesSync } from '../useGroceryChangesSync';
 
-jest.mock('../../screens/client/grocery/changes', () => ({ sendAll: jest.fn(async () => true), countWaiting: jest.fn(async () => 3) }));
+jest.mock('../../screens/client/grocery/changes', () => ({ sendAll: jest.fn(async () => true), countWaiting: jest.fn(async () => 3), finishTakeOff: jest.fn() }));
 
 it('sends at the start, when the connection returns and when the app comes back; never for a coach or with nobody signed in', async () => {
   const listeners: ((state: string) => void)[] = [];
@@ -29,7 +29,9 @@ it('sends at the start, when the connection returns and when the app comes back;
 it('sign-out sends them once and names what is left in its own words, never as messages', async () => {
   const queue = signOutQueues().find((q) => q.words)!;
   expect(await queue.count('ann')).toBe(3);
+  jest.mocked(sendAll).mockClear();
   await queue.send('ann');
+  expect(jest.mocked(finishTakeOff).mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(sendAll).mock.invocationCallOrder[0]); // what was just taken off goes too
   expect(unsyncedLogsMessage({ workouts: 0, foods: 1, messages: 0, others: [[3, ...queue.words!]] }))
     .toBe('1 food and 3 grocery list changes have not synced yet and will be removed from this phone.');
   expect(unsyncedLogsMessage({ workouts: 0, foods: 0, messages: 0, others: [[1, ...queue.words!]] }))

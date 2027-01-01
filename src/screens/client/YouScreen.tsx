@@ -18,6 +18,7 @@ import type { ClientWorkoutAssignment } from '../../api/workoutBuilderApi';
 import { useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 import { JOIN_COACH_BODY, JOIN_COACH_TITLE } from '../../components/coachless/JoinCoachBanner';
 import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
+import { SignOutButton } from '../../components/SignOutButton';
 import { useStatusBarBand } from '../../components/StatusBarBand';
 import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
@@ -36,7 +37,7 @@ import { warningTap } from '../../utils/haptics';
 import { featureFlags } from '../../config/featureFlags';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { SegmentedRing, type SegmentState } from '../../ui/charts';
-import { Overline, PrimaryButton, QuietTextButton, Screen, TextLink, useScreenInsets } from '../../ui';
+import { Overline, PrimaryButton, QuietTextButton, Screen, useScreenInsets } from '../../ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, schemeCard, typography, type SemanticTokens } from '../../theme/tokens';
 import {
@@ -367,7 +368,7 @@ export default function YouScreen() {
           () => navigation.navigate('NotificationSettings'), { detail: YOU_COPY.notificationsDetail, first: true }))}
         {health.length > 0 ? section(YOU_COPY.healthAndDevices, health.map(itemRow)) : null}
         {section(YOU_COPY.support, kept.map(itemRow))}
-        <TextLink label={YOU_COPY.signOut} tone="ink" underline={false} align="start" onPress={() => { void handleSignOut(); }} testID="you-sign-out" style={styles.signOut} />
+        <View style={styles.signOut}><SignOutButton onPress={() => { void handleSignOut(); }} /></View>
         <Text style={styles.version}>{YOU_COPY.version}</Text>
       </View>
       {sheet.visible ? (
@@ -454,5 +455,5 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     borderRadius: radius.chip, paddingHorizontal: 10, paddingVertical: 2, overflow: 'hidden',
   },
   signOut: { marginTop: 16 },
-  version: { ...typography.bodySmall, color: sc.textMuted, marginTop: 4, marginBottom: 8 },
+  version: { ...typography.bodySmall, color: sc.textMuted, marginTop: 16, marginBottom: 8 },
 });

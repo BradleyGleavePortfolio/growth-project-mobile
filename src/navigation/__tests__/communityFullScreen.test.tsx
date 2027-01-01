@@ -44,7 +44,7 @@ const BAR = [HOME, 'CoachCommunityDmList', 'CoachCommunityInbox', 'CoachCommunit
 const NO_BAR = [
   'CommunitySpaceChat', 'CommunitySpaceThread', 'CoachAnnounce', 'CoachCommunityNewSpace', 'CoachCommunityEditLayout',
   'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch',
-  'CoachChallengeEdit',
+  'CoachChallengeEdit', 'CoachChallenge',
 ];
 jest.doMock('../CoachCommunityNavigator', () => {
   const Stack = createNativeStackNavigator();

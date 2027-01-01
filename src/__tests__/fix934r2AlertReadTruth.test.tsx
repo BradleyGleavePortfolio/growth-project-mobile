@@ -38,7 +38,7 @@ it.each([false, true])('Home: failed alert read, retained safety %s, no verified
     data: {
       overview: { roster_size: 1, active_today: 0, check_in_rate_7day: 0, open_alerts: 0, at_risk_count: 0, win_streak_count: 0, unread_messages: 0, pending_actions: 0 },
       home: null, overviewFailed: false, refreshing: false, needs: [],
-      areas: needsYouAreas([], {}, knownSafety ? [safety] : null), alertsState: 'error', rosterState: 'ok',
+      areas: needsYouAreas([], {}, knownSafety ? [safety] : null), fresh: { stuck: [], quiet: [], total: 0 }, alertsState: 'error', rosterState: 'ok',
       reachOuts: [], steady: { count: 1, loggedToday: 0 }, ltv: null, month: { kind: 'blocked' },
       payout: null, unreadNotifications: 0, draftsWaiting: 0,
       draftKinds: { workouts: 0, mealPlans: 0, nudges: 0, workoutChanges: 0 }, draftsState: 'ok',

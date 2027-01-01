@@ -8,6 +8,7 @@ import * as path from 'path';
 import React from 'react';
 import { AppState, Dimensions, ScrollView, Text, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react-native';
@@ -118,6 +119,11 @@ api.defaults.adapter = async (config: { url?: string; method?: string; data?: st
   return read;
 };
 
+/** What the phone says of alerts. Home asks for them first, and its tip waits for the answer (MSG-TIME-M): the cases below are of a phone that has its yes, unless they say otherwise. */
+const alerts = Notifications.getPermissionsAsync as jest.Mock;
+const ASKED = { status: 'granted', canAskAgain: true };
+const NEVER_ASKED = { status: 'undetermined', canAskAgain: true };
+
 const appState = new Set<(state: AppStateStatus) => void>();
 const navigation = createNavigationContainerRef<ParamListBase>();
 const settle = (ms = 40) => act(async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, ms / 4)); });
@@ -168,6 +174,7 @@ const SAM = {
 beforeEach(async () => {
   server = { tours: {}, who: MAYA, coach: { id: 'c1', name: 'Sam Carter' }, held: null, routines: null, up: true, macros: null };
   mockLocked = false;
+  alerts.mockResolvedValue(ASKED);
   appState.clear();
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, handler: (state: AppStateStatus) => void) => {
     appState.add(handler);
@@ -325,6 +332,38 @@ describe('the three pages at the first opening', () => {
     await newPhone();
     await open();
     expect([story(), await walk()]).toEqual([null, []]);
+  });
+});
+
+describe('Home asks for alerts: one thing at a time', () => {
+  const ask = () => !!screen.queryByTestId('push-permission-card', { includeHiddenElements: true });
+
+  it('never answered: the other five pages have their tips, Home only the ask; after "Not now" its tip comes at once, and once', async () => {
+    alerts.mockResolvedValue(NEVER_ASKED);
+    await open();
+    expect(await walk()).toEqual([SAM.train, SAM.food, SAM.calendar, SAM.you, SAM.community]);
+    expect([ask(), tour().seen.includes('home')]).toEqual([true, false]);
+    expect(await walk(['train', 'home'])).toEqual([]);
+    await press('Not now');
+    expect([ask(), tips()]).toEqual([false, [SAM.home]]);
+    expect(await walk(['train', 'home'])).toEqual([]);
+  });
+
+  it('the app opens on Home and the phone is slow to say what it knows: the tip does not come and go, and is not lost when the app is closed', async () => {
+    server.tours.u1 = { skipped: false, seen: ['story', 'train'] };
+    let say = (_: typeof NEVER_ASKED) => {};
+    alerts.mockReturnValue(new Promise((r) => { say = r; }));
+    await open();
+    expect([ask(), tips()]).toEqual([false, []]);
+    await act(async () => say(NEVER_ASKED));
+    await settle();
+    expect([ask(), tips(), tour().seen]).toEqual([true, [], ['story', 'train']]);
+    await close();
+    alerts.mockResolvedValue(NEVER_ASKED);
+    await open();
+    expect([ask(), tips()]).toEqual([true, []]);
+    await press('Turn on');
+    expect([ask(), tips()]).toEqual([false, [SAM.home]]);
   });
 });
 
@@ -586,18 +625,27 @@ describe('the page under the tip stays as it is', () => {
     const phone = { width: 375, height: 667, scale: 2, fontScale: 1 };
     Dimensions.set({ window: phone, screen: phone });
     tour(MAYA.id).seen = id === 'home' ? ['story', 'train'] : ['story'];
+    if (id === 'home') alerts.mockResolvedValue(NEVER_ASKED);
     await open();
     if (id === 'home') await go('train');
     await go(id);
-    let page = screen.getByTestId(`tour-tip-${id}`);
-    while (page.parent?.type && !/^RNSScreen/.test(page.parent.type)) page = page.parent;
-    // The status bar's 20 and the tab bar's 64 are taken off the height.
-    const laid = onPhone([page as unknown as Part], { width: 375, height: 667 - 84, fontScale: 1, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-    const tip = laid.findIndex((p) => p.part.props.testID === `tour-tip-${id}`);
-    const skip = laid.findIndex((p) => p.part.props.testID === 'tour-tip-skip');
-    const first = laid.slice(skip + 1).find((p) => p.part.props.accessibilityRole === 'button')!;
-    expect({ tipIn: laid[tip].x >= 0 && laid[tip].x + laid[tip].width <= 375, below: first.y >= laid[tip].y + laid[tip].height, inSight: first.y + first.height <= 667 - 84 })
-      .toEqual({ tipIn: true, below: true, inSight: true });
+    /** The first control of the page under this card, whose own last control is `last`. */
+    const under = (cardId: string, last: string) => {
+      let page = screen.getByTestId(cardId);
+      while (page.parent?.type && !/^RNSScreen/.test(page.parent.type)) page = page.parent;
+      // The status bar's 20 and the tab bar's 64 are taken off the height.
+      const laid = onPhone([page as unknown as Part], { width: 375, height: 667 - 84, fontScale: 1, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+      const card = laid.find((p) => p.part.props.testID === cardId)!;
+      const first = laid.slice(laid.findIndex((p) => p.part.props.testID === last) + 1).find((p) => p.part.props.accessibilityRole === 'button')!;
+      return { cardIn: card.x >= 0 && card.x + card.width <= 375, below: first.y >= card.y + card.height, inSight: first.y + first.height <= 667 - 84 };
+    };
+    const whole = { cardIn: true, below: true, inSight: true };
+    if (id === 'home') { // the ask for alerts alone, and after its answer the tip alone
+      expect([tips(), under('push-permission-card', 'push-permission-dismiss')]).toEqual([[], whole]);
+      await press('Not now');
+      expect(screen.queryByTestId('push-permission-card')).toBeNull();
+    }
+    expect([tips(), under(`tour-tip-${id}`, 'tour-tip-skip')]).toEqual([[SAM[id]], whole]);
   });
 });
 

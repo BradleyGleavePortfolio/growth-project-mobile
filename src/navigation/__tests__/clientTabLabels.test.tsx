@@ -66,15 +66,38 @@ it('keeps six labelled outline tabs and their original stack destinations', asyn
   expect(StyleSheet.flatten(inactive.props.style)).toMatchObject({ ...typography.tabLabel, color: lightTokens.textMuted });
 });
 
-// HOME-NUMBERS-M: the app works the size out, so the longest word stays whole on its sixth of the bar.
-it.each([320, 360, 390])('"Community" is whole on a phone %i wide, at every text size', async (width) => {
+type Node = { props: { style?: unknown }; parent: Node | null };
+/** How wide each tab is, in the order of the bar: the shares the bar hands out. */
+const tabWidths = (view: Awaited<ReturnType<typeof render>>, width: number): number[] => {
+  const shares = ['Home', 'Train', 'Log food', 'Calendar', 'Profile and more', 'Community'].map((name) => {
+    for (let n = view.getByLabelText(name) as unknown as Node | null; n; n = n.parent) {
+      const { flex, paddingHorizontal } = (StyleSheet.flatten(n.props.style as never) ?? {}) as { flex?: number; paddingHorizontal?: number };
+      if (paddingHorizontal === 0) return flex ?? 1;
+    }
+    return 0;
+  });
+  return shares.map((share) => (share / shares.reduce((a, b) => a + b, 0)) * width);
+};
+// Inter Medium: what the letters of each word take of their size, in the order of the bar.
+const EMS = { Home: 2.824, Train: 2.461, Food: 2.416, Calendar: 4.315, You: 1.902, Community: 5.484 };
+
+// HOME-NUMBERS-M: the app works the size out, so each word stays whole on its part of the bar. ROMAN-CHAT (the owner's
+// Samsung, 01-01): in six equal tabs "Community" touched the right edge; it keeps 8 points to it, at the size it has.
+it.each([320, 360, 390, 412])('every label is whole on a phone %i wide, at every text size, and "Community" stands clear of the edge', async (width) => {
   for (const fontScale of [1, 1.3, 3.1]) {
     const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 844, scale: 3, fontScale });
     const view = await render(<NavigationContainer><ClientNavigator /></NavigationContainer>);
-    const { fontSize, letterSpacing } = StyleSheet.flatten(view.getByText('Community').props.style);
-    // Inter Medium: the nine letters take 5.484 of their size.
-    expect((5.484 * fontSize + 9 * letterSpacing) * Math.min(fontScale, 1.3)).toBeLessThanOrEqual(width / 6);
-    if (fontScale === 1 && width > 360) expect(fontSize).toBe(typography.tabLabel.fontSize);
+    const tabs = tabWidths(view, width);
+    expect(tabs.map(Math.round)).not.toContain(0);
+    for (const [i, [word, em]] of Object.entries(EMS).entries()) {
+      const tab = tabs[i];
+      const { fontSize, letterSpacing } = StyleSheet.flatten(view.getByText(word).props.style);
+      const drawn = (em * fontSize + word.length * letterSpacing) * Math.min(fontScale, 1.3);
+      expect({ word, whole: drawn <= tab }).toEqual({ word, whole: true });
+      if (fontScale === 1) expect(fontSize).toBe(typography.tabLabel.fontSize);
+      if (fontScale === 1 && width >= 360 && word === 'Community') expect((tab - drawn) / 2).toBeGreaterThanOrEqual(8);
+      if (width >= 360 && word === 'Community') expect((tab - drawn) / 2).toBeGreaterThanOrEqual(5);
+    }
     await view.unmount();
     dims.mockRestore();
   }
@@ -90,7 +113,6 @@ it.each([
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
   try {
     const view = await render(<NavigationContainer><ClientNavigator /></NavigationContainer>);
-    type Node = { props: { style?: unknown }; parent: Node | null };
     const steppedAside = () => {
       for (let n = view.getByLabelText('Profile and more') as unknown as Node | null; n; n = n.parent) {
         if ((StyleSheet.flatten(n.props.style as never) as { position?: string } | undefined)?.position === 'absolute') return true;
@@ -118,8 +140,8 @@ it('fits "Community" inside one of six tabs on a 360 pt wide phone (B26)', () =>
   const width = COMMUNITY_EM * t.fontSize + t.letterSpacing * 'Community'.length;
   // The tab item keeps no side padding, and the label reaches back over the
   // tab button's own padding (read from the installed bottom-tabs), so the
-  // whole 60 pt is the label's even where text cannot shrink (SHOTS-134B 3).
-  expect(navSource).toContain('tabBarItemStyle: { paddingHorizontal: 0 }');
+  // whole tab is the label's even where text cannot shrink (SHOTS-134B 3).
+  expect(navSource).toContain('tabBarItemStyle: { paddingHorizontal: 0, flex: tabShare(route.name) }');
   const item = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'node_modules',
     '@react-navigation', 'bottom-tabs', 'src', 'views', 'BottomTabItem.tsx'), 'utf8');
   const pad = Number(/tabVerticalUiKit: \{[^}]*?padding: (\d+)/.exec(item)?.[1]);

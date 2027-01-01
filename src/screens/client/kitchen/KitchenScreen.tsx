@@ -11,7 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
 import { mealTemplatesApi } from '../../../api/mealTemplatesApi';
 import { SAVED_MEALS_KEY, savedFoodsApi, type SavedMeal } from '../../../api/savedFoodsApi';
@@ -30,6 +30,9 @@ import { PrimaryButton, Screen } from '../../../ui';
 import { StyleCMasthead, StyleCMastText, StyleCNotice, StyleCPaper, usePullToRefresh, useStyleCScreen } from '../../../ui/layout/StyleCPage';
 import { getTodayString } from '../../../utils/date';
 import { fetchOneList, toGet } from '../GroceryListScreen';
+import { useNeeded } from '../grocery/changes';
+import { shopWords, useOneList } from '../grocery/oneList';
+import { shopLines } from '../grocery/shopPage';
 import { MenuRow, menuStyles, recipesOnAll, recipesRead } from './KitchenMenu';
 import SaveMealSheet from './SaveMealSheet';
 import SavedMealSheet from './SavedMealSheet';
@@ -57,7 +60,10 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
 
   const saved = useQuery({ queryKey: SAVED_MEALS_KEY, queryFn: () => savedFoodsApi.list().then((r) => r.data as unknown) });
   // R9: the Grocery page's own read, key and shape (GroceryListScreen.tsx), so a tick there changes the count here.
-  const grocery = useQuery({ queryKey: ['lists', 'grocery'], queryFn: fetchOneList, staleTime: 60 * 1000 });
+  // SHOP-V1-M: where the server has the one list, that stands in its place.
+  const shop = useOneList();
+  const needed = useNeeded(useQueryClient());
+  const grocery = useQuery({ queryKey: ['lists', 'grocery'], queryFn: fetchOneList, staleTime: 60 * 1000, enabled: !shop.list });
   const recipes = useQuery(recipesRead());
   // R8: the Food day's reads under its keys and shapes (FoodDayView.tsx, useFoodDay.ts), coached only.
   const plan = useQuery({
@@ -75,7 +81,7 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
   });
 
   const readAll = () => Promise.all([
-    saved.refetch(), grocery.refetch(), ...(RECIPES_READY ? [recipes.refetch()] : []),
+    saved.refetch(), shop.query.refetch(), ...(shop.list ? [] : [grocery.refetch()]), ...(RECIPES_READY ? [recipes.refetch()] : []),
     ...(coached ? [plan.refetch(), daily.refetch(), coach.refetch()] : []),
   ]);
   const { pulling, onRefresh } = usePullToRefresh(readAll);
@@ -112,7 +118,7 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
     ? recipesDetail(recipeList.length, coached ? recipeList.filter((r) => r.created_by_id === coachId).length : 0,
       coached ? first ?? 'your coach' : null)
     : null;
-  const groceryCount = Array.isArray(grocery.data) ? toGetWords(toGet(grocery.data, 'grocery')) : null;
+  const groceryCount = shop.list ? toGetWords(shopLines(shop.list, needed).left) : Array.isArray(grocery.data) ? toGetWords(toGet(grocery.data, 'grocery')) : null;
 
   // LO-KITCHEN-M-1 B1: set AND read today, as Home does (loadDayData sets the day, then reads it); the setter alone left
   // the Food tab on an unread today whenever it was showing another day.
@@ -130,7 +136,7 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
         <StyleCMasthead title={WORDS.title} onBack={() => navigation.goBack()} backLabel="Go back">
           {saved.isPending
             ? <View style={s.mastBone} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="kitchen-mast-bone" />
-            : <StyleCMastText>{recipes.data?.length === 0 ? WORDS.mastLineNone : WORDS.mastLine}</StyleCMastText>}
+            : <StyleCMastText>{shopWords(recipes.data?.length === 0 ? WORDS.mastLineNone : WORDS.mastLine, !!shop.list)}</StyleCMastText>}
         </StyleCMasthead>
         <StyleCPaper scrolls style={s.paper}>
           <Text style={s.overline} accessibilityRole="header">{WORDS.yourMeals}</Text>
@@ -188,7 +194,7 @@ function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: st
           <Text style={s.overline} accessibilityRole="header">{WORDS.more}</Text>
           <View style={s.card}>
             {RECIPES_READY ? <MenuRow icon="restaurant-outline" label={WORDS.recipes} detail={recipeCount} onPress={() => navigation.navigate('Recipes')} first /> : null}
-            <MenuRow icon="cart-outline" label={WORDS.grocery} detail={groceryCount} onPress={() => navigation.navigate('GroceryList')} first={!RECIPES_READY} />
+            <MenuRow icon="cart-outline" label={shopWords(WORDS.grocery, !!shop.list)} detail={groceryCount} onPress={() => navigation.navigate('GroceryList')} first={!RECIPES_READY} />
             {RECIPES_READY ? <MenuRow icon="clipboard-outline" label={WORDS.prep} onPress={() => navigation.navigate('PrepGuide')} /> : null}
             <MenuRow icon="analytics-outline" label={WORDS.week} onPress={() => navigation.navigate('FoodWeek')} />
           </View>

@@ -82,21 +82,25 @@ const day = () => ({
 /** The server: whether the phone reaches it, its one workout, and all that was saved there. */
 let signal: boolean;
 let today: ReturnType<typeof day>;
+let more: ReturnType<typeof day>[]; // the coach's other days
+/** The answer to the finish of the coach's day, held back until the test lets it go. */
+let held: Promise<void> | null;
 type Saved = { idempotency_key?: string; post_rpe?: number; exercises?: Array<{ exercise_name: string; weight_per_set: number[]; reps_per_set: number[] }> };
 let posted: Saved[];
 let completed: Saved[];
-const reached = (answer: (body: unknown) => Answer) => (body: unknown) => (signal ? answer(body) : null);
+const reached = (answer: (body: unknown) => Answer | Promise<Answer>) => (body: unknown) => (signal ? answer(body) : null);
 const serve = () => answerWith({
   'GET /workouts': reached(() => ({ data: posted })),
   'GET /routines': reached(() => ({ data: [] })),
-  'GET /assignments/me': reached(() => ({ data: [today] })),
+  'GET /assignments/me': reached(() => ({ data: [today, ...more] })),
   'GET /assignments/walk': reached(() => ({ data: today })),
   'GET /scheduling/my-coaches': reached(() => ({ data: [{ coach_id: 'coach-1', name: 'Sam Rivera' }] })),
   'POST /workouts': reached((body) => {
     posted.push({ id: `w-${posted.length + 1}`, date: getTodayString(), ...(body as object) } as Saved);
     return { status: 201, data: posted.at(-1) };
   }),
-  'PATCH /assignments/walk/complete': reached((body) => {
+  'PATCH /assignments/walk/complete': reached(async (body) => {
+    if (held) await held;
     completed.push(body as Saved);
     today = { ...today, completed_at: new Date().toISOString() };
     return { data: today };
@@ -122,7 +126,7 @@ beforeEach(async () => {
   // One moment, at noon: only the clock is held, every timer runs.
   jest.useFakeTimers({ now: new Date(2026, 10, 25, 12), doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame',
     'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
-  signal = true; posted = []; completed = []; today = day();
+  signal = true; posted = []; completed = []; today = day(); more = []; held = null;
   serve();
   await setUserCache({ id: CLIENT, email: 'jordan@example.com', role: 'student', name: 'Jordan Lee', coach_id: 'coach-1' });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -186,3 +190,59 @@ it('Train, Start, a changed set, a pair and a hold, saved for later, the app clo
   expect(completed[0]).toMatchObject({ idempotency_key: key, post_rpe: 6 });
   expect(posted[0].exercises?.map((one) => [one.weight_per_set, one.reps_per_set])).toEqual([[[195, 185], [5, 5]], [[100], [8]], [[100], [8]], [[0], [30]]]);
 }, 60_000);
+
+/** TRAIN-DONE: today's workout and tomorrow's with the same name, and only one set to do. What Train said from Send on. */
+describe("today's workout is done, tomorrow's has the same name", () => {
+  const seen = new Set<string>();
+  const look = () => { for (const id of ['train-start', 'train-done', 'train-next']) if (screen.queryByTestId(id)) seen.add(id); };
+  const lastSet = async () => {
+    today = { ...today, exercises: [row(SQUAT, 1, 1, 5)] };
+    more = [{ ...today, id: 'tomorrow', scheduled_for: '2026-11-26T00:00:00.000Z' }];
+    await openTrain();
+    await waitFor(() => expect(screen.getByTestId('train-start')).toBeTruthy());
+    await tap('train-start');
+    await waitFor(() => expect(button()).toBe('Start'));
+    await tap('line-button');
+    await at('now');
+    await doneSet();
+    await at('done');
+    await act(async () => { fireEvent.press(screen.getByRole('radio', { name: 'Just right' })); });
+    seen.clear();
+  };
+  const saysDone = () => {
+    expect(screen.getByTestId('train-done-line').props.children).toBe('Done · 1 set');
+    expect(screen.getByText('Next: tomorrow, Full body A')).toBeTruthy();
+    expect(seen.has('train-start')).toBe(false);
+  };
+
+  it('the server answers the finish late: Train says done from the first moment', async () => {
+    await lastSet();
+    let letGo = () => {};
+    held = new Promise((go) => { letGo = go; });
+    await finish();
+    await waitFor(() => { look(); expect(page()).toBe(''); expect(posted).toHaveLength(1); });
+    await settled();
+    look();
+    expect(completed).toEqual([]); // the server still calls it open, and Train has read its list again
+    saysDone();
+    await act(async () => { letGo(); });
+    await waitFor(() => { look(); expect(completed).toHaveLength(1); });
+    await settled();
+    look();
+    saysDone();
+  }, 60_000);
+
+  it('no signal: done at once, done when the app is opened again, and the page of it offers no Start', async () => {
+    await lastSet();
+    signal = false;
+    await finish();
+    await waitFor(() => expect(button()).toBe('Try again'));
+    await tap('line-cross');
+    await waitFor(() => { look(); expect(page()).toBe(''); });
+    saysDone();
+    await tap('train-see');
+    await waitFor(() => expect(screen.getByTestId('assignment-detail')).toBeTruthy());
+    expect(screen.queryByTestId('line-button')).toBeNull();
+    expect(screen.getByText('Completed · How hard: Just right')).toBeTruthy();
+  }, 60_000);
+});

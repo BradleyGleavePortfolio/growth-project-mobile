@@ -1022,6 +1022,72 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
     });
   });
 
+  describe('CHALLENGE-DAY-LOG-M: the coach\'s days, and what the server still takes', () => {
+    /** The phone's zone, as the machine reads it (process.env inside a suite is a copy). */
+    const zone = (tz?: string) => require('vm').runInThisContext(tz ? `process.env.TZ = '${tz}'` : 'delete process.env.TZ');
+    const was = process.env.TZ;
+    beforeEach(() => zone('Pacific/Honolulu'));
+    afterEach(() => zone(was));
+    /** October 1 to 31 of a coach in Los Angeles, and what the server refuses with. */
+    const theirs = (over: Partial<CommunityChallenge> = {}) => october({ starts_at: '2026-10-01T07:00:00.000Z', ends_at: '2026-11-01T07:00:00.000Z', ...over });
+    const refusal = (code: string) => new CommunityApiError('conflict', 409, 'refused', { isAxiosError: true, config: {}, response: { status: 409, data: { error: 'conflict', code } } });
+    const button = () => screen.queryByTestId('community-challenge-primary-action');
+    const log = async (total: string) => {
+      await press(screen.getByTestId('community-challenge-primary-action'));
+      await fireEvent.changeText(await screen.findByTestId('community-challenge-progress-sheet-input'), total);
+      await press(screen.getByTestId('community-challenge-progress-sheet-submit'));
+    };
+
+    it('a phone in Honolulu reads the first day of the coach: Oct 1, not Sep 30', async () => {
+      jest.setSystemTime(new Date('2026-09-28T16:00:00Z'));
+      await open(theirs(), seven({ progress_value: 0 }));
+      expect(screen.getByText('12 to go · Starts Oct 1')).toBeTruthy();
+      expect(screen.getByText('Starts Oct 1 · Set by Sam')).toBeTruthy();
+    });
+    it('the last evening: it says Ended Oct 31, and takes a log as long as the server does, for 24 hours', async () => {
+      jest.setSystemTime(new Date('2026-11-01T08:00:00Z')); // 10 in the evening of October 31 in Honolulu
+      await open(theirs({ status: 'completed' }), seven());
+      expect(screen.getByText('Ended Oct 31')).toBeTruthy();
+      api.updateProgress.mockResolvedValue(seven({ progress_value: 8 }));
+      await log('8');
+      expect(api.updateProgress).toHaveBeenCalledWith('ch-1', 8);
+      jest.setSystemTime(new Date('2026-11-02T07:00:00Z'));
+      await screen.unmount();
+      await open(theirs({ status: 'completed' }), seven());
+      expect(button()).toBeNull();
+    });
+    it('Join after the end: one sentence, and the page says when it ended, with nothing to tap again', async () => {
+      await open(theirs(), null);
+      api.join.mockImplementation(async () => {
+        api.getChallenge.mockResolvedValue({ challenge: theirs({ status: 'completed', ends_at: '2026-10-17T01:00:00.123Z' }), participation: null });
+        throw refusal('community.challenge.ended');
+      });
+      await press(screen.getByTestId('community-challenge-primary-action'));
+      expect(await screen.findByText('12 sessions goal · Ended Oct 16')).toBeTruthy();
+      expect(screen.getByText('This challenge has ended.')).toBeTruthy();
+      expect(button()).toBeNull();
+    });
+    it.each([
+      ['ended', 'This challenge has ended.', { status: 'completed' as const, ends_at: '2026-10-15T01:00:00.123Z' }, 'Ended Oct 14'],
+      ['not_started', 'This challenge has not started yet.', { starts_at: '2026-10-20T07:00:00.000Z' }, '5 to go · Starts Oct 20'],
+    ])('a log refused with %s: one sentence and Done in place of Try again; behind it the page is true', async (why, sentence, now, foot) => {
+      await open(theirs(), seven());
+      api.updateProgress.mockImplementation(async () => {
+        api.getChallenge.mockResolvedValue({ challenge: theirs(now), participation: seven() });
+        throw refusal(`community.challenge.${why}`);
+      });
+      await log('8');
+      expect(await screen.findByText(sentence)).toBeTruthy();
+      expect(screen.getByTestId('community-challenge-progress-sheet-value')).toHaveTextContent(/^7 of 12 sessions/); // the number is back
+      expect(screen.queryByText('Try again')).toBeNull();
+      expect(screen.queryByTestId('community-challenge-progress-sheet-submit')).toBeNull();
+      await press(screen.getByText('Done'));
+      expect(screen.queryByText(sentence)).toBeNull();
+      expect(await screen.findByText(foot)).toBeTruthy();
+      expect(button()).toBeNull();
+    });
+  });
+
   describe('the bar and what is behind the i', () => {
     it('says the days and who set it; the i opens them with the goal and the words about privacy', async () => {
       await open(october(), seven());

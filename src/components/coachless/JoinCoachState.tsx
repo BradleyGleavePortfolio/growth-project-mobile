@@ -22,6 +22,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { EdgeMasthead, edgeInk } from '../EdgeMasthead';
 import { EdgeSeal } from '../ForestEdgePage';
 import RomanAvatar from '../roman/RomanAvatar';
+import RomanDisclosure from '../roman/RomanDisclosure';
 import { AI_REFUSAL_ACTIONS } from '../ai/AiRefusalNotice';
 import { useOpenSupport } from '../ai/useOpenSupport';
 import { COMMUNITY_REPORT_CRISIS_LINE } from '../../api/communitySafetyApi';
@@ -118,6 +119,8 @@ export default function JoinCoachState({
         {extra ? <View style={styles.extra} {...mark}>{extra}</View> : null}
         {!roman && step >= 2 ? join : null}
         {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={`${testID}-action`} wrap /> : null}
+        {/* ROMAN-CHAT: the page closed says what Roman is too, last, so that it takes no room from the crisis line. */}
+        {roman ? <RomanDisclosure short style={styles.is} /> : null}
       </Screen>
     </View>
   );
@@ -266,6 +269,7 @@ const styles = StyleSheet.create({
   page: { paddingTop: spacing.xl },
   help: { gap: spacing.sm },
   crisis: { borderLeftWidth: 2, paddingLeft: spacing.md }, // C3 B_coachless: behind its ink edge
+  is: { textAlign: 'center' },
   // S3_nocoach: the card 16 pt from the screen's sides (it brings its own margins; the page's 24 pt gutter is let out).
   extra: { marginHorizontal: -layout.gutter },
 });
