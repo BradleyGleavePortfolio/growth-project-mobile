@@ -146,10 +146,14 @@ export function releaseOutbox(): void {
 
 export const readOutbox = (uid: string): OutboxItem[] => (owner === uid ? items : []);
 
-/** Messages saved for this account and not on the server yet, refused ones included (the sign-out confirm names them). */
-export async function outboxLength(uid: string): Promise<number> {
+/**
+ * What is saved for this account and not on the server yet, refused ones included (the sign-out confirm names it): the
+ * messages, and the photos. Photos without words are no message beside themselves.
+ */
+export async function outboxLength(uid: string): Promise<{ messages: number; photos: number }> {
   await hydrateOutbox(uid);
-  return readOutbox(uid).length;
+  const waiting = readOutbox(uid);
+  return { messages: waiting.filter((i) => i.body || !i.photos?.length).length, photos: names(waiting).length };
 }
 
 /** Sign-out's one try (authActions.sendUnsyncedLogs): every message that can still go, in order, as written. */
