@@ -13,12 +13,13 @@
  * so a fresh coach install also gets the ask
  * and registers its token through the same path. Same per-user key, so it
  * shows once per account.
+ *
+ * MSG-TIME-M: while a message of the coach waits, the client's Home shows it first on the page, and it says so (`coachWrites`).
  */
 import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { registerForPushNotifications } from '../../services/pushNotifications';
-import { usersApi } from '../../services/api';
+import { sendPushAddress } from '../../services/pushAddress';
 import { prefsStorage } from '../../storage/mmkv';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -42,10 +43,16 @@ const BODY_COPY: Record<PushPermissionAudience, string> = {
 export default function PushPermissionCard({
   audience = 'client',
   presentation = 'card',
+  coachWrites = false,
+  style,
 }: {
   audience?: PushPermissionAudience;
   /** 'section' = Home's hairline look (DES-K2-128); 'home' = the coach Home's Style A white card (HOME3 A); others keep the card. */
   presentation?: 'card' | 'section' | 'home';
+  /** A message of the coach is waiting. */
+  coachWrites?: boolean;
+  /** 'home': the room around the card. */
+  style?: StyleProp<ViewStyle>;
 } = {}) {
   const { semanticColors: sc, colorScheme } = useTheme();
   const user = useCurrentUser();
@@ -88,17 +95,18 @@ export default function PushPermissionCard({
   const enable = async () => {
     setBusy(true);
     try {
-      const result = await registerForPushNotifications({ requestPermission: true });
-      if (result.token) await usersApi.updatePushToken(result.token);
+      await sendPushAddress({ requestPermission: true });
     } catch {
-      // best-effort; the card closes either way so we never nag
+      // The card closes either way so we never nag; the address goes out again on the next open (pushAddress).
     } finally {
       setBusy(false);
       await dismiss();
     }
   };
 
-  const body = audience === 'client' && !user?.coach_id
+  const body = coachWrites
+    ? 'Your coach is writing to you. Turn on notifications so you see it.'
+    : audience === 'client' && !user?.coach_id
     ? 'Turn on notifications for reminders you set in the app.'
     : BODY_COPY[audience];
 
@@ -106,7 +114,7 @@ export default function PushPermissionCard({
     // HOME3 A: the ask in the Home's white card, a filled Turn on and a Not now link (a.py `setup()`, `.btn`, `.lnk`).
     const light = colorScheme !== 'dark';
     return (
-      <View style={[styles.home, light ? null : { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="push-permission-card">
+      <View style={[styles.home, light ? null : { backgroundColor: sc.bgSurface, borderColor: sc.border }, style]} testID="push-permission-card">
         <Text style={[styles.homeBody, { color: light ? styleA.ink : sc.textPrimary }]}>{body}</Text>
         <View style={styles.homeActions}>
           <Pressable
