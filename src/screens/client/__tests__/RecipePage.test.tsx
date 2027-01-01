@@ -4,6 +4,8 @@ import { Alert, AppState, Dimensions } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RecipeDetailScreen from '../RecipeDetailScreen';
+import { tick } from '../grocery/changes';
+import { allAnswered } from '../../../testSupport/answers';
 
 const mockOn: Record<string, (() => void)[]> = { blur: [], focus: [] };
 const mockNav = { goBack: jest.fn(), navigate: jest.fn(), isFocused: () => true, addListener: (event: string, run: () => void) => { mockOn[event].push(run); return () => { mockOn[event] = mockOn[event].filter((own) => own !== run); }; } };
@@ -45,7 +47,7 @@ beforeEach(() => {
   mockApi.log.mockResolvedValue({ data: { id: 'entry-1' } });
   // A server with the one list, and nothing on it.
   onList = [];
-  mockApi.list.mockImplementation(async () => ({ data: { date: '2026-12-04', meals: [], recipes: onList.length ? [{ id: 'r1', title: 'Skillet', servings: 4 }] : [], items: onList.map((id) => ({ ...FOOD, id })) } }));
+  mockApi.list.mockImplementation(async () => ({ data: { date: '2026-12-04', meals: [], recipes: onList.length ? [{ id: 'r1', title: 'Skillet', servings: 4, foods: 2, open: onList.length }] : [], items: onList.map((id) => ({ ...FOOD, id })) } }));
   mockApi.put.mockImplementation(async () => { onList = ['a', 'b']; return { data: { added: 2 } }; });
   mockApi.change.mockImplementation(async ({ ids, off }: { ids: string[]; off?: boolean }) => { if (off) onList = onList.filter((id) => !ids.includes(id)); return { data: { changed: ids.length } }; });
 });
@@ -112,6 +114,16 @@ describe('SHOP-V1-M: one green button, and the same place once the recipe is on 
     expect(mockNav.navigate).toHaveBeenCalledWith('GroceryList');
     expect(screen.queryByRole('button', { name: 'Add to shopping list' })).toBeNull();
     expect(mockApi.bulk).not.toHaveBeenCalled();
+  });
+  it('while some of its food is bought or gone it can be put on again; only with all of it there it is on the list', async () => {
+    onList = ['b'];
+    await open();
+    await allAnswered(client);
+    expect(screen.queryByRole('button', { name: 'On your list' })).toBeNull();
+    await press('Add to shopping list');
+    expect(await screen.findByRole('button', { name: 'On your list' })).toBeTruthy();
+    await act(async () => tick(client, ['a'], true, true)); // bought on the list page, also without a signal
+    expect(screen.getByRole('button', { name: 'Add to shopping list' })).toBeTruthy();
   });
   it('"Take off" works at once, also without a signal; Undo brings it back and nothing was sent', async () => {
     onList = ['a', 'b'];

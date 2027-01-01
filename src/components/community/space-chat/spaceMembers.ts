@@ -3,8 +3,8 @@
  *
  *   GET community/cohorts/:id/members?cursor=&limit=   backend community-cohort-members.controller.ts (on main): someone
  *       who can read the space reads its people, 50 a page by default, in user id order, with the two-way block filter and
- *       the space's name rule (first names; full names in a space for the coach's clients). Anyone who cannot read the
- *       space gets 404, like an unknown space.
+ *       the space's name rule (first names; in a space for the coach's clients the coach's full name, and that of a client
+ *       who agreed to show it, NAMES-OPT-IN). Anyone who cannot read the space gets 404, like an unknown space.
  *
  * Only what the sheet draws is read: who (user_id), the name and the role. A member's answer carries no email, status or
  * join date, and the sheet would not draw them if it did. Kept in memory only (meta persist: false), so other people's

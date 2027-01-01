@@ -23,6 +23,7 @@ jest.mock('../../../hooks/useNetworkStatus', () => ({
 }));
 const mockPurpose = { current: undefined as string | undefined, role: 'client', kind: 'chat' };
 jest.mock('../../../hooks/useCommunity', () => ({
+  useCommunityMe: () => ({}),
   useCommunityCohorts: () => ({
     data: { cohorts: ['space-a', 'space-b'].map((id) => ({
       id, name: id, member_count: 4, my_role: mockPurpose.role, kind: mockPurpose.kind,

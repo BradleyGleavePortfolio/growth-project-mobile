@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 it.each([
-  ['student', 'Your coach and other members see this name.'],
+  ['student', 'Your coach sees this name. Other members see your first name.'],
   ['coach', 'Your clients see this name.'],
 ])('a %s: reads the title first, then the two lines and the sign-up field; Continue waits for a name', async (role, line) => {
   const view = await page(role);

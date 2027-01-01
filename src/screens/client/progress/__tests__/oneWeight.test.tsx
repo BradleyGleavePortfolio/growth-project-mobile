@@ -652,10 +652,10 @@ describe("5: Home's tile Weight says what Progress says", () => {
     expect(list()).toMatch(new RegExp(`^\\w+, Dec \\d+ (Apple Health )?${/[\d.]+ lb/.exec(home)?.[0]}`));
   });
 
-  it('5: no weigh-in at all is a dash, and no line', async () => {
+  it('5: no weigh-in at all says what a tap does (FIRST-WEEK-M), and no line', async () => {
     [rows, scale] = [[], []];
     await open('Home');
-    expect(tile()).toBe('Weight, —');
+    expect(tile()).toBe('Weight, Log weight');
     expect(small()).toBeNull();
   });
 

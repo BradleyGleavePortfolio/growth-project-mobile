@@ -174,9 +174,10 @@ export const READ_ALL = 'Read\u00a0all';
  */
 export function cutNote(text: string, most: number, lines: (words: string) => number): string {
   if (lines(text) <= most) return text;
-  // Its sentences and lines, each with the space behind it, and where the words end that may go. The "1." of a list belongs to its line.
+  // Its sentences and lines, each with the space behind it, and where the words end that may go. The "1." of a list belongs to its
+  // line, and words with a space that must not break ("effort 2 to 3 of 10") are one.
   const all = (text.match(/(?:\d+[.)]\s+)?[^]+?(?:[.!?](?=\s|$)|\n|$)\s*/g) ?? [])
-    .map((one) => ({ one, ends: STOP.test(one) ? [] : [...one.matchAll(/(?:^\d+[.)]\s+)?\S+/g)].map((word) => word.index + word[0].length) }));
+    .map((one) => ({ one, ends: STOP.test(one) ? [] : [...one.matchAll(/(?:^\d+[.)]\s+)?[^ \r\n\t]+/g)].map((word) => word.index + word[0].length) }));
   const total = all.reduce((sum, { ends }) => sum + ends.length, 0);
   const show = (words: number) => {
     let left = words;

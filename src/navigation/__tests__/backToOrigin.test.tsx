@@ -150,8 +150,7 @@ const nothing = () => undefined;
 const parts: Record<string, React.ComponentType> = {
   tiles: () => <HomeTiles day={{ ready: true, carbs: 0, simple: false, waterOz: 0 }} sleep={{ value: '7.3 h', small: 'asleep', sub: '', progress: null, source: 'checkin' }}
     checkIn={null} refreshing={false} noSource={false} />,
-  roman: () => <HomeRomanLine coached />,
-  romanLocked: () => <HomeRomanLine coached={false} />,
+  roman: () => <HomeRomanLine />,
   top: () => <HomeHeaderActions />,
   inbox: function InboxPart() { return <Inbox navigation={React.useContext(NavigationContext)} />; },
   planCard: () => <PlanExplanationCard />,
@@ -214,7 +213,6 @@ const TAPS: Tap[] = [
   ['Home, Fasting', 'Home', 'HomeMain', 'HomeScreen', 'tiles', 'home-tile-fasting', 'Fast'],
   ['Home, Start fast', 'Home', 'HomeMain', 'HomeScreen', 'tiles', 'home-tile-fasting-start', 'Fast'],
   ['Home, Ask Roman', 'Home', 'HomeMain', 'HomeScreen', 'roman', 'home-ask-roman', 'RomanChat'],
-  ['Home, Roman with no coach', 'Home', 'HomeMain', 'HomeScreen', 'romanLocked', 'home-roman-locked', 'RomanChat'],
   ['Home, Roman in the top row (no Messages list)', 'Home', 'HomeMain', 'HomeScreen', 'top', 'home-roman-chat', 'RomanChat', { flags: { c3StyleB: false } }],
   ['the Messages list, Roman', 'Home', 'MessagesInbox', 'MessagesInboxScreen', 'inbox', 'inbox-roman', 'RomanChat'],
   ['the Messages list, your chats with Roman', 'Home', 'MessagesInbox', 'MessagesInboxScreen', 'inbox', 'inbox-privacy', 'RomanConversations'],

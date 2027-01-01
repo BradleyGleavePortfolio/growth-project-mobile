@@ -561,12 +561,14 @@ const PLANT_BASED = new Set(['vegetarian', 'vegan']);
 
 /** Said of calories the server holds (engine.ts caloriesHeld): here, and by the weekly report. */
 export const HELD_STEADY = 'This is set to hold your weight steady.';
+/** The same, to a client who chose to lose fat and whose health answers hold the calories (FIRST-WEEK-M). */
+const HELD_FOR_HEALTH = 'You chose to lose body fat. Your health answers come first, so this holds your weight steady.';
 
-/** Macro reveal: Roman's short line, by goal. `held` (engine.ts caloriesHeld): the number makes nobody lose or gain; null: not known. */
-export function macroRomanLine(goal: unknown, firstName: string | null | undefined, floorApplied: boolean, held: boolean | null): string {
+/** Macro reveal: Roman's short line, by goal. `held` (engine.ts caloriesHeld): the number makes nobody lose or gain; null: not known. `screened`: a yes in the safety screening. */
+export function macroRomanLine(goal: unknown, firstName: string | null | undefined, floorApplied: boolean, held: boolean | null, screened = false): string {
   const name = firstName?.trim() ? `, ${firstName.trim()}` : '';
   const aim = held
-    ? HELD_STEADY
+    ? screened && goal === 'fat_loss' ? HELD_FOR_HEALTH : HELD_STEADY
     : held === false && goal === 'fat_loss'
       ? 'This is set to help you lose fat at a steady pace.'
       : held === false && goal === 'muscle_gain'
@@ -655,16 +657,12 @@ export function welcomeBackLine(chapter: number): string | null {
   return topic ? REVEAL_COPY.welcomeBack.replace('{topic}', topic) : null;
 }
 
-const SESSION_LENGTH: Record<string, string> = {
-  '20_30': 'About 20 to 30 minutes each.',
-  '30_45': 'About 30 to 45 minutes each.',
-  '45_60': 'About 45 to 60 minutes each.',
-  '60_plus': 'Over an hour each.',
-};
-
-/** Plan reveal (prototype 40): the session length the client gave at T4, or null when skipped. */
-export function sessionLengthLine(t4: unknown): string | null {
-  return typeof t4 === 'string' ? SESSION_LENGTH[t4] ?? null : null;
+/** Plan reveal: how long the plan's own sessions take, the numbers Train shows; null while one of them is not known. */
+export function sessionMinutesLine(minutes: readonly (number | null)[]): string | null {
+  const known = minutes.filter((n): n is number => typeof n === 'number' && n > 0);
+  if (!known.length || known.length < minutes.length) return null;
+  const [least, most] = [Math.min(...known), Math.max(...known)];
+  return `About ${least === most ? least : `${least} to ${most}`} minutes each.`;
 }
 
 /** Monday-based weekday (0 = Monday) of the C1 first-session date, or null. */

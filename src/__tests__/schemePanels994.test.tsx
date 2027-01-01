@@ -270,6 +270,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/MessageBubble.tsx', 4, 'hairline on a white bubble, comment'],
   ['components/community/SpaceTree.tsx', 4, 'hairline (a tag, a white card), badge (a space on Mute all), comment'],
   ['components/community/ClassroomEmptyState.tsx', 2, 'icon tile, hairline on a white card'],
+  ['components/community/FullNameChoice.tsx', 3, 'control (NAMES-OPT-IN: the track of the switch that is off), sheet grab, panel (the name others see now, on the first-visit sheet)'],
   ['components/community/LessonCard.tsx', 2, 'icon tile, hairline on a white card'],
   ['components/community/LessonReleaseLockBadge.tsx', 1, 'chip (a lesson that opens later)'],
   ['components/community/CommunityStates.tsx', 3, 'skeleton (the three still rows), hairline on a white card, icon tile (what did not load)'],

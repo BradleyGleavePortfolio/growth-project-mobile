@@ -15,6 +15,8 @@ import type { WeightLog } from '../../../types';
 export interface TileView { value: string; small: string; sub: string; progress: number | null }
 
 const DASH: TileView = { value: '—', small: '', sub: '', progress: null };
+/** FIRST-WEEK-M: a read that answered with nothing. The tile says what a tap does; a dash is only for "not known". */
+export const TILE_PROMPT = { weight: 'Log weight', habits: 'Start with one', checkIn: 'Check in' } as const;
 const ML_PER_OZ = 29.5735;
 const one = (n: number): string => String(Math.round(n * 10) / 10);
 const frac = (n: number, of: number): number => (of > 0 ? Math.max(0, Math.min(1, n / of)) : 0);
@@ -68,11 +70,12 @@ export function waterTile(i: { ready: boolean; oz: number; goalOz: number; metri
 
 /**
  * The newest weigh-in of the client's one line of weights (progress/oneWeight.ts, oldest first), with the words and the line of its trend
- * over 30 days: number, words and line are those of Progress over Month (ONE-NEWEST-WEIGHT-M). Not `whole` yet: the number alone.
+ * over 30 days: number, words and line are those of Progress over Month (ONE-NEWEST-WEIGHT-M). Not `whole` yet: the number alone,
+ * and with no number a dash: a scale may still answer (FIRST-WEEK-M).
  */
 export function weightTile(line: WeightLog[] | null, unit: P.WeightUnit, today: string, whole = true): TileView & { points: number[] } {
   const newest = line?.at(-1);
-  if (!line || !newest) return { ...DASH, points: [] };
+  if (!line || !newest) return { ...DASH, ...(line && whole ? { value: TILE_PROMPT.weight } : null), points: [] };
   const days = whole ? weightPeriod(weightTrend(P.samplesOf(line), P.dayX(today)), '30D') : [];
   // Two weigh-ins make a trend, and one of them is of these 30 days: nobody's month is drawn without a weigh-in in it.
   const drawn = (days.at(-1)?.count ?? 0) > 1 && days.some((d) => d.weight !== undefined);
@@ -127,6 +130,7 @@ export function habitsTile(
   today: string,
 ): TileView {
   if (!rows || !logs) return DASH;
+  if (rows.length === 0) return { ...DASH, value: TILE_PROMPT.habits };
   const doneIds = new Set(logs.filter((l) => l.completed).map((l) => l.habit_id));
   // A habit ticked today stays in today's ring even on a day it was not planned.
   const habits = rows.filter((h) => doneIds.has(h.id) || plannedToday(h, today));
@@ -137,10 +141,11 @@ export function habitsTile(
   return { value: String(done.length), small: `of ${habits.length}`, sub, progress: null };
 }
 
-/** Today's check-in: the mood, or "Done" (the Calendar's word) for one without it, over the energy and the sleep it holds. */
+/** Today's check-in: the mood, or "Done" (the Calendar's word) for one without it, over the energy and the sleep it holds.
+ *  undefined: not read; null: there is none today. */
 export function checkInTile(checkIn: unknown): TileView {
   const c = (checkIn ?? null) as { mood?: number | null; energy?: number | null; sleep_hours?: number | string | null } | null;
-  if (!c) return DASH;
+  if (!c) return checkIn === null ? { ...DASH, value: TILE_PROMPT.checkIn } : DASH;
   const mood = typeof c.mood === 'number' ? MOOD_LABELS[c.mood] : undefined;
   const energy = typeof c.energy === 'number' ? ENERGY_LABELS[c.energy] : undefined;
   const slept = Number(c.sleep_hours);

@@ -5,6 +5,8 @@
  * for saved or not saved. Every tile read refreshes on pull and on open (focus,
  * foreground). Carbs first, Sleep after Water (RINGS-TODAY-M; protein has its ring); the next session or
  * logging run and Edit tiles follow in the first update.
+ * FIRST-WEEK-M (#CABO-E27): a tile with nothing in it yet says what a tap does, and "Start fast" is in outline, so that
+ * nothing here calls louder than the day's workout.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -30,13 +32,14 @@ import { unitOf } from '../../../screens/client/progress/progressV2';
 import { useOneWeightAtHome } from '../../../screens/client/progress/weightReads';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import HomeTile from './HomeTile';
-import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, waterTile, weightTile } from './homeTiles';
+import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, TILE_PROMPT, waterTile, weightTile } from './homeTiles';
 import { useLatestFast } from './useLatestFast';
 
 export interface HomeTilesProps {
   day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; simple: boolean; waterOz: number };
   /** Last night, read on Home (Health and today's check-in). */
   sleep: ReturnType<typeof sleepTile>;
+  /** Today's check-in; null with none today, undefined until it is read. */
   checkIn: unknown;
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
@@ -99,6 +102,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   const weightUnit = unitOf(currentUser?.profile?.weight_unit);
   const body = useMemo(() => weightTile(line, weightUnit, today, whole), [line, weightUnit, today, whole]);
   const habitView = habitsTile(habits.data, habitLogs.data, today);
+  const checkedIn = checkInTile(checkIn);
   const stepsSeries = fitness.data?.series.find((s) => s.metric === 'STEPS');
   // Day buckets are calendar days in UTC (as the Health screen reads them).
   const todaySteps = seriesPoints(stepsSeries).filter((p) => new Date(p.x).toISOString().slice(0, 10) === today).pop();
@@ -147,10 +151,12 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
     // night; every other state opens Recovery. Both sit in the Home stack, so Back lands on Home.
     <HomeTile key="sleep" label="Sleep" view={sleep} testID="home-tile-sleep" prompt={sleep.source === 'none'}
       onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />,
-    <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" onPress={() => navigation.navigate('Progress')}>
+    // "Log weight" opens the sheet it names (ClientNavigator, progressPage).
+    <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" prompt={body.value === TILE_PROMPT.weight}
+      onPress={() => (body.value === TILE_PROMPT.weight ? navigation.navigate('Progress', { logWeightAt: Date.now() }) : navigation.navigate('Progress'))}>
       {body.points.length > 1 ? <Sparkline points={body.points} color={sc.accent} /> : null}
     </HomeTile>,
-    // OR-1211-1 R1: a filled "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
+    // OR-1211-1 R1: a "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
     <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
       onPress={() => navigation.navigate('Fast')}
@@ -158,17 +164,17 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
         <Pressable testID="home-tile-fasting-start"
           onPress={() => { void HapticService.selection(); navigation.navigate('Fast'); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"
-          style={({ pressed }) => [styles.chip, { borderColor: sc.accent, backgroundColor: sc.accent, opacity: pressed ? 0.7 : 1 }]}>
-          <Ionicons name="play" size={16} color={sc.textOnAccent} />
-          <Text style={[styles.chipText, { color: sc.textOnAccent }]}>Start fast</Text>
+          style={({ pressed }) => [styles.chip, { borderColor: sc.accent, backgroundColor: sc.bgSurface, opacity: pressed ? 0.7 : 1 }]}>
+          <Ionicons name="play" size={16} color={sc.accentText} />
+          <Text style={[styles.chipText, { color: sc.accentText }]}>Start fast</Text>
         </Pressable>
       ) : undefined} />,
-    <HomeTile key="habits" label="Habits" view={habitView} testID="home-tile-habits" onPress={() => navigation.navigate('Habits')} />,
+    <HomeTile key="habits" label="Habits" view={habitView} testID="home-tile-habits" prompt={habitView.value === TILE_PROMPT.habits} onPress={() => navigation.navigate('Habits')} />,
     // #RINGS-CONNECT (the Sleep tile's rule): Connections only when the client's connections list none connected and
     // Health has no steps today; every other state opens Health and fitness. Both sit in the Home stack.
     <HomeTile key="steps" label="Steps" view={steps} testID="home-tile-steps" prompt={steps.value === 'Connect'}
       onPress={() => (noSource && !todaySteps ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'fitness' }))} />,
-    <HomeTile key="checkin" label="Check-in" view={checkInTile(checkIn)} testID="home-tile-checkin" onPress={() => navigation.navigate('Habits', { initialTab: 'checkin' })} />,
+    <HomeTile key="checkin" label="Check-in" view={checkedIn} testID="home-tile-checkin" prompt={checkedIn.value === TILE_PROMPT.checkIn} onPress={() => navigation.navigate('Habits', { initialTab: 'checkin' })} />,
   ];
   const pairs: React.ReactNode[][] = [];
   for (let i = 0; i < tiles.length; i += 2) pairs.push(tiles.slice(i, i + 2));
