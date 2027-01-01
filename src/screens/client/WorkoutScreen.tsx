@@ -687,6 +687,7 @@ export default function WorkoutScreen() {
     if (pendingAssignments.length === 1) navigation.navigate('WorkoutAssignmentDetail', { assignmentId: pendingAssignments[0].id });
     else openPlans();
   };
+  const readAll = () => Promise.all([loadData(), refreshAssignments()]);
   const retryLoad = async () => {
     setRetrying(true);
     await loadData();
@@ -705,6 +706,10 @@ export default function WorkoutScreen() {
   const ways = dayStarts ? ownWays : { ...ownWays, physician };
   const trainState = assignmentsQuery.isLoading ? 'loading' : assignmentsQuery.isError && !assignmentRows.length ? 'failed' : 'ready';
   const reading = firstTry(assignmentsQuery);
+  // NO-SIGNAL-WORKOUT: the coach's workout on the phone does not wait for the routines and the history, which stand under it
+  // once they are read. With nothing read at all the day says so, once for the whole page.
+  const noneRead = trainV2 && loadError && trainState === 'failed';
+  const restUnknown = isLoading || noneRead || (trainV2 && loadError && trainState === 'loading');
   // LINE-START-M: Start opens the page before the workout with the workout shown here, and that page reads it again itself; one
   // under way opens where it stopped.
   const startAssigned = (params: StartParams) => {
@@ -739,7 +744,7 @@ export default function WorkoutScreen() {
     </View>
   );
 
-  if (isLoading && trainV2) {
+  if (isLoading && trainV2 && !assignmentRows.length) {
     return (
       <Screen edges={[]} scrollRef={pageArea} testID="workout" contentStyle={styles.content}>
         <TrainHead on rows={[]} today={today} state="loading">{header}</TrainHead>
@@ -748,7 +753,7 @@ export default function WorkoutScreen() {
       </Screen>
     );
   }
-  if (isLoading) {
+  if (isLoading && !trainV2) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
         <ActivityIndicator size="large" color={sc.accent} />
@@ -774,6 +779,7 @@ export default function WorkoutScreen() {
   // WORKOUT-STATES-M (C2_first, R2): before any workout of hers or from the coach (that read loading or settled empty),
   // the lines that only say there is nothing yet stay off; her first workout, the coach's or a failed read brings them back.
   const firstDay = trainV2 && !loadError && historyRows.length === 0 && trainState !== 'failed' && assignmentRows.length === 0;
+  const historyOff = loadError || firstDay || restUnknown;
   // FIX-987R4 (owner #203-E80; operator FLOW-1 "plans row always"): the owner's flow starts at Workout plans, so the
   // row shows whenever the read holds a workout, flag on or off, whatever is open or done; the hero stays the one
   // forest action. Its line counts what is done, else what waits ("1 workout waiting", R4-W1), never "0 completed".
@@ -801,7 +807,7 @@ export default function WorkoutScreen() {
 
         {trainV2 ? (
           <TrainDay workout={featured} rows={assignmentRows} saved={historyRows} onOpen={openAssigned} reading={reading && !LINE_PAGES} wait={startWait} physician={physician} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
-            coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={refreshAssignments} today={today} />
+            coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={noneRead ? readAll : refreshAssignments} noneRead={noneRead} today={today} />
         ) : null}
 
         {assignedLeads ? (
@@ -863,16 +869,16 @@ export default function WorkoutScreen() {
 
         {/* My routines. After a failed load the error stands in for the
             routines, history and charts; Create a routine stays. */}
-        <View style={styles.sectionHeader}>
+        {restUnknown ? null : <View style={styles.sectionHeader}>
           <QuietOverline style={{ marginBottom: 0 }}>My routines</QuietOverline>
           <HapticPressable intent="medium" onPress={() => navigation.navigate('RoutineBuilder')} accessibilityLabel="Create a routine" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
             <Ionicons name="add-circle-outline" size={24} color={sc.accentText} />
           </HapticPressable>
-        </View>
+        </View>}
 
         {/* C1-TRAIN-TAB: with a workout at the top, Start workout stays the one forest action, so after a failed
             load Try again is a quiet link; otherwise the failure surface below is today's (romanP3FlagOff). */}
-        {loadError && dayStands ? (
+        {restUnknown ? null : loadError && dayStands ? (
           <View style={styles.hero} testID="workout-load-error">
             <Text style={styles.heroNote}>Your routines and history did not load. Check the connection, then try again.</Text>
             <QuietTextButton label="Try again" onPress={() => void retryLoad()} disabled={retrying} testID="workout-load-error-retry" />
@@ -924,8 +930,8 @@ export default function WorkoutScreen() {
         )}</>}
 
         {/* Recent workouts */}
-        {loadError || firstDay ? null : <QuietOverline style={styles.sectionOverline}>Recent workouts</QuietOverline>}
-        {loadError || firstDay ? null : historyRows.length === 0 ? (
+        {historyOff ? null : <QuietOverline style={styles.sectionOverline}>Recent workouts</QuietOverline>}
+        {historyOff ? null : historyRows.length === 0 ? (
           <EmptyStateNoData
             headline="No recent workouts"
             body="Complete a workout to see your history here."
@@ -997,7 +1003,7 @@ export default function WorkoutScreen() {
           </HapticPressable>
         ) : null}
         {/* Charts follow every training action; empty charts are one sentence. */}
-        {!loadError && (historySessions.length > 0 || recentSessions.length > 0 || routines.length > 0 || assignmentsList.length > 0) ? <FadeInView>
+        {!loadError && !restUnknown && (historySessions.length > 0 || recentSessions.length > 0 || routines.length > 0 || assignmentsList.length > 0) ? <FadeInView>
           <View style={styles.statsRow}>
             <View style={styles.statCard}>
               <QuietOverline>This week</QuietOverline>
@@ -1013,7 +1019,7 @@ export default function WorkoutScreen() {
             </View> : null}
           </View>
         </FadeInView> : null}
-        {loadError || firstDay ? null : <FadeInView delay={80}>
+        {historyOff ? null : <FadeInView delay={80}>
           {weeklyVolume.some((w) => w.volume > 0) ? (
             <View style={styles.chartCard}>
               <View style={styles.chartHeader}>
@@ -1032,7 +1038,7 @@ export default function WorkoutScreen() {
             </View>
           ) : <Text style={styles.chartEmptyText}>Complete workouts to see volume data</Text>}
         </FadeInView>}
-        {loadError || firstDay || (muscleVolume.length > 0 && !muscleVolume.some((d) => d.volume > 0 && MUSCLES_DISPLAY.some((m) => isMuscle(d, m)))) ? null : <FadeInView delay={120}>
+        {historyOff || (muscleVolume.length > 0 && !muscleVolume.some((d) => d.volume > 0 && MUSCLES_DISPLAY.some((m) => isMuscle(d, m)))) ? null : <FadeInView delay={120}>
           {muscleVolume.length > 0 ? (
             <View style={styles.muscleCard}>
               <QuietOverline>Muscle breakdown</QuietOverline>
