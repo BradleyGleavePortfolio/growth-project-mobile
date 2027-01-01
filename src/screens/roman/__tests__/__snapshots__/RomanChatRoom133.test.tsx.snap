@@ -126,7 +126,6 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
             testID="roman-chat-name"
           >
             <Text
-              accessibilityRole="header"
               maxFontSizeMultiplier={1.4}
               style={
                 [
@@ -931,7 +930,6 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
             testID="roman-chat-name"
           >
             <Text
-              accessibilityRole="header"
               maxFontSizeMultiplier={1.4}
               style={
                 [
