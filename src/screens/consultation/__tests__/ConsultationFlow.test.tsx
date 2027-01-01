@@ -114,11 +114,11 @@ describe('ConsultationFlow', () => {
   it('skips P8 when every screening answer is no', async () => {
     const a = fullAnswers();
     delete a.C1;
-    await seedLocal({ ...a, P7: undefined }, 'P7');
+    await seedLocal({ ...a, P7: undefined }, 'P');
     const r = await renderFlow(makeApi());
-    await waitFor(() => r.getByTestId('consult-screen-P7'));
-    expect(r.getByText('Question 7 of 7')).toBeTruthy();
-    await fireEvent.press(r.getByTestId('consult-option-no'));
+    await waitFor(() => r.getByTestId('consult-screen-P'));
+    await fireEvent.press(r.getByTestId('consult-screening-none'));
+    await fireEvent.press(r.getByTestId('consult-continue'));
     await waitFor(() => r.getByTestId('consult-screen-C1'));
   });
 
@@ -126,18 +126,13 @@ describe('ConsultationFlow', () => {
     const a = fullAnswers();
     delete a.C1;
     delete a.P4;
-    await seedLocal(a, 'P4');
+    await seedLocal(a, 'P');
     const r = await renderFlow(makeApi());
-    await waitFor(() => r.getByTestId('consult-screen-P4'));
-    await fireEvent.press(r.getByTestId('consult-option-yes'));
-    // Yes does not auto-advance: it reveals an optional note and Continue.
-    expect(r.getByTestId('consult-screen-P4')).toBeTruthy();
+    await waitFor(() => r.getByTestId('consult-screen-P'));
+    await fireEvent.press(r.getByTestId('consult-screening-some'));
+    await fireEvent.press(r.getByTestId('consult-tick-P4'));
     await fireEvent.changeText(r.getByTestId('consult-detail-text-P4'), 'Old knee surgery');
     await fireEvent.press(r.getByTestId('consult-continue'));
-    for (const n of [5, 6, 7]) {
-      await waitFor(() => r.getByTestId(`consult-screen-P${n}`));
-      await fireEvent.press(r.getByTestId('consult-option-no'));
-    }
     await waitFor(() => r.getByTestId('consult-screen-P8'));
     expect(r.getByText('Thanks for answering honestly, Maya.')).toBeTruthy();
     const guidance = r.getByText(/Choose an effort where you can still hold a conversation/);

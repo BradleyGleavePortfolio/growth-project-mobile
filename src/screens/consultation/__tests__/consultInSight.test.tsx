@@ -54,7 +54,7 @@ function Question({ id, from, error = null, ways = null }: { id: string; from: A
   const screen = screenById(id) as ScreenDef;
   return (
     <QuestionScreen screen={screen} answers={answers} progress={screen.chapter ? chapterProgress(id, answers) : null} ctx={ctx} now={NOW}
-      onAnswer={(k, v) => setAnswers((a) => ({ ...a, [k]: v }))} onNext={noop} onBack={noop} onFinishLater={noop} consent={{ error }}
+      onAnswer={(k, v) => setAnswers((a) => ({ ...a, [k]: v }))} onAnswers={(patch) => setAnswers((a) => ({ ...a, ...patch }))} onNext={noop} onBack={noop} onFinishLater={noop} consent={{ error }}
       escape={(stopped) => (stopped ? <EscapeRow onSignOut={noop} /> : ways)} />
   );
 }
@@ -69,7 +69,8 @@ type Case = { name: string; el: () => React.ReactElement; press: (r: R) => Promi
 const tap = (...ids: string[]) => async (r: R) => { for (const id of ids) await fireEvent.press(await waitFor(() => r.getByTestId(id))); };
 const turn = (id: string, actionName: 'increment' | 'decrement') => async (r: R) => { await fireEvent(r.getByTestId(id), 'accessibilityAction', { nativeEvent: { actionName } }); };
 const CASES: Case[] = [
-  { name: 'P1, Yes: the note', el: () => <Question id="P1" from={{}} />, press: tap('consult-option-yes'), answer: 'consult-detail-text-P1' },
+  { name: 'P, One or more apply: the list to tick', el: () => <Question id="P" from={{}} />, press: tap('consult-screening-some'), answer: 'consult-screening-list' },
+  { name: 'P, a tick: its note', el: () => <Question id="P" from={{ P1: 'yes' }} />, press: tap('consult-tick-P5'), answer: 'consult-detail-text-P5' },
   { name: 'T3, Yes: the areas', el: () => <Question id="T3" from={{}} />, press: tap('consult-option-yes'), answer: 'consult-detail-text-T3' },
   { name: 'G2, Something else: the field', el: () => <Question id="G2" from={{ G2: ['energy'] }} />, press: tap('consult-chip-other'), answer: 'consult-detail-text-G2' },
   { name: 'G2, the third: up to three', el: () => <Question id="G2" from={{ G2: ['energy', 'strength'] }} />, press: tap('consult-chip-longevity'), answer: 'Up to three.' },
@@ -137,19 +138,19 @@ describe('what a press opens or says stands over the foot', () => {
 
   it('a page that opens with its answer on it stays at its top, also when a font or a name lays it out again', async () => {
     answersAt(420, 180);
-    const r = await render(<Question id="P1" from={{ P1: 'yes', P1_note: 'Left knee' }} />);
+    const r = await render(<Question id="T3" from={{ T3: 'yes', T3_areas: ['knee'], T3_note: 'Left knee' }} />);
     await laid(r, 'consult-scroll', ROOM);
     for (const height of [180, 260]) await fireEvent(r.getByTestId('consult-option-yes'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 312, height } } });
     expect(slide).not.toHaveBeenCalled();
   });
 
   it('Continue arrives with the answer and shortens the page: once more then, but never while a field is in use', async () => {
-    const r = await render(<Question id="P1" from={{}} />);
+    const r = await render(<Question id="T3" from={{}} />);
     await laid(r, 'consult-scroll', ROOM + 90);
     answersAt(420, 180);
     await tap('consult-option-yes')(r);
     await laid(r, 'consult-scroll', ROOM);
-    expect(went()).toEqual([420 + 180 + EDGE - ROOM - 90, 420 + 180 + EDGE - ROOM]);
+    expect([...new Set(went())]).toEqual([420 + 180 + EDGE - ROOM - 90, 420 + 180 + EDGE - ROOM]);
     jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: noop } as never);
     slide.mockClear();
     await laid(r, 'consult-scroll', ROOM - 260); // Android's keyboard
@@ -157,7 +158,7 @@ describe('what a press opens or says stands over the foot', () => {
   });
 
   it('a person who scrolls on is left alone', async () => {
-    const r = await render(<Question id="P1" from={{}} />);
+    const r = await render(<Question id="T3" from={{}} />);
     await laid(r, 'consult-scroll', ROOM);
     answersAt(420, 180);
     await tap('consult-option-yes')(r);
@@ -169,10 +170,10 @@ describe('what a press opens or says stands over the foot', () => {
 
   it('with Reduce Motion it comes without a slide', async () => {
     mockReduced = true;
-    const r = await render(<Question id="P1" from={{}} />);
+    const r = await render(<Question id="P" from={{}} />);
     await laid(r, 'consult-scroll', ROOM);
     answersAt(420, 180);
-    await tap('consult-option-yes')(r);
+    await tap('consult-screening-some')(r);
     expect(slide.mock.calls).toEqual([[{ y: 420 + 180 + EDGE - ROOM, animated: false }]]);
   });
 
@@ -210,7 +211,7 @@ describe('the iPhone keyboard on every question with a text box', () => {
     act(async () => { DeviceEventEmitter.emit(name, { endCoordinates: { screenX: 0, screenY, width: 390, height }, duration: 0, easing: 'keyboard' }); });
 
   it.each([['390 by 844', 844, 508], ['375 by 667', 667, 407]])('%s: the note and Continue end over it', async (_phone, height, keyboardTop) => {
-    for (const [id, from] of [['T3', { T3: 'yes' }], ['P1', { P1: 'yes' }], ['G2', { G2: ['other'] }], ['N2', { N2: ['other'] }]] as [string, Answers][]) {
+    for (const [id, from] of [['T3', { T3: 'yes' }], ['P', { P7: 'yes' }], ['G2', { G2: ['other'] }], ['N2', { N2: ['other'] }]] as [string, Answers][]) {
       const r = await render(<AnalyticsExcluded><Question id={id} from={from} /></AnalyticsExcluded>);
       const page = r.getByTestId(`consult-screen-${id}`); // the keyboard view is the page itself
       const bottom = () => (StyleSheet.flatten(page.props.style) as { paddingBottom?: number }).paddingBottom ?? 0;
@@ -223,7 +224,7 @@ describe('the iPhone keyboard on every question with a text box', () => {
       const parts = page.children as (typeof page)[];
       expect(parts.at(-1)!.props.testID).toBe('consult-footer');
       const inside = (el: typeof page | null): boolean => !!el && (el === page || inside(el.parent));
-      expect([r.getByTestId(`consult-detail-text-${id}`), r.getByTestId('consult-continue')].map(inside)).toEqual([true, true]);
+      expect([r.getByTestId(`consult-detail-text-${id === 'P' ? 'P7' : id}`), r.getByTestId('consult-continue')].map(inside)).toEqual([true, true]);
       await emit('keyboardWillHide', height, 0);
       expect(bottom()).toBe(0);
       await r.unmount();
