@@ -17,6 +17,7 @@ import type { FoundPhoto } from '../../../utils/log/mealPhotoLinks';
 import type { FoodDayViewProps, Styles } from '../FoodDayView';
 import DayTools from './DayTools';
 import DayTotalsLine from './DayTotalsLine';
+import { builtWords } from '../../builtMeal/BuiltTile';
 import MealTile from './MealTile';
 import { Mark, extraRow, foodRows, head, n, nowRow, offlineLine, photoRow, workoutRow } from './dayRows';
 
@@ -87,7 +88,7 @@ export default function FirstDay({ s, masthead, leftLine, isToday, failed, notic
             {head(s, label, kcal)}
             {mine.length ? <Text style={s.serifName}>{joinNames(mine.map((l) => l.foodName))}</Text>
               : <Text style={s.nothing}>Nothing yet</Text>}
-            {waiting.length ? <Text style={s.meta}>{offlineLine(waiting)}</Text> : null}
+            {waiting.length || builtWords(mine) ? <Text style={s.meta}>{waiting.length ? offlineLine(waiting) : builtWords(mine)}</Text> : null}
           </View>
           {mine.length && drawn ? <MealTile logs={mine} /> : null}
         </HapticPressable>

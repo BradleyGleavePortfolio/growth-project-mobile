@@ -252,6 +252,10 @@ const ROUTES: Route[] = [
   { method: 'GET',  pattern: /^\/lessons$/,                 handler: () => [] },
   { method: 'GET',  pattern: /^\/lessons\/recommended$/,    handler: () => [] },
 
+  // No restaurant menus in the store pictures: the Food day and its search stay as they are.
+  { method: 'GET',  pattern: /^\/foods\/chains$/,           handler: () => ({ chains: [] }) },
+  { method: 'GET',  pattern: /^\/me\/foods\/built$/,        handler: () => ({ usuals: [] }) },
+
   // Lists / prep guide ───────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/lists\/(grocery|shopping)$/, handler: () => ({ items: [] }) },
   // The one shopping list: no meal of the demo plan brings food, no recipe is chosen and nothing is typed.

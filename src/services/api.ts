@@ -813,6 +813,19 @@ export const foodApi = {
   chainMenu: (key: string) => api.get(`/foods/chains/${encodeURIComponent(key)}`),
 };
 
+/**
+ * BOWL-PHONE: meals built at a restaurant counter. The phone sends the picks; the server adds them up from its own menu. `key` is the
+ * save's client key, as for POST /log/food: sent twice, it is one line in the day. A server without these answers 404.
+ */
+export const builtMealApi = {
+  usuals: () => api.get('/me/foods/built'),
+  open: (foodItemId: string) => api.get(`/me/foods/built/${encodeURIComponent(foodItemId)}`),
+  log: (data: Record<string, unknown>, key: string) => withTutorialSignal(
+    api.post('/me/foods/built', { ...data, client_uuid: key }, queuedSendConfig({ headers: { 'Idempotency-Key': key } })), 'meal_logged'),
+  change: (entryId: string, data: Record<string, unknown>) =>
+    api.put(`/me/foods/built/entries/${encodeURIComponent(entryId)}`, data),
+};
+
 export const logApi = {
   logFood: (data: {
     date: string;
