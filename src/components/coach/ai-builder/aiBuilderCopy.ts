@@ -120,3 +120,20 @@ export const doneWords = (changed: number, exercises?: number) => {
   if (exercises === undefined) return `Done. ${changed === 1 ? '1 change is' : `${changed} changes are`} in your plan.`;
   return exercises === 1 ? 'Done. 1 exercise is in your plan.' : `Done. ${exercises === 2 ? 'Both' : `All ${word(exercises)}`} are in your plan.`;
 };
+
+// ROMAN-WEEK (ASK-ROMAN-BESIDE-M, part 2): a whole week on the program's page. Roman counts the days there, the button and each row the changes.
+export const WEEK_WISHES = {
+  progress: { button: 'One step up', says: 'One step up for the week.', day: 'one step up' },
+  deload: { button: 'Deload week', says: 'Fewer sets this week.', day: 'fewer sets' },
+} as const;
+export const WEEK_WORDS = {
+  safe: 'Nothing changes until you apply.', minute: 'Each day can take a minute.', on: 'Roman is on this day', none: 'No changes for this week.',
+  noUndo: 'There is no Undo for a whole week.', mayStand: "Roman's changes may already be in these workouts.",
+} as const;
+export const weekAsks = (week: number) => `What does week ${week + 1} need?`;
+/** While the days come in: "Two of three days are in." */
+export const daysIn = (n: number, of: number) => `${start(word(n))} of ${word(of)} days ${areIn(n)}.`;
+/** What stands in a day's row: "4 changes", the same words the button counts with. */
+export const changesIn = (n: number) => (n ? changes(n) : 'No changes');
+export const weekApplied = (n: number, days: number, week: number) => `Applied ${changes(n)} across ${days === 1 ? '1 day' : `${days} days`} in week ${week + 1}.`;
+export const notChanged = (days: number) => `${start(word(days))} ${days === 1 ? 'day was' : 'days were'} not changed.`;
