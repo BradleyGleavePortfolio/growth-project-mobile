@@ -18,7 +18,6 @@ import { LineNotes } from './LineNotes';
 import { LineNow, type LineSetProps } from './LineNow';
 import { LinePair } from './LinePair';
 import { LineRest } from './LineRest';
-import { LineRun } from './LineRun';
 import { useBack } from './LineRows';
 import { lastDone, nextAt, pairAt, type Cursor, type LineEngine } from './lineModel';
 import { lineColors } from './lineRules';
@@ -127,7 +126,6 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     if (last && reps <= 0 && !typed.includes('reps')) engine.enter(at.exercise, at.set, 'reps', last.reps);
     engine.toggle(at.exercise, at.set);
   };
-  if (exercises[at.exercise].run) return <LineRun key={placeOf(at)} engine={engine} at={at} onDone={() => onDone(['weight', 'reps'])} onMore={onMore} />;
   const Page = pairAt(exercises, at).length > 1 ? LinePair : LineNow;
   return <Page engine={engine} at={at} onDone={onDone} onMore={onMore} zeros={zeros} clip={clip} hold={engine.past ? undefined : hold} />;
 }

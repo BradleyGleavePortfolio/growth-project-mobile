@@ -3,9 +3,6 @@ import { partsOf, roundOf, sessionBlocks, withoutLone } from './supersetRounds';
 import { exerciseNameKey, savedName } from '../../../utils/workout/exerciseSearch';
 import { toServerMuscleGroup } from '../../../utils/workout/muscleGroup';
 import { setVolume, unitField, unitOf } from '../../../utils/workout/exerciseUnit';
-import { beganOf } from '../../../utils/run/runAnswers';
-import { readRunExercise, readWords, runExercise, runKind } from '../../../utils/run/runLog';
-import { asRun } from './runExercise';
 
 export interface LoggedExercise {
   exercise_name: string;
@@ -27,9 +24,6 @@ export interface LoggedExercise {
   asked_count?: number | null;
   asked_unit?: string | null;
   asked_weight_lbs?: number | null;
-  /** RUN-LOG-M: of a run (b#1541). */
-  duration_seconds?: number | null;
-  distance_meters?: number | null;
 }
 
 export interface LoggedWorkout {
@@ -160,7 +154,7 @@ function forEachOther(exercises: SessionExercise[], original: SessionExercise, p
 export function addExercise(exercises: SessionExercise[], exercise: Exercise, opened: readonly SessionExercise[]): SessionExercise[] {
   const mark = opened.some((e) => e.planOrder !== undefined) ? { insteadOf: null } : {};
   const { row, plan } = coachRow(exercise, exercises, opened);
-  return [...exercises, asRun({ ...(plan ?? newSessionExercise(exercise)), ...(row ? {} : mark) })];
+  return [...exercises, { ...(plan ?? newSessionExercise(exercise)), ...(row ? {} : mark) }];
 }
 
 /**
@@ -191,8 +185,8 @@ export function swapExercise(list: SessionExercise[], index: number, replacement
   }
   const result = [...exercises];
   const logged = sets.filter((s) => s.completed);
-  if (logged.length) result.splice(index, 1, { ...original, sets: logged, ...(superset ? { swappedAway: true as const } : {}) }, asRun(next));
-  else result.splice(index, 1, asRun(next));
+  if (logged.length) result.splice(index, 1, { ...original, sets: logged, ...(superset ? { swappedAway: true as const } : {}) }, next);
+  else result.splice(index, 1, next);
   return result;
 }
 
@@ -213,12 +207,6 @@ function planRowFields(
 
 export function completedExercisePayload(exercise: SessionExercise, planAssignmentId?: string): LoggedExercise {
   const sets = exercise.sets.filter((s) => s.completed);
-  const { run } = exercise;
-  const kind = runKind(run?.kind);
-  if (run && kind) {
-    const { seconds = null, meters = null, felt = null } = run;
-    return runExercise(kind, { seconds, meters, felt }, run.system ?? 'imperial', beganOf(run), exercise.notes?.trim());
-  }
   return {
     exercise_name: exercise.exerciseName,
     muscle_group: toServerMuscleGroup(exercise.muscleGroup),
@@ -266,19 +254,12 @@ export function loggedWorkoutExercises(workout: LoggedWorkout): SessionExercise[
   }));
 }
 
-const runNumbers = (notes?: string) => {
-  const { seconds, meters } = readWords(notes);
-  return { reps_per_set: [], weight_per_set: [], duration_seconds: seconds, distance_meters: meters };
-};
-
 /** Replace-all endpoint: preserve every unedited exercise field, not server row ids. */
 export function loggedWorkoutEditPayload(workout: LoggedWorkout, exercises: SessionExercise[], notes: string) {
   return {
     notes,
     exercises: exercises.map((e, i) => ({
       ...completedExercisePayload(e),
-      // RUN-LOG-M: a run has no sets to correct; its numbers stand in its note, and are read from there again.
-      ...(readRunExercise(workout.exercises[i]) ? runNumbers(e.notes) : {}),
       rpe: workout.exercises[i].rpe ?? undefined,
       video_url: workout.exercises[i].video_url ?? undefined,
     })),
