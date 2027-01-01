@@ -285,7 +285,7 @@ export function amountOf(menu: Menu, meal: BuiltMeal, part: string): Amount {
 }
 
 /** A part's name in the middle of a sentence: "chicken", "American", "BBQ". */
-const inSentence = ({ name, proper }: MenuPart): string => (proper || /^.[A-Z]/.test(name) ? name : small(name));
+export const inSentence = ({ name, proper }: MenuPart): string => (proper || /^.[A-Z]/.test(name) ? name : small(name));
 const small = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
 
 /** "Supergreens", or with a count "3 soft tacos", "1 crispy taco". */
