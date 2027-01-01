@@ -398,3 +398,61 @@ it('the new server gets the fields at once; kilometers by the setting; what the 
   await next();
   await waitFor(() => expect(screen.getByTestId('train-run-0').props.accessibilityLabel).toBe('Outdoor run. 5 km, 28 min. Sam: Take Session A tomorrow.'));
 });
+
+describe('red, seat LO: what was typed on the page "Saved" stays', () => {
+  const words = async (text: string) => { await fireEvent.changeText(screen.getByTestId('run-words'), text); };
+  const KNEE = 'My left knee hurt on the hill';
+
+  it('own words, and then an underlined part is changed', async () => {
+    await open();
+    await theRun();
+    await waitFor(() => expect(held).toHaveLength(1));
+    await words(KNEE);
+    await tap('run-saved-felt');
+    await tap('run-answer-9');
+    await screen.findByTestId('run-saved');
+    expect(screen.getByTestId('run-words').props.value).toBe(KNEE);
+    await next();
+    await waitFor(() => expect(held[0]).toMatchObject({ notes: KNEE, exercises: [{ rpe: 9 }] }));
+  });
+
+  it('own words, and then an underlined part is opened and left with Back', async () => {
+    await open();
+    await theRun();
+    await words(KNEE);
+    await tap('run-saved-long');
+    await goBack();
+    await screen.findByTestId('run-saved');
+    expect(screen.getByTestId('run-words').props.value).toBe(KNEE);
+  });
+
+  it('a distance added after Finish is saved by its own Done, and no other question follows', async () => {
+    await open();
+    await begin();
+    await tap('run-answer-done');
+    await type('28');
+    await next();
+    await tap('run-finish');
+    await tap('run-add-far');
+    await type('3.1');
+    await next();
+    if (screen.queryByTestId('run-felt')) await goBack();
+    await screen.findByTestId('run-saved');
+    expect(screen.getByText('3.1 miles')).toBeTruthy();
+    await waitFor(() => expect(held).toMatchObject([{ workout_name: 'Outdoor run, 3.1 miles, 28 min' }]));
+  });
+
+  it('an hour changed after Finish does not ask "How far?" a second time', async () => {
+    await open();
+    await begin();
+    await tap('run-answer-done');
+    await type('28');
+    await next();
+    expect(question()).toBe('How far?');
+    await tap('run-finish');
+    await tap('run-saved-hour');
+    await tap('run-hour-6:30 pm');
+    await waitFor(() => expect(question()).not.toBe('How far?'));
+    expect(screen.getByTestId('run-saved')).toBeTruthy();
+  });
+});
