@@ -21,14 +21,10 @@ import ErrorBoundary from './src/components/ErrorBoundary';
 import { StatusBarBand } from './src/components/StatusBarBand';
 // Phase 11: push-channel taxonomy — register Android channels + iOS categories
 import { registerPushChannels } from './src/notifications/push-channels';
-import {
-  registerForPushNotifications,
-  installForegroundHandler,
-  installNotificationResponseHandler,
-} from './src/services/pushNotifications';
+import { installForegroundHandler, installNotificationResponseHandler } from './src/services/pushNotifications';
+import { keepPushAddressSent } from './src/services/pushAddress';
 import { installTimezoneResyncOnForeground, syncDeviceTimezone } from './src/services/timezoneSync';
 import { routePushTap } from './src/services/pushTapRouter';
-import { usersApi } from './src/services/api';
 import { authEvents } from './src/utils/authEvents';
 import { secureStorage } from './src/services/secureStorage';
 import { initDatabase } from './src/db/database';
@@ -162,41 +158,23 @@ function App() {
     return installNotificationResponseHandler(routePushTap);
   }, []);
 
-  // Register the Expo push token with the backend whenever the user signs in.
-  // authEvents fires after every successful auth state change (login, token
-  // refresh, etc.). We gate on a valid supabase_token so we don't fire on
-  // the unauthenticated path. Best-effort: push registration failure must
-  // never block the app boot.
-  //
-  // Rule 28: this path NEVER shows the OS permission prompt. It only
-  // registers the token when permission is already granted. The prompt is
-  // deferred to the post-onboarding Home card (PushPermissionCard).
+  // The address of this phone's alerts goes to the account: at the start, after every sign-in, and again on a return to the
+  // front while the account does not have it yet. Rule 28: this path NEVER shows the OS permission prompt; that waits for
+  // the Home card (PushPermissionCard). Best-effort: a failure must never block the app boot.
+  useEffect(() => keepPushAddressSent(() => secureStorage.getItem('supabase_token')), []);
+
+  // C05 item 7: workout reminders use the client's local timezone. Independent of push permission; best-effort.
   useEffect(() => {
-    const tryRegisterPushToken = async () => {
+    const sendTimezone = async () => {
       try {
         const token = await secureStorage.getItem('supabase_token');
-        if (!token) return; // not authenticated
-        // C05 item 7: workout reminders use the client's local timezone.
-        // Independent of push permission; best-effort.
-        syncDeviceTimezone(token).catch((e: unknown) => {
-          if (__DEV__) console.warn('Failed to sync timezone', e);
-        });
-        const result = await registerForPushNotifications({ requestPermission: false });
-        if (result.token) {
-          await usersApi.updatePushToken(result.token);
-        }
+        if (token) await syncDeviceTimezone(token);
       } catch (e) {
-        if (__DEV__) console.warn('Failed to register push token', e);
+        if (__DEV__) console.warn('Failed to sync timezone', e);
       }
     };
-
-    // Run once on mount in case the user is already logged in (warm start).
-    tryRegisterPushToken();
-
-    // Also run on every auth change so newly signed-in users register immediately.
-    const unsubscribe = authEvents.onAuthChange(tryRegisterPushToken);
-    return unsubscribe;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    void sendTimezone(); // a warm start: somebody is signed in already
+    return authEvents.onAuthChange(sendTimezone);
   }, []);
 
   // C-312-3: resync the device timezone when the app returns to the
