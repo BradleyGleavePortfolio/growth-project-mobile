@@ -2,7 +2,7 @@
 
 Every new client gets the consultation in `src/screens/consultation/` (`RootNavigator` mounts `ConsultationOnboardingNavigator` for `authState === 'onboarding'`, B14). The lean six-screen flow (`LeanQ1`–`LeanQ6`, `LeanOnboardingNavigator`) was not mounted after B14 and was deleted in ONBQ-TILES (owner #MOCK-ONBQ-PATH op 1).
 
-What stays here is the legacy long flow, `OnboardingStep1`–`OnboardingStep10` plus `OnboardingResults`: preserved code, not mounted by RootNavigator. It writes to the AsyncStorage key `onboarding_data` via `utils/onboardingStore.ts`.
+What stays here is the legacy long flow, `OnboardingStep1`–`OnboardingStep10` plus `OnboardingResults`: preserved code, not imported or mounted by RootNavigator, so in no build (HIDDEN-OUT-M). It writes to the AsyncStorage key `onboarding_data` via `utils/onboardingStore.ts`.
 
 ## Key files
 

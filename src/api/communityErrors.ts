@@ -165,6 +165,8 @@ const BY_CODE: Record<string, string> = {
   // Coach create: the name is already used in their workspace, archived too.
   'community.cohort.name_taken':
     'You already used this name for a cohort. Choose a different name.',
+  'community.challenge.ended': 'This challenge has ended.',
+  'community.challenge.not_started': 'This challenge has not started yet.',
   'community.challenge.not_joined': 'Join the challenge first, then you can comment.',
   'community.moderation.not_found':
     'This report has already been handled or removed. Pull down to refresh the queue.',
@@ -296,6 +298,12 @@ function outboundRequestId(config: { headers?: unknown } | undefined): string | 
     }
   }
   return null;
+}
+
+/** The sentence for a challenge that is over or has not begun, where trying again cannot help; null for any other failure. */
+export function challengeClosedWords(err: unknown): string | null {
+  const code = (axiosLike(err)?.response?.data as ErrorBody | null | undefined)?.code;
+  return code === 'community.challenge.ended' || code === 'community.challenge.not_started' ? BY_CODE[code] : null;
 }
 
 /** First 8 characters, uppercased: easy to read out, enough to search logs. */

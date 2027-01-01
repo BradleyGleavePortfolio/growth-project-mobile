@@ -47,6 +47,11 @@ import { forestPop as fp } from '../../../../theme/tokens';
 const api = jest.mocked(communityChallengesApi);
 const get = (wire as unknown as { get: jest.Mock }).get;
 
+/** The phone's zone, as the machine reads it (process.env inside a suite is a copy). */
+const zone = (tz?: string) => require('vm').runInThisContext(tz ? `process.env.TZ = '${tz}'` : 'delete process.env.TZ');
+/** A 409 as the app's own wire hands it on, with the server's code. */
+const refusal = (code: string) => new CommunityApiError('conflict', 409, 'refused', { isAxiosError: true, config: {}, response: { status: 409, data: { error: 'conflict', code } } });
+
 const mine = (progress_value: number, target_value: number | null = 12, over: Partial<CommunityChallengeParticipation> = {}): CommunityChallengeParticipation => ({
   challenge_id: 'ch-1', user_id: 'me-1', progress_value, target_value, progress_fraction: null, completed: false, completed_at: null,
   last_logged_at: null, leaderboard_opted_in: false, ...over,
@@ -197,6 +202,27 @@ describe('not joined', () => {
   });
 });
 
+describe('the server says it has ended', () => {
+  it('Join: one sentence on its own card, which says Finished and has no button; back on the page the next one stands there', async () => {
+    const ended = challenge({ id: 'first', title: 'First', ends_at: '2026-10-20T04:00:00Z', my_participation: null });
+    const next = challenge({ id: 'next', title: 'Next', ends_at: '2026-10-28T04:00:00Z', my_participation: null });
+    answers(ended, next);
+    api.join.mockImplementation(async () => {
+      answers({ ...ended, status: 'completed', ends_at: '2026-10-17T15:59:00.123Z' }, next);
+      throw refusal('community.challenge.ended');
+    });
+    await openTab();
+    await fireEvent.press(await screen.findByTestId('community-challenge-join'));
+    expect(await screen.findByText('Challenge · Finished')).toBeTruthy();
+    expect(screen.getByText('First')).toBeTruthy();
+    expect(screen.getByTestId('community-challenge-problem')).toHaveTextContent('This challenge has ended.');
+    expect(screen.queryByTestId('community-challenge-join')).toBeNull();
+    await act(async () => { mockFocus?.(); });
+    expect(await screen.findByText('Next')).toBeTruthy();
+    expect(screen.queryByTestId('community-challenge-problem')).toBeNull();
+  });
+});
+
 describe('which one, and what stands under it', () => {
   it('takes the joined one that runs and ends first; the others are behind "All challenges"', async () => {
     answers(
@@ -213,10 +239,20 @@ describe('which one, and what stands under it', () => {
     expect(mockNavigate).toHaveBeenCalledWith('CommunityChallenges');
   });
   it('one that has not started says when, and there is nothing to log yet', async () => {
-    answers(challenge({ starts_at: '2026-11-01T12:00:00Z', ends_at: '2026-11-30T12:00:00Z', my_participation: mine(0) }));
+    answers(challenge({ starts_at: '2026-11-01T04:00:00Z', ends_at: '2026-12-01T05:00:00Z', my_participation: mine(0) }));
     await openTab();
     expect(await screen.findByText('Challenge · Starts Nov 1')).toBeTruthy();
     expect(screen.queryByTestId('community-challenge-log')).toBeNull();
+  });
+  it('a phone west of the coach says the coach\'s first day: Oct 1, not Sep 30', async () => {
+    const was = process.env.TZ;
+    zone('Pacific/Honolulu');
+    try {
+      jest.setSystemTime(new Date('2026-09-28T16:00:00Z'));
+      answers(challenge({ starts_at: '2026-10-01T07:00:00.000Z', ends_at: '2026-11-01T07:00:00.000Z', my_participation: mine(0) }));
+      await openTab();
+      expect(await screen.findByText('Challenge · Starts Oct 1')).toBeTruthy();
+    } finally { zone(was); }
   });
   it('the last one that ran is finished, with its number and no button', async () => {
     answers(challenge({ ends_at: '2026-10-10T00:00:00Z', my_participation: mine(12) }));

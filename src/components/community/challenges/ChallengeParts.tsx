@@ -1,7 +1,8 @@
 /**
  * CHALLENGES-TAB-M: what every challenge page of the client is made of, as the goal picture client_7_challenges and the
  * board of Style B have it: the small line, the number with its pieces, the button, the card, and the words about days.
- * A day is the phone's own calendar day. What the server did not send is not drawn, and never a nought.
+ * The first and the last day are the coach's (utils/challengeDays); how many are left is counted on the phone's own calendar.
+ * What the server did not send is not drawn, and never a nought.
  */
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
@@ -9,6 +10,7 @@ import Svg, { Path } from 'react-native-svg';
 import HapticPressable from '../../HapticPressable';
 import type { CommunityChallenge } from '../../../api/communityChallengesApi';
 import { brand, forestPop as fp, neutral, radius } from '../../../theme/tokens';
+import { firstDayOf, lastDayOf } from '../../../utils/challengeDays';
 import { dateText } from '../../../utils/date';
 
 /** The line icons of the drawing, on a grid of 24. A reader never hears one; the row says it. */
@@ -43,6 +45,16 @@ export function phaseOf(c: Pick<CommunityChallenge, 'status' | 'starts_at' | 'en
   return c.starts_at !== null && Date.parse(c.starts_at) > now ? 'soon' : 'running';
 }
 
+const LATE_LOG = 24 * 60 * 60 * 1000;
+/** Whether the server takes a log: from the start until 24 hours after the end (its community-challenge-life.ts), so the last
+ *  evening counts on a phone west of the coach, where the challenge is over before the day is. */
+export function takesLog(c: Pick<CommunityChallenge, 'status' | 'starts_at' | 'ends_at'>, now: number): boolean {
+  const phase = phaseOf(c, now);
+  if (phase !== 'over') return phase === 'running';
+  const since = c.ends_at === null ? -1 : now - Date.parse(c.ends_at);
+  return since >= 0 && since < LATE_LOG;
+}
+
 /** "14 days left"; on the last day "Ends today". */
 export function daysLeftWords(endsAt: string, now: number): string {
   const left = day(lastMoment(endsAt)) - day(now);
@@ -59,11 +71,12 @@ export function weekWords(startsAt: unknown, endsAt: unknown, now: number): stri
 }
 
 type Challenge = CommunityChallenge;
-/** "Oct 31": the last day of something that ends then. */
-export const lastDayWords = (endsAt: string): string => dateText(lastMoment(endsAt), 'short');
+/** "Oct 1" and "Oct 31": the coach's first day and last day. */
+export const firstDayWords = (startsAt: string): string => dateText(firstDayOf(startsAt), 'short');
+export const lastDayWords = (endsAt: string): string => dateText(lastDayOf(endsAt), 'short');
 /** "Starts Nov 1" before it runs, else "Oct 10 to Nov 9". */
 export function spanWords(c: Pick<Challenge, 'status' | 'starts_at' | 'ends_at'>, now: number): string | null {
-  const first = c.starts_at && dateText(Date.parse(c.starts_at), 'short');
+  const first = c.starts_at && firstDayWords(c.starts_at);
   if (phaseOf(c, now) === 'soon') return `Starts ${first}`;
   const last = c.ends_at && lastDayWords(c.ends_at);
   return first && last ? `${first} to ${last}` : last ? `Ends ${last}` : null;

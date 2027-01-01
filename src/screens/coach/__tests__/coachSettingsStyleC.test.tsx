@@ -118,7 +118,7 @@ beforeEach(async () => {
     'GET /profile': says({ bio: 'the old place' }),
     'PUT /profile': refuses(409),
     'GET /coach/clients': says([{ id: 'a' }, { id: 'b' }]),
-    'GET /coach/practice': says({ practice_type: 'both' }),
+    'GET /coach/practice': says({ practice_type: 'both' }), // HIDDEN-OUT-M: such a coach sees the same rows
     'GET /me/delete-account/status': says({ state: 'none' }),
     'GET /me/ai-consent/coach': says({ state: 'granted', granted: true }),
   };
@@ -196,7 +196,6 @@ const TODAY: [string, Row[]][] = [
   ['Concierge', [['Roman', '', ['RomanChat'], 'Ask about programming, nutrition or running your practice.']]],
   ['Privacy', [['Roman (AI by Anthropic)', 'shield-checkmark-outline', null], ['Blocked users', 'ban-outline', ['BlockedUsers'], "Review and unblock people you've blocked from DMs"],
     ['Your conversations with Roman', 'time-outline', ['RomanConversations'], 'Kept until you delete them or your account']]],
-  ['Cross-pillar practice', [['Both pillars view', 'git-merge-outline', ['BothPillars'], 'Unified roster \u00b7 universal search \u00b7 holistic insights']]],
   ['Privacy and data', [['Trust and privacy', 'shield-checkmark-outline', ['TrustCenter']], ['My data', 'download-outline', ['DataExport']], ['Delete my account', 'trash-outline', ['DeleteAccount']]]],
   ['Support', [['Support', 'chatbubble-ellipses-outline', ['SupportInbox'], 'Write to the support team.'], ['Help center', 'help-circle-outline', null, 'Guides for inviting clients, billing, and troubleshooting']]],
 ];
@@ -252,7 +251,7 @@ it('4: a screen reader hears the words that stand there, what more was said is t
     Money: 'Opens earnings, payouts and business numbers', 'Import my records': 'Import data from another platform',
     'Notification preferences': 'Channel and quiet-hour controls', Roman: 'Ask about programming, nutrition or running your practice.',
     'Blocked users': "View and manage the users you've blocked", 'Your conversations with Roman': 'See, open and delete your past conversations with Roman',
-    'Both pillars view': 'Unified Body and Wealth roster, universal search, and cross-pillar insights', 'My data': 'Download a copy of your personal data',
+    'My data': 'Download a copy of your personal data',
     'Delete my account': 'Opens the account deletion screen with a 14-day grace period', Support: 'Opens the support page', 'Help center': 'Opens the help center in your browser',
   };
   for (const [label, hint] of Object.entries(hints)) expect([label, button(row(ui, label)).props.accessibilityHint]).toEqual([label, hint]);
@@ -952,15 +951,11 @@ it('16: back from a page behind a row nothing on the page goes and comes again, 
   wire['GET /me/delete-account/status'] = says({ state: 'confirmed', purge_after: '2027-01-08T12:00:00.000Z' });
   const ui = await show();
   const before = JSON.stringify(ui.toJSON());
-  expect(before).toContain('Both pillars view');
-  const [practice, deletion] = [held(), held()];
-  wire['GET /coach/practice'] = practice.answer;
+  const deletion = held();
   wire['GET /me/delete-account/status'] = deletion.answer;
   await act(async () => { [...mockFocus].forEach((on) => on()); });
   expect(JSON.stringify(ui.toJSON())).toBe(before);
   // The new answers still count.
-  await practice.give({ practice_type: 'fitness_only' });
   await deletion.give({ state: 'none' });
-  expect(gone(ui.queryByText('Both pillars view'))).toBe(true);
   expect(ui.getByText('Delete my account')).toBeTruthy();
 });

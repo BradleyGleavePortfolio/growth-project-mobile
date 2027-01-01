@@ -1,6 +1,6 @@
 // Pure source-level inspection of CoachNavigator: no NavigationContainer is
-// mounted. The aim is to fail loud if someone removes the Settings → Billing
-// or Settings → TrustCenter route, or accidentally re-introduces a broken
+// mounted. The aim is to fail loud if someone removes the Settings →
+// TrustCenter route, or accidentally re-introduces a broken
 // 'Settings' bottom-tab name when the rest of the codebase has migrated to
 // 'SettingsStack'. Mounting a real navigator pulls in react-native-screens +
 // reanimated, which jest-expo can do, but the wiring assertions below are
@@ -21,11 +21,6 @@ describe('CoachNavigator wiring', () => {
     expect(NAV_SRC).toMatch(/import FeaturedCoachEditorScreen from '\.\.\/screens\/coach\/featured\/FeaturedCoachEditorScreen'/);
   });
 
-  it('registers a Billing route inside the Settings stack', () => {
-    expect(NAV_SRC).toMatch(/SettingsStack\.Screen\s+name="Billing"/);
-    expect(NAV_SRC).toMatch(/component=\{CoachBillingScreen\}/);
-  });
-
   it('registers a TrustCenter route inside the Settings stack', () => {
     expect(NAV_SRC).toMatch(/SettingsStack\.Screen\s+name="TrustCenter"/);
     expect(NAV_SRC).toMatch(/component=\{TrustCenterScreen\}/);
@@ -34,7 +29,7 @@ describe('CoachNavigator wiring', () => {
   it('exposes Settings via SettingsStack tab (not a bare Settings screen)', () => {
     expect(NAV_SRC).toMatch(/name="SettingsStack"/);
     // The old bare-screen wiring used `name="Settings"` directly on the tab.
-    // If someone reverts that, child screens (Billing, TrustCenter) become
+    // If someone reverts that, child screens (TrustCenter, SupportInbox) become
     // unreachable. Catch it at test time.
     expect(NAV_SRC).not.toMatch(/Tab\.Screen[^>]*name="Settings"\b/);
   });

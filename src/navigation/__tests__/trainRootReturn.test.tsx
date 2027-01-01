@@ -171,7 +171,7 @@ describe('NAV-FIX: a Train link keeps open work', () => {
 
   it('with nothing open, a workout push still returns to the one Train root', async () => {
     const { ref } = await mountClient();
-    await act(async () => ref.navigate('WorkoutTab', { screen: 'CoachGuidelines' }));
+    await act(async () => ref.navigate('WorkoutTab', { screen: 'ClientWorkoutViewer' }));
 
     await act(async () => trainTaps[1][1]());
 

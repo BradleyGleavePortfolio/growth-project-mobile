@@ -19,7 +19,7 @@ import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWind
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StackActions, useNavigation, useRoute } from '@react-navigation/native';
 import {
-  addDays, BoardRow, dayOf, DaysRow, daysOf, EYEBROW, FormBar, FormFoot, FormRow, GOAL_MOST, GoalRow, lastDayOf, LENGTHS, lengthWords, NameLine, nameOf, OWN, READY,
+  addDays, BoardRow, dayOf, DaysRow, daysOf, EYEBROW, FormBar, FormFoot, FormRow, GOAL_MOST, GoalRow, LENGTHS, lengthWords, NameLine, nameOf, OWN, READY,
   ReadyTiles, readyWords, sameDay, SIDE, SmallWords, WordsRow, type Days, type Length,
 } from '../../components/community/coach/ChallengeFormParts';
 import CoachGlyph, { type CoachGlyphName } from '../../components/community/coach/CoachGlyph';
@@ -33,6 +33,7 @@ import { useCoachCohorts } from '../../hooks/useCoachCommunity';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { useDraftSendKey } from '../../lib/sendOnce';
 import { colors, forestPop as fp, radius, withAlpha } from '../../theme/tokens';
+import { firstDayOf, lastDayOf } from '../../utils/challengeDays';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { Screen } from '../../ui/layout/Screen';
@@ -50,7 +51,7 @@ const isReady = (unit: string): boolean => READY.some((r) => r.unit === unit);
 
 /** What the challenge said when it was read, in the form's own terms. */
 function readAs(c: CoachChallenge) {
-  const days: Days = { first: dayOf(new Date(c.starts_at ?? c.created_at)), last: c.ends_at ? lastDayOf(c.ends_at) : null };
+  const days: Days = { first: c.starts_at ? firstDayOf(c.starts_at) : dayOf(new Date(c.created_at)), last: c.ends_at ? lastDayOf(c.ends_at) : null };
   const goal = Math.min(GOAL_MOST, Math.max(1, Math.round(c.target_value ?? 1)));
   const unit = c.unit?.trim() ?? '';
   // February has 28 days: 4 weeks and the month both fit, and the name knows which one it was.
@@ -123,7 +124,8 @@ function ChallengeForm({ challenge }: { challenge?: CoachChallenge }): React.Rea
 
   const moved = !was || !sameDay(days.first, was.days.first) || !sameDay(days.last, was.days.last);
   const daysStand = !moved || (days.last !== null && days.last > days.first);
-  const begun = was !== null && was.days.first <= today;
+  // By the clock, as the server has it: on a phone away from home the first day can begin on another day.
+  const [begun] = useState(() => challenge !== undefined && Date.parse(challenge.starts_at ?? challenge.created_at) <= Date.now());
   const canPick = (l: Length) => { const d = daysOf(l, from); return d.last >= today && (!begun || sameDay(d.first, from)); };
 
   const fields: ChallengeFields = {
