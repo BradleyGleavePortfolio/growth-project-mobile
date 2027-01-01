@@ -263,19 +263,22 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
     const opens = wasCut || (kind === 'coach' && opened === piece.text) ? piece.text : kind === 'name' && byName ? note : undefined;
     const onPress = piece.onPress ?? (opens === undefined ? undefined : () => setOpened(opened === opens ? null : opens));
     const spoken = piece.spoken ?? (kind === 'name' && away ? `${piece.text}. ${note}` : piece.text);
+    // On more than one line a phone turns a name at its hyphen ("Push-", "up"). This one looks the same and holds the word.
+    // (Not in a note: running words may turn there.)
+    const held = kind !== 'coach' && (row.lines ?? 1) > 1 ? row.text?.replace(/(\p{L})-(?=\p{L})/gu, '$1\u2011') : row.text;
     const color = kind === 'then' ? colors.pale : kind === 'last' || piece.soft ? colors.soft : colors.ink;
     const text = (
       <Text
         allowFontScaling={false}
         numberOfLines={['time', 'lead', 'result', 'end'].includes(kind) ? 1 : undefined}
         style={lineTextStyle(row, color, italic)}
-        accessibilityLabel={onPress ? undefined : piece.spoken}
+        accessibilityLabel={onPress ? undefined : piece.spoken ?? (held === row.text ? undefined : row.text)}
         accessibilityRole={kind === 'title' || kind === 'end' || kind === 'name' ? 'header' : undefined}
         // Lines of nearly one length, as drawn.
         textBreakStrategy="balanced"
         lineBreakStrategyIOS="push-out"
       >
-        {readAll ? <>{row.text?.slice(0, -READ_ALL.length)}<Text style={styles.link}>{READ_ALL}</Text></> : row.text}
+        {readAll ? <>{row.text?.slice(0, -READ_ALL.length)}<Text style={styles.link}>{READ_ALL}</Text></> : held}
       </Text>
     );
     // A line is a tap area of 48 at least; the words do not move for it. "Last time" changes numbers: only its words take a tap,

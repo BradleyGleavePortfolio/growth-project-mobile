@@ -47,10 +47,10 @@ export const sortedSlots = (p: DailyMealPlan) => [...p.slots].sort((a, b) => a.o
 /**
  * `trailing` sits at the right of the Back row (the meal page's "Edit details"); without it the masthead is as before.
  * `underBar`: the page keeps the phone's own bar in this same green (navigation/forestBar.tsx), which has Back, the clock's
- * height and the strip behind it, so the title starts right under the bar.
+ * height and the strip behind it, so the title starts right under the bar. `square`: Roman's strip stands right under it.
  */
-export function Masthead({ title, sub, onBack, trailing, underBar = false, children }: { title: React.ReactNode; sub?: string; onBack?: () => void;
-  trailing?: React.ReactNode; underBar?: boolean; children?: React.ReactNode }) {
+export function Masthead({ title, sub, onBack, trailing, underBar = false, square = false, children }: { title: React.ReactNode; sub?: string; onBack?: () => void;
+  trailing?: React.ReactNode; underBar?: boolean; square?: boolean; children?: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const clock = useScreenInsets().top + layout.statusBarGap;
   const back = onBack ? (
@@ -60,7 +60,7 @@ export function Masthead({ title, sub, onBack, trailing, underBar = false, child
     </Pressable>
   ) : null;
   return (
-    <View style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: underBar ? spacing.xs : clock }]}>
+    <View style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: underBar ? spacing.xs : clock }, square && s.square]}>
       {underBar ? null : <ForestStatusBar />}
       {trailing ? <View style={s.backRow}>{back}{trailing}</View> : back}
       {typeof title === 'string' ? <Text accessibilityRole="header" style={[s.title, { color: sc.textOnAccent }]}>{title}</Text> : title}
@@ -179,6 +179,7 @@ export function Chips<T extends string | number>({ items, value, onChange, label
 
 export const mealStyles = StyleSheet.create({
   mast: { marginHorizontal: -layout.gutter, paddingHorizontal: layout.gutter, paddingBottom: 20, gap: 6, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
+  square: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   back: { width: layout.touchMin, height: layout.touchMin, marginLeft: -10, justifyContent: 'center' },
   backRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { ...typography.display, fontSize: 40, lineHeight: 50 },

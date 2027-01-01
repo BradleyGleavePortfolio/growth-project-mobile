@@ -20,7 +20,6 @@ import {
   notificationsApi,
   deletionApi,
   AccountStatus,
-  practiceTypeApi,
 } from '../../services/api';
 import { helpUrl } from '../../config/env';
 import { featureFlags } from '../../config/featureFlags';
@@ -31,6 +30,7 @@ import { setCoachHapticsEnabled } from '../../ui/haptics/haptics.service';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { errorMessage, errorStatus } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
+import { SignOutButton } from '../../components/SignOutButton';
 // FACE+VOICE contract: the Roman concierge entry row is a Roman-voiced coach
 // surface, so it must carry Roman's actual face — never a disembodied sparkles
 // glyph. Canonical avatar lives in the roman/ lane (D-013).
@@ -82,29 +82,6 @@ export default function SettingsScreen() {
   // The server keeps no bio for a sub-coach.
   const hasBio = currentUser?.role !== 'sub_coach';
   const bio = useCoachBio(userId, hasBio, navigation);
-  const [bothPillars, setBothPillars] = useState(false);
-
-  // Read again on every return. The last answer stands until the next one: a row that left and came back took the page's
-  // place in the scroll with it (COACH-SETTINGS-C-M).
-  useEffect(() => {
-    let alive = true;
-    const loadPractice = async () => {
-      if (!userId) return;
-      try {
-        const { data } = await practiceTypeApi.get();
-        if (alive) setBothPillars(data.practice_type === 'both');
-      } catch {
-        // Unknown practice: do not offer a route that may be unavailable.
-      }
-    };
-    void loadPractice();
-    const unsubscribe = navigation.addListener?.('focus', loadPractice);
-    return () => {
-      alive = false;
-      setBothPillars(false);
-      if (typeof unsubscribe === 'function') unsubscribe();
-    };
-  }, [userId, navigation]);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -484,16 +461,6 @@ export default function SettingsScreen() {
           </StyleCGroup>
         </StyleCSection>
 
-        {bothPillars ? (
-          <StyleCSection title="Cross-pillar practice">
-            <StyleCGroup>
-              <StyleCRow icon="git-merge-outline" label="Both pillars view" detail="Unified roster · universal search · holistic insights"
-                accessibilityHint="Unified Body and Wealth roster, universal search, and cross-pillar insights"
-                onPress={() => navigation.navigate('BothPillars')} />
-            </StyleCGroup>
-          </StyleCSection>
-        ) : null}
-
         <DangerZone
           accountStatus={accountStatus}
           accountStatusLoading={accountStatusLoading}
@@ -503,7 +470,6 @@ export default function SettingsScreen() {
           onOpenDataExport={handleOpenDataExport}
           onOpenDeleteAccount={() => navigation.navigate('DeleteAccount')}
           onCancelDeletion={handleCancelDeletion}
-          onSignOut={handleSignOut}
         />
 
         <StyleCSection title="Support">
@@ -514,6 +480,8 @@ export default function SettingsScreen() {
               hint="Opens the help center in your browser" role="link" end="open-outline" onPress={() => void handleOpenHelp()} />
           </StyleCGroup>
         </StyleCSection>
+
+        <SignOutButton onPress={handleSignOut} />
 
         <StyleCGroup>
           <View style={[styleCRow.row, s.about]}>

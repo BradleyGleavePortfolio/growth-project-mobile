@@ -152,9 +152,9 @@ it('sends every tap to a real Food log path', async () => {
   await fireEvent.press(screen.getByLabelText('Previous day'));
   await fireEvent.press(screen.getByLabelText('Next day'));
   expect(props.onDateChange).toHaveBeenCalledTimes(2);
-  // The now line's Add is an extra to the meal up next.
+  // The now line's Add (1:00 pm) is an extra to the meal of the clock.
   await fireEvent.press(screen.getByTestId('food-day-add'));
-  expect(props.onSomethingElse).toHaveBeenLastCalledWith('snack');
+  expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch');
   expect(screen.queryByTestId('food-day-bell')).toBeNull();
 });
 
@@ -165,7 +165,7 @@ it('keeps an extra out of a day with every meal open, and lets Something else fi
   const oats = log('11', 'breakfast', 'Overnight oats', 390);
   const view = await show({ foodLogs: [], eaten: { calories: 0, protein: 0 } });
   await fireEvent.press(await screen.findByTestId('food-day-add'));
-  expect(props.onSomethingElse).toHaveBeenLastCalledWith('breakfast');
+  expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch');
   await view.update({ foodLogs: [oats], eaten: { calories: 390, protein: 20 } });
   expect(screen.getByLabelText('Overnight oats, logged to breakfast, 390 kcal')).toBeTruthy();
   await view.update({ foodLogs: [coffee], eaten: { calories: 30, protein: 20 } });
@@ -248,10 +248,10 @@ it('shows the first day: the meals with nothing yet, manual entry and search, al
   await fireEvent.press(screen.getByTestId('food-day-first-lunch'));
   expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch');
   await fireEvent.press(screen.getByTestId('food-day-first-search'));
-  expect(props.onSomethingElse).toHaveBeenLastCalledWith('breakfast', undefined, false); // not manual: the search box itself
+  expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch', undefined, false); // not manual: the search box itself
   await fireEvent.press(screen.getByTestId('food-day-first-manual'));
-  // FIX-930R2 (LS-930R2 B2): Enter manually opens the sheet on its manual form, for the next meal with nothing yet.
-  expect(props.onSomethingElse).toHaveBeenLastCalledWith('breakfast', undefined, true);
+  // FIX-930R2 (LS-930R2 B2): Enter manually opens the sheet on its manual form, for the meal of the clock (MEAL-CLOCK).
+  expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch', undefined, true);
 });
 
 const entry = (meal: string, id: string, name: string, kcal: number, qty: number, unit: string) => ({
@@ -309,7 +309,7 @@ it('keeps an extra out of a usual day with four meals open, and lets Something e
   const coffee = log('9', 'breakfast', 'Coffee with milk', 30);
   const view = await show({ coached: false, foodLogs: [], eaten: { calories: 0, protein: 0 } });
   await fireEvent.press(await screen.findByTestId('food-day-add'));
-  expect(props.onSomethingElse).toHaveBeenLastCalledWith('breakfast');
+  expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch');
   await view.update({ coached: false, foodLogs: [coffee], eaten: { calories: 30, protein: 20 } });
   expect(screen.getByText('UP NEXT, YOUR USUAL BREAKFAST')).toBeTruthy();
   expect(screen.getByText('Logged to breakfast')).toBeTruthy();
@@ -364,7 +364,7 @@ describe('UI-3b: coached client with no plan for the day', () => {
     await fireEvent.press(screen.getByTestId('food-day-something-else'));
     expect(props.onSomethingElse).toHaveBeenLastCalledWith('snack', { fillsUsualMeal: true });
     await fireEvent.press(screen.getByTestId('food-day-add'));
-    expect(props.onSomethingElse).toHaveBeenLastCalledWith('snack');
+    expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch');
     expect(props.onLogPlanned).not.toHaveBeenCalled();
   });
 

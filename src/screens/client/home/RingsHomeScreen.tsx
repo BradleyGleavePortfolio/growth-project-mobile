@@ -12,7 +12,7 @@
  * everything down to the dials stands on one forest masthead from the top of the phone, and the page with its 24 pt
  * corners overlaps the masthead's foot and holds the rest. The look only: order, words and actions are UI-1's.
  */
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -36,7 +36,7 @@ import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
 import CoachlessHomeSlot from '../../../components/coachless/CoachlessHomeSlot';
 import HomeDial, { DIAL_SIZE, TRACK_ALPHA } from '../../../components/home/rings/HomeDial';
 import { SkeletonList } from '../../../ui/skeletons/Skeleton';
-import { foodDial, lastNightSleep, noHealthSource, proteinDial, type DialView } from '../../../components/home/rings/homeRings';
+import { foodDial, lastNightSleep, noHealthSource, proteinDial, sleepWeek, type DialView } from '../../../components/home/rings/homeRings';
 import { sleepTile, type ReadState } from '../../../components/home/rings/homeTiles';
 import { movementsDial } from '../../../components/home/rings/movements';
 import type { WorkoutOffer, WorkoutsToday } from '../../../components/home/rings/useWorkoutsToday';
@@ -127,8 +127,15 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const physician = usePhysicianOk(workout);
   const { ask: askPhysician } = physician;
   const waits = physician.waits && workout.starts;
+  // MSG-TIME-M: with a coach the ask for alerts stands first on the page until it is answered, message or not: the coach's first
+  // one may go out minutes after the sign-up, when the app is closed already.
+  const [askShown, setAskShown] = useState(false);
+  const asksAlerts = coached && askShown;
+  // One thing at a time: Roman's tip waits until the ask is answered, or known not to come.
+  const [askDue, setAskDue] = useState(true);
   // Until the health answers are known a button that starts a workout is in outline too, without the line: same place, same size.
-  const quiet = waits || (workout.starts && !physician.known);
+  // And any button while the ask stands over it: one green button at a time.
+  const quiet = waits || asksAlerts || (workout.starts && !physician.known);
   // TOUR-STEP5-M: the tour's targets step points at the Calories dial here (the older Home has its targets card).
   const tourTargets = useTutorialStore((s) =>
     featureFlags.clientTutorial && s.tutorial.status === 'active' && currentGate(s.tutorial)?.target === 'macro-card');
@@ -137,10 +144,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const now = new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = bucketDateLocal(now, timeZone);
-  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
-  const range = { from: new Date(y, m - 1, d - 7).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
   const sleepRead = useWearableSamples(
-    { bucket: 'SLEEP_RECOVERY', from: range.from, to: range.to, granularity: 'day', preferredOnly: true },
+    { bucket: 'SLEEP_RECOVERY', ...sleepWeek(now, timeZone), granularity: 'day', preferredOnly: true },
     { enabled: !!currentUser },
   );
   const checkIn = useTodayCheckIn(today, !!currentUser);
@@ -223,7 +228,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
         <View style={styles.page} testID="home-page"><StyleCPaper scrolls style={styles.paper}>
           {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
-          {currentUser ? <TourTip id="home" page={pageArea} style={{ marginTop: 24 }} /> : null}
+          {coached ? <PushPermissionCard presentation="home" onShown={setAskShown} onDue={setAskDue} style={styles.alerts} /> : null}
+          {currentUser ? <TourTip id="home" page={pageArea} waits={coached && askDue} style={{ marginTop: 24 }} /> : null}
           {buttonFirst ? null : romanLine}
           <View style={coached ? styles.cta : styles.ctaFirst}>
             {workout.exists === 'loading' ? (
@@ -239,7 +245,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               </>
             ) : (
               // With no workout yet, food logging is the primary action (as on today's Home).
-              <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} testID="home-explore-cta" />
+              <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} tone={asksAlerts ? 'outline' : 'forest'} testID="home-explore-cta" />
             )}
           </View>
           {buttonFirst ? romanLine : null}
@@ -248,7 +254,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>
             <PendingInviteBanner />
-            <PushPermissionCard presentation="section" />
+            {coached ? null : <PushPermissionCard presentation="section" />}
             <FinishJoining />
             <CoachIntroductionBanner />
             <FullMacrosIntroCard carbsG={day.carbsTarget} fatG={day.fatTarget} />
@@ -279,6 +285,7 @@ const styles = StyleSheet.create({
   physicianLink: { marginTop: 3, marginBottom: -11 },
   physicianOk: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center' },
   pay: { marginTop: 24, marginBottom: 0, paddingTop: 0, paddingBottom: 0, borderTopWidth: 0 }, // the page's own top edge stands for its rule; the Roman line or the button below brings its own gap
+  alerts: { marginTop: 24 },
   notices: { marginTop: layout.sectionGap },
   // The real parts' own heights (the 44 pt row, the date, the dials with their two lines), so nothing jumps when Home comes.
   waitingActions: { height: 50, justifyContent: 'center', paddingTop: 6, marginBottom: 20 },

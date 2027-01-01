@@ -3,7 +3,7 @@
  * Mounted by HK-3a's `WearablesShell` when `?bucket=recovery`.
  *
  * Above-the-fold cap ≤5 primary chunks (brief §5.1):
- *   1. RecoveryRingHero (single ring — NOT three)
+ *   1. RecoveryRingHero (single ring — NOT three): a tracker's score, else last night's sleep by Home's rule
  *   2. PhantomCalmBanner (only when there's a deficit to communicate)
  *   3. SleepStagesCard
  *   4. HrvTrendCard
@@ -32,6 +32,7 @@ import { colors as brand, layout, lightTokens, radius, spacing, typography } fro
 import { logger } from '../../../utils/logger';
 import type { MoreStackParamList } from '../../../navigation/ClientNavigator';
 
+import { sleepNight, sleepWeek } from '../../../components/home/rings/homeRings';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { FreshnessChip } from './components/FreshnessChip';
 import { PhantomCalmBanner } from './components/PhantomCalmBanner';
@@ -47,6 +48,7 @@ import {
   recoveryScore,
   sleepStages,
   sleepDeficit,
+  deficitOf,
   trendFor,
   latestValue,
   respiration,
@@ -73,13 +75,6 @@ export interface SleepRecoveryScreenProps {
 
 type Nav = NativeStackNavigationProp<MoreStackParamList>;
 
-/** Window: last 7 days, day-granularity for trends. */
-function windowRange(): { from: string; to: string } {
-  const to = new Date();
-  const from = new Date(to.getTime() - 7 * 24 * 60 * 60 * 1000);
-  return { from: from.toISOString(), to: to.toISOString() };
-}
-
 export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepRecoveryScreenProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -89,13 +84,14 @@ export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepR
   // are the recovery bucket, but the parse is the #8 guard the auditor checks).
   const bucket = bucketParamSchema.parse(bucketParam ?? 'recovery');
 
-  const { from, to } = useMemo(() => windowRange(), []);
+  // Home's own window and rule, so the ring and Home's Sleep tile read one answer (SLEEP-RING).
+  const now = new Date();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [moreOpen, setMoreOpen] = useState(false);
 
   const query = useWearableSamples({
     bucket: 'SLEEP_RECOVERY',
-    from,
-    to,
+    ...sleepWeek(now, timeZone),
     granularity: 'day',
     preferredOnly: true,
   });
@@ -150,7 +146,10 @@ export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepR
   // ── Real overview ──
   const score = recoveryScore(data);
   const stages = sleepStages(data);
-  const deficit = sleepDeficit(data);
+  // Without a score the banner speaks of the same night as the ring.
+  const night = sleepNight(data, now, timeZone);
+  const shown = night.asleepMin ?? night.before?.asleepMin ?? null;
+  const deficit = score !== null ? sleepDeficit(data) : shown !== null ? deficitOf(shown) : null;
   const hrvTrend = trendFor(data, 'HRV_MS');
   const hrvLatest = latestValue(data, 'HRV_MS');
   const resp = respiration(data);
@@ -188,7 +187,7 @@ export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepR
         <View style={styles.freshnessSlot}>
           <FreshnessChip bucket="SLEEP_RECOVERY" tone="cool" onPress={goToConnections} />
         </View>
-        <RecoveryRingHero score={score} colors={colors} size={240} />
+        <RecoveryRingHero score={score} night={night} colors={colors} size={240} />
       </View>
 
       {/* 2 — Factual sleep-duration banner (conditional). */}
