@@ -48,6 +48,7 @@ import { noteForClient } from '../../utils/coach/exerciseNote';
 import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/workout/changeLine';
 import { countWord } from '../../utils/workout/exerciseUnit';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
+import { assignmentDay, dayInWords } from '../../utils/workout/workoutDay';
 import { CoachNoteCard } from './train/CoachNoteCard';
 import { blocksOf, coachFirstName, dayTitle, roundsOf, rowChange, TRAIN_COPY, type StartParams } from './train/TrainToday';
 import { LineStartWithClip } from './active-workout/line/LineStart';
@@ -179,7 +180,9 @@ export default function WorkoutAssignmentDetailScreen() {
   const note = coachless || changedSince || pointsHere ? undefined : workout.client_note?.trim();
   const takenOut = clientTakenOutLine(changes.removed, by, known, plan.exercises.map((e) => e.exercise_external_id));
   const isCompleted = !!workout.completed_at;
-  const actionLabel = resume ? 'Resume workout' : 'Start workout';
+  const today = getTodayString();
+  const early = !resume && assignmentDay(workout) > today ? dayInWords(assignmentDay(workout), today, true) : null;
+  const actionLabel = resume ? 'Resume workout' : early ? lineWords.startEarly : 'Start workout';
   const pull = <RefreshControl refreshing={pulled} onRefresh={onRefresh} tintColor={mast.ink} />;
 
   if (LINE_PAGES && !isCompleted) {
@@ -187,7 +190,7 @@ export default function WorkoutAssignmentDetailScreen() {
       <LineStartWithClip
         key={workout.id} plan={plan} nameOf={nameFor} knownName={known} note={note} author={coach(changes.noteBy)}
         by={by} since={changedSince ? clientStartedLine(by) : null} takenOut={takenOut}
-        resume={resume} loading={namesLoading} waiting={waiting} onStart={() => { start(); }}
+        resume={resume} early={early} loading={namesLoading} waiting={waiting} onStart={() => { start(); }}
         onBack={back} refreshControl={pull} tour={{ pointsHere, backAlone }}
       />
     );
@@ -217,7 +220,7 @@ export default function WorkoutAssignmentDetailScreen() {
     >
       {backAlone ? null : (
         <WorkoutMasthead
-          eyebrow={[formatPlanType(plan.type), dayTitle(workout, getTodayString())].filter(Boolean).join(' · ')}
+          eyebrow={[formatPlanType(plan.type), dayTitle(workout, today)].filter(Boolean).join(' · ')}
           title={drawnPlanName(plan.name, 'card')}
           line={`${plan.durationMinutes ? `About ${plan.durationMinutes} min · ` : ''}${plan.exercises.length} exercise${plan.exercises.length === 1 ? '' : 's'}`}
         >

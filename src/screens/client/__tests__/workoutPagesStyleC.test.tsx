@@ -202,10 +202,10 @@ it('Your weeks: the This week card, of the same green, stands 24 pt under the to
   expect(gap).toBe(24);
 });
 
-it('a planned workout: Start workout stays pinned under the page, outside what scrolls', async () => {
+it('a planned workout of a later day: Start early (TRAIN-DONE) stays pinned under the page, outside what scrolls', async () => {
   const { view } = await open('WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, DEVICES[1]);
-  expect(within(view.getByTestId('assignment-detail-footer')).getByText('Start workout')).toBeTruthy();
-  expect(within(view.getByTestId('assignment-detail-scroll')).queryByText('Start workout')).toBeNull();
+  expect(within(view.getByTestId('assignment-detail-footer')).getByText('Start early')).toBeTruthy();
+  expect(within(view.getByTestId('assignment-detail-scroll')).queryByText('Start early')).toBeNull();
   expect(within(view.getByTestId('assignment-detail-scroll')).getByText('Pause at the bottom')).toBeTruthy();
 });
 

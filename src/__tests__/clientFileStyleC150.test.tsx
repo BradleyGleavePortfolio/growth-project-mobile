@@ -73,6 +73,7 @@ const file = () => (
         <Stack.Screen name="ClientsList">{() => null}</Stack.Screen>
         <Stack.Screen name="ClientDetail" component={ClientDetailScreen} />
         <Stack.Screen name="ClientMessages">{() => null}</Stack.Screen>
+        <Stack.Screen name="CallPage">{() => null}</Stack.Screen>
         <Stack.Screen name="Messages">{() => null}</Stack.Screen>
       </Stack.Navigator>
     </NavigationContainer>
@@ -133,6 +134,17 @@ it('flag on: opens on This week with the name, the ring, the day strip and the f
   expect(coachApi.getClientWeek).toHaveBeenCalledWith('client-test');
   expect(view.getAllByRole('tab').map((t) => t.props.testID)).toEqual(TABS.map((k) => `file-tab-${k}`));
   expect(band(view)).toEqual(FOREST);
+});
+
+it('CALL-PAGE: the page before the call is the first card where the server has it, and no card on a server that does not say so', async () => {
+  let view = await render(file());
+  await view.findByTestId('file-card-workouts');
+  expect(view.queryByTestId('file-card-call')).toBeNull();
+  await view.unmount();
+  clientWeek = { ...clientWeek, call_page: true } as typeof clientWeek;
+  view = await render(file());
+  await fireEvent.press(await view.findByTestId('file-card-call'));
+  expect(ref.getCurrentRoute()).toMatchObject({ name: 'CallPage', params });
 });
 
 // B1 (Opus, FIX739): the ring is the server's week, so a delivered program's later weeks cannot hide it.

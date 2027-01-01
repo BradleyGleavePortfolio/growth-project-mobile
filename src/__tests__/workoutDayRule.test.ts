@@ -302,7 +302,12 @@ function parsesAStoredDate(file: string, source: string): boolean {
 const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/ActiveWorkoutScreen.tsx': [['started_at: sessionStartTimeRef.current.toISOString()', 'the start instant sent to the server, not a day read']],
   'src/offline/models/WorkoutLog.ts': [['loggedAt: new Date(row.logged_at)', 'the queued row keeps its logged instant']],
-  'src/offline/sync/sync-engine.ts': [['completed_at: answer.completed_at ?? new Date().toISOString()', 'the instant of the finish, as the server answered it, written into the kept list; no day is read']],
+  'src/offline/sync/sync-engine.ts': [
+    ['started_at: answer.started_at ?? input.started_at ?? a.started_at', 'the instant it was begun, written into the kept rows; no day is read'],
+    ['completed_at: answer.completed_at ?? at', 'the instants of the finish, as the server or the stored row has them, written into the kept rows; no day is read'],
+    ['at: new Date(row.logged_at).toISOString()', 'the instant the finished workout was stored on this phone; no day is read'],
+  ],
+  'src/utils/workout/nextAssignment.ts': [["a.started_at ?? a.completed_at ?? ''", 'the instant a done workout was begun; its day is read by instantDay (dayPlan)']],
   'src/components/coach/ai-entry/ClientCopyBar.tsx': [['scheduled_for: getTodayString()', "the save of the coach's local today (listed above)"]],
   'src/screens/coach/several/GiveWorkoutScreen.tsx': [['scheduled_for: day }', 'the save of the picked calendar day, sent as "YYYY-MM-DD" (listed above)']],
   'src/screens/client/train/MissedDayCard.tsx': [
@@ -388,14 +393,14 @@ const PLACED: Record<string, { why: string; lines: string[] }> = {
   'src/api/workoutBuilderApi.ts': { why: 'types and request shapes only', lines: [] },
   'src/screens/coach/client-detail/types.ts': { why: 'types only', lines: [] },
   'src/utils/workout/workoutDay.ts': { why: 'the rule itself', lines: ['row?.scheduled_for'] },
-  'src/services/api.ts': { why: 'request shapes; workout and assignment dates pass through unread; the weight save key (m#921) names the save by its own calendar date, not a workout day', lines: ['JSON.stringify([data.weight_lbs, data.date ?? null'] },
+  'src/services/api.ts': { why: 'request shapes; workout and assignment dates pass through unread; the weight save key (m#921) names the save by its own calendar date, not a workout day; the shopping list is asked for with the phone\'s day', lines: ['JSON.stringify([data.weight_lbs, data.date ?? null', "api.get('/me/shopping-list', { params: { date } })"] },
   'src/api/coachAiExecutionApi.ts': { why: 'AI action rows ordered by when they were made, not a workout day', lines: ['created_at: now', 'a.created_at < b.created_at'] },
   'src/db/workoutDb.ts': { why: 'on-device exercise volume; getDailyVolumeBreakdown has no caller (checked below)', lines: ['date: r.day'] },
   'src/screens/client/WorkoutAssignmentDetailScreen.tsx': { why: "completed_at read only as done or not done; its day (scheduled_for) through Train's dayTitle, which asks the rule", lines: [] },
   'src/screens/client/train/useWorkoutStart.ts': { why: 'completed_at read only as done or not done', lines: [] },
   'src/screens/consultation/useSessionMinutes.ts': { why: 'completed_at read only as done or not done', lines: [] },
   'src/screens/client/home/RingsHomeScreen.tsx': { why: "today's date line and a style name; the movements come from movements.ts", lines: ['styles.date', 'date: { marginBottom'] },
-  'src/screens/client/LogScreen.tsx': { why: 'meal days (food log calendar dates), not a workout', lines: ['date: day', 'repeatMeal.date === addDays(selectedDate, -1)', 'new Date(`${repeatMeal.date}T00:00:00`)'] },
+  'src/screens/client/LogScreen.tsx': { why: 'meal days (food log calendar dates), not a workout', lines: ['date: day', 'date: takeLogDay()', 'date: selectedDate, mealType: log.mealType', 'repeatMeal.date === addDays(selectedDate, -1)', 'new Date(`${repeatMeal.date}T00:00:00`)'] },
   'src/screens/client/ProgressScreen.tsx': { why: 'weigh-in days (calendar dates), not a workout', lines: ['a.date.localeCompare(b.date)', 'l.date === dateStr', 'date: getTodayString()', 'formatSince(firstLog.date)', 'new Date(`${log.date}T00:00:00`)', 'lastLog.date', 'formatLogDate(log.date)'] },
   'src/screens/client/progress/ProgressV2.tsx': { why: 'bests already dated by progressV2.ts', lines: ['short(best.date)'] },
 };

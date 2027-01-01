@@ -37,14 +37,13 @@ import ChallengeProgressSheet from '../../components/community/ChallengeProgress
 import ChallengeBoard, { ChallengeDetails, withoutBlocked } from '../../components/community/challenges/ChallengeBoard';
 import ChallengeNotes, { type NoteAuthor } from '../../components/community/challenges/ChallengeNotes';
 import {
-  amountWords, ChallengeButton, ChallengeProgress, daysLeftWords, firstDayWords, goalWords, lastDayWords, Overline, phaseOf, spanWords, takesLog, TITLE, toGoWords,
+  amountWords, ChallengeButton, ChallengeProgress, goalWords, Overline, phaseOf, spanWords, takesLog, TITLE, toGoWords, whenWords,
 } from '../../components/community/challenges/ChallengeParts';
 import { useSpaceMembers } from '../../components/community/space-chat/spaceMembers';
 import {
   communityChallengesApi,
   CHALLENGE_COMMENTS_PAGE_LIMIT,
   CHALLENGE_LEADERBOARD_PAGE_LIMIT,
-  type CommunityChallenge,
   type CommunityChallengeDetail,
   type CommunityChallengeParticipation,
 } from '../../api/communityChallengesApi';
@@ -107,14 +106,6 @@ const boardSpoken = (n: number) => (n ? `Leaderboard loaded, ${n} ${n === 1 ? 'r
 const refused = (err: unknown): boolean => err instanceof CommunityApiError && (err.kind === 'forbidden' || err.kind === 'gone' || err.status === 404);
 
 const NOT_CHANGED = 'Sharing did not change. Try again.';
-
-/** The days of the card: "14 days left", "Starts Nov 1", "Ended Oct 31"; null when the coach gave none. */
-function whenWords(c: CommunityChallenge, now: number): string | null {
-  const phase = phaseOf(c, now);
-  if (phase === 'over') return c.ends_at && Date.parse(c.ends_at) <= now ? `Ended ${lastDayWords(c.ends_at)}` : 'Finished';
-  if (phase === 'soon') return `Starts ${firstDayWords(c.starts_at as string)}`;
-  return c.ends_at ? daysLeftWords(c.ends_at, now) : null;
-}
 
 export default function CommunityChallengeDetailScreen(): React.ReactElement {
   const route = useRoute<CommunityRoute<'CommunityChallengeDetail'>>();

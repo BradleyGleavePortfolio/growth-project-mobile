@@ -98,6 +98,8 @@ interface Props {
   planMeal?: PlanMealSheet;
   /** KITCHEN-DOOR-M (R3): the Saved meals tab with Open Kitchen; LogScreen passes it only to a sheet with no link. */
   saved?: SavedPart;
+  /** BOWL-PHONE: the restaurant builder's door, under the search box. */
+  underSearch?: React.ReactNode;
 }
 
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -223,6 +225,7 @@ export default function FoodSearchModal(props: Props) {
                   {!manualMode ? (
                     <FoodSearchView
                       over={over}
+                      underSearch={props.underSearch}
                       searchQuery={props.searchQuery}
                       onSearchChange={props.onSearchChange}
                       onClearSearch={props.onClearSearch}

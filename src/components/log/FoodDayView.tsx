@@ -28,6 +28,7 @@ import PlanFoods from '../mealplan/PlanFoods';
 import DayNotice from './day/DayNotice';
 import DayTotalsLine, { type DayTotals } from './day/DayTotalsLine';
 import FirstDay from './day/FirstDay';
+import { builtWords } from '../builtMeal/BuiltTile';
 import MealTile, { TILE_ROOM, tileFits } from './day/MealTile';
 import { Mark, extraRow, foodRows, head, n, nowRow, offlineLine, photoRow, workoutRow } from './day/dayRows';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
@@ -47,6 +48,7 @@ import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
 import { hasParts } from '../../utils/log/mealFoods';
 import { countsInDay } from '../../utils/log/queuedDay';
+import { useOneList } from '../../screens/client/grocery/oneList';
 import { changeNote, firstName, mealDoor, updatedSlotIds } from '../../screens/client/mealplan/planMeal';
 import { firstNameOrNull } from '../../utils/userName';
 
@@ -153,6 +155,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const nowMin = isToday ? p.nowMin ?? clock : null;
   const top = insets.top + layout.statusBarGap;
 
+  const { list: oneList } = useOneList();
   const plan = useQuery({
     queryKey: ['meal-plan', 'today', p.selectedDate],
     queryFn: () => mealTemplatesApi.todayForClient(p.selectedDate).then((r) => r.data),
@@ -305,7 +308,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   // The next meal has foods to leave out: its card then has three links, so they are a little smaller.
   const twoLinks = !!(isPlan && p.onPartOf && next && hasParts(next.foods));
   const door = (x: DaySlot, inCard = false) => {
-    const words = isPlan && p.onOpenPlanMeal ? mealDoor(recipeOf.get(x.key), x.foods) : null;
+    const words = isPlan && p.onOpenPlanMeal ? mealDoor(recipeOf.get(x.key), x.foods, !!oneList) : null;
     return words ? (
       <View key={`door-${x.key}`} style={inCard ? undefined : s.linkRow}>
         {inCard ? null : <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>}
@@ -327,7 +330,8 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const slotRow = (x: DaySlot, min: number | null) => {
     const isDone = x.logs.length > 0;
     const waiting = x.logs.filter((l) => l.offline === 'waiting');
-    const sub = isDone ? (waiting.length > 0 ? offlineLine(waiting) : x.status) : x.usual ? loggedOn(x.usual.days, yesterday)
+    const built = builtWords(x.logs);
+    const sub = isDone ? (waiting.length > 0 ? offlineLine(waiting) : x.status ?? built) : x.usual ? loggedOn(x.usual.days, yesterday)
       : x.label === 'Pre-workout' && workoutLine ? workoutLine : null;
     const name = !isDone && x.usual ? `Your usual: ${x.name}` : x.name;
     const kcal = isDone ? x.logs.reduce((t, l) => t + l.calories, 0) : x.kcal;
@@ -335,7 +339,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
     const marked = updated.has(x.key);
     return (
       <View key={x.key}>
-        <HapticPressable intent="light" disableAnimation disabled={!isDone} onPress={() => setOpen(expanded ? null : x.key)}
+        <HapticPressable intent="light" disableAnimation disabled={!isDone} onPress={() => (built ? p.onEditFood(x.logs[0]) : setOpen(expanded ? null : x.key))}
           accessibilityRole={isDone ? 'button' : 'text'} accessibilityState={isDone ? { expanded } : undefined}
           accessibilityLabel={`${min != null ? `${clockOf(min)}. ` : ''}${x.label}${marked ? ', updated' : ''}. ${name}.${sub ? ` ${sub}.` : ''} ${n(kcal)} kcal${x.plan ? `. From ${x.plan}.` : ''}`}
           style={s.row} testID={`food-day-slot-${x.key}`}>

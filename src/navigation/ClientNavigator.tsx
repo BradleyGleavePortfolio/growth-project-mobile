@@ -34,10 +34,9 @@ import HousePackageScreen from '../screens/client/HousePackageScreen';
 import type { HousePackage, RenewalCoach } from '../lib/planRenewal';
 import HabitsScreen from '../screens/client/HabitsScreen';
 import LogScreen from '../screens/client/LogScreen';
-import RecipesScreen from '../screens/client/RecipesScreen';
 import RecipeDetailScreen from '../screens/client/RecipeDetailScreen';
 import PlanMealScreen from '../screens/client/mealplan/PlanMealScreen';
-import GroceryListScreen from '../screens/client/GroceryListScreen';
+import ShopTabs from '../screens/client/ShopTabs';
 import PrepGuideScreen from '../screens/client/PrepGuideScreen';
 import ProgressScreen from '../screens/client/ProgressScreen';
 import FastingScreen from '../screens/client/FastingScreen';
@@ -109,6 +108,10 @@ import PackageCheckoutScreen from '../screens/client/PackageCheckoutScreen';
 import ClientDailyMealPlanScreen from '../screens/client/ClientDailyMealPlanScreen';
 import FoodWeekScreen from '../screens/client/foodweek/FoodWeekScreen';
 import KitchenScreen from '../screens/client/kitchen/KitchenScreen';
+import BuiltMealScreen from '../screens/client/builtmeal/BuiltMealScreen';
+import type { BuiltMeal } from '../lib/builtMeal/types';
+import type { MealType } from '../types';
+import type { PlanLink } from '../utils/log/planLink';
 import ClientWorkoutViewerScreen from '../screens/client/ClientWorkoutViewerScreen';
 import YourWeeksScreen from '../screens/client/workouts/YourWeeksScreen';
 import WorkoutAssignmentDetailScreen from '../screens/client/WorkoutAssignmentDetailScreen';
@@ -194,6 +197,7 @@ const ProtectedWorkoutAssignmentDetailScreen = withProtectedScreen(WorkoutAssign
 const ProtectedClientDailyMealPlanScreen = withProtectedScreen(ClientDailyMealPlanScreen, OWN);
 const ProtectedFoodWeekScreen = withProtectedScreen(FoodWeekScreen, OWN);
 const ProtectedKitchenScreen = withProtectedScreen(KitchenScreen, OWN);
+const ProtectedBuiltMealScreen = withProtectedScreen(BuiltMealScreen, OWN);
 const ProtectedFastingScreen = withProtectedScreen(FastingScreen, OWN);
 const ProtectedLogScreen = withProtectedScreen(LogScreen, OWN);
 const ProtectedClientMacrosScreen = withProtectedScreen(ClientMacrosScreen, OWN);
@@ -218,6 +222,13 @@ const ProtectedCalendarSessionScreen = withProtectedScreen(CalendarSessionScreen
 const ProtectedPlanMealScreen = withProtectedScreen(PlanMealScreen, OWN);
 /** Side padding @react-navigation/bottom-tabs puts on each tab button (BottomTabItem tabVerticalUiKit). */
 const TAB_BUTTON_PADDING = 5;
+/**
+ * ROMAN-CHAT (the owner's Samsung, 01-01): in six equal tabs "Community" had 5 points to the edge of a phone 412 wide, and
+ * none with the letters a little larger. A long word has a wider tab; the letters keep their size.
+ */
+const TAB_SHARE: Record<string, number> = { CalendarTab: 1.15, MoreTab: 0.85, CommunityTab: 1.6 };
+const TAB_SHARES = 6.6; // of all six; with one switched off the others only have more
+const tabShare = (route: string) => TAB_SHARE[route] ?? 1;
 // ─── Param lists ──────────────────────────────────────────────────────────────
 
 export type HomeStackParamList = {
@@ -455,7 +466,12 @@ function backOnlyHeader(title = '', onMasthead: boolean | string = false) {
 const PLAN_BAND = lightTokens.surface.forestBand;
 
 /** RECIPES-FOOD-M (owner #CABO-E34): Food's own stack over the Food day. What is opened from Food stays there: the tab stays lit, Back leads to the day. */
-export type FoodStackParamList = { FoodDay: undefined }
+export type FoodStackParamList = {
+  /** `editEntry`: a line of the day whose sheet opens once (BOWL-PHONE: "Move or delete" in the restaurant builder). */
+  FoodDay: { editEntry?: string } | undefined;
+  /** BOWL-PHONE: the restaurant builder: a new meal for a day, `meal` to start from, or `entry`, a line of the day, to change. */
+  BuiltMeal: { chain: string; date: string; mealType: MealType; link?: PlanLink; meal?: BuiltMeal; entry?: { id: string; foodItemId: string } };
+}
   & Pick<MoreStackParamList, 'Kitchen' | 'Recipes' | 'RecipeDetail' | 'PrepGuide' | 'GroceryList' | 'PlanMeal' | 'FoodWeek' | 'ClientDailyMealPlan'>;
 
 const Tab           = createBottomTabNavigator<ClientTabParamList>();
@@ -631,15 +647,17 @@ function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
       }}
     >
       <FoodStackNav.Screen name="FoodDay" options={{ title: 'Food' }}>
-        {({ navigation }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
+        {({ navigation, route }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
           if (navigation.isFocused()) onDay1Saved?.('first_meal');
-        }} />}
+        }} editEntry={route.params?.editEntry} onEditEntry={() => navigation.setParams({ editEntry: undefined })} />}
       </FoodStackNav.Screen>
-      <FoodStackNav.Screen name="Recipes" component={RecipesScreen} />
+      {/* A swipe from the edge would drop a meal half built; the page's own Back goes one step back. */}
+      <FoodStackNav.Screen name="BuiltMeal" options={{ gestureEnabled: false }}>{() => <ProtectedBuiltMealScreen onSaved={() => onDay1Saved?.('first_meal')} />}</FoodStackNav.Screen>
+      <FoodStackNav.Screen name="Recipes" component={ShopTabs} />
       <FoodStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
       <FoodStackNav.Screen name="PrepGuide" component={PrepGuideScreen} />
       <FoodStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
-      <FoodStackNav.Screen name="GroceryList" component={GroceryListScreen} />
+      <FoodStackNav.Screen name="GroceryList" component={ShopTabs} />
       {/* You holds these three too, behind its own rows. */}
       <FoodStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <FoodStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />
@@ -831,16 +849,16 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       screenOptions={({ route, navigation }) => ({
         headerShown: false,
         tabBarShowLabel: true,
-        // B26: six labelled tabs on a 360 pt Android phone leave 60 pt each;
+        // B26: six labelled tabs on a 360 pt Android phone leave about 60 pt each;
         // the label keeps one line (tokens typography.tabLabel*, no side
         // padding on the item, shrinks rather than wraps at large text).
         // SHOTS-134B 3: the tab button inside the item keeps bottom-tabs' own
         // 5 pt padding, which left the label 50 pt and clipped "Community"
         // (58.5 pt) where text cannot shrink (web). The label reaches back over
-        // that padding so it gets the full 60 pt; it still shrinks on phones.
+        // that padding so it gets the whole tab; it still shrinks on phones.
         tabBarLabel: ({ focused, color, children }) => (
           <FitText
-            room={(w) => w / 6}
+            room={(w) => (w * tabShare(route.name)) / TAB_SHARES}
             maxFontSizeMultiplier={1.3}
             style={[
               focused ? typography.tabLabelActive : typography.tabLabel,
@@ -848,7 +866,7 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
             ]}
           >{children}</FitText>
         ),
-        tabBarItemStyle: { paddingHorizontal: 0 },
+        tabBarItemStyle: { paddingHorizontal: 0, flex: tabShare(route.name) },
         // LS-1106 B1: on an iPhone the bar stays, behind the keyboard. A bar that steps aside makes the page grow after React
         // Native has set its room for the keyboard, and the last part of the page can no longer be scrolled into view.
         tabBarHideOnKeyboard: Platform.OS === 'android',
@@ -904,13 +922,15 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       />
       <Tab.Screen
         name="Log"
-        options={{
+        options={({ route }) => ({
           tabBarAccessibilityLabel: 'Log food',
           title: 'Food',
           tabBarIcon: ({ color }) => (
             <Ionicons name="restaurant-outline" size={24} color={color} />
           ),
-        }}
+          // BOWL-PHONE: the builder is the whole screen, its button at the foot, as drawn.
+          ...(getFocusedRouteNameFromRoute(route) === 'BuiltMeal' ? { tabBarStyle: { display: 'none' as const } } : {}),
+        })}
       >
         {() => <FoodStackNavigator onDay1Saved={onDay1Saved} day1NoteVisible={day1NoteVisible} />}
       </Tab.Screen>

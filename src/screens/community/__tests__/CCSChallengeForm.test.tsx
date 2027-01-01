@@ -6,7 +6,7 @@
  * October 1, 2026 unless a case says otherwise; every day is a day of the phone.
  */
 import React from 'react';
-import { Platform, TextInput } from 'react-native';
+import { Keyboard, Platform, TextInput } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -110,8 +110,9 @@ async function allAnswered(client: QueryClient) {
     still = client.isFetching() ? 0 : still + 1;
   }
 }
+let lastClient: QueryClient;
 async function open(params?: { challengeId: string }): Promise<View> {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+  const qc = lastClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   const view = await render(
     <QueryClientProvider client={qc}>
       <NavigationContainer ref={ref}>
@@ -182,9 +183,11 @@ describe('the door', () => {
     }
   });
 
-  it('the sheet behind the community\'s name has no row for it yet: a feature shows its door with its last part', () => {
-    const rows = homeMenu(['CoachCommunityInbox', 'CoachCommunityEvents', 'CoachCommunityModeration', 'CoachCommunityEditLayout', 'CoachChallengeEdit'], { inbox: 0, reports: 0 });
-    expect(rows.map((r: { words: string }) => r.words)).toEqual(['Inbox', 'Events', 'Reports', 'Edit layout']);
+  it('the sheet behind the community\'s name has its row after Events, and only where a challenge can be started', () => {
+    const pages = ['CoachCommunityInbox', 'CoachCommunityEvents', 'CoachCommunityModeration', 'CoachCommunityEditLayout', 'CoachChallengeEdit'];
+    const rows = (starts?: boolean) => homeMenu(pages, { inbox: 0, reports: 0 }, undefined, starts).map((r: { words: string }) => r.words);
+    expect(rows(true)).toEqual(['Inbox', 'Events', 'Start a challenge', 'Reports', 'Edit layout']);
+    expect(rows()).toEqual(['Inbox', 'Events', 'Reports', 'Edit layout']);
   });
 });
 
@@ -270,6 +273,13 @@ describe('the goal', () => {
       await press(view, 'challenge-less');
       expect(name(view)).toBe(`${back} ${unit} in October`);
     }
+  });
+
+  it('a step closes a field that stands open, or the keyboard would stay over the page', async () => {
+    const view = await open();
+    const closes = jest.spyOn(Keyboard, 'dismiss');
+    await press(view, 'challenge-more');
+    expect(closes).toHaveBeenCalledTimes(1);
   });
 
   it('down to 1 and up to 9,999,999, never past them; from 1,050 down is 1,000, then 990', async () => {
@@ -428,6 +438,17 @@ describe('the space and the board', () => {
     expect(sent()).toEqual({ ...TWELVE, cohort_id: PROGRAM, leaderboard_enabled: true });
   });
 
+  it('a picked space that is gone by then is not quietly Everyone: the button waits for a new pick', async () => {
+    const view = await open();
+    await press(view, 'challenge-space');
+    http['/community/cohorts'] = { cohorts: SPACES.filter((c) => c.id !== PROGRAM) };
+    await press(view, `challenge-pick-${PROGRAM}`);
+    await act(async () => { void lastClient.refetchQueries(); });
+    await allAnswered(lastClient);
+    expect(view.getByTestId('challenge-space').props.accessibilityLabel).toBe('Where');
+    expect(off(view, 'challenge-send')).toBe(true);
+  });
+
   it('no space Everyone: nothing is picked for the coach, and the button waits', async () => {
     http['/community/cohorts'] = { cohorts: SPACES.map((c) => (c.id === EVERYONE ? { ...c, posting_policy: 'coach' } : c)) };
     const view = await open();
@@ -457,17 +478,25 @@ describe('the space and the board', () => {
 });
 
 describe('Start', () => {
-  it('two fast taps send once; then the chat of the space stands in place of the form, and Back is Home', async () => {
+  it('two fast taps send once; then the page of the challenge stands in place of the form, and Back is Home', async () => {
     const view = await open();
     await act(async () => { const b = view.getByTestId('challenge-send'); fireEvent.press(b); fireEvent.press(b); });
     expect(mockPost).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpaceChat', params: { cohortId: EVERYONE } })));
+    await waitFor(() => expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachChallenge', params: { challengeId: CHALLENGE } })));
     expect(mockHaptics.success).toHaveBeenCalledTimes(1);
     await act(async () => { ref.goBack(); });
     expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome');
   });
 
+  it('a started challenge whose answer cannot be read is no failure: the form closes', async () => {
+    mockPost.mockResolvedValue({ data: 'OK' });
+    const view = await open();
+    await press(view, 'challenge-send');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+  });
+
   it('a failure keeps every entry and says why; Try again has the same key, other words a new one', async () => {
+    http[STARTED] = { challenges: [], next_cursor: null }; // Try again looks first: the server does not have it
     mockPost.mockRejectedValueOnce(refused(503)).mockRejectedValueOnce(offline()).mockRejectedValueOnce(refused(503));
     const view = await open();
     await press(view, 'challenge-tile-steps');
@@ -534,6 +563,16 @@ describe('B7, Change challenge', () => {
     await press(view, 'challenge-send');
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
     expect(mockPatch).not.toHaveBeenCalled();
+  });
+
+  it('back where it was after a save with no answer: the server may have the other goal, so it is sent again as it stands', async () => {
+    const view = await change();
+    mockPatch.mockRejectedValueOnce(offline());
+    await press(view, 'challenge-more');
+    await press(view, 'challenge-send');
+    await press(view, 'challenge-less');
+    await press(view, 'challenge-send');
+    expect(mockPatch.mock.calls[1][1]).toEqual({ title: '12 sessions in October', target_value: 12, description: 'Twelve sessions, any kind. Who is in?' });
   });
 
   it('a name the coach typed stays with a new goal', async () => {
@@ -605,6 +644,14 @@ describe('B7, Change challenge', () => {
     for (const l of ['two', 'four', 'month']) expect(checked(view, `challenge-length-${l}`)).toBe(false);
   });
 
+  it('14 days picked by hand: the name says no length, so none is on, and it still follows the goal', async () => {
+    const view = await change({ title: '12 sessions', description: null, ends_at: at(2026, 10, 15) });
+    for (const l of ['two', 'four', 'month']) expect(checked(view, `challenge-length-${l}`)).toBe(false);
+    await press(view, 'challenge-more');
+    await press(view, 'challenge-send');
+    expect(changed()).toEqual({ title: '13 sessions', target_value: 13 });
+  });
+
   it('nobody joined: the unit opens its sheet and a new one is sent', async () => {
     const view = await change({ description: null });
     await press(view, 'challenge-unit');
@@ -658,6 +705,13 @@ describe('B7, Change challenge', () => {
   it('no board row for a challenge of a public space', async () => {
     const view = await change({ cohort_id: OPEN });
     await waitFor(() => expect(view.queryByTestId('challenge-board')).toBeNull());
+    expect(view.getByTestId('challenge-words')).toBeTruthy();
+  });
+
+  it('no board row either while the spaces are not known: the server refuses a board in a public one', async () => {
+    http['/community/cohorts'] = refused(503);
+    const view = await change();
+    expect(view.queryByTestId('challenge-board')).toBeNull();
     expect(view.getByTestId('challenge-words')).toBeTruthy();
   });
 

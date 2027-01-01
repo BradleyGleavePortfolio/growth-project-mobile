@@ -51,9 +51,7 @@ export interface PlannedMeal {
 
 /** RECIPE-PAGE-M: what a meal that is on no plan (a recipe) says and does in its own way. The plan's pages pass none of it. */
 export interface OwnMeal {
-  /** The words of the button while the four numbers are there; its tap logs one serving. */
-  button: string;
-  /** The words of the link under it, the sheet's own door. */
+  /** The words of the link that opens the sheet; it stands in the button's place (SHOP-V1-M: the page's button is another one's). */
   link: string;
   /** The words over the sheet's servings row and numbers. */
   sheet: string;
@@ -134,7 +132,7 @@ type Phase = 'idle' | 'saving' | 'logged' | 'queued' | 'undoing';
  * "Ate it as planned"; its tap, write, sheet, Undo and accessibility label are the link's.
  * `foods` (MEAL-FOODS-EAT-M): the meal's foods; with two or more that have their numbers, "Only part of it" logs some of them.
  * `eaten` (MEAL-AGAIN-M): the page counts the meal as eaten; `instead` then stands in the button's place (null: nothing).
- * `own` (RECIPE-PAGE-M): a recipe's words, its link to the sheet and the sheet's servings row; `slot` is then the meal of now.
+ * `own` (RECIPE-PAGE-M): a recipe's link to the sheet, its words and the sheet's servings row; `slot` is then the meal of now.
  */
 export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, foods, own, eaten = false, instead }: {
   meal: PlannedMeal; slot?: string | null; planSlotId?: string; planned?: boolean; foods?: MealFood[]; own?: OwnMeal; eaten?: boolean; instead?: React.ReactNode;
@@ -173,7 +171,6 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
   if (!name) return null;
 
   const planType = mealTypeForSlot(slot);
-  const oneTap = own && planType && !sheetProblem(initial, planType) ? own : null;
   // A recipe's page can stand open over midnight.
   const loggedDay = own && loggedOn && loggedOn !== dayForNewLog() ? "yesterday's" : "today's";
   const busy = phase === 'saving' || phase === 'undoing';
@@ -257,10 +254,15 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
     }
   };
 
-  const button = (
+  const button = own ? (
+    <HapticPressable onPress={openSheet} disabled={busy} accessibilityRole="button" accessibilityLabel={own.link} accessibilityState={{ disabled: busy, busy }}
+      style={[styles.action, styles.partLink]}>
+      <Text style={styles.partText}>{own.link}</Text>
+    </HapticPressable>
+  ) : (
     <HapticPressable onPress={onPress} disabled={busy} accessibilityRole="button"
-      accessibilityLabel={`${oneTap?.button ?? 'Log this meal'}: ${name}`} accessibilityState={{ disabled: busy, busy }} style={planned || own ? [styles.planned, own && styles.flush] : styles.action}>
-      <Text style={planned || own ? styles.plannedText : styles.link}>{phase === 'saving' ? 'Saving…' : oneTap?.button ?? (planned ? 'Ate it as planned' : 'Log this meal')}</Text>
+      accessibilityLabel={`Log this meal: ${name}`} accessibilityState={{ disabled: busy, busy }} style={planned ? styles.planned : styles.action}>
+      <Text style={planned ? styles.plannedText : styles.link}>{phase === 'saving' ? 'Saving…' : planned ? 'Ate it as planned' : 'Log this meal'}</Text>
     </HapticPressable>
   );
   return (
@@ -288,11 +290,6 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
           </HapticPressable>
         </View>
       ) : button}
-      {oneTap && phase === 'idle' ? (
-        <HapticPressable onPress={openSheet} accessibilityRole="button" accessibilityLabel={oneTap.link} style={[styles.action, styles.partLink]}>
-          <Text style={styles.partText}>{oneTap.link}</Text>
-        </HapticPressable>
-      ) : null}
       {part ? (
         <PartOfMealSheet meal={part.meal} foods={part.foods} saving={busy} failure={note} onClose={() => { setPart(null); setNote(null); }}
           onLog={(eaten) => void log({ calories: shown(eaten.kcal), protein: shown(eaten.protein), carbs: shown(eaten.carbs), fat: shown(eaten.fat) }, part.type, eaten.name)} />
@@ -387,8 +384,7 @@ function makeStyles(sc: SemanticTokens) {
     partLink: { alignSelf: 'center', paddingHorizontal: 8, marginTop: 4 },
     partText: { ...typography.bodyMd, color: sc.accentText, textDecorationLine: 'underline' },
     muted: { ...typography.bodySmall, color: sc.textMuted },
-    // RECIPE-PAGE-M (sheet 44, frames 4, 6 and 7): the foot sets the room over the button; the answer left and Undo right; the servings row.
-    flush: { marginTop: 0, paddingVertical: 8 },
+    // RECIPE-PAGE-M (sheet 44, frames 6 and 7): the answer left and Undo right; the servings row.
     apart: { justifyContent: 'space-between' },
     servings: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14 },
     servingsLabel: { ...typography.body, color: sc.textPrimary },

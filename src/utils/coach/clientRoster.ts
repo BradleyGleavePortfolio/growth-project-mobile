@@ -8,6 +8,7 @@
  * join date.
  */
 import type { User } from '../../types';
+import type { FirstWeek } from './newClients';
 
 export interface ClientActivity {
   /** YYYY-MM-DD, latest day the client logged anything; null when none. */
@@ -17,7 +18,8 @@ export interface ClientActivity {
   lastWorkoutOn?: string;
 }
 
-export type RosterClient = User & { activity?: ClientActivity | null };
+/** firstWeek: only in the first seven days with this coach; null or absent otherwise, and on an older server. */
+export type RosterClient = User & { activity?: ClientActivity | null; firstWeek?: FirstWeek | null };
 
 export type RosterSort = 'name' | 'recent';
 
