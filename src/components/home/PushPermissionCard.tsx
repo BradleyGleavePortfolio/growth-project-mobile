@@ -44,6 +44,7 @@ export default function PushPermissionCard({
   audience = 'client',
   presentation = 'card',
   coachWrites = false,
+  onShown,
   style,
 }: {
   audience?: PushPermissionAudience;
@@ -51,6 +52,8 @@ export default function PushPermissionCard({
   presentation?: 'card' | 'section' | 'home';
   /** A message of the coach is waiting. */
   coachWrites?: boolean;
+  /** Hears whether the card is on the page. */
+  onShown?: (shown: boolean) => void;
   /** 'home': the room around the card. */
   style?: StyleProp<ViewStyle>;
 } = {}) {
@@ -85,6 +88,7 @@ export default function PushPermissionCard({
   }, [userId, tourBusy]);
 
   const shown = useNoticeSlot('push', visible && !!userId && !tourBusy); // one notice at a time on the rings Home
+  useEffect(() => onShown?.(shown), [onShown, shown]);
   if (!shown || !userId) return null;
 
   const dismiss = async () => {

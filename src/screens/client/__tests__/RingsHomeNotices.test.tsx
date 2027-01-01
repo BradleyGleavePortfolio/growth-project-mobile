@@ -83,7 +83,11 @@ jest.mock('../../../entitlements/dunning/DunningBanner', () => ({ DunningBanner:
 jest.mock('../../../components/PendingInviteBanner', () => (p: object) => mockNotice('invite', p));
 jest.mock('../../../components/join/FinishJoining', () => (p: object) => mockNotice('finishJoining', p));
 jest.mock('../../../components/home/ProfileNudge', () => (p: object) => mockNotice('profile', p));
-jest.mock('../../../components/home/PushPermissionCard', () => (p: object) => mockNotice('push', p));
+let mockAsks: (on: boolean) => void = () => undefined;
+jest.mock('../../../components/home/PushPermissionCard', () => (p: { onShown?: (on: boolean) => void }) => {
+  if (p.onShown) mockAsks = p.onShown;
+  return mockNotice('push', p);
+});
 jest.mock('../../../components/home/CoachIntroductionBanner', () => (p: object) => mockNotice('coachIntro', p));
 jest.mock('../../../components/home/FullMacrosIntroCard', () => (p: object) => mockNotice('fullMacros', p));
 
@@ -143,6 +147,18 @@ it('MSG-TIME-M: while a message of the coach waits, the ask for alerts stands fi
     const at = ['"home-dials"', '"push {', '"home-continue-cta"', '"home-tiles"', '"invite {'].map((id) => tree.indexOf(id));
     expect(at.every((i, n) => i > (n ? at[n - 1] : 0))).toBe(true);
   }
+});
+
+it('MSG-TIME-M: one green button at a time: the day\'s button waits in outline while the ask stands, and is green again after the answer', async () => {
+  const fill = () => StyleSheet.flatten(screen.getByTestId('home-continue-cta').props.style).backgroundColor;
+  await render(<RingsHomeScreen {...props} workout={{ ...props.workout, starts: false }} />);
+  const green = fill();
+  await act(() => mockUnread(1));
+  await act(() => mockAsks(true));
+  expect(fill()).toBe('transparent');
+  await act(() => mockAsks(false));
+  expect(fill()).toBe(green);
+  expect(green).not.toBe('transparent');
 });
 
 it('with every notice due, the failed payment shows alone under the dials and the invite in the slot at the foot (#RINGS-PAY-SLOT)', async () => {

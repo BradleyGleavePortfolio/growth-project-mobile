@@ -57,11 +57,15 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
   it('MSG-TIME-M: while a message of the coach waits it says why, in the order\'s words', async () => {
     mockUser.coach_id = 'c1';
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
-    const { findByText, getByLabelText } = await render(<PushPermissionCard presentation="home" coachWrites />);
+    const shown = jest.fn();
+    const { findByText, getByLabelText } = await render(<PushPermissionCard presentation="home" coachWrites onShown={shown} />);
     expect(await findByText('Your coach is writing to you. Turn on notifications so you see it.')).toBeTruthy();
+    expect(shown).toHaveBeenLastCalledWith(true);
     expect(getByLabelText('Turn on notifications')).toBeTruthy();
     expect(getByLabelText('Not now')).toBeTruthy();
     expect(mockRegister).not.toHaveBeenCalled(); // the phone's own question only after the tap
+    await fireEvent.press(getByLabelText('Not now'));
+    expect(shown).toHaveBeenLastCalledWith(false);
   });
 
   it('coach audience (C-S-PUSH-3): coach copy, then the same token registration on tap', async () => {

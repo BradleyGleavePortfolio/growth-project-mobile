@@ -127,12 +127,14 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const physician = usePhysicianOk(workout);
   const { ask: askPhysician } = physician;
   const waits = physician.waits && workout.starts;
-  // Until the health answers are known a button that starts a workout is in outline too, without the line: same place, same size.
-  const quiet = waits || (workout.starts && !physician.known);
   // MSG-TIME-M: once a message of the coach waits, the ask for alerts stands first on the page and says why. It stays there
   // when the message is read, so that it does not jump under a finger; answered once, it never comes again.
   const [coachWrites, setCoachWrites] = useState(false);
   const hearUnread = useCallback((count: number) => { if (count > 0) setCoachWrites(true); }, []);
+  const [asksAlerts, setAsksAlerts] = useState(false);
+  // Until the health answers are known a button that starts a workout is in outline too, without the line: same place, same size.
+  // And any button while the ask stands over it: one green button at a time.
+  const quiet = waits || asksAlerts || (workout.starts && !physician.known);
   // TOUR-STEP5-M: the tour's targets step points at the Calories dial here (the older Home has its targets card).
   const tourTargets = useTutorialStore((s) =>
     featureFlags.clientTutorial && s.tutorial.status === 'active' && currentGate(s.tutorial)?.target === 'macro-card');
@@ -227,7 +229,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
         <View style={styles.page} testID="home-page"><StyleCPaper scrolls style={styles.paper}>
           {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
-          {coachWrites ? <PushPermissionCard presentation="home" coachWrites style={styles.alerts} /> : null}
+          {coachWrites ? <PushPermissionCard presentation="home" coachWrites onShown={setAsksAlerts} style={styles.alerts} /> : null}
           {currentUser ? <TourTip id="home" page={pageArea} style={{ marginTop: 24 }} /> : null}
           {buttonFirst ? null : romanLine}
           <View style={coached ? styles.cta : styles.ctaFirst}>
@@ -244,7 +246,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               </>
             ) : (
               // With no workout yet, food logging is the primary action (as on today's Home).
-              <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} testID="home-explore-cta" />
+              <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} tone={asksAlerts ? 'outline' : 'forest'} testID="home-explore-cta" />
             )}
           </View>
           {buttonFirst ? romanLine : null}
