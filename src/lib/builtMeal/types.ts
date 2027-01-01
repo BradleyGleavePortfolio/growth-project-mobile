@@ -113,3 +113,22 @@ export interface BuiltMeal { start: string; count?: number; picks: Pick[] }
 
 /** The four numbers a page shows, whole. `without`: the names of parts the chain gives no number for. */
 export interface MealTotal { kcal: number; protein_g: number; carbs_g: number; fat_g: number; without: string[] }
+
+/** What goes to the server of a built meal: the picks, never a sum. `version` is the menu's the client saw. */
+export interface SentMeal { chain: string; version?: string; start: string; count?: number; picks: Pick[]; usual?: true }
+
+/** "Your usual at ...": one meal for each chain at most, already a food of the client's own. */
+export interface Usual {
+  food_item_id: string;
+  chain: string;
+  chain_name: string;
+  /** The name of its line in the day. */
+  name: string;
+  words: string;
+  meal: BuiltMeal;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  last: { date: string; meal_type: string } | null;
+}

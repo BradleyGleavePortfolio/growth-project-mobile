@@ -28,6 +28,7 @@ import PlanFoods from '../mealplan/PlanFoods';
 import DayNotice from './day/DayNotice';
 import DayTotalsLine, { type DayTotals } from './day/DayTotalsLine';
 import FirstDay from './day/FirstDay';
+import { builtWords } from '../builtMeal/BuiltTile';
 import MealTile, { TILE_ROOM, tileFits } from './day/MealTile';
 import { Mark, extraRow, foodRows, head, n, nowRow, offlineLine, photoRow, workoutRow } from './day/dayRows';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
@@ -327,7 +328,8 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const slotRow = (x: DaySlot, min: number | null) => {
     const isDone = x.logs.length > 0;
     const waiting = x.logs.filter((l) => l.offline === 'waiting');
-    const sub = isDone ? (waiting.length > 0 ? offlineLine(waiting) : x.status) : x.usual ? loggedOn(x.usual.days, yesterday)
+    const built = builtWords(x.logs);
+    const sub = isDone ? (waiting.length > 0 ? offlineLine(waiting) : x.status ?? built) : x.usual ? loggedOn(x.usual.days, yesterday)
       : x.label === 'Pre-workout' && workoutLine ? workoutLine : null;
     const name = !isDone && x.usual ? `Your usual: ${x.name}` : x.name;
     const kcal = isDone ? x.logs.reduce((t, l) => t + l.calories, 0) : x.kcal;
@@ -335,7 +337,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
     const marked = updated.has(x.key);
     return (
       <View key={x.key}>
-        <HapticPressable intent="light" disableAnimation disabled={!isDone} onPress={() => setOpen(expanded ? null : x.key)}
+        <HapticPressable intent="light" disableAnimation disabled={!isDone} onPress={() => (built ? p.onEditFood(x.logs[0]) : setOpen(expanded ? null : x.key))}
           accessibilityRole={isDone ? 'button' : 'text'} accessibilityState={isDone ? { expanded } : undefined}
           accessibilityLabel={`${min != null ? `${clockOf(min)}. ` : ''}${x.label}${marked ? ', updated' : ''}. ${name}.${sub ? ` ${sub}.` : ''} ${n(kcal)} kcal${x.plan ? `. From ${x.plan}.` : ''}`}
           style={s.row} testID={`food-day-slot-${x.key}`}>

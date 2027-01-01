@@ -2,7 +2,7 @@
  * BOWL-PHONE: what comes from the server (or from this phone's storage) is read here, once. An index or a menu that
  * does not hold together is no menu: the builder's door stays shut and nothing else of the page changes.
  */
-import { AMOUNTS, type ChainEntry, type Menu } from './types';
+import { AMOUNTS, type Amount, type BuiltMeal, type ChainEntry, type Menu, type Usual } from './types';
 
 type Row = Record<string, unknown>;
 const isRow = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -57,4 +57,27 @@ export function readMenu(data: unknown): Menu | null {
   const startsRight = Array.isArray(start.choices) && start.choices.length > 0 && start.choices.every((s) =>
     isRow(s) && isText(s.key) && isText(s.name) && isText(s.line) && isText(s.form) && isRow(forms[s.form]) && numbersRight(s) && countRight(s.count));
   return partsRight && formsRight && startsRight ? ({ ...data, also: texts(data.also) } as unknown as Menu) : null;
+}
+
+/** The picks of a saved meal, as the builder opens them; null when the answer holds none. */
+export function readMeal(data: unknown): BuiltMeal | null {
+  if (!isRow(data) || !isText(data.start) || !Array.isArray(data.picks)) return null;
+  const picks = data.picks.filter((p): p is Row => isRow(p) && isText(p.part))
+    .map((p) => ({ part: p.part as string, amount: (amountsRight([p.amount]) ? p.amount : 'normal') as Amount }));
+  return { start: data.start, ...(isNumber(data.count) ? { count: data.count as number } : {}), picks };
+}
+
+/** GET /me/foods/built, as it answers or as this phone kept it. */
+export function readUsuals(data: unknown): Usual[] {
+  const rows = isRow(data) && Array.isArray(data.usuals) ? data.usuals : [];
+  return rows.flatMap((u): Usual[] => {
+    const meal = isRow(u) ? readMeal(u.meal ?? u) : null;
+    if (!meal || !isRow(u) || !isText(u.food_item_id) || !isText(u.chain) || !isText(u.name) || !NUMBERS.every((k) => isNumber(u[k]))) return [];
+    const last = isRow(u.last) && isText(u.last.date) && isText(u.last.meal_type) ? { date: u.last.date, meal_type: u.last.meal_type } : null;
+    const [kcal, protein_g, carbs_g, fat_g] = NUMBERS.map((k) => u[k] as number);
+    return [{
+      food_item_id: u.food_item_id, chain: u.chain, chain_name: isText(u.chain_name) ? u.chain_name : u.chain, name: u.name,
+      words: isText(u.words) ? u.words : '', meal, kcal, protein_g, carbs_g, fat_g, last,
+    }];
+  });
 }

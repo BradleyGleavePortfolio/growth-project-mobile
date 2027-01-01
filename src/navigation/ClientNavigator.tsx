@@ -114,6 +114,10 @@ import PackageCheckoutScreen from '../screens/client/PackageCheckoutScreen';
 import ClientDailyMealPlanScreen from '../screens/client/ClientDailyMealPlanScreen';
 import FoodWeekScreen from '../screens/client/foodweek/FoodWeekScreen';
 import KitchenScreen from '../screens/client/kitchen/KitchenScreen';
+import BuiltMealScreen from '../screens/client/builtmeal/BuiltMealScreen';
+import type { BuiltMeal } from '../lib/builtMeal/types';
+import type { MealType } from '../types';
+import type { PlanLink } from '../utils/log/planLink';
 import ClientWorkoutViewerScreen from '../screens/client/ClientWorkoutViewerScreen';
 import YourWeeksScreen from '../screens/client/workouts/YourWeeksScreen';
 import WorkoutAssignmentDetailScreen from '../screens/client/WorkoutAssignmentDetailScreen';
@@ -202,6 +206,7 @@ const ProtectedWorkoutAssignmentDetailScreen = withProtectedScreen(WorkoutAssign
 const ProtectedClientDailyMealPlanScreen = withProtectedScreen(ClientDailyMealPlanScreen, OWN);
 const ProtectedFoodWeekScreen = withProtectedScreen(FoodWeekScreen, OWN);
 const ProtectedKitchenScreen = withProtectedScreen(KitchenScreen, OWN);
+const ProtectedBuiltMealScreen = withProtectedScreen(BuiltMealScreen, OWN);
 const ProtectedFastingScreen = withProtectedScreen(FastingScreen, OWN);
 const ProtectedLogScreen = withProtectedScreen(LogScreen, OWN);
 const ProtectedClientMacrosScreen = withProtectedScreen(ClientMacrosScreen, OWN);
@@ -473,7 +478,12 @@ function backOnlyHeader(title = '', onMasthead: boolean | string = false) {
 const PLAN_BAND = lightTokens.surface.forestBand;
 
 /** RECIPES-FOOD-M (owner #CABO-E34): Food's own stack over the Food day. What is opened from Food stays there: the tab stays lit, Back leads to the day. */
-export type FoodStackParamList = { FoodDay: undefined }
+export type FoodStackParamList = {
+  /** `editEntry`: a line of the day whose sheet opens once (BOWL-PHONE: "Move or delete" in the restaurant builder). */
+  FoodDay: { editEntry?: string } | undefined;
+  /** BOWL-PHONE: the restaurant builder: a new meal for a day, `meal` to start from, or `entry`, a line of the day, to change. */
+  BuiltMeal: { chain: string; date: string; mealType: MealType; link?: PlanLink; meal?: BuiltMeal; entry?: { id: string; foodItemId: string } };
+}
   & Pick<MoreStackParamList, 'Kitchen' | 'Recipes' | 'RecipeDetail' | 'PrepGuide' | 'GroceryList' | 'PlanMeal' | 'FoodWeek' | 'ClientDailyMealPlan'>;
 
 const Tab           = createBottomTabNavigator<ClientTabParamList>();
@@ -649,10 +659,11 @@ function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
       }}
     >
       <FoodStackNav.Screen name="FoodDay" options={{ title: 'Food' }}>
-        {({ navigation }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
+        {({ navigation, route }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
           if (navigation.isFocused()) onDay1Saved?.('first_meal');
-        }} />}
+        }} editEntry={route.params?.editEntry} onEditEntry={() => navigation.setParams({ editEntry: undefined })} />}
       </FoodStackNav.Screen>
+      <FoodStackNav.Screen name="BuiltMeal">{() => <ProtectedBuiltMealScreen onSaved={() => onDay1Saved?.('first_meal')} />}</FoodStackNav.Screen>
       <FoodStackNav.Screen name="Recipes" component={RecipesScreen} />
       <FoodStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
       <FoodStackNav.Screen name="PrepGuide" component={PrepGuideScreen} />
@@ -939,13 +950,15 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       />
       <Tab.Screen
         name="Log"
-        options={{
+        options={({ route }) => ({
           tabBarAccessibilityLabel: 'Log food',
           title: 'Food',
           tabBarIcon: ({ color }) => (
             <Ionicons name="restaurant-outline" size={24} color={color} />
           ),
-        }}
+          // BOWL-PHONE: the builder is the whole screen, its button at the foot, as drawn.
+          ...(getFocusedRouteNameFromRoute(route) === 'BuiltMeal' ? { tabBarStyle: { display: 'none' as const } } : {}),
+        })}
       >
         {() => <FoodStackNavigator onDay1Saved={onDay1Saved} day1NoteVisible={day1NoteVisible} />}
       </Tab.Screen>

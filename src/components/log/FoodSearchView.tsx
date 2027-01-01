@@ -36,6 +36,8 @@ const TAB_WORDS: Record<BrowseTab, string> = { recent: 'Recent', frequent: 'Freq
 interface Props {
   /** What the sheet puts over the tools, first in the block that scrolls with the foods. */
   over?: React.ReactNode;
+  /** BOWL-PHONE: what stands right under the search box, whatever the search itself answers. */
+  underSearch?: React.ReactNode;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onClearSearch: () => void;
@@ -121,7 +123,7 @@ function FoodThumb({ item }: { item: SearchResult }) {
   return <FoodImage name={item.name || '?'} size={48} drawn drawing={drawingFor(item.name, item.food_group)} />;
 }
 
-function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void }) {
+export function FoodRow({ item, onPress, art }: { item: SearchResult; onPress: () => void; /** Its own drawing, in the photo's place. */ art?: React.ReactNode }) {
   const styles = makeStyles(useTheme().semanticColors);
   const facts = foodRowFacts(item);
   return (
@@ -132,7 +134,7 @@ function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void })
       accessibilityRole="button"
       accessibilityLabel={`${item.name}, ${facts.line}, ${facts.kcal} kcal`}
     >
-      <FoodThumb item={item} />
+      {art ?? <FoodThumb item={item} />}
       <View style={styles.searchResultLeft}>
         <Text style={styles.searchResultName}>{item.name}</Text>
         <Text style={styles.searchResultMacros}>{facts.line}</Text>
@@ -144,6 +146,7 @@ function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void })
 
 export default function FoodSearchView({
   over,
+  underSearch,
   searchQuery,
   onSearchChange,
   onClearSearch,
@@ -256,6 +259,7 @@ export default function FoodSearchView({
           </HapticPressable>
         )}
       </View>
+      {underSearch}
       {planMeal ? <Text style={styles.footnote} testID="food-search-footnote">{planMeal.footnote}</Text> : null}
       {corrected ? <Text style={styles.footnote} testID="food-search-corrected">Showing results for "{corrected}"</Text> : null}
 
