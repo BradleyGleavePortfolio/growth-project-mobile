@@ -84,13 +84,17 @@ const SAMS_DAY = { date: today, assignments: [{ daily_meal_plan: { id: 'p', name
 const Tab = createBottomTabNavigator();
 const Food = createNativeStackNavigator();
 const nav = createNavigationContainerRef<ParamListBase>();
+/** As ClientNavigator draws it: the restaurant builder's wish goes in by hand, Home's meal stands on the route. */
+const FoodDay = ({ navigation, route }: { navigation: { setParams: (p: object) => void }; route: { params?: { editEntry?: string } } }) => (
+  <LogScreen editEntry={route.params?.editEntry} onEditEntry={() => navigation.setParams({ editEntry: undefined })} />
+);
 const open = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <NavigationContainer ref={nav}>
       <Tab.Navigator screenOptions={{ headerShown: false }}>
         <Tab.Screen name="Home" component={HomeScreen} />
         <Tab.Screen name="WorkoutTab">{() => null}</Tab.Screen>
-        <Tab.Screen name="Log">{() => <Food.Navigator><Food.Screen name="FoodDay" component={LogScreen} /></Food.Navigator>}</Tab.Screen>
+        <Tab.Screen name="Log">{() => <Food.Navigator><Food.Screen name="FoodDay">{FoodDay}</Food.Screen></Food.Navigator>}</Tab.Screen>
         <Tab.Screen name="WorkoutAssignmentDetail">{() => null}</Tab.Screen>
       </Tab.Navigator>
     </NavigationContainer>
@@ -163,6 +167,23 @@ it('"Log lunch" opens the Add sheet on lunch, once: a later visit to Food is the
   await act(async () => { nav.navigate('Home'); });
   await act(async () => { nav.navigate('Log'); });
   expect(screen.queryByTestId('food-search-meal')).toBeNull();
+});
+
+it.each<[string, () => void, string, object, string | null]>([
+  ['the first week: a coach, and no plan yet', () => { mockRows = []; }, 'Log lunch', { name: 'FoodDay' }, 'Lunch'],
+  ['a rest day, with Session B ahead', () => { mockRows = [sessionB]; }, 'Log lunch', { name: 'FoodDay' }, 'Lunch'],
+  ["after today's workout", () => undefined, 'Log lunch', { name: 'FoodDay' }, 'Lunch'],
+  ['no plan and no coach, in the evening', () => { at('19:00'); mockRows = []; mockUser.coach_id = undefined; }, 'Log dinner', { name: 'FoodDay' }, 'Dinner'],
+  ['a meal of a restaurant is the lunch', () => { mockDay.foodLogs = [{ ...logged('lunch')[0], foodItem: { built_at: 'cava' } }]; }, 'Log dinner', { name: 'FoodDay' }, 'Dinner'],
+  ["a rest day, and only yesterday's workout is still open", () => { mockRows = [row('m', addDays(today, -1), 'Session A')]; }, 'Start Session A', { name: 'WorkoutAssignmentDetail', params: { assignmentId: 'm' } }, null],
+  ['all is logged, and nothing is to come', () => { mockRows = []; mockDay.foodLogs = logged('lunch', 'dinner'); }, 'Log a meal', { name: 'FoodDay' }, null],
+  ['all is logged, the last workout is done, nothing is to come', () => { mockRows = [row('a', today, 'Session A', DONE)]; mockHistory = [{ id: 'w1', date: today, exercises: [] }]; mockDay.foodLogs = logged('lunch', 'dinner'); }, 'Open Train', { name: 'WorkoutTab' }, null],
+])('the words name what opens: %s', async (_what, given, words, opens, meal) => {
+  given();
+  await open();
+  await fireEvent.press(await screen.findByLabelText(words));
+  expect(nav.getCurrentRoute()).toMatchObject(opens);
+  if (meal) expect(await screen.findByTestId('food-search-meal')).toHaveTextContent(meal);
 });
 
 it("with a lunch of the coach's still to eat \"Log lunch\" opens the day with that lunch on the large card, not with the breakfast before it", async () => {
