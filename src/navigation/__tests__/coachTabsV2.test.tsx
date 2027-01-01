@@ -232,14 +232,14 @@ it('flag on: the Calendar gear opens Hours and rules with Back to the inbox', as
 
 const SETTINGS = ['SettingsHome', 'SupportInbox', 'CreditPackCheckout', 'CoachBrief', 'CoachSetup', 'CoachPackagesList', 'CoachMoney'];
 const CLIENTS = [
-  'CoachBook',
+  'CoachBook', 'CallPage',
   'ClientsList', 'ClientDetail', 'ClientMessages', 'InviteCodes', 'RiskBoard', 'CoachSafetyAlert', 'ClientConsultation',
   'NotificationCenter', 'NotificationPreferences', 'FeaturedCoachEditor', 'CoachWorkoutBuilder', 'CoachInvites', 'BulkInvite',
   'CoachCommunityModeration', 'CoachBroadcasts', 'CoachBookingInbox', 'CoachAvailabilityEditor', 'CoachBookingOptions',
   'CoachAppointmentTypes', 'CoachTimeOff', 'SelectClients', 'SeveralActions', 'AskCheckIn', 'CoachBroadcastComposer',
   'SeveralChoose', 'ProgramAssign', 'MealPlanAssign', 'GiveWorkout', 'SeveralGiven', 'CoachSession',
 ];
-const CALENDAR = ['CoachBook', 'CoachBookingInbox', 'CoachSession', 'CoachHours', 'CoachAvailabilityEditor', 'CoachBookingOptions', 'CoachAppointmentTypes', 'CoachTimeOff'];
+const CALENDAR = ['CoachBook', 'CallPage', 'CoachBookingInbox', 'CoachSession', 'CoachHours', 'CoachAvailabilityEditor', 'CoachBookingOptions', 'CoachAppointmentTypes', 'CoachTimeOff'];
 type Target = [root: string, screen?: string];
 const NEW_TABS: Target[] = [['MoneyStack'], ['MoneyStack', 'CoachMoney'], ['CalendarStack'], ...CALENDAR.map((s): Target => ['CalendarStack', s])];
 const targets = (on: boolean): Target[] => [
