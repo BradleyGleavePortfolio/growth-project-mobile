@@ -429,7 +429,7 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     flex: 1,
   },
   // As under the search box of Food: side by side while they fit, else one under the other.
-  otherWays: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, marginHorizontal: layout.gutter, marginTop: 4 },
+  otherWays: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, marginHorizontal: layout.gutter - 4, marginTop: 4 }, // a link has 4 of its own room on each side
   // :112 (.c-search): gap 10, a 1.5 pt ink underline, at least 50 tall.
   searchBar: {
     flexDirection: 'row',
