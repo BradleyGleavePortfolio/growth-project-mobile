@@ -349,8 +349,10 @@ describe('b: a workout that is gone leaves the phone at that answer', () => {
     server.error = NO_CONNECTION;
     const train = await wrap(<WorkoutScreen />);
     await pass(20_000);
-    await fireEvent.press(train.getByTestId('train-start'));
-    expect(opened().map((p) => p.assignmentId)).toEqual(['fri']);
+    // TRAIN-DONE: Friday's is the next one, a quiet row that opens its page; Train starts nothing in today's place.
+    expect(train.queryByTestId('train-start')).toBeNull();
+    await fireEvent.press(train.getByTestId('train-next'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('WorkoutAssignmentDetail', { assignmentId: 'fri' });
   });
 
   it('sets already entered stay, and Train still resumes that workout', async () => {
