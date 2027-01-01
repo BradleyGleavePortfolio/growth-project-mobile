@@ -206,14 +206,14 @@ describe('own lines', () => {
 describe('the Prep guide puts its recipes on the one list', () => {
   const guide = (source: string) => jest.mocked(prepGuideApi.getWeeklyGuide).mockResolvedValue({ data: { week_start: '2027-01-25', source, week_filter_applied: false, prep_day_suggestions: [],
     recipes: [{ id: 'skillet', title: 'Turkey Sweet Potato Skillet', library_key: 'a' }, { id: 'fajitas', title: 'Chicken Fajitas', library_key: 'b' }], aggregated_ingredients: [{ name: 'Onion', quantity: 2, unit: 'cup' }] } } as never);
-  /** The fajitas bring four lines of three foods: the list says one line for each. */
-  const fajitas = () => ['onion', 'chili powder', 'chicken breast', 'Onions'].map((name, i) => food(`f${i}`, name, { quantity: 1, unit: 'cup', recipe_id: 'fajitas' }));
+  /** The fajitas bring five lines of four foods: the list says one line for each, and offers the olive oil as what may be at home. */
+  const fajitas = () => ['onion', 'chili powder', 'chicken breast', 'Onions', 'olive oil'].map((name, i) => food(`f${i}`, name, { quantity: 1, unit: 'cup', recipe_id: 'fajitas' }));
   const puts = () => jest.mocked(listsApi.putRecipeOnOneList).mockImplementation((id) => answer(() => {
     if (id === 'skillet') return { added: 0 };
     server.items = [...server.items, ...fajitas()];
-    return { added: 4 };
+    return { added: 5 };
   }));
-  it('each as a whole, and it says how many foods went on the list, one food once', async () => {
+  it('each as a whole, and it says how many foods more there are to get, one food once', async () => {
     guide('saved');
     puts();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _words, buttons) => { void buttons?.[1].onPress?.(); });

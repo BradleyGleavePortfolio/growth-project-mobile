@@ -16,9 +16,10 @@ import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/rea
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { prepGuideApi, listsApi } from '../../services/api';
 import { readRow, typedWords } from './grocery/amounts';
-import { ONE_LIST_KEY } from './grocery/changes';
+import { ONE_LIST_KEY, useNeeded } from './grocery/changes';
 import { oneListRead, shopWords, useOneList, type OneList } from './grocery/oneList';
 import { nameKey } from './grocery/shopGroups';
+import { shopLines } from './grocery/shopPage';
 import { groceryItems } from './mealplan/planMeal';
 
 import FadeInView from '../../components/FadeInView';
@@ -60,9 +61,6 @@ interface PrepGuideData {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** The server sends the newest saved recipes, six at most, and not how many there are: these words hold for whoever saved more. */
 const lastSaved = (n: number) => (n === 1 ? 'The last recipe you saved.' : `The last ${n} recipes you saved.`);
-
-/** How many foods these names are: one line of the list for each. */
-const foodsIn = (names: string[]) => new Set(names.map(nameKey)).size;
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 function formatWeekLabel(weekStart: string): string {
@@ -126,6 +124,7 @@ export default function PrepGuideScreen() {
 
   // SHOP-V1-M: the one list takes a recipe as a whole, and only what of it does not stand there already.
   const one = !!useOneList().list;
+  const needed = useNeeded(queryClient);
   const addToGroceryMutation = useMutation({
     // GROCERY-PAGE-M: each recipe's own lines, so the grocery list knows which recipe a food is for and can take it off. The list
     // adds one food up itself. A recipe that cannot be read: this page's sums go, as before.
@@ -135,9 +134,9 @@ export default function PrepGuideScreen() {
         const puts = await Promise.allSettled(guide.recipes.map(({ id }) => listsApi.putRecipeOnOneList(id)));
         const counts = puts.flatMap((put) => (put.status === 'fulfilled' ? [put.value.data.added] : []));
         if (counts.length === 0) throw new Error('no recipe went on the list');
-        // The server counts lines; the list, read again, has one line for each food (REFINE-3-4).
+        // The server counts lines. The list, read again, says it as its page does: one line for a food, without what may be at home (REFINE-3-4).
         const now = await queryClient.fetchQuery({ ...oneListRead(), staleTime: 0 }).catch(() => null);
-        if (now) return foodsIn(now.items.filter(({ id, recipe_id: of }) => guide.recipes.some((recipe) => recipe.id === of) && !stood.has(id)).map(({ name }) => name));
+        if (now) return shopLines({ ...now, items: now.items.filter(({ id, recipe_id: of }) => guide.recipes.some((recipe) => recipe.id === of) && !stood.has(id)) }, needed).left;
         void queryClient.invalidateQueries({ queryKey: ONE_LIST_KEY });
         return Math.min(counts.reduce((sum, n) => sum + n, 0), guide.aggregated_ingredients.length);
       }
@@ -149,7 +148,7 @@ export default function PrepGuideScreen() {
         return (typedWords(quantity, unit) ?? '') === words ? { name: i.name, quantity, unit } : { name: i.name, unit: words || undefined };
       });
       await listsApi.bulkAdd('grocery', rows);
-      return foodsIn(rows.map((row) => readRow({ ...row, quantity: row.quantity ?? 1 }).name));
+      return new Set(rows.map((row) => nameKey(readRow({ ...row, quantity: row.quantity ?? 1 }).name))).size;
     },
     onSuccess: (added) => {
       void HapticService.success();
