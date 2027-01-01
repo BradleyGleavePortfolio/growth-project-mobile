@@ -334,6 +334,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/calendar/RequestCard.tsx', 1, "icon circle (the round with the client's first letter)"],
   ['screens/coach/client-detail/WeeklySummaryTab.tsx', 1, 'chip'],
   ['screens/coach/client-detail/styles.ts', 4, 'button, progress track'],
+  ['screens/coach/client-detail/CoachOwnCard.tsx', 1, 'chip ("Added by Maya")'],
   ['screens/coach/cross-pillar/CrossPillarClientDetailScreen.tsx', 1, 'state tint (the selected tab)'],
   ['screens/coach/cross-pillar/CrossPillarClientsListScreen.tsx', 1, 'state tint (the selected filter chip)'],
   ['screens/coach/home-v11/PlanEnded.tsx', 1, 'state tint (the open row of a white card)'],
