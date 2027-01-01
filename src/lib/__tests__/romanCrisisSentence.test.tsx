@@ -167,7 +167,7 @@ describe('the crisis sentence follows the Roman safety-reply exception (CRISIS-A
     const uses = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
     for (const f of [
       'screens/TrustCenterScreen.tsx',
-      'screens/client/MessagesInboxScreen.tsx',
+      'components/roman/RomanPrivacyLine.tsx',
       'screens/settings/RomanAiConsentScreen.tsx',
       'screens/settings/RomanConversationsScreen.tsx',
     ]) {

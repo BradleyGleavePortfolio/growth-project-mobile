@@ -177,3 +177,13 @@ describe('GOAL-935-M S3: the submitted reset card follows B_reset', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Login');
   });
 });
+
+// The four auth files hold no colour literal but Google's four brand fills, inside GoogleMark (a new token, hex, rgb or
+// named colour in a product file is a promotion trigger).
+it('guard: no hex or rgb colour literal in the four files beyond GoogleMark\'s four fills', () => {
+  const files = ['LoginScreen.tsx', 'CreateAccountScreen.tsx', 'ForgotPasswordScreen.tsx', 'AuthStyleB.tsx'];
+  // A colour literal is a quoted #rgb, #rrggbb or #rrggbbaa, or an rgb()/rgba() call (issue numbers in comments are not).
+  const literal = /['"`]#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})['"`]|\brgba?\(/g;
+  const found = files.flatMap((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').match(literal) ?? []);
+  expect(found.sort()).toEqual(['"#34A853"', '"#4285F4"', '"#EA4335"', '"#FBBC05"']);
+});

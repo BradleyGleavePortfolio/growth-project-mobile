@@ -37,7 +37,7 @@ export const SCREENSHOT_TARGETS: ScreenshotTarget[] = [
     alsoReadyText: ['Sam Carter'] },
   { slug: '06-coach-overview', audience: 'coach', route: 'CommandCenter', readyText: 'All fourteen', readyTextSwitchOn: 'All 14 clients', face: true,
     // "1 new message" is also on the Clients page behind this one, so it does not hold the Needs you card.
-    alsoReadyText: ['win this week', '100%', 'REACH-OUTS', 'Plan ended last 7 days', 'Needs you, 1', '1 new message', '2,850'] },
+    alsoReadyText: ['win this week', '100%', 'REACH-OUTS', 'Needs you, 1', '1 new message', '2,850'] },
   { slug: '07-shopping', audience: 'client', route: 'GroceryList', tab: 'Log', readyText: 'Shopping list',
     alsoReadyText: ['days of your plan', 'Chicken breast', 'on Sun, Mon and Tue'] },
   { slug: '08-recipe', audience: 'client', route: 'RecipeDetail', tab: 'Log', readyText: 'Salmon Rice Bowl',

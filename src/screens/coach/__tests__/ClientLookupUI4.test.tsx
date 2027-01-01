@@ -191,7 +191,7 @@ describe('UI-4 Needs you (under 15 clients)', () => {
     await fireEvent.press(screen.getByTestId('lookup-row-c2'));
     await fireEvent.press(screen.getByTestId('stub-nudge'));
     expect(screen.getByText('peek c2')).toBeTruthy(); // the nudge form opens over the sheet
-    expect(screen.getByPlaceholderText('e.g. Great job today')).toBeTruthy();
+    expect(screen.getByText('Nudge Theo')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('lookup-share-code'));
     expect(navigate).toHaveBeenLastCalledWith('InviteCodes');
     await fireEvent.press(screen.getByTestId('lookup-invite'));
@@ -276,21 +276,15 @@ describe('UI-4 Needs you (under 15 clients)', () => {
     expect(onTabBlur).toBeUndefined();
     expect(screen.queryByTestId('lookup-everyone-link')).toBeNull();
   });
-  it.each(['coach', 'owner'])('%s: the At risk pill opens the risk board, as on today\'s list (LO-690-695 C2)', async (role) => {
+  it.each(['coach', 'owner'])('LEFT-OVERS: %s: Clients has Invite and no button At risk; Needs you names who is quiet', async (role) => {
     mockRole = role;
     await mount(MANY);
     expect(screen.getByText('Bianca Shah').props.numberOfLines).toBe(2); // the A to Z name wraps, never an ellipsis
-    await fireEvent.press(screen.getByTestId('lookup-risk'));
-    expect(navigate).toHaveBeenLastCalledWith('RiskBoard');
+    expect([screen.getAllByTestId('lookup-invite').length, screen.queryAllByText('At risk').length, screen.queryAllByLabelText('Clients at risk').length]).toEqual([1, 0, 0]);
   });
-  it.each(['sub_coach', 'student', undefined])('role %s: no At risk pill (the board answers 403)', async (role) => {
-    mockRole = role;
+  it('Invite and Archived are 44 pt targets with no hitSlop (LO-690-695 C3)', async () => {
     await mount(UNDER_15);
-    expect(screen.queryByTestId('lookup-risk')).toBeNull();
-  });
-  it('Invite, At risk and Archived are 44 pt targets with no hitSlop (LO-690-695 C3)', async () => {
-    await mount(UNDER_15);
-    for (const id of ['lookup-invite', 'lookup-risk', 'lookup-share-code', 'lookup-archived-link']) {
+    for (const id of ['lookup-invite', 'lookup-share-code', 'lookup-archived-link']) {
       const el = screen.getByTestId(id);
       expect(StyleSheet.flatten(el.props.style).minHeight).toBeGreaterThanOrEqual(44);
       expect(el.props.hitSlop ?? null).toBeNull();
@@ -431,10 +425,10 @@ describe('UI-4 Search first (15 or more)', () => {
     await fireEvent.press(screen.getByTestId('lookup-message-m2'));
     expect(navigate).toHaveBeenLastCalledWith(...chatOverList('m2', 'Ben Carter'));
     await fireEvent.press(screen.getByTestId('lookup-nudge-m2'));
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Great job today'), 'Checking in');
+    await fireEvent.press(screen.getByLabelText('Write your own'));
     await fireEvent.changeText(screen.getByPlaceholderText('Write a short message...'), 'How is the week going');
     await fireEvent.press(screen.getByLabelText('Send nudge'));
-    expect(mockSendNudge).toHaveBeenCalledWith('m2', { title: 'Checking in', body: 'How is the week going' });
+    expect(mockSendNudge).toHaveBeenCalledWith('m2', { title: 'From your coach', body: 'How is the week going' });
     expect(mockHaptic.success).toHaveBeenCalled();
   });
   it('Opened recently lists only clients still on the roster, and opening one records it', async () => {
@@ -489,7 +483,7 @@ describe('UI-4 Search first (15 or more)', () => {
     await mount(MANY);
     await fireEvent.changeText(screen.getByTestId('lookup-search'), 'ben');
     await fireEvent.press(screen.getByTestId('lookup-nudge-m2'));
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Great job today'), 'Ben');
+    await fireEvent.press(screen.getByLabelText('Write your own'));
     await fireEvent.changeText(screen.getByPlaceholderText('Write a short message...'), 'For Ben only');
     await fireEvent.press(screen.getByLabelText('Cancel'));
     await fireEvent.press(screen.getByTestId('lookup-nudge-m2')); // same client: the draft is kept
@@ -503,12 +497,12 @@ describe('UI-4 Search first (15 or more)', () => {
     await fireEvent.press(screen.getByLabelText('Cancel'));
     await fireEvent.changeText(screen.getByTestId('lookup-search'), 'theo');
     await fireEvent.press(screen.getByTestId('lookup-nudge-m13')); // another client: a clean form
-    expect([screen.getByPlaceholderText('e.g. Great job today').props.value, screen.getByPlaceholderText('Write a short message...').props.value]).toEqual(['', '']);
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Great job today'), 'Theo');
+    expect([screen.queryByPlaceholderText('Write a short message...'), screen.queryByDisplayValue('For Ben only')]).toEqual([null, null]);
+    await fireEvent.press(screen.getByLabelText('Write your own'));
     await fireEvent.changeText(screen.getByPlaceholderText('Write a short message...'), 'For Theo');
     await fireEvent.press(screen.getByLabelText('Send nudge'));
     expect(mockSendNudge).toHaveBeenCalledTimes(1);
-    expect(mockSendNudge).toHaveBeenCalledWith('m13', { title: 'Theo', body: 'For Theo' });
+    expect(mockSendNudge).toHaveBeenCalledWith('m13', { title: 'From your coach', body: 'For Theo' });
   });
 });
 
@@ -521,11 +515,11 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
   };
   // Counts, not elements: a red line then names what is wrong instead of printing the whole page.
   const none = (...ids: string[]) => ids.map((id) => screen.queryAllByTestId(id).length);
-  const top = () => [!!green().getByRole('header', { name: 'Clients' }), !!green().getByTestId('lookup-invite'), !!green().getByTestId('lookup-risk')];
+  const top = () => [!!green().getByRole('header', { name: 'Clients' }), !!green().getByTestId('lookup-invite')];
 
   it('15 or more: the date, Clients, the pills, the count and the one search box are in the green; Team, the push ask and the chips are below it', async () => {
     await mount(MANY);
-    expect(top()).toEqual([true, true, true]);
+    expect(top()).toEqual([true, true]);
     expect(green().getByText(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))).toBeTruthy();
     expect(green().getByText('15 active clients')).toBeTruthy();
     expect([green().getAllByTestId('lookup-search').length, screen.getAllByTestId('lookup-search').length]).toEqual([1, 1]);
@@ -543,7 +537,7 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
   });
   it('under 15 there is no box; the archive has it in the green at any size', async () => {
     await mount(UNDER_15);
-    expect([top(), none('lookup-search')]).toEqual([[true, true, true], [0]]);
+    expect([top(), none('lookup-search')]).toEqual([[true, true], [0]]);
     await fireEvent.press(screen.getByTestId('lookup-archived-link'));
     await waitFor(() => expect(green().getByText('1 archived client')).toBeTruthy());
     expect(green().getByTestId('lookup-search')).toBeTruthy();
@@ -551,10 +545,10 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
   it('while the first load runs, and when it fails with nothing to show, the green has the title and pills, no count and no box', async () => {
     let fail: (e: Error) => void = () => undefined;
     await start(() => new Promise((_, no) => { fail = no; }));
-    expect([top(), !!screen.getByText('Loading clients'), none('lookup-count', 'lookup-search')]).toEqual([[true, true, true], true, [0, 0]]);
+    expect([top(), !!screen.getByText('Loading clients'), none('lookup-count', 'lookup-search')]).toEqual([[true, true], true, [0, 0]]);
     await act(async () => { fail(new Error('offline')); });
     await waitFor(() => expect(screen.queryByText('Loading clients')).toBeNull());
-    expect([top(), none('lookup-count', 'lookup-search')]).toEqual([[true, true, true], [0, 0]]);
+    expect([top(), none('lookup-count', 'lookup-search')]).toEqual([[true, true], [0, 0]]);
   });
   it('the strip behind the clock is green on the list and on Needs you, by one owner each', async () => {
     await mount(UNDER_15);
