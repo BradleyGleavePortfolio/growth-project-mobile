@@ -24,6 +24,8 @@ export interface LineStartProps extends Omit<LineStartListProps, 'onClose'>, Pic
   author: string | null;
   /** A workout under way goes on where the client stopped. */
   resume: boolean;
+  /** TRAIN-DONE: the later day it is planned for, in words. The page says it, so that nobody does that day's workout by mistake. */
+  early?: string | null;
   /** The names are read, or a tap waits for the newest exercises. */
   loading: boolean;
   waiting: boolean;
@@ -34,7 +36,7 @@ export interface LineStartProps extends Omit<LineStartListProps, 'onClose'>, Pic
   clip?: Pick<LineDraw, 'shape' | 'sidesMayGo' | 'draw'> | null;
 }
 
-export function LineStart({ plan, nameOf, note, author, resume, loading, waiting, onStart, onBack, refreshControl, tour, clip, ...list }: LineStartProps): React.ReactElement {
+export function LineStart({ plan, nameOf, note, author, resume, early, loading, waiting, onStart, onBack, refreshControl, tour, clip, ...list }: LineStartProps): React.ReactElement {
   const [listOpen, setListOpen] = useState(false);
   const openList = () => setListOpen(true);
   // Android's Back closes the list before it leaves the page.
@@ -48,6 +50,7 @@ export function LineStart({ plan, nameOf, note, author, resume, loading, waiting
   const name = shortPlanName(plan.name);
   const title: LineDraw[] = [
     ...(name ? [{ kind: 'title', text: name } as const] : []),
+    ...(early ? [{ kind: 'label', text: lineWords.planned(early) } as const] : []),
     ...(plan.exercises.length ? [{ kind: 'label', soft: true, text: lineWords.facts(plan.exercises.length, plan.durationMinutes), onPress: openList } as const] : []),
   ];
   const day: LineDraw[] = note ? [{ kind: 'coach', text: note }, ...(author ? [{ kind: 'label', soft: true, text: author } as const] : [])] : [];
@@ -63,7 +66,7 @@ export function LineStart({ plan, nameOf, note, author, resume, loading, waiting
     <LinePage
       page="start" dark top="back" onBack={onBack} onTop={openList} refreshControl={refreshControl} testID="line-start"
       groups={[tour.backAlone ? [] : title, day, move]}
-      button={{ label: loading ? lineWords.names : resume ? lineWords.resume : lineWords.start, busy: loading || waiting, onPress: onStart }}
+      button={{ label: loading ? lineWords.names : resume ? lineWords.resume : early ? lineWords.startEarly : lineWords.start, busy: loading || waiting, onPress: onStart }}
       // The light of the tour stands on the clip and its line. Only then: it lies over them, and a clip may be tapped.
       over={tour.pointsHere ? (rows) => {
         const lit = rows.filter((row) => row.piece?.kind === 'clip' || row.piece?.kind === 'line');
