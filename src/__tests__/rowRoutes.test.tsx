@@ -128,8 +128,6 @@ jest.mock('react-native-safe-area-context', () => {
 
 // The signed-in person: set per row.
 let mockCurrentUser: { id: string; coach_id?: string | null; name?: string; firstName?: string } = { id: 'unset' };
-const mockMessageCoach = jest.fn();
-const mockOpenSupport = jest.fn();
 jest.mock('../hooks/useCurrentUser', () => ({
   ...jest.requireActual('../hooks/useCurrentUser'),
   useCurrentUser: () => mockCurrentUser,
@@ -139,9 +137,9 @@ jest.mock('../components/coachless/JoinCoachState', () => ({
   useClientNeedsCoach: () => false,
 }));
 jest.mock('../entitlements/EntitlementProvider', () => ({
-  useEntitlement: () => ({ messageCoach: mockMessageCoach }),
+  useEntitlement: () => ({ messageCoach: jest.fn() }),
 }));
-jest.mock('../components/ai/useOpenSupport', () => ({ useOpenSupport: () => mockOpenSupport }));
+jest.mock('../components/ai/useOpenSupport', () => ({ useOpenSupport: () => jest.fn() }));
 jest.mock('../hooks/useNetworkStatus', () => ({
   useNetworkStatus: () => ({ isConnected: true, isInternetReachable: true }),
   isEffectivelyOnline: () => true,
@@ -277,9 +275,8 @@ interface GapExpect { kind: 'gap'; right: OpensExpect; why: string; symptom: (ct
 interface InPlaceExpect { kind: 'inPlace'; reason: string; drawn: (ctx: RowCtx) => void }
 interface SheetExpect { kind: 'sheet'; testID: string; shows?: string }
 interface NoRowExpect { kind: 'noRow'; reason: string; absent: string[]; present?: string; neighbour?: OpensExpect }
-interface CallsExpect { kind: 'calls'; fn: jest.Mock; reason: string }
 interface DisabledExpect { kind: 'disabled'; testID: string; reason: string }
-type Expected = OpensExpect | GapExpect | InPlaceExpect | SheetExpect | NoRowExpect | CallsExpect | DisabledExpect;
+type Expected = OpensExpect | GapExpect | InPlaceExpect | SheetExpect | NoRowExpect | DisabledExpect;
 
 interface RowCtx { view: Awaited<ReturnType<typeof render>> }
 interface Row {
@@ -1216,8 +1213,6 @@ beforeEach(() => {
   mockGetUnreadCounts.mockReset();
   mockNavigate.mockReset();
   mockGoBack.mockReset();
-  mockMessageCoach.mockReset();
-  mockOpenSupport.mockReset();
   mockRouteParams = undefined;
 });
 
@@ -1273,15 +1268,6 @@ describe.each(LIVE_ROWS.filter((r) => r.expected.kind === 'noRow'))('$id $title'
     if (want.present) expect(view.getByTestId(want.present)).toBeTruthy();
     if (want.neighbour) expectOneNavigate(want.neighbour);
     else expect(mockNavigate).not.toHaveBeenCalled();
-  });
-});
-
-describe.each(LIVE_ROWS.filter((r) => r.expected.kind === 'calls'))('$id $title', (row) => {
-  const { fn, reason } = row.expected as CallsExpect;
-  it(`one tap runs its own action: ${reason}`, async () => {
-    await tapRow(row);
-    expect(fn).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
 
