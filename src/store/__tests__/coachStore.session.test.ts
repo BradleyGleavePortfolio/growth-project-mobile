@@ -72,4 +72,10 @@ describe('coachStore sign-out fence', () => {
     expect(store()).toMatchObject({ loadError: null, isLoading: false });
     expect(store().clients.map((c) => c.id)).toEqual(['a-client-1']);
   });
+
+  it('a row keeps its first seven days (NEW-CLIENTS); an older server sends none', async () => {
+    mockGetClients.mockResolvedValueOnce({ data: [{ id: 'n1', name: 'New One', first_week: { day: 2, signed_up: true, plan: false, workout: false, meal: false, stuck: 'plan', messaged_on: null } }, { id: 'o1', name: 'Old One' }] });
+    await store().loadClients('coach-a');
+    expect(store().clients.map((c) => c.firstWeek?.stuck)).toEqual(['plan', undefined]);
+  });
 });
