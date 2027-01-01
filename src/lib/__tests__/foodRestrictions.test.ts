@@ -2,13 +2,13 @@
  * PROFILE-TRUE-M: the one list of saved food answers (lib/foodRestrictions), against the sign-up question itself and
  * against the server's own rule for hiding recipes (a copy that names its source).
  */
-import { SCREENS } from '../consultation/definitions';
+import { QUESTIONS } from '../consultation/definitions';
 import { allergensFromRestrictions as hidden, SAVED_ANSWER_ALLERGENS } from '../__fixtures__/serverAllergens';
 import {
   FOOD_ANSWERS, RESTRICTION_CHOICES, applyRestrictionPicks, restrictionName, restrictionNames, toggleRestriction,
 } from '../foodRestrictions';
 
-const N2 = (SCREENS.find((s) => s.id === 'N2')?.options ?? []).map((o) => o.value);
+const N2 = (QUESTIONS.find((s) => s.id === 'N2')?.options ?? []).map((o) => o.value);
 /** As the server saves it: everything but "nothing". */
 const asSaved = (answers: string[]) => answers.filter((a) => a !== 'nothing');
 const SAVED_LISTS = [...N2.map((a) => [a]), ...N2.flatMap((a, i) => N2.slice(i + 1).map((b) => [a, b]))].map(asSaved);

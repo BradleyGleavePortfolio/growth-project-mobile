@@ -1,4 +1,4 @@
-/** RECIPE-PAGE-M points 1 to 4: the plan meal's button with words, a servings row and a source of its own, for a recipe. */
+/** RECIPE-PAGE-M points 1 to 4, SHOP-V1-M: the plan meal's sheet behind a link, with words, a servings row and a source of its own, for a recipe. */
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { foodApi, logApi } from '../../../services/api';
@@ -18,14 +18,16 @@ let mockToday = '2026-12-04';
 jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/date'), getTodayString: () => mockToday }));
 const netinfo = jest.requireMock('@react-native-community/netinfo');
 
-const OWN: OwnMeal = { button: "Add 1 serving to today's dinner", link: 'Another meal or amount', source: 'recipe', day: '2026-12-04',
+const OWN: OwnMeal = { link: 'Log a serving', source: 'recipe', day: '2026-12-04',
   sheet: "Adds one entry to today's food log. The numbers follow the servings; change any that differ." };
 const skillet: PlannedMeal = { name: 'Turkey Sweet Potato Skillet', calories: 511, protein: 35.9, carbs: 43.4, fat: 22.4 };
 const show = (meal: PlannedMeal = skillet, own: OwnMeal = OWN, slot = 'dinner') => render(<LogPlannedMealButton meal={meal} slot={slot} own={own} />);
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 /** Ten taps before the page is drawn again. */
 const tenTaps = (name: string) => { const { onClick } = screen.getByRole('button', { name }).props; return act(async () => { for (let i = 0; i < 10; i += 1) onClick({ stopPropagation: () => undefined, persist: () => undefined }); }); };
-const ONE = "Add 1 serving to today's dinner: Turkey Sweet Potato Skillet";
+const ONE = 'Log to dinner';
+/** One serving to the meal of now: the link, then the sheet's button. */
+const logOne = async (meal = 'dinner') => { await press(OWN.link); await press(`Log to ${meal}`); };
 const values = () => ['Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)'].map((label) => screen.getByLabelText(label).props.value);
 const servings = () => screen.getByTestId('meal-servings').props.children;
 
@@ -38,9 +40,9 @@ beforeEach(() => {
   jest.mocked(logApi.deleteEntry).mockResolvedValue({ data: {} } as never);
 });
 
-it('1: one tap logs one serving, field by field, and counts it as a recipe; Undo takes it back and the link returns', async () => {
+it('1: the sheet as it opens logs one serving, field by field, and counts it as a recipe; Undo takes it back and the link returns', async () => {
   await show();
-  await press(ONE);
+  await logOne();
   await screen.findByText("Added to today's dinner.");
   expect(screen.queryByText(OWN.link)).toBeNull();
   expect(jest.mocked(foodApi.create).mock.calls).toEqual([[{ name: 'Turkey Sweet Potato Skillet', brand_or_restaurant: null, category: 'generic', serving_description: '1 serving', serving_size_grams: 0,
@@ -51,10 +53,11 @@ it('1: one tap logs one serving, field by field, and counts it as a recipe; Undo
   await press("Undo, remove Turkey Sweet Potato Skillet from today's food log");
   await screen.findByText("Removed from today's dinner.");
   expect(logApi.deleteEntry).toHaveBeenCalledWith('entry-1');
-  expect([screen.getByText(OWN.button), screen.getByText(OWN.link)]).toHaveLength(2);
+  expect(screen.getByText(OWN.link)).toBeTruthy();
 });
 it('1: ten taps before the page is drawn again log once', async () => {
   await show();
+  await press(OWN.link);
   await tenTaps(ONE);
   await screen.findByText("Added to today's dinner.");
   expect([jest.mocked(foodApi.create).mock.calls.length, jest.mocked(logApi.logFood).mock.calls.length]).toEqual([1, 1]);
@@ -62,6 +65,7 @@ it('1: ten taps before the page is drawn again log once', async () => {
 it('1: without a connection it waits in the queue once, with the words of today and no Undo', async () => {
   netinfo.__setState({ isConnected: false });
   await show();
+  await press(OWN.link);
   await tenTaps(ONE);
   await screen.findByText("Saved offline. It syncs to today's dinner when the connection returns.");
   expect(jest.mocked(enqueue).mock.calls).toEqual([[{ kind: 'manual', food: expect.objectContaining({ calories: 511, protein_g: 35.9, carbs_g: 43.4, fat_g: 22.4 }),
@@ -71,7 +75,7 @@ it('1: without a connection it waits in the queue once, with the words of today 
 it('1: the answer is lost after the server has logged: the next tap sends the same key, so it is one entry', async () => {
   jest.mocked(logApi.logFood).mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
   await show();
-  await press(ONE);
+  await logOne();
   await screen.findByText('The service could not be reached. Check your connection and try again.');
   await press(ONE);
   await screen.findByText("Added to today's dinner.");
@@ -80,7 +84,7 @@ it('1: the answer is lost after the server has logged: the next tap sends the sa
 });
 it('1: logged at 11:59 PM, undone at 12:01 AM: the right entry goes, and nothing says today', async () => {
   const page = await show(skillet, OWN, 'snack');
-  await press(ONE);
+  await logOne('snacks');
   await screen.findByText("Added to today's snacks.");
   mockToday = '2026-12-05';
   await page.rerender(<LogPlannedMealButton meal={skillet} slot="snack" own={OWN} />); // the page draws again when the day turns
@@ -89,16 +93,16 @@ it('1: logged at 11:59 PM, undone at 12:01 AM: the right entry goes, and nothing
   await screen.findByText("Removed from yesterday's snacks.");
   expect(logApi.deleteEntry).toHaveBeenCalledWith('entry-1');
 });
-it('1: back on the page at another meal or on another day the button stands again; the same meal keeps its Undo', async () => {
+it('1: back on the page at another meal or on another day the link stands again; the same meal keeps its Undo', async () => {
   const page = await show();
   const back = (slot: string, day = OWN.day) => page.rerender(<LogPlannedMealButton meal={skillet} slot={slot} own={{ ...OWN, day }} />);
-  await press(ONE);
+  await logOne();
   await screen.findByText('Undo');
   await back('dinner');
   expect(screen.getByText('Undo')).toBeTruthy();
   await back('snack');
-  expect([screen.queryByText('Undo') === null, screen.queryByText(OWN.button) !== null]).toEqual([true, true]);
-  await press(ONE);
+  expect([screen.queryByText('Undo') === null, screen.queryByText(OWN.link) !== null]).toEqual([true, true]);
+  await logOne('snacks');
   await screen.findByText('Undo');
   await back('snack', '2026-12-05');
   expect(screen.queryByText('Undo')).toBeNull();
@@ -152,10 +156,9 @@ it('2: a number changed by hand is sent, and stays until the servings change; th
   await screen.findByText("Added to today's dinner.");
   expect(jest.mocked(foodApi.create).mock.calls[0][0]).toMatchObject({ calories: 500, protein_g: 35.9 });
 });
-it('4: with a number missing the button asks: "Log this meal" opens the sheet, and no second link stands under it', async () => {
+it('4: with a number missing the same link opens the sheet, which asks for it', async () => {
   await show({ ...skillet, fat: null });
-  expect([screen.queryByText(OWN.button) === null, screen.queryByText(OWN.link) === null]).toEqual([true, true]);
-  await press('Log this meal: Turkey Sweet Potato Skillet');
+  await press(OWN.link);
   expect(screen.getByText('Enter protein, carbs and fat. Use 0 if there is none.')).toBeTruthy();
   expect(values()).toEqual(['511', '35.9', '43.4', '']);
   expect(foodApi.create).not.toHaveBeenCalled();

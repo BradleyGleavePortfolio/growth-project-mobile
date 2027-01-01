@@ -228,8 +228,9 @@ it('finished with no signal, opened again twice: 3 of 3, waiting and after a mom
 
 it('sent, and the app closed before the kept list was written: a dash, never "0 of 3"', async () => {
   app = await openApp();
-  await train(app, 3); await finish(app.view); await wait(2500);
-  app.kept.retire(); // nothing more reaches the file
+  await train(app, 3); await wait(2500);
+  app.kept.retire(); // nothing more reaches the file, so not the finish either (TRAIN-DONE writes it at once)
+  await finish(app.view);
   await sendsAlone();
   await closeApp(app);
   app = await openApp(); await quiet();

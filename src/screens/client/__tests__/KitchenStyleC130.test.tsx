@@ -58,7 +58,7 @@ function expectNothingClamped(ui: Ui) {
   const found = texts(ui.toJSON() as Node | Node[] | null);
   expect(found.length).toBeGreaterThan(5);
   for (const node of found) {
-    expect(node.props.numberOfLines).toBeUndefined();
+    if (node.children?.[0] !== 'Add to shopping list') expect(node.props.numberOfLines).toBeUndefined(); // the primary button's own two lines (RecipePage.phone)
     const cap = node.props.maxFontSizeMultiplier;
     if (typeof cap === 'number' && node.props.accessibilityRole !== 'header') expect(cap).toBeGreaterThanOrEqual(1.3);
   }

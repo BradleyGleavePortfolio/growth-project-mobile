@@ -14,12 +14,16 @@
  * A food of a coach's plan brings its amount in words (utils/log/mealFoods portionWords). One alone is said as it came. Added are
  * "1 can (330 ml)", "2 x 1 large (50g)" and "1/2 cup dry" with others of the same size and the same words; "1 scoop (30g)" is
  * counted, "3 x 1 scoop (30g)"; what holds a second number, "1 scoop, 30 g" or "2 eggs + 3 whites", stands beside the rest.
+ *
+ * SHOP-V1-M: on the one list the server has read each food and taken the client's portion of it. There a sum is what one buys
+ * (toBuy): added first, rounded up once. Packs, pieces, ounces and grams to whole ones, pounds and cups to a quarter, spoons to a
+ * half; under a tablespoon, or a pinch, the name stands alone.
  */
-import { BY_THE_PIECE, groupOf } from './shopGroups';
+import { BY_THE_PIECE, groupOf, nameKey } from './shopGroups';
 
 /** `said`: the words it came in, kept while it stands alone. `loose`: they cannot be added ("About 12 chips"). `one`: they can only be
- *  counted ("1 scoop (30g)"). `free`: the words behind the unit ("cooked"). */
-interface Amount { q: number; unit: string; size?: string; said?: string; loose?: true; one?: string; free?: string }
+ *  counted ("1 scoop (30g)"). `free`: the words behind the unit ("cooked"). `grams`: what the text says all of it weighs. */
+interface Amount { q: number; unit: string; size?: string; said?: string; loose?: true; one?: string; free?: string; grams?: number }
 export interface Food { name: string; amount: Amount | null }
 
 /** The server's units (src/common/ingredient-unit.ts): the short word, the word for many, other ways to write it. */
@@ -132,6 +136,12 @@ export function readRow({ name, quantity, unit }: { name: string; quantity: numb
   return { name: food, amount: none ? null : { q, unit: short, size: sized?.[2], ...(kind ? { said: `${kind === 'g' || kind === 'ml' ? plain(quantity) : fraction(q)} ${many(short, q)}` } : null) } };
 }
 
+/** A food of the one list, in the server's parts. */
+export function readItem({ name, quantity, unit, size, grams, words }: { name: string; quantity: number | null; unit: string; size: string | null; grams: number | null; words: string | null }): Food {
+  if (words) return { name, amount: readPortion(words) };
+  return { name, amount: quantity === null ? null : { q: quantity, unit, size: size ?? undefined, grams: grams ?? undefined } };
+}
+
 // ─── Saying ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const near = (x: number) => Math.abs(x - Math.round(x)) < 1e-4;
 const plain = (x: number, places = 2) => String(Number(x.toFixed(places)));
@@ -165,6 +175,15 @@ function weight(oz: number, pounds: boolean): string[] {
 }
 const metric = (q: number, small: string, big: string) => (q >= 1000 ? `${plain(q / 1000, 3)} ${big}` : `${plain(q, 1)} ${small}`);
 
+/** The server's parts are rounded to a millionth: a week of thirds is a little over one, and still one. */
+const up = (q: number, step: number) => Math.ceil(q / step - 1e-4) * step;
+/** What one buys of a food in spoons and cups: in cups from 1/4 cup on where a line said cups, else from 1/2 cup on. */
+function volumeToBuy(tsp: number, cups: boolean): string[] {
+  if (tsp < 3 - 1e-4) return [];
+  const cup = up(tsp / 48, 1 / 4);
+  return [tsp >= (cups ? 12 : 24) - 1e-4 ? `${fraction(cup)} ${cup > 1 ? 'cups' : 'cup'}` : `${fraction(up(tsp / 3, 1 / 2))} tbsp`];
+}
+
 function side(parts: string[]): string {
   if (parts.length === 2 && /^\d+$/.test(parts[0])) return `${parts[0]}, and ${parts[1]}`;
   return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
@@ -172,17 +191,18 @@ function side(parts: string[]): string {
 
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** Spoons, cups, weights and litres of one food, added. */
-function measureWords(amounts: Amount[]): string[] {
+function measureWords(amounts: Amount[], buying: boolean): string[] {
   const sum = { tsp: 0, oz: 0, g: 0, ml: 0 };
   for (const { q, unit } of amounts) { const [kind, size] = MEASURES.get(unit) ?? ['g', 0]; sum[kind] += q * size; }
   const heavy = sum.oz && sum.g ? [`about ${side(weight(Math.ceil(sum.oz + sum.g / GRAMS_IN_OZ - 0.05), false))}`]
-    : sum.oz ? weight(sum.oz, amounts.every(({ unit }) => unit !== 'oz')) : sum.g ? [metric(sum.g, 'g', 'kg')] : [];
-  return [...heavy, ...volume(sum.tsp), ...(sum.ml ? [metric(sum.ml, 'ml', 'l')] : [])];
+    : sum.oz && buying ? [amounts.some(({ unit }) => unit === 'lb') ? `${fraction(up(sum.oz / 16, 1 / 4))} lb` : `${up(sum.oz, 1)} oz`]
+    : sum.oz ? weight(sum.oz, amounts.every(({ unit }) => unit !== 'oz')) : sum.g ? [metric(buying ? up(sum.g, 1) : sum.g, 'g', 'kg')] : [];
+  return [...heavy, ...(buying ? volumeToBuy(sum.tsp, amounts.some(({ unit }) => unit === 'cup')) : volume(sum.tsp)), ...(sum.ml ? [metric(buying ? up(sum.ml, 1) : sum.ml, 'ml', 'l')] : [])];
 }
 
 /** All amounts of one food in one line; null when none is known. */
-export function sumWords(foods: Food[]): string | null {
-  const amounts = foods.flatMap(({ amount }) => (amount ? [amount] : []));
+export function sumWords(foods: Food[], buying = false): string | null {
+  const amounts = foods.flatMap(({ amount }) => (amount && !(buying && amount.unit === 'pinch') ? [amount] : []));
   if (amounts.length === 0) return null;
   if (amounts.length === 1 && amounts[0].said) return amounts[0].said;
   const measures = new Map<string, Amount[]>();
@@ -197,16 +217,39 @@ export function sumWords(foods: Food[]): string | null {
   const things = [...counted.values()].sort((a, b) => order(a.one ?? '', b.one ?? '') || order(a.unit, b.unit) || (parseFloat(b.size ?? 'Infinity') || 0) - (parseFloat(a.size ?? 'Infinity') || 0) || 0)
     .map(({ q, unit, size, one }) => {
       if (one) return { unit, words: q === 1 ? one : `${plain(q)} x ${one}` };
-      const n = !unit || MANY.has(unit) || BY_SIZE.test(unit) ? Math.ceil(q - 1e-6) : Number(plain(q)); // "2.5 fl oz" is not sold whole
+      const n = !unit || MANY.has(unit) || BY_SIZE.test(unit) ? up(q, 1) : Number(plain(q)); // "2.5 fl oz" is not sold whole
       return { unit, words: `${n}${unit ? ` ${many(unit, n)}` : ''}${size ? ` (${size})` : ''}` };
     });
   const kinds = [...MEASURES.keys()];
   // Only a sum may change the unit: one line of its kind keeps its words, "6 tbsp".
   const measured = [...measures.values()].sort(([a], [b]) => order(a.free ?? '', b.free ?? '') || kinds.indexOf(a.unit) - kinds.indexOf(b.unit))
-    .flatMap((its) => { const [{ said, free }] = its; return its.length === 1 && said ? [said] : free ? [`${side(measureWords(its))}${free[0] === ',' ? '' : ' '}${free}`] : measureWords(its); });
+    .flatMap((its) => { const [{ said, free }] = its; return its.length === 1 && said ? [said] : free ? [`${side(measureWords(its, buying))}${free[0] === ',' ? '' : ' '}${free}`] : measureWords(its, buying); });
   const loose = amounts.flatMap((a) => (a.loose && a.said ? [a.said] : [])).sort(order);
   const beside = measured.length + loose.length > 0 || things.some(({ unit }) => unit !== 'pinch');
-  return side([...things.filter(({ unit }) => !beside || unit !== 'pinch').map(({ words }) => words), ...measured, ...loose]);
+  return side([...things.filter(({ unit }) => !beside || unit !== 'pinch').map(({ words }) => words), ...measured, ...loose]) || null;
+}
+
+/** Fresh food is bought by the piece: what one weighs in the recipes themselves, "1 zucchini (196 g), medium", and its word for many. */
+const PIECE = new Map<string, [grams: number, many: string]>([['onion', [150, 'onions']], ['bell pepper', [150, 'bell peppers']], ['tomato', [123, 'tomatoes']], ['zucchini', [196, 'zucchini']],
+  ['yellow squash', [196, 'yellow squash']], ['cucumber', [200, 'cucumbers']], ['carrot', [61, 'carrots']], ['potato', [198, 'potatoes']]]);
+const RANK = ['lb', 'oz', 'cup', 'tbsp', 'tsp'];
+/** "eggs" beside "egg", whichever came first. */
+export const longest = (foods: Food[]) => foods.map(({ name }) => name).reduce((a, b) => (b.length > a.length ? b : a));
+/** One food of the one list, by all that ask for it: its name, and how much of it to buy. */
+export function toBuy(foods: Food[]): { name: string; amount: string | null } {
+  const name = longest(foods);
+  const amounts = foods.flatMap(({ amount }) => (amount && amount.unit !== 'pinch' ? [amount] : []));
+  const grams = amounts.reduce((sum, a) => (a.grams ? sum + a.grams : NaN), 0);
+  const piece = PIECE.get(nameKey(name));
+  if (piece && grams) {
+    const n = up(grams / piece[0], 1);
+    return { name: n > 1 ? piece[1] : nameKey(name), amount: String(n) };
+  }
+  // Cups of one dish and ounces of another are said in one of the two, by the weight that each line gives.
+  const [first] = [...amounts].sort((a, b) => RANK.indexOf(a.unit) - RANK.indexOf(b.unit));
+  const mixed = new Set(amounts.map(({ unit, size }) => `${MEASURES.get(unit)?.[0] ?? unit}|${size ?? ''}`)).size > 1 && new Set(amounts.map(({ size }) => size)).size === 1;
+  const one = mixed && grams && first.grams ? [{ name, amount: { ...first, q: (first.q * grams) / first.grams } }] : foods;
+  return { name, amount: sumWords(one, true) };
 }
 
 /** The amount of a line a person typed, as typed: "2", "2 rolls", "3 cans"; one of a thing with no unit says nothing. */
