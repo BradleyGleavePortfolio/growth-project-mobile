@@ -22,7 +22,8 @@ export interface ShopItem {
 export interface OneList {
   date: string;
   meals: PlannedMeal[];
-  recipes: { id: string; title: string | null; servings: number | null }[];
+  /** `foods`: how many a recipe brings, null when the client can no longer open it; `open`: how many of them are still to get. */
+  recipes: { id: string; title: string | null; servings: number | null; foods: number | null; open: number }[];
   items: ShopItem[];
   /** The step its read began at (changes.ts). */
   began: number;
@@ -53,7 +54,9 @@ export function withWishes(client: QueryClient, list: OneList): OneList {
     const { checked = item.is_checked, off: gone = false } = wish(item.id);
     return gone || off.has(item.meal_id ?? '') ? [] : [checked === item.is_checked ? item : { ...item, is_checked: checked }];
   });
-  return { ...list, meals, items };
+  const toGet = (rows: ShopItem[], id: string) => rows.filter((item) => item.recipe_id === id && !item.is_checked).length;
+  const recipes = list.recipes.map((recipe) => ({ ...recipe, open: recipe.open + toGet(items, recipe.id) - toGet(list.items, recipe.id) }));
+  return { ...list, meals, recipes, items };
 }
 
 /** `list`: undefined while nobody knows yet, null on a server that has none. */
@@ -66,7 +69,8 @@ export function useOneList(): { list: OneList | null | undefined; query: UseQuer
   return { list, query };
 }
 
-/** One recipe and the list: the rows that stand there because of it, and the two ways to change that. */
+/** One recipe and the list, and the two ways to change that. It is on the one list while all of its food is still to get: with some
+ *  of it bought, or taken off, it can be put on again. */
 export function useRecipeOnList(recipe: PageRecipe): { onList: boolean; add: () => Promise<void>; remove: () => void } {
   const client = useQueryClient();
   const { list } = useOneList();
@@ -74,8 +78,9 @@ export function useRecipeOnList(recipe: PageRecipe): { onList: boolean; add: () 
   const gone = useTakenOff(client)?.ids;
   const ids = list ? list.items.filter((item) => item.recipe_id === recipe.id).map(({ id }) => id)
     : list === null ? (rows ?? []).filter((row) => row.source_recipe_id === recipe.id && !gone?.includes(row.id)).map(({ id }) => id) : [];
+  const own = list?.recipes.find(({ id }) => id === recipe.id);
   return {
-    onList: ids.length > 0,
+    onList: list ? !!own && own.open === own.foods : ids.length > 0,
     remove: () => takeOff(client, `${recipe.title.trim()} is off the list.`, ids, !!list),
     // What was just taken off is sent first: it is put on anew, whole.
     add: async () => {
