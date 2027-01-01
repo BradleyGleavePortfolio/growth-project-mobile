@@ -15,14 +15,14 @@ export const nudgeFirst = (c: RosterClient): string | null => (c.firstName?.trim
 
 /**
  * `client`: the row of the coach's list, whose day stands on the page as "Last logged". Each sentence only for whom it is true:
- * "in a while" from three days on with nothing logged, and never when no such day is known; the workout for no one who trained
- * today, and in the first week only after a first workout (before it there may be no program, or the physician is asked first).
+ * "in a while" from three days on with nothing logged, and never when no such day is known; the workout only for who has
+ * trained before, and not today: who never has, or is not known to have, may have no program or still wait for the physician's OK.
  */
 export function nudgeSentences(first: string | null, client: RosterClient | undefined, now: Date = new Date()): string[] {
   const week = client?.firstWeek;
   return [
     ...(client && isKnownQuiet(client, now) ? [`${first ? `${first}, ` : ''}I have not seen you here in a while. How are you?`] : []),
-    ...((client && trainedToday(client, now)) || (week && !week.workout) ? [] : ['Ready for a short workout today?']),
+    ...(client?.activity?.lastWorkoutOn && !trainedToday(client, now) && (!week || week.workout) ? ['Ready for a short workout today?'] : []),
     'Is anything in the way? One line back is enough.',
   ];
 }
