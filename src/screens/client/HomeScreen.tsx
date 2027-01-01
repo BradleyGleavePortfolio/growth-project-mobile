@@ -374,7 +374,7 @@ export default function HomeScreen() {
         day={{ ready: dayReady, error: loadError, retrying: isLoading || refreshing, calories: dailyTotals?.calories, calorieTarget,
           protein: dailyTotals?.protein, carbs: dailyTotals?.carbs, fat: dailyTotals?.fat, proteinTarget, carbsTarget, fatTarget,
           simple: macroMode === 'simple', waterOz }}
-        workout={{ ...trained, exists: offer.exists, hasCoachPlan: offer.hasCoachPlan, label: workoutLabel, hint: workoutHint, onContinue }}
+        workout={{ ...trained, exists: offer.exists, hasCoachPlan: offer.hasCoachPlan, starts: !offer.active && !!offer.next, label: workoutLabel, hint: workoutHint, onContinue }}
         refreshing={refreshing}
         onRefresh={onRefresh}
       />

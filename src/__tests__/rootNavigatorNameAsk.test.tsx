@@ -229,7 +229,7 @@ describe('NAME-ASK-M: who is asked', () => {
     await signedIn({ ...CLIENT, name });
     const view = await open();
     expect(await view.findByText(TITLE)).toBeTruthy();
-    expect(view.getByText('Your coach and other members see this name.')).toBeTruthy();
+    expect(view.getByText('Your coach sees this name. Other members see your first name.')).toBeTruthy();
     expect(view.getByText(ONCE)).toBeTruthy();
     expect(view.queryByText('Not now')).toBeNull();
     expect(sent).toEqual([]);
@@ -242,7 +242,7 @@ describe('NAME-ASK-M: who is asked', () => {
     expect(await view.findByText(TITLE)).toBeTruthy();
     expect(view.getByText('Your clients see this name.')).toBeTruthy();
     expect(view.getByText(ONCE)).toBeTruthy();
-    expect(view.queryByText('Your coach and other members see this name.')).toBeNull();
+    expect(view.queryByText('Your coach sees this name. Other members see your first name.')).toBeNull();
     expect(mockStates).toEqual(['loading', 'name_ask']);
   });
 

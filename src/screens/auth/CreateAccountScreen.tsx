@@ -96,6 +96,7 @@ import {
   type CoachSignupMethod,
 } from '../../lib/coachSignupAttempt';
 import { layout, lightTokens, radius, typography, type SemanticTokens } from '../../theme/tokens';
+import { openMailApp } from '../../lib/openMailApp';
 import ResendVerificationLink from './ResendVerificationLink';
 import { useAnswerInSight } from './useAnswerInSight';
 import { authStyleB, GoogleMark, RoundBack, StepBars, StepPill, styleBFieldStyles, type SignupStep } from './AuthStyleB';
@@ -154,6 +155,7 @@ export const COACH_SIGNUP_AGREEMENT_LABEL =
 
 const CODE_LINE = 'Have a coach code? You can add it now or later.';
 const SECOND_TAP_MS = 500;
+const NO_MAIL_APP = 'This phone could not open a mail app. Open your email, tap the link, then return here.';
 
 function firstStep(arrivedWithCode: boolean, roleChoice: boolean | null): Step {
   if (arrivedWithCode) return 'register';
@@ -866,6 +868,17 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     }
   };
 
+  // The next thing to do is in another app, so it is the full button where the phone can open one (drawing 16).
+  const opensMail = Platform.OS !== 'android';
+  const openMail = async () => {
+    answerDue.current = true;
+    setError('');
+    if (await openMailApp(email)) return;
+    setErrorSupport(false);
+    setErrorLogIn(false);
+    setError(NO_MAIL_APP);
+  };
+
   const handleAppleSignup = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
     pressed();
@@ -1042,16 +1055,20 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         scrollRef={inboxScrollRef}
         header={inboxStep ? <StepBars step={inboxStep} /> : undefined}
         footer={
-          <PrimaryButton
-            wrap
-            label="I verified my email"
-            onPress={handleCheckVerified}
-            loading={verifyLoading}
-            testID="verify-check"
-          />
+          <>
+            {opensMail ? <PrimaryButton wrap label="Open mail" onPress={openMail} style={styles.openMail} testID="verify-open-mail" /> : null}
+            <PrimaryButton
+              wrap
+              tone={opensMail ? 'outline' : 'forest'}
+              label="I verified my email"
+              onPress={handleCheckVerified}
+              loading={verifyLoading}
+              testID="verify-check"
+            />
+          </>
         }
       >
-        {inboxStep ? <StepPill step={inboxStep} /> : null}
+        {inboxStep ? <StepPill of="Account" step={inboxStep} /> : null}
         <StyleBHero icon="mail-outline" testID="verify-hero">
           <Headline align="center" style={{ color: colors.textOnAccent }}>Check your inbox</Headline>
           <Text style={look.onForest}>
@@ -1848,6 +1865,7 @@ const makeStyles = (colors: SemanticTokens) =>
   legalLink: { color: colors.accentText, textDecorationLine: 'underline' },
   signInTarget: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.sm },
   signupLink: { ...typography.bodyMd, color: colors.accentText },
+  openMail: { marginBottom: 12 }, // 20 with the footer's own gap: two buttons, not a button and its link
   verifyContent: { gap: Spacing.md, paddingTop: Spacing.lg },
   verifySubBody: {
     ...typography.bodySmall,

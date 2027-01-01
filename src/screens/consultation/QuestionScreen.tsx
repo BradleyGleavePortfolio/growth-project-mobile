@@ -54,7 +54,9 @@ import {
   RomanLine,
   TextLink,
   UnitTabs,
+  useWheelsAtRest,
   Wheel,
+  WheelRuns,
   Wheels,
   s,
   useFittedTitle,
@@ -370,7 +372,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
 
 type BodyProps = QuestionScreenProps & { header: React.ReactNode };
 
-function BodyFrame({ props, header, children, footer }: { props: QuestionScreenProps; header: React.ReactNode; children: React.ReactNode; footer: React.ReactNode }) {
+function BodyFrame({ props, header, children, footer, told = null }: { props: QuestionScreenProps; header: React.ReactNode; children: React.ReactNode; footer: React.ReactNode; told?: React.ContextType<typeof WheelRuns> }) {
   return (
     <Frame
       progress={props.progress}
@@ -383,7 +385,7 @@ function BodyFrame({ props, header, children, footer }: { props: QuestionScreenP
       testID={`consult-screen-${props.screen.id}`}
     >
       {header}
-      <View style={[s.answers, tilesOn(props.screen.id) && s.answersB]}>{children}</View>
+      <View style={[s.answers, tilesOn(props.screen.id) && s.answersB]}><WheelRuns.Provider value={told}>{children}</WheelRuns.Provider></View>
     </Frame>
   );
 }
@@ -415,6 +417,12 @@ function DobBody(props: BodyProps) {
   const age = iso ? ageOn(iso, now) : NaN;
   const under = !Number.isNaN(age) && age < minAge;
   const [stopped, setStopped] = useState(false);
+  const goes = !!iso && (v.valid || under);
+  const { told, next } = useWheelsAtRest(() => {
+    if (!goes) return;
+    if (under) setStopped(true);
+    else onNext({ B2: iso });
+  });
   // Large letters: the month, the longest of the three, gets more of the card.
   const large = useWindowDimensions().fontScale > 1;
   if (stopped) {
@@ -447,17 +455,14 @@ function DobBody(props: BodyProps) {
   };
   return (
     <BodyFrame
+      told={told}
       props={props}
       header={header}
       footer={
         <PrimaryButton
           label="Continue"
-          disabled={!iso || (!v.valid && !under)}
-          onPress={() => {
-            if (!iso) return;
-            if (under) setStopped(true);
-            else onNext({ B2: iso });
-          }}
+          disabled={!goes}
+          onPress={next}
           testID="consult-continue"
         />
       }
@@ -495,6 +500,7 @@ function MeasureBody(props: BodyProps) {
   const chosen = (height_cm: number | null, weight_lbs: number | null, u: MeasureAnswer['unit']): MeasureAnswer | null =>
     (height_cm && weight_lbs ? { height_cm, weight_lbs, unit: u } : null);
   const value = chosen(heightCm, weightLbs, unit);
+  const { told, next } = useWheelsAtRest(() => { if (value) onNext({ B3: value }); });
   const commit = (patch: Partial<MeasureAnswer>) => {
     const next = chosen(patch.height_cm ?? heightCm, patch.weight_lbs ?? weightLbs, patch.unit ?? unit);
     if (next) onAnswer('B3', next);
@@ -502,14 +508,16 @@ function MeasureBody(props: BodyProps) {
   // Once shown, the line keeps its room when it goes: Continue does not move under a finger on its way to it. It is one
   // line from 360 wide on, so that at the largest letters the rows in the bands still stand over the foot (wheelPages.test.tsx).
   const [asks] = useState(!value);
+  const low = useWindowDimensions().height < 800;
   const within = (low: number, x: number | null, high: number) => (x === null ? null : Math.min(high, Math.max(low, Math.round(x))));
   return (
     <BodyFrame
+      told={told}
       props={props}
       header={header}
       footer={
         <>
-          <PrimaryButton label="Continue" disabled={!value} accessibilityHint={value ? undefined : MEASURE_HINT} onPress={() => value && onNext({ B3: value })} testID="consult-continue" />
+          <PrimaryButton label="Continue" disabled={!value} accessibilityHint={value ? undefined : MEASURE_HINT} onPress={next} testID="consult-continue" />
           {asks ? (
             <Text style={[s.mutedSmall, tiles && s.grey, { lineHeight: 18, textAlign: 'center', marginTop: -4, marginBottom: -layout.footerBottomGap, opacity: value ? 0 : 1 }]} maxFontSizeMultiplier={1.3} accessibilityElementsHidden={!!value}
               importantForAccessibility={value ? 'no-hide-descendants' : 'auto'} testID="consult-measure-hint">{MEASURE_HINT}</Text>
@@ -518,7 +526,7 @@ function MeasureBody(props: BodyProps) {
       }
     >
       <UnitTabs unit={unit} tiles={tiles} onChange={(u) => { setUnit(u); commit({ unit: u }); }} />
-      <Wheels>
+      <Wheels low={low}>
         <View style={[s.wheelCol, tiles && s.wheelCard]} testID={tiles ? 'consult-card-height' : undefined}>
           <Text style={[s.eyebrow, tiles && s.wheelCardLabel]}>Height</Text>
           {unit === 'imperial' ? (
@@ -564,14 +572,16 @@ function GoalWeightBody(props: BodyProps) {
   // fillCopy swaps in the coachless version (COACHLESS_COPY) for a client with no coach.
   const note = fillCopy(goalWeightNote(lbs, current, answers.G1), ctx);
   const kg = Math.round(lbs * 0.453592);
+  const { told, next } = useWheelsAtRest(() => onNext({ B4: lbs }));
   return (
     <BodyFrame
+      told={told}
       props={props}
       header={header}
       footer={
         <>
           <TextLink label={screen.skipLabel ?? 'Skip'} tone={tiles ? 'accent' : undefined} onPress={() => { onAnswer('B4', null); onNext({ B4: null }); }} testID="consult-skip" />
-          <PrimaryButton label="Continue" onPress={() => onNext({ B4: lbs })} testID="consult-continue" />
+          <PrimaryButton label="Continue" onPress={next} testID="consult-continue" />
         </>
       }
     >
