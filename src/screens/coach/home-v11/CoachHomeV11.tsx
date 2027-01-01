@@ -380,9 +380,8 @@ export default function CoachHomeV11(p: Props) {
               <Text style={s.onDeepMuted}>{ringsCaption(rings, roster)}</Text>
             </View>
           ) : null}
-          {/* Only when the server returns the list: FEATURE_PLAN_RENEWAL off (404) or a failed read shows nothing. The quiet
-              P1-0 row waits for a roster of one or more: a Home with no clients yet does not draw it (LO C2). */}
-          {planEnded.page && ((planEnded.page.total > 0 && planEnded.page.items.length > 0) || roster > 0) ? <PlanEndedHomeRow page={planEnded.page} onOpen={() => { setEnded(true); void planEnded.reload(); }} /> : null}
+          {/* Only when the server returns the list (FEATURE_PLAN_RENEWAL off is a 404) and somebody's plan ended. */}
+          {planEnded.page ? <PlanEndedHomeRow page={planEnded.page} onOpen={() => { setEnded(true); void planEnded.reload(); }} /> : null}
         </View>
         <View style={s.page} testID="home-page">
           {needsTile /* first under the masthead, always above Roman (#197-E5) */}

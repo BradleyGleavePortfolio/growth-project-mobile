@@ -269,6 +269,12 @@ describe("one program", () => {
     expect(read(host(top()))[2]).toBe(`${said} · 1 client assigned · in 1 package`);
   });
 
+  it.each([[0, ""], [2, " · in 2 packages"]])("LEFT-OVERS: in %i packages, the line ends with \"%s\"", async (package_count, end) => {
+    mockServer.program = program({ package_count });
+    await openProgram();
+    expect(read(host(top()))[2]).toMatch(new RegExp(`14 clients assigned${end}$`));
+  });
+
   it.each([
     ["with workouts", {}, false, "Pick clients and a start date"], ["shared by a team coach", { can_edit: false }, false, "Pick clients and a start date"],
     ["without a workout", { days: [], filled_days: 0 }, true, "Add a workout day first"], ["archived", { archived_at: "2026-12-01T00:00:00Z" }, true, "Pick clients and a start date"],
