@@ -36,6 +36,8 @@ interface ClientStore {
   // glasses of the day (utils/log/queuedDay.withQueuedWater); a glass on the phone carries `offline`.
   waterEntries: ShownWaterEntry[];
   hasLoadedDay: boolean;
+  /** QUICK-ADD: the day's answer says that this server takes a food without its carbs and fat. */
+  carbsFatOptional: boolean;
   isLoading: boolean;
   loadError: string | null;
   // OFFLINE-FOOD-M: the server's own read of the day on screen, and the foods on this phone. With
@@ -98,6 +100,7 @@ const initialClientState = {
   waterOz: 0,
   waterEntries: [] as ShownWaterEntry[],
   hasLoadedDay: false,
+  carbsFatOptional: false,
   isLoading: false,
   loadError: null as string | null,
   serverDay: null as ClientStore['serverDay'],
@@ -342,6 +345,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
         sentWaterWeight,
         selectedDate: d,
         hasLoadedDay: true,
+        carbsFatOptional: !!data.foods_without_number,
         isLoading: false,
         loadError: waterResponse
           ? null
