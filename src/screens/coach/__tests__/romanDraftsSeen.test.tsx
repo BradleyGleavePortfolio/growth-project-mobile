@@ -252,16 +252,29 @@ describe('what was approved, and for whom', () => {
     held = [draft('a'), nudge('b', 2)];
     const view = await open('ai-draft-approve-b');
     const list = view.getByTestId('pending-ai-drafts-list');
-    await act(async () => { fireEvent(view.getByTestId('pending-ai-drafts-top'), 'layout', { nativeEvent: { layout: { x: 0, y: 180, width: 364, height: 40 } } }); });
+    await act(async () => { fireEvent(view.getByTestId('pending-ai-drafts-top'), 'layout', { nativeEvent: { layout: { x: 0, y: 180, width: 364, height: 90 } } }); });
     await press(view, 'ai-draft-approve-a');
     await waitFor(() => expect(done(view)).toBe('Sent to Omar'));
+    const lineAt = (y: number) => act(async () => { fireEvent(view.getByTestId('pending-ai-drafts-done'), 'layout', { nativeEvent: { layout: { x: 0, y, width: 364, height: 40 } } }); });
+    await lineAt(36);
     const strip = () => view.queryByTestId('pending-ai-drafts-done-strip', { includeHiddenElements: true });
     expect(strip()).toBeNull();
     const scrollTo = (y: number) => act(async () => {
       fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 412, height: 2000 }, layoutMeasurement: { width: 412, height: 800 } } });
     });
+    // LO-1458 C1: the strip comes the moment the line (its top at 180 + 36) leaves the view, not with the end of its block.
+    await scrollTo(216);
+    expect(strip()).toBeNull();
+    await scrollTo(217);
+    expect(strip()).toBeTruthy();
+    await lineAt(56);
+    expect(strip()).toBeNull();
+    await lineAt(36);
+    expect(strip()).toBeTruthy();
     await scrollTo(400);
     expect(strip()).toBeTruthy();
+    // LO-1458 B1: a tap on the line must not reach the Approve of the card that is hidden under it.
+    expect(strip()?.props.pointerEvents ?? 'auto').toBe('auto');
     expect(view.queryAllByText('Sent to Omar')).toHaveLength(1);
     await scrollTo(0);
     expect(strip()).toBeNull();
