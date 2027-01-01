@@ -40,6 +40,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ViewProps,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -123,10 +124,14 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
     [query.data],
   );
   const { answers, answer } = useDraftAnswers(query.data?.drafts);
-  // REFINE-2-3: the line stands under "drafts to review"; with the list scrolled past that, in a strip at the top.
+  // REFINE-2-3: the line stands under "drafts to review"; once the list is scrolled past its top, in a strip at the top.
   const done = useDoneLine(allowed && isFocused);
-  const topEnds = useRef(Infinity);
+  const at = useRef({ scrolled: 0, block: 0, line: Infinity });
   const [past, setPast] = useState(false);
+  const look = (now: Partial<typeof at.current>) => {
+    Object.assign(at.current, now);
+    setPast(at.current.scrolled > at.current.block + at.current.line);
+  };
 
   // DRAFTS-ANSWERS-M: with nothing to show, the page reads at once when it comes to the front, and looks (the quiet
   // loading state) until each list has answered since then, or the drafts' own read failed. The reads after that change
@@ -222,11 +227,11 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
         <Text style={styles.line}>Your drafts, ready when you are.</Text>
       </View>
       <View style={[styles.queueBlock, bare && styles.headerSides]} testID="pending-ai-drafts-top"
-        onLayout={({ nativeEvent: { layout: at } }) => { topEnds.current = at.y + at.height; }}>
+        onLayout={({ nativeEvent }) => look({ block: nativeEvent.layout.y })}>
         {ready > 0 ? (
           <Text style={styles.queue} testID="pending-ai-drafts-queue">{`${ready} ${ready === 1 ? 'draft' : 'drafts'} to review`}</Text>
         ) : null}
-        {done ? <DoneLine line={done} styles={styles} testID="pending-ai-drafts-done" /> : null}
+        {done ? <DoneLine line={done} styles={styles} onLayout={({ nativeEvent }) => look({ line: nativeEvent.layout.y })} testID="pending-ai-drafts-done" /> : null}
       </View>
     </>
   );
@@ -241,7 +246,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets
           keyExtractor={(d) => d.id}
-          onScroll={({ nativeEvent }) => setPast(nativeEvent.contentOffset.y > topEnds.current)}
+          onScroll={({ nativeEvent }) => look({ scrolled: nativeEvent.contentOffset.y })}
           scrollEventThrottle={32}
           renderItem={({ item }) => {
             const reply = checkInDraftOf(item);
@@ -300,8 +305,9 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
           }</View>}
           testID="pending-ai-drafts-list"
         /></AndroidKeyboardSpace>
+        {/* The strip takes the taps on it: under it stands a card the coach does not see, with its Approve. */}
         {done && past ? (
-          <View style={[styles.strip, { top: insets.top }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="pending-ai-drafts-done-strip">
+          <View style={[styles.strip, { top: insets.top }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="pending-ai-drafts-done-strip">
             <DoneLine line={done} styles={styles} />
           </View>
         ) : null}
@@ -340,9 +346,9 @@ const NO_CLIENTS: never[] = [];
 /** A client with no name on the roster: "Client (their email)" where the roster holds it (DECISION 7947519213), else "Client". */
 const unnamedClient = (email?: string) => (email ? `Client (${email})` : 'Client');
 
-function DoneLine({ line, styles, testID }: { line: string; styles: ReturnType<typeof makeStyles>; testID?: string }) {
+function DoneLine({ line, styles, onLayout, testID }: { line: string; styles: ReturnType<typeof makeStyles>; onLayout?: ViewProps['onLayout']; testID?: string }) {
   return (
-    <View style={styles.done} testID={testID}>
+    <View style={styles.done} onLayout={onLayout} testID={testID}>
       <Ionicons name="checkmark-circle-outline" size={20} color={B.deep} />
       <Text style={styles.doneText} testID={testID && `${testID}-text`}>{line}</Text>
     </View>
