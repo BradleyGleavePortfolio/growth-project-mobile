@@ -296,7 +296,8 @@ describe('BulkInviteScreen — RTL', () => {
 
     it('a row of a file stands in the box too, and a cell of two addresses does not bring back the one that was invited', async () => {
       (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///list.csv', name: 'list.csv' }] });
-      const read = jest.spyOn(global, 'fetch').mockResolvedValueOnce({ text: async () => 'email\na@ex.com\ndana.example.com\n"A@ex.com; b@ex.com"\n' } as Response);
+      const read = global.fetch;
+      global.fetch = (async () => ({ text: async () => 'email\na@ex.com\ndana.example.com\n"A@ex.com; b@ex.com"\n' })) as unknown as typeof fetch;
       const view = await render(<BulkInviteScreen />);
       await fireEvent.press(view.getByLabelText('Upload CSV'));
       await fireEvent.press(view.getByTestId('bulk-csv-pick'));
@@ -304,7 +305,7 @@ describe('BulkInviteScreen — RTL', () => {
       await sendAll(view);
       expect(view.getByLabelText('Paste').props.accessibilityState).toMatchObject({ checked: true });
       expect(box(view)).toBe('dana.example.com\nb@ex.com');
-      read.mockRestore();
+      global.fetch = read;
     });
 
     it('Retry brings the failed rows back beside it, and a list without a mistake leaves the box empty', async () => {

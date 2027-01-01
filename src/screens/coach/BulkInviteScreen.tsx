@@ -12,7 +12,8 @@
  * sending. Submits to `POST /coach/invite-codes/bulk` with each row's name
  * and note (see `src/api/invites.ts`), then lists each email's result with
  * a copy of the failed list and a retry that puts the failed rows back,
- * names and notes included. Style C (C7 C_create, the nearest drawing).
+ * names and notes included. What was not sent because it is no address stays
+ * in the box as it was typed, also from a file (COACH-BUILDS). Style C (C7 C_create, the nearest drawing).
  * Until Get paid is finished no invite is mailed: FinishGetPaid stands in the
  * foot in place of Send, and what is typed stays (INVITE-STRIPE-STOP-M).
  */
@@ -76,6 +77,11 @@ interface ParsedInput {
   invalidCount: number;
 }
 
+/** A row with the words it was read from: the whole line, or its own word in a line of addresses. */
+interface TypedInvite extends PastedInvite {
+  typed: string;
+}
+
 /**
  * Sanitize a row for display: strip control chars and shorten to a hard
  * cap. React Native `Text` is not HTML, but we still don't want to surface
@@ -123,6 +129,30 @@ function splitValid(invites: PastedInvite[], refused?: ReadonlySet<string>): Par
 
 function parsePaste(raw: string, refused?: ReadonlySet<string>): ParsedInput {
   return splitValid(parseInviteLines(raw), refused);
+}
+
+/** parseInviteLines reads each line by itself, so its rows are the same line by line. */
+function typedInvites(raw: string): TypedInvite[] {
+  return raw.split(/\r?\n/).flatMap((line) => {
+    const rows = parseInviteLines(line);
+    return rows.map((row) => ({ ...row, typed: rows.length > 1 ? row.email : line }));
+  });
+}
+
+/**
+ * The lines that were not sent, one under the other, ready for the box. Nobody in `sent` comes back with them: an
+ * address that stands again in a longer note, or beside another one in a cell of a file, is taken out.
+ */
+function notSent(invites: TypedInvite[], sent: PastedInvite[], refused: ReadonlySet<string>): string {
+  const gone = new Set(sent.map((r) => r.email));
+  return invites
+    .filter((invite) => splitValid([invite], refused).invalidCount > 0)
+    .flatMap(({ typed }) => {
+      const rows = parseInviteLines(typed);
+      const left = rows.filter((r) => !gone.has(normaliseEmail(r.email)));
+      return left.length === rows.length ? [typed] : left.map(toLine);
+    })
+    .join('\n');
 }
 
 /** A row back as a pasted line, so a retry keeps its name and note. */
@@ -206,6 +236,8 @@ export default function BulkInviteScreen() {
   const doSubmit = useCallback(async () => {
     if (parsed.valid.length === 0 || !open.current) return;
     const sent = { rows: parsed.valid, message: message.trim() };
+    const typed = mode === 'csv' ? csvEmails.map((email) => ({ email, typed: email })) : typedInvites(paste);
+    const left = notSent(typed, sent.rows, refused);
     setSubmitting(true);
     setProblem(null);
     try {
@@ -213,8 +245,9 @@ export default function BulkInviteScreen() {
       void HapticService.success();
       setLastSend(sent);
       setResults(res.results);
-      // Clear the input on a successful send so the coach can start fresh.
-      setPaste('');
+      // What was sent goes, so a second tap invites nobody twice. An address with a mistake stays, to be mended in the box.
+      if (left) setMode('paste');
+      setPaste(left);
       setCsvEmails([]);
       setCsvSummary(null);
       setMessage('');
@@ -233,7 +266,7 @@ export default function BulkInviteScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [parsed.valid, message]);
+  }, [parsed.valid, message, mode, paste, csvEmails, refused]);
 
   const onSubmit = useCallback(() => {
     if (validCount === 0) return;
@@ -280,7 +313,8 @@ export default function BulkInviteScreen() {
   const onRetryFailed = useCallback(() => {
     if (failed.length === 0) return;
     setMode('paste');
-    setPaste(failed.map((r) => toLine(sentRow.get(r.email) ?? { email: r.email })).join('\n'));
+    const rows = failed.map((r) => toLine(sentRow.get(r.email) ?? { email: r.email })).join('\n');
+    setPaste((kept) => (kept.trim() ? `${rows}\n${kept}` : rows));
     setMessage(lastSend?.message ?? '');
     setResults(null);
   }, [failed, sentRow, lastSend]);
