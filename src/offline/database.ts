@@ -29,6 +29,7 @@
  *       parked workout (WORKOUT-REFUSAL-M; null when the server sent none).
  *   v6: add correct_after_post TEXT: '1' while the body was changed after a
  *       send without an answer (OWN-WORKOUT-M; see sync-engine.ts).
+ *       What waits when the column is added is marked once (UPDATE-OVER-12).
  *
  * @see docs/offline-architecture.md
  */
