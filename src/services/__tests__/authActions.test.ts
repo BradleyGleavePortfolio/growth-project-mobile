@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOut, SIGN_OUT_KEYS, clearUserScopedKeys } from '../authActions';
 import { authEvents } from '../../utils/authEvents';
+import { LIVE_RUN_KEY } from '../../utils/run/live/engine';
+import { liveRun } from '../../utils/run/live/liveRun';
 import { createSessionFence, OnDeviceSessionChangedError } from '../health/sessionFence';
 import { prefsStorage, cacheStorage } from '../../storage/mmkv';
 import {
@@ -103,6 +105,15 @@ describe('signOut', () => {
     } finally {
       process.env.EXPO_PUBLIC_CRISP_WEBSITE_ID = prev;
     }
+  });
+
+  it('LIVE-RUN: ends a run that is being measured and removes its sum', async () => {
+    const end = jest.spyOn(liveRun, 'end');
+    await AsyncStorage.setItem(LIVE_RUN_KEY, '{}');
+    await signOut('user-1');
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(await AsyncStorage.getItem(LIVE_RUN_KEY)).toBeNull();
+    end.mockRestore();
   });
 
   it('#306 r3: clears the unconfirmed coach signup marker', async () => {
