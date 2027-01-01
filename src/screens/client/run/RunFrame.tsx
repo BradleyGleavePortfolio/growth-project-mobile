@@ -35,11 +35,11 @@ export function RunFrame({ onBack, onCross, word, button, under, children, onRoo
   const look = lineColors[dark ? 'dark' : 'light'];
   const insets = useScreenInsets();
   const { col, scale, label } = useRunSizes();
-  const offset = useScreenAreaKeyboardOffset();
+  const keyboardOffset = useScreenAreaKeyboardOffset();
   return (
     <View style={[styles.fill, { backgroundColor: look.page }]} testID={testID}>
       {dark ? <MastheadBand color={look.page} /> : null}
-      <KeyboardAvoidingView style={[styles.fill, { paddingTop: insets.top }]} keyboardVerticalOffset={offset}>
+      <KeyboardAvoidingView style={[styles.fill, { paddingTop: insets.top }]} keyboardVerticalOffset={keyboardOffset}>
         {onBack || onCross || word ? (
           <View style={styles.top}>
             {onBack ? <TopIcon name="back" onPress={onBack} color={look.soft} /> : null}
