@@ -4,8 +4,12 @@
  * the coach Community stack's first page, whatever the client's switches say (COACH-OLD-PAGES-M).
  *
  * The masthead: the community's letter, its name and a small chevron are one button, and behind it slides up everything that
- * is not a space (CoachHomeSheets: Community name, Inbox, Direct messages, Events, Reports, Edit layout); Search
- * (CoachSearchButton); under them Home and Activity (HomeActivitySwitch). No Back: the page is the first of its tab.
+ * is not a space (CoachHomeSheets: Community name, Inbox, Direct messages, Events, Start a challenge, Reports, Edit layout);
+ * Search (CoachSearchButton); under them Home, Activity and, while the community has a challenge, Challenges
+ * (HomeActivitySwitch). No Back: the page is the first of its tab.
+ *
+ * Challenges (CHALLENGE-DOOR): the row and the tab stand only where a challenge can be started (useChallengesPlace). Who starts
+ * one comes back to the tab, where it stands then.
  *
  * Home is one plain list, on the coach's first day too: Client messages, the door to the client chats, while the Messages
  * tab opens this page (chatOpensSpaces; the tab's own number, read again when the page comes to the front and on a pull,
@@ -54,6 +58,8 @@ import { communityKeys, useCommunityMe, useCommunityWorkspace } from '../../hook
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
+import CoachChallengesTab from './CoachChallengesTab';
+import { useChallengesPlace, useCoachChallengeList } from '../../hooks/useCoachChallenges';
 import type { CoachCohort, CoachInboxPage } from '../../api/coachCommunityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp, layout, typography } from '../../theme/tokens';
@@ -149,7 +155,10 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const fresh = useFreshIds(cohorts.data);
 
   // Home first on every open and on every tap on Messages, from the top (the page stays mounted under its tab; #ALM-E146).
-  const [tab, setTab] = useState<HomeTab>('home');
+  const place = useChallengesPlace(cohorts.data);
+  const { challenges, readAgain: readChallenges } = useCoachChallengeList(place);
+  const [asked, setTab] = useState<HomeTab>('home');
+  const tab = asked === 'challenges' && challenges.length === 0 ? 'home' : asked;
   const page = useRef<ScrollView>(null);
   useEffect(() => {
     const showSpaces = () => {
@@ -161,7 +170,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   }, []);
   useFocusEffect(useCallback(() => { readUnreadAgain(); }, []));
   const readNumbers = () => { void cohorts.refetch(); void inbox.refetch(); };
-  useReadAgain(me.data?.unread?.cohort_messages, readNumbers, () => { readNumbers(); void flagged.refetch(); });
+  useReadAgain(me.data?.unread?.cohort_messages, readNumbers, () => { readNumbers(); void flagged.refetch(); void readChallenges(); });
 
   const menu = useNextWindow<true>();
   const renaming = useNextWindow<NameNow>();
@@ -214,7 +223,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const [pulled, setPulled] = useState(false);
   const refresh = () => {
     setPulled(true);
-    void cohorts.refetch().finally(() => setPulled(false));
+    void Promise.all([cohorts.refetch(), readChallenges()]).finally(() => setPulled(false));
     void flagged.refetch();
     void inbox.refetch();
     void me.refetch();
@@ -260,6 +269,8 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     );
   } else if (tab === 'activity') {
     body = <CoachActivityTab />;
+  } else if (tab === 'challenges') {
+    body = <CoachChallengesTab challenges={challenges} refreshing={pulled} onRefresh={refresh} />;
   } else {
     body = (
       <ScrollView ref={page} contentContainerStyle={s.list} testID="coach-home-list"
@@ -315,11 +326,11 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
           <CoachSearchButton />
         </View>
         {loading ? <View style={s.skTrack} testID="coach-home-switch-loading" />
-          : <HomeActivitySwitch value={tab} onChange={setTab} count={activity.count} idPrefix="coach-home" />}
+          : <HomeActivitySwitch value={tab} onChange={setTab} count={activity.count} idPrefix="coach-home" challenges={challenges.length > 0} />}
       </View>
       <View style={s.room}>{body}</View>
-      <CoachHomeSheet id="coach-home-menu" sheet={menu} rows={homeMenu(navigation.getState()?.routeNames ?? [], waiting, now ? name : undefined)}
-        onPick={(r) => { if (r.to) navigation.navigate(r.to); else if (now) renaming.open(now); }} />
+      <CoachHomeSheet id="coach-home-menu" sheet={menu} rows={homeMenu(navigation.getState()?.routeNames ?? [], waiting, now ? name : undefined, place !== null)}
+        onPick={(r) => { if (r.key === 'challenge') setTab('challenges'); if (r.to) navigation.navigate(r.to); else if (now) renaming.open(now); }} />
       <CommunityNameSheet sheet={renaming} workspaceId={workspaceId} />
       <CoachHomeSheet id="coach-home-held" sheet={held} title={held.of?.name} rows={held.of ? heldRows(held.of) : []} onPick={(r) => { if (held.of) pickHeld(held.of, r.key); }} />
       {inviting ? <PublicInviteSheet cohortId={inviting.cohortId} name={inviting.name} onClose={() => setInviting(null)} /> : null}
