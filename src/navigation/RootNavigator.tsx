@@ -31,6 +31,7 @@ import { Colors } from '../constants/colors';
 import { useNetworkStatus, isEffectivelyOnline } from '../hooks/useNetworkStatus';
 import { useFoodLogQueueSync } from '../hooks/useFoodLogQueueSync';
 import { useGroceryChangesSync } from '../hooks/useGroceryChangesSync';
+import { useClientNotesSync } from '../hooks/useClientNotesSync';
 import { isScreenshotMode } from '../screenshots';
 // v1-5 Community tab deep-link gate. The CommunityTab link is registered ONLY
 // when featureFlags.communityTab is true; when the flag is OFF the spread below
@@ -707,6 +708,7 @@ export default function RootNavigator() {
   const network = useNetworkStatus();
   useFoodLogQueueSync(authState === 'student', isEffectivelyOnline(network));
   useGroceryChangesSync(authState === 'student', isEffectivelyOnline(network));
+  useClientNotesSync(authState === 'coach', isEffectivelyOnline(network));
   const wasOnlineRef = useRef<boolean>(true);
   useEffect(() => {
     const online = isEffectivelyOnline(network);

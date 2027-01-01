@@ -28,8 +28,9 @@ import { firstNameOrNull, nameOrNull } from '../../../utils/userName';
 import { SessionOutcomeActions, useAnswers } from '../CoachBookingInboxScreen';
 import { ButtonPair, Facts, WhiteCard, cardStyles } from '../calendar/RequestCard';
 import type { OutcomeNotice } from '../calendar/WeekPage';
-import { clock, dated, sameDay, spoken } from '../calendar/calendarWeek';
+import { clock, dated, dayAt, sameDay, spoken } from '../calendar/calendarWeek';
 import { DOT, closedLine } from '../calendar/requestWords';
+import type { CallPageParamList } from '../call-page/CallPageScreen';
 import { DAY_NAMES } from '../client-detail/thisWeek';
 import { useThisWeek, type ThisWeekRead } from '../client-detail/useThisWeek';
 import { Loading, Masthead, Notice, mealStyles } from '../meals/mealUi';
@@ -43,6 +44,7 @@ import { clientWords, dayAndClock, momentWords } from './timeChoice';
 type SessionNavigation = Parameters<typeof openInboxChat>[0] & {
   goBack(): void;
   popTo(page: 'CoachBookingInbox'): void;
+  navigate(page: 'CallPage', params: CallPageParamList['CallPage']): void;
   addListener(event: 'focus' | 'blur', heard: () => void): () => void;
 };
 interface Props { route: { params?: { sessionId?: string } }; navigation: SessionNavigation }
@@ -154,6 +156,7 @@ function SessionPage({ session: is, navigation, inView, refetch }: { session: Co
   const told = cancelled && byMe ? `${atStart} was told and can book a new time in Calendar.${start > now ? ` ${dayAndClock(is.start_at, now)} is free again.` : ''}` : null;
   const before = !!clientId && (asks || confirmed || !!told);
   const week = useThisWeek(clientId ?? '', before, inView);
+  const near = (asks || confirmed) && end > now && start < dayAt(now, 2); // today or tomorrow: the page before the call opens from here
   const notice = useBookingOptions(confirmed).data?.cancel_notice_hours;
   useAloud(moving ? said?.text : told);
 
@@ -228,7 +231,7 @@ function SessionPage({ session: is, navigation, inView, refetch }: { session: Co
       ) : (
         <>
           {told ? <View testID="session-told"><Notice icon="information-circle-outline">{told}</Notice></View> : null}
-          {before ? <BeforeTheCall read={week.read} file={first ? `${first}'s file` : "your client's file"} onOpen={() => navigation.getParent?.()?.navigate('ClientsStack',
+          {before ? <BeforeTheCall read={week.read} file={first ? `${first}'s file` : "your client's file"} onCall={near ? () => navigation.navigate('CallPage', { clientId, clientName: name ?? 'Your client' }) : undefined} onOpen={() => navigation.getParent?.()?.navigate('ClientsStack',
             { screen: 'ClientDetail', params: { clientId, clientName: name ?? 'Your client' }, initial: false })} /> : null}
           {confirmed || facts.length ? (
             <WhiteCard style={s.rows}>
@@ -250,10 +253,14 @@ function SessionPage({ session: is, navigation, inView, refetch }: { session: Co
   );
 }
 
-/** What the client did this week: a line only for what the client shares; no line, or no answer, no card. The card opens the client's file. */
-function BeforeTheCall({ read, file, onOpen }: { read: ThisWeekRead; file: string; onOpen: () => void }) {
+/**
+ * What the client did this week: a line only for what the client shares; no line, or no answer, no card. The card opens the client's file;
+ * with a session today or tomorrow, and a server that has it, the page before the call (CALL-PAGE), and its last line says so.
+ */
+function BeforeTheCall({ read, file, onOpen, onCall }: { read: ThisWeekRead; file: string; onOpen: () => void; onCall?: () => void }) {
   const { semanticColors: sc } = useTheme();
-  if (read.kind === 'error' || (read.kind === 'ok' && !read.shares.workouts && !read.shares.food)) return null;
+  const call = read.kind === 'ok' && read.callPage ? onCall : undefined;
+  if (read.kind === 'error' || (read.kind === 'ok' && !call && !read.shares.workouts && !read.shares.food)) return null;
   const head = <Text style={[s.eyebrow, s.head, cardStyles.grey]}>Before the call</Text>;
   if (read.kind === 'loading') {
     const pale = [s.ghost, { backgroundColor: sc.border }];
@@ -266,7 +273,7 @@ function BeforeTheCall({ read, file, onOpen }: { read: ThisWeekRead; file: strin
   ].filter((row): row is string[] => !!row);
   const says = rows.map(([what, words]) => `${what.toLowerCase()} ${words.charAt(0).toLowerCase()}${words.slice(1)}`);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Before the call: ${spoken(...says)}. Opens ${file}.`} onPress={onOpen} style={({ pressed }) => pressed && mealStyles.pressed} testID="session-before">
+    <Pressable accessibilityRole="button" accessibilityLabel={`Before the call: ${says.length ? `${spoken(...says)}. ` : ''}Opens ${call ? 'your notes and the numbers' : file}.`} onPress={call ?? onOpen} style={({ pressed }) => pressed && mealStyles.pressed} testID="session-before">
       <WhiteCard style={s.rows}>
         {head}
         {rows.map(([what, words], i) => (
@@ -275,6 +282,12 @@ function BeforeTheCall({ read, file, onOpen }: { read: ThisWeekRead; file: strin
             <Text style={[typography.body, { color: sc.textPrimary }]}>{words}</Text>
           </View>
         ))}
+        {call ? (
+          <View style={[s.week, rows.length > 0 && [s.line, { borderTopColor: sc.border }]]} testID="session-call-page">
+            <Text style={[typography.body, s.semibold, { color: sc.accentText }]}>Your notes and the numbers</Text>
+            <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />
+          </View>
+        ) : null}
       </WhiteCard>
     </Pressable>
   );

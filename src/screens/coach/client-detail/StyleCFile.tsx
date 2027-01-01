@@ -185,13 +185,14 @@ export function FileCard({ card }: { card: WeekCard }) {
   );
 }
 
-/** The This week tab: Workouts, Food, Check-ins and Weigh-ins, each opening its tab. Food's target is Summary's (the coach's, else the client's own). */
-export function ThisWeekBody({ first, read, profile, onOpen, onRetry }: {
-  first: string; read: ThisWeekRead; profile: Parameters<typeof resolveCoachTargets>[1]; onOpen: (tab: TabKey) => void; onRetry: () => void;
+/** The This week tab: the page before the call where the server has it (CALL-PAGE), then Workouts, Food, Check-ins and Weigh-ins, each opening its tab. Food's target is Summary's (the coach's, else the client's own). */
+export function ThisWeekBody({ first, read, profile, onOpen, onCall, onRetry }: {
+  first: string; read: ThisWeekRead; profile: Parameters<typeof resolveCoachTargets>[1]; onOpen: (tab: TabKey) => void; onCall: () => void; onRetry: () => void;
 }) {
   if (read.kind === 'loading') return <FilePlaceholders first={first} />;
   if (read.kind === 'error') return <FileNotice first={first} onRetry={onRetry} />;
   const cards: WeekCard[] = [
+    ...(read.callPage ? [{ key: 'call', title: 'Before the call', line: 'Your notes, macros, movements and weight on one page', onPress: onCall }] : []),
     { key: 'workouts', title: 'Workouts', line: workoutsLine(read.week), onPress: () => onOpen('workouts') },
     { key: 'food', title: 'Food', line: foodLine(read.food, resolveCoachTargets(read.target, profile)?.calories ?? null), onPress: () => onOpen('logs') },
     { key: 'checkins', title: 'Check-ins', line: checkInLine(read.checkIns), onPress: () => onOpen('timeline') },

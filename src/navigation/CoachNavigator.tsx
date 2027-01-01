@@ -81,6 +81,7 @@ import CoachInvitesScreen from '../screens/coach/CoachInvitesScreen';
 import CoachAvailabilityEditorScreen from '../screens/coach/CoachAvailabilityEditorScreen';
 import CoachBookingInboxScreen from '../screens/coach/CoachBookingInboxScreen';
 import CoachSessionScreen from '../screens/coach/session/CoachSessionScreen';
+import CallPageScreen, { type CallPageParamList } from '../screens/coach/call-page/CallPageScreen';
 // S-SCHED — appointment types manager + time off, next to Availability.
 import CoachAppointmentTypesScreen from '../screens/coach/CoachAppointmentTypesScreen';
 import CoachTimeOffScreen from '../screens/coach/CoachTimeOffScreen';
@@ -226,6 +227,8 @@ export type ClientsStackParamList = {
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
   ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
   ClientPlan: ClientPlanParamList['ClientPlan'];
+  /** CALL-PAGE: one page before the weekly call, with the coach's private notes. */
+  CallPage: CallPageParamList['CallPage'];
   /**
    * S14 round 3: the coach-only wearable coaching prompts for one client,
    * opened from the client's Health tab. Registered only behind
@@ -377,7 +380,7 @@ export type TeamStackParamList = {
 /** COACHTABS — the Calendar tab: the booking inbox, Hours and rules, and today's four booking settings screens. */
 export type CalendarStackParamList = Pick<
   ClientsStackParamList,
-  'CoachBookingInbox' | 'CoachSession' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
+  'CoachBookingInbox' | 'CoachSession' | 'CallPage' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
 > & { CoachHours: undefined };
 
 const Tab = createBottomTabNavigator<CoachTabParamList>();
@@ -455,6 +458,7 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen name="ClientsList"       component={ClientsListScreen} />
       <ClientsStack.Screen name="ClientDetail"      component={ClientDetailScreen} />
       <ClientsStack.Screen name="ClientPlan"        component={ClientPlanScreen} />
+      <ClientsStack.Screen name="CallPage"          component={CallPageScreen} />
       {featureFlags.communityWearablePrompts ? (
         <ClientsStack.Screen
           name="ClientWearablePrompts"
@@ -778,6 +782,7 @@ function CalendarStackNavigator() {
       />
       {/* COACH-SESSION-C-M: the page brings its own green top, so no bar and no band; each session has a page of its own. */}
       <CalendarStack.Screen name="CoachSession" component={CoachSessionScreen} getId={({ params }) => params?.sessionId} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
+      <CalendarStack.Screen name="CallPage" component={CallPageScreen} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
       <CalendarStack.Screen name="CoachHours" component={CoachHoursScreen} />
       <CalendarStack.Screen name="CoachAvailabilityEditor" component={CoachAvailabilityEditorScreen} />
       <CalendarStack.Screen name="CoachBookingOptions" component={CoachBookingOptionsScreen} />
