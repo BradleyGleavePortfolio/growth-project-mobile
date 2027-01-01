@@ -23,6 +23,9 @@ import {
 import { SEMI, styleA, useCardStyles } from './HomeParts';
 import { useOverHome } from './useOverHome';
 
+/** The reason as drawn: "day 3" stays on one line. */
+const drawn = (w: FirstWeek) => stuckLine(w).replace(/ (\d)$/, '\u00a0$1');
+
 /** Nobody new: no card at all. */
 export function NewClientsCard({ data, onOpen }: { data: NewClients; onOpen: () => void }) {
   const cs = useCardStyles();
@@ -43,7 +46,7 @@ export function NewClientsCard({ data, onOpen }: { data: NewClients; onOpen: () 
         <Text style={cs.title}>New clients</Text>
         {lead ? (
           <Text style={[cs.body, s.small]}>
-            <Text style={s.bold}>{name}</Text>{` · ${stuckLine(lead.week)}`}{n > 1 ? <Text style={s.bold}>{`  +${n - 1} more`}</Text> : null}
+            <Text style={s.bold}>{name}</Text>{` · ${drawn(lead.week)}`}{n > 1 ? <Text style={s.bold}>{`  +${n - 1} more`}</Text> : null}
           </Text>
         ) : <Text style={[cs.body, s.small]}>{calmLine(data.total)}</Text>}
       </View>
@@ -52,10 +55,16 @@ export function NewClientsCard({ data, onOpen }: { data: NewClients; onOpen: () 
   );
 }
 
+/** Large letters or a narrow phone: four marks side by side, or a name beside Message, would break inside a word. */
+function useLarge() {
+  const { width, fontScale } = useWindowDimensions();
+  return width / fontScale < 330;
+}
+
 /** The marks the server gave, side by side; two by two when the letters are large. */
 function Marks({ week }: { week: FirstWeek }) {
   const cs = useCardStyles();
-  const large = useWindowDimensions().fontScale > 1.3;
+  const large = useLarge();
   const marks = marksOf(week);
   return (
     <View style={[s.marks, large && s.marksLarge]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -91,13 +100,12 @@ export function NewClientsList({ data, refreshing, failed, onReload, onClose, no
   const { colors, semanticColors: sc } = useTheme();
   const cs = useCardStyles();
   const { top, bottom } = useScreenInsets();
-  const { fontScale } = useWindowDimensions();
+  const under = useLarge(); // Message stands under the name then
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { x, close } = useOverHome(onClose);
   const [tapped, setTapped] = useState(false);
   const n = data.stuck.length;
   const open = tapped || n === 0; // nobody stuck: one calm sentence, and the others stand there at once
-  const under = fontScale > 1.15; // Message stands under the name, so a name keeps its words
 
   const openFile = (r: NewClient) => {
     void HapticService.softImpact();
@@ -120,7 +128,7 @@ export function NewClientsList({ data, refreshing, failed, onReload, onClose, no
             <View style={s.avatar}><Text style={s.avatarText} maxFontSizeMultiplier={1.3}>{initialsOf(r.client)}</Text></View>
             <View style={s.grow}>
               <Text style={cs.title}>{name}</Text>
-              <View style={s.line}><View style={s.point} /><Text style={[cs.body, s.small, s.shrink]}>{stuckLine(r.week)}</Text></View>
+              <View style={s.line}><View style={s.point} /><Text style={[cs.body, s.small, s.shrink]}>{drawn(r.week)}</Text></View>
               {messaged ? (
                 <View style={s.line}>
                   <Ionicons name="checkmark" size={14} color={colors.success} />
