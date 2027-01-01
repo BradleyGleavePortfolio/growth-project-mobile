@@ -197,6 +197,36 @@ it('nobody taps Stop: after half an hour without a way it stands paused at its l
   expect(run.get()).toMatchObject({ state: 'running', rested: false, seconds: (stands?.seconds ?? 0) + 100, gap: null });
 });
 
+it.each([[1680, 5], [1750, 5], [1680, 20]])('the same inside a house: %i s of running, then a good point only every %i minutes', async (ran, minutes) => {
+  const { p, run } = await started();
+  await goes(p, 0, ran);
+  front('background');
+  for (let s = ran; s < ran + 9 * 3600; s += 15) {
+    now(s + 15);
+    if (p.on) await p.hand([at(s + 5, ran * 3 + (s % 11), 0, (s - ran) % (minutes * 60) === 285 ? 25 : 45)]);
+  }
+  expect([p.on, run.get()?.state, run.get()?.rested]).toEqual([false, 'paused', true]);
+  expect(Math.abs((run.get()?.seconds ?? 0) - ran)).toBeLessThan(120);
+  expect(run.get()?.gap).toBeNull();
+});
+
+it('a silence alone is no rest: a round without a signal, back where it began, and a slow climb under trees go on', async () => {
+  const round = await started();
+  await goes(round.p, 0, 290);
+  now(2400);
+  await round.p.hand([at(2400, 870)]);
+  expect(round.run.get()).toMatchObject({ state: 'running', rested: false, seconds: 2400 });
+  await goes(round.p, 2401, 2700, 870);
+  expect(round.run.get()).toMatchObject({ state: 'running', seconds: 2700, gap: { why: 'signal', seconds: 2110 } });
+  await round.run.end();
+  const climb = await started('yes', 'Hiking');
+  const from = (Date.now() - T0) / 1000;
+  const hand = (s: number, x: number) => { now(from + s); return climb.p.hand([at(from + s, x)]); };
+  for (let s = 1; s <= 600; s++) await hand(s, s);
+  for (let s = 750; s <= 6000; s += 150) await hand(s, 600 + (s - 600) * 0.4);
+  expect(climb.run.get()).toMatchObject({ state: 'running', rested: false, seconds: 6000 });
+});
+
 it('a run that never went anywhere keeps its clock: it may be a treadmill after all; with the app away the phone measures no more', async () => {
   const { p, run } = await started();
   const table = (from: number, to: number) => { now(to); return p.hand(Array.from({ length: to - from }, (_, i) => at(from + i, 0))); };
