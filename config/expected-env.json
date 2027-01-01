@@ -386,6 +386,11 @@
       "default": "off",
       "reason": "Feature flag read via featureFlags.ts with a literal key (one share sheet from Progress and the Session summary, SHARE-A). Off in every EAS profile until the owner turns it on."
     },
+    "EXPO_PUBLIC_FF_STORE_AGE": {
+      "kind": "flag",
+      "default": "off",
+      "reason": "Feature flag read via featureFlags.ts with a literal key (the store's age range, AGE-PART-1). Off in every EAS profile; turned on by the reader's own default, never in eas.json."
+    },
     "EXPO_PUBLIC_FF_TEAM_MODE": {
       "kind": "flag",
       "default": "off",

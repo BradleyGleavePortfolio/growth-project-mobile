@@ -80,7 +80,9 @@ type AuthState =
 import { emailVerifiedPath, fragmentToQuery } from './deepLinkUtils';
 import { readUserCache, readUserCacheSync, clearUserCache, patchUserCache } from '../lib/userCache';
 import { clientAgeConfirmed, onAgeConfirmationRequired } from '../lib/ageGate';
+import { useStoreAgeStop } from '../lib/storeAge';
 import { AgeCheckNavigator } from '../screens/consultation/AgeCheckScreen';
+import StoreAgeStop from '../screens/consultation/StoreAgeStop';
 import NameAskNavigator from './NameAskNavigator';
 import { lacksName, readServerName } from '../lib/nameAsk';
 import { EntitlementProvider } from '../entitlements/EntitlementProvider';
@@ -398,6 +400,8 @@ export default function RootNavigator() {
   // setAuthStateNow is for the user-driven transitions outside it.
   const [authState, setAuthStateNow] = useState<AuthState>('loading');
   const [bootGuard] = useState(createLatestRunGuard);
+  // AGE-PART-1: the store is asked beside the start; nobody waits for it. Off with its switch.
+  const storeAgeStop = useStoreAgeStop();
   // NAME-ASK-M: accounts the name page was closed for in this open of the app; the next open asks again.
   const [nameAskedFor] = useState(() => new Set<string>());
 
@@ -1091,6 +1095,13 @@ export default function RootNavigator() {
         : { screen: 'Messages' });
     } catch (err) { logger.warn('RootNavigator', 'non-fatal', err); }
   };
+
+  // AGE-PART-1: under 16 by the store: this page in place of every other, client, coach and signed out. The key closes an
+  // account page left open when the person signs out.
+  if (storeAgeStop) {
+    const inside = typeof sessionUserId === 'string';
+    return <StoreAgeStop key={inside ? sessionUserId : 'signed-out'} onSignOut={inside ? signOutFromLockout : undefined} />;
+  }
 
   // B35/B37: the loading view never spins forever. After STARTUP_CEILING_MS it
   // becomes the calm startup error (prototype 44); Try again runs the

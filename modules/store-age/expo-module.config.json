@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["StoreAgeModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.storeage.StoreAgeModule"]
+  }
+}
