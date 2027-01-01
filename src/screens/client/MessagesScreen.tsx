@@ -57,7 +57,7 @@ import { useNextWindow } from '../../hooks/useNextWindow';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { usePhotoGone } from '../../components/messaging/ChatPhotos';
 import { ChatPhotoPlus, ChatPhotoTray, useChatPhotoTray } from '../../components/messaging/ChatPhotoAdd';
-import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, arrowB, awayLine, boxB, boxHeightB, boxHintB, dayB } from '../../components/messaging/StyleBThread';
+import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, arrowB, awayLine, awaySaid, boxB, boxHeightB, boxHintB, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useChatFoot } from '../../navigation/chatTabBar';
 import { useNewestInView } from '../../ui/layout/keepInView';
@@ -982,7 +982,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
               );
             } else if (item.outbox === 'away') {
               receiptNode = (
-                <TouchableOpacity onPress={() => setActionTarget(item)} accessibilityRole="button" accessibilityLabel={item.away} style={[styles.receiptRow, styles.receiptRetry]}>
+                <TouchableOpacity onPress={() => setActionTarget(item)} accessibilityRole="button" accessibilityLabel={awaySaid(item.away)} style={[styles.receiptRow, styles.receiptRetry]}>
                   <Ionicons name="alert-circle-outline" size={11} color={textOnPrimaryDim} />
                   <Text style={styles.receiptText}>{item.away}</Text>
                 </TouchableOpacity>

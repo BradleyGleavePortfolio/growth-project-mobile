@@ -23,8 +23,10 @@ import { ChatPhotos, type PhotoGone } from './ChatPhotos';
 /** `sending`: a message with photos, which takes its time. `away`: written for an earlier coach, it never goes (UNSENT-STAYS). */
 export type SendState = 'sent' | 'failed' | 'waiting' | 'sending' | 'away';
 
-/** Under a message that stays on this phone: whom it was for, and what a tap offers. */
-export const awayLine = (name: string | undefined, hasWords: boolean) => `Not sent. This was for ${name || 'your last coach'}. Tap to ${hasWords ? 'copy or ' : ''}delete`;
+/** Under a message that stays on this phone: whom it was for, and on a line of its own what a tap offers. */
+export const awayLine = (name: string | undefined, hasWords: boolean) => `Not sent. This was for ${name || 'your last coach'}.\nTap to ${hasWords ? 'copy or ' : ''}delete`;
+/** The same for a screen reader, in one breath. */
+export const awaySaid = (line: string | undefined) => line?.replace('\n', ' ');
 
 /** Style B time marks read "6:03 pm". */
 export function timeB(iso: string): string {
@@ -254,7 +256,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         </View>
       ) : null}
       {failed || apart ? (
-        <TouchableOpacity onPress={apart ? longPress : onRetry} accessibilityRole="button" accessibilityLabel={apart ? away : 'Not sent. Tap to send again'} style={[s.status, s.retry, apart && s.away]}>
+        <TouchableOpacity onPress={apart ? longPress : onRetry} accessibilityRole="button" accessibilityLabel={apart ? awaySaid(away) : 'Not sent. Tap to send again'} style={[s.status, s.retry, apart && s.away]}>
           <Ionicons name="alert-circle-outline" size={14} color={c.warm} />
           <Text style={[s.meta, { color: c.warm }, apart && s.awayText]}>{apart ? away : 'Not sent. Tap to send again'}</Text>
         </TouchableOpacity>
