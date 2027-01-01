@@ -10,7 +10,7 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import RomanChatScreen from '../RomanChatScreen';
 import type { UseRomanChatResult } from '../useRomanChat';
 import RomanGreeting from '../../../components/roman/RomanGreeting';
-import { ROMAN_QUICK_STARTS, ROMAN_ROOM_FOOTER } from '../../../components/roman/romanVoice';
+import { ROMAN_NAME_NOTE, ROMAN_QUICK_STARTS } from '../../../components/roman/romanVoice';
 import { typography } from '../../../theme/tokens';
 
 const mockUseRomanChat = jest.fn();
@@ -64,27 +64,21 @@ describe('B30 launch state (prototype 69)', () => {
     expect(first.getByText(/^Good morning\. My name is Roman\. I can explain/)).toBeTruthy();
   });
 
-  it.each([
-    [false, 'AI assistant · Working with your coach'],
-    [true, 'AI assistant'],
-  ])('client (coachless %s): title, overline, four chips, footer', async (coachless, overline) => {
-    mockCoachless = coachless;
+  it('client: the name with the one notice beside it, four chips', async () => {
     const r = await render(<RomanChatScreen surface="client" />);
-    expect(flat(r.getByText('Roman')).fontFamily).toBe(typography.h1.fontFamily);
-    expect(r.getByTestId('roman-chat-overline').props.children).toBe(overline);
+    expect(flat(r.getByText('Roman')).fontFamily).toBe(typography.h2.fontFamily);
     expect(ROMAN_QUICK_STARTS).toEqual(['Explain my targets', "Today's workout", 'Hit my protein', 'How was my week']);
     ROMAN_QUICK_STARTS.forEach((label, i) => {
       expect(r.getByTestId(`roman-quick-start-${i}`).props.accessibilityLabel).toBe(label);
     });
-    expect(r.getByText(ROMAN_ROOM_FOOTER)).toBeTruthy();
+    expect(r.getByTestId('roman-chat-note').props.children).toBe(ROMAN_NAME_NOTE);
     expect(r.getByTestId('roman-composer-input').props.placeholder).toBe('Ask Roman anything.');
   });
 
-  it('coach surface keeps its own register: no client chips or footer', async () => {
+  it('coach surface keeps its own register: no client chips, the same head', async () => {
     const r = await render(<RomanChatScreen surface="coach" />);
     expect(r.queryByTestId('roman-quick-starts')).toBeNull();
-    expect(r.queryByText(ROMAN_ROOM_FOOTER)).toBeNull();
-    expect(r.getByTestId('roman-chat-overline').props.children).toBe('AI assistant · For your practice');
+    expect(r.getByTestId('roman-chat-note').props.children).toBe(ROMAN_NAME_NOTE);
   });
 });
 

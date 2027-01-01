@@ -54,6 +54,9 @@ export interface SearchResult {
   // its credit line (OpenFoodFactsCredit). Absent on every other food and in a copy an older app version kept.
   from_open_food_facts?: boolean;
 
+  // BOWL-PHONE: the chain's key on a meal this client built at its counter. Absent on every other food.
+  built_at?: string;
+
   // FOOD-PAGES-WEEK-ONE-M: how many of this food's own portions the typed words ask for, as the server counted them (2 for
   // "2 eggs" on "1 large (50g)"). On a found food only; it opens the portion there and is saved nowhere.
   typed_servings?: number;

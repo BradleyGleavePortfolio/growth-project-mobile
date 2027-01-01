@@ -9,7 +9,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import ConsultationFlow from '../ConsultationFlow';
 import QuestionScreen from '../QuestionScreen';
 import { MacroRevealScreen } from '../RevealScreens';
-import { COACHLESS_COPY, screenById, SCREENS } from '../../../lib/consultation/definitions';
+import { COACHLESS_COPY, QUESTIONS, screenById, SCREENS } from '../../../lib/consultation/definitions';
 import { macroRomanLine, sessionMinutesLine } from '../../../lib/consultation/copy';
 import { nextScreenId } from '../../../lib/consultation/engine';
 import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
@@ -31,24 +31,20 @@ describe('11: the first page', () => {
   const page = (coachless: boolean) => render(
     <QuestionScreen screen={screenById('W1')!} answers={{}} progress={null} ctx={{ ...ctx, coachName: coachless ? null : 'Bradley', coachless }} now={NOW} onAnswer={noop} onNext={noop} onBack={noop} onFinishLater={noop} />);
   it.each([
-    [true, "I'm Roman. Before anything is built for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are about 30 short questions. You can pause at any point, and I'll keep your place."],
-    [false, "I'm Roman. Before Bradley builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are about 30 short questions. You can pause at any point, and I'll keep your place."],
+    [true, "I'm Roman. Before anything is built for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place."],
+    [false, "I'm Roman. Before Bradley builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place."],
   ])('says the count (coachless: %s)', async (coachless, words) => {
     const r = await page(coachless);
     expect(r.getByText(words)).toBeTruthy();
-    expect(r.getByText('About 30 short questions.')).toBeTruthy();
+    expect(r.getByText('12 short pages.')).toBeTruthy();
     expect(r.queryByText(/five minutes/)).toBeNull();
   });
-  it('the count is true: from the first question to the last there are 25 to 34 pages, whatever is answered', () => {
-    const walk = (answers: Answers) => { let n = 0; for (let id: string | null = 'P0'; id; id = nextScreenId(id, answers)) n += 1; return n - 1; }; // without the agreement
-    const screening = Object.fromEntries(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'].map((k) => [k, 'yes']));
-    for (const answers of [fullAnswers(), fullAnswers(screening), fullAnswers({ G1: 'maintenance' })]) {
-      expect(walk(answers)).toBeGreaterThanOrEqual(25);
-      expect(walk(answers)).toBeLessThanOrEqual(34);
-    }
+  it('the count is true, whatever is answered: twelve pages with a question, and the physician page only after a yes', () => {
+    const walk = (answers: Answers) => { let n = 0; for (let id: string | null = nextScreenId('P0', answers); id; id = nextScreenId(id, answers)) n += 1; return n; };
+    expect([fullAnswers(), fullAnswers({ S3: 'gym' }), fullAnswers({ G1: 'maintenance' }), fullAnswers({ P4: 'yes' })].map(walk)).toEqual([12, 12, 12, 13]);
   });
   it('no line of the questions speaks of five minutes any more, and each coachless line still has its own first line', () => {
-    const said = SCREENS.flatMap((s) => [s.roman, s.timeLeft, s.sub, s.question].filter((x): x is string => typeof x === 'string'));
+    const said = [...SCREENS, ...QUESTIONS].flatMap((s) => [s.roman, s.timeLeft, s.sub, s.question].filter((x): x is string => typeof x === 'string'));
     expect(said.filter((x) => /five minutes/.test(x))).toEqual([]);
     expect(Object.keys(COACHLESS_COPY)).toContain(screenById('W1')!.roman);
   });

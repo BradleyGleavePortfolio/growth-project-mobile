@@ -31,6 +31,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { gold, layout, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { MastLine, mast, PaperPage, PlanMasthead, useCoachItalic } from './planStyleC';
+import { useOneList } from '../grocery/oneList';
 import { findPlanSlot, firstName, groceryItems, ingredientRows, perServingLine, SLOT_NAME, type GroceryItem, type IngredientRow } from './planMeal';
 
 interface Recipe extends RecipeAllergenFields {
@@ -129,6 +130,7 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   const reading = !!decision.current && decision.current.at !== visitAt;
 
   const [added, setAdded] = useState<number | null>(null);
+  const { list: oneList } = useOneList();
   const addToGrocery = useMutation({
     mutationFn: (items: GroceryItem[]) => listsApi.bulkAdd('grocery', items).then((r) => r.data?.added ?? items.length),
     onSuccess: (count) => {
@@ -180,7 +182,8 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   // MEAL-FOODS-EAT-M: beside a recipe the meal's own foods are what this client eats of it.
   const portion = recipeId ? ingredientRows(null, t.items) : [];
   const rows = recipeId ? (shownRecipe ? ingredientRows(shownRecipe, null) : []) : ingredientRows(null, t.items);
-  const groceries = recipeId ? (shownRecipe ? groceryItems(shownRecipe, null) : []) : groceryItems(null, t.items, slotId);
+  // SHOP-V1-M: on the one list the food of a planned meal stands by itself, in the client's own portion. Added here it would stand there twice.
+  const groceries = oneList ? [] : recipeId ? (shownRecipe ? groceryItems(shownRecipe, null) : []) : groceryItems(null, t.items, slotId);
   // A meal still on the phone reads as the Food day reads it: main's waiting line, never "Logged as planned".
   const status = <Text style={styles.status} testID="plan-meal-status">{onPhone.length > 0 ? waitingLine(onPhone) : eaten?.status}</Text>;
   const showButton = isToday && eatenNow === false;

@@ -4,11 +4,12 @@
  * from `lib/consultation/definitions.ts`.
  */
 import React, { useMemo, useState } from 'react';
-import { Alert, Linking, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Linking, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { PRIVACY_POLICY_URL } from '../../config/env';
 import { featureFlags } from '../../config/featureFlags';
 import type { AiConsentUpgradeCopy } from '../../api/aiConsentApi';
-import { SCREENS } from '../../lib/consultation/definitions';
+import { QUESTIONS, SCREENS } from '../../lib/consultation/definitions';
 import { crisisWords } from '../../lib/crisisDial';
 import { layout, schemeCard } from '../../theme/tokens';
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
@@ -26,8 +27,11 @@ import {
   CopyContext,
   detailShown,
   fillCopy,
+  hasValue,
   isConsentAnswerCurrent,
+  isVisible,
   optionsFor,
+  questionsOf,
   toggleSelection,
   validateScreen,
 } from '../../lib/consultation/engine';
@@ -62,6 +66,7 @@ import {
   useFittedTitle,
 } from './components';
 import { InSight, Settling } from './inSight';
+import { HapticService } from '../../ui/haptics/haptics.service';
 import { Headline } from '../../ui';
 
 export interface QuestionScreenProps {
@@ -72,6 +77,8 @@ export interface QuestionScreenProps {
   now: Date;
   /** Set an answer. `advance` asks the flow to move on (auto-advance). */
   onAnswer: (key: string, value: AnswerValue | undefined, opts?: { advance?: boolean }) => void;
+  /** Set several answers of this page at once (the seven of P); `undefined` takes one away. */
+  onAnswers?: (patch: Answers) => void;
   /** Continue / Skip: move to the next screen. */
   /**
    * `aiChoice` was box 2 of P0 (optional Roman and AI). Since STORE-E4 P0 has
@@ -133,17 +140,16 @@ const ftIn = (v: number) => `${Math.floor(v / 12)} ft ${v % 12} in`;
  * agreement (P0), which keeps its own cards and takes the frame only. Behind featureFlags.consultTilesV2 (on in the
  * store build); answers, order, skips and saves are unchanged either way.
  */
-export const TILE_SCREENS: ReadonlySet<string> = new Set(SCREENS.map((x) => x.id).filter((id) => id !== 'P0'));
+export const TILE_SCREENS: ReadonlySet<string> = new Set([...SCREENS, ...QUESTIONS].map((x) => x.id).filter((id) => id !== 'P0'));
 export const tilesOn = (id: string): boolean => featureFlags.consultTilesV2 && TILE_SCREENS.has(id);
 const frameLook = (): 'tiles' | 'plain' => (featureFlags.consultTilesV2 ? 'tiles' : 'plain');
 
 export default function QuestionScreen(props: QuestionScreenProps) {
-  const { screen, answers, progress, ctx, now, onAnswer, onNext, onBack, onFinishLater } = props;
+  const { screen, answers, progress, ctx, now, onNext, onBack, onFinishLater } = props;
   const f = (t?: string) => (t ? fillCopy(t, ctx) : undefined);
   const key = answerKeyOf(screen);
   const value = answers[key];
   const validation = validateScreen(screen, answers, now);
-  const options = optionsFor(screen, now);
   const tiles = tilesOn(screen.id);
   const greeting = useFittedTitle(f(screen.question) ?? '', 40);
 
@@ -184,134 +190,29 @@ export default function QuestionScreen(props: QuestionScreenProps) {
     <PrimaryButton wrap label={screen.cta ?? 'Continue'} onPress={onPress} disabled={!enabled} testID="consult-continue" />
   );
 
-  const detail = screen.detail && detailShown(screen, answers) ? (
-    <FadeIn style={{ marginTop: tiles && screen.template === 'yesno' ? 4 : 16, gap: tiles ? 16 : 0 }}>
-      {screen.detail.chipsKey && screen.detail.chipsOptions ? (
-        <View>
-          <Text style={[tiles ? s.eyebrow : s.h3, tiles && s.eyebrowB, { marginBottom: 12 }]}>{screen.detail.chipsLabel}</Text>
-          <View style={s.chips}>
-            {screen.detail.chipsOptions.map((o) => {
-              const cur = Array.isArray(answers[screen.detail!.chipsKey!]) ? (answers[screen.detail!.chipsKey!] as string[]) : [];
-              return (
-                <Chip
-                  key={o.value}
-                  option={o}
-                  selected={cur.includes(o.value)}
-                  tiles={tiles}
-                  onPress={() => onAnswer(screen.detail!.chipsKey!, toggleSelection(cur, o.value))}
-                  testID={`consult-detail-chip-${o.value}`}
-                />
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-      {screen.detail.textKey ? (
-        <LabeledInput
-          label={f(screen.detail.textLabel) ?? ''}
-          value={typeof answers[screen.detail.textKey] === 'string' ? (answers[screen.detail.textKey] as string) : ''}
-          onChange={(t) => onAnswer(screen.detail!.textKey!, t)}
-          maxLength={screen.detail.textMaxLength}
-          multiline={screen.detail.textMultiline}
-          tiles={tiles}
-          testID={`consult-detail-text-${screen.id}`}
-        />
-      ) : null}
-      <Settling />
-    </FadeIn>
-  ) : null;
-
-  const message = validation.message && !validation.valid && screen.template !== 'consent' ? (
-    <InSight>
-      <Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consult-validation">
-        {validation.message}
-      </Text>
-    </InSight>
-  ) : null;
-
   switch (screen.template) {
     case 'rows':
-    case 'yesno': {
-      const yesno = screen.template === 'yesno';
-      const showCta = yesno ? detailShown(screen, answers) : false;
-      const rows = options.map((o) => (
-        <OptionRow
-          key={o.value}
-          option={o}
-          selected={value === o.value}
-          tall={yesno}
-          tiles={tiles}
-          half={tiles && yesno}
-          onPress={() => onAnswer(key, o.value, { advance: !!screen.autoAdvance && !o.noAutoAdvance })}
-          testID={`consult-option-${o.value}`}
-        />
-      ));
-      return frame(
-        <InSight on={!!detail} accessibilityRole="radiogroup" style={{ gap: tiles ? 12 : 8 }}>
-          {tiles && yesno ? <View style={{ flexDirection: 'row', gap: 10 }}>{rows}</View> : rows}
-          {detail}
-          {message}
-        </InSight>,
-        showCta || skipLink ? (
-          <>
-            {skipLink}
-            {showCta ? continueBtn(validation.valid) : null}
-          </>
-        ) : null,
-      );
-    }
-
+    case 'yesno':
     case 'chips': {
-      const multi = !screen.single;
-      const cur = Array.isArray(value) ? (value as string[]) : [];
-      const max = screen.validation?.maxSelections;
-      const capped = multi && !!max && cur.length >= max;
-      const showCta = !!screen.cta && (multi || !screen.autoAdvance);
-      // C7 Style B: one answer of a few is a full-width tile (B_food); more than one stays pills (N2, as built).
-      const asRows = tiles && !multi && !screen.big;
+      const multi = screen.template === 'chips' && !screen.single;
+      const showCta = screen.template === 'yesno' ? detailShown(screen, answers)
+        : screen.template === 'chips' && !!screen.cta && (multi || !screen.autoAdvance);
+      const ready = validation.valid && (screen.template === 'yesno' || (multi ? Array.isArray(value) && value.length > 0 : value != null));
       return frame(
-        <View>
-          <View style={asRows ? { gap: 12 } : screen.big ? s.chipsBig : s.chips} accessibilityRole={multi ? undefined : 'radiogroup'} testID={screen.big ? 'consult-chips-big' : undefined}>
-            {options.map((o) => asRows ? (
-              <OptionRow
-                key={o.value}
-                option={o}
-                selected={value === o.value}
-                tiles
-                onPress={() => onAnswer(key, o.value, { advance: !!screen.autoAdvance })}
-                testID={`consult-chip-${o.value}`}
-              />
-            ) : (
-              <Chip
-                key={o.value}
-                option={o}
-                single={!multi}
-                big={screen.big}
-                selected={multi ? cur.includes(o.value) : value === o.value}
-                capped={capped}
-                tiles={tiles}
-                onPress={() =>
-                  multi
-                    ? onAnswer(key, toggleSelection(cur, o.value, { exclusive: screen.exclusive, max }))
-                    : onAnswer(key, o.value, { advance: !!screen.autoAdvance })
-                }
-                testID={`consult-chip-${o.value}`}
-              />
-            ))}
-          </View>
-          {capped ? <InSight><Text style={[s.capNote, tiles && s.grey]} accessibilityLiveRegion="polite">Up to three.</Text></InSight> : null}
-          {detail ? <InSight>{detail}</InSight> : null}
-          {message}
-        </View>,
+        <QuestionAnswers {...props} />,
         showCta || skipLink ? (
           <>
             {skipLink}
-            {showCta ? continueBtn(validation.valid && (multi ? cur.length > 0 : value != null)) : null}
+            {showCta ? continueBtn(ready) : null}
           </>
         ) : null,
       );
     }
 
+    case 'group':
+      return <GroupBody {...props} header={header} />;
+    case 'screening':
+      return <ScreeningBody {...props} header={header} />;
     case 'dob':
       return <DobBody {...props} header={header} />;
     case 'measure':
@@ -388,6 +289,164 @@ function BodyFrame({ props, header, children, footer, told = null }: { props: Qu
       {header}
       <View style={[s.answers, tilesOn(props.screen.id) && s.answersB]}><WheelRuns.Provider value={told}>{children}</WheelRuns.Provider></View>
     </Frame>
+  );
+}
+
+type AnswersProps = Pick<QuestionScreenProps, 'screen' | 'answers' | 'ctx' | 'now' | 'onAnswer'> & { together?: boolean };
+
+/**
+ * What one question asks for: its tiles or pills, what a choice opens, and why Continue waits. `together`: it stands on a
+ * page with others, so an answer never moves on, and short answers are pills, which take a third of the height.
+ */
+export function QuestionAnswers({ screen, answers, ctx, now, onAnswer, together = false }: AnswersProps) {
+  const key = answerKeyOf(screen);
+  const value = answers[key];
+  const validation = validateScreen(screen, answers, now);
+  const options = optionsFor(screen, now);
+  const tiles = tilesOn(screen.id);
+  const pills = together && !screen.big && options.every((o) => !o.sub && o.label.length <= 24);
+  const advances = !together && !!screen.autoAdvance;
+
+  const detail = screen.detail && detailShown(screen, answers) ? (
+    <FadeIn style={{ marginTop: tiles && screen.template === 'yesno' ? 4 : 16, gap: tiles ? 16 : 0 }}>
+      {screen.detail.chipsKey && screen.detail.chipsOptions ? (
+        <View>
+          <Text style={[tiles ? s.eyebrow : s.h3, tiles && s.eyebrowB, { marginBottom: 12 }]}>{screen.detail.chipsLabel}</Text>
+          <View style={s.chips}>
+            {screen.detail.chipsOptions.map((o) => {
+              const cur = Array.isArray(answers[screen.detail!.chipsKey!]) ? (answers[screen.detail!.chipsKey!] as string[]) : [];
+              return (
+                <Chip
+                  key={o.value}
+                  option={o}
+                  selected={cur.includes(o.value)}
+                  tiles={tiles}
+                  onPress={() => onAnswer(screen.detail!.chipsKey!, toggleSelection(cur, o.value))}
+                  testID={`consult-detail-chip-${o.value}`}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+      {screen.detail.textKey ? (
+        <LabeledInput
+          label={fillCopy(screen.detail.textLabel ?? '', ctx)}
+          value={typeof answers[screen.detail.textKey] === 'string' ? (answers[screen.detail.textKey] as string) : ''}
+          onChange={(t) => onAnswer(screen.detail!.textKey!, t)}
+          maxLength={screen.detail.textMaxLength}
+          multiline={screen.detail.textMultiline}
+          tiles={tiles}
+          testID={`consult-detail-text-${screen.id}`}
+        />
+      ) : null}
+      <Settling />
+    </FadeIn>
+  ) : null;
+
+  const message = validation.message && !validation.valid && screen.template !== 'consent' ? (
+    <InSight>
+      <Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consult-validation">
+        {validation.message}
+      </Text>
+    </InSight>
+  ) : null;
+
+  if (screen.template !== 'chips' && !pills) {
+    const yesno = screen.template === 'yesno';
+    const rows = options.map((o) => (
+      <OptionRow
+        key={o.value}
+        option={o}
+        selected={value === o.value}
+        tall={yesno}
+        tiles={tiles}
+        half={tiles && yesno}
+        onPress={() => onAnswer(key, o.value, { advance: advances && !o.noAutoAdvance })}
+        testID={`consult-option-${o.value}`}
+      />
+    ));
+    return (
+      <InSight on={!!detail} accessibilityRole="radiogroup" style={{ gap: tiles ? 12 : 8 }}>
+        {tiles && yesno ? <View style={{ flexDirection: 'row', gap: 10 }}>{rows}</View> : rows}
+        {detail}
+        {message}
+      </InSight>
+    );
+  }
+
+  const multi = screen.template === 'chips' && !screen.single;
+  const cur = Array.isArray(value) ? (value as string[]) : [];
+  const max = screen.validation?.maxSelections;
+  const capped = multi && !!max && cur.length >= max;
+  // C7 Style B: one answer of a few is a full-width tile (B_food); more than one stays pills (N2, as built).
+  const asRows = tiles && !multi && !screen.big && !pills;
+  return (
+    <View>
+      <View style={asRows ? { gap: 12 } : screen.big ? s.chipsBig : s.chips} accessibilityRole={multi ? undefined : 'radiogroup'} testID={screen.big ? 'consult-chips-big' : undefined}>
+        {options.map((o) => asRows ? (
+          <OptionRow
+            key={o.value}
+            option={o}
+            selected={value === o.value}
+            tiles
+            onPress={() => onAnswer(key, o.value, { advance: advances })}
+            testID={`consult-chip-${o.value}`}
+          />
+        ) : (
+          <Chip
+            key={o.value}
+            option={o}
+            single={!multi}
+            big={screen.big}
+            selected={multi ? cur.includes(o.value) : value === o.value}
+            capped={capped}
+            tiles={tiles}
+            onPress={() =>
+              multi
+                ? onAnswer(key, toggleSelection(cur, o.value, { exclusive: screen.exclusive, max }))
+                : onAnswer(key, o.value, { advance: advances })
+            }
+            testID={`consult-chip-${o.value}`}
+          />
+        ))}
+      </View>
+      {capped ? <InSight><Text style={[s.capNote, tiles && s.grey]} accessibilityLiveRegion="polite">Up to three.</Text></InSight> : null}
+      {detail ? <InSight>{detail}</InSight> : null}
+      {message}
+    </View>
+  );
+}
+
+const GROUP_HINT = 'An answer is still missing.';
+
+/**
+ * START-SHORT, 2: short questions that belong together, one under the other. The header is the first one's. Each next one
+ * comes into sight with the answer to the one before it, so none is passed by unseen; Continue waits for the needed ones.
+ */
+function GroupBody(props: BodyProps) {
+  const { screen, answers, ctx, now, onNext, header } = props;
+  const tiles = tilesOn(screen.id);
+  const parts = questionsOf(screen).filter((p) => isVisible(p, answers));
+  const goes = validateScreen(screen, answers, now).valid;
+  return (
+    <BodyFrame
+      props={props}
+      header={header}
+      footer={
+        <>
+          <PrimaryButton wrap label={screen.cta ?? 'Continue'} disabled={!goes} accessibilityHint={goes ? undefined : GROUP_HINT} onPress={() => onNext()} testID="consult-continue" />
+          <FootHint text={GROUP_HINT} waits={!goes} tiles={tiles} testID="consult-group-hint" />
+        </>
+      }
+    >
+      {parts.map((p, i) => (
+        <InSight key={p.id} on={i > 0 && hasValue(answers[answerKeyOf(parts[i - 1])])} style={i ? { marginTop: 32, gap: 16 } : undefined} testID={`consult-part-${p.id}`}>
+          {i ? <QuestionHeader question={fillCopy(p.question, ctx)} why={`${p.skippable ? 'Optional. ' : ''}${fillCopy(p.why ?? '', ctx)}`} long tiles={tiles} /> : null}
+          <QuestionAnswers screen={p} answers={answers} ctx={ctx} now={now} onAnswer={props.onAnswer} together />
+        </InSight>
+      ))}
+    </BodyFrame>
   );
 }
 
@@ -486,7 +545,104 @@ function DobBody(props: BodyProps) {
   );
 }
 
-/** Shown under Continue while it waits for a height and a weight. */
+/**
+ * Why Continue waits, in one line under it. Once shown, the line keeps its room when it goes: Continue does not move
+ * under a finger on its way to it.
+ */
+function FootHint({ text, waits, tiles, testID }: { text: string; waits: boolean; tiles: boolean; testID: string }) {
+  return (
+    <Text style={[s.mutedSmall, tiles && s.grey, { lineHeight: 18, textAlign: 'center', marginTop: -4, marginBottom: -layout.footerBottomGap, opacity: waits ? 1 : 0 }]} maxFontSizeMultiplier={1.3} accessibilityElementsHidden={!waits}
+      importantForAccessibility={waits ? 'auto' : 'no-hide-descendants'} testID={testID}>{text}</Text>
+  );
+}
+
+const SCREENING_ANSWERS = [
+  { value: 'none', label: 'None of these apply to me' },
+  { value: 'some', label: 'One or more apply' },
+] as const;
+const SCREENING_HINT = { none: '', some: 'Tick each one that applies.', open: 'Choose an answer under the list.' } as const;
+
+/**
+ * START-SHORT: the seven screening questions on one page, with one answer for all of them. "One or more apply" turns the
+ * same list into boxes. Each question stays its own yes or no: until Continue only what was ticked is a yes and nothing
+ * is a no, so a page that was left half way asks again. The two answers stand under the list and never move on by
+ * themselves: "None" takes a tap of its own and then Continue.
+ */
+function ScreeningBody(props: BodyProps) {
+  const { screen, answers, ctx, onAnswer, onAnswers, onNext, header } = props;
+  const tiles = tilesOn(screen.id);
+  const parts = screen.parts ?? [];
+  const all = (value: (key: string) => AnswerValue | undefined): Answers => Object.fromEntries(parts.map((p) => [p.id, value(p.id)]));
+  const ticked = parts.some((p) => answers[p.id] === 'yes');
+  const [picks, setPicks] = useState(ticked);
+  const answer = picks ? 'some' : parts.every((p) => answers[p.id] === 'no') ? 'none' : 'open';
+  const goes = picks ? ticked : answer === 'none';
+  const choose = (next: 'none' | 'some') => {
+    if (next === answer) return;
+    setPicks(next === 'some');
+    // `null` takes an earlier "no" back at the server too, so a page that was left here never opens again as "None".
+    onAnswers?.(all(() => (next === 'none' ? 'no' : null)));
+  };
+  const hint = SCREENING_HINT[answer];
+  return (
+    <BodyFrame
+      props={props}
+      header={header}
+      footer={
+        <>
+          <PrimaryButton wrap label={screen.cta ?? 'Continue'} disabled={!goes} accessibilityHint={goes ? undefined : hint} testID="consult-continue"
+            onPress={() => onNext(all((key) => (answers[key] === 'yes' ? 'yes' : 'no')))} />
+          <FootHint text={hint || SCREENING_HINT.open} waits={!goes} tiles={tiles} testID="consult-screening-hint" />
+        </>
+      }
+    >
+      <InSight on={picks} style={s.screenCard} testID="consult-screening-list">
+        {parts.map((p, i) => {
+          const on = answers[p.id] === 'yes';
+          const line = (mark: React.ReactNode) => <>{mark}<Text style={[s.body, s.screenText]}>{p.question}</Text></>;
+          return (
+            <View key={p.id} style={i ? s.screenRowNext : undefined}>
+              {picks ? (
+                <Pressable
+                  onPress={() => { void HapticService.selection(); onAnswer(p.id, on ? undefined : 'yes'); }}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={p.question}
+                  accessibilityState={{ checked: on }}
+                  testID={`consult-tick-${p.id}`}
+                  style={({ pressed }) => [s.screenRow, pressed && s.pressed]}
+                >
+                  {line(<View style={[s.box, s.screenBox, on && s.boxOn]}>{on ? <Ionicons name="checkmark" size={16} color={s.onTile.color} /> : null}</View>)}
+                </Pressable>
+              ) : (
+                <View style={s.screenRow} accessible>{line(<Text style={s.screenNumber}>{i + 1}</Text>)}</View>
+              )}
+              {picks && on && p.detail?.textKey ? (
+                <InSight style={s.screenNote}>
+                  <LabeledInput
+                    label={fillCopy(p.detail.textLabel ?? '', ctx)}
+                    value={typeof answers[p.detail.textKey] === 'string' ? (answers[p.detail.textKey] as string) : ''}
+                    onChange={(t) => onAnswer(p.detail!.textKey!, t)}
+                    maxLength={p.detail.textMaxLength}
+                    multiline
+                    tiles={tiles}
+                    testID={`consult-detail-text-${p.id}`}
+                  />
+                </InSight>
+              ) : null}
+            </View>
+          );
+        })}
+      </InSight>
+      <View accessibilityRole="radiogroup" style={{ gap: 12, marginTop: 8 }}>
+        {SCREENING_ANSWERS.map((o) => (
+          <OptionRow key={o.value} option={o} selected={answer === o.value} tiles={tiles} onPress={() => choose(o.value)} testID={`consult-screening-${o.value}`} />
+        ))}
+      </View>
+    </BodyFrame>
+  );
+}
+
+/** Shown under Continue while it waits for a height and a weight: one line from 360 wide on, so that at the largest letters the rows in the bands still stand over the foot (wheelPages.test.tsx). */
 const MEASURE_HINT = 'Choose your height and weight.';
 
 function MeasureBody(props: BodyProps) {
@@ -506,8 +662,6 @@ function MeasureBody(props: BodyProps) {
     const next = chosen(patch.height_cm ?? heightCm, patch.weight_lbs ?? weightLbs, patch.unit ?? unit);
     if (next) onAnswer('B3', next);
   };
-  // Once shown, the line keeps its room when it goes: Continue does not move under a finger on its way to it. It is one
-  // line from 360 wide on, so that at the largest letters the rows in the bands still stand over the foot (wheelPages.test.tsx).
   const [asks] = useState(!value);
   const low = useWindowDimensions().height < 800;
   const within = (low: number, x: number | null, high: number) => (x === null ? null : Math.min(high, Math.max(low, Math.round(x))));
@@ -519,10 +673,7 @@ function MeasureBody(props: BodyProps) {
       footer={
         <>
           <PrimaryButton label="Continue" disabled={!value} accessibilityHint={value ? undefined : MEASURE_HINT} onPress={next} testID="consult-continue" />
-          {asks ? (
-            <Text style={[s.mutedSmall, tiles && s.grey, { lineHeight: 18, textAlign: 'center', marginTop: -4, marginBottom: -layout.footerBottomGap, opacity: value ? 0 : 1 }]} maxFontSizeMultiplier={1.3} accessibilityElementsHidden={!!value}
-              importantForAccessibility={value ? 'no-hide-descendants' : 'auto'} testID="consult-measure-hint">{MEASURE_HINT}</Text>
-          ) : null}
+          {asks ? <FootHint text={MEASURE_HINT} waits={!value} tiles={tiles} testID="consult-measure-hint" /> : null}
         </>
       }
     >

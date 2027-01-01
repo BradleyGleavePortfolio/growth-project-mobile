@@ -109,7 +109,7 @@ describe('templates', () => {
     await fireEvent.press(r.getByTestId('consult-detail-chip-knee'));
     expect(r.getByTestId('consult-continue').props.accessibilityState).toMatchObject({ disabled: false });
     await fireEvent.press(r.getByTestId('consult-continue'));
-    await waitFor(() => r.getByTestId('consult-screen-T4'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
   });
 
   it('summary Edit jumps to the chapter and its last Continue returns to the summary', async () => {
@@ -119,8 +119,6 @@ describe('templates', () => {
     await fireEvent.press(r.getByTestId('summary-edit-1'));
     await waitFor(() => r.getByTestId('consult-screen-G1'));
     await fireEvent.press(r.getByTestId('consult-option-muscle_gain'));
-    await waitFor(() => r.getByTestId('consult-screen-G2'));
-    await fireEvent.press(r.getByTestId('consult-continue'));
     await waitFor(() => r.getByTestId('consult-screen-SUM'));
     expect(r.getByText(/^Build muscle and strength/)).toBeTruthy();
   });
