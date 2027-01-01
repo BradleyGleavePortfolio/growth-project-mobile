@@ -486,7 +486,7 @@ function ClientFile({ navigation, route }: Props) {
           reloadKey={planReloadKey}
           colors={colors}
         />
-        {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={setActiveTab} onRetry={thisWeek.retry} />}
+        {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={setActiveTab} onCall={() => navigation.navigate('CallPage', { clientId, clientName })} onRetry={thisWeek.retry} />}
         {activeTab === 'summary' && (
           <SummaryTab
             profile={profile}
