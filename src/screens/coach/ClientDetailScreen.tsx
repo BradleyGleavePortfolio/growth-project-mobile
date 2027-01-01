@@ -157,11 +157,20 @@ function ClientFile({ navigation, route }: Props) {
   // successful submit (the sheet calls onClose then onAfterSubmit so
   // the screen can route to the pending-drafts inbox).
   const [askAiVisible, setAskAiVisible] = useState(false);
-  // R-DISPUTE-PAUSE: pull-to-refresh also re-reads the dispute-paused plans.
+  // R-DISPUTE-PAUSE: pull-to-refresh also re-reads the dispute-paused plans, and the food log of Logs.
   const [planReloadKey, setPlanReloadKey] = useState(0);
   // COACH-REMOVES-ANY-M: what is on the client's plan (Workouts) is read again with the file, and brings its answers into sight.
   const [planReads, setPlanReads] = useState(0);
   const page = useRef<ScrollView>(null);
+
+  // The ring and the week stand on This week only, so the green top is another height there: into it and out of it the
+  // page starts at its top, or the first lines of the other tab would stand under the pinned tabs.
+  const onWeek = activeTab === 'week';
+  const wasOnWeek = useRef(onWeek);
+  useEffect(() => {
+    if (wasOnWeek.current !== onWeek) page.current?.scrollTo({ y: 0, animated: false });
+    wasOnWeek.current = onWeek;
+  }, [onWeek]);
 
   // Hunter #2 P2-7: a new client's file is a new mount (the key above), so its state starts fresh; a return to the
   // same client with another initial tab (Workouts) still opens that tab.
@@ -308,7 +317,7 @@ function ClientFile({ navigation, route }: Props) {
       name={clientName} onBack={() => navigation.goBack()} rounded={rounded} archived={isArchived === true}
       onMore={isArchived !== null && !archiveBusy ? openMore : undefined}
       onDay={mayEditDays ? (day) => openDays({ day }) : undefined}
-      week={rounded ? null : week} drawKey={week ? `${clientId}:${week.week}` : undefined}
+      week={rounded || activeTab !== 'week' ? null : week} drawKey={week ? `${clientId}:${week.week}` : undefined}
     />
   );
   const message = <MessageButton label={`Message ${first}`} onPress={openChat} />;
@@ -543,6 +552,8 @@ function ClientFile({ navigation, route }: Props) {
           <FoodLogReviewSection
             clientId={clientId}
             profile={profile}
+            today={thisWeek.read.kind === 'ok' ? thisWeek.read.today : undefined}
+            reloadKey={planReloadKey}
             onOpenMessages={openThread}
             colors={colors}
             styles={styles}
