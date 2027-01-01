@@ -16,7 +16,8 @@
  * the two stub screens ADMIN_CONTROL_ROOM and PRIVATE_COMMUNITY_HUB stay unset (#203-E162);
  * IMPORT_REVIEW (#ALM-D84 op 3) and COMMUNITY_AI_TRIAGE (v1.1) stay unset; both credit-pack links (store rules,
  * featureFlags.ts) and IOS_HIDE_NON_P2P_PURCHASES (App Review) stay as they were; the two mocks
- * USE_MOCK_COMMAND_CENTER and NOTIFICATIONS_MOCK stay "false"; TGP_ANDROID_HEALTH_CONNECT is a build switch, "1".
+ * USE_MOCK_COMMAND_CENTER and NOTIFICATIONS_MOCK stay "false"; STORE_AGE (AGE-PART-1) is unset here and off by the
+ * reader's own default, and is turned on there, never in eas.json; TGP_ANDROID_HEALTH_CONNECT is a build switch, "1".
  */
 import * as path from 'path';
 
@@ -123,6 +124,7 @@ const TABLE: Row[] = [
   // The holds (U1) as before this job, and plain-text DMs now on in every profile (#203-E145, #ALM-E88).
   ['EXPO_PUBLIC_FF_IMPORT_REVIEW', U, U, U],
   ['EXPO_PUBLIC_FF_COMMUNITY_AI_TRIAGE', U, U, U],
+  ['EXPO_PUBLIC_FF_STORE_AGE', U, U, U],
   on('EXPO_PUBLIC_FF_COMMUNITY_DM'),
   ['EXPO_PUBLIC_FF_IOS_US_CREDIT_PACK_LINK', U, T, T],
   ['EXPO_PUBLIC_FF_ANDROID_CREDIT_PACK_LINK', U, U, T],

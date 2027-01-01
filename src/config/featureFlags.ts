@@ -96,6 +96,7 @@ const PUBLIC_ENV = {
   EXPO_PUBLIC_FF_ROMAN_THREE_ARC_ROUTER: process.env.EXPO_PUBLIC_FF_ROMAN_THREE_ARC_ROUTER,
   EXPO_PUBLIC_FF_SHARE_SEND_V1: process.env.EXPO_PUBLIC_FF_SHARE_SEND_V1,
   EXPO_PUBLIC_FF_SHARE_SHEET_V2: process.env.EXPO_PUBLIC_FF_SHARE_SHEET_V2,
+  EXPO_PUBLIC_FF_STORE_AGE: process.env.EXPO_PUBLIC_FF_STORE_AGE,
   EXPO_PUBLIC_FF_TEAM_MODE: process.env.EXPO_PUBLIC_FF_TEAM_MODE,
   EXPO_PUBLIC_FF_VERIFIED_PROGRESS_SIGNOFF: process.env.EXPO_PUBLIC_FF_VERIFIED_PROGRESS_SIGNOFF,
   EXPO_PUBLIC_FF_WEARABLE_AI_INSIGHTS: process.env.EXPO_PUBLIC_FF_WEARABLE_AI_INSIGHTS,
@@ -783,6 +784,14 @@ export const featureFlags = {
    * env: EXPO_PUBLIC_FF_YOU_TAB_V2
    */
   youTabV2: readFlag('EXPO_PUBLIC_FF_YOU_TAB_V2', false),
+
+  /**
+   * AGE-PART-1 (#CABO-E78): the app asks the store for the age range of the phone's account, only where the store says a
+   * law applies; under 16 gets the stop page (lib/storeAge). Off: no store is asked and nothing is read. It is turned on
+   * by this default alone, never in eas.json: that file counts into the native number, so no small update would reach a
+   * phone. env: EXPO_PUBLIC_FF_STORE_AGE
+   */
+  storeAge: readFlag('EXPO_PUBLIC_FF_STORE_AGE', false),
 } as const;
 
 export type FeatureFlagKey = keyof typeof featureFlags;
