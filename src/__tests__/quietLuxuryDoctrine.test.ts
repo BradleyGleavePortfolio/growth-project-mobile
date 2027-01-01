@@ -299,15 +299,15 @@ describe('Rounded corners (owner 17:07, decision 133-4) and the src/ui primitive
 });
 
 describe('Truthful client copy and routes/actions parity', () => {
-  it('puts Quick workout, routines and history before both collapsed charts on day one', async () => {
+  it('puts the own workout, routines and history before both collapsed charts on day one', async () => {
     const s = await render(React.createElement(WorkoutScreen));
     await waitFor(() => expect(s.getByText('No routines yet')).toBeTruthy());
     expect(s.queryByText('From coach')).toBeNull();
-    const tree = s.getAllByText(/Quick workout|My routines|Recent workouts|Complete workouts to see volume data/).map((node) => node.props.children).join('|');
-    expect(tree.indexOf('Quick workout')).toBeLessThan(tree.indexOf('My routines'));
+    const tree = s.getAllByText(/Start your own workout|My routines|Recent workouts|Complete workouts to see volume data/).map((node) => node.props.children).join('|');
+    expect(tree.indexOf('Start your own workout')).toBeLessThan(tree.indexOf('My routines'));
     expect(tree.indexOf('Recent workouts')).toBeLessThan(tree.indexOf('Complete workouts to see volume data'));
-    await fireEvent.press(s.getByText('Quick workout'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' });
+    await fireEvent.press(s.getByText('Start your own workout'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('OwnWorkout', expect.objectContaining({ live: true }));
     await fireEvent.press(s.getByText('Create a routine'));
     expect(mockNavigate).toHaveBeenLastCalledWith('RoutineBuilder');
     await press(s, 'Exercise library'); expect(mockNavigate).toHaveBeenLastCalledWith('ExerciseLibrary');
