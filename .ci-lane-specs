@@ -1,0 +1,11 @@
+src/utils/__tests__/googleAuth.test.ts
+src/utils/__tests__/googleAuthDirect.test.ts
+src/utils/__tests__/googleUnfinishedSignup.test.ts
+src/services/__tests__/api.refresh.test.ts
+src/services/__tests__/api.signInAnswers.test.ts
+src/services/__tests__/sessionFence.refresh.test.ts
+src/screens/auth/__tests__/ResetPasswordScreen.test.ts
+src/navigation/__tests__/linkingConfig.test.ts
+src/navigation/__tests__/coachNavigation.test.ts
+src/screens/auth/__tests__/LoginGoogleDirect.test.tsx
+src/screens/auth/__tests__/signInAnswers.realRequest.test.tsx
