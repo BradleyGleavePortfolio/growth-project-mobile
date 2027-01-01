@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import HapticPressable from '../../../../components/HapticPressable';
+import { runFacts } from '../runExercise';
 import { moveExercise } from '../sessionQuality';
 import { nextSet, partsOf, roundOf, sessionBlocks } from '../supersetRounds';
 import type { SessionExercise } from '../types';
@@ -70,7 +71,9 @@ export function LineList({ engine, zeros, onPick, onClose, only }: LineListProps
     const back = { exercise: i, set: exercises[i].sets.findIndex((s) => !s.completed) };
     const next = left ? back : nextSet(exercises, i);
     if (!exercises[i].sets.length) { engine.addSet(i); onPick({ exercise: i, set: 0 }); return; }
-    if (next && entry.includes(next.exercise)) onPick({ exercise: next.exercise, set: next.set }); else setSets(entry);
+    // A run has no sets to choose from: its page opens, done or not.
+    if (exercises[i].run) onPick({ exercise: i, set: 0 });
+    else if (next && entry.includes(next.exercise)) onPick({ exercise: next.exercise, set: next.set }); else setSets(entry);
   };
 
   const row = (entry: readonly number[]) => {
@@ -80,7 +83,7 @@ export function LineList({ engine, zeros, onPick, onClose, only }: LineListProps
     const left = !pair && !!exercises[i].skipped && done < of;
     const whole = of > 0 && done === of;
     const name = lineWords.pair(entry.map((one) => exercises[one].exerciseName));
-    const facts = pair ? lineWords.rounds(of) : !of ? '' : left && done ? lineWords.setsDone(done, of) : lineWords.entry(of, numbers({ exercise: i, set: 0 }));
+    const facts = exercises[i].run ? runFacts(exercises[i]) : pair ? lineWords.rounds(of) : !of ? '' : left && done ? lineWords.setsDone(done, of) : lineWords.entry(of, numbers({ exercise: i, set: 0 }));
     const right = left ? lineWords.skipped : whole ? '' : done ? lineWords.some(done, of) : '';
     const words = (
       <View style={styles.words}>

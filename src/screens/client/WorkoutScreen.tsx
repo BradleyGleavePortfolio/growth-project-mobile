@@ -63,6 +63,11 @@ import { LINE_PAGES } from './active-workout/line/lineSwitch';
 import { TrainDay, TrainHead, featuredWorkout, type StartParams } from './train/TrainToday';
 import { firstTry, useStartWait } from './train/useWorkoutStart';
 import TrainMessageCoach from './train/TrainMessageCoach';
+// RUN-LOG-M: a run is asked question by question, and is read here with its numbers.
+import { usePreferences } from '../../hooks/usePreferences';
+import { readRun, runSentence, type SavedRun } from '../../utils/run/runLog';
+import { RunningClock, TrainRuns } from './run/TrainRuns';
+import { lastOfEachKind, useRunComments, useRuns } from './run/useRuns';
 // §2.8 Workout complete — Roman speaks beside his face (the card co-locates
 // <RomanAvatar />). Gated behind featureFlags.romanChat (default OFF), the
 // dedicated Roman flag. TRAIN-TAB-FIN-130: a load failure shows CoachErrorState
@@ -420,6 +425,13 @@ export default function WorkoutScreen() {
   const [historySessions, setHistorySessions] = useState<ApiSession[]>([]);
   const [showAllHistory, setShowAllHistory] = useState(false);
 
+  const units = usePreferences().prefs.units;
+  const { runs, clock } = useRuns(historySessions, userId);
+  const todaysRuns = runs.filter((run) => run.day === getTodayString());
+  const commentOf = useRunComments([...todaysRuns, ...recentSessions.flatMap((s) => readRun(s) ?? [])], !coachless);
+  const logRun = () => navigation.navigate('RunLog', { last: lastOfEachKind(runs) });
+  const openRun = (run: SavedRun) => navigation.navigate('RunLog', { open: run });
+
   // FU-WORKLOG-126: coach-assigned workouts. This tab stays mounted, and the
   // query only refetched after a finished assigned workout, so a workout the
   // coach assigned later never appeared here (not on return to the tab, not
@@ -775,6 +787,8 @@ export default function WorkoutScreen() {
 
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
+        <RunningClock clock={clock} onOpen={logRun} />
+
         {trainV2 ? (
           <TrainDay workout={featured} rows={assignmentRows} reading={reading && !LINE_PAGES} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
             coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={refreshAssignments} today={today} />
@@ -795,6 +809,8 @@ export default function WorkoutScreen() {
             </HapticPressable>
           </View>
         ) : null}
+
+        <TrainRuns runs={todaysRuns} system={units} commentOf={commentOf} onLog={logRun} onOpen={openRun} />
 
         {/* §2.8 Roman workout-complete — voiced beside his face ONLY after a
             real just-finished workout (the one-shot `justCompleted` signal from
@@ -910,17 +926,24 @@ export default function WorkoutScreen() {
             body="Complete a workout to see your history here."
           />
         ) : (
-          historyRows.map((session, index) => (
+          historyRows.map((session, index) => {
+            const run = readRun(session);
+            const said = commentOf(run);
+            const shown = run && [runSentence(run, units), said && `${said.coach}: ${said.body}`].filter(Boolean);
+            return (
             <View key={session.id} style={[styles.historyCard, index > 0 && styles.rowDivider]}>
               <View style={styles.historyHeader}>
-                <Text style={styles.historyTitle}>{sessionName(session) || 'Workout'}</Text>
+                <Text style={styles.historyTitle}>{run ? run.kind.word : sessionName(session) || 'Workout'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                   <Text style={styles.historyDate}>
                     {dayStart(workoutDay(session))?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) ?? ''}
                   </Text>
                   <HapticPressable
                     intent="light"
-                    onPress={() => navigation.navigate('WorkoutHistoryEdit', { workout: JSON.stringify(session) })}
+                    onPress={() => {
+                      if (run) openRun(runs.find((one) => one.id === run.id) ?? run);
+                      else navigation.navigate('WorkoutHistoryEdit', { workout: JSON.stringify(session) });
+                    }}
                     hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}
                     accessibilityRole="button"
                     accessibilityLabel={`Edit workout ${sessionName(session)}`.trim()}
@@ -939,10 +962,11 @@ export default function WorkoutScreen() {
                   </HapticPressable>
                 </View>
               </View>
-              {session.duration_minutes ? (
+              {shown?.map((line) => <Text key={line || ''} style={styles.historyMeta}>{line}</Text>)}
+              {!run && session.duration_minutes ? (
                 <Text style={styles.historyMeta}>{formatDuration(session.duration_minutes)}</Text>
               ) : null}
-              {(session.exercises || []).map((ex, i) => (
+              {(run ? [] : session.exercises || []).map((ex, i) => (
                 <View key={i} style={styles.historyExercise}>
                   <Text style={styles.exerciseName}>{ex.exercise_name}</Text>
                   <Text style={styles.exerciseSets}>{formatLoggedSets(ex)}</Text>
@@ -955,7 +979,8 @@ export default function WorkoutScreen() {
                 <Text style={styles.historyMeta} testID={`workout-note-${session.id}`}>Note: {session.notes}</Text>
               ) : null}
             </View>
-          ))
+            );
+          })
         )}
         {!loadError && historySessions.length > recentSessions.length ? (
           <HapticPressable

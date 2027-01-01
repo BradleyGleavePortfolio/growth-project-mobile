@@ -63,6 +63,8 @@ export interface LineEngine {
   swap: (exercise: number, muscle?: string, swapped?: (exercise: number, id: string) => void) => void;
   add: () => void;
   setNote: (exercise: number, note: string) => void;
+  /** The answers of a run that stands in the workout. */
+  setRun: (exercise: number, run: NonNullable<SessionExercise['run']>) => void;
   /** Of the whole superset, when it stands in one. */
   setRest: (exercise: number, seconds: number) => void;
   howTo: (exercise: number) => void;

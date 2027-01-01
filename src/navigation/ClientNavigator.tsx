@@ -58,6 +58,8 @@ import { workoutLeaveGuard } from './workoutLeaveGuard';
 import { chatHidesTabBar } from './chatTabBar';
 import { summaryHidesTabBar } from './workoutSummaryTabBar';
 import WorkoutHistoryEditScreen from '../screens/client/WorkoutHistoryEditScreen';
+import RunLogScreen from '../screens/client/run/RunLogScreen';
+import type { SavedRun } from '../utils/run/runLog';
 import RoutineBuilderScreen from '../screens/client/RoutineBuilderScreen';
 import CoachGuidelinesScreen from '../screens/client/CoachGuidelinesScreen';
 // Mux video + exercise library v1 (feat/video-library-v1-mobile).
@@ -196,6 +198,7 @@ const OWN = { openToCoachless: true } as const;
 const ProtectedWorkoutScreen = withProtectedScreen(WorkoutScreen, OWN);
 const ProtectedActiveWorkoutScreen = withProtectedScreen(ActiveWorkoutScreen, OWN);
 const ProtectedWorkoutHistoryEditScreen = withProtectedScreen(WorkoutHistoryEditScreen, OWN);
+const ProtectedRunLogScreen = withProtectedScreen(RunLogScreen, OWN);
 const ProtectedClientWorkoutViewerScreen = withProtectedScreen(ClientWorkoutViewerScreen, OWN);
 const ProtectedYourWeeksScreen = withProtectedScreen(YourWeeksScreen, OWN);
 const ProtectedWorkoutAssignmentDetailScreen = withProtectedScreen(WorkoutAssignmentDetailScreen, OWN);
@@ -285,6 +288,8 @@ export type WorkoutStackParamList = {
   /** The logger's own params (routine, assignmentId, MISSED-DAY-LOG-M logDay), so a misspelt key fails tsc. */
   ActiveWorkout: ActiveWorkoutRoutes['ActiveWorkout'];
   WorkoutHistoryEdit: { workout: string };
+  /** RUN-LOG-M: a run asked question by question. `last`: the newest of each kind; `open`: a saved one, on its page. */
+  RunLog: { last?: SavedRun[]; open?: SavedRun } | undefined;
   RoutineBuilder: { routineId?: string } | undefined;
   CoachGuidelines: undefined;
   /**
@@ -620,6 +625,8 @@ function WorkoutStackNavigator() {
           chevron, Android back or a tab press, which all ask first. */}
       <WorkoutStackNav.Screen name="ActiveWorkout"   component={ProtectedActiveWorkoutScreen} options={{ gestureEnabled: false }} />
       <WorkoutStackNav.Screen name="WorkoutHistoryEdit" component={ProtectedWorkoutHistoryEditScreen} />
+      {/* The phone's own back asks first while the clock runs, as in the workout. */}
+      <WorkoutStackNav.Screen name="RunLog" component={ProtectedRunLogScreen} options={{ gestureEnabled: false }} />
       <WorkoutStackNav.Screen name="RoutineBuilder"  component={ProtectedRoutineBuilderScreen} />
       <WorkoutStackNav.Screen name="CoachGuidelines" component={featureFlags.learnHub ? LearnGuidelinesScreen : CoachGuidelinesScreen} />
       {/* Mux video + exercise library v1. */}

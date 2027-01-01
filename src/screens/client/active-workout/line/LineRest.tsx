@@ -59,7 +59,7 @@ export function LineRest({ engine, at, last, onPick, onMore, zeros, clip }: Line
     ),
   };
   const next = exercises[at.exercise];
-  const line: LineDraw = { kind: 'line', text: `${next.exerciseName}, ${numbersLine(numbersAt(engine, at, zeros.of(at)).numbers)}` };
+  const line: LineDraw = { kind: 'line', text: next.run ? next.exerciseName : `${next.exerciseName}, ${numbersLine(numbersAt(engine, at, zeros.of(at)).numbers)}` };
   const time = `${Math.floor(rest.seconds / 60)}:${String(rest.seconds % 60).padStart(2, '0')}`;
   return (
     <LinePage

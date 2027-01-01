@@ -47,37 +47,38 @@ export function updateWorkoutOnce(id: string, body: Record<string, unknown>) {
  * change refuses unknown fields with a 400 before the save runs, so the key is
  * unused: the same body is sent once more without the two fields, under the
  * same key. Every other 400, and a body without the fields, is as before.
+ * RUN-LOG-M: so are the numbers of a run and when it began (b#1541). Its words
+ * in the name and the note carry them to a server that does not take the
+ * fields. Only the group of fields that the 400 names is left out.
  */
 const PLAN_ROW_FIELDS = ['plan_assignment_id', 'plan_order'] as const;
+const RUN_FIELDS = ['duration_seconds', 'distance_meters', 'started_at'] as const;
+const GROUPS: ReadonlyArray<readonly string[]> = [PLAN_ROW_FIELDS, RUN_FIELDS];
 
-function exercisesOf(body: Record<string, unknown>): unknown[] {
-  return Array.isArray(body.exercises) ? body.exercises : [];
-}
-
-function hasPlanRows(body: Record<string, unknown>): boolean {
-  return exercisesOf(body).some((e) => !!e && typeof e === 'object'
-    && PLAN_ROW_FIELDS.some((f) => f in (e as Record<string, unknown>)));
-}
-
-function withoutPlanRows(body: Record<string, unknown>): Record<string, unknown> {
-  return {
-    ...body,
-    exercises: exercisesOf(body).map((e) => {
-      if (!e || typeof e !== 'object') return e;
-      const { plan_assignment_id: _id, plan_order: _order, ...rest } = e as Record<string, unknown>;
-      return rest;
-    }),
+/** The body without these fields, of the workout and of each exercise; the same body when it has none of them. */
+function without(body: Record<string, unknown>, fields: readonly string[]): Record<string, unknown> {
+  let found = false;
+  const strip = (one: unknown) => {
+    if (!one || typeof one !== 'object' || !fields.some((f) => f in one)) return one;
+    found = true;
+    return Object.fromEntries(Object.entries(one).filter(([name]) => !fields.includes(name)));
   };
+  const rest = strip(body) as Record<string, unknown>;
+  const stripped = Array.isArray(body.exercises) ? { ...rest, exercises: body.exercises.map(strip) } : rest;
+  return found ? stripped : body;
 }
+
+/** The server's message for a 400, line by line; none for every other answer. */
+function refusedLines(err: unknown): string[] {
+  const res = (err as { response?: { status?: number; data?: { message?: unknown } } } | null)?.response;
+  if (res?.status !== 400) return [];
+  const message = res.data?.message;
+  return (Array.isArray(message) ? message : [message]).filter((m): m is string => typeof m === 'string');
+}
+const names = (lines: readonly string[], fields: readonly string[]) => lines.some((m) => fields.some((f) => m.includes(f)));
 
 /** A 400 whose message names plan_assignment_id or plan_order. */
-export function refusesPlanRows(err: unknown): boolean {
-  const res = (err as { response?: { status?: number; data?: { message?: unknown } } } | null)?.response;
-  if (res?.status !== 400) return false;
-  const message = res.data?.message;
-  const lines = Array.isArray(message) ? message : [message];
-  return lines.some((m) => typeof m === 'string' && PLAN_ROW_FIELDS.some((f) => m.includes(f)));
-}
+export const refusesPlanRows = (err: unknown): boolean => names(refusedLines(err), PLAN_ROW_FIELDS);
 
 async function withoutPlanRowsOn400<T>(
   body: Record<string, unknown>,
@@ -86,7 +87,9 @@ async function withoutPlanRowsOn400<T>(
   try {
     return await send(body);
   } catch (err) {
-    if (!hasPlanRows(body) || !refusesPlanRows(err)) throw err;
-    return send(withoutPlanRows(body));
+    const lines = refusedLines(err);
+    const known = GROUPS.filter((fields) => names(lines, fields)).reduce(without, body);
+    if (known === body) throw err;
+    return send(known);
   }
 }

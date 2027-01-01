@@ -35,7 +35,7 @@ export const REACHABLE_WHILE_LOCKED: ReadonlySet<string> = new Set([
  * Home and the rest keep the lockout.
  */
 export const OPEN_FOR_OWN_LOGGING: ReadonlySet<string> = new Set([
-  'WorkoutTab', 'Log', 'FoodDay', 'PlanMeal', 'WorkoutMain', 'ActiveWorkout', 'WorkoutHistoryEdit', 'ClientWorkoutViewer',
+  'WorkoutTab', 'Log', 'FoodDay', 'PlanMeal', 'WorkoutMain', 'ActiveWorkout', 'WorkoutHistoryEdit', 'RunLog', 'ClientWorkoutViewer',
   'WorkoutAssignmentDetail', 'ClientDailyMealPlan', 'Fast', 'ClientMacros', 'Habits', 'RoutineBuilder', 'YourWeeks',
   'FoodWeek', 'Kitchen',
 ]);
