@@ -38,7 +38,7 @@ import { ROMAN_DISCLOSURE } from '../../roman/romanVoice';
 import RomanChatScreen from '../../../screens/roman/RomanChatScreen';
 import { own, RomanBeside } from '../../../testSupport/romanBeside';
 import { useAiBuilder } from '../../coach/ai-builder/useAiBuilder';
-import WeekAiSheet from '../../coach/ai-entry/WeekAiSheet';
+import { RomanWeek } from '../../../testSupport/romanWeek';
 import { RomanApiError } from '../../../api/romanApi';
 import { aiBuilderApi, toAiBuilderError, type AiBuilderProposal, type AiBuilderStatus } from '../../../api/aiBuilderApi';
 import type { ProgramDay } from '../../../api/programsApi';
@@ -292,15 +292,16 @@ describe('workout builder Ask AI', () => {
     expect(r.queryByTestId('ai-builder-roman-off')).toBeNull();
   });
 
-  it('the week sheet: CAC-5 instead of the error line; after Allow the week is asked again', async () => {
+  it('a whole week: CAC-5 instead of the error line; after Allow the week is asked again', async () => {
     const propose = jest.spyOn(aiBuilderApi, 'propose').mockRejectedValueOnce(TYPED_403).mockResolvedValue(PROPOSAL);
-    const r = await render(<WeekAiSheet action="progress" week={0} days={[DAY]} status={STATUS} onClose={() => undefined} onApplied={() => undefined} />);
+    const r = await render(<RomanWeek days={[DAY]} status={STATUS} />);
+    await fireEvent.press(r.getByTestId('week-ai-progress'));
     expect(await r.findByText('Roman is off')).toBeTruthy();
     expect(r.queryByTestId('week-ai-error')).toBeNull();
-    await fireEvent.press(r.getByTestId('week-ai-roman-off-turn-on'));
-    await fireEvent.press(await r.findByTestId('week-ai-roman-off-coach-sheet-allow'));
+    await fireEvent.press(r.getByTestId('ai-builder-roman-off-turn-on'));
+    await fireEvent.press(await r.findByTestId('ai-builder-roman-off-coach-sheet-allow'));
     expect(await r.findByTestId('week-ai-day-0')).toBeTruthy();
     expect(propose).toHaveBeenCalledTimes(2);
-    expect(r.queryByTestId('week-ai-roman-off')).toBeNull();
+    expect(r.queryByTestId('ai-builder-roman-off')).toBeNull();
   });
 });
