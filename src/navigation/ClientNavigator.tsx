@@ -227,6 +227,13 @@ const ProtectedCalendarSessionScreen = withProtectedScreen(CalendarSessionScreen
 const ProtectedPlanMealScreen = withProtectedScreen(PlanMealScreen, OWN);
 /** Side padding @react-navigation/bottom-tabs puts on each tab button (BottomTabItem tabVerticalUiKit). */
 const TAB_BUTTON_PADDING = 5;
+/**
+ * ROMAN-CHAT (the owner's Samsung, 01-01): in six equal tabs "Community" had 5 points to the edge of a phone 412 wide, and
+ * none with the letters a little larger. A long word has a wider tab; the letters keep their size.
+ */
+const TAB_SHARE: Record<string, number> = { CalendarTab: 1.1, MoreTab: 0.9, CommunityTab: 1.35 };
+const TAB_SHARES = 6.35; // of all six; with one switched off the others only have more
+const tabShare = (route: string) => TAB_SHARE[route] ?? 1;
 // ─── Param lists ──────────────────────────────────────────────────────────────
 
 export type HomeStackParamList = {
@@ -866,16 +873,16 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       screenOptions={({ route, navigation }) => ({
         headerShown: false,
         tabBarShowLabel: true,
-        // B26: six labelled tabs on a 360 pt Android phone leave 60 pt each;
+        // B26: six labelled tabs on a 360 pt Android phone leave about 60 pt each;
         // the label keeps one line (tokens typography.tabLabel*, no side
         // padding on the item, shrinks rather than wraps at large text).
         // SHOTS-134B 3: the tab button inside the item keeps bottom-tabs' own
         // 5 pt padding, which left the label 50 pt and clipped "Community"
         // (58.5 pt) where text cannot shrink (web). The label reaches back over
-        // that padding so it gets the full 60 pt; it still shrinks on phones.
+        // that padding so it gets the whole tab; it still shrinks on phones.
         tabBarLabel: ({ focused, color, children }) => (
           <FitText
-            room={(w) => w / 6}
+            room={(w) => (w * tabShare(route.name)) / TAB_SHARES}
             maxFontSizeMultiplier={1.3}
             style={[
               focused ? typography.tabLabelActive : typography.tabLabel,
@@ -883,7 +890,7 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
             ]}
           >{children}</FitText>
         ),
-        tabBarItemStyle: { paddingHorizontal: 0 },
+        tabBarItemStyle: { paddingHorizontal: 0, flex: tabShare(route.name) },
         // LS-1106 B1: on an iPhone the bar stays, behind the keyboard. A bar that steps aside makes the page grow after React
         // Native has set its room for the keyboard, and the last part of the page can no longer be scrolled into view.
         tabBarHideOnKeyboard: Platform.OS === 'android',

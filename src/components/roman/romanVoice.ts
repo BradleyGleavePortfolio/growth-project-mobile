@@ -87,16 +87,20 @@ export function romanDayPeriod(hour: number): 'morning' | 'afternoon' | 'evening
   return hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
 }
 
+/** The first words of the launch line, all that stays of it where the keyboard leaves no more room. */
+export function romanHello({ firstName, hour }: { firstName?: string | null; hour: number }): string {
+  const name = (firstName ?? '').trim();
+  return `Good ${romanDayPeriod(hour)}${name === '' ? '' : `, ${name}`}.`;
+}
+
 /**
  * B30 / prototype 69: the client launch line beside Roman's portrait. One
  * line: the greeting, then what Roman can do with the client's own numbers.
  * The first open adds his name once (identity spec 2.1 self-introduction).
  */
 export function romanLaunchLine(input: RomanGreetingInput & { hour: number }): string {
-  const name = (input.firstName ?? '').trim();
-  const greeting = `Good ${romanDayPeriod(input.hour)}${name === '' ? '' : `, ${name}`}.`;
   const intro = input.isFirstOpen ? ' My name is Roman.' : '';
-  return `${greeting}${intro} I can explain your targets, your plan and today's food, using your own numbers.`;
+  return `${romanHello(input)}${intro} I can explain your targets, your plan and today's food, using your own numbers.`;
 }
 
 /**
@@ -110,13 +114,7 @@ export const ROMAN_QUICK_STARTS = [
   'How was my week',
 ] as const;
 
-/** Prototype 69: the overline under the "Roman" title. */
-export function romanRoomOverline(surface: RomanGreetingSurface, hasCoach: boolean): string {
-  if (surface === 'coach') return 'AI assistant · For your practice';
-  return hasCoach ? 'AI assistant · Working with your coach' : 'AI assistant';
-}
-
-/** ROMAN-NOTICE-M (the owner's words, 12-30): what Roman is. The one text, at every door to Roman and in the chat. */
+/** ROMAN-NOTICE-M (the owner's words, 12-30): what Roman is. The one text at every door to Roman; in the chat stands ROMAN_CHAT_LINE. */
 export const ROMAN_DISCLOSURE = 'Roman is an AI, not a human. Replies are artificially generated.';
 /** As it is drawn: each sentence on a line of its own. */
 export const ROMAN_DISCLOSURE_LINES = ROMAN_DISCLOSURE.replace('. ', '.\n');
@@ -124,8 +122,8 @@ export const ROMAN_DISCLOSURE_LINES = ROMAN_DISCLOSURE.replace('. ', '.\n');
 /** Prototype 69: the composer placeholder. */
 export const ROMAN_COMPOSER_PLACEHOLDER = 'Ask Roman anything.';
 
-/** Prototype 69 persistent footer (client surface). */
-export const ROMAN_ROOM_FOOTER = 'Workout and food guidance only. Not medical advice.';
+/** ROMAN-CHAT: the one notice in the chat, client and coach, on Path Copilot too: under the box, in every state (RomanChatLine). */
+export const ROMAN_CHAT_LINE = 'Roman is AI-generated, not human. Not medical advice.';
 
 /**
  * Transient send/system failure (retry available). Source: identity spec §2.10

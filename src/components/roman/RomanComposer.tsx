@@ -37,7 +37,8 @@ import {
 import { ROMAN_MESSAGE_MAX_LENGTH } from '../../api/romanApi';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
-import { ROMAN_COMPOSER_PLACEHOLDER } from './romanVoice';
+import RomanChatLine from './RomanChatLine';
+import { ROMAN_CHAT_LINE, ROMAN_COMPOSER_PLACEHOLDER } from './romanVoice';
 
 /** Single-line input floor (matches the 44pt send square inside the field). */
 const COMPOSER_MIN_HEIGHT = 44;
@@ -60,8 +61,6 @@ export interface RomanComposerProps {
   disabled?: boolean;
   /** Quick-start chips (prototype 69) rendered above the field. */
   accessory?: React.ReactNode;
-  /** One quiet line under the field (prototype 69 footer). */
-  footer?: string | null;
   /**
    * ROMAN-RETRY-B-M (#203-E41): while Roman's held card shows, the box keeps to this many lines and scrolls inside, so
    * the card and the words both stay in view at iPhone 320 with 130% text. Unset: main's ceiling.
@@ -77,7 +76,6 @@ export default function RomanComposer({
   sending,
   disabled = false,
   accessory,
-  footer,
   maxLines,
   testID,
 }: RomanComposerProps): React.ReactElement {
@@ -131,7 +129,7 @@ export default function RomanComposer({
           placeholderTextColor={c.textMuted}
           multiline
           maxLength={ROMAN_MESSAGE_MAX_LENGTH + 1}
-          accessibilityLabel="Message Roman"
+          accessibilityLabel={`Message Roman. ${ROMAN_CHAT_LINE}`}
           testID="roman-composer-input"
         />
         <TouchableOpacity
@@ -157,11 +155,7 @@ export default function RomanComposer({
           )}
         </TouchableOpacity>
       </View>
-      {footer ? (
-        <Text style={[styles.footer, { color: c.textMuted }]} testID="roman-composer-footer">
-          {footer}
-        </Text>
-      ) : null}
+      <RomanChatLine inLabel />
     </View>
   );
 }
@@ -200,12 +194,6 @@ const styles = StyleSheet.create({
   /** Empty draft: the forest square stays, its arrow rests at half strength. */
   sendIconIdle: {
     opacity: 0.5,
-  },
-  footer: {
-    ...typography.bodySmall,
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: 'center',
   },
   capNote: {
     ...typography.bodySmall,

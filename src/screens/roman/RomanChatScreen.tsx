@@ -56,12 +56,13 @@ import {
   type ListRenderItemInfo,
 } from 'react-native';
 import { Screen } from '../../ui';
-import RomanRoomHead from './RomanRoomHead';
+import RomanRoomHead, { useTyping } from './RomanRoomHead';
 import RomanQuickStarts from '../../components/roman/RomanQuickStarts';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import RomanGreeting from '../../components/roman/RomanGreeting';
 import RomanMessageBubble from '../../components/roman/RomanMessageBubble';
 import RomanTypingIndicator from '../../components/roman/RomanTypingIndicator';
+import RomanChatLine from '../../components/roman/RomanChatLine';
 import RomanComposer from '../../components/roman/RomanComposer';
 import RomanState from '../../components/roman/RomanState';
 import AiRefusalNotice from '../../components/ai/AiRefusalNotice';
@@ -81,12 +82,9 @@ import {
   ROMAN_HELD_NO_ANSWER,
   ROMAN_HELD_NOT_READY,
   ROMAN_AI_ON_ASK_AGAIN,
-  ROMAN_ROOM_FOOTER,
-  romanRoomOverline,
 } from '../../components/roman/romanVoice';
 import { useRomanChat } from './useRomanChat';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
-import { useCoachlessClient } from '../../hooks/useCoachlessClient';
 import { logger } from '../../utils/logger';
 import { authEpoch, onAuthEpochChange } from '../../services/accountBinding';
 import { reportMessage, type RomanMessage, type RomanSurface } from '../../api/romanApi';
@@ -178,7 +176,6 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   const navigation = useContext(NavigationContext);
   const { semanticColors: sc } = useTheme();
   const user = useCurrentUser();
-  const coachless = useCoachlessClient();
   const {
     phase,
     session,
@@ -325,8 +322,12 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   // Last send-error message we announced, so a re-render does not re-announce
   // the same failure (R3 P1-2).
   const lastAnnouncedError = useRef<string | null>(null);
-  // ROMAN-RETRY-B-M: the empty room's scroll, drawn only while Roman's card sits under the greeting.
+  // The empty room's scroll: the greeting, and Roman's card under it (ROMAN-RETRY-B-M).
   const emptyScrollRef = useRef<ScrollView>(null);
+  // ROMAN-CHAT: how tall that scroll is now. The greeting stood in a view of its own, which a keyboard made shorter than
+  // the greeting: it hung out, Roman's portrait over the chips. While one types it makes itself small enough to stand whole.
+  const typing = useTyping();
+  const [room, setRoom] = useState<number>();
 
   useEffect(() => {
     let mounted = true;
@@ -677,7 +678,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
 
   // The head keeps out of the way of a crisis reply's buttons until Roman says something else; the person may write on.
   const urgent = !!messages.filter((m) => m.role === 'assistant').pop()?.safetyActions;
-  const header = <RomanRoomHead onBack={navigation ? () => navigation.goBack() : undefined} overline={romanRoomOverline(surface, !coachless)} urgent={urgent} />;
+  const header = <RomanRoomHead onBack={navigation ? () => navigation.goBack() : undefined} typing={typing} urgent={urgent} />;
 
   if (phase === 'requiresCoach' || sendError?.kind === 'requiresCoach') {
     return <RomanCoachLock />;
@@ -685,7 +686,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
 
   if (phase === 'loading') {
     return (
-      <Screen edges={['top']} scroll={false} header={header} contentStyle={styles.body} testID="roman-chat-screen">
+      <Screen edges={['top']} scroll={false} header={header} footer={<RomanChatLine />} contentStyle={styles.body} testID="roman-chat-screen">
         <RomanLoadingSkeleton />
       </Screen>
     );
@@ -693,7 +694,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
 
   if (phase === 'unavailable' || phase === 'offline' || phase === 'error') {
     return (
-      <Screen edges={['top']} scroll={false} header={header} contentStyle={styles.body} testID="roman-chat-screen">
+      <Screen edges={['top']} scroll={false} header={header} footer={<RomanChatLine />} contentStyle={styles.body} testID="roman-chat-screen">
         <RomanState
           kind={phase}
           onRetry={phase === 'unavailable' ? undefined : reload}
@@ -722,7 +723,6 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
           <RomanQuickStarts onPick={onPickChip} />
         ) : null
       }
-      footer={surface === 'client' ? ROMAN_ROOM_FOOTER : null}
       // Two lines while the card shows (ROMAN-RETRY-B-M), whole again once other words are typed under it.
       maxLines={held && !(waits && draft !== '') ? 2 : undefined}
       testID="roman-composer"
@@ -739,30 +739,24 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       testID="roman-chat-screen"
     >
       <View style={styles.flex}>
-        {isEmpty && held == null ? (
-          <View style={styles.flex}>
-            <RomanGreeting
-              surface={surface}
-              isFirstOpen={isFirstOpen}
-              firstName={user?.firstName}
-              testID="roman-empty-greeting"
-            />
-          </View>
-        ) : isEmpty ? (
+        {isEmpty ? (
           // ROMAN-RETRY-B-M: the first send never stored, so the card sits under the greeting; at iPhone 320 with 130%
           // text the greeting alone fills the room, so they scroll, and the card's arrival brings it into view.
           <ScrollView
             ref={emptyScrollRef}
             style={styles.flex}
+            alwaysBounceVertical={false}
             // The keyboard is up when the first message did not go through: the first tap on Send again is a tap on it.
             keyboardShouldPersistTaps="handled"
-            onContentSizeChange={() => emptyScrollRef.current?.scrollToEnd({ animated: !reduceMotion })}
+            onLayout={(e) => setRoom(e.nativeEvent.layout.height)}
+            onContentSizeChange={() => { if (held) emptyScrollRef.current?.scrollToEnd({ animated: !reduceMotion }); }}
             testID="roman-empty-scroll"
           >
             <RomanGreeting
               surface={surface}
               isFirstOpen={isFirstOpen}
               firstName={user?.firstName}
+              room={typing && !held ? room : undefined}
               testID="roman-empty-greeting"
             />
             {held}

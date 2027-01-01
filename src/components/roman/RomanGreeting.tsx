@@ -10,10 +10,10 @@
  * Emotional target (DESIGN_INTELLIGENCE §5.1 step 1): the user should leave this
  * screen feeling WELCOMED and in capable hands — not "informed".
  */
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import RomanAvatar from './RomanAvatar';
-import { romanGreeting, romanLaunchLine, type RomanGreetingSurface } from './romanVoice';
+import { romanGreeting, romanHello, romanLaunchLine, type RomanGreetingSurface } from './romanVoice';
 import { spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
@@ -25,6 +25,12 @@ export interface RomanGreetingProps {
   firstName?: string | null;
   /** Local hour for the time-of-day greeting (tests pass it). */
   hour?: number;
+  /**
+   * ROMAN-CHAT: the height there is for it while one types (the page over the chips and the keyboard). Too little for the
+   * whole greeting: its first words alone. Too little for those: nothing, until the keyboard is down. So no part of it is
+   * ever cut. Not given: the whole greeting, and the page rolls.
+   */
+  room?: number;
   testID?: string;
 }
 
@@ -38,18 +44,33 @@ export default function RomanGreeting({
   isFirstOpen,
   firstName,
   hour = new Date().getHours(),
+  room,
   testID,
-}: RomanGreetingProps): React.ReactElement {
+}: RomanGreetingProps): React.ReactElement | null {
   const { semanticColors: c } = useTheme();
   const line =
     surface === 'client'
       ? romanLaunchLine({ surface, isFirstOpen, firstName, hour })
       : romanGreeting({ surface, isFirstOpen, firstName });
+  const hello = romanHello({ firstName, hour });
+  const short = line.startsWith(hello) ? hello : line.slice(0, line.indexOf('.') + 1);
+  // How tall each form was drawn, at this width and letter size. One not drawn yet is tried.
+  const { width, fontScale } = useWindowDimensions();
+  const [tall, setTall] = useState<Record<string, number>>({});
+  const at = (words: string) => `${width} ${fontScale} ${words}`;
+  const shown = room === undefined ? line : [line, short].find((words) => (tall[at(words)] ?? 0) <= room);
+  if (shown === undefined) return null;
+  const drawn = at(shown);
   return (
-    <View style={styles.container} testID={testID}>
+    <View
+      key={shown}
+      style={styles.container}
+      onLayout={({ nativeEvent: { layout } }) => setTall((t) => (t[drawn] === layout.height ? t : { ...t, [drawn]: layout.height }))}
+      testID={testID}
+    >
       <RomanAvatar crop="neutral" size={40} testID="roman-greeting-avatar" />
       <Text style={[styles.line, { color: c.textPrimary }]} accessibilityRole="text">
-        {line}
+        {shown}
       </Text>
     </View>
   );

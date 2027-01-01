@@ -22,6 +22,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { EdgeMasthead, edgeInk } from '../EdgeMasthead';
 import { EdgeSeal } from '../ForestEdgePage';
 import RomanAvatar from '../roman/RomanAvatar';
+import RomanChatLine from '../roman/RomanChatLine';
 import { AI_REFUSAL_ACTIONS } from '../ai/AiRefusalNotice';
 import { useOpenSupport } from '../ai/useOpenSupport';
 import { COMMUNITY_REPORT_CRISIS_LINE } from '../../api/communitySafetyApi';
@@ -107,7 +108,9 @@ export default function JoinCoachState({
         {...screen}
         edges={edges.filter((edge) => edge !== 'top')} // the masthead takes the top
         header={<EdgeMasthead title={title} onBack={onBack} backTestID={`${testID}-top-back`} />}
-        footer={step >= 2 ? undefined : join ?? undefined}
+        // ROMAN-CHAT: Roman's page closed says what Roman is too: at the foot, or, where the crisis line stands, at the end
+        // of the page, so that it takes no room from that line.
+        footer={step >= 2 ? undefined : join ?? (roman ? <RomanChatLine /> : undefined)}
         keyboardAware={false}
         centerContent
         contentStyle={[styles.page, { gap }, step > 0 && { paddingTop: spacing.sm }]}
@@ -117,6 +120,7 @@ export default function JoinCoachState({
         {step >= 3 ? [help, words] : [words, help]}
         {extra ? <View style={styles.extra} {...mark}>{extra}</View> : null}
         {!roman && step >= 2 ? join : null}
+        {roman && join ? <RomanChatLine /> : null}
         {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={`${testID}-action`} wrap /> : null}
       </Screen>
     </View>

@@ -1,8 +1,8 @@
 /**
  * ROMAN-NOTICE-M (owner 12-30): what Roman is, in one small quiet text, two short sentences on two lines. It stands at every
- * door to Roman, right under the words that are tapped, and under the title of the chat for as long as the chat is open.
+ * door to Roman, right under the words that are tapped. In the chat itself stands RomanChatLine instead (ROMAN-CHAT).
  * The words have one place, `ROMAN_DISCLOSURE` in romanVoice.ts. A screen reader hears them once and before the tap: in the own
- * label of the button or field they belong to, and by themselves where there is none (the chat, whose box comes after them).
+ * label of the button or field they belong to, and by themselves where there is none.
  * `src/__tests__/romanDisclosure.guard.test.ts` counts the doors it can find and says which kinds it cannot.
  */
 import React from 'react';
@@ -11,7 +11,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { typography } from '../../theme/tokens';
 import { ROMAN_DISCLOSURE_LINES } from './romanVoice';
 
-const UNHEARD = { accessible: false, importantForAccessibility: 'no' } as const; // iPhone, Android
+export const UNHEARD = { accessible: false, importantForAccessibility: 'no' } as const; // iPhone, Android
 /**
  * `color`: on a ground of its own (the builder's green strip); the muted ink of the page otherwise.
  * `inLabel`: the button or field beside it says the words in its label, so a screen reader passes this text by. In a button that is so by itself.
