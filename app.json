@@ -389,6 +389,19 @@
       "expo-web-browser",
       "expo-font",
       "expo-localization",
+      "./plugins/withoutBackgroundFetch",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "TGP Fitness uses your location only while you record a run, a walk or a ride, to measure how far you go. The way you take is not kept.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
       [
         "expo-calendar",
         {

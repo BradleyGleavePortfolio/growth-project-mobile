@@ -22,6 +22,7 @@ function parts(): { location: LocationPart; tasks: TaskPart } | null {
   // Asked first: reading a package whose native half is missing would be reported as a crash.
   if (!requireOptionalNativeModule('ExpoLocation') || !requireOptionalNativeModule('ExpoTaskManager')) return null;
   try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
     return { location: require('expo-location') as LocationPart, tasks: require('expo-task-manager') as TaskPart };
   } catch {
     return null;
