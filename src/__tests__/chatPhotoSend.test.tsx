@@ -665,7 +665,7 @@ describe("in the phone's own engine", () => {
     const pictures = [1, 2, 3].map((i) => [at(`photo-tray-${i - 1}`), at(`Remove photo ${i}`)]);
     pictures.forEach(([p, x], i) => {
       expect([p.width, p.height, x.width, x.height, p.x]).toEqual([72, 72, 44, 44, 16 + i * 84]);
-      expect(p.y + p.height).toBeLessThanOrEqual(field.y);
+      expect(p.y + p.height).toBeLessThanOrEqual(field.y - 8 - 8); // the line over the box, and air over the line
       expect(x.x + x.width).toBeLessThanOrEqual(width);
     });
     expect(StyleSheet.flatten(plus.part.props.style as object as { backgroundColor: string }).backgroundColor).toBe(forestPop.sage);
