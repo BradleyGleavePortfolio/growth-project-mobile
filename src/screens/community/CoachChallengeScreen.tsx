@@ -174,16 +174,18 @@ function EndSheet({ sheet, name, writes, onRemoved }: {
         <Pressable style={[StyleSheet.absoluteFill, s.scrim]} onPress={close} accessibilityRole="button" accessibilityLabel="Close" testID="coach-challenge-end-scrim" />
         <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal onAccessibilityEscape={close} testID="coach-challenge-end-sheet">
           <View style={s.grab} />
-          <Text style={s.question} accessibilityRole="header">{asks === 'end' ? 'End this challenge?' : 'Remove this challenge?'}</Text>
-          <Text style={s.words}>{asks === 'end' ? `${name} closes today. Everyone keeps their result.` : 'It disappears for everyone.'}</Text>
-          {failed ? <Text style={s.failed} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="coach-challenge-end-failed">{failed}</Text> : null}
-          <ChallengeButton label={asks === 'end' ? 'End challenge' : 'Remove'} busy={busy} onPress={go} testID="coach-challenge-end-yes" />
-          <View style={s.keep}><Outline label={asks === 'end' ? 'Keep it going' : 'Cancel'} busy={busy} onPress={close} testID="coach-challenge-end-no" /></View>
-          {asks === 'end' ? (
-            <HapticPressable intent="light" onPress={() => { setFailed(null); setAsks('remove'); }} disabled={busy} accessibilityRole="button" accessibilityLabel="Started by mistake? Remove it" style={s.mistake} testID="coach-challenge-remove">
-              <Text style={s.mistakeText}>Started by mistake? Remove it</Text>
-            </HapticPressable>
-          ) : null}
+          <ScrollView style={s.scroll} alwaysBounceVertical={false} testID="coach-challenge-end-scroll">
+            <Text style={s.question} accessibilityRole="header">{asks === 'end' ? 'End this challenge?' : 'Remove this challenge?'}</Text>
+            <Text style={s.words}>{asks === 'end' ? `${name} closes today. Everyone keeps their result.` : 'It disappears for everyone.'}</Text>
+            {failed ? <Text style={s.failed} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="coach-challenge-end-failed">{failed}</Text> : null}
+            <ChallengeButton label={asks === 'end' ? 'End challenge' : 'Remove'} busy={busy} onPress={go} testID="coach-challenge-end-yes" />
+            <View style={s.keep}><Outline label={asks === 'end' ? 'Keep it going' : 'Cancel'} busy={busy} onPress={close} testID="coach-challenge-end-no" /></View>
+            {asks === 'end' ? (
+              <HapticPressable intent="light" onPress={() => { setFailed(null); setAsks('remove'); }} disabled={busy} accessibilityRole="button" accessibilityLabel="Started by mistake? Remove it" style={s.mistake} testID="coach-challenge-remove">
+                <Text style={s.mistakeText}>Started by mistake? Remove it</Text>
+              </HapticPressable>
+            ) : null}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -217,7 +219,8 @@ const s = StyleSheet.create({
   name: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.ink },
   room: { flex: 1, justifyContent: 'flex-end' },
   scrim: { backgroundColor: voiceShades.scrim },
-  sheet: { paddingTop: 8, paddingHorizontal: 20, backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  sheet: { maxHeight: '90%', paddingTop: 8, paddingHorizontal: 20, backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  scroll: { flexGrow: 0 },
   grab: { width: 36, height: 5, borderRadius: 3, marginBottom: 14, alignSelf: 'center', backgroundColor: fp.sageLine },
   question: { ...TITLE, fontSize: 30, lineHeight: 36 },
   words: { fontFamily: 'Inter_400Regular', fontSize: 15.5, lineHeight: 23, color: colors.charcoal, marginTop: 8, marginBottom: 8 },
