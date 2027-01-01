@@ -35,6 +35,7 @@ import { NewClientsCard, NewClientsList } from './NewClients';
 import RomanDisclosure from '../../../components/roman/RomanDisclosure';
 import { ROMAN_DISCLOSURE } from '../../../components/roman/romanVoice';
 import { RomanMark } from './RomanMark';
+import { UnpaidCard } from './UnpaidCard';
 import { draftChips } from '../romanDraftsCount';
 
 /** Reach-outs: the ring's goal is at most five of the at-risk set (b#1123), so the sheet offers its five most urgent. */
@@ -385,6 +386,7 @@ export default function CoachHomeV11(p: Props) {
         </View>
         <View style={s.page} testID="home-page">
           {needsTile /* first under the masthead, always above Roman (#197-E5) */}
+          <UnpaidCard focused={focused} pulled={data.refreshing} />
           {data.rosterState === 'ok' ? <NewClientsCard data={data.fresh} onOpen={() => setFreshOpen(true)} /> : null}
           {p.belowHero?.(!!o && roster === 0)}
           {roman}

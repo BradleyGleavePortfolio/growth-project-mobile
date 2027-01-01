@@ -6,7 +6,8 @@
  */
 import { LINE_PAGES } from '../screens/client/active-workout/line/lineSwitch';
 
-const LINE_ROUTES = ['ActiveWorkout', 'WorkoutAssignmentDetail'];
+/** OWN-WORKOUT-M: nor have the pages of an own workout. */
+const LINE_ROUTES = ['ActiveWorkout', 'WorkoutAssignmentDetail', 'OwnWorkout'];
 type StackStateLike = { index?: number; routes?: ReadonlyArray<{ name: string; params?: object }> };
 type TabRouteLike = { key?: string; name: string; state?: StackStateLike };
 type TabNavigationLike = { getState: () => { routes: ReadonlyArray<TabRouteLike> } };

@@ -7,6 +7,7 @@ import { libraryExerciseId, routineExerciseId } from './exerciseId';
 import { toServerMuscleGroup } from './muscleGroup';
 import { instantDay, workoutDay } from './workoutDay';
 import { unitField } from './exerciseUnit';
+import { readOwn } from '../own/ownWorkout';
 import { isEmptied, notDoneReader, plannedDayOf, replacedReader, serverNotDone, setsOf } from './notDone';
 import { supersetsIn } from '../../screens/client/active-workout/supersetRounds';
 import type { RoutineExercise, SessionExercise } from '../../screens/client/active-workout/types';
@@ -174,6 +175,7 @@ export type CoachSessionRow = {
   /** Which exercise the client did in place of which of the coach's. */
   swapped?: unknown;
   exercises?: CoachSessionExercise[];
+  started_at?: string | null;
 };
 
 type OrderedWorkout = { id?: unknown; date?: unknown; created_at?: unknown };
@@ -251,6 +253,7 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
       notes: typeof s.notes === 'string' ? s.notes.trim() : '',
       durationMinutes: minutes,
       ...clientSaid(s, plannedDays),
+      own: readOwn(s),
       notDone: rows && rows.map((r) => {
         const ex = emptied.find((e) => e.plan_order === r.planOrder);
         return ex ? { ...r, name: r.name ?? ex.exercise_name ?? ex.name, note: textOf(ex.notes).trim() } : r;

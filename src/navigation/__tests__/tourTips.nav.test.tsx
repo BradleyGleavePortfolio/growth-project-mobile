@@ -163,7 +163,7 @@ const PAGES = ['Welcome, Maya. I am Roman.', 'Sam and Roman', 'One thing at a ti
 const walk = async (order: Id[] = ALL) => { const met: string[] = []; for (const id of order) { await go(id); met.push(...tips()); } return met; };
 
 const SAM = {
-  train: "train: This is Train. Sam's workouts appear here, one day at a time. Quick workout works any time.",
+  train: "train: This is Train. Sam's workouts appear here, one day at a time. Start your own workout any time.",
   food: 'food: This is Food. Meals Sam plans for you appear here, ready to log. You can also search for any food.',
   calendar: 'calendar: This is Calendar. Your sessions with Sam and your workouts live here.',
   you: 'you: This is You. Your coach, your plan and Settings live here.',
@@ -371,7 +371,7 @@ describe('who reads', () => {
   it('no coach: four pages speak for themselves, Community is behind "Join a coach", and Roman is quiet on Home', async () => {
     await open({ ...MAYA, coach_id: undefined });
     expect(await walk()).toEqual([
-      'train: This is Train. Quick workout works any time. Your own routines live here too.',
+      'train: This is Train. Start your own workout any time. Your own routines live here too.',
       'food: This is Food. Search for a food, or enter it by hand.',
       'calendar: This is Calendar. Your workouts and check-ins live here, day by day.',
       'you: This is You. Join a coach from here when you are ready.',
@@ -392,7 +392,7 @@ describe('who reads', () => {
     server.coach = { id: 'c1', name: 'sam@example.com' };
     await open();
     expect(await walk()).toEqual([
-      "train: This is Train. Your coach's workouts appear here, one day at a time. Quick workout works any time.",
+      "train: This is Train. Your coach's workouts appear here, one day at a time. Start your own workout any time.",
       'food: This is Food. Meals your coach plans for you appear here, ready to log. You can also search for any food.',
       'calendar: This is Calendar. Your sessions with your coach and your workouts live here.',
       SAM.you,

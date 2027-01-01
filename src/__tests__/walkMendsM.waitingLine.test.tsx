@@ -10,36 +10,13 @@ import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-type Row = { id: string; user_id: string; payload: string; client_key: string; assignment_json: string | null; sync_status: string; server_id: string | null };
-const mockRows: Row[] = [];
-/** Set: the phone's table answers a write only when it is let go. */
+const { keptPhone, phone } = jest.requireActual('../offline/__fixtures__/phoneDatabase') as typeof import('../offline/__fixtures__/phoneDatabase');
+const mockDb = keptPhone();
+/** Set: the phone's table answers a change only when it is let go. */
 let mockSlowWrite: Promise<void> | null = null;
-const mockDb = {
-  runAsync: async (raw: string, args: unknown[]) => {
-    const sql = raw.replace(/\s+/g, ' ').trim();
-    if (sql.startsWith('INSERT INTO workout_logs')) {
-      mockRows.push({ id: String(args[0]), user_id: String(args[4]), payload: String(args[5]), client_key: String(args[6]), assignment_json: args[7] as string | null, sync_status: 'pending', server_id: null });
-      return { changes: 1 };
-    }
-    if (mockSlowWrite) await mockSlowWrite;
-    const byKey = /WHERE client_key = \?/.test(sql);
-    const row = mockRows.find((r) => (byKey ? r.client_key : r.id) === args[args.length - 1]);
-    const status = /SET sync_status = '(\w+)'/.exec(sql)?.[1];
-    if (row && status) row.sync_status = status;
-    if (row && /SET payload = \?/.test(sql)) row.payload = String(args[0]);
-    if (row && /server_id = \?/.test(sql)) row.server_id = String(args[0]);
-    return { changes: row ? 1 : 0 };
-  },
-  getAllAsync: async (raw: string, args: unknown[]) => (/PRAGMA/.test(raw) ? [] : mockRows.filter((r) => r.user_id === args[0] && r.sync_status === (/assignment_json IS NOT NULL/.test(raw) ? 'nothing' : 'pending')).map((r) => ({ ...r }))),
-  getFirstAsync: async (raw: string, args: unknown[]) => {
-    if (!/COUNT/.test(raw)) return mockRows.find((r) => r.client_key === args[0]) ?? null;
-    const [user, ...left] = args;
-    if (left.length > 0 && !/NOT IN/.test(raw)) throw new Error(`the count was asked something else: ${raw}`);
-    return { n: mockRows.filter((r) => r.user_id === user && !left.includes(r.client_key) && (r.sync_status === 'pending' || (/dead_letter/.test(raw) && r.sync_status === 'dead_letter'))).length };
-  },
-};
+jest.spyOn(phone, 'write').mockImplementation(async (sql) => { if (mockSlowWrite && !/^\s*INSERT/.test(sql)) await mockSlowWrite; });
+jest.mock('expo-sqlite', () => ({ openDatabaseAsync: () => mockDb.openDatabaseAsync() }));
 jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
-jest.mock('../offline/database', () => ({ getDatabase: async () => mockDb, getDatabaseIfInitialised: async () => mockDb }));
 jest.mock('../offline', () => ({ ...jest.requireActual('../offline/sync/sync-engine') }));
 const mockUser = { id: 'client-1', role: 'student' };
 jest.mock('../lib/userCache', () => ({ readUserCacheSync: () => mockUser, readUserCache: async () => mockUser }));
@@ -80,6 +57,7 @@ jest.mock('../services/api', () => ({ __esModule: true, default: { get: async ()
 
 import WorkoutSyncCards from '../components/workout/WorkoutSyncCards';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
+import { getDatabase } from '../offline/database';
 import { countQueuedWorkouts, pushQueuedWorkouts, queueWorkout, releaseQueuedWorkout, settleQueuedWorkout } from '../offline/sync/sync-engine';
 
 const KEYS = ['client-1:1766600000000', 'client-1:1766700000000'];
@@ -94,9 +72,9 @@ async function train() {
 }
 const line = (view: Awaited<ReturnType<typeof train>>) => (view.queryByTestId('workout-queued-notice') ? String(view.getByText(/saved on this phone/).props.children) : null);
 
-beforeEach(() => { mockRows.length = 0; mockServer.clear(); mockAnswer = 'ok'; mockSlowWrite = null; mockPost.mockClear(); });
+beforeEach(() => { mockDb.clear(); mockServer.clear(); mockAnswer = 'ok'; mockSlowWrite = null; mockPost.mockClear(); });
 // The engine keeps its holds for as long as the app runs: each case ends with none.
-afterEach(async () => { for (const { client_key } of mockRows) await releaseQueuedWorkout(client_key, noSignal); });
+afterEach(async () => { for (const { client_key } of mockDb.rows) await releaseQueuedWorkout(String(client_key), noSignal); });
 
 it('a workout on its way for the first time says nothing on Train, and nothing when it has arrived', async () => {
   await finish();
@@ -109,7 +87,7 @@ it('a workout on its way for the first time says nothing on Train, and nothing w
   await act(async () => { written(); await settle; });
   await settled();
   expect(line(view)).toBeNull();
-  expect(mockRows[0]).toMatchObject({ sync_status: 'synced', server_id: 'srv-1' });
+  expect(mockDb.rows[0]).toMatchObject({ sync_status: 'synced', server_id: 'srv-1' });
 });
 
 it('no signal: the line comes when the send failed, and goes by itself when the workout has arrived', async () => {
@@ -142,7 +120,8 @@ it('one waits for signal and one is on its way: the line counts the one that wai
 
 it('the app was closed during the send: it is sent when the app opens, and the line stands until it has arrived, not a moment less', async () => {
   // A new start holds nothing: the workout stands in the phone's table as Finish left it.
-  mockRows.push({ id: 'row', user_id: mockUser.id, payload: '{"workout_name":"Push"}', client_key: KEYS[0], assignment_json: null, sync_status: 'pending', server_id: null });
+  await getDatabase();
+  mockDb.put({ id: 'row', exercise_id: 'session', sets_data: '[]', logged_at: 1, user_id: mockUser.id, payload: '{"workout_name":"Push"}', client_key: KEYS[0], assignment_json: null, sync_status: 'pending', server_id: null });
   mockAnswer = 'offline';
   const view = await train();
   expect(line(view)).toBe(ONE);
@@ -165,7 +144,7 @@ it('changed after a send without an answer: the workout is there, its change is 
   await finish();
   await releaseQueuedWorkout(KEYS[0], noSignal);
   const view = await train(); // sent as it was; the answer comes to the queue
-  mockRows[0].sync_status = 'pending'; mockRows[0].server_id = null; // the answer was lost on the way
+  await (await getDatabase()).runAsync("UPDATE workout_logs SET sync_status = 'pending', server_id = NULL"); // the answer was lost on the way
   await finish(KEYS[0], 'Left shoulder felt better');
   mockAnswer = 'offline';
   await act(async () => { await settleQueuedWorkout(KEYS[0], 'srv-1'); });
@@ -206,7 +185,7 @@ describe('the logger is left with Back while its workout is being saved: the pag
   it('it arrived: nothing stands on Train, before or after, and it is not sent again', async () => {
     const { view, onTheWay } = await leaveWhileSaving('ok');
     expect({ onTheWay, arrived: line(view) }).toEqual({ onTheWay: null, arrived: null });
-    expect(mockRows).toMatchObject([{ sync_status: 'synced', server_id: 'srv-1' }]);
+    expect(mockDb.rows).toMatchObject([{ sync_status: 'synced', server_id: 'srv-1' }]);
     await act(async () => { await pushQueuedWorkouts(); });
     expect(mockPost).toHaveBeenCalledTimes(1);
   });
