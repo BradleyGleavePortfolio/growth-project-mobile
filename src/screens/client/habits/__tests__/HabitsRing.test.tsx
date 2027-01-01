@@ -1,8 +1,8 @@
 // HB-B1: Habits as the ring behind habitsRing; every tap on every state lands somewhere real.
 // Flag off, the list is main's (HabitsFasting.launch and HabitsCheckInGate keep covering it).
 import React from 'react';
-import { AccessibilityInfo, AppState } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Alert, AppState } from 'react-native';
+import { act, fireEvent, render, userEvent, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import HabitsScreen from '../../HabitsScreen';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
@@ -16,6 +16,7 @@ const mockGetLogs = jest.fn();
 let mockToday = '2026-10-14';
 const mockLog = jest.fn();
 const mockCreate = jest.fn();
+const mockDelete = jest.fn();
 const mockNavigate = jest.fn();
 const mockSetOptions = jest.fn();
 // One navigation object, as React Navigation gives; setOptions also feeds the Host's header slot below.
@@ -31,7 +32,7 @@ jest.mock('../../../../services/api', () => ({
     getLogs: (date: string) => mockGetLogs(date),
     create: (body: unknown) => mockCreate(body),
     logHabit: (id: string, body: unknown) => mockLog(id, body),
-    delete: jest.fn(),
+    delete: (id: string) => mockDelete(id),
   },
   checkInsApi: { list: jest.fn(async () => ({ data: [] })), save: jest.fn(), ask: async () => ({ data: { ask: null } }) },
 }));
@@ -114,6 +115,7 @@ beforeEach(() => {
   });
   mockLog.mockResolvedValue({ data: {} });
   mockCreate.mockResolvedValue({ data: {} });
+  mockDelete.mockResolvedValue({ data: {} });
   mockToday = TODAY;
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
 });
@@ -132,7 +134,7 @@ it('today: the ring has a part per habit planned today, the week line, the strip
   expect(lastRing('habits-ring-day-2026-10-15').segments).toEqual(['planned', 'planned', 'planned']);
   expect(v.getByLabelText('Wednesday 14, 2 of 3 done')).toBeTruthy();
   expect(v.getByLabelText('Sunday 18')).toBeTruthy();
-  expect(v.getByText('Tap a habit when it is done.')).toBeTruthy();
+  expect(v.getByText('Tap a habit when it is done. Hold it to delete.')).toBeTruthy(); // Stretch is her own
   expect(v.getByLabelText('Drink 8 glasses of water, done today, 12 days in a row, Sam added')).toBeTruthy();
   expect(v.getByLabelText('Walk 30 minutes, not done yet, Open · best run 9 days, Sam added')).toBeTruthy();
   expect(v.getByLabelText('Stretch 10 minutes, done today, 6 in a row on its days, You added')).toBeTruthy();
@@ -320,7 +322,9 @@ it('Monday: Previous week opens the missed Sunday; its tick moves 6 of 7 last we
   await waitFor(() => expect(v.getByText('6 of 7 last week')).toBeTruthy());
   expect(mockGet).toHaveBeenCalledWith('/habits/summary', { params: { from: '2026-10-12', to: '2026-10-18' } });
   await waitFor(() => expect(lastRing('habits-ring')).toMatchObject({ label: 'Sunday 18, 0 of 1 done', segments: ['missed'] }));
-  expect(v.getByText('Monday')).toBeTruthy();
+  // One weekday: the chosen day's, in the ring. Today's does not stand beside it.
+  expect(v.getByText('Sunday')).toBeTruthy();
+  expect(v.queryByText('Monday')).toBeNull();
   expect(v.getByTestId('habits-ring-pick-2026-10-18').props.accessibilityState).toEqual({ selected: true });
   expect(v.getByLabelText('Saturday 17, 1 of 1 done')).toBeTruthy();
   expect(v.getByLabelText('Walk 30 minutes, not done on Sunday 18, Open · best run 6 days, You added')).toBeTruthy();
@@ -476,6 +480,53 @@ it('a tick the server refuses goes back, with a calm line and the error haptic',
   expect(v.getByText('The habit was not updated. Try again.')).toBeTruthy();
   expect(v.getByLabelText('Today, 2 of 3 habits done')).toBeTruthy();
   expect(HapticService.error).toHaveBeenCalledTimes(1);
+});
+
+// REFINE-2-2: a habit she added can be taken away again, with the dialog of the older list. Stretch (h3) is her own, Water (h1) is Sam's.
+const held = async (v: Awaited<ReturnType<typeof mount>>, id: string) => userEvent.setup().longPress(v.getByTestId(`habits-ring-tile-${id}`));
+const tap = async (words: string) => { const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2]; await act(async () => { buttons?.find((b) => b.text === words)?.onPress?.(); }); };
+
+it('holding a habit she added asks, then deletes it, and never ticks it; her coach\'s habit offers neither', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const v = await mount();
+  await waitFor(() => expect(v.getByTestId('habits-ring-tile-h3')).toBeTruthy());
+  await held(v, 'h1');
+  expect(v.getByTestId('habits-ring-tile-h1').props.accessibilityActions).toBeUndefined();
+  expect(alert).not.toHaveBeenCalled();
+  mockLog.mockClear();
+  await held(v, 'h3');
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(alert.mock.calls[0].slice(0, 2)).toEqual(['Delete habit', 'Remove Stretch 10 minutes? Its history stays.']);
+  expect(mockLog).not.toHaveBeenCalled();
+  await tap('Cancel');
+  expect(mockDelete).not.toHaveBeenCalled();
+  expect(v.getByTestId('habits-ring-tile-h3')).toBeTruthy();
+  mockGetAll.mockResolvedValue({ data: HABITS.filter((h) => h.id !== 'h3') });
+  await held(v, 'h3');
+  await tap('Delete');
+  await waitFor(() => expect(v.queryByTestId('habits-ring-tile-h3')).toBeNull());
+  expect(mockDelete).toHaveBeenCalledWith('h3');
+  expect(mockLog).not.toHaveBeenCalled();
+  expect(v.getByLabelText('Today, 1 of 2 habits done')).toBeTruthy();
+  expect(v.getByText('Tap a habit when it is done.')).toBeTruthy(); // only Sam's are left
+});
+
+it('a screen reader deletes by the dialog\'s own name; a delete that fails says so and leaves the habit, on a past day too', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const v = await mount();
+  await waitFor(() => expect(v.getByTestId('habits-ring-pick-2026-10-12')).toBeTruthy());
+  await fireEvent.press(v.getByTestId('habits-ring-pick-2026-10-12'));
+  await waitFor(() => expect(lastRing('habits-ring').label).toMatch(/^Monday 12/));
+  const mine = () => v.getByTestId('habits-ring-tile-h4');
+  const [action] = mine().props.accessibilityActions;
+  expect(action.label).toBe('Delete habit');
+  await fireEvent(mine(), 'accessibilityAction', { nativeEvent: { actionName: action.name } });
+  expect(alert.mock.calls[0].slice(0, 2)).toEqual(['Delete habit', 'Remove Lights out by 11? Its history stays.']);
+  mockDelete.mockRejectedValueOnce(new Error('offline'));
+  await tap('Delete');
+  await waitFor(() => expect(alert).toHaveBeenLastCalledWith("Couldn't delete habit", expect.any(String)));
+  expect(mine()).toBeTruthy();
+  expect(mockLog).not.toHaveBeenCalled();
 });
 
 it('header: forest with Habits selected; Check-in opens today\'s check-in tab and the header goes back to bone', async () => {
