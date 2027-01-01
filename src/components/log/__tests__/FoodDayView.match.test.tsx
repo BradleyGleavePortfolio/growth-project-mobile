@@ -123,34 +123,38 @@ describe('first days: a logged meal reads as on every other day', () => {
   });
 });
 
-describe('first days: the drawn tools share the width, and no place is empty', () => {
-  const paths = (tool: ReturnType<typeof screen.getByRole>) => JSON.stringify(tool.queryAll(() => true).map((x) => x.props.d).filter(Boolean));
-
+describe('first days: the links under the search box', () => {
   it('with no photo to offer: "Enter manually" alone, and no word about a photo', async () => {
     await show();
     const row = await screen.findByTestId('food-day-first-tools');
-    expect(row.children).toHaveLength(1);
-    expect(flat(row.children[0] as never).flex).toBe(1);
-    expect(screen.queryAllByTestId('food-day-first-tool-cell').filter((c) => c.children.length === 0)).toHaveLength(0);
+    expect(within(row).getAllByRole('button').map(words)).toEqual(['Enter manually']);
     expect([screen.queryByText(/photo/i, H), screen.queryByLabelText(/photo/i, H)]).toEqual([null, null]);
-    expect(paths(within(row).getByRole('button', { name: 'Enter manually' }))).toContain('M5 19h4l10-10-4-4L5 15z');
   });
 
-  it('with a photo to offer: "Photo of a meal", then "Enter manually", two halves; each opens the next meal with nothing yet', async () => {
+  it('with a photo to offer: "Photo of a meal" is a second link beside it; each opens the next meal with nothing yet', async () => {
     const onPhotoOfMeal = jest.fn();
     await show({ foodLogs: [yogurt], onPhotoOfMeal });
     const row = await screen.findByTestId('food-day-first-tools');
-    expect(flat(row)).toMatchObject({ flexDirection: 'row', gap: 8 });
-    expect(row.children.map((c) => flat(c as never).flex)).toEqual([1, 1]);
-    const [photo, manual] = within(row).getAllByRole('button');
-    expect([photo, manual].map(words)).toEqual(['Photo of a meal', 'Enter manually']);
-    for (const tool of [photo, manual]) expect(flat(tool)).toMatchObject({ minHeight: 72, borderRadius: 16, borderWidth: 1, borderColor: colors.forest });
-    expect(paths(photo)).toContain('M4 8h3l2-2.5h6L17 8h3v11H4z');
+    expect(flat(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    const [manual, photo] = within(row).getAllByRole('button');
+    expect([manual, photo].map(words)).toEqual(['Enter manually', 'Photo of a meal']);
+    for (const link of [manual, photo]) expect(flat(link).borderWidth).toBeUndefined();
     await fireEvent.press(photo);
     expect(onPhotoOfMeal.mock.calls).toEqual([['lunch']]);
     await fireEvent.press(manual);
     expect(props.onSomethingElse.mock.calls).toEqual([['lunch', undefined, true]]);
   });
+});
+
+describe('first days: the sentence about the usual day to come', () => {
+  const sentence = () => screen.queryByText(/^After a few days/);
+  it.each([['nothing logged yet', false, false, true], ['a meal today', true, false, false], ['a meal yesterday, nothing today', false, true, false]])(
+    '%s', async (_what, now, before, shown) => {
+      if (before) mockDaily.mockImplementation(async (date: string) => ({ data: { entries: date === addDays(today, -1) ? [entry(date, 'lunch', 'Chili', 450)] : [] } }));
+      await show({ foodLogs: now ? [yogurt] : [] });
+      expect(await screen.findByText('Log what you eat today')).toBeTruthy();
+      expect(!!sentence()).toBe(shown);
+    });
 });
 
 describe('the drawing beside a logged meal on the two other days', () => {
