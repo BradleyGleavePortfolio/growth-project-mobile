@@ -188,6 +188,17 @@ describe('the door', () => {
   });
 });
 
+it("the server's own switch is off: no read says so, but the first refused start does, and then the door is shut", async () => {
+  server.fails[`POST ${LIST}`] = Object.assign(refused(503), { response: { status: 503, data: { disabled: true, retry_after: null, error: 'community.disabled' } } });
+  const view = await open();
+  await menu(view);
+  await press(view, 'coach-home-menu-challenge');
+  await press(view, 'challenge-send');
+  expect(view.getByTestId('challenge-failed')).toBeTruthy();
+  await back();
+  expect(await menu(view)).not.toContain('challenge');
+});
+
 describe('the whole way', () => {
   it('a coach starts one, sees it on its own page and in the third tab, and ends it', async () => {
     const view = await open();
