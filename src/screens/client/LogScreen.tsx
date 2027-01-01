@@ -63,6 +63,7 @@ import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal
 import { dropQueued } from '../../services/foodLogQueue';
 import { sessionGeneration } from '../../services/sessionFence';
 import { countAnswered } from '../../utils/log/answeredFood';
+import { carbsFatWords, notKnownIn } from '../../utils/log/notKnown';
 import { countsInDay, isWaterNotSaved, type ShownWaterEntry } from '../../utils/log/queuedDay';
 import type { PlanLink } from '../../utils/log/planLink';
 import { addDays, getTodayString } from '../../utils/date';
@@ -131,6 +132,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     waterOz,
     waterEntries,
     hasLoadedDay,
+    carbsFatOptional,
     isLoading,
     loadError,
     setSelectedDate,
@@ -529,7 +531,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       return;
     }
     const day = takeLogDay();
-    const args = { ...manualFields, date: day, mealType: activeMealType, link: sheetLink };
+    const args = { ...manualFields, date: day, mealType: activeMealType, link: sheetLink, carbsFatOptional };
     startSaving();
 
     if (!online) {
@@ -1026,7 +1028,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     <DayNotice message={loadError} onRetry={() => void tryAgain()} busy={isLoading || refreshing} testID="log-day-data-error" />
   ) : null;
   const summary = (part?: 'hero' | 'macros') => (
-    <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} part={part} />
+    <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} part={part} notKnown={notKnownIn(foodLogs)} />
   );
   // RECIPES-FOOD-M (owner #CABO-E34): Recipes and the Prep guide, under every day that has been read or could not be read. While a
   // day loads they wait and come with it, so they never stand somewhere first and move.
@@ -1063,7 +1065,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
           foodLogs={foodLogs}
           eaten={{ calories: dailyTotals.calories, protein: dailyTotals.protein }}
           targets={macroTargets ? { calories: macroTargets.calories, protein: macroTargets.protein } : null}
-          totals={{ carbs: dailyTotals.carbs, fat: dailyTotals.fat, targets: macroTargets ? { carbs: macroTargets.carbs, fat: macroTargets.fat } : null, mode: macroMode }}
+          totals={{ carbs: dailyTotals.carbs, fat: dailyTotals.fat, targets: macroTargets ? { carbs: macroTargets.carbs, fat: macroTargets.fat } : null, mode: macroMode, notKnown: notKnownIn(foodLogs) }}
           ready={hasLoadedDay}
           problem={problem}
           dayLoading={showDayLoading}
@@ -1219,6 +1221,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
         }}
         onExitManualMode={() => setManualMode(false)}
         manualFields={manualFields}
+        carbsFatOptional={carbsFatOptional}
         onManualFieldChange={onManualFieldChange}
         onManualLog={handleManualLog}
         saving={foodSaving}
@@ -1363,7 +1366,7 @@ function portionNumbers(log: FoodLog, amount: number | null, unit: string): stri
     return null;
   }
   const at = (value: number) => (Number.isFinite(value * share) ? String(Math.round(value * share)) : '\u2014');
-  return `${at(log.calories)}\u00A0kcal, ${at(log.protein)}\u00A0g protein, ${at(log.carbs)}\u00A0g carbs, ${at(log.fat)}\u00A0g fat.`;
+  return `${at(log.calories)}\u00A0kcal, ${at(log.protein)}\u00A0g protein, ${carbsFatWords(`${at(log.carbs)}\u00A0g`, `${at(log.fat)}\u00A0g`, log.notKnown)}.`;
 }
 
 const makeStyles = (colors: SemanticTokens) =>

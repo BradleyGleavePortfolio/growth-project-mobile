@@ -64,6 +64,7 @@ import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import CoachErrorState from '../../components/community/coach/CoachErrorState';
 import { featureFlags } from '../../config/featureFlags';
 import { countsInDay, isWaterNotSaved } from '../../utils/log/queuedDay';
+import { notKnownIn } from '../../utils/log/notKnown';
 import { mealToLog } from '../../utils/log/foodTimeline';
 import { dayInWords } from '../../utils/workout/workoutDay';
 import { TRAIN_COPY } from './train/TrainToday';
@@ -401,7 +402,7 @@ export default function HomeScreen() {
       <RingsHomeScreen
         day={{ ready: dayReady, error: loadError, retrying: isLoading || refreshing, calories: dailyTotals?.calories, calorieTarget,
           protein: dailyTotals?.protein, carbs: dailyTotals?.carbs, fat: dailyTotals?.fat, proteinTarget, carbsTarget, fatTarget,
-          simple: macroMode === 'simple', waterOz, waterUnread }}
+          notKnown: notKnownIn(foodLogs), simple: macroMode === 'simple', waterOz, waterUnread }}
         workout={{ ...trained, exists, hasCoachPlan: offer.hasCoachPlan, starts: !offer.active && !!offer.next, wraps: !!ahead, label: workoutLabel, hint: workoutHint, onContinue }}
         refreshing={refreshing}
         onRefresh={onRefresh}

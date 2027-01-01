@@ -18,6 +18,7 @@ import { PrimaryButton, TextLink } from '../../ui';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { SearchResult, unitOptionsFor } from '../../utils/log/types';
 import { amountIn, calcMacros, parseQuantityInput, quantityMultiplier, servingLine } from '../../utils/log/macros';
+import { carbsFatWords } from '../../utils/log/notKnown';
 import { dayLeft, type Fuel } from '../../utils/log/foodTimeline';
 import PortionRuler from './PortionRuler';
 import { useUnitChange } from './useUnitChange';
@@ -128,7 +129,8 @@ export function QuantityPickerContent({
   const tabs = fitUnitTabs(units, room, screenSize.fontScale || 1);
   // No-break spaces keep each number with its unit when the line wraps (320 pt, 130% text).
   const summary = `${shown(previewMacros.calories)}\u00A0kcal, ${shown(previewMacros.protein)}\u00A0g protein, `
-    + `${shown(previewMacros.carbs)}\u00A0g carbs, ${shown(previewMacros.fat)}\u00A0g fat.`;
+    + `${carbsFatWords(`${shown(previewMacros.carbs)}\u00A0g`, `${shown(previewMacros.fat)}\u00A0g`,
+      { carbs: !Number.isFinite(previewMacros.carbs), fat: !Number.isFinite(previewMacros.fat) })}.`;
   // C2-S-32: what the day says once this plate is logged (dayLeft). Once the plate passes the target there is no drawn sentence,
   // so no line; protein still to go never reads below 0.
   const times = quantityMultiplier(selectedFood, quantity ?? 0, selectedUnit);
