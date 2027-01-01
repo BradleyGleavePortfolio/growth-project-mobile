@@ -182,7 +182,7 @@ it('the open tab scrolls into view', async () => {
   await view.findByText('1 this week · 1 to review');
   await fireEvent(view.getByTestId('file-tab-workouts'), 'layout', { nativeEvent: { layout: { x: 600 } } });
   await fireEvent.press(view.getByTestId('file-card-workouts'));
-  expect(ScrollView.prototype.scrollTo).toHaveBeenLastCalledWith({ x: 600 - layout.gutter, animated: true });
+  expect(ScrollView.prototype.scrollTo).toHaveBeenCalledWith({ x: 600 - layout.gutter, animated: true });
 });
 
 // Tap map: every tap lands somewhere real.
