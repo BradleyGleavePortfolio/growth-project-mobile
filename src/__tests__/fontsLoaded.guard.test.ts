@@ -66,4 +66,18 @@ describe('every Inter and Cormorant Garamond face the app names is one it loads'
       .filter((entry) => !KNOWN.includes(entry)).sort();
     expect(notLoaded).toEqual([]);
   });
+
+  // The index of a font package asks for every weight, and Metro puts each file it meets into the app: 28 files for 8
+  // in use. Each face is asked for by its own path, and only a face some page names.
+  it('the app takes the files of the faces it draws, and no others', () => {
+    const files = [...sources(path.join(ROOT, 'src')), path.join(ROOT, 'App.tsx'), path.join(ROOT, 'index.ts')]
+      .map((file) => fs.readFileSync(file, 'utf8'));
+    const asked = files.flatMap((text) => [...text.matchAll(/(?:from |import |require\(|import\()['"]@expo-google-fonts\/([^'"]+)['"]/g)]
+      .map((m) => m[1]));
+    expect([...new Set(asked)].sort()).toEqual([
+      'cormorant-garamond/400Regular', 'cormorant-garamond/400Regular_Italic', 'cormorant-garamond/500Medium',
+      'cormorant-garamond/500Medium_Italic', 'cormorant-garamond/600SemiBold', 'cormorant-garamond/useFonts',
+      'inter/400Regular', 'inter/500Medium', 'inter/600SemiBold',
+    ]);
+  });
 });
