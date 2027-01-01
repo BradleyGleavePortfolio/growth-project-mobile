@@ -470,7 +470,8 @@ describe('the foot of the connect sheet', () => {
 });
 
 describe('Recovery tab cards', () => {
-  const night = { start_at: '2026-05-01T22:00:00Z', end_at: '2026-05-02T06:00:00Z', provider: 'OURA' };
+  const wake = new Date().setHours(6, 0, 0, 0); // last night, as the server answers only the week it is asked for
+  const night = { start_at: new Date(wake - 8 * 3_600_000).toISOString(), end_at: new Date(wake).toISOString(), provider: 'OURA' };
   const one = (metric: string, value: number) => ({ metric, unit: '', provider_used: 'OURA', sample_count: 1, samples: [{ ...night, value }] });
   const tab = () => render(
     <NavigationContainer><Stack.Navigator><Stack.Screen name="Health" component={SleepRecoveryScreen as React.ComponentType} /></Stack.Navigator></NavigationContainer>,
@@ -563,7 +564,8 @@ describe('the largest text size', () => {
     const least = Number(flat(piece).minWidth ?? 0);
     return { wraps: flat(line).flexWrap === 'wrap', least, gap };
   };
-  const night = { start_at: '2026-05-01T22:00:00Z', end_at: '2026-05-02T06:00:00Z', provider: 'OURA' };
+  const wake = new Date().setHours(6, 0, 0, 0); // last night, as the server answers only the week it is asked for
+  const night = { start_at: new Date(wake - 8 * 3_600_000).toISOString(), end_at: new Date(wake).toISOString(), provider: 'OURA' };
   const one = (metric: string, value: number) => ({ metric, unit: '', provider_used: 'OURA', sample_count: 1, samples: [{ ...night, value }] });
 
   it.each([[1, true], [1.3, true], [2, false]])('Recovery at %f: two numbers of a card stand side by side: %s', async (scale, side) => {
