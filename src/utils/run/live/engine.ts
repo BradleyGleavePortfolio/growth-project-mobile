@@ -8,7 +8,7 @@ import { AppState } from 'react-native';
 import { logger } from '../../logger';
 import { clockSeconds, goesOn, paused, type RunAnswers, type RunClock } from '../runAnswers';
 import { runKind } from '../runLog';
-import { JOINED_MS, QUIET_MS, add, begin, sumOf, until, type Count, type Point, type Sum } from './count';
+import { JOINED_MS, QUIET_MS, add, begin, metersBetween, sumOf, until, type Count, type Point, type Sum } from './count';
 import { fastestOf, isMeasured } from './measured';
 import type { Leave, Phone } from './phoneTypes';
 import type { LiveRun, LiveRunEngine, LiveState, Refusal } from './types';
@@ -40,21 +40,35 @@ interface Run {
   /** It paused itself, as nobody went anywhere. */
   rested: boolean;
 }
-/** `made`: somebody went on, up to `at`. `grew`: the last meters came then. What has come since `looked` is the sum less `meters`. */
-interface Way { made: boolean; at: number; grew: number; looked: number; meters: number }
+/**
+ * `made`: somebody went on, up to `at`; `last` is that place, in memory alone, and `missing` and `gap` are what was told by then.
+ * `grew`: the last meters came then. What has come since `looked` is the sum less `meters`. `stood`: so long nobody went on.
+ */
+interface Way extends Pick<Count, 'meters' | 'missing' | 'gap' | 'last'> { made: boolean; at: number; grew: number; looked: number; stood: number }
 interface Saved { userId: string; kind: string; clock: RunClock; sum: Sum; rested?: boolean }
 
-const wayFrom = (at: number, { meters }: Sum, made = false): Way => ({ made, at, grew: at, looked: at, meters });
-/** The way after one more point. A silence that is told begins it anew: nobody knows what was in it. */
-function wayOn(way: Way, before: Sum, sum: Sum): Way {
-  const at = sum.lastGoodAt ?? way.at;
-  if (sum.missing > before.missing) return wayFrom(at, sum, way.made);
-  const grew = sum.meters > before.meters ? at : way.grew;
-  if (at - way.looked < WAY_MS) return { ...way, grew };
-  return { ...(sum.meters - way.meters >= WAY_M ? { made: true, at: grew } : { made: way.made, at: way.at }), grew, looked: at, meters: sum.meters };
+const wayFrom = (at: number, { meters, missing, gap, last }: Count, made = false): Way => ({ made, at, grew: at, looked: at, stood: 0, meters, missing, gap, last });
+/**
+ * The way after one more point. A silence that is told begins it anew, as nobody knows what was in it, unless it ends in the place
+ * where the way did: inside a house a good point comes only now and then. Even so one silence is no proof, and counts for `REST_MS`.
+ */
+function wayOn(way: Way, before: Count, count: Count): Way {
+  const at = count.lastGoodAt ?? way.at;
+  const silent = Math.max(0, at - Math.max(before.lastGoodAt ?? 0, way.looked));
+  const counted = Math.min(silent, REST_MS);
+  const grew = count.meters > before.meters ? at : way.grew;
+  const looks = at - way.looked >= WAY_MS;
+  const { missing, gap, last } = before;
+  const next: Way = {
+    ...way, grew, stood: way.stood + counted,
+    ...(looks && count.meters - way.meters >= WAY_M ? { made: true, at: grew, stood: at - grew - silent + counted, missing, gap, last } : {}),
+    ...(looks ? { looked: at, meters: count.meters } : {}),
+  };
+  const same = next.last && count.last && metersBetween(next.last, count.last) < 2 * WAY_M;
+  return count.missing > before.missing && !same ? wayFrom(at, count, next.made) : next;
 }
 /** The phone sees well and nobody has gone anywhere for long. */
-const still = ({ count, way }: Run): boolean => (count.lastGoodAt ?? 0) - way.at > IDLE_MS;
+const still = ({ way }: Run): boolean => way.stood > IDLE_MS;
 
 const nounOf = (kind: string): string => runKind(kind)?.noun ?? 'run';
 
@@ -133,7 +147,7 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
     reading ??= read().then((saved) => {
       if (!saved || run) return;
       const back = (sum: Sum): Count => begin(sum.from, sum.why === 'unmeasured' || sum.lastGoodAt === null ? sum.why : 'closed', sum);
-      run = { userId: saved.userId, kind: saved.kind, clock: saved.clock, count: back(saved.sum), leave: 'yes', on: true, awaited: Date.now(), way: wayFrom(Date.now(), saved.sum), rested: !!saved.rested };
+      run = { userId: saved.userId, kind: saved.kind, clock: saved.clock, count: back(saved.sum), leave: 'yes', on: true, awaited: Date.now(), way: wayFrom(Date.now(), back(saved.sum)), rested: !!saved.rested };
     }).finally(() => { reading = null; });
     return reading;
   }
@@ -180,6 +194,7 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
     // The run ended where its way did. Without a way at all, or without a good point, nobody knows, and the clock goes on.
     if (!r.clock.pausedAt && !r.clock.stoppedAt && r.way.made && still(r)) {
       r.clock = paused(r.clock, r.way.at);
+      r.count = { ...r.count, missing: r.way.missing, gap: r.way.gap };
       r.rested = true;
     }
     if (resting(r)) await measure();
