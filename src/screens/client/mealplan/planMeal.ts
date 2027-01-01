@@ -85,9 +85,14 @@ export function somethingElseSheet(slot: DailyMealPlanSlot, coach: string): Plan
 /** R6: the plan meal page's route params, id-only (src/screens/client/README.md); every door builds them here. */
 export const planMealParams = (date: string, slotId: string) => ({ date, slotId });
 
-/** The words of the door to a meal's own page: a recipe's, or a meal of foods' (MEAL-FOODS-EAT-M); none with nothing to show there. */
-export const mealDoor = (recipeId: string | null | undefined, foods: readonly unknown[]): 'Recipe and grocery list' | 'Foods and grocery list' | null =>
-  (recipeId ? 'Recipe and grocery list' : foods.length > 0 ? 'Foods and grocery list' : null);
+/**
+ * The words of the door to a meal's own page: a recipe's, or a meal of foods' (MEAL-FOODS-EAT-M); none with nothing to show there.
+ * With the one shopping list (SHOP-V1-M) the food of a plan is on it by itself, and the page has the recipe or the foods only.
+ */
+export const mealDoor = (recipeId: string | null | undefined, foods: readonly unknown[], oneList: boolean): string | null => {
+  const what = recipeId ? 'Recipe' : foods.length > 0 ? 'Foods' : null;
+  return what && !oneList ? `${what} and grocery list` : what;
+};
 
 /** Every plan of the day, a plan assigned twice once (FoodDayView's rule). */
 export const plansOf = (data: ClientTodayResponse | null | undefined): DailyMealPlan[] =>
