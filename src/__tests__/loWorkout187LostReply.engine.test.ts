@@ -11,140 +11,8 @@
  * WorkoutService.createWorkout.
  */
 
-interface Row {
-  id: string;
-  exercise_id: string;
-  sets_data: string;
-  sync_status: 'pending' | 'synced' | 'conflict' | 'dead_letter';
-  logged_at: number;
-  server_id: string | null;
-  session_name: string | null;
-  duration_minutes: number | null;
-  user_id: string | null;
-  payload: string | null;
-  client_key: string | null;
-  assignment_json: string | null;
-}
-
-const mockDb: { rows: Row[] } = { rows: [] };
-
-function mockFakeDatabase() {
-  const rows = mockDb.rows;
-  const norm = (sql: string) => sql.replace(/\s+/g, ' ').trim();
-  return {
-    execAsync: async () => undefined,
-    closeAsync: async () => undefined,
-    runAsync: async (raw: string, params: unknown[] = []) => {
-      const sql = norm(raw);
-      if (/^INSERT INTO workout_logs .*payload, client_key, assignment_json\)/.test(sql)) {
-        const [id, logged_at, session_name, duration_minutes, user_id, payload, client_key, assignment_json] =
-          params as [string, number, string | null, number | null, string | null, string, string, string | null];
-        if (rows.some((r) => r.client_key === client_key)) {
-          throw new Error('UNIQUE constraint failed: workout_logs.client_key');
-        }
-        rows.push({
-          id, exercise_id: 'session', sets_data: '[]', sync_status: 'pending', logged_at,
-          server_id: null, session_name, duration_minutes, user_id, payload, client_key, assignment_json,
-        });
-        return { changes: 1 };
-      }
-      if (/^INSERT INTO workout_logs/.test(sql)) {
-        const [id, exercise_id, sets_data, logged_at, session_name, duration_minutes, user_id] =
-          params as [string, string, string, number, string | null, number | null, string | null];
-        rows.push({
-          id, exercise_id, sets_data, sync_status: 'pending', logged_at, server_id: null,
-          session_name, duration_minutes, user_id, payload: null, client_key: null, assignment_json: null,
-        });
-        return { changes: 1 };
-      }
-      if (/^UPDATE workout_logs SET payload = \?, assignment_json = \?, sync_status = 'pending'/.test(sql)) {
-        const [payload, assignment_json, duration_minutes, user_id, id] =
-          params as [string, string | null, number | null, string | null, string];
-        const r = rows.find((x) => x.id === id);
-        if (r) Object.assign(r, { payload, assignment_json, duration_minutes, user_id, sync_status: 'pending' });
-        return { changes: r ? 1 : 0 };
-      }
-      if (/^UPDATE workout_logs SET sync_status = 'synced', server_id = \?, assignment_json = NULL WHERE client_key = \?$/.test(sql)) {
-        const [server_id, key] = params as [string, string];
-        const r = rows.find((x) => x.client_key === key);
-        if (r) Object.assign(r, { sync_status: 'synced', server_id, assignment_json: null });
-        return { changes: r ? 1 : 0 };
-      }
-      if (/^UPDATE workout_logs SET sync_status = 'dead_letter' WHERE client_key = \? AND sync_status = 'pending'$/.test(sql)) {
-        const [key] = params as [string];
-        const r = rows.find((x) => x.client_key === key && x.sync_status === 'pending');
-        if (r) r.sync_status = 'dead_letter';
-        return { changes: r ? 1 : 0 };
-      }
-      if (/^UPDATE workout_logs SET sync_status = 'synced', server_id = \? WHERE id = \?$/.test(sql)) {
-        const [server_id, id] = params as [string, string];
-        const r = rows.find((x) => x.id === id);
-        if (r) Object.assign(r, { sync_status: 'synced', server_id });
-        return { changes: r ? 1 : 0 };
-      }
-      if (/^UPDATE workout_logs SET sync_status = '(dead_letter|conflict)' WHERE id = \?$/.test(sql)) {
-        const status = /'(dead_letter|conflict)'/.exec(sql)![1] as Row['sync_status'];
-        const r = rows.find((x) => x.id === (params[0] as string));
-        if (r) r.sync_status = status;
-        return { changes: r ? 1 : 0 };
-      }
-      // FR-917 F2: a POST answer for a corrected row keeps it queued with its server id.
-      if (/^UPDATE workout_logs SET server_id = \? WHERE id = \?$/.test(sql)) {
-        const [server_id, id] = params as [string, string];
-        const r = rows.find((x) => x.id === id);
-        if (r) Object.assign(r, { server_id });
-        return { changes: r ? 1 : 0 };
-      }
-      if (/^UPDATE workout_logs SET assignment_json = NULL WHERE id = \?$/.test(sql)) {
-        const r = rows.find((x) => x.id === (params[0] as string));
-        if (r) r.assignment_json = null;
-        return { changes: r ? 1 : 0 };
-      }
-      throw new Error(`[fake-sqlite] runAsync: ${sql}`);
-    },
-    getAllAsync: async (raw: string, params: unknown[] = []) => {
-      const sql = norm(raw);
-      if (/^PRAGMA table_info/.test(sql)) {
-        return [
-          'id', 'exercise_id', 'sets_data', 'sync_status', 'logged_at', 'server_id', 'session_name',
-          'duration_minutes', 'user_id', 'payload', 'client_key', 'assignment_json',
-        ].map((name) => ({ name }));
-      }
-      if (/FROM workout_logs WHERE sync_status = 'pending' AND user_id = \?$/.test(sql)) {
-        return rows.filter((r) => r.sync_status === 'pending' && r.user_id === params[0]).map((r) => ({ ...r }));
-      }
-      if (/FROM workout_logs WHERE assignment_json IS NOT NULL AND sync_status = 'synced' AND user_id = \?$/.test(sql)) {
-        return rows
-          .filter((r) => r.assignment_json != null && r.sync_status === 'synced' && r.user_id === params[0])
-          .map((r) => ({ ...r }));
-      }
-      throw new Error(`[fake-sqlite] getAllAsync: ${sql}`);
-    },
-    getFirstAsync: async (raw: string, params: unknown[] = []) => {
-      const sql = norm(raw);
-      if (/WHERE client_key = \? LIMIT 1$/.test(sql)) {
-        const r = rows.find((x) => x.client_key === params[0]);
-        return r ? { id: r.id, sync_status: r.sync_status, server_id: r.server_id, payload: r.payload } : null;
-      }
-      if (/^SELECT COUNT\(\*\) AS n FROM workout_logs WHERE payload IS NOT NULL AND sync_status = 'pending' AND user_id = \?$/.test(sql)) {
-        return { n: rows.filter((r) => r.payload != null && r.sync_status === 'pending' && r.user_id === params[0]).length };
-      }
-      if (/^SELECT COUNT\(\*\) AS n FROM workout_logs WHERE payload IS NOT NULL AND sync_status IN \('pending', 'dead_letter'\) AND user_id = \?$/.test(sql)) {
-        const kept = ['pending', 'dead_letter'];
-        return { n: rows.filter((r) => r.payload != null && kept.includes(r.sync_status) && r.user_id === params[0]).length };
-      }
-      if (/WHERE server_id = \? LIMIT 1$/.test(sql)) {
-        const r = rows.find((x) => x.server_id === params[0]);
-        return r ? { id: r.id } : null;
-      }
-      throw new Error(`[fake-sqlite] getFirstAsync: ${sql}`);
-    },
-  };
-}
-
-jest.mock('expo-sqlite', () => ({
-  openDatabaseAsync: jest.fn(async () => mockFakeDatabase()),
-}));
+const mockDb = (jest.requireActual('../offline/__fixtures__/phoneDatabase') as typeof import('../offline/__fixtures__/phoneDatabase')).keptPhone();
+jest.mock('expo-sqlite', () => ({ openDatabaseAsync: () => mockDb.openDatabaseAsync() }));
 
 // ── Fake server: CreateWorkoutDto rules plus an optional idempotency key ─────
 const MUSCLE_GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio', 'full_body'];
@@ -231,7 +99,7 @@ jest.mock('../lib/userCache', () => ({
 }));
 
 import { createWorkoutOnce } from '../offline/sync/workoutSaveKey';
-import { __resetDatabaseForTests } from '../offline/database';
+import { __resetDatabaseForTests, getDatabase } from '../offline/database';
 import { queueWorkout, releaseQueuedWorkout, settleQueuedWorkout, triggerSync, pushQueuedWorkouts } from '../offline/sync/sync-engine';
 
 // The body ActiveWorkoutScreen builds for "Push Day" (bench 135x8, 145x6).
@@ -249,7 +117,7 @@ function pushDayBody() {
 }
 
 beforeEach(async () => {
-  mockDb.rows.length = 0;
+  mockDb.clear();
   mockServer.workouts = [];
   mockServer.keys = new Map();
   mockServer.loseNextReply = false;
@@ -259,6 +127,7 @@ beforeEach(async () => {
   mockInvalidate.mockClear();
   mockCapture.mockClear();
   await __resetDatabaseForTests();
+  await getDatabase();
 });
 
 describe('LO-WORKOUT B1: lost reply on Finish', () => {
@@ -350,15 +219,11 @@ it('LS-917 control: cold restart sends the durable body once with its unchanged 
 
 it('LS-917 control: legacy row replays use a stable valid key, and an incompatible old DTO is parked', async () => {
   const key = '9f858f52-7f91-4bfd-9b29-46456957f917';
-  mockDb.rows.push({
-    id: key, exercise_id: 'Bench Press', weight: 135, reps: 8,
-    sets_data: JSON.stringify([{ weight: 135, reps: 8 }]), duration_s: 60,
-    user_id: 'client-1', logged_at: '2026-10-26T20:00:00.000Z',
-    created_at: '2026-10-26T20:00:00.000Z', updated_at: '2026-10-26T20:00:00.000Z',
-    sync_status: 'pending', server_id: null, client_key: null, payload_json: null,
-    assignment_json: null,
-    // A legacy row as an old build stored it (an ISO logged_at, the old column names).
-  } as unknown as Row);
+  // A legacy row as an old build stored it (an ISO logged_at).
+  mockDb.put({
+    id: key, exercise_id: 'Bench Press', sets_data: JSON.stringify([{ weight: 135, reps: 8 }]),
+    user_id: 'client-1', logged_at: '2026-10-26T20:00:00.000Z', sync_status: 'pending',
+  });
   mockCreate.mockRejectedValueOnce(new Error('network timeout'));
   await triggerSync();
   expect(mockDb.rows[0].sync_status).toBe('pending');

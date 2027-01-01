@@ -52,9 +52,11 @@ export function Said({ rounds, at, system, onNumber, colors = light }: {
   const size = Math.round(28 * grow);
   const letters = { ...serif(size, colors.ink, 1.16), fontFamily: 'CormorantGaramond_600SemiBold' };
   const word = (text: string, key: string) => (text ? <Text key={key} allowFontScaling={false} style={letters}>{text.replace(/ /g, '\u00a0')}</Text> : null);
-  const tap = (key: string, text: string, spoken: string, onPress: () => void) => (
-    <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityLabel={spoken} testID={`own-${key}`} hitSlop={{ left: 6, right: 6 }} style={(s) => [styles.number, pressed(s)]}>
+  /** One figure is narrower than a finger: it is heard beside it too, and between commas it has room of its own. */
+  const tap = (key: string, text: string, spoken: string, onPress: () => void, comma = false) => (
+    <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityLabel={spoken} testID={`own-${key}`} hitSlop={{ left: 14, right: comma ? 0 : 16 }} style={(s) => [styles.number, comma && styles.roomy, pressed(s)]}>
       <Marked colors={colors}>{text ? <Text allowFontScaling={false} style={letters}>{text}</Text> : <View style={{ width: 30, height: Math.round(size * 0.9) }} />}</Marked>
+      {comma ? <Text allowFontScaling={false} style={letters}>,</Text> : null}
     </Pressable>
   );
   const note = at.map((i) => rounds[i].note).filter(Boolean).join(' ');
@@ -66,8 +68,8 @@ export function Said({ rounds, at, system, onNumber, colors = light }: {
     if (!run || !kind) return [];
     const far = run.meters && tap(`far-${i}`, farText(run.meters, unitFor(kind, system)), 'How far. Change', () => onNumber('fixFar', i));
     const long = run.seconds && tap(`long-${i}`, longText(run.seconds), 'How long. Change', () => onNumber('fixLong', i));
-    const add = (words: string, what: 'fixLong' | 'fixFar') => <Link key={words} words={words} onPress={() => onNumber(what, i)} testID={`own-add-${i}`} colors={colors} />;
-    return [far || null, far && long ? word(', ', 'and') : null, long || (far || !kind.way ? add(w.addHeld, 'fixLong') : null), !far && kind.way ? <React.Fragment key="far">{long ? word(', ', 'then') : null}{add(w.addFar, 'fixFar')}</React.Fragment> : null];
+    const add = (words: string, what: 'fixLong' | 'fixFar') => <Link key={words} words={words} onPress={() => onNumber(what, i)} testID={`own-add-${what === 'fixLong' ? 'long' : 'far'}-${i}`} colors={colors} />;
+    return [far || null, far ? word(', ', 'and') : null, long || add(w.addHeld, 'fixLong'), !far && kind.way ? <React.Fragment key="far">{word(', ', 'then')}{add(w.addFar, 'fixFar')}</React.Fragment> : null];
   }) : byWeight(rounds, at).map(({ lb, at: own }, g) => {
     const out = [word(g ? 'then ' : '', 'then')];
     if (lb !== null) out.push(tap(`lb-${own[0]}`, String(lb), `${lb} pounds. Change`, () => onNumber('fixLb', own[0])), word(' lb, ', 'lb'));
@@ -78,8 +80,8 @@ export function Said({ rounds, at, system, onNumber, colors = light }: {
     }
     own.forEach((i, p) => {
       const { n } = rounds[i];
-      if (p) out.push(word(p === own.length - 1 ? ' and ' : ', ', `s${p}`));
-      out.push(tap(`n-${i}`, n === null ? '' : String(n), `The ${nth(at.indexOf(i))} time, ${n ?? 'empty'}. Change`, () => onNumber('fixN', i)));
+      if (p && p === own.length - 1) out.push(word(' and ', 'and'));
+      out.push(tap(`n-${i}`, n === null ? '' : String(n), `The ${nth(at.indexOf(i))} time, ${n ?? 'empty'}. Change`, () => onNumber('fixN', i), p < own.length - 2));
     });
     return [...out, word(` ${unitWord(unit, own.length > 1 ? 2 : rounds[own[0]].n)}`, 'unit')];
   });
@@ -96,5 +98,6 @@ const styles = StyleSheet.create({
   outline: { height: 60, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 12 },
   link: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   number: { minHeight: 48, justifyContent: 'center' },
+  roomy: { minWidth: 38, paddingRight: 8, flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'center' },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
 });

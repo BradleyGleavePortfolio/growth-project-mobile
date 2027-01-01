@@ -17,6 +17,9 @@ export const lineWords = {
   // Start.
   facts: (exercises: number, minutes: number | null) => `${exercises} ${exercises === 1 ? 'exercise' : 'exercises'}${minutes ? `, about ${joined(minutes, 'min')}` : ''}`,
   start: 'Start',
+  /** A workout the coach set for a later day; `planned` says which (dayInWords). */
+  startEarly: 'Start early',
+  planned: (day: string) => `Planned for ${day}`,
   resume: 'Resume workout',
   names: 'Loading exercise names',
   // The list behind Start's dots: "3 sets × 10 reps · 35 lb · rest 1:00", as today's page says it.

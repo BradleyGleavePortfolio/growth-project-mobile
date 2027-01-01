@@ -82,6 +82,14 @@ export function spanWords(c: Pick<Challenge, 'status' | 'starts_at' | 'ends_at'>
   return first && last ? `${first} to ${last}` : last ? `Ends ${last}` : null;
 }
 
+/** The days of a card: "14 days left", "Starts Nov 1", "Ended Oct 31"; null when the coach gave none. */
+export function whenWords(c: Pick<Challenge, 'status' | 'starts_at' | 'ends_at'>, now: number): string | null {
+  const phase = phaseOf(c, now);
+  if (phase === 'over') return c.ends_at && Date.parse(c.ends_at) <= now ? `Ended ${lastDayWords(c.ends_at)}` : 'Finished';
+  if (phase === 'soon') return `Starts ${firstDayWords(c.starts_at as string)}`;
+  return c.ends_at ? daysLeftWords(c.ends_at, now) : null;
+}
+
 // ─── The number and its pieces ───────────────────────────────────────────────
 const count = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
 const isSessions = (unit: string | null): boolean => /^sessions?$/i.test(unit ?? '');
@@ -103,12 +111,15 @@ export const toGoWords = (value: number, c: Goal): string | null => (goalOf(c.ta
 export const goalWords = (c: Goal): string | null => (goalOf(c.target_value) === null ? null : `${[count(c.target_value as number), c.unit].filter(Boolean).join(' ')} goal`);
 
 /** The person's own number, large, and under it one piece for each unit, or one bar. Read aloud once: "7 of 12 sessions".
- *  `deep`: on a deep card, where what is still open is an outline, and the card itself says the number aloud. */
-export function ChallengeProgress({ value, target, unit, deep = false, numberSize = 58 }: { value: number; target: number | null; unit: string | null; deep?: boolean; numberSize?: number }): React.ReactElement {
+ *  `deep`: on a deep card, where what is still open is an outline, and the card itself says the number aloud.
+ *  `people`: the coach's "18 of 24 joined", one round bar. */
+export function ChallengeProgress({ value, target, unit, deep = false, numberSize = 58, people = false }: {
+  value: number; target: number | null; unit: string | null; deep?: boolean; numberSize?: number; people?: boolean;
+}): React.ReactElement {
   const goal = goalOf(target);
   const rest = restOf({ target_value: target, unit });
   const [open, done] = deep ? [s.openDeep, s.doneDeep] : [null, s.done];
-  const pieces = goal !== null && Number.isInteger(goal) && goal <= MOST_PIECES && !MEASURED.test(unit ?? '');
+  const pieces = !people && goal !== null && Number.isInteger(goal) && goal <= MOST_PIECES && !MEASURED.test(unit ?? '');
   return (
     <View accessible={!deep} accessibilityLabel={amountWords(value, { target_value: target, unit })} accessibilityLiveRegion="polite">
       <View style={s.numbers}>
@@ -121,7 +132,7 @@ export function ChallengeProgress({ value, target, unit, deep = false, numberSiz
             ? Array.from({ length: goal }, (_, i) => (
               <View key={i} style={[s.piece, i < Math.floor(value) ? done : open]} testID={i < Math.floor(value) ? 'challenge-piece-done' : 'challenge-piece-open'} />
             ))
-            : <View style={[s.piece, open]}><View style={[s.fill, done, { width: `${Math.min(100, Math.max(0, (value / goal) * 100))}%` }]} testID="challenge-bar-fill" /></View>}
+            : <View style={[s.piece, open, people ? s.round : null, people && deep ? s.trackDeep : null]}><View style={[s.fill, value > 0 ? done : null, people ? s.round : null, { width: `${Math.min(100, Math.max(0, (value / goal) * 100))}%` }]} testID="challenge-bar-fill" /></View>}
         </View>
       )}
     </View>
@@ -160,6 +171,8 @@ const s = StyleSheet.create({
   done: { backgroundColor: fp.forest },
   doneDeep: { backgroundColor: fp.leaf, borderWidth: 1, borderColor: fp.leaf }, // the edge an open piece has, so all pieces are as wide
   openDeep: { backgroundColor: 'transparent', borderWidth: 1, borderColor: brand[400] },
+  round: { borderRadius: 5 },
+  trackDeep: { borderWidth: 0, backgroundColor: fp.forest },
   onDeep: { color: fp.onDeep },
   mutedDeep: { color: fp.onDeepMuted },
   fill: { height: 10, borderRadius: 3 },

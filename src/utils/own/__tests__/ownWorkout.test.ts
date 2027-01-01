@@ -1,4 +1,5 @@
 /** OWN-WORKOUT-M: what an own workout is saved as and read from, and what its pages offer. */
+import { previousSets, type LoggedWorkout } from '../../../screens/client/active-workout/sessionQuality';
 import { addFar, addLong, addRound, beginOwn, fixed, offered, ranFor, take } from '../ownSteps';
 import { KNOWN, OWN_TYPE, mostDone, ownPayload, readOwn, readRounds, saidOf, takesWeight, unitOf, type OwnRow, type OwnWorkout, type Round } from '../ownWorkout';
 
@@ -68,6 +69,13 @@ it('a workout of the coach, or of an app before this, is not an own one, and sti
   expect(offered(open, past, 'lb')).toEqual({ value: 135, last: true });
   expect(mostDone(past)).toEqual(['Barbell Bench Press']);
   expect(readOwn({ ...row, workout_type: OWN_TYPE })?.rounds).toHaveLength(2);
+});
+
+it("what was not known of an own workout is not the last time of the coach's: the one before it is", () => {
+  const lastOf = (x: string, ...rounds: Round[][]) =>
+    previousSets(rounds.map((one) => ownPayload(workout(one), 'imperial') as unknown as LoggedWorkout), x).map(({ weight, reps }) => [weight, reps]);
+  expect(lastOf('Bench Press', [r('Bench Press', 8)], [r('Bench Press', null, 135)], [r('Bench Press', 6, 135)])).toEqual([[135, 6]]);
+  expect(lastOf('Pull Up', [r('Pull Up', 8)])).toEqual([[0, 8]]);
 });
 
 it('a corrected weight goes for the rounds that stood with it, a number for its own', () => {

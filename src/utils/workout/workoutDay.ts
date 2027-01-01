@@ -21,7 +21,7 @@
  * The list of every save and day read on this rule is in
  * src/__tests__/workoutDayRule.test.ts.
  */
-import { bucketDateLocal } from '../date';
+import { addDays, bucketDateLocal } from '../date';
 
 const DAY_PART = /^(\d{4})-(\d{2})-(\d{2})/;
 
@@ -83,4 +83,11 @@ export function assignmentDay(
 export function dayStart(day: string): Date | null {
   const m = DAY_PART.exec(day);
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
+/** A later day as it is said (TRAIN-DONE): "tomorrow", else "Sunday, Jan 3". `whole`: with its date, "tomorrow, Friday, Jan 1". */
+export function dayInWords(day: string, today: string, whole = false): string {
+  const date = dayStart(day)?.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) ?? '';
+  if (day !== addDays(today, 1)) return date;
+  return whole ? `tomorrow, ${date}` : 'tomorrow';
 }
