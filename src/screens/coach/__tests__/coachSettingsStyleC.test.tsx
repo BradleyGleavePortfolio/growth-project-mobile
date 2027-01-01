@@ -371,11 +371,11 @@ it('8: a deletion that is canceled is gone from the row at once, and a read that
   expect(jest.mocked(Alert.alert).mock.calls.at(-1)).toEqual(['Deletion canceled', 'Your account is no longer scheduled for deletion.']);
 });
 
-it('8: Sign out is a quiet line of ink that asks first, Help center is a link with its own mark, and the version closes the page in a card', async () => {
+it('8: Sign out is a button in outline with its sign, under Support, that asks first, Help center is a link with its own mark, and the version closes the page in a card', async () => {
   const ui = await show();
   const out = ui.getByText('Sign out');
-  expect(flat(out).color).toBe(lightTokens.textPrimary);
-  expect([inCard(out), flat(button(out)).borderWidth, gone(ui.queryByTestId('icon-log-out-outline'))]).toEqual([false, undefined, true]);
+  expect(flat(out).color).toBe(lightTokens.accentText); // not an alarm
+  expect([inCard(out), flat(button(out)).borderWidth, gone(ui.queryByTestId('icon-log-out-outline'))]).toEqual([false, 1, false]);
   await press(out);
   const [title, body, buttons] = jest.mocked(Alert.alert).mock.calls.at(-1)!;
   expect([title, body]).toEqual(['Sign out', 'Are you sure you want to sign out?']);
@@ -386,7 +386,7 @@ it('8: Sign out is a quiet line of ink that asks first, Help center is a link wi
   expect(help.props.accessibilityRole).toBe('link');
   expect(within(help as never).getByTestId('icon-open-outline', { includeHiddenElements: true })).toBeTruthy();
   const texts = textsOf(ui);
-  expect(texts.slice(-2)).toEqual(['TGP Fitness v1.0.0', 'Coach edition']);
+  expect(texts.slice(-3)).toEqual(['Sign out', 'TGP Fitness v1.0.0', 'Coach edition']);
   expect(inCard(ui.getByText('Coach edition'))).toBe(true);
 });
 
