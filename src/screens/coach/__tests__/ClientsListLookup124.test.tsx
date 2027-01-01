@@ -349,14 +349,13 @@ describe('DES-O-127: honest landing and action parity', () => {
     expect(screen.getByTestId('clients-hero').props.children).toBe(1);
   });
 
-  it('keeps Invite, At risk, search, clear search, every filter, sort and refresh reachable', async () => {
+  it('keeps Invite, search, clear search, every filter, sort and refresh reachable', async () => {
     mockGetClients.mockResolvedValue({ data: [wireRow('c1', 'Ana Lopez')] });
     await mount();
     await screen.findByText('Ana Lopez');
     await fireEvent.press(screen.getByTestId('clients-invite-pill'));
     expect(navigate).toHaveBeenCalledWith('InviteCodes');
-    await fireEvent.press(screen.getByTestId('clients-risk-pill'));
-    expect(navigate).toHaveBeenCalledWith('RiskBoard');
+    expect(screen.queryByText('At risk')).toBeNull(); // LEFT-OVERS: Needs you names who is quiet
     const search = screen.getByTestId('clients-search');
     expect(search.props.clearButtonMode).toBe('while-editing');
     await fireEvent.changeText(search, 'missing');

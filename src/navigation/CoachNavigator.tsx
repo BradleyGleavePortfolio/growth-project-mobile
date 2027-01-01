@@ -20,7 +20,6 @@ import ProgramsStackNavigator from './ProgramsStackNavigator';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
 import ClientMessagesScreen from '../screens/coach/ClientMessagesScreen';
-import RiskBoardScreen from '../screens/coach/RiskBoardScreen';
 // Payments — coach Stripe Connect onboarding/dashboard, packages CRUD,
 // per-package subscribers, and net earnings. All wired to real backend
 // endpoints; surfaces a config-required state when backend modules aren't
@@ -236,7 +235,6 @@ export type ClientsStackParamList = {
    */
   ClientMessages: { clientId: string; clientName: string; initialDraft?: string };
   InviteCodes: undefined;
-  RiskBoard: undefined;
   BloodworkReviewQueue: undefined;
   // Sprint B-2 coach surfaces — closed by this PR.
   CoachMacrosReview:    { clientId: string; clientName: string };
@@ -459,7 +457,6 @@ function ClientsStackNavigator() {
       ) : null}
       <ClientsStack.Screen name="ClientMessages"    component={ClientMessagesScreen} />
       <ClientsStack.Screen name="InviteCodes"       component={CoachCodesEntry} />
-      <ClientsStack.Screen name="RiskBoard"         component={RiskBoardScreen} />
       {/* Lab review: personal training only, no lab surfaces in v1.0. Registered
           only behind featureFlags.bloodwork (OFF), like the client entry. */}
       {featureFlags.bloodwork && (
