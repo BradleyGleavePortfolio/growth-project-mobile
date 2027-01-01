@@ -182,6 +182,8 @@ const PER_USER_KEY_PREFIXES = [
   OUTBOX_KEY_PREFIX,
   // GROCERY-PAGE-M: ticks and removals on the grocery list that wait for a signal.
   'grocery_changes_', // = screens/client/grocery/changes GROCERY_CHANGES_KEY_PREFIX
+  // BOWL-PHONE: the restaurants' menus kept for the builder.
+  'chain_menus_', // = lib/builtMeal/keptMenus KEPT_MENUS_KEY_PREFIX
 ];
 
 // Belt-and-braces wipe for the cacheStorage MMKV namespace. clearAllStorage()
