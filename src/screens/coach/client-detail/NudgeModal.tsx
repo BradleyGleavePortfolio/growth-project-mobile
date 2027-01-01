@@ -49,53 +49,55 @@ export function NudgeModal({
           <Text style={styles.nudgeModalTitle} accessibilityRole="header">{`Nudge ${clientName}`}</Text>
           {closed ?? (
             <>
-              {lastLogged ? <Text style={styles.nudgeModalDesc}>{lastLogged}</Text> : null}
-              {words.writing ? (
-                <TextInput
-                  style={[styles.nudgeInput, styles.nudgeInputMulti]}
-                  value={words.own ?? ''}
-                  onChangeText={words.change}
-                  placeholder="Write a short message..."
-                  placeholderTextColor={colors.textMuted}
-                  multiline
-                  maxLength={500}
-                  autoFocus
-                  // The picked sentence stands there, marked: typing writes over it, a tap into it changes it.
-                  selectTextOnFocus={words.own === words.sentences[words.pick]}
-                  accessibilityLabel="Nudge message"
-                />
-              ) : (
-                // Very large letters: the sentences scroll, Send and Cancel stay in sight.
-                <ScrollView style={styles.nudgeSentences} contentContainerStyle={styles.nudgeSentencesIn} accessibilityRole="radiogroup" showsVerticalScrollIndicator={false}>
-                  {words.sentences.map((sentence, i) => {
-                    const on = i === words.pick;
-                    return (
-                      <TouchableOpacity
-                        key={sentence}
-                        style={[styles.nudgeSentence, on && styles.nudgeSentenceOn]}
-                        onPress={() => { if (!on) { void HapticService.selection(); words.choose(i); } }}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: on }}
-                        accessibilityLabel={sentence}
-                        testID={`nudge-sentence-${i}`}
-                      >
-                        <Text style={styles.nudgeSentenceText}>{sentence}</Text>
-                        <View style={[styles.nudgeMark, on && styles.nudgeMarkOn]}>
-                          {on ? <Ionicons name="checkmark" size={14} color={colors.textOnPrimary} /> : null}
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              )}
-              <TouchableOpacity
-                style={styles.nudgeLink}
-                onPress={words.writing ? words.stopWriting : words.write}
-                accessibilityRole="button"
-                accessibilityLabel={words.writing ? 'Pick a sentence' : 'Write your own'}
-              >
-                <Text style={styles.nudgeLinkText}>{words.writing ? 'Pick a sentence' : 'Write your own'}</Text>
-              </TouchableOpacity>
+              {/* Very large letters, or the keyboard on a small phone: this part scrolls, Send and Cancel stay in sight. */}
+              <ScrollView style={styles.nudgeBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                {lastLogged ? <Text style={styles.nudgeModalDesc}>{lastLogged}</Text> : null}
+                {words.writing ? (
+                  <TextInput
+                    style={[styles.nudgeInput, styles.nudgeInputMulti]}
+                    value={words.own ?? ''}
+                    onChangeText={words.change}
+                    placeholder="Write a short message..."
+                    placeholderTextColor={colors.textMuted}
+                    multiline
+                    maxLength={500}
+                    autoFocus
+                    // The picked sentence stands there, marked: typing writes over it, a tap into it changes it.
+                    selectTextOnFocus={words.own === words.sentences[words.pick]}
+                    accessibilityLabel="Nudge message"
+                  />
+                ) : (
+                  <View style={styles.nudgeSentences} accessibilityRole="radiogroup">
+                    {words.sentences.map((sentence, i) => {
+                      const on = i === words.pick;
+                      return (
+                        <TouchableOpacity
+                          key={sentence}
+                          style={[styles.nudgeSentence, on && styles.nudgeSentenceOn]}
+                          onPress={() => { if (!on) { void HapticService.selection(); words.choose(i); } }}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: on }}
+                          accessibilityLabel={sentence}
+                          testID={`nudge-sentence-${i}`}
+                        >
+                          <Text style={styles.nudgeSentenceText}>{sentence}</Text>
+                          <View style={[styles.nudgeMark, on && styles.nudgeMarkOn]}>
+                            {on ? <Ionicons name="checkmark" size={14} color={colors.textOnPrimary} /> : null}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+                <TouchableOpacity
+                  style={styles.nudgeLink}
+                  onPress={words.writing ? words.stopWriting : words.write}
+                  accessibilityRole="button"
+                  accessibilityLabel={words.writing ? 'Pick a sentence' : 'Write your own'}
+                >
+                  <Text style={styles.nudgeLinkText}>{words.writing ? 'Pick a sentence' : 'Write your own'}</Text>
+                </TouchableOpacity>
+              </ScrollView>
 
               {nudgeError ? (
                 <Text style={styles.nudgeErrorText} accessibilityLiveRegion="assertive">

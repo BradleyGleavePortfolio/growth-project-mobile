@@ -176,8 +176,8 @@ export const makeStyles = (colors: ThemeColors) =>
     marginBottom: 6,
   },
   nudgeModalDesc: { fontFamily: 'Inter_400Regular', fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginBottom: 16, lineHeight: 18 },
-  nudgeSentences: { flexGrow: 0, flexShrink: 1 },
-  nudgeSentencesIn: { gap: 8 },
+  nudgeBody: { flexGrow: 0, flexShrink: 1 },
+  nudgeSentences: { gap: 8 },
   nudgeSentence: {
     minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.input, borderWidth: 1, borderColor: colors.border,
