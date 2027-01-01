@@ -553,6 +553,14 @@ describe('7: one press, one booking', () => {
     expect([p.there('coach-booked'), presses()[0].id === presses()[1].id]).toEqual([true, true]);
   });
 
+  it('a time that looks chosen is chosen: with the row Time open the button names it and books it', async () => {
+    const p = await mount({ clientId: 'jordan' });
+    await p.press('book-time');
+    expect([p.opened(), p.view.getByTestId(`time-${iso('18 9:00')}`).props.accessibilityState.checked, p.button()]).toEqual([['time'], true, BOOK]);
+    await p.press('book-press');
+    expect([presses().length, p.there('coach-booked')]).toEqual([1, true]);
+  });
+
   it('while the coach is picking a time the button books nothing: wheels that wait for Done are never passed over', async () => {
     const p = await mount({ clientId: 'jordan' });
     await p.press('book-time');
