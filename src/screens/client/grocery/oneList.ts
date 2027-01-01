@@ -36,7 +36,9 @@ export const oneListRead = () => ({
   queryFn: async ({ client }: { client: QueryClient }): Promise<OneList | null> => {
     const began = await beginRead(client, client.getQueryData<OneList | null>(ONE_LIST_KEY)?.began);
     try {
-      return { ...((await listsApi.getOneList(getTodayString())).data as Omit<OneList, 'began'>), began };
+      const { data } = (await listsApi.getOneList(getTodayString())) as { data: Partial<OneList> | undefined };
+      const { date = '', meals, recipes, items } = data ?? {};
+      return meals && recipes && items ? { date, meals, recipes, items, began } : null;
     } catch (err) {
       if (statusOf(err) === 404) return null;
       throw err;

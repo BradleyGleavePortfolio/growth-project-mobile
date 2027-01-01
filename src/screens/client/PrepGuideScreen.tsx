@@ -144,7 +144,8 @@ export default function PrepGuideScreen() {
     onSuccess: (added) => {
       void HapticService.success();
       // Invalidate grocery list so it's fresh when user navigates to it
-      void queryClient.invalidateQueries({ queryKey: one ? ONE_LIST_KEY : ['lists', 'grocery'] });
+      void queryClient.invalidateQueries({ queryKey: ['lists', 'grocery'] });
+      if (one) void queryClient.invalidateQueries({ queryKey: ONE_LIST_KEY });
       setAdded(added);
     },
     onError: () =>

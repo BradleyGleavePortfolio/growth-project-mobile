@@ -36,7 +36,7 @@ import HabitsScreen from '../screens/client/HabitsScreen';
 import LogScreen from '../screens/client/LogScreen';
 import RecipeDetailScreen from '../screens/client/RecipeDetailScreen';
 import PlanMealScreen from '../screens/client/mealplan/PlanMealScreen';
-import { RecipesPage, ShoppingPage } from '../screens/client/ShopTabs';
+import ShopTabs from '../screens/client/ShopTabs';
 import PrepGuideScreen from '../screens/client/PrepGuideScreen';
 import ProgressScreen from '../screens/client/ProgressScreen';
 import FastingScreen from '../screens/client/FastingScreen';
@@ -652,11 +652,11 @@ function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
           if (navigation.isFocused()) onDay1Saved?.('first_meal');
         }} />}
       </FoodStackNav.Screen>
-      <FoodStackNav.Screen name="Recipes" component={RecipesPage} />
+      <FoodStackNav.Screen name="Recipes" component={ShopTabs} />
       <FoodStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
       <FoodStackNav.Screen name="PrepGuide" component={PrepGuideScreen} />
       <FoodStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
-      <FoodStackNav.Screen name="GroceryList" component={ShoppingPage} />
+      <FoodStackNav.Screen name="GroceryList" component={ShopTabs} />
       {/* You holds these three too, behind its own rows. */}
       <FoodStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <FoodStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />

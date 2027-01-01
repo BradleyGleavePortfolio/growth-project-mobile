@@ -5,6 +5,7 @@
  */
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useRoute } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import GroceryListScreen, { ListSwitch } from './GroceryListScreen';
@@ -16,7 +17,8 @@ import { shopLines } from './grocery/shopPage';
 
 type Tab = 'recipes' | 'shopping';
 
-function ShopTabs({ first }: { first: Tab }) {
+export default function ShopTabs() {
+  const first: Tab = useRoute().name === 'GroceryList' ? 'shopping' : 'recipes';
   const client = useQueryClient();
   const { list, query } = useOneList();
   const needed = useNeeded(client);
@@ -38,8 +40,5 @@ function ShopTabs({ first }: { first: Tab }) {
   };
   return <View style={s.fill}>{opened.map((one) => <View key={one} style={one === tab ? s.fill : s.away}>{pages[one]()}</View>)}</View>;
 }
-
-export const RecipesPage = () => <ShopTabs first="recipes" />;
-export const ShoppingPage = () => <ShopTabs first="shopping" />;
 
 const s = StyleSheet.create({ fill: { flex: 1 }, away: { display: 'none' } });
