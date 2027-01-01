@@ -32,7 +32,7 @@ function RunRow({ title, line, comment, icon, onPress, testID }: Row) {
 
 /** Over the day: it goes on, so it is the first thing to come back to. */
 export function RunningClock({ userId, onOpen }: { userId: string | undefined; onOpen: () => void }): React.ReactElement | null {
-  const { run } = useLiveRun(userId ?? '');
+  const { run } = useLiveRun(userId);
   const system = usePreferences().prefs.units;
   const kind = runKind(run?.kind);
   if (!run?.clock || !kind) return null;
@@ -44,7 +44,7 @@ export function RunningClock({ userId, onOpen }: { userId: string | undefined; o
 }
 /** No second run while one goes on. */
 function StartRow({ userId, onStart }: { userId: string | undefined; onStart: () => void }) {
-  return useLiveRun(userId ?? '').run?.clock ? null : <RunRow title={w.start} icon="chevron-forward" onPress={onStart} testID="train-start-run" />;
+  return useLiveRun(userId).run?.clock ? null : <RunRow title={w.start} icon="chevron-forward" onPress={onStart} testID="train-start-run" />;
 }
 /** A run on Train. Its units and the coach's line are asked for here, so a day without a run asks for neither. */
 function LoggedRun({ run, coached, onPress, testID }: { run: SavedRun; coached: boolean; onPress: () => void; testID: string }) {

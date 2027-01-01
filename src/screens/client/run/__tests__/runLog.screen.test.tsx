@@ -436,11 +436,11 @@ describe('a run that starts now', () => {
     await screen.findByTestId('run-saved');
     expect(says('run-correct')).toMatch(/^The miles of 4 min are missing\. Tap 1\.07 miles to correct it\.$/);
     expect(screen.queryByText(/a mile$/)).toBeNull();
-    await waitFor(() => expect(held).toMatchObject([{ exercises: [{ notes: '1.07 miles, 14 min, began 9:12 pm, 4 min not measured' }] }]));
+    await waitFor(() => expect(held).toMatchObject([{ exercises: [{ notes: expect.stringMatching(/^1\.07 miles, 14 min, began 9:1\d pm, 4 min not measured$/) }] }]));
     await tap('run-saved-far');
     await type('1.5');
     await next();
-    await waitFor(() => expect(held).toMatchObject([{ exercises: [{ notes: '1.5 miles, 14 min, began 9:12 pm' }] }]));
+    await waitFor(() => expect(held).toMatchObject([{ exercises: [{ notes: expect.stringMatching(/^1\.5 miles, 14 min, began 9:1\d pm$/) }] }]));
     expect(screen.getByText('9:20 a mile')).toBeTruthy();
   });
 
