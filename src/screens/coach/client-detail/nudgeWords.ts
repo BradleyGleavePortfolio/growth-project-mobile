@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { firstNameFor, firstNameOrNull, YOUR_COACH, type NamedPerson } from '../../../utils/userName';
-import { notSeenToday, rosterDisplayName, type RosterClient } from '../../../utils/coach/clientRoster';
+import { isKnownQuiet, rosterDisplayName, trainedToday, type RosterClient } from '../../../utils/coach/clientRoster';
 
 /** The server asks for a title of 1 to 80 letters: the coach's own first name, from the account. */
 export const nudgeTitle = (coach: NamedPerson | null | undefined): string => `From ${firstNameFor(coach) ?? YOUR_COACH}`.slice(0, 80);
@@ -13,11 +13,16 @@ export const nudgeTitle = (coach: NamedPerson | null | undefined): string => `Fr
 /** The client's first name; null for a client saved without one, or as an address. */
 export const nudgeFirst = (c: RosterClient): string | null => (c.firstName?.trim() ? firstNameOrNull(rosterDisplayName(c), c.email) : null);
 
-/** `client`: the row of the coach's list, whose day stands on the page as "Last logged"; without it the day is not known. */
+/**
+ * `client`: the row of the coach's list, whose day stands on the page as "Last logged". Each sentence only for whom it is true:
+ * "in a while" from three days on with nothing logged, and never when no such day is known; the workout for no one who trained
+ * today, and in the first week only after a first workout (before it there may be no program, or the physician is asked first).
+ */
 export function nudgeSentences(first: string | null, client: RosterClient | undefined, now: Date = new Date()): string[] {
+  const week = client?.firstWeek;
   return [
-    ...(client && notSeenToday(client, now) ? [`${first ? `${first}, ` : ''}I have not seen you here in a while. How are you?`] : []),
-    'Ready for a short workout today?',
+    ...(client && isKnownQuiet(client, now) ? [`${first ? `${first}, ` : ''}I have not seen you here in a while. How are you?`] : []),
+    ...((client && trainedToday(client, now)) || (week && !week.workout) ? [] : ['Ready for a short workout today?']),
     'Is anything in the way? One line back is enough.',
   ];
 }

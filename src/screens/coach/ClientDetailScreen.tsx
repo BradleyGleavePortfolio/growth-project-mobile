@@ -51,7 +51,7 @@ import { SafetyAlertCard } from './client-detail/SafetyAlertCard';
 import { openInboxChat } from '../../navigation/coachInbox';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useCoachStore } from '../../store/coachStore';
-import { rosterActivityLine } from '../../utils/coach/clientRoster';
+import { rosterActivityLine, withDays } from '../../utils/coach/clientRoster';
 import { firstNameOrNull } from '../../utils/userName';
 
 /**
@@ -86,6 +86,7 @@ function ClientFile({ navigation, route }: Props) {
     dismissSafetyAlert,
     profile,
     answer,
+    foodLogs,
     totals,
     weightLogs,
     workoutSessions,
@@ -113,8 +114,9 @@ function ClientFile({ navigation, route }: Props) {
   } = useClientDetailData(clientId, colors, currentUser?.id);
   const clientName = route.params.clientName || profile?.name || '';
   const first = firstOf(clientName);
-  // The client's row on the coach's list, when it is loaded: the day of "Last logged".
-  const rosterRow = useCoachStore((s) => s.clients.find((c) => c.id === clientId));
+  // The client's row on the coach's list, when it is loaded: the day of "Last logged", or a later one this page has read.
+  const listRow = useCoachStore((s) => s.clients.find((c) => c.id === clientId));
+  const rosterRow = listRow && withDays(listRow, [...foodLogs, ...weightLogs].map((l) => l.date), workoutSessions.flatMap((w) => w.day ?? []));
   const nudgeCalled = (rosterRow && nudgeFirst(rosterRow)) ?? firstNameOrNull(clientName);
 
   const [activeTab, setActiveTab] = useState<TabKey>(route.params.initialTab ?? (styleC ? 'week' : 'summary'));

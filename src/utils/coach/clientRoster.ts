@@ -19,7 +19,11 @@ export interface ClientActivity {
 }
 
 /** firstWeek: only in the first seven days with this coach; null or absent otherwise, and on an older server. */
-export type RosterClient = User & { activity?: ClientActivity | null; firstWeek?: FirstWeek | null };
+export type RosterClient = User & {
+  activity?: ClientActivity | null; firstWeek?: FirstWeek | null;
+  /** YYYY-MM-DD: the day this row was read, on this phone. */
+  readOn?: string;
+};
 
 export type RosterSort = 'name' | 'recent';
 
@@ -85,13 +89,6 @@ function daysAgo(day: string, today: Date): number {
   return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86_400_000);
 }
 
-/** True when the day on the page ("Last logged") is before today; a client who never logged counts from the day they
- *  joined. False when the day is not known. */
-export function notSeenToday(c: RosterClient, today: Date = new Date()): boolean {
-  const day = c.activity ? c.activity.lastActiveOn ?? c.createdAt?.slice(0, 10) : null;
-  return !!day && DAY_RE.test(day) && daysAgo(day, today) > 0;
-}
-
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function shortDay(day: string): string {
   const [, m, d] = day.split('-').map(Number);
@@ -105,6 +102,24 @@ export function joinedLine(c: RosterClient): string | null {
 
 /** Days without any log before a row reads as gone quiet. */
 export const QUIET_AFTER_DAYS = 3;
+
+/** True when the client's last day with anything logged is known and QUIET_AFTER_DAYS or more ago. False without such a
+ *  day, and for a row read on another day: they may have logged since. */
+export function isKnownQuiet(c: RosterClient, today: Date = new Date()): boolean {
+  const day = c.activity?.lastActiveOn;
+  return !!day && (!c.readOn || c.readOn === localDayString(today)) && daysAgo(day, today) >= QUIET_AFTER_DAYS;
+}
+
+export const trainedToday = (c: RosterClient, today: Date = new Date()): boolean =>
+  !!c.activity?.lastWorkoutOn && daysAgo(c.activity.lastWorkoutOn, today) <= 0;
+
+/** The row with the days another page has read of this client since; the newest day counts. */
+export function withDays(c: RosterClient, logged: readonly string[], trained: readonly string[]): RosterClient {
+  if (!c.activity) return c;
+  const newest = (days: readonly string[], known?: string | null) => days.filter((d) => DAY_RE.test(d)).reduce((a, d) => (d > a ? d : a), known ?? '');
+  const workout = newest(trained, c.activity.lastWorkoutOn);
+  return { ...c, activity: { ...c.activity, lastActiveOn: newest([...logged, ...trained], c.activity.lastActiveOn) || null, ...(workout ? { lastWorkoutOn: workout } : {}) } };
+}
 
 export interface ActivityLine {
   text: string;
