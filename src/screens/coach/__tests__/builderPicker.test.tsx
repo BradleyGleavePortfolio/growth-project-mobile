@@ -248,6 +248,25 @@ describe('tick and add', () => {
     expect(rowsOf(v).map((r) => [r.name, r.numbers, r.note])).toEqual([['Back Squat', '4 \u00d7 5 \u00b7 185 lb \u00b7 rest 2:30', 'Pause one second.'], ['Romanian Deadlift', NEW, ''], ['Pull Up', NEW.replace(' \u00b7', ' \u00b7 body weight \u00b7'), '']]);
     expect(said.mock.calls).toEqual([['2 exercises added', { queue: true }]]);
   });
+  it('COACH-BUILDS: a hold starts in seconds, a walk as one set of 20 minutes, a lift at 3 by 8, and the client\'s words say the same', async () => {
+    const v = await open();
+    await addExercises(v, 'seed:core-001', 'seed:cardio-018', BENCH);
+    expect(rowsOf(v).slice(1).map((r) => [r.name, r.numbers.split(' \u00b7 ')[0]])).toEqual([['Plank', '3 \u00d7 30 sec'], ['Incline Treadmill Walk', '1 \u00d7 1200 sec'], ['Barbell Bench Press', '3 \u00d7 8']]);
+    await openRow(v, 1);
+    expect(v.getByTestId('builder-exercise-sees').props.accessibilityLabel).toBe('Your client sees, B, Plank, 3 sets of 30 seconds');
+    await wait(2_000);
+    expect(mockEnv.head).toBe(1); // one save, so one step for Undo
+  });
+  it('COACH-BUILDS: in a new workout they are saved at once, a lift without a unit as before', async () => {
+    const v = await open('new');
+    await addExercises(v, 'seed:core-001', 'seed:cardio-018', BENCH);
+    await wait(500);
+    expect(mockEnv.puts).toEqual([[
+      expect.objectContaining({ exercise_external_id: 'seed:core-001', sets: 3, reps_or_duration_seconds: 30, unit: 'seconds', rest_seconds: 90 }),
+      expect.objectContaining({ exercise_external_id: 'seed:cardio-018', sets: 1, reps_or_duration_seconds: 1200, unit: 'seconds', rest_seconds: 90 }),
+      expect.not.objectContaining({ unit: expect.anything() }),
+    ]]);
+  });
   it('a second tap takes a tick back, and the order is that of the ticks that stand', async () => {
     const v = await openIt();
     for (const id of [BENCH, PULL, RDL, BENCH, BENCH]) await tick(v, id);
