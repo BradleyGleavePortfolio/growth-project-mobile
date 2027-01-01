@@ -1,4 +1,4 @@
-# backend-main 65112df88db12526d3dc75bda44b53f088867713
+# backend-main 649baf4b62badee30982fc7105110d31ac475f0c
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -296,6 +296,7 @@ GET /api/me/meal-plan/today
 GET /api/me/onboarding
 GET /api/me/payout-methods
 GET /api/me/roman/usage
+GET /api/me/shopping-list
 GET /api/me/timeline
 GET /api/meal-plans
 GET /api/meal-plans/:id
@@ -525,6 +526,7 @@ PATCH /api/community/workspaces/:id/layout
 PATCH /api/habits/:id
 PATCH /api/lists/items/:id
 PATCH /api/me/foods/saved-meals/:id
+PATCH /api/me/shopping-list
 PATCH /api/messages/:id
 PATCH /api/notifications/preferences
 PATCH /api/scheduling/coach/availability-overrides/:id
@@ -930,6 +932,7 @@ PUT /api/lessons/:id
 PUT /api/log/food/:id
 PUT /api/log/food/:id/photo
 PUT /api/me/onboarding/consultation
+PUT /api/me/shopping-list/recipes/:id
 PUT /api/messages/inbox-pin
 PUT /api/messages/mute
 PUT /api/notifications/timezone

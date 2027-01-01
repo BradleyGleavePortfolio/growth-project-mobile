@@ -1,14 +1,14 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { countWaiting, sendAll } from '../screens/client/grocery/changes';
+import { countWaiting, finishTakeOff, sendAll } from '../screens/client/grocery/changes';
 import { queryClient } from '../services/queryClient';
 import { registerSignOutQueue } from '../services/signOutQueues';
 import { logger } from '../utils/logger';
 
 const send = () => sendAll(queryClient).then(() => undefined, (err) => logger.warn('GroceryChanges', 'the kept ticks were not sent', err));
 
-// Sign-out tries once to send them, and says how many it could not.
-registerSignOutQueue('grocery-changes', { count: (userId) => countWaiting(queryClient, userId), send, words: ['grocery list change', 'grocery list changes'] });
+// Sign-out tries once to send them, and says how many it could not. What was taken off a moment ago goes with them.
+registerSignOutQueue('grocery-changes', { count: (userId) => countWaiting(queryClient, userId), send: () => { finishTakeOff(queryClient); return send(); }, words: ['grocery list change', 'grocery list changes'] });
 
 /**
  * GROCERY-PAGE-M: ticks made on the grocery list without a signal go out when the client's app starts, when the connection returns

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   AppState,
   View,
@@ -27,7 +27,7 @@ import { PrimaryButton, TextLink, Screen } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { SpaceToast } from '../../components/community/space-chat/SpaceToast';
-import { bringBackChanges, fetchOneList, GROCERY_KEY as QUERY_KEY, nameWaits, ownerNow, remove, sameName, sendAll, tick, untick, useChangesWait } from './grocery/changes';
+import { bringBackChanges, fetchOneList, finishTakeOff, GROCERY_KEY as QUERY_KEY, nameWaits, remove, sameName, sendAll, takeOff, tick, undoTakeOff, untick, useChangesWait, useTakenOff } from './grocery/changes';
 import { linesOf, PLAN, sectionsOf, sourceOf, sourcesOf, type GroceryLine, type ListItem } from './grocery/lines';
 import { StyleCCheck, StyleCDashes, StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, useBottomInset, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
 
@@ -176,21 +176,13 @@ export default function GroceryListScreen() {
   }, [navigation, queryClient, refetch, wait]);
 
   // A recipe taken off is out of sight at once and leaves the list when its Undo goes: after eight seconds, with the next one, or
-  // with the page. Until then nothing is sent, so Undo needs no signal.
-  const [off, setOff] = useState<{ title: string; rows: string[]; owner?: string } | null>(null);
-  const offNow = useRef(off);
-  const setTakenOff = useCallback((next: typeof off) => { offNow.current = next; setOff(next); }, []);
-  const finishTakeOff = useCallback(() => {
-    const done = offNow.current;
-    if (!done) return;
-    setTakenOff(null);
-    if (done.owner === ownerNow()) remove(queryClient, done.rows);
-  }, [queryClient, setTakenOff]);
-  useEffect(() => finishTakeOff, [finishTakeOff]);
+  // with the page (grocery/changes.ts). Until then nothing is sent, so Undo needs no signal.
+  const off = useTakenOff(queryClient);
+  useEffect(() => () => finishTakeOff(queryClient), [queryClient]);
   const bottomInset = useBottomInset();
 
   const { items, lines, counts } = useMemo(() => {
-    const rows = (data ?? []).filter((row) => !off?.rows.includes(row.id));
+    const rows = (data ?? []).filter((row) => !off?.ids.includes(row.id));
     const shown = rows.filter(onList(chosen));
     return { items: shown, lines: linesOf(shown), counts: { grocery: toGet(rows, 'grocery'), shopping: toGet(rows, 'shopping') } };
   }, [data, off, chosen]);
@@ -259,8 +251,7 @@ export default function GroceryListScreen() {
   };
   const handleTakeOff = ({ id, rows }: { id: string; rows: string[] }) => {
     void HapticService.mediumImpact();
-    finishTakeOff();
-    setTakenOff({ title: capital(titleOf(id)), rows, owner: ownerNow() });
+    takeOff(queryClient, `${capital(titleOf(id))} is off the list.`, rows, false);
   };
 
   const handleClearChecked = useCallback(() => {
@@ -271,10 +262,10 @@ export default function GroceryListScreen() {
       `Remove ${checked.length} checked item${checked.length > 1 ? 's' : ''}?`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Clear', style: 'destructive', onPress: () => { finishTakeOff(); clearCheckedMutation.mutate(type); } },
+        { text: 'Clear', style: 'destructive', onPress: () => { finishTakeOff(queryClient); clearCheckedMutation.mutate(type); } },
       ],
     );
-  }, [checked.length, chosen, clearCheckedMutation, finishTakeOff]);
+  }, [checked.length, chosen, clearCheckedMutation, queryClient]);
 
   const renderLine = (line: GroceryLine) => {
     const from = sources.length > 1 && line.from.length > 0 ? capital(sourceWords(line.from, titleOf)) : null;
@@ -435,7 +426,7 @@ export default function GroceryListScreen() {
         /></AndroidKeyboardSpace>
       {off ? (
         <View style={[styles.toast, { bottom: bottomInset }]} pointerEvents="box-none">
-          <SpaceToast key={off.rows[0]} text={`${off.title} is off the list.`} action="Undo" onAction={() => setTakenOff(null)} onTimeout={finishTakeOff} testID="grocery-toast" />
+          <SpaceToast key={off.ids[0]} text={off.words} action="Undo" onAction={() => undoTakeOff(queryClient)} testID="grocery-toast" />
         </View>
       ) : null}
     </Screen>
