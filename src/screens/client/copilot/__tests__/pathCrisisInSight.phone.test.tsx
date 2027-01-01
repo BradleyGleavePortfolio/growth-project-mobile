@@ -78,7 +78,7 @@ async function call988([width, height, top, bottom, covers]: readonly [number, n
   /** Jest lays nothing out: tell the page where its parts stand, as the phone does: a part is told only when its own frame has changed. */
   const told = async () => {
     const at = drawn();
-    const [scroll, body, turns, end] = [at('copilot-scroll')[0], at('copilot-body')[0], at('copilot-turn'), foot(at('copilot-footer')[0])];
+    const [scroll, body, turns, end] = [at('copilot-scroll')[0], at('copilot-body')[0], at('copilot-turn'), foot(at('copilot-body')[0])];
     const list = r.getByTestId('copilot-scroll');
     const [view, inner, long] = [box(scroll, 0), box(body, body.y - scroll.y), end + 24 - scroll.y];
     await tell('view', view, () => fireEvent(list, 'layout', view));
