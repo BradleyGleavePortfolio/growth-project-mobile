@@ -55,8 +55,10 @@ export function Said({ rounds, at, system, onNumber, colors = light }: {
   /** One figure is narrower than a finger: it is heard beside it too, and between commas it has room of its own. */
   const tap = (key: string, text: string, spoken: string, onPress: () => void, comma = false) => (
     <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityLabel={spoken} testID={`own-${key}`} hitSlop={{ left: 14, right: comma ? 0 : 16 }} style={(s) => [styles.number, comma && styles.roomy, pressed(s)]}>
-      <Marked colors={colors}>{text ? <Text allowFontScaling={false} style={letters}>{text}</Text> : <View style={{ width: 30, height: Math.round(size * 0.9) }} />}</Marked>
-      {comma ? <Text allowFontScaling={false} style={letters}>,</Text> : null}
+      <View style={styles.line}>
+        <Marked colors={colors}>{text ? <Text allowFontScaling={false} style={letters}>{text}</Text> : <View style={{ width: 30, height: Math.round(size * 0.9) }} />}</Marked>
+        {comma ? <Text allowFontScaling={false} style={[letters, styles.top]}>,</Text> : null}
+      </View>
     </Pressable>
   );
   const note = at.map((i) => rounds[i].note).filter(Boolean).join(' ');
@@ -98,6 +100,7 @@ const styles = StyleSheet.create({
   outline: { height: 60, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 12 },
   link: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   number: { minHeight: 48, justifyContent: 'center' },
-  roomy: { minWidth: 38, paddingRight: 8, flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'center' },
+  roomy: { minWidth: 38, paddingRight: 8 },
+  top: { alignSelf: 'flex-start' },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
 });
