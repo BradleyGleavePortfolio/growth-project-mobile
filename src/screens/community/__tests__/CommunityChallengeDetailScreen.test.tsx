@@ -447,7 +447,7 @@ describe('CommunityChallengeDetailScreen — progress conflict (F3)', () => {
     );
     await fireEvent.changeText(
       await screen.findByTestId('community-challenge-progress-sheet-input'),
-      '99999',
+      '30000',
     );
     await fireEvent.press(
       screen.getByTestId('community-challenge-progress-sheet-submit'),
