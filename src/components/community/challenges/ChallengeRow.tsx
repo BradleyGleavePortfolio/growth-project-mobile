@@ -17,12 +17,13 @@ const HEADS = { in: null, open: 'Open to join', over: 'Finished', unsaid: null }
 
 const sentence = (parts: readonly (string | null)[]): string => parts.filter(Boolean).join(' · ').replace(/^./, (a) => a.toUpperCase());
 
-/** What runs and ends first, then what starts next; of those that are over the last one first. */
-export function inGroups(rows: readonly MyChallenge[], now: number): ChallengeCell[] {
+/** What runs and ends first, then what starts next; of those that are over the last one first. `told`: the one whose join was
+ *  just refused keeps its place, so the reason stands where the finger was, also when it turned out to be over. */
+export function inGroups(rows: readonly MyChallenge[], now: number, told?: string): ChallengeCell[] {
   const at = (iso: string | null) => (iso ? Date.parse(iso) : Number.MAX_SAFE_INTEGER);
   const cells = rows.map((r) => {
     const phase = phaseOf(r.challenge, now);
-    const group = phase === 'over' ? 'over' as const : r.mine ? 'in' as const : r.mine === null ? 'open' as const : 'unsaid' as const;
+    const group = phase === 'over' && r.challenge.id !== told ? 'over' as const : r.mine ? 'in' as const : r.mine === null ? 'open' as const : 'unsaid' as const;
     const order = phase === 'over' ? -at(r.challenge.ends_at) : phase === 'running' ? at(r.challenge.ends_at) : Number.MAX_SAFE_INTEGER + at(r.challenge.starts_at);
     return { ...r, group, order };
   });
@@ -43,7 +44,8 @@ export default function ChallengeRow({ cell: { challenge: c, mine, group, first 
   onJoin: () => void;
 }): React.ReactElement {
   const deep = group === 'in';
-  const running = phaseOf(c, now) === 'running';
+  const phase = phaseOf(c, now);
+  const running = phase === 'running';
   const number = mine ? amountWords(mine.progress_value, c) : null;
   const reached = mine?.completed_at ? `Goal reached ${dateText(Date.parse(mine.completed_at), 'short')}` : null;
   const line = sentence(
@@ -68,10 +70,12 @@ export default function ChallengeRow({ cell: { challenge: c, mine, group, first 
         {group === 'open' ? (
           <>
             {problem ? <Text style={s.problem} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="community-challenge-problem">{problem}</Text> : null}
-            <HapticPressable intent="medium" disabled={joining !== null} onPress={onJoin} accessibilityRole="button"
-              accessibilityLabel={`Join ${c.title}`} accessibilityState={{ disabled: joining !== null, busy: joining === 'this' }} style={s.join} testID={`community-challenge-join-${c.id}`}>
-              <Text style={s.joinText}>Join</Text>
-            </HapticPressable>
+            {phase === 'over' ? null : (
+              <HapticPressable intent="medium" disabled={joining !== null} onPress={onJoin} accessibilityRole="button"
+                accessibilityLabel={`Join ${c.title}`} accessibilityState={{ disabled: joining !== null, busy: joining === 'this' }} style={s.join} testID={`community-challenge-join-${c.id}`}>
+                <Text style={s.joinText}>Join</Text>
+              </HapticPressable>
+            )}
           </>
         ) : null}
       </View>

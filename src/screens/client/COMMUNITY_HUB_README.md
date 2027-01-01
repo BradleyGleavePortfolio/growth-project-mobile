@@ -1,5 +1,7 @@
 # Private Community Hub
 
+**Not in the app (HIDDEN-OUT-M):** the route is gone, so no build holds this page.
+
 ## Purpose
 
 The Private Community Hub is a coach-led, closed social surface. It does not have a global feed or open replies — by design. Clients join rooms only by coach invitation, and all posts come from coaches or cohort members who have been added to a room. Member counts are rounded ("about 20 members") to prevent vanity comparisons.

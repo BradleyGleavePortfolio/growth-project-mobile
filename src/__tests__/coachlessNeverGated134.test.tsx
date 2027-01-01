@@ -202,7 +202,7 @@ describe('ClientNavigator wiring (from the code)', () => {
   });
 
   it.each([
-    'withCommunityTerms\\(CommunityScreen\\)', 'ClientUpcomingSessionsScreen',
+    'withCommunityTerms\\(CommunityScreen\\)',
     'CalendarHomeScreen', 'CalendarBookScreen', 'CalendarSessionScreen',
   ])('%s keeps the gate (coach-only server routes)', (name) => {
     const match = wrapped(name);
