@@ -42,6 +42,8 @@ export interface PurchasablePackage {
   trialDays: number;
   /** The server's charge quote for this client; null when the read has none. */
   quote?: ChargeQuote | null;
+  /** What the coach wrote about the plan, a refund rule with it. Absent: nothing. */
+  words?: string;
 }
 
 /**
@@ -88,6 +90,11 @@ function asInterval(v: unknown): PlanInterval | null {
   if (v === "monthly") return "month";
   if (v === "yearly" || v === "annual") return "year";
   return null;
+}
+
+/** REFUND-WORDS-2-M: the coach's words, without the blanks around them; blanks alone are none. */
+function coachWords(v: unknown): { words?: string } {
+  return typeof v === "string" && v.trim() ? { words: v.trim() } : {};
 }
 
 function wholeCents(v: unknown): number | null {
@@ -155,6 +162,7 @@ export function purchasableFromCoachPackage(
       oneTimeCents: 0,
       trialDays: offeredTrialDays(r),
       quote,
+      ...coachWords(r.description),
     };
   }
   if (isCombo) {
@@ -171,6 +179,7 @@ export function purchasableFromCoachPackage(
       // Trials apply to pure renewing packages only (backend packageTrialDays).
       trialDays: 0,
       quote,
+      ...coachWords(r.description),
     };
   }
   return {
@@ -184,6 +193,7 @@ export function purchasableFromCoachPackage(
     oneTimeCents: 0,
     trialDays: 0,
     quote,
+    ...coachWords(r.description),
   };
 }
 
@@ -262,8 +272,9 @@ export function isCurrentPlan(
 }
 
 /**
- * The same price, charged as often, with a trial of the same length. PLANS-REREAD-3-M: not the date, which the
- * server counts from today, so it moves each midnight; the page draws the new one.
+ * The same price, charged as often, with a trial of the same length, and the same words of the coach (REFUND-WORDS-2-M: a
+ * refund rule stands there). PLANS-REREAD-3-M: not the date, which the server counts from today, so it moves each midnight;
+ * the page draws the new one.
  */
 export const sameTerms = (a: PurchasablePackage, b: PurchasablePackage): boolean =>
   a.amountCents === b.amountCents &&
@@ -273,6 +284,7 @@ export const sameTerms = (a: PurchasablePackage, b: PurchasablePackage): boolean
   a.intervalCount === b.intervalCount &&
   a.oneTimeCents === b.oneTimeCents &&
   a.trialDays === b.trialDays &&
+  a.words === b.words &&
   (!a.quote || !b.quote || a.quote.dueTodayCents === b.quote.dueTodayCents);
 
 /** Short price label for a list row: "$49.00 a month", "$99.00 once", "Free". */
@@ -395,6 +407,7 @@ export function purchasableFromPublicPackage(p: {
   billingInterval: "one_time" | "weekly" | "monthly" | "quarterly" | "yearly";
   intervalCount?: number;
   trialDays: number | null;
+  description?: string | null;
 }): PurchasablePackage | null {
   if (!p.id || wholeCents(p.priceCents) === null) return null;
   const renewing = p.billingInterval !== "one_time";
@@ -419,6 +432,7 @@ export function purchasableFromPublicPackage(p: {
       : 1,
     oneTimeCents: 0,
     trialDays: renewing ? positiveInt(p.trialDays, 0) : 0,
+    ...coachWords(p.description),
   };
 }
 
