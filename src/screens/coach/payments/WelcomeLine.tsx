@@ -5,7 +5,7 @@ import { colors, typography } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { errorMessage } from '../../../types/common';
 
-export const WELCOME_COPY = {
+const WELCOME_COPY = {
   label: 'Give this to everyone who joins',
   line: 'A client who joins without paying starts with what is in it. People who pay get the package they buy.',
 };
