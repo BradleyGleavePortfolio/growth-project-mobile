@@ -29,9 +29,6 @@ jest.mock('../../../../hooks/useWearableConnections', () => ({
   useLocalOnDeviceAuthorization: () => ({ data: undefined }),
   useDisconnectProvider: () => ({ mutate: jest.fn(), isPending: false, variables: undefined }),
 }));
-jest.mock('../../../../hooks/useConnectableCloudProviders', () => ({
-  useConnectableCloudProviders: () => new Set<string>(),
-}));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => false }));
 
 
@@ -87,18 +84,19 @@ describe.each(DEVICES)('Connected devices at $name', ({ frame, insets }) => {
 
   it('opens on the serif title stack under the status bar, sources in use first', async () => {
     const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    mockConnections.mockReturnValue(connectionsResult({ data: [connection('OURA', 'connected', tenMinAgo)] }));
+    mockConnections.mockReturnValue(connectionsResult({ data: [connection('HEALTH_CONNECT', 'connected', tenMinAgo)] }));
     const r = await render(wrap(<ConnectionsScreen />));
     expect(flat(r.getByTestId('connections')).paddingTop).toBe(insets.top + layout.statusBarGap);
     expect(screen.getByRole('header', { name: 'Connected devices' })).toBeTruthy();
     expect(screen.getByText('Health data')).toBeTruthy();
     expect(screen.getByText('In use')).toBeTruthy();
     expect(screen.getByText('Available to connect')).toBeTruthy();
-    expect(screen.getByText('Last synced 10m ago')).toBeTruthy();
-    // Parity: Oura keeps Disconnect, Apple Health keeps Connect; nothing else is tappable.
+    expect(screen.getAllByText('Last synced 10m ago')).toHaveLength(2); // Samsung Health shows the Health Connect connection
+    // Parity: a source in use keeps Disconnect, Apple Health keeps Connect; nothing else is tappable.
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).sort()).toEqual([
       'Connect Apple Health',
-      'Disconnect Oura',
+      'Disconnect Health Connect',
+      'Disconnect Samsung Health',
     ]);
     expectQuietTree(r.toJSON());
   });

@@ -633,8 +633,8 @@ const REGISTRY: Surface[] = [
   // screens are gated composers now (rows above), so their own rows stop the scan and the navigator draws no gap part.
   // FIX-933R4: ClientLookupScreen's via row (useLookupNudge) went the same way: the part's own rows stop the scan now.
   ...([
-    ['navigation/CommunityNavigator.tsx', 'the community routes (today, a space, a post, a challenge, search, a voice note)', [
-      'screens/community/CommunityTodayScreen.tsx', 'screens/community/CommunitySpaceScreen.tsx', 'screens/community/CommunityThreadScreen.tsx',
+    ['navigation/CommunityNavigator.tsx', 'the community routes (a space, a post, a challenge, search, a voice note)', [
+      'screens/community/CommunitySpaceScreen.tsx', 'screens/community/CommunityThreadScreen.tsx',
       'screens/community/CommunityChallengeDetailScreen.tsx', 'screens/community/CommunityVoiceNoteDetail.tsx']],
     ['navigation/CoachCommunityNavigator.tsx', 'the coach community routes (a post, a voice note)', ['screens/community/CoachCommunityPostDetailScreen.tsx', 'screens/community/CommunityVoiceNoteDetail.tsx']],
     ['screens/coach/command-center/CommandCenterScreen.tsx', 'the command center inbox tab (InboxScreen)', ['screens/coach/command-center/InboxScreen.tsx']],
@@ -2415,7 +2415,7 @@ describe('FIX-911R4: a via row mutes its parts only at its root and in the expor
     return [s, `import React from 'react';\nimport { FIX911R4Wrap } from './${base}';\nexport default function FIX911R4Card() { return <FIX911R4Wrap />; }\n`] as const;
   };
   it('every via part is imported by a name the cases below draw', () => {
-    expect(cases.length).toBe(15);
+    expect(cases.length).toBe(14);
     expect(cases.filter(([, f, p]) => !localOf(f, p)).map(([k, f, p]) => `${k} ${f} ${p}`)).toEqual([]);
   });
   it.each(cases)('%s via %s: a new export drawing %s, drawn on a new screen, names that screen (the via file stays muted)', (kind, file, part) => {
