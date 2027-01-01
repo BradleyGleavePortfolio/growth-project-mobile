@@ -1,0 +1,12 @@
+src/__tests__/signOutSecondPerson.app.test.tsx
+src/__tests__/appOpensSlowPhone.app.test.tsx
+src/__tests__/signOutSilentDatabase.app.test.tsx
+src/__tests__/signOutFinishWaits.app.test.tsx
+src/__tests__/signOutLateSend.app.test.tsx
+src/components/tour/__tests__/tourStory.test.tsx
+src/navigation/__tests__/coachLanding.test.tsx
+src/__tests__/coachHomeStyleACards.test.tsx
+src/hooks/__tests__/useRefreshOnOpen.firstFocus.test.tsx
+src/screens/client/__tests__/HomeScreen.honestCopy127.test.tsx
+src/screens/client/__tests__/HomeScreen.ringsOpen.test.tsx
+src/components/home/__tests__/HomeHeaderActions.test.tsx
