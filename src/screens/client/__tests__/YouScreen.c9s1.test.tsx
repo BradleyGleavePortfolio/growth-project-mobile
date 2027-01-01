@@ -1,13 +1,11 @@
 /** C9-S1: the You home (MOCK-C9 Style C) behind featureFlags.youTabV2. Every tap lands on a registered route, coachless
- * clients get every row (only Roman needs a coach), the Your plans row never promises a charge the plans no longer back. */
+ * clients get every row, the Your plans row never promises a charge the plans no longer back. */
 import React from 'react';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Alert, Platform } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../components/roman/romanVoice';
-import { heardOfRoman } from '../../../testSupport/whatRomanIs';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 const mockNavigate = jest.fn();
 const mockParentNavigate = jest.fn();
@@ -26,7 +24,6 @@ jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ semanticColors: jest.requireActual('../../../theme/tokens').lightTokens }),
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
-jest.mock('../../../components/roman/RomanAvatar', () => () => null);
 jest.mock('../../../components/tutorial/TutorialTarget', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn() } }));
 jest.mock('../../../utils/haptics', () => ({ warningTap: jest.fn() }));
@@ -177,8 +174,8 @@ describe('You home', () => {
     expect(stackRoutes('HomeStackNav')).toContain('Messages');
     const rows = screen.getAllByTestId(/^you-row-/).filter((r) => !/-(plans|notifications)$/.test(r.props.testID));
     expect(rows.map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual([
-      'Health and sleep', 'Connected devices', 'Meal plan', 'Macro targets', 'Food this week', 'Progress', 'Habits and check-in', 'Timeline',
-      'Exercise library', 'Community', 'Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts',
+      'Meal plan', 'Macro targets', 'Exercise library', 'Progress', 'Food this week', 'Habits and check-in', 'Timeline', 'Fasting', 'Report',
+      'Membership', 'Settings', 'Shortcuts', 'Health and sleep', 'Connected devices', 'Community',
     ]);
     for (const r of rows) {
       mockNavigate.mockClear();
@@ -206,12 +203,11 @@ describe('You home', () => {
   it.each([['coached', true], ['coachless', false]])('%s: no Recipes, no Grocery list, no Prep guide; every other row is at its place', async (_who, coached) => {
     mockUser = coached ? COACHED : { ...COACHED, coach_id: undefined };
     mockNeedsCoach = !coached;
-    const support = () => {
-      const all = screen.getAllByTestId(/^you-row-/).map((r) => r.props.accessibilityLabel.split(',')[0]);
-      return all.slice(all.indexOf('Membership'));
-    };
     await draw();
-    expect(support()).toEqual(['Membership', 'Fasting', 'Settings', 'Report', 'Shortcuts']);
+    expect(screen.getAllByTestId(/^you-row-/).map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual([
+      'Meal plan', 'Macro targets', 'Exercise library', 'Progress', 'Food this week', 'Habits and check-in', 'Timeline', 'Fasting', 'Report',
+      'Your plans', 'Membership', 'Notifications', 'Settings', 'Shortcuts', 'Health and sleep', 'Connected devices', 'Community',
+    ]);
     expect(screen.queryByText(/recipe|grocery|prep/i)).toBeNull();
   });
 
@@ -236,13 +232,13 @@ describe('You home', () => {
     mockFlags.clientTimelineV2 = true;
     await draw();
     const rows = screen.getAllByTestId(/^you-row-/).map((r) => r.props.accessibilityLabel.split(',')[0]);
-    expect(rows.slice(2, 4)).toEqual(['Sleep and recovery', 'Connected devices']);
+    expect(rows.slice(-3)).toEqual(['Sleep and recovery', 'Connected devices', 'Community']);
     expect(rows).not.toContain('Timeline');
     await fireEvent.press(screen.getByLabelText(/^Sleep and recovery,/));
     expect(mockNavigate).toHaveBeenLastCalledWith('Health', { bucket: 'recovery' });
   });
 
-  it("coachless: Join a coach opens the coach-code sheet; every row stays (Roman opens today's Roman works with a coach page)", async () => {
+  it("coachless: Join a coach opens the coach-code sheet; every row stays", async () => {
     mockUser = { ...COACHED, coach_id: undefined };
     mockNeedsCoach = true;
     mockFlags.romanChat = true;
@@ -253,7 +249,7 @@ describe('You home', () => {
     expect(screen.getByText('Join a coach')).toBeTruthy();
     expect(screen.getByText('A coach builds your plan, checks in on you and unlocks Roman. Your own logging stays open.')).toBeTruthy();
     expect(screen.getByLabelText('Your plans')).toBeTruthy();
-    expect(screen.getByLabelText(/^Roman,/)).toBeTruthy();
+    expect(screen.getAllByTestId(/^you-row-/)).toHaveLength(17);
     await fireEvent.press(screen.getByText('Enter a coach code'));
     expect(screen.getByTestId('coach-code-sheet')).toBeTruthy();
     mockSheet?.onChoosePlan();
@@ -263,15 +259,54 @@ describe('You home', () => {
     expect(mockGet).not.toHaveBeenCalled();
   });
 
-  it.each([['with a coach', false], ['with no coach', true]])('%s: the Roman row says what Roman is, under what Roman is for, and it is heard once, with the row (ROMAN-NOTICE-M)', async (_who, alone) => {
+  // YOU-HEADINGS (BETTER-13, number 6). The store's switches; `under` reads the page from top to bottom, so each row is under the heading above it.
+  const STORE = { youTabV2: true, clientPathCopilot: true, clientTimelineV2: true, healthPages: true, romanChat: true, communityTab: true };
+  const under = (): Record<string, string[]> => {
+    const groups: Record<string, string[]> = {};
+    let last = '';
+    for (const el of screen.getAllByText(/./)) {
+      const said = String(el.props.children);
+      if (el.props.accessibilityRole === 'header') { last = said; groups[last] = []; }
+      const row = screen.queryAllByTestId(/^you-row-/).find((r) => r.props.accessibilityLabel?.split(',')[0] === said);
+      if (row && last) groups[last].push(said);
+    }
+    return groups;
+  };
+  const HEADINGS = {
+    'Your plan': ['Your path', 'Meal plan', 'Macro targets', 'Exercise library'],
+    'Your progress': ['Progress', 'Food this week', 'Habits and check-in', 'Fasting', 'Report'],
+    Account: ['Your plans', 'Membership'],
+    Settings: ['Notifications', 'Settings', 'Shortcuts'],
+    'Health and devices': ['Sleep and recovery', 'Connected devices'],
+    'Guidance and community': ['Community'],
+  };
+  it.each([['with a coach', false], ['with no coach', true]])('%s: every row stands under its own heading, in this order, and Sign out is under them all', async (_who, alone) => {
     mockUser = alone ? { ...COACHED, coach_id: undefined } : COACHED;
     mockNeedsCoach = alone;
-    mockFlags.romanChat = true;
-    const page = await draw();
-    const said = `Roman, Ask Roman about your plan and targets, ${ROMAN_DISCLOSURE}`;
-    const row = within(await screen.findByLabelText(said));
-    expect(row.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy();
-    expect(heardOfRoman(page)).toEqual([said]);
+    Object.assign(mockFlags, STORE);
+    await draw();
+    if (!alone) await screen.findByText('Sam Rivera');
+    const { [alone ? 'Join a coach' : 'Your coach']: first, ...groups } = under();
+    expect(first).toEqual([]);
+    expect(Object.entries(groups)).toEqual(Object.entries(HEADINGS));
+    expect(screen.queryByText('Support')).toBeNull();
+    const all = screen.getAllByText(/./).map((el) => String(el.props.children));
+    expect(all.indexOf('Sign out')).toBeGreaterThan(all.indexOf('Community'));
+  });
+
+  it('with the older Timeline its row is under Your progress', async () => {
+    Object.assign(mockFlags, STORE, { clientTimelineV2: false });
+    await draw();
+    expect(under()['Your progress']).toEqual(['Progress', 'Food this week', 'Habits and check-in', 'Timeline', 'Fasting', 'Report']);
+  });
+
+  it.each([['with a coach', false], ['with no coach', true]])('%s: no Roman row, by no switch: his door is on Home', async (_who, alone) => {
+    mockUser = alone ? { ...COACHED, coach_id: undefined } : COACHED;
+    mockNeedsCoach = alone;
+    Object.assign(mockFlags, STORE);
+    await draw();
+    expect(screen.queryByTestId('you-row-RomanChat')).toBeNull();
+    expect(screen.queryByLabelText(/^Roman\b/)).toBeNull();
   });
 
   it('coach error: says so, and Try again reads the coach again', async () => {

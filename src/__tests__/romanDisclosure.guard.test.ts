@@ -33,7 +33,6 @@ const DOORS: Record<string, Door> = {
   // with the line; a second one is its words in the label of what is tapped
   'components/home/rings/HomeRomanLine.tsx': { doors: 3, lines: 2 }, // one button, its words seen and heard
   'screens/client/MessagesInboxScreen.tsx': { doors: 2, lines: 2 },
-  'screens/client/YouScreen.tsx': { doors: 1, lines: 2 },
   'components/copilot/CopilotComposer.tsx': { doors: 1, lines: 2 },
   'screens/coach/home-v11/CoachHomeV11.tsx': { doors: 3, lines: 3 },
   'components/coach/ai-builder/RomanStrip.tsx': { doors: 0, lines: 3 }, // the closed field and the open one
@@ -49,7 +48,7 @@ const DOORS: Record<string, Door> = {
   'services/pushTapRouter.ts': { doors: 1, lineIn: CHAT },
   'screens/notifications/NotificationCenterScreen.tsx': { doors: 2, lineIn: CHAT }, // under both names
   'components/home/HomeHeaderActions.tsx': { doors: 2, lineIn: CHAT }, // the older Home; its avatar opens the Messages list or the chat
-  'screens/client/MoreScreen.tsx': { doors: 4, lineIn: 'screens/client/YouScreen.tsx' }, // the row's words; the older menu draws it too
+  'screens/client/MoreScreen.tsx': { doors: 4, lineIn: CHAT }, // the row of the older menu (youTabV2 off); You has none
   'screens/coach/command-center/CommandCenterScreen.tsx': { doors: 1, lineIn: 'screens/coach/home-v11/CoachHomeV11.tsx' },
   'components/coach/ai-builder/aiBuilderCopy.ts': { doors: 5, lineIn: 'components/coach/ai-builder/RomanStrip.tsx' },
   'screens/coach/CoachWorkoutBuilderScreen.tsx': { doors: 1, lineIn: 'components/coach/ai-builder/RomanStrip.tsx' },
