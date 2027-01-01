@@ -76,7 +76,7 @@ interface Props {
   onRepeatMeal?: () => void;
 
   manualMode: boolean;
-  /** "Not found? Quick add it" passes the typed words as Quick add's name; the other ways in pass nothing. */
+  /** "Not found? Enter manually" passes the typed words as the food's name; the other ways in pass nothing. */
   onEnterManualMode: (name?: string) => void;
   onExitManualMode: () => void;
 

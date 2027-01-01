@@ -6,6 +6,7 @@ import HapticPressable from '../../../components/HapticPressable';
 import { MixDrawing, PartDrawing, PlateDrawing, StartDrawing, Tray } from '../../../components/builtMeal/MealDrawing';
 import { movesOn, picksOf, startOf, startTotal, startWords, stepsOf, totalOf } from '../../../lib/builtMeal/rules';
 import type { BuiltMeal, Menu } from '../../../lib/builtMeal/types';
+import { dayLeft } from '../../../utils/log/foodTimeline';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { gold, layout, radius, typography, withAlpha } from '../../../theme/tokens';
 import { HUGE, LARGE, type } from './frame';
@@ -13,6 +14,13 @@ import { Source, Toggle } from './steps';
 import { asPicked, leftWords, num, numberless, startHasKcal, stepKcal, stepWords } from './words';
 
 export interface Day { today: boolean; target: { kcal: number; protein_g: number }; eaten: { kcal: number; protein_g: number }; meals: { label: string; kcal: number }[] }
+
+/** What the day says once this meal is logged (dayLeft); `left` is below 0 where it passes the target. */
+export function leftWith(day: Day, meal: { kcal: number; protein_g: number }): { left: number; protein: number } {
+  const fuel = (x: { kcal: number; protein_g: number }) => ({ calories: x.kcal, protein: x.protein_g });
+  const after = dayLeft(fuel(day.target), fuel(day.eaten), fuel(meal));
+  return after ? { left: after.over ? -after.kcal : after.kcal, protein: after.protein } : { left: 0, protein: 0 };
+}
 
 const ART = 58;
 
@@ -84,19 +92,18 @@ function DayCard({ day, kcal, protein, noun, scale }: { day: Day; kcal: number; 
   const sc = useTheme().semanticColors;
   const on = { color: sc.textOnAccent };
   const soft = withAlpha(sc.textOnAccent, 0.86);
-  const left = day.target.kcal - day.eaten.kcal - kcal;
-  const protLeft = Math.round(day.target.protein_g - day.eaten.protein_g - protein);
+  const { left, protein: protLeft } = leftWith(day, { kcal, protein_g: protein });
   const before = day.meals.length === 1 ? day.meals[0].label : 'So far';
   const parts = [
     { key: 'before', words: `${before} ${num(Math.round(day.eaten.kcal))}`, n: day.eaten.kcal, color: sc.data.plannedOnDark },
     { key: 'this', words: `This ${noun} ${num(kcal)}`, n: kcal, color: gold[300] },
-    { key: 'left', words: `Left ${num(Math.round(left))}`, n: left, color: withAlpha(sc.textOnAccent, 0.3) },
+    { key: 'left', words: `Left ${num(left)}`, n: left, color: withAlpha(sc.textOnAccent, 0.3) },
   ].filter((p) => p.n > 0);
   return (
     <View style={[s.day, { backgroundColor: sc.surface.forestBand }]} testID="built-day" accessible
-      accessibilityLabel={[leftWords(Math.round(left), day.today), protLeft > 0 ? `${num(protLeft)} g protein left` : 'protein reached', ...parts.map((p) => p.words)].join(', ')}>
+      accessibilityLabel={[leftWords(left, day.today), protLeft > 0 ? `${num(protLeft)} g protein left` : 'protein reached', ...parts.map((p) => p.words)].join(', ')}>
       <View style={s.dayHead}>
-        <Text maxFontSizeMultiplier={1.3} style={[typography.h2, s.dayTitle, on]}>{leftWords(Math.round(left), day.today)}</Text>
+        <Text maxFontSizeMultiplier={1.3} style={[typography.h2, s.dayTitle, on]}>{leftWords(left, day.today)}</Text>
         <Text style={[type.meta, on]}>{protLeft > 0 ? `${num(protLeft)} g protein left` : 'Protein reached'}</Text>
       </View>
       <View style={s.bar}>{parts.map((p) => <View key={p.key} style={[s.piece, { flexGrow: p.n, backgroundColor: p.color }]} />)}</View>

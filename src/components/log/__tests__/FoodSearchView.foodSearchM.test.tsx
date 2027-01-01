@@ -22,7 +22,7 @@ import type { SearchResult } from '../../../utils/log/types';
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../FoodImage', () => ({ __esModule: true, default: () => null }));
 
-const NOT_FOUND = 'Not found? Quick add it';
+const NOT_FOUND = 'Not found? Enter manually';
 const CREDIT = 'Contains information from Open Food Facts, made available under the Open Database License (ODbL).';
 
 // The same shake three ways: per 100 g it is 44 kcal and 8.8 g protein; one 340 ml bottle is 150 kcal and 29.9 g.
@@ -110,11 +110,11 @@ describe('c1 W1: a label row shows its label serving and that serving\'s numbers
   });
 });
 
-describe('the way from typed words into Quick add (class: the footer, Did you mean, no results)', () => {
+describe('the way from typed words into Enter manually (class: the footer, Did you mean, no results)', () => {
   it.each<[string, Partial<React.ComponentProps<typeof FoodSearchView>>]>([
     ['c3 W4: under answered results', { searchResults: [label] }],
     ['c3 W4: under Did you mean', { didYouMean: [label] }],
-  ])('%s: one "Not found? Quick add it" under the rows, passing the typed words', async (_name, over) => {
+  ])('%s: one "Not found? Enter manually" under the rows, passing the typed words', async (_name, over) => {
     await view({ searchQuery: 'fairlife zero', ...over });
     expect(screen.getAllByText(NOT_FOUND)).toHaveLength(1);
     expect(screen.queryByText('Enter manually')).toBeNull();
@@ -124,7 +124,7 @@ describe('the way from typed words into Quick add (class: the footer, Did you me
     expect(namesPassed()).toEqual(['fairlife zero']);
   });
 
-  it('c4 W3: no results and no error: "No results found" over one "Not found? Quick add it", no hint, no Try again', async () => {
+  it('c4 W3: no results and no error: "No results found" over one "Not found? Enter manually", no hint, no Try again', async () => {
     await view({ searchQuery: 'zzqx bar' });
     expect(screen.getByText('No results found')).toBeTruthy();
     expect(screen.getAllByText(NOT_FOUND)).toHaveLength(1);
@@ -146,7 +146,7 @@ describe('the way from typed words into Quick add (class: the footer, Did you me
     expect(screen.getByText('Enter manually')).toBeTruthy();
     if (over.searchResults.length === 0) {
       expect(screen.getByText('Search unavailable')).toBeTruthy();
-      expect(screen.getByText('Check the connection and retry, or enter food details manually below.')).toBeTruthy();
+      expect(screen.getByText('Check the connection and retry, or tap Enter manually below.')).toBeTruthy();
       expect(screen.getByText('Try again')).toBeTruthy();
     }
     await fireEvent.press(screen.getByText('Enter manually'));

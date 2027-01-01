@@ -52,6 +52,13 @@ it('a line that is changed is not counted beside itself, and a part that left th
   expect(mockNavigation.popTo).toHaveBeenCalledWith('FoodDay', { editEntry: 'bowl' });
 });
 
+it('LAST-MENDS-3: the foods of the day count as the server adds them, not each one rounded', async () => {
+  const oats = { ...food('oats', 'breakfast', 166, 6), quantityMultiplier: 2.34, foodItem: { calories: 71, protein: 2.5 } };
+  useClientStore.setState({ foodLogs: [oats, { ...oats, id: 'more' }] } as never);
+  await show({});
+  expect(props().day?.eaten.protein_g).toBeCloseTo(11.7);
+});
+
 it.each([['no target', () => { mockTargets = null; }, {}], ['a day that was not read', () => useClientStore.setState({ hasLoadedDay: false } as never), {}],
   ['another day than the one that is open', () => undefined, { date: '2026-12-01' }]])('%s: nothing is said of what is left', async (_, set, params) => {
   set();
