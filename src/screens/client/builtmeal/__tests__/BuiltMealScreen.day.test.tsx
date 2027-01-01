@@ -2,9 +2,9 @@
 import React from 'react';
 import { act, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { builtMealApi } from '../../../../services/api';
+import { builtMealApi, foodApi, logApi } from '../../../../services/api';
 import { useClientStore } from '../../../../store/clientStore';
-import { getTodayString } from '../../../../utils/date';
+import { addDays, getTodayString } from '../../../../utils/date';
 import type { BuiltMealPagesProps } from '../BuiltMealPages';
 import BuiltMealScreen from '../BuiltMealScreen';
 
@@ -57,4 +57,35 @@ it.each([['no target', () => { mockTargets = null; }, {}], ['a day that was not 
   set();
   await show(params);
   expect(props().day).toBeNull();
+});
+
+describe('left open past midnight', () => {
+  const sent = jest.spyOn(builtMealApi, 'log');
+  const meal = { start: 'supergreens', picks: [] };
+  beforeEach(() => {
+    sent.mockResolvedValue({ data: { entry: { id: 'e1' } } } as never);
+    jest.spyOn(foodApi, 'chains').mockImplementation(() => new Promise(() => undefined));
+    jest.spyOn(logApi, 'getDaily').mockResolvedValue({ data: { entries: [] } } as never);
+  });
+  afterEach(() => { jest.useRealTimers(); });
+  const nextMorning = () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask',
+      'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime', 'performance'] });
+    jest.setSystemTime(new Date(`${addDays(today, 1)}T08:00:00`));
+  };
+  const logIt = () => act(async () => props().onLog(meal, false));
+
+  it('a meal begun yesterday and logged this morning is in the new day, as any food', async () => {
+    await show({});
+    nextMorning();
+    await logIt();
+    expect(sent.mock.calls[0][0]).toMatchObject({ date: addDays(today, 1), meal_type: 'lunch' });
+  });
+
+  it('a day the client chose stays chosen', async () => {
+    await show({ date: addDays(today, -2) });
+    nextMorning();
+    await logIt();
+    expect(sent.mock.calls[0][0]).toMatchObject({ date: addDays(today, -2) });
+  });
 });
