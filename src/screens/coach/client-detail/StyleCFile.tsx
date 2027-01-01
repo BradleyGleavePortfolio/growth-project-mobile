@@ -10,6 +10,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { colors, layout, radius, typography } from '../../../theme/tokens';
 import { DayMark, SegmentedRing } from '../../../ui/charts/StyleCMarks';
 import { DAY_LABELS } from '../../client/habits/constants';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { resolveCoachTargets } from '../../../utils/coach/foodReview';
@@ -26,8 +27,8 @@ export const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
  * ring once per client per week; `rounded`: no tabs below (loading, error), so the masthead rounds its own bottom.
  * `onDay` (PLAN-DAY-DOORS-M): each day of the strip is a button that opens it; absent, the strip only shows the week.
  */
-export function FileHead({ name, onBack, onMore, onDay, week, drawKey, rounded, archived }: {
-  name: string; onBack: () => void; onMore?: () => void; onDay?: (day: string) => void; week?: WorkoutWeek | null; drawKey?: string; rounded?: boolean; archived?: boolean;
+export function FileHead({ personId, name, onBack, onMore, onDay, week, drawKey, rounded, archived }: {
+  personId?: string; name: string; onBack: () => void; onMore?: () => void; onDay?: (day: string) => void; week?: WorkoutWeek | null; drawKey?: string; rounded?: boolean; archived?: boolean;
 }) {
   const sc = useTheme().semanticColors;
   const light = { color: sc.textOnAccent };
@@ -45,7 +46,10 @@ export function FileHead({ name, onBack, onMore, onDay, week, drawKey, rounded, 
           </Pressable>
         ) : null}
       </View>
-      <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} numberOfLines={2} style={[typography.h1, light]}>{name}</Text>
+      <View style={s.who}>
+        <MonogramBadge personId={personId} name={name} tile={s.face}>{null}</MonogramBadge>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} numberOfLines={2} style={[typography.h1, light, s.name]}>{name}</Text>
+      </View>
       {archived ? <Text maxFontSizeMultiplier={CAP} style={[typography.bodySmall, muted]}>Archived client</Text> : null}
       {week && week.total > 0 ? (
         <View testID="file-week">
@@ -205,6 +209,9 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   head: { paddingHorizontal: layout.gutter, paddingTop: 4, paddingBottom: 8 },
   bar: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -10, marginBottom: 4 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  face: { width: 44, height: 44, borderRadius: radius.chip }, // the client's picture, when there is one
+  name: { flexShrink: 1 },
   icon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   weekRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 16 },
   weekWords: { flex: 1, gap: 2 },

@@ -295,6 +295,7 @@ function ClientFile({ navigation, route }: Props) {
   const openThread = styleC ? openChat : () => navigation.navigate('ClientMessages', { clientId, clientName });
   const fileHead = (rounded?: boolean) => (
     <FileHead
+      personId={clientId}
       name={clientName} onBack={() => navigation.goBack()} rounded={rounded} archived={isArchived === true}
       onMore={isArchived !== null && !archiveBusy ? openMore : undefined}
       onDay={mayEditDays ? (day) => openDays({ day }) : undefined}
