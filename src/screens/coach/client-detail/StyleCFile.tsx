@@ -21,8 +21,8 @@ const CAP = 1.3;
 export const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /**
- * The masthead above the tabs: Back, More, the name ("Archived client" under it when archived) and, on This week when
- * known, the week. `onMore` is absent while the archive status is unknown (never a dead button); `drawKey` draws the
+ * The masthead above the tabs: Back, More, the name ("Archived client" under it when archived) and, when known,
+ * the week. `onMore` is absent while the archive status is unknown (never a dead button); `drawKey` draws the
  * ring once per client per week; `rounded`: no tabs below (loading, error), so the masthead rounds its own bottom.
  * `onDay` (PLAN-DAY-DOORS-M): each day of the strip is a button that opens it; absent, the strip only shows the week.
  */
@@ -33,6 +33,8 @@ export function FileHead({ name, onBack, onMore, onDay, week, drawKey, rounded, 
   const light = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
   const lastDone = week ? week.segments.lastIndexOf('done') : -1;
+  // The ring says how many are done; beside it stands only what it does not say: a missed day, what is to go.
+  const weekLines = week ? [week.missed != null ? weekHeadline(week) : null, toGoLine(week)].filter((line) => line !== null) : [];
   return (
     <View style={[s.head, rounded && s.rounded, { backgroundColor: sc.surface.masthead }]} testID="file-masthead">
       <View style={s.bar}>
@@ -59,8 +61,7 @@ export function FileHead({ name, onBack, onMore, onDay, week, drawKey, rounded, 
             </SegmentedRing>
             <View style={s.weekWords}>
               <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted]}>This week · Workouts</Text>
-              <Text maxFontSizeMultiplier={CAP} style={[typography.h1, light]}>{weekHeadline(week)}</Text>
-              {toGoLine(week) ? <Text maxFontSizeMultiplier={CAP} style={[typography.body, muted]}>{toGoLine(week)}</Text> : null}
+              {weekLines.map((line, i) => <Text key={line} maxFontSizeMultiplier={CAP} style={i === 0 ? [typography.h1, light] : [typography.body, muted]}>{line}</Text>)}
             </View>
           </View>
           <View style={[s.strip, onDay && s.stripOfDoors]}>
