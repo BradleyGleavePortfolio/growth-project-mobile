@@ -24,7 +24,7 @@ import {
   type TextStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, usePreventRemove } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "../../../theme/ThemeProvider";
 import {
@@ -61,7 +61,7 @@ import { copiedLine, sameDays } from "./copyWeek";
 import { ProgramPlain, ProgramTop, TopLine, TopName } from "./ProgramFormScreen";
 import type { ProgramsScreenProps } from "./types";
 import { PrimaryButton } from "../../../ui/buttons/PrimaryButton";
-import { colors as palette, gold, layout, radius, schemeCardOutline, spacing, typography, voiceFaces } from "../../../theme/tokens";
+import { colors as palette, forestPop, gold, layout, radius, schemeCardOutline, spacing, typography, voiceFaces, voiceShades } from "../../../theme/tokens";
 import { mast, sectionHead, useCoachItalic } from "../../client/workouts/workoutStyleC";
 import { mealStyles } from "../meals/mealUi";
 import { HapticService } from "../../../ui/haptics/haptics.service";
@@ -69,11 +69,9 @@ import { placeOnPage } from "../../../ui/layout/keepInView";
 import { useReducedMotion } from "../../../hooks/useReducedMotion";
 import { useAiEntryStatus } from "../../../components/coach/ai-entry/useAiEntryStatus";
 import RomanFace from "../../../components/roman/RomanFace";
-import WeekAiSheet, {
-  WEEK_AI_TITLES,
-  type WeekAiAction,
-} from "../../../components/coach/ai-entry/WeekAiSheet";
-import { fireAiHaptic } from "../../../components/coach/ai-builder/useAiBuilder";
+import RomanWeekStrip, { WeekDayDraft } from "../../../components/coach/ai-entry/RomanWeekStrip";
+import { useWeekAi } from "../../../components/coach/ai-entry/useWeekAi";
+import { changesIn, DRAFT_WORDS, WEEK_WISHES, WEEK_WORDS } from "../../../components/coach/ai-builder/aiBuilderCopy";
 
 interface Slot {
   week: number;
@@ -153,10 +151,11 @@ export default function ProgramEditorScreen({
    * coach is.
    */
   const showOpenDay = () => {
+    const under = pinned ? stripHigh : 0;
     const answer = answerRef.current ? failure?.f : undefined;
     if (shownDay.current.box === openDayRef.current && shownDay.current.answer === answer) return;
     shownDay.current = { box: openDayRef.current, answer };
-    bring(answerRef.current ?? openDayRef.current, answer ? 0 : ROW_IN_SIGHT * fontScale);
+    bring(answerRef.current ?? openDayRef.current, under + (answer ? 0 : ROW_IN_SIGHT * fontScale));
   };
   /** An answer over the page's buttons comes into sight once: a longer or shorter week over it moves it too. */
   const showPageAnswer = () => {
@@ -189,20 +188,54 @@ export default function ProgramEditorScreen({
   const dayMap = useMemo(() => indexDays(data?.days ?? []), [data?.days]);
   // AIB-6: week-level Ask Roman (hidden only when the status route is absent).
   const aiEntry = useAiEntryStatus();
-  const [weekAi, setWeekAi] = useState<{ action: WeekAiAction; week: number } | null>(null);
-  const [aiNotice, setAiNotice] = useState<{ week: number; text: string } | null>(null);
-  const openWeekAi = (week: number) => {
-    fireAiHaptic("light");
-    const pick = (action: WeekAiAction) => () => {
-      setAiNotice(null);
-      setWeekAi({ action, week });
-    };
-    Alert.alert(`Week ${week + 1}`, "Roman suggests changes for each workout day. Nothing changes until you apply.", [
-      { text: WEEK_AI_TITLES.progress, onPress: pick("progress") },
-      { text: WEEK_AI_TITLES.deload, onPress: pick("deload") },
-      { text: "Cancel", style: "cancel" },
-    ]);
+  const roman = useWeekAi({
+    days: data?.days ?? [],
+    status: aiEntry.status,
+    onApplied: (week) => {
+      setCopied(null); // a workout of the copy may be another one now
+      void program.refetch();
+      void invalidate();
+      // ROW-NOTE-M: a kept plan of that week is read again now, so the builder does not open on the old one.
+      for (const d of data?.days ?? []) {
+        if (d.week_index === week) void qc.invalidateQueries({ queryKey: ["workout-plans", d.plan_id], refetchType: "all" });
+      }
+    },
+  });
+  /** ROMAN-WEEK: Roman works, a draft waits for the yes, or the yes is on its way. An edit would make the draft stale, so the page's own buttons are away. */
+  const romanHere = roman.week === at.week;
+  const works = roman.works && romanHere;
+  useEffect(() => setAt((is) => (is.day === null ? is : { ...is, day: null })), [works]);
+  /** What the strip hides of the page while it stays at its top; a strip that would fill a small phone scrolls away. */
+  const [stripHigh, setStripHigh] = useState(0);
+  const stripRef = useRef<View>(null);
+  const pinned = works && stripHigh < seen.current.height * STRIP_STAYS;
+  // The choices open over the button that was tapped, and the last line comes where the head is: both are brought into
+  // sight. So is a strip too tall to stay there, when Roman has something else to say.
+  const stripSaid = useRef<string | null>(null);
+  useEffect(() => { if (!romanHere) stripSaid.current = null; }, [romanHere]);
+  const showStrip = (high: number) => {
+    setStripHigh(high);
+    const says = `${roman.phase} ${roman.error ?? ""}`;
+    if (stripSaid.current === says) return;
+    stripSaid.current = says;
+    if (roman.phase === "done") bring(stripRef.current, 0, 0);
+    else if (roman.phase === "choosing" || high >= seen.current.height * STRIP_STAYS) bring(stripRef.current, 0);
   };
+  useEffect(() => {
+    if (roman.phase === "done") page.current?.scrollTo({ y: 0, animated: !reduced });
+  }, [roman.phase, reduced]);
+  /** Every way off the page, and to another week, asks first, once at a time, then turns the draft down. */
+  const asksLeave = useRef(false);
+  const leaveRoman = (leave: () => void) => {
+    if (roman.phase === "applying" || asksLeave.current) return; // the answer says what the week is now
+    asksLeave.current = true;
+    const stay = () => { asksLeave.current = false; };
+    Alert.alert(roman.unanswered ? DRAFT_WORDS.leaveLost : DRAFT_WORDS.leave, roman.unanswered ? WEEK_WORDS.mayStand : undefined, [
+      { text: DRAFT_WORDS.stay, style: "cancel", onPress: stay },
+      { text: DRAFT_WORDS.go, style: "destructive", onPress: () => { stay(); void roman.discard(); leave(); } },
+    ], { onDismiss: stay });
+  };
+  usePreventRemove(roman.works, ({ data: { action } }) => leaveRoman(() => navigation.dispatch({ ...action, target: navigation.getState().key })));
 
   const run = useCallback(
     async (
@@ -260,8 +293,8 @@ export default function ProgramEditorScreen({
         <CardsLoading label="Loading program" />
       </ProgramPlain>
     );
-  // Under the open sheet the page stays: with it would go what is known of a copy whose answer was lost.
-  if ((program.error && copyFrom === null) || !data) {
+  // Under the open sheet the page stays: with it would go what is known of a copy whose answer was lost. So it does while Roman's draft waits.
+  if ((program.error && copyFrom === null && !roman.works) || !data) {
     seen.current.y = 0; // the page is drawn anew after this, at its top
     return (
       <ProgramPlain>
@@ -280,6 +313,11 @@ export default function ProgramEditorScreen({
   /** To another week: the open day closes. A day there opens if its order still runs, or failed while the coach was away. */
   const goTo = (week: number) => {
     if (week === at.week) return;
+    if (roman.works) return leaveRoman(() => moveTo(week));
+    moveTo(week);
+  };
+  const moveTo = (week: number) => {
+    if (roman.phase === "choosing") roman.close();
     void HapticService.selection();
     const missed = failure?.late && failure.slot?.week === week ? failure : null;
     const waits = missed?.slot ?? (busy?.slot?.week === week ? busy.slot : undefined);
@@ -296,6 +334,18 @@ export default function ProgramEditorScreen({
   const selectedDay = selected
     ? (dayMap.get(`${selected.week}:${selected.day}`) ?? null)
     : null;
+  /** A day's line while Roman is on the week, and what came of it. */
+  const romanOn = (d: ProgramDay | undefined): RomanOnDay | undefined => {
+    if (!d || !romanHere) return undefined;
+    if (roman.on === d.plan_id) return { state: "on", words: WEEK_WORDS.on };
+    const r = roman.of(d.plan_id);
+    if (!r) return undefined;
+    if (!r.proposal?.changes.length) return { state: "said", words: r.error ?? r.proposal?.summary ?? WEEK_WORDS.none };
+    const n = roman.accepted(r).length;
+    return { state: n ? "in" : "out", count: changesIn(n), words: n ? `, ${WEEK_WISHES[roman.action].day}` : "" };
+  };
+  const romanDay = romanHere && roman.on ? (data.days.find((d) => d.plan_id === roman.on)?.day_index ?? null) : null;
+  const draftOpen = works && romanHere ? roman.of(selectedDay?.plan_id) : undefined;
 
   const startBlank = async (slot: Slot) => {
     const next = await run(
@@ -439,7 +489,11 @@ export default function ProgramEditorScreen({
   };
 
   // The open day (C_week): its buttons right under the row that was pressed, on the page.
-  const panel = selected ? (
+  const panel = works ? (draftOpen?.proposal?.changes.length ? (
+    <View ref={openDayRef} onLayout={showOpenDay}>
+      <WeekDayDraft key={draftOpen.day.plan_id} w={roman} day={draftOpen} />
+    </View>
+  ) : null) : selected ? (
     <View
       ref={openDayRef}
       onLayout={showOpenDay}
@@ -546,15 +600,17 @@ export default function ProgramEditorScreen({
         onScroll={(e) => { seen.current.y = e.nativeEvent.contentOffset.y; }}
         scrollEventThrottle={16}
         testID="program-page"
+        stickyHeaderIndices={pinned ? [1] : undefined}
       >
         <ProgramTop
           weeks={data.weeks}
+          square={romanHere}
           under={
             <View style={[styles.weekTop, low && styles.weekTopLow, tight && styles.weekTopTight]}>
               {data.weeks > WEEKS_WITHOUT_LINE ? <WeekNumbers weeks={data.weeks} week={at.week} over={over} onWeek={goTo} /> : null}
               <WeekLine weeks={data.weeks} week={at.week} onWeek={goTo} />
               {strip ? (
-                <DayStrip over={over} filled={(day) => dayMap.has(`${at.week}:${day}`)} open={at.day} onDay={(day) => pick(at.week, day)} />
+                <DayStrip over={over} filled={(day) => dayMap.has(`${at.week}:${day}`)} open={at.day ?? romanDay} onDay={(day) => { if (!works || canOpen(romanOn(dayMap.get(`${at.week}:${day}`)))) pick(at.week, day); }} />
               ) : null}
             </View>
           }
@@ -578,6 +634,12 @@ export default function ProgramEditorScreen({
             ].join(DOT)}
           </TopLine>
         </ProgramTop>
+        {/* The second child, so that it can stay at the top: React Native counts the children that are there. */}
+        {romanHere ? (
+          <View ref={stripRef} style={styles.strips} onLayout={(e) => showStrip(e.nativeEvent.layout.height)}>
+            <RomanWeekStrip w={roman} />
+          </View>
+        ) : null}
 
         {archived ? (
           <View ref={noticeRef} onLayout={showNotice}>
@@ -590,12 +652,12 @@ export default function ProgramEditorScreen({
           <Notice text="Workouts save when you tap Save in the builder." />
         ) : null}
 
-        {editable && copied && !(copied.undo && data.version > copied.undo.version) ? (
+        {editable && copied && !works && !(copied.undo && data.version > copied.undo.version) ? (
           <CopiedLine line={copied} undoing={busy?.label === "undo"} box={copiedRef} onLayout={showCopied} onUndo={busy ? undefined : undoCopy} />
         ) : null}
 
         <View style={[styles.week, tight && styles.weekTight]}>
-          {editable && data.days.some((d) => d.week_index === at.week) ? (
+          {editable && !works && data.days.some((d) => d.week_index === at.week) ? (
             <View style={styles.actions}>
               <SmallButton
                 wrap
@@ -615,16 +677,12 @@ export default function ProgramEditorScreen({
                   tone="outline"
                   mark={<RomanFace size={20} />}
                   label="Ask Roman"
-                  onPress={() => openWeekAi(at.week)}
+                  disabled={!!busy}
+                  onPress={() => roman.open(at.week)}
                   accessibilityHint={`Progress week ${at.week + 1} or make it a deload week`}
                 />
               ) : null}
             </View>
-          ) : null}
-          {aiNotice?.week === at.week ? (
-            <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: sc.textPrimary }]}>
-              {aiNotice.text}
-            </Text>
           ) : null}
           {data.days.length === 0 ? sentence : null}
           <View style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
@@ -638,13 +696,15 @@ export default function ProgramEditorScreen({
                 canEdit={data.can_edit}
                 canFill={editable}
                 stacked={stacked}
+                roman={romanOn(dayMap.get(`${at.week}:${day}`))}
+                rests={works}
                 onPick={pick}
                 onOpenBuilder={openDay}
                 panel={at.day === day ? panel : null}
               />
             ))}
           </View>
-          {data.days.length === 0 ? null : sentence}
+          {data.days.length === 0 || works ? null : sentence}
         </View>
 
         {data.description ? (
@@ -670,7 +730,7 @@ export default function ProgramEditorScreen({
           </View>
         ) : null}
 
-        <View style={[styles.actions, styles.pageActions]}>
+        {works ? null : <View style={[styles.actions, styles.pageActions]}>
           <SmallButton
             wrap
             icon="pricetag"
@@ -710,9 +770,9 @@ export default function ProgramEditorScreen({
               disabled={!!busy}
             />
           ) : null}
-        </View>
+        </View>}
       </ScrollView>
-      <PageFoot>
+      {works ? null : <PageFoot>
         <PrimaryButton
           label="Assign to clients"
           disabled={archived || data.filled_days === 0}
@@ -723,29 +783,7 @@ export default function ProgramEditorScreen({
               : "Pick clients and a start date"
           }
         />
-      </PageFoot>
-      {weekAi ? (
-        <WeekAiSheet
-          action={weekAi.action}
-          week={weekAi.week}
-          days={data.days.filter((d) => d.week_index === weekAi.week)}
-          status={aiEntry.status}
-          onClose={() => setWeekAi(null)}
-          onApplied={(changes, days) => {
-            setAiNotice({
-              week: weekAi.week,
-              text: `Applied ${plural(changes, "change", "changes")} across ${plural(days, "day", "days")} in week ${weekAi.week + 1}.`,
-            });
-            setCopied(null); // a workout of the copy may be another one now
-            void program.refetch();
-            void invalidate();
-            // ROW-NOTE-M: a kept plan of that week is read again now, so the builder does not open on the old one.
-            for (const d of data.days) {
-              if (d.week_index === weekAi.week) void qc.invalidateQueries({ queryKey: ["workout-plans", d.plan_id], refetchType: "all" });
-            }
-          }}
-        />
-      ) : null}
+      </PageFoot>}
       {copyFrom !== null ? (
         <CopyWeekSheet
           program={data}
@@ -950,6 +988,10 @@ function DayStrip({ over, filled, open, onDay }: { over: boolean; filled: (day: 
   );
 }
 
+/** ROMAN-WEEK: Roman is `on` the day; its changes are `in`, or all taken `out`; or a line says why there are none. */
+interface RomanOnDay { state: "on" | "in" | "out" | "said"; count?: string; words: string }
+const canOpen = (roman?: RomanOnDay) => roman?.state === "in" || roman?.state === "out";
+
 /** One day of a week (C_week): a row that opens the day under itself. It is drawn again only when it opens, closes or changes. */
 const DayRow = React.memo(function DayRow({
   week,
@@ -959,6 +1001,8 @@ const DayRow = React.memo(function DayRow({
   canEdit,
   canFill,
   stacked,
+  roman,
+  rests,
   onPick,
   onOpenBuilder,
   panel,
@@ -971,12 +1015,18 @@ const DayRow = React.memo(function DayRow({
   canFill: boolean;
   /** Large text on a narrow phone: the day and the sign stand over the name, so that no long word of it breaks. */
   stacked: boolean;
+  /** What Roman does with this day now, or did. */
+  roman?: RomanOnDay;
+  /** While Roman is on the week only a day with a draft opens: its changes. */
+  rests: boolean;
   onPick: (week: number, day: number, keep?: boolean) => void;
   onOpenBuilder: (d: ProgramDay) => void;
   panel: React.ReactNode;
 }) {
   const { semanticColors: sc } = useTheme();
-  const sign = open ? "chevron-up" : workout ? "chevron-down" : canFill ? "add" : null;
+  const off = rests && !canOpen(roman);
+  const sign = open ? "chevron-up" : workout ? (roman?.state === "said" && rests ? null : "chevron-down") : canFill ? "add" : null;
+  const wash = roman?.state === "on" || roman?.state === "in";
   const mark = sign ? (
     <Ionicons
       name={sign}
@@ -992,20 +1042,22 @@ const DayRow = React.memo(function DayRow({
     </Text>
   );
   return (
-    <View style={day > 0 && [styles.line, { borderTopColor: sc.border }]}>
+    <View style={[day > 0 && [styles.line, { borderTopColor: sc.border }], wash && styles.wash, roman?.state === "on" && styles.pale]}>
+      {wash ? <View style={styles.moss} /> : null}
       <Pressable
+        disabled={off || undefined}
         accessibilityRole="button"
         accessibilityLabel={`Week ${week + 1}, ${DAY_LABELS[day]}: ${
           workout
-            ? `${workout.name}, ${plural(workout.exercise_count, "exercise", "exercises")}`
+            ? `${workout.name}, ${roman ? `${roman.count ?? ""}${roman.words}` : plural(workout.exercise_count, "exercise", "exercises")}`
             : "rest day, empty"
         }`}
-        accessibilityState={{ selected: open }}
+        accessibilityState={off ? { selected: open, disabled: true } : { selected: open }}
         accessibilityActions={
           // S-MWB-4: only an editable program offers the builder,
           // matching the visible button (a read-only day would
           // open a builder whose saves the server refuses).
-          workout && canEdit
+          workout && canEdit && !rests
             ? [
                 { name: "activate", label: "Select" },
                 { name: "open", label: "Open in workout builder" },
@@ -1013,6 +1065,7 @@ const DayRow = React.memo(function DayRow({
             : [{ name: "activate", label: "Select" }]
         }
         onAccessibilityAction={(e) => {
+          if (off) return;
           if (e.nativeEvent.actionName === "open" && workout && canEdit) onOpenBuilder(workout);
           else onPick(week, day, true);
         }}
@@ -1038,7 +1091,12 @@ const DayRow = React.memo(function DayRow({
             </Text>
             {stacked ? null : mark}
           </View>
-          {workout ? <Facts of={workout} /> : null}
+          {roman ? (
+            <Text style={styles.small}>
+              {roman.count ? <Text style={styles.count}>{roman.count}</Text> : null}
+              {roman.words}
+            </Text>
+          ) : workout ? <Facts of={workout} /> : null}
         </View>
       </Pressable>
       {panel}
@@ -1101,6 +1159,8 @@ const DAYS_TUCK = 1;
 /** What is left between "Days" and its row when the row goes as far as it may. Less than the tuck: both words stand over. */
 const daysLeft = (width: number, fontScale: number) =>
   width - 2 * layout.gutter - Math.ceil(DAYS_WIDE * fontScale) - DAYS_PLACES + DAYS_OUT;
+/** Roman's strip stays at the top of the page while it takes less of it than this. */
+const STRIP_STAYS = 0.6;
 const DAY_WIDTH = 56;
 const ROW_IN_SIGHT = 60;
 /** The longest usual word of a workout's name at normal text ("Conditioning"). */
@@ -1187,6 +1247,12 @@ const styles = StyleSheet.create({
   dayOver: { flex: 1, width: undefined },
   name: { ...typography.h2, fontSize: 22, lineHeight: 28 },
   rest: { ...typography.body, color: palette.graphite },
+  // C9: a day with Roman's changes.
+  strips: { marginHorizontal: -layout.gutter },
+  wash: { backgroundColor: voiceShades.leafWash },
+  moss: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4, backgroundColor: forestPop.moss, zIndex: 1 },
+  pale: { opacity: 0.5 },
+  count: { fontFamily: voiceFaces.semibold, fontWeight: "600" },
   pressed: { opacity: 0.6 },
   panel: {
     marginHorizontal: spacing.md,

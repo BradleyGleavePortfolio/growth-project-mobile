@@ -4,10 +4,10 @@
  * stand-in here.
  */
 import React from 'react';
-import { act, render, within } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CoachWorkoutBuilderScreen from '../../../../screens/coach/CoachWorkoutBuilderScreen';
-import WeekAiSheet from '../../ai-entry/WeekAiSheet';
+import { RomanWeek } from '../../../../testSupport/romanWeek';
 import CoachExerciseName from '../CoachExerciseName';
 
 const mockName = jest.fn();
@@ -123,9 +123,10 @@ describe('EXERCISE-NAME-M: the pages', () => {
     mockWrite.mockResolvedValue({ data: { draft_id: 'd0', summary: 'One less.', dropped: [], context_used: [], screening_flag: false, changes: [change] } });
     const day = { week_index: 0, day_index: 0, plan_id: 'plan-0', name: 'Legs', type: 'strength' as const, duration_estimate_minutes: null, exercise_count: 4, updated_at: '' };
     const status = { state: 'on' as const, create: true, edit: true, credits: { remaining_pct: 50, resets_at: null }, label: 'Ask AI' };
-    const s = await render(<WeekAiSheet action="deload" week={0} days={[day]} status={status} onClose={jest.fn()} onApplied={jest.fn()} />);
+    const s = await render(<RomanWeek days={[day]} status={status} />);
+    await fireEvent.press(s.getByTestId('week-ai-deload'));
     await land();
-    expect(s.getByTestId('week-ai-change-plan-0:c0')).toHaveTextContent(/Back Squat/);
+    expect(s.getByTestId('ai-change-c0')).toHaveTextContent(/Back Squat/);
     expect(s.queryByText('seed:legs-001')).toBeNull();
   });
 });
