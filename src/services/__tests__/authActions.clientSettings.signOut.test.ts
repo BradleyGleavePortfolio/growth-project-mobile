@@ -181,8 +181,9 @@ it('SETTINGS-SIGNOUT-M: none of client A\'s settings reaches client B after sign
   for (const key of Object.keys(A_CHOICES) as Array<keyof ClientSettings>) {
     expect({ key, value: b.result.current.settings[key] }).toEqual({ key, value: expected[key] });
   }
-  // What B's phone keeps for her: her own goal, nothing of A's.
-  expect(JSON.parse((await AsyncStorage.getItem('gp_client_settings')) ?? '{}')).toEqual(expected);
+  // What B's phone keeps for her: her own goal, nothing of A's. Her profile has no meals, and the 4 of the start is not kept as an answer.
+  const { mealsPerDay: _start, ...kept } = expected;
+  expect(JSON.parse((await AsyncStorage.getItem('gp_client_settings')) ?? '{}')).toEqual(kept);
 });
 
 it('SETTINGS-SIGNOUT-M: the sign-out after a refused session renewal (opts.sessionFence) also removes client A\'s settings (ruling 7237346197)', async () => {

@@ -4,6 +4,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { profileApi } from '../../services/api';
 import { setHapticsEnabled } from '../../ui/haptics/haptics.service';
 import { DEFAULT_SETTINGS, resetSettingsAtSignOut, SETTINGS_KEY, useSettings, type ClientSettings } from '../useSettings';
 
@@ -77,4 +78,26 @@ it('one person: three switches turned at once are all kept, on a phone with no s
     expect(await onPhone()).toEqual({ ...(saved ?? DEFAULT_SETTINGS), weeklySummary: false, dailyCheckin: false, hapticsEnabled: false });
     expect(setHapticsEnabled).toHaveBeenLastCalledWith(false);
   }
+});
+
+it('the meals one person answered in the consultation never reach the next person, early or late', async () => {
+  let late: (v: unknown) => void = () => undefined;
+  const reads = jest.mocked(profileApi.get);
+  reads.mockResolvedValueOnce({ data: { meals_per_day: 6 } } as never);
+  await signsOut();
+  const first = await opens();
+  await waitFor(() => expect(first.result.current.settings.mealsPerDay).toBe(6));
+  await first.unmount();
+  await signsOut();
+  reads.mockImplementationOnce((() => new Promise((ok) => { late = ok; })) as never);
+  const second = await opens();
+  expect(second.result.current.settings.mealsPerDay).toBe(DEFAULT_SETTINGS.mealsPerDay);
+  await second.unmount();
+  await signsOut(); // her answer is still on its way
+  reads.mockResolvedValueOnce({ data: { meals_per_day: 3 } } as never);
+  const third = await opens();
+  await waitFor(() => expect(third.result.current.settings.mealsPerDay).toBe(3));
+  await answers(() => late({ data: { meals_per_day: 5 } }));
+  expect(third.result.current.settings.mealsPerDay).toBe(3);
+  expect((await onPhone())?.mealsPerDay).toBe(3);
 });
