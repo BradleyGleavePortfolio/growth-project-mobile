@@ -42,24 +42,24 @@ export function firstWeekFromWire(raw: unknown): FirstWeek | null {
 export interface NewClient { client: RosterClient; week: FirstWeek }
 export interface NewClients { stuck: NewClient[]; quiet: NewClient[]; total: number }
 
-/** The longest wait first; who was written to today stands after who was not. A blocked client gets no messaging, so is not here. */
+/** The longest wait first; who was written to today stands after who was not, but a missing program still waits for the coach. A blocked client gets no messaging, so is not here. */
 export function newClients(roster: readonly RosterClient[], blockedIds: ReadonlySet<string>, now: Date = new Date()): NewClients {
   const today = bucketDateLocal(now);
   const rows = roster.flatMap((client) => (client.firstWeek && client.status !== 'archived' && !blockedIds.has(client.id) ? [{ client, week: client.firstWeek }] : []));
-  const written = (r: NewClient) => (r.week.stuck && r.week.messagedOn === today ? 1 : 0);
+  const written = (r: NewClient) => (r.week.stuck && r.week.stuck !== 'plan' && r.week.messagedOn === today ? 1 : 0);
   rows.sort((a, b) => written(a) - written(b) || b.week.day - a.week.day || rosterDisplayName(a.client).localeCompare(rosterDisplayName(b.client)));
   const stuck = rows.filter((r) => r.week.stuck);
   return { stuck, quiet: rows.filter((r) => !r.week.stuck), total: rows.length };
 }
 
-const REASON: Record<StuckAt, string> = { sign_up: 'Sign-up not finished', plan: 'No plan yet', workout: 'No workout yet', meal: 'No meal yet' };
+const REASON: Record<StuckAt, string> = { sign_up: 'Sign-up not finished', plan: 'No program yet', workout: 'No workout done yet', meal: 'No meal logged yet' };
 export const dayLine = (w: FirstWeek) => `Day ${w.day}`;
-/** "No workout yet, day 3"; the day alone for a client who is not stuck. */
+/** "No workout done yet, day 3"; the day alone for a client who is not stuck. */
 export const stuckLine = (w: FirstWeek) => (w.stuck ? `${REASON[w.stuck]}, day ${w.day}` : dayLine(w));
 
-/** The marks the server gave, in their order. */
+/** The marks the server gave, in their order. "Program" is done by a program, a workout or a meal plan the coach gave. */
 export const marksOf = (w: FirstWeek): { label: string; done: boolean }[] =>
-  ([['Signed up', w.signedUp], ['Plan', w.plan], ['Workout', w.workout], ['Meal', w.meal]] as const)
+  ([['Signed up', w.signedUp], ['Program', w.plan], ['First workout', w.workout], ['First meal', w.meal]] as const)
     .flatMap(([label, done]) => (done === null ? [] : [{ label, done }]));
 
 /** "Messaged today", "Messaged Thu"; null when nobody wrote by hand. */
@@ -69,12 +69,11 @@ export function messagedWord(w: FirstWeek, now: Date = new Date()): string | nul
 }
 
 /** The words that stand in the coach's message field. The coach reads them, changes them and sends them, or does not. */
-export function readyMessage(c: RosterClient, at: StuckAt): string {
+export function readyMessage(c: RosterClient, at: Exclude<StuckAt, 'plan'>): string {
   const name = c.firstName?.trim();
   const hi = name ? `Hi ${name},` : 'Hi,';
   switch (at) {
-    case 'sign_up': return `${hi} your plan starts with the questions in the app. They take a few minutes, and your answers so far are kept. Is anything unclear?`;
-    case 'plan': return `${hi} before I set up your plan: which days suit you best for training?`;
+    case 'sign_up': return `${hi} the questions in the app help me build your program. They take a few minutes, and your answers so far are kept. Is anything unclear?`;
     case 'workout': return `${hi} how is your first week going? Your first workout is ready in the app. Is anything in the way that I can help with?`;
     case 'meal': return `${hi} how is eating going this week? Log one meal today, any meal, and I can help you from there.`;
   }

@@ -1,7 +1,8 @@
 /**
  * NEW-CLIENTS: the Home's card "New clients" (under Needs you) and its list, which opens over the Home as Plan ended does.
  * On top only who is stuck in the first seven days: the one reason, the marks and Message, which opens the client's chat
- * with the words already in its field. Nothing is sent from here: the coach reads, changes and sends. The others are one
+ * with the words already in its field; who has no program gets "Give program" (SeveralChoose, for that client alone)
+ * instead. Nothing is sent or given from here: the coach reads, changes and sends. The others are one
  * quiet line, which opens to their days and marks, with no reason and no message. Look: Needs you (NeedsYouList.tsx).
  */
 import React, { useState } from 'react';
@@ -55,22 +56,22 @@ export function NewClientsCard({ data, onOpen }: { data: NewClients; onOpen: () 
   );
 }
 
-/** Large letters or a narrow phone: four marks side by side, or a name beside Message, would break inside a word. */
-function useLarge() {
+/** Large letters or a narrow phone: a name beside its button, or four marks side by side, would break. */
+function useRoom() {
   const { width, fontScale } = useWindowDimensions();
-  return width / fontScale < 330;
+  return { under: width / fontScale < 330, twoByTwo: (width - 60) / fontScale < 326 };
 }
 
-/** The marks the server gave, side by side; two by two when the letters are large. */
+/** The marks the server gave, side by side; two by two without the room. */
 function Marks({ week }: { week: FirstWeek }) {
   const cs = useCardStyles();
-  const large = useLarge();
+  const { twoByTwo } = useRoom();
   const marks = marksOf(week);
   return (
-    <View style={[s.marks, large && s.marksLarge]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+    <View style={[s.marks, twoByTwo && s.marksLarge]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       {marks.map((m, i) => (
-        <View key={m.label} style={large ? s.markLarge : s.mark}>
-          {!large && i > 0 ? <View style={[s.bar, { backgroundColor: m.done && marks[i - 1].done ? forestPop.deep : styleA.cardLine }]} /> : null}
+        <View key={m.label} style={twoByTwo ? s.markLarge : s.mark}>
+          {!twoByTwo && i > 0 ? <View style={[s.bar, { backgroundColor: m.done && marks[i - 1].done ? forestPop.deep : styleA.cardLine }]} /> : null}
           <View style={[s.dot, m.done ? s.dotDone : s.dotOpen]}>{m.done ? <Ionicons name="checkmark" size={14} color={forestPop.leaf} /> : null}</View>
           <Text style={[cs.muted, m.done && { color: cs.title.color }]}>{m.label}</Text>
         </View>
@@ -100,7 +101,7 @@ export function NewClientsList({ data, refreshing, failed, onReload, onClose, no
   const { colors, semanticColors: sc } = useTheme();
   const cs = useCardStyles();
   const { top, bottom } = useScreenInsets();
-  const under = useLarge(); // Message stands under the name then
+  const { under } = useRoom(); // the button stands under the name then
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { x, close } = useOverHome(onClose);
   const [tapped, setTapped] = useState(false);
@@ -111,13 +112,16 @@ export function NewClientsList({ data, refreshing, failed, onReload, onClose, no
     void HapticService.softImpact();
     navigation.navigate('ClientsStack', { screen: 'ClientDetail', params: { clientId: r.client.id, clientName: rosterDisplayName(r.client) }, initial: false });
   };
-  const write = (r: NewClient) => {
+  const act = ({ client, week }: NewClient) => {
+    const name = rosterDisplayName(client);
     void HapticService.softImpact();
-    if (r.week.stuck) openInboxChat(navigation, r.client.id, rosterDisplayName(r.client), readyMessage(r.client, r.week.stuck));
+    if (week.stuck === 'plan') navigation.navigate('ClientsStack', { screen: 'SeveralChoose', params: { kind: 'program', ids: [client.id] }, initial: false });
+    else if (week.stuck) openInboxChat(navigation, client.id, name, readyMessage(client, week.stuck));
   };
   const stuckCard = (r: NewClient) => {
     const name = rosterDisplayName(r.client);
     const messaged = messagedWord(r.week, now);
+    const give = r.week.stuck === 'plan';
     return (
       <View key={r.client.id} style={[cs.card, s.person]}>
         <View style={under ? s.headUnder : s.head}>
@@ -138,10 +142,11 @@ export function NewClientsList({ data, refreshing, failed, onReload, onClose, no
             </View>
           </Pressable>
           <Pressable
-            style={({ pressed }) => [s.act, { borderColor: cs.title.color }, pressed && s.pressed]} onPress={() => write(r)} accessibilityRole="button"
-            accessibilityLabel={`Message ${name}`} accessibilityHint="Opens your chat with the words already there" testID={`new-message-${r.client.id}`}
+            style={({ pressed }) => [s.act, { borderColor: cs.title.color }, pressed && s.pressed]} onPress={() => act(r)} accessibilityRole="button"
+            accessibilityLabel={give ? `Give ${name} a program` : `Message ${name}`} accessibilityHint={give ? undefined : 'Opens your chat with the words already there'}
+            testID={`new-${give ? 'give' : 'message'}-${r.client.id}`}
           >
-            <Text style={[s.actText, { color: cs.title.color }]} maxFontSizeMultiplier={1.6}>Message</Text>
+            <Text style={[s.actText, { color: cs.title.color }]} maxFontSizeMultiplier={1.6}>{give ? 'Give program' : 'Message'}</Text>
           </Pressable>
         </View>
         <Marks week={r.week} />
@@ -222,8 +227,8 @@ const s = StyleSheet.create({
   point: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#8A2A1F' }, // NeedsYouList DOT.quiet
   act: { minHeight: 48, minWidth: 84, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: radius.button, borderWidth: 1.5 },
   actText: { ...typography.bodyMd, fontFamily: SEMI, fontSize: 15 },
-  marks: { flexDirection: 'row' },
-  marksLarge: { flexWrap: 'wrap', rowGap: 8 },
+  marks: { flexDirection: 'row', marginHorizontal: -8 }, // "First workout" keeps one line on a phone of 390
+  marksLarge: { flexWrap: 'wrap', rowGap: 8, marginHorizontal: 0 },
   mark: { flex: 1, alignItems: 'center', gap: 5 },
   markLarge: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: 8 },
   bar: { position: 'absolute', top: DOT / 2 - 1, left: '-50%', right: '50%', marginHorizontal: DOT / 2, height: 1.5 }, // from the dot before to this one

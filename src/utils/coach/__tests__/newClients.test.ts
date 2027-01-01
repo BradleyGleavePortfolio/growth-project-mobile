@@ -27,7 +27,7 @@ it('one reason in plain words, and a message that names the person and never the
   const reasons = (['sign_up', 'plan', 'workout', 'meal'] as const).map((stuck) => stuckLine(week({ stuck })));
   expect(reasons).toEqual(['Sign-up not finished, day 3', 'No program yet, day 3', 'No workout done yet, day 3', 'No meal logged yet, day 3']);
   expect((['sign_up', 'workout', 'meal'] as const).map((stuck) => readyMessage(person('a', 'Jordan', null), stuck))).toEqual([
-    'Hi Jordan, your plan starts with the questions in the app. They take a few minutes, and your answers so far are kept. Is anything unclear?',
+    'Hi Jordan, the questions in the app help me build your program. They take a few minutes, and your answers so far are kept. Is anything unclear?',
     'Hi Jordan, how is your first week going? Your first workout is ready in the app. Is anything in the way that I can help with?',
     'Hi Jordan, how is eating going this week? Log one meal today, any meal, and I can help you from there.',
   ]);
