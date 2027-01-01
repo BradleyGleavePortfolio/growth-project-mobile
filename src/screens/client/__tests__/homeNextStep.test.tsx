@@ -9,6 +9,8 @@ import { createNavigationContainerRef, NavigationContainer, type ParamListBase }
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { queryClient } from '../../../services/queryClient';
+import { allAnswered } from '../../../testSupport/answers';
 import type { MealType } from '../../../types';
 import { addDays, getTodayString } from '../../../utils/date';
 
@@ -88,8 +90,9 @@ const nav = createNavigationContainerRef<ParamListBase>();
 const FoodDay = ({ navigation, route }: { navigation: { setParams: (p: object) => void }; route: { params?: { editEntry?: string } } }) => (
   <LogScreen editEntry={route.params?.editEntry} onEditEntry={() => navigation.setParams({ editEntry: undefined })} />
 );
+let client: QueryClient;
 const open = () => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  <QueryClientProvider client={client = new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <NavigationContainer ref={nav}>
       <Tab.Navigator screenOptions={{ headerShown: false }}>
         <Tab.Screen name="Home" component={HomeScreen} />
@@ -144,7 +147,7 @@ it.each<[string, () => void, string]>([
 it('names no meal before the food of the day is read', async () => {
   mockDay.hasLoadedDay = false;
   await open();
-  await act(async () => { await new Promise((r) => { setTimeout(r, 50); }); });
+  await allAnswered(client, queryClient);
   expect(screen.getByTestId('cta-skeleton')).toBeTruthy();
   expect(screen.queryByTestId('home-continue-cta')).toBeNull();
 });
