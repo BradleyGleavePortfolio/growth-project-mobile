@@ -88,7 +88,7 @@ function DayCard({ day, kcal, protein, noun, scale }: { day: Day; kcal: number; 
   const protLeft = Math.round(day.target.protein_g - day.eaten.protein_g - protein);
   const before = day.meals.length === 1 ? day.meals[0].label : 'So far';
   const parts = [
-    { key: 'before', words: `${before} ${num(Math.round(day.eaten.kcal))}`, n: day.eaten.kcal, color: sc.data.range === sc.surface.forestBand ? sc.surface.sageLine : sc.data.plannedOnDark },
+    { key: 'before', words: `${before} ${num(Math.round(day.eaten.kcal))}`, n: day.eaten.kcal, color: sc.data.plannedOnDark },
     { key: 'this', words: `This ${noun} ${num(kcal)}`, n: kcal, color: gold[300] },
     { key: 'left', words: `Left ${num(Math.round(left))}`, n: left, color: withAlpha(sc.textOnAccent, 0.3) },
   ].filter((p) => p.n > 0);
