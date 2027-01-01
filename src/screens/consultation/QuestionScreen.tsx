@@ -579,7 +579,7 @@ function ScreeningBody(props: BodyProps) {
           );
         })}
       </InSight>
-      <View accessibilityRole="radiogroup" style={{ gap: 12 }}>
+      <View accessibilityRole="radiogroup" style={{ gap: 12, marginTop: 8 }}>
         {SCREENING_ANSWERS.map((o) => (
           <OptionRow key={o.value} option={o} selected={answer === o.value} tiles={tiles} onPress={() => choose(o.value)} testID={`consult-screening-${o.value}`} />
         ))}
