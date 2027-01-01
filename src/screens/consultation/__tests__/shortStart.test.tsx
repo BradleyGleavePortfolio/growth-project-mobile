@@ -28,7 +28,7 @@ async function open(from: Answers, at: string) {
   let taps = 0;
   const tap = async (...ids: string[]) => { for (const id of ids) { await fireEvent.press(await view.findByTestId(id)); taps += 1; } };
   return { view, tap, taps: () => taps, waits: () => view.getByTestId('consult-continue').props.accessibilityState.disabled === true,
-    saved: () => Object.assign({}, ...api.save.mock.calls.map((c: [{ answers: Answers }]) => c[0].answers)) as Answers };
+    saved: () => Object.assign({}, ...(api.save.mock.calls as unknown as [{ answers: Answers }][]).map(([body]) => body.answers)) as Answers };
 }
 
 it('the pages ask everything the server needs, Home asks the rest, and no question is lost', () => {

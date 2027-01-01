@@ -106,7 +106,7 @@ export default function LaterQuestion({ later, onNotNow }: { later: Later; onNot
       <Text accessibilityRole="header" style={{ ...typography.body, color: sc.textPrimary }}>{question.question}</Text>
       <Text style={{ ...typography.bodySmall, color: sc.textMuted, marginTop: 4, marginBottom: 12 }}>{fillCopy(question.sub ?? question.why ?? '', ctx)}</Text>
       {/* Words of one's own are for the sign-up pages and the chat: no field opens in the middle of Home. */}
-      <QuestionAnswers together screen={{ ...question, detail: undefined }} answers={answers} ctx={ctx} now={new Date()}
+      <QuestionAnswers together screen={{ ...question, detail: undefined, big: false }} answers={answers} ctx={ctx} now={new Date()}
         onAnswer={(key, next) => { setAnswers({ [key]: next }); if (!many && next != null) void save(next); }} />
       {state === 'failed' ? <Text accessibilityLiveRegion="polite" style={{ ...typography.bodySmall, color: sc.textPrimary, marginTop: 8 }}>Could not save your answer. Try again.</Text> : null}
       <View style={quietActions.row}>

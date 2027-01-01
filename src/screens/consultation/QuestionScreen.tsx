@@ -303,8 +303,7 @@ export function QuestionAnswers({ screen, answers, ctx, now, onAnswer, together 
   const validation = validateScreen(screen, answers, now);
   const options = optionsFor(screen, now);
   const tiles = tilesOn(screen.id);
-  const pills = together && options.every((o) => !o.sub && o.label.length <= 24);
-  const big = screen.big && !pills;
+  const pills = together && !screen.big && options.every((o) => !o.sub && o.label.length <= 24);
   const advances = !together && !!screen.autoAdvance;
 
   const detail = screen.detail && detailShown(screen, answers) ? (
@@ -380,10 +379,10 @@ export function QuestionAnswers({ screen, answers, ctx, now, onAnswer, together 
   const max = screen.validation?.maxSelections;
   const capped = multi && !!max && cur.length >= max;
   // C7 Style B: one answer of a few is a full-width tile (B_food); more than one stays pills (N2, as built).
-  const asRows = tiles && !multi && !big && !pills;
+  const asRows = tiles && !multi && !screen.big && !pills;
   return (
     <View>
-      <View style={asRows ? { gap: 12 } : big ? s.chipsBig : s.chips} accessibilityRole={multi ? undefined : 'radiogroup'} testID={big ? 'consult-chips-big' : undefined}>
+      <View style={asRows ? { gap: 12 } : screen.big ? s.chipsBig : s.chips} accessibilityRole={multi ? undefined : 'radiogroup'} testID={screen.big ? 'consult-chips-big' : undefined}>
         {options.map((o) => asRows ? (
           <OptionRow
             key={o.value}
@@ -398,7 +397,7 @@ export function QuestionAnswers({ screen, answers, ctx, now, onAnswer, together 
             key={o.value}
             option={o}
             single={!multi}
-            big={big}
+            big={screen.big}
             selected={multi ? cur.includes(o.value) : value === o.value}
             capped={capped}
             tiles={tiles}
