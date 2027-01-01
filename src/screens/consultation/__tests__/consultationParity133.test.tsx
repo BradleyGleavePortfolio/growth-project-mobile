@@ -57,9 +57,9 @@ function renderScreen(id: string, answers: Answers = {}, ctx: CopyContext = { fi
 const HELPER_LINES = [goalWeightNote(100, 172, 'fat_loss'), goalWeightNote(200, 172, 'fat_loss')].filter(Boolean);
 const flat = (style: StyleProp<TextStyle>): TextStyle => StyleSheet.flatten(style) ?? {};
 
-/** Every template string a screen shows. */
+/** Every template string a screen shows, those of the questions it asks together too. */
 function screenStrings(screen: ScreenDef): string[] {
-  return [screen.roman, screen.question, screen.sub, screen.why, screen.detail?.textLabel, screen.detail?.chipsLabel].filter(
+  return [...(screen.parts ?? []).flatMap(screenStrings), screen.roman, screen.question, screen.sub, screen.why, screen.detail?.textLabel, screen.detail?.chipsLabel].filter(
     (t): t is string => typeof t === 'string',
   );
 }
