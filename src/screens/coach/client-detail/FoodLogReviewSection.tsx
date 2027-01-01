@@ -200,7 +200,7 @@ export function FoodLogReviewSection({
               <Text style={styles.logMacros}>No daily target available.</Text>
             )}
             <Text style={[styles.logMacros, { marginTop: 2 }]}>
-              {`Logged ${Math.min(grouped.length, days)} of ${days} days. Average ${kcalText(Math.round(windowTotals.calories / grouped.length))} kcal and ${Math.round(windowTotals.protein / grouped.length)} g protein.`}
+              {`Logged ${Math.min(grouped.length, days)} of ${days} days. Average ${kcalText(Math.round(windowTotals.calories / grouped.length))} kcal and ${Math.round(windowTotals.protein / grouped.length)}\u00A0g protein.`}
             </Text>
           </View>
           {grouped.map(([day, dayMeals]) => {
