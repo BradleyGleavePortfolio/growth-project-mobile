@@ -1,0 +1,162 @@
+/**
+ * What the pages of an own workout stand in (OWN-WORKOUT-M; made for the run log, which waits): a top row, one short question,
+ * the answers at the foot where the thumb is. Colors and measures are those of the "Line by line" pages.
+ */
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle } from 'react-native';
+import HapticPressable from '../../../components/HapticPressable';
+import { radius } from '../../../theme/tokens';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
+import { useScreenInsets } from '../../../ui/layout/Screen';
+import { useScreenAreaKeyboardOffset } from '../../../ui/layout/ScreenArea';
+import { MastheadBand } from '../workouts/workoutStyleC';
+import { BigButton, TopIcon, type LineButton } from '../active-workout/line/LinePage';
+import { inter, serif } from '../active-workout/line/LineRows';
+import { GUTTER, TOP_ROW, ems, fitTitle, foot, leftEdge, lineColors, linesOf } from '../active-workout/line/lineRules';
+
+export const c = lineColors.light;
+/** Letters grow with the phone's text to half as much again; the largest ones are given by the room. */
+export function useRunSizes() {
+  const { width, fontScale } = useWindowDimensions();
+  const grow = Math.min(fontScale || 1, 1.5);
+  return { col: width - 2 * GUTTER, width, scale: fontScale || 1, grow, label: Math.round(17 * grow), small: Math.round(16 * grow) };
+}
+
+export interface FrameProps {
+  /** Left: one question back. */
+  onBack?: () => void;
+  /** Right: a cross, or a word in its place. */
+  onCross?: () => void; word?: { label: string; onPress: () => void };
+  button?: LineButton; under?: React.ReactNode; children: React.ReactNode; onRoom?: (height: number) => void; testID: string;
+  /** OWN-WORKOUT-M: the dark page of a rest; what stays while the rest scrolls; what stands under the button. */
+  dark?: boolean; head?: React.ReactNode; after?: React.ReactNode;
+}
+export function RunFrame({ onBack, onCross, word, button, under, children, onRoom, testID, dark = false, head, after }: FrameProps): React.ReactElement {
+  const look = lineColors[dark ? 'dark' : 'light'];
+  const insets = useScreenInsets();
+  const { col, scale, label } = useRunSizes();
+  const offset = useScreenAreaKeyboardOffset();
+  return (
+    <View style={[styles.fill, { backgroundColor: look.page }]} testID={testID}>
+      {dark ? <MastheadBand color={look.page} /> : null}
+      <KeyboardAvoidingView style={[styles.fill, { paddingTop: insets.top }]} keyboardVerticalOffset={offset}>
+        {onBack || onCross || word ? (
+          <View style={styles.top}>
+            {onBack ? <TopIcon name="back" onPress={onBack} color={look.soft} /> : null}
+            <View style={styles.fill} />
+            {word ? (
+              <Pressable onPress={word.onPress} accessibilityRole="button" testID="run-finish" hitSlop={{ left: 8, right: 8 }} style={({ pressed }) => [styles.word, pressed && styles.pressed]}>
+                <Text allowFontScaling={false} style={[inter(label), styles.bold]}>{word.label}</Text>
+              </Pressable>
+            ) : onCross ? <TopIcon name="cross" onPress={onCross} color={look.soft} right /> : null}
+          </View>
+        ) : null}
+        {head ? <View style={styles.foot}>{head}</View> : null}
+        <ScrollView
+          style={styles.fill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+          onLayout={(e) => onRoom?.(e.nativeEvent.layout.height)}
+        >
+          {children}
+        </ScrollView>
+        <View style={[styles.foot, { paddingBottom: foot(insets.bottom) }]}>
+          {under}
+          {button ? <BigButton {...button} colors={look} col={col} scale={scale} /> : null}
+          {after}
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+export function Question({ text, style }: { text: string; style?: TextStyle }): React.ReactElement {
+  const { col, grow } = useRunSizes();
+  const large = Math.round(46 * grow);
+  const one = [large, Math.round(large * 0.87)].find((size) => linesOf(text, 'upright', size, col) < 2);
+  const size = fitTitle(text, one ?? Math.round(large * 0.87), col);
+  return <Text allowFontScaling={false} accessibilityRole="header" testID="run-question" style={[serif(size), styles.question, style]}>{text}</Text>;
+}
+
+export function Chip({ words, onPress, testID }: { words: string; onPress: () => void; testID: string }): React.ReactElement {
+  const { label } = useRunSizes();
+  return (
+    <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={words} testID={testID}
+      style={({ pressed }: { pressed: boolean }) => [styles.chip, pressed && styles.pressed]}>
+      <Text allowFontScaling={false} numberOfLines={1} style={inter(label)}>{words}</Text>
+    </HapticPressable>
+  );
+}
+export function Quiet({ words, onPress, testID }: { words: string; onPress: () => void; testID: string }): React.ReactElement {
+  const { label } = useRunSizes();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
+      <Text allowFontScaling={false} style={inter(label, c.soft)}>{words}</Text>
+    </Pressable>
+  );
+}
+/** Under the foot of the figures the phone keeps this much of their size free, and over them this much. */
+const AIR = { top: 0.29, bottom: 0.287, line: 1.211 };
+/**
+ * One large number over its green line, its unit beside it, in the phone's own number keys. It is as large as drawn (150)
+ * where the page has the room, and smaller where the keyboard or large letters leave less.
+ */
+export function BigNumber({ value, onChange, onSubmit, unit, whole, label, room }: {
+  value: string; onChange: (text: string) => void; onSubmit: () => void; unit: string; whole: boolean; label: string; room?: number;
+}): React.ReactElement {
+  const { col, grow } = useRunSizes();
+  const field = useRef<TextInput>(null);
+  // Told to come into use, never autoFocus: an iPhone selects the old number only then (LitNumbers).
+  useLayoutEffect(() => { field.current?.focus(); }, [whole]);
+  const unitSize = Math.round(Math.min(41 * grow, (col * 0.45) / ems(unit, 'upright')));
+  const wide = Math.max(ems(value || '00', 'figures', -0.02), 0.6);
+  const size = Math.floor(Math.max(56, Math.min(150, (col - 26 - unitSize * ems(unit, 'upright')) / wide, room === undefined ? 150 : (room - 24) / 0.82)));
+  const high = Math.ceil(AIR.line * size);
+  const letters: TextStyle = {
+    fontFamily: 'CormorantGaramond_500Medium', fontSize: size, lineHeight: high, letterSpacing: -0.02 * size, color: c.ink, fontVariant: ['lining-nums', 'tabular-nums'],
+  };
+  const lined = size * 0.11; // from the foot of the figures to the green line
+  return (
+    <View style={[styles.number, { marginTop: 14 - AIR.top * size, marginBottom: 14 }]}>
+      <View style={{ minWidth: value ? undefined : Math.min(190, col * 0.5), height: high - AIR.bottom * size + lined, paddingLeft: 2 }}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[letters, styles.unseen]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{value || ' '}</Text>
+        <TextInput
+          ref={field} value={value} onChangeText={onChange} onSubmitEditing={onSubmit} submitBehavior="submit" keyboardType={whole ? 'number-pad' : 'decimal-pad'} returnKeyType="next"
+          selectTextOnFocus selectionColor={Platform.OS === 'android' ? c.mark : c.fill} cursorColor={c.fill} underlineColorAndroid="transparent" maxLength={7}
+          allowFontScaling={false} accessibilityLabel={label} testID="run-number"
+          style={[letters, styles.field, { left: value ? leftEdge(value[0], size) + 2 : 0, height: high }]}
+        />
+        <View style={styles.mark} />
+      </View>
+      <Text allowFontScaling={false} numberOfLines={1} style={[serif(unitSize, c.ink, AIR.line), { marginBottom: lined - AIR.bottom * unitSize }]}>{unit}</Text>
+    </View>
+  );
+}
+
+/** Heights of what stands over and under the number, and what is left for it. */
+export function useRoom(): { room?: number; page: (height: number) => void; part: (name: string) => { onLayout: (e: LayoutChangeEvent) => void } } {
+  const [high, setHigh] = useState<Record<string, number>>({});
+  const set = (name: string, height: number) => setHigh((was) => (was[name] === height ? was : { ...was, [name]: height }));
+  const { page, ...parts } = high;
+  return {
+    room: page ? page - Object.values(parts).reduce((sum, one) => sum + one, 0) : undefined,
+    page: (height) => set('page', height),
+    part: (name) => ({ onLayout: (e) => set(name, e.nativeEvent.layout.height) }),
+  };
+}
+
+export const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  pressed: { opacity: 0.6 },
+  bold: { fontFamily: 'Inter_600SemiBold' },
+  center: { textAlign: 'center' },
+  top: { height: TOP_ROW, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: GUTTER },
+  word: { minWidth: TOP_ROW, height: TOP_ROW, alignItems: 'flex-end', justifyContent: 'center' },
+  content: { flexGrow: 1, paddingHorizontal: GUTTER, paddingBottom: 12 },
+  foot: { paddingHorizontal: GUTTER },
+  question: { marginTop: 6 },
+  chip: { alignSelf: 'flex-start', minHeight: 48, borderRadius: radius.chip, borderWidth: 1, borderColor: c.edge, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
+  quiet: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  number: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
+  unseen: { opacity: 0 },
+  field: { position: 'absolute', top: 0, right: -GUTTER / 2, padding: 0, margin: 0 },
+  mark: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: c.mark },
+});

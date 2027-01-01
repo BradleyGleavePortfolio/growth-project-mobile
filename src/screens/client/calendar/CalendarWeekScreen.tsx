@@ -26,6 +26,7 @@ import { useToday } from '../../../hooks/useToday';
 import { formatDayLabel, formatRange, formatTime, zonesDiffer } from '../../../calendar/calendarTime';
 import { addDays, bucketDateLocal, getLocalWeekStart, getTodayString } from '../../../utils/date';
 import { drawnPlanName } from '../../../utils/workout/planDisplayName';
+import { readOwn } from '../../../utils/own/ownWorkout';
 import { assignmentDay, instantDay, workoutDay } from '../../../utils/workout/workoutDay';
 import type { CalendarStackParamList } from '../../../navigation/calendarRoutes';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -45,7 +46,7 @@ export type CalendarWeekData = {
   sessions: CoachingSession[];
   workouts: ClientWorkoutAssignmentWithPlan[];
   checkIns: CheckIn[];
-  /** Workouts the client logged (Quick Workout, own routines, coach plans). */
+  /** Workouts the client logged (own workouts, own routines, coach plans). */
   logs?: ApiWorkoutSession[];
   /**
    * Saved workouts are complete only for days after this one (the oldest row
@@ -277,7 +278,10 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
     })),
     ...logs.filter((l) => workoutDay(l) === day).map((l) => ({
       id: l.id, testID: `week-log-${l.id}`, name: l.workout_name ? drawnPlanName(l.workout_name, 'card') : c['C4-S-84'], done: true,
-      open: () => nav.navigate('WorkoutTab', { screen: 'WorkoutHistoryEdit', params: { workout: JSON.stringify(l) }, initial: false }),
+      open: () => {
+        const own = readOwn(l); // OWN-WORKOUT-M: the client's own opens on its page, as on Train
+        nav.navigate('WorkoutTab', own ? { screen: 'OwnWorkout', params: { live: false, open: own }, initial: false } : { screen: 'WorkoutHistoryEdit', params: { workout: JSON.stringify(l) }, initial: false });
+      },
     })),
   ];
   const checkOn = (day: string) => data.checkIns.some((row) => row.date.slice(0, 10) === day);

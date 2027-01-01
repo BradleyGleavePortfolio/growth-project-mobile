@@ -29,6 +29,7 @@ import { layout, radius, schemeCard, typography } from '../../../theme/tokens';
 import { PrimaryButton, QuietTextButton, useScreenInsets } from '../../../ui';
 import { DayLetter, DayMark, SegmentedRing, type DayState } from '../../../ui/charts/StyleCMarks';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { addDays } from '../../../utils/date';
 import { noteForClient } from '../../../utils/coach/exerciseNote';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 import { clientLine, clientRoundsLine, clientStartedLine, clientTakenOutLine, restWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
@@ -151,13 +152,19 @@ function blockChange({ rows }: Block, changes: CoachChanges, coach: string | nul
 }
 
 /** The deep-forest week above the page. `children`: the tab's own header (title and icons), drawn light. */
-export function TrainMasthead({ rows, today, state, children }: {
+export function TrainMasthead({ rows, today, state, own = [], children }: {
   rows: ReadonlyArray<Row>; today: string; state: TrainState; children?: React.ReactNode;
+  /** OWN-WORKOUT-M: the days with a workout of the client's own. One has the same tick where the coach set nothing. */
+  own?: readonly string[];
 }) {
   const sc = useTheme().semanticColors;
   const insets = useScreenInsets();
   useStatusBarBand(sc.surface.masthead);
-  const week = useMemo(() => trainWeek(rows, today), [rows, today]);
+  const week = useMemo(() => {
+    const coached = trainWeek(rows, today);
+    const ticked = (date: string) => own.includes(date) && !rows.some((a) => dayOf(a) === date);
+    return { ...coached, days: coached.days.map((mark, d) => (ticked(addDays(weekStartOf(today), d)) ? 'done' : mark)) };
+  }, [rows, today, own]);
   const light = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
   const bar = { backgroundColor: sc.surface.forestBand };
@@ -220,7 +227,7 @@ export function TrainHead({ on, reading, wait, userId, tip, children, ...rest }:
 
 /**
  * Under the masthead: today's workout, Start workout, the coach's note, the details, the blocks. With no workout ever set, a
- * calm empty line (the tab's Quick workout stays the one forest action below it); with every workout done, nothing.
+ * calm empty line (the tab's own workout stays the one forest action below it); with every workout done, nothing.
  * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
  * or later), so the day shows nothing rather than the same workout twice.
  */

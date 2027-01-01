@@ -92,6 +92,7 @@ const SAVES_AND_READS: Array<[file: string, what: string, uses: RegExp]> = [
   ['src/components/home/rings/movements.ts', "Home's Movements ring: today's assignments, and own workouts of today", /assignmentDay\(a\) === today[\s\S]*workoutDay\(r\) === today/],
   ['src/components/home/rings/useWorkoutsToday.ts', "Home's button: today's other workout once one is done", /assignmentDay\(open\) === today/],
   ['src/offline/sync/sync-engine.ts', 'finished workouts on this phone: the day in the stored body', /day: workoutDay\(body\)/],
+  ['src/utils/own/ownWorkout.ts', "the client's own workout: read on its recorded day", /workoutDay\(row\)/],
   ['src/screens/client/train/TrainToday.tsx', "Train: today's coach workout, order and day label", /assignmentDay/],
   ['src/screens/client/WorkoutScreen.tsx', 'workout history: week counts, chart, day labels', /workoutDay\(/],
   ['src/screens/client/calendar/CalendarWeekScreen.tsx', 'calendar week: workouts and assignments per day', /assignmentDay\(/],
@@ -302,7 +303,10 @@ function parsesAStoredDate(file: string, source: string): boolean {
 const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/ActiveWorkoutScreen.tsx': [['started_at: sessionStartTimeRef.current.toISOString()', 'the start instant sent to the server, not a day read']],
   'src/offline/models/WorkoutLog.ts': [['loggedAt: new Date(row.logged_at)', 'the queued row keeps its logged instant']],
-  'src/offline/sync/sync-engine.ts': [['completed_at: answer.completed_at ?? new Date().toISOString()', 'the instant of the finish, as the server answered it, written into the kept list; no day is read']],
+  'src/offline/sync/sync-engine.ts': [['completed_at: answer.completed_at ?? new Date().toISOString()', 'the instant of the finish, as the server answered it, written into the kept list; no day is read'],
+    ['[prev.exercises, prev.notes, prev.date, long(prev)]) === JSON.stringify([next.exercises, next.notes, next.date, long(next)])', 'two stored bodies of one workout are compared as they are; no day is read']],
+  'src/utils/own/ownWorkout.ts': [['date: w.day, started_at:', "the save of the workout's own day (today by instantDay, or the one picked), and the instant it began only when that is on this day"],
+    ['Date.parse(row.started_at)', 'the instant it began, no day'], ['Date.parse(row.created_at)', 'the hour it was written down, no day']],
   'src/components/coach/ai-entry/ClientCopyBar.tsx': [['scheduled_for: getTodayString()', "the save of the coach's local today (listed above)"]],
   'src/screens/coach/several/GiveWorkoutScreen.tsx': [['scheduled_for: day }', 'the save of the picked calendar day, sent as "YYYY-MM-DD" (listed above)']],
   'src/screens/client/train/MissedDayCard.tsx': [
