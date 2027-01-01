@@ -1,0 +1,43 @@
+# Throwaway: lives only on a ci/** branch, never merged. The whole test run with the clock of another day.
+name: new-year-clock
+on:
+  push:
+    branches: ['ci/**']
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: ${{ matrix.day }} part ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        day: ['2027-02-28 12:00:00', '2027-12-31 12:00:00']
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+      - run: npm ci
+      - run: gcc -shared -fPIC -O2 -o "$RUNNER_TEMP/clock.so" .new-year-clock.c
+      - name: Test
+        shell: bash
+        run: |
+          set +e; set -uo pipefail
+          export CLOCK_OFFSET=$(( $(date -u -d "${{ matrix.day }}" +%s) - $(date +%s) ))
+          so="$RUNNER_TEMP/clock.so"
+          LD_PRELOAD="$so" node -e 'const d=new Date().toISOString(); console.log("clock", d); if (!d.startsWith("${{ matrix.day }}".slice(0,10))) process.exit(9)' || exit 9
+          LD_PRELOAD="$so" npx jest --ci --maxWorkers=100% --shard=${{ matrix.part }}/4 --json --outputFile="$RUNNER_TEMP/out.json"
+          rc=$?
+          echo "==== FAILED"
+          node -e '
+            const r=require(process.env.RUNNER_TEMP+"/out.json");
+            console.log("FILES",r.numTotalTestSuites,"TESTS",r.numTotalTests,"RED",r.numFailedTests,"RED FILES",r.numFailedTestSuites);
+            for(const s of r.testResults) if(s.status!=="passed"){const f=s.name.replace(process.cwd()+"/","");
+              const bad=s.assertionResults.filter(a=>a.status==="failed");
+              if(!bad.length) console.log("REDFILE "+f+" :: "+String(s.message).slice(0,600).replace(/\n/g," | "));
+              for(const a of bad) console.log("RED "+f+" :: "+a.fullName+" :: "+String(a.failureMessages[0]).replace(/\x1b\[[0-9;]*m/g,"").slice(0,700).replace(/\n/g," | "));}'
+          exit $rc
