@@ -13,6 +13,10 @@ export const notKnownOf = (food: { carbs_g?: number | null; fat_g?: number | nul
   return carbs || fat ? { carbs, fat } : undefined;
 };
 
+/** "12 g carbs, 4 g fat" of one food; a number that is not known says so: "carbs not known, 4 g fat", "carbs and fat not known". */
+export const carbsFatWords = (carbs: string, fat: string, not?: Flags): string =>
+  not?.carbs && not.fat ? 'carbs and fat not known' : `${not?.carbs ? 'carbs not known' : `${carbs} carbs`}, ${not?.fat ? 'fat not known' : `${fat} fat`}`;
+
 function count(flags: (Flags | undefined)[]): NotKnown | null {
   const some = flags.filter((f): f is Flags => !!f);
   return some.length ? { carbs: some.filter((f) => f.carbs).length, fat: some.filter((f) => f.fat).length, foods: some.length } : null;

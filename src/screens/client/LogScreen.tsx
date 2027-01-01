@@ -61,7 +61,7 @@ import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal
 import { dropQueued } from '../../services/foodLogQueue';
 import { sessionGeneration } from '../../services/sessionFence';
 import { countAnswered } from '../../utils/log/answeredFood';
-import { notKnownIn } from '../../utils/log/notKnown';
+import { carbsFatWords, notKnownIn } from '../../utils/log/notKnown';
 import { countsInDay, isWaterNotSaved, type ShownWaterEntry } from '../../utils/log/queuedDay';
 import type { PlanLink } from '../../utils/log/planLink';
 import { addDays, getTodayString } from '../../utils/date';
@@ -1345,7 +1345,7 @@ function portionNumbers(log: FoodLog, amount: number | null, unit: string): stri
     return null;
   }
   const at = (value: number) => (Number.isFinite(value * share) ? String(Math.round(value * share)) : '\u2014');
-  return `${at(log.calories)}\u00A0kcal, ${at(log.protein)}\u00A0g protein, ${at(log.notKnown?.carbs ? NaN : log.carbs)}\u00A0g carbs, ${at(log.notKnown?.fat ? NaN : log.fat)}\u00A0g fat.`;
+  return `${at(log.calories)}\u00A0kcal, ${at(log.protein)}\u00A0g protein, ${carbsFatWords(`${at(log.carbs)}\u00A0g`, `${at(log.fat)}\u00A0g`, log.notKnown)}.`;
 }
 
 const makeStyles = (colors: SemanticTokens) =>

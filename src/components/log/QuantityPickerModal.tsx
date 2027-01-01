@@ -18,6 +18,7 @@ import { PrimaryButton, TextLink } from '../../ui';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { SearchResult, unitOptionsFor } from '../../utils/log/types';
 import { calcMacros, parseQuantityInput } from '../../utils/log/macros';
+import { carbsFatWords } from '../../utils/log/notKnown';
 import PortionRuler from './PortionRuler';
 import { fitTitle, fitUnitTabs, sheetRoom } from './portionFit';
 
@@ -125,7 +126,8 @@ export function QuantityPickerContent({
   const tabs = fitUnitTabs(units, room, screenSize.fontScale || 1);
   // No-break spaces keep each number with its unit when the line wraps (320 pt, 130% text).
   const summary = `${shown(previewMacros.calories)}\u00A0kcal, ${shown(previewMacros.protein)}\u00A0g protein, `
-    + `${shown(previewMacros.carbs)}\u00A0g carbs, ${shown(previewMacros.fat)}\u00A0g fat.`;
+    + `${carbsFatWords(`${shown(previewMacros.carbs)}\u00A0g`, `${shown(previewMacros.fat)}\u00A0g`,
+      { carbs: !Number.isFinite(previewMacros.carbs), fat: !Number.isFinite(previewMacros.fat) })}.`;
   // C2-S-32: the plate as the summary shows it (rounded) taken from what the day has left. Once the plate passes
   // the target there is no drawn sentence, so no line; protein still to go never reads below 0.
   const plateKcal = Math.round(previewMacros.calories);

@@ -8,7 +8,7 @@ import { macrosTold } from '../../../screens/coach/call-page/callWords';
 import type { CallPage } from '../../../api/callPageApi';
 import { entryOfFoodLog, foodLogFromDailyEntry, type DailyLogEntry } from '../dailyEntry';
 import { submitManualLogOffline, submitManualLogOnline } from '../logSubmit';
-import { notKnownIn, notKnownLine } from '../notKnown';
+import { carbsFatWords, notKnownIn, notKnownLine } from '../notKnown';
 
 jest.mock('../../../services/foodLogQueue', () => ({
   ...jest.requireActual('../../../services/foodLogQueue'), enqueue: jest.fn(async () => undefined), getQueueLength: jest.fn(async () => 0),
@@ -66,6 +66,8 @@ it('the words of a sum that is not whole', () => {
   expect(line([null, 2])).toBe('Carbs of 1 food are not known.');
   expect(line([1, null])).toBe('Fat of 1 food is not known.');
   expect(line([null, null], [null, 2])).toBe('Carbs of 2 foods and fat of 1 food are not known.');
+  expect([undefined, { carbs: true, fat: true }, { carbs: true, fat: false }, { carbs: false, fat: true }].map((not) => carbsFatWords('12 g', '4 g', not)))
+    .toEqual(['12 g carbs, 4 g fat', 'carbs and fat not known', 'carbs not known, 4 g fat', '12 g carbs, fat not known']);
   // A food that the server refused is in no sum, so it is not missing from one either.
   expect(notKnownIn(rows([null, null]).map((r) => ({ ...r, offline: 'refused' as const })))).toBeNull();
 });

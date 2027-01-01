@@ -22,7 +22,7 @@ import type { ClientDetailStyles } from './styles';
 import { formatDate, getTodayString } from '../../../utils/date';
 import { spacing } from '../../../theme/tokens';
 import { kcalText, plusDays } from './thisWeek';
-import { notKnownInEntries, notKnownLine, notKnownOf } from '../../../utils/log/notKnown';
+import { carbsFatWords, notKnownInEntries, notKnownLine, notKnownOf } from '../../../utils/log/notKnown';
 
 const mealLabels: Record<string, string> = {
   breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack',
@@ -30,8 +30,7 @@ const mealLabels: Record<string, string> = {
 
 const SENTENCE = { fontSize: 14, lineHeight: 20, letterSpacing: 0.1, textTransform: 'none' } as const; // the pill's words as they are written
 const macroWords = (protein: number, carbs: number, fat: number, not?: { carbs: boolean; fat: boolean }) =>
-  not?.carbs && not.fat ? `${protein} g protein, carbs and fat not known`
-    : `${protein} g protein, ${not?.carbs ? 'carbs not known' : `${carbs} g carbs`}, ${not?.fat ? 'fat not known' : `${fat} g fat`}`;
+  `${protein} g protein, ${carbsFatWords(`${carbs} g`, `${fat} g`, not)}`;
 
 /** "Goal: 2,200 kcal and 165 g protein a day", with what is set of the two; null when neither is. */
 function goalLine(t: { calories: number | null; protein: number | null } | null): string | null {
