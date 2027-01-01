@@ -22,7 +22,7 @@ import { PlanActiveActions, usePlanMoment } from '../../components/purchase/Plan
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
 import { acceptFirstSignInSharing } from '../../api/coachSharingApi';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
-import { priceLabel, purchasableFromCoachPackage, type PurchasablePackage } from '../../lib/planTerms';
+import { priceLabel, purchasableFromCoachPackage, sameTerms, type PurchasablePackage } from '../../lib/planTerms';
 import {
   clearPendingJoin,
   coachNameOf,
@@ -41,6 +41,9 @@ import { Headline, Lede, PrimaryButton, QuietOverline, Screen, TextLink, type Sc
 
 // Presented as a page sheet: on iOS it already starts below the status bar.
 const MODAL_EDGES: readonly ScreenEdge[] = Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom'];
+
+/** Notices that come around a payment that may have gone through. */
+const MAYBE_PAID = ['checkout_closed', 'in_progress', 'already_complete'];
 
 /**
  * After the paid join's purchase the webhook attached the client: re-read the
@@ -88,6 +91,12 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
     };
   }, [given, resumed]);
   const rereading = resumed && reread?.of !== given;
+  const unread = resumed && reread?.of === given && !reread.join;
+  const shown = useRef<JoinOutcome | null>(given);
+  useEffect(() => {
+    shown.current = given;
+    return () => { shown.current = null; };
+  }, [given]);
   const join = (reread?.of === given ? reread.join : null) ?? given;
   // CODE-PACKAGES-PICK (#ALM-E109): the coach's paid packages to pick from (none: the one package).
   const choices = useMemo(() => joinChoicesOf(join), [join]);
@@ -114,18 +123,22 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
   // whose terms moved re-reads the join as the resume path does; the pick stays while it is listed.
   // FIX-1087-1 (LS B1, LO C1): the rows and the pay button wait for that re-read, as for the resume one.
   const [reloading, setReloading] = useState(false);
+  const readAgain = () => {
+    const of = given;
+    setReloading(true);
+    return rereadJoin({ ...join, package: pkg })
+      .then((fresh) => {
+        if (fresh) setReread((r) => (r && r.of !== of ? r : { of, join: fresh }));
+        return fresh;
+      })
+      .finally(() => setReloading(false));
+  };
   const reloadJoin = (cause?: string) => {
     // COACH-NET-M: not for a closed checkout, nor (PLANS-REREAD-3-M) for a payment still being set up or already
     // complete. A client who has just paid would be answered "granted", which this page draws as a free package
     // with nothing to pay.
-    if (cause === 'checkout_closed' || cause === 'in_progress' || cause === 'already_complete') return;
-    const of = given;
-    setReloading(true);
-    void rereadJoin({ ...join, package: pkg })
-      .then((fresh) => {
-        if (fresh) setReread((r) => (r && r.of !== of ? r : { of, join: fresh }));
-      })
-      .finally(() => setReloading(false));
+    if (cause && MAYBE_PAID.includes(cause)) return;
+    void readAgain();
   };
   const purchase = usePackagePurchase({
     surface: 'sheet',
@@ -149,13 +162,25 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
     onClose();
   }, [onClose, refresh]);
 
+  // REFUND-WORDS-2-M: "Finish joining" could not read the join when it opened, so the tap reads it first. Other terms or other
+  // words of the coach are asked about; still no answer: the saved plan, as before, and the server checks its price.
+  const pay = async () => {
+    if (reloading || !sellable) return;
+    sharedAtTap.current = sharingVersion;
+    const { notice } = purchase.state;
+    const readFirst = unread && !notice?.checkAgain && !(notice && MAYBE_PAID.includes(notice.cause)); // as reloadJoin
+    const fresh = readFirst ? await readAgain() : null;
+    if (shown.current !== given) return; // closed meanwhile
+    if (!fresh) return void purchase.start(sellable);
+    const now = fresh.status === 'checkout_required' && fresh.package.id === sellable.id ? purchasableFromCoachPackage(fresh.package) : null;
+    if (!now) return; // another plan, or nothing to pay: the page says so
+    if (sameTerms(now, sellable)) void purchase.start(now);
+    else purchase.askNewTerms(sellable, now);
+  };
+
   const phase = purchase.state.phase;
-  const hidePay =
-    !sellable ||
-    phase === 'success' ||
-    phase === 'confirm_slow' ||
-    phase === 'confirmed_pending' ||
-    purchase.state.priceChange !== null;
+  const paidFor = phase === 'success' || phase === 'confirm_slow' || phase === 'confirmed_pending';
+  const hidePay = !sellable || paidFor || purchase.state.priceChange !== null;
   // No switch mid-payment, after it, while the resume re-read is in flight, or while an unclear card
   // result waits for "Check again" (CODE-PACKAGES-FOLLOWUP, LO C1): never a second package by mistake.
   const locked =
@@ -163,9 +188,7 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
     rereading ||
     reloading ||
     !!purchase.state.notice?.checkAgain ||
-    phase === 'success' ||
-    phase === 'confirm_slow' ||
-    phase === 'confirmed_pending';
+    paidFor;
   const choose = (id: string) => {
     if (locked || id === pickedId) return;
     setPick({ of: join, id });
@@ -175,13 +198,12 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
 
   // With rows the terms sit in the picked row's card, right after its radio and outside it, so screen readers
   // reach them (FIX-1087-1, LO C2 = LS C2); with no list or a list of one, where they were.
-  // REFUND-WORDS-M: over them the coach's own words about the plan, whole, a refund rule with them.
-  const terms = sellable && !hidePay ? (
-    <>
-      {pkg.description?.trim() ? <Lede size="small" style={styles.gap} testID="join-package-words">{pkg.description}</Lede> : null}
-      <PlanTermsBlock pkg={sellable} />
-    </>
+  // REFUND-WORDS-M: over them the coach's own words about the plan, whole, a refund rule with them. They stay while the page
+  // asks for a yes to new terms (REFUND-WORDS-2-M); the old terms do not.
+  const words = sellable && !paidFor && pkg.description?.trim() ? (
+    <Lede size="small" style={styles.gap} testID="join-package-words">{pkg.description}</Lede>
   ) : null;
+  const terms = sellable && !hidePay ? <>{words}<PlanTermsBlock pkg={sellable} /></> : words;
 
   // LS-914R2 B2: the success actions take the pinned footer (C5).
   const successShown = styleCSuccess(purchase);
@@ -196,11 +218,7 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
           <CoachSharingNotice version={sharingVersion} coachName={join.coach.first_name} />
           <PrimaryButton
             label="Continue to payment"
-            onPress={() => {
-              if (reloading) return;
-              sharedAtTap.current = sharingVersion;
-              if (sellable) void purchase.start(sellable);
-            }}
+            onPress={() => void pay()}
             loading={purchase.busy || rereading || reloading}
             testID="join-package-pay"
           />

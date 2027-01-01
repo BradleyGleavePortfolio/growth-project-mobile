@@ -668,7 +668,7 @@ describe.each(SURFACES)('on $name', ({ open, buy, retry }) => {
     await settle();
     expect(intents()).toHaveLength(0);
     expect(ui.getByText(PACKAGE_PAYMENT_COPY.termsReview)).toBeTruthy();
-    expect(ui.getByText(/first 7 days/)).toBeTruthy();
+    expect(ui.getAllByText(/first 7 days/).length).toBeGreaterThan(0);
     expect(ui.queryByText(/first 30 days/)).toBeNull();
     await yes(ui);
     expect(intents()).toHaveLength(1);

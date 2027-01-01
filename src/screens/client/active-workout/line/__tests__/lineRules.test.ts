@@ -177,6 +177,9 @@ describe('fitting words', () => {
         expect([phone, row.text, widest * row.size! <= PHONES[phone][0] - 48]).toEqual([phone, row.text, true]);
       }
     }
+    // A web address in a note does not make all of it tiny: it is broken, as before, at the size of normal text.
+    const link = of(lay('360x780', 'now', { scale, groups: [set('Plank', lead('10\u00a0times')), [{ kind: 'coach', text: `Look: ${'https://example.com/'.repeat(5)}` }]] }), 'coach')!;
+    expect(link.size).toBe(sizes(360, 780).line);
   });
 
   it('a long note keeps whole words, then three dots', () => {
