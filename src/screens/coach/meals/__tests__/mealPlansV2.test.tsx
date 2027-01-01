@@ -434,8 +434,8 @@ it("#MEAL-2: the picker lists the coach's meals first, then the food bank; a foo
   expect(await s.findByLabelText('Chicken breast, grilled, 100 g, 31 g protein, 165 kcal')).toBeTruthy();
   expect(s.getAllByText(/Chicken|Overnight/).map((t) => t.props.children)).toEqual(['Chicken rice bowl', 'Chicken breast, grilled', 'Chicken skin']);
   await fireEvent.press(s.getByTestId('food-0'));
-  await fireEvent.changeText(s.getByLabelText('Food quantity'), '150');
   await fireEvent.press(s.getByLabelText('Portion unit g'));
+  await fireEvent.changeText(s.getByLabelText('Food quantity'), '150');
   await fireEvent.press(s.getByText('Use this food'));
   await waitFor(() => expect(mockNav.goBack).toHaveBeenCalledTimes(1));
   expect(mockDb.meals[3]).toMatchObject({ id: 'm4', name: 'Chicken breast, grilled', calories_kcal: 248, protein_g: 47, carbs_g: 0, fats_g: 5, items: [{ name: 'Chicken breast, grilled', portion: '150 g', grams: 150, quantity: 150, unit: 'g' }] });
@@ -451,8 +451,8 @@ it.each<[string, number, string, Row]>([
   const s = await open(MealPicker, { planId: 'p1', index: 1 });
   await fireEvent.changeText(await s.findByTestId('pick-search'), 'chicken');
   await fireEvent.press(await s.findByTestId(`food-${i}`));
-  await fireEvent.changeText(s.getByLabelText('Food quantity'), '300');
   await fireEvent.press(s.getByLabelText('Portion unit g'));
+  await fireEvent.changeText(s.getByLabelText('Food quantity'), '300');
   await fireEvent.press(s.getByText('Use this food'));
   expect(await s.findByText(message)).toBeTruthy();
   expect([mockDb.meals.length, slots(), mockNav.goBack.mock.calls.length]).toEqual([3, ['m1 breakfast 0', 'm2 lunch 1'], 0]);

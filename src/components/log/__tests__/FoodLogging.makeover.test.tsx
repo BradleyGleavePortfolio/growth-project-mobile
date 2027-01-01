@@ -31,7 +31,7 @@ it('preserves meal add, tap-to-edit and long-press-to-delete', async () => {
 it('preserves search, clear, both tabs, food selection, repeat and manual entry', async () => {
   const { rerender } = await render(<FoodSearchView {...search} repeatMealTitle="Last breakfast" repeatMeal={{ date: '2026-10-06', calories: 300, entries: [{ foodItemId: 'oats', name: 'Oats', calories: 300, quantityMultiplier: 1 }] }} onRepeatMeal={action} />);
   await press('Add all', action); await press('Recent', search.onRecentTabChange, 'recent'); await press('Frequent', search.onRecentTabChange, 'frequent');
-  await press('Oats', search.onSelectFood, food); await press('Quick add', search.onEnterManualMode); fonts();
+  await press('Oats', search.onSelectFood, food); await press('Enter manually', search.onEnterManualMode); fonts();
   await fireEvent.changeText(screen.getByPlaceholderText('Search foods...'), 'oat'); expect(search.onSearchChange).toHaveBeenLastCalledWith('oat');
   await rerender(<FoodSearchView {...search} searchQuery="zz" searchError="Food search could not load" />);
   expect(StyleSheet.flatten(screen.getByTestId('food-search-error').props.style)).toMatchObject({
@@ -48,7 +48,7 @@ it('preserves portion input, unit, log and cancel with the same macro values', a
   const confirm = jest.fn(), cancel = jest.fn(), unit = jest.fn();
   const props = { visible: true, selectedFood: { ...food, nutrient_basis: 'PER_100G' as const, serving_size_grams: 100, supports_volume_units: true, cup_grams: 100, tbsp_grams: 10, tsp_grams: 5 }, quantityInput: '1', selectedUnit: 'serving', onQuantityChange: action, onUnitChange: unit, onConfirm: confirm, onCancel: cancel }; await render(<QuantityPickerModal {...props} />);
   await fireEvent.changeText(screen.getByLabelText('Food quantity'), '2'); expect(action).toHaveBeenLastCalledWith('2');
-  for (const label of ['serving', 'g', 'oz', 'cup', 'tbsp', 'tsp']) await press(label, unit, label); await press('Log food', confirm); await press('Cancel', cancel); cancel.mockClear(); QuantityPickerModal(props).props.onRequestClose(); expect(cancel).toHaveBeenCalled(); fonts();
+  for (const label of ['serving', 'g', 'oz', 'cup', 'tbsp', 'tsp']) await press(label, unit, label, expect.any(String)); await press('Log food', confirm); await press('Cancel', cancel); cancel.mockClear(); QuantityPickerModal(props).props.onRequestClose(); expect(cancel).toHaveBeenCalled(); fonts();
   expect(screen.getByTestId('portion-summary')).toHaveTextContent('300 kcal, 12 g protein, 54 g carbs, 6 g fat.'); });
 it('preserves all water quick-add amounts and displayed quantities', async () => {
   await render(<WaterTracker currentOz={8} onAdd={action} />);

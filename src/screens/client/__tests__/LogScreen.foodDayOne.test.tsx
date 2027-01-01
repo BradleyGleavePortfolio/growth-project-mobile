@@ -341,3 +341,15 @@ it('a glass that was not saved is said at the water row, beside the total, until
   await waitFor(() => expect(water()).toBe("Water, 8 of 100 ounces. Show today's water"));
   expect(said()).toBe(false);
 });
+
+it('LAST-MENDS-2: "Try again" under a glass that was not saved adds that glass, once', async () => {
+  await open();
+  mockWater.mockRejectedValueOnce(noAnswer());
+  await act(async () => { fireEvent.press(screen.getByLabelText('Add 8 ounces of water')); });
+  await waitFor(() => expect(said()).toBe(true));
+  await act(async () => { fireEvent.press(screen.getByTestId('log-day-data-error-retry')); });
+  await waitFor(() => expect(water()).toBe("Water, 8 of 100 ounces. Show today's water"));
+  expect(said()).toBe(false);
+  expect(mockWater).toHaveBeenCalledTimes(2);
+  expect(mockWater.mock.calls[1]).toEqual(mockWater.mock.calls[0]); // the same glass with the same key
+});

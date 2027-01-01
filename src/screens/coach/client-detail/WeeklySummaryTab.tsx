@@ -5,6 +5,8 @@ import { useTheme, ThemeColors } from '../../../theme/ThemeProvider';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import type { WeekSummary } from './types';
 
+const NO_FOOD = 'No food logged';
+
 export function WeeklySummaryTab({
   summaries,
   days,
@@ -40,6 +42,8 @@ export function WeeklySummaryTab({
       <Text style={wsStyles.header}>Week-by-Week Summary — Last {days} Days</Text>
       {summaries.map((week) => {
         const isExpanded = expandedWeeks.has(week.weekStart);
+        const notShared = week.foodShared === false;
+        const noFood = week.foodLogged === false && !notShared;
         return (
           <TouchableOpacity
             key={week.weekStart}
@@ -75,14 +79,22 @@ export function WeeklySummaryTab({
 
             {/* Quick stats row (always visible) */}
             <View style={wsStyles.statsRow}>
-              <View style={wsStyles.statBox}>
-                <Text style={wsStyles.statValue}>{Math.round(week.totalCalories).toLocaleString()}</Text>
-                <Text style={wsStyles.statLabel}>kcal eaten</Text>
-              </View>
-              <View style={[wsStyles.statBox, wsStyles.statBoxMiddle]}>
-                <Text style={[wsStyles.statValue, { color: colors.protein }]}>{Math.round(week.totalProtein)}g</Text>
-                <Text style={wsStyles.statLabel}>protein</Text>
-              </View>
+              {noFood ? (
+                <View style={[wsStyles.statBox, wsStyles.statBoxNoFood]}>
+                  <Text style={wsStyles.noFood}>{NO_FOOD}</Text>
+                </View>
+              ) : (
+                <>
+                  <View style={wsStyles.statBox}>
+                    <Text style={wsStyles.statValue}>{notShared ? '—' : Math.round(week.totalCalories).toLocaleString()}</Text>
+                    <Text style={wsStyles.statLabel}>kcal eaten</Text>
+                  </View>
+                  <View style={[wsStyles.statBox, wsStyles.statBoxMiddle]}>
+                    <Text style={[wsStyles.statValue, { color: colors.protein }]}>{notShared ? '—' : `${Math.round(week.totalProtein)}g`}</Text>
+                    <Text style={wsStyles.statLabel}>protein</Text>
+                  </View>
+                </>
+              )}
               <View style={wsStyles.statBox}>
                 <Text style={[wsStyles.statValue, { color: colors.accent }]}>
                   {week.totalWeightMoved > 0 ? `${Math.round(week.totalWeightMoved).toLocaleString()}` : '—'}
@@ -98,13 +110,15 @@ export function WeeklySummaryTab({
                 <View style={wsStyles.detailRow}>
                   <Ionicons name="restaurant-outline" size={14} color={colors.warning} />
                   <Text style={wsStyles.detailLabel}>Total Calories</Text>
-                  <Text style={wsStyles.detailValue}>{Math.round(week.totalCalories).toLocaleString()} kcal</Text>
+                  <Text style={wsStyles.detailValue}>{noFood ? NO_FOOD : notShared ? '—' : `${Math.round(week.totalCalories).toLocaleString()} kcal`}</Text>
                 </View>
-                <View style={wsStyles.detailRow}>
-                  <Ionicons name="nutrition-outline" size={14} color={colors.protein} />
-                  <Text style={wsStyles.detailLabel}>Total Protein</Text>
-                  <Text style={wsStyles.detailValue}>{Math.round(week.totalProtein)}g</Text>
-                </View>
+                {noFood ? null : (
+                  <View style={wsStyles.detailRow}>
+                    <Ionicons name="nutrition-outline" size={14} color={colors.protein} />
+                    <Text style={wsStyles.detailLabel}>Total Protein</Text>
+                    <Text style={wsStyles.detailValue}>{notShared ? '—' : `${Math.round(week.totalProtein)}g`}</Text>
+                  </View>
+                )}
                 <View style={wsStyles.detailRow}>
                   <Ionicons name="barbell-outline" size={14} color={colors.primary} />
                   <Text style={wsStyles.detailLabel}>Workouts</Text>
@@ -225,6 +239,9 @@ export const makeWsStyles = (colors: ThemeColors) =>
     borderColor: colors.divider,
     borderRadius: 0,
   },
+  // As wide as the two boxes of food it stands for.
+  statBoxNoFood: { flex: 2, justifyContent: 'center' },
+  noFood: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: colors.textSecondary, textAlign: 'center' },
   statValue: {
     fontFamily: 'CormorantGaramond_500Medium',
     fontSize: 18,

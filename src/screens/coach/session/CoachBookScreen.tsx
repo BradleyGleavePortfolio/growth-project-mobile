@@ -92,6 +92,9 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
   };
   const lacks = ([['client', client], ['kind', kind], ['time', stands]] as const).find(([row, value]) => !value && !waits[row])?.[0] ?? null;
   const open = at.row === 'next' ? lacks : at.row;
+  // A time that looks chosen is chosen, in the open row too. Only a moment on the wheels that waits for Done must not be passed over.
+  const [wheels, setWheels] = useState(false);
+  const turning = open === 'time' && wheels;
   const toggle = (row: Row) => { Keyboard.dismiss(); setAt({ row: open === row ? null : row, n: at.n + 1 }); };
 
   const sending = useRef(false);
@@ -123,10 +126,9 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
   useSaid(look.fresh || refusal ? line ?? null : null, stands);
   useSaid(said?.words ?? null, said?.n);
 
-  // While the row Time stands open the coach is choosing one: a moment on the wheels that waits for Done must not be passed over.
-  const ready = !!client && !!kind && !!stands && open !== 'time' && look.fresh && answer.starts.length > 0;
-  const words = buttonWords(!!client, open === 'time' ? null : stands);
-  const looking = !!client && !!kind && !!stands && open !== 'time' && !look.dates && !look.failed; // the first look: nothing is said yet, so the button turns
+  const ready = !!client && !!kind && !!stands && !turning && look.fresh && answer.starts.length > 0;
+  const words = buttonWords(!!client, turning ? null : stands);
+  const looking = !!client && !!kind && !!stands && !turning && !look.dates && !look.failed; // the first look: nothing is said yet, so the button turns
   const tells = ready || busy; // nobody is told by a button that takes no press
   const press = async () => {
     if (!ready || !client || !kind || !stands || sending.current) return;
@@ -182,7 +184,7 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
                 : <View style={!look.fresh && !look.failed && styles.pale} accessibilityLiveRegion="polite" testID="book-line">{small(line ?? '')}</View>}
             </InSight> : null}>
             {kind && coachId ? <TimeChoice coachId={coachId} kind={kind.archived_at ? { ...kind, id: '' } : kind} value={start} onChange={(time) => choose({ time })} from={opened.from} taken={taken}
-              clientZone={look.zoneOf(client?.id)} clientName={who === 'Your client' ? undefined : who} /> : null}
+              clientZone={look.zoneOf(client?.id)} clientName={who === 'Your client' ? undefined : who} onWheels={setWheels} /> : null}
           </BookRow>
         </WhiteCard>
         {at.n ? <SecondTapCover key={at.n} /> : null}

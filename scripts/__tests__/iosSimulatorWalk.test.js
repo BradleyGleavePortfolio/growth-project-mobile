@@ -183,9 +183,10 @@ describe('the roads', () => {
     expect(end.do.at(-1).extendedWaitUntil?.visible).toContain('Message Sam');
   });
 
-  it('take the six pages of the stand-in: the words that must be there, a picture, the end, a picture', () => {
+  it('take the ten pages of the stand-in: the words that must be there, a picture, the end, a picture', () => {
     const pages = roads.filter((road) => /^\d\d-/.test(road.name));
-    expect(pages.map((road) => road.open)).toEqual(['01-home', '02-roman', '03-workout', '04-food', '05-messages', '06-coach-overview']);
+    expect(pages.map((road) => road.open)).toEqual([
+      '01-home', '02-roman', '03-workout', '04-food', '05-messages', '07-shopping', '08-recipe', '06-coach-overview', '09-book', '10-program']);
     for (const road of pages) expect(road.steps).toHaveLength(2);
     expect(JSON.stringify(pages[0].steps)).toContain('8,412');
   });

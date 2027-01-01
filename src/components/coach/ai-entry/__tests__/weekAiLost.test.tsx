@@ -42,8 +42,8 @@ const out = (v: View, d: number, id: string) => act(async () => { fireEvent.pres
 const words = (v: View) => v.getByTestId('roman-words').props.children;
 /** What each PATCH was, as "approved draft-0". */
 const calls = () => mockApi.patch.mock.calls.map(([url, b]) => `${b.decision} ${String(url).split('/').pop()}`);
-const week = async () => {
-  const v = await render(<RomanWeek days={[day(0, 'Push'), day(2, 'Legs'), day(4, 'Pull')]} status={STATUS} onApplied={onApplied} />);
+const week = async (clients?: number) => {
+  const v = await render(<RomanWeek clients={clients} days={[day(0, 'Push'), day(2, 'Legs'), day(4, 'Pull')]} status={STATUS} onApplied={onApplied} />);
   await press(v, 'week-ai-progress');
   await waitFor(() => expect(v.getByTestId('week-ai-apply')).toBeTruthy());
   return v;
@@ -54,6 +54,16 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockApi.patch.mockReset().mockResolvedValue(yes);
   mockApi.post.mockReset().mockImplementation((_url: string, body: { plan_id: string }) => Promise.resolve(proposal(Number(body.plan_id.split('-')[1]))));
+});
+
+it('LAST-MENDS 4: before Apply and after it, that clients on the program keep their copies; nobody on it: not a word', async () => {
+  const says = 'Clients already on this program keep their own copies. Change theirs from each client.';
+  const v = await week(2);
+  expect(v.getByTestId('week-ai-copies')).toHaveTextContent(says);
+  await press(v, 'week-ai-apply');
+  expect([words(v), !!v.queryByText(says)]).toEqual(['Applied 6 changes across 3 days in week 1.', true]);
+  await v.unmount();
+  expect(has(await week(0), 'week-ai-copies')).toEqual([false]);
 });
 
 it('day 2 lost: its changes and choices stay, the applied days are not sent again, and "already approved" counts', async () => {

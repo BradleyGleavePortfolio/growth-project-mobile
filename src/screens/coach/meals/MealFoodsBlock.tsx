@@ -98,7 +98,7 @@ export function FoodAmountPage({ at, onChange, mealName, label, onSave, onSwap, 
   const link = (words: string, act: (line?: MealTemplateItem) => void) => <TextLink label={words} tone="accent" onPress={() => { if (!at?.shown) return; close(); act(at.line); }} />;
   return (
     <QuantityPickerModal visible={!!at?.shown} selectedFood={at?.food ?? null} quantityInput={at?.quantity ?? ''} selectedUnit={at?.unit ?? 'serving'}
-      onQuantityChange={(typed) => { if (at) onChange({ ...at, quantity: typed }); }} onUnitChange={(unit) => { if (at) onChange({ ...at, unit }); }}
+      onQuantityChange={(typed) => { if (at) onChange({ ...at, quantity: typed }); }} onUnitChange={(unit, quantity) => { if (at) onChange({ ...at, unit, quantity }); }}
       onConfirm={() => { if (!at?.shown || quantity == null) return; onSave(mealLine(at.food, quantity, at.unit), at.line); close(); }} onCancel={close}
       confirmLabel={label} emptyHint="Enter a quantity greater than zero to use this food."
       mealLabel={mealName || undefined} blocked={stop} notice={stop ? FULL : null}

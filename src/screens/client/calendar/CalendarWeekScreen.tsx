@@ -409,7 +409,8 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   ) : null;
   return (
     <Screen edges={['top']} style={{ backgroundColor: sc.surface.masthead }} contentStyle={styles.content}
-      scrollRef={pageArea} testID="calendar-week"
+      // No field here. With the keyboard's view the page is mounted anew when "Book a session" comes, in the middle of its fade.
+      scrollRef={pageArea} testID="calendar-week" keyboardAware={false}
       refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={onRefresh} tintColor={sc.textOnAccent} />}
       footer={coach ? <View style={[styles.footer, { backgroundColor: sc.bgPrimary }]}>
         {/* Two coaches: name neither, the booking page asks (BOOK-PICK-M). */}

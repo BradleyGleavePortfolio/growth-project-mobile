@@ -53,6 +53,10 @@ export interface WeekSummary {
   weekStart: string;    // ISO date string (Monday)
   weekEnd: string;      // ISO date string (Sunday)
   weekLabel: string;    // e.g. "Mar 24 – Mar 30"
+  /** False: no food was logged in this week, so its food numbers say nothing. */
+  foodLogged?: boolean;
+  /** False: the client does not share food, so nobody here knows whether any was logged. */
+  foodShared?: boolean;
   totalCalories: number;
   totalProtein: number;
   totalWeightMoved: number;

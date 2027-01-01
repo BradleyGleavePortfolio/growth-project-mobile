@@ -19,7 +19,7 @@ const food = {
 } as SearchResult;
 const props = {
   selectedFood: food, quantityInput: '150', selectedUnit: 'g', mealLabel: 'Lunch',
-  dayLeft: { kcal: 640, protein: 63 }, onAddAnother: jest.fn(),
+  day: { target: { calories: 640, protein: 63 }, eaten: { calories: 0, protein: 0 } }, onAddAnother: jest.fn(),
   onQuantityChange: jest.fn(), onUnitChange: jest.fn(), onConfirm: jest.fn(), onCancel: jest.fn(),
 };
 const flat = (node: { props: { style?: unknown } }): Record<string, any> => StyleSheet.flatten(node.props.style as any) ?? {};
@@ -85,7 +85,8 @@ describe.each([320, 390])('FIX-948 drawing values at %i pt', (width) => {
 });
 
 it('does not double the final 10 pt gap when the after-plate line is last', async () => {
-  await render(<QuantityPickerContent {...props} selectedFood={{ ...food, serving_size: undefined }} />);
+  await render(<QuantityPickerContent {...props} quantityInput="1" selectedUnit="serving"
+    selectedFood={{ ...food, nutrient_basis: 'PER_SERVING', serving_size: undefined, serving_size_grams: undefined }} />);
   expect(flat(screen.getByTestId('portion-after-plate')).marginBottom).toBe(10);
   expect(flat(screen.getByTestId('quantity-log-food')).marginTop).toBe(0);
 });

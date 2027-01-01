@@ -8,7 +8,16 @@ import { featureFlags } from '../config/featureFlags';
 import { isScreenshotMode } from './mode';
 import { seedDemoUser, seedDemoWorkout } from './seed';
 import { DEMO_WORKOUT_PARAMS } from './fixtures';
+import { bookParams, DEMO_RECIPE_ID } from './shopAndBook';
 import { screenshotState, screenshotTarget, type ScreenshotTarget } from './screens';
+
+/** What a page is opened with; the others need nothing. */
+const PARAMS: Record<string, () => object> = {
+  ActiveWorkout: () => DEMO_WORKOUT_PARAMS,
+  RecipeDetail: () => ({ recipeId: DEMO_RECIPE_ID }),
+  CoachBook: bookParams,
+  ProgramEditor: () => ({ programId: 'demo-program' }),
+};
 
 /** Uses the shipping navigators, including whichever coach bar the profile builds. */
 export function ScreenshotNavigator() {
@@ -29,9 +38,7 @@ export function ScreenshotNavigator() {
   if (!isScreenshotMode() || !target) return null;
   return (
     <View style={{ flex: 1 }} testID={`screenshot-${target.slug}`}>
-      <NavigationContainer initialState={screenshotState(
-        target, target.route === 'ActiveWorkout' ? DEMO_WORKOUT_PARAMS : undefined,
-      )}>
+      <NavigationContainer initialState={screenshotState(target, PARAMS[target.route]?.())}>
         <EntitlementProvider>
           {target.audience === 'coach' ? <CoachNavigator /> : <ClientNavigator />}
         </EntitlementProvider>
