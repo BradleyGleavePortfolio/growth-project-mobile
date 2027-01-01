@@ -267,3 +267,12 @@ jest.mock('react-native-health-connect', () => ({
 
 // The installed version, as the pages that name it show it (utils/appVersion.ts); jest-expo answers "mock".
 jest.mock('expo-application', () => ({ ...jest.requireActual('expo-application'), nativeApplicationVersion: '1.0.0' }));
+
+// The app asks for each font face by its own path (App.tsx); a test stubs the package. One stub stands for both.
+const mockFontParts = {
+  '@expo-google-fonts/cormorant-garamond': ['useFonts', '400Regular', '400Regular_Italic', '500Medium', '500Medium_Italic', '600SemiBold'],
+  '@expo-google-fonts/inter': ['400Regular', '500Medium', '600SemiBold'],
+};
+for (const [pkg, parts] of Object.entries(mockFontParts)) {
+  for (const part of parts) jest.doMock(`${pkg}/${part}`, () => require(pkg));
+}
