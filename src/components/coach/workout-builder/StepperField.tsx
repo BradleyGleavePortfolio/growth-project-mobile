@@ -23,7 +23,8 @@ export default function StepperField(props: {
   value: number;
   onChange: (n: number) => void;
   sc: SemanticTokens;
-  step: number;
+  /** How far one tap goes, or the number it leads to. */
+  step: number | ((value: number, dir: -1 | 1) => number);
   min?: number;
   editable?: boolean;
   /** BUILDER-SAVE-M: a save runs. Minus and plus are off, and look as they did. */
@@ -70,7 +71,7 @@ export default function StepperField(props: {
       accessibilityState={{ disabled: !enabled || held }}
       disabled={!enabled || held}
       onPress={() => {
-        stepped.current = clamp(value + dir * step);
+        stepped.current = clamp(typeof step === 'function' ? step(value, dir) : value + dir * step);
         setTyped(null);
         onChange(stepped.current);
       }}
@@ -103,12 +104,12 @@ export default function StepperField(props: {
         {words && !opened ? (
           <HapticPressable accessibilityRole="button" disabled={!editable} onPress={() => setOpened(true)} style={stepperStyles.words}>
             <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={largest}
-              style={[number, { minHeight: 0, color: sc.textPrimary }]}>{words.shown}</Text>
+              style={[number, { minHeight: 0, color: sc.textPrimary }, /[a-z]/.test(words.shown) && stepperStyles.time]}>{words.shown}</Text>
           </HapticPressable>
         ) : (
         <TextInput
           ref={box}
-          accessibilityLabel={words ? `${label} in seconds` : weight ?? label}
+          accessibilityLabel={words && label !== 'Seconds' ? `${label} in seconds` : weight ?? label}
           accessibilityValue={weight && !text ? { text: 'none' } : undefined}
           value={text}
           editable={editable}
@@ -156,4 +157,5 @@ const stepperStyles = StyleSheet.create({
   // "187.5" and "2:00" need more room than four digits: they take the gaps beside them, so the buttons of all lines stay in line.
   wide: { width: 60 + 2 * spacing.sm, marginHorizontal: -spacing.sm, paddingHorizontal: 0 },
   words: { minHeight: 44, justifyContent: 'center' },
+  time: { fontSize: 17, lineHeight: 22 }, // "20 min" on one line, "1 min 30 sec" on two
 });

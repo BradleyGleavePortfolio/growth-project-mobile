@@ -19,7 +19,7 @@ import { layout, radius, schemeCard, schemeCardOutline, spacing, typography, typ
 import { PrimaryButton, Screen, useWindowInsets } from '../../../ui';
 import { noteExample, noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/coach/exerciseNote';
 import { clientLine, restSpoken, restTrained, restWords, setsWords, weightWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
-import type { ExerciseUnit } from '../../../utils/workout/exerciseUnit';
+import { timeSpoken, timeStep, timeText, type ExerciseUnit } from '../../../utils/workout/exerciseUnit';
 import { otherCount } from '../../../utils/workout/startingCount';
 import { useCoachItalic } from '../../client/workouts/workoutStyleC';
 import ExerciseFindSheet from './ExerciseFindSheet';
@@ -29,6 +29,7 @@ import { getsOnExercise } from './planWords';
 const LOAD_MAX = 2000; // the server's highest weight
 /** The rest without its word, which stands beside it: "2:00". */
 const restShown = (s: number): Words => (s === 0 ? { shown: 'none', spoken: 'none' } : { shown: restWords(s).slice(5), spoken: restSpoken(s).slice(5) });
+const timeShown = (s: number): Words => ({ shown: timeText(s), spoken: timeSpoken(s) });
 const rowIn = (draft: PlanDraft, key: string) => draft.rows.find((r) => r.key === key);
 const placeIn = (draft: PlanDraft, key: string) => `Exercise ${draft.rows.findIndex((r) => r.key === key) + 1} of ${draft.rows.length}`;
 /** The row as it was read, or first given, when it holds the same exercise. */
@@ -274,7 +275,7 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
             <StepperField {...fields} label={rounds === null ? 'Sets' : 'Rounds'} spoken={rounds === null ? 'sets' : 'rounds'} sc={sc}
               value={rounds ?? row.sets} step={1} min={1} max={SETS_MAX} onChange={(n) => onChange({ sets: n })} />
             <StepperField {...fields} label={timed ? 'Seconds' : 'Reps'} spoken={timed ? 'seconds' : 'reps'} sc={sc} divider
-              value={row.reps_or_duration_seconds} step={timed ? 5 : 1} min={1} onChange={(n) => onChange({ reps_or_duration_seconds: n })} />
+              value={row.reps_or_duration_seconds} step={timed ? timeStep : 1} show={timed ? timeShown : undefined} min={1} onChange={(n) => onChange({ reps_or_duration_seconds: n })} />
             {drawn?.load === false ? null : <StepperField {...fields} label="Load in lb" spoken="load" weight="Load in pounds" sc={sc} divider
               value={row.weight_lbs ?? 0} step={5} max={LOAD_MAX} onChange={(n) => onChange({ weight_lbs: n })} />}
             <StepperField {...fields} label="Rest" typing={typing} spoken="rest" show={restShown} sc={sc} divider

@@ -464,7 +464,7 @@ export default function ProgramAssignScreen({
               {/* C_assign rows 726-745: the section head with Select all at its right. */}
               <View style={styles.headRow}>
                 <Text accessibilityRole="header" style={styles.pageHead}>
-                  {`${count} selected`}
+                  {open === 0 && !running && summary.total > 0 ? summaryLine(summary) : `${count} selected`}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
