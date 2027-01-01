@@ -36,6 +36,8 @@ let account: string | null = null;
 let ask: AskForPeople | null = null;
 /** Each person asked about: the file of their picture, or none, and when the server last said so. */
 const people = new Map<string, { name: string | null; at: number }>();
+/** How often the server has said something of a person: the last word counts, whichever picture is here first. */
+const said = new Map<string, number>();
 const there = new Set<string>();
 const coming = new Map<string, Promise<void>>();
 const missed = new Map<string, { link: string; at: number }>();
@@ -127,8 +129,10 @@ function bring(name: string, link: string): Promise<void> {
 async function put(id: string, link: string | null): Promise<void> {
   const mine = life;
   const name = pictureName(link);
+  const word = (said.get(id) ?? 0) + 1;
+  said.set(id, word);
   if (name && link) await bring(name, link);
-  if (mine !== life) return;
+  if (mine !== life || said.get(id) !== word) return;
   const before = people.get(id)?.name;
   if (name && !there.has(name)) { people.set(id, { name: before ?? null, at: 0 }); return; } // asked again by the next page
   people.set(id, { name, at: Date.now() });
@@ -137,10 +141,13 @@ async function put(id: string, link: string | null): Promise<void> {
   write();
 }
 
+const fresh = (id: string): boolean => Date.now() - (people.get(id)?.at ?? 0) < FRESH_MS;
+
 async function askNow(): Promise<void> {
   timer = undefined;
   await list();
   const mine = life;
+  queue.forEach((id) => { if (fresh(id)) queue.delete(id); });
   const ids = [...queue].slice(0, AT_ONCE);
   ids.forEach((id) => queue.delete(id));
   if (queue.size) timer = setTimeout(() => { void askNow(); }, 0);
@@ -158,7 +165,7 @@ async function askNow(): Promise<void> {
 }
 
 function want(id: string): void {
-  if (!ask || Date.now() - (people.get(id)?.at ?? 0) < FRESH_MS) return;
+  if (!ask || fresh(id)) return;
   queue.add(id);
   timer ??= setTimeout(() => { void askNow(); }, 50); // the rows of one page go out together
 }
@@ -187,6 +194,7 @@ export function askAgain(forget: string[] = [], all = false): void {
   for (const id of forget) {
     const name = people.get(id)?.name;
     people.set(id, { name: null, at: Date.now() });
+    said.set(id, (said.get(id) ?? 0) + 1);
     if (name && there.delete(name)) void erase(folder + name);
   }
   round += 1;
@@ -230,7 +238,7 @@ export async function clearPictures(): Promise<void> {
   timer = undefined;
   listed = undefined;
   account = ask = null;
-  [there, coming, people, missed, queue].forEach((kept) => kept.clear());
+  [there, coming, people, said, missed, queue].forEach((kept) => kept.clear());
   draw();
   cleared = erase(folder);
   await cleared;

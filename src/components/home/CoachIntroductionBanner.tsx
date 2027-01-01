@@ -16,7 +16,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Image,
 } from 'react-native';
 import MonogramBadge from '../community/coach/MonogramBadge';
 import { useTheme } from '../../theme/ThemeProvider';

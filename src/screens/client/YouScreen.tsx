@@ -6,7 +6,7 @@
  * Coachless clients get every row; only Roman needs a coach (owner 10-17). Detail: src/screens/client/README.md.
  */
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { Alert, Image, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ScrollView } from 'react-native';
+import { Alert, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
