@@ -341,6 +341,32 @@ describe('the third tab', () => {
     expect(label(view, `coach-challenge-${RUNNING}`)).toBe('12 sessions in October, Everyone, 16 days left');
   });
 
+  it.each(['android', 'ios'] as const)('%s: the first challenge a coach starts brings the third tab at once, and it stays when only a finished one is left', async (os) => {
+    Platform.OS = os;
+    const view = await open();
+    /** A tap in a sheet that leads on. An iPhone says that the window is gone, and only then goes on. */
+    const onward = async (id: string, window: string) => {
+      const gone = view.getByTestId(window).props.onDismiss;
+      await press(view, id);
+      if (os === 'ios') await act(async () => { gone(); });
+      await settled();
+    };
+    expect(tabs(view)).toEqual(['Home', 'Activity, 4 new']);
+    await menu(view);
+    await onward('coach-home-menu-challenge', 'coach-home-menu-window');
+    await press(view, 'challenge-send');
+    await back();
+    expect(tabs(view)).toEqual(['Home', 'Activity, 4 new', 'Challenges']);
+    expect(view.getByTestId('coach-home-tab-challenges').props.accessibilityState.selected).toBe(true);
+    await press(view, `coach-challenge-${uuid(60)}`);
+    await press(view, 'coach-challenge-end');
+    await onward('coach-challenge-end-yes', 'coach-challenge-end-window');
+    await back();
+    expect(server.rows.map((r) => r.status)).toEqual(['completed']);
+    expect(tabs(view)).toEqual(['Home', 'Activity, 4 new', 'Challenges']);
+    expect(label(view, `coach-challenge-${uuid(60)}`)).toBe('12 sessions in October, Finished, Oct 15');
+  });
+
   it('at 360 wide with text of 130% the three tabs fill the track, and Challenges has the room its word takes', async () => {
     const size = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 360, height: 740, scale: 3, fontScale: 1.3 });
     const view = await render(<HomeActivitySwitch value="challenges" onChange={() => undefined} count={12} idPrefix="t" challenges />);
