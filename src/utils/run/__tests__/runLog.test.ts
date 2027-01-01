@@ -75,7 +75,7 @@ describe('saved', () => {
   it('a workout with sets is none, and neither is a run that was counted in "times"', () => {
     const set = { exercise_name: 'Outdoor Run', sets_completed: 3, reps_per_set: [10, 10, 10], weight_per_set: [0, 0, 0] };
     expect(readRunExercise(set)).toBeNull();
-    expect(readRunExercise({ exercise_name: 'Outdoor Run', sets_completed: 1, reps_per_set: [1800], weight_per_set: [0], asked_unit: 'seconds', plan_order: 1 })).toBeNull();
+    expect(readRunExercise({ exercise_name: 'Outdoor Run', sets_completed: 1, reps_per_set: [], weight_per_set: [], plan_assignment_id: 'a' })).toBeNull();
     expect(readRun({ id: 'w', date: '2027-01-01', exercises: [set] })).toBeNull();
     expect(readRun({ id: 'w', date: '2027-01-01', exercises: (body.exercises as never[]).concat(set as never) })).toBeNull();
   });
