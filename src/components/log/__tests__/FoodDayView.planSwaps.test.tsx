@@ -3,15 +3,17 @@
 // (client Jordan, coach Sam). Mounted at 390 x 844 at 100% and at 320 x 568 at 130%.
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FoodDayGate } from '../FoodDayView';
 import type { FoodLog } from '../../../types';
 
 const mockGet = jest.fn();
 const mockDaily = jest.fn();
+const mockOneList = jest.fn();
 jest.mock('../../../services/api', () => ({
   __esModule: true, default: { get: (...a: unknown[]) => mockGet(...a) }, logApi: { getDaily: (...a: unknown[]) => mockDaily(...a) },
+  listsApi: { getOneList: () => mockOneList() },
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ messageCoach: jest.fn() }) }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useFocusEffect: jest.fn() }));
@@ -143,6 +145,14 @@ describe('case 4: S2, "Recipe and grocery list" on the Food day', () => {
     await fireEvent.press(later);
     expect(onOpenPlanMeal).toHaveBeenCalledWith('s-d');
     expect(handlers.onSomethingElse).not.toHaveBeenCalled();
+  });
+
+  it('SHOP-V1-M: with the one shopping list the food is there by itself, so the link says "Recipe"', async () => {
+    mockOneList.mockResolvedValueOnce({ data: { date: TODAY, meals: [], recipes: [], items: [] } });
+    serve(today([]));
+    await show({ onOpenPlanMeal: jest.fn() });
+    await waitFor(() => expect(screen.getByTestId('food-day-recipe-s-d')).toHaveTextContent('Recipe', { exact: true }));
+    expect(screen.queryByText(/grocery list/)).toBeNull();
   });
 
   it('shows no link without the prop', async () => {
