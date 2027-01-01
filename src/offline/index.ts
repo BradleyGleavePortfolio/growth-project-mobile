@@ -33,6 +33,7 @@ export {
   listUnsentCompletions,
   listSentAssignments,
   sendQueuedWorkout,
+  deleteQueuedWorkout,
   pushQueuedWorkouts,
   workoutSyncEvents,
   __isSyncInProgress,

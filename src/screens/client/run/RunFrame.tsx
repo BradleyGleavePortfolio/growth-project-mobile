@@ -10,6 +10,7 @@ import { radius } from '../../../theme/tokens';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { useScreenInsets } from '../../../ui/layout/Screen';
 import { useScreenAreaKeyboardOffset } from '../../../ui/layout/ScreenArea';
+import { MastheadBand } from '../workouts/workoutStyleC';
 import { Bar, BigButton, TopIcon, type LineButton } from '../active-workout/line/LinePage';
 import { inter, serif } from '../active-workout/line/LineRows';
 import { GUTTER, TOP_ROW, ems, fitTitle, foot, leftEdge, lineColors, linesOf } from '../active-workout/line/lineRules';
@@ -29,25 +30,30 @@ export interface FrameProps {
   /** Right: a cross, a workout's dots, or a word in their place. */
   onCross?: () => void; onMore?: () => void; word?: { label: string; onPress: () => void };
   bar?: readonly number[]; button?: LineButton; under?: React.ReactNode; children: React.ReactNode; onRoom?: (height: number) => void; testID: string;
+  /** OWN-WORKOUT-M: the dark page of a rest; what stays while the rest scrolls; what stands under the button. */
+  dark?: boolean; head?: React.ReactNode; after?: React.ReactNode;
 }
-export function RunFrame({ onBack, onCross, onMore, word, bar, button, under, children, onRoom, testID }: FrameProps): React.ReactElement {
+export function RunFrame({ onBack, onCross, onMore, word, bar, button, under, children, onRoom, testID, dark = false, head, after }: FrameProps): React.ReactElement {
+  const look = lineColors[dark ? 'dark' : 'light'];
   const insets = useScreenInsets();
   const { col, scale, label } = useRunSizes();
   const offset = useScreenAreaKeyboardOffset();
   return (
-    <View style={[styles.fill, { backgroundColor: c.page }]} testID={testID}>
+    <View style={[styles.fill, { backgroundColor: look.page }]} testID={testID}>
+      {dark ? <MastheadBand color={look.page} /> : null}
       <KeyboardAvoidingView style={[styles.fill, { paddingTop: insets.top }]} keyboardVerticalOffset={offset}>
         {onBack || onCross || onMore || word ? (
           <View style={styles.top}>
-            {onBack ? <TopIcon name="back" onPress={onBack} color={c.soft} /> : null}
+            {onBack ? <TopIcon name="back" onPress={onBack} color={look.soft} /> : null}
             {bar ? <Bar parts={bar} colors={c} room={col - 2 * TOP_ROW} /> : <View style={styles.fill} />}
             {word ? (
               <Pressable onPress={word.onPress} accessibilityRole="button" testID="run-finish" hitSlop={{ left: 8, right: 8 }} style={({ pressed }) => [styles.word, pressed && styles.pressed]}>
                 <Text allowFontScaling={false} style={[inter(label), styles.bold]}>{word.label}</Text>
               </Pressable>
-            ) : onCross || onMore ? <TopIcon name={onMore ? 'dots' : 'cross'} onPress={onMore ?? onCross} color={c.soft} right /> : null}
+            ) : onCross || onMore ? <TopIcon name={onMore ? 'dots' : 'cross'} onPress={onMore ?? onCross} color={look.soft} right /> : null}
           </View>
         ) : null}
+        {head ? <View style={styles.foot}>{head}</View> : null}
         <ScrollView
           style={styles.fill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           onLayout={(e) => onRoom?.(e.nativeEvent.layout.height)}
@@ -56,7 +62,8 @@ export function RunFrame({ onBack, onCross, onMore, word, bar, button, under, ch
         </ScrollView>
         <View style={[styles.foot, { paddingBottom: foot(insets.bottom) }]}>
           {under}
-          {button ? <BigButton {...button} colors={c} col={col} scale={scale} /> : null}
+          {button ? <BigButton {...button} colors={look} col={col} scale={scale} /> : null}
+          {after}
         </View>
       </KeyboardAvoidingView>
     </View>

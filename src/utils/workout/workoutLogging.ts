@@ -8,6 +8,7 @@ import { toServerMuscleGroup } from './muscleGroup';
 import { instantDay, workoutDay } from './workoutDay';
 import { unitField } from './exerciseUnit';
 import { readRun, readRunExercise } from '../run/runLog';
+import { readOwn } from '../own/ownWorkout';
 import { isEmptied, notDoneReader, plannedDayOf, replacedReader, serverNotDone, setsOf } from './notDone';
 import { supersetsIn } from '../../screens/client/active-workout/supersetRounds';
 import type { RoutineExercise, SessionExercise } from '../../screens/client/active-workout/types';
@@ -257,6 +258,7 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
       ...clientSaid(s, plannedDays),
       // RUN-LOG-M: a run the client added is read as one sentence, not as a set.
       run: readRun(s),
+      own: readOwn(s),
       comment: textOf(s.comments?.[0]?.body).trim(),
       notDone: rows && rows.map((r) => {
         const ex = emptied.find((e) => e.plan_order === r.planOrder);

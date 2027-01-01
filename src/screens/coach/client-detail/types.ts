@@ -4,6 +4,7 @@ import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import type { IoniconName } from '../../../types/common';
 import type { OwnAnswer } from '../../client/habits/checkInPayload';
 import type { NotDoneRow, Replaced } from '../../../utils/workout/notDone';
+import type { SavedOwn } from '../../../utils/own/ownWorkout';
 import type { SavedRun } from '../../../utils/run/runLog';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -49,6 +50,8 @@ export interface WorkoutSession {
   notDone?: NotDoneRow[] | null;
   /** RUN-LOG-M: the workout is one run of the client's own; null for every other. */
   run?: SavedRun | null;
+  /** OWN-WORKOUT-M: a workout the client put together; null for every other. */
+  own?: SavedOwn | null;
   /** This coach's own line under the workout ('' when none). */
   comment?: string;
 }

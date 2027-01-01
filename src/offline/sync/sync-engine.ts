@@ -42,6 +42,7 @@ import { workoutApi } from '../../services/api';
 import { workoutBuilderApi } from '../../api/workoutBuilderApi';
 import type { ClientWorkoutAssignment, ClientWorkoutAssignmentWithPlan, CompleteAssignmentInput } from '../../api/workoutBuilderApi';
 import { generateId } from '../../utils/date';
+import { OWN_TYPE } from '../../utils/own/ownWorkout';
 import { workoutDay } from '../../utils/workout/workoutDay';
 import type { WorkoutRowLike } from '../../utils/workout/workoutDoneToday';
 import { readUserCache, readUserCacheSync } from '../../lib/userCache';
@@ -203,11 +204,12 @@ export interface QueueWorkoutResult {
   serverId: string | null;
 }
 
-/** True when two bodies carry the same sets, notes and day (what the client edits). */
+/** True when two bodies carry the same sets, notes and day (what the client edits); of an own workout its length too, which Finish never changes. */
 function sameEdits(storedJson: string | null, next: Record<string, unknown>): boolean {
   try {
     const prev = JSON.parse(storedJson ?? '{}') as Record<string, unknown>;
-    return JSON.stringify([prev.exercises, prev.notes, prev.date]) === JSON.stringify([next.exercises, next.notes, next.date]);
+    const long = (body: Record<string, unknown>) => (next.workout_type === OWN_TYPE ? body.duration_minutes : undefined);
+    return JSON.stringify([prev.exercises, prev.notes, prev.date, long(prev)]) === JSON.stringify([next.exercises, next.notes, next.date, long(next)]);
   } catch {
     return false;
   }
@@ -392,6 +394,26 @@ export async function sendQueuedWorkout(clientKey: string): Promise<PushOutcome>
   const outcome: PushOutcome = !row ? 'sent' : waitingOutRetryAfter() ? 'kept' : await pushQueuedRow(row);
   workoutSyncEvents.emit(outcome === 'sent' ? 'synced' : 'queued', { count: 1 });
   return outcome;
+}
+
+/**
+ * OWN-WORKOUT-M: takes one workout away whole, from the server if it is there and from this phone. Throws when the server did
+ * not answer: then it stays where it is, in both.
+ */
+export async function deleteQueuedWorkout(clientKey: string, serverId: string | null): Promise<void> {
+  await inFlight.get(clientKey)?.catch(() => undefined);
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ server_id: string | null }>(`SELECT server_id FROM workout_logs WHERE client_key = ? LIMIT 1`, [clientKey]);
+  const id = row?.server_id || serverId;
+  if (id) {
+    await workoutApi.deleteWorkout(id).catch((err: unknown) => {
+      if ((err as { response?: { status?: number } } | null)?.response?.status !== 404) throw err; // 404: it is gone already
+    });
+  }
+  await db.runAsync(`DELETE FROM workout_logs WHERE client_key = ?`, [clientKey]);
+  heldKeys.delete(clientKey);
+  correctAfterPost.delete(clientKey);
+  workoutSyncEvents.emit('synced', { count: 1 });
 }
 
 /**

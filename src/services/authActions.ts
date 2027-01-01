@@ -33,6 +33,7 @@ import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
 import { PHYSICIAN_OK_KEY } from '../storage/physicianOk';
+import { OWN_DRAFT_PREFIX } from '../storage/ownDraft';
 import { RUN_DRAFT_PREFIX } from '../storage/runDraft';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
 import { stopOnDeviceHealthWork } from './health/sessionFence';
@@ -134,6 +135,7 @@ const ASYNC_SIGN_OUT_PREFIXES = [
   'active_workout_session:',
   // RUN-LOG-M: the answers of a run that is not saved yet, its clock among them.
   RUN_DRAFT_PREFIX,
+  OWN_DRAFT_PREFIX,
   // Per-user deep-link landing for invite acceptance (R15). The deep-link
   // handler writes `pending_invite_code:<userId>` (or `:anonymous`); the
   // bare `pending_invite_code` legacy key is wiped via ASYNC_SIGN_OUT_KEYS.
