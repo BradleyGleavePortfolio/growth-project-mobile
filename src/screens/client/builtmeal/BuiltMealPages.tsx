@@ -137,7 +137,7 @@ export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, cha
     <Foot>
       {problem ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[type.meta, s.problem, { color: sc.textPrimary }]}>{problem}</Text> : null}
       {ready ? <PrimaryButton label={changing ? 'Save changes' : `Log to ${lower(mealLabel)}`} wrap loading={saving} onPress={() => onLog(meal, makeUsual)} testID="built-log" />
-        : <PrimaryButton label={waitsFor(menu, meal)} wrap onPress={() => go(start ? firstMissing(menu, meal)?.key ?? steps[0].key : first)} testID="built-first" />}
+        : <PrimaryButton label={`${waitsFor(menu, meal)} \u2192`} accessibilityLabel={waitsFor(menu, meal)} wrap onPress={() => go(start ? firstMissing(menu, meal)?.key ?? steps[0].key : first)} testID="built-first" />}
       {changing && onMoveOrDelete ? <TextLink label="Move or delete" tone="muted" underline disabled={saving} onPress={onMoveOrDelete} testID="built-move-delete" /> : null}
     </Foot>
   ) : sheet ? <Total total={total} left={left} today={today} scale={scale} width={width} on={{ label: 'Done', onPress: () => setSheet(null), testID: 'built-done' }} />
