@@ -36,7 +36,7 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     mockUser.coach_id = linked ? 'c1' : '';
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
     const { findByText, getByLabelText } = await render(<PushPermissionCard />);
-    expect(await findByText(linked ? /plan updates from your coach/ : /reminders you set in the app/)).toBeTruthy();
+    expect(await findByText(linked ? 'Turn on notifications so you see it when your coach writes.' : /reminders you set in the app/)).toBeTruthy();
     expect(getByLabelText('Turn on notifications')).toBeTruthy();
     expect(getByLabelText('Not now')).toBeTruthy();
   });
@@ -54,12 +54,12 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     expect(mockStore.get(pushPrimerDismissedKey('u1'))).toBe('true');
   });
 
-  it('MSG-TIME-M: while a message of the coach waits it says why, in the order\'s words', async () => {
+  it('MSG-TIME-M: first on Home it tells the page whether it stands there', async () => {
     mockUser.coach_id = 'c1';
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
     const shown = jest.fn();
-    const { findByText, getByLabelText } = await render(<PushPermissionCard presentation="home" coachWrites onShown={shown} />);
-    expect(await findByText('Your coach is writing to you. Turn on notifications so you see it.')).toBeTruthy();
+    const { findByText, getByLabelText } = await render(<PushPermissionCard presentation="home" onShown={shown} />);
+    expect(await findByText('Turn on notifications so you see it when your coach writes.')).toBeTruthy();
     expect(shown).toHaveBeenLastCalledWith(true);
     expect(getByLabelText('Turn on notifications')).toBeTruthy();
     expect(getByLabelText('Not now')).toBeTruthy();
@@ -76,7 +76,7 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     );
     await findByTestId('push-permission-card');
     expect(getByText('Turn on notifications so you see client messages and bookings as they arrive.')).toBeTruthy();
-    expect(queryByText(/plan updates from your coach/)).toBeNull();
+    expect(queryByText(/when your coach writes/)).toBeNull();
     await fireEvent.press(getByTestId('push-permission-enable'));
     await waitFor(() => expect(mockRegister).toHaveBeenCalledWith({ requestPermission: true }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('coach-tok'));

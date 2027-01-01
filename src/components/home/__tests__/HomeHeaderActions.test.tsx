@@ -148,14 +148,12 @@ describe('HomeHeaderActions', () => {
   });
 
   it('shows the unread coach-message count on the message entry (AUDIT-03-125 U2)', async () => {
-    const told = jest.fn();
     mockUser.mockReturnValue({ id: 'u1', coach_id: 'c1' });
     mockGet.mockImplementation(async (u: string) =>
       u === '/messages/unread-count' ? { data: { total: 2 } } : { data: { name: 'Bradley Gleave' } },
     );
-    const { findByLabelText } = await render(<HomeHeaderActions onUnreadMessages={told} />);
+    const { findByLabelText } = await render(<HomeHeaderActions />);
     expect(await findByLabelText('Message Bradley, 2 unread')).toBeTruthy();
-    expect(told).toHaveBeenLastCalledWith(2); // MSG-TIME-M: Home asks for alerts then
     expect(mockGet).toHaveBeenCalledWith('/messages/unread-count');
   });
 
