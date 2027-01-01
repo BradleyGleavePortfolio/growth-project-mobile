@@ -55,7 +55,7 @@ it.each(cases)('$name: Home lead and actual Attention row order agree', async ({
   mockHook.mockReturnValue({
     data: {
       overview: { roster_size: 1, active_today: 0, check_in_rate_7day: 0, open_alerts: expected.length, at_risk_count: 0, win_streak_count: 0, unread_messages: 0, pending_actions: 0 },
-      home: null, overviewFailed: false, refreshing: false, needs: [], areas,
+      home: null, overviewFailed: false, refreshing: false, needs: [], areas, fresh: { stuck: [], quiet: [], total: 0 },
       alertsState: 'ok', rosterState: 'ok', reachOuts: [], steady: { count: 1, loggedToday: null }, ltv: null,
       month: { kind: 'error' }, payout: null, unreadNotifications: 0, draftsWaiting: 0,
       draftKinds: { workouts: 0, mealPlans: 0, nudges: 0, workoutChanges: 0 }, draftsState: 'ok',

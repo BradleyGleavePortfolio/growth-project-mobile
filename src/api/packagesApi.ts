@@ -83,6 +83,8 @@ export interface CoachPackage {
    * null = draft; undefined = the payload did not carry the field.
    */
   publishedAt?: string | null;
+  /** START-SELF: given to everyone who joins without paying. undefined = the server does not know the choice yet. */
+  welcome?: boolean;
 }
 
 export interface PackageCreateInput {
@@ -117,7 +119,12 @@ export interface PackageSubscriber {
   /** Access is or was given, by what the server sends (false: it was not, or nothing says so). */
   hadAccess: boolean;
   cancelAtPeriodEnd: boolean;
+  /** START-SELF: what the client was given of the package. undefined = the server does not say. */
+  pieces?: PackagePieces;
 }
+
+/** Each piece by its name; left out = the client had one running already. */
+export interface PackagePieces { given: string[]; coming: string[]; failed: string[]; left_out: string[] }
 
 export interface PackageSubscribersResponse {
   packageId: string;
@@ -295,6 +302,7 @@ interface BackendPackageRow {
   created_at?: string;
   updated_at?: string;
   archived_at?: string | null;
+  welcome?: boolean;
 }
 
 function fromBackendInterval(
@@ -360,6 +368,7 @@ export function fromBackend(row: BackendPackageRow): CoachPackage {
     updatedAt: row.updated_at ?? '',
     archivedAt: row.archived_at ?? null,
     ...(row.published_at !== undefined ? { publishedAt: row.published_at } : {}),
+    ...(typeof row.welcome === 'boolean' ? { welcome: row.welcome } : {}),
   };
 }
 
@@ -548,6 +557,7 @@ interface BackendSubscriber {
   current_period_end?: string | null;
   access_expires_at?: string | null;
   created_at: string;
+  pieces?: PackagePieces;
 }
 interface BackendSubscribersPage {
   package_id?: string;
@@ -594,6 +604,7 @@ function adaptSubscribers(id: string, raw: BackendSubscribersPage): PackageSubsc
       nextRenewalAt: p.billing_type === 'recurring' && !p.cancel_at_period_end &&
         (['active', 'past_due'].includes(p.status) || (p.status === 'trialing' && p.entitlement_active))
         ? p.current_period_end ?? null : null,
+      pieces: p.pieces,
     })),
   };
 }
@@ -659,6 +670,12 @@ export const coachPackagesApi = {
       {},
       idemHeaders(idempotencyKey),
     );
+    return { ...res, data: fromBackend(res.data) };
+  },
+
+  // START-SELF: give this free package to everyone who joins without paying, in the place of an earlier choice, or stop.
+  setWelcome: async (id: string, on: boolean) => {
+    const res = await api.put<BackendPackageRow>(`/v1/coach/packages/${encodeURIComponent(id)}/welcome`, { on });
     return { ...res, data: fromBackend(res.data) };
   },
 

@@ -11,7 +11,6 @@ import { logger } from '../utils/logger';
 import { HapticService } from '../ui/haptics/haptics.service';
 import { FitText } from '../ui/text/FitText';
 import ClientsListScreen from '../screens/coach/ClientsListScreen';
-import CoachHomeScreen from '../screens/coach/CoachHomeScreen';
 import MessagesScreen from '../screens/coach/MessagesScreen';
 import SettingsScreen from '../screens/coach/SettingsScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
@@ -22,8 +21,6 @@ import ProgramsStackNavigator from './ProgramsStackNavigator';
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
 import ClientMessagesScreen from '../screens/coach/ClientMessagesScreen';
 import RiskBoardScreen from '../screens/coach/RiskBoardScreen';
-import ClientRiskDetailScreen from '../screens/coach/ClientRiskDetailScreen';
-import CoachBillingScreen from '../screens/coach/CoachBillingScreen';
 // Payments — coach Stripe Connect onboarding/dashboard, packages CRUD,
 // per-package subscribers, and net earnings. All wired to real backend
 // endpoints; surfaces a config-required state when backend modules aren't
@@ -43,8 +40,8 @@ import TrustCenterScreen from '../screens/TrustCenterScreen';
 import CoachBriefScreen from '../screens/coach/CoachBriefScreen';
 import CoachBriefListScreen, { type CoachBriefListParams } from '../screens/coach/brief/CoachBriefListScreen';
 import CoachBriefLightScreen from '../screens/coach/brief/CoachBriefLightScreen';
-import AdminControlRoomScreen from '../screens/coach/AdminControlRoomScreen';
 import { featureFlags } from '../config/featureFlags';
+import { IMPORT_FROM_OTHER_APPS_READY } from '../config/importAvailability';
 // Community v1-6 — coach community sub-stack (six screens). Mounted as a
 // bottom-tab ONLY when `featureFlags.coachCommunity` is true; when the flag is
 // OFF the tab does not render and none of the six routes register.
@@ -56,10 +53,6 @@ import { chatHidesTabBar } from './chatTabBar';
 import CoachCommunityModerationScreen from '../screens/community/CoachCommunityModerationScreen';
 import CoachCommunityPostDetailScreen from '../screens/community/CoachCommunityPostDetailScreen';
 import CommunityWearablePromptsScreen from '../screens/community/CommunityWearablePromptsScreen';
-// Stage 3 — cross-pillar federated coach surface. Mounted as a nested
-// navigator so the practice-selection picker, dashboard, roster, detail
-// view, messages, and assignments all live under one settings entry.
-import CrossPillarNavigator from '../screens/coach/cross-pillar/CrossPillarNavigator';
 // Phase 11 Track 9 — Support Inbox (Crisp)
 import SupportInboxScreen from '../screens/support/SupportInboxScreen';
 // Phase 11 / Track 7 — sub-coach team management (no coach plan gate, owner TM-P1)
@@ -85,6 +78,7 @@ import CoachSessionScreen from '../screens/coach/session/CoachSessionScreen';
 import CoachAppointmentTypesScreen from '../screens/coach/CoachAppointmentTypesScreen';
 import CoachTimeOffScreen from '../screens/coach/CoachTimeOffScreen';
 // S-AVAIL-122 — booking options (notice, window, buffers, daily maximum).
+import CoachBookScreen from '../screens/coach/session/CoachBookScreen';
 import CoachBookingOptionsScreen from '../screens/coach/CoachBookingOptionsScreen';
 // COACHTABS — Hours and rules, under the Calendar tab's gear.
 import CoachHoursScreen from '../screens/coach/CoachHoursScreen';
@@ -107,7 +101,7 @@ import ClientInsightScreen from '../screens/coach/ClientInsightScreen';
 // Phase 10 — GDPR right to erasure.
 import DeleteAccountScreen from '../screens/settings/DeleteAccountScreen';
 // Importer v0.3 — coach-facing extension import entry. Registered ONLY behind
-// featureFlags.extensionImport (default OFF); the kill switch removes the route.
+// featureFlags.extensionImport and IMPORT_FROM_OTHER_APPS_READY, like its row in Settings (HIDDEN-OUT-M).
 import ImportDataScreen from '../screens/coach/ImportDataScreen';
 // Stream 1 — AI credit-pack checkout (Stripe webview). Not a 1:1 service: hidden on iOS by the non-P2P purchase gate.
 import CreditPackCheckoutScreen from '../screens/coach/CreditPackCheckoutScreen';
@@ -143,9 +137,7 @@ import NotificationCenterScreen from '../screens/notifications/NotificationCente
 import NotificationPreferencesScreen from '../screens/notifications/NotificationPreferencesScreen';
 import NotificationBadge from '../components/NotificationBadge';
 import { fetchUnreadCount } from '../services/notificationsApi';
-// Phase 8 — Coach Command Center. This is the new top-level coach landing.
-// The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
-// so existing deep links and navigation.navigate() calls keep working.
+// Phase 8 — Coach Command Center: the coach's landing. The old coach Home left with HIDDEN-OUT-M.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
 import { chatOpensSpaces, CoachUnread, onMessagesTap, onUnreadWanted } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
@@ -168,14 +160,13 @@ import { rememberUnreadCounts } from '../store/closedClientsStore';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { CoachTeamEntryContext } from './coachTeamEntry';
 import { forestBar, forestBarLayout } from './forestBar';
+import { WeekStands } from './weekStands';
 
 // Match ClientNavigator: reclaim the tab button's 5 pt inset for one-line labels.
 const TAB_BUTTON_PADDING = 5;
 
 export type CoachTabParamList = {
   // Phase 8: Command Center replaces the old top-level Dashboard tab.
-  // The 'Dashboard' name is kept in the param list so any existing
-  // navigate('Dashboard') calls in the codebase don't break.
   // B-R1F: a Roman safety alert push or inbox row opens the Actions tab.
   CommandCenter: { tab?: 'action-queue' } | undefined;
   // R27: typed nested nav so navigate('ClientsStack', { screen: 'ClientsList' })
@@ -184,7 +175,7 @@ export type CoachTabParamList = {
   ClientsStack: NavigatorScreenParams<ClientsStackParamList> | undefined;
   Templates: undefined;
   Messages: NavigatorScreenParams<MessagesStackParamList> | undefined;
-  // R27: typed nested nav so navigate('SettingsStack', { screen: 'Billing' })
+  // R27: typed nested nav so navigate('SettingsStack', { screen: 'CoachMoney' })
   // type-checks against SettingsStackParamList. Plain `undefined` left
   // navigate('SettingsStack', ... as never) as the only way to deep-link
   // into a settings sub-screen, which silently broke when names changed.
@@ -242,7 +233,6 @@ export type ClientsStackParamList = {
   ClientMessages: { clientId: string; clientName: string; initialDraft?: string };
   InviteCodes: undefined;
   RiskBoard: undefined;
-  ClientRiskDetail: { userId: string; clientName?: string };
   BloodworkReviewQueue: undefined;
   // Sprint B-2 coach surfaces — closed by this PR.
   CoachMacrosReview:    { clientId: string; clientName: string };
@@ -270,6 +260,8 @@ export type ClientsStackParamList = {
   CoachSession:             { sessionId: string };
   /** S-SCHED — appointment types (create / edit / archive) and time off. */
   CoachAppointmentTypes:    { coachId?: string } | undefined;
+  /** COACH-BOOK-M: a coach books a session. `startAt`: a day alone, "2027-01-13", or a whole moment as toISOString writes it. */
+  CoachBook:                { clientId?: string; startAt?: string } | undefined;
   CoachTimeOff:             undefined;
   /** S-AVAIL-122 — the coach's booking options; with a rule it opens at that one (Your hours). */
   CoachBookingOptions:      { rule?: BookingOptionKey } | undefined;
@@ -293,8 +285,6 @@ export type ClientsStackParamList = {
   NotificationCenter: undefined;
   /** Phase 9 — Notification preferences. */
   NotificationPreferences: undefined;
-  // Phase 8 — Legacy landing — kept so existing navigate('Dashboard') calls resolve.
-  Dashboard: undefined;
   /** TestFlight coach SaaS — invite code redeemer drilldown. */
   InviteCodeRedeemers: { inviteCodeId: string; code: string };
   /** INVITE-STRIPE-STOP-M: Get paid, opened over a page that may not share yet, so Back shows that page. */
@@ -313,24 +303,22 @@ export type ClientsStackParamList = {
 
 export type SettingsStackParamList = {
   SettingsHome: undefined;
+  /** No page (HIDDEN-OUT-M): the old Home's banner still names it; the name goes when those two files are deleted. */
   Billing: undefined;
   TrustCenter: undefined;
   // Wave 11 — runtime scaffolding (flag-gated; safe to mount).
   CoachBrief: undefined;
   /** BRIEFA: the clients behind one brief row ("See weight logs"); behind coachBrief and coachBriefGate. */
   CoachBriefList: CoachBriefListParams;
-  AdminControlRoom: undefined;
   // Phase 11 Track 9 — Crisp support inbox.
   SupportInbox: undefined;
   /** Roman P1 chat — coach surface. Registered ONLY behind featureFlags.romanChat (default OFF). */
   RomanChat: undefined;
-  // Stage 3 — cross-pillar coach view. Now hosts the full nested navigator.
-  BothPillars: undefined;
   // Phase 10 — GDPR right to erasure.
   DeleteAccount: undefined;
   /** Phase 10 — GDPR Article 20 data portability */
   DataExport: undefined;
-  /** Importer v0.3 — coach-facing extension import entry (flag-gated, default OFF). */
+  /** Importer v0.3 — coach-facing extension import entry (needs the flag and IMPORT_FROM_OTHER_APPS_READY). */
   ImportData: undefined;
   /** TestFlight coach SaaS — business metrics / Stripe Connect surface. */
   /** Retired: redirects to CoachMoney (Business metrics live in Money). */
@@ -377,7 +365,7 @@ export type TeamStackParamList = {
 /** COACHTABS — the Calendar tab: the booking inbox, Hours and rules, and today's four booking settings screens. */
 export type CalendarStackParamList = Pick<
   ClientsStackParamList,
-  'CoachBookingInbox' | 'CoachSession' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
+  'CoachBookingInbox' | 'CoachSession' | 'CoachBook' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
 > & { CoachHours: undefined };
 
 const Tab = createBottomTabNavigator<CoachTabParamList>();
@@ -465,16 +453,11 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen name="ClientMessages"    component={ClientMessagesScreen} />
       <ClientsStack.Screen name="InviteCodes"       component={CoachCodesEntry} />
       <ClientsStack.Screen name="RiskBoard"         component={RiskBoardScreen} />
-      <ClientsStack.Screen name="ClientRiskDetail"  component={ClientRiskDetailScreen} />
       {/* Lab review: personal training only, no lab surfaces in v1.0. Registered
           only behind featureFlags.bloodwork (OFF), like the client entry. */}
       {featureFlags.bloodwork && (
         <ClientsStack.Screen name="BloodworkReviewQueue" component={BloodworkReviewQueueScreen} />
       )}
-      {/* Phase 8: legacy CoachHomeScreen demoted to sub-screen so existing
-          navigate('Dashboard') deep links keep resolving. The home tab is
-          now CommandCenter. */}
-      <ClientsStack.Screen name="Dashboard"         component={CoachHomeScreen} />
       {/* Sprint B-2 final wave — register coach surfaces under
           ClientsStack so navigation.navigate('CoachMacrosReview', {...})
           works from ClientDetailScreen and ClientsListScreen. */}
@@ -518,9 +501,14 @@ function ClientsStackNavigator() {
         component={CoachBookingInboxScreen}
       />
       <ClientsStack.Screen name="CoachSession" component={CoachSessionScreen} getId={({ params }) => params?.sessionId} />
+      {/* COACH-BOOK-M: draws its own green top with Back. */}
+      <ClientsStack.Screen name="CoachBook" component={CoachBookScreen} />
+      {/* COACH-BOOK-M: "Add one" on that page leads here; it stands under the phone's bar, as in the tab Calendar. */}
       <ClientsStack.Screen
         name="CoachAppointmentTypes"
         component={CoachAppointmentTypesScreen}
+        options={{ ...forestBar, headerShown: true, title: '', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       <ClientsStack.Screen
         name="CoachTimeOff"
@@ -621,7 +609,6 @@ function SettingsStackNavigator({ initialRouteName }: { initialRouteName?: keyof
       }}
     >
       <SettingsStack.Screen name="SettingsHome" component={SettingsScreen} />
-      <SettingsStack.Screen name="Billing"      component={CoachBillingScreen} />
       <SettingsStack.Screen name="TrustCenter"  component={TrustCenterScreen} />
       {/* Wave 11 — gated routes. Only registered when the matching feature
           flag is explicitly true, so stub/coming-soon surfaces never reach
@@ -635,9 +622,6 @@ function SettingsStackNavigator({ initialRouteName }: { initialRouteName?: keyof
       {featureFlags.coachBrief && featureFlags.coachBriefGate && (
         <SettingsStack.Screen name="CoachBriefList" component={CoachBriefListScreen} />
       )}
-      {featureFlags.adminControlRoom && (
-        <SettingsStack.Screen name="AdminControlRoom" component={AdminControlRoomScreen} />
-      )}
       {/* Roman P1 chat (coach surface). Only registered when featureFlags.romanChat
           is explicitly true (default OFF). surface='coach' is fixed here so the
           backend @IsIn(ROMAN_SURFACES) value is never guessed client-side. */}
@@ -648,10 +632,6 @@ function SettingsStackNavigator({ initialRouteName }: { initialRouteName?: keyof
       )}
       {/* Phase 11 Track 9 — Support Inbox */}
       <SettingsStack.Screen name="SupportInbox" component={SupportInboxScreen} />
-      {/* Stage 3 — cross-pillar federated coach surface. The nested
-          navigator handles practice-selection, dashboard, roster, detail,
-          messages, and assignments under one settings entry. */}
-      <SettingsStack.Screen name="BothPillars" component={CrossPillarNavigator} />
       {/* Phase 10 — GDPR right to erasure. */}
       <SettingsStack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
       {/* Roman chat history (backend #635): always registered, like the backend
@@ -661,8 +641,8 @@ function SettingsStackNavigator({ initialRouteName }: { initialRouteName?: keyof
       {/* Phase 10 — GDPR Article 20 data portability */}
       <SettingsStack.Screen name="DataExport" component={DataExportScreen} />
       {/* Importer v0.3 — coach-facing extension import entry. Registered ONLY
-          when featureFlags.extensionImport is true (default OFF). */}
-      {featureFlags.extensionImport && (
+          when its row in Settings shows (HIDDEN-OUT-M). */}
+      {featureFlags.extensionImport && IMPORT_FROM_OTHER_APPS_READY && (
         <SettingsStack.Screen name="ImportData" component={ImportDataScreen} />
       )}
       {/* S-COACH-MOB-2 — Business metrics folded into Money; the old route
@@ -739,8 +719,9 @@ function MoneyStackNavigator() {
  * The header and the strip behind the clock are forest (forestBar.tsx).
  */
 function CalendarStackNavigator() {
+  const [week, setWeek] = useState(false); // the coach's week stands: only a server that has it books a session
   return (
-    <CalendarStack.Navigator
+    <WeekStands.Provider value={setWeek}><CalendarStack.Navigator
       screenOptions={{
         headerShown: true,
         headerTitle: '',
@@ -758,6 +739,12 @@ function CalendarStackNavigator() {
           headerTitle: '',
           headerRight: () => (
             <View style={styles.headerPair}>
+              {week ? (
+                <Pressable onPress={() => { HapticService.softImpact(); navigation.navigate('CoachBook'); }} style={styles.headerGear}
+                  accessibilityRole="button" accessibilityLabel="Book a session" testID="calendar-book-button">
+                  <Ionicons name="add" size={26} color={forestBar.headerTintColor} />
+                </Pressable>
+              ) : null}
               {/* The list of notices stands in the Clients tab, with the clients under it for Back, as from Home. */}
               <HeaderBell besideGear onPress={() => navigation.getParent<NavigationProp<CoachTabParamList>>()?.navigate('ClientsStack', { screen: 'NotificationCenter', initial: false })} />
               <Pressable
@@ -778,12 +765,14 @@ function CalendarStackNavigator() {
       />
       {/* COACH-SESSION-C-M: the page brings its own green top, so no bar and no band; each session has a page of its own. */}
       <CalendarStack.Screen name="CoachSession" component={CoachSessionScreen} getId={({ params }) => params?.sessionId} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
+      {/* COACH-BOOK-M: draws its own green top, and the strip behind the clock with it. */}
+      <CalendarStack.Screen name="CoachBook" component={CoachBookScreen} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
       <CalendarStack.Screen name="CoachHours" component={CoachHoursScreen} />
       <CalendarStack.Screen name="CoachAvailabilityEditor" component={CoachAvailabilityEditorScreen} />
       <CalendarStack.Screen name="CoachBookingOptions" component={CoachBookingOptionsScreen} />
       <CalendarStack.Screen name="CoachAppointmentTypes" component={CoachAppointmentTypesScreen} />
       <CalendarStack.Screen name="CoachTimeOff" component={CoachTimeOffScreen} />
-    </CalendarStack.Navigator>
+    </CalendarStack.Navigator></WeekStands.Provider>
   );
 }
 
@@ -1154,7 +1143,7 @@ export default function CoachNavigator() {
             ...([
               'CommunitySpaceChat', 'CommunitySpaceThread', 'CoachAnnounce', 'CoachCommunityNewSpace', 'CoachCommunityEditLayout',
               'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch',
-              'CoachChallengeEdit',
+              'CoachChallengeEdit', 'CoachChallenge',
             ].includes(getFocusedRouteNameFromRoute(route) ?? '') ? { tabBarStyle: { display: 'none' as const } } : {}),
           })}
         />

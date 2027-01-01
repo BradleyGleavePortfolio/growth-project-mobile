@@ -148,6 +148,11 @@ export function sleepDeficit(
         .reduce((sum, s) => sum + s.minutes, 0);
     }
   }
+  return deficitOf(asleep, needMinutes);
+}
+
+/** The same for a number of minutes that is already known. */
+export function deficitOf(asleep: number, needMinutes: number = DEFAULT_SLEEP_NEED_MIN): SleepDeficitView {
   const asleepMinutes = Math.max(0, Math.round(asleep));
   const deficitMinutes = Math.max(0, needMinutes - asleepMinutes);
   return { asleepMinutes, needMinutes, deficitMinutes };

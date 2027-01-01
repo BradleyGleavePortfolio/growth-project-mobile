@@ -45,8 +45,8 @@ import { currentAuthGeneration, OnDeviceSessionChangedError } from '../services/
 
 /**
  * Canonical provider ids. MUST mirror the backend `WearableProvider` enum
- * (growth-project-backend prisma schema §2.1). The connect sheet + connections
- * list render only providers present here.
+ * (growth-project-backend prisma schema §2.1): a sample can name any of them as
+ * its source. Connected devices shows only {@link SHOWN_PROVIDERS}.
  */
 export const WEARABLE_PROVIDERS = [
   'APPLE_HEALTHKIT',
@@ -67,6 +67,14 @@ export const WEARABLE_PROVIDERS = [
 ] as const;
 
 export type WearableProvider = (typeof WEARABLE_PROVIDERS)[number];
+
+/**
+ * HIDDEN-OUT-M: the sources the app offers and lists, and no others, whatever
+ * the server names: a tracker the reviewed version did not have must not appear
+ * by itself (App Review Guidelines 2.5.19). A new one joins here, with the store
+ * version that brings it.
+ */
+export const SHOWN_PROVIDERS = ['APPLE_HEALTHKIT', 'HEALTH_CONNECT', 'SAMSUNG_HEALTH'] as const satisfies readonly WearableProvider[];
 
 // ─── Connection status (mirror of backend `WearableConnectionStatus`) ────────
 
@@ -102,11 +110,8 @@ export type WearableConnectionStatus = (typeof WEARABLE_STATUSES)[number];
  */
 export type WearableAuthModel = 'oauth2' | 'on-device';
 
-const ON_DEVICE_PROVIDERS: ReadonlySet<WearableProvider> = new Set<WearableProvider>([
-  'APPLE_HEALTHKIT',
-  'HEALTH_CONNECT',
-  'SAMSUNG_HEALTH',
-]);
+/** All three shown sources are read on this phone. */
+const ON_DEVICE_PROVIDERS: ReadonlySet<string> = new Set<string>(SHOWN_PROVIDERS);
 
 /** True when the provider's data is read on-device (no server OAuth flow). */
 export function isOnDeviceProvider(provider: WearableProvider): boolean {
@@ -299,6 +304,12 @@ export type WearableConnection = z.infer<typeof safeWearableConnectionSchema>;
 
 const connectionListSchema = z.array(safeWearableConnectionSchema);
 
+/** A row of a tracker this app does not show. A row that names no provider stays, and fails the parse. */
+function isOtherTracker(row: unknown): boolean {
+  const provider = (row as { provider?: unknown } | null)?.provider;
+  return typeof provider === 'string' && !ON_DEVICE_PROVIDERS.has(provider);
+}
+
 /** Result of starting an OAuth connect flow (mirror of `StartOauthResult`). */
 export const startOauthResultSchema = z.object({
   authorizationUrl: z.string().url(),
@@ -314,19 +325,6 @@ export const disconnectResultSchema = z.object({
 });
 
 export type DisconnectResult = z.infer<typeof disconnectResultSchema>;
-
-/**
- * B-WEARLIST-125: `GET /v1/wearables/connections/providers` →
- * `{ providers: WearableProvider[] }`, the cloud trackers the server can
- * connect right now (switch on and that provider's keys set). Ids the app does
- * not know, and on-device sources, are dropped rather than failing the list.
- */
-const cloudProvidersSchema = z.object({ providers: z.array(z.string()) });
-
-function isKnownCloudProvider(id: string): id is WearableProvider {
-  const parsed = providerSchema.safeParse(id);
-  return parsed.success && !isOnDeviceProvider(parsed.data);
-}
 
 /** A6 (AUTHB-05): `POST oauth/complete` → `{ success, provider }`. */
 const completeOauthResultSchema = z.object({
@@ -359,22 +357,13 @@ const BASE = '/v1/wearables/connections';
 export const wearablesConnectionsApi = {
   /**
    * List the caller's wearable connections (token-free). The array is sorted
-   * server-side by `created_at asc`; the UI groups/sorts for display.
+   * server-side by `created_at asc`; the UI groups/sorts for display. Trackers
+   * this app does not show are left out ({@link SHOWN_PROVIDERS}).
    * @throws ZodError if the wire shape drifts from the backend DTO.
    */
   async list(): Promise<WearableConnection[]> {
     const res = await api.get<unknown>(BASE);
-    return connectionListSchema.parse(res.data);
-  },
-
-  /**
-   * B-WEARLIST-125: the cloud providers the server can connect right now.
-   * Older servers answer 404; callers treat any failure as "none listed".
-   * @throws on a transport error or a drifted response.
-   */
-  async cloudProviders(): Promise<WearableProvider[]> {
-    const res = await api.get<unknown>(`${BASE}/providers`);
-    return cloudProvidersSchema.parse(res.data).providers.filter(isKnownCloudProvider);
+    return connectionListSchema.parse(z.array(z.unknown()).parse(res.data).filter((row) => !isOtherTracker(row)));
   },
 
   /**

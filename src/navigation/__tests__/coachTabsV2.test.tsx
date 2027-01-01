@@ -15,6 +15,7 @@ import {
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as fs from 'fs';
 import * as path from 'path';
+import { inBuild } from '../../testSupport/storeBuild';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 // romanChat on registers RomanChat, so the UI-2 Home's Ask Roman entry (flag-gated) lands too.
@@ -229,15 +230,16 @@ it('flag on: the Calendar gear opens Hours and rules with Back to the inbox', as
   expect(ref.getCurrentRoute()?.name).toBe('CoachBookingInbox');
 });
 
-const SETTINGS = ['SettingsHome', 'Billing', 'SupportInbox', 'CreditPackCheckout', 'CoachBrief', 'CoachSetup', 'CoachPackagesList', 'CoachMoney'];
+const SETTINGS = ['SettingsHome', 'SupportInbox', 'CreditPackCheckout', 'CoachBrief', 'CoachSetup', 'CoachPackagesList', 'CoachMoney'];
 const CLIENTS = [
+  'CoachBook',
   'ClientsList', 'ClientDetail', 'ClientMessages', 'InviteCodes', 'RiskBoard', 'CoachSafetyAlert', 'ClientConsultation',
   'NotificationCenter', 'NotificationPreferences', 'FeaturedCoachEditor', 'CoachWorkoutBuilder', 'CoachInvites', 'BulkInvite',
   'CoachCommunityModeration', 'CoachBroadcasts', 'CoachBookingInbox', 'CoachAvailabilityEditor', 'CoachBookingOptions',
   'CoachAppointmentTypes', 'CoachTimeOff', 'SelectClients', 'SeveralActions', 'AskCheckIn', 'CoachBroadcastComposer',
   'SeveralChoose', 'ProgramAssign', 'MealPlanAssign', 'GiveWorkout', 'SeveralGiven', 'CoachSession',
 ];
-const CALENDAR = ['CoachBookingInbox', 'CoachSession', 'CoachHours', 'CoachAvailabilityEditor', 'CoachBookingOptions', 'CoachAppointmentTypes', 'CoachTimeOff'];
+const CALENDAR = ['CoachBook', 'CoachBookingInbox', 'CoachSession', 'CoachHours', 'CoachAvailabilityEditor', 'CoachBookingOptions', 'CoachAppointmentTypes', 'CoachTimeOff'];
 type Target = [root: string, screen?: string];
 const NEW_TABS: Target[] = [['MoneyStack'], ['MoneyStack', 'CoachMoney'], ['CalendarStack'], ...CALENDAR.map((s): Target => ['CalendarStack', s])];
 const targets = (on: boolean): Target[] => [
@@ -264,6 +266,26 @@ it.each([true, false])('coachTabsV2 %s: every navigate() and push target lands o
   }
 });
 
+// HIDDEN-OUT-M: pages no row opens are not registered, so an old notice or a saved route that names one opens a page that is there.
+const OUT: Target[] = [
+  ...['BothPillars', 'Billing', 'AdminControlRoom', 'ImportData'].map((s): Target => ['SettingsStack', s]),
+  ...['Dashboard', 'ClientRiskDetail', 'BloodworkReviewQueue'].map((s): Target => ['ClientsStack', s]),
+];
+it.each(OUT)('%s > %s: not registered; a notice lands on Notifications, a saved route on the first page of its tab', async (root, screen) => {
+  Object.assign(mockFlags, { extensionImport: true, adminControlRoom: true }); // as the store build has the import, and a developer's the room
+  await mount();
+  await act(async () => ref.navigate(root, { screen: screen as string, params: {}, initial: false }));
+  expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual([root, ROOTS[root]]);
+  expect(ref.getRootState().routes.find((r) => r.name === root)?.state?.routeNames).not.toContain(screen);
+  await act(async () => ref.navigate('Messages'));
+  await act(async () => {
+    attachPushNavigator(ref);
+    setPushSession({ kind: 'app', userId: 'coach-1', role: 'coach' });
+    routePushTap(screen, { clientId: 'client-1' }, `old-${screen}`);
+  });
+  expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual(['ClientsStack', 'NotificationCenter']);
+});
+
 // COACHTABS-CLIENTS-ROOT: Clients is a tab and, with the six tabs, coaches land on Overview, so Clients is not open
 // yet. Every jump into a Clients screen must still open on top of the client list: Back and the Clients tab land on it.
 // Rows: every navigate('ClientsStack', { screen }) in src (read here, so new ones join), sent with no `initial`, and
@@ -271,7 +293,7 @@ it.each([true, false])('coachTabsV2 %s: every navigate() and push target lands o
 // Flag off (real coaches land on Clients) behaves the same as today.
 const SRC = path.join(__dirname, '..', '..');
 const SOURCES = fs.readdirSync(SRC, { encoding: 'utf8', recursive: true })
-  .filter((file) => /\.tsx?$/.test(file) && !file.includes('__tests__'))
+  .filter((file) => /\.tsx?$/.test(file) && inBuild.has(`src/${file.split(path.sep).join('/')}`)) // HIDDEN-OUT-M: a page out of the build has no jump
   .map((file) => [path.basename(file), fs.readFileSync(path.join(SRC, file), 'utf8')] as const);
 const jumps = new Map<string, string>();
 for (const [file, source] of SOURCES) {
@@ -425,7 +447,7 @@ const ROOTS: Record<string, string> = {
   ClientsStack: 'ClientsList', SettingsStack: 'SettingsHome', MoneyStack: 'CoachMoney', CalendarStack: 'CoachBookingInbox', Messages: 'MessagesInbox',
 };
 const ABOVE: Record<string, string> = {
-  ClientsStack: 'ClientDetail', SettingsStack: 'Billing', MoneyStack: 'Billing', CalendarStack: 'CoachHours', Messages: 'ClientMessages',
+  ClientsStack: 'ClientDetail', SettingsStack: 'CoachPackagesList', MoneyStack: 'CoachPackagesList', CalendarStack: 'CoachHours', Messages: 'ClientMessages',
 };
 type Jump = { tab: string; screen?: string; initial?: false; pop?: true };
 const CALLS = SOURCES.flatMap(([file, source]) =>
@@ -722,10 +744,11 @@ it('every chat opened outside Clients goes through coachInbox.ts, and every file
   // insight (SAFETY-CHAT-ROUTE) and the UI-4 lookup have their own rows above.
   // The brief's row takes its target from brief/briefActions.ts, which CoachBriefScreen re-exports (BRIEFA).
   // The coach Home's plan-ended list (CHURN-M, home-v11/PlanEnded.tsx) has its Message row in coachPlanEnded.test.tsx.
+  // The coach Home's new clients (NEW-CLIENTS, home-v11/NewClients.tsx) have theirs in coachHomeV11.test.tsx.
   // "Message Jordan" after a sent change of one client's day (PLAN-DAY-SEND-M) has its row in clientPlanSend.test.tsx.
   // The page of one booked session (COACH-SESSION-C-M) has its chat sign and its Message button in session/__tests__/coachSession.test.tsx.
   const rows = [...ENTRIES.map(([probe]) => (probe === 'CoachBriefScreen' ? 'briefActions.ts' : `${path.basename(probe)}.tsx`)),
-    'CoachInboxV2.tsx', 'ClientDetailScreen.tsx', 'CoachSafetyAlertScreen.tsx', 'ClientInsightScreen.tsx', 'ClientLookupScreen.tsx', 'PlanEnded.tsx', 'ClientPlanScreen.tsx', 'CoachSessionScreen.tsx',
+    'CoachInboxV2.tsx', 'ClientDetailScreen.tsx', 'CoachSafetyAlertScreen.tsx', 'ClientInsightScreen.tsx', 'ClientLookupScreen.tsx', 'PlanEnded.tsx', 'NewClients.tsx', 'ClientPlanScreen.tsx', 'CoachSessionScreen.tsx',
     'pushTapRouter.ts']; // COACH-ROW-CHAT: a coach's message row (the COACH-ROW-CHAT cases below)
   expect(callers.map(([file]) => file).sort()).toEqual(rows.sort());
   // Only the navigator, the chat itself, the rule that hides the bar in it (chatTabBar.ts opens nothing) and Clients screens

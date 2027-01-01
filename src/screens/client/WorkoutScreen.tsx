@@ -57,10 +57,12 @@ import TourTip from '../../components/tour/TourTip';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
 import { getTodayString } from '../../utils/date';
+import { useToday } from '../../hooks/useToday';
 import { formatVolume } from '../../utils/weekUtils';
 import { LINE_PAGES } from './active-workout/line/lineSwitch';
 // C1-TRAIN-TAB (featureFlags.clientTrainV2, off): the Style C v2 top of the tab.
-import { TrainDay, TrainHead, featuredWorkout, type StartParams } from './train/TrainToday';
+import { TrainDay, TrainHead, type StartParams } from './train/TrainToday';
+import { dayPlan } from '../../utils/workout/nextAssignment';
 import { firstTry, useStartWait } from './train/useWorkoutStart';
 import TrainMessageCoach from './train/TrainMessageCoach';
 // RUN-LOG-M: a run is asked question by question, and is read here with its numbers.
@@ -424,18 +426,22 @@ export default function WorkoutScreen() {
   const [historySessions, setHistorySessions] = useState<ApiSession[]>([]);
   const [showAllHistory, setShowAllHistory] = useState(false);
 
-  const { runs, clock } = useRuns(historySessions, userId);
-  const todaysRuns = runs.filter((run) => run.day === getTodayString());
-  const logRun = () => navigation.navigate('RunLog', { last: lastOfEachKind(runs) });
-  const openRun = (run: SavedRun) => navigation.navigate('RunLog', { open: run });
-  const runRows = <TrainRuns runs={todaysRuns} coached={!coachless} onLog={logRun} onOpen={openRun} />;
-
   // FU-WORKLOG-126: coach-assigned workouts. This tab stays mounted, and the
   // query only refetched after a finished assigned workout, so a workout the
   // coach assigned later never appeared here (not on return to the tab, not
   // on pull-to-refresh, not after reopening the app) until a full restart.
   // Called here, before any early return (Rules of Hooks).
   const assignmentsQuery = useMyWorkoutAssignments();
+  // TRAIN-DONE: the day turns at the client's own midnight, also while the tab is open.
+  useToday(featureFlags.clientTrainV2);
+  const today = getTodayString();
+  // RUN-LOG-M: the runs of this day, and a clock that runs.
+  const { runs, clock } = useRuns(historySessions, userId);
+  const todaysRuns = runs.filter((run) => run.day === today);
+  const logRun = () => navigation.navigate('RunLog', { last: lastOfEachKind(runs) });
+  const openRun = (run: SavedRun) => navigation.navigate('RunLog', { open: run });
+  const runRows = <TrainRuns runs={todaysRuns} coached={!coachless} onLog={logRun} onOpen={openRun} />;
+
   const queryClient = useContext(QueryClientContext);
   const startWait = useStartWait();
   const refetchAssignmentsRef = useRef(assignmentsQuery.refetch);
@@ -690,9 +696,10 @@ export default function WorkoutScreen() {
   // C1-TRAIN-TAB: with clientTrainV2 on, the week masthead and today's workout (Start workout under its name,
   // #TRAIN-START-TOP) replace the From your coach hero; every other row and route below stays.
   const trainV2 = featureFlags.clientTrainV2;
-  const today = getTodayString();
   const assignmentRows = Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : [];
-  const featured = trainV2 ? featuredWorkout(assignmentRows, today) : null;
+  const { lead: featured, next, done } = dayPlan(trainV2 ? assignmentRows : [], today);
+  // TRAIN-DONE: a day that is done, or has none of its own, is no place for a large button; nor is one with a workout.
+  const dayStands = !!featured || !!next || done.length > 0;
   const trainState = assignmentsQuery.isLoading ? 'loading' : assignmentsQuery.isError && !assignmentRows.length ? 'failed' : 'ready';
   const reading = firstTry(assignmentsQuery);
   // LINE-START-M: Start opens the page before the workout with the workout shown here, and that page reads it again itself; one
@@ -702,6 +709,10 @@ export default function WorkoutScreen() {
       handListedAssignment(queryClient, params.assignmentId);
       navigation.navigate('WorkoutAssignmentDetail', { assignmentId: params.assignmentId });
     } else navigation.navigate('ActiveWorkout', params);
+  };
+  const openAssigned = (assignmentId: string) => {
+    handListedAssignment(queryClient, assignmentId);
+    navigation.navigate('WorkoutAssignmentDetail', { assignmentId });
   };
   const headIcon = trainV2 ? sc.textOnAccent : sc.textMuted;
   // The tab's header: on the masthead with the flag on (also while the first load runs), as today with it off.
@@ -756,7 +767,7 @@ export default function WorkoutScreen() {
       ? (assignmentPlanName(pendingAssignments[0]) ?? 'New workout assigned')
       : `${pendingAssignments.length} workouts waiting`;
   const assignedLeads = !trainV2 && !loadError && pendingAssignments.length > 0;
-  const quickLeads = !loadError && (trainV2 ? trainState !== 'loading' && !featured : pendingAssignments.length === 0);
+  const quickLeads = !loadError && (trainV2 ? trainState !== 'loading' && !dayStands : pendingAssignments.length === 0);
   // WORKOUT-STATES-M (C2_first, R2): before any workout of hers or from the coach (that read loading or settled empty),
   // the lines that only say there is nothing yet stay off; her first workout, the coach's or a failed read brings them back.
   const firstDay = trainV2 && !loadError && historyRows.length === 0 && trainState !== 'failed' && assignmentRows.length === 0;
@@ -788,7 +799,7 @@ export default function WorkoutScreen() {
         <RunningClock clock={clock} onOpen={logRun} />
 
         {trainV2 ? (
-          <TrainDay workout={featured} rows={assignmentRows} reading={reading && !LINE_PAGES} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
+          <TrainDay workout={featured} rows={assignmentRows} saved={historyRows} onOpen={openAssigned} reading={reading && !LINE_PAGES} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
             coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={refreshAssignments} today={today} runs={runRows} />
         ) : null}
 
@@ -865,7 +876,7 @@ export default function WorkoutScreen() {
 
         {/* C1-TRAIN-TAB: with a workout at the top, Start workout stays the one forest action, so after a failed
             load Try again is a quiet link; otherwise the failure surface below is today's (romanP3FlagOff). */}
-        {loadError && featured ? (
+        {loadError && dayStands ? (
           <View style={styles.hero} testID="workout-load-error">
             <Text style={styles.heroNote}>Your routines and history did not load. Check the connection, then try again.</Text>
             <QuietTextButton label="Try again" onPress={() => void retryLoad()} disabled={retrying} testID="workout-load-error-retry" />

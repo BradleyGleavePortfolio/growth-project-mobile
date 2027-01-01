@@ -37,14 +37,13 @@ import ChallengeProgressSheet from '../../components/community/ChallengeProgress
 import ChallengeBoard, { ChallengeDetails, withoutBlocked } from '../../components/community/challenges/ChallengeBoard';
 import ChallengeNotes, { type NoteAuthor } from '../../components/community/challenges/ChallengeNotes';
 import {
-  amountWords, ChallengeButton, ChallengeProgress, daysLeftWords, goalWords, lastDayWords, Overline, phaseOf, spanWords, TITLE, toGoWords,
+  amountWords, ChallengeButton, ChallengeProgress, goalWords, Overline, phaseOf, spanWords, takesLog, TITLE, toGoWords, whenWords,
 } from '../../components/community/challenges/ChallengeParts';
 import { useSpaceMembers } from '../../components/community/space-chat/spaceMembers';
 import {
   communityChallengesApi,
   CHALLENGE_COMMENTS_PAGE_LIMIT,
   CHALLENGE_LEADERBOARD_PAGE_LIMIT,
-  type CommunityChallenge,
   type CommunityChallengeDetail,
   type CommunityChallengeParticipation,
 } from '../../api/communityChallengesApi';
@@ -53,13 +52,12 @@ import { CommunityApiError } from '../../api/communityApi';
 import { contentRejectedMessage } from '../../api/communitySafetyApi';
 import { leadsWithCrisisLine } from '../../lib/communityCrisisLine';
 import { crisisAlert, crisisWords, DIAL_ACTIONS } from '../../lib/crisisDial';
-import { dateText } from '../../utils/date';
 import { dedupeById } from '../../utils/dedupeById';
 import { atStart, firstNameFor, firstNameOrNull, YOUR_COACH } from '../../utils/userName';
 import { usePageState } from '../../hooks/useUnsentWords';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import type { CommunityRoute } from './communityNavTypes';
-import { describeCommunityFailure, type CommunityAction } from '../../api/communityErrors';
+import { challengeClosedWords, describeCommunityFailure, type CommunityAction } from '../../api/communityErrors';
 import { useConversationClosed, useServerAnswered, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
 
 const COMMENT_MAX = 2000; // mirror backend CreateChallengeCommentDto
@@ -73,6 +71,8 @@ function describeError(err: unknown, action: CommunityAction = 'challenge_action
   // Apple 1.2 content filter: show the server's rephrase message.
   const rejected = contentRejectedMessage(err);
   if (rejected) return rejected;
+  const closedWords = challengeClosedWords(err);
+  if (closedWords) return closedWords;
   if (err instanceof CommunityApiError) {
     switch (err.kind) {
       case 'forbidden':
@@ -106,14 +106,6 @@ const boardSpoken = (n: number) => (n ? `Leaderboard loaded, ${n} ${n === 1 ? 'r
 const refused = (err: unknown): boolean => err instanceof CommunityApiError && (err.kind === 'forbidden' || err.kind === 'gone' || err.status === 404);
 
 const NOT_CHANGED = 'Sharing did not change. Try again.';
-
-/** The days of the card: "14 days left", "Starts Nov 1", "Ended Oct 31"; null when the coach gave none. */
-function whenWords(c: CommunityChallenge, now: number): string | null {
-  const phase = phaseOf(c, now);
-  if (phase === 'over') return c.ends_at && Date.parse(c.ends_at) <= now ? `Ended ${lastDayWords(c.ends_at)}` : 'Finished';
-  if (phase === 'soon') return `Starts ${dateText(Date.parse(c.starts_at as string), 'short')}`;
-  return c.ends_at ? daysLeftWords(c.ends_at, now) : null;
-}
 
 export default function CommunityChallengeDetailScreen(): React.ReactElement {
   const route = useRoute<CommunityRoute<'CommunityChallengeDetail'>>();
@@ -443,7 +435,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
           {toJoin ? <Text style={s.toJoin}>{toJoin}</Text> : null}
           {foot.length ? <Text style={s.foot}>{foot.join(' · ')}</Text> : null}
         </View>
-        {phase === 'running' || (phase === 'soon' && !joined) || joinMutation.isPending ? (
+        {(joined ? takesLog(challenge, now) : phase !== 'over') || joinMutation.isPending ? (
           <View style={s.main}>
             <ChallengeButton label={joinMutation.isPending ? 'Joining…' : !joined ? 'Join this challenge' : reached ? 'Log more progress' : 'Log progress'}
               busy={joinMutation.isPending} onPress={mainAction} testID="community-challenge-primary-action" />

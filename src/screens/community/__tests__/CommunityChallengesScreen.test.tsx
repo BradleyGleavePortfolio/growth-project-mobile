@@ -162,7 +162,7 @@ beforeEach(() => {
 });
 
 it('says the days and the goal on a card, and opens the same detail route', async () => {
-  api.listChallenges.mockResolvedValue(page([challenge({ starts_at: '2026-03-01T12:00:00Z', ends_at: '2026-03-31T12:00:00Z', my_participation: null })]));
+  api.listChallenges.mockResolvedValue(page([challenge({ starts_at: '2026-03-01T05:00:00Z', ends_at: '2026-04-01T04:00:00Z', my_participation: null })]));
   await renderScreen();
   expect(await screen.findByText('Mar 1 to Mar 31')).toBeTruthy(); // long over by now, and never joined
   expect(screen.queryByText(/^active$/)).toBeNull(); // CHALLENGES-TAB-M: the server's status word is no word for a client

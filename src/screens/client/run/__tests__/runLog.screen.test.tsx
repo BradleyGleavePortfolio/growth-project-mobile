@@ -49,6 +49,8 @@ let held: Body[];
 let sent: Array<{ to: string; key?: string; body: Body }>;
 let [signal, knows, coached, units] = [true, false, true, 'imperial'];
 let back: Array<() => boolean>;
+/** What is other about the coach's workout: open and of today, unless a case says so. */
+let day: Partial<Record<keyof typeof plan, unknown>>;
 /** No two cases press "Next" at one time: the button takes two taps within half a second for one. */
 let [start, cases] = [0, 0];
 
@@ -71,7 +73,7 @@ function network() {
   answerWith({
     'GET /routines': { data: [] },
     'GET /workouts/exercise-history': () => ({ data: { best: null, first: null, sessions: held.map((row) => ({ workout_id: row.id, coach_comments: row.comment ? [{ coach_name: 'Sam Rivera', body: row.comment }] : [] })) } }),
-    'GET /assignments/me': { data: coached ? [plan] : [] },
+    'GET /assignments/me': () => ({ data: coached ? [{ ...plan, ...day }] : [] }),
     'GET /scheduling/my-coaches': { data: coached ? [{ coach_id: 'coach-1', name: 'Sam Rivera' }] : [] },
     'GET /users/me/preferences': { data: { units } },
     'GET /workouts': () => ({ data: held }),
@@ -136,6 +138,7 @@ const REAL: never[] = ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeou
   'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] as never[];
 beforeEach(async () => {
   [held, sent, back, signal, knows, coached, units] = [[], [], [], true, false, true, 'imperial'];
+  day = {};
   cases += 1;
   start = at(21, 12) + cases * 4000;
   jest.useFakeTimers({ now: start, doNotFake: REAL });
@@ -189,6 +192,19 @@ describe('a run that is over', () => {
     expect(order).toEqual(['train-start', 'train-run-0', 'train-log-run', 'train-details']);
     expect(screen.getByText('3.1 miles in 28 min, 9:02 a mile')).toBeTruthy(); // in Recent workouts, and no sets
     expect(screen.queryByText('1 set')).toBeNull();
+  });
+
+  it.each([
+    ['is done', { completed_at: new Date(2027, 0, 1, 18, 0).toISOString() }, 'train-done', ['train-see', 'train-run-0', 'train-log-run']],
+    ['is for tomorrow', { scheduled_for: '2027-01-02' }, 'train-rest', ['train-next', 'train-run-0', 'train-log-run']],
+  ])('stands after the day when the coach\'s workout %s', async (_, other, testID, rows) => {
+    day = other;
+    await open();
+    await theRun();
+    await next();
+    await screen.findByTestId('train-run-0');
+    expect(screen.getByTestId(testID)).toBeTruthy();
+    expect(screen.getAllByTestId(/^train-(start|see|next|run-0|log-run)$/).map((one) => one.props.testID as string)).toEqual(rows);
   });
 
   it('the sentence on top grows, and its parts can be changed', async () => {

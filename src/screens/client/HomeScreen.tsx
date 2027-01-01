@@ -24,9 +24,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { openFood } from '../../navigation/openFood';
 import { openTrain } from '../../navigation/openTrain';
 import { useTheme } from '../../theme/ThemeProvider';
-// Sprint B-2 — cross-pillar holistic insights tile (component shipped
-// in PR #130; this PR places it on HomeScreen).
-import HolisticInsightsTile from '../../components/home/HolisticInsightsTile';
 import PendingInviteBanner from '../../components/PendingInviteBanner';
 import FinishJoining from '../../components/join/FinishJoining';
 import { DunningBanner } from '../../entitlements/dunning/DunningBanner';
@@ -516,7 +513,6 @@ export default function HomeScreen() {
         <CoachIntroductionBanner />
         <FullMacrosIntroCard carbsG={carbsTarget} fatG={fatTarget} />
         <TutorialHomeSlot />
-        <HolisticInsightsTile />
       </ScrollView>
     </SafeAreaView>
   );

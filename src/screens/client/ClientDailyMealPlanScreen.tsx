@@ -82,6 +82,7 @@ import type { SemanticTokens } from '../../theme/tokens';
 import {
   formatPlanNumber as n, MastLine, mast, MastProgress, MealArt, NowRow, PaperPage, PlanMasthead, planStyleC, TimeCell, TimelineRow, useCoachItalic, useTimeColumn,
 } from './mealplan/planStyleC';
+import { oneListHere } from './grocery/oneList';
 import { mealDoor, planMealParams } from './mealplan/planMeal';
 
 // The Food day's words and formats, copied screen-locally (FoodDayView.tsx:41, :52, :232-236).
@@ -373,7 +374,7 @@ function MealStop({ stop, ctx }: { stop: Stop; ctx: DayCtx }) {
   // MEAL-FOODS-EAT-M: the foods stand under the meal's words, or in the next meal's card over its button.
   const foods = foodsOf(s.meal_template.items);
   const foodRows = <PlanFoods meal={s.meal_template.name} foods={foods} />;
-  const door = ctx.onRecipe ? mealDoor(s.recipe_id, foods) : null;
+  const door = ctx.onRecipe ? mealDoor(s.recipe_id, foods, oneListHere()) : null;
   return (
     <View style={styles.timed}>
       <TimeCell text={min != null ? clockOf(min) : ''} width={ctx.timeW} ink={sc.textMuted} />

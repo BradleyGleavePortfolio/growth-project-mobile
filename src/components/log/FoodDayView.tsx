@@ -42,11 +42,12 @@ import { addDays, formatDate, getTodayString } from '../../utils/date';
 import { assignmentDay } from '../../utils/workout/workoutDay';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, type DaySlot, type PastDay } from '../../utils/log/foodDay';
-import { buildTimeline, clockOf, dayLeft, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
+import { buildTimeline, clockOf, dayLeft, mealOfClock, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
 import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
 import { hasParts } from '../../utils/log/mealFoods';
 import { countsInDay } from '../../utils/log/queuedDay';
+import { useOneList } from '../../screens/client/grocery/oneList';
 import { changeNote, firstName, mealDoor, updatedSlotIds } from '../../screens/client/mealplan/planMeal';
 import { firstNameOrNull } from '../../utils/userName';
 
@@ -153,6 +154,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const nowMin = isToday ? p.nowMin ?? clock : null;
   const top = insets.top + layout.statusBarGap;
 
+  const { list: oneList } = useOneList();
   const plan = useQuery({
     queryKey: ['meal-plan', 'today', p.selectedDate],
     queryFn: () => mealTemplatesApi.todayForClient(p.selectedDate).then((r) => r.data),
@@ -305,7 +307,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   // The next meal has foods to leave out: its card then has three links, so they are a little smaller.
   const twoLinks = !!(isPlan && p.onPartOf && next && hasParts(next.foods));
   const door = (x: DaySlot, inCard = false) => {
-    const words = isPlan && p.onOpenPlanMeal ? mealDoor(recipeOf.get(x.key), x.foods) : null;
+    const words = isPlan && p.onOpenPlanMeal ? mealDoor(recipeOf.get(x.key), x.foods, !!oneList) : null;
     return words ? (
       <View key={`door-${x.key}`} style={inCard ? undefined : s.linkRow}>
         {inCard ? null : <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>}
@@ -390,7 +392,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   );
 
   const row = (it: TimelineItem) => {
-    if (it.kind === 'now') return nowRow(s, it.min, () => p.onSomethingElse(next?.mealType ?? 'snack'));
+    if (it.kind === 'now') return nowRow(s, it.min, () => p.onSomethingElse(mealOfClock(it.min)));
     if (it.kind === 'extra') return extraRow(s, it.log, reduced, p.onEditFood, isPlan, photoOf([it.log]), drawn);
     if (it.kind === 'workout') return workoutRow(s, it.name, it.min);
     return it.slot === next ? nextRow(it.slot, it.min) : slotRow(it.slot, it.min);

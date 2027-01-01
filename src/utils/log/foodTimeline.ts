@@ -34,6 +34,12 @@ export function clockOf(min: number): string {
 }
 
 /**
+ * MEAL-CLOCK: the meal a food goes to when it is added on today without one being named (the now line, a first day's search
+ * and its buttons): breakfast to 11, lunch to 4 pm, then dinner, whatever is logged. The sheet's own meal row changes it.
+ */
+export const mealOfClock = (min: number): MealType => (min < 11 * 60 ? 'breakfast' : min < 16 * 60 ? 'lunch' : 'dinner');
+
+/**
  * A log row's local clock time, or null when the row has no readable createdAt. FOOD-DAY-ONE-M: a food written down on
  * another day than its own (yesterday's dinner, logged this morning) has no time either: the clock then is not that day's.
  */

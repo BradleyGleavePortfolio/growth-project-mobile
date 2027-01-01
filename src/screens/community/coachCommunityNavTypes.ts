@@ -33,11 +33,6 @@ export type CoachCommunityStackParamList = {
   /** COACH-COMMUNITY-SEARCH-M: Search across the community (c10); registered only behind communitySearch. */
   CoachCommunitySearch: undefined;
   /**
-   * COACH-ONLY wearable coaching prompts for a single client (v3-4).
-   * Registered only behind `featureFlags.communityWearablePrompts`.
-   */
-  CoachCommunityWearablePrompts: { clientId: string; clientName?: string };
-  /**
    * A client's voice note, opened from its inbox row (VOICE-INBOX, #167-4).
    * Registered only behind `featureFlags.communityVoiceNotes`.
    */
@@ -62,6 +57,8 @@ export type CoachCommunityStackParamList = {
    * communityChallenges only.
    */
   CoachChallengeEdit: { challengeId?: string } | undefined;
+  /** CHALLENGE-DOOR: one challenge as its coach sees it. Registered with communityChallenges only. */
+  CoachChallenge: { challengeId: string };
   /** COACH-SPACE-ACCESS-M: Who has access (k04) for one space. */
   CoachSpaceAccess: { cohortId: string; cohortName?: string };
 };

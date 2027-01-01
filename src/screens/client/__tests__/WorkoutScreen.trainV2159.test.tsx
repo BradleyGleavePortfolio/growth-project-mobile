@@ -79,7 +79,7 @@ const fullBody = {
   ],
 };
 // Done earlier today, so the week holds both on any weekday.
-const doneEarlier = { ...fullBody, id: 'a0', completed_at: at(today) };
+const doneEarlier = { ...fullBody, id: 'a0', completed_at: at(today), snapshot: { plan_name: 'Mobility', plan_type: 'strength' } };
 const dateNum = (day: string) => Number(day.slice(8));
 
 function forestButtons(view: { toJSON: () => unknown }): string[] {
@@ -168,7 +168,7 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText(label)).toBeTruthy());
     const seen = screenOrder(view);
-    const at = ['Today', 'Full body A', 'train-start', 'train-coach-note', 'train-details', 'train-block-A'].map((m) => seen.indexOf(m));
+    const at = ['Second workout today', 'Full body A', 'train-start', 'train-coach-note', 'train-details', 'train-block-A'].map((m) => seen.indexOf(m));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
@@ -286,13 +286,14 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     await waitFor(() => expect(mockGetRoutines).toHaveBeenCalledTimes(2));
   });
 
-  it('loading and failed reads are true: a calm skeleton and disabled Start, then Try again', async () => {
+  it('loading and failed reads are true: a calm skeleton without a Start, then Try again', async () => {
     mockQuery = { isLoading: true };
     const loading = await render(<WorkoutScreen />);
     await waitFor(() => expect(loading.getAllByLabelText("Loading today's workout").length).toBe(2));
     expect(loading.getByText('Workouts')).toBeTruthy();
-    expect(loading.getByTestId('train-start').props.accessibilityState).toMatchObject({ disabled: true });
-    expect(forestButtons(loading)).not.toContain('Start workout');
+    // TRAIN-DONE: nobody knows yet whether there is one to start, so no button says so.
+    expect(loading.queryByText('Start workout')).toBeNull();
+    expect(loading.queryByTestId('train-start')).toBeNull();
     await loading.unmount();
     mockQuery = { isError: true };
     const failed = await render(<WorkoutScreen />);
@@ -306,11 +307,11 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
 
 describe('C1 Train tab helpers', () => {
   const open = (id: string, day: string) => ({ id, scheduled_for: at(day), completed_at: null });
-  it('features today, else the next open workout, else the latest missed one', () => {
+  it('features today; nothing while a later one is to come (TRAIN-DONE); else the latest missed one', () => {
     const later = open('later', addDays(today, 2));
     const missed = open('missed', addDays(today, -2));
     expect(featuredWorkout([later, open('now', today), missed], today)?.id).toBe('now');
-    expect(featuredWorkout([missed, later], today)?.id).toBe('later');
+    expect(featuredWorkout([missed, later], today)).toBeNull();
     expect(featuredWorkout([open('old', addDays(today, -3)), missed], today)?.id).toBe('missed');
     expect(featuredWorkout([{ ...later, completed_at: at(today) }], today)).toBeNull();
   });

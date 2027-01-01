@@ -101,10 +101,10 @@ describe('TRAIN-TAB-2: the Train day shows coach changes, the day note and skipp
     expect(view.getByText("Sam adjusted today's workout.")).toBeTruthy();
   });
 
-  it('never offers a skipped day with Start: the next open workout leads, or none', () => {
+  it('never offers a skipped day with Start, nor the next one in its place (TRAIN-DONE)', () => {
     const open = (id: string, d: string, skipped_at: string | null = null) => ({ id, scheduled_for: at(d), completed_at: null, skipped_at });
     const later = open('later', addDays(today, 2));
-    expect(featuredWorkout([open('skipped', today, at(today)), later], today)?.id).toBe('later');
+    expect(featuredWorkout([open('skipped', today, at(today)), later], today)).toBeNull();
     expect(featuredWorkout([open('old', addDays(today, -2), at(today))], today)).toBeNull();
   });
 

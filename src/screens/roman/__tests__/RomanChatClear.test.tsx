@@ -53,7 +53,7 @@ const RomanChatScreen = require('../RomanChatScreen').default;
 const { authEvents } = require('../../../utils/authEvents');
 const { romanChatsEvents } = require('../../settings/romanChatsEvents');
 const { CHAT_DRAFT_KEY_PREFIX } = require('../../../lib/chatDrafts');
-const { ROMAN_HELD_NO_ANSWER, ROMAN_HELD_NOT_READY, ROMAN_QUICK_STARTS, ROMAN_ROOM_FOOTER } = require('../../../components/roman/romanVoice');
+const { ROMAN_HELD_NO_ANSWER, ROMAN_HELD_NOT_READY, ROMAN_QUICK_STARTS, ROMAN_NAME_NOTE } = require('../../../components/roman/romanVoice');
 const { withRomanQuote } = require('../../../components/roman/romanReply');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -270,7 +270,7 @@ describe('the owner: "the suggested chats dont go away"', () => {
     expect(chips(r)).toBe(0);
     await answerNow();
     expect(chips(r)).toBe(0);
-    expect(r.getByText(ROMAN_ROOM_FOOTER)).toBeTruthy();
+    expect(r.getByText(ROMAN_NAME_NOTE)).toBeTruthy();
     await r.unmount();
     const again = await open();
     expect(chips(again)).toBe(0);

@@ -222,6 +222,16 @@ describe('what a page may ask of the frame', () => {
     expect(screen.getByTestId('line-bar').props).toMatchObject({ accessibilityRole: 'progressbar', accessibilityValue: { min: 0, max: 100, now: 17 } });
   });
 
+  it('a name with a hyphen on two lines is not turned at its hyphen, and is said as it is written', async () => {
+    const name = 'Then Push-up, 8\u00a0times';
+    await open('360x780', 'pair', { groups: [...PAGES.pair.groups.slice(0, 2), [{ kind: 'then', text: name }]] }, 2);
+    // U+2011 looks like the hyphen and has its width in these letters, and no phone turns a line there.
+    expect(screen.getByText('Then Push\u2011up, 8\u00a0times').props.accessibilityLabel).toBe(name);
+    await screen.unmount();
+    await open('412x915', 'pair', { groups: [...PAGES.pair.groups.slice(0, 2), [{ kind: 'then', text: name }]] });
+    expect(screen.getByText(name)).toBeTruthy(); // on one line there is nothing to turn
+  });
+
   it('a page can draw over the middle where a line stands, and a list has the frame too', async () => {
     const over = jest.fn(() => null);
     await open('MEDIUM', 'pair', { over });
