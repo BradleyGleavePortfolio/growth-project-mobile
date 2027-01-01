@@ -10,7 +10,7 @@ import { layout, radius, typography } from '../../../theme/tokens';
 import { PrimaryButton, QuietTextButton } from '../../../ui';
 import { hourText } from '../../../utils/run/runLog';
 import type { OpenOwn } from '../../../utils/own/ownSteps';
-import { byExercise, ownName, saidOf, type SavedOwn } from '../../../utils/own/ownWorkout';
+import { byExercise, saidOf, type SavedOwn } from '../../../utils/own/ownWorkout';
 import { RunRow } from '../run/TrainRuns';
 import { useWorkoutComment } from '../run/useRuns';
 import { ownWords as w } from './ownWords';
@@ -59,7 +59,7 @@ export function OwnToday({ own, coached, onOpen }: { own: readonly SavedOwn[]; c
 }
 function OwnRow({ own, coached, onPress, testID }: { own: SavedOwn; coached: boolean; onPress: () => void; testID: string }) {
   const said = useWorkoutComment(own.rounds[0]?.x ?? '', own.id, coached);
-  return <RunRow title={ownName(own.rounds)} line={own.min ? `${own.min} min` : undefined} comment={said ? `${said.coach}: ${said.body}` : undefined} icon="checkmark" onPress={onPress} testID={testID} />;
+  return <RunRow title={w.saved('Today', own.savedAt)} line={[own.min ? `${own.min} min` : '', ...byExercise(own.rounds).map(({ x }) => x)].filter(Boolean).join(', ')} comment={said ? `${said.coach}: ${said.body}` : undefined} icon="checkmark" onPress={onPress} testID={testID} />;
 }
 /** One of them among the workouts before: every exercise with what was done. */
 export function OwnLines({ own, coached }: { own: SavedOwn; coached: boolean }): React.ReactElement {

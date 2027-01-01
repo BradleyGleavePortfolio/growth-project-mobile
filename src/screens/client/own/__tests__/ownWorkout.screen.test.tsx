@@ -206,7 +206,7 @@ describe('while training', () => {
     expect(rows()).toEqual([['Pull Up', 2, [8, 7], [], ''], ['Goblet Squat', 2, [12, 12], [35, 35], '']]);
     expect(held).toHaveLength(1);
     await main();
-    expect(words('train-own-0')).toBe('Pull Up and Goblet Squat. 30 min');
+    expect(words('train-own-0')).toMatch(/^Today, saved \d+:\d\d pm\. 30 min, Pull Up, Goblet Squat$/);
     expect(words('train-day-4')).toBe('1, done');
   });
 
@@ -322,7 +322,7 @@ it('without a signal it is kept and says so, stands on Train, and goes out once 
   await saved();
   await waitFor(() => expect(says('own-note')).toBe('Tap a number or the day to change it.\nKept on this phone. Sam can see it as soon as there is a signal.'));
   await main();
-  expect(words('train-own-0')).toMatch(/^Pull Up, Goblet Squat and Plank\. \d+ min$/);
+  expect(words('train-own-0')).toMatch(/^Today\. \d+ min, Pull Up, Goblet Squat, Plank$/);
   signal = true;
   await act(async () => { await triggerSync(); });
   expect(held).toHaveLength(1);
