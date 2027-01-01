@@ -1,0 +1,6 @@
+src/config/__tests__/declaredDependencies.test.ts
+src/config/__tests__/allOnSwitches.test.ts
+src/lib/__tests__/storeAge.test.ts
+src/__tests__/rootNavigatorStoreAge.test.tsx
+scripts/__tests__/expectedEnv.test.js
+src/__tests__/rootNavigatorAgeGate16.test.tsx
