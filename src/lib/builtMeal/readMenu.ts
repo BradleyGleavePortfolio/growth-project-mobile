@@ -67,6 +67,9 @@ export function readMeal(data: unknown): BuiltMeal | null {
   return { start: data.start, ...(isNumber(data.count) ? { count: data.count as number } : {}), picks };
 }
 
+/** GET /me/foods/built: the chains where the client turned the usual off. None: this server does not take "off" yet. */
+export const readNoUsual = (data: unknown): string[] | undefined => (isRow(data) && Array.isArray(data.no_usual) ? texts(data.no_usual) : undefined);
+
 /** GET /me/foods/built, as it answers or as this phone kept it. */
 export function readUsuals(data: unknown): Usual[] {
   const rows = isRow(data) && Array.isArray(data.usuals) ? data.usuals : [];

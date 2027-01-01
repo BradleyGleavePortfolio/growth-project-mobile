@@ -85,7 +85,7 @@ export default function BuiltMealScreen({ onSaved }: { onSaved?: () => void }) {
     };
   }, [hasLoadedDay, selectedDate, date, targets, foodLogs, entry?.id]);
 
-  const save = async (built: BuiltMeal, makeUsual: boolean) => {
+  const save = async (built: BuiltMeal, makeUsual?: boolean) => {
     if (!userId || !menu || saving) return;
     const name = startOf(menu, built)?.line ?? menu.name;
     const logDay = dayForNewLog(shownDay);
@@ -134,7 +134,8 @@ export default function BuiltMealScreen({ onSaved }: { onSaved?: () => void }) {
       day={day}
       mealLabel={label}
       changing={!!entry}
-      usual={usual ? { kcal: usual.kcal } : null}
+      usual={usual ?? null}
+      choice={kept.no_usual ? { first: !entry && !kept.no_usual.includes(chain) } : null}
       saving={saving}
       problem={problem ?? gone}
       onLog={(built, makeUsual) => void save(built, makeUsual)}

@@ -60,7 +60,8 @@ it('keeps six labelled outline tabs and their original stack destinations', asyn
     // B26: one line, never wrapping ("Communi / ty" on a 360 pt Android phone), at a size the app works out (FitText).
     expect([text.props.numberOfLines, text.props.adjustsFontSizeToFit]).toEqual([1, undefined]);
     // SHOTS-134B 3: the label reaches over the tab button's 5 pt padding.
-    expect(StyleSheet.flatten(text.props.style)).toMatchObject({ marginHorizontal: -5, textAlign: 'center' });
+    expect(StyleSheet.flatten(text.props.style)).toMatchObject({ textAlign: 'center' });
+    expect(StyleSheet.flatten((text as unknown as Node).parent!.props.style as never)).toMatchObject({ marginHorizontal: -5 });
   }
   const inactive = view.getByText('Home');
   expect(StyleSheet.flatten(inactive.props.style)).toMatchObject({ ...typography.tabLabel, color: lightTokens.textMuted });
@@ -101,6 +102,22 @@ it.each([320, 360, 390, 412])('every label is whole on a phone %i wide, at every
     await view.unmount();
     dims.mockRestore();
   }
+});
+
+// LAST-MENDS-4: a one-line text is never wider than what it stands in, without its own side margins (a browser holds it to
+// that). The label stood in the tab button's inside, 10 points less than the tab: "Calen..." at 360 with letters at 130%.
+it.each([1, 1.3])('no word of the bar is wider than the box it stands in, 360 wide, letters x %s', async (fontScale) => {
+  const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 360, height: 640, scale: 3, fontScale });
+  const view = await render(<NavigationContainer><ClientNavigator /></NavigationContainer>);
+  const tabs = tabWidths(view, 360);
+  for (const [i, [word, em]] of Object.entries(EMS).entries()) {
+    const text = view.getByText(word);
+    const { fontSize, letterSpacing } = StyleSheet.flatten(text.props.style);
+    const { marginHorizontal = 0 } = (StyleSheet.flatten((text as unknown as Node).parent!.props.style as never) ?? {}) as { marginHorizontal?: number };
+    expect({ word, whole: (em * fontSize + word.length * letterSpacing) * fontScale <= tabs[i] - 10 - 2 * marginHorizontal }).toEqual({ word, whole: true });
+  }
+  await view.unmount();
+  dims.mockRestore();
 });
 
 // KEYBOARD-FOLLOWUP-M fix round 1 (LS-1106 B1). On an iPhone the bar stays where it is, behind the keyboard: a bar that

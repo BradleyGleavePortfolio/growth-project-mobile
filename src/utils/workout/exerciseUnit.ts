@@ -26,6 +26,10 @@ export function unitField(unit: unknown): { unit?: ExerciseUnit } {
 export const countWord = (row: { unit?: unknown } | null | undefined): string =>
   isTimedRow(row) ? 'sec' : 'reps';
 
+/** A row as its client reads it: "3 sets × 10 reps", "1 set × 60 sec". */
+export const setsLine = (row: { sets: number; reps_or_duration_seconds: number; unit?: unknown }): string =>
+  `${row.sets} ${row.sets === 1 ? 'set' : 'sets'} × ${row.reps_or_duration_seconds} ${!isTimedRow(row) && row.reps_or_duration_seconds === 1 ? 'rep' : countWord(row)}`;
+
 /**
  * LS-928 B4: pounds lifted by one set, weight times reps. A set counted in
  * seconds lifts no reps, so it adds 0 (its saved numbers are unchanged). Every

@@ -170,7 +170,7 @@ describe('the live plan line', () => {
 });
 
 describe('Your workouts list', () => {
-  it('a body-weight row reads "BW prescribed"; a weighted row at 0 keeps "0 lb prescribed"', async () => {
+  it('a body-weight row reads "body weight", one set and one rep stand alone; a weighted row at 0 keeps "0 lb prescribed"', async () => {
     mockList = [{
       id: 'asg-1', workout_plan_id: 'plan-1', client_id: 'client-a', assigned_by_coach_id: 'coach-1',
       scheduled_for: '2026-11-05T12:00:00', completed_at: null, post_rpe: null, post_notes: null,
@@ -181,12 +181,16 @@ describe('Your workouts list', () => {
         { exercise_external_id: 'plank', order: 1, sets: 3, reps_or_duration_seconds: 60, unit: 'seconds', weight_lbs: 0, rest_seconds: 30, superset_group_id: null, notes: null },
         { exercise_external_id: 'squat', order: 2, sets: 3, reps_or_duration_seconds: 5, unit: 'reps', weight_lbs: 0, rest_seconds: 30, superset_group_id: null, notes: null },
         { exercise_external_id: 'pullup', order: 3, sets: 3, reps_or_duration_seconds: 8, unit: 'reps', weight_lbs: 20, rest_seconds: 30, superset_group_id: null, notes: null },
+        { exercise_external_id: 'plank', order: 4, sets: 1, reps_or_duration_seconds: 6, unit: 'reps', weight_lbs: 0, rest_seconds: 30, superset_group_id: null, notes: null },
+        { exercise_external_id: 'squat', order: 5, sets: 2, reps_or_duration_seconds: 1, unit: 'reps', weight_lbs: null, rest_seconds: 30, superset_group_id: null, notes: null },
       ],
       snapshot_source: true, roman_adjusted_sets: [],
     } as unknown as ClientWorkoutAssignmentWithPlan];
     const view = await render(wrap(<ClientWorkoutViewerScreen />));
-    await waitFor(() => expect(view.getByText('Front Plank')).toBeTruthy());
-    await waitFor(() => expect(view.getByText(/^3 sets × 60 sec · BW prescribed$/)).toBeTruthy());
+    await waitFor(() => expect(view.getAllByText('Front Plank')).toHaveLength(2));
+    await waitFor(() => expect(view.getByText(/^3 sets × 60 sec · body weight$/)).toBeTruthy());
+    expect(view.getByText('1 set × 6 reps · body weight')).toBeTruthy();
+    expect(view.getByText('2 sets × 1 rep')).toBeTruthy();
     expect(view.getByText(/^3 sets × 5 reps · 0 lb prescribed$/)).toBeTruthy();
     expect(view.getByText(/^3 sets × 8 reps · 20 lb prescribed$/)).toBeTruthy();
   });

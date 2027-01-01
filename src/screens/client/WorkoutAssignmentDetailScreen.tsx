@@ -47,7 +47,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { prettifyExerciseName } from '../../utils/workout/buildActiveWorkout';
 import { noteForClient } from '../../utils/coach/exerciseNote';
 import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/workout/changeLine';
-import { countWord } from '../../utils/workout/exerciseUnit';
+import { setsLine } from '../../utils/workout/exerciseUnit';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { assignmentDay, dayInWords } from '../../utils/workout/workoutDay';
 import { CoachNoteCard } from './train/CoachNoteCard';
@@ -281,7 +281,7 @@ export default function WorkoutAssignmentDetailScreen() {
                       {nameFor(ex.exercise_external_id)}
                     </Text>
                     <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
-                      {ex.sets} sets × {ex.reps_or_duration_seconds} {countWord(ex)}
+                      {setsLine(ex)}
                       {ex.weight_lbs ? ` · ${ex.weight_lbs} lb` : ''}
                       {(ex.rest_seconds && !superset) || restChanged ? ` · ${restWords(ex.rest_seconds)}` : ''}
                     </Text>
