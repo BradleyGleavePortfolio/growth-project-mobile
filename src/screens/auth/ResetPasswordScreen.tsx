@@ -56,6 +56,12 @@ import type { TokenPair } from '../../services/secondStep/provider';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ResetPassword'>;
 
+// Jest cannot run an import(): a suite sets the library itself (as in utils/supabaseAuth).
+let loadLibrary = () => import('@supabase/supabase-js');
+export function __setSupabaseForTests(load: typeof loadLibrary): void {
+  loadLibrary = load;
+}
+
 interface PasswordCheck {
   ok: boolean;
   reason?: string;
@@ -120,7 +126,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
     try {
       // Dynamic import keeps supabase-js out of the cold-start path
       // on the unauth navigator; same pattern the API client uses.
-      const { createClient } = await import('@supabase/supabase-js');
+      const { createClient } = await loadLibrary();
       const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
 
       const setSessionRes = await supabase.auth.setSession({
