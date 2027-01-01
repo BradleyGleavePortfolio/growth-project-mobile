@@ -5,9 +5,8 @@
 import React from 'react';
 import { Linking, Platform, Text } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { createNavigationContainerRef, NavigationContainer, useIsFocused, type ParamListBase } from '@react-navigation/native';
+import { createNavigationContainerRef, NavigationContainer, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import axios, { AxiosError, type AxiosAdapter } from 'axios';
 
 jest.mock('../../../../services/realtime', () => ({ refreshRealtimeAuth: jest.fn() }));
@@ -18,7 +17,7 @@ import api, { __resetRefreshStateForTests, __setRefreshSessionForTests, __setSig
 import { useTwoStep } from '../../../../services/secondStep/useTwoStep';
 import { ProfileSection } from '../ProfileSection';
 import { TwoStepRow } from '../TwoStepRow';
-import TwoStepSetupScreen from '../TwoStepSetupScreen';
+import TwoStepSetupScreen from '../../TwoStepSetupScreen';
 
 const keychain = (jest.requireMock('expo-secure-store') as { __store: Map<string, string> }).__store;
 const KEY = 'EXAMPLEKEYEXAMPLEKEYEXAMPLEKEYEX';
@@ -89,8 +88,8 @@ beforeEach(() => {
 });
 
 const Stack = createNativeStackNavigator<ParamListBase>();
-function Settings({ navigation }: { navigation: { navigate: (to: string) => void } }) {
-  const state = useTwoStep(useIsFocused());
+function Settings({ navigation }: { navigation: NavigationProp<ParamListBase> }) {
+  const state = useTwoStep(navigation);
   return (
     <ProfileSection name="Alex Morgan" email="alex@example.com" onOpenBio={() => undefined} onOpenPassword={() => undefined}>
       {state ? <TwoStepRow state={state} onTurnOn={() => navigation.navigate('TwoStepSetup')} /> : <Text>no row</Text>}
@@ -99,11 +98,10 @@ function Settings({ navigation }: { navigation: { navigate: (to: string) => void
 }
 async function settings() {
   const nav = createNavigationContainerRef<ParamListBase>();
-  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   const ui = await render(
-    <QueryClientProvider client={client}><NavigationContainer ref={nav}>
+    <NavigationContainer ref={nav}>
       <Stack.Navigator><Stack.Screen name="SettingsHome" component={Settings as never} /><Stack.Screen name="TwoStepSetup" component={TwoStepSetupScreen} /></Stack.Navigator>
-    </NavigationContainer></QueryClientProvider>,
+    </NavigationContainer>,
   );
   const press = (id: string) => act(async () => { await fireEvent.press(ui.getByTestId(id)); });
   const row = (word: string) => waitFor(() => expect(ui.getByTestId('settings-two-step').props.accessibilityLabel).toBe(`Two-step sign-in, ${word}`));

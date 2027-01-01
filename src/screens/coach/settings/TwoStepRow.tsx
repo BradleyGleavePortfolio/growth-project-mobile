@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { Text } from 'react-native';
 import type { SecondStepState } from '../../../services/api';
 import { SecondStepError } from '../../../services/secondStep/provider';
-import { useTurnOffTwoStep } from '../../../services/secondStep/useTwoStep';
+import { turnOffTwoStep } from '../../../services/secondStep/useTwoStep';
 import { StyleCRow } from '../../../ui/layout/StyleCYouPage';
 import { styleCWords } from '../../../ui/layout/StyleCYouParts';
 import { successTap } from '../../../utils/haptics';
@@ -16,7 +16,6 @@ const NO_ANSWER = 'No answer yet. Check your connection, then tap again.';
 const STAYS_ON = 'Two-step sign-in is still on. Sign out, sign in again, then turn it off.';
 
 export function TwoStepRow({ state, onTurnOn }: { state: SecondStepState; onTurnOn: () => void }) {
-  const turnOff = useTurnOffTwoStep();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -25,7 +24,7 @@ export function TwoStepRow({ state, onTurnOn }: { state: SecondStepState; onTurn
     setBusy(true);
     setError('');
     try {
-      await turnOff();
+      await turnOffTwoStep();
       successTap();
       setOpen(false);
     } catch (err) {

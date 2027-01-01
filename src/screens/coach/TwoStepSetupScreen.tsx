@@ -9,20 +9,20 @@ import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, P
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
-import { storePassedSession } from '../../../services/api';
-import { sessionGeneration } from '../../../services/sessionFence';
-import { checkCode, checkedFactor, ISSUER, newKey, SecondStepError, type NewKey } from '../../../services/secondStep/provider';
-import { providerToken, useSettleTwoStep } from '../../../services/secondStep/useTwoStep';
-import { errorStatus } from '../../../types/common';
-import { Headline, Overline, PrimaryButton, Screen, TextLink } from '../../../ui';
-import { HapticService } from '../../../ui/haptics/haptics.service';
-import { styleCWords } from '../../../ui/layout/StyleCYouParts';
-import { styleCCard } from '../../../ui/layout/StyleCYouPage';
-import { useTheme } from '../../../theme/ThemeProvider';
-import { colors, layout, lightTokens, typography } from '../../../theme/tokens';
-import { RoundBack } from '../../auth/AuthStyleB';
-import { CODE_LENGTH, codeAnswer, SixDigits, type CodeAnswer } from '../../auth/SixDigits';
-import { useAnswerInSight } from '../../auth/useAnswerInSight';
+import { storePassedSession } from '../../services/api';
+import { sessionGeneration } from '../../services/sessionFence';
+import { checkCode, checkedFactor, ISSUER, newKey, SecondStepError, type NewKey } from '../../services/secondStep/provider';
+import { providerToken, settleTwoStep } from '../../services/secondStep/useTwoStep';
+import { errorStatus } from '../../types/common';
+import { Headline, Overline, PrimaryButton, Screen, TextLink } from '../../ui';
+import { HapticService } from '../../ui/haptics/haptics.service';
+import { styleCWords } from '../../ui/layout/StyleCYouParts';
+import { styleCCard } from '../../ui/layout/StyleCYouPage';
+import { useTheme } from '../../theme/ThemeProvider';
+import { colors, layout, lightTokens, typography } from '../../theme/tokens';
+import { RoundBack } from '../auth/AuthStyleB';
+import { CODE_LENGTH, codeAnswer, SixDigits, type CodeAnswer } from '../auth/SixDigits';
+import { useAnswerInSight } from '../auth/useAnswerInSight';
 
 const IPHONE = Platform.OS === 'ios';
 const CODES_APP = IPHONE ? 'Passwords' : 'Google Authenticator';
@@ -46,7 +46,6 @@ async function handToApp(link: string): Promise<boolean> {
 
 export default function TwoStepSetupScreen({ navigation }: { navigation: NavigationProp<ParamListBase> }) {
   const { semanticColors: sc = lightTokens } = useTheme();
-  const settle = useSettleTwoStep();
   const [key, setKey] = useState<NewKey | null>(null);
   /** The factor whose digits page two checks; without a `key` it was made before and there is no page one. */
   const [factorId, setFactorId] = useState<string | null>(null);
@@ -84,7 +83,7 @@ export default function TwoStepSetupScreen({ navigation }: { navigation: Navigat
         return;
       }
       // A right code went through earlier and the server never heard of it. This session may have to show its digits.
-      const on = await settle().then((state) => state.on, (err) => {
+      const on = await settleTwoStep().then((state) => state.on, (err) => {
         if (errorStatus(err) === 409) return false;
         throw err;
       });
@@ -98,7 +97,7 @@ export default function TwoStepSetupScreen({ navigation }: { navigation: Navigat
     } catch {
       if (here.current) setFailed(true);
     }
-  }, [leave, settle]);
+  }, [leave]);
 
   useEffect(() => {
     here.current = true;
@@ -157,7 +156,7 @@ export default function TwoStepSetupScreen({ navigation }: { navigation: Navigat
         if (!(await storePassedSession(pair, session))) return;
         passed.current = true;
       }
-      if (!(await settle()).on) throw new SecondStepError('no_answer');
+      if (!(await settleTwoStep()).on) throw new SecondStepError('no_answer');
       void HapticService.success();
       leave();
     } catch (err) {

@@ -84,8 +84,10 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
   const { semanticColors: colors = lightTokens } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const accessToken = route.params?.access_token ?? '';
-  const refreshToken = route.params?.refresh_token ?? '';
+  // TWO-STEP-M: the link's session, and after the six digits the one they gave; a second try does not ask again.
+  const [passed, setPassed] = useState<TokenPair | null>(null);
+  const accessToken = passed?.accessToken ?? route.params?.access_token ?? '';
+  const refreshToken = passed?.refreshToken ?? route.params?.refresh_token ?? '';
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -95,8 +97,6 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
   const [done, setDone] = useState(false);
   const pageRef = useRef<ScrollView>(null);
   const answer = useAnswerInSight(pageRef, error ?? '');
-  // TWO-STEP-M: the link's session after the six digits; a second try does not ask again.
-  const passed = useRef<TokenPair | null>(null);
 
   // Without a token pair we cannot even attempt the update; surface
   // the failure straight away so the user can request a fresh link
@@ -130,17 +130,18 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
       const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
 
       const setSessionRes = await supabase.auth.setSession({
-        access_token: passed.current?.accessToken ?? accessToken,
-        refresh_token: passed.current?.refreshToken ?? refreshToken,
+        access_token: accessToken,
+        refresh_token: refreshToken,
       });
       if (setSessionRes.error) {
         setError('This password reset link is invalid or has expired. Request a new one.');
         return;
       }
       // TWO-STEP-M: with the step on, the link alone sets no password.
-      if (!passed.current && setSessionRes.data.user?.factors?.some((f) => f.status === 'verified')) {
-        passed.current = await askSecondStep('password', { accessToken, refreshToken });
-        await supabase.auth.setSession({ access_token: passed.current.accessToken, refresh_token: passed.current.refreshToken });
+      if (!passed && setSessionRes.data.user?.factors?.some((f) => f.status === 'verified')) {
+        const pair = await askSecondStep('password', { accessToken, refreshToken });
+        setPassed(pair);
+        await supabase.auth.setSession({ access_token: pair.accessToken, refresh_token: pair.refreshToken });
       }
 
       const updateRes = await supabase.auth.updateUser({ password });

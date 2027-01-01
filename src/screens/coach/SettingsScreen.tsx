@@ -27,7 +27,7 @@ import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 
 import { mediumTap, warningTap, successTap } from '../../utils/haptics';
 import { setCoachHapticsEnabled } from '../../ui/haptics/haptics.service';
-import { useIsFocused, useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
+import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { errorMessage, errorStatus } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
 import { SignOutButton } from '../../components/SignOutButton';
@@ -85,7 +85,7 @@ export default function SettingsScreen() {
   const hasBio = currentUser?.role !== 'sub_coach';
   const bio = useCoachBio(userId, hasBio, navigation);
 
-  const twoStep = useTwoStep(useIsFocused());
+  const twoStep = useTwoStep(navigation);
 
   const loadSettings = useCallback(async () => {
     try {
