@@ -217,7 +217,7 @@ export type ClientsStackParamList = {
   GiveWorkout: { planId: string; name: string; clientIds: string[] };
   SeveralGiven: { run: number };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
-  ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
+  ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' | 'progress' };
   ClientPlan: ClientPlanParamList['ClientPlan'];
   /** CALL-PAGE: one page before the weekly call, with the coach's private notes. */
   CallPage: CallPageParamList['CallPage'];

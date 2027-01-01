@@ -75,7 +75,7 @@ describe('LO-933 B3: the row labels are drawn Medium, as C_peek', () => {
     mockFontScale = 1;
     mockWidth = 390;
     await mount(client(1));
-    const label = screen.getByTestId(`peek-slice-${key}`).props.children[0];
+    const label = within(screen.getByTestId(`peek-slice-${key}`)).getAllByText(/./)[0];
     expect(StyleSheet.flatten(label.props.style).fontFamily).toBe('Inter_500Medium');
   });
 });
