@@ -41,7 +41,7 @@ export const CREDIT_ROWS = {
   runOut: 'Roman and AI features pause for you and your clients until they renew. Everything else keeps working.',
   /** Builds that sell credit packs. */
   addLabel: 'Adding more',
-  add: 'Tap Buy more credits on your Money page. Credit you buy and do not use carries over.',
+  add: 'Tap Buy more AI credits on your Money page. Credit you buy and do not use carries over.',
   /** Builds that do not sell credit packs. */
   findLabel: 'Where to find them',
   find: 'Always on your Money page.',
@@ -107,6 +107,13 @@ export const CREDIT_MOMENT_COPY = {
 export function buyAmountLabel(cents: number): string {
   return `Buy ${formatCents(cents)} of credits`;
 }
+
+/** The pack screen when no pack can be suggested (REFINE-3-3): nothing is chosen at first, one button says the sum. */
+export const CREDIT_CHOICE_COPY = {
+  custom: 'Custom',
+  pickFirst: 'Pick a pack',
+  buy: (cents: number) => `Buy ${formatCents(cents)}`,
+} as const;
 
 /** S2-3: how a pack tile is spoken ("$25 pack"). */
 export function packTileLabel(cents: number): string {

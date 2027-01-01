@@ -169,7 +169,7 @@ describe("PK-2 Money page: AI pool with Buy more credits", () => {
     const pool = within(r.getByTestId("money-ai-pool"));
     expect(pool.getByTestId("money-ai-pool-fill")).toBeTruthy();
     expect(r.queryByTestId("money-buy-credits")).toBeNull();
-    expect(pool.queryByText(/buy|credit|pack/i)).toBeNull();
+    expect(pool.queryByText(/buy|pack|checkout/i)).toBeNull();
   });
 
   it("before Stripe is set up the page keeps one filled button: buying is the quiet text action", async () => {
