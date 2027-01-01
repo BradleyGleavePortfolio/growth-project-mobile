@@ -136,7 +136,7 @@ describe('first days: the drawn tools share the width, and no place is empty', (
     expect(paths(within(row).getByRole('button', { name: 'Enter manually' }))).toContain('M5 19h4l10-10-4-4L5 15z');
   });
 
-  it('with a photo to offer: "Photo of a meal", then "Enter manually", two halves; each opens the next meal with nothing yet', async () => {
+  it('with a photo to offer: "Photo of a meal", then "Enter manually", two halves; each opens the meal of the clock (5 pm)', async () => {
     const onPhotoOfMeal = jest.fn();
     await show({ foodLogs: [yogurt], onPhotoOfMeal });
     const row = await screen.findByTestId('food-day-first-tools');
@@ -147,9 +147,9 @@ describe('first days: the drawn tools share the width, and no place is empty', (
     for (const tool of [photo, manual]) expect(flat(tool)).toMatchObject({ minHeight: 72, borderRadius: 16, borderWidth: 1, borderColor: colors.forest });
     expect(paths(photo)).toContain('M4 8h3l2-2.5h6L17 8h3v11H4z');
     await fireEvent.press(photo);
-    expect(onPhotoOfMeal.mock.calls).toEqual([['lunch']]);
+    expect(onPhotoOfMeal.mock.calls).toEqual([['dinner']]);
     await fireEvent.press(manual);
-    expect(props.onSomethingElse.mock.calls).toEqual([['lunch', undefined, true]]);
+    expect(props.onSomethingElse.mock.calls).toEqual([['dinner', undefined, true]]);
   });
 });
 
