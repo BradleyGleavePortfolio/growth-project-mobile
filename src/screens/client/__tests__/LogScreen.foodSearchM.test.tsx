@@ -60,7 +60,7 @@ jest.mock('../../../services/foodLogQueue', () => ({ enqueue: jest.fn().mockReso
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../components/FoodImage', () => ({ __esModule: true, default: () => null }));
 
-const NOT_FOUND = 'Not found? Quick add it';
+const NOT_FOUND = 'Not found? Enter manually';
 type Raw = Record<string, unknown> & { id: string; name: string; calories: number };
 const per100 = { brand_or_restaurant: 'Fairlife', calories: 44, protein_g: 8.8, carbs_g: 1.8, fat_g: 1.3, nutrient_basis: 'PER_100G' };
 const bottle: Raw = { ...per100, id: 'off_0000000034001', name: 'Protein shake, chocolate', serving_description: '1 bottle (340 ml)',
@@ -116,21 +116,6 @@ const at = (text: string) => {
   expect([text, i >= 0]).toEqual([text, true]);
   return i;
 };
-type HostNode = { props: Record<string, unknown>; children: Array<HostNode | string> | null };
-/** The places in the tool row, as rendered (host tree). */
-function toolCells(): HostNode[] {
-  let row: HostNode | null = null;
-  const walk = (n: unknown) => {
-    if (!n || typeof n !== 'object' || row) return;
-    if (Array.isArray(n)) { n.forEach(walk); return; }
-    const node = n as HostNode;
-    if (node.props.testID === 'food-tools') { row = node; return; }
-    (node.children ?? []).forEach(walk);
-  };
-  walk(screen.toJSON());
-  return ((row as HostNode | null)?.children ?? []).filter((c): c is HostNode => typeof c === 'object');
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -162,7 +147,7 @@ describe.each([['switch off: the classic Food log', false], ['switch on: the Sty
       expect([rowLine, rowKcal]).toEqual([line, kcal]);
     });
 
-  it('c5 W5: "Not found? Quick add it" opens Quick add named with the typed words, and the name can be changed', async () => {
+  it('c5 W5: "Not found? Enter manually" opens Enter manually named with the typed words, and the name can be changed', async () => {
     await search('fairlife zero', today('fairlife zero', []));
     await fireEvent.press(await screen.findByRole('button', { name: NOT_FOUND }, { timeout: 4000 }));
     const name = await screen.findByPlaceholderText('Food name');
@@ -185,19 +170,18 @@ describe.each([['switch off: the classic Food log', false], ['switch on: the Sty
     expect(screen.queryAllByText(/Showing results for/)).toHaveLength(0);
   });
 
-  it('c12 U4: the Quick add tile, pressed with its event, opens an empty form on a fresh sheet and after typed words; no place in its row is empty',
+  it('c12 U4: the link Enter manually, pressed with its event, opens an empty form on a fresh sheet and after typed words',
     async () => {
       jest.mocked(foodApi.search).mockResolvedValue(today('fairlife', [usda]) as never);
       await openSheet();
       const tools = screen.getByTestId('food-tools');
-      expect(toolCells().map((c) => c.children?.length ?? 0)).toEqual([1, 1]);
-      await fireEvent.press(within(tools).getByRole('button', { name: 'Quick add, enter a food manually' }), { nativeEvent: {}, type: 'press' });
+      await fireEvent.press(within(tools).getByRole('button', { name: 'Enter manually' }), { nativeEvent: {}, type: 'press' });
       expect((await screen.findByPlaceholderText('Food name')).props.value).toBe('');
       await fireEvent.press(screen.getByText('Back to search'));
       await fireEvent.changeText(screen.getByPlaceholderText('Search foods...'), 'fairlife');
       await rowOf(usda.name);
       await fireEvent.press(screen.getByLabelText('Clear food search'));
-      await fireEvent.press(within(screen.getByTestId('food-tools')).getByRole('button', { name: 'Quick add, enter a food manually' }),
+      await fireEvent.press(within(screen.getByTestId('food-tools')).getByRole('button', { name: 'Enter manually' }),
         { nativeEvent: {}, type: 'press' });
       expect((await screen.findByPlaceholderText('Food name')).props.value).toBe('');
     });

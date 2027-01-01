@@ -144,7 +144,7 @@ describe('case 4: the first food logged online to that meal and day takes the ph
     expect(mockDelete).toHaveBeenCalledWith(FILE, { idempotent: true });
   });
 
-  it('Quick add (submitManualLogOnlineWithId) the same, and its answer is unchanged', async () => {
+  it('Enter manually (submitManualLogOnlineWithId) the same, and its answer is unchanged', async () => {
     await keep();
     mockLogFood.mockResolvedValueOnce({ status: 201, data: { id: 'entry-2' } });
     await expect(submitManualLogOnlineWithId(manual())).resolves.toEqual({ name: 'Soup', entryId: 'entry-2' });

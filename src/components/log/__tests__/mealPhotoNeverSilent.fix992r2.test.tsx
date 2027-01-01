@@ -149,7 +149,7 @@ type Sheet = Awaited<ReturnType<typeof sheetWithPhoto>>;
 // [path, how the client gets there, the entry that takes the photo or 'told' when no food can take it]
 const PATHS: Array<[string, (s: Sheet) => Promise<unknown>, string]> = [
   ['a search, Recent or Frequent pick (LogScreen.tsx:381)', () => submitSearchLogOnline(pick()), 'entry-1'],
-  ['Quick add (LogScreen.tsx:429)', () => submitManualLogOnlineWithId(soup()), 'entry-1'],
+  ['Enter manually (LogScreen.tsx:429)', () => submitManualLogOnlineWithId(soup()), 'entry-1'],
   ['Repeat, "Add all" (LogScreen.tsx:499, quickLog.ts repeatPastMeal; LO-992R1 B1, LS-992R1 B1)',
     () => repeatPastMeal(yesterday, DAY, 'lunch'), 'entry-1'],
   ['Repeat whose first food fails: the meal\'s first saved food', () => {
@@ -160,7 +160,7 @@ const PATHS: Array<[string, (s: Sheet) => Promise<unknown>, string]> = [
     await s.moveMeal('dinner');
     return submitSearchLogOnline(pick({ mealType: 'dinner' }));
   }, 'entry-1'],
-  ['the meal choice moved after the photo, then Quick add', async (s) => {
+  ['the meal choice moved after the photo, then Enter manually', async (s) => {
     await s.moveMeal('snack');
     return submitManualLogOnlineWithId(soup({ mealType: 'snack' }));
   }, 'entry-1'],
@@ -170,7 +170,7 @@ const PATHS: Array<[string, (s: Sheet) => Promise<unknown>, string]> = [
   }, 'entry-1'],
   ['the sheet closes with no food added (LS-992R1 C3)', async () => undefined, 'told'],
   ['an offline pick (queued, R6), then the sheet closes', () => submitSearchLogOffline(pick()), 'told'],
-  ['an offline Quick add (queued), then the sheet closes', () => submitManualLogOffline(soup()), 'told'],
+  ['an offline Enter manually (queued), then the sheet closes', () => submitManualLogOffline(soup()), 'told'],
   ['an offline Repeat (queuePastMeal), then the sheet closes', () => queuePastMeal(yesterday, DAY, 'lunch'), 'told'],
   ['a save to the next day (the sheet left open past midnight), then the sheet closes',
     () => submitSearchLogOnline(pick({ date: '2026-11-14' })), 'told'],

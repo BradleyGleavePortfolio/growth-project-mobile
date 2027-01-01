@@ -73,7 +73,7 @@ const ANSWERS: [string, string, () => Promise<unknown>][] = [
 
 const box = () => screen.getByPlaceholderText('Search foods...');
 const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
-const WORDS = ['Did you mean', /^Showing results for/, 'Search unavailable. Check your connection.', 'Search unavailable', 'No results found', 'Not found? Quick add it', 'Enter manually',
+const WORDS = ['Did you mean', /^Showing results for/, 'Search unavailable. Check your connection.', 'Search unavailable', 'No results found', 'Not found? Enter manually', 'Enter manually',
   'Searching the food catalog…', 'Try again', /Open Food Facts/, 'Recent', 'Frequent'];
 /** The client's sheet without the day behind it; the coach's page is the search alone. */
 const page = () => { const sheet = screen.queryByTestId('food-search-sheet'); return sheet ? within(sheet) : screen; };
