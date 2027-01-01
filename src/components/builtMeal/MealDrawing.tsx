@@ -112,6 +112,16 @@ export function PlateDrawing({ menu, parts, size }: { menu: Menu; parts: string[
   );
 }
 
+/** Several parts in one tray: the first six, side by side. */
+export function MixDrawing({ menu, parts, size }: { menu: Menu; parts: string[]; size: number }) {
+  const looks = parts.map((key) => ({ key, look: trayOf(menu, key) })).filter((x) => x.look).slice(0, parts.length > 3 ? 6 : 3);
+  return (
+    <Tray look={null} style={{ width: size, height: size * 0.72, borderRadius: radius.input }}>
+      <View style={s.mix}>{looks.map(({ key, look }) => <Image key={key} source={look!.at} resizeMode="cover" fadeDuration={0} style={[s.mixed, looks.length > 3 && s.mixedLow]} />)}</View>
+    </Tray>
+  );
+}
+
 const s = StyleSheet.create({
   tray: { borderRadius: radius.button, overflow: 'hidden', borderWidth: 1, borderColor: TRAY.edge, padding: 3 },
   food: { flex: 1, borderRadius: radius.control, overflow: 'hidden', backgroundColor: TRAY.ground },
@@ -121,4 +131,7 @@ const s = StyleSheet.create({
   plate: { overflow: 'hidden', borderWidth: 1, borderColor: TRAY.edge },
   halves: { flex: 1, flexDirection: 'row', overflow: 'hidden', backgroundColor: TRAY.light },
   half: { flex: 1, height: '100%' },
+  mix: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: TRAY.light, gap: 1 },
+  mixed: { flexGrow: 1, flexBasis: '30%', width: '30%', height: '100%' },
+  mixedLow: { height: '48%' },
 });
