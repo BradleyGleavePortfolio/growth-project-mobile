@@ -13,7 +13,8 @@ const unmarked: RawFoodItem = { ...per100, id: 'off_0000000034001', serving_desc
 // The server's label row: the same fields and its mark (cast: the mark is typed by the fix, FOOD-SEARCH-M-R).
 const label = { ...unmarked, label_serving: true } as RawFoodItem;
 
-describe('hasLabelServing: only a row the server marks, with label words and grams', () => {
+// FOOD-FIRST: a row the server does not mark says its own portion too, because its page opens on one of it; 100 g stays 100 g.
+describe('hasLabelServing: a row with words and grams for one serving, marked or not', () => {
   it.each<[string, RawFoodItem, boolean]>([
     ['a label row (1 bottle (340 ml), 340)', label, true],
     ['a bar in g (1 bar (60 g), 60)', { ...label, id: 'off_0000000060002', serving_description: '1 bar (60 g)', serving_size_grams: 60 }, true],
@@ -23,8 +24,9 @@ describe('hasLabelServing: only a row the server marks, with label words and gra
     ['no grams', { ...label, serving_size_grams: undefined }, false],
     ['zero grams', { ...label, serving_size_grams: 0 }, false],
     ['blank words', { ...label, serving_description: '  ' }, false],
-    ["a USDA row with its package serving ('1 bottle', 340)", { ...unmarked, id: 'usda_9900001', serving_description: '1 bottle' }, false],
-    ['a catalog row (118 g)', { ...unmarked, id: '6f1c2a90-0000-4000-8000-00000000b4a1', serving_description: '1 medium (118 g)', serving_size_grams: 118 }, false],
+    ["a USDA row with its package serving ('1 bottle', 340)", { ...unmarked, id: 'usda_9900001', serving_description: '1 bottle' }, true],
+    ['a catalog row (118 g)', { ...unmarked, id: '6f1c2a90-0000-4000-8000-00000000b4a1', serving_description: '1 medium (118 g)', serving_size_grams: 118 }, true],
+    ['words with no mark that weigh exactly 100 grams (an old import\'s "1 serving")', { ...unmarked, serving_description: '1 serving', serving_size_grams: 100 }, false],
     ['a per-serving off_ row', { ...label, nutrient_basis: 'PER_SERVING' }, false],
   ])('%s: %s', (_name, raw, expected) => {
     expect(hasLabelServing(mapFoodItem(raw))).toBe(expected);
@@ -39,7 +41,7 @@ describe('labelServingFacts: the words as sent and one serving from calcMacros',
     expect(labelServingFacts(row)).toEqual({ portion: '1 bottle (340 ml)', calories: 150, protein: 29.9 });
   });
 
-  it('any other row: null', () => {
-    expect(labelServingFacts(mapFoodItem({ ...unmarked, id: 'usda_9900001' }))).toBeNull();
+  it('a row of 100 g: null', () => {
+    expect(labelServingFacts(mapFoodItem({ ...unmarked, serving_description: '100g', serving_size_grams: 100 }))).toBeNull();
   });
 });
