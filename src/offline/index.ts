@@ -27,6 +27,7 @@ export {
   conflictToastEvents,
   markSessionSyncedBySessionName,
   queueWorkout,
+  keepWorkout,
   settleQueuedWorkout,
   releaseQueuedWorkout,
   countQueuedWorkouts,
