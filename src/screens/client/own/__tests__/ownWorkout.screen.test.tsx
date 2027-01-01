@@ -8,7 +8,8 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Alert, BackHandler, type AlertButton } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -32,6 +33,7 @@ import WorkoutScreen from '../../WorkoutScreen';
 import OwnWorkoutScreen from '../OwnWorkoutScreen';
 import { setUserCache } from '../../../../lib/userCache';
 import { triggerSync } from '../../../../offline';
+import { listUnsentWorkouts } from '../../../../offline/unsentWorkouts';
 import { __resetDatabaseForTests } from '../../../../offline/database';
 import api from '../../../../services/api';
 import { queryClient } from '../../../../services/queryClient';
@@ -50,6 +52,8 @@ let held: Body[];
 let sent: Array<{ to: string; key?: string; body: Body }>;
 let [signal, knows, coached, units, planned] = [true, false, true, 'imperial', false];
 let deleted: string[];
+/** A save gets its answer only when this ends. */
+let slow: Promise<void> | null = null;
 let back: Array<() => boolean>;
 /** No two cases press "Next" at one time: the button takes two taps within half a second for one. */
 let [start, cases] = [0, 0];
@@ -83,6 +87,7 @@ function network() {
     if (method === 'DELETE' && signal) { deleted.push(url); held = held.filter((row) => row.id !== url.split('/')[2]); answerWith({ [`DELETE ${url}`]: { data: {} } }); const gone = api.defaults.adapter as AxiosAdapter; network(); return gone(config); }
     if (!signal) { answerWith({ [`${method} ${url.split('?')[0]}`]: null }); const dead = api.defaults.adapter as AxiosAdapter; network(); return dead(config); }
     if (method === 'GET' || !url.startsWith('/workouts')) return reads(config);
+    if (slow) await slow;
     const key = config.headers.get('Idempotency-Key') as string | undefined;
     sent.push({ to: `${method} ${url}`, key, body: JSON.parse(String(config.data)) });
     answerWith({ [`${method} ${url}`]: save(key, url.split('/')[2]) });
@@ -93,17 +98,27 @@ function network() {
 }
 
 const Stack = createNativeStackNavigator();
+const Tabs = createBottomTabNavigator();
+const Chat = () => null;
+const Train = () => (
+  <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Screen name="WorkoutMain" component={WorkoutScreen} />
+    <Stack.Screen name="OwnWorkout" component={OwnWorkoutScreen} />
+  </Stack.Navigator>
+);
+let nav = createNavigationContainerRef();
 async function open() {
+  nav = createNavigationContainerRef();
   network();
   await setUserCache({ id: MAYA, email: 'maya@example.com', role: 'student', name: 'Maya Lopez', ...(coached ? { coach_id: 'coach-1' } : {}) } as never);
   authEvents.emit('login');
   await render(
     <QueryClientProvider client={queryClient}>
-      <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="WorkoutMain" component={WorkoutScreen} />
-          <Stack.Screen name="OwnWorkout" component={OwnWorkoutScreen} />
-        </Stack.Navigator>
+      <NavigationContainer ref={nav}>
+        <Tabs.Navigator screenOptions={{ headerShown: false }}>
+          <Tabs.Screen name="WorkoutTab" component={Train} />
+          <Tabs.Screen name="Chat" component={Chat} />
+        </Tabs.Navigator>
       </NavigationContainer>
     </QueryClientProvider>,
   );
@@ -129,6 +144,7 @@ const letAnswer = () => act(async () => { await new Promise((done) => setTimeout
 const REAL: never[] = ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeout', 'clearInterval', 'clearImmediate', 'nextTick', 'queueMicrotask', 'performance', 'hrtime',
   'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] as never[];
 beforeEach(async () => {
+  slow = null;
   [held, sent, deleted, back, signal, knows, coached, units, planned] = [[], [], [], [], true, false, true, 'imperial', false];
   cases += 1;
   start = at(8, 12) + cases * 40 * 60_000;
@@ -308,10 +324,55 @@ describe('while training', () => {
     await saved();
     await waitFor(() => expect(rows()).toEqual([['Walk', 1, [], [], '40 min']]));
     knows = true;
-    await tap('own-add-0');
+    await tap('own-add-far-0');
     await number('3.5');
     await waitFor(() => expect(sent.at(-1)?.body.exercises[0]).toMatchObject({ duration_seconds: 2400, distance_meters: 3500, notes: '3.5 km, 40 min' }));
   });
+});
+
+it('a run with neither number known can still be given its minutes', async () => {
+  await open();
+  await tap('own-start');
+  await fireEvent.changeText(screen.getByTestId('own-search'), 'walk');
+  await pick('Walk');
+  await tap('own-not-known');
+  await tap('own-not-known');
+  expect([screen.getByText('Add how long'), screen.getByText('Add how far')]).toHaveLength(2);
+  await tap('own-add-long-0');
+  await number('40');
+  expect(words('own-long-0')).toBe('How long. Change');
+});
+
+it("the phone's Back belongs to the page in front: to the coach's message, not to the workout behind it", async () => {
+  await open();
+  await tap('own-start');
+  await pick('Pull Up');
+  await number('8');
+  await act(async () => { (nav as unknown as { navigate: (to: string) => void }).navigate('Chat'); });
+  await goBack();
+  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(nav.getCurrentRoute()?.name).not.toBe('Chat');
+  await goBack();
+  expect(asked()[0]).toBe('This workout is still open');
+});
+
+it('corrected twice while the save waits for its answer: the phone has the newest at once, the server after it, once', async () => {
+  await open();
+  await tap('own-start');
+  await pick('Pull Up');
+  await number('12');
+  await tap('own-finish');
+  let answer = (): void => undefined;
+  slow = new Promise((done) => { answer = done; });
+  await main();
+  await saved();
+  for (const n of ['11', '10']) { await tap('own-n-0'); await number(n); await letAnswer(); }
+  expect((await listUnsentWorkouts(MAYA)).map(({ body }) => (body as Body).exercises[0].reps_per_set)).toEqual([[10]]);
+  slow = null;
+  await act(async () => { answer(); });
+  await waitFor(() => expect(held.map(({ exercises }) => exercises[0].reps_per_set)).toEqual([[10]]));
+  await waitFor(() => expect(says('own-note')).toMatch(/can see this workout/));
+  expect(await listUnsentWorkouts(MAYA)).toEqual([]);
 });
 
 it('the run log waits: Train has no door to it', async () => {
