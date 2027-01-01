@@ -42,6 +42,8 @@ export interface RecoveryRingHeroProps {
 
 /** The ring has one size, so the words in it grow to 130% at most; the line under it grows with the phone's text size. */
 const RING_TEXT_MAX = 1.3;
+/** Its last three words stay together, so the two lines are about as long. */
+const MISSING = 'No sleep for last\u00a0night\u00a0yet';
 
 export function RecoveryRingHero({ score, night, colors, size = 220, testID }: RecoveryRingHeroProps) {
   const stateView = resolveRecoveryState(score);
@@ -133,7 +135,7 @@ export function RecoveryRingHero({ score, night, colors, size = 220, testID }: R
               </>
             ) : (
               <Text style={night ? styles.missing : styles.sleepLabel} maxFontSizeMultiplier={RING_TEXT_MAX} testID={night ? 'sleep-ring-missing' : undefined}>
-                {night ? 'No sleep for last night yet' : 'Loading'}
+                {night ? MISSING : 'Loading'}
               </Text>
             )}
           </View>

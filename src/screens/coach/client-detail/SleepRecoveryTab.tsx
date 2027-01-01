@@ -120,7 +120,7 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
   return (
     <View testID="coach-recovery-tab">
       {/* Hero + medical-style anomaly band directly beneath it. */}
-      <View style={localStyles.heroWrap}>
+      <View style={[localStyles.heroWrap, score === null && localStyles.heroNight]}>
         <RecoveryRingHero score={score} night={data && sleepNight(data, now, timeZone)} colors={colors} size={200} />
         <AnomalyBand trend={hrvTrend} colors={colors} />
       </View>
@@ -244,6 +244,7 @@ function makeStyles(colors: ThemeColors) {
     },
     retryText: { color: '#FFFFFF', fontWeight: '600', fontSize: 15 },
     heroWrap: { alignItems: 'center' },
+    heroNight: { marginBottom: 14 }, // Roman's card under it has no space of its own
     anomalyWrap: { width: '100%', marginTop: 12 },
     anomalyLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 4 },
     anomalyTrack: {
