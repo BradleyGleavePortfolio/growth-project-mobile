@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { foodApi } from '../../../services/api';
+import { builtMealApi, foodApi } from '../../../services/api';
 import { SIGN_OUT_PREFIXES } from '../../../services/authActions';
 import * as userCache from '../../userCache';
 import { KEPT_MENUS_KEY_PREFIX, NO_MENUS, readKeptMenus, refreshMenus } from '../keptMenus';
@@ -9,6 +9,7 @@ const menuFile = jest.requireActual('./fixtures/chipotle.json');
 const entry = (version?: string, more = {}) => ({ key: 'chipotle', name: 'Chipotle', also: ['chipolte'], numbers: true, version, ...more });
 const chains = jest.spyOn(foodApi, 'chains');
 const chainMenu = jest.spyOn(foodApi, 'chainMenu');
+const usuals = jest.spyOn(builtMealApi, 'usuals');
 const answer = (data: unknown) => Promise.resolve({ data }) as never;
 const refused = (status?: number) => Promise.reject(Object.assign(new Error('no'), status ? { response: { status } } : {})) as never;
 const owner = jest.spyOn(userCache, 'readUserCacheSync');
@@ -19,6 +20,7 @@ beforeEach(async () => {
   owner.mockReturnValue({ id: 'me' } as never);
   chains.mockImplementation(() => answer({ chains: [entry('v1')] }));
   chainMenu.mockImplementation(() => answer({ ...menuFile, version: 'v1' }));
+  usuals.mockImplementation(() => answer({ usuals: [] }));
 });
 
 it('a menu is fetched once and then only when its version is new, however long ago that was', async () => {
@@ -67,8 +69,21 @@ it('a new menu that does not come, or does not hold together, leaves the old one
 
 it('a chain without numbers is in the index and has no menu', async () => {
   chains.mockImplementation(() => answer({ chains: [{ key: 'quiet', name: 'Quiet', also: [], numbers: false }] }));
-  expect(await refreshMenus('me')).toEqual({ chains: [{ key: 'quiet', name: 'Quiet', also: [], numbers: false }], menus: {} });
+  expect(await refreshMenus('me')).toEqual({ chains: [{ key: 'quiet', name: 'Quiet', also: [], numbers: false }], menus: {}, usuals: [] });
   expect(chainMenu).not.toHaveBeenCalled();
+});
+
+it('the usual meals come with the menus, and stay when they are not answered', async () => {
+  const numbers = { kcal: 225, protein_g: 29.5, carbs_g: 2, fat_g: 14 };
+  const sent = { food_item_id: 'f1', chain: 'chipotle', chain_name: 'Chipotle', name: 'Chipotle bowl', words: 'Supergreens, chicken',
+    start: 'supergreens', count: null, picks: [{ part: 'chicken', amount: 'normal' }], parts: [], ...numbers, last: { date: '2027-01-04', meal_type: 'lunch' } };
+  usuals.mockImplementation(() => answer({ usuals: [sent, { chain: 'chipotle' }] }));
+  const mine = { food_item_id: 'f1', chain: 'chipotle', chain_name: 'Chipotle', name: 'Chipotle bowl', words: 'Supergreens, chicken',
+    meal: { start: 'supergreens', picks: [{ part: 'chicken', amount: 'normal' }] }, ...numbers, last: { date: '2027-01-04', meal_type: 'lunch' } };
+  expect((await refreshMenus('me')).usuals).toEqual([mine]);
+  usuals.mockImplementation(() => refused());
+  expect((await refreshMenus('me')).usuals).toEqual([mine]);
+  expect((await readKeptMenus('me')).usuals).toEqual([mine]);
 });
 
 it('each member has a key of their own, wiped at sign-out, and an answer that comes after it is not written', async () => {
