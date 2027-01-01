@@ -43,6 +43,7 @@ import { useCoachStore } from '../../../store/coachStore';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { useClosedClientsStore } from '../../../store/closedClientsStore';
 import { setUserCache } from '../../../lib/userCache';
+import { drawn } from '../../../testSupport/answers';
 
 const PLAN = '0b9f1c52-6a55-4a8e-9a53-0d3c1f6a7e11';
 const UNKNOWN = '5f0c8a1e-2f44-4b1d-8f0a-77d0f2a9c001';
@@ -66,14 +67,13 @@ const planReads = () => mockGet.mock.calls.filter(([path]) => String(path).start
 let qc: QueryClient;
 type View = Awaited<ReturnType<typeof render>>;
 const page = () => <QueryClientProvider client={qc}><PendingAiDraftsScreen /></QueryClientProvider>;
-const tick = (ms = 20) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const open = async (testID: string) => {
   const view = await render(page());
   await waitFor(() => expect(view.getByTestId(testID)).toBeTruthy());
-  await tick();
+  await drawn(qc);
   return view;
 };
-const press = async (view: View, testID: string) => { await act(async () => { fireEvent.press(view.getByTestId(testID)); }); await tick(5); };
+const press = async (view: View, testID: string) => { await act(async () => { fireEvent.press(view.getByTestId(testID)); }); await drawn(qc); };
 const done = (view: View) => (view.queryByTestId('pending-ai-drafts-done-text')?.props.children ?? null) as string | null;
 const said = () => jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([words]) => words);
 
@@ -116,7 +116,7 @@ describe('which workout is approved', () => {
     const view = await open('ai-draft-workout-b');
     expect(view.getAllByText('Hotel gym, dumbbells only')).toHaveLength(2);
     await view.rerender(page());
-    await tick();
+    await drawn(qc);
     expect(planReads()).toBe(1);
   });
 
@@ -158,7 +158,7 @@ describe('what was approved, and for whom', () => {
     expect([done(view), said()]).toEqual([null, []]);
     await act(async () => { drop('a'); answer.yes({ data: {} }); });
     await waitFor(() => expect(done(view)).toBe('Sent to Omar'));
-    await tick();
+    await drawn(qc);
     expect([done(view), said()]).toEqual(['Sent to Omar', ['Sent to Omar']]);
     await press(view, 'ai-draft-approve-b');
     await waitFor(() => expect(done(view)).toBe('Sent to Maya'));
@@ -213,7 +213,7 @@ describe('what was approved, and for whom', () => {
     await act(async () => { drop('b'); two.yes({ data: {} }); });
     await act(async () => { drop('a'); one.yes({ data: {} }); });
     await act(async () => { drop('c'); three.yes({ data: {} }); });
-    await tick();
+    await drawn(qc);
     expect(said()).toEqual(['Sent to Maya', 'Sent to Omar']);
     expect(done(view)).toBe('Sent to Omar');
   });
