@@ -110,13 +110,27 @@ describe("H-day (W2): rings Home's Start names and opens Train's workout for the
   it.each([
     ["an open row before today's in list order", w2, 'Start Full body A', 'a-today'],
     ["a missed row before today's", () => [row('a-missed', addDays(today, -1), seeded('Upper A', 'Strength & Balance')), row('a-today', today, seeded('Full body A'))], 'Start Full body A', 'a-today'],
-    ['a skipped row first', () => [row('a-skipped', today, seeded('Full body C'), { skipped_at: `${today}T08:00:00Z` }), row('a-tomorrow', addDays(today, 1), seeded('Full body B'))], 'Start Full body B', 'a-tomorrow'],
-    ['only a missed row open', () => [row('a-done', today, seeded('Full body A'), { completed_at: `${today}T09:00:00Z` }), row('a-missed', addDays(today, -1), seeded('Upper A', 'Strength & Balance'))], 'Start Upper A', 'a-missed'],
+    ['only a missed row open', () => [row('a-done', addDays(today, -2), seeded('Full body A'), { completed_at: `${addDays(today, -2)}T12:00:00` }), row('a-missed', addDays(today, -1), seeded('Upper A', 'Strength & Balance'))], 'Start Upper A', 'a-missed'],
   ] as const)('%s', async (_case, rows, label, id) => {
     const list = rows();
     mockAssignments.mockResolvedValue(list);
     expect(featuredWorkout(list, today)?.id).toBe(id); // Train's day (TrainToday.tsx featuredWorkout)
     expect(await ringsStart(label)).toEqual(opened(id));
+  });
+});
+
+// TRAIN-DONE: nothing of today is open, so Home starts nothing, as Train.
+describe("no workout of today is open: Home never starts another day's", () => {
+  it.each([
+    ['a day without one', () => [row('a-tomorrow', addDays(today, 1), seeded('Full body B'))]],
+    ["today's is left, and tomorrow's is open", () => [row('a-skipped', today, seeded('Full body C'), { skipped_at: `${today}T08:00:00Z` }), row('a-tomorrow', addDays(today, 1), seeded('Full body B'))]],
+    ["today's is done, and an older one was missed", () => [row('a-done', today, seeded('Full body A'), { completed_at: `${today}T12:00:00` }), row('a-missed', addDays(today, -1), seeded('Upper A', 'Strength & Balance'))]],
+  ] as const)('%s', async (_case, rows) => {
+    const list = rows();
+    mockAssignments.mockResolvedValue(list);
+    expect(featuredWorkout(list, today)).toBeNull();
+    await render(<HomeScreen />);
+    await waitFor(() => expect(lastWorkout()?.label).toBe('Open Train'));
   });
 });
 
