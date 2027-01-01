@@ -128,8 +128,9 @@ const ROOT = path.join(__dirname, '..');
 const GUTTERS: Array<[string, string[]]> = [
   ['AIWorkoutDraftScreen.tsx', ['header', 'scrollContent', 'footer']],
   ['ClientInsightScreen.tsx', ['header', 'scrollContent', 'footer']],
-  ['CoachInboxV2.tsx', ['header', 'searchContainer', 'listContent']],
-  ['MessagesScreen.tsx', ['header', 'searchContainer', 'listContent']],
+  ['InboxTop.tsx', ['top']], // the green top of both lists (INBOX-LOOK)
+  ['CoachInboxV2.tsx', ['filters', 'listContent']],
+  ['MessagesScreen.tsx', ['listContent']],
   // Its box to write in is the client's own (COACH-CHAT-BOX-M, boxB in StyleBThread): 16 from the edge on both sides of the chat.
   ['ClientMessagesScreen.tsx', ['chatHeader', 'chatList', 'errorBanner']],
   ['client-detail/styles.ts', ['header', 'tabRow', 'scrollContent']],

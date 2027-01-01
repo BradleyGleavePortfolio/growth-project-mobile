@@ -1,10 +1,10 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { featureFlags } from '../../config/featureFlags';
-import { radius, spacing, typography } from '../../theme/tokens';
-import { useTheme } from '../../theme/ThemeProvider';
+import { inboxPill } from './inboxPill';
+import { colors } from '../../theme/tokens';
 import { HapticService } from '../../ui/haptics/haptics.service';
 
 /**
@@ -15,7 +15,6 @@ import { HapticService } from '../../ui/haptics/haptics.service';
  * (coachInbox.ts) the Messages tab itself opens it too.
  */
 export function CommunityEntry() {
-  const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   if (!featureFlags.coachTabsV2 || !featureFlags.coachCommunity) return null;
   return (
@@ -26,15 +25,11 @@ export function CommunityEntry() {
       }}
       accessibilityRole="button"
       accessibilityLabel="Community"
-      style={[styles.button, { borderColor: colors.border }]}
+      style={inboxPill.button}
       testID="messages-community-entry"
     >
-      <Ionicons name="people-circle-outline" size={16} color={colors.textPrimary} />
-      <Text style={[typography.bodySmall, { color: colors.textPrimary }]}>Community</Text>
+      <Ionicons name="people-circle-outline" size={16} color={colors.forest} />
+      <Text style={inboxPill.words}>Community</Text>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  button: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: spacing.md },
-});
