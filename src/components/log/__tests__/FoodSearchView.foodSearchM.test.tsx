@@ -5,8 +5,8 @@
 // 7606948390 on growth-project-backend#1292, the operator's FOOD ROW CONTRACT: per-100 g numbers kept, the label serving
 // in serving_description and serving_size_grams) is an Open Food Facts row the server marks label_serving: true.
 // Names, codes and numbers are made up.
-// Cases: c1 W1, c3 W4, c4 W3, c7 W7 (red at base); c8 U1, c9 U2, c10 U3, c14 (green at base); c15 (FOOD-SEARCH-M-R:
-// label words with no mark read as today).
+// Cases: c1 W1, c3 W4, c4 W3, c7 W7 (red at base); c8 U1, c9 U2, c10 U3, c14 (green at base). MEAL-CLOCK: a bottle or a
+// bar with no mark no longer reads by 100 g (c15 of FOOD-SEARCH-M-R held it there).
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
@@ -152,7 +152,6 @@ describe('the way from typed words into Quick add (class: the footer, Did you me
 
 describe('c8 U1: rows as the server at e7bc67f1 sends them read as at base', () => {
   it.each([
-    ['a USDA row with its package serving ("1 bottle", 340)', usdaRaw, 'Fairlife, 100 g, 9 g protein', '44', 'Protein shake, chocolate'],
     ['an Open Food Facts row (\'100g\', 100)', offRaw, 'Madeup Mills, 100 g, 9 g protein', '410', 'Oat crunch bar'],
     ['a catalog row (118 g serving)', catalogRaw, '100 g, 1 g protein', '89', 'Banana'],
   ])('%s: the line, kcal and spoken label', async (_name, raw, line, kcal, name) => {
@@ -163,19 +162,28 @@ describe('c8 U1: rows as the server at e7bc67f1 sends them read as at base', () 
   });
 });
 
-describe('c15: an Open Food Facts row with label words and no mark reads as today, in every list a row shows in', () => {
+describe('MEAL-CLOCK: a drink or a bar whose serving is known shows one of it, marked or not, with the numbers its tap logs', () => {
   const unmarked = mapFoodItem(unmarkedRaw);
   it.each<[string, Partial<React.ComponentProps<typeof FoodSearchView>>]>([
     ['search results', { searchQuery: 'fairlife', searchResults: [unmarked] }],
     ['Did you mean', { searchQuery: 'fairlfe', didYouMean: [unmarked] }],
     ['Recent', { recentTab: 'recent', recentFoods: [unmarked] }],
     ['Frequent', { recentTab: 'frequent', frequentFoods: [unmarked] }],
-  ])('%s: "Fairlife, 100 g, 9 g protein" and 44, never the label words', async (_place, over) => {
+  ])('%s: the bottle with no mark reads as the marked one', async (_place, over) => {
     await view(over);
-    const row = screen.getByLabelText('Protein shake, chocolate, Fairlife, 100 g, 9 g protein, 44 kcal');
-    expect(within(row).getByText('Fairlife, 100 g, 9 g protein')).toBeTruthy();
-    expect(within(row).getByText('44')).toBeTruthy();
-    expect(screen.queryByText(/1 bottle/)).toBeNull();
+    expect(screen.getByLabelText(LABEL_SPOKEN)).toBeTruthy();
+    expect(screen.queryByText(/100 g/)).toBeNull();
+  });
+
+  it.each([
+    ['a live USDA bottle', usdaRaw, 'Fairlife, 1 bottle, 30 g protein, 150 kcal'],
+    ['a USDA bar all in capitals', { ...usdaRaw, serving_description: '1 BAR', serving_size_grams: 60 }, 'Fairlife, 1 bar, 5 g protein, 26 kcal'],
+    // USDA with no weight for its bottle: the server then sends 100, so how much one holds is not known.
+    ['a bottle nobody weighed', { ...usdaRaw, serving_size_grams: 100 }, 'Fairlife, 100 g, 9 g protein, 44 kcal'],
+    ['a powder by the scoop, as before', { ...usdaRaw, serving_description: '1 scoop', serving_size_grams: 30 }, 'Fairlife, 100 g, 9 g protein, 44 kcal'],
+  ])('%s', async (_name, raw, spoken) => {
+    await view({ searchQuery: 'fairlife', searchResults: [mapFoodItem(raw)] });
+    expect(screen.getByLabelText(`Protein shake, chocolate, ${spoken}`)).toBeTruthy();
   });
 });
 
