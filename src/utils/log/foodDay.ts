@@ -28,7 +28,8 @@ export interface DaySlot {
   logs: FoodLog[];
   /** Done line: "Logged as planned", or "Logged with a change:" and the new amount or the foods eaten instead. */
   status: string | null;
-  /** Usual day only: the newest earlier version of this meal (to repeat) and every day it was eaten, newest first. */
+  /** Usual day only: the newest earlier version of this meal (to repeat) and every day it was eaten, newest first. A
+   *  meal filled by other foods keeps it; one with a food of it, or filled through "Something else", does not. */
   usual?: { meal: PastMeal; days: string[] };
   /** UI-3c: the plan this meal is under (its name, and its place in the day's plans for its dot), set only with two or more plans. */
   plan?: string;
@@ -196,28 +197,31 @@ function usualMeal(meal: MealType, newestFirst: PastDay[]): Usual | null {
 }
 
 /**
- * "Your usual day" for a client with no coach: each meal with a usual version (usualMeal). As on the plan
- * day, a usual meal's foods are the entries logged for it ("Repeat" or "Something else": `fillsUsualMeal`,
- * FOODLINK: stored with the entry) that are still in its meal; every other food is an extra, whatever its
- * name. A usual meal still to eat can be repeated with the same portions. With no usual meal there is no
- * usual day (no slots), and the classic log shows.
+ * "Your usual day" for a client with no coach's plan: each meal with a usual version (usualMeal), and each meal with food in it.
+ * LAST-MENDS-2 (it ends the rule of #694, where only "Repeat" and "Something else" filled a meal): whatever is logged to a meal
+ * fills that meal, as Home and the first day count it. A snack with no usual snack stays an extra at its own time, as on the first
+ * day. A usual meal still to eat can be repeated with the same portions. With no usual meal there is no usual day (no slots).
  */
 export function buildUsualDay(past: PastDay[], logs: FoodLog[]): FoodDay {
   const newestFirst = [...past].sort((a, b) => (a.date < b.date ? 1 : -1));
   const slots: DaySlot[] = [];
-  for (const meal of DAY_MEALS) {
-    const usual = usualMeal(meal, newestFirst);
-    if (!usual) continue;
-    const counted = logs.filter((l) => l.mealType === meal && l.fillsUsualMeal === true);
+  const usuals = DAY_MEALS.map((meal) => ({ meal, usual: usualMeal(meal, newestFirst) }));
+  if (!usuals.some((x) => x.usual)) return { kind: 'usual', slots, extras: [] };
+  for (const { meal, usual } of usuals) {
+    const counted = usual || meal !== 'snack' ? logs.filter((l) => l.mealType === meal) : [];
+    const repeat = usual ? { meal: usual.meal, days: usual.days } : undefined;
+    const has = counted.some((l) => l.fillsUsualMeal || usual?.meal.entries.some((e) => e.foodItemId === l.foodItemId || same(e.name, l.foodName)));
     const base = { key: meal, mealType: meal, label: LABEL[meal] };
-    slots.push(counted.length > 0 ? {
+    if (counted.length > 0) slots.push({
       ...base, name: joinNames(counted.map((l) => l.foodName)), kcal: sum(counted, (l) => l.calories), protein: sum(counted, (l) => l.protein),
       carbs: sum(counted, (l) => l.carbs), fat: sum(counted, (l) => l.fat), foods: [], logs: counted,
       // Only the mockup's plural is approved; a one-food meal shows no count (singular is under Wording needed).
       status: counted.length > 1 ? `${counted.length} foods` : null,
-    } : {
+      ...(repeat && !has ? { usual: repeat } : {}),
+    });
+    else if (usual) slots.push({
       ...base, name: joinNames(usual.meal.entries.map((x) => x.name)), kcal: usual.meal.calories, protein: usual.protein,
-      carbs: usual.carbs, fat: usual.fat, foods: usual.foods, logs: [], status: null, usual: { meal: usual.meal, days: usual.days },
+      carbs: usual.carbs, fat: usual.fat, foods: usual.foods, logs: [], status: null, usual: repeat,
       time: usual.time,
     });
   }
@@ -229,7 +233,7 @@ export function buildUsualDay(past: PastDay[], logs: FoodLog[]): FoodDay {
     for (const slot of pending) slot.time = null;
   }
   const used = new Set(slots.flatMap((x) => x.logs));
-  return { kind: 'usual', slots, extras: slots.length > 0 ? logs.filter((l) => !used.has(l)) : [] };
+  return { kind: 'usual', slots, extras: logs.filter((l) => !used.has(l)) };
 }
 
 /** "Tuesday" for a YYYY-MM-DD day. */

@@ -119,10 +119,10 @@ it('the row stays while a food is searched, where the tools are away', async () 
   expect(screen.queryByTestId('food-tools')).toBeNull();
   // 12 between the row and the search box, not 24: the box alone brings its own.
   const box = StyleSheet.flatten(screen.getByTestId('food-search-line').props.style);
-  expect([StyleSheet.flatten(row()!.props.style).marginBottom, box.marginTop]).toEqual([0, 12]);
+  expect([StyleSheet.flatten(row()!.props.style).marginBottom ?? 0, box.marginTop]).toEqual([0, 12]);
 });
 
-it('the words are said once for a photo, not again when the row comes back from Quick add; a new photo is said again', async () => {
+it('the words are said once for a photo, not again when the row comes back from Enter manually; a new photo is said again', async () => {
   const view = await render(<FoodSearchModal {...base} />);
   await pick();
   for (let i = 0; i < 2; i += 1) {

@@ -5,8 +5,10 @@
  * is kept in the phone's secure store under the client's id, says nothing of the answers and leaves with the sign-out
  * (services/authActions.ts). An answer that is late or lost is `known: false`, never "no need to wait": it is asked for
  * again by itself, with a pull (`ask`), with each new read of the workouts and when Home is opened again.
+ * LAST-MENDS-1: every page with a button that starts a workout asks here, and all of them share one answer: a tap on "I have
+ * the OK" on one page is known on the others at once. It is held while one of these pages is there, so no longer than a sign-in.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { consultationApi } from '../api/consultationApi';
 import type { WorkoutsToday } from '../components/home/rings/useWorkoutsToday';
 import { anyScreeningYes } from '../lib/consultation/engine';
@@ -18,39 +20,60 @@ import { useRefreshOnOpen } from './useRefreshOnOpen';
 /** After a failed read: asked again in 5 seconds; from the fourth on every half a minute. */
 const againIn = (failed: number) => (failed > 3 ? 30_000 : 5_000);
 
-export function usePhysicianOk({ history, assignments }: Pick<WorkoutsToday, 'history' | 'assignments'>): {
-  known: boolean; waits: boolean; haveIt: () => void; ask: () => Promise<void>;
-} {
+interface Shared { answer?: { id: string; waits: boolean }; failed: number }
+const NOTHING: Shared = { failed: 0 };
+let shared = NOTHING;
+/** Whose answer is on its way. */
+let onItsWay: string | undefined;
+/** Grows when the last page leaves: a read that began before says nothing to the pages after it. */
+let visit = 0;
+const pages = new Set<() => void>();
+const now = () => shared;
+const tell = (next: Shared) => { shared = next; pages.forEach((page) => page()); };
+const follow = (page: () => void) => {
+  pages.add(page);
+  return () => {
+    pages.delete(page);
+    if (pages.size) return;
+    visit += 1;
+    shared = NOTHING;
+    onItsWay = undefined;
+  };
+};
+
+async function read(id: string): Promise<void> {
+  const mine = visit;
+  onItsWay = id;
+  try {
+    const waits = (await secureStorage.getItem(PHYSICIAN_OK_KEY)) !== id && anyScreeningYes((await consultationApi.getState())?.answers ?? {});
+    if (mine === visit && shared.answer?.id !== id) tell({ ...shared, answer: { id, waits } }); // a tap on "I have the OK" stands
+  } catch {
+    if (mine === visit) tell({ ...shared, failed: shared.failed + 1 });
+  } finally {
+    if (mine === visit) onItsWay = undefined;
+  }
+}
+
+export interface PhysicianOk { known: boolean; waits: boolean; haveIt: () => void; ask: () => Promise<void> }
+
+export function usePhysicianOk({ history, assignments }: Partial<Pick<WorkoutsToday, 'history' | 'assignments'>> = {}): PhysicianOk {
   const id = useCurrentUser()?.id;
-  const [answer, setAnswer] = useState<{ id: string; waits: boolean }>();
-  const [failed, setFailed] = useState(0);
-  const onItsWay = useRef<string | undefined>(undefined);
-  const mine = answer?.id === id ? answer : undefined;
+  const { answer, failed } = useSyncExternalStore(follow, now);
+  // A page that opens reads who is signed in a moment later: until then the answer held is this client's.
+  const mine = !id || answer?.id === id ? answer : undefined;
   const known = !!mine;
-  const read = useCallback(async () => {
-    if (!id) return;
-    onItsWay.current = id;
-    try {
-      const waits = (await secureStorage.getItem(PHYSICIAN_OK_KEY)) !== id && anyScreeningYes((await consultationApi.getState())?.answers ?? {});
-      setAnswer((now) => (now?.id === id ? now : { id, waits })); // a tap on "I have the OK" stands
-    } catch {
-      setFailed((n) => n + 1);
-    } finally {
-      onItsWay.current = undefined;
-    }
-  }, [id]);
-  const ask = useCallback(async () => { if (!known) await read(); }, [known, read]);
+  const ask = useCallback(async () => { if (id && !known) await read(id); }, [known, id]);
   // The workouts are new: with them the button that starts one. One question at a time is enough here.
-  useEffect(() => { if (!known && onItsWay.current !== id) void read(); }, [known, id, read, history, assignments]);
+  useEffect(() => { if (id && !known && onItsWay !== id) void read(id); }, [known, id, history, assignments]);
   useRefreshOnOpen(() => { void ask(); });
   useEffect(() => {
-    if (known || !failed) return undefined;
-    const again = setTimeout(() => { void read(); }, againIn(failed));
+    if (!id || known || !failed) return undefined;
+    const again = setTimeout(() => { if (onItsWay !== id) void read(id); }, againIn(failed));
     return () => clearTimeout(again);
-  }, [known, failed, read]);
+  }, [known, failed, id]);
   const haveIt = useCallback(() => {
     if (!id) return;
-    setAnswer({ id, waits: false });
+    tell({ ...shared, answer: { id, waits: false } });
     // Not kept (a full phone): asked once more after the next start.
     secureStorage.setItem(PHYSICIAN_OK_KEY, id).catch(() => undefined);
   }, [id]);
