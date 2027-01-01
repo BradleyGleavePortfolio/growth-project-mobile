@@ -1,0 +1,117 @@
+/**
+ * PROFILE-PICTURE-M: a picture is kept on the phone under its key. The phone's folder and the store of the pictures are
+ * pretend ones that keep what they were given; the mark is the real one.
+ */
+import React from 'react';
+import { Text, View } from 'react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
+
+const mockPhone = { files: new Set<string>(), asked: [] as string[], status: 200, signal: true, hold: undefined as Promise<void> | undefined };
+jest.mock('expo-file-system/legacy', () => ({
+  cacheDirectory: 'file:///app/Caches/',
+  makeDirectoryAsync: async () => undefined,
+  readDirectoryAsync: async (d: string) => [...mockPhone.files].filter((f) => f.startsWith(d)).map((f) => f.slice(d.length)),
+  downloadAsync: async (link: string, to: string) => {
+    mockPhone.asked.push(link);
+    await mockPhone.hold;
+    if (!mockPhone.signal) throw new Error('offline');
+    mockPhone.files.add(to);
+    return { status: mockPhone.status };
+  },
+  moveAsync: async ({ from, to }: { from: string; to: string }) => { mockPhone.files.delete(from); mockPhone.files.add(to); },
+  deleteAsync: async (f: string) => { [...mockPhone.files].filter((k) => k.startsWith(f)).forEach((k) => mockPhone.files.delete(k)); },
+}));
+
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
+import { clearPictures, pictureName } from '../profilePictures';
+
+const link = (key: string, sign: string) => `https://store.example.org/object/sign/pictures/${key}.jpg?token=${sign}`;
+const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await new Promise((r) => { setTimeout(r, 0); }); });
+const Face = ({ url }: { url?: string | null }) => (
+  <MonogramBadge name="Ana Reyes" avatarUrl={url} tile={{ width: 40, height: 40, borderRadius: 12 }} testID="face">
+    <View testID="initials"><Text>AR</Text></View>
+  </MonogramBadge>
+);
+
+beforeEach(async () => {
+  await clearPictures();
+  Object.assign(mockPhone, { files: new Set(), asked: [], status: 200, signal: true, hold: undefined });
+});
+
+it('draws the initials until the picture is on the phone, then the picture in their shape', async () => {
+  let arrive = () => {};
+  mockPhone.hold = new Promise<void>((r) => { arrive = () => r(); });
+  await render(<Face url={link('a1', 'one')} />);
+  expect(screen.getByTestId('initials')).toBeTruthy();
+  arrive();
+  await settle();
+  expect(screen.queryByTestId('initials')).toBeNull();
+  const face = screen.getByTestId('face', { includeHiddenElements: true });
+  expect(face.props.source.uri).toMatch(/^file:\/\/\/app\/Caches\/ProfilePictures\//);
+  expect(face).toHaveStyle({ width: 40, height: 40, borderRadius: 12 });
+  // Beside a name that is read out the picture says nothing, and never "image".
+  expect(face.props).toMatchObject({ accessible: false, importantForAccessibility: 'no-hide-descendants' });
+  expect(face.props.accessibilityRole).toBeUndefined();
+});
+
+it('a new link to the same picture loads nothing and never goes back to the initials', async () => {
+  const view = await render(<Face url={link('a1', 'one')} />);
+  await settle();
+  const before = screen.getByTestId('face', { includeHiddenElements: true }).props.source.uri;
+  await view.rerender(<Face url={link('a1', 'two')} />);
+  expect(screen.getByTestId('face', { includeHiddenElements: true }).props.source.uri).toBe(before);
+  await settle();
+  expect(mockPhone.asked).toHaveLength(1);
+});
+
+it.each([['no link', null], ['a field an older server does not send', undefined], ['a link that is not secure', 'http://store.example.org/a.jpg']])(
+  'keeps the initials and asks for nothing with %s', async (_what, url) => {
+    await render(<Face url={url} />);
+    await settle();
+    expect(screen.getByTestId('initials')).toBeTruthy();
+    expect(mockPhone.asked).toEqual([]);
+  });
+
+it('with no signal or a link that ended the initials stand; the next link brings the picture', async () => {
+  mockPhone.status = 400;
+  const view = await render(<Face url={link('a1', 'ended')} />);
+  await settle();
+  expect(screen.getByTestId('initials')).toBeTruthy();
+  expect([...mockPhone.files]).toEqual([]);
+  mockPhone.status = 200;
+  await view.rerender(<Face url={link('a1', 'fresh')} />);
+  await settle();
+  expect(screen.queryByTestId('initials')).toBeNull();
+});
+
+it('a picture taken back by the server is gone at once', async () => {
+  const view = await render(<Face url={link('a1', 'one')} />);
+  await settle();
+  await view.rerender(<Face url={null} />);
+  expect(screen.getByTestId('initials')).toBeTruthy();
+});
+
+it('a file that does not open leaves the initials', async () => {
+  await render(<Face url={link('a1', 'one')} />);
+  await settle();
+  await fireEvent(screen.getByTestId('face', { includeHiddenElements: true }), 'error');
+  expect(screen.getByTestId('initials')).toBeTruthy();
+});
+
+it('sign-out erases every picture, one still on its way too', async () => {
+  const view = await render(<Face url={link('a1', 'one')} />);
+  await settle();
+  let arrive = () => {};
+  mockPhone.hold = new Promise<void>((r) => { arrive = () => r(); });
+  await view.rerender(<Face url={link('b2', 'one')} />);
+  await settle();
+  await view.unmount();
+  await act(async () => { await clearPictures(); });
+  arrive();
+  await settle();
+  expect([...mockPhone.files]).toEqual([]);
+});
+
+it('two people never share a file', () => {
+  expect(pictureName(link('x/a1', 's'))).not.toBe(pictureName(link('y/a1', 's')));
+});
