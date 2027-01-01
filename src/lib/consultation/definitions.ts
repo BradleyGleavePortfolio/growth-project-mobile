@@ -49,34 +49,22 @@ export const SCREENING_QUESTIONS: readonly string[] = [
 
 export const SCREENING_KEYS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'] as const;
 
-function screeningScreen(n: number): ScreenDef {
-  const key = `P${n}`;
-  return {
-    id: key,
-    chapter: 7,
-    template: 'yesno',
-    eyebrow: chapterEyebrow(7),
-    sub: `Question ${n} of 7`,
-    roman: n === 1 ? 'Last, a standard trainer screening. It keeps your start safe.' : undefined,
-    question: SCREENING_QUESTIONS[n - 1],
-    longQuestion: true,
-    why: 'Standard trainer screening. Every answer leads to a plan that fits you.',
-    timeLeft: n < 5 ? 'About 2 minutes left' : 'About 1 minute left',
-    pause: true,
-    options: YES_NO,
-    autoAdvance: true,
-    cta: 'Continue',
-    screeningIndex: n,
-    validation: { required: true, detailMaxLength: 280 },
-    detail: {
-      when: { key, equals: 'yes' },
-      textKey: `${key}_note`,
-      textLabel: 'Tell {coach} more (optional)',
-      textMaxLength: 280,
-      textMultiline: true,
-    },
-  };
-}
+/** One of the seven: its own yes or no and its own note, as the server, the coach and older apps know it. */
+const SCREENING_PARTS: readonly ScreenDef[] = SCREENING_KEYS.map((key, i) => ({
+  id: key,
+  chapter: 7,
+  template: 'yesno',
+  question: SCREENING_QUESTIONS[i],
+  options: YES_NO,
+  validation: { required: true, detailMaxLength: 280 },
+  detail: {
+    when: { key, equals: 'yes' },
+    textKey: `${key}_note`,
+    textLabel: 'Tell {coach} more (optional)',
+    textMaxLength: 280,
+    textMultiline: true,
+  },
+}));
 
 export const SCREENS: readonly ScreenDef[] = [
   // ── Chapter 0 · Welcome ────────────────────────────────────────────────
@@ -521,13 +509,19 @@ export const SCREENS: readonly ScreenDef[] = [
   },
 
   // ── Chapter 7 · Safety (readiness screening; the agreement is P0, after W1) ──
-  screeningScreen(1),
-  screeningScreen(2),
-  screeningScreen(3),
-  screeningScreen(4),
-  screeningScreen(5),
-  screeningScreen(6),
-  screeningScreen(7),
+  // START-SHORT (the owner: "we ask ALL the screening questions in one page with one yes/no"). What is saved stays P1 to P7.
+  {
+    id: 'P',
+    chapter: 7,
+    template: 'screening',
+    eyebrow: chapterEyebrow(7),
+    question: 'Safety screening',
+    why: 'Standard trainer screening. Every answer leads to a plan that fits you.',
+    timeLeft: 'About 2 minutes left',
+    pause: true,
+    cta: 'Continue',
+    parts: SCREENING_PARTS,
+  },
   {
     id: 'P8',
     chapter: 7,
@@ -597,6 +591,7 @@ export const COACHLESS_COPY: Readonly<Record<string, string>> = {
     "Whenever you're ready, you can pick up exactly where you left off.",
 };
 
+/** A page, or one question of a page that asks several. */
 export function screenById(id: string): ScreenDef | undefined {
-  return SCREENS.find((s) => s.id === id);
+  return SCREENS.find((s) => s.id === id) ?? SCREENS.flatMap((s) => s.parts ?? []).find((s) => s.id === id);
 }

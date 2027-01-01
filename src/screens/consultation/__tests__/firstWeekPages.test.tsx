@@ -39,8 +39,8 @@ describe('11: the first page', () => {
     expect(r.getByText('About 30 short questions.')).toBeTruthy();
     expect(r.queryByText(/five minutes/)).toBeNull();
   });
-  it('the count is true: from the first question to the last there are 25 to 34 pages, whatever is answered', () => {
-    const walk = (answers: Answers) => { let n = 0; for (let id: string | null = 'P0'; id; id = nextScreenId(id, answers)) n += 1; return n - 1; }; // without the agreement
+  it('the count is true: from the first question to the last there are 25 to 34, whatever is answered', () => {
+    const walk = (answers: Answers) => { let n = 0; for (let id: string | null = 'P0'; id; id = nextScreenId(id, answers)) n += screenById(id)!.parts?.length ?? 1; return n - 1; }; // without the agreement
     const screening = Object.fromEntries(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'].map((k) => [k, 'yes']));
     for (const answers of [fullAnswers(), fullAnswers(screening), fullAnswers({ G1: 'maintenance' })]) {
       expect(walk(answers)).toBeGreaterThanOrEqual(25);
