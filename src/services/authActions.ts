@@ -34,6 +34,8 @@ import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
 import { PHYSICIAN_OK_KEY } from '../storage/physicianOk';
 import { RUN_DRAFT_PREFIX } from '../storage/runDraft';
+import { liveRun } from '../utils/run/live/liveRun';
+import { LIVE_RUN_PREFIX } from '../utils/run/live/engine';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
 import { stopOnDeviceHealthWork } from './health/sessionFence';
 import { LEGACY_DRAFT_PREFIX, purgeConsultationDraft } from '../lib/consultation/storage';
@@ -134,6 +136,8 @@ const ASYNC_SIGN_OUT_PREFIXES = [
   'active_workout_session:',
   // RUN-LOG-M: the answers of a run that is not saved yet, its clock among them.
   RUN_DRAFT_PREFIX,
+  // LIVE-RUN: the sum of a run that is being measured.
+  LIVE_RUN_PREFIX,
   // Per-user deep-link landing for invite acceptance (R15). The deep-link
   // handler writes `pending_invite_code:<userId>` (or `:anonymous`); the
   // bare `pending_invite_code` legacy key is wiped via ASYNC_SIGN_OUT_KEYS.
@@ -630,6 +634,8 @@ async function signOutWhileHealthRetires(
   // The messages outbox stops writing before its saved list is removed below,
   // so a send still in flight cannot put it back.
   releaseOutbox();
+  // LIVE-RUN: nobody signed in, nothing measured: the phone stops before the saved sum is removed.
+  await liveRun.end();
   // The same for the tour of an account that leaves for good: a late answer would write its copy back. The saved tour
   // goes first: Home is still on the screen, and to its host the other one emptied alone reads as "not skipped".
   if (accountLeaving) {
