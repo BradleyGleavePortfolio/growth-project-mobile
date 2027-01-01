@@ -807,6 +807,10 @@ export const foodApi = {
     const config = queuedSendConfig();
     return config ? api.post('/foods', data, config) : api.post('/foods', data);
   },
+  // BOWL-PHONE: the chains a meal can be built at, and one chain's whole menu (lib/builtMeal). An older server answers the
+  // first with an empty body and the second with 404.
+  chains: () => api.get('/foods/chains'),
+  chainMenu: (key: string) => api.get(`/foods/chains/${encodeURIComponent(key)}`),
 };
 
 export const logApi = {

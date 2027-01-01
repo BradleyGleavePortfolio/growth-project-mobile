@@ -263,6 +263,8 @@ GET /api/exercises/search
 GET /api/fasting/history
 GET /api/foods/:id
 GET /api/foods/barcode/:id
+GET /api/foods/chains
+GET /api/foods/chains/:id
 GET /api/foods/search
 GET /api/habits
 GET /api/habits/logs
@@ -287,6 +289,8 @@ GET /api/me/delete-account/confirm
 GET /api/me/delete-account/status
 GET /api/me/feature-flags
 GET /api/me/first-win/status
+GET /api/me/foods/built
+GET /api/me/foods/built/:id
 GET /api/me/foods/favorites
 GET /api/me/foods/saved-meals
 GET /api/me/leaderboard
@@ -734,6 +738,7 @@ POST /api/me/ai-consent/roman
 POST /api/me/delete-account
 POST /api/me/delete-account/cancel
 POST /api/me/first-win/complete
+POST /api/me/foods/built
 POST /api/me/foods/favorites
 POST /api/me/foods/saved-meals
 POST /api/me/foods/saved-meals/:id/log
@@ -931,6 +936,7 @@ PUT /api/contracts/templates/:id
 PUT /api/lessons/:id
 PUT /api/log/food/:id
 PUT /api/log/food/:id/photo
+PUT /api/me/foods/built/entries/:id
 PUT /api/me/onboarding/consultation
 PUT /api/me/shopping-list/recipes/:id
 PUT /api/messages/inbox-pin
