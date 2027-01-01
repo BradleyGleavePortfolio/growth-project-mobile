@@ -183,7 +183,7 @@ it('SETTINGS-SIGNOUT-M: none of client A\'s settings reaches client B after sign
   }
   // What B's phone keeps for her: her own goal, nothing of A's. Her profile has no meals, and the 4 of the start is not kept as an answer.
   const { mealsPerDay: _start, ...kept } = expected;
-  expect(JSON.parse((await AsyncStorage.getItem('gp_client_settings')) ?? '{}')).toEqual(kept);
+  expect(JSON.parse((await AsyncStorage.getItem('gp_client_settings')) ?? '{}')).toEqual({ ...kept, answersOnly: true });
 });
 
 it('SETTINGS-SIGNOUT-M: the sign-out after a refused session renewal (opts.sessionFence) also removes client A\'s settings (ruling 7237346197)', async () => {

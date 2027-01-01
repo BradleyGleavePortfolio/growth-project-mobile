@@ -42,7 +42,7 @@ it('switches of the first person answered after the sign-out change nothing: nob
   const again = await opens({ ...FIRST, mealsPerDay: 5 });
   await late();
   await answers(() => again.result.current.updateSetting('unit', 'lbs'));
-  expect(await onPhone()).toEqual({ ...FIRST, mealsPerDay: 5, unit: 'lbs' });
+  expect(await onPhone()).toEqual({ ...FIRST, mealsPerDay: 5, unit: 'lbs', answersOnly: true });
 });
 
 it('the read of a page opened just before the sign-out touches neither the haptics switch nor the phone', async () => {
@@ -67,7 +67,7 @@ it('one person: a switch waits for the server, the water goal is changed and the
   await page.unmount();
   await answers(() => tapped.updateSetting('weeklySummary', false));
   expect(home.result.current.settings).toEqual({ ...FIRST, waterGoalOz: 90, weeklySummary: false });
-  expect(await onPhone()).toEqual({ ...FIRST, waterGoalOz: 90, weeklySummary: false });
+  expect(await onPhone()).toEqual({ ...FIRST, waterGoalOz: 90, weeklySummary: false, answersOnly: true });
 });
 
 it('one person: three switches turned at once are all kept, on a phone with no settings yet too', async () => {
@@ -77,7 +77,7 @@ it('one person: three switches turned at once are all kept, on a phone with no s
     await answers(() => { updateSetting('weeklySummary', false); updateSetting('dailyCheckin', false); updateSetting('hapticsEnabled', false); });
     // On a phone with no settings yet, meals and water have no answer and none is kept (useSettings.test.ts).
     const before = saved ?? { ...DEFAULT_SETTINGS, mealsPerDay: undefined, waterGoalOz: undefined };
-    expect(await onPhone()).toEqual({ ...before, weeklySummary: false, dailyCheckin: false, hapticsEnabled: false });
+    expect(await onPhone()).toEqual({ ...before, weeklySummary: false, dailyCheckin: false, hapticsEnabled: false, answersOnly: true });
     expect(setHapticsEnabled).toHaveBeenLastCalledWith(false);
   }
 });

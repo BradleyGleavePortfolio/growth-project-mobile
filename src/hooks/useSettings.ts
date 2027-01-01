@@ -40,8 +40,12 @@ let newest: ClientSettings | null = null;
 // Which of these two hold an answer, not the default. Only an answer is kept on the phone, so a later one is still taken.
 const ANSWERS = ['waterGoalOz', 'mealsPerDay'] as const;
 const known = new Set<keyof ClientSettings>();
+/** Written beside the settings since version 13. An older file holds the default as well, so there a default says nothing. */
+type Kept = Partial<ClientSettings> & { answersOnly?: true };
+const isAnswer = (saved: Kept | null, key: (typeof ANSWERS)[number]) =>
+  typeof saved?.[key] === 'number' && (!!saved.answersOnly || saved[key] !== DEFAULT_SETTINGS[key]);
 const keep = (s: ClientSettings) => {
-  const kept: Partial<ClientSettings> = { ...s };
+  const kept: Kept = { ...s, answersOnly: true };
   ANSWERS.forEach((key) => { if (!known.has(key)) delete kept[key]; });
   return AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(kept));
 };
@@ -107,7 +111,7 @@ export function useSettings() {
       const stored = await AsyncStorage.getItem(SETTINGS_KEY);
       if (openedIn !== seedEpoch) return;
       const saved: Partial<ClientSettings> | null = stored ? JSON.parse(stored) : null;
-      ANSWERS.forEach((key) => { if (typeof saved?.[key] === 'number') known.add(key); });
+      ANSWERS.forEach((key) => { if (isAnswer(saved, key)) known.add(key); });
       const hasBoth = ANSWERS.every((key) => known.has(key));
       if (saved) {
         const parsed: ClientSettings = { ...DEFAULT_SETTINGS, ...saved };
