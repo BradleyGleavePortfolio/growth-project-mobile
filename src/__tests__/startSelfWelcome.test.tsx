@@ -93,8 +93,8 @@ describe('START-SELF: what each client was given', () => {
       buyer('Lee', { given: [], coming: ['message', 'check-in'], failed: [], left_out: ['Program'] }),
     );
     for (const text of [
-      'Given: program, meal plan, message. To come: check-in.', 'Given: Warm-up film, message (2).',
-      'Could not be given: Program, Meal plan', 'To come: message, check-in.',
+      'Given: program, meal plan, message. To come: check\u2011in.', 'Given: Warm\u2011up film, message (2).',
+      'Could not be given: Program, Meal plan', 'To come: message, check\u2011in.',
       'Left out, one was running already: Program',
     ]) expect(s.getByText(text)).toBeTruthy();
   });

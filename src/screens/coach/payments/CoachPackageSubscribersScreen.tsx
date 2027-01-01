@@ -78,11 +78,11 @@ function formatDate(iso: string | null | undefined): string | null {
 /** START-SELF: what the client was given of the package, by name; then what could not be given and what was left out. */
 export function piecesLines(p: PackagePieces | undefined): { text: string; failed?: true }[] {
   if (!p) return [];
-  // The same name once: "message (3)".
+  // The same name once: "message (3)". "check-in" never breaks over two lines.
   const say = (before: string, names: string[], end = '') => names.length === 0 ? '' : `${before}: ${[...new Set(names)].map((name) => {
     const n = names.filter((other) => other === name).length;
     return n > 1 ? `${name} (${n})` : name;
-  }).join(', ')}${end}`;
+  }).join(', ').replace(/-/g, '\u2011')}${end}`;
   return [
     { text: [say('Given', p.given, '.'), say('To come', p.coming, '.')].filter(Boolean).join(' ') },
     { text: say('Could not be given', p.failed), failed: true as const },
