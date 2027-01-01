@@ -20,7 +20,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase, RouteProp } from '@react-navigation/native';
 
-import { coachPackagesApi, PackageSubscribersResponse, PackageSubscriber } from '../../../api/packagesApi';
+import { coachPackagesApi, PackagePieces, PackageSubscribersResponse, PackageSubscriber } from '../../../api/packagesApi';
 import { errorMessage, errorStatus } from '../../../types/common';
 import { useTheme } from '../../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
@@ -73,6 +73,19 @@ function formatDate(iso: string | null | undefined): string | null {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(/ /g, '\u00a0');
+}
+
+/** START-SELF: what the client was given of the package: "3 pieces given, 1 to come", then what failed and what was left out. */
+export function piecesLines(p: PackagePieces | undefined): { text: string; failed?: true }[] {
+  if (!p) return [];
+  const count = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
+  const text = p.given && p.coming ? `${count(p.given)} given, ${p.coming} to come`
+    : p.given ? `${count(p.given)} given` : p.coming ? `${count(p.coming)} to come` : '';
+  return [
+    ...(text ? [{ text }] : []),
+    ...(p.failed.length ? [{ text: `Could not be given: ${p.failed.join(', ')}`, failed: true as const }] : []),
+    ...(p.left_out.length ? [{ text: `Left out, one was running already: ${p.left_out.join(', ')}` }] : []),
+  ];
 }
 
 export default function CoachPackageSubscribersScreen({ navigation, route }: Props) {
@@ -274,6 +287,9 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
               <Text style={styles.rowMeta}>
                 Package price {formatCurrencyCents(item.amountCents, item.currency)}
               </Text>
+              {piecesLines(item.pieces).map(({ text, failed }) => (
+                <Text key={text} style={[styles.rowMeta, failed && styles.rowFailed]}>{text}</Text>
+              ))}
             </View>
           );
         }}
@@ -317,6 +333,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
     rowName: { ...typography.bodyMd, fontFamily: typography.micro.fontFamily, fontWeight: '600', color: semanticColors.textPrimary },
     rowMeta: { ...typography.bodySmall, color: colors.graphite },
+    rowFailed: { color: tokens.semantic.warning.fg },
     pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip },
     pillOk: { backgroundColor: tokens.brand[50] },
     // On the page these two need an edge to stand out.
