@@ -75,17 +75,19 @@ function formatDate(iso: string | null | undefined): string | null {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(/ /g, '\u00a0');
 }
 
-/** START-SELF: what the client was given of the package: "3 pieces given, 1 to come", then what failed and what was left out. */
+/** START-SELF: what the client was given of the package, by name; then what could not be given and what was left out. */
 export function piecesLines(p: PackagePieces | undefined): { text: string; failed?: true }[] {
   if (!p) return [];
-  const count = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
-  const text = p.given && p.coming ? `${count(p.given)} given, ${p.coming} to come`
-    : p.given ? `${count(p.given)} given` : p.coming ? `${count(p.coming)} to come` : '';
+  // The same name once: "message (3)".
+  const say = (before: string, names: string[], end = '') => names.length === 0 ? '' : `${before}: ${[...new Set(names)].map((name) => {
+    const n = names.filter((other) => other === name).length;
+    return n > 1 ? `${name} (${n})` : name;
+  }).join(', ')}${end}`;
   return [
-    ...(text ? [{ text }] : []),
-    ...(p.failed.length ? [{ text: `Could not be given: ${p.failed.join(', ')}`, failed: true as const }] : []),
-    ...(p.left_out.length ? [{ text: `Left out, one was running already: ${p.left_out.join(', ')}` }] : []),
-  ];
+    { text: [say('Given', p.given, '.'), say('To come', p.coming, '.')].filter(Boolean).join(' ') },
+    { text: say('Could not be given', p.failed), failed: true as const },
+    { text: say('Left out, one was running already', p.left_out) },
+  ].filter((line) => line.text);
 }
 
 export default function CoachPackageSubscribersScreen({ navigation, route }: Props) {

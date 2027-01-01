@@ -88,18 +88,19 @@ describe('START-SELF: what each client was given', () => {
 
   it('says what was given, what is to come, what failed and what was left out', async () => {
     const s = await list(
-      buyer('Sam', { given: 3, coming: 1, failed: [], left_out: [] }),
-      buyer('Ana', { given: 1, coming: 0, failed: ['Program', 'Meal plan'], left_out: [] }),
-      buyer('Lee', { given: 0, coming: 2, failed: [], left_out: ['Program'] }),
+      buyer('Sam', { given: ['program', 'meal plan', 'message'], coming: ['check-in'], failed: [], left_out: [] }),
+      buyer('Ana', { given: ['Warm-up film', 'message', 'message'], coming: [], failed: ['Program', 'Meal plan'], left_out: [] }),
+      buyer('Lee', { given: [], coming: ['message', 'check-in'], failed: [], left_out: ['Program'] }),
     );
     for (const text of [
-      '3 pieces given, 1 to come', '1 piece given', 'Could not be given: Program, Meal plan', '2 pieces to come',
+      'Given: program, meal plan, message. To come: check-in.', 'Given: Warm-up film, message (2).',
+      'Could not be given: Program, Meal plan', 'To come: message, check-in.',
       'Left out, one was running already: Program',
     ]) expect(s.getByText(text)).toBeTruthy();
   });
 
   it('says nothing for an empty package, or from a server that does not send it', async () => {
-    const s = await list(buyer('Sam', { given: 0, coming: 0, failed: [], left_out: [] }), buyer('Ana'));
-    expect(s.queryByText(/piece|given|Left out/)).toBeNull();
+    const s = await list(buyer('Sam', { given: [], coming: [], failed: [], left_out: [] }), buyer('Ana'));
+    expect(s.queryByText(/given|to come|left out/i)).toBeNull();
   });
 });

@@ -123,8 +123,8 @@ export interface PackageSubscriber {
   pieces?: PackagePieces;
 }
 
-/** Failed and left out by name; left out = the client had one running already. */
-export interface PackagePieces { given: number; coming: number; failed: string[]; left_out: string[] }
+/** Each piece by its name; left out = the client had one running already. */
+export interface PackagePieces { given: string[]; coming: string[]; failed: string[]; left_out: string[] }
 
 export interface PackageSubscribersResponse {
   packageId: string;
