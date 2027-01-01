@@ -12,7 +12,7 @@ export const LARGE_TEXT = 1.4;
 const BAR = { track: lightTokens.data.trackLight, fill: lightTokens.data.moss };
 
 /** The card of "Before the call": the page's own ground with a hairline edge. */
-const cardOf = (colors: ThemeColors) => ({
+export const cardOf = (colors: ThemeColors) => ({
   backgroundColor: colors.background, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
 });
 

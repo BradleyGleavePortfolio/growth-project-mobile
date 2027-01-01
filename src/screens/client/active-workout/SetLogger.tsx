@@ -8,6 +8,7 @@ import type { SessionSet } from './types';
 import type { ActiveWorkoutStyles } from './styles';
 import { numbersOf } from './line/lineModel';
 import { readsBW } from '../../../utils/workout/bodyWeight';
+import { timeSpoken, timeText } from '../../../utils/workout/exerciseUnit';
 import { lineWidth } from '../../../ui/text/FitText';
 
 /**
@@ -163,7 +164,10 @@ export function SetLogger({
   const say = (label: string) => (round === undefined ? label : `${exerciseName}, ${label[0].toLowerCase()}${label.slice(1)}`);
   // The count's words: "reps" as on main, "seconds" / "sec" for a timed row.
   const spoken = timed ? 'seconds' : 'reps';
-  const shownUnit = timed ? ' sec' : '';
+  const shownCount = (n: number) => (timed ? timeText(n) : String(n));
+  const spokenCount = (n: number) => (timed ? timeSpoken(n) : `${n} reps`);
+  // REFINE-REST: 20 minutes read "20 min", not 1200 in a box: a tap on them opens the seconds. Looked at once, so no letter typed closes the box.
+  const [long] = useState(() => timed && (set.reps || previous?.reps || 0) >= 60);
   // An explicitly typed zero is an entry, not a blank ghost to replace.
   const [weightBlank, setWeightBlank] = useState(set.weight <= 0 && !set.prescribedZero);
   const [repsBlank, setRepsBlank] = useState(set.reps <= 0);
@@ -230,7 +234,7 @@ export function SetLogger({
   );
   // Only the next set (or one the client tapped) shows its fields; another
   // set is text, done in one tap or changed by tapping its numbers.
-  const fields = (nextUp && !narrow) || editing;
+  const fields = (nextUp && !narrow && !long) || editing;
   // LOGGER-WEEK-ONE-M: nothing says this set's weight (no coach, no last time, nothing typed). One tap would save 0 lb, so
   // the first tap opens the weight field instead; the next tap saves what is there, a typed 0 or an empty field too.
   const noWeight = needsWeight && !hideCompletion && !timed && !set.completed && !set.prescribedZero && !previous
@@ -263,14 +267,14 @@ export function SetLogger({
       containerStyle={hideCompletion ? undefined : tools ? styles.previousBesideBin : styles.previousOwnLine}
       accessibilityRole="button"
       // The set of last time the numbers come from; after a swap the row can stand in a later round.
-      accessibilityLabel={say(`Use previous set ${setIdx + 1}: ${readsBW(bodyWeight, previous.weight) ? 'body weight' : `${previous.weight} pounds`}, ${previous.reps} ${spoken}`)}
+      accessibilityLabel={say(`Use previous set ${setIdx + 1}: ${readsBW(bodyWeight, previous.weight) ? 'body weight' : `${previous.weight} pounds`}, ${spokenCount(previous.reps)}`)}
       onPress={() => {
         onUpdate(exIdx, setIdx, 'weight', previous.weight);
         onUpdate(exIdx, setIdx, 'reps', previous.reps);
       }}
     >
       <Text style={styles.previousSetLabel}>Previous</Text>
-      <Text style={styles.previousSetValue}>{readsBW(bodyWeight, previous.weight) ? 'BW' : previous.weight} × {previous.reps}{shownUnit}</Text>
+      <Text style={styles.previousSetValue}>{readsBW(bodyWeight, previous.weight) ? 'BW' : previous.weight} × {shownCount(previous.reps)}</Text>
     </HapticPressable>
   ) : null;
   // The history edit (no done button) keeps main's grid row.
@@ -304,9 +308,9 @@ export function SetLogger({
           </View>
         ) : (
           <HapticPressable intent="light" style={[styles.setLineValue, nextUp && styles.setLineInputNext]} onPress={() => setEditing(true)}
-            accessibilityRole="button" accessibilityLabel={say(`Set ${number}, ${bw ? 'body weight' : `${shownWeight} pounds`}, ${shownReps} ${spoken}. Change the numbers`)}
+            accessibilityRole="button" accessibilityLabel={say(`Set ${number}, ${bw ? 'body weight' : `${shownWeight} pounds`}, ${spokenCount(shownReps)}. Change the numbers`)}
             testID={`set-value-${exIdx}-${setIdx}`}>
-            <Text style={[styles.setLineText, (quiet || (!set.completed && !nextUp)) && styles.setLineTextQuiet]}>{`${bw ? 'BW' : `${shownWeight} lb`} × ${shownReps}${shownUnit}`}</Text>
+            <Text style={[styles.setLineText, (quiet || (!set.completed && !nextUp)) && styles.setLineTextQuiet]}>{`${bw ? 'BW' : `${shownWeight} lb`} × ${shownCount(shownReps)}`}</Text>
           </HapticPressable>
         )}
       </View>

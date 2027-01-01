@@ -40,6 +40,7 @@
  * builder adds `romanFirstPayment` in parallel. Do not add §2.6 in P3.
  */
 
+import { timeSpoken } from '../../utils/workout/exerciseUnit';
 
 /** The three voice modes every surface selects from (spec §4 column c). */
 export type RomanVoiceMode = 'default' | 'celebration' | 'error';
@@ -316,7 +317,7 @@ export function romanVoiceLog(args: RomanVoiceLogArgs): string {
   // LS-928 B3: the set's own unit and load words ("60 seconds", "Body weight");
   // a weighted rep set reads exactly as before ("135 pounds, 5 reps.").
   const load = bodyWeight && !(weight > 0) ? 'Body weight' : `${weight} pounds`;
-  const count = `${reps} ${timed ? 'seconds' : 'reps'}`;
+  const count = timed ? timeSpoken(reps) : `${reps} reps`;
   if (mode === 'celebration') {
     // §2.9 milestone-celebration (a logged PR via voice).
     // Roman P3 voice: never use exclamation marks. Period-terminated lines only.
