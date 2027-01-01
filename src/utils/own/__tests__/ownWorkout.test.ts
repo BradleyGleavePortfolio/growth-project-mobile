@@ -68,4 +68,8 @@ it('offers the minutes it ran, and not the night it was left open', () => {
   expect(ranFor(open, start + 31 * min)).toBe(31);
   expect(ranFor(open, start + 9 * 60 * min)).toBe(20);
   expect(ranFor(beginOwn('k', false, start), start + 31 * min)).toBeNull();
+  // A run that was just finished: its own time, not the minute it took to write it down.
+  const run: Round = { x: 'Outdoor Run', n: null, lb: null, run: { kind: 'Outdoor Run', when: 'done', endedAt: start, seconds: 1680 } };
+  expect(ranFor({ ...open, w: { ...open.w, rounds: [run] } }, start + min)).toBe(28);
+  expect(ranFor({ ...open, w: { ...open.w, rounds: [run, r('Sit Up', 20)] } }, start + 31 * min)).toBe(31);
 });

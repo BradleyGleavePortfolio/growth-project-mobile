@@ -94,11 +94,13 @@ export function offered(o: OpenOwn, past: readonly Past[], what: 'n' | 'lb'): { 
 }
 /** Longer than a rest: the workout was over, and only "Finish" was forgotten. */
 const LEFT_OPEN_MS = 2 * 60 * 60_000;
-/** What the clock says of one that ran in the app, in whole minutes. */
+/** What the clock says of one that ran in the app, in whole minutes; never less than its runs took. Of nothing but runs it is their time. */
 export function ranFor({ w, restFrom }: OpenOwn, now: number): number | null {
-  if (!w.live || w.from === null) return null;
+  const ran = w.rounds.reduce((sum, { run }) => sum + (run?.seconds ?? 0), 0) * 1000;
+  const onlyRuns = ran > 0 && w.rounds.every(({ run }) => run);
   const end = restFrom && now - restFrom > LEFT_OPEN_MS ? restFrom : now;
-  return Math.min(1440, Math.max(1, Math.round((end - w.from) / 60_000)));
+  const long = onlyRuns ? ran : w.live && w.from !== null ? Math.max(ran, end - w.from) : null;
+  return long === null ? null : Math.min(1440, Math.max(1, Math.round(long / 60_000)));
 }
 /** Another day, and of a run that was written down the same. */
 export const onDayOf = (o: OpenOwn, day: string): OpenOwn => {

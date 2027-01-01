@@ -173,15 +173,16 @@ export function NumberPage({ o, past, onBack, onNumber, onFinish, onRemove, onWe
           <>
             <Name text={x} />
             {what === 'n' && cur?.lb ? <View style={local.with}><Text allowFontScaling={false} style={serif(Math.round(25 * grow))}>{`${w.with}\u00a0`}</Text><Link words={`${cur.lb}\u00a0lb`} spoken={`${cur.lb} pounds. Change`} large={Math.round(25 * grow)} onPress={onWeight} testID="own-weight" /></View>
-              : (what === 'n' || (what === 'fixN' && own.rounds[i]?.lb === null)) && takesWeight(x) ? <Link words={w.addWeight} onPress={onWeight} testID="own-weight" /> : null}
+              : what === 'n' && takesWeight(x) ? <Link words={w.addWeight} onPress={onWeight} testID="own-weight" /> : null}
             <Text allowFontScaling={false} testID="own-question" style={[serif(Math.round(29 * grow), c.ink, 1.2), local.ask]}>{question}</Text>
           </>
         )}
       </View>
       <BigNumber value={text} onChange={type} onSubmit={() => { if (value !== null) onNumber(value); }} whole={unit !== 'lb'} room={room} label={question} unit={unit === 'min' ? 'min' : unitWord(unit, n || null)} />
       <View {...part('foot')} style={local.chips}>
-        {was ? <Chip words={w.keep(said(was))} onPress={() => onNumber(was)} testID="own-keep" /> : null}
+        {was ? <Chip words={w.keep(what === 'fixN' ? String(was) : said(was))} onPress={() => onNumber(was)} testID="own-keep" /> : null}
         {what === 'fixN' ? <Chip words={mine.length > 1 ? w.remove : w.removeAll} onPress={onRemove} testID="own-remove" /> : null}
+        {what === 'fixN' && own.rounds[i]?.lb === null && takesWeight(x) ? <Chip words={w.addWeight} onPress={onWeight} testID="own-weight" /> : null}
         {what === 'fixLb' ? <Chip words={w.none} onPress={() => onNumber(null)} testID="own-none" /> : null}
         {what === 'n' && unit === 'sec' && own.live && value === null ? <Chip words={w.clock} onPress={() => onHold('open')} testID="own-clock" /> : null}
         {what === 'n' && unit === 'n' && own.live && !offer && value === null ? <Text allowFontScaling={false} style={inter(label - 1, c.soft)}>{w.whenDone}</Text> : null}

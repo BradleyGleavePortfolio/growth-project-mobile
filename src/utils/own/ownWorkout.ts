@@ -93,7 +93,7 @@ export function saidOf(rounds: readonly Round[], at: readonly number[]): string 
     return `${lb === null ? '' : `${lb} lb, `}${numbers}${rest}`;
   }).join(', then ');
 }
-export const longDay = (day: string): string => dayStart(day)?.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) ?? day;
+export const longDay = (day: string): string => dayStart(day)?.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).replace(/ (?=\d+$)/, '\u00a0') ?? day;
 /** "Today", "Yesterday", "Wednesday, Dec 30". */
 export const nearDay = (day: string, today: string): string => (day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : longDay(day));
 /** What it is called where a name is needed: what was done, never "Quick Workout". */

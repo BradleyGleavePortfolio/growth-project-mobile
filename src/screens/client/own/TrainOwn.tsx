@@ -23,14 +23,14 @@ export function OwnLead({ open, onStart, onWrite }: OwnWays): React.ReactElement
   if (open) {
     return (
       <>
-        <PrimaryButton label={w.goOn} onPress={onStart} testID="own-go-on" />
+        <PrimaryButton wrap label={w.goOn} onPress={onStart} testID="own-go-on" />
         <Text style={[typography.bodySmall, styles.note, { color: sc.textMuted }]}>{since(open)}</Text>
       </>
     );
   }
   return (
     <>
-      <PrimaryButton label={w.start} onPress={onStart} testID="own-start" />
+      <PrimaryButton wrap label={w.start} onPress={onStart} testID="own-start" />
       <HapticPressable
         intent="light" onPress={onWrite} accessibilityRole="button" accessibilityLabel={w.write} testID="own-write"
         style={({ pressed }: { pressed: boolean }) => [styles.write, { borderColor: sc.textMuted }, pressed && styles.pressed]}
