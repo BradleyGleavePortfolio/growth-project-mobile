@@ -4,6 +4,7 @@ import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import type { IoniconName } from '../../../types/common';
 import type { OwnAnswer } from '../../client/habits/checkInPayload';
 import type { NotDoneRow, Replaced } from '../../../utils/workout/notDone';
+import type { SavedOwn } from '../../../utils/own/ownWorkout';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 export interface SessionSet {
@@ -44,6 +45,8 @@ export interface WorkoutSession {
   coachNote?: string;
   /** What the coach assigned and the client did not do in full, in the plan's order; empty: all done; null: not known. */
   notDone?: NotDoneRow[] | null;
+  /** OWN-WORKOUT-M: a workout the client put together; null for every other. */
+  own?: SavedOwn | null;
 }
 
 export interface WeekSummary {
