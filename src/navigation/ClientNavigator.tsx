@@ -54,7 +54,6 @@ import WidgetsScreen from '../screens/client/WidgetsScreen';
 import WorkoutScreen from '../screens/client/WorkoutScreen';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import type { RouteParams as ActiveWorkoutRoutes } from '../screens/client/active-workout/types';
-import type { MealType } from '../types';
 import { workoutLeaveGuard } from './workoutLeaveGuard';
 import { chatHidesTabBar } from './chatTabBar';
 import { summaryHidesTabBar } from './workoutSummaryTabBar';
@@ -456,7 +455,7 @@ function backOnlyHeader(title = '', onMasthead: boolean | string = false) {
 const PLAN_BAND = lightTokens.surface.forestBand;
 
 /** RECIPES-FOOD-M (owner #CABO-E34): Food's own stack over the Food day. What is opened from Food stays there: the tab stays lit, Back leads to the day. */
-export type FoodStackParamList = { FoodDay: { meal?: MealType } | undefined }
+export type FoodStackParamList = { FoodDay: undefined }
   & Pick<MoreStackParamList, 'Kitchen' | 'Recipes' | 'RecipeDetail' | 'PrepGuide' | 'GroceryList' | 'PlanMeal' | 'FoodWeek' | 'ClientDailyMealPlan'>;
 
 const Tab           = createBottomTabNavigator<ClientTabParamList>();
