@@ -349,3 +349,8 @@ describe('large text', () => {
     }
   });
 });
+
+it('REFINE-3-4: name, description and price say their names, with the words that stand above them', async () => {
+  const view = await show(editor({}), { width: 393, height: 852, fontScale: 1 });
+  expect(['Name', 'Description', 'Price (USD)'].map((name) => view.getByLabelText(name).props.value)).toEqual(['12-week transformation', 'Three days a week.', '180.00']);
+});
