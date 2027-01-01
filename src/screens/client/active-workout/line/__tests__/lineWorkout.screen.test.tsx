@@ -95,7 +95,7 @@ async function open(rows: Row[], assignmentId: string | null = 'asg-line'): Prom
 /** One tap, a second after the one before it. */
 const tap = (testID: string, later = 1000) => act(async () => { clock += later; fireEvent.press(screen.getByTestId(testID)); });
 const button = () => screen.getByTestId('line-button').props.accessibilityLabel as string;
-const page = () => ['now', 'pair', 'rest', 'done', 'menu', 'list'].filter((name) => screen.queryByTestId(`line-${name}`)).join();
+const page = () => ['now', 'pair', 'rest', 'done', 'menu', 'list', 'add-page'].filter((name) => screen.queryByTestId(`line-${name}`)).join();
 const answer = (text: string) => act(async () => {
   await (Alert.alert as jest.Mock).mock.calls.at(-1)[2].find((b: { text: string }) => b.text === text).onPress?.();
 });
@@ -210,14 +210,11 @@ it('the dots open what stands behind them, and Android\'s Back closes it; a page
   expect(page()).toBe('now');
 });
 
-it('an empty workout is the list with Add exercise; the list of exercises opens over the page', async () => {
+it('an empty workout begins with "Add an exercise" (FREE-WORKOUT); its cross leaves', async () => {
   await open([], null);
-  expect(page()).toBe('list');
-  expect([screen.getByText('No exercises yet. Add the first one below.'), button()]).toHaveLength(2);
-  await tap('line-button');
-  await act(async () => { fireEvent.press(await screen.findByText('Bench Dip')); });
-  expect(page()).toBe('now');
-  expect(screen.getByText('Bench Dip')).toBeTruthy();
+  expect(page()).toBe('add-page');
+  await tap('line-cross');
+  await waitFor(() => expect(mockNavigation.goBack).toHaveBeenCalledTimes(1));
 });
 
 it('a workout that comes back with every set done opens on its last page; Keep training is the set done last', async () => {

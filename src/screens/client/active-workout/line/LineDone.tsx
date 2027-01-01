@@ -32,7 +32,7 @@ const OWN_LINES = 4;
 /** Over the words, and under them with the line they stand on. */
 const OWN_AIR = 32;
 /** The note of a workout of the client's own, as today's page takes it. */
-const OWN_NOTE_MAX = 2000;
+export const OWN_NOTE_MAX = 2000;
 
 export function LineDone({ engine, coach }: LineDoneProps): React.ReactElement {
   const { exercises, assignmentId, finished, send, again, leave } = engine;
@@ -155,7 +155,7 @@ function Chips({ chosen, onChoose, shut, pale, size, col, colors }: {
 }
 
 /** The client's own words on a line that grows upward; a tap anywhere on it writes. */
-function OwnWords({ value, onChange, most, shut, size, colors, onHeight, typing, onWrites }: {
+export function OwnWords({ value, onChange, most, shut, size, colors, onHeight, typing, onWrites }: {
   value: string; onChange: (words: string) => void; most: number; shut: boolean; size: number; colors: LineColors; onHeight: (height: number) => void;
   typing: boolean; onWrites: (writes: boolean) => void;
 }) {

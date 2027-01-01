@@ -22,14 +22,14 @@ export const lineNowWords = {
 
 /**
  * "Last time 30 lb": the count only when it was less than today's, or when there was no weight. Spoken, it is always there.
- * `names`: the numbers that stand in the line, which are the ones a tap on it gives.
+ * `names`: the numbers that stand in the line, which are the ones a tap on it gives. `whole`: both, whatever today's are.
  */
-export function lastTimeWords(last: SessionSet, now: SetNumbers): { text: string; spoken: string; names: readonly NumberField[] } {
+export function lastTimeWords(last: SessionSet, now: SetNumbers, whole = false): { text: string; spoken: string; names: readonly NumberField[] } {
   const then: SetNumbers = { ...now, weight: last.weight, reps: last.reps, bw: !(last.weight > 0) };
-  const names: NumberField[] = then.bw ? ['reps'] : last.reps >= now.reps ? ['weight'] : ['weight', 'reps'];
-  const whole = numbersLine(then);
+  const names: NumberField[] = then.bw ? ['reps'] : last.reps >= now.reps && !whole ? ['weight'] : ['weight', 'reps'];
+  const line = numbersLine(then);
   return {
-    text: lastTime(names.includes('reps') ? whole : whole.split(', ')[0]),
+    text: lastTime(names.includes('reps') ? line : line.split(', ')[0]),
     spoken: lastTime(numbersSpoken(then)),
     names,
   };

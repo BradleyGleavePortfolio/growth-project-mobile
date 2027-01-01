@@ -644,8 +644,9 @@ export default function WorkoutScreen() {
     );
   };
 
+  // FREE-WORKOUT: nothing planned: it opens on "Add an exercise".
   const startQuickWorkout = () => {
-    navigation.navigate('ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' });
+    navigation.navigate('ActiveWorkout', { routineName: 'Your own workout', exercises: '[]' });
   };
 
   const totalVolumeThisWeek = weeklyVolume[weeklyVolume.length - 1]?.volume || 0;
@@ -744,7 +745,7 @@ export default function WorkoutScreen() {
 
   // TRAIN-TAB-FIN-130: one forest action per state. After a failed load it is
   // Try again; with a pending coach workout it is that workout; otherwise it
-  // is Quick workout. Every other action is a hairline row. A failed load no
+  // is Your own workout. Every other action is a hairline row. A failed load no
   // longer replaces the tab: the header, sync rows, coach workouts, Quick
   // workout and Create a routine stay; only what did not load is replaced.
   const assignedLabel =
@@ -821,14 +822,14 @@ export default function WorkoutScreen() {
           </FadeInView>
         ) : null}
 
-        {/* Quick workout leads when nothing from the coach waits and the load
+        {/* Your own workout leads when nothing from the coach waits and the load
             worked; otherwise it is a hairline row beside the coach rows. */}
         {quickLeads ? (
           <View style={styles.hero}>
-            <HapticPressable intent="medium" onPress={startQuickWorkout} accessibilityRole="button" accessibilityLabel="Quick workout" style={styles.primaryButton} testID="workout-quick-start">
-              <Text style={styles.primaryLabel}>Quick workout</Text>
+            <HapticPressable intent="medium" onPress={startQuickWorkout} accessibilityRole="button" accessibilityLabel="Your own workout" style={styles.primaryButton} testID="workout-quick-start">
+              <Text style={styles.primaryLabel}>Your own workout</Text>
             </HapticPressable>
-            <Text style={styles.heroNote}>Start an empty session</Text>
+            <Text style={styles.heroNote}>Add what you do as you go</Text>
             {/* WORKOUT-STATES-M (C2_first, R3): a coached client with no workout from the coach yet; the link shows only
                 while the coaching chat is known open. */}
             {trainV2 && !coachless && currentUser?.coach_id && trainState === 'ready' && assignmentRows.length === 0 ? (
@@ -845,7 +846,7 @@ export default function WorkoutScreen() {
               <QuietRow title="Workout plans" meta={plansLine} label="Workout plans" onPress={openPlans} testID="workout-all-coach-workouts" styles={styles} iconColor={sc.textMuted} />
             ) : null}
             {quickLeads ? null : (
-              <QuietRow title="Quick workout" meta="Start an empty session" label="Quick workout" onPress={startQuickWorkout} testID="workout-quick-start" styles={styles} iconColor={sc.textMuted} />
+              <QuietRow title="Your own workout" meta="Add what you do as you go" label="Your own workout" onPress={startQuickWorkout} testID="workout-quick-start" styles={styles} iconColor={sc.textMuted} />
             )}
           </View>
         ) : null}

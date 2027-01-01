@@ -6,7 +6,7 @@
 import { readsBW } from '../../../../utils/workout/bodyWeight';
 import type { LoggedWorkout } from '../sessionQuality';
 import { nextSet, partsOf, roundOf, sessionBlocks } from '../supersetRounds';
-import type { SessionExercise, SessionSet } from '../types';
+import type { Exercise, SessionExercise, SessionSet } from '../types';
 import { lineWords } from './lineWords';
 
 export interface LineEngine {
@@ -17,6 +17,20 @@ export interface LineEngine {
   assignmentId?: string;
   /** "Log it for Monday": what was done on a day that has passed is written down, so no hold is counted. */
   past?: boolean;
+  /**
+   * FREE-WORKOUT: a workout of the client's own that began empty. Nothing plans it, so no page says how many sets there will be,
+   * and a set starts without a number. Absent: a coach's workout, or one of the client's routines.
+   */
+  free?: {
+    /** Puts these in, from this place on, each with one open set. */
+    add: (picked: readonly Exercise[], at: number) => void;
+    /** What the client typed as its name, and the name it is saved with: that one, else the day and what was trained. */
+    given: string;
+    name: string;
+    rename: (name: string) => void;
+    /** True when the server has the routine. */
+    saveRoutine: () => Promise<boolean>;
+  };
   exercises: SessionExercise[];
   /** sessionBlocks: which exercises belong together. */
   blocks: number[][];
@@ -139,7 +153,8 @@ export const pairAt = (exercises: readonly SessionExercise[], at: Cursor): numbe
  * "Set 2 of 3"; in a superset "Round 2 of 3". A set that was swapped in on the way keeps the number of its round, and a round
  * that was done with the exercise before the swap still counts.
  */
-export function setLabel(exercises: readonly SessionExercise[], at: Cursor): string {
+export function setLabel(exercises: readonly SessionExercise[], at: Cursor, free = false): string {
+  if (free) return lineWords.nth(at.set + 1);
   const pair = pairAt(exercises, at).length > 1;
   const block = pair ? sessionBlocks(exercises).find((one) => one.includes(at.exercise))?.filter((i) => !exercises[i].skipped) : undefined;
   const of = Math.max(...roundsOf(exercises, block ?? [at.exercise])) + 1;
