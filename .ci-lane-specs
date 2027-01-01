@@ -1,0 +1,11 @@
+src/__tests__/clientPageCalm.test.tsx
+src/__tests__/coachFoodReview124.test.tsx
+src/__tests__/coachWeekly131.test.tsx
+src/__tests__/planDayDoors.test.tsx
+src/__tests__/clientPlanNowFile.test.tsx
+src/__tests__/clientFileStyleC150.test.tsx
+src/__tests__/clientFileLayout152.test.tsx
+src/__tests__/clientFileReadAgain.test.tsx
+src/__tests__/clientFileSafetyCard157.test.tsx
+src/__tests__/draftFound.test.tsx
+src/screens/coach/client-detail/__tests__/FoodLogReviewSection.mealPhoto.test.tsx
