@@ -7,6 +7,7 @@ import { usePreferences } from '../../../hooks/usePreferences';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, typography } from '../../../theme/tokens';
 import { numbersText, runKind, runSentence, unitFor, type SavedRun } from '../../../utils/run/runLog';
+import type { LiveRun } from '../../../utils/run/live/types';
 import { useLiveRun } from '../../../utils/run/live/useLiveRun';
 import { liveLine } from './LiveRun';
 import { runWords as w } from './runWords';
@@ -33,12 +34,14 @@ function RunRow({ title, line, comment, icon, onPress, testID }: Row) {
 /** Over the day: it goes on, so it is the first thing to come back to. */
 export function RunningClock({ userId, onOpen }: { userId: string | undefined; onOpen: () => void }): React.ReactElement | null {
   const { run } = useLiveRun(userId);
+  return run?.clock ? <RunningRow run={run} onOpen={onOpen} /> : null;
+}
+/** Its units are asked for here: a day without a run asks for none. */
+function RunningRow({ run, onOpen }: { run: LiveRun; onOpen: () => void }) {
   const system = usePreferences().prefs.units;
-  const kind = runKind(run?.kind);
-  if (!run?.clock || !kind) return null;
   return (
     <View style={styles.rows}>
-      <RunRow title={kind.word} line={liveLine(run, system)} icon="time-outline" onPress={onOpen} testID="train-run-clock" />
+      <RunRow title={runKind(run.kind)?.word ?? run.kind} line={liveLine(run, system)} icon="time-outline" onPress={onOpen} testID="train-run-clock" />
     </View>
   );
 }
