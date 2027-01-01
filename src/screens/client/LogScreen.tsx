@@ -56,7 +56,7 @@ import { firstPortion } from '../../utils/log/firstPortion';
 import { quantityMultiplier, parseQuantityInput } from '../../utils/log/macros';
 import { initialEditPortion, editUnitsFor, editPortionMultiplier } from '../../utils/log/editPortion';
 import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
-import { mealPhotoOffered } from '../../utils/log/mealPhoto';
+import { handOnMealPhoto, mealPhotoOffered } from '../../utils/log/mealPhoto';
 import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal } from '../../utils/log/quickLog';
 import { dropQueued } from '../../services/foodLogQueue';
 import { sessionGeneration } from '../../services/sessionFence';
@@ -680,9 +680,10 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     } : undefined,
   };
 
-  // BOWL-PHONE: the sheet closes, then the builder opens over the Food day, as the Kitchen does.
+  // BOWL-PHONE: the sheet closes, then the builder opens over the Food day, as the Kitchen does. A photo it keeps goes along.
   const openBuilder = (menu: Menu, meal?: BuiltMeal) => {
     if (foodSaving) return;
+    handOnMealPhoto();
     setModalVisible(false);
     navigation?.navigate('BuiltMeal', { chain: menu.key, date: takeLogDay(), mealType: activeMealType, link: sheetLink, meal });
   };

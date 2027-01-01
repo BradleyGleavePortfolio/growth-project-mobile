@@ -26,6 +26,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { StyleCLoadingLines, StyleCMasthead, StyleCPaper, useStyleCScreen } from '../../../ui/layout/StyleCPage';
 import { getTodayString } from '../../../utils/date';
 import { changeBuiltMeal, saveBuiltMeal } from '../../../utils/log/builtMealSave';
+import { closeMealPhoto } from '../../../utils/log/mealPhoto';
 import { countsInDay } from '../../../utils/log/queuedDay';
 import { dayForNewLog } from '../../../utils/logDay';
 import { MEAL_SECTIONS } from '../../../utils/log/types';
@@ -53,6 +54,9 @@ export default function BuiltMealScreen({ onSaved }: { onSaved?: () => void }) {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const label = MEAL_SECTIONS.find((s) => s.type === mealType)?.label ?? 'Meal';
+
+  // The Add sheet handed its photo of the meal on: the saved meal takes it, or it is let go with the sheet's own line.
+  useEffect(() => closeMealPhoto, []);
 
   /** Today's sheet of a logged food: its amount, another meal of the day, and Delete. */
   const toSheet = () => navigation.popTo('FoodDay', entry ? { editEntry: entry.id } : undefined);
