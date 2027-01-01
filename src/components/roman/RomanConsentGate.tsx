@@ -26,8 +26,8 @@ import { coachAiConsentApi, type CoachAiConsentApi } from '../../api/coachAiCons
 import { isLiveRomanGrant } from '../../lib/consultation/aiConsent';
 import { COACH_AI_CONSENT_COPY } from '../../lib/ai/coachAiConsentCopy';
 import { logger } from '../../utils/logger';
-import { Screen, ScreenTopBar } from '../../ui';
-import RomanChatLine from './RomanChatLine';
+import RomanRoomHead from '../../screens/roman/RomanRoomHead';
+import { Screen } from '../../ui';
 import RomanLoadingSkeleton from './RomanLoadingSkeleton';
 
 export interface RomanConsentGateProps {
@@ -106,8 +106,7 @@ function CoachRomanGate({ children, coachApi = coachAiConsentApi, testID = 'roma
       <Screen
         edges={['top']}
         scroll={false}
-        header={<ScreenTopBar onBack={navigation ? () => navigation.goBack() : undefined} />}
-        footer={<RomanChatLine />}
+        header={<RomanRoomHead onBack={navigation ? () => navigation.goBack() : undefined} />}
         testID={`${testID}-loading`}
       >
         <RomanLoadingSkeleton />

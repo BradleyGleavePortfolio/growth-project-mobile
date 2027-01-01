@@ -56,13 +56,12 @@ import {
   type ListRenderItemInfo,
 } from 'react-native';
 import { Screen } from '../../ui';
-import RomanRoomHead, { useTyping } from './RomanRoomHead';
+import RomanRoomHead from './RomanRoomHead';
 import RomanQuickStarts from '../../components/roman/RomanQuickStarts';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import RomanGreeting from '../../components/roman/RomanGreeting';
 import RomanMessageBubble from '../../components/roman/RomanMessageBubble';
 import RomanTypingIndicator from '../../components/roman/RomanTypingIndicator';
-import RomanChatLine from '../../components/roman/RomanChatLine';
 import RomanComposer from '../../components/roman/RomanComposer';
 import RomanState from '../../components/roman/RomanState';
 import AiRefusalNotice from '../../components/ai/AiRefusalNotice';
@@ -326,7 +325,6 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   const emptyScrollRef = useRef<ScrollView>(null);
   // ROMAN-CHAT: how tall that scroll is now. The greeting stood in a view of its own, which a keyboard made shorter than
   // the greeting: it hung out, Roman's portrait over the chips. While one types it makes itself small enough to stand whole.
-  const typing = useTyping();
   const [room, setRoom] = useState<number>();
 
   useEffect(() => {
@@ -676,9 +674,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       <CreditPoolEmptyLinks inset={spacing.xl + 28 + spacing.sm} />
     ) : null;
 
-  // The head keeps out of the way of a crisis reply's buttons until Roman says something else; the person may write on.
-  const urgent = !!messages.filter((m) => m.role === 'assistant').pop()?.safetyActions;
-  const header = <RomanRoomHead onBack={navigation ? () => navigation.goBack() : undefined} typing={typing} urgent={urgent} />;
+  const header = <RomanRoomHead onBack={navigation ? () => navigation.goBack() : undefined} />;
 
   if (phase === 'requiresCoach' || sendError?.kind === 'requiresCoach') {
     return <RomanCoachLock />;
@@ -686,7 +682,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
 
   if (phase === 'loading') {
     return (
-      <Screen edges={['top']} scroll={false} header={header} footer={<RomanChatLine />} contentStyle={styles.body} testID="roman-chat-screen">
+      <Screen edges={['top']} scroll={false} header={header} contentStyle={styles.body} testID="roman-chat-screen">
         <RomanLoadingSkeleton />
       </Screen>
     );
@@ -694,7 +690,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
 
   if (phase === 'unavailable' || phase === 'offline' || phase === 'error') {
     return (
-      <Screen edges={['top']} scroll={false} header={header} footer={<RomanChatLine />} contentStyle={styles.body} testID="roman-chat-screen">
+      <Screen edges={['top']} scroll={false} header={header} contentStyle={styles.body} testID="roman-chat-screen">
         <RomanState
           kind={phase}
           onRetry={phase === 'unavailable' ? undefined : reload}
@@ -756,7 +752,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
               surface={surface}
               isFirstOpen={isFirstOpen}
               firstName={user?.firstName}
-              room={typing && !held ? room : undefined}
+              room={held ? undefined : room}
               testID="roman-empty-greeting"
             />
             {held}

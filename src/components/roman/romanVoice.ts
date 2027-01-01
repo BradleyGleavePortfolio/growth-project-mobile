@@ -114,7 +114,7 @@ export const ROMAN_QUICK_STARTS = [
   'How was my week',
 ] as const;
 
-/** ROMAN-NOTICE-M (the owner's words, 12-30): what Roman is. The one text at every door to Roman; in the chat stands ROMAN_CHAT_LINE. */
+/** ROMAN-NOTICE-M (the owner's words, 12-30): what Roman is. The one text at every door to Roman. */
 export const ROMAN_DISCLOSURE = 'Roman is an AI, not a human. Replies are artificially generated.';
 /** As it is drawn: each sentence on a line of its own. */
 export const ROMAN_DISCLOSURE_LINES = ROMAN_DISCLOSURE.replace('. ', '.\n');
@@ -122,8 +122,11 @@ export const ROMAN_DISCLOSURE_LINES = ROMAN_DISCLOSURE.replace('. ', '.\n');
 /** Prototype 69: the composer placeholder. */
 export const ROMAN_COMPOSER_PLACEHOLDER = 'Ask Roman anything.';
 
-/** ROMAN-CHAT: the one notice in the chat, client and coach, on Path Copilot too: under the box, in every state (RomanChatLine). */
-export const ROMAN_CHAT_LINE = 'Roman is AI-generated, not human. Not medical advice.';
+/** ROMAN-CHAT (the owner's pick, 01-01): the one notice in the chat, beside Roman's name in its head (RomanRoomHead). */
+export const ROMAN_NAME_NOTE = 'AI, not a human';
+
+/** The first sentence alone, where Roman's name has no head of its own: Your path and the locked page. */
+export const ROMAN_IS_AI = ROMAN_DISCLOSURE.slice(0, ROMAN_DISCLOSURE.indexOf('.') + 1);
 
 /**
  * Transient send/system failure (retry available). Source: identity spec §2.10

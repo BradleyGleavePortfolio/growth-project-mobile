@@ -1,7 +1,7 @@
 /**
  * CopilotComposer: the "Your path" composer (style A, owner #162-1; GOAL frames 02-05, Opus B-G3, Sol B-851-G2).
  * A white field with the cool hairline and, beside it, a separate pale leaf square with an up arrow. What Roman is
- * (RomanChatLine) stands under it, the one notice of the page. Same contract as main's RomanComposer, which is left as it is:
+ * (RomanDisclosure) stands under it in one line, the one notice of the page. Same contract as main's RomanComposer, which is left as it is:
  * the parent owns the draft (a failed send keeps the words), Send stays off while empty, too long or sending, and the
  * field grows with its text up to a share of the window before it scrolls.
  */
@@ -11,8 +11,8 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, useWi
 import { ROMAN_MESSAGE_MAX_LENGTH } from '../../api/romanApi';
 import { forestPop, layout, pathTint, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
-import RomanChatLine from '../roman/RomanChatLine';
-import { ROMAN_CHAT_LINE, ROMAN_COMPOSER_PLACEHOLDER } from '../roman/romanVoice';
+import RomanDisclosure from '../roman/RomanDisclosure';
+import { ROMAN_COMPOSER_PLACEHOLDER, ROMAN_IS_AI } from '../roman/romanVoice';
 import { footerBottomPadding, useScreenInsets } from '../../ui/layout/Screen';
 import { ledger, ledgerType } from '../../screens/client/copilot/ledger';
 
@@ -66,7 +66,7 @@ export default function CopilotComposer({ value, onChangeText, onSend, sending, 
             placeholderTextColor={ledger.muted}
             multiline
             maxLength={ROMAN_MESSAGE_MAX_LENGTH + 1}
-            accessibilityLabel={`Message Roman. ${ROMAN_CHAT_LINE}`}
+            accessibilityLabel={`Message Roman. ${ROMAN_IS_AI}`}
             testID="roman-composer-input"
           />
         </View>
@@ -87,7 +87,7 @@ export default function CopilotComposer({ value, onChangeText, onSend, sending, 
           )}
         </TouchableOpacity>
       </View>
-      <RomanChatLine inLabel color={ledger.muted} />
+      <RomanDisclosure short inLabel color={ledger.muted} />
     </View>
   );
 }

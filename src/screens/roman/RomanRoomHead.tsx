@@ -1,45 +1,37 @@
 /**
- * The head of Roman's chat: the bar with Back, and the title. What Roman is stands under the box (ROMAN-CHAT, RomanChatLine),
- * so nothing is under the title any more. The title stands in the bar while one types, under a crisis reply (`urgent`), whose
- * buttons want the room, and where the glass is short for the letters (the smallest phones with large text, most phones at
- * 200 percent): so the chat can be read, and the chips and the box stay whole.
+ * The head of Roman's chat (ROMAN-CHAT, the owner's pick, 01-01): one row with Back, "Roman", small beside it what he is
+ * (`ROMAN_NAME_NOTE`), and the past conversations. Those words are the one notice in the chat, where five stood. The head
+ * stays in every state of the chat, for the client and the coach, over what rolls and with the keyboard up, so they can be
+ * read at the start and at any moment after: never a state without them, never a second notice beside them
+ * (`__tests__/romanRoomHead.phone.test.tsx`). A screen reader hears them with the name, before the chat and the box. Where
+ * the letters are too large for one row the words stand under the name; nothing cuts them.
  */
-import React, { useEffect, useState } from 'react';
-import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Headline, ScreenTopBar } from '../../ui';
 import RomanConversationsButton from '../../components/roman/RomanConversationsButton';
-import { spacing } from '../../theme/tokens';
+import { ROMAN_NAME_NOTE } from '../../components/roman/romanVoice';
+import { spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
-/** Under this many points, counted in letters of normal size, a title over the chat would leave too little of it to read. */
-const TO_READ = 440;
-
-/** Whether the keyboard is up. An iPhone says it before the keyboard moves and after; Android says only the second. */
-export function useTyping(): boolean {
-  const [up, setUp] = useState(() => Keyboard.isVisible());
-  useEffect(() => {
-    const subs = [
-      ...(['keyboardWillShow', 'keyboardDidShow'] as const).map((name) => Keyboard.addListener(name, () => setUp(true))),
-      ...(['keyboardWillHide', 'keyboardDidHide'] as const).map((name) => Keyboard.addListener(name, () => setUp(false))),
-    ];
-    return () => subs.forEach((sub) => sub.remove());
-  }, []);
-  return up;
-}
-
-export default function RomanRoomHead({ onBack, typing, urgent = false }: { onBack?: () => void; typing: boolean; urgent?: boolean }): React.ReactElement {
+export default function RomanRoomHead({ onBack }: { onBack?: () => void }): React.ReactElement {
   const { semanticColors: sc } = useTheme();
-  const { height, fontScale } = useWindowDimensions();
-  const inBar = typing || urgent || height / fontScale < TO_READ;
+  const name = (
+    <View style={styles.name} accessible accessibilityRole="header" accessibilityLabel={`Roman, ${ROMAN_NAME_NOTE}`} testID="roman-chat-name">
+      <Headline level="h2" style={styles.roman}>Roman</Headline>
+      <Text style={[styles.note, { color: sc.textMuted }]} testID="roman-chat-note">{ROMAN_NAME_NOTE}</Text>
+    </View>
+  );
   return (
     <View style={[styles.header, { borderBottomColor: sc.border }]}>
-      <ScreenTopBar title={inBar ? <Headline level="h3">Roman</Headline> : undefined} onBack={onBack} trailing={<RomanConversationsButton />} testID="roman-chat" />
-      {inBar ? null : <View style={styles.titleBlock}><Headline level="h1">Roman</Headline></View>}
+      <ScreenTopBar title={name} onBack={onBack} trailing={<RomanConversationsButton />} testID="roman-chat" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { borderBottomWidth: StyleSheet.hairlineWidth },
-  titleBlock: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.lg },
+  header: { paddingBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  name: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
+  roman: { fontSize: 26, lineHeight: 33 },
+  note: { ...typography.bodySmall, fontSize: 12, lineHeight: 16 },
 });

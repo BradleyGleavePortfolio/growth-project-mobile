@@ -37,8 +37,7 @@ import {
 import { ROMAN_MESSAGE_MAX_LENGTH } from '../../api/romanApi';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
-import RomanChatLine from './RomanChatLine';
-import { ROMAN_CHAT_LINE, ROMAN_COMPOSER_PLACEHOLDER } from './romanVoice';
+import { ROMAN_COMPOSER_PLACEHOLDER } from './romanVoice';
 
 /** Single-line input floor (matches the 44pt send square inside the field). */
 const COMPOSER_MIN_HEIGHT = 44;
@@ -129,7 +128,7 @@ export default function RomanComposer({
           placeholderTextColor={c.textMuted}
           multiline
           maxLength={ROMAN_MESSAGE_MAX_LENGTH + 1}
-          accessibilityLabel={`Message Roman. ${ROMAN_CHAT_LINE}`}
+          accessibilityLabel="Message Roman"
           testID="roman-composer-input"
         />
         <TouchableOpacity
@@ -155,7 +154,6 @@ export default function RomanComposer({
           )}
         </TouchableOpacity>
       </View>
-      <RomanChatLine inLabel />
     </View>
   );
 }

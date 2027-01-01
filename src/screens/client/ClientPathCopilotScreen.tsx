@@ -24,7 +24,7 @@ import EmptyState from '../../components/EmptyState';
 import { AI_REFUSAL_ACTIONS } from '../../components/ai/AiRefusalNotice';
 import CopilotComposer from '../../components/copilot/CopilotComposer';
 import RomanAvatar from '../../components/roman/RomanAvatar';
-import RomanChatLine from '../../components/roman/RomanChatLine';
+import RomanDisclosure from '../../components/roman/RomanDisclosure';
 import RomanTypingIndicator from '../../components/roman/RomanTypingIndicator';
 import {
   ROMAN_AI_ON_ASK_AGAIN, ROMAN_ERROR_TRANSIENT, ROMAN_OFFLINE_BODY, ROMAN_OFFLINE_TITLE, ROMAN_QUICK_STARTS,
@@ -107,7 +107,7 @@ function CoachLock() {
       <Text style={[s.lockHelp, { color: ledger.muted }]} testID={`${id}-crisis`} {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
       {openSupport ? <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={() => void openSupport()} size="small" align="start" tone="accent" style={s.lockSupport} testID={`${id}-support`} /> : null}
       {/* Last on the page, so that it takes no room from the crisis line (as JoinCoachState). */}
-      <View style={s.lockLine}><RomanChatLine color={ledger.muted} /></View>
+      <RomanDisclosure short color={ledger.muted} style={s.lockLine} />
     </Screen>
   );
 }
@@ -512,8 +512,8 @@ function AnswerView({ item }: { item: PastQuestion }) {
   return (
     <>
       <ForestStatusBar />
-      {/* A saved answer is still Roman's: the room's one line stands at the foot of its page too. */}
-      <Screen edges={['bottom']} testID="copilot-past-answer" contentStyle={s.list} footer={<RomanChatLine color={ledger.muted} />}>
+      {/* A saved answer is still Roman's: the one line stands at the foot of its page too. */}
+      <Screen edges={['bottom']} testID="copilot-past-answer" contentStyle={s.list} footer={<RomanDisclosure short color={ledger.muted} style={s.savedFoot} />}>
         <Mast back={A.past} title={C.title} compact />
         <View style={[s.body, s.turn, { paddingHorizontal: g, paddingTop: 18 }]}>
           <Asked question={item.question ?? ''} at={new Date(item.askedAt)} day={shortDay(item.askedAt)} />
@@ -571,6 +571,7 @@ const s = StyleSheet.create({
   lockBody: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, marginTop: 10 },
   lockJoin: { alignSelf: 'stretch', marginTop: 24 },
   lockHelp: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 21, marginTop: 20 },
+  savedFoot: { textAlign: 'center' },
   lockSupport: { marginTop: 8 }, // a TextLink can be pressed 8 points above its box: none of them over "call or text 988"
-  lockLine: { alignSelf: 'stretch', marginTop: 24 },
+  lockLine: { marginTop: 24 },
 });
