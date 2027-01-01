@@ -7,9 +7,10 @@ import { Alert, AppState } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { listsApi } from '../../../services/api';
+import { listsApi, prepGuideApi } from '../../../services/api';
 import { allAnswered } from '../../../testSupport/answers';
 import { authEvents } from '../../../utils/authEvents';
+import PrepGuideScreen from '../PrepGuideScreen';
 import ShopTabs from '../ShopTabs';
 import { FoodDayMenu } from '../kitchen/KitchenMenu';
 import type { OneList, PlannedMeal, ShopItem } from '../grocery/oneList';
@@ -23,7 +24,8 @@ jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id:
 jest.mock('../../../lib/userCache', () => ({ ...jest.requireActual('../../../lib/userCache'), readUserCacheSync: () => ({ id: 'maya' }) }));
 jest.mock('../../../services/api', () => ({
   __esModule: true, default: {}, profileApi: {},
-  listsApi: { getOneList: jest.fn(), changeOneList: jest.fn(), getList: jest.fn(), addItem: jest.fn(), bulkAdd: jest.fn() },
+  prepGuideApi: { getWeeklyGuide: jest.fn() },
+  listsApi: { getOneList: jest.fn(), changeOneList: jest.fn(), putRecipeOnOneList: jest.fn(), getList: jest.fn(), addItem: jest.fn(), bulkAdd: jest.fn() },
   recipesApi: { list: async () => ({ data: [{ id: 'skillet', title: 'Turkey Sweet Potato Skillet', calories: 511, protein: 36, carbs: 43, fat: 22, tags: ['dinner'], allergens: [], library_key: 'a' }] }), listSaved: async () => ({ data: [] }), allergens: async () => ({ data: {} }) },
 }));
 
@@ -48,9 +50,9 @@ let gone: Set<string>;
 let signal: boolean;
 let client: QueryClient;
 const answer = async <T,>(data: () => T): Promise<never> => { if (!signal) throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }); return { data: data() } as never; };
-const openPage = async () => {
+const openPage = async (Page: React.ComponentType = ShopTabs) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
-  const view = await render(<QueryClientProvider client={client}><ShopTabs /></QueryClientProvider>);
+  const view = await render(<QueryClientProvider client={client}><Page /></QueryClientProvider>);
   await allAnswered(client);
   return view;
 };
@@ -192,6 +194,27 @@ describe('own lines', () => {
     await type('Tea');
     expect(alert).toHaveBeenCalledWith('Could not add shopping item', 'Your item is still in the form. Check your connection and tap Add again.');
     expect(screen.getByDisplayValue('Tea')).toBeTruthy();
+  });
+});
+
+describe('the Prep guide puts its recipes on the one list', () => {
+  const guide = (source: string) => jest.mocked(prepGuideApi.getWeeklyGuide).mockResolvedValue({ data: { week_start: '2027-01-25', source, week_filter_applied: false, prep_day_suggestions: [],
+    recipes: [{ id: 'skillet', title: 'Turkey Sweet Potato Skillet', library_key: 'a' }, { id: 'fajitas', title: 'Chicken Fajitas', library_key: 'b' }], aggregated_ingredients: [{ name: 'Onion', quantity: 2, unit: 'cup' }] } } as never);
+  it('each as a whole, and it says how many foods are new there', async () => {
+    guide('saved');
+    jest.mocked(listsApi.putRecipeOnOneList).mockImplementation((id) => answer(() => ({ added: id === 'skillet' ? 0 : 7 })));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _words, buttons) => { void buttons?.[1].onPress?.(); });
+    await openPage(PrepGuideScreen);
+    await press('Add all ingredients');
+    expect(alert).toHaveBeenCalledWith('Add to Shopping List?', 'Add 1 ingredient from these recipes to your shopping list?', expect.anything());
+    expect(await screen.findByText('7 ingredients added to your shopping list.')).toBeTruthy();
+    expect(jest.mocked(listsApi.putRecipeOnOneList).mock.calls).toEqual([['skillet'], ['fajitas']]);
+    expect(listsApi.bulkAdd).not.toHaveBeenCalled();
+  });
+  it('the week of a plan is on the list by itself: there is nothing to add', async () => {
+    guide('plan');
+    await openPage(PrepGuideScreen);
+    expect([screen.getByText('Chicken Fajitas') !== null, screen.queryByLabelText('Add all ingredients')]).toEqual([true, null]);
   });
 });
 
