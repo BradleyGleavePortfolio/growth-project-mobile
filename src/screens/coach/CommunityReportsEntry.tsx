@@ -57,11 +57,11 @@ const styles = StyleSheet.create({
   count: {
     minWidth: 20,
     height: 20,
-    backgroundColor: coachInboxB.deep, // as the number in the bar
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 5,
+    backgroundColor: coachInboxB.deep, // as the number in the bar
   },
   countText: { fontWeight: '600', lineHeight: 18, color: coachInboxB.onDeep },
 });
