@@ -56,6 +56,11 @@ export function answerKeyOf(screen: ScreenDef): string {
   return screen.answerKey ?? screen.id;
 }
 
+/** The questions a page asks: its parts, or the page itself. */
+export function questionsOf(screen: ScreenDef): readonly ScreenDef[] {
+  return screen.parts ?? [screen];
+}
+
 export function hasValue(v: AnswerValue | undefined): boolean {
   if (v === undefined || v === null) return false;
   if (Array.isArray(v)) return v.length > 0;
@@ -171,6 +176,11 @@ export function validateScreen(screen: ScreenDef, answers: Answers, now: Date = 
   const v = answers[key];
 
   if (screen.template === 'intro' || screen.template === 'message') return { valid: true };
+
+  if (screen.parts) {
+    const open = screen.parts.find((p) => isVisible(p, answers) && !isSatisfied(p, answers, now));
+    return open ? validateScreen(open, answers, now) : { valid: true };
+  }
 
   if (screen.template === 'consent') {
     return isConsentAnswerCurrent(answers.P0)
@@ -338,7 +348,7 @@ export function completedChapters(answers: Answers, now: Date = new Date()): Cha
   const done: ChapterId[] = [];
   for (let c = 1; c <= TOTAL_CHAPTERS; c += 1) {
     const ch = c as ChapterId;
-    const inCh = visibleScreens(answers).filter((s) => s.chapter === ch);
+    const inCh = visibleScreens(answers).filter((s) => s.chapter === ch).flatMap(questionsOf).filter((s) => isVisible(s, answers));
     const answeredSomething = inCh.some(
       (s) => s.template === 'message' || hasValue(answers[answerKeyOf(s)]) || s.skippable,
     );
@@ -390,7 +400,7 @@ export function resumeScreenId(
  */
 export function answersForSave(answers: Answers): Answers {
   const out: Answers = {};
-  for (const s of SCREENS) {
+  for (const s of SCREENS.flatMap(questionsOf)) {
     const visible = isVisible(s, answers);
     const key = answerKeyOf(s);
     if (visible) {
