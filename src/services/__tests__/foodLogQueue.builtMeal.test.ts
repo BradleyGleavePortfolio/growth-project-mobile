@@ -14,7 +14,7 @@ const refused = (status: number, code?: string) => Promise.reject(Object.assign(
 const numbers = { name: 'Chipotle bowl', calories: 185, protein_g: 32, carbs_g: 1, fat_g: 7 };
 const food = { ...numbers, brand_or_restaurant: 'Chipotle', category: 'generic', serving_description: 'Supergreens, chicken', serving_size_grams: 0,
   nutrient_basis: 'PER_SERVING' as const, tags: [], search_aliases: [] };
-const day = { date: '2027-01-04', meal_type: 'lunch', quantity_multiplier: 1, original_quantity: 1, original_unit: 'serving' };
+const day = { date: '2027-01-04', meal_type: 'lunch' as const, quantity_multiplier: 1, original_quantity: 1, original_unit: 'serving' };
 const built = { chain: 'chipotle', version: 'v1', start: 'supergreens', picks: [{ part: 'chicken', amount: 'normal' as const }] };
 const keep = () => enqueue({ kind: 'manual', food, log: day, shown: numbers, built }, 'pfl_1');
 

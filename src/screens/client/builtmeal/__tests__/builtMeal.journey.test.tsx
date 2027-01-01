@@ -13,7 +13,7 @@ import { authEvents } from '../../../../utils/authEvents';
 import { mealWords, startOf, totalOf } from '../../../../lib/builtMeal/rules';
 import type { BuiltMeal, Menu } from '../../../../lib/builtMeal/types';
 import { useClientStore } from '../../../../store/clientStore';
-import { getTodayString } from '../../../../utils/date';
+import { addDays, getTodayString } from '../../../../utils/date';
 import LogScreen from '../../LogScreen';
 import BuiltMealScreen from '../BuiltMealScreen';
 
@@ -43,6 +43,7 @@ const noSignal = () => Promise.reject(new Error('Network Error')) as never;
 
 /** The made-up server: the lines of today, the built meals by food, and the first of a chain as its usual. */
 let lines: Record<string, unknown>[] = [];
+let yesterday: Record<string, unknown>[] = [];
 let meals: Record<string, Record<string, unknown>> = {};
 const built = (body: Record<string, unknown>) => {
   const meal = { start: body.start, count: body.count, picks: body.picks } as BuiltMeal;
@@ -113,11 +114,12 @@ beforeEach(async () => {
   mockStyleC = false;
   taps = 0;
   lines = [];
+  yesterday = [];
   meals = {};
   useClientStore.getState().reset?.();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   jest.spyOn(api, 'get').mockImplementation(() => answer(null));
-  jest.spyOn(logApi, 'getDaily').mockImplementation((date) => answer({ date, entries: date === getTodayString() ? [...lines] : [] }));
+  jest.spyOn(logApi, 'getDaily').mockImplementation((date) => answer({ date, entries: date === getTodayString() ? [...lines] : date === addDays(getTodayString(), -1) ? yesterday : [] }));
   jest.spyOn(waterApi, 'getDaily').mockImplementation(() => answer({ total_ml: 0, logs: [] }));
   search.mockImplementation(() => new Promise(() => undefined));
   chains.mockImplementation(() => answer(index));
@@ -156,11 +158,15 @@ it('ten taps the first time, two the next: one line each, with the numbers of th
   expect(logBuilt.mock.calls[0][0]).toMatchObject({ date: getTodayString(), meal_type: 'lunch', chain: 'chipotle', start: 'supergreens' });
   expect(useClientStore.getState().foodLogs.map((l) => [l.foodName, l.calories, l.protein])).toEqual([['Chipotle bowl', 910, 46]]);
 
+  yesterday = lines;
   lines = [];
   await act(async () => { await useClientStore.getState().refreshShownDay('me', getTodayString()); });
   taps = 0;
   await addToLunch();
   expect(await screen.findByText('Your usual at Chipotle')).toBeTruthy();
+  // Yesterday's lunch was that very bowl: it is offered once, not as Repeat too.
+  await waitFor(() => expect(screen.getByLabelText(/^Chipotle bowl, /)).toBeTruthy());
+  expect(screen.queryByText(/^Repeat/)).toBeNull();
   expect(screen.getByTestId('chain-usual-leaves').props.children).toBe('Leaves 1,090 kcal and 114 g protein today.');
   await tap(() => screen.getByTestId('chain-usual-log'));
   expect(taps).toBe(2);
