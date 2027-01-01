@@ -5,6 +5,10 @@
  * percent + a PLAIN-LANGUAGE summary ("Recovered" / "Recovering" / "Run-down")
  * — the number is never shown without its label (UX gate §5.2 / brief §4).
  *
+ * SLEEP-RING (#ALM-E132): a score comes only from WHOOP, Oura or Polar. Without one the ring shows last night's sleep by
+ * Home's rule (homeRings `sleepNight`): the hours, full at 8 hours, in forest; nothing is worked out that is not measured.
+ * With nothing for last night it stays empty and says so, with the last night there is under it.
+ *
  * Colour (Bradley LAW): a low score desaturates toward slate — NEVER red.
  * The ring animates its stroke on mount via the JS Animated API
  * (useNativeDriver where possible; the SVG stroke uses a JS-driven value with a
@@ -16,20 +20,32 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, View, Text, StyleSheet } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
+import { colors as palette, lightTokens, typography } from '../../../../theme/tokens';
+import { formatDate } from '../../../../utils/date';
+import { clamp01, formatHm, type SleepNight } from '../../../../components/home/rings/homeRings';
+import { FitText } from '../../../../ui/text/FitText';
+import { DEFAULT_SLEEP_NEED_MIN } from '../recoveryData';
 import { RECOVERY_PALETTE, resolveRecoveryState } from '../recoveryTheme';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export interface RecoveryRingHeroProps {
-  /** 0-100 recovery score, or null when there is no data yet. */
+  /** 0-100 recovery score of a tracker, or null when none gives one. */
   score: number | null;
+  /** The night shown when there is no score; undefined while it is being read. */
+  night?: SleepNight;
   colors: ThemeColors;
   /** Ring diameter in px. Hero sizes this to ~35% viewport height upstream. */
   size?: number;
   testID?: string;
 }
 
-export function RecoveryRingHero({ score, colors, size = 220, testID }: RecoveryRingHeroProps) {
+/** The ring has one size, so the words in it grow to 130% at most; the line under it grows with the phone's text size. */
+const RING_TEXT_MAX = 1.3;
+/** Its last three words stay together, so the two lines are about as long. */
+const MISSING = 'No sleep for last\u00a0night\u00a0yet';
+
+export function RecoveryRingHero({ score, night, colors, size = 220, testID }: RecoveryRingHeroProps) {
   const stateView = resolveRecoveryState(score);
   const ringColor = stateView.color(RECOVERY_PALETTE);
   const labelColor = stateView.labelColor(RECOVERY_PALETTE);
@@ -38,7 +54,9 @@ export function RecoveryRingHero({ score, colors, size = 220, testID }: Recovery
   const strokeWidth = Math.max(12, Math.round(size * 0.07));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const pct = score === null ? 0 : Math.max(0, Math.min(100, score)) / 100;
+  const sleep = score === null;
+  const asleepMin = night?.asleepMin ?? null;
+  const pct = sleep ? clamp01((asleepMin ?? 0) / DEFAULT_SLEEP_NEED_MIN) : Math.max(0, Math.min(100, score)) / 100;
 
   const progress = useRef(new Animated.Value(0)).current;
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
@@ -75,8 +93,6 @@ export function RecoveryRingHero({ score, colors, size = 220, testID }: Recovery
     outputRange: [circumference, 0],
   });
 
-  const centerNumber = score === null ? '—' : `${score}`;
-
   return (
     <View style={styles.wrap} testID={testID ?? 'recovery-ring-hero'}>
       <View style={{ width: size, height: size }}>
@@ -86,36 +102,61 @@ export function RecoveryRingHero({ score, colors, size = 220, testID }: Recovery
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke={RECOVERY_PALETTE.track}
+            stroke={sleep ? lightTokens.data.trackLight : RECOVERY_PALETTE.track}
             strokeWidth={strokeWidth}
             fill="none"
           />
-          {/* Progress arc — cool indigo / desaturated slate, never red */}
-          <AnimatedCircle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={ringColor}
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-            fill="none"
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={dashOffset}
-            // Start the arc at 12 o'clock.
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
+          {/* Progress arc — cool indigo / desaturated slate, forest for sleep, never red. No arc without a night. */}
+          {sleep && pct === 0 ? null : (
+            <AnimatedCircle
+              testID={sleep ? 'sleep-ring-fill' : undefined}
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke={sleep ? palette.forest : ringColor}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              fill="none"
+              strokeDasharray={`${circumference} ${circumference}`}
+              strokeDashoffset={dashOffset}
+              // Start the arc at 12 o'clock.
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          )}
         </Svg>
-        <View style={styles.center} pointerEvents="none">
-          <Text style={[styles.percent, { color: colors.textPrimary }]} testID="recovery-percent">
-            {centerNumber}
-            {score !== null ? <Text style={styles.percentUnit}>%</Text> : null}
-          </Text>
-          {/* Plain-language label — the number is NEVER shown without this. */}
-          <Text style={[styles.stateLabel, { color: labelColor }]} testID="recovery-state-label">
-            {stateView.label}
-          </Text>
-        </View>
+        {sleep ? (
+          <View style={[styles.center, { paddingHorizontal: strokeWidth + 14 }]} pointerEvents="none" accessible>
+            {asleepMin !== null ? (
+              <>
+                <FitText style={styles.time} room={size - 2 * strokeWidth - 28} maxFontSizeMultiplier={RING_TEXT_MAX} testID="sleep-ring-time">
+                  {formatHm(asleepMin)}
+                </FitText>
+                <Text style={styles.sleepLabel} maxFontSizeMultiplier={RING_TEXT_MAX} testID="sleep-ring-label">asleep last night</Text>
+              </>
+            ) : (
+              <Text style={night ? styles.missing : styles.sleepLabel} maxFontSizeMultiplier={RING_TEXT_MAX} testID={night ? 'sleep-ring-missing' : undefined}>
+                {night ? MISSING : 'Loading'}
+              </Text>
+            )}
+          </View>
+        ) : (
+          <View style={styles.center} pointerEvents="none">
+            <Text style={[styles.percent, { color: colors.textPrimary }]} testID="recovery-percent">
+              {`${score}`}
+              <Text style={styles.percentUnit}>%</Text>
+            </Text>
+            {/* Plain-language label — the number is NEVER shown without this. */}
+            <Text style={[styles.stateLabel, { color: labelColor }]} testID="recovery-state-label">
+              {stateView.label}
+            </Text>
+          </View>
+        )}
       </View>
+      {sleep && night?.before ? (
+        <Text style={styles.before} testID="sleep-ring-before">
+          {`${formatHm(night.before.asleepMin)} asleep on ${formatDate(night.before.day, 'shortDay')}`}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -135,6 +176,10 @@ function makeStyles(_colors: ThemeColors) {
     percent: { fontSize: 52, fontWeight: '600', letterSpacing: -1 },
     percentUnit: { fontSize: 22, fontWeight: '600' },
     stateLabel: { fontSize: 15, fontWeight: '600', marginTop: 2, letterSpacing: 0.4 },
+    time: { ...typography.display, color: palette.ink, fontVariant: ['lining-nums', 'tabular-nums'] },
+    sleepLabel: { ...typography.bodySmall, color: palette.graphite, textAlign: 'center' },
+    missing: { ...typography.bodyMd, lineHeight: 24, color: palette.ink, textAlign: 'center' },
+    before: { ...typography.bodySmall, color: palette.graphite, textAlign: 'center', marginTop: 12 },
   });
 }
 
