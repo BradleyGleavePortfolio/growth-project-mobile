@@ -320,7 +320,10 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
     let text = piece.text ?? '';
     const count = (size: number) => (words: string) => linesOf(words, letters, size, col - moved * size, spacing);
     // A word that is wider than the column is set smaller, never broken.
-    const unbroken = (size: number) => fit(Math.max(...text.split(' ').map((word) => ems(word, letters, spacing))) + moved, Math.floor(Math.min(size, cap)), col);
+    const widest = Math.max(...text.split(/[ \r\n]+/).map((word) => ems(word, letters, spacing))) + moved;
+    const unbroken = (size: number) => fit(widest, Math.floor(Math.min(size, cap)), col);
+    // The line under a clip and a note too, but not under their size at normal text: a web address is broken, as before.
+    const stepped = (role: 'line' | 'long') => Math.max(fit(widest, s[role], col), Math.min(s[role], sizes(W, H)[role]));
     let ratio = 1.25;
     let size: number;
     if (kind === 'title' || kind === 'end') {
@@ -332,9 +335,9 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
       size = unbroken(s.name);
       if (count(size)(text) > 1) { size = Math.min(unbroken(s.nameTwo), short.two); ratio = 1.13; }
     } else if (kind === 'coach') {
-      size = s.line;
-      if (count(size)(text) > 2) { size = s.long; text = (page === 'start' ? cut : cutNote)(text, short.note, count(size)); }
-    } else size = letters === 'inter' ? s.label : kind === 'then' ? unbroken(s.line) : s.line;
+      size = stepped('line');
+      if (count(size)(text) > 2) { size = stepped('long'); text = (page === 'start' ? cut : cutNote)(text, short.note, count(size)); }
+    } else size = letters === 'inter' ? s.label : kind === 'then' ? unbroken(s.line) : stepped('line');
     const line = letters === 'inter' ? interLine(size) : serifLine(size, ratio);
     const lines = ['time', 'lead', 'result', 'end'].includes(kind) ? 1 : count(size)(text);
     const { top, bottom } = trim(trimmed, size, line);
