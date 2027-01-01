@@ -2,7 +2,8 @@
  * BOWL-PHONE: the chain a client is typing, found on the phone: before the server answers, and without a signal.
  */
 import type { KeptMenus } from './keptMenus';
-import type { ChainEntry, Menu, MenuPart, PartKind, Usual } from './types';
+import { newMeal, setAll, stepsOf, tapPart } from './rules';
+import type { BuiltMeal, ChainEntry, Menu, MenuPart, PartKind, Usual } from './types';
 
 const KINDS: PartKind[] = ['meat', 'sauce', 'bean', 'grain', 'cheese', 'vegetable', 'bread'];
 /** Letters and digits only, so "Chick-fil-A", "chick fil a" and "chickfila" are one word. */
@@ -45,6 +46,16 @@ export function singleParts(menu: Menu, rest: string, most = 5): { key: string; 
     return mine.find(({ part }) => (part.kcal ?? 0) >= fullest / 2) ?? [];
   };
   return (rest ? all : KINDS.flatMap(one)).slice(0, most);
+}
+
+/**
+ * A meal to look at on a chain's card before the first one is built, as drawn: its first start with something of every step that
+ * is not already in it.
+ */
+export function sampleMeal(menu: Menu): BuiltMeal {
+  const empty = newMeal(menu, menu.start.choices[0].key);
+  return stepsOf(menu, empty).filter((step) => !step.comes_with).reduce((meal, { groups: [group] }) => (group.all ? setAll(menu, meal, group, true)
+    : group.parts.slice(0, group.most === 1 ? 1 : 2).reduce((m, { part }) => tapPart(menu, m, part), meal)), empty);
 }
 
 /** What the food search shows of the builder, under its box: nothing, on a server that has no chains. */

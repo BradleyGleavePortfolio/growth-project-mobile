@@ -5,7 +5,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FoodRow } from '../log/FoodSearchView';
-import { singleParts, type Door } from '../../lib/builtMeal/findChain';
+import { sampleMeal, singleParts, type Door } from '../../lib/builtMeal/findChain';
 import type { BuiltMeal, Menu, Usual } from '../../lib/builtMeal/types';
 import { useTheme } from '../../theme/useTheme';
 import { layout, radius, typography } from '../../theme/tokens';
@@ -14,7 +14,8 @@ import { QuietText as Text } from '../../ui/progress/QuietBar';
 import { QuietOverline } from '../../ui/sections/QuietSection';
 import { partFood } from '../../utils/log/builtMealSave';
 import type { SearchResult } from '../../utils/log/types';
-import MealDrawing, { PartDrawing } from './MealDrawing';
+import { trayOf } from './layers';
+import MealDrawing, { Tray } from './MealDrawing';
 
 const whole = (v: number) => Math.round(v).toLocaleString('en-US');
 /** The bowl beside the words, and two buttons side by side: at larger letters the words have the whole width. */
@@ -109,7 +110,7 @@ export default function ChainDoor({ door, left, saving, textSize, onBuild, onLog
   return (
     <>
       <View style={[s.card, { borderColor: sc.border, backgroundColor: sc.bgSurface }]} testID="chain-door-build">
-        {band(<MealDrawing menu={menu} size={ART} />, (
+        {band(<MealDrawing menu={menu} meal={sampleMeal(menu)} size={ART} />, (
           <>
             <Text style={[s.chain, light]} accessibilityRole="header">{menu.name}</Text>
             <Text style={[s.words, light]}>Build it in the order it was served. Each portion is filled in.</Text>
@@ -122,7 +123,7 @@ export default function ChainDoor({ door, left, saving, textSize, onBuild, onLog
           <QuietOverline>Or one part by itself</QuietOverline>
           {parts.map(({ key, part }) => {
             const food = partFood(menu, part);
-            return <FoodRow key={key} item={food} art={<PartDrawing menu={menu} part={key} size={48} />} onPress={() => onPart(food)} />;
+            return <FoodRow key={key} item={food} art={<Tray look={trayOf(menu, key)} style={s.tray} />} onPress={() => onPart(food)} />;
           })}
         </View>
       ) : null}
@@ -149,5 +150,6 @@ const s = StyleSheet.create({
   first: { flexGrow: 3, flexBasis: 140, width: undefined },
   second: { flexGrow: 2, flexBasis: 110, width: undefined },
   link: { alignSelf: 'center', marginVertical: -6 },
+  tray: { width: 48, height: 48 },
   parts: { marginHorizontal: layout.gutter, marginTop: 4 },
 });

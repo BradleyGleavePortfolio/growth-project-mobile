@@ -1,4 +1,5 @@
-import { doorFor, findChain, singleParts } from '../findChain';
+import { doorFor, findChain, sampleMeal, singleParts } from '../findChain';
+import { refit } from '../rules';
 import type { KeptMenus } from '../keptMenus';
 import type { ChainEntry, Menu, Usual } from '../types';
 
@@ -76,4 +77,12 @@ describe('the door in the food search', () => {
     expect(kind({}, 'corner grill')).toBe('numberless');
     expect(kind({}, 'salmon')).toBeNull();
   });
+});
+
+it('the meal on the card before the first one has something of every step, and is one the counter would make', () => {
+  const parts = (key: keyof typeof menus) => sampleMeal(menus[key]).picks.map((p) => p.part);
+  expect(parts('chipotle').slice(0, 5)).toEqual(['chicken', 'steak', 'white-rice', 'brown-rice', 'fajita-veggies']);
+  expect(parts('chipotle')).toHaveLength(13);
+  expect(parts('subway')).toEqual(['italian', 'grilled-chicken', 'turkey', 'american', 'provolone', 'lettuce', 'spinach', 'sweet-onion-teriyaki', 'mayonnaise']);
+  for (const menu of Object.values(menus)) expect(refit(menu, sampleMeal(menu))?.lost).toEqual([]);
 });
