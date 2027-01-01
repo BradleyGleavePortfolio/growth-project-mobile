@@ -32,6 +32,7 @@ import { activeWorkoutSessionKey } from '../storage/activeWorkoutSession';
 import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
+import { PHYSICIAN_OK_KEY } from '../storage/physicianOk';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
 import { stopOnDeviceHealthWork } from './health/sessionFence';
 import { LEGACY_DRAFT_PREFIX, purgeConsultationDraft } from '../lib/consultation/storage';
@@ -68,6 +69,8 @@ const SECURE_SIGN_OUT_KEYS = [
   // nothing from a previous account lingers.
   'healthkit_last_sync_at',
   'health_connect_last_sync_at',
+  // FIRST-WEEK-M: who said that the physician's OK is there. It tells of a yes among the health questions.
+  PHYSICIAN_OK_KEY,
 ];
 const ASYNC_SIGN_OUT_KEYS = [
   'user_data',

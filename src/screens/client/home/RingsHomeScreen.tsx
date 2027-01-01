@@ -2,9 +2,9 @@
  * RingsHomeScreen — UI-1 client Home, "rings and tiles" (owner 10-09; V1_1_UI_SPEC UI-1),
  * rendered by HomeScreen when featureFlags.clientHomeRings is on. HomeScreen keeps the
  * day and workout reads; this layout shows the coach row and bell (coachless: Roman
- * locked), the date, three dials (calories, protein and today's movements, RINGS-TODAY-M; sleep is a tile), Join a coach for a
- * coachless client (m#654), Roman's line (coachless: locked), the day's one forest
- * button, the tiles and the one notice slot (today's Home notices, most urgent first, one at
+ * locked), the date, three dials (calories, protein and today's movements, RINGS-TODAY-M; sleep is a tile), Roman's line
+ * (coached only), the day's one forest button, the tiles, Join a coach for a coachless client (m#654; under the tiles, so
+ * that the first page has one clear next step, FIRST-WEEK-M #CABO-E27) and the one notice slot (today's Home notices, most urgent first, one at
  * a time); an ended plan's "Renew now" banner sits above the dials (RENEWAL3 B1) and a failed
  * payment shows alone under them (#RINGS-PAY-SLOT). Every read refreshes on open: focus
  * and a return to the foreground. Edit tiles follows in the next UI-1 pull request.
@@ -25,10 +25,11 @@ import { useTodayCheckIn } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { useWearableConnections } from '../../../hooks/useWearableConnections';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
+import { usePhysicianOk } from '../../../hooks/usePhysicianOk';
 import { useDeviceHealthOnOpen } from '../../../hooks/useDeviceHealthOnOpen';
 import { bucketDateLocal } from '../../../utils/date';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
-import { PrimaryButton } from '../../../ui';
+import { PrimaryButton, TextLink } from '../../../ui';
 import { useScreenInsets } from '../../../ui/layout/Screen';
 import { StyleCMasthead, StyleCPaper } from '../../../ui/layout/StyleCPage';
 import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
@@ -53,6 +54,8 @@ import CoachIntroductionBanner from '../../../components/home/CoachIntroductionB
 import FullMacrosIntroCard from '../../../components/home/FullMacrosIntroCard';
 import TutorialTarget from '../../../components/tutorial/TutorialTarget';
 import { featureFlags } from '../../../config/featureFlags';
+import { REVEAL_COPY } from '../../../lib/consultation/copy';
+import { fillCopy } from '../../../lib/consultation/engine';
 import { currentGate } from '../../../tutorial/tutorialMachine';
 import { emitTutorialSignal } from '../../../tutorial/tutorialEvents';
 import { useTutorialStore } from '../../../tutorial/tutorialStore';
@@ -62,10 +65,20 @@ export interface RingsHomeScreenProps {
   day: HomeTilesProps['day'] & {
     error: string | null; retrying: boolean; calories: number | undefined; calorieTarget: number | undefined; protein?: number; proteinTarget?: number;
   };
-  workout: Omit<WorkoutsToday, 'settled'> & Pick<WorkoutOffer, 'exists' | 'hasCoachPlan'> & { label: string; hint: string; onContinue: () => void };
+  workout: Omit<WorkoutsToday, 'settled'> & Pick<WorkoutOffer, 'exists' | 'hasCoachPlan'> & {
+    label: string; hint: string; onContinue: () => void;
+    /** The button starts a workout: not one under way, and not only a way to Train. */
+    starts: boolean;
+  };
   refreshing: boolean;
   onRefresh: () => Promise<void>;
 }
+
+/** The plan page's own line, without its second sentence on the coach. */
+const PHYSICIAN_LINE = fillCopy(REVEAL_COPY.physicianStart, { coachless: true });
+
+/** The finger's reach past "I have the OK": nothing on the upper side, where the day's button ends 3 pt above it. */
+const PHYSICIAN_OK_REACH = { top: 0, bottom: 8, left: 8, right: 8 };
 
 const readState = (q: { isSuccess: boolean; isError: boolean }): ReadState => (q.isSuccess ? 'ok' : q.isError ? 'failed' : 'pending');
 
@@ -108,7 +121,14 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
+  const coached = !!currentUser?.coach_id;
   const pageArea = useRef<ScrollView>(null);
+  // FIRST-WEEK-M (#CABO-E27): the plan page's own line stands beside the button until the client says the OK is there. Nothing is locked.
+  const physician = usePhysicianOk(workout);
+  const { ask: askPhysician } = physician;
+  const waits = physician.waits && workout.starts;
+  // Until the health answers are known a button that starts a workout is in outline too, without the line: same place, same size.
+  const quiet = waits || (workout.starts && !physician.known);
   // TOUR-STEP5-M: the tour's targets step points at the Calories dial here (the older Home has its targets card).
   const tourTargets = useTutorialStore((s) =>
     featureFlags.clientTutorial && s.tutorial.status === 'active' && currentGate(s.tutorial)?.target === 'macro-card');
@@ -129,8 +149,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const { refetch: refetchCheckIn } = checkIn;
   const { refetch: refetchConnections } = connections;
   const refresh = useCallback(async () => {
-    await Promise.all([onRefresh(), refetchSleep(), refetchCheckIn(), refetchConnections()]);
-  }, [onRefresh, refetchSleep, refetchCheckIn, refetchConnections]);
+    await Promise.all([onRefresh(), askPhysician(), refetchSleep(), refetchCheckIn(), refetchConnections()]);
+  }, [onRefresh, askPhysician, refetchSleep, refetchCheckIn, refetchConnections]);
 
   // Refresh on open: Home's reads again on each refocus and return to the foreground; Health on this phone
   // on first open and on each return to the app, so last night reaches the Sleep tile without opening Health.
@@ -141,10 +161,11 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
 
   // ROMAN-NOTICE-M: Roman's line says what Roman is, so it takes more room. Where the glass is too short for that at the phone's
   // letters (as laid out by the phone's own engine in RingsHomeScreen.test), the day's button comes first and stays whole.
+  // The physician line over the button takes its own room (FIRST-WEEK-M).
   const { height, fontScale } = useWindowDimensions();
   const { top, bottom } = useScreenInsets();
-  const buttonFirst = !!currentUser?.coach_id && height - top - bottom < 280 + 270 * fontScale;
-  const romanLine = currentUser ? <HomeRomanLine coached={!!currentUser.coach_id} /> : null;
+  const buttonFirst = coached && height - top - bottom < 280 + 270 * fontScale + (waits ? 40 : 0);
+  const romanLine = coached ? <HomeRomanLine /> : null;
 
   const dayRead = day.ready && !day.error;
   const calories = foodDial({ ready: dayRead, eaten: day.calories, target: day.calorieTarget });
@@ -202,15 +223,20 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
         <View style={styles.page} testID="home-page"><StyleCPaper scrolls style={styles.paper}>
           {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
-          <CoachlessHomeSlot part="join" />
-          {/* Once the user is known, so a coached client never sees Roman locked first. */}
           {currentUser ? <TourTip id="home" page={pageArea} style={{ marginTop: 24 }} /> : null}
           {buttonFirst ? null : romanLine}
-          <View style={styles.cta}>
+          <View style={coached ? styles.cta : styles.ctaFirst}>
             {workout.exists === 'loading' ? (
               <QuietLoading label="Loading" rows={1} testID="cta-skeleton" />
             ) : workout.exists ? (
-              <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} testID="home-continue-cta" />
+              <>
+                {/* It grows as far as the words of the button under it, so that the button stays over the tab bar at the largest letters. */}
+                {waits ? <Text testID="home-physician-line" maxFontSizeMultiplier={1.6} style={[styles.physicianLine, { color: sc.textPrimary }]}>{PHYSICIAN_LINE}</Text> : null}
+                <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} tone={quiet ? 'outline' : 'forest'} testID="home-continue-cta" />
+                {waits ? (
+                  <TextLink label="I have the OK" tone="accent" labelStyle={styles.physicianOk} onPress={physician.haveIt} hitSlop={PHYSICIAN_OK_REACH} style={styles.physicianLink} testID="home-physician-ok" />
+                ) : null}
+              </>
             ) : (
               // With no workout yet, food logging is the primary action (as on today's Home).
               <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} testID="home-explore-cta" />
@@ -218,6 +244,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
           </View>
           {buttonFirst ? romanLine : null}
           <HomeTiles day={{ ...day, ready: dayRead }} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
+          <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>
             <PendingInviteBanner />
@@ -246,6 +273,11 @@ const styles = StyleSheet.create({
   dials: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 11 },
   caloriesSpot: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '33%' }, // the Calories dial's own box (HomeDial)
   cta: { marginTop: 20 },
+  ctaFirst: { marginTop: 24 }, // the first thing on the page
+  physicianLine: { ...typography.body, lineHeight: 24, textAlign: 'center', marginBottom: 14 },
+  // 14 pt from the button to the words and the tiles where they stand without it: the 44 pt the finger has reach past the words.
+  physicianLink: { marginTop: 3, marginBottom: -11 },
+  physicianOk: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center' },
   pay: { marginTop: 24, marginBottom: 0, paddingTop: 0, paddingBottom: 0, borderTopWidth: 0 }, // the page's own top edge stands for its rule; the Roman line or the button below brings its own gap
   notices: { marginTop: layout.sectionGap },
   // The real parts' own heights (the 44 pt row, the date, the dials with their two lines), so nothing jumps when Home comes.

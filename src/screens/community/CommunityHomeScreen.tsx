@@ -14,8 +14,8 @@
  * Activity by its own rule too (useCommunityActivity). Android's Back on Activity or Challenges goes to Home. The space
  * list's Home row comes here with `tab: 'home'`.
  *
- * Home is the space tree (SpaceTree) and Community safety. Activity is the coach page's own list (CoachActivityTab); with
- * nothing in it, one line. Loading is a still skeleton; a failed read says so with Try again, and an error tick when the
+ * Home is the space tree (SpaceTree), the client's switch for the full name (FullNameRow) and Community safety. Activity is
+ * the coach page's own list (CoachActivityTab); with nothing in it, one line. Loading is a still skeleton; a failed read says so with Try again, and an error tick when the
  * retry fails too.
  * DM-FORMER-HOME-M (item 5, R1-R4): with communityDm, the former coach's Style 3 card (FormerCoachEntry) follows Direct messages' rows once the coach row's answer is in.
  * FIX-DFH-1 (LO-DFH-1 B1 = LS-DFH-1 B1): the card also waits for the signed-in person's coach id, so no render draws it before that person, the saved block list and the coach row's answer are known.
@@ -29,6 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
 import { useStatusBarBandWhile } from '../../components/StatusBarBand';
 import CommunityTabs, { type CommunityTab } from '../../components/community/CommunityTabs';
+import { FullNameRow } from '../../components/community/FullNameChoice';
 import SpaceGlyph from '../../components/community/SpaceGlyph';
 import { Monogram, SpaceTree, useOpenSpaceTarget, useSpaceTree } from '../../components/community/SpaceTree';
 import { FormerCoachEntry, useFormerCoach } from '../../components/community/FormerCoach';
@@ -184,6 +185,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
           ) : undefined}
           allMessages={featureFlags.communityDm && !!user && tree.coachKnown} // with the coach's row, never before it
         />
+        <FullNameRow />
         {/* Apple 1.2: guidelines, report/block help, contact and block list. */}
         <HapticPressable
           intent="light"

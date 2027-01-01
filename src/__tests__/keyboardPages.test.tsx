@@ -81,6 +81,7 @@ jest.mock('../api/communityChallengesApi', () => ({
   CHALLENGE_COMMENTS_PAGE_LIMIT: 20, CHALLENGE_LEADERBOARD_PAGE_LIMIT: 20,
 }));
 jest.mock('../hooks/useCommunity', () => ({
+  useCommunityMe: () => ({}),
   useCommunityCohorts: () => ({ data: { cohorts: [{ id: 'space-a', workspace_id: 'ws', name: 'Morning crew', member_count: 3, my_role: 'client', kind: 'chat' }] }, isLoading: false, isError: false, refetch: jest.fn() }),
 }));
 const mockRow = (k: number) => ({ id: `m-${k}`, cohort_id: 'space-a', kind: 'text', body: `Row ${k}`, sender_user_id: 'u-2', created_at: `2026-11-10T10:0${k}:00.000Z`, sender: { name: 'Sam Hall' } });
