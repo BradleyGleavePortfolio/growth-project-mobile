@@ -86,6 +86,7 @@ import CallPageScreen, { type CallPageParamList } from '../screens/coach/call-pa
 import CoachAppointmentTypesScreen from '../screens/coach/CoachAppointmentTypesScreen';
 import CoachTimeOffScreen from '../screens/coach/CoachTimeOffScreen';
 // S-AVAIL-122 — booking options (notice, window, buffers, daily maximum).
+import CoachBookScreen from '../screens/coach/session/CoachBookScreen';
 import CoachBookingOptionsScreen from '../screens/coach/CoachBookingOptionsScreen';
 // COACHTABS — Hours and rules, under the Calendar tab's gear.
 import CoachHoursScreen from '../screens/coach/CoachHoursScreen';
@@ -169,6 +170,7 @@ import { rememberUnreadCounts } from '../store/closedClientsStore';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { CoachTeamEntryContext } from './coachTeamEntry';
 import { forestBar, forestBarLayout } from './forestBar';
+import { WeekStands } from './weekStands';
 
 // Match ClientNavigator: reclaim the tab button's 5 pt inset for one-line labels.
 const TAB_BUTTON_PADDING = 5;
@@ -273,6 +275,8 @@ export type ClientsStackParamList = {
   CoachSession:             { sessionId: string };
   /** S-SCHED — appointment types (create / edit / archive) and time off. */
   CoachAppointmentTypes:    { coachId?: string } | undefined;
+  /** COACH-BOOK-M: a coach books a session. `startAt`: a day alone, "2027-01-13", or a whole moment as toISOString writes it. */
+  CoachBook:                { clientId?: string; startAt?: string } | undefined;
   CoachTimeOff:             undefined;
   /** S-AVAIL-122 — the coach's booking options; with a rule it opens at that one (Your hours). */
   CoachBookingOptions:      { rule?: BookingOptionKey } | undefined;
@@ -380,7 +384,7 @@ export type TeamStackParamList = {
 /** COACHTABS — the Calendar tab: the booking inbox, Hours and rules, and today's four booking settings screens. */
 export type CalendarStackParamList = Pick<
   ClientsStackParamList,
-  'CoachBookingInbox' | 'CoachSession' | 'CallPage' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
+  'CoachBookingInbox' | 'CoachSession' | 'CallPage' | 'CoachBook' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
 > & { CoachHours: undefined };
 
 const Tab = createBottomTabNavigator<CoachTabParamList>();
@@ -522,9 +526,14 @@ function ClientsStackNavigator() {
         component={CoachBookingInboxScreen}
       />
       <ClientsStack.Screen name="CoachSession" component={CoachSessionScreen} getId={({ params }) => params?.sessionId} />
+      {/* COACH-BOOK-M: draws its own green top with Back. */}
+      <ClientsStack.Screen name="CoachBook" component={CoachBookScreen} />
+      {/* COACH-BOOK-M: "Add one" on that page leads here; it stands under the phone's bar, as in the tab Calendar. */}
       <ClientsStack.Screen
         name="CoachAppointmentTypes"
         component={CoachAppointmentTypesScreen}
+        options={{ ...forestBar, headerShown: true, title: '', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       <ClientsStack.Screen
         name="CoachTimeOff"
@@ -743,8 +752,9 @@ function MoneyStackNavigator() {
  * The header and the strip behind the clock are forest (forestBar.tsx).
  */
 function CalendarStackNavigator() {
+  const [week, setWeek] = useState(false); // the coach's week stands: only a server that has it books a session
   return (
-    <CalendarStack.Navigator
+    <WeekStands.Provider value={setWeek}><CalendarStack.Navigator
       screenOptions={{
         headerShown: true,
         headerTitle: '',
@@ -762,6 +772,12 @@ function CalendarStackNavigator() {
           headerTitle: '',
           headerRight: () => (
             <View style={styles.headerPair}>
+              {week ? (
+                <Pressable onPress={() => { HapticService.softImpact(); navigation.navigate('CoachBook'); }} style={styles.headerGear}
+                  accessibilityRole="button" accessibilityLabel="Book a session" testID="calendar-book-button">
+                  <Ionicons name="add" size={26} color={forestBar.headerTintColor} />
+                </Pressable>
+              ) : null}
               {/* The list of notices stands in the Clients tab, with the clients under it for Back, as from Home. */}
               <HeaderBell besideGear onPress={() => navigation.getParent<NavigationProp<CoachTabParamList>>()?.navigate('ClientsStack', { screen: 'NotificationCenter', initial: false })} />
               <Pressable
@@ -783,12 +799,14 @@ function CalendarStackNavigator() {
       {/* COACH-SESSION-C-M: the page brings its own green top, so no bar and no band; each session has a page of its own. */}
       <CalendarStack.Screen name="CoachSession" component={CoachSessionScreen} getId={({ params }) => params?.sessionId} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
       <CalendarStack.Screen name="CallPage" component={CallPageScreen} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
+      {/* COACH-BOOK-M: draws its own green top, and the strip behind the clock with it. */}
+      <CalendarStack.Screen name="CoachBook" component={CoachBookScreen} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
       <CalendarStack.Screen name="CoachHours" component={CoachHoursScreen} />
       <CalendarStack.Screen name="CoachAvailabilityEditor" component={CoachAvailabilityEditorScreen} />
       <CalendarStack.Screen name="CoachBookingOptions" component={CoachBookingOptionsScreen} />
       <CalendarStack.Screen name="CoachAppointmentTypes" component={CoachAppointmentTypesScreen} />
       <CalendarStack.Screen name="CoachTimeOff" component={CoachTimeOffScreen} />
-    </CalendarStack.Navigator>
+    </CalendarStack.Navigator></WeekStands.Provider>
   );
 }
 

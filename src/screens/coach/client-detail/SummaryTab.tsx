@@ -62,6 +62,7 @@ export function SummaryTab({
   onOpenWorkoutBuilder,
   onOpenAskAi,
   onOpenPayments,
+  onBook,
   openWorkoutRequest,
   onWorkoutRequestHandled,
   colors,
@@ -91,6 +92,8 @@ export function SummaryTab({
   onOpenAskAi?: () => void;
   /** COACH-PAY-M-130: opens the client's payments; omitted (no pill) while coach_payment_actions is off. */
   onOpenPayments?: () => void;
+  /** COACH-BOOK-M: books a session with this client; absent (no pill) while the pair is not known to be open, and for an archived client. */
+  onBook?: () => void;
   /** AIB-6: open the AI program generator once (from the Workouts tab entry). */
   openWorkoutRequest?: boolean;
   onWorkoutRequestHandled?: (opened: boolean) => void;
@@ -208,6 +211,13 @@ export function SummaryTab({
           >
             <RomanFace size={20} />
             <Text style={styles.actionPillText}>Ask Roman</Text>
+          </TouchableOpacity>
+        ) : null}
+        {/* Last: it comes in when the server has answered, and moves nothing. */}
+        {onBook ? (
+          <TouchableOpacity style={styles.actionPill} onPress={onBook} accessibilityRole="button" accessibilityLabel="Book a session">
+            <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+            <Text style={styles.actionPillText}>Book a session</Text>
           </TouchableOpacity>
         ) : null}
       </View>
