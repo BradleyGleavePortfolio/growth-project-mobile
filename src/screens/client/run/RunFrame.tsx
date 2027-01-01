@@ -18,28 +18,40 @@ import type { Said } from './runWords';
 export const c = lineColors.light;
 /** Letters grow with the phone's text to half as much again; the largest ones are given by the room. */
 export function useRunSizes() {
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const grow = Math.min(fontScale || 1, 1.5);
-  return { col: width - 2 * GUTTER, width, scale: fontScale || 1, grow, label: Math.round(17 * grow), small: Math.round(16 * grow) };
+  return { col: width - 2 * GUTTER, width, height, low: height < 700, scale: fontScale || 1, grow, label: Math.round(17 * grow), small: Math.round(16 * grow) };
 }
 
 export interface FrameProps {
-  /** Left: one question back. */
-  onBack?: () => void;
+  /** Left: one question back; with words beside it where it is no question back. */
+  onBack?: () => void; backWord?: string;
+  /** Left: the kind of a run that goes on; a tap changes it. */
+  kind?: { word: string; onPress: () => void };
   /** Right: a cross, a workout's dots, or a word in their place. */
   onCross?: () => void; onMore?: () => void; word?: { label: string; onPress: () => void };
   bar?: readonly number[]; button?: LineButton; under?: React.ReactNode; children: React.ReactNode; onRoom?: (height: number) => void; testID: string;
 }
-export function RunFrame({ onBack, onCross, onMore, word, bar, button, under, children, onRoom, testID }: FrameProps): React.ReactElement {
+export function RunFrame({ onBack, backWord, kind, onCross, onMore, word, bar, button, under, children, onRoom, testID }: FrameProps): React.ReactElement {
   const insets = useScreenInsets();
   const { col, scale, label } = useRunSizes();
   const keyboardOffset = useScreenAreaKeyboardOffset();
   return (
     <View style={[styles.fill, { backgroundColor: c.page }]} testID={testID}>
       <KeyboardAvoidingView style={[styles.fill, { paddingTop: insets.top }]} keyboardVerticalOffset={keyboardOffset}>
-        {onBack || onCross || onMore || word ? (
+        {onBack || kind || onCross || onMore || word ? (
           <View style={styles.top}>
-            {onBack ? <TopIcon name="back" onPress={onBack} color={c.soft} /> : null}
+            {onBack && backWord ? (
+              <Pressable onPress={onBack} accessibilityRole="button" testID="run-go-on" style={({ pressed }) => [styles.backWord, pressed && styles.pressed]}>
+                <Ionicons name="chevron-back" size={22} color={c.ink} style={styles.chevron} />
+                <Text allowFontScaling={false} style={[inter(label), styles.bold]}>{backWord}</Text>
+              </Pressable>
+            ) : onBack ? <TopIcon name="back" onPress={onBack} color={c.soft} /> : null}
+            {kind ? (
+              <Pressable onPress={kind.onPress} accessibilityRole="button" accessibilityLabel={`Change ${kind.word}`} testID="run-change-kind" style={({ pressed }) => [styles.said, pressed && styles.pressed]}>
+                <Lined><Text allowFontScaling={false} numberOfLines={1} style={inter(label, c.soft)}>{kind.word}</Text></Lined>
+              </Pressable>
+            ) : null}
             {bar ? <Bar parts={bar} colors={c} room={col - 2 * TOP_ROW} /> : <View style={styles.fill} />}
             {word ? (
               <Pressable onPress={word.onPress} accessibilityRole="button" testID="run-finish" hitSlop={{ left: 8, right: 8 }} style={({ pressed }) => [styles.word, pressed && styles.pressed]}>
@@ -64,14 +76,14 @@ export function RunFrame({ onBack, onCross, onMore, word, bar, button, under, ch
 }
 
 /** The answers so far: what is underlined can be changed. */
-export function Sentence({ said, onPress, fixed }: { said: readonly Said[]; onPress: (step: Said['step']) => void; fixed?: Said['step'] }): React.ReactElement {
+export function Sentence({ said, onPress, fixed }: { said: readonly Said[]; onPress: (step: Said['step']) => void; fixed?: Said['step'] | 'all' }): React.ReactElement {
   const { grow } = useRunSizes();
   const size = Math.round(27 * grow);
   return (
     <View style={styles.sentence} testID="run-sentence">
       {said.map(({ step, text }, i) => (
         <View key={step} style={styles.part}>
-          {step === fixed ? <Text allowFontScaling={false} style={serif(size, c.ink, 1.2)}>{text}</Text> : (
+          {step === fixed || fixed === 'all' ? <Text allowFontScaling={false} style={serif(size, c.ink, 1.2)}>{text}</Text> : (
             <Pressable onPress={() => onPress(step)} accessibilityRole="button" accessibilityLabel={`Change ${text}`} testID={`run-said-${step}`} style={({ pressed }) => [styles.said, pressed && styles.pressed]}>
               <Lined><Text allowFontScaling={false} style={serif(size, c.ink, 1.2)}>{text}</Text></Lined>
             </Pressable>
@@ -95,19 +107,32 @@ export function Question({ text, style }: { text: string; style?: TextStyle }): 
 }
 
 /** An answer of one or two words, as high as a thumb. */
-export function Answer({ words, on = false, onPress, testID }: { words: string; on?: boolean; onPress: () => void; testID: string }): React.ReactElement {
-  const { col, grow } = useRunSizes();
+export function Answer({ words, on = false, dark = false, onPress, testID }: { words: string; on?: boolean; dark?: boolean; onPress: () => void; testID: string }): React.ReactElement {
+  const { col, grow, low } = useRunSizes();
   return (
     <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={words} accessibilityState={{ selected: on }} testID={testID}
-      style={({ pressed }: { pressed: boolean }) => [styles.answer, on && styles.on, pressed && styles.pressed]}>
-      <Text allowFontScaling={false} style={[serif(fitTitle(words.replace(/ /g, '\u00a0'), Math.round(31 * grow), col - 32)), styles.center]}>{words}</Text>
+      style={({ pressed }: { pressed: boolean }) => [styles.answer, low && styles.lowAnswer, on && styles.on, dark && styles.dark, pressed && styles.pressed]}>
+      <Text allowFontScaling={false} style={[serif(fitTitle(words.replace(/ /g, '\u00a0'), Math.round(31 * grow), col - 32), dark ? c.onButton : c.ink), styles.center]}>{words}</Text>
     </HapticPressable>
+  );
+}
+/** The two buttons under a clock. While it stands still, the dark one goes on. */
+export function PauseStop({ halted, words, onPause, onStop }: { halted: boolean; words: { pause: string; on: string; stop: string }; onPause: () => void; onStop: () => void }): React.ReactElement {
+  const { grow, low } = useRunSizes();
+  return (
+    <>
+      <Answer words={halted ? words.on : words.pause} dark={halted} onPress={onPause} testID="run-pause" />
+      <HapticPressable intent="medium" onPress={onStop} accessibilityRole="button" accessibilityLabel={words.stop} testID="run-stop"
+        style={({ pressed }: { pressed: boolean }) => [styles.stop, low && styles.lowStop, halted && styles.pale, pressed && styles.pressed]}>
+        <Text allowFontScaling={false} style={[inter(Math.round(22 * grow), halted ? c.ink : c.onButton), styles.bold]}>{words.stop}</Text>
+      </HapticPressable>
+    </>
   );
 }
 export function Chip({ words, onPress, testID, wide = false, on = false }: { words: string; onPress: () => void; testID: string; wide?: boolean; on?: boolean }): React.ReactElement {
   const { label } = useRunSizes();
   return (
-    <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={words} testID={testID}
+    <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={words} accessibilityState={{ selected: on }} testID={testID}
       style={({ pressed }: { pressed: boolean }) => [styles.chip, wide && styles.wide, on && styles.on, pressed && styles.pressed]}>
       <Text allowFontScaling={false} numberOfLines={1} style={inter(label)}>{words}</Text>
     </HapticPressable>
@@ -188,6 +213,8 @@ export const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   top: { height: TOP_ROW, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: GUTTER },
   word: { minWidth: TOP_ROW, height: TOP_ROW, alignItems: 'flex-end', justifyContent: 'center' },
+  backWord: { minHeight: TOP_ROW, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  chevron: { marginLeft: -6 },
   content: { flexGrow: 1, paddingHorizontal: GUTTER, paddingBottom: 12 },
   foot: { paddingHorizontal: GUTTER },
   sentence: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
@@ -196,6 +223,11 @@ export const styles = StyleSheet.create({
   lined: { borderBottomColor: c.mark, alignSelf: 'flex-start' },
   question: { marginTop: 6 },
   answer: { minHeight: 78, borderRadius: radius.chip, borderWidth: 1, borderColor: c.edge, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  lowAnswer: { minHeight: 62, marginTop: 8 },
+  dark: { backgroundColor: c.button, borderColor: c.button },
+  stop: { minHeight: 92, borderRadius: 46, backgroundColor: c.button, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  lowStop: { minHeight: 74, marginTop: 8 },
+  pale: { backgroundColor: 'transparent', borderWidth: 1, borderColor: c.edge },
   on: { backgroundColor: c.panel, borderColor: c.fill, borderWidth: 2 },
   chip: { alignSelf: 'flex-start', minHeight: 48, borderRadius: radius.chip, borderWidth: 1, borderColor: c.edge, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   wide: { alignSelf: 'stretch', flexGrow: 1, minHeight: 56, paddingHorizontal: 6 },

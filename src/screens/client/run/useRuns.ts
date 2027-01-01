@@ -1,15 +1,13 @@
-/** RUN-LOG-M: the runs Train shows: those of the server, those this phone keeps until there is a signal, and a clock that runs. */
+/** RUN-LOG-M: the runs Train shows: those of the server and those this phone keeps until there is a signal. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { exerciseHistoryApi } from '../../../api/exerciseHistoryApi';
 import { workoutSyncEvents } from '../../../offline';
 import { listUnsentWorkouts, type UnsentWorkout } from '../../../offline/unsentWorkouts';
-import { loadRunDraft } from '../../../storage/runDraft';
 import { logger } from '../../../utils/logger';
 import { YOUR_COACH, atStart, firstNameOrNull } from '../../../utils/userName';
 import { readRun, type LoggedRunRow, type SavedRun } from '../../../utils/run/runLog';
-import { isRunning, type RunAnswers } from '../../../utils/run/runAnswers';
 
 /** Newest first. A run the phone still has to send, or to send again, stands in place of the server's older one. */
 export function mergedRuns(rows: readonly LoggedRunRow[], unsent: readonly UnsentWorkout[]): SavedRun[] {
@@ -25,13 +23,11 @@ export function mergedRuns(rows: readonly LoggedRunRow[], unsent: readonly Unsen
 /** The newest of each kind. */
 export const lastOfEachKind = (runs: readonly SavedRun[]): SavedRun[] => runs.filter((run, i) => runs.findIndex((one) => one.kind === run.kind) === i);
 
-export function useRuns(rows: readonly LoggedRunRow[], userId: string | undefined): { runs: SavedRun[]; clock: RunAnswers | null } {
+export function useRuns(rows: readonly LoggedRunRow[], userId: string | undefined): { runs: SavedRun[] } {
   const [unsent, setUnsent] = useState<UnsentWorkout[]>([]);
-  const [clock, setClock] = useState<RunAnswers | null>(null);
   const read = useCallback(() => {
     if (!userId) return;
     listUnsentWorkouts(userId).then(setUnsent, (err: unknown) => logger.warn('useRuns', 'the queue was not read', err));
-    void loadRunDraft(userId).then((draft) => setClock(isRunning(draft) ? draft : null));
   }, [userId]);
   useFocusEffect(read);
   useEffect(() => {
@@ -40,7 +36,7 @@ export function useRuns(rows: readonly LoggedRunRow[], userId: string | undefine
     return () => { workoutSyncEvents.off('synced', read); workoutSyncEvents.off('queued', read); };
   }, [read]);
   const runs = useMemo(() => mergedRuns(rows, unsent), [rows, unsent]);
-  return { runs, clock };
+  return { runs };
 }
 
 /** What the coach wrote back to a run, read where the app reads it already: in the history of its exercise. */

@@ -286,7 +286,7 @@ export type WorkoutStackParamList = {
   ActiveWorkout: ActiveWorkoutRoutes['ActiveWorkout'];
   WorkoutHistoryEdit: { workout: string };
   /** RUN-LOG-M: a run asked question by question. `last`: the newest of each kind; `open`: a saved one, on its page. */
-  RunLog: { last?: SavedRun[]; open?: SavedRun } | undefined;
+  RunLog: { last?: SavedRun[]; open?: SavedRun; start?: boolean } | undefined;
   RoutineBuilder: { routineId?: string } | undefined;
   CoachGuidelines: undefined;
   /**

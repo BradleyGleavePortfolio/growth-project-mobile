@@ -131,6 +131,8 @@ export interface Run {
   seconds: number | null;
   meters: number | null;
   felt: number | null;
+  /** Seconds of a measured run without a distance (no signal, the app closed). Its two numbers then say no pace. */
+  missing?: number;
   /** The client's own words, also those written to the run inside a workout. */
   words: string;
 }
@@ -149,9 +151,9 @@ type Numbers = Pick<Run, 'seconds' | 'meters'>;
 export const numbersText = ({ seconds, meters }: Numbers, unit: RunUnit): string =>
   [meters ? farText(meters, unit) : '', seconds ? longText(seconds) : ''].filter(Boolean).join(', ');
 /** For the coach and the list: "3.1 miles in 28 min, 9:02 a mile". */
-export function runSentence({ kind: k, seconds, meters }: Pick<Run, 'kind'> & Numbers, system: UnitSystem): string {
+export function runSentence({ kind: k, seconds, meters, missing }: Pick<Run, 'kind' | 'missing'> & Numbers, system: UnitSystem): string {
   const unit = unitFor(k, system);
-  const pace = paceText(k, seconds, meters, unit);
+  const pace = missing ? '' : paceText(k, seconds, meters, unit);
   return pace ? `${farText(meters as number, unit)} in ${longText(seconds as number)}, ${pace}` : numbersText({ seconds, meters }, unit);
 }
 export const feltSentence = (felt: number | null | undefined): string => {
@@ -160,8 +162,8 @@ export const feltSentence = (felt: number | null | undefined): string => {
 };
 
 /** The exercise of a run as it is saved. `note`: what the client wrote to it inside a workout. */
-export function runExercise(k: RunKind, { seconds, meters, felt }: Numbers & { felt: number | null }, system: UnitSystem, began: number | null = null, note = '') {
-  const words = [numbersText({ seconds, meters }, unitFor(k, system)), began === null ? '' : `began ${hourText(began)}`].filter(Boolean).join(', ');
+export function runExercise(k: RunKind, { seconds, meters, felt, missing }: Numbers & Pick<Run, 'felt' | 'missing'>, system: UnitSystem, began: number | null = null, note = '') {
+  const words = [numbersText({ seconds, meters }, unitFor(k, system)), began === null ? '' : `began ${hourText(began)}`, missing && meters ? `${longText(missing)} not measured` : ''].filter(Boolean).join(', ');
   return {
     exercise_name: k.exercise, muscle_group: 'cardio', sets_completed: 1, reps_per_set: [] as number[], weight_per_set: [] as number[],
     ...(felt === null ? {} : { rpe: felt }),
@@ -187,14 +189,15 @@ export function runPayload(run: Run, system: UnitSystem): Record<string, unknown
   };
 }
 
-const WORDS = /^(?:([\d,]*\.?\d+) (miles?|km|yards?|meters?)(?:, |\. |$))?(?:(?:(\d+) h ?)?(?:(\d+) min)?(?:(\d+) sec)?(?:, |\. |$))?(?:began (\d{1,2}:\d\d [ap]m)(?:\. |$))?/;
+const WORDS = /^(?:([\d,]*\.?\d+) (miles?|km|yards?|meters?)(?:, |\. |$))?(?:(?:(\d+) h ?)?(?:(\d+) min)?(?:(\d+) sec)?(?:, |\. |$))?(?:began (\d{1,2}:\d\d [ap]m)(?:, |\. |$))?(?:(?:(\d+) h ?)?(?:(\d+) min)?(?:(\d+) sec)? not measured(?:\. |$))?/;
 const UNIT_OF: Record<string, RunUnit> = { mile: 'mi', miles: 'mi', km: 'km', yard: 'yd', yards: 'yd', meter: 'm', meters: 'm' };
 /** The words of `runExercise` read again. `note` is what the client wrote behind them. */
-export function readWords(notes: string | null | undefined): Numbers & { beganAt: string | null; note: string } {
+export function readWords(notes: string | null | undefined): Numbers & { beganAt: string | null; missing?: number; note: string } {
   const text = (notes ?? '').trim();
-  const [all, far, unit, h, min, sec, beganAt] = WORDS.exec(text) ?? [''];
+  const [all, far, unit, h, min, sec, beganAt, mh, mm, ms] = WORDS.exec(text) ?? [''];
   const seconds = Number(h ?? 0) * 3600 + Number(min ?? 0) * 60 + Number(sec ?? 0);
-  return { meters: far && unit ? toMeters(Number(far.replace(/,/g, '')), UNIT_OF[unit]) : null, seconds: seconds || null, beganAt: beganAt ?? null, note: text.slice(all.length).trim() };
+  const missing = Number(mh ?? 0) * 3600 + Number(mm ?? 0) * 60 + Number(ms ?? 0);
+  return { ...(missing ? { missing } : {}), meters: far && unit ? toMeters(Number(far.replace(/,/g, '')), UNIT_OF[unit]) : null, seconds: seconds || null, beganAt: beganAt ?? null, note: text.slice(all.length).trim() };
 }
 
 export interface LoggedRunExercise {
@@ -208,7 +211,7 @@ export function readRunExercise(e: LoggedRunExercise) {
   const counted = [...(e.reps_per_set ?? []), ...(e.weight_per_set ?? [])].some((n) => n > 0);
   if (!k || counted || e.asked_unit || e.plan_assignment_id) return null;
   const said = readWords(e.notes);
-  return { kind: k, seconds: e.duration_seconds ?? said.seconds, meters: e.distance_meters ?? said.meters, felt: e.rpe ?? null, beganAt: said.beganAt, note: said.note };
+  return { kind: k, seconds: e.duration_seconds ?? said.seconds, meters: e.distance_meters ?? said.meters, felt: e.rpe ?? null, beganAt: said.beganAt, missing: said.missing, note: said.note };
 }
 export interface LoggedRunRow {
   id?: string; date?: string | null; created_at?: string | null; started_at?: string | null; notes?: string | null; exercises?: readonly LoggedRunExercise[] | null;
@@ -222,7 +225,7 @@ export function readRun(row: LoggedRunRow): SavedRun | null {
   const told = row.started_at ? Date.parse(row.started_at) : NaN;
   const began = Number.isNaN(told) ? atHour(day, e.beganAt) : told;
   return {
-    kind: e.kind, day, began, seconds: e.seconds, meters: e.meters, felt: e.felt, words: [row.notes?.trim(), e.note].filter(Boolean).join('\n'), id: row.id ?? null, key: null,
+    kind: e.kind, day, began, seconds: e.seconds, meters: e.meters, felt: e.felt, ...(e.missing ? { missing: e.missing } : {}), words: [row.notes?.trim(), e.note].filter(Boolean).join('\n'), id: row.id ?? null, key: null,
     beganAt: e.beganAt ?? (began === null ? null : hourText(began)), writtenAt: writtenAt(day, told, e.beganAt, row.created_at),
   };
 }

@@ -30,7 +30,8 @@ export function RunSaved({ run, sent, coach, comment, system, onChange, onDone }
     return () => heard.remove();
   }, []);
   const unit = unitFor(run.kind, system);
-  const pace = paceText(run.kind, run.seconds, run.meters, unit);
+  const pace = run.missing ? '' : paceText(run.kind, run.seconds, run.meters, unit);
+  const correct = run.missing && run.meters ? w.missing(unit, longText(run.missing), farText(run.meters, unit)) : run.meters || run.seconds ? w.correct : '';
   const began = run.beganAt ?? (run.began === null ? null : hourText(run.began));
   const lit: TextStyle = { ...serif(Math.round(62 * Math.min(grow, 1.25)), c.ink, 1.13), fontFamily: 'CormorantGaramond_600SemiBold' };
   const line = serif(Math.round(29 * grow), c.ink, 1.2);
@@ -58,6 +59,7 @@ export function RunSaved({ run, sent, coach, comment, system, onChange, onDone }
       {run.meters ? part('far', farText(run.meters, unit), lit, 3) : null}
       {run.seconds ? part('long', longText(run.seconds), lit, 3) : null}
       {pace ? <Text allowFontScaling={false} style={[inter(small + 1, c.soft), styles.pace]}>{pace}</Text> : null}
+      {correct ? <Text allowFontScaling={false} style={[inter(small + 1, c.soft), pace ? undefined : styles.pace]} testID="run-correct">{correct}</Text> : null}
       {part('hour', [capital(dayText(run.day)), began].filter(Boolean).join(', '), line)}
       {run.felt && feltWord(run.felt) ? part('felt', feltWord(run.felt) as string, line) : null}
       {comment ? <Text allowFontScaling={false} style={[inter(label), styles.comment]} testID="run-comment">{`${comment.coach}: ${comment.body}`}</Text> : null}
@@ -76,7 +78,7 @@ export function RunSaved({ run, sent, coach, comment, system, onChange, onDone }
 const styles = StyleSheet.create({
   saved: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   part: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start', marginTop: 2 },
-  pace: { marginTop: 10, marginBottom: 8 },
+  pace: { marginTop: 10 },
   comment: { marginTop: 12 },
   adds: { marginTop: 14 },
   own: { minHeight: 56, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: c.edge },

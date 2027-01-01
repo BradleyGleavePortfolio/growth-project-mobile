@@ -26,6 +26,13 @@ jest.mock('../../../../config/featureFlags', () => {
   return { ...actual, featureFlags: { ...actual.featureFlags, clientTrainV2: true, romanChat: false, learnCourses: false, clientTutorial: false } };
 });
 
+// The counting part has its own tests: here a run that moves by itself.
+const mockLive: { now?: { engine: unknown } } = {};
+jest.mock('../../../../utils/run/live/useLiveRun', () => {
+  const actual = jest.requireActual('../../../../utils/run/live/useLiveRun');
+  return { ...actual, useLiveRun: (userId: string) => actual.useLiveRun(userId, mockLive.now?.engine) };
+});
+
 import ActiveWorkoutScreen from '../../ActiveWorkoutScreen';
 import WorkoutScreen from '../../WorkoutScreen';
 import RunLogScreen from '../RunLogScreen';
@@ -36,6 +43,7 @@ import api from '../../../../services/api';
 import { queryClient } from '../../../../services/queryClient';
 import { answerWith } from '../../../../services/__fixtures__/phoneNetwork';
 import { allAnswered } from '../../../../testSupport/answers';
+import { standInRun } from '../../../../testSupport/standInRun';
 import { authEvents } from '../../../../utils/authEvents';
 
 jest.setTimeout(30_000);
@@ -53,6 +61,7 @@ let back: Array<() => boolean>;
 let day: Partial<Record<keyof typeof plan, unknown>>;
 /** No two cases press "Next" at one time: the button takes two taps within half a second for one. */
 let [start, cases] = [0, 0];
+let live: ReturnType<typeof standInRun>;
 
 const plan = {
   id: 'a', workout_plan_id: 'plan-a', client_id: MAYA, assigned_by_coach_id: 'coach-1', scheduled_for: DAY, completed_at: null, post_rpe: null, post_notes: null,
@@ -139,6 +148,8 @@ const REAL: never[] = ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeou
 beforeEach(async () => {
   [held, sent, back, signal, knows, coached, units] = [[], [], [], true, false, true, 'imperial'];
   day = {};
+  live = standInRun();
+  mockLive.now = live;
   cases += 1;
   start = at(21, 12) + cases * 4000;
   jest.useFakeTimers({ now: start, doNotFake: REAL });
@@ -154,11 +165,11 @@ beforeEach(async () => {
 afterEach(async () => { await cleanup(); queryClient.clear(); jest.useRealTimers(); jest.restoreAllMocks(); });
 
 describe('a run that is over', () => {
-  it('three plain answers to "When?"; earlier today asks how long first, and offers only what can be true', async () => {
+  it('two plain answers to "When?"; earlier today asks how long first, and offers only what can be true', async () => {
     await open();
     await begin();
     expect(question()).toBe('When?');
-    expect(screen.getAllByTestId(/^run-answer-/).map((one) => one.props.accessibilityLabel)).toEqual(['I am starting now', 'I just finished', 'Earlier']);
+    expect(screen.getAllByTestId(/^run-answer-/).map((one) => one.props.accessibilityLabel)).toEqual(['I just finished', 'Earlier']);
     await tap('run-answer-earlier');
     expect(question()).toBe('How long?');
     await type('28');
@@ -282,60 +293,6 @@ describe('a run that is over', () => {
   });
 });
 
-describe('a run that starts now', () => {
-  it('one tap after "Which one?" and the clock runs, by the time since the start, also after the app was closed', async () => {
-    await open();
-    await begin();
-    await tap('run-answer-now');
-    expect(says('run-clock-face')).toBe('0:00');
-    expect(screen.getByText('Began 9:12 pm')).toBeTruthy();
-    // The app is closed, and opened again 12 minutes and 48 seconds after the start.
-    await cleanup();
-    queryClient.clear();
-    jest.setSystemTime(start + 768_000);
-    await open();
-    expect((await screen.findByTestId('train-run-clock')).props.accessibilityLabel).toBe('Outdoor run. Began 9:12 pm, the clock is running');
-    await tap('train-run-clock');
-    await waitFor(() => expect(says('run-clock-face')).toBe('12:48'));
-  });
-
-  it('Pause stands still, Go on goes on, Stop asks how far, and Back there lets the clock run on', async () => {
-    await open();
-    await begin();
-    await tap('run-answer-now');
-    jest.setSystemTime(start + 480_000);
-    await tap('run-pause');
-    expect([says('run-clock-face'), says('run-clock-began')]).toEqual(['8:00', 'Paused']);
-    jest.setSystemTime(start + 1_080_000);
-    await tap('run-pause');
-    jest.setSystemTime(start + 2_280_000);
-    await tap('run-stop');
-    expect([question(), sentence()]).toEqual(['How far?', 'Outdoor run, today 9:12 pm, 28 min']);
-    await goBack();
-    jest.setSystemTime(start + 2_340_000);
-    await waitFor(() => expect(says('run-clock-face')).toBe('29:00'));
-    await tap('run-stop');
-    await type('3.1');
-    await next();
-    await tap('run-answer-3');
-    await waitFor(() => expect(held).toMatchObject([{ workout_name: 'Outdoor run, 3.1 miles, 29 min', exercises: [{ notes: '3.1 miles, 29 min, began 9:12 pm' }] }]));
-  });
-
-  it('leaving asks: the clock goes on by itself, or the run is thrown away', async () => {
-    await open();
-    await begin();
-    await tap('run-answer-now');
-    await goBack();
-    expect(asked()[2].map(({ text }) => text)).toEqual(['Leave it running', 'Throw this away', 'Stay here']);
-    await act(async () => { asked()[2][0].onPress?.(); });
-    await tap('train-run-clock');
-    await tap('line-cross');
-    await act(async () => { asked()[2][1].onPress?.(); });
-    await waitFor(() => expect(screen.queryByTestId('train-run-clock')).toBeNull());
-    expect(held).toEqual([]);
-  });
-});
-
 it('next time the last one stands first with its numbers, and its way is offered, never filled in', async () => {
   await open();
   await theRun();
@@ -412,4 +369,143 @@ it('the new server gets the fields at once; kilometers by the setting; what the 
   queryClient.clear();
   await next();
   await waitFor(() => expect(screen.getByTestId('train-run-0').props.accessibilityLabel).toBe('Outdoor run. 5 km, 28 min. Sam: Take Session A tomorrow.'));
+});
+
+describe('a run that starts now', () => {
+  const after = async (seconds: number) => { jest.setSystemTime(Date.now() + seconds * 1000); await act(async () => { live.tell(); }); };
+  const words = (testID: string) => {
+    const read = (node: unknown): string => (typeof node === 'string' ? node : Array.isArray(node) ? node.map(read).join('') : node && typeof node === 'object' ? read((node as { children?: unknown }).children ?? '') : '');
+    return read(screen.getByTestId(testID).children.map((one) => (typeof one === 'string' ? one : one.toJSON?.() ?? '')));
+  };
+  const unitOf = () => screen.getByTestId('run-unit', { includeHiddenElements: true }).props.children as string;
+  const go = async (kind = 'Outdoor Run') => { await tap('train-start-run'); await tap(`run-kind-${kind}`); };
+
+  it('says why before the phone asks, looks for the first point in words and never 0.00, then counts; Stop, one answer, saved', async () => {
+    await open();
+    await go();
+    expect(says('run-why-words')).toBe('To count your miles, TGP needs to know where you are while you run.');
+    expect(screen.getByText('The way you take is not kept. Your coach Sam sees how far and how long, never where.')).toBeTruthy();
+    await next();
+    expect([says('run-finding'), says('run-clock-face'), words('run-say')]).toEqual(['Finding you', '0:00', 'Your miles start in a moment.']);
+    await after(768);
+    expect([says('run-far'), unitOf(), says('run-clock-face')]).toEqual(['1.38', 'miles', '12:48']);
+    expect(words('run-say')).toBe('9:15 a mile so far');
+    await tap('run-stop');
+    expect([question(), sentence()]).toEqual(['How did it feel?', '']);
+    expect(screen.getByText('1.38 miles')).toBeTruthy();
+    await tap('run-answer-6');
+    await screen.findByTestId('run-saved');
+    await waitFor(() => expect(held).toMatchObject([{ workout_name: 'Outdoor run, 1.38 miles, 13 min', exercises: [{ rpe: 6 }] }]));
+    expect(says('run-correct')).toBe('Tap a number to correct it.');
+    // Nothing is left of the run but what was saved, and no place is in it.
+    expect(live.engine.get()).toBeNull();
+    expect(JSON.stringify(sent)).not.toMatch(/latitude|longitude|coords/i);
+  });
+
+  it('Stop by mistake: the run went on behind the question; a pause stays a pause', async () => {
+    live.world.phone = 'yes';
+    await open();
+    await go();
+    await after(780);
+    await tap('run-stop');
+    await after(180);
+    expect(screen.getByText('Not done? Go on')).toBeTruthy();
+    await goBack();
+    expect([says('run-clock-face'), words('run-say')]).toEqual(['16:00', 'You are back. TGP went on counting.']);
+    await tap('run-pause');
+    expect(words('run-say')).toBe('Paused. Nothing is counted.');
+    await after(60);
+    await tap('run-stop');
+    await tap('run-go-on');
+    expect([says('run-clock-face'), words('run-say')]).toEqual(['16:00', 'Paused. Nothing is counted.']);
+  });
+
+  it('no signal: the miles stand still; the gap is told, says no pace, and goes when the miles are corrected', async () => {
+    live.world.phone = 'yes';
+    await open();
+    await go();
+    await after(600);
+    live.world.lost = true;
+    await after(240);
+    expect(words('run-say')).toBe('No signal. Your miles stand still. The clock goes on.');
+    live.world.lost = false;
+    await after(0);
+    expect(words('run-say')).toBe('No signal for 4 min. Those miles are missing.');
+    await tap('run-stop');
+    await tap('run-skip');
+    await screen.findByTestId('run-saved');
+    expect(says('run-correct')).toMatch(/^The miles of 4 min are missing\. Tap 1\.07 miles to correct it\.$/);
+    expect(screen.queryByText(/a mile$/)).toBeNull();
+    await waitFor(() => expect(held).toMatchObject([{ exercises: [{ notes: '1.07 miles, 14 min, began 9:12 pm, 4 min not measured' }] }]));
+    await tap('run-saved-far');
+    await type('1.5');
+    await next();
+    await waitFor(() => expect(held).toMatchObject([{ exercises: [{ notes: '1.5 miles, 14 min, began 9:12 pm' }] }]));
+    expect(screen.getByText('9:20 a mile')).toBeTruthy();
+  });
+
+  it('after a no the clock runs alone and how far is asked at the end; "Turn it on" counts from then on', async () => {
+    live.world.answer = 'no';
+    await open();
+    await go();
+    await next();
+    await after(768);
+    expect(says('run-clock-face')).toBe('12:48');
+    expect(screen.queryByTestId('run-far')).toBeNull();
+    expect(words('run-say')).toContain('Your location is not allowed, so only the clock runs. You can tell how far at the end.');
+    await tap('run-stop');
+    expect(question()).toBe('How far?');
+    await tap('run-go-on');
+    live.world.answer = 'yes';
+    await tap('run-turn-on');
+    await after(300);
+    expect(screen.getByTestId('run-far')).toBeTruthy();
+  });
+
+  it('a treadmill asks for no place, and its own number at the end', async () => {
+    await open();
+    await go('Treadmill Run');
+    expect(screen.queryByTestId('run-why')).toBeNull();
+    await after(1680);
+    expect([says('run-clock-face'), words('run-say')]).toEqual(['28:00', 'The treadmill shows how far. You can tell it at the end.']);
+    await tap('run-stop');
+    expect(question()).toBe('How far does the treadmill say?');
+    await type('3.1');
+    await next();
+    await tap('run-answer-3');
+    await waitFor(() => expect(held).toMatchObject([{ workout_name: 'Treadmill, 3.1 miles, 28 min' }]));
+  });
+
+  it('the kind and the unit can be changed while it goes on, and nothing starts anew', async () => {
+    live.world.phone = 'yes';
+    await open();
+    await go();
+    await after(561);
+    expect(says('run-far')).toBe('1.00');
+    expect(unitOf()).toBe('mile');
+    await tap('run-change-kind');
+    expect(screen.getByText('The clock goes on.')).toBeTruthy();
+    await tap('run-units-metric');
+    await tap('run-kind-Walk');
+    await waitFor(() => expect([says('run-far'), unitOf()]).toEqual(['1.60', 'km']));
+    expect(screen.getByLabelText('Change Walk')).toBeTruthy();
+    expect(says('run-clock-face')).toBe('9:21');
+  });
+
+  it('leaving asks: it goes on by itself with its numbers on Train, or is thrown away', async () => {
+    live.world.phone = 'yes';
+    await open();
+    await go();
+    await after(768);
+    await goBack();
+    expect(asked()[2].map(({ text }) => text)).toEqual(['Leave it running', 'Throw this away', 'Stay here']);
+    await act(async () => { asked()[2][0].onPress?.(); });
+    expect((await screen.findByTestId('train-run-clock')).props.accessibilityLabel).toBe('Outdoor run. 1.38 miles, 12:48');
+    expect(screen.queryByTestId('train-start-run')).toBeNull();
+    await tap('train-run-clock');
+    await tap('line-cross');
+    await act(async () => { asked()[2][1].onPress?.(); });
+    await screen.findByTestId('train-start-run');
+    expect(held).toEqual([]);
+  });
 });

@@ -18,6 +18,8 @@ export interface RunAnswers {
   hour?: { day: string; began: number | null };
   meters?: number | null;
   felt?: number | null;
+  /** Seconds without a distance, as in Run; gone once the person says how far it was. */
+  missing?: number;
   /** In a workout: the units the numbers were given in, for the words they are saved with. */
   system?: UnitSystem;
 }
@@ -66,6 +68,7 @@ export function whenAnswer(when: NonNullable<RunAnswers['when']>, now = Date.now
 /** An hour that a longer run has made impossible is asked for again. */
 export function withAnswer(a: RunAnswers, patch: Partial<RunAnswers>, now = Date.now()): RunAnswers {
   const next = { ...a, ...patch };
+  if ('meters' in patch && patch.meters !== a.meters) delete next.missing;
   const began = next.hour?.began;
   if (began && began + (next.seconds ?? 0) * 1000 > now) delete next.hour;
   if (next.kind !== a.kind && runKind(next.kind)?.way === null) delete next.meters;
@@ -77,9 +80,9 @@ export function runOf(a: RunAnswers, words = '', now = Date.now()): Run | null {
   if (!kind) return null;
   const began = beganOf(a);
   const day = a.when === 'earlier' && a.hour ? a.hour.day : instantDay(began ?? a.endedAt ?? now);
-  return { kind, began, day, seconds: a.seconds ?? null, meters: a.meters ?? null, felt: a.felt ?? null, words };
+  return { kind, began, day, seconds: a.seconds ?? null, meters: a.meters ?? null, felt: a.felt ?? null, ...(a.missing ? { missing: a.missing } : {}), words };
 }
 /** A saved run as the answers that made it, to change one of them. */
 export const answersOf = (run: Run | SavedRun): RunAnswers => ({
-  kind: run.kind.exercise, when: 'earlier', seconds: run.seconds, hour: { day: run.day, began: run.began }, meters: run.meters, felt: run.felt,
+  kind: run.kind.exercise, when: 'earlier', seconds: run.seconds, hour: { day: run.day, began: run.began }, meters: run.meters, felt: run.felt, missing: run.missing,
 });
