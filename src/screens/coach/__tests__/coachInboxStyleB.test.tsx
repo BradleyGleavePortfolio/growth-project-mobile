@@ -45,7 +45,7 @@ jest.mock('@react-navigation/native', () => ({
 
 import MessagesScreen from '../MessagesScreen';
 import PendingAiDraftsScreen from '../PendingAiDraftsScreen';
-import { draftKinds } from '../inboxStyleB';
+import { draftChips, romanDraftsCount } from '../romanDraftsCount';
 import { coachInboxB } from '../../../theme/tokens';
 import type { AiActionDraftRow } from '../../../api/types/coachAiExecution';
 
@@ -70,8 +70,9 @@ beforeEach(() => {
 });
 
 it('counts Stream 2 drafts by kind, as the coach Home does', () => {
-  expect(draftKinds(queue)).toEqual({ total: 3, kinds: [{ count: 2, label: 'Workouts' }, { count: 1, label: 'Nudge' }] });
-  expect(draftKinds([])).toEqual({ total: 0, kinds: [] });
+  const of = (rows: AiActionDraftRow[]) => { const c = romanDraftsCount(rows, 'ok', null); return { total: c.waiting, kinds: draftChips(c.kinds) }; };
+  expect(of(queue)).toEqual({ total: 3, kinds: [{ count: 2, label: 'Workouts' }, { count: 1, label: 'Nudge' }] });
+  expect(of([])).toEqual({ total: 0, kinds: [] });
 });
 
 it('shows Roman\'s drafts while drafts wait; the button opens the Pending AI drafts screen', async () => {

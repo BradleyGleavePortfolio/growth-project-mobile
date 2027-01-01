@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '../../../../services/api';
@@ -7,6 +7,8 @@ import { PathChangeDraftCard } from '../PathChangeDraftCard';
 import { PathChangeDrafts, usePathChangeDrafts } from '../PathChangeDrafts';
 import type { PathChangeDraft } from '../../../../api/copilotApi';
 
+const mockWindow = { width: 360, height: 640, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
 jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get: jest.fn(), patch: jest.fn() } }));
 jest.mock('../../../../api/programsApi', () => ({ programsApi: { assignableClients: jest.fn(async () => [{ id: 'c1', name: 'Maya Okafor', email: '' }]) } }));
 jest.mock('../../../../config/featureFlags', () => ({ featureFlags: { clientPathCopilot: true } }));
@@ -34,7 +36,7 @@ const card = (draft: PathChangeDraft, decide = jest.fn(async () => undefined), o
 
 const List = () => <PathChangeDrafts query={usePathChangeDrafts(true)} />;
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { jest.clearAllMocks(); mockWindow.fontScale = 1; });
 
 test('the row shows who asked, the one change, Roman\'s reason and the three decisions', async () => {
   const { ui } = card(move);
@@ -138,6 +140,21 @@ test('AI help turned off since: the coach sees the notice and can still Decline;
   expect(s.getByText('Decline')).toBeTruthy();
   await act(async () => fireEvent.press(s.getByText('Approve')));
   expect(s.getByText('That did not go through. Try again.')).toBeTruthy();
+});
+
+// REFINE-2-3: at 200 percent the number the coach approves read "2,25" above "0 kcal", and the button "Appr...".
+test.each([1, 1.3, 2])('letters at %s: the tiles and the buttons stand beside each other at normal size, one under the other above it', async (fontScale) => {
+  mockWindow.fontScale = fontScale;
+  const large = fontScale > 1;
+  const s = await render(card(kcal).ui);
+  const flat = (id: string) => StyleSheet.flatten(s.getByTestId(id).props.style);
+  const beside = large ? 'column' : 'row';
+  expect([flat('copilot-tiles').flexDirection, flat('path-draft-actions').flexDirection]).toEqual([beside, beside]);
+  expect(['copilot-tile-now', 'copilot-tile-next', 'path-draft-approve', 'path-draft-edit'].map((id) => flat(id).flex)).toEqual(Array(4).fill(large ? undefined : 1));
+  // A number and its unit are one word then, and grow no further than the narrowest phone can hold.
+  const number = s.getByText('2,450 kcal');
+  expect([number.props.children, number.props.maxFontSizeMultiplier]).toEqual(large ? ['2,450\u00a0kcal', 2] : ['2,450 kcal', undefined]);
+  expect(s.getByLabelText('Now, 2,600 kcal. Suggested, 2,450 kcal.')).toBeTruthy();
 });
 
 test('the drafts list draws only Copilot rows, names them from the roster, and the old server array draws none', async () => {
