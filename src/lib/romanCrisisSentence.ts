@@ -1,7 +1,7 @@
 /**
  * What the app says about a coach and a client's chats with Roman (CRISIS-APP-COPY; ROMAN-QUIET-M, owner #DYN-E66).
  * One function, `romanPrivacyText`, decides for all four places (Trust Center "Who can see your data", Your
- * conversations with Roman, Messages, Settings > Roman and AI) from the last answer of GET /me/feature-flags:
+ * conversations with Roman, Roman's chat before the first question, Settings > Roman and AI) from the last answer of GET /me/feature-flags:
  * - `roman_crisis_alert` is in the answer: the coach is alerted. The exception follows the promise and, while the key
  *   is true and the last read did not fail, the crisis sentence follows the exception (owner #CRISIS-WORDING).
  * - the answer has no such key: nobody is alerted any more, so neither sentence is said, whoever wrote the text.
@@ -38,13 +38,13 @@ export function sentencesOf(text: string): string[] {
 
 /** A promise that the coach does not see Roman chats (v4, v5, the chats intro, Trust & Privacy). */
 const COACH_DOES_NOT_SEE = /never sees|private from your coach|^Not your coach/;
-/** The line on Messages, read as a whole: the coach's name in it may hold a full stop. */
-const MESSAGES_LINE = / never sees this chat\.$/;
+/** The line in Roman's chat, read as a whole: the coach's name in it may hold a full stop. */
+const CHAT_LINE = / never sees this chat\.$/;
 
 /** `text` as true as `alert` allows; '' when nothing of it is left. Text without a promise is returned as it is. */
 export function romanPrivacyText(text: string, alert: CoachAlert): string {
   const alerted = alert === 'on' || alert === 'crisis';
-  if (MESSAGES_LINE.test(text)) {
+  if (CHAT_LINE.test(text)) {
     return alerted ? text.replace(/\.$/, ', with one safety exception.') : alert === 'off' ? text : '';
   }
   const parts = sentencesOf(text);

@@ -37,7 +37,7 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 |---|---|
 | More gains a "your plan" group: Meal plan, Macro targets, Progress, Habits and check-in, Timeline, Exercise library | Each screen works on production routes and had no on-screen way in. Each has an honest empty state for a coachless client. Each opens with a native back header so the way back is always visible. |
 | Workout header gains an Exercise library icon | Same: `GET /exercise-catalog` is live; the library had no entry. |
-| Clients header gains an "At risk" pill (coach, owner) | `GET /coach/clients/risk-board` is live with nightly scores; its only entry was the retired Dashboard. |
+| Clients header gains an "At risk" pill (coach, owner); the pill and its page left the app again (LEFT-OVERS) | `GET /coach/clients/risk-board` is live with nightly scores; its only entry was the retired Dashboard. |
 | New coach consultation view: Client detail > Summary > Consultation | Owner ask: the coach sees every client's consultation answers easily. Reads `GET /coach/clients/:clientId/consultation` (backend #607, live). |
 | `Bloodwork` and `BloodworkReviewQueue` now register only behind `bloodwork` (OFF) | Personal training only. Before, a deep link or a stale navigate call could still open them. |
 
@@ -200,7 +200,6 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `ClientDetail` | Coach, sub-coach | Clients tab | Clients list row | `GET /coach/ai/drafts/:p` live (401)<br>`GET /coach/ai/drafts` live (401)<br>`GET /coach/ai/status` live (401)<br>`GET /coach/clients/:p/consultation` live (401)<br>+19 more, none missing |  | Works. ClientDetailScreen owned by #317; not edited here |
 | `ClientMessages` | Coach, sub-coach | Clients tab | MessagesScreen, ClientDetailScreen, ClientInsightScreen | `GET /coach/clients/:p/messages` live (401)<br>`GET /users/blocks` live (401)<br>`DELETE /users/:p/block` on backend main<br>`POST /coach/clients/:p/messages/read` on backend main<br>+4 more, none missing |  | Works, reachable |
 | `InviteCodes` | Coach, sub-coach | Clients tab | MessagesScreen, CoachHomeScreen, ClientsListScreen +2 | `GET /coach/invite-codes` live (401)<br>`DELETE /coach/invite-codes/:p` on backend main<br>`POST /coach/invite-codes` on backend main |  | Works, reachable |
-| `RiskBoard` | Coach, sub-coach | Clients tab | Clients header > At risk (coach, owner) | `GET /coach/clients/risk-board` live (401) |  | Wired in this PR (only entry was the retired Dashboard) |
 | `BloodworkReviewQueue` | Coach, sub-coach | Clients tab | none | none (local or static) | `bloodwork` | Hidden in this PR: registered only behind `bloodwork` (OFF) |
 | `CoachMacrosReview` | Coach, sub-coach | Clients tab | ClientDetailScreen | `GET /coach/clients/:p/macros/current` live (401)<br>`GET /coach/clients/:p/macros` live (401)<br>`GET /me/macros/current` live (401)<br>`DELETE /coach/macros/:p` on backend main<br>+2 more, none missing |  | Works, reachable |
 | `ClientConsultation` | Coach, sub-coach | Clients tab | Client detail > Summary > Consultation | `GET /coach/clients/:p/consultation` live (401)<br>`GET /coach/clients` live (401)<br>`GET /log/daily` live (401)<br>`GET /nutrition/water` live (401)<br>+8 more, none missing |  | New in this PR: consultation answers (backend #607) |

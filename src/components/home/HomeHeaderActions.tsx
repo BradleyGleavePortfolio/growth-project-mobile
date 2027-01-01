@@ -24,10 +24,8 @@
  * The coach name comes from `GET /v1/clients/me/coach` (same endpoint as
  * CoachIntroductionBanner); any failure keeps the generic label.
  *
- * C3B-S2 (MOCK-C3 Style B, `featureFlags.c3StyleB`): with Roman chat on, the
- * coach entry, the Roman avatar and "Ask Roman" all open the Messages list
- * (HomeStack `MessagesInbox`), where the coach and Roman sit side by side.
- * Flag off, or Roman chat off, every entry keeps its own destination.
+ * CHAT-OPEN (owner 01-01): one tap opens the chat, the coach's or Roman's. The
+ * list with both that stood in between (C3B-S2) is gone.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -133,9 +131,8 @@ export default function HomeHeaderActions({ layout = 'classic', ground }: { layo
       ? `Notifications, ${unreadCount > 99 ? '99+' : unreadCount} unread`
       : 'Notifications';
 
-  const toList = featureFlags.c3StyleB && featureFlags.romanChat;
-  const openMessages = () => navigation.navigate(toList ? 'MessagesInbox' : 'Messages');
-  const openRoman = () => navigation.navigate(toList ? 'MessagesInbox' : 'RomanChat');
+  const openMessages = () => navigation.navigate('Messages');
+  const openRoman = () => navigation.navigate('RomanChat');
   const hasCoach = !!coachId;
   // FR-880R2 (owner 10-23 "Dissapear"): while the coaching chat is closed (either person's block) Home offers no
   // "Message {coach}"; the slot stays empty (Roman's door stays) and the button comes back on unblock.

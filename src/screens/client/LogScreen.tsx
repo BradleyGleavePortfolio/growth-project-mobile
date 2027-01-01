@@ -184,6 +184,13 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   const [foodSaving, setFoodSaving] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [addedFoodName, setAddedFoodName] = useState<string | null>(null);
+  // LEFT-CLIENT (#CABO-E70): "... added to Breakfast." is about the food just logged. The next log, another day and leaving
+  // the page take it away. It is read out once: Android reads the live line, iOS has no live region and is told.
+  const startSaving = () => { setSavedMessage(null); setFoodSaving(true); };
+  const sayAdded = (line: string) => {
+    setSavedMessage(line);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
+  };
 
   // Quantity modal state
   const [selectedFood, setSelectedFood] = useState<SearchResult | null>(null);
@@ -292,8 +299,15 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     ? findPlanSlot(cache?.getQueryData<ClientTodayResponse>(['meal-plan', 'today', selectedDate]), sheetLink.planSlotId)?.slot : undefined;
   const planSheet = sheetPlanSlot
     ? somethingElseSheet(sheetPlanSlot, firstName(cache?.getQueryData<{ name?: string }>(['clients', 'me', 'coach'])?.name)) : undefined;
-  const navigation = React.useContext(contextOf(Navigation.NavigationContext)) as
-    { navigate: (name: string, params?: object) => void; setParams?: (params: object) => void } | undefined;
+  const navigation = React.useContext(contextOf(Navigation.NavigationContext)) as {
+    navigate: (name: string, params?: object) => void; setParams?: (params: object) => void;
+    addListener?: (event: 'blur' | 'focus', heard: () => void) => () => void;
+  } | undefined;
+  // Also on the way back: a food may have been saved after the client left.
+  useEffect(() => {
+    const off = (['blur', 'focus'] as const).map((event) => navigation?.addListener?.(event, () => setSavedMessage(null)));
+    return () => off.forEach((stop) => stop?.());
+  }, [navigation]);
   // HOME-NEXT-STEP: the meal Home's button asked for; FoodDayView takes it once.
   const askedMeal = (React.useContext(contextOf(Navigation.NavigationRouteContext)) as { params?: { meal?: MealType } } | undefined)?.params?.meal;
   // FOOD-PAGES-WEEK-ONE-M (part 1): the sheet opens on the foods. The search box takes the keyboard by itself only when the
@@ -458,7 +472,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       clearSearch();
     };
     setSaveFailure(null);
-    setFoodSaving(true);
+    startSaving();
 
     if (!online) {
       try {
@@ -492,7 +506,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       setSelectedFood(null);
       startAfresh();
       setAddedFoodName(selectedFood.name);
-      setSavedMessage(`${selectedFood.name} added to ${MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}.`);
+      sayAdded(`${selectedFood.name} added to ${MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}.`);
       onSaved?.();
       if (addSheetAfterLog.current === 'close') setModalVisible(false);
     } catch (err) {
@@ -513,7 +527,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     }
     const day = takeLogDay();
     const args = { ...manualFields, date: day, mealType: activeMealType, link: sheetLink };
-    setFoodSaving(true);
+    startSaving();
 
     if (!online) {
       try {
@@ -538,7 +552,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       // Psych Report #4: Analytics — meal_logged (manual flow)
       track(AnalyticsEvents.MEAL_LOGGED, { meal_type: activeMealType, source: 'manual' });
       setModalVisible(false);
-      setSavedMessage(`${manualFields.foodName.trim()} added to ${MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}.`);
+      sayAdded(`${manualFields.foodName.trim()} added to ${MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}.`);
       onSaved?.();
     } catch (err) {
       console.error('LogScreen: handleManualLog failed', err);
@@ -577,7 +591,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     const day = takeLogDay();
     // OFFLINE-FOOD-M: no signal: each food goes to the offline queue with its own key.
     if (!online) {
-      setFoodSaving(true);
+      startSaving();
       let queued = 0;
       try {
         queued = await queuePastMeal(meal, day, mealType, link);
@@ -601,7 +615,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       }
       return;
     }
-    setFoodSaving(true);
+    startSaving();
     try {
       const { added, failedNames } = await repeatPastMeal(meal, day, mealType, link);
       await refreshShownDay(currentUser.id, day, added > 0);
@@ -609,7 +623,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
         HapticService.success();
         track(AnalyticsEvents.MEAL_LOGGED, { meal_type: mealType, source: 'repeat_meal' });
         setModalVisible(false);
-        setSavedMessage(`${added} ${added === 1 ? 'food' : 'foods'} added to ${target}.`);
+        sayAdded(`${added} ${added === 1 ? 'food' : 'foods'} added to ${target}.`);
         onSaved?.();
       } else {
         HapticService.error();
@@ -644,7 +658,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     }
     savedSending.current = true;
     setSavingMealId(meal.id);
-    setFoodSaving(true);
+    startSaving();
     try {
       const outcome = await addSavedMeal(meal.id, day, mealType);
       if (outcome !== 'added') {
@@ -661,9 +675,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       await refreshShownDay(currentUser.id, day);
       onSaved?.();
       setModalVisible(false);
-      const line = `${meal.name} added to ${mealLabel(mealType)}.`;
-      setSavedMessage(line);
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
+      sayAdded(`${meal.name} added to ${mealLabel(mealType)}.`);
     } finally {
       savedSending.current = false;
       setSavingMealId(null);
@@ -697,7 +709,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     const args = {
       food: usualFood(usual), date: day, mealType: activeMealType, multiplier: 1, originalQuantity: 1, originalUnit: 'serving', link: sheetLink,
     };
-    setFoodSaving(true);
+    startSaving();
     try {
       if (!online) {
         await submitSearchLogOffline(args);
@@ -711,7 +723,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       await refreshShownDay(currentUser.id, day, true);
       HapticService.success();
       track(AnalyticsEvents.MEAL_LOGGED, { meal_type: activeMealType, source: 'usual_meal' });
-      setSavedMessage(`${usual.name} added to ${mealLabel(activeMealType)}.`);
+      sayAdded(`${usual.name} added to ${mealLabel(activeMealType)}.`);
       setModalVisible(false);
       onSaved?.();
     } catch (err) {
@@ -736,7 +748,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       foodName: eaten.name, calories: v(eaten.kcal), protein: v(eaten.protein), carbs: v(eaten.carbs), fat: v(eaten.fat),
       quantity: '1', unit: 'serving', date: day, mealType: slot.mealType, link: { planSlotId: slot.key },
     };
-    setFoodSaving(true);
+    startSaving();
     try {
       if (!online) {
         const name = await submitManualLogOffline(args);
@@ -750,7 +762,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       await refreshShownDay(currentUser.id, day, true);
       HapticService.success();
       track(AnalyticsEvents.MEAL_LOGGED, { meal_type: slot.mealType, source: 'meal_plan' });
-      setSavedMessage(`${eaten.name} added to ${mealLabel(slot.mealType)}.`);
+      sayAdded(`${eaten.name} added to ${mealLabel(slot.mealType)}.`);
       setPartOf(null);
       onSaved?.();
     } catch (err) {

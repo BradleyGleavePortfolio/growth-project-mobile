@@ -31,25 +31,14 @@ import { KeepTail } from './KeepTail';
 export { KeepTail }; // lives in KeepTail.tsx so K3's context chip can use it too (class-first)
 
 
-/** P1 (tappable, newest first, up to three monograms) or P1-0 (nobody: quiet, not tappable). */
+/** P1 (tappable, newest first, up to three monograms); nobody ended: no row (LEFT-OVERS). */
 export function PlanEndedHomeRow({ page, onOpen }: { page: PlanEndedPage; onOpen: () => void }) {
   const first = page.items[0];
-  const label = homeLabel(page);
-  if (!first || page.total === 0) {
-    return (
-      <View style={[hs.row, hs.rowQuiet]} accessible accessibilityLabel={label} testID="home-plan-ended-none">
-        <Ionicons name="refresh" size={24} color={forestPop.onDeepMuted} />
-        <View style={hs.grow}>
-          <Text style={[hs.title, hs.titleQuiet]}>{planEndedTitle(0)}</Text>
-          <Text style={hs.line}>Clients whose plan ended show here, newest first.</Text>
-        </View>
-      </View>
-    );
-  }
+  if (!first || page.total === 0) return null;
   return (
     <Pressable
       style={({ pressed }) => [hs.row, pressed && hs.pressed]} onPress={() => { void HapticService.softImpact(); onOpen(); }}
-      accessibilityRole="button" accessibilityLabel={label} testID="home-plan-ended"
+      accessibilityRole="button" accessibilityLabel={homeLabel(page)} testID="home-plan-ended"
     >
       <Ionicons name="refresh" size={24} color={forestPop.leaf} />
       <View style={hs.grow}>
@@ -212,10 +201,8 @@ const hs = StyleSheet.create({
     minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, paddingVertical: 10, paddingLeft: 12, paddingRight: 10,
     borderRadius: radius.button, borderLeftWidth: 4, borderLeftColor: forestPop.leaf, backgroundColor: styleA.deep2,
   },
-  rowQuiet: { borderLeftColor: styleA.line },
   grow: { flex: 1, minWidth: 0 },
   title: { fontFamily: SEMI, fontSize: 15, lineHeight: 20, color: styleA.onDeep },
-  titleQuiet: { color: forestPop.onDeepMuted }, // P1-0 (r3.py:69 `.wbrow.q .wbt`)
   lineRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   line: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: forestPop.onDeepMuted },
   monos: { flexDirection: 'row' },
