@@ -109,68 +109,13 @@ jest.mock('../lib/userCache', () => ({ readUserCacheSync: jest.fn(() => mockUser
 jest.mock('../services/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn(async () => undefined) } }));
 jest.mock('../services/sentry', () => ({ captureError: jest.fn(), captureErrorWithoutPii: jest.fn() }));
 
-// ── Fake phone database (the queue's one table) ───────────────────────────────
+// ── The phone's database ───────────────────────────────
 let mockQueueFails = false;
-type Row = { id: string; user_id: string; payload: string; client_key: string; assignment_json: string | null; sync_status: string; server_id: string | null };
-const mockRows: Row[] = [];
-const mockDb = {
-  runAsync: jest.fn(async (raw: string, args: unknown[]) => {
-    const sql = raw.replace(/\s+/g, ' ').trim();
-    if (sql.startsWith('INSERT INTO workout_logs')) {
-      if (mockQueueFails) throw new Error('database or disk is full');
-      mockRows.push({ id: String(args[0]), user_id: String(args[4]), payload: String(args[5]), client_key: String(args[6]),
-        assignment_json: args[7] as string | null, sync_status: 'pending', server_id: null });
-      return { changes: 1 };
-    }
-    if (sql.startsWith("UPDATE workout_logs SET payload = ?, assignment_json = ?, sync_status = 'pending'")) {
-      const r = mockRows.find((x) => x.id === args[4]);
-      if (r) Object.assign(r, { payload: args[0], assignment_json: args[1], sync_status: 'pending' });
-      return { changes: r ? 1 : 0 };
-    }
-    if (sql === "UPDATE workout_logs SET sync_status = 'synced', server_id = ? WHERE id = ?") {
-      const r = mockRows.find((x) => x.id === args[1]);
-      if (r) Object.assign(r, { sync_status: 'synced', server_id: args[0] });
-      return { changes: r ? 1 : 0 };
-    }
-    if (sql === 'UPDATE workout_logs SET assignment_json = NULL WHERE id = ?') {
-      const r = mockRows.find((x) => x.id === args[0]);
-      if (r) r.assignment_json = null;
-      return { changes: r ? 1 : 0 };
-    }
-    if (sql === "UPDATE workout_logs SET sync_status = 'dead_letter' WHERE client_key = ? AND sync_status = 'pending'") {
-      const r = mockRows.find((x) => x.client_key === args[0] && x.sync_status === 'pending');
-      if (r) r.sync_status = 'dead_letter';
-      return { changes: r ? 1 : 0 };
-    }
-    if (/^UPDATE workout_logs SET sync_status = '(dead_letter|conflict)' WHERE id = \?$/.test(sql)) {
-      const r = mockRows.find((x) => x.id === args[0]);
-      if (r) r.sync_status = /dead_letter/.test(sql) ? 'dead_letter' : 'conflict';
-      return { changes: r ? 1 : 0 };
-    }
-    if (sql === 'UPDATE workout_logs SET server_id = ? WHERE id = ?') {
-      const r = mockRows.find((x) => x.id === args[1]);
-      if (r) r.server_id = String(args[0]);
-      return { changes: r ? 1 : 0 };
-    }
-    throw new Error(`Unmodelled SQL in fixture: ${sql}`);
-  }),
-  getAllAsync: jest.fn(async (raw: string, args: unknown[]) => {
-    const sql = raw.replace(/\s+/g, ' ');
-    if (sql.includes('PRAGMA')) return [];
-    return mockRows.filter((r) => r.user_id === args[0] && (sql.includes('assignment_json IS NOT NULL')
-      ? r.sync_status === 'synced' && r.assignment_json !== null
-      : r.sync_status === 'pending')).map((r) => ({ ...r }));
-  }),
-  getFirstAsync: jest.fn(async (raw: string, args: unknown[]) => {
-    if (/COUNT/.test(raw)) return { n: mockRows.filter((r) => r.sync_status === 'pending').length };
-    const r = mockRows.find((x) => x.client_key === args[0]);
-    return r ? { ...r } : null;
-  }),
-};
-jest.mock('../offline/database', () => ({
-  getDatabase: jest.fn(async () => mockDb),
-  getDatabaseIfInitialised: jest.fn(async () => mockDb),
-}));
+const { keptPhone, phone } = jest.requireActual('../offline/__fixtures__/phoneDatabase') as typeof import('../offline/__fixtures__/phoneDatabase');
+const mockDb = keptPhone();
+const mockWrites = jest.fn(async (_sql: string, _values?: unknown[]) => { if (mockQueueFails) throw new Error('database or disk is full'); });
+phone.write = mockWrites;
+jest.mock('expo-sqlite', () => ({ openDatabaseAsync: () => mockDb.openDatabaseAsync() }));
 jest.mock('../offline', () => ({
   ...jest.requireActual('../offline/sync/sync-engine'),
   triggerSync: jest.fn(async () => undefined),
@@ -179,6 +124,7 @@ jest.mock('../offline', () => ({
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import { pushQueuedWorkouts } from '../offline/sync/sync-engine';
 import { getTodayString } from '../utils/date';
+import { getDatabase } from '../offline/database';
 
 // ── Fixtures (fictional) ──────────────────────────────────────────────────────
 const ASSIGNMENT = 'asg-today';
@@ -226,15 +172,16 @@ async function press(view: Awaited<ReturnType<typeof openScreen>>, testID: strin
 }
 // The completion as the queue stored it (the engine clears it once the server answers).
 const queuedInput = () => {
-  const writes = mockDb.runAsync.mock.calls.filter(([sql]) => /INSERT INTO workout_logs|SET payload = \?, assignment_json = \?/.test(String(sql)));
+  const writes = mockWrites.mock.calls.filter(([sql]) => /INSERT INTO workout_logs|SET payload = \?, assignment_json = \?/.test(String(sql)));
   const [sql, args] = writes[writes.length - 1] ?? [];
   const json = sql == null ? null : /INSERT/.test(String(sql)) ? (args as unknown[])[7] : (args as unknown[])[1];
   return JSON.parse(String(json ?? 'null'))?.input as Record<string, unknown> | undefined;
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
-  mockRows.length = 0;
+  await getDatabase();
+  mockDb.clear();
   mockStore.clear();
   mockServer.workouts = []; mockServer.keys = new Map(); mockServer.completions = [];
   mockSaveAnswer = 'ok'; mockCompleteAnswer = 'ok'; mockWeekFails = false; mockRelease = null; mockQueueFails = false;
@@ -320,7 +267,7 @@ describe('LS-974R1 C5: the phone could not store the workout, the server answers
     await act(async () => { fireEvent.changeText(view.getByTestId('coach-note'), 'Squats felt strong.'); });
     await press(view, 'send-to-coach');
     await waitFor(() => expect(mockComplete).toHaveBeenCalledTimes(1));
-    expect(mockRows).toHaveLength(0);
+    expect(mockDb.rows).toHaveLength(0);
     expect(mockComplete.mock.calls[0][1]).toMatchObject({ post_rpe: 8, post_notes: 'Squats felt strong.' });
   });
 });

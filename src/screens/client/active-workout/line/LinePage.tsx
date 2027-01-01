@@ -120,7 +120,7 @@ function Icon({ name, color }: { name: 'back' | 'dots' | 'cross'; color: string 
 
 const pressed = ({ pressed: down }: { pressed: boolean }) => (down ? styles.pressed : null);
 
-function TopIcon({ name, onPress, color, right = false }: { name: 'back' | 'dots' | 'cross'; onPress?: () => void; color: string; right?: boolean }) {
+export function TopIcon({ name, onPress, color, right = false }: { name: 'back' | 'dots' | 'cross'; onPress?: () => void; color: string; right?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
@@ -155,7 +155,7 @@ function Bar({ parts, colors, room }: { parts: readonly number[]; colors: LineCo
   );
 }
 
-function BigButton({ label, look = 'full', onPress, busy = false, off = false, spoken, colors, col, scale }: LineButton & { colors: LineColors; col: number; scale: number }) {
+export function BigButton({ label, look = 'full', onPress, busy = false, off = false, spoken, colors, col, scale }: LineButton & { colors: LineColors; col: number; scale: number }) {
   const size = fitButton(label, sizes(col + 2 * GUTTER, 0, scale).button, col);
   const outline = look === 'outline';
   const still = useReducedMotion();
