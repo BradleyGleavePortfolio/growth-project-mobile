@@ -84,6 +84,11 @@ it('two on one day: the second leads and says so, and the first stands over it a
   expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({ assignmentId: 'two' }));
 });
 
+it('both of one day done: Today stands once over them', async () => {
+  const view = await train([{ ...thu, ...done } as TrainWorkout, workout('two', THU, 'Session B', { ...done, completion_payload: null })]);
+  expect(lines(view)).toEqual(['Today', 'Session A', 'Done · 2 sets', 'See the workout', 'Session B', 'Done', 'See the workout']);
+});
+
 it("tomorrow's workout done today is named by its own day", async () => {
   const view = await train([{ ...fri, ...done } as TrainWorkout, sun]);
   expect(lines(view)).toEqual(['Fri, Jan 1', 'Session A', 'Done · 2 sets', 'See the workout', 'Next: Sunday, Jan 3, Session B']);

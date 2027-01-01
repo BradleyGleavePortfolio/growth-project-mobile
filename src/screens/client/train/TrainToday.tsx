@@ -304,7 +304,7 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, h
       <View style={s.body} testID={done.length ? 'train-done' : 'train-rest'}>
         {done.length ? done.map((a, i) => (
           <View key={a.id} style={i > 0 && s.another}>
-            <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{dayTitle(a, today)}</Text>
+            {i > 0 && dayOf(a) === dayOf(done[i - 1]) ? null : <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{dayTitle(a, today)}</Text>}
             <Text accessibilityRole="header" style={[typography.h1, ink]}>{nameOfDay(a)}</Text>
             <View style={s.doneRow}>
               <Ionicons name="checkmark-circle" size={22} color={sc.accentText} accessibilityElementsHidden importantForAccessibility="no" />
