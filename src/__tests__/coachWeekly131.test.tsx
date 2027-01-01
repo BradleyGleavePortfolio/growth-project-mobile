@@ -201,3 +201,21 @@ it('food review retains feedback and all three period filters', async () => {
     expect(api.get).toHaveBeenLastCalledWith(`/coach/clients/client-test/timeline?days=${days}`);
   }
 });
+
+it('a week without food says "No food logged", not 0; a week with a meal keeps its numbers, also at 0 kcal', async () => {
+  const weighed = { id: 'weight-2', date: '2026-09-30', weight_lbs: 181 };
+  const water = { ...meals[0], id: 'meal-4', date: '2026-09-23', food_item: { name: 'Water', calories: 0, protein_g: 0 } };
+  (api.get as jest.Mock).mockResolvedValue({ data: { ...timelineData, meals: [...meals, water], weights: [...timelineData.weights, weighed] } });
+  const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
+  await act(async () => { await result.current.loadWeeklySummaries(30); });
+  const weeks = result.current.weekSummaries;
+  expect(weeks.map((w) => w.weekStart)).toEqual(['2026-10-05', '2026-09-28', '2026-09-21']);
+  const says = async (one: WeekSummary) => {
+    const view = await render(<WeeklySummaryTab summaries={[one]} days={30} expandedWeeks={new Set([one.weekStart])} onToggleWeek={jest.fn()} />);
+    const all = ['No food logged', '0 kcal', '0g', 'kcal eaten'].map((w) => view.queryAllByText(w).length);
+    view.unmount();
+    return all;
+  };
+  expect(await says(weeks[1])).toEqual([2, 0, 0, 0]);
+  expect(await says(weeks[2])).toEqual([0, 1, 2, 1]);
+});

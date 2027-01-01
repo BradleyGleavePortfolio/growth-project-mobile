@@ -124,7 +124,7 @@ describe('SleepRecoveryTab — factual sleep headline', () => {
   it.each([
     [180, '3h asleep'],
     [420, '7h asleep'],
-    [0, 'Sleep stages appear once your tracker syncs a night'],
+    [0, 'No sleep stages in the last 7 days'],
   ])('shows %i minutes without judging the client night', async (minutes, expected) => {
     mockUseWearableSamples.mockReturnValue({
       data: resp([
@@ -147,6 +147,17 @@ describe('SleepRecoveryTab — factual sleep headline', () => {
       expect.objectContaining({ clientId: 'client-1' }),
     );
   });
+});
+
+it('empty cards speak about the client, not to the coach as if the coach wore the watch', async () => {
+  mockUseWearableSamples.mockReturnValue({
+    data: resp([]), isError: false, isLoading: false, isRefetching: false, refetch: jest.fn(), error: null,
+  });
+  const { getByTestId, queryByText } = await render(<SleepRecoveryTab clientId="client-1" colors={testColors} styles={styles} />);
+  expect(['sleep-stages-headline', 'hrv-copy', 'consistency-copy'].map((id) => getByTestId(id).props.children)).toEqual([
+    'No sleep stages in the last 7 days', 'No readings in the last 7 days', 'No sleep times in the last 7 days',
+  ]);
+  expect(queryByText(/\byour?\b/i)).toBeNull();
 });
 
 describe('SleepRecoveryTab — the ring without a score (SLEEP-RING)', () => {

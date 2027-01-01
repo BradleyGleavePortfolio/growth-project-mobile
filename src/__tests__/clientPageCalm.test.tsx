@@ -92,6 +92,16 @@ it('the ring and the week stand on This week only; every other tab has the name 
   expect(view.getByTestId('file-week')).toBeTruthy();
 });
 
+it('the first card of every tab keeps its space under the green top', async () => {
+  const view = await page();
+  await view.findByTestId('file-week');
+  expect(view.queryByTestId('file-tab-space')).toBeNull(); // This week brings its own
+  for (const tab of ['summary', 'logs', 'progress', 'healthFitness', 'sleepRecovery', 'workouts', 'timeline', 'weekly']) {
+    await fireEvent.press(view.getByTestId(`file-tab-${tab}`));
+    expect(view.getByTestId('file-tab-space')).toHaveStyle({ height: 16 });
+  }
+});
+
 it('a tab under another top starts at its first line; a tab under the same top stays where it was', async () => {
   const toTop = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (at: object) => void }, 'scrollTo').mockImplementation(() => undefined);
   const starts = () => toTop.mock.calls.filter(([at]) => (at as { y?: number }).y === 0).length;
