@@ -6,6 +6,9 @@
  * Server-gated: FEATURE_COACH_BROADCASTS off answers 503 broadcasts.disabled
  * (404 on a backend without the module); the screen then says so, and the
  * Messages entry (BroadcastsEntry) is hidden in the first place.
+ *
+ * It wears the look of New message (BroadcastComposerScreen), one tap further: the green top with its own Back, the
+ * green button and the round choices.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -17,8 +20,12 @@ import {
   broadcastsOff,
   type Broadcast,
 } from '../../../api/broadcastsApi';
-import { spacing, typography } from '../../../theme/tokens';
+import { layout, radius, spacing, typography } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
+import { useScreenInsets } from '../../../ui/layout/Screen';
+import { Masthead } from '../meals/mealUi';
+import { useQuietInk } from '../several/several';
 import {
   STATUS_LABELS,
   actionsFor,
@@ -40,7 +47,8 @@ const SECTIONS: Array<{ key: BroadcastSection; label: string; empty: string }> =
 const ACTION_LABELS = { cancel: 'Cancel', pause: 'Pause', resume: 'Resume' } as const;
 
 export default function CoachBroadcastsScreen() {
-  const { colors } = useTheme();
+  const { colors, semanticColors: sc } = useTheme();
+  const clock = useScreenInsets().top;
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const qc = useQueryClient();
   const [section, setSection] = useState<BroadcastSection>('scheduled');
@@ -98,24 +106,19 @@ export default function CoachBroadcastsScreen() {
     );
   };
 
-  const muted = { color: colors.textMuted };
+  const muted = { color: useQuietInk() };
   const off = q.isError && broadcastsOff(q.error);
 
   const header = (
     <View>
-      <Text style={[typography.bodySmall, muted]}>
+      {/* iOS overscroll above the green stays green, as on the client lists. */}
+      <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} importantForAccessibility="no" accessibilityElementsHidden pointerEvents="none" />
+      <Masthead title="Broadcasts" onBack={() => navigation.goBack()} />
+      <Text style={[typography.bodySmall, muted, { marginTop: spacing.lg }]}>
         One message to many clients. Each client gets it in their own thread with you and can reply there.
       </Text>
       {!off ? (
-        <Pressable
-          onPress={() => navigation.navigate('CoachBroadcastComposer')}
-          accessibilityRole="button"
-          accessibilityLabel="New broadcast"
-          style={[styles.primary, { backgroundColor: colors.textPrimary }]}
-          testID="broadcasts-new"
-        >
-          <Text style={[typography.bodyMd, { color: colors.background }]}>New broadcast</Text>
-        </Pressable>
+        <PrimaryButton label="New broadcast" onPress={() => navigation.navigate('CoachBroadcastComposer')} wrap style={styles.primary} testID="broadcasts-new" />
       ) : null}
       {!off && !q.isLoading && !q.isError ? (
         <View style={styles.tabs} accessibilityRole="tablist">
@@ -128,11 +131,11 @@ export default function CoachBroadcastsScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 accessibilityLabel={`${s.label}, ${counts[s.key]}`}
-                style={[styles.tab, { borderColor: selected ? colors.textPrimary : colors.border, backgroundColor: selected ? colors.textPrimary : 'transparent' }]}
+                style={[styles.tab, { borderColor: selected ? sc.accent : sc.border, backgroundColor: selected ? sc.accent : 'transparent' }]}
                 testID={`broadcasts-tab-${s.key}`}
               >
-                <Text style={[typography.bodySmall, { color: selected ? colors.background : colors.textPrimary }]}>
-                  {s.label} ({counts[s.key]})
+                <Text style={[typography.bodySmall, { color: selected ? sc.textOnAccent : sc.textPrimary }]}>
+                  {`${s.label} ${counts[s.key]}`}
                 </Text>
               </Pressable>
             );
@@ -169,7 +172,7 @@ export default function CoachBroadcastsScreen() {
       data={q.isError ? [] : shown}
       keyExtractor={(b) => b.id}
       ListHeaderComponent={header}
-      refreshControl={<RefreshControl refreshing={q.isRefetching && !q.isFetchingNextPage} onRefresh={() => void q.refetch()} tintColor={colors.textMuted} />}
+      refreshControl={<RefreshControl refreshing={q.isRefetching && !q.isFetchingNextPage} onRefresh={() => void q.refetch()} progressViewOffset={clock} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
       ListEmptyComponent={
         q.isLoading || q.isError ? null : (
           <Text style={[typography.bodySmall, muted, { marginTop: spacing.lg }]} testID="broadcasts-empty">
@@ -179,7 +182,7 @@ export default function CoachBroadcastsScreen() {
       }
       ListFooterComponent={
         q.hasNextPage ? (
-          <Pressable onPress={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage} accessibilityRole="button" accessibilityLabel="Show older broadcasts" style={[styles.secondary, { borderColor: colors.border }]}>
+          <Pressable onPress={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage} accessibilityRole="button" accessibilityLabel="Show older broadcasts" style={[styles.secondary, { borderColor: colors.border }]} testID="broadcasts-older">
             <Text style={[typography.body, { color: colors.textPrimary }]}>{q.isFetchingNextPage ? 'Loading' : 'Show older broadcasts'}</Text>
           </Pressable>
         ) : null
@@ -224,13 +227,15 @@ export default function CoachBroadcastsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: spacing.lg, paddingBottom: spacing['3xl'] },
-  primary: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: spacing.lg },
-  secondary: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md },
+  container: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
+  pull: { position: 'absolute', left: -layout.gutter, right: -layout.gutter, top: -1000, height: 1000 },
+  spinner: { zIndex: 1 },
+  primary: { marginTop: spacing.lg },
+  secondary: { minHeight: 44, borderWidth: 1, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md },
   tabs: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg, flexWrap: 'wrap' },
-  tab: { minHeight: 44, borderWidth: 1, borderRadius: 2, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
+  tab: { minHeight: 44, borderWidth: 1, borderRadius: radius.chip, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.md },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  action: { minHeight: 44, minWidth: 72, borderWidth: 1, borderRadius: 2, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
+  action: { minHeight: 44, minWidth: 72, borderWidth: 1, borderRadius: radius.chip, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
 });
