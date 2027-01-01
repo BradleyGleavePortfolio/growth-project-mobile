@@ -219,3 +219,21 @@ it('a week without food says "No food logged", not 0; a week with a meal keeps i
   expect(await says(weeks[1])).toEqual([2, 0, 0, 0]);
   expect(await says(weeks[2])).toEqual([0, 1, 2, 1]);
 });
+
+it.each<[string, () => object]>([
+  ['food is logged every day, but the server sends the newest 100 foods only', () => ({
+    meals: Array.from({ length: 100 }, (_, i) => ({ ...meals[0], id: `m${i}`, date: `2026-10-0${7 - Math.floor(i / 20)}` })),
+    consent: { food_macros: true },
+  })],
+  ['the client does not share food', () => ({ meals: [], consent: { food_macros: false } })],
+])('a week whose food was not read never says "No food logged": %s', async (_case, answer) => {
+  const weighed = { id: 'weight-2', date: '2026-09-23', weight_lbs: 181 };
+  (api.get as jest.Mock).mockImplementation(async (url: string) => ({ data: url.includes('mealsCursor')
+    ? { ...timelineData, meals: [{ ...meals[0], id: 'old', date: '2026-09-23' }], consent: { food_macros: true } }
+    : { ...timelineData, weights: [weighed], ...answer() } }));
+  const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
+  await act(async () => { await result.current.loadWeeklySummaries(30); });
+  const old = result.current.weekSummaries.find((w) => w.weekStart === '2026-09-21') as WeekSummary;
+  const view = await render(<WeeklySummaryTab summaries={[old]} days={30} expandedWeeks={new Set()} onToggleWeek={jest.fn()} />);
+  expect(view.queryByText('No food logged')).toBeNull();
+});

@@ -249,3 +249,9 @@ describe('SleepRecoveryTab — a client without health data (HEALTH-EMPTY)', () 
     expect(queryAllByTestId('coach-insight-loading')).toHaveLength(cards);
   });
 });
+
+it('while the first read is on its way the cards do not say that the last 7 days are empty', async () => {
+  mockUseWearableSamples.mockReturnValue({ data: undefined, isError: false, isLoading: true, isRefetching: false, refetch: jest.fn(), error: null });
+  const { queryByText } = await render(<SleepRecoveryTab clientId="client-1" colors={testColors} styles={styles} />);
+  expect(queryByText(/in the last 7 days/)).toBeNull();
+});
