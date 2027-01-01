@@ -12,11 +12,11 @@ const nora = (clientName: string | null): UnpaidItem => ({
 
 it.each(['Nora Bell', 'Nora Lane'])('%s: the full name stands in the list, on the page and in the question', (name) => {
   expect(rowWords(nora(name)).title).toBe(name);
-  expect(pageWords(nora(name)).title).toBe(`${name}'s plan is unpaid`);
+  expect(pageWords(nora(name)).plan).toBe(`${name}, Strength Coaching, $79`);
   expect(sheetWords(nora(name)).title).toBe(`Remove ${name}?`);
 });
 it('a client without a usable name is "this client" there too', () => {
   for (const name of [null, 'nora@example.com']) {
-    expect([pageWords(nora(name)).title, sheetWords(nora(name)).title]).toEqual(["This client's plan is unpaid", 'Remove this client?']);
+    expect([pageWords(nora(name)).plan, sheetWords(nora(name)).title]).toEqual(['Strength Coaching, $79', 'Remove this client?']);
   }
 });
