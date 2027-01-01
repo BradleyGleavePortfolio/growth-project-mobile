@@ -31,6 +31,7 @@ import { needsLead } from '../../../utils/coach/needsYou';
 import { featureFlags } from '../../../config/featureFlags';
 import { safetyGold } from '../../../theme/safetyGold';
 import { PlanEndedHomeRow, PlanEndedList } from './PlanEnded';
+import { NewClientsCard, NewClientsList } from './NewClients';
 import RomanDisclosure from '../../../components/roman/RomanDisclosure';
 import { ROMAN_DISCLOSURE } from '../../../components/roman/romanVoice';
 import { RomanMark } from './RomanMark';
@@ -64,6 +65,7 @@ export default function CoachHomeV11(p: Props) {
   const [list, setList] = useState<'wins' | 'reach' | null>(null);
   const planEnded = usePlanEnded(blockList);
   const [ended, setEnded] = useState(false); // the plan-ended list, over the Home
+  const [freshOpen, setFreshOpen] = useState(false); // the new clients' list, over the Home (NEW-CLIENTS)
   const o = data.overview;
   const home = data.home;
   const roster = o?.roster_size ?? 0;
@@ -344,7 +346,7 @@ export default function CoachHomeV11(p: Props) {
     <View style={[s.fill, { backgroundColor: sc.bgPrimary }]}>
       <ScrollView
         style={s.fill} contentContainerStyle={{ paddingBottom: 32 + bottom }} testID="coach-home-v11"
-        importantForAccessibility={ended ? 'no-hide-descendants' : 'auto'} // TalkBack stays in the list over it (LO C1)
+        importantForAccessibility={ended || freshOpen ? 'no-hide-descendants' : 'auto'} // TalkBack stays in the list over it (LO C1)
         refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={() => { void reload(true); void planEnded.reload(); }} tintColor={sc.accent} />}
       >
         <View style={[s.hero, { paddingTop: top + 4 }]} testID="home-hero">
@@ -383,6 +385,7 @@ export default function CoachHomeV11(p: Props) {
         </View>
         <View style={s.page} testID="home-page">
           {needsTile /* first under the masthead, always above Roman (#197-E5) */}
+          {data.rosterState === 'ok' ? <NewClientsCard data={data.fresh} onOpen={() => setFreshOpen(true)} /> : null}
           {p.belowHero?.(!!o && roster === 0)}
           {roman}
           {business}
@@ -391,6 +394,9 @@ export default function CoachHomeV11(p: Props) {
       </ScrollView>
       {ended && planEnded.page ? (
         <PlanEndedList page={planEnded.page} loading={planEnded.loading} error={planEnded.error} onReload={() => void planEnded.reload()} onClose={() => setEnded(false)} onAsk={(a) => setAsk({ ...a, onGone: () => void planEnded.reload() })} covered={!!ask} />
+      ) : null}
+      {freshOpen ? (
+        <NewClientsList data={data.fresh} now={data.now} refreshing={data.refreshing} failed={data.rosterState === 'error'} onReload={() => void reload(true)} onClose={() => setFreshOpen(false)} />
       ) : null}
       <HomeSheet list={sheetList} ask={ask} onCloseList={() => setList(null)} onCloseAsk={() => setAsk(null)} onSent={() => { void reload(false); void planEnded.reload(); }} />
     </View>

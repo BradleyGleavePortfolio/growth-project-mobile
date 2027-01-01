@@ -8,6 +8,7 @@ import {
   rosterActivityFromWire,
   type RosterClient,
 } from '../utils/coach/clientRoster';
+import { firstWeekFromWire } from '../utils/coach/newClients';
 
 // UX-COACHLOOKUP-124: GET /coach/clients answers one page (20 rows by default,
 // at most 50, newest first). The roster reads every page so a coach with more
@@ -65,6 +66,7 @@ interface CoachClientRow {
   archived_at?: string | null;
   created_at?: string | null;
   activity?: unknown;
+  first_week?: unknown;
 }
 
 // Bumped by reset() (sign-out). A load started before it never writes after it, so a late answer for the
@@ -127,6 +129,7 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
           createdAt: u.created_at || new Date().toISOString(),
           updatedAt: u.created_at || new Date().toISOString(),
           activity: rosterActivityFromWire(u.activity),
+          firstWeek: firstWeekFromWire(u.first_week),
         };
       });
       set({ clients, isLoading: false, loadError: null });
