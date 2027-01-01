@@ -6,11 +6,11 @@
  * with `isStream2Capability` so pre-Stream-2 rows (draft.coach_message)
  * still surface in their own surface and don't show up unhandled here.
  *
- * Each card renders a capability-specific preview, Approve, and Reject.
+ * Each card renders a capability-specific preview, Approve, and Decline.
  *
  * Doctrine compliance:
- *   - Single forest accent on Approve. Reject is a quiet destructive (ink
- *     text, hairline border — not a red flood).
+ *   - Single forest accent on Approve. Decline is the quiet link under it, on
+ *     every card at the same place (REFINE-3-2: one card, DraftCardParts).
  *   - No emoji, no exclamation marks, no celebration overlays. "AI draft"
  *     caption badge after approval, not a celebratory pill.
  *
@@ -22,7 +22,7 @@
  * Polling: focus-gated 30s refetch via `usePendingAiDrafts` +
  * `useIsFocused`.
  *
- * DRAFTS-ANSWERS-M: what became of Approve and Reject stands on the card
+ * DRAFTS-ANSWERS-M: what became of Approve and Decline stands on the card
  * (`useDraftAnswers`); "No pending drafts" is said only after a read that
  * ended since the page, or the app with it, came to the front.
  *
@@ -73,11 +73,11 @@ import {
 import { QuietError, QuietLoading, loadFailureMessage } from '../../ui/states/QuietStates';
 import { PATH_DRAFTS_KEY, PathChangeDrafts, usePathChangeDrafts } from './copilot/PathChangeDrafts';
 import { useScreenInsets } from '../../ui/layout/Screen';
-import { FitText, lineWidth } from '../../ui/text/FitText';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { readStateOf, romanDraftsCount } from './romanDraftsCount';
 import { checkInDraftOf, type CheckInDraft } from './checkInDrafts';
 import { CheckInDraftCard } from './CheckInDraftCard';
+import { DraftShell, DraftedByRoman } from './DraftCardParts';
 import { CheckInDraftSheet } from './client-detail/CheckInDraftSheet';
 import { RomanMark } from './home-v11/RomanMark';
 import { COPILOT_COPY } from '../client/copilot/pathChangeWords';
@@ -246,6 +246,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets
           keyExtractor={(d) => d.id}
+          ItemSeparatorComponent={Between}
           onScroll={({ nativeEvent }) => look({ scrolled: nativeEvent.contentOffset.y })}
           scrollEventThrottle={32}
           renderItem={({ item }) => {
@@ -343,6 +344,8 @@ interface DraftCardProps extends DraftAnswer {
 
 const NO_CLIENTS: never[] = [];
 
+const Between = () => <View style={{ height: 12 }} />;
+
 /** A client with no name on the roster: "Client (their email)" where the roster holds it (DECISION 7947519213), else "Client". */
 const unnamedClient = (email?: string) => (email ? `Client (${email})` : 'Client');
 
@@ -413,38 +416,14 @@ const DraftCard = React.memo(function DraftCard({
   }, [failed, front]);
   const planId = capability === 'draft.assign_workout' ? draft.payload?.workoutPlanId : undefined;
   const a11yBase = `${capabilityLabel(capability)} for ${name}`;
-  // FIX-952R1: with larger text the badge goes under the title, so a narrow phone never splits "suggestion" mid-word.
-  const badgeBelow = useWindowDimensions().fontScale > 1;
-  const badge = (
-    <View style={[styles.aiBadge, badgeBelow && styles.aiBadgeBelow]}>
-      <Text style={styles.aiBadgeText}>AI draft</Text>
-    </View>
-  );
   return (
-    <View style={styles.card} testID={`ai-draft-card-${capability}`}>
-      {/* The header alone is one spoken element: on an iPhone `accessible` on the card would hide Approve and Reject. */}
-      <View style={styles.cardHeaderRow} accessible accessibilityLabel={a11yBase}>
-        <View style={styles.cardHeaderIconWrap}>
-          <Ionicons
-            name={iconForCapability(capability)}
-            size={18}
-            color={B.onDeep}
-          />
-        </View>
-        <View style={styles.cardHeaderTextWrap}>
-          <Text style={styles.cardTitle}>{capabilityLabel(capability)}</Text>
-          <Text style={styles.cardSubtitle}>For {name}</Text>
-          {badgeBelow ? badge : null}
-        </View>
-        {badgeBelow ? null : badge}
-      </View>
-
+    // The header alone is one spoken element: on an iPhone `accessible` on the card would hide Approve and Decline.
+    <DraftShell kind={capabilityLabel(capability)} name={name} spoken={a11yBase} testID={`ai-draft-card-${capability}`}>
       {typeof planId === 'string' && planId ? <DraftWorkout draftId={draft.id} planId={planId} styles={styles} /> : null}
-      <View style={styles.cardPreviewWrap}>
-        <Text style={styles.previewBody} numberOfLines={4}>
-          {previewFor(draft)}
-        </Text>
-      </View>
+      <Text style={styles.previewBody} numberOfLines={4}>
+        {previewFor(draft)}
+      </Text>
+      <DraftedByRoman beside="AI draft" />
 
       {failed ? (
         <Text style={styles.failed} accessibilityLiveRegion="polite" accessibilityRole="alert" testID={`ai-draft-failed-${draft.id}`}>
@@ -452,14 +431,13 @@ const DraftCard = React.memo(function DraftCard({
         </Text>
       ) : null}
 
-      <View style={styles.cardActionRow}>
+      <View>
         {ANSWER_BUTTONS.map(({ decision, word, busyWord }) => {
-          const text = decision === 'approve' ? styles.btnApproveText : styles.btnRejectText;
           const tapped = busy === decision;
           return (
             <Pressable
               key={decision}
-              style={[styles.btn, decision === 'approve' ? styles.btnApprove : styles.btnReject, busy && !tapped && styles.btnDisabled]}
+              style={[styles.btn, decision === 'approve' ? styles.btnApprove : styles.btnDecline, busy && !tapped && styles.btnDisabled]}
               onPress={() => onAnswer(draft.id, decision, first)}
               disabled={!!busy}
               accessibilityRole="button"
@@ -467,41 +445,19 @@ const DraftCard = React.memo(function DraftCard({
               accessibilityState={{ busy: tapped }}
               testID={`ai-draft-${decision}-${draft.id}`}
             >
-              {/* The first word keeps its room while the longer one stands over it: no button grows, no row breaks. */}
-              <Text style={[text, tapped && styles.btnWordKept]}>{word}</Text>
-              {tapped ? (
-                <View style={[StyleSheet.absoluteFill, styles.btnBusy]}>
-                  <FitText style={[text, styles.btnBusyText]} room={(_, scale) => Math.max(BTN_MIN, lineWidth([[word, text]]) * scale + 2 * BTN_SIDE) - 8}>
-                    {busyWord}
-                  </FitText>
-                </View>
-              ) : null}
+              <Text style={decision === 'approve' ? styles.btnApproveText : styles.btnDeclineText}>{tapped ? busyWord : word}</Text>
             </Pressable>
           );
         })}
       </View>
-    </View>
+    </DraftShell>
   );
 });
 
-/** A button's least width and the room beside its word. */
-const BTN_MIN = 96;
-const BTN_SIDE = 18;
 const ANSWER_BUTTONS = [
-  { decision: 'reject', word: 'Reject', busyWord: 'Rejecting' },
-  { decision: 'approve', word: 'Approve', busyWord: 'Approving' },
+  { decision: 'approve', word: COPILOT_COPY.approve, busyWord: 'Approving' },
+  { decision: 'reject', word: COPILOT_COPY.decline, busyWord: 'Declining' },
 ] as const;
-
-function iconForCapability(c: CoachAiDraftCapability): keyof typeof Ionicons.glyphMap {
-  switch (c) {
-    case 'draft.assign_workout':
-      return 'barbell-outline';
-    case 'draft.assign_meal_plan':
-      return 'nutrition-outline';
-    case 'draft.send_notification':
-      return 'notifications-outline';
-  }
-}
 
 // ─── Empty state ──────────────────────────────────────────────────────────
 
@@ -559,33 +515,19 @@ function makeStyles() {
     // The empty and error states stay in the middle of the room under the header.
     emptyFill: { flexGrow: 1, justifyContent: 'center' },
 
-    card: { backgroundColor: B.tile, borderRadius: radius.card, padding: spacing.md, marginBottom: 12 },
-    cardHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    cardHeaderIconWrap: { width: 36, height: 36, borderRadius: radius.chip, backgroundColor: B.deep, alignItems: 'center', justifyContent: 'center' },
-    cardHeaderTextWrap: { flex: 1 },
-    cardTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 17, lineHeight: 22, fontWeight: '600', color: B.ink },
-    cardSubtitle: { ...typography.bodySmall, color: B.muted, marginTop: 2 },
-    aiBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: B.chip },
-    aiBadgeBelow: { alignSelf: 'flex-start', marginTop: 6 },
-    aiBadgeText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 18, fontWeight: '600', color: B.deep },
-
-    workout: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: layout.touchMin, marginTop: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.button, backgroundColor: B.chip },
+    workout: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: layout.touchMin, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.button, borderWidth: 1, borderColor: B.line },
     workoutName: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, fontWeight: '600', color: B.ink },
     workoutLine: { ...typography.bodySmall, color: B.muted, marginTop: 2 },
-    cardPreviewWrap: { marginTop: 10 },
     previewBody: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 22, color: B.body },
 
-    cardActionRow: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: spacing.sm, marginTop: 14 },
-    btn: { minHeight: 44, paddingVertical: 10, paddingHorizontal: BTN_SIDE, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', minWidth: BTN_MIN },
-    btnReject: { borderWidth: 1, borderColor: B.line, backgroundColor: B.chip },
-    btnRejectText: { ...typography.bodyMd, color: B.ink },
-    btnApprove: { backgroundColor: B.deep },
+    // The plan change's buttons: PrimaryButton's height, and its quiet link under it.
+    btn: { alignItems: 'center', justifyContent: 'center' },
+    btnApprove: { minHeight: layout.buttonHeight, paddingHorizontal: layout.gutter, borderRadius: radius.button, backgroundColor: B.deep },
     btnApproveText: { ...typography.bodyMd, color: B.onDeep },
+    btnDecline: { minHeight: layout.touchMin, marginTop: 12, alignSelf: 'center', paddingHorizontal: 4 },
+    btnDeclineText: { ...typography.body, lineHeight: 22, color: B.muted, textDecorationLine: 'underline' },
     btnDisabled: { opacity: 0.5 },
-    btnWordKept: { opacity: 0 },
-    btnBusy: { justifyContent: 'center', paddingHorizontal: 4 },
-    btnBusyText: { textAlign: 'center' },
-    failed: { ...typography.bodySmall, color: B.ink, marginTop: 14 },
+    failed: { ...typography.bodySmall, color: B.ink },
 
     emptyState: { alignItems: 'center', paddingHorizontal: 32 },
     emptyIcon: { marginBottom: 12 },
