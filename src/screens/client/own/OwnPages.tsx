@@ -170,7 +170,7 @@ export function NumberPage({ o, past, system, onBack, onNumber, onFinish, onRemo
   return (
     <RunFrame
       testID={`own-${what}`} onBack={onBack} onRoom={page} button={button}
-      word={(what === 'n' || what === 'long') && own.rounds.length ? { label: end(o), onPress: () => onFinish(what === 'n' ? value ?? undefined : undefined) } : undefined}
+      word={(what === 'n' || what === 'long') && own.rounds.length ? { label: end(o), onPress: () => onFinish(value ?? undefined) } : undefined}
       after={quiet ? <Plain words={quiet} onPress={() => onNumber(null)} testID="own-not-known" /> : null}
     >
       <View {...part('head')}>

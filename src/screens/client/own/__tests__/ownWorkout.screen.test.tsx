@@ -284,6 +284,13 @@ describe('while training', () => {
     await tap('own-long-1');
     await number('30');
     await waitFor(() => expect(rows()[1]).toEqual(['Outdoor Run', 1, [], [], '3.1 miles, 30 min']));
+    // "Finish" with the minutes typed keeps them.
+    await tap('own-add-exercise');
+    await fireEvent.changeText(screen.getByTestId('own-search'), 'walk');
+    await pick('Walk');
+    await type('15');
+    await tap('run-finish');
+    await waitFor(() => expect(rows()[2]).toEqual(['Walk', 1, [], [], '15 min']));
   });
 
   it('a run nobody measured: how far is not known, and nothing is made up; kilometers by her own setting', async () => {

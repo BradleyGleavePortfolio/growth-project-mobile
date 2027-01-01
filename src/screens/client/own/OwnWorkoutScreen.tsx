@@ -107,7 +107,9 @@ export default function OwnWorkoutScreen(): React.ReactElement {
     setO({ w: own, page: 'saved', left: [], saved: true });
   };
   const onFinish = (typed?: number) => {
-    const next = typed ? addRound(o, typed, Date.now()) : o;
+    const now = Date.now();
+    const ran = o.ask?.what === 'long' && o.cur ? { ...o, cur: { ...o.cur, seconds: typed } } : null;
+    const next = !typed ? o : ran ? addFar(ran, {}, now) : addRound(o, typed, now);
     if (o.adding) { go({ ...next, page: 'saved', adding: false, ask: undefined, run: undefined }); return; }
     go({ ...next, page: 'number', ask: { what: 'min', back: 'rest' } });
   };
