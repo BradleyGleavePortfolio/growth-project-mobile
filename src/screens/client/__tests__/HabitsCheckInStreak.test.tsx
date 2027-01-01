@@ -12,7 +12,7 @@ const mockSaveCheckIn = jest.fn();
 
 jest.mock('../../../services/api', () => ({
   habitsApi: { getAll: jest.fn(async () => ({ data: [] })), getLogs: jest.fn(async () => ({ data: [] })), logHabit: jest.fn(), create: jest.fn(), delete: jest.fn() },
-  checkInsApi: { list: (...a: unknown[]) => mockGetCheckIns(...a), save: (...a: unknown[]) => mockSaveCheckIn(...a) },
+  checkInsApi: { list: (...a: unknown[]) => mockGetCheckIns(...a), save: (...a: unknown[]) => mockSaveCheckIn(...a), ask: async () => ({ data: { ask: null } }) },
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, status: 'active', checking: false, confirmedActive: true, refreshEntitlement: jest.fn(), openPlans: jest.fn(), messageCoach: jest.fn(), paywallVisible: false, paywallMessage: null, dismissPaywall: jest.fn() }),

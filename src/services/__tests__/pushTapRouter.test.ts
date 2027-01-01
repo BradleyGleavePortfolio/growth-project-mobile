@@ -275,7 +275,9 @@ describe('pushTapRouter', () => {
 
     it.each([
       ['Recipes', STUDENT_A], ['PrepGuide', STUDENT_A], ['CoachGuidelines', STUDENT_A], ['ImportData', COACH_A],
-    ] as const)('STORE-ROWS-M: a saved notification naming %s lands on the notification center, not on the empty page', (screen, who) => {
+      // HIDDEN-OUT-M: pages that left the app.
+      ['BothPillars', COACH_A], ['Billing', COACH_A], ['Dashboard', COACH_A], ['AdminControlRoom', COACH_A], ['PrivateCommunityHub', STUDENT_A],
+    ] as const)('STORE-ROWS-M: a saved notification naming %s lands on the notification center, not on the page', (screen, who) => {
       const center = [who === COACH_A ? 'ClientsStack' : 'Home', { screen: 'NotificationCenter' }];
       const nav = makeNav(who === COACH_A ? COACH_TABS : CLIENT_TABS);
       attachPushNavigator(nav);

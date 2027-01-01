@@ -4,10 +4,12 @@
  * the day's log (createdAt) and the workout from Train. Nothing here saves or totals anything.
  *
  * Order: a done meal sits at its log time, a meal still to eat at the coach's time, an extra at its log time, the
- * workout at its scheduled time. A meal with no time keeps plan order and shows no time; one still to eat goes
- * after the now line. A workout with no time follows the pre-workout meal (or closes the day).
+ * workout at its scheduled time. A meal with no time keeps plan order and shows no time: a lunch stands at midday, a
+ * dinner in the evening, and one still to eat today goes after the now line. A workout with no time follows the
+ * pre-workout meal (or closes the day).
  */
-import type { FoodLog } from '../../types';
+import type { FoodLog, MealType } from '../../types';
+import { bucketDateLocal } from '../date';
 import type { DaySlot, FoodDay } from './foodDay';
 
 export type TimelineItem =
@@ -31,17 +33,32 @@ export function clockOf(min: number): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${mm} ${h < 12 ? 'am' : 'pm'}`;
 }
 
-/** A log row's local clock time, or null when the row has no readable createdAt. */
+/**
+ * MEAL-CLOCK: the meal a food goes to when it is added on today without one being named (the now line, a first day's search
+ * and its buttons): breakfast to 11, lunch to 4 pm, then dinner, whatever is logged. The sheet's own meal row changes it.
+ */
+export const mealOfClock = (min: number): MealType => (min < 11 * 60 ? 'breakfast' : min < 16 * 60 ? 'lunch' : 'dinner');
+
+/**
+ * A log row's local clock time, or null when the row has no readable createdAt. FOOD-DAY-ONE-M: a food written down on
+ * another day than its own (yesterday's dinner, logged this morning) has no time either: the clock then is not that day's.
+ */
 export function logMinutes(log: FoodLog): number | null {
   if (!log.createdAt) return null;
   const d = new Date(log.createdAt);
-  return Number.isNaN(d.getTime()) ? null : d.getHours() * 60 + d.getMinutes();
+  if (Number.isNaN(d.getTime()) || (log.date && bucketDateLocal(d) !== log.date)) return null;
+  return d.getHours() * 60 + d.getMinutes();
 }
 
 const firstLogMin = (slot: DaySlot): number | null => {
   const mins = slot.logs.map(logMinutes).filter((m): m is number => m != null);
   return mins.length ? Math.min(...mins) : null;
 };
+
+const timeOf = (slot: DaySlot): number | null => firstLogMin(slot) ?? minutesOf(slot.time);
+
+/** FOOD-DAY-ONE-M: where a meal with no time belongs in its day, as the first day's "Midday" and "Evening" say. */
+const PLACE: Partial<Record<MealType, number>> = { lunch: 12 * 60, dinner: 18 * 60 };
 
 export function buildTimeline({ day, nowMin, workout }: {
   day: FoodDay;
@@ -53,11 +70,15 @@ export function buildTimeline({ day, nowMin, workout }: {
   const rows: { item: TimelineItem; key: number }[] = [];
   let prev = -1;
   let preworkoutKey: number | null = null;
-  for (const slot of day.slots) {
+  for (const [i, slot] of day.slots.entries()) {
     const done = slot.logs.length > 0;
-    const shown = done ? firstLogMin(slot) ?? minutesOf(slot.time) : minutesOf(slot.time);
-    // A meal with no time inherits its place in plan order; one still to eat waits after the now line.
-    const key = shown ?? (done ? prev : Math.max(prev, nowMin ?? -1) + 0.5);
+    const shown = timeOf(slot);
+    // A meal with no time comes after the meal before it, and one still to eat today waits after the now line. Any other stands in its
+    // own part of the day, so a snack at 3:10 pm is above the dinner, but never below a later meal of the plan that has a time.
+    const after = done ? prev : Math.max(prev, nowMin ?? -1) + 0.5;
+    const later = day.slots.slice(i + 1).map(timeOf).filter((m): m is number => m != null && m > prev);
+    const place = !done && nowMin != null ? after : Math.min(PLACE[slot.mealType] ?? after, ...later.map((m) => m - 0.5));
+    const key = shown ?? Math.max(after, place);
     rows.push({ item: { kind: 'slot', slot, min: shown }, key });
     prev = key;
     if (slot.label === 'Pre-workout') preworkoutKey = key;

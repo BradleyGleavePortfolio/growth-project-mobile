@@ -2,20 +2,25 @@
  * NEEDS-YOU-M (agent 197; GOAL planning/MOCKUP3/NEEDS-YOU-R2, list variant B, owner #197-E5): one rule for the coach
  * Home's Needs you card and the Needs you list, so the card's numbers are the list's.
  *
- * Attention: Safety (the three Roman safety alerts, pinned first), Alerts (every other open alert), Gone quiet (Nudge)
- * and New this week (Say hello). Routine: check-ins to review and messages to answer. Each open alert is one item;
+ * Attention: Safety (Roman's and the community's safety alerts, pinned first), Alerts (every other open alert), Gone quiet (Nudge)
+ * and New this week (Say hello). Routine: check-ins to review and messages to answer, then who was read and not answered
+ * (NEEDS-ANSWER-M), the longest wait first. Each open alert is one item;
  * each client is one item in the group of their most urgent reason, so a client with an alert and a message counts
  * once in each area. Workout-change approvals are not here: they are tiles in Roman's drafts, counted there once.
  */
-import { isSafetyAlert, type ActionQueueItem } from '../../services/commandCenterApi';
+import { isPinnedAlert, type ActionQueueItem } from '../../services/commandCenterApi';
+import { dateText } from '../date';
 import type { LookupReason, UnreadByClient } from './clientLookup';
 import type { RosterClient } from './clientRoster';
+import { notAnswered, type WaitingByClient } from './clientLookup';
 
 export interface NeedsClientRow {
   client: RosterClient;
   reason: LookupReason;
   /** A second reason, as a tag under the row ("Also 1 check-in to review", NY-10). */
   also?: string;
+  /** NEEDS-ANSWER-M: marked Done on the list and not sent yet: the row stands in its place, with Undo. */
+  done?: boolean;
 }
 
 export interface NeedsAreas {
@@ -30,6 +35,7 @@ export interface NeedsAreas {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const waitedSince = ({ reason }: NeedsClientRow) => (reason.since ? Date.parse(reason.since) : 0);
 
 // Existing red-risk names: backend queue, phone queue, and legacy Home/list fixtures.
 const RED_RISK_TYPES: readonly string[] = ['risk_red_transition', 'high_churn_risk', 'risk_red'];
@@ -37,9 +43,9 @@ const RED_RISK_TYPES: readonly string[] = ['risk_red_transition', 'high_churn_ri
 /** Open alerts only: safety, then red risk, then other alerts; server order within each priority. */
 export function openAlerts(items: ReadonlyArray<ActionQueueItem> | null | undefined): ActionQueueItem[] {
   const open = (items ?? []).filter((i) => i.dismissed_at === null);
-  const ordinary = open.filter((i) => !isSafetyAlert(i));
+  const ordinary = open.filter((i) => !isPinnedAlert(i));
   return [
-    ...open.filter(isSafetyAlert),
+    ...open.filter(isPinnedAlert),
     ...ordinary.filter((i) => RED_RISK_TYPES.includes(i.alert_type)),
     ...ordinary.filter((i) => !RED_RISK_TYPES.includes(i.alert_type)),
   ];
@@ -49,16 +55,18 @@ export function openAlerts(items: ReadonlyArray<ActionQueueItem> | null | undefi
  * `rows`: the active roster with each client's Needs you reason (needsYouReason), in the list's order.
  * `alerts`: the open alerts (null while unread, or when the read failed: no alert items then).
  * `blockedIds`: a blocked client's Reply is no action, so a waiting message never leads their row.
+ * `waiting`: who was not answered, as `rows` had it (useWaiting).
  */
 export function needsYouAreas(
   rows: ReadonlyArray<{ client: RosterClient; reason: LookupReason }>,
   unread: UnreadByClient,
   alerts: ReadonlyArray<ActionQueueItem> | null,
   blockedIds: ReadonlySet<string> = new Set(),
+  waiting: WaitingByClient = {},
 ): NeedsAreas {
   const all = openAlerts(alerts);
-  const safety = all.filter(isSafetyAlert);
-  const others = all.filter((i) => !isSafetyAlert(i));
+  const safety = all.filter(isPinnedAlert);
+  const others = all.filter((i) => !isPinnedAlert(i));
   const quiet: NeedsClientRow[] = [];
   const fresh: NeedsClientRow[] = [];
   const routine: NeedsClientRow[] = [];
@@ -68,13 +76,15 @@ export function needsYouAreas(
     else if (reason.action === 'review') {
       // ND-9 (GOAL N2): the drawn Routine row leads with Reply when a message waits; the check-ins become its tag.
       const messages = unread[client.id] ?? 0;
-      routine.push(messages > 0 && !blockedIds.has(client.id)
-        ? { client, reason: { text: plural(messages, 'new message', 'new messages'), action: 'reply', ok: false }, also: `Also ${reason.text}` }
-        : { client, reason });
+      const lead: LookupReason | null = messages > 0 && !blockedIds.has(client.id)
+        ? { text: plural(messages, 'new message', 'new messages'), action: 'reply', ok: false }
+        : waiting[client.id] ? notAnswered(waiting[client.id]) : null;
+      routine.push(lead ? { client, reason: lead, also: `Also ${reason.text}` } : { client, reason });
     } else if (reason.action === 'reply') routine.push({ client, reason });
   }
   // GOAL N1: Gone quiet reads longest quiet first (8, 6, then 4 days); the sort is stable for equal days.
   quiet.sort((a, b) => (a.client.activity?.lastActiveOn ?? '').localeCompare(b.client.activity?.lastActiveOn ?? ''));
+  routine.sort((a, b) => waitedSince(a) - waitedSince(b)); // stable: the rows without a time keep their order, first
   const attention = safety.length + others.length + quiet.length + fresh.length;
   return { safety, alerts: others, quiet, fresh, routine, attention, routineCount: routine.length, total: attention + routine.length };
 }
@@ -104,11 +114,9 @@ export function needsLead(a: NeedsAreas): NeedsLead | null {
   return row ? { kind: 'client', row } : null;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-/** An alert's time (GOAL N1): "Today, 7:10 am", "Yesterday", "Wed 21 Oct". Empty for a bad date. */
+/** An alert's time (GOAL N1): "Today, 7:10 am", "Yesterday", "Wed, Oct 21". Empty for a bad date. */
 export function alertWhen(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '';
@@ -118,7 +126,7 @@ export function alertWhen(iso: string, now: Date = new Date()): string {
     return `Today, ${h % 12 === 0 ? 12 : h % 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
   }
   if (days === 1) return 'Yesterday';
-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return dateText(d, 'shortDay');
 }
 
 /** A safety alert's time (GOAL N1 "Sent 2 h ago"): minutes, then hours, then the day. */

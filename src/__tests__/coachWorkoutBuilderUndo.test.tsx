@@ -25,7 +25,7 @@ import { render, waitFor, fireEvent, act, within } from "@testing-library/react-
 import { builderRows } from "../testSupport/builderRows";
 import { Alert } from "react-native";
 
-const { onPage, openRow, rowsOf } = builderRows({ act, fireEvent, within });
+const { closeRow, dotsLine, openDots, openRow, rowsOf, tapDots } = builderRows({ act, fireEvent, within });
 
 // Drive the MWB-4 autosave flag WITHOUT `jest.resetModules()`. The screen
 // reads `featureFlags.mwbAutosave` at *render* time (a live property access in
@@ -42,6 +42,8 @@ jest.mock('../api/aiBuilderApi', () => ({ ...jest.requireActual('../api/aiBuilde
   getStatus: (...a: unknown[]) => mockAiStatus(...a), propose: (...a: unknown[]) => mockAiPropose(...a), apply: (...a: unknown[]) => mockAiApply(...a), discard: () => Promise.resolve({ status: 'rejected' }),
 } }));
 
+// BUILDER-TOP-M: Redo, Ask AI and History stand behind the three dots, and open once that sheet says that it has gone.
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: { getById: jest.fn().mockRejectedValue(new Error('Catalog unavailable in this isolated undo test')) },
 }));
@@ -103,12 +105,16 @@ jest.mock("../screens/client/wearables/components/useReduceMotion", () => ({
 const mockGoBack = jest.fn();
 const mockReplace = jest.fn();
 const mockAddListener = jest.fn(() => jest.fn());
-let mockRouteParams: { planId?: string; openAi?: boolean; clientId?: string; clientName?: string } = { planId: "plan-1" }; // AIB-FINISH-127: new-workout cases
+let mockRouteParams: { planId?: string; openAi?: boolean; clientId?: string; clientName?: string; roman?: object } = { planId: "plan-1" }; // AIB-FINISH-127: new-workout cases
 jest.mock("@react-navigation/native", () => ({
+  ...jest.requireActual("@react-navigation/routers"), // StackActions and CommonActions
   __esModule: true,
   usePreventRemove: jest.fn(),
   useRoute: () => ({ name: "CoachWorkoutBuilder", params: mockRouteParams }),
-  useNavigation: () => ({ goBack: mockGoBack, replace: mockReplace, addListener: mockAddListener }),
+  useNavigation: () => ({
+    goBack: mockGoBack, addListener: mockAddListener, getState: () => ({ key: "stack" }),
+    dispatch: (to: { type: string; payload: { name: string; params: object } }) => (to.type === "REPLACE" ? mockReplace(to.payload.name, to.payload.params) : mockGoBack()),
+  }),
 }));
 
 // The workout-builder query/mutation hooks — deterministic stand-ins.
@@ -340,9 +346,9 @@ describe("CoachWorkoutBuilderScreen — undo / redo (S-MWB-2)", () => {
   it("flag off: no Undo or Redo button", async () => {
     setFlag(false);
     const Screen = loadScreen();
-    const { queryByLabelText } = await render(<Screen />);
-    expect(queryByLabelText("Undo last change")).toBeNull();
-    expect(queryByLabelText("Redo change")).toBeNull();
+    const screen = await render(<Screen />);
+    expect(screen.queryByLabelText("Undo last change")).toBeNull();
+    expect(await dotsLine(screen, "redo")).toBeNull();
   });
 
   it("undo after a save restores the earlier revision, adopts the new head, and redo goes forward again", async () => {
@@ -413,11 +419,7 @@ describe("CoachWorkoutBuilderScreen — undo / redo (S-MWB-2)", () => {
     await act(async () => {
       await fireEvent.press(screen.getByLabelText("Undo last change"));
     });
-    await waitFor(() =>
-      expect(
-        screen.getByLabelText("Redo change").props.accessibilityState,
-      ).toEqual(expect.objectContaining({ disabled: false })),
-    );
+    expect(await dotsLine(screen, "redo")).toEqual({ words: "Redo", off: false });
     mockUndoCall.mockResolvedValueOnce({
       head_revision_index: 3,
       lock_token: "cdcdcdcdcdcdcdcd",
@@ -426,9 +428,7 @@ describe("CoachWorkoutBuilderScreen — undo / redo (S-MWB-2)", () => {
       data: { ...EXISTING_PLAN, name: "Push day B" },
       isError: false,
     });
-    await act(async () => {
-      await fireEvent.press(screen.getByLabelText("Redo change"));
-    });
+    await tapDots(screen, "redo");
     expect(mockUndoCall).toHaveBeenLastCalledWith("plan-1", {
       to_revision_index: 1,
       expected_head_index: 2,
@@ -545,7 +545,13 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
     mockUndoCall.mockReturnValueOnce(pending.promise);
     mockRefetch.mockResolvedValueOnce({ data: UNDONE_PLAN, isError: false });
 
+    // BUILDER-TOP-M: one page over the workout at a time. Undo does not start under the page of an exercise, and none opens over it.
     await openRow(screen);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Undo last change"));
+    });
+    expect(mockUndoCall).not.toHaveBeenCalled();
+    await closeRow(screen);
     await act(async () => {
       fireEvent.press(screen.getByLabelText("Undo last change"));
     });
@@ -553,28 +559,22 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
 
     // Read-only while the request is out.
     expect(screen.getByLabelText("Plan name").props.editable).toBe(false);
-    expect(screen.getByLabelText("Sets").props.editable).toBe(false);
     expect(
-      screen.getByLabelText("Estimated duration in minutes").props.editable,
-    ).toBe(false);
+      screen.getByTestId("row-0-header").props.accessibilityState,
+    ).toEqual(expect.objectContaining({ disabled: true }));
     expect(
       screen.getByTestId("builder-add").props.accessibilityState,
-    ).toEqual({ disabled: true });
-    expect(
-      onPage(screen, "Remove exercise").props.accessibilityState,
-    ).toEqual(expect.objectContaining({ disabled: true }));
-    expect(
-      screen.getByLabelText("Save changes").props.accessibilityState,
     ).toEqual(expect.objectContaining({ disabled: true }));
 
-    // The coach tries to type and to remove the row: nothing changes.
+    // The coach tries to type and to open the row: nothing changes.
     await act(async () => {
       fireEvent.changeText(
         screen.getByLabelText("Plan name"),
         "Typed meanwhile",
       );
-      fireEvent.press(onPage(screen, "Remove exercise"));
+      fireEvent.press(screen.getByTestId("row-0-header"));
     });
+    expect(screen.queryByTestId("builder-exercise-page")).toBeNull();
     expect(screen.getByLabelText("Plan name").props.value).toBe("Push day B");
     expect(rowsOf(screen)).toHaveLength(1);
 
@@ -635,9 +635,7 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
     );
     expect(screen.getByText("Undone. Redo puts the change back.")).toBeTruthy();
     expect(screen.queryByLabelText("Check again")).toBeNull();
-    expect(
-      screen.getByLabelText("Redo change").props.accessibilityState,
-    ).toEqual(expect.objectContaining({ disabled: false }));
+    expect(await dotsLine(screen, "redo")).toEqual({ words: "Redo", off: false });
 
     // The next edit saves on the adopted head, never the pre-undo one.
     await editAndSave(screen.getByLabelText, "Push day C");
@@ -750,9 +748,7 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
     expect(
       screen.getByLabelText("Undo last change").props.accessibilityState,
     ).toEqual(expect.objectContaining({ disabled: true }));
-    expect(
-      screen.getByLabelText("Redo change").props.accessibilityState,
-    ).toEqual(expect.objectContaining({ disabled: true }));
+    expect(await dotsLine(screen, "redo")).toEqual({ words: "Redo", off: true });
   });
 
   it("B-356-2: a Check again refused with 401 keeps editing paused and never says nothing was undone", async () => {
@@ -810,6 +806,11 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
   const STATUS = (state: string) => ({ state, create: true, edit: true, credits: { remaining_pct: 50, resets_at: null }, label: "AI-suggested, coach-approved" });
   const press = (screen: Screen, id: string) => act(async () => { await fireEvent.press(screen.getByTestId(id)); });
 
+  /** The field of Roman's strip, once the status has come. */
+  const openAskAi = async (screen: Screen) => {
+    await waitFor(() => expect(screen.getByTestId("ai-prompt-bar")).toBeTruthy());
+    await press(screen, "ai-prompt-bar");
+  };
   const mount = async (status: object | null) => {
     setFlag(true);
     if (status instanceof Error) mockAiStatus.mockRejectedValue(status);
@@ -818,33 +819,32 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
     return render(<Screen />);
   };
 
-  it("status 404 (current production backend): no Ask AI entry", async () => {
+  it("status 404 (a coach who does not own the client list gets that): no strip and no line behind the three dots", async () => {
     const screen = await mount(null);
     await waitFor(() => expect(mockAiStatus).toHaveBeenCalled());
     await act(async () => {});
-    expect(screen.queryByTestId("ai-prompt-bar") ?? screen.queryByTestId("ai-header-button")).toBeNull();
+    expect([screen.queryByTestId("roman-strip"), await dotsLine(screen, "ai")]).toEqual([null, null]);
   });
 
   it.each([
-    ["paused", STATUS("paused"), /^Ask AI is paused for maintenance\. Your workouts are unchanged\.$/], ["not_configured", STATUS("not_configured"), /^Ask AI is paused/],
+    ["paused", STATUS("paused"), /^Ask Roman is paused for maintenance\. Your workouts are unchanged\.$/], ["not_configured", STATUS("not_configured"), /^Ask Roman is paused/],
     ["unreadable (network), with a retry", new Error("socket"), /^No connection\./],
-  ])("status %s: the entry stays visible; a tap shows its copy and proposes nothing", async (_label, status, copy) => {
+  ])("status %s: Roman stands there and says so without a tap; no field, nothing proposed", async (_label, status, copy) => {
     const screen = await mount(status);
-    await waitFor(() => expect(screen.getByTestId("ai-header-button")).toBeTruthy());
-    await press(screen, "ai-prompt-bar");
-    expect(screen.getByTestId("ai-builder-blocked").props.children).toMatch(copy);
-    [expect(screen.queryByTestId("ai-builder-input")).toBeNull(), expect(mockAiPropose).not.toHaveBeenCalled()];
+    await waitFor(() => expect(screen.getByTestId("ai-builder-blocked").props.children).toMatch(copy));
+    await tapDots(screen, "ai"); // the line behind the three dots leads to the strip, and changes nothing
+    [expect(screen.queryByTestId("ai-builder-input") ?? screen.queryByTestId("ai-prompt-bar")).toBeNull(), expect(mockAiPropose).not.toHaveBeenCalled()];
     if (status instanceof Error) expect(screen.getByTestId("ai-builder-retry")).toBeTruthy();
   });
 
   const applyOnce = async (ref: object | null, refetched: Promise<unknown>) => { // ref as aiBuilderApi hands it over (b#809's plan id -> null)
     const exercise = { id: "bench", name: "Bench press", thumbnail_url: null };
-    const changes = [{ change_id: "c1", kind: "changed", op: {}, after: { sets: 4 }, exercise, reason: "One step.", warnings: [] }];
+    const own = { order: 0, exercise_external_id: "bench", sets: 3, reps_or_duration_seconds: 10, rest_seconds: 60, weight_lbs: null };
+    const changes = [{ change_id: "c1", kind: "changed", op: {}, before: own, after: { ...own, sets: 4 }, exercise, reason: "One step.", warnings: [] }];
     mockAiPropose.mockResolvedValue({ draft_id: "d1", summary: "1 change.", dropped: [], context_used: [], screening_flag: false, changes });
     [mockAiApply.mockResolvedValue({ status: "approved", materialised_ref: ref }), mockRefetch.mockReturnValue(refetched)];
     const screen = await mount(STATUS("on"));
-    await waitFor(() => expect(screen.getByTestId("ai-prompt-bar")).toBeTruthy());
-    await press(screen, "ai-prompt-bar");
+    await openAskAi(screen);
     await act(async () => { await fireEvent.changeText(screen.getByTestId("ai-builder-input"), "progress this"); });
     await press(screen, "ai-builder-send");
     await waitFor(() => expect(screen.getByTestId("ai-builder-apply")).toBeTruthy());
@@ -854,44 +854,41 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
     return screen;
   };
 
-  it("b#809 plan id reply: the fresh plan from the awaited GET is adopted (never the cached copy) and Save stays usable", async () => {
+  it("b#809 plan id reply: the fresh plan from the awaited GET is adopted (never the cached copy), and the next change goes on top of it", async () => {
     let deliver!: (v: unknown) => void;
     const screen = await applyOnce(null, new Promise((resolve) => { deliver = resolve; }));
     const fresh = { ...EXISTING_PLAN, exercises: EXISTING_PLAN.exercises.map((row) => ({ ...row, sets: 4 })) };
+    // ASK-ROMAN-BESIDE-M: until that copy is read the draft stands in the plan, and the coach's own line is not there to change.
+    [expect(screen.getByTestId("ai-change-c1")).toBeTruthy(), expect(screen.getByText("Applying")).toBeTruthy(), expect(rowsOf(screen)).toEqual([])];
     await act(async () => { [(mockCurrentPlan = fresh), deliver({ data: fresh, isError: false })]; }); // the cached plan stays until here
     await waitFor(() => expect(rowsOf(screen)[0].sets).toBe("4"));
-    [expect(screen.getByText("Applied 1 change.")).toBeTruthy(), expect(screen.queryByTestId("ai-toast-undo")).toBeNull()];
-    await act(async () => { fireEvent.press(screen.getByLabelText("Save changes")); });
-    expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ rows: [expect.objectContaining({ exercise_external_id: "bench", sets: 4 })] }));
+    [expect(screen.getByText("Done. 1 change is in your plan.")).toBeTruthy(), expect(screen.queryByTestId("ai-toast-undo")).toBeNull()];
+    // BUILDER-TOP-2-M: it saves by itself: the one change, and none of what Ask AI has saved.
+    mockAutosaveCall.mockClear();
+    await act(async () => { fireEvent.changeText(screen.getByLabelText("Plan name"), "Legs"); });
+    await waitFor(() => expect(mockAutosaveCall.mock.calls.map(([call]) => call.body.ops)).toEqual([[{ op: "plan_meta", meta: { name: "Legs" } }]]), { timeout: 3_000 });
+    expect(mockSetExercisesMutateAsync).not.toHaveBeenCalled();
   });
 
-  it("apply with a head token adopts the server rows, and the toast Undo calls the undo route for the AI change", async () => {
+  it("apply with a head token adopts the server rows, and Undo beside Roman calls the undo route for that change", async () => {
     const screen = await applyOnce({ plan_id: "plan-1", revision_index: 1, lock_token: "abcdefabcdefabcd" }, Promise.resolve({ data: { ...EXISTING_PLAN, name: "AI push day" }, isError: false }));
-    await waitFor(() => expect(screen.getByText("Applied 1 change.")).toBeTruthy());
-    expect(screen.getByTestId("ai-momentum-line").props.children).toMatch(/ 1 change applied with Ask AI this session\.$/);
+    await waitFor(() => expect(screen.getByText("Done. 1 change is in your plan.")).toBeTruthy());
+    expect(screen.queryByTestId("ai-builder-review")).toBeNull();
     expect(screen.getByLabelText("Plan name").props.value).toBe("AI push day");
 
     mockUndoCall.mockResolvedValueOnce({ head_revision_index: 2, lock_token: "abababababababab" });
     mockRefetch.mockResolvedValueOnce({ data: EXISTING_PLAN, isError: false });
     await press(screen, "ai-toast-undo");
     expect(mockUndoCall).toHaveBeenCalledWith("plan-1", { to_revision_index: 0, expected_head_index: 1 });
+    [expect(screen.queryByText(/^Done\./)).toBeNull(), expect(screen.getByLabelText("Plan name").props.value).toBe("Push day A")];
   });
 
-  it("BUILDER-SAVE-M: the toast Undo is off while Save changes runs, and on again when that fails", async () => {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    const screen = await applyOnce({ plan_id: "plan-1", revision_index: 1, lock_token: "abcdefabcdefabcd" }, Promise.resolve({ data: EXISTING_PLAN, isError: false }));
-    await waitFor(() => expect(screen.getByTestId("ai-toast-undo")).toBeTruthy());
-    const off = () => screen.getByTestId("ai-toast-undo").props.accessibilityState;
-    let fail!: () => void;
-    mockUpdateMutateAsync.mockReturnValueOnce(new Promise((_, reject) => { fail = () => reject(new Error("no")); }));
-    expect(off()).toEqual({ disabled: false });
-    await press(screen, "builder-save");
-    expect(off()).toEqual({ disabled: true });
-    await press(screen, "ai-toast-undo");
-    expect(mockUndoCall).not.toHaveBeenCalled();
-    await act(async () => { fail(); });
-    expect(off()).toEqual({ disabled: false });
-    alert.mockRestore();
+  it("the read after Apply never comes: after ten seconds the page goes on, and Roman still says what was applied", async () => {
+    jest.useFakeTimers();
+    const screen = await applyOnce(null, new Promise(() => undefined));
+    expect(screen.getByText("Applying")).toBeTruthy();
+    await act(async () => { await jest.advanceTimersByTimeAsync(10_500); });
+    [expect(screen.queryByTestId("ai-builder-review")).toBeNull(), expect(screen.getByText("Done. 1 change is in your plan.")).toBeTruthy()];
   });
 });
 
@@ -904,7 +901,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
     const Screen = loadScreen();
     return render(<Screen />);
   };
-  const reopened = () => expect(mockReplace).toHaveBeenCalledWith("CoachWorkoutBuilder", { planId: "new-1", openAi: true });
+  const reopened = () => expect(mockReplace).toHaveBeenCalledWith("CoachWorkoutBuilder", { planId: "new-1", openAi: true, roman: expect.objectContaining({ state: "on" }) }); // the status goes along: Roman stands there at once
 
   it.each([
     new Error("Request failed with status code 400"),
@@ -924,14 +921,14 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
     alert.mockRestore();
   });
 
-  it("the bar invites a description (no save-first dead end); a tap saves through Create plan and reopens the saved plan with Ask AI open", async () => {
+  it("the field invites a description (no save-first dead end); a tap saves through Create plan and reopens the saved plan with Ask AI open", async () => {
     const alert = jest.spyOn(Alert, "alert");
     const screen = await mountNew({});
     await waitFor(() => expect(screen.getByTestId("ai-prompt-bar")).toBeTruthy());
-    [expect(screen.getByText("Ask AI to build this workout")).toBeTruthy(), expect(screen.queryByText(/Save this workout first/)).toBeNull()];
+    [expect(screen.getByText("Ask Roman to build this workout")).toBeTruthy(), expect(screen.queryByText(/Save this workout first/)).toBeNull()];
     await press(screen, "ai-prompt-bar");
     expect(mockCreateMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ name: "New workout", type: "strength" }));
-    expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith({ planId: "new-1", rows: [] });
+    expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ planId: "new-1", rows: [] }));
     [reopened(), expect(alert).not.toHaveBeenCalled(), expect(mockGoBack).not.toHaveBeenCalled()];
     alert.mockRestore();
   });
@@ -941,19 +938,18 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
     mockCreateMutateAsync.mockRejectedValueOnce(new Error("offline"));
     await waitFor(() => expect(screen.getByTestId("ai-prompt-bar")).toBeTruthy());
     await press(screen, "ai-prompt-bar");
-    expect(screen.getByTestId("ai-save-error").props.children).toMatch(/^The workout could not be saved, so Ask AI did not open\./);
+    expect(screen.getByTestId("ai-save-error").props.children).toMatch(/^The workout could not be saved, so Ask Roman did not open\./);
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it("paused: the tap opens the sheet with the paused copy and saves nothing", async () => {
+  it("paused: the strip says so without a tap, there is no field, and nothing is saved", async () => {
     const screen = await mountNew({}, { ...ON, state: "paused" });
-    await waitFor(() => expect(screen.getByTestId("ai-prompt-bar")).toBeTruthy());
-    await press(screen, "ai-prompt-bar");
-    expect(screen.getByTestId("ai-builder-blocked").props.children).toMatch(/^Ask AI is paused/);
+    await waitFor(() => expect(screen.getByTestId("ai-builder-blocked").props.children).toMatch(/^Ask Roman is paused/));
+    expect(screen.queryByTestId("ai-prompt-bar")).toBeNull();
     expect(mockCreateMutateAsync).not.toHaveBeenCalled();
   });
 
-  it("arriving on the saved plan with openAi opens the Ask AI sheet without another tap", async () => {
+  it("arriving on the saved plan with openAi opens the field without another tap", async () => {
     const screen = await mountNew({ planId: "plan-1", openAi: true });
     await waitFor(() => expect(screen.getByTestId("ai-builder-input")).toBeTruthy());
     expect(mockCreateMutateAsync).not.toHaveBeenCalled();

@@ -13,7 +13,7 @@
  * Accessible from MoreScreen; no new tab added (avoids 5-tab crowding).
  * Phase 7C: LeaderboardScreen + LeaderboardSettingsScreen added to MoreStack.
  * Bloodwork: BloodworkEntryScreen added to MoreStack (flag OFF by default).
- * Wave 11: ClientPathCopilotScreen + PrivateCommunityHubScreen added to MoreStack.
+ * Wave 11: ClientPathCopilotScreen added to MoreStack.
  * Phase 11 Track 9: SupportInboxScreen added to MoreStack (Crisp support inbox).
  * Sessions: SessionsUpcoming, SessionRequest, SessionPrepare added to MoreStack.
  * Phase 9: Bell icon in HomeStack header routes to NotificationCenter.
@@ -23,7 +23,7 @@ import React from 'react';
 import { Platform, View } from 'react-native';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,10 +34,9 @@ import HousePackageScreen from '../screens/client/HousePackageScreen';
 import type { HousePackage, RenewalCoach } from '../lib/planRenewal';
 import HabitsScreen from '../screens/client/HabitsScreen';
 import LogScreen from '../screens/client/LogScreen';
-import RecipesScreen from '../screens/client/RecipesScreen';
 import RecipeDetailScreen from '../screens/client/RecipeDetailScreen';
 import PlanMealScreen from '../screens/client/mealplan/PlanMealScreen';
-import GroceryListScreen from '../screens/client/GroceryListScreen';
+import ShopTabs from '../screens/client/ShopTabs';
 import PrepGuideScreen from '../screens/client/PrepGuideScreen';
 import ProgressScreen from '../screens/client/ProgressScreen';
 import FastingScreen from '../screens/client/FastingScreen';
@@ -55,10 +54,10 @@ import WorkoutScreen from '../screens/client/WorkoutScreen';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import type { RouteParams as ActiveWorkoutRoutes } from '../screens/client/active-workout/types';
 import { workoutLeaveGuard } from './workoutLeaveGuard';
+import { chatHidesTabBar } from './chatTabBar';
 import { summaryHidesTabBar } from './workoutSummaryTabBar';
 import WorkoutHistoryEditScreen from '../screens/client/WorkoutHistoryEditScreen';
 import RoutineBuilderScreen from '../screens/client/RoutineBuilderScreen';
-import CoachGuidelinesScreen from '../screens/client/CoachGuidelinesScreen';
 // Mux video + exercise library v1 (feat/video-library-v1-mobile).
 // Library lists from /exercise-catalog; Detail mints a signed Mux HLS URL.
 import ExerciseLibraryScreen from '../screens/client/ExerciseLibraryScreen';
@@ -78,7 +77,6 @@ import CommunitySafetyScreen from '../screens/community/CommunitySafetyScreen';
 import MoreScreen from '../screens/client/MoreScreen';
 import YouScreen from '../screens/client/YouScreen';
 import TrustCenterScreen from '../screens/TrustCenterScreen';
-import PreferencesScreen from '../screens/client/PreferencesScreen';
 import MembershipScreen from '../screens/client/MembershipScreen';
 // Phase 7B — Transformation Timeline
 import TimelineScreen from '../screens/client/TimelineScreen';
@@ -92,7 +90,6 @@ import BloodworkEntryScreen from '../screens/client/BloodworkEntryScreen';
 // only mount when the matching feature flag is explicitly true so the stub
 // "Coming soon" surfaces never reach production).
 import ClientPathCopilotScreen from '../screens/client/ClientPathCopilotScreen';
-import PrivateCommunityHubScreen from '../screens/client/PrivateCommunityHubScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import { featureFlags } from '../config/featureFlags';
 import { HapticService } from '../ui/haptics/haptics.service';
@@ -106,13 +103,15 @@ import NotificationCategoryPreferencesScreen from '../screens/settings/Notificat
 import SupportInboxScreen from '../screens/support/SupportInboxScreen';
 // Sprint B-2 — client surfaces from PR #130 wired here.
 import ClientMacrosScreen from '../screens/client/ClientMacrosScreen';
-// Concierge Phase 1 — scheduling client surfaces.
-import ClientUpcomingSessionsScreen from '../screens/client/ClientUpcomingSessionsScreen';
 // Payments — checkout surface for a coach's package share link.
 import PackageCheckoutScreen from '../screens/client/PackageCheckoutScreen';
 import ClientDailyMealPlanScreen from '../screens/client/ClientDailyMealPlanScreen';
 import FoodWeekScreen from '../screens/client/foodweek/FoodWeekScreen';
 import KitchenScreen from '../screens/client/kitchen/KitchenScreen';
+import BuiltMealScreen from '../screens/client/builtmeal/BuiltMealScreen';
+import type { BuiltMeal } from '../lib/builtMeal/types';
+import type { MealType } from '../types';
+import type { PlanLink } from '../utils/log/planLink';
 import ClientWorkoutViewerScreen from '../screens/client/ClientWorkoutViewerScreen';
 import YourWeeksScreen from '../screens/client/workouts/YourWeeksScreen';
 import WorkoutAssignmentDetailScreen from '../screens/client/WorkoutAssignmentDetailScreen';
@@ -132,9 +131,6 @@ import DeliverablesScreen from '../screens/client/DeliverablesScreen';
 // Reachable only from CheckoutReturnScreen on a successful confirm; the
 // Deliverables screen above remains the persistent surface.
 import PurchaseUnpackScreen from '../screens/client/PurchaseUnpackScreen';
-import BrandedCheckoutWebViewScreen, {
-  type BrandedCheckoutWebViewParams,
-} from '../screens/client/BrandedCheckoutWebViewScreen';
 // iMessage-grade DM rebuild — Apple App Review 1.2 compliance: ContactView for
 // the "tap the contact" surface, BlockedUsersScreen for Settings undo. Both
 // are reachable from the Messages thread and from the Settings hub.
@@ -165,16 +161,11 @@ import UnreadBadge from '../components/community/UnreadBadge';
 import { withProtectedScreen } from '../entitlements/withProtectedScreen';
 import { backBarLayout } from '../components/EdgeMasthead';
 import { withCommunityTerms } from '../components/community/CommunityTermsGate';
-// Launch — Roman-led client tutorial (C09). The host is a pass-through
-// unless featureFlags.clientTutorial is on.
-import TutorialHost from '../components/tutorial/TutorialHost';
+// Roman's tips on the six pages; a pass-through unless featureFlags.clientTutorial is on.
+import TourHost from '../components/tour/TourHost';
 import { useAiWithdrawalDrain } from '../hooks/useAiWithdrawalDrain';
 import { useMessageOutboxDrain } from '../hooks/useMessageOutbox';
 import { useServerCoachRefresh } from '../hooks/useServerCoachRefresh';
-import { setTutorialRoute } from '../tutorial/tutorialStore';
-import { focusedRoutePath, withInitialLeaf, type NavStateLike } from '../tutorial/navigationFocus';
-import type { TutorialNavTarget } from '../tutorial/tutorialSteps';
-import { logger } from '../utils/logger';
 // S-SCHED — client Calendar tab (featureFlags.clientCalendar, default OFF).
 import CalendarHomeScreen from '../screens/client/calendar/CalendarHomeScreen';
 import CalendarWeekScreen from '../screens/client/calendar/CalendarWeekScreen';
@@ -206,6 +197,7 @@ const ProtectedWorkoutAssignmentDetailScreen = withProtectedScreen(WorkoutAssign
 const ProtectedClientDailyMealPlanScreen = withProtectedScreen(ClientDailyMealPlanScreen, OWN);
 const ProtectedFoodWeekScreen = withProtectedScreen(FoodWeekScreen, OWN);
 const ProtectedKitchenScreen = withProtectedScreen(KitchenScreen, OWN);
+const ProtectedBuiltMealScreen = withProtectedScreen(BuiltMealScreen, OWN);
 const ProtectedFastingScreen = withProtectedScreen(FastingScreen, OWN);
 const ProtectedLogScreen = withProtectedScreen(LogScreen, OWN);
 const ProtectedClientMacrosScreen = withProtectedScreen(ClientMacrosScreen, OWN);
@@ -221,7 +213,6 @@ const ProtectedCommunityScreen = withProtectedScreen(withCommunityTerms(Communit
 // ClientEntitlementGuard; only voice-upload is paid and still 402s into the
 // paywall). It is also the one action the iOS coach-managed gate offers, so
 // gating it here would trap an unentitled client in a loop.
-const ProtectedClientUpcomingSessionsScreen = withProtectedScreen(ClientUpcomingSessionsScreen);
 // Scheduling endpoints sit behind ClientEntitlementGuard server-side, so the
 // Calendar screens take the same client-side gate as the booking screens.
 const ProtectedCalendarHomeScreen = withProtectedScreen(CalendarHomeScreen);
@@ -231,6 +222,13 @@ const ProtectedCalendarSessionScreen = withProtectedScreen(CalendarSessionScreen
 const ProtectedPlanMealScreen = withProtectedScreen(PlanMealScreen, OWN);
 /** Side padding @react-navigation/bottom-tabs puts on each tab button (BottomTabItem tabVerticalUiKit). */
 const TAB_BUTTON_PADDING = 5;
+/**
+ * ROMAN-CHAT (the owner's Samsung, 01-01): in six equal tabs "Community" had 5 points to the edge of a phone 412 wide, and
+ * none with the letters a little larger. A long word has a wider tab; the letters keep their size.
+ */
+const TAB_SHARE: Record<string, number> = { CalendarTab: 1.15, MoreTab: 0.85, CommunityTab: 1.6 };
+const TAB_SHARES = 6.6; // of all six; with one switched off the others only have more
+const tabShare = (route: string) => TAB_SHARE[route] ?? 1;
 // ─── Param lists ──────────────────────────────────────────────────────────────
 
 export type HomeStackParamList = {
@@ -240,7 +238,7 @@ export type HomeStackParamList = {
   HouseCoachConfirm: { coach: RenewalCoach; from: RenewalCoach | null };
   HousePackage: { coach: RenewalCoach; pkg: HousePackage };
   /** ask: the message of a package that asked for this check-in (CHECKIN-BUTTON-M). */
-  Habits: { initialTab?: 'checkin'; ask?: string } | undefined;
+  Habits: { initialTab?: 'habits' | 'checkin'; ask?: string } | undefined;
   /** Legacy stub — kept for backward-compat; routes resolve to NotificationCenter. */
   Notifications: undefined;
   Messages: { openCoachCode?: boolean } | undefined;
@@ -263,7 +261,7 @@ export type HomeStackParamList = {
 export type ClientTabParamList = {
   Home:       undefined;
   WorkoutTab: undefined;  // Train
-  Log:        undefined;  // Coach (Log+Plan hub — keeps Log screen for food logging)
+  Log:        { screen?: keyof FoodStackParamList; params?: object; initial?: boolean; pop?: boolean } | undefined;  // Food
   MoreTab:    undefined;  // Profile / More
   // S-SCHED — only mounted when featureFlags.clientCalendar is true.
   CalendarTab: { screen?: keyof CalendarStackParamList; params?: object } | undefined;
@@ -311,7 +309,7 @@ export type WorkoutStackParamList = {
 // Phase 7B: Timeline added.
 // Phase 7C: Leaderboard + LeaderboardSettings added.
 // Bloodwork: BloodworkEntry added (flag OFF by default).
-// Wave 11: Copilot + PrivateCommunityHub added (flag-gated).
+// Wave 11: Copilot added (flag-gated).
 export type MoreStackParamList = {
   MoreIndex:   undefined;
   Recipes:     undefined;
@@ -346,18 +344,16 @@ export type MoreStackParamList = {
   /** Your conversations with Roman: list, open, delete (backend #635). Not behind the Roman chat flag. */
   RomanConversations: undefined;
   RomanConversation: RomanConversationParams;
-  Preferences: undefined;
   Membership:  undefined;
   /** Phase 7B — Transformation Timeline */
   Timeline:    undefined;
   /** Phase 7C — Peer Leaderboard (opt-in) */
   Leaderboard:         undefined;
-  LeaderboardSettings: undefined;
+  LeaderboardSettings: { at?: 'what-counts' } | undefined;
   /** Bloodwork — client-entered labs (flag OFF by default) */
   Bloodwork:   undefined;
   /** Wave 11 — gated routes; screens render a preview-only empty state when flag is OFF. */
   Copilot:           undefined;
-  PrivateCommunityHub: undefined;
   /** Roman P1 chat — client surface. Registered ONLY behind featureFlags.romanChat (default OFF). */
   RomanChat:         undefined;
   /** Phase 11 — Share Card. Entry point: milestone/streak detection adds a Share button. */
@@ -372,7 +368,7 @@ export type MoreStackParamList = {
   ClientMacros:        undefined;
   /** KITCHEN-WEEK-M: the food week page (C2 Style C C_week), from You > Food this week. */
   FoodWeek: undefined;
-  /** KITCHEN-M: the Kitchen page, opened from the Food tab's add sheet (KITCHEN-DOOR-M). */
+  /** KITCHEN-M: the Kitchen page, in Food's stack (RECIPES-FOOD-M). */
   Kitchen: undefined;
   /** `assignmentId`: a delivered meal plan (Deliverables); `date`: a day. */
   ClientDailyMealPlan: { date?: string; assignmentId?: string } | undefined;
@@ -381,8 +377,6 @@ export type MoreStackParamList = {
   /** REFINE-987R3: the program a week at a time, from Your workouts' Full program. */
   YourWeeks: undefined;
   WorkoutAssignmentDetail: { assignmentId: string };
-  /** Concierge Phase 1 — scheduling client surfaces. */
-  ClientUpcomingSessions:  undefined;
   /** Phase 10 — GDPR Article 20 data portability */
   DataExport: undefined;
   /** Payments — client-facing packages list (backend PR #215). */
@@ -412,11 +406,6 @@ export type MoreStackParamList = {
    *   session_id: present when outcome === 'success' (Stripe template token).
    */
   CheckoutReturn: { outcome?: 'success' | 'cancel'; session_id?: string };
-  /**
-   * Payments — branded in-app Stripe Checkout webview. See screen docstring
-   * (basis for 1:1 packages: Guideline 3.1.3(d); the webview is not an exemption).
-   */
-  BrandedCheckoutWebView: BrandedCheckoutWebViewParams;
   /** BACK-TO-ORIGIN-M: the chat with the coach, over You. */
   Messages: HomeStackParamList['Messages'];
   /** BACK-TO-ORIGIN-M-2: Habits and check-in and the exercise library, opened by their rows in You. */
@@ -476,9 +465,19 @@ function backOnlyHeader(title = '', onMasthead: boolean | string = false) {
 /** The C2 frame's forest band (#2C4A36), the ground of the plan screens' masthead (planStyleC `mast.ground`). */
 const PLAN_BAND = lightTokens.surface.forestBand;
 
+/** RECIPES-FOOD-M (owner #CABO-E34): Food's own stack over the Food day. What is opened from Food stays there: the tab stays lit, Back leads to the day. */
+export type FoodStackParamList = {
+  /** `editEntry`: a line of the day whose sheet opens once (BOWL-PHONE: "Move or delete" in the restaurant builder). */
+  FoodDay: { editEntry?: string } | undefined;
+  /** BOWL-PHONE: the restaurant builder: a new meal for a day, `meal` to start from, or `entry`, a line of the day, to change. */
+  BuiltMeal: { chain: string; date: string; mealType: MealType; link?: PlanLink; meal?: BuiltMeal; entry?: { id: string; foodItemId: string } };
+}
+  & Pick<MoreStackParamList, 'Kitchen' | 'Recipes' | 'RecipeDetail' | 'PrepGuide' | 'GroceryList' | 'PlanMeal' | 'FoodWeek' | 'ClientDailyMealPlan'>;
+
 const Tab           = createBottomTabNavigator<ClientTabParamList>();
 const HomeStackNav  = createNativeStackNavigator<HomeStackParamList>();
 const WorkoutStackNav = createNativeStackNavigator<WorkoutStackParamList>();
+const FoodStackNav  = createNativeStackNavigator<FoodStackParamList>();
 const MoreStackNav  = createNativeStackNavigator<MoreStackParamList>();
 const CalendarStackNav = createNativeStackNavigator<CalendarStackParamList>();
 // TIMELINE: the Style C page behind clientTimelineV2 (off); off, today's screen.
@@ -497,9 +496,13 @@ const progressPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
     PageInTwoTabs may begin the page anew in that same moment, and the new one must still find it. */
 const logWeightOnce = ({ navigation, route }: { navigation: { setParams: (params: { logWeightAt: undefined }) => void }; route: { params?: MoreStackParamList['Progress'] } }) =>
   ({ blur: () => { if (route.params?.logWeightAt) navigation.setParams({ logWeightAt: undefined }); } });
+/** ONE-WEIGHT-M: Body weight on Health has Log weight too, and a first weigh-in counts wherever it is logged. */
+const metricPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) => ({ navigation }: { navigation: { isFocused: () => boolean } }) => (
+  <MetricDetailScreen onSaved={() => { if (navigation.isFocused()) onDay1Saved?.('logged_first_weight'); }} />
+);
 const habitsPage = (onDay1Saved?: Day1SaveProps['onDay1Saved']) =>
-  ({ navigation, route }: { navigation: { isFocused: () => boolean }; route: { params?: HomeStackParamList['Habits'] } }) => (
-    <ProtectedHabitsScreen key={route.params?.initialTab ?? 'habits'} initialTab={route.params?.initialTab} onSaved={() => {
+  ({ navigation, route }: { navigation: { isFocused: () => boolean; setParams: (params: HomeStackParamList['Habits']) => void }; route: { params?: HomeStackParamList['Habits'] } }) => (
+    <ProtectedHabitsScreen initialTab={route.params?.initialTab} ask={route.params?.ask} opening={route.params} onTab={(initialTab) => navigation.setParams({ initialTab })} onSaved={() => {
       if (navigation.isFocused()) onDay1Saved?.('first_checkin');
     }} />
   );
@@ -582,7 +585,7 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       {/* #HEALTH-PAGES: the rings Home opens the one Health page here, so its Back lands on Home (the You
           row keeps its own, Back to You); its metric detail and Connections come along so no tap inside dead-ends. */}
       <HomeStackNav.Screen name="Health" component={WearablesShell} />
-      <HomeStackNav.Screen name="WearableMetricDetail" component={MetricDetailScreen} />
+      <HomeStackNav.Screen name="WearableMetricDetail">{metricPage(onDay1Saved)}</HomeStackNav.Screen>
       <HomeStackNav.Screen name="Connections" component={ConnectionsScreen} />
       {/* BACK-TO-ORIGIN-M: so are today's workout, Weight, Fasting and Roman, with the pages they open. */}
       <HomeStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
@@ -616,7 +619,7 @@ function WorkoutStackNavigator() {
       <WorkoutStackNav.Screen name="ActiveWorkout"   component={ProtectedActiveWorkoutScreen} options={{ gestureEnabled: false }} />
       <WorkoutStackNav.Screen name="WorkoutHistoryEdit" component={ProtectedWorkoutHistoryEditScreen} />
       <WorkoutStackNav.Screen name="RoutineBuilder"  component={ProtectedRoutineBuilderScreen} />
-      <WorkoutStackNav.Screen name="CoachGuidelines" component={featureFlags.learnHub ? LearnGuidelinesScreen : CoachGuidelinesScreen} />
+      {featureFlags.learnHub && <WorkoutStackNav.Screen name="CoachGuidelines" component={LearnGuidelinesScreen} />}
       {/* Mux video + exercise library v1. */}
       <WorkoutStackNav.Screen name="ExerciseLibrary" component={ExerciseLibraryScreen} options={LIBRARY_BAR} />
       <WorkoutStackNav.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={EXERCISE_BAR} />
@@ -634,11 +637,55 @@ function WorkoutStackNavigator() {
   );
 }
 
+function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
+  return (
+    <FoodStackNav.Navigator
+      screenOptions={{
+        headerShown: false,
+        title: '',
+        contentStyle: { backgroundColor: colors.bone },
+      }}
+    >
+      <FoodStackNav.Screen name="FoodDay" options={{ title: 'Food' }}>
+        {({ navigation, route }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
+          if (navigation.isFocused()) onDay1Saved?.('first_meal');
+        }} editEntry={route.params?.editEntry} onEditEntry={() => navigation.setParams({ editEntry: undefined })} />}
+      </FoodStackNav.Screen>
+      {/* A swipe from the edge would drop a meal half built; the page's own Back goes one step back. */}
+      <FoodStackNav.Screen name="BuiltMeal" options={{ gestureEnabled: false }}>{() => <ProtectedBuiltMealScreen onSaved={() => onDay1Saved?.('first_meal')} />}</FoodStackNav.Screen>
+      <FoodStackNav.Screen name="Recipes" component={ShopTabs} />
+      <FoodStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+      <FoodStackNav.Screen name="PrepGuide" component={PrepGuideScreen} />
+      <FoodStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
+      <FoodStackNav.Screen name="GroceryList" component={ShopTabs} />
+      {/* You holds these three too, behind its own rows. */}
+      <FoodStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
+      <FoodStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />
+      <FoodStackNav.Screen name="FoodWeek" component={ProtectedFoodWeekScreen} options={backOnlyHeader('', PLAN_BAND)} />
+    </FoodStackNav.Navigator>
+  );
+}
+
+/** RECIPES-FOOD-M, GROCERY-FOOD-M: these stood in You. What still names You with one of them is led to the page in Food, and You stays as it was. */
+const MOVED_TO_FOOD = ['Kitchen', 'Recipes', 'RecipeDetail', 'PrepGuide', 'GroceryList'] as const;
+function MovedToFood({ navigation, route }: NativeStackScreenProps<MoreStackParamList, (typeof MOVED_TO_FOOD)[number]>) {
+  React.useEffect(() => {
+    // Once Food is in front, not before: a page a link named is only then in You's own list and can be taken out of it.
+    const leave = navigation.addListener('blur', () => {
+      if (navigation.getState().index > 0) navigation.goBack();
+      else navigation.replace('MoreIndex');
+    });
+    navigation.getParent()?.navigate('Log', { screen: route.name, params: route.params, initial: false, pop: true });
+    return leave;
+  }, [navigation, route]);
+  return null;
+}
+
 // MoreStack: Profile + every ex-tab screen. Keeps existing navigate() calls valid.
 // Phase 7B: Timeline screen registered here.
 // Phase 7C: Leaderboard screens registered here.
 // Bloodwork: BloodworkEntry screen registered here.
-// Wave 11: Copilot + CommunityHub registered here (flags default OFF in prod).
+// Wave 11: Copilot registered here.
 function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
   return (
     <MoreStackNav.Navigator
@@ -652,11 +699,8 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="MoreIndex"    component={featureFlags.youTabV2 ? YouScreen : MoreScreen} options={{ title: 'You' }} />
       <MoreStackNav.Screen name="ProfileMain"  component={ProfileScreen} />
       <MoreStackNav.Screen name="EditProfile"  component={EditProfileScreen} />
-      <MoreStackNav.Screen name="Recipes"      component={RecipesScreen} />
-      <MoreStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+      {MOVED_TO_FOOD.map((name) => <MoreStackNav.Screen key={name} name={name} component={MovedToFood} />)}
       <MoreStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
-      <MoreStackNav.Screen name="GroceryList"  component={GroceryListScreen} />
-      <MoreStackNav.Screen name="PrepGuide"    component={PrepGuideScreen} />
       <MoreStackNav.Screen name="Community"    component={ProtectedCommunityScreen} />
       <MoreStackNav.Screen name="CommunitySafety" component={CommunitySafetyScreen} />
       {/* The pages Home holds too. */}
@@ -694,7 +738,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="DeleteAccount" component={DeleteAccountScreen} />
       <MoreStackNav.Screen name="RomanAiConsent" component={RomanAiConsentScreen} />
       <MoreStackNav.Screen name="CoachSharing" component={CoachSharingScreen} />
-      <MoreStackNav.Screen name="Preferences"  component={PreferencesScreen} />
       <MoreStackNav.Screen name="Membership"   component={MembershipScreen} />
       {/* Phase 7C — Peer Leaderboard (opt-in) */}
       <MoreStackNav.Screen name="Leaderboard"          component={LeaderboardScreen} />
@@ -710,9 +753,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
           they ever do mount). */}
       {featureFlags.clientPathCopilot && (
         <MoreStackNav.Screen name="Copilot"           component={ClientPathCopilotScreen} />
-      )}
-      {featureFlags.privateCommunityHub && (
-        <MoreStackNav.Screen name="PrivateCommunityHub" component={PrivateCommunityHubScreen} />
       )}
       {/* Phase 11 — Notification category preferences (push taxonomy). */}
       <MoreStackNav.Screen name="NotificationPreferences" component={NotificationCategoryPreferencesScreen} />
@@ -732,17 +772,9 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="ClientMacros"        component={ProtectedClientMacrosScreen} options={backOnlyHeader('Macro targets', lightTokens.surface.masthead)} />
       <MoreStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <MoreStackNav.Screen name="FoodWeek" component={ProtectedFoodWeekScreen} options={backOnlyHeader('', PLAN_BAND)} />
-      <MoreStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
       <MoreStackNav.Screen name="ClientWorkoutViewer" component={ProtectedClientWorkoutViewerScreen} />
       <MoreStackNav.Screen name="YourWeeks" component={ProtectedYourWeeksScreen} />
       <MoreStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
-      {/* Concierge Phase 1 — scheduling client surfaces. The old
-          ClientBookingRequest route (no entry point, superseded by the
-          Calendar tab's booking) was removed in S-SCHED-4. */}
-      <MoreStackNav.Screen
-        name="ClientUpcomingSessions"
-        component={ProtectedClientUpcomingSessionsScreen}
-      />
       {/* Phase 10 — GDPR Article 20 data portability */}
       <MoreStackNav.Screen name="DataExport" component={DataExportScreen} />
       {/* Payments — client-facing packages list + Stripe Checkout return
@@ -757,12 +789,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       {/* PR-15B — post-checkout unpack moment. Reachable from
           CheckoutReturnScreen on a successful confirm. */}
       <MoreStackNav.Screen name="PurchaseUnpack"  component={PurchaseUnpackScreen} />
-      {/* Branded in-app webview checkout (1:1 packages, Guideline 3.1.3(d); see screen docstring). */}
-      <MoreStackNav.Screen
-        name="BrandedCheckoutWebView"
-        component={BrandedCheckoutWebViewScreen}
-        options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }}
-      />
       {/* iMessage-grade DM — Apple App Review 1.2 compliance surfaces. */}
       <MoreStackNav.Screen name="Messages" component={MessagesScreen} />
       <MoreStackNav.Screen name="ContactView" component={ContactView} />
@@ -774,10 +800,7 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
           mounts the Health & Fitness overview (and, post-HK-3b, Sleep &
           Recovery). This is the single nav edit point per UNIFIED_BUILD_PLAN §6. */}
       <MoreStackNav.Screen name="Health" component={WearablesShell} />
-      <MoreStackNav.Screen
-        name="WearableMetricDetail"
-        component={MetricDetailScreen}
-      />
+      <MoreStackNav.Screen name="WearableMetricDetail">{metricPage(onDay1Saved)}</MoreStackNav.Screen>
       {/* Client-facing checkout for a coach's package share link. Reachable
           via deep-link (tgp://p/:token, https://app.trygrowthproject.com/p/:token)
           and from the MembershipScreen. */}
@@ -810,17 +833,6 @@ function CommunityTabBarIcon({ color }: { color: string }) {
   );
 }
 
-// Order must match the rendered <Tab.Screen> order (the overlay spotlights
-// tab N of this list).
-const TUTORIAL_TABS = [
-  'Home',
-  'WorkoutTab',
-  'Log',
-  ...(featureFlags.clientCalendar ? ['CalendarTab'] : []),
-  'MoreTab',
-  ...(featureFlags.communityTab ? ['CommunityTab'] : []),
-];
-
 export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps = {}) {
   const { semanticColors: sc } = useTheme();
   const insets = useSafeAreaInsets();
@@ -831,36 +843,22 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
   useMessageOutboxDrain();
   // FIX-913M (LS-913M B1): a coach joined on the web reaches this account on app open and foreground.
   useServerCoachRefresh();
-  // Latest tab-screen navigation object, captured from screenListeners, so
-  // the tutorial overlay (which sits outside the navigator) can offer
-  // "Take me there" for screens behind a menu.
-  const tabNavRef = React.useRef<{ navigate: (name: string, params?: object) => void } | null>(null);
-  const onTutorialNavigate = React.useCallback((t: TutorialNavTarget) => {
-    try {
-      tabNavRef.current?.navigate(
-        t.tab,
-        t.screen ? { screen: t.screen, ...(t.params ? { params: t.params } : {}), ...(t.pop ? { pop: true } : {}) } : undefined,
-      );
-    } catch (err) {
-      logger.warn('ClientNavigator', 'tutorial navigate failed', err);
-    }
-  }, []);
   return (
-    <TutorialHost tabs={TUTORIAL_TABS} onNavigate={onTutorialNavigate}>
+    <TourHost>
     <Tab.Navigator
       screenOptions={({ route, navigation }) => ({
         headerShown: false,
         tabBarShowLabel: true,
-        // B26: six labelled tabs on a 360 pt Android phone leave 60 pt each;
+        // B26: six labelled tabs on a 360 pt Android phone leave about 60 pt each;
         // the label keeps one line (tokens typography.tabLabel*, no side
         // padding on the item, shrinks rather than wraps at large text).
         // SHOTS-134B 3: the tab button inside the item keeps bottom-tabs' own
         // 5 pt padding, which left the label 50 pt and clipped "Community"
         // (58.5 pt) where text cannot shrink (web). The label reaches back over
-        // that padding so it gets the full 60 pt; it still shrinks on phones.
+        // that padding so it gets the whole tab; it still shrinks on phones.
         tabBarLabel: ({ focused, color, children }) => (
           <FitText
-            room={(w) => w / 6}
+            room={(w) => (w * tabShare(route.name)) / TAB_SHARES}
             maxFontSizeMultiplier={1.3}
             style={[
               focused ? typography.tabLabelActive : typography.tabLabel,
@@ -868,7 +866,7 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
             ]}
           >{children}</FitText>
         ),
-        tabBarItemStyle: { paddingHorizontal: 0 },
+        tabBarItemStyle: { paddingHorizontal: 0, flex: tabShare(route.name) },
         // LS-1106 B1: on an iPhone the bar stays, behind the keyboard. A bar that steps aside makes the page grow after React
         // Native has set its room for the keyboard, and the last part of the page can no longer be scrolled into view.
         tabBarHideOnKeyboard: Platform.OS === 'android',
@@ -882,31 +880,22 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
             height: 64 + insets.bottom,
           },
           // FIX-974R1 (LS-974R1 B1): the workout summary is the whole screen (C2_summary_*), no bar under Send.
-          summaryHidesTabBar(route, navigation) && { display: 'none' },
+          // COACH-CHAT-BOX-M: so is the chat with the coach.
+          (summaryHidesTabBar(route, navigation) || chatHidesTabBar(route, navigation)) && { display: 'none' },
         ],
       })}
-      screenListeners={({ navigation, route }) => {
-        if (featureFlags.clientTutorial) tabNavRef.current = navigation;
-        return {
-          tabPress: (e) => {
-            // Phase 11 / Track 3: haptic selection feedback on tab switch
-            HapticService.selection();
-            // TRAIN-GATE-128: a live workout asks whether to log it before
-            // another tab opens; the workout itself is never closed here.
-            const guard = route.name === 'WorkoutTab' ? null : workoutLeaveGuard();
-            if (!guard) return;
-            e.preventDefault();
-            guard(() => navigation.navigate(route.name));
-          },
-          // Client tutorial: report the focused route path so route gates
-          // (e.g. "tap Train") are satisfied by real navigation only.
-          state: (e) => {
-            if (!featureFlags.clientTutorial) return;
-            const data = e.data as { state?: NavStateLike } | undefined;
-            setTutorialRoute(withInitialLeaf(focusedRoutePath(data?.state)));
-          },
-        };
-      }}
+      screenListeners={({ navigation, route }) => ({
+        tabPress: (e) => {
+          // Phase 11 / Track 3: haptic selection feedback on tab switch
+          HapticService.selection();
+          // TRAIN-GATE-128: a live workout asks whether to log it before
+          // another tab opens; the workout itself is never closed here.
+          const guard = route.name === 'WorkoutTab' ? null : workoutLeaveGuard();
+          if (!guard) return;
+          e.preventDefault();
+          guard(() => navigation.navigate(route.name));
+        },
+      })}
     >
       <Tab.Screen
         name="Home"
@@ -933,17 +922,17 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       />
       <Tab.Screen
         name="Log"
-        options={{
+        options={({ route }) => ({
           tabBarAccessibilityLabel: 'Log food',
           title: 'Food',
           tabBarIcon: ({ color }) => (
             <Ionicons name="restaurant-outline" size={24} color={color} />
           ),
-        }}
+          // BOWL-PHONE: the builder is the whole screen, its button at the foot, as drawn.
+          ...(getFocusedRouteNameFromRoute(route) === 'BuiltMeal' ? { tabBarStyle: { display: 'none' as const } } : {}),
+        })}
       >
-        {({ navigation }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
-          if (navigation.isFocused()) onDay1Saved?.('first_meal');
-        }} />}
+        {() => <FoodStackNavigator onDay1Saved={onDay1Saved} day1NoteVisible={day1NoteVisible} />}
       </Tab.Screen>
       {/* S-SCHED Calendar tab — gated by featureFlags.clientCalendar (default
           OFF). Off: the tab, its routes and deep links do not register. */}
@@ -994,7 +983,7 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       )}
     </Tab.Navigator>
     <JoinPackageHost />
-    </TutorialHost>
+    </TourHost>
   );
 }
 

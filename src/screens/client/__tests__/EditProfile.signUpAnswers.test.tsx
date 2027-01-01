@@ -18,7 +18,7 @@ jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: { warning: jest.fn(), success: jest.fn(), error: jest.fn(), light: jest.fn(), medium: jest.fn() } }));
 
 import EditProfileScreen from '../EditProfileScreen';
-import { SCREENS } from '../../../lib/consultation/definitions';
+import { QUESTIONS } from '../../../lib/consultation/definitions';
 import { clearUserCache, readUserCache, setUserCache } from '../../../lib/userCache';
 import { allergensFromRestrictions as hidden } from '../../../lib/__fixtures__/serverAllergens';
 import { HOME_SETUP, NO_EQUIPMENT, SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
@@ -64,7 +64,7 @@ beforeEach(async () => {
 afterEach(() => alert.mockRestore());
 
 describe('shown', () => {
-  it.each((SCREENS.find((s) => s.id === 'N2')?.options ?? []).map((o) => o.value))('"%s" at sign-up is shown as picked, and nothing else', async (value) => {
+  it.each((QUESTIONS.find((s) => s.id === 'N2')?.options ?? []).map((o) => o.value))('"%s" at sign-up is shown as picked, and nothing else', async (value) => {
     await open(value === 'nothing' ? [] : [value]);
     expect(picked()).toEqual([SHOWN[value]]);
   });
@@ -132,7 +132,7 @@ describe('saved', () => {
     mockMe.mockReturnValue(new Promise((resolve) => { answer = () => resolve({ data: { id: 'client-1', profile: row(['nuts']) } }); }));
     await press('Soy');
     await fireEvent.press(screen.getByLabelText('Save profile'));
-    expect(screen.getByLabelText('Saving profile')).toBeTruthy();
+    expect(screen.getByLabelText('Save profile')).toBeBusy();
     await fireEvent.press(screen.getByLabelText('Save profile'));
     expect(sent()).toEqual([]);
     await act(async () => answer());
@@ -238,7 +238,7 @@ describe('safe', () => {
 });
 
 describe('while Save works the page takes no taps', () => {
-  const FIELDS = ['Date of birth', 'Current weight in pounds', 'Height in centimeters', 'Target weight in pounds'];
+  const FIELDS = ['Date of birth', 'Current weight in pounds', 'Height, feet', 'Height, inches', 'Target weight in pounds'];
   /** Every choice of the page: all its buttons but Back and Save. */
   const choices = () => screen.getAllByRole('button').filter((b) => !['Back', 'Save profile'].includes(b.props.accessibilityLabel));
   const off = () => choices().filter((b) => b.props.accessibilityState?.disabled === true).length;
@@ -251,7 +251,7 @@ describe('while Save works the page takes no taps', () => {
     else mockMe.mockImplementation(async () => { await wait.p; return { data: { id: 'client-1', profile: row(['dairy']) } }; });
     await press('Soy');
     await save();
-    expect(screen.getByLabelText('Saving profile')).toBeTruthy();
+    expect(screen.getByLabelText('Save profile')).toBeBusy();
     await press('Nut Allergy');
     await press('Dairy Allergy');
     expect(picked()).toEqual(['Dairy Allergy', 'Soy']);

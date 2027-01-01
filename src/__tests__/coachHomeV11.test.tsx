@@ -11,7 +11,9 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react-
 import {
   parseHomeDay, ringSpecs, ringsCaption, winLine, winsHeadline, type HomeWin,
 } from '../screens/coach/home-v11/homeDay';
+import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../components/roman/romanVoice';
 import { needsAndSteady } from '../screens/coach/home-v11/useCoachHomeV11';
+import { heardOfRoman } from '../testSupport/whatRomanIs';
 import { useBlockedUsersStore } from '../store/blockedUsersStore';
 import { prefsStorage } from '../storage/mmkv';
 
@@ -271,6 +273,19 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
     const v = await renderHome();
     const seen = v.getAllByText(/^(Approve Roman|Ask Roman)|Workouts$/).map((n) => /^(Approve|Ask|Workouts)/.exec(String(n.props.children))?.[1]); // screen order
     expect([[...new Set(seen.filter(Boolean))].join(), !!v.queryByTestId('home-win-w1'), label(v, 'home-wins-all')]).toEqual([order, winLine, '12 wins this week. See all']);
+  });
+  it.each([[1, 0], [1.3, 0], [2, 0], [1, 3], [1.3, 3]])('what Roman is stands on the Roman card with Ask Roman, at %sx text with %s drafts, and is heard with it, before the tap, once (ROMAN-NOTICE-M)', async (scale, drafts) => {
+    mockWindow.fontScale = scale;
+    if (!drafts) mockDrafts.mockReturnValue({ data: { drafts: [] }, refetch: jest.fn() });
+    const v = await renderHome();
+    const card = within(v.getByTestId('home-roman'));
+    expect(!!card.queryByTestId('home-drafts')).toBe(drafts > 0);
+    expect(card.getByTestId('home-ask-roman')).toBeTruthy();
+    const line = card.getByText(ROMAN_DISCLOSURE_LINES);
+    // Beside the words that are tapped, in the row that was there: no height. With large text, or with drafts, on lines of its own.
+    expect((StyleSheet.flatten((line.parent as unknown as { props: { style?: ViewStyle } }).props.style) as ViewStyle).flexDirection === 'row').toBe(scale === 1 && !drafts);
+    expect(heardOfRoman(v)).toEqual([`Ask Roman. ${ROMAN_DISCLOSURE}`]);
+    expect(label(v, 'home-ask-roman')).toBe(heardOfRoman(v)[0]);
   });
   it("labels Roman's drafts", async () => {
     const v = await renderHome();
@@ -623,5 +638,56 @@ describe('B-TEST LO-934 B2 (Opus lens, m#934 @ 98258c2b): Roman never says nothi
     await waitFor(() => expect(mockSources.pathChangeDrafts).toHaveBeenCalled());
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(v.queryByText('Nothing to approve right now.')).toBeNull();
+  });
+});
+
+describe('NEW-CLIENTS: who is stuck in the first seven days', () => {
+  const week = (over: Record<string, unknown> = {}) => ({ day: 3, signedUp: true, plan: true, workout: true, meal: true, stuck: null, messagedOn: null, ...over });
+  const fresh = (id: string, first: string, firstWeek: unknown) => ({ ...client(id, first, 'New', { lastActiveOn: day(0), checkInsToReview: 0 }), firstWeek });
+  const open = async (card: string) => { const v = await renderHome(); expect(label(v, 'home-new')).toBe(card); await press(v, 'home-new'); return v; };
+
+  it('no card on a server without it, and none when nobody is new', async () => {
+    expect((await renderHome()).queryByTestId('home-new')).toBeNull();
+    mockStore.clients = [fresh('c1', 'Maya', null)];
+    expect((await renderHome()).queryByTestId('home-new')).toBeNull();
+  });
+  it('the card names the one stuck longest; the list has each with the reason, the marks and the message', async () => {
+    mockStore.clients = [
+      fresh('n1', 'Jordan', week({ day: 5, workout: false, stuck: 'workout' })), fresh('n2', 'Avery', week({ meal: null, workout: false, stuck: 'workout' })),
+      fresh('n3', 'Priya', week({ day: 2 })), fresh('n4', 'Omar', week({ day: 6, workout: false })),
+    ];
+    const v = await open('New clients, 2 stuck. Jordan New, No workout done yet, day 5, and 1 more');
+    const list = within(v.getByTestId('new-list'));
+    expect(list.getByText('2 of 4 are stuck in the first seven days')).toBeTruthy();
+    expect(label(v, 'new-row-n1')).toBe('Jordan New, No workout done yet, day 5. Done: Signed up, Program, First meal. Not yet: First workout');
+    expect(label(v, 'new-row-n2')).toBe('Avery New, No workout done yet, day 3. Done: Signed up, Program. Not yet: First workout'); // the meal is not known: left out
+    expect(list.queryByText('Priya New')).toBeNull();
+    await press(v, 'new-message-n1');
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate.mock.calls[0]).toEqual(['Messages', expect.objectContaining({ screen: 'ClientMessages', params: expect.objectContaining({
+      clientId: 'n1', clientName: 'Jordan New', initialDraft: expect.stringMatching(/^Hi Jordan, how is your first week going\?/),
+    }) })]);
+    expect(mockPost).not.toHaveBeenCalled(); // only the coach sends
+  });
+  it('who has no program gets "Give program" in place of Message: the app\'s own "Give a program", for that client alone', async () => {
+    mockStore.clients = [fresh('n1', 'Ravi', week({ day: 2, plan: false, workout: false, meal: false, stuck: 'plan' }))];
+    const v = await open('New clients, 1 stuck. Ravi New, No program yet, day 2');
+    expect([v.queryByTestId('new-message-n1'), label(v, 'new-give-n1'), !!v.getByText('Give program')]).toEqual([null, 'Give Ravi New a program', true]);
+    await press(v, 'new-give-n1');
+    expect(mockNavigate.mock.calls).toEqual([['ClientsStack', { screen: 'SeveralChoose', params: { kind: 'program', ids: ['n1'] }, initial: false }]]);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+  it('the others are one quiet line; a tap shows them with day and marks, without a reason or a message', async () => {
+    mockStore.clients = [fresh('n1', 'Jordan', week({ stuck: 'meal', meal: false })), fresh('n4', 'Omar', week({ day: 6, workout: false }))];
+    const v = await open('New clients, 1 stuck. Jordan New, No meal logged yet, day 3');
+    expect(v.queryByTestId('new-row-n4')).toBeNull();
+    await press(v, 'new-quiet');
+    expect(label(v, 'new-row-n4')).toBe('Omar New, Day 6. Done: Signed up, Program, First meal. Not yet: First workout');
+    expect(v.queryByTestId('new-message-n4')).toBeNull();
+  });
+  it('nobody stuck: one calm sentence, and the others stand there without a tap', async () => {
+    mockStore.clients = [fresh('n4', 'Omar', week({ day: 6, workout: false }))];
+    const v = await open('New clients. Your new client is on the way.');
+    expect([!!v.getByTestId('new-row-n4'), v.queryByTestId('new-quiet'), !!within(v.getByTestId('new-list')).getByText('Your new client is on the way.')]).toEqual([true, null, true]);
   });
 });

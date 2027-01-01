@@ -21,7 +21,9 @@ import { isScreenshotMode } from './mode';
 import type { LtvMetrics } from '../components/command-center/CoachLtvDashboard';
 import type { CoachAIBudgetResponse } from '../api/types/coachAIBudget';
 import type { ApiHabitLog } from '../hooks/useApi';
+import type { OneList } from '../screens/client/grocery/oneList';
 import { getTodayString } from '../utils/date';
+import { exerciseByName, PICKER_ROWS } from '../utils/workout/exerciseSearch';
 import {
   DEMO_AUTH_ME,
   DEMO_COMMUNITY_FEED,
@@ -40,7 +42,7 @@ import {
   demoCoachDay,
   demoWearableSamples,
 } from './fixtures';
-import { answerRoman, callsOf, completeWorkout, findFoods, foodsOfTheDay, keepFood, messagesOfTheThread, messagesWithRoman, myCoaches, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
+import { answerRoman, callsOf, completeWorkout, findFoods, foodsOfTheDay, keepFood, keepPreferences, messagesOfTheThread, messagesWithRoman, myCoaches, preferences, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
 import { COACH_ANSWERS } from './coaching';
 
 type Handler = (
@@ -54,6 +56,12 @@ interface Route {
   handler: Handler;
 }
 
+// The workout asks for the clip of the exercise in front under the id of the app's own list, found by its name (LINE-ON-M).
+const CLIP_READS = Object.values(DEMO_EXERCISES).flatMap((one) => {
+  const id = exerciseByName(PICKER_ROWS, one.name)?.id;
+  return id ? [{ ...one, id }] : [];
+});
+
 const ROUTES: Route[] = [
   ...COACH_ANSWERS,
   // Auth ─────────────────────────────────────────────────────────────────────
@@ -63,8 +71,8 @@ const ROUTES: Route[] = [
 
   // Profile / preferences ────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/profile$/,                 handler: () => ({ user_id: DEMO_USER.id, ...DEMO_USER.profile }) },
-  { method: 'GET',  pattern: /^\/users\/me\/preferences$/,
-    handler: () => ({ units: 'imperial', tone: 'direct' }) },
+  { method: 'GET',  pattern: /^\/users\/me\/preferences$/, handler: preferences },
+  { method: 'PATCH', pattern: /^\/users\/me\/preferences$/, handler: keepPreferences },
   { method: 'GET',  pattern: /^\/notifications\/preferences$/,
     handler: () => ({ daily_log_reminder: true, fasting_alerts: true }) },
 
@@ -132,12 +140,14 @@ const ROUTES: Route[] = [
   // Only the demo workout's ids match; any other id stays a loud miss.
   { method: 'GET', pattern: new RegExp(`^/exercises/(${Object.keys(DEMO_EXERCISES).join('|')})$`),
     handler: (_c, m) => DEMO_EXERCISES[m[1] as keyof typeof DEMO_EXERCISES] },
+  // No row has a clip, so the frame shows the page as it is without one.
+  ...CLIP_READS.map((row): Route => ({ method: 'GET', pattern: new RegExp(`^/exercises/${encodeURIComponent(row.id)}$`), handler: () => row })),
   { method: 'GET', pattern: /^\/assignments\/me$/, handler: workoutsPlanned },
   { method: 'GET', pattern: /^\/scheduling\/my-coaches$/, handler: myCoaches },
   { method: 'GET', pattern: /^\/scheduling\/sessions$/, handler: callsOf },
   { method: 'GET', pattern: /^\/assignments\/([^/]+)$/, handler: (_c, m) => workoutsPlanned().find((w) => w.id === m[1]) },
   { method: 'PATCH', pattern: /^\/assignments\/([^/]+)\/complete$/, handler: (config, m) => completeWorkout(config, m[1]) },
-  // Home's rings layout (clientHomeRings): the Steps tile and the Sleep dial.
+  // Home's rings layout (clientHomeRings): the Steps and Sleep tiles.
   { method: 'GET', pattern: /^\/v1\/wearables\/connections$/, handler: () => DEMO_WEARABLE_CONNECTIONS },
   { method: 'GET', pattern: /^\/v1\/wearables\/samples$/, handler: (config) => demoWearableSamples(config.params ?? {}) },
   { method: 'GET', pattern: /^\/me\/macros\/current$/, handler: () => ({ calories_kcal: 2200, protein_g: 165, carbs_g: 230, fats_g: 70 }) },
@@ -242,8 +252,15 @@ const ROUTES: Route[] = [
   { method: 'GET',  pattern: /^\/lessons$/,                 handler: () => [] },
   { method: 'GET',  pattern: /^\/lessons\/recommended$/,    handler: () => [] },
 
+  // No restaurant menus in the store pictures: the Food day and its search stay as they are.
+  { method: 'GET',  pattern: /^\/foods\/chains$/,           handler: () => ({ chains: [] }) },
+  { method: 'GET',  pattern: /^\/me\/foods\/built$/,        handler: () => ({ usuals: [] }) },
+
   // Lists / prep guide ───────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/lists\/(grocery|shopping)$/, handler: () => ({ items: [] }) },
+  // The one shopping list: no meal of the demo plan brings food, no recipe is chosen and nothing is typed.
+  { method: 'GET',  pattern: /^\/me\/shopping-list(\?|$)/,
+    handler: () => ({ date: getTodayString(), meals: [], recipes: [], items: [] } satisfies Omit<OneList, 'began'>) },
   { method: 'GET',  pattern: /^\/prep-guide/,               handler: () => ({ items: [] }) },
 
   // Check-ins ────────────────────────────────────────────────────────────────

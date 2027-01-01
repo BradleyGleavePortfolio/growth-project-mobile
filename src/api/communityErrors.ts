@@ -22,6 +22,8 @@ import { extractRequestId, REQUEST_ID_HEADER } from '../utils/correlation';
 import { randomUuid } from '../utils/idempotency';
 import { SUPPORT_EMAIL } from '../constants/support';
 import { withCrisisLine } from '../lib/communityCrisisLine';
+import { isCoachLikeRole } from '../lib/roleSelectionGate';
+import { readUserCacheSync } from '../lib/userCache';
 
 /**
  * Published support path when /community/safety has not loaded: the app's one
@@ -163,6 +165,8 @@ const BY_CODE: Record<string, string> = {
   // Coach create: the name is already used in their workspace, archived too.
   'community.cohort.name_taken':
     'You already used this name for a cohort. Choose a different name.',
+  'community.challenge.ended': 'This challenge has ended.',
+  'community.challenge.not_started': 'This challenge has not started yet.',
   'community.challenge.not_joined': 'Join the challenge first, then you can comment.',
   'community.moderation.not_found':
     'This report has already been handled or removed. Pull down to refresh the queue.',
@@ -213,6 +217,11 @@ const BY_CODE: Record<string, string> = {
   'community.image.not_jpeg': "This photo can't be used. Choose another one.",
   'community.image.too_large': "This photo can't be used. Choose another one.",
   PHOTO_NOT_ALLOWED: "This photo can't be posted. It didn't pass the automatic check.",
+};
+
+/** What a coach reads instead of BY_CODE's sentence (#CABO-E6): "Contact your coach" is no way out for a coach. */
+const FOR_COACH: Record<string, string> = {
+  'community.cohort.not_found': 'This space is no longer available. Go back and refresh.',
 };
 
 /**
@@ -291,6 +300,12 @@ function outboundRequestId(config: { headers?: unknown } | undefined): string | 
   return null;
 }
 
+/** The sentence for a challenge that is over or has not begun, where trying again cannot help; null for any other failure. */
+export function challengeClosedWords(err: unknown): string | null {
+  const code = (axiosLike(err)?.response?.data as ErrorBody | null | undefined)?.code;
+  return code === 'community.challenge.ended' || code === 'community.challenge.not_started' ? BY_CODE[code] : null;
+}
+
 /** First 8 characters, uppercased: easy to read out, enough to search logs. */
 export function shortReference(id: string): string {
   return id.replace(/-/g, '').slice(0, 8).toUpperCase();
@@ -326,6 +341,7 @@ export function describeCommunityFailure(
   });
 
   if (code && SERVER_WORDED.has(code)) return known(serverMessage ?? BY_CODE[code]);
+  if (code && FOR_COACH[code] && isCoachLikeRole(readUserCacheSync()?.role)) return known(FOR_COACH[code]);
   if (code && BY_CODE[code]) return known(BY_CODE[code]);
 
   switch (status) {

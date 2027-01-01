@@ -4,8 +4,8 @@
  * file around it, against a small server with a list and a clock of its own. Every second below is counted from the tap.
  */
 import React from 'react';
-import { Alert, ScrollView } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { Alert, ScrollView, View as Box } from 'react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import api from '../services/api';
@@ -53,8 +53,8 @@ jest.mock('../screens/coach/client-detail/NudgeModal', () => ({ NudgeModal: () =
 jest.mock('../components/coach/ai-execution/AskAiActionSheet', () => ({ AskAiActionSheet: () => null }));
 jest.mock('../components/coach/DisputePausedPlansCard', () => ({ DisputePausedPlansCard: () => null }));
 
-const LOOKING = 'Still generating. This can take up to 5 minutes. You can leave this page and find it under Pending AI drafts later.';
-const NOTHING = 'No draft arrived. Look in Pending AI drafts before you generate again.';
+const LOOKING = 'Still generating. This can take up to 5 minutes. You can leave this page. The draft waits here.';
+const NOTHING = 'No draft arrived. Tap View pending drafts before you generate again.';
 const UNREACHED = 'The service could not be reached. Check your connection and try again.';
 const HOUR = 3_600_000;
 
@@ -171,7 +171,7 @@ const tab = async (v: View, name: string) => {
   await fireEvent.press(v.getByRole('tab', { name }));
   await tick(0);
 };
-/** "Build a program with AI" on Workouts. */
+/** "Build a program with Roman" on Workouts. */
 async function build(v: View) {
   await tab(v, 'Workouts');
   await fireEvent.press(v.getByText('Build a program'));
@@ -188,7 +188,7 @@ const close = (v: View) => fireEvent.press(v.getByRole('button', { name: 'Close'
 /** The form is closed while the phone still waits, and the coach looks at the pending drafts without opening one. */
 async function lookAtPending(v: View) {
   await close(v);
-  await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+  await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
   await tick(0);
   await close(v);
 }
@@ -511,7 +511,7 @@ describe('the page', () => {
     expect([opened(), shown(v), locked(v)]).toEqual([[['AIWorkoutDraft', 'answer']], 'no line', [false, false]]);
   });
 
-  it('"Build a program with AI" on Workouts during the look opens no form, now or later: the line is brought into sight', async () => {
+  it('"Build a program with Roman" on Workouts during the look opens no form, now or later: the line is brought into sight', async () => {
     const toEnd = jest.spyOn(ScrollView.prototype as unknown as { scrollToEnd: () => void }, 'scrollToEnd');
     const v = await open(file('c1'));
     await generate(v);
@@ -554,7 +554,7 @@ describe('the page', () => {
     lands(90);
     await at(100);
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
-    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
     await tick(0);
     if (how.draftId) await fireEvent.press(v.getByRole('button', { name: 'Close' }));
     else await fireEvent.press(v.getByText('Workout program'));
@@ -592,7 +592,7 @@ describe('the page', () => {
 
 // ─── A ready draft is not paid for again ─────────────────────────────────────
 describe('a draft that is ready and not opened yet', () => {
-  it.each([PROGRAM, INSIGHT] as const)('%s, found while the coach is on Workouts: "Build a program with AI" goes to its row and opens no form; once it was opened the next tap opens the form', async (kind) => {
+  it.each([PROGRAM, INSIGHT] as const)('%s, found while the coach is on Workouts: "Build a program with Roman" goes to its row and opens no form; once it was opened the next tap opens the form', async (kind) => {
     const toEnd = jest.spyOn(ScrollView.prototype as unknown as { scrollToEnd: () => void }, 'scrollToEnd');
     const v = await open(file('c1'));
     await generate(v, kind);
@@ -698,7 +698,7 @@ describe('a ready program that was not opened, and then a second program', () =>
   it('the ready one is opened and left as it is, and the coach looks at the pending ones: it is not called ready again', async () => {
     const v = await readyProgram();
     await review(v);
-    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
     await tick(0);
     expect(v.queryAllByText('Workout program')).toHaveLength(1);
     await close(v);
@@ -711,7 +711,7 @@ describe('a ready program that was not opened, and then a second program', () =>
     await generate(v);
     await at(10);
     await close(v);
-    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
     await tick(0);
     await fireEvent.press(v.getByText('Workout program'));
     await at(61);
@@ -731,6 +731,53 @@ describe('a ready program that was not opened, and then a second program', () =>
     if (!came) return;
     await review(v);
     expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', 'second']], 'no line']);
+  });
+
+  // AI-DRAFT-EDITS-KEPT-M, point 7: a program that was ready before the tap is never the answer to it.
+  it.each([
+    ['was not opened yet', 'ready', false, 'nothing came'],
+    ['was opened from its row', 'opened', false, 'nothing came'],
+    ['came as the answer and opened by itself', 'answered', false, 'nothing came'],
+    ['was not opened yet, and the second one landed and is the one the coach opens', 'ready', true, 'no line'],
+  ])('7: no list can be read at the second tap, and the coach opens a program from the pending ones meanwhile; the first one %s', async (_, first, came, line) => {
+    if (first === 'answered') ending = { second: 200, draftId: 'asked' };
+    const v = await (first === 'answered' ? open(file('c1')) : readyProgram());
+    if (first === 'opened') await review(v);
+    if (first === 'answered') {
+      await generate(v);
+      lands(199);
+      await at(215);
+      expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', 'asked']], 'no line']);
+    }
+    mockNavigate.mockClear();
+    unread = (s) => s < 121;
+    ending = { second: 120, error: GAVE_UP };
+    await generate(v);
+    if (came) lands(50, draft('second', PROGRAM, 265));
+    await at(125);
+    await openPending(v);
+    expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', came ? 'second' : 'asked']], 'looking']);
+    await at(341);
+    expect([shown(v), locked(v)]).toEqual([line, FREE]);
+  });
+
+  it('7: the files of two clients at once: the second program of one never comes, the first of the other landed, and the coach opens the newest of each: only the one says so', async () => {
+    const both = await open(<><Box testID="c1">{file('c1')}</Box><Box testID="c2">{file('c2')}</Box></>);
+    const [one, other] = ['c1', 'c2'].map((id) => within(both.getByTestId(id)) as unknown as View);
+    await generate(one);
+    lands(200);
+    await at(215);
+    expect([shown(one), shown(other)]).toEqual(['ready', 'no line']);
+    unread = (s) => s < 121;
+    await generate(one);
+    await generate(other); // no second passes between the two taps
+    lands(50, draft('of-other', PROGRAM, 265, 'c2'));
+    await at(125);
+    await openPending(one);
+    await openPending(other);
+    expect(opened()).toEqual([['AIWorkoutDraft', 'asked'], ['AIWorkoutDraft', 'of-other']]);
+    await at(341);
+    expect([shown(one), shown(other)]).toEqual(['nothing came', 'no line']);
   });
 });
 
@@ -769,7 +816,7 @@ describe('a ready program that was not opened, and then the weekly insight', () 
   it.each<[string, typeof ending]>([
     ['is written in 10 seconds', { second: 10, draftId: 'insight' }],
     ['is refused, the credits are used up', { second: 10, error: refused(402, { message: CREDITS }) }],
-  ])('the insight %s: "Build a program with AI" still goes to the program, until it was opened', async (_, how) => {
+  ])('the insight %s: "Build a program with Roman" still goes to the program, until it was opened', async (_, how) => {
     const v = await readyThenInsight(how);
     await at(12);
     if (formOpen(v)) await close(v);
@@ -886,7 +933,7 @@ describe('the program was found in the pending ones while the phone still waited
   });
 });
 
-it('no reading comes from second 130 on, and the end comes while the coach is on Workouts: the first tap on "Build a program with AI" goes to the line, the next one opens the form', async () => {
+it('no reading comes from second 130 on, and the end comes while the coach is on Workouts: the first tap on "Build a program with Roman" goes to the line, the next one opens the form', async () => {
   const toEnd = jest.spyOn(ScrollView.prototype as unknown as { scrollToEnd: () => void }, 'scrollToEnd');
   unread = (s) => s >= 130 && s < 345;
   const v = await open(file('c1'));
@@ -1161,7 +1208,7 @@ describe('one ask for each client', () => {
     lands(50);
     await at(55);
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
-    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await fireEvent.press(v.getByRole('button', { name: "Roman's drafts" }));
     await tick(0);
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
     expect(shown(v)).toBe('ready');
@@ -1290,7 +1337,7 @@ describe('the coach opens a draft from the pending ones', () => {
 
 // ─── A refusal is not lost ───────────────────────────────────────────────────
 describe('the server refuses after the coach closed the form', () => {
-  const OFF = 'AI is temporarily unavailable. Try again later.';
+  const OFF = 'Roman is not available right now. Try again later.';
   /** What stands of these words, how often, and whether the line of the look is gone. */
   const said = (v: View, words: string) => [v.queryAllByText(words).length, v.queryByText(LOOKING) === null, formOpen(v), locked(v)];
   const CREDITS = 'Your AI credits are used up.';

@@ -51,7 +51,7 @@ jest.mock('../../../../services/api', () => ({ __esModule: true, coachApi: { get
   default: { get: (u: string) => mockRoute('GET', u), post: (u: string, b: Row) => mockRoute('POST', u, b),
     patch: (u: string, b: Row) => mockRoute('PATCH', u, b), delete: (u: string) => mockRoute('DELETE', u) } }));
 // COACH-FIRST-DAY-M: the Recipe block as it stands once recipes can be made (today: src/__tests__/coachFirstDay.test.tsx).
-jest.mock('../../../../config/recipesAvailability', () => ({ RECIPES_READY: true }));
+jest.mock('../../../../config/recipesAvailability', () => ({ RECIPES_CAN_BE_WRITTEN: true }));
 jest.mock('../../../../config/featureFlags', () => {
   const actual = jest.requireActual('../../../../config/featureFlags');
   return { ...actual, featureFlags: Object.defineProperties({ ...actual.featureFlags }, { mealPlansV2: { get: () => true } }) };
@@ -297,9 +297,9 @@ it('case 6: only his recipes, newest first, the linked one marked; a tap links; 
   expect(p.queryByText('Riley shared bowl')).toBeNull();
   expect(p.getByText('Linked')).toBeTruthy();
   await fireEvent.press(p.getByTestId('recipe-r3'));
-  expect(mockNav.popTo).toHaveBeenLastCalledWith('MealEditor', { mealId: 'm1', picked: { recipeId: 'r3', at: expect.any(Number) } });
+  expect(mockNav.popTo).toHaveBeenLastCalledWith('MealEditor', { mealId: 'm1', picked: { recipeId: 'r3', at: expect.any(Number) } }, { merge: true });
   await fireEvent.press(p.getByTestId('recipe-unlink'));
-  expect(mockNav.popTo).toHaveBeenLastCalledWith('MealEditor', { mealId: 'm1', picked: { recipeId: null, at: expect.any(Number) } });
+  expect(mockNav.popTo).toHaveBeenLastCalledWith('MealEditor', { mealId: 'm1', picked: { recipeId: null, at: expect.any(Number) } }, { merge: true });
   await fireEvent.changeText(p.getByLabelText('Search your recipes'), 'zzz');
   expect(p.getByText('No recipes match “zzz”.')).toBeTruthy();
   await p.unmount();
@@ -338,6 +338,13 @@ it('case 6: only his recipes, newest first, the linked one marked; a tap links; 
   await fireEvent.press(s.getByTestId('meal-save'));
   await waitFor(() => expect(writes()).toHaveLength(2));
   expect(writes()[1].body).toMatchObject({ recipe_id: 'r1', swap_template_ids: ['m2', 'm3', 'm4'] });
+});
+
+it('RECIPES-READY-M: the coach reads on a recipe of their own what a client reads: none of the nine, or not declared', async () => {
+  mockDb.recipes = [recipe('r8', 'Turkey rice bowl', 'coach', true, [], 512, 41, 58, 12), { ...recipe('r9', 'Sunday stew', 'coach', true, [], 468, 38, 34, 18), allergens_declared: false }] as never;
+  const p = await open(screen('MealRecipePickerScreen'), { mealId: 'm1', mealName: 'Dinner', recipeId: null });
+  expect(await p.findByText('Lists none of the 9 common allergens.')).toBeTruthy();
+  expect(p.getByText('Allergens not declared')).toBeTruthy();
 });
 
 it('case 7: a New meal opens to the same blocks and its POST carries swap_template_ids and recipe_id ([] and null when none)', async () => {

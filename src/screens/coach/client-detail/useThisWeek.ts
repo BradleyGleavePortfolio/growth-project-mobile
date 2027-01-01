@@ -5,20 +5,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { coachApi } from '../../../services/api';
 import { macrosApi, type MacroTarget } from '../../../api/macrosApi';
+import { errorStatus } from '../../../types/common';
 import { checkInWeek, foodWeek, needsNextMealPage, workoutWeek, type ClientWeek, type MealRow, type WorkoutWeek } from './thisWeek';
 
 export type ThisWeekRead =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ok'; week: WorkoutWeek; today: string; mayEditPlan: boolean; food: { logged: number; average: number | null }; target: MacroTarget | null; checkIns: { count: number; toReview: number } };
+  | { kind: 'ok'; week: WorkoutWeek; today: string; mayEditPlan: boolean; mayEditDays: boolean; callPage: boolean; /** What the client shares: where false, the numbers here are none, not zero. */ shares: { workouts: boolean; food: boolean }; food: { logged: number; average: number | null }; target: MacroTarget | null; checkIns: { count: number; toReview: number } };
 
 /** `on`: the Style C file is showing. `active`: This week is the open tab. */
 export function useThisWeek(clientId: string, on: boolean, active: boolean) {
   const [read, setRead] = useState<ThisWeekRead>({ kind: 'loading' });
   const seq = useRef(0);
 
-  // `fresh` shows the placeholders first; a refresh keeps the cards on screen until the new read lands.
-  const load = useCallback(async (fresh: boolean) => {
+  // `fresh` shows the placeholders first; a refresh keeps the cards on screen until the new read lands. One `behind` the
+  // file says nothing when it fails, unless the client is gone.
+  const load = useCallback(async (fresh: boolean, behind = false) => {
     const mine = ++seq.current;
     if (fresh) setRead({ kind: 'loading' });
     try {
@@ -36,11 +38,12 @@ export function useThisWeek(clientId: string, on: boolean, active: boolean) {
       }
       if (mine !== seq.current) return;
       setRead({
-        kind: 'ok', week: workoutWeek(week, true), today: week.today, mayEditPlan: week.can_edit_days !== false, target,
+        kind: 'ok', week: workoutWeek(week, true), today: week.today, mayEditPlan: week.can_edit_days !== false, mayEditDays: week.can_edit_days === true, callPage: week.call_page === true, target,
+        shares: { workouts: week.shared !== false, food: first.consent?.food_macros !== false },
         food: foodWeek(meals, week.today), checkIns: checkInWeek(first.checkIns ?? [], week.week_start),
       });
-    } catch {
-      if (mine === seq.current) setRead({ kind: 'error' });
+    } catch (err) {
+      if (mine === seq.current && !(behind && ![403, 404].includes(errorStatus(err) ?? 0))) setRead({ kind: 'error' });
     }
   }, [clientId]);
 
@@ -54,5 +57,6 @@ export function useThisWeek(clientId: string, on: boolean, active: boolean) {
     void load(fresh);
   }, [on, active, clientId, load]);
 
-  return { read, retry: () => load(true), refresh: () => load(false) };
+  const readBehind = useCallback(() => load(false, true), [load]);
+  return { read, retry: () => load(true), refresh: () => load(false), readBehind };
 }

@@ -40,11 +40,12 @@ it.each(cases)('$name: Home lead and actual Attention row order agree', async ({
     alert('ordinary-first', 'missed_checkins'), alert('risk-first', riskType),
     alert('ordinary-second', 'weight_not_logged'), alert('risk-second', 'high_churn_risk'),
     alert('dismissed-risk', riskType, '2026-11-06T13:00:00Z'),
-    ...(safety ? [alert('safety-first', 'roman_urgent_reply'), alert('safety-second', 'roman_crisis_reply')] : []),
+    ...(safety ? [alert('safety-first', 'roman_urgent_reply'), alert('safety-second', 'roman_crisis_reply'),
+      alert('safety-third', 'community_text_safety'), alert('safety-fourth', 'community_photo_safety')] : []),
   ];
   const original = [...items];
   const expected = [
-    ...(safety ? ['safety-first', 'safety-second'] : []),
+    ...(safety ? ['safety-first', 'safety-second', 'safety-third', 'safety-fourth'] : []),
     'risk-first', 'risk-second', 'ordinary-first', 'ordinary-second',
   ];
   const areas = needsYouAreas([], {}, items);
@@ -54,7 +55,7 @@ it.each(cases)('$name: Home lead and actual Attention row order agree', async ({
   mockHook.mockReturnValue({
     data: {
       overview: { roster_size: 1, active_today: 0, check_in_rate_7day: 0, open_alerts: expected.length, at_risk_count: 0, win_streak_count: 0, unread_messages: 0, pending_actions: 0 },
-      home: null, overviewFailed: false, refreshing: false, needs: [], areas,
+      home: null, overviewFailed: false, refreshing: false, needs: [], areas, fresh: { stuck: [], quiet: [], total: 0 },
       alertsState: 'ok', rosterState: 'ok', reachOuts: [], steady: { count: 1, loggedToday: null }, ltv: null,
       month: { kind: 'error' }, payout: null, unreadNotifications: 0, draftsWaiting: 0,
       draftKinds: { workouts: 0, mealPlans: 0, nudges: 0, workoutChanges: 0 }, draftsState: 'ok',

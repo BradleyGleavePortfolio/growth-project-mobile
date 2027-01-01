@@ -79,10 +79,13 @@ export function FailureBox({
   failure,
   onRetry,
   retryLabel = "Try again",
+  beforeStep,
 }: {
   failure: ProgramFailure;
   onRetry?: () => void;
   retryLabel?: string;
+  /** In a sheet: closes it first, for the page that Contact support opens stands under it. */
+  beforeStep?: () => void;
 }) {
   // QA-COACH-STATES-131: the shared calm error.
   const { signIn, support, retryHint } = useFailureSteps(failure);
@@ -93,7 +96,9 @@ export function FailureBox({
       onRetry={signIn ? undefined : onRetry}
       retryLabel={retryLabel}
       retryHint={retryHint}
-      actions={[signIn, support].filter((step) => step !== null)}
+      actions={[signIn, support]
+        .filter((step) => step !== null)
+        .map((step) => (beforeStep ? { ...step, onPress: () => { beforeStep(); step.onPress(); } } : step))}
     />
   );
 }
@@ -146,41 +151,60 @@ export function SmallButton({
   tone = "neutral",
   accessibilityHint,
   icon,
+  mark,
+  wrap = false,
+  close = false,
+  spoken = label,
 }: {
   label: string;
+  /** For a screen reader, where the word alone does not say which row it is for. */
+  spoken?: string;
   onPress: () => void;
   disabled?: boolean;
-  tone?: "neutral" | "primary" | "danger";
+  /** `outline`: K3 C_week, a forest edge and forest words on the page's own ground. */
+  tone?: "neutral" | "primary" | "danger" | "outline";
   accessibilityHint?: string;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** In the icon's place: Roman's face. */
+  mark?: React.ReactNode;
+  /** Never wider than its place: with large text the label takes a second line. */
+  wrap?: boolean;
+  /** Less room round the label, where two must share a narrow line. */
+  close?: boolean;
 }) {
   const { colors } = useTheme();
-  const bg = tone === "primary" ? colors.primary : colors.surface;
+  const outline = tone === "outline";
+  const bg = tone === "primary" ? colors.primary : outline ? "transparent" : colors.surface;
   const fg =
     tone === "primary"
       ? colors.textOnPrimary
       : tone === "danger"
         ? colors.error
-        : colors.textPrimary;
+        : outline
+          ? colors.primary
+          : colors.textPrimary;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.smallButton,
+        wrap && styles.smallButtonWrap,
+        close && styles.smallButtonClose,
+        outline && styles.smallButtonOutline,
         {
           backgroundColor: bg,
-          borderColor: tone === "primary" ? colors.primary : colors.border,
+          borderColor: tone === "primary" || outline ? colors.primary : colors.border,
         },
         (pressed || disabled) && { opacity: disabled ? 0.5 : 0.8 },
       ]}
     >
-      {icon ? <Ionicons name={icon} size={16} color={fg} /> : null}
-      <Text style={[styles.smallButtonText, { color: fg }]}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={16} color={fg} /> : mark}
+      <Text style={[styles.smallButtonText, wrap && styles.shrinks, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -272,16 +296,29 @@ const RING_WEEKS_MAX = 24;
  * the middle; a longer program is one closed ring. It is not progress, and it
  * is hidden from screen readers: the words beside it say the weeks.
  */
-export function WeekRing({ weeks }: { weeks: number }) {
+export function WeekRing({
+  weeks,
+  onDark = false,
+  size = MARK,
+}: {
+  /** null: not known (a number that is not valid yet), one closed ring without a number. */
+  weeks: number | null;
+  /** On the green top of a program's own pages. */
+  onDark?: boolean;
+  size?: number;
+}) {
   const { semanticColors: sc } = useTheme();
   const segments = Array.from(
-    { length: weeks > RING_WEEKS_MAX ? 1 : weeks },
+    { length: weeks === null || weeks > RING_WEEKS_MAX ? 1 : weeks },
     () => "done" as const,
   );
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <SegmentedRing size={MARK} segments={segments} label="">
-        <Text maxFontSizeMultiplier={1.3} style={[styles.weeks, { color: sc.textPrimary }]}>
+      <SegmentedRing size={size} segments={segments} label="" onDark={onDark}>
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={[styles.weeks, { fontSize: size / 4, color: onDark ? mast.ink : sc.textPrimary }]}
+        >
           {weeks}
         </Text>
       </SegmentedRing>
@@ -294,10 +331,15 @@ export function OutlineButton({
   label,
   onPress,
   accessibilityHint,
+  disabled = false,
+  wrap = false,
 }: {
   label: string;
   onPress: () => void;
   accessibilityHint?: string;
+  disabled?: boolean;
+  /** A long label takes the lines it needs and the button grows. */
+  wrap?: boolean;
 }) {
   const { semanticColors: sc } = useTheme();
   return (
@@ -305,14 +347,21 @@ export function OutlineButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={() => {
         void HapticService.softImpact(); // as PrimaryButton
         onPress();
       }}
-      style={({ pressed }) => [styles.outline, { borderColor: sc.accent }, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.outline,
+        wrap && styles.outlineWrap,
+        { borderColor: sc.accent },
+        disabled ? styles.off : pressed && styles.pressed,
+      ]}
     >
       <Text
-        numberOfLines={1}
+        numberOfLines={wrap ? undefined : 1}
         maxFontSizeMultiplier={1.6}
         style={[styles.outlineText, { color: sc.accentText }]}
       >
@@ -362,6 +411,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   smallButtonText: { fontSize: 14, fontFamily: voiceFaces.semibold },
+  smallButtonOutline: { borderRadius: radius.button },
+  smallButtonWrap: { maxWidth: "100%", paddingVertical: spacing.xs },
+  smallButtonClose: { paddingHorizontal: 10, gap: spacing.xs },
+  shrinks: { flexShrink: 1 },
   chip: {
     minHeight: 44,
     paddingHorizontal: 14,
@@ -386,7 +439,7 @@ const styles = StyleSheet.create({
   barName: { height: 20, width: "66%", marginBottom: 10 },
   barShort: { width: "44%", marginBottom: spacing.sm },
   barLong: { width: "80%" },
-  weeks: { fontFamily: voiceFaces.semibold, fontSize: 12 },
+  weeks: { fontFamily: voiceFaces.semibold },
   outline: {
     minHeight: layout.buttonHeight,
     borderRadius: radius.button,
@@ -395,8 +448,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  outlineWrap: { paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
   outlineText: { ...typography.bodyMd, lineHeight: 22, letterSpacing: 0.1, textAlign: "center" },
   pressed: { opacity: 0.6 },
+  off: { opacity: 0.5 }, // as SmallButton
   // ProgramAssignScreen's foot, so the button stands where the Meals halves have theirs.
   foot: {
     paddingHorizontal: layout.gutter,

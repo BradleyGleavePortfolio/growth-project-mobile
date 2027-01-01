@@ -19,7 +19,7 @@ import { autosaveMirrorKey, clearAutosaveMirrorIfKey, readAutosaveMirror, writeA
 import { builderRows } from '../../../testSupport/builderRows';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
-const { addExercises, closeRow, noteBox, noteOn, openRow, pressOn, rowsOf } = builderRows({ act, fireEvent, within });
+const { addExercises, closeRow, noteBox, noteOn, openRow, pickType, pressOn, rowsOf } = builderRows({ act, fireEvent, within });
 
 type Row = {
   id: string; exercise_external_id: string; order: number; sets: number; reps_or_duration_seconds: number;
@@ -501,11 +501,10 @@ describe('what is typed is not lost by leaving', () => {
     expect(again.shown()).toEqual(['slow', '', '']);
   });
 
-  it('Save changes right after an exercise was added, then the page goes: it is there once', async () => {
+  it('the page goes half a second after an exercise was added, before the phone has sent it: it is there once', async () => {
     const view = await openBuilder();
     await view.addSquat();
     await view.type(NOTE, 2);
-    await act(async () => { await fireEvent.press(view.getByText('Save changes')); });
     await tick(500);
     await view.leave();
     await settle();
@@ -736,7 +735,7 @@ describe('one visit', () => {
     expect([mockServer.name, mockServer.type]).toEqual(['Leg day', 'strength']);
     await view.leave();
     const again = await openBuilder();
-    await act(async () => { await fireEvent.press(again.getByText('Cardio')); });
+    await pickType(again, 'Cardio');
     await settle();
     expect([mockServer.name, mockServer.type]).toEqual(['Leg day', 'cardio']);
   });

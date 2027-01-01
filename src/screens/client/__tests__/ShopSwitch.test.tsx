@@ -375,7 +375,8 @@ describe.each(SIZES)('SHOP-SWITCH-M on the grocery list at $size', (size) => {
     expect(prep).toContain("navigation.navigate('GroceryList')");
   });
 
-  it('o. a tick made on Shopping and undone by a failed save comes back on the shopping row after a switch', async () => {
+  // GROCERY-PAGE-M, point 4: only a refusal takes a tick back; a save without an answer waits on the phone (GroceryOfflineKeep.test.tsx).
+  it('o. a tick made on Shopping and undone by a refused save comes back on the shopping row after a switch', async () => {
     const ui = await mount(size);
     await ui.findByText('Salmon fillet');
     await press(ui, 'Shopping, 2 to get');
@@ -384,7 +385,7 @@ describe.each(SIZES)('SHOP-SWITCH-M on the grocery list at $size', (size) => {
     await fireEvent.press(ui.getByLabelText('Check Dish sponges'));
     await waitFor(() => expect(tabLabels(ui)).toEqual(['Grocery, 4 to get', 'Shopping, 1 to get']));
     await press(ui, 'Grocery, 4 to get');
-    await act(async () => save.reject(new Error('offline')));
+    await act(async () => save.reject(Object.assign(new Error('refused'), { response: { status: 400 } })));
     await waitFor(() => expect(tabLabels(ui)).toEqual(['Grocery, 4 to get', 'Shopping, 2 to get']));
     expect(listsApi.updateItem).toHaveBeenCalledWith('s1', { is_checked: true });
     await press(ui, 'Shopping, 2 to get');

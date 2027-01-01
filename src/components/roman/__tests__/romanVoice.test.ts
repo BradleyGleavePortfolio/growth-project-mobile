@@ -20,10 +20,12 @@ import {
   romanGreeting,
   romanLaunchLine,
   romanRateLimited,
-  romanRoomOverline,
   ROMAN_COMPOSER_PLACEHOLDER,
+  ROMAN_DISCLOSURE,
+  ROMAN_DISCLOSURE_LINES,
   ROMAN_QUICK_STARTS,
-  ROMAN_ROOM_FOOTER,
+  ROMAN_IS_AI,
+  ROMAN_NAME_NOTE,
   ROMAN_ERROR_EXHAUSTED,
   ROMAN_ERROR_TRANSIENT,
   ROMAN_GREETING_SUBTITLE,
@@ -77,11 +79,8 @@ const STRINGS: Array<{ label: string; value: string }> = [
   { label: 'launch line (returning, afternoon)', value: romanLaunchLine({ surface: 'client', isFirstOpen: false, firstName: 'Sam', hour: 15 }) },
   { label: 'launch line (nameless, evening)', value: romanLaunchLine({ surface: 'client', isFirstOpen: false, firstName: null, hour: 20 }) },
   ...ROMAN_QUICK_STARTS.map((value) => ({ label: `quick start ${value}`, value })),
-  { label: 'overline (client with coach)', value: romanRoomOverline('client', true) },
-  { label: 'overline (coachless)', value: romanRoomOverline('client', false) },
-  { label: 'overline (coach)', value: romanRoomOverline('coach', true) },
   { label: 'composer placeholder', value: ROMAN_COMPOSER_PLACEHOLDER },
-  { label: 'room footer', value: ROMAN_ROOM_FOOTER },
+  { label: 'what Roman is', value: ROMAN_DISCLOSURE },
 ];
 
 // §1.3 / §1.4 / §5 banned vocabulary — matched case-insensitively as whole words.
@@ -135,6 +134,16 @@ describe('romanVoice — every client Roman string passes the §1.4 forbidden-mo
   it.each(STRINGS)('"$label" is non-empty and trimmed', ({ value }) => {
     expect(value.length).toBeGreaterThan(0);
     expect(value).toBe(value.trim());
+  });
+});
+
+describe('romanVoice — what Roman is (ROMAN-NOTICE-M)', () => {
+  it('is the owner\'s sentence, and is drawn as the same words with each sentence on its own line', () => {
+    expect(ROMAN_DISCLOSURE).toBe('Roman is an AI, not a human. Replies are artificially generated.');
+    expect(ROMAN_DISCLOSURE_LINES.split('\n')).toEqual(['Roman is an AI, not a human.', 'Replies are artificially generated.']);
+    expect(ROMAN_DISCLOSURE_LINES.split('\n').join(' ')).toBe(ROMAN_DISCLOSURE);
+    // ROMAN-CHAT: beside his name, and alone on his pages without that head.
+    expect([ROMAN_NAME_NOTE, ROMAN_IS_AI]).toEqual(['AI, not a human', 'Roman is an AI, not a human.']);
   });
 });
 

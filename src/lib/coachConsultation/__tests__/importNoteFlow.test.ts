@@ -27,9 +27,10 @@ describe('setup without K7 (import switch on)', () => {
     expect(visibleSteps(a, onCredits)).not.toContain('K7');
   });
 
-  it('F2 Continue on K6 reaches K8, or KC when the credit pool loaded', () => {
+  it('F2 Continue on K6 reaches K8, or KR when the credit pool loaded', () => {
     expect(nextStep('K6', withClients, on)).toBe('K8');
-    expect(nextStep('K6', withClients, onCredits)).toBe('KC');
+    expect(nextStep('K6', withClients, onCredits)).toBe('KR');
+    expect(nextStep('KR', withClients, onCredits)).toBe('KC');
   });
 
   it('F3 a draft saved on K7 resumes on K6', () => {
@@ -37,14 +38,15 @@ describe('setup without K7 (import switch on)', () => {
     expect(resumeStep('K7', withClients, onCredits)).toBe('K6');
   });
 
-  it('F4 Back from K8, and from KC with the credit pool, lands on K6', () => {
+  it('F4 Back from K8, and from KR with the credit pool, lands on K6', () => {
     expect(previousStep('K8', withClients, on)).toBe('K6');
-    expect(previousStep('KC', withClients, onCredits)).toBe('K6');
+    expect(previousStep('KC', withClients, onCredits)).toBe('KR');
+    expect(previousStep('KR', withClients, onCredits)).toBe('K6');
   });
 
-  it('F5 the chapter 5 bar on K6 counts 1, or 2 with KC', () => {
+  it('F5 the chapter 5 bar on K6 counts 1, or 3 with KR and KC', () => {
     expect(progressFor('K6', withClients, on)).toEqual({ chapter: 5, position: 1, count: 1, total: 5 });
-    expect(progressFor('K6', withClients, onCredits)).toEqual({ chapter: 5, position: 1, count: 2, total: 5 });
+    expect(progressFor('K6', withClients, onCredits)).toEqual({ chapter: 5, position: 1, count: 3, total: 5 });
   });
 
   it.each<[string, CoachConsultAnswers]>([
@@ -56,8 +58,9 @@ describe('setup without K7 (import switch on)', () => {
     expect(resumeStep('K7', a, on)).toBe('K6');
   });
 
-  it('F7 a draft saved on K6, KC (credit pool) or K8 resumes where it was', () => {
+  it('F7 a draft saved on K6, KR or KC (credit pool) or K8 resumes where it was', () => {
     expect(resumeStep('K6', withClients, on)).toBe('K6');
+    expect(resumeStep('KR', withClients, onCredits)).toBe('KR');
     expect(resumeStep('KC', withClients, onCredits)).toBe('KC');
     expect(resumeStep('K8', withClients, on)).toBe('K8');
   });

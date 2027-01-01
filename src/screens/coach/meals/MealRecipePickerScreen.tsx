@@ -25,7 +25,7 @@ export default function MealRecipePickerScreen({ route, navigation }: ProgramsSc
   const term = q.trim().toLowerCase();
   const shown = mine?.filter((r) => r.title.toLowerCase().includes(term));
   const muted = [typography.bodySmall, { color: sc.textMuted }];
-  const hand = (id: string | null) => navigation.popTo('MealEditor', { mealId, picked: { recipeId: id, at: Date.now() } });
+  const hand = (id: string | null) => navigation.popTo('MealEditor', { mealId, picked: { recipeId: id, at: Date.now() } }, { merge: true });
   return (
     <Screen edges={['bottom']} contentStyle={styles.content}
       footer={recipeId ? (

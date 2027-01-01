@@ -10,7 +10,7 @@
  * CONSULT-C-M (owner #ALM-E182, C7 Style B): Frame `look`, the round Back,
  * the pill, Roman's forest card and the forest card are the first-day look.
  */
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityActionEvent,
   Animated,
@@ -47,6 +47,7 @@ import { CHAPTER_NAMES } from '../../lib/consultation/definitions';
 import { styleBFieldStyles } from '../auth/AuthStyleB';
 import { MastheadBand } from '../client/workouts/workoutStyleC';
 import { useInSight } from './inSight';
+import { lineWidth } from '../../ui/text/FitText';
 
 /** Step motion: 280ms decelerate (approved prototype decision C-D7). */
 export const STEP_MS = 280;
@@ -241,7 +242,7 @@ export interface FrameProps {
   footer?: React.ReactNode;
   /** LS-913R3 B1 (C7 Style B consent): the title fixed in the bar beside Back, outside the scroll. */
   title?: string;
-  /** C7 Style B: 'tiles' is the sand page with the round Back and the step bars, 'forest' the page that is green to its edges. */
+  /** C7 Style B: 'tiles' is the light page with the round Back and the step bars, 'forest' the page that is green to its edges. */
   look?: 'plain' | 'tiles' | 'forest';
   testID?: string;
 }
@@ -560,6 +561,7 @@ export function Checkbox({
   detail,
   variant = 'default',
   small = false,
+  asked = false,
   boxRef,
 }: {
   checked: boolean;
@@ -575,6 +577,8 @@ export function Checkbox({
   variant?: 'default' | 'tan';
   /** The same row, drawn smaller: the optional box under the agreement (RENEWAL-BOX-M). */
   small?: boolean;
+  /** A button that waits for this tick was tapped: a forest edge until the box is ticked (SIGN-UP-CHOICE-M). */
+  asked?: boolean;
   /** The row itself, for a screen that moves screen-reader focus to it (coach Create account, LO-E4 B2). */
   boxRef?: React.Ref<View>;
 }) {
@@ -592,7 +596,7 @@ export function Checkbox({
       accessibilityHint={hint ?? detail}
       accessibilityState={disabled ? { checked, disabled: true, busy: true } : { checked }}
       testID={testID}
-      style={({ pressed }) => [s.checkRow, small && s.checkRowSmall, variant === 'tan' && s.checkTan, checked && s.rowSel, filled && s.checkFilled, pressed && s.pressed, disabled && s.checkDisabled]}
+      style={({ pressed }) => [s.checkRow, small && s.checkRowSmall, variant === 'tan' && s.checkTan, checked && s.rowSel, asked && !checked && s.checkAsked, filled && s.checkFilled, pressed && s.pressed, disabled && s.checkDisabled]}
     >
       <View style={[s.box, small && s.boxSmall, checked && s.boxOn, filled && s.boxOnFilled]}>
         {checked ? <Ionicons name="checkmark" size={small ? 14 : 16} color={filled ? palette.accent : palette.onAccent} /> : null}
@@ -681,6 +685,7 @@ export function UnitTabs({
 
 // ─── Wheel ───────────────────────────────────────────────────────────────────
 
+/** A wheel's row at 100 percent text; it grows with the letters. */
 const ROW_H = 44;
 
 /**
@@ -693,6 +698,47 @@ const ROW_H = 44;
 export function wheelOpacity(distance: number): number {
   const d = Math.abs(distance);
   return d === 0 ? 1 : d === 1 ? 0.6 : 0.3;
+}
+
+/** Wheels side by side have one size of letters: each says how large its own could be, and the least counts for all. */
+const Beside = createContext<{ least: number; low: boolean; say: (label: string, fit: number) => void } | null>(null);
+/** `low`: the page has little room over its foot, so large letters stop at 1.3 and the rows stand closer. */
+export function Wheels({ low = false, ...view }: ViewProps & { low?: boolean }) {
+  const { s } = useConsultationStyles();
+  const [fits, setFits] = useState<Record<string, number>>({});
+  const say = useCallback((label: string, fit: number) => setFits((was) => (was[label] === fit ? was : { ...was, [label]: fit })), []);
+  const beside = useMemo(() => ({ least: Math.min(...Object.values(fits)), low, say }), [fits, low, say]);
+  return <Beside.Provider value={beside}><View {...view} style={[s.wheels, view.style]} /></Beside.Provider>;
+}
+
+/** Told by each wheel of a page when it starts to run and when it has come to rest. */
+export const WheelRuns = createContext<((label: string, runs: boolean) => void) | null>(null);
+/** Longer than any flick takes to come to rest: a phone that never says the end does not hold the client. */
+const REST_MS = 4000;
+
+/**
+ * Continue, tapped while a wheel still runs, waits for it: the row it comes to rest on is what the client turned it to, not
+ * the one it was let go at. `goOn` sees the newest values. Give `told` to the wheels through WheelRuns.
+ */
+export function useWheelsAtRest(goOn: () => void) {
+  const running = useRef(new Set<string>());
+  const [asked, setAsked] = useState<'no' | 'waits' | 'goes'>('no');
+  const told = useCallback((label: string, runs: boolean) => {
+    if (runs) running.current.add(label);
+    else running.current.delete(label);
+    if (!running.current.size) setAsked((was) => (was === 'waits' ? 'goes' : was));
+  }, []);
+  useEffect(() => {
+    if (asked !== 'waits') return undefined;
+    const enough = setTimeout(() => setAsked('goes'), REST_MS);
+    return () => clearTimeout(enough);
+  }, [asked]);
+  useEffect(() => {
+    if (asked !== 'goes') return;
+    setAsked('no');
+    goOn();
+  }, [asked, goOn]);
+  return { told, next: () => (running.current.size ? setAsked('waits') : goOn()) };
 }
 
 export function Wheel<T extends string | number>({
@@ -713,19 +759,54 @@ export function Wheel<T extends string | number>({
   testID?: string;
 }) {
   const { s } = useConsultationStyles();
+  const { fontScale, height } = useWindowDimensions();
+  const beside = useContext(Beside);
+  const low = !!beside?.low;
   const ref = useRef<ScrollView>(null);
   const unset = value === null;
   const idx = Math.max(0, values.indexOf(value ?? anchor ?? values[0]));
   const fmt = useMemo(() => format ?? ((v: T) => String(v)), [format]);
+  // As large as the phone asks while the longest value stays on one line, up to 1.6. Over 130 percent it shows one row over
+  // and one under the chosen one in place of two, so that the chosen one stands over the foot of the page (a short phone sooner).
+  const beyond = fontScale > (low && height < 700 ? 1.15 : 1.3) ? 1 : 2;
+  const [room, setRoom] = useState(0);
+  const widest = Math.max(...values.map((v) => lineWidth([[fmt(v), [s.wheelText, s.wheelTextOn]]])));
+  const fit = (room * 0.98) / widest;
+  const say = beside?.say;
+  useEffect(() => { if (fit) say?.(label, fit); }, [say, label, fit]);
+  const grow = fit ? Math.min(fontScale, low ? 1.3 : 1.6, fit, beside?.least ?? fit) : 1;
+  const row = Math.max(ROW_H, Math.ceil(s.wheelTextOn.lineHeight * grow) + (low ? 0 : 4));
+  // One stop for each row: Android cuts a single interval to whole pixels, and a hundred rows on that is half a row.
+  const count = values.length;
+  const stops = useMemo(() => Array.from({ length: count }, (_, i) => i * row), [count, row]);
+  const letters = (on: boolean) => {
+    const { fontSize, lineHeight } = on ? s.wheelTextOn : s.wheelText;
+    return { fontSize: fontSize * grow, lineHeight: lineHeight * grow };
+  };
 
+  // Another list (the other unit) is a new wheel: the one that may still run on the old rows is gone, with its turn.
+  const list = String(values[0]);
   useEffect(() => {
-    ref.current?.scrollTo?.({ y: idx * ROW_H, animated: false });
-  }, [idx]);
+    ref.current?.scrollTo?.({ y: idx * row, animated: false });
+  }, [idx, row, list]);
 
+  // A row is picked by a finger's turn, or by a tap on the one in the band. An iPhone says the end of a scroll also when the page
+  // itself moved the wheel.
+  const finger = useRef(false);
+  const turned = useRef(false);
+  const told = useContext(WheelRuns);
+  useEffect(() => () => { finger.current = false; turned.current = false; told?.(label, false); }, [told, label, list]);
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.round(e.nativeEvent.contentOffset.y / ROW_H);
+    if (!turned.current) return;
+    const i = Math.round(e.nativeEvent.contentOffset.y / row);
     const clamped = Math.min(values.length - 1, Math.max(0, i));
     if (unset || values[clamped] !== value) onChange(values[clamped]);
+  };
+
+  const settleAtRest = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    settle(e);
+    turned.current = finger.current; // a finger that holds the wheel again is still turning it
+    if (!finger.current) told?.(label, false);
   };
 
   // ONB-SWEEP U4: a flick settles on momentum end. Settling at the release
@@ -733,47 +814,65 @@ export function Wheel<T extends string | number>({
   // velocity (or, on iOS, one already at its snap target) has no momentum
   // to wait for, so it settles at once.
   const settleAfterDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    finger.current = false;
     const { velocity, targetContentOffset, contentOffset } = e.nativeEvent;
     const flick = Math.abs(velocity?.y ?? 0) > 0 && targetContentOffset?.y !== contentOffset.y;
-    if (!flick) settle(e);
+    if (flick) return;
+    settle(e);
+    told?.(label, false);
+    // An iPhone says no other end after this one: its turn is over. (Android still moves to the nearest row.)
+    if (targetContentOffset?.y === contentOffset.y) turned.current = false;
   };
 
+  // Nothing chosen yet, and the row in the band may be the right one: a tap takes it. The double tap of a screen reader comes as
+  // onAccessibilityTap from an iPhone, and as the action "activate" from Android.
+  const takeRow = unset ? () => onChange(values[idx]) : undefined;
   const onAction = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'increment' && idx < values.length - 1) onChange(values[idx + 1]);
     if (e.nativeEvent.actionName === 'decrement' && idx > 0) onChange(values[idx - 1]);
+    if (e.nativeEvent.actionName === 'activate') takeRow?.();
   };
 
   return (
     <View
-      style={s.wheelFrame}
+      style={[s.wheelFrame, { height: row * (2 * beyond + 1) }]}
+      onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
       accessibilityValue={value === null ? undefined : { text: fmt(value) }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, ...(takeRow && Platform.OS === 'android' ? [{ name: 'activate' }] : [])]}
       onAccessibilityAction={onAction}
+      onAccessibilityTap={takeRow}
       testID={testID}
     >
-      <View pointerEvents="none" style={s.wheelBand} />
+      <View pointerEvents="none" style={[s.wheelBand, { top: row * beyond, height: row }]} />
       <ScrollView
+        key={list}
         ref={ref}
         testID={testID ? `${testID}-scroll` : undefined}
         // Android: the wheel keeps its own drag inside the scrolling page.
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
-        snapToInterval={ROW_H}
+        snapToOffsets={stops}
         decelerationRate="fast"
-        onMomentumScrollEnd={settle}
+        onScrollBeginDrag={() => { finger.current = true; turned.current = true; told?.(label, true); }}
+        onMomentumScrollEnd={settleAtRest}
         onScrollEndDrag={settleAfterDrag}
-        contentOffset={{ x: 0, y: idx * ROW_H }}
-        contentContainerStyle={{ paddingVertical: ROW_H * 2 }}
+        contentOffset={{ x: 0, y: idx * row }}
+        contentContainerStyle={{ paddingVertical: row * beyond }}
         importantForAccessibility="no-hide-descendants"
       >
-        {values.map((v, i) => (
-          <View key={String(v)} style={s.wheelRow}>
-            <Text style={[s.wheelText, { opacity: unset ? 1 : wheelOpacity(i - idx) }, !unset && i === idx && s.wheelTextOn]}>{fmt(v)}</Text>
-          </View>
-        ))}
+        {values.map((v, i) => {
+          const words = (
+            <Text numberOfLines={1} allowFontScaling={false}
+              style={[s.wheelText, { opacity: unset ? 1 : wheelOpacity(i - idx) }, !unset && i === idx && s.wheelTextOn, letters(!unset && i === idx)]}>{fmt(v)}</Text>
+          );
+          const look = [s.wheelRow, { height: row }];
+          return takeRow && i === idx
+            ? <Pressable key={String(v)} style={look} onPress={takeRow}>{words}</Pressable>
+            : <View key={String(v)} style={look}>{words}</View>;
+        })}
       </ScrollView>
     </View>
   );
@@ -922,10 +1021,19 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   },
   checkTan: { backgroundColor: colors.cream },
   checkFilled: { backgroundColor: palette.accent, borderColor: palette.accent },
+  checkAsked: { borderColor: palette.accent, borderWidth: 2, padding: spacing.lg - 1 }, // the words stay where they are
   boxOnFilled: { backgroundColor: palette.onAccent, borderColor: palette.onAccent },
   onFilled: { color: palette.onAccent },
   // LS-E4R2 B1: each P0 disclosure paragraph in a cream radius-16 card (C7 Style B).
   discloseCard: { backgroundColor: palette.tile, borderRadius: radius.card, padding: spacing.lg, marginBottom: spacing.md },
+  // START-SHORT: the seven screening questions in one cream card; a number gives way to a box, so no word moves.
+  screenCard: { backgroundColor: palette.tile, borderWidth: 1, borderColor: palette.border, borderRadius: radius.card, paddingHorizontal: spacing.md },
+  screenRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.md },
+  screenRowNext: { borderTopWidth: 1, borderTopColor: palette.border },
+  screenText: { flex: 1, lineHeight: 24, letterSpacing: 0 },
+  screenNumber: { ...typography.body, lineHeight: 24, width: 22, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: palette.accentText },
+  screenBox: { marginTop: 1, backgroundColor: palette.bg },
+  screenNote: { paddingLeft: 22 + spacing.md, paddingBottom: spacing.md },
   box: {
     width: 22,
     height: 22,
@@ -973,7 +1081,7 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   tile: {
     minHeight: 64,
     paddingHorizontal: spacing.lg,
-    // The hairline keeps a cream tile apart from the sand page (1.05:1), as far as the drawing's was from its own page.
+    // The hairline keeps a cream tile apart from the white page (1.20:1), as far as the drawing's was from its own page.
     borderBottomWidth: 1,
     borderWidth: 1,
     borderRadius: radius.card,
@@ -1025,18 +1133,16 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   wheelCardLabel: { textAlign: 'center', color: palette.small },
   wheels: { flexDirection: 'row', gap: spacing.md },
   wheelCol: { flex: 1 },
-  wheelFrame: { height: ROW_H * 5, overflow: 'hidden', marginTop: spacing.sm },
+  wheelFrame: { overflow: 'hidden', marginTop: spacing.sm },
   wheelBand: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: ROW_H * 2,
-    height: ROW_H,
     borderTopWidth: 1,
     borderBottomWidth: 1,
     borderColor: palette.border,
   },
-  wheelRow: { height: ROW_H, alignItems: 'center', justifyContent: 'center' },
+  wheelRow: { alignItems: 'center', justifyContent: 'center' },
   // Serif wheel values (prototype 07-09): neighbours muted at 20 pt, the
   // selected value in ink at 28 pt; both keep lineHeight >= 1.2 x size.
   wheelText: {

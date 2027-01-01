@@ -13,18 +13,20 @@
  * so a fresh coach install also gets the ask
  * and registers its token through the same path. Same per-user key, so it
  * shows once per account.
+ *
+ * MSG-TIME-M: for a client with a coach the rings Home shows it first on the page, from the first open after the sign-up: the coach's
+ * first message may go out minutes later, when the app is closed already.
  */
 import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { registerForPushNotifications } from '../../services/pushNotifications';
-import { usersApi } from '../../services/api';
+import { sendPushAddress } from '../../services/pushAddress';
 import { prefsStorage } from '../../storage/mmkv';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, typography } from '../../theme/tokens';
 import { QuietOverline, QuietSection, quietActions } from '../../ui/sections/QuietSection';
-import { useTutorialStore } from '../../tutorial/tutorialStore';
+import { storyDue, useTourStore } from '../../tour/tourStore';
 import { useNoticeSlot } from './HomeNoticeSlot';
 import { CARD_A, SEMI, styleA } from '../../screens/coach/home-v11/HomeParts';
 
@@ -33,7 +35,7 @@ export const pushPrimerDismissedKey = (userId: string) => `push_primer_dismissed
 export type PushPermissionAudience = 'client' | 'coach';
 
 const BODY_COPY: Record<PushPermissionAudience, string> = {
-  client: 'Turn on notifications so you see messages and plan updates from your coach.',
+  client: 'Turn on notifications so you see it when your coach writes.',
   // HUNT-05-124 B-H05-1: name only alerts the server sends to coaches today
   // (client messages and bookings); there is no new-client alert yet.
   coach: 'Turn on notifications so you see client messages and bookings as they arrive.',
@@ -42,19 +44,28 @@ const BODY_COPY: Record<PushPermissionAudience, string> = {
 export default function PushPermissionCard({
   audience = 'client',
   presentation = 'card',
+  onShown,
+  onDue,
+  style,
 }: {
   audience?: PushPermissionAudience;
   /** 'section' = Home's hairline look (DES-K2-128); 'home' = the coach Home's Style A white card (HOME3 A); others keep the card. */
   presentation?: 'card' | 'section' | 'home';
+  /** Hears whether the card is on the page. */
+  onShown?: (shown: boolean) => void;
+  /** Hears whether the ask is still open: true as well while the phone has not said yet, and while Roman's three pages go first. */
+  onDue?: (due: boolean) => void;
+  /** 'home': the room around the card. */
+  style?: StyleProp<ViewStyle>;
 } = {}) {
   const { semanticColors: sc, colorScheme } = useTheme();
   const user = useCurrentUser();
   const userId = user?.id ?? null;
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState<boolean | null>(Platform.OS === 'web' ? false : null); // null: not known yet
   const [busy, setBusy] = useState(false);
-  // TOUR-133: while the tour runs, its own priming card (61) is the one ask;
-  // the check runs again when it ends, so an answered ask stays answered.
-  const tourBusy = useTutorialStore((s) => s.tutorial.status === 'active' || s.priming);
+  // TOUR-STORIES-M: not while Roman's three pages are due, nor while a client's account has not said so yet: it would come and
+  // go. Of a coach the store knows nobody. The check runs again after them.
+  const tourBusy = useTourStore((s) => storyDue(s) || (!!s.userId && !s.known));
 
   useEffect(() => {
     let mounted = true;
@@ -67,9 +78,10 @@ export default function PushPermissionCard({
           return;
         }
         const perm = await Notifications.getPermissionsAsync();
-        if (mounted && perm.status !== 'granted' && perm.canAskAgain !== false) setVisible(true);
+        // Not by 'undetermined': a Samsung (Android 13 and later) that was never asked says 'denied' and that it can be asked.
+        if (mounted) setVisible(perm.status !== 'granted' && perm.canAskAgain !== false);
       } catch {
-        // stay hidden
+        if (mounted) setVisible(false);
       }
     })();
     return () => {
@@ -77,7 +89,9 @@ export default function PushPermissionCard({
     };
   }, [userId, tourBusy]);
 
-  const shown = useNoticeSlot('push', visible && !!userId && !tourBusy); // one notice at a time on the rings Home
+  const shown = useNoticeSlot('push', visible === true && !!userId && !tourBusy); // one notice at a time on the rings Home
+  useEffect(() => onShown?.(shown), [onShown, shown]);
+  useEffect(() => onDue?.(visible !== false), [onDue, visible]);
   if (!shown || !userId) return null;
 
   const dismiss = async () => {
@@ -88,10 +102,9 @@ export default function PushPermissionCard({
   const enable = async () => {
     setBusy(true);
     try {
-      const result = await registerForPushNotifications({ requestPermission: true });
-      if (result.token) await usersApi.updatePushToken(result.token);
+      await sendPushAddress({ requestPermission: true });
     } catch {
-      // best-effort; the card closes either way so we never nag
+      // The card closes either way so we never nag; the address goes out again on the next open (pushAddress).
     } finally {
       setBusy(false);
       await dismiss();
@@ -106,7 +119,7 @@ export default function PushPermissionCard({
     // HOME3 A: the ask in the Home's white card, a filled Turn on and a Not now link (a.py `setup()`, `.btn`, `.lnk`).
     const light = colorScheme !== 'dark';
     return (
-      <View style={[styles.home, light ? null : { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="push-permission-card">
+      <View style={[styles.home, light ? null : { backgroundColor: sc.bgSurface, borderColor: sc.border }, style]} testID="push-permission-card">
         <Text style={[styles.homeBody, { color: light ? styleA.ink : sc.textPrimary }]}>{body}</Text>
         <View style={styles.homeActions}>
           <Pressable

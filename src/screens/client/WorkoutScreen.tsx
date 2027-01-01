@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import {
   View,
   Text,
@@ -37,7 +38,7 @@ import { logger } from '../../utils/logger';
 import { buildCompletionLogBase, normalizeError } from './_completionLogging';
 import FadeInView from '../../components/FadeInView';
 import { useTheme } from '../../theme/ThemeProvider';
-import { typography, radius, type SemanticTokens } from '../../theme/tokens';
+import { layout, typography, radius, type SemanticTokens } from '../../theme/tokens';
 import { QuietTextButton, Screen } from '../../ui';
 import { QuietOverline } from '../../ui/sections/QuietSection';
 import QuietBar from '../../ui/progress/QuietBar';
@@ -47,19 +48,21 @@ import { EmptyStateNoWorkouts, EmptyStateNoData } from '../../ui/empty-states';
 // ClientWorkoutViewer + WorkoutAssignmentDetail screens have been
 // registered in MoreStack for a while but no UI surfaced a navigate call,
 // so this build hid them from the user entirely.
-import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
+import { handListedAssignment, useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
 import { assignmentPlanName } from '../../utils/workout/assignmentPrescription';
 import { dayStart, instantDay, workoutDay } from '../../utils/workout/workoutDay';
 import { setVolume } from '../../utils/workout/exerciseUnit';
-// Client tutorial (C08): pinned plan explanation card; flag-gated, renders
-// nothing unless featureFlags.clientTutorial and a program exists.
-import PlanExplanationCard from '../../components/tutorial/PlanExplanationCard';
+import { drawnPlanName } from '../../utils/workout/planDisplayName';
+import TourTip from '../../components/tour/TourTip';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
 import { getTodayString } from '../../utils/date';
+import { useToday } from '../../hooks/useToday';
 import { formatVolume } from '../../utils/weekUtils';
+import { LINE_PAGES } from './active-workout/line/lineSwitch';
 // C1-TRAIN-TAB (featureFlags.clientTrainV2, off): the Style C v2 top of the tab.
-import { TrainDay, TrainHead, featuredWorkout, type StartParams } from './train/TrainToday';
+import { TrainDay, TrainHead, type StartParams } from './train/TrainToday';
+import { dayPlan } from '../../utils/workout/nextAssignment';
 import { firstTry, useStartWait } from './train/useWorkoutStart';
 import TrainMessageCoach from './train/TrainMessageCoach';
 // §2.8 Workout complete — Roman speaks beside his face (the card co-locates
@@ -219,6 +222,8 @@ interface ApiSession {
   notes: string;
   exercises: Array<{ muscle_group: string; exercise_name: string; sets_completed: number; weight_per_set: number[]; reps_per_set: number[]; notes?: string | null; asked_unit?: string | null }>;
 }
+/** What a saved workout is called on the page: its name as Train draws it, else its note. */
+const sessionName = (session: ApiSession) => drawnPlanName(session.workout_name, 'card') || session.notes || '';
 
 /**
  * Prefix for the durable "this completion has been acknowledged" latch keys in
@@ -404,6 +409,7 @@ export default function WorkoutScreen() {
   const [muscleVolume, setMuscleVolume] = useState<MuscleVolume[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const pageArea = useRef<ScrollView>(null); // of both Screens below: they are one to React
   const [loadError, setLoadError] = useState(false);
   const [retrying, setRetrying] = useState(false);
   // FU-WORKLOG-126: workouts in the last 7 days, counted from the 50-workout
@@ -422,6 +428,10 @@ export default function WorkoutScreen() {
   // on pull-to-refresh, not after reopening the app) until a full restart.
   // Called here, before any early return (Rules of Hooks).
   const assignmentsQuery = useMyWorkoutAssignments();
+  // TRAIN-DONE: the day turns at the client's own midnight, also while the tab is open.
+  useToday(featureFlags.clientTrainV2);
+  const today = getTodayString();
+  const queryClient = useContext(QueryClientContext);
   const startWait = useStartWait();
   const refetchAssignmentsRef = useRef(assignmentsQuery.refetch);
   refetchAssignmentsRef.current = assignmentsQuery.refetch;
@@ -609,7 +619,7 @@ export default function WorkoutScreen() {
     Alert.alert(
       'Delete this workout?',
       // TRAIN-TAB-FIN-130 (U5): only a coached client has a coach who sees it.
-      `${session.workout_name || session.notes || 'This workout'} will be removed from your history${currentUser?.coach_id ? ' and from what your coach sees' : ''}.`,
+      `${sessionName(session) || 'This workout'} will be removed from your history${currentUser?.coach_id ? ' and from what your coach sees' : ''}.`,
       [
         { text: 'Keep', style: 'cancel' },
         {
@@ -675,12 +685,24 @@ export default function WorkoutScreen() {
   // C1-TRAIN-TAB: with clientTrainV2 on, the week masthead and today's workout (Start workout under its name,
   // #TRAIN-START-TOP) replace the From your coach hero; every other row and route below stays.
   const trainV2 = featureFlags.clientTrainV2;
-  const today = getTodayString();
   const assignmentRows = Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : [];
-  const featured = trainV2 ? featuredWorkout(assignmentRows, today) : null;
+  const { lead: featured, next, done } = dayPlan(trainV2 ? assignmentRows : [], today);
+  // TRAIN-DONE: a day that is done, or has none of its own, is no place for a large button; nor is one with a workout.
+  const dayStands = !!featured || !!next || done.length > 0;
   const trainState = assignmentsQuery.isLoading ? 'loading' : assignmentsQuery.isError && !assignmentRows.length ? 'failed' : 'ready';
   const reading = firstTry(assignmentsQuery);
-  const startAssigned = (params: StartParams) => navigation.navigate('ActiveWorkout', params);
+  // LINE-START-M: Start opens the page before the workout with the workout shown here, and that page reads it again itself; one
+  // under way opens where it stopped.
+  const startAssigned = (params: StartParams) => {
+    if (LINE_PAGES && params.assignmentId && !params.resume) {
+      handListedAssignment(queryClient, params.assignmentId);
+      navigation.navigate('WorkoutAssignmentDetail', { assignmentId: params.assignmentId });
+    } else navigation.navigate('ActiveWorkout', params);
+  };
+  const openAssigned = (assignmentId: string) => {
+    handListedAssignment(queryClient, assignmentId);
+    navigation.navigate('WorkoutAssignmentDetail', { assignmentId });
+  };
   const headIcon = trainV2 ? sc.textOnAccent : sc.textMuted;
   // The tab's header: on the masthead with the flag on (also while the first load runs), as today with it off.
   const header = (
@@ -705,7 +727,7 @@ export default function WorkoutScreen() {
 
   if (isLoading && trainV2) {
     return (
-      <Screen edges={[]} testID="workout" contentStyle={styles.content}>
+      <Screen edges={[]} scrollRef={pageArea} testID="workout" contentStyle={styles.content}>
         <TrainHead on rows={[]} today={today} state="loading">{header}</TrainHead>
         <TrainDay workout={null} hasAny={false} state="loading" coachless={coachless} userId={currentUser?.id}
           onStart={startAssigned} onRetry={refreshAssignments} today={today} />
@@ -734,7 +756,7 @@ export default function WorkoutScreen() {
       ? (assignmentPlanName(pendingAssignments[0]) ?? 'New workout assigned')
       : `${pendingAssignments.length} workouts waiting`;
   const assignedLeads = !trainV2 && !loadError && pendingAssignments.length > 0;
-  const quickLeads = !loadError && (trainV2 ? trainState !== 'loading' && !featured : pendingAssignments.length === 0);
+  const quickLeads = !loadError && (trainV2 ? trainState !== 'loading' && !dayStands : pendingAssignments.length === 0);
   // WORKOUT-STATES-M (C2_first, R2): before any workout of hers or from the coach (that read loading or settled empty),
   // the lines that only say there is nothing yet stay off; her first workout, the coach's or a failed read brings them back.
   const firstDay = trainV2 && !loadError && historyRows.length === 0 && trainState !== 'failed' && assignmentRows.length === 0;
@@ -750,20 +772,21 @@ export default function WorkoutScreen() {
   return (
     <Screen
       edges={trainV2 ? [] : ['top']}
+      scrollRef={pageArea}
       testID="workout"
       contentStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.accent} colors={[sc.accent]} />}
     >
-        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} reading={reading} wait={startWait} userId={currentUser?.id}>
+        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} reading={reading} wait={startWait} userId={currentUser?.id}
+          // Twelve points under the green top, which leaves 24 itself.
+          tip={<TourTip id="train" page={pageArea} style={{ marginHorizontal: layout.gutter, marginTop: trainV2 ? -12 : 12, marginBottom: 20 }} />}>
           {header}
         </TrainHead>
-
-        <PlanExplanationCard />
 
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
         {trainV2 ? (
-          <TrainDay workout={featured} rows={assignmentRows} reading={reading} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
+          <TrainDay workout={featured} rows={assignmentRows} saved={historyRows} onOpen={openAssigned} reading={reading && !LINE_PAGES} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
             coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={refreshAssignments} today={today} />
         ) : null}
 
@@ -838,7 +861,7 @@ export default function WorkoutScreen() {
 
         {/* C1-TRAIN-TAB: with a workout at the top, Start workout stays the one forest action, so after a failed
             load Try again is a quiet link; otherwise the failure surface below is today's (romanP3FlagOff). */}
-        {loadError && featured ? (
+        {loadError && dayStands ? (
           <View style={styles.hero} testID="workout-load-error">
             <Text style={styles.heroNote}>Your routines and history did not load. Check the connection, then try again.</Text>
             <QuietTextButton label="Try again" onPress={() => void retryLoad()} disabled={retrying} testID="workout-load-error-retry" />
@@ -900,7 +923,7 @@ export default function WorkoutScreen() {
           historyRows.map((session, index) => (
             <View key={session.id} style={[styles.historyCard, index > 0 && styles.rowDivider]}>
               <View style={styles.historyHeader}>
-                <Text style={styles.historyTitle}>{session.workout_name || session.notes || 'Workout'}</Text>
+                <Text style={styles.historyTitle}>{sessionName(session) || 'Workout'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                   <Text style={styles.historyDate}>
                     {dayStart(workoutDay(session))?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) ?? ''}
@@ -910,7 +933,7 @@ export default function WorkoutScreen() {
                     onPress={() => navigation.navigate('WorkoutHistoryEdit', { workout: JSON.stringify(session) })}
                     hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Edit workout ${session.workout_name || session.notes || ''}`.trim()}
+                    accessibilityLabel={`Edit workout ${sessionName(session)}`.trim()}
                   >
                     <Ionicons name="create-outline" size={18} color={sc.textMuted} />
                   </HapticPressable>
@@ -919,7 +942,7 @@ export default function WorkoutScreen() {
                     onPress={() => confirmDeleteSession(session)}
                     hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Delete workout ${session.workout_name || session.notes || ''}`.trim()}
+                    accessibilityLabel={`Delete workout ${sessionName(session)}`.trim()}
                     testID={`delete-workout-${session.id}`}
                   >
                     <Ionicons name="trash-outline" size={16} color={sc.textMuted} />

@@ -13,17 +13,19 @@ import { useClientUnreadCount } from '../../../hooks/useClientUnreadCount';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { usePendingAiDrafts } from '../../../hooks/usePendingAiDrafts';
 import { rememberUnreadCounts } from '../../../store/closedClientsStore';
+import { NOT_READ, nextInOrder, useWaiting } from '../../../store/doneMarksStore';
 import { isSubCoachBillingBlocked } from '../../../lib/coachSetup/errors';
 import type { LtvMetrics } from '../../../components/command-center/CoachLtvDashboard';
 import type { MoneyPayout, MoneySummary } from '../../../api/coachMoneyApi';
 import { useCoachStore } from '../../../store/coachStore';
-import type { LookupReason, UnreadByClient } from '../../../utils/coach/clientLookup';
+import { readWaiting, type LookupReason, type UnreadByClient, type WaitingByClient } from '../../../utils/coach/clientLookup';
 import { sortRoster, type RosterClient } from '../../../utils/coach/clientRoster';
 import { coachHomeSources, type CoachHomeSources } from '../command-center/coachHomeSources';
 import { fetchOverviewWithHome, type CoachHomeDay, type OverviewRead } from './homeDay';
 import { needsYouReason, useCoachBlockList } from './blockList';
 import type { ActionQueueItem } from '../../../services/commandCenterApi';
 import { needsYouAreas, type NeedsAreas } from '../../../utils/coach/needsYou';
+import { newClients, type NewClients } from '../../../utils/coach/newClients';
 import { romanDraftsCount } from '../romanDraftsCount';
 
 export type MonthState = { kind: 'loading' | 'blocked' | 'error' } | { kind: 'ok'; summary: MoneySummary };
@@ -43,6 +45,8 @@ export interface CoachHomeData {
   needs: NeedsRow[];
   /** NEEDS-YOU-M: the Needs you card's areas, as the list groups them (needsYouAreas). */
   areas: NeedsAreas;
+  /** NEW-CLIENTS: the first seven days, from the same roster read; empty on a server that does not send them. */
+  fresh: NewClients;
   /** The open alerts read (every page of GET .../action-queue); a failed re-read keeps the last good rows and is 'error' (LS-934 B1). */
   alertsState: ReadState;
   /** The at-risk clients the Reach-outs ring counts, most urgent first (null: not read). */
@@ -70,9 +74,9 @@ const localDay = (d: Date) =>
 const NOBODY: ReadonlySet<string> = new Set();
 
 /** The Needs you list's rule (ClientLookupScreen, view 'needs': `needsYouReason`), so the tile and the list agree. */
-export function needsAndSteady(clients: RosterClient[], unread: UnreadByClient, now: Date, blockedIds: ReadonlySet<string> = NOBODY) {
+export function needsAndSteady(clients: RosterClient[], unread: UnreadByClient, now: Date, blockedIds: ReadonlySet<string> = NOBODY, waiting?: WaitingByClient) {
   const active = clients.filter((c) => c.status !== 'archived');
-  const rows = sortRoster(active, 'recent').map((client) => ({ client, reason: needsYouReason(client, unread, blockedIds, now) }));
+  const rows = sortRoster(active, 'recent').map((client) => ({ client, reason: needsYouReason(client, unread, blockedIds, now, waiting) }));
   const needs = rows.filter((r) => r.reason.action !== null);
   const steadyRows = rows.filter((r) => r.reason.action === null);
   const withDays = steadyRows.filter((r) => r.client.activity);
@@ -96,6 +100,7 @@ export function useCoachHomeV11(sources: CoachHomeSources = coachHomeSources, re
   const [refreshing, setRefreshing] = useState(false);
   const [rosterState, setRosterState] = useState<ReadState | 'off'>('loading');
   const [unread, setUnread] = useState<UnreadByClient>({});
+  const [waits, setWaits] = useState(NOT_READ); // the same answer: who was read and not answered (NEEDS-ANSWER-M)
   const [ltv, setLtv] = useState<LtvMetrics | null>(null);
   const [month, setMonth] = useState<MonthState>({ kind: 'loading' });
   const [payout, setPayout] = useState<MoneyPayout | null>(null);
@@ -121,10 +126,14 @@ export function useCoachHomeV11(sources: CoachHomeSources = coachHomeSources, re
     if (!coachId) return;
     const store = useCoachStore.getState();
     if (store.filterStatus === 'archived') { setRosterState('off'); return; }
+    const began = nextInOrder();
     const [, u] = await Promise.allSettled([store.loadClients(coachId, 'active', { silent: true }), coachApi.getUnreadCounts()]);
     if (u.status === 'fulfilled') rememberUnreadCounts(coachId, u.value); // LS-952R3 B3: Roman's drafts count hears it too
     if (mine !== seq.current) return;
-    if (u.status === 'fulfilled') setUnread(((u.value?.data as { by_client?: UnreadByClient } | undefined)?.by_client) ?? {});
+    if (u.status === 'fulfilled') {
+      setUnread(((u.value?.data as { by_client?: UnreadByClient } | undefined)?.by_client) ?? {});
+      setWaits({ map: readWaiting(u.value?.data), began });
+    }
     const failed = u.status === 'rejected' || useCoachStore.getState().loadError !== null;
     setRosterState(failed ? 'error' : 'ok');
   }, [coachId]);
@@ -189,8 +198,10 @@ export function useCoachHomeV11(sources: CoachHomeSources = coachHomeSources, re
   // The tile waits for this phone's block list, as the lookup's Needs you does, so a cold start counts no blocked client (LO B2).
   const blockList = useCoachBlockList();
   const blockedSet = useMemo(() => new Set(blockList.blockedIds), [blockList.blockedIds]);
-  const { needs, steady } = useMemo(() => needsAndSteady(clients, unread, now, blockedSet), [clients, unread, now, blockedSet]);
-  const areas = useMemo(() => needsYouAreas(needs, unread, alerts, blockedSet), [needs, unread, alerts, blockedSet]);
+  const { waiting } = useWaiting(coachId, waits, blockedSet);
+  const { needs, steady } = useMemo(() => needsAndSteady(clients, unread, now, blockedSet, waiting), [clients, unread, now, blockedSet, waiting]);
+  const areas = useMemo(() => needsYouAreas(needs, unread, alerts, blockedSet, waiting), [needs, unread, alerts, blockedSet, waiting]);
+  const fresh = useMemo(() => newClients(clients, blockedSet), [clients, blockedSet]);
   const pathOn = pathCopilot && !!sources.pathChangeDrafts;
   // The query keeps its last good answer when a refetch fails, so the button stays while that answer stands. Roman's
   // card is 'ok' only once every read it counts has answered: a failed one is 'error', one on its way 'loading'.
@@ -199,7 +210,7 @@ export function useCoachHomeV11(sources: CoachHomeSources = coachHomeSources, re
   const roman = romanDraftsCount(drafts.data?.drafts, queueState, pathOn ? { n: path.n, state: path.state } : null);
   const data: CoachHomeData = {
     overview: read?.overview ?? null, home: read?.home ?? null, overviewFailed, refreshing,
-    needs, areas, alertsState, reachOuts, steady, rosterState: rosterState === 'ok' && !blockList.known ? 'loading' : rosterState, ltv, month, payout, unreadNotifications,
+    needs, areas, fresh, alertsState, reachOuts, steady, rosterState: rosterState === 'ok' && !blockList.known ? 'loading' : rosterState, ltv, month, payout, unreadNotifications,
     draftsWaiting: roman.waiting, draftKinds: roman.kinds, draftsState: roman.state, draftsError: queueState === 'error' ? drafts.error : path.error, draftsRetrying: !!drafts.isFetching || path.busy, now,
   };
   return {

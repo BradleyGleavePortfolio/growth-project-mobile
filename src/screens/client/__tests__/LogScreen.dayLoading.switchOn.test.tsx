@@ -2,7 +2,7 @@
  * ALL-ON-GREEN-M (R1, R3): the switch-on proof of LogScreen.dayLoading.test.tsx. That file pins
  * featureFlags.foodPlanChecklist off and proves the classic Food log; this file pins it on and proves the same day
  * promises on the Style C day (FoodDayView): its skeleton until the first day arrives, no old foods while another day
- * loads, the classic log's retry when a day cannot be read (FoodDayView.tsx:222), the day kept while it refreshes,
+ * loads, the retry on the same page when a day cannot be read (FOOD-DAY-ONE-M), the day kept while it refreshes,
  * and the water card the Style C day draws: a removal is confirmed and changes only water, a failed one keeps the
  * glass, and a glass just added is removable and went to the day shown. Real screen and store; only the network is
  * mocked. The week before today is empty, so today draws the Style C first day (C_first).
@@ -108,7 +108,7 @@ it('shows the Style C skeleton, not empty-meal claims, until the first day arriv
   expect(screen.getByTestId('food-day-masthead')).toBeTruthy();
 });
 
-it('removes old foods on a day change, then offers retry and all meal actions after failure', async () => {
+it('removes old foods on a day change, then offers retry and every way to log after failure', async () => {
   await show();
   expect(await screen.findByText('Rolled oats')).toBeTruthy();
   const yesterday = addDays(date, -1);
@@ -120,11 +120,13 @@ it('removes old foods on a day change, then offers retry and all meal actions af
   expect(screen.queryByText('Rolled oats')).toBeNull();
   days.delete(yesterday);
   await act(async () => rejectDay?.(new Error('Network Error')));
-  // The day itself could not load: the Style C day hands over to the classic log and its retry.
+  // The day itself could not load: the same page says so, with its retry (FOOD-DAY-ONE-M; before, the classic log).
   expect(await screen.findByTestId('log-day-data-error')).toBeTruthy();
   expect(screen.queryByTestId('food-day-loading')).toBeNull();
   expect(screen.queryByText(/No foods logged/)).toBeNull();
-  expect(screen.getAllByText(/^Add food$/i)).toHaveLength(4);
+  expect(screen.queryByTestId('food-log-page')).toBeNull();
+  expect(screen.queryByText('Nothing yet')).toBeNull();
+  for (const way of ['Enter manually', 'Search foods...']) expect(screen.getByLabelText(way)).toBeTruthy();
   days.set(yesterday, Promise.resolve(foodDay));
   await fireEvent.press(screen.getByTestId('log-day-data-error-retry'));
   await waitFor(() => expect(screen.getByText('Rolled oats')).toBeTruthy());
@@ -154,12 +156,16 @@ it('retains verified foods while refreshing the same day', async () => {
   expect(screen.getByText('Rolled oats')).toBeTruthy();
 });
 
+/** The day has water as one row (FOOD-C2-MATCH-M); the glasses with Remove stand on the card behind its words. */
+const openWater = async () => fireEvent.press(await screen.findByLabelText(/^Water, .* Show today's water$/));
+
 it('confirms water removal, keeps the entry while pending, and updates only water on success', async () => {
   jest.mocked(waterApi.getDaily).mockResolvedValue({ ...ok, data: { total_ml: 710, logs: waterEntries } });
   let resolveDelete: ((value: AxiosResponse) => void) | undefined;
   jest.mocked(waterApi.deleteEntry).mockReturnValue(new Promise((resolve) => { resolveDelete = resolve; }));
   await show();
   await screen.findByTestId('food-day-masthead');
+  await openWater();
   await fireEvent.press(await screen.findByTestId('remove-water-water-2'));
   expect(Alert.alert).toHaveBeenLastCalledWith(
     'Remove water entry?', expect.any(String),
@@ -187,6 +193,7 @@ it('keeps saved water and its total after a failed removal, and permits another 
   jest.mocked(waterApi.deleteEntry).mockRejectedValueOnce(new Error('Offline'));
   await show();
   await screen.findByTestId('food-day-masthead');
+  await openWater();
   await fireEvent.press(await screen.findByTestId('remove-water-water-1'));
   const remove = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2]?.find((button) => button.text === 'Remove');
   await act(async () => { await remove?.onPress?.(); });
@@ -203,6 +210,7 @@ it('makes a newly saved quick add removable without another day read, and clears
   await show();
   await screen.findByText('Rolled oats');
   await fireEvent.press(screen.getByLabelText('Add 8 ounces of water'));
+  await openWater();
   await screen.findByTestId('remove-water-water-new');
   expect(waterApi.log).toHaveBeenCalledWith({ date, amount_ml: 237 }, expect.stringMatching(/^pfl_/));
   await act(async () => useClientStore.getState().setSelectedDate(addDays(date, -1)));

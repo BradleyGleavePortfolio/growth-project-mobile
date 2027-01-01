@@ -797,10 +797,15 @@ describe('S-DUNNING-R3 money truth on the device', () => {
     expect(mockSdk.presentPaymentSheet).not.toHaveBeenCalled();
   });
 
-  it('C-322-1: "access ends now" only while a payment is overdue; otherwise period end, no refund', () => {
+  it('C-322-1: "access ends now" only while a payment is overdue; otherwise period end, and where to ask for a refund', () => {
     expect(endPlanAlertBody(PAST_DUE)).toContain('Your access ends now');
     expect(endPlanAlertBody(CLEAR)).toContain('end of the period you already paid for');
     expect(endPlanAlertBody(CLEAR)).not.toContain('ends now');
+    // REFUND-WORDS-M: a plan can have a refund rule of its own, so this never says that there is no refund.
+    for (const status of [CLEAR, null, undefined]) {
+      expect(endPlanAlertBody(status)).toContain('you will not be charged again. To ask for a refund, email support. Your data stays');
+      expect(endPlanAlertBody(status)).not.toMatch(/no refund/i);
+    }
     const kept = cancelOutcomeCopy({
       outcome: 'scheduled',
       purchase_id: 'p',

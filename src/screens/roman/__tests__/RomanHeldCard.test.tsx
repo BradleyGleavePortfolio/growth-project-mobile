@@ -227,7 +227,10 @@ describe('the words', () => {
   });
 });
 
-/** Cases 1, 2, 4, 13: a stored question with no answer, or one still being written, on both rooms. */
+/**
+ * Cases 1, 2, 4, 13: a stored question with no answer, or one still being written, on both rooms. ROMAN-CHAT-CLEAR-M, the
+ * owner (#DYN-E90): the box never "stays full of the message sent"; the question stands in the chat, the card has its words.
+ */
 describe.each([
   ['S1 client, stored, no answer', 'client', UNAVAILABLE, W8, false],
   ['S1 client, a cut stream after the 200', 'client', CUT_STREAM, W8, false],
@@ -255,7 +258,7 @@ describe.each([
     expect(scrolledWithCard.length).toBeGreaterThan(before);
     expect(scrolledWithCard[scrolledWithCard.length - 1]).toBe(true);
     expect(announced(line)).toBe(1);
-    expect(boxOf(r)).toBe(WORDS);
+    expect(boxOf(r)).toBe('');
     if (surface === 'coach') expect(r.queryByTestId('roman-quick-starts')).toBeNull();
     await growBox(r, 400);
     expect(style(r.getByTestId(INPUT)).height).toBe(twoLines());
@@ -267,7 +270,7 @@ describe.each([
 });
 
 describe('S3, not stored', () => {
-  it('draws the card at the end of the conversation, the words still in the box', async () => {
+  it('draws the card at the end of the conversation, the words back in the box', async () => {
     thread = EARLIER;
     const r = await openRoom('client');
     wire = [SERVER_5XX];
@@ -282,9 +285,9 @@ describe('S3, not stored', () => {
   it('on an empty thread (the first send never stored) draws the card under the greeting, scrolled into view', async () => {
     const scrolled = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
     const r = await openRoom('client');
-    // With no card the empty room is main's: the greeting in a plain view, nothing to scroll.
+    // With no card: the greeting alone, in the scroll the card comes into (ROMAN-CHAT).
     expect(r.getByTestId('roman-empty-greeting')).toBeTruthy();
-    expect(r.queryByTestId('roman-empty-scroll')).toBeNull();
+    expect(r.getByTestId('roman-empty-scroll')).toBeTruthy();
     wire = [NO_ANSWER];
     await typeAndSend(r, WORDS);
     await waitFor(() => expect(r.queryByTestId('roman-send-error')).toBeTruthy());
@@ -306,14 +309,13 @@ describe('S3, not stored', () => {
 describe('S7, long text', () => {
   it('the box keeps to two lines and scrolls inside; the words are whole', async () => {
     const r = await openRoom('client');
-    thread = [turn('m-q1', 'user', LONG)];
-    wire = [CUT_STREAM, PENDING];
+    wire = [SERVER_5XX, SERVER_5XX];
     await typeAndSend(r, LONG);
     await waitFor(() => expect(r.queryByTestId('roman-send-retry')).toBeTruthy());
     await act(async () => { fireEvent.press(r.getByTestId('roman-send-retry')); });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(r.queryByTestId('roman-send-error-dots')).toBeTruthy());
-    expectCard(r, 'roman-send-error', W9, { sendAgain: true, dots: true });
+    await waitFor(() => expect(r.queryByTestId('roman-send-retry')).toBeTruthy());
+    expectCard(r, 'roman-send-error', W10, { sendAgain: true, dots: false });
     await growBox(r, 3 * twoLines());
     expect(style(r.getByTestId(INPUT)).height).toBe(twoLines());
     expect(r.getByTestId(INPUT).props.scrollEnabled).toBe(true);
@@ -384,13 +386,17 @@ describe('S9, the interrupted note', () => {
 
 /** Case 10 is today's behaviour, green at the merge commit and at the head: it reads the line from the screen, not the B words. */
 describe('case 10, Send again and the box', () => {
-  it('re-sends the box\'s words under the draft\'s key and nothing else; typing clears the card and main\'s ceiling returns', async () => {
+  it.each([
+    ['not stored: the words are back in the box; editing them clears the card', false],
+    ['stored: the card has the words; the next words typed leave it', true],
+  ])('re-sends the same words under the draft\'s key and nothing else; main\'s ceiling returns with typing (%s)', async (_which, isStored) => {
     const r = await openRoom('client');
     thread = [turn('m-q1', 'user', WORDS)];
-    // A cut stream keeps the draft's key (lib/sendOnce.ts), so Send again replays it; ROMAN_UNAVAILABLE would end it.
+    // A 5xx or a cut stream keeps the draft's key (lib/sendOnce.ts), so Send again replays it; ROMAN_UNAVAILABLE would end it.
+    const lost = isStored ? CUT_STREAM : SERVER_5XX;
     let release: () => void = () => undefined;
     const gate = new Promise<void>((res) => { release = res; });
-    wire = [CUT_STREAM, { gate, then: CUT_STREAM }];
+    wire = [lost, { gate, then: lost }];
     await typeAndSend(r, WORDS);
     await waitFor(() => expect(r.queryByTestId('roman-send-retry')).toBeTruthy());
     expect(r.getByTestId('roman-send-retry').props.accessibilityState).toEqual({ disabled: false });
@@ -407,8 +413,9 @@ describe('case 10, Send again and the box', () => {
     const said = jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([line]) => line);
     expect(said).toHaveLength(2);
     expect(said[1]).toBe(said[0]);
+    expect(boxOf(r)).toBe(isStored ? '' : WORDS);
     await fireEvent.changeText(r.getByTestId(INPUT), `${WORDS} Thanks.`);
-    expect(r.queryByTestId('roman-send-error')).toBeNull();
+    expect(r.queryByTestId('roman-send-error') != null).toBe(isStored);
     await growBox(r, 400);
     expect(style(r.getByTestId(INPUT)).height).toBe(Math.min(400, mainCeiling()));
     expect(fetchMock).toHaveBeenCalledTimes(2);

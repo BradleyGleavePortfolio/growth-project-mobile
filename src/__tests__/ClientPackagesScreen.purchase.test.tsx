@@ -345,7 +345,8 @@ it.each([false, true])('names the refund team and its support action (renewing p
   plans = hasPlan ? [PLAN] : [];
   const r = await render(<ClientPackagesScreen />);
   await waitFor(() => expect(r.getByTestId('buy-plan-pkg-monthly')).toBeTruthy());
-  expect(r.getByText(/Refunds are issued by the TGP Fitness team; to ask for one, email support\./)).toBeTruthy();
+  // REFUND-WORDS-M: a plan can have a rule of its own; this sentence names where it stands and never says the rule.
+  expect(r.getByText(/If a plan has a refund rule, it stands on the plan's page\. Refunds are issued by the TGP Fitness team; to ask for one, email support\.$/)).toBeTruthy();
   expect(r.getByTestId('plans-refund-support')).toBeTruthy();
   expect(r.queryByText(/refunds are handled by your coach/i)).toBeNull();
 });

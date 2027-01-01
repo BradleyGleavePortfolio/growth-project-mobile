@@ -22,7 +22,11 @@ jest.mock("@react-navigation/native", () => ({
 }));
 jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
 jest.mock("../../../../theme/ThemeProvider", () => ({
-  useTheme: () => ({ colors: new Proxy({}, { get: () => "#123456" }) }),
+  useTheme: () => ({
+    colors: new Proxy({}, { get: () => "#123456" }),
+    // COACH-PROGRAMS-2-C-M: the form's green top and foot (mealUi's Masthead, PageFoot) read the semantic colours.
+    semanticColors: jest.requireActual("../../../../theme/tokens").lightTokens,
+  }),
 }));
 jest.mock("@tanstack/react-query", () => ({
   // services/queryClient.ts builds a real client when it loads (reached via m#1000's RefusedWorkoutCard and sync-engine).
@@ -60,6 +64,7 @@ jest.mock("../../../../api/programsApi", () => ({
 import ProgramFormScreen from "../ProgramFormScreen";
 import ProgramAssignScreen from "../ProgramAssignScreen";
 import { toIsoDate } from "../../../../api/programsApi";
+import { isoToTypedDate, typedDateToIso } from "../../../../utils/date";
 
 /** Test seam: hand a partial navigation fake to the typed screen prop. */
 function fake<T>(v: unknown): T {
@@ -135,15 +140,15 @@ describe("ProgramAssignScreen request keys (B-328-1)", () => {
 
       it("a new start date is a new intent: fresh key and the old results are cleared", async () => {
         const screen = await assignScreen();
-        const field = () => screen.getByLabelText("Start date, year month day");
-        const first = field().props.value as string;
+        const field = () => screen.getByLabelText("Start date, month, day, year");
+        const first = typedDateToIso(field().props.value) ?? "";
         const next = weekAfter(first);
         expect(next).not.toBe(first);
         await fireEvent.press(screen.getByLabelText("Select all shown (1)"));
         await fireEvent.press(screen.getByLabelText("Assign to 1 client"));
         expect(await screen.findByText(/1 assigned/)).toBeTruthy();
         expect(mockAssign.mock.calls[0][1]).toMatchObject({ start_date: first });
-        await fireEvent.changeText(field(), next);
+        await fireEvent.changeText(field(), isoToTypedDate(next));
         expect(screen.queryByText(/1 assigned/)).toBeNull();
         await fireEvent.press(screen.getByLabelText("Assign to 1 client"));
         expect(mockAssign).toHaveBeenCalledTimes(2);

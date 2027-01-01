@@ -12,26 +12,19 @@ jest.mock('../../entitlements/dunning/dunningApi', () => {
 });
 const mockPost = jest.fn(async (..._a: unknown[]) => ({ data: {} }));
 jest.mock('../../services/api', () => ({ __esModule: true, default: { post: (...a: unknown[]) => mockPost(...a) } }));
-const mockOnboardingState = jest.fn();
-jest.mock('../../api/consultationApi', () => ({ consultationApi: { getState: () => mockOnboardingState() } }));
-let mockTourFlags = { clientTutorial: true, consultationOnboarding: true };
-jest.mock('../../config/featureFlags', () => {
-  const actual = jest.requireActual('../../config/featureFlags');
-  return {
-    ...actual,
-    featureFlags: new Proxy(actual.featureFlags, {
-      get: (t, k) => (k in mockTourFlags ? mockTourFlags[k as keyof typeof mockTourFlags] : Reflect.get(t, k)),
-    }),
-  };
-});
 
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { packagePromptDueAtStart, shouldOfferPackagePrompt } from '../packagePromptGate';
 import { markShownOnce, readRenewal, takeRenewalPopup, type Renewal } from '../planRenewal';
-import { __resetTutorialStoreForTests, hydrateTutorial, startClientTutorial } from '../../tutorial/tutorialStore';
 import { tutorialStorageKey } from '../../tutorial/tutorialStorage';
 import { initialTutorialState } from '../../tutorial/tutorialMachine';
+import { tourCopyKey } from '../../tour/tourStore';
+import { featureFlags } from '../../config/featureFlags';
+
+jest.replaceProperty(featureFlags, 'clientTutorial', true);
+/** What the phone keeps of the tour; the pages at the first opening are over, unless a case says otherwise. */
+const phoneSays = (skipped: boolean, seen: string[]) => AsyncStorage.setItem(tourCopyKey('client-1'), JSON.stringify({ skipped, seen }));
 
 const NO_PLAN = { ok: true, data: { active: false, entitlement_active: false } };
 const KEY = 'prefs:onboarding.package_prompt_dismissed_at:client-1';
@@ -44,10 +37,8 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockUser = { id: 'client-1', coach_id: 'coach-1' };
   mockDunning.mockResolvedValue({ enabled: true, state: 'none', kind: null, reason: null, purchase_id: null });
-  mockTourFlags = { clientTutorial: true, consultationOnboarding: true };
-  mockOnboardingState.mockResolvedValue({ completed: false, answers: null });
-  __resetTutorialStoreForTests();
   await AsyncStorage.clear();
+  await phoneSays(false, ['story']);
 });
 afterEach(() => setOS(realOS));
 
@@ -190,7 +181,6 @@ describe('packagePromptDueAtStart (once per 24 h, #161-5 op 1)', () => {
     mockGetEntitlement.mockResolvedValue({ ok: true, data: { active: true } });
     expect(await packagePromptDueAtStart('client-1', NOW)).toBe(false);
     expect(await AsyncStorage.getItem(KEY)).toBe(new Date(NOW - 25 * HOUR).toISOString());
-    expect(mockOnboardingState).not.toHaveBeenCalled(); // the tour's server read runs only for a client about to be offered
   });
 
   it('iPhone, coachless: never, and no entitlement read', async () => {
@@ -200,57 +190,36 @@ describe('packagePromptDueAtStart (once per 24 h, #161-5 op 1)', () => {
     expect(mockGetEntitlement).not.toHaveBeenCalled();
   });
 
-  // #836 Opus C4 / Sol B2: Roman's tour comes first, also after a restart or a fresh install (real tour store and
-  // storage; the live store is empty at start-up). No key is saved, so a later start offers.
-  const saveTour = (status: string, id = 'client-1') =>
-    AsyncStorage.setItem(tutorialStorageKey(id), JSON.stringify({ state: { ...initialTutorialState(), status }, payload: null }));
-
-  it.each([
-    ['starting in this session ("Show me around")', async () => startClientTutorial(undefined)],
-    ['saved active, then the app restarted', () => saveTour('active')],
-    ['active in this session', async () => saveTour('active').then(() => hydrateTutorial('client-1', 'Sam', true))],
-  ])('iPhone, tour %s: not offered, no read, no key; once the tour is finished, offered', async (_label, setup) => {
+  it('iPhone, a tour of version 0.5 that still stands open on this phone holds nothing back (TOUR-CARDS-C-M)', async () => {
     setOS('ios');
     mockGetEntitlement.mockResolvedValue(NO_PLAN);
-    await setup();
+    await AsyncStorage.setItem(tutorialStorageKey('client-1'), JSON.stringify({ state: { ...initialTutorialState(), status: 'active' }, payload: null }));
+    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(true);
+  });
+
+  it('with the tour switched off there are no pages to wait for: offered, whatever the phone keeps of them (TOUR-STORIES-M)', async () => {
+    setOS('ios');
+    mockGetEntitlement.mockResolvedValue(NO_PLAN);
+    await AsyncStorage.removeItem(tourCopyKey('client-1'));
+    const flag = jest.replaceProperty(featureFlags, 'clientTutorial', false);
+    const offered = await packagePromptDueAtStart('client-1', NOW);
+    flag.replaceValue(true);
+    expect(offered).toBe(true);
+  });
+
+  it.each(['ios', 'android'])('%s, the three pages of the tour are due, or no copy says: not at this start, without a read or a saved key; the next one offers (TOUR-STORIES-M)', async (os) => {
+    setOS(os);
+    if (os === 'android') await skippedAgo(25 * HOUR);
+    const key = await AsyncStorage.getItem(KEY);
+    mockGetEntitlement.mockResolvedValue(NO_PLAN);
+    await AsyncStorage.removeItem(tourCopyKey('client-1'));
     expect(await packagePromptDueAtStart('client-1', NOW)).toBe(false);
-    expect(mockGetEntitlement).not.toHaveBeenCalled();
-    expect(await AsyncStorage.getItem(KEY)).toBeNull();
-    __resetTutorialStoreForTests();
-    await saveTour('completed');
-    expect(await packagePromptDueAtStart('client-1', NOW + HOUR)).toBe(true);
-  });
-
-  it('Android, 24 h re-offer due, restart mid-tour: not offered', async () => {
-    setOS('android');
-    await skippedAgo(25 * HOUR);
-    mockGetEntitlement.mockResolvedValue(NO_PLAN);
-    await saveTour('active');
+    await phoneSays(false, ['food']);
     expect(await packagePromptDueAtStart('client-1', NOW)).toBe(false);
-  });
-
-  it.each([
-    ['the server has the consultation, so the tour starts', () => mockOnboardingState.mockResolvedValue({ completed: true }), false],
-    ['the onboarding read fails (fail closed)', () => mockOnboardingState.mockRejectedValue(new Error('network')), false],
-    ['no consultation on the server', () => mockOnboardingState.mockResolvedValue({ completed: false }), true],
-    ['the onboarding endpoint is absent (404)', () => mockOnboardingState.mockResolvedValue(null), true],
-  ])('iPhone, fresh install (no saved tour), %s', async (_label, setup, offered) => {
-    setOS('ios');
-    mockGetEntitlement.mockResolvedValue(NO_PLAN);
-    setup();
-    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(offered);
-    if (!offered) expect(await AsyncStorage.getItem(KEY)).toBeNull();
-  });
-
-  it.each([
-    ['saved tour completed', () => saveTour('completed')],
-    ['saved tour paused ("Skip the tour")', () => saveTour('paused')],
-    ['another account\'s active tour on this phone', () => saveTour('active', 'client-OTHER')],
-    ['tour flag off', async () => { mockTourFlags = { ...mockTourFlags, clientTutorial: false }; await saveTour('active'); }],
-  ])('iPhone, %s: the normal rule applies', async (_label, setup) => {
-    setOS('ios');
-    mockGetEntitlement.mockResolvedValue(NO_PLAN);
-    await setup();
+    expect([mockGetEntitlement.mock.calls.length, await AsyncStorage.getItem(KEY)]).toEqual([0, key]);
+    await phoneSays(true, ['food']);
+    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(true);
+    await phoneSays(false, ['food', 'story']);
     expect(await packagePromptDueAtStart('client-1', NOW)).toBe(true);
   });
 

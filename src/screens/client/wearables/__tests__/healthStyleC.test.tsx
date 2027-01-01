@@ -23,7 +23,6 @@ jest.mock('../../../../hooks/useWearableConnections', () => ({
   useStartOauth: () => ({ mutateAsync: (p: unknown) => mockStart(p), isPending: false }),
   useInvalidateWearableConnections: () => jest.fn(),
 }));
-jest.mock('../../../../hooks/useConnectableCloudProviders', () => ({ useConnectableCloudProviders: () => new Set(['OURA', 'GARMIN']) }));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => false }));
 jest.mock('../../../../hooks/useWearablePreference', () => ({
   useWearablePreference: () => ({ mutate: jest.fn(), isPending: false }),
@@ -118,10 +117,18 @@ const band = () => flat(screen.getByTestId('status-bar-band')).backgroundColor;
 
 beforeEach(() => {
   mockSamples.mockReturnValue(read({ data: series('BODY_WEIGHT_KG', 'kg', [81, 80.6, 80.2]) }));
-  mockConnections.mockReturnValue(read({ data: [row('OURA', 'connected'), row('GARMIN', 'expired')] }));
+  mockConnections.mockReturnValue(read({ data: [row('HEALTH_CONNECT', 'connected')] }));
 });
 
+// ONE-WEIGHT-M: the page of MetricDetailScreen itself, so clientProgressV2 is pinned off: with it on, a client's own weight is
+// BodyWeightPage, and what stands here stands for that page in bodyWeightPage.test.tsx.
+const oldWeightPage = () => {
+  let switched: { restore: () => void };
+  beforeEach(() => { switched = jest.replaceProperty(featureFlags, 'clientProgressV2', false); });
+  afterEach(() => { switched.restore(); });
+};
 describe('Metric detail without a daily goal', () => {
+  oldWeightPage();
   it.each([
     ['loaded', 'metric-detail', {}],
     ['loading', 'metric-detail-loading', { data: undefined, isLoading: true }],
@@ -155,7 +162,7 @@ describe('Metric detail without a daily goal', () => {
     const top = within(screen.getByTestId('metric-masthead'));
     const hero = all(screen.toJSON()).find((n) => /^Average, last 30 days: /.test(String(n.props.accessibilityLabel)));
     expect(flat(hero)).toMatchObject({ color: lightTokens.textOnAccent, fontSize: 44 });
-    expect(flat(top.getByText(/^Down 3% from 1 Oct to 3 Oct$/)).color).toBe(lightTokens.textOnMastheadMuted);
+    expect(flat(top.getByText(/^Down 3% from Oct 1 to Oct 3$/)).color).toBe(lightTokens.textOnMastheadMuted);
     const chart = top.getByLabelText(/trend over the last 30 days$/);
     const paths = all(chart).filter((n) => typeof n.props.d === 'string');
     expect(paths.length).toBeGreaterThan(0);
@@ -165,7 +172,7 @@ describe('Metric detail without a daily goal', () => {
     expect(screen.queryByRole('tab')).toBeNull();
   });
 
-  it('weight: the Progress page chart in kilograms with Week and Month over the days already read, and no All', async () => {
+  it('weight: the Progress page chart in pounds with Week and Month over the days already read, and no All', async () => {
     const today = Date.UTC(2026, 9, 14, 17);
     jest.spyOn(Date, 'now').mockReturnValue(today);
     mockSamples.mockClear();
@@ -176,16 +183,16 @@ describe('Metric detail without a daily goal', () => {
     expect(screen.getByRole('tab', { selected: true }).props.accessibilityLabel).toBe('Month');
     const chart = () => within(screen.getByTestId('metric-weight-chart'));
     expect(flat(screen.getByTestId('metric-weight-chart')).backgroundColor).toBe(GREEN);
-    // 82 kg going down by 1.3 kg: the trend, a tenth of the way each day, in kilograms and never in pounds.
+    // 82 kg going down by 1.3 kg: the trend, a tenth of the way each day, in pounds (180.8 to 177.9) and never in kilograms.
     expect(chart().getByText('Usual range')).toBeTruthy();
-    expect(chart().getByText(/^Usual range today: 8[01]\.\d to 8[12]\.\d kg$/)).toBeTruthy();
-    expect(screen.getByText('Down 2% from 1 Oct to 14 Oct')).toBeTruthy();
-    expect(chart().getByLabelText(/^Weight trend for 30 days, now 81\.\d kg, Down 0\.\d kg\./)).toBeTruthy();
+    expect(chart().getByText(/^Usual range today: 17\d\.\d to 18\d\.\d lb$/)).toBeTruthy();
+    expect(screen.getByText('Down 2% from Oct 1 to Oct 14')).toBeTruthy();
+    expect(chart().getByLabelText(/^Weight trend for 30 days, now 179\.\d lb, Down 1\.\d lb\./)).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
     expect(chart().getByLabelText(/^Weight trend this week/)).toBeTruthy();
-    expect(screen.getByText('Down 1% from 8 Oct to 14 Oct')).toBeTruthy();
+    expect(screen.getByText('Down 1% from Oct 8 to Oct 14')).toBeTruthy();
     // The number itself stays the latest reading, and no other days were asked for.
-    expect(screen.getByLabelText('Latest reading, 14 Oct: 80.7 kg')).toBeTruthy();
+    expect(screen.getByLabelText('Latest reading, Oct 14: 177.9 lb')).toBeTruthy();
     const windows = new Set(mockSamples.mock.calls.map(([o]) => JSON.stringify(o)));
     expect(windows.size).toBe(1);
     jest.restoreAllMocks();
@@ -196,7 +203,7 @@ describe('Metric detail without a daily goal', () => {
     const card = screen.getByTestId('metric-recent');
     expect(flat(card)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: radius.card });
     expect(flat(card.parent).paddingHorizontal).toBe(layout.gutter);
-    expect(flat(within(card).getByText('Sat 3 Oct')).color).toBe(colors.graphite);
+    expect(flat(within(card).getByText('Sat, Oct 3')).color).toBe(colors.graphite);
   });
 
   it('two sources: the source chips sit in a white card; one source: no empty card', async () => {
@@ -279,7 +286,7 @@ describe('Connected devices', () => {
       const cards = all(screen.getByTestId(id)).filter((n) => flat(n).backgroundColor === lightTokens.bgSurface && flat(n).borderRadius === radius.card);
       expect(cards).toHaveLength(1);
     }
-    for (const [name, letter, label] of [['OURA', 'O', 'Disconnect Oura'], ['GARMIN', 'G', 'Reconnect Garmin']]) {
+    for (const [name, letter, label] of [['HEALTH_CONNECT', 'H', 'Disconnect Health Connect'], ['APPLE_HEALTHKIT', 'A', 'Connect Apple Health']]) {
       const line = within(screen.getByTestId(`connection-row-${name}`));
       expect(line.queryByText(letter)).toBeNull();
       const tile = line.getByText(letter, { includeHiddenElements: true });
@@ -335,7 +342,7 @@ describe('a row of Connected devices to a screen reader', () => {
   it.each(SIZES)('%i wide, text at %f: the name, the state, then the button', async (width, fontScale) => {
     Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
     await open('Connections');
-    for (const [id, name, state, label] of [['OURA', 'Oura', 'Connected', 'Disconnect Oura'], ['GARMIN', 'Garmin', 'Expired', 'Reconnect Garmin'], ['APPLE_HEALTHKIT', 'Apple Health', 'Not connected', 'Connect Apple Health']]) {
+    for (const [id, name, state, label] of [['HEALTH_CONNECT', 'Health Connect', 'Connected', 'Disconnect Health Connect'], ['SAMSUNG_HEALTH', 'Samsung Health', 'Connected', 'Disconnect Samsung Health'], ['APPLE_HEALTHKIT', 'Apple Health', 'Not connected', 'Connect Apple Health']]) {
       const line = screen.getByTestId(`connection-row-${id}`) as unknown as Host;
       const met = stops(line);
       expect(met.map((s) => s.props.accessibilityLabel)).toEqual([expect.stringMatching(new RegExp(`^${name}, ${state}\\b`)), label]);
@@ -351,12 +358,12 @@ describe('a row of Connected devices to a screen reader', () => {
 
   it('says it all in the longer rows: not syncing on this phone, no sync yet, Samsung Health', async () => {
     Dimensions.set({ window: { width: 390, height: 800, scale: 2, fontScale: 1 } });
-    mockConnections.mockReturnValue(read({ data: [row('APPLE_HEALTHKIT', 'connected'), { ...row('OURA', 'connected'), last_synced_at: null }] }));
+    mockConnections.mockReturnValue(read({ data: [row('APPLE_HEALTHKIT', 'connected'), { ...row('HEALTH_CONNECT', 'connected'), last_synced_at: null }] }));
     mockLocal.mockReturnValue({ connectionId: null });
     await open('Connections');
     const said = (id: string) => String(stops(screen.getByTestId(`connection-row-${id}`) as unknown as Host)[0].props.accessibilityLabel);
     expect(said('APPLE_HEALTHKIT')).toMatch(/^Apple Health, Not syncing here, Last synced .+\. Apple Health is not syncing on this phone\. Tap Reconnect to continue\.$/);
-    expect(said('OURA')).toBe('Oura, Connected, No sync yet. Sleep, readiness and heart rate from your Oura ring.');
+    expect(said('HEALTH_CONNECT')).toBe('Health Connect, Connected, No sync yet.');
   });
 
   it('Samsung Health says where its data comes from, with one full stop between two lines', async () => {
@@ -372,17 +379,17 @@ describe('a row of Connected devices to a screen reader', () => {
   });
 
   it('the button is still one button, and it says it is busy while it disconnects', async () => {
-    mockDisconnect.mockReturnValue({ isPending: true, variables: 'OURA' });
+    mockDisconnect.mockReturnValue({ isPending: true, variables: 'HEALTH_CONNECT' });
     await open('Connections');
-    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).sort()).toEqual(['Back', 'Connect Apple Health', 'Disconnect Oura', 'Reconnect Garmin']);
-    expect(screen.getByLabelText('Disconnect Oura').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
-    expect(screen.getByLabelText('Reconnect Garmin').props.accessibilityState).toMatchObject({ busy: false, disabled: false });
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).sort()).toEqual(['Back', 'Connect Apple Health', 'Disconnect Health Connect', 'Disconnect Samsung Health']);
+    expect(screen.getByLabelText('Disconnect Health Connect').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    expect(screen.getByLabelText('Disconnect Samsung Health').props.accessibilityState).toMatchObject({ busy: false, disabled: false });
   });
 
   it.each([[360, 1], [390, 1], [390, 1.15], [430, 1]])('%i wide, text at %f: the button beside the name lies on the place kept for it, and that place is not seen', async (width, fontScale) => {
     Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
     await open('Connections');
-    for (const [id, name, label] of [['OURA', 'Oura', 'Disconnect Oura'], ['GARMIN', 'Garmin', 'Reconnect Garmin'], ['APPLE_HEALTHKIT', 'Apple Health', 'Connect Apple Health']]) {
+    for (const [id, name, label] of [['HEALTH_CONNECT', 'Health Connect', 'Disconnect Health Connect'], ['SAMSUNG_HEALTH', 'Samsung Health', 'Disconnect Samsung Health'], ['APPLE_HEALTHKIT', 'Apple Health', 'Connect Apple Health']]) {
       // The row in its card (24 pt margin, 16 pt inside), laid out by the phone's own engine.
       const line = screen.getByTestId(`connection-row-${id}`) as unknown as Part;
       const all = onPhone([line], { width: width - 2 * (layout.gutter + 16), height: 800, fontScale });
@@ -401,8 +408,9 @@ describe('a row of Connected devices to a screen reader', () => {
 
   it.each([[320, 1, true], [359, 1, true], [360, 1, false], [390, 1.15, false], [390, 1.3, true], [390, 2, true]])('%i wide, text at %f: the button goes under the words: %s', async (width, fontScale, under) => {
     Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
+    mockConnections.mockReturnValue(read({ data: [row('HEALTH_CONNECT', 'expired')] }));
     await open('Connections');
-    const button = flat(screen.getByLabelText('Reconnect Garmin'));
+    const button = flat(screen.getByLabelText('Reconnect Health Connect'));
     expect([button.alignSelf, button.marginTop]).toEqual(under ? ['flex-start', 8] : [undefined, undefined]);
   });
 });
@@ -462,7 +470,8 @@ describe('the foot of the connect sheet', () => {
 });
 
 describe('Recovery tab cards', () => {
-  const night = { start_at: '2026-05-01T22:00:00Z', end_at: '2026-05-02T06:00:00Z', provider: 'OURA' };
+  const wake = new Date().setHours(6, 0, 0, 0); // last night, as the server answers only the week it is asked for
+  const night = { start_at: new Date(wake - 8 * 3_600_000).toISOString(), end_at: new Date(wake).toISOString(), provider: 'OURA' };
   const one = (metric: string, value: number) => ({ metric, unit: '', provider_used: 'OURA', sample_count: 1, samples: [{ ...night, value }] });
   const tab = () => render(
     <NavigationContainer><Stack.Navigator><Stack.Screen name="Health" component={SleepRecoveryScreen as React.ComponentType} /></Stack.Navigator></NavigationContainer>,
@@ -555,7 +564,8 @@ describe('the largest text size', () => {
     const least = Number(flat(piece).minWidth ?? 0);
     return { wraps: flat(line).flexWrap === 'wrap', least, gap };
   };
-  const night = { start_at: '2026-05-01T22:00:00Z', end_at: '2026-05-02T06:00:00Z', provider: 'OURA' };
+  const wake = new Date().setHours(6, 0, 0, 0); // last night, as the server answers only the week it is asked for
+  const night = { start_at: new Date(wake - 8 * 3_600_000).toISOString(), end_at: new Date(wake).toISOString(), provider: 'OURA' };
   const one = (metric: string, value: number) => ({ metric, unit: '', provider_used: 'OURA', sample_count: 1, samples: [{ ...night, value }] });
 
   it.each([[1, true], [1.3, true], [2, false]])('Recovery at %f: two numbers of a card stand side by side: %s', async (scale, side) => {
@@ -586,14 +596,16 @@ describe('the largest text size', () => {
     // "5,000 steps" at 16 pt is 91 wide in Inter Medium.
     expect(wraps).toBe(true);
     expect(least + gap + 91 * scale <= CARD).toBe(side);
-    expect(flat(screen.getByText('Fri 2 Oct').parent).flexWrap).toBe('wrap');
+    expect(flat(screen.getByText('Fri, Oct 2').parent).flexWrap).toBe('wrap');
   });
 
   it('a source chip never grows past its card: its words go to a second line', async () => {
+    const switched = jest.replaceProperty(featureFlags, 'clientProgressV2', false);
     mockSamples.mockReturnValue(read({ data: series('BODY_WEIGHT_KG', 'kg', [81, 80], ['APPLE_HEALTHKIT', 'OURA']) }));
     await open('Metric', WEIGHT);
     expect(flat(screen.getByRole('radio', { name: 'Apple Health' })).maxWidth).toBe('100%');
     expect(flat(screen.getByText(/^Apple Health/)).flexShrink).toBe(1);
+    switched.restore();
   });
 
   it('a button label on two lines is centred', async () => {

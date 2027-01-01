@@ -6,7 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { Alert, Dimensions, StyleSheet, Text, type TextStyle, type ViewStyle } from 'react-native';
+import { Alert, Dimensions, Platform, StyleSheet, Text, type TextStyle, type ViewStyle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,12 +14,23 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 
 const mockUser = { id: 'client-tops', role: 'client', coach_id: 'coach', profile: {} };
+jest.mock('../../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active', openPlans: jest.fn(), messageCoach: jest.fn() }),
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: (p: Record<string, unknown>) => require('react').createElement('Ionicons', p) }));
+/** The clocks that are asked for, in the order they came: the phone shows the last one (react-native StatusBar, _propsStack). */
+let mockClocks: string[][] = [];
 jest.mock('expo-status-bar', () => ({
-  StatusBar: ({ style }: { style: string }) => require('react').createElement(require('react-native').Text, null, `icons-${style}`),
+  StatusBar: ({ style }: { style: string }) => {
+    const { createElement, useEffect } = require('react');
+    useEffect(() => {
+      const mine = [style];
+      mockClocks.push(mine);
+      return () => { mockClocks = mockClocks.filter((c) => c !== mine); };
+    }, [style]);
+    return createElement(require('react-native').Text, null, `icons-${style}`);
+  },
 }));
 jest.mock('../../config/featureFlags', () => ({
   featureFlags: { clientCalendar: true, communityTab: true, romanChat: false, clientTutorial: false },
@@ -70,7 +81,7 @@ jest.mock('expo-notifications', () => ({
   cancelScheduledNotificationAsync: jest.fn(async () => undefined), SchedulableTriggerInputTypes: { TIME_INTERVAL: 'timeInterval' }, setNotificationHandler: jest.fn(),
 }));
 
-const REAL = /\/(ActiveWorkoutScreen|ExerciseDetailScreen|WorkoutHistoryEditScreen|CoachGuidelinesScreen)$/;
+const REAL = /\/(ActiveWorkoutScreen|ExerciseDetailScreen|WorkoutHistoryEditScreen)$/;
 const navSource = fs.readFileSync(path.join(__dirname, '..', 'ClientNavigator.tsx'), 'utf8');
 for (const [, modulePath] of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   if (REAL.test(modulePath)) continue;
@@ -166,7 +177,7 @@ describe.each([...PHONES, NO_SIGNAL])('the live workout on $phone', (phone) => {
     expect([flat(time).color, flat(time).fontVariant]).toEqual([INK, ['tabular-nums']]);
     // A straight lower edge with no rule.
     expect([flat(bar).borderBottomLeftRadius, flat(bar).borderBottomRightRadius, flat(bar).borderBottomWidth]).toEqual([undefined, undefined, undefined]);
-    // "Block A of A" and "0 / 3 sets" stay on the sand under it and scroll.
+    // "Block A of A" and "0 / 3 sets" stay on the page under it and scroll.
     const scroll = view.getByTestId('active-workout-scroll');
     expect(within(scroll).getByTestId('live-block-line')).toBeTruthy();
     expect(within(scroll).getByTestId('live-set-count')).toBeTruthy();
@@ -198,6 +209,43 @@ it('a rest goes on while another tab is open, and that tab has its own top', asy
   expect(page()).toBe('ActiveWorkout');
   greenBar(here, PHONES[0].insets, 'Leave workout');
   await waitFor(() => expect(within(view.getByTestId('rest-timer')).getByText('0:50')).toBeTruthy(), { timeout: 3000 });
+});
+
+describe('the white sheet over the green workout', () => {
+  const icons = () => mockClocks[mockClocks.length - 1]?.[0];
+  const search = 'Search exercises...';
+  const on = async (os: 'ios' | 'android', run: () => Promise<void>) => {
+    const before = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+    try { await run(); } finally { Object.defineProperty(Platform, 'OS', { configurable: true, value: before }); }
+  };
+
+  // Android gives the window of a sheet the clock of the page under it once, as it opens (ReactModalHostView.updateSystemAppearance).
+  it.each([['Add exercise', 'Add exercise'], ['Swap Bench Press', 'Choose replacement']])('Android, %s: the clock is dark before the sheet opens, the sheet has its own sand under it, and after it the clock is light', async (door, title) => {
+    const { view } = await logger();
+    await on('android', async () => {
+      expect(icons()).toBe('light');
+      await act(async () => { fireEvent.press(view.queryByLabelText(door) ?? view.getByText(door)); });
+      expect(icons()).toBe('dark');
+      await waitFor(() => expect(view.getByPlaceholderText(search)).toBeTruthy());
+      expect([icons(), view.getAllByText(title).length > 0]).toEqual(['dark', true]);
+      const sheet = view.getByTestId('exercise-sheet');
+      expect([flat(sheet).paddingTop, flat(sheet).paddingBottom, flat(sheet).backgroundColor]).toEqual([47, 34, sc.bgPrimary]);
+      await press(view, 'Close');
+      expect([icons(), view.queryByPlaceholderText(search)]).toEqual(['light', null]);
+      await act(async () => { fireEvent.press(view.getByText('Add exercise')); });
+      await press(view, 'Leave workout'); // the page is left before the sheet is there
+    });
+  });
+
+  it('an iPhone keeps the green page behind the sheet: the clock stays light, and the sheet opens at once as it did', async () => {
+    const { view } = await logger();
+    await on('ios', async () => {
+      await act(async () => { fireEvent.press(view.getByText('Add exercise')); });
+      expect([icons(), !!view.getByPlaceholderText(search)]).toEqual(['light', true]);
+      expect([flat(view.getByTestId('exercise-sheet')).paddingTop, flat(view.getByTestId('exercise-sheet')).paddingBottom]).toEqual([undefined, undefined]);
+    });
+  });
 });
 
 describe('the page of one exercise', () => {
@@ -298,31 +346,16 @@ describe('Edit workout', () => {
     expect(mockPut).toHaveBeenCalledTimes(2);
     expect(mockPut.mock.calls[1]).toEqual(mockPut.mock.calls[0]);
   });
-});
 
-describe("the coach's guidelines", () => {
-  const plan = Object.assign(new Error('402'), { response: { status: 402, data: { error: 'CLIENT_ENTITLEMENT_REQUIRED' } } });
-  it.each<[string, () => Promise<unknown>, string | null]>([
-    ['loading', () => new Promise(() => undefined), null],
-    ['a text', async () => ({ data: { title: 'Training notes', description: 'Use a steady pace.' } }), 'Use a steady pace.'],
-    ['none', async () => ({ data: null }), 'No guidelines yet'],
-    ['could not load', () => Promise.reject(new Error('Network Error')), 'Could not load guidelines'],
-    ['plan ended', () => Promise.reject(plan), 'Guidelines open with an active plan'],
-  ])('%s: Back on the green, the serif title under it, then the page as it was', async (_state, answer, words) => {
-    mockGuidelines.mockImplementation(answer);
-    const here = await app();
-    const { view, train, page } = here;
-    await train('CoachGuidelines');
-    if (words) await waitFor(() => expect(view.getByText(words)).toBeTruthy());
-    else expect(view.getByTestId('placeholder-rows')).toBeTruthy();
-    greenBar(here, PHONES[0].insets, 'Back');
-    const mast = view.getByTestId('workout-masthead');
-    expect(within(mast).getAllByText(/./).map((t) => t.children.join(''))).toEqual(['Coach guidelines']);
-    const title = within(mast).getByRole('header');
-    expect([flat(title).fontFamily, flat(title).color]).toEqual([typography.h1.fontFamily, INK]);
-    expect(flat(mast.children[0] as never).backgroundColor).toBe(GREEN);
-    if (words) expect(within(mast).queryByText(words)).toBeNull();
-    await press(view, 'Back');
-    expect(page()).toBe('WorkoutMain');
+  it.each<[string, unknown, number]>([
+    ['the workout is gone: Train reads its list again, so its row goes by itself', { response: { status: 404, data: { code: 'WORKOUT_NOT_FOUND', message: 'Workout not found', next_step: GONE } } }, 1],
+    ['the numbers were refused: the list is as it was', { response: { status: 400, data: { code: 'WORKOUT_INVALID', message: 'x', next_step: UPDATE } } }, 0],
+    ['no answer: the list is as it was', new Error('Network Error'), 0],
+  ])('%s', async (_why, failure, reads) => {
+    mockPut.mockRejectedValue(failure);
+    const { view } = await edit();
+    const again = jest.spyOn(qc, 'invalidateQueries');
+    await press(view, 'Save workout changes');
+    expect(again.mock.calls).toEqual(Array(reads).fill([{ queryKey: ['workouts'] }]));
   });
 });

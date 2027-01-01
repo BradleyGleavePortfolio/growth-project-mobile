@@ -80,7 +80,7 @@ export const COACH_CODE_MESSAGES: Readonly<Record<string, string>> = {
  * card offers that works is Decline (backend approvalTooLate; a requested
  * session cannot be completed or marked no-show).
  */
-export type CoachSchedulingIntent = 'approve' | 'decline' | 'cancel' | 'save_link' | 'complete' | 'no_show';
+export type CoachSchedulingIntent = 'approve' | 'decline' | 'cancel' | 'save_link' | 'complete' | 'no_show' | 'move' | 'book';
 
 export const COACH_INTENT_CODE_MESSAGES: Readonly<
   Partial<Record<CoachSchedulingIntent, Readonly<Record<string, string>>>>
@@ -88,6 +88,15 @@ export const COACH_INTENT_CODE_MESSAGES: Readonly<
   approve: {
     SESSION_STARTED:
       'The requested time has already passed, so it can no longer be confirmed. Tap Decline on this request so your client can choose another time.',
+  },
+  // COACH-BOOK-M: said on the page Book a session, where every choice stands and can be changed.
+  book: {
+    COACH_NOT_BOOKABLE: 'This client cannot book sessions with you.',
+    WELCOME_ALREADY_BOOKED: 'This client has a welcome call already.',
+    SESSION_IN_PAST: 'Pick a time at least 5 minutes from now.',
+    BEYOND_BOOKING_HORIZON: 'Pick a date within the next year.',
+    INVALID_TIME: 'That time could not be read. Pick it again.',
+    SESSION_TYPE_UNAVAILABLE: 'This appointment type is archived. Pick another one.',
   },
   // U-04-3: SESSION_STATE_CHANGED / SESSION_NOT_ACTIVE on the outcome buttons
   // mean the session was already closed or has not started yet.
@@ -98,6 +107,20 @@ export const COACH_INTENT_CODE_MESSAGES: Readonly<
   no_show: {
     SESSION_NOT_ACTIVE: 'This session has not started yet. You can mark it missed once the start time has passed.',
     SESSION_STATE_CHANGED: 'This session was already closed or cancelled. Refresh the inbox to see where it stands now.',
+  },
+  // COACH-SESSION-C-M: said in the sheet, which reads the session again by itself.
+  cancel: {
+    SESSION_MOVED: 'Your client moved this session to a new time a moment ago. Check the new time, then cancel if you still want to.',
+  },
+  // COACH-SESSION-MOVE-M: said in the open row, which reads the session again by itself.
+  move: {
+    SESSION_IN_PAST: 'Pick a time at least 5 minutes from now.',
+    BEYOND_BOOKING_HORIZON: 'Pick a date within the next year.',
+    SESSION_STARTED: 'This session has already started, so it can no longer be moved.',
+    SESSION_NOT_ACTIVE: 'This session is no longer active, so it can no longer be moved.',
+    SESSION_STATE_CHANGED: 'This session changed a moment ago. Look at it again before you move it.',
+    NOT_SESSION_PARTICIPANT: 'This session belongs to another coach, so you cannot move it.',
+    SESSION_NOT_FOUND: 'This session is no longer in your schedule.',
   },
 };
 

@@ -5,6 +5,7 @@ import type { FoodLog } from '../../../types';
 import LogScreen from '../LogScreen';
 import { logApi } from '../../../services/api';
 import { AxiosHeaders, type AxiosResponse } from 'axios';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockLog: FoodLog = {
   id: 'entry', userId: 'user', coachId: '', date: '2026-10-06', mealType: 'lunch',
@@ -24,6 +25,12 @@ const mockStore = {
   refreshShownDay: jest.fn((u: string, d: string): Promise<void> => (d === mockStore.selectedDate ? mockStore.loadDayData(u, d) : Promise.resolve())),
   logWater: jest.fn(),
 };
+// FOOD-DAY-ONE-M: the day in here has no plan, so with the switch on it is the first-day page, with it off the older log.
+const mockFlags = { foodPlanChecklist: false };
+jest.mock('../../../config/featureFlags', () => {
+  const real = jest.requireActual('../../../config/featureFlags');
+  return { ...real, featureFlags: new Proxy(real.featureFlags, { get: (t, k) => (k in mockFlags ? mockFlags[k as 'foodPlanChecklist'] : (t as Record<string | symbol, unknown>)[k]) }) };
+});
 jest.mock('../../../store/clientStore', () => ({ useClientStore: () => mockStore }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'user' }) }));
 jest.mock('../../../hooks/useMacroTargets', () => ({ useMacroTargets: () => null }));
@@ -49,14 +56,19 @@ beforeEach(() => {
   jest.mocked(logApi.deleteEntry).mockResolvedValue(response);
 });
 
+const renderLog = () => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LogScreen /></QueryClientProvider>,
+);
 async function openEdit() {
-  await render(<LogScreen />);
+  await renderLog();
   await act(async () => {
-    fireEvent.press(screen.getByLabelText(/Almonds.*Tap to edit/));
+    fireEvent.press(mockFlags.foodPlanChecklist ? await screen.findByTestId('food-day-first-lunch') : screen.getByLabelText(/Almonds.*Tap to edit/));
   });
 }
 
-describe('food edit screen uses the retained portion metadata', () => {
+describe.each([['the older log', false], ['the Food day', true]])('%s: food edit screen uses the retained portion metadata', (_page, foodPlanChecklist) => {
+  beforeEach(() => { mockFlags.foodPlanChecklist = foodPlanChecklist; });
+
   it('uses a themed scrim and a bottom sheet with rounded top corners (owner 17:07, radius.sheet)', async () => {
     await openEdit();
     const { lightTokens: theme, radius } = require('../../../theme/tokens');
@@ -114,8 +126,8 @@ describe('food edit screen uses the retained portion metadata', () => {
   });
 
   it('shows no target rather than a made-up 2,000-calorie allowance', async () => {
-    await render(<LogScreen />);
-    expect(screen.getByText('No target')).toBeTruthy();
-    expect(screen.queryByText('1838')).toBeNull();
+    await renderLog();
+    expect(await screen.findByText(foodPlanChecklist ? '162 kcal and 6 g protein eaten.' : 'No target')).toBeTruthy();
+    expect(screen.queryByText(/1,?838|2,?000/)).toBeNull();
   });
 });

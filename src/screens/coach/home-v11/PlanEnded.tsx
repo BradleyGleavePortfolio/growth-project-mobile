@@ -5,8 +5,8 @@
  * "Ask Roman to write" (the Home's one draft sheet, ask-first: K3) and "Message" (the client's chat in Messages).
  * No message is sent from here, and none is sent on the coach's behalf (ruling v3 6328335815 items 5 and 6).
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, BackHandler, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useState } from 'react';
+import { Animated, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -18,12 +18,12 @@ import { openInboxChat } from '../../../navigation/coachInbox';
 import type { DraftAsk } from './DraftSheets';
 import { SEMI, styleA, useCardStyles } from './HomeParts';
 import { RomanMark } from './RomanMark';
+import { useOverHome } from './useOverHome';
 import {
   groupPlanEnded, homeLabel, homeParts, initialsOf, messagedLine, planEndedAsk, planEndedTitle, rowLine, rowParts,
   type PlanEndedPage, type PlanEndedRow,
 } from './planEndedData';
 
-const SLIDE_MS = 240;
 /** RENEWAL3 K1/K2's page gutter (r2a.py `.g`, `.lh`): 20 on iPhone, 16 on Android. */
 const GUTTER = Platform.OS === 'android' ? 16 : 20;
 
@@ -93,36 +93,9 @@ export function PlanEndedList({ page, loading, error, onReload, onClose, onAsk, 
   const cs = useCardStyles();
   const light = colorScheme !== 'dark'; // RENEWAL3's Style A values are light-scheme values; a dark scheme keeps the theme's
   const { top, bottom } = useScreenInsets();
-  const { width } = useWindowDimensions();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [openId, setOpenId] = useState<string | null>(null);
-  const x = useRef(new Animated.Value(width)).current;
-  const still = useRef(false);
-
-  useEffect(() => {
-    let live = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((rm) => {
-      if (!live) return;
-      still.current = rm;
-      if (rm) x.setValue(0);
-      else Animated.timing(x, { toValue: 0, duration: SLIDE_MS, useNativeDriver: true }).start();
-    }).catch(() => x.setValue(0));
-    return () => { live = false; };
-  }, [x]);
-  const close = useRef(onClose);
-  close.current = () => {
-    if (still.current) { onClose(); return; }
-    Animated.timing(x, { toValue: width, duration: SLIDE_MS, useNativeDriver: true }).start(() => onClose());
-  };
-  useEffect(() => {
-    // Off the Home (another tab, a pushed screen) back belongs to that screen: the app's pattern, ConsultationFlow.tsx.
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (navigation.isFocused?.() === false) return false;
-      close.current();
-      return true;
-    });
-    return () => sub.remove();
-  }, [navigation]);
+  const { x, close } = useOverHome(onClose);
 
   const groups = groupPlanEnded(page.items);
   const message = (r: PlanEndedRow) => {
@@ -143,7 +116,7 @@ export function PlanEndedList({ page, loading, error, onReload, onClose, onAsk, 
   const items: React.ReactElement[] = [(
     <View key="head" style={ls.head} testID="plan-ended-head">
       <View style={ls.headRow}>
-        <Pressable onPress={() => close.current()} hitSlop={8} style={ls.back} accessibilityRole="button" accessibilityLabel="Back" testID="plan-ended-back">
+        <Pressable onPress={close} hitSlop={8} style={ls.back} accessibilityRole="button" accessibilityLabel="Back" testID="plan-ended-back">
           <Ionicons name="chevron-back" size={28} color={styleA.onDeep} />
         </Pressable>
         <Text style={ls.order} maxFontSizeMultiplier={1.3}>NEWEST FIRST</Text>
@@ -168,7 +141,7 @@ export function PlanEndedList({ page, loading, error, onReload, onClose, onAsk, 
           const open = openId === r.client_id;
           const messaged = r.last_coach_message_at ? messagedLine(r.last_coach_message_at, page.time_zone) : null;
           return (
-            <View key={r.client_id} style={[i > 0 && cs.rowLine, open && { backgroundColor: sc.bgPrimary }]}>
+            <View key={r.client_id} style={[i > 0 && cs.rowLine, open && (light ? ls.openRow : { backgroundColor: sc.bgPrimary })]}>
               <Pressable
                 style={({ pressed }) => [cs.row, ls.row, pressed && ls.pressed]}
                 onPress={() => { void HapticService.selection(); setOpenId(open ? null : r.client_id); }}
@@ -280,6 +253,7 @@ const ls = StyleSheet.create({
   badge: { minWidth: 24, borderRadius: radius.chip, paddingHorizontal: 9, paddingVertical: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: forestPop.deep },
   badgeText: { fontFamily: SEMI, fontSize: 12, lineHeight: 16, color: forestPop.leaf },
   row: { minHeight: 72, paddingVertical: 10, paddingHorizontal: 14 },
+  openRow: { backgroundColor: forestPop.sage, borderRadius: radius.card }, // 1.22:1 on the white card (WHITE-REPAIRS-M)
   mono: { width: 40, height: 40, borderRadius: 20, backgroundColor: forestPop.deep, alignItems: 'center', justifyContent: 'center' },
   monoText: { fontFamily: SEMI, fontSize: 14, lineHeight: 18, color: forestPop.leaf },
   name: { fontFamily: SEMI, fontSize: 15.5, lineHeight: 20 },

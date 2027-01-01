@@ -1,6 +1,6 @@
 /**
  * What a person does on a walk (scripts/ios-walk) stays until the app stops, as on the server: a food logged, a message
- * sent, a workout saved, a question to Roman. The six store frames do none of it, so they read what they always read.
+ * sent, a workout saved, a question to Roman, a tip met. The six store frames do none of it, so they read what they always read.
  */
 import type { InternalAxiosRequestConfig } from 'axios';
 import type { RawFoodItem } from '../utils/log/mapFoodItem';
@@ -10,7 +10,7 @@ import type { BookableCoach, CoachCalendar, CoachingSession, SessionType } from 
 import type { ClientWorkoutAssignmentWithPlan } from '../api/workoutBuilderApi';
 import { env } from '../config/env';
 import { addDays, getTodayString } from '../utils/date';
-import { DEMO_FOOD_LOGS, DEMO_MESSAGES, DEMO_ROMAN_MESSAGES, DEMO_USER, DEMO_WORKOUT_HISTORY } from './fixtures';
+import { DEMO_FOOD_LOGS, DEMO_MESSAGES, DEMO_ROMAN_MESSAGES, DEMO_USER, DEMO_WORKOUT_HISTORY, DEMO_WORKOUT_PARAMS } from './fixtures';
 
 /** The food bank's answers to a search, per 100 g as the server gives them. */
 const DEMO_FOODS = [
@@ -45,6 +45,16 @@ export function keepFood(config: InternalAxiosRequestConfig) {
   return entry;
 }
 
+// What the account remembers of Roman's tips (src/tour): skipped, as seed.ts leaves them, until the walk brings them back in Settings.
+let tour = { skipped: true, seen: [] as string[] };
+export const preferences = () => ({ units: 'imperial', tone: 'direct', tour });
+export function keepPreferences(config: InternalAxiosRequestConfig) {
+  const { restart, skipped, seen = [] } = (bodyOf(config).tour ?? {}) as { restart?: boolean; skipped?: boolean; seen?: string[] };
+  const before = restart ? { skipped: false, seen: [] } : tour;
+  tour = { skipped: before.skipped || !!skipped, seen: [...new Set([...before.seen, ...seen])] };
+  return preferences();
+}
+
 export const messagesOfTheThread = () => [...DEMO_MESSAGES, ...sent];
 export function sendMessage(config: InternalAxiosRequestConfig, from: 'client' | 'coach' = 'client') {
   const { body, client_message_id: key } = bodyOf(config) as { body: string; client_message_id?: string };
@@ -61,20 +71,20 @@ export function saveWorkout(config: InternalAxiosRequestConfig) {
   return workout;
 }
 
-// The coach's plan for this week, four workouts as Home counts them: Monday's left out, that of three days ago done
-// (DEMO_WORKOUT_HISTORY), today's and tomorrow's open. Only on the walk, whose
-// clock is set (clock.ts): the store frames were picked with an empty Train tab behind them.
-const exercise = (id: string, order: number, reps: number, weight: number) => ({ id: `plan-${id}`, workout_plan_id: 'demo-plan',
-  exercise_external_id: id, order, sets: 3, reps_or_duration_seconds: reps, weight_lbs: weight, rest_seconds: 90, superset_group_id: null, notes: null });
+// The coach's plan for this week, four workouts as Train counts them: Monday's left out, that of three days ago done
+// (DEMO_WORKOUT_HISTORY), today's and tomorrow's open. The store frames have today's alone, for Home's Movements ring; the
+// week is only on the walk, whose clock is set (clock.ts).
+type Planned = { exerciseId: string; sets: number; reps: number; weightLbs: number; restSec: number };
+const exercises = (JSON.parse(DEMO_WORKOUT_PARAMS.exercises) as Planned[]).map((e, order) => ({ id: `plan-${e.exerciseId}`, workout_plan_id: 'demo-plan',
+  exercise_external_id: e.exerciseId, order, sets: e.sets, reps_or_duration_seconds: e.reps, weight_lbs: e.weightLbs, rest_seconds: e.restSec, superset_group_id: null, notes: null }));
 const planned = (ahead: number, done: string | null = null, skipped: string | null = null): ClientWorkoutAssignmentWithPlan => ({
   id: `demo-day-${ahead + 6}`, workout_plan_id: 'demo-plan', client_id: DEMO_USER.id, assigned_by_coach_id: DEMO_USER.coach_id!, scheduled_for: addDays(getTodayString(), ahead),
   completed_at: done, skipped_at: skipped, post_rpe: null, post_notes: null, client_note: ahead ? null : 'Slow on the way down, and stop one rep early.',
-  workout_plan: { id: 'demo-plan', coach_id: DEMO_USER.coach_id!, name: 'Upper body', type: 'strength', duration_estimate_minutes: 45,
-    created_at: '2026-04-20T09:00:00Z', updated_at: '2026-04-20T09:00:00Z', archived_at: null,
-    exercises: [exercise('bench', 0, 8, 135), exercise('row', 1, 10, 100)] },
+  workout_plan: { id: 'demo-plan', coach_id: DEMO_USER.coach_id!, name: DEMO_WORKOUT_PARAMS.routineName, type: 'strength', duration_estimate_minutes: 45,
+    created_at: '2026-04-20T09:00:00Z', updated_at: '2026-04-20T09:00:00Z', archived_at: null, exercises },
 });
 const week = process.env.EXPO_PUBLIC_SCREENSHOT_CLOCK
-  ? [planned(-5, null, now()), planned(-3, DEMO_WORKOUT_HISTORY[0].created_at), planned(0), planned(1)] : [];
+  ? [planned(-5, null, now()), planned(-3, DEMO_WORKOUT_HISTORY[0].created_at), planned(0), planned(1)] : [planned(0)];
 export const workoutsPlanned = () => week.map((day) => ({ ...day })); // a new answer each time, as from a server
 export const myCoaches = () => [{ coach_id: DEMO_USER.coach_id!, name: 'Sam Carter', timezone: null, relationship: 'head_coach', welcome: null }] satisfies BookableCoach[];
 export const callType = { id: 'demo-call', coach_id: DEMO_USER.coach_id!, name: 'Weekly call', description: null, duration_minutes: 30, auto_approve: true,

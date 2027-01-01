@@ -3,7 +3,7 @@
  * the road reads the phone's clock, and the hour that comes twice in the night the clocks go back carries the zone's name.
  */
 import { resolveClientTimezone } from '../../../api/schedulingApi';
-import { calendarDateInZone, formatTime, zoneAbbrev, zonesDiffer, type SlotDay } from '../../../calendar/calendarTime';
+import { calendarDateInZone, dayInWords, formatTime, zoneAbbrev, zonesDiffer, type SlotDay } from '../../../calendar/calendarTime';
 import { layout, spacing } from '../../../theme/tokens';
 
 const MINUTE = 60_000;
@@ -47,6 +47,12 @@ export function momentWords(start: string | Date, now: Date = new Date()): strin
   return ahead >= 0 && ahead <= 6 ? `${at(new Date(start), { weekday: 'short' })} ${clockWords(start)}` : longWords(start);
 }
 
+/** The start of a sentence about it: "Friday 1:00 PM" up to six days ahead, "Friday, October 23, 1:00 PM" beyond. */
+export function dayAndClock(start: string, now: Date): string {
+  const { day, near } = dayInWords(start, now);
+  return `${day}${near ? '' : ','} ${clockWords(start)}`;
+}
+
 /** "12:00 PM for Jordan", "Sat 1:00 AM for Jordan" when the client has another day; null when both clocks say the same. */
 export function clientWords(start: string, zone: string | null | undefined, name?: string): string | null {
   const [d, mine] = [new Date(start), resolveClientTimezone()];
@@ -69,9 +75,12 @@ export function wheelsAt(start: string | undefined, now: number): Date {
   const wish = start ? Date.parse(start) : new Date(soonest).setMinutes(60, 0, 0);
   return new Date(Math.ceil(Math.max(wish, soonest) / NEAR) * NEAR);
 }
-/** Where "Pick any other time" starts: at the chosen time; on the open day when nothing is chosen, or once another day was tapped. */
-export const startFrom = (value: string | null, tapped: boolean, day: string, open: string[]): string | undefined =>
-  value && (!tapped || dayKey(value) === day) ? value : open[0] ?? (day ? noon(day).toISOString() : undefined);
+/**
+ * Where "Pick any other time" starts: at the chosen time, else at a refused one whose day is not in the row (`wish`); on the open
+ * day when there is neither, or once another day was tapped. Without a list `day` is the first day the page gave, if it gave one.
+ */
+export const startFrom = (wish: string | null, tapped: boolean, day: string, open: string[]): string | undefined =>
+  wish && (!tapped || dayKey(wish) === day) ? wish : open[0] ?? (day ? noon(day).toISOString() : undefined);
 /** The clock of `time` on the day of `day`. The wheels turn within one day, so their own moment is kept when the day is the same. */
 export const joined = (day: Date, time: Date) =>
   dayKey(day) === dayKey(time) ? time : new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.getHours(), time.getMinutes());

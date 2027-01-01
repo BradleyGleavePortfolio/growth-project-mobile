@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import SettingsScreen from '../../SettingsScreen';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
@@ -9,13 +9,12 @@ import { profileApi, notificationsApi } from '../../../../services/api';
 import { signOut } from '../../../../services/authActions';
 import { updateSupabasePassword } from '../../../../utils/supabaseAuth';
 import { setBiometricOptIn } from '../../../../hooks/useBiometricGate';
-import { dispatchTutorial, startClientTutorial } from '../../../../tutorial/tutorialStore';
+import { restartTour } from '../../../../tour/tourStore';
 
 const mockUpdateSetting = jest.fn();
 const mockParentNavigate = jest.fn();
 let mockRomanEnabled = true;
 let mockTutorialEnabled = true;
-let mockTutorialStatus = 'paused';
 jest.mock('../../../../hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ id: 'settings-client', name: 'Alex', email: 'alex@example.com' }),
 }));
@@ -51,9 +50,7 @@ jest.mock('../../../../hooks/useBiometricGate', () => ({
 jest.mock('expo-local-authentication', () => ({
   authenticateAsync: jest.fn(async () => ({ success: true })),
 }));
-jest.mock('../../../../tutorial/tutorialStore', () => ({
-  useTutorialStore: () => mockTutorialStatus, dispatchTutorial: jest.fn(), startClientTutorial: jest.fn(),
-}));
+jest.mock('../../../../tour/tourStore', () => ({ restartTour: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ getParent: () => ({ navigate: mockParentNavigate }) }),
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
@@ -77,7 +74,6 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockRomanEnabled = true;
   mockTutorialEnabled = true;
-  mockTutorialStatus = 'paused';
 });
 
 it('groups every existing row into seven ordered sections without disclosure taps', async () => {
@@ -88,7 +84,7 @@ it('groups every existing row into seven ordered sections without disclosure tap
   // Part-1 row inventory, regrouped only. Existing action tests below prove effects.
   const groups = [
     ['account', 'Account', ['Name', 'Email', 'Change password', 'Haptics enabled', 'Biometric unlock',
-      'Delete account', 'Sign out']],
+      'Delete account']],
     ['training-food', 'Training and food', ['Meals per day', 'Water goal (fl oz)']],
     // CF-SETTINGS-128: each switch names what it controls; Meal Reminders is gone
     // (rule 2: no meal reminder is ever sent, eat_enabled is read by nothing).
@@ -99,7 +95,7 @@ it('groups every existing row into seven ordered sections without disclosure tap
       'Progress summaries sent to your email.', 'Notification preferences']],
     ['privacy', 'Privacy and data', ['Trust & Privacy', 'Coach sharing', 'Blocked users', 'My data']],
     ['roman', 'Roman', ['Roman and AI']],
-    ['support', 'Support', ['Resume the tour']],
+    ['support', 'Support', ['Show the tips again']],
     ['about', 'About', ['TGP Fitness v1.0.0', 'A daily practice.']],
   ] as const;
   expect(view.getAllByRole('header').map((header) => header.props.children))
@@ -109,6 +105,9 @@ it('groups every existing row into seven ordered sections without disclosure tap
     expect(section.getByRole('header', { name: title })).toBeTruthy();
     for (const row of rows) expect(section.getByText(row)).toBeTruthy();
   }
+  // SIGN-OUT: alone at the foot, in no section, so never beside "Delete account".
+  expect(view.getByText('Sign out')).toBeTruthy();
+  for (const [id] of groups) expect(within(view.getByTestId(`settings-section-${id}`)).queryByText('Sign out')).toBeNull();
   // SMALL-TRUTHS-M, 5: true with e-mail and with a chat.
   expect(within(view.getByTestId('settings-section-support')).getByLabelText('Support, Write to the support team.').props.accessibilityHint)
     .toBe('Opens the support page');
@@ -189,16 +188,12 @@ it('keeps every navigation row, preference, biometric and tutorial action on thi
   await waitFor(() => expect(setBiometricOptIn).toHaveBeenCalledWith(true));
   await fireEvent(view.getByLabelText('Biometric unlock'), 'valueChange', false);
   await waitFor(() => expect(setBiometricOptIn).toHaveBeenLastCalledWith(false));
-  await fireEvent.press(view.getByLabelText('Resume the tour'));
-  expect(dispatchTutorial).toHaveBeenCalledWith({ type: 'RESUME' });
-  expect(mockParentNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
-  mockTutorialStatus = 'completed';
-  await view.rerender(<ThemeProvider><SettingsScreen navigation={navigation} /></ThemeProvider>);
-  await fireEvent.press(view.getByLabelText('Take the tour again'));
-  expect(startClientTutorial).toHaveBeenCalledWith(null, { restart: true });
-  mockTutorialStatus = 'active';
-  await view.rerender(<ThemeProvider><SettingsScreen navigation={navigation} /></ThemeProvider>);
-  expect(view.getByLabelText('The tour is in progress').props.accessibilityState.disabled).toBe(true);
+  // One label, never dead (#203-E165): each tap brings the tips back and goes Home.
+  for (const times of [1, 2]) {
+    await fireEvent.press(view.getByLabelText('Show the tips again'));
+    expect(restartTour).toHaveBeenCalledTimes(times);
+    expect(mockParentNavigate).toHaveBeenLastCalledWith('Home', { screen: 'HomeMain', pop: true });
+  }
 });
 
 it('keeps password inputs, close, validation, save and confirmed reset/sign-out handlers', async () => {
@@ -221,7 +216,7 @@ it('keeps password inputs, close, validation, save and confirmed reset/sign-out 
   await fireEvent.changeText(view.getByLabelText('New password'), 'Test-passw0rd');
   await fireEvent.changeText(view.getByLabelText('Confirm new password'), 'Test-passw0rd');
   await fireEvent.press(view.getByLabelText('Update password'));
-  expect(updateSupabasePassword).toHaveBeenCalledWith('Test-passw0rd');
+  expect(updateSupabasePassword).toHaveBeenCalledWith('Test-passw0rd', expect.anything());
   for (const [label, confirm] of [['Sign out', 'Sign out']]) {
     await fireEvent.press(view.getByText(label));
     await waitFor(() => expect(alert.mock.calls.at(-1)?.[2]?.some((button) => button.text === confirm)).toBe(true));
@@ -235,6 +230,85 @@ it('keeps password inputs, close, validation, save and confirmed reset/sign-out 
   expect(signOut).toHaveBeenCalled();
   expect(alert).not.toHaveBeenCalledWith('Redo profile setup', expect.anything(), expect.anything());
   alert.mockRestore();
+});
+
+it('Update again after no answer: the server has this password already, so the first one went through (COACH-SETTINGS-2-M)', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const same = { ok: false, message: 'Choose a password different from your current one.', same: true } as never;
+  const unsure = { ok: false, message: 'No answer yet. Check your connection, then tap again.', unsure: true } as never;
+  jest.mocked(updateSupabasePassword).mockResolvedValueOnce(unsure).mockResolvedValueOnce(same).mockResolvedValueOnce(same);
+  const view = await render(<SettingsScreen navigation={navigation} />);
+  const fill = async () => {
+    await fireEvent.press(view.getByText('Change password'));
+    for (const field of ['New password', 'Confirm new password']) await fireEvent.changeText(view.getByLabelText(field), 'Test-passw0rd');
+    await fireEvent.press(view.getByLabelText('Update password'));
+  };
+  await fill();
+  expect(await view.findByText('No answer yet. Check your connection, then tap again.')).toBeTruthy();
+  await fireEvent.press(view.getByLabelText('Update password'));
+  await waitFor(() => expect(alert).toHaveBeenLastCalledWith('Password updated', 'Your password has been changed.'));
+  expect(view.queryByLabelText('New password')).toBeNull();
+  await fill();
+  expect(await view.findByText('Choose a password different from your current one.')).toBeTruthy();
+  alert.mockRestore();
+});
+
+describe('COACH-SETTINGS-2-M, fix round 1: Change password', () => {
+  const same = { ok: false, message: 'Choose a password different from your current one.', same: true } as never;
+  const unsure = { ok: false, message: 'No answer yet. Check your connection, then tap again.', unsure: true } as never;
+  const page = (i: number) => jest.mocked(updateSupabasePassword).mock.calls[i][1]!;
+  type View = Awaited<ReturnType<typeof render>>;
+  const type = async (view: View, password: string) => { for (const field of ['New password', 'Confirm new password']) await fireEvent.changeText(view.getByLabelText(field), password); };
+  const change = async (view: View, password = 'Test-passw0rd') => {
+    await fireEvent.press(view.getByText('Change password'));
+    await type(view, password);
+    await fireEvent.press(view.getByLabelText('Update password'));
+  };
+  let alert: jest.SpyInstance;
+  beforeEach(() => { alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {}); });
+  afterEach(() => alert.mockRestore());
+
+  it('Close forgets the password that got no answer: "the same" is then said as the server says it', async () => {
+    jest.mocked(updateSupabasePassword).mockResolvedValueOnce(unsure).mockResolvedValueOnce(same);
+    const view = await render(<SettingsScreen navigation={navigation} />);
+    await change(view);
+    expect(await view.findByText('No answer yet. Check your connection, then tap again.')).toBeTruthy();
+    await fireEvent.press(view.getByLabelText('Close'));
+    await change(view);
+    expect(await view.findByText('Choose a password different from your current one.')).toBeTruthy();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('Close tells the change that its page was left', async () => {
+    let end: (v: never) => void = () => undefined;
+    const held = () => new Promise<never>((done) => { end = done; });
+    jest.mocked(updateSupabasePassword).mockImplementationOnce(held).mockImplementationOnce(held);
+    const view = await render(<SettingsScreen navigation={navigation} />);
+    await change(view);
+    expect(page(0).left!()).toBe(false);
+    await fireEvent.press(view.getByLabelText('Close'));
+    expect(page(0).left!()).toBe(true);
+    await act(async () => { end({ ok: false, message: '' } as never); });
+    await change(view);
+    expect([page(0).left!(), page(1).left!()]).toEqual([true, false]);
+    await act(async () => { end({ ok: true } as never); });
+  });
+
+  it('a yes after the limit is told as updated; the sheet that still stands on that password goes, another one stays', async () => {
+    jest.mocked(updateSupabasePassword).mockResolvedValueOnce(unsure).mockResolvedValueOnce(unsure);
+    const view = await render(<SettingsScreen navigation={navigation} />);
+    await change(view);
+    expect(await view.findByText('No answer yet. Check your connection, then tap again.')).toBeTruthy();
+    await act(async () => { page(0).onLate!(); });
+    expect(view.queryByLabelText('New password')).toBeNull();
+    expect(alert.mock.calls).toEqual([['Password updated', 'Your password has been changed.']]);
+    await change(view, 'Other-passw0rd');
+    expect(await view.findByText('No answer yet. Check your connection, then tap again.')).toBeTruthy();
+    await type(view, 'half typ');
+    await act(async () => { page(1).onLate!(); });
+    expect(view.getByLabelText('New password').props.value).toBe('half typ');
+    expect(alert).toHaveBeenCalledTimes(2);
+  });
 });
 
 it('shows the saved server values and puts a switch back with a plain line when a save fails', async () => {

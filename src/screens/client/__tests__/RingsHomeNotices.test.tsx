@@ -40,10 +40,10 @@ const mockUser = { id: 'u1', coach_id: 'c1', profile: { workout_days_per_week: 3
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../hooks/useApi', () => ({
   useTodayCheckIn: () => mockRead(mockRefetch.checkIn),
-  useWeightHistory: () => mockRead(mockRefetch.weight),
   useHabits: () => mockRead(mockRefetch.habits),
   useHabitLogs: () => mockRead(mockRefetch.habitLogs),
 }));
+jest.mock('../progress/weightReads', () => ({ useOneWeightAtHome: () => ({ line: null, whole: true, askTyped: jest.fn(), again: mockRefetch.weight }) }));
 jest.mock('../../../hooks/useWearableSamples', () => ({
   useWearableSamples: (args: { bucket: string }) => mockRead(args.bucket === 'HEALTH_FITNESS' ? mockRefetch.fitness : mockRefetch.sleep),
 }));
@@ -79,10 +79,13 @@ jest.mock('../../../entitlements/dunning/DunningBanner', () => ({ DunningBanner:
 jest.mock('../../../components/PendingInviteBanner', () => (p: object) => mockNotice('invite', p));
 jest.mock('../../../components/join/FinishJoining', () => (p: object) => mockNotice('finishJoining', p));
 jest.mock('../../../components/home/ProfileNudge', () => (p: object) => mockNotice('profile', p));
-jest.mock('../../../components/home/PushPermissionCard', () => (p: object) => mockNotice('push', p));
+let mockAsks: (on: boolean) => void = () => undefined;
+jest.mock('../../../components/home/PushPermissionCard', () => (p: { onShown?: (on: boolean) => void }) => {
+  if (p.onShown) mockAsks = p.onShown;
+  return mockNotice('push', p);
+});
 jest.mock('../../../components/home/CoachIntroductionBanner', () => (p: object) => mockNotice('coachIntro', p));
 jest.mock('../../../components/home/FullMacrosIntroCard', () => (p: object) => mockNotice('fullMacros', p));
-jest.mock('../../../components/tutorial/TutorialHomeSlot', () => (p: object) => mockNotice('tourReoffer', p));
 
 import { lightTokens } from '../../../theme/tokens';
 import RingsHomeScreen, { type RingsHomeScreenProps } from '../home/RingsHomeScreen';
@@ -95,7 +98,7 @@ const props: RingsHomeScreenProps = {
     ready: true, error: null, retrying: false, calories: 1030, calorieTarget: 1850, carbsTarget: 200, fatTarget: 60,
     protein: 73, carbs: 100, fat: 38, proteinTarget: 150, simple: false, waterOz: 48,
   },
-  workout: { history: [], assignments: [], exists: true, label: 'Start Full Body A', hint: '', onContinue: jest.fn(), hasCoachPlan: true },
+  workout: { history: [], assignments: [], active: null, unsent: [], kept: null, exists: true, label: 'Start Full Body A', hint: '', onContinue: jest.fn(), hasCoachPlan: true, starts: true },
   refreshing: false,
   onRefresh,
 };
@@ -109,6 +112,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockDue.clear();
   mockFocused = true;
+  mockUser.coach_id = 'c1';
   mockRefreshOnDevice.mockResolvedValue({ kind: 'imported', postedCount: 0, complete: true });
 });
 
@@ -119,8 +123,8 @@ it.each<[NoticeId, string]>([
   ['push', '{"presentation":"section"}'],
   ['coachIntro', '{}'],
   ['fullMacros', '{"carbsG":200,"fatG":60}'],
-  ['tourReoffer', '{"part":"reoffer"}'],
 ])("%s, when due, shows in the slot at the foot, under the tiles, with today's Home props", async (id, given) => {
+  if (id === 'push') mockUser.coach_id = ''; // with a coach it stands first on the page (MSG-TIME-M)
   mockDue.add(id);
   await render(<RingsHomeScreen {...props} />);
   expect(await screen.findByText(`${id} ${given}`)).toBeTruthy();
@@ -130,11 +134,31 @@ it.each<[NoticeId, string]>([
   expect(at('home-notice-slot')).toBeGreaterThan(at('home-tiles'));
 });
 
+it('MSG-TIME-M: with a coach the ask for alerts stands first on the page, over the day\'s button, and only there', async () => {
+  mockDue.add('push').add('invite');
+  await render(<RingsHomeScreen {...props} />);
+  expect(screen.getAllByText(/^push /).map((t) => t.props.children)).toEqual([expect.stringContaining('"presentation":"home"')]);
+  const tree = JSON.stringify(screen.toJSON(), (k, v) => (k === 'refreshControl' ? undefined : v));
+  const at = ['"home-dials"', '"push {', '"home-continue-cta"', '"home-tiles"', '"invite {'].map((id) => tree.indexOf(id));
+  expect(at.every((i, n) => i > (n ? at[n - 1] : 0))).toBe(true);
+});
+
+it('MSG-TIME-M: one green button at a time: the day\'s button waits in outline while the ask stands, and is green again after the answer', async () => {
+  const fill = () => StyleSheet.flatten(screen.getByTestId('home-continue-cta').props.style).backgroundColor;
+  await render(<RingsHomeScreen {...props} workout={{ ...props.workout, starts: false }} />);
+  const green = fill();
+  await act(() => mockAsks(true));
+  expect(fill()).toBe('transparent');
+  await act(() => mockAsks(false));
+  expect(fill()).toBe(green);
+  expect(green).not.toBe('transparent');
+});
+
 it('with every notice due, the failed payment shows alone under the dials and the invite in the slot at the foot (#RINGS-PAY-SLOT)', async () => {
   ['renewal' as const, 'dunning' as const, ...NOTICE_RANK].reverse().forEach((id) => mockDue.add(id));
   await render(<RingsHomeScreen {...props} />);
   expect(await screen.findByText(/^invite /)).toBeTruthy();
-  expect(screen.getAllByText(/^\w+ \{/).map((t) => String(t.props.children).split(' ')[0])).toEqual(['dunning', 'invite']);
+  expect(screen.getAllByText(/^\w+ \{/).map((t) => String(t.props.children).split(' ')[0])).toEqual(['dunning', 'push', 'invite']); // with a coach the ask for alerts has its own place (MSG-TIME-M)
   const tree = JSON.stringify(screen.toJSON(), (k, v) => (k === 'refreshControl' ? undefined : v));
   const at = ['"home-dials"', '"dunning {', '"home-tiles"', '"home-notice-slot"', '"invite {'].map((id) => tree.indexOf(id));
   expect(at.every((i, n) => i > (n ? at[n - 1] : 0))).toBe(true); // the dials, the payment, the tiles, then the slot with the invite
@@ -173,6 +197,7 @@ it.each<[string, Array<'renewal' | 'dunning'>]>([
 });
 
 it('Finish joining shows ahead of the notifications ask, and Finish your profile waits behind both (#RINGS-JOIN-FIRST)', async () => {
+  mockUser.coach_id = ''; // with a coach the ask stands first on the page (MSG-TIME-M)
   (['profile', 'push', 'finishJoining'] as const).forEach((id) => mockDue.add(id));
   await render(<RingsHomeScreen {...props} />);
   expect(await screen.findByText(/^finishJoining /)).toBeTruthy();

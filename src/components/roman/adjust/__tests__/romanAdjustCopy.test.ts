@@ -1,4 +1,4 @@
-import { changeSummary } from '../romanAdjustCopy';
+import { changeSummary, signalLabel } from '../romanAdjustCopy';
 import type { RomanAdjustChange } from '../../../../api/romanAdjustApi';
 
 jest.mock('../../../../services/sentry', () => ({ captureError: jest.fn() }));
@@ -21,4 +21,9 @@ describe('changeSummary (Opus C-337)', () => {
   it('no change in total sets says same volume', () => {
     expect(changeSummary(change(18, 18, 0))).toBe('18 to 18 sets, same volume');
   });
+});
+
+// LINE-ON-M: three workouts in a row at 9 and more. A client answers Easy, Just right or Hard, and a coach reads the word.
+it.each([9, 9.3, 10])('high effort, an average of %s: "How hard: Hard", never a number of 10', (value) => {
+  expect(signalLabel({ key: 'high_effort', marked: false, value, baseline: null })).toBe('How hard: Hard');
 });

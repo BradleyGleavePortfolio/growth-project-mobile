@@ -16,9 +16,13 @@
  * reads the tab's assignments (`rows`, GET /assignments/me) for the unit of each plan row, so a timed one reads "sec".
  * MISSED-DAY-CARD-M (frame C2_missed): under the masthead, the missed-day card (MissedDayCard) for the latest open missed
  * day this week; the day below it never repeats that workout; a missed day's letter on the strip is struck through.
+ * TRAIN-DONE: large stands only what is of today (dayPlan). Today's workout done: its name, what was done, a way to look at it.
+ * No workout today: "Nothing planned today". In both the next one is a quiet row that opens its page, where it can be started
+ * early. Of two on one day the second leads, with the first over it as done.
  */
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
 import type { AssignmentExercise, ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
@@ -27,16 +31,18 @@ import { useMyCoaches } from '../../../hooks/useCalendar';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, schemeCard, typography } from '../../../theme/tokens';
 import { PrimaryButton, QuietTextButton, useScreenInsets } from '../../../ui';
+import { QuietRow } from '../../../ui/rows/QuietRow';
 import { DayLetter, DayMark, SegmentedRing, type DayState } from '../../../ui/charts/StyleCMarks';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { noteForClient } from '../../../utils/coach/exerciseNote';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 import { clientLine, clientRoundsLine, clientStartedLine, clientTakenOutLine, restWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import type { CoachChanges } from '../../../utils/workout/coachChanges';
-import { assignmentDay, dayStart } from '../../../utils/workout/workoutDay';
+import { assignmentDay, dayInWords, dayStart } from '../../../utils/workout/workoutDay';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
 import { isMissedThisWeek, weekStartOf } from '../../../utils/workout/missedDay';
-import { nextAssignment } from '../../../utils/workout/nextAssignment';
+import { dayPlan } from '../../../utils/workout/nextAssignment';
+import { assignmentPlanName } from '../../../utils/workout/assignmentPrescription';
 import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import { doneLine, workoutWeek, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { DAY_LABELS } from '../habits/constants';
@@ -68,6 +74,12 @@ export const TRAIN_COPY = {
   retry: 'Try again', // today's
   adjusted: 'Updated by your coach', // today's (WorkoutAssignmentDetail); kept for a change saved without its sets before
   adjustedToday: (coach: string | null) => `${coach ?? 'Your coach'} adjusted today's workout.`, // C1-S-36
+  // TRAIN-DONE (new): "Done · 21 sets · 32 min", each part only when it is known.
+  doneLine: (sets: number, minutes: number) => ['Done', ...(sets ? [`${sets} ${sets === 1 ? 'set' : 'sets'}`] : []), ...(minutes ? [`${minutes} min`] : [])].join(' · '),
+  see: 'See the workout',
+  restDay: 'Nothing planned today',
+  next: (day: string, name: string) => `Next: ${day}, ${name}`,
+  second: (done: number) => (done === 1 ? 'Second workout today' : 'One more workout today'),
 };
 const c = TRAIN_COPY;
 const CAP = 1.3;
@@ -102,8 +114,23 @@ export function trainWeek(rows: ReadonlyArray<Row>, today: string): WorkoutWeek 
   return workoutWeek({ week_start, today, assignments: assignments.filter((a) => a.day >= week_start && a.day <= end) });
 }
 
-/** Today's open workout; else the next open one; else the latest still open (a missed day). The plan card's Next uses the same rule. */
-export const featuredWorkout = <T extends Row>(rows: ReadonlyArray<T>, today: string): T | null => nextAssignment(rows, today);
+/** The open workout Train's day leads with (dayPlan): today's, never the next day's. */
+export const featuredWorkout = <T extends Row>(rows: ReadonlyArray<T>, today: string): T | null => dayPlan(rows, today).lead;
+
+/** A saved workout, as GET /workouts sends it: what is read of it here. */
+export interface SavedWorkout {
+  duration_minutes?: number | null;
+  exercises?: ReadonlyArray<{ sets_completed?: number | null; plan_assignment_id?: string | null }> | null;
+}
+/** What was done of a finished workout: from the saved one that names it, else from its finish. */
+function doneWords(a: TrainWorkout, saved: ReadonlyArray<SavedWorkout>): string {
+  const workout = saved.find((w) => w.exercises?.some((e) => e.plan_assignment_id === a.id));
+  const finish = (a.completion_payload as { exercises?: Array<{ sets?: Array<{ status?: string }> }> } | null | undefined)?.exercises;
+  const sets = workout?.exercises ? workout.exercises.reduce((n, e) => n + (e.sets_completed ?? 0), 0)
+    : Array.isArray(finish) ? finish.flatMap((e) => e?.sets ?? []).filter((s) => s?.status === 'completed').length : 0;
+  return c.doneLine(sets, workout?.duration_minutes ?? a.done_minutes ?? 0);
+}
+const nameOfDay = (a: TrainWorkout) => drawnPlanName(assignmentPlanName(a)?.trim() || 'Workout', 'train');
 
 export interface Block { letter: string; rows: AssignmentExercise[] }
 /** A, B, C in plan order; rows next to each other with the same `superset_group_id` share one letter. */
@@ -203,29 +230,33 @@ export function TrainMasthead({ rows, today, state, children }: {
 
 /**
  * The tab's header alone with the flag off; on the masthead with it on (so no status-bar change when off), and under it,
- * once the week is read, the missed-day card (MISSED-DAY-CARD-M).
+ * once the week is read, the missed-day card (MISSED-DAY-CARD-M). `tip`, Roman's card, opens in view: right under the header.
  */
-export function TrainHead({ on, reading, wait, userId, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
-  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; userId?: string;
+export function TrainHead({ on, reading, wait, userId, tip, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
+  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; userId?: string; tip?: React.ReactNode;
 }) {
-  if (!on) return <>{children}<RefusedWorkoutCard assignments={rest.rows} /></>;
+  if (!on) return <>{children}<RefusedWorkoutCard assignments={rest.rows} />{tip}</>;
   return (
     <>
       <TrainMasthead {...rest}>{children}</TrainMasthead>
+      {tip}
       {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} reading={reading} wait={wait} userId={userId} /> : null}
     </>
   );
 }
 
 /**
- * Under the masthead: today's workout, Start workout, the coach's note, the details, the blocks. With no workout ever set, a
- * calm empty line (the tab's Quick workout stays the one forest action below it); with every workout done, nothing.
+ * Under the masthead: today's workout, Start workout, the coach's note, the details, the blocks. With it done, or with none
+ * today, what is done and the next one (TRAIN-DONE). With no workout ever set, a calm empty line (the tab's Quick workout stays
+ * the one forest action below it); with every workout done on other days, nothing.
  * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
  * or later), so the day shows nothing rather than the same workout twice.
  */
-export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state, coachless, coachId, userId, onStart, onRetry, today }: {
+export function TrainDay({ workout: featured, rows, saved = [], reading, wait, hasAny, state, coachless, coachId, userId, onStart, onOpen, onRetry, today }: {
   workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
+  /** The client's saved workouts, and the page of one workout of the coach's. */
+  saved?: ReadonlyArray<SavedWorkout>; onOpen?: (assignmentId: string) => void;
 }) {
   const { workout, plan, names, nameOf: known, loading: namesLoading, waiting, off, resume, start } = useWorkoutStart(
     featured && isMissedThisWeek(featured, today) ? null : featured,
@@ -252,7 +283,8 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
       <View style={s.body} testID="train-day-loading" accessible accessibilityLabel={c.loading}>
         <View style={[s.line, s.overSkel, { backgroundColor: sc.border }]} />
         <View style={[s.line, s.titleSkel, { backgroundColor: sc.border }]} />
-        <View style={s.startWrap}><PrimaryButton label={c.start} disabled onPress={() => undefined} testID="train-start" /></View>
+        {/* No words: nobody knows yet whether there is a workout to start. */}
+        <View style={[s.startWrap, s.startSkel, { backgroundColor: sc.border }]} testID="train-start-loading" />
         <View style={[s.cardSkel, { backgroundColor: sc.border }]} />
         {[0, 1, 2].map((i) => <View key={i} style={[s.rowSkel, { borderTopColor: sc.border }]}><View style={[s.line, { width: '50%', backgroundColor: sc.border }]} /></View>)}
       </View>
@@ -263,6 +295,32 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
       <View style={s.body} testID="train-day-failed" accessibilityRole="alert">
         <Text style={[typography.body, ink]}>{c.failed}</Text>
         <QuietTextButton label={c.retry} onPress={() => void retry()} disabled={retrying} testID="train-retry" />
+      </View>
+    );
+  }
+  const { done, next } = dayPlan(rows, today);
+  if ((!workout || !plan) && (done.length > 0 || next)) {
+    return (
+      <View style={s.body} testID={done.length ? 'train-done' : 'train-rest'}>
+        {done.length ? done.map((a, i) => (
+          <View key={a.id} style={i > 0 && s.another}>
+            {i > 0 && dayOf(a) === dayOf(done[i - 1]) ? null : <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{dayTitle(a, today)}</Text>}
+            <Text accessibilityRole="header" style={[typography.h1, ink]}>{nameOfDay(a)}</Text>
+            <View style={s.doneRow}>
+              <Ionicons name="checkmark-circle" size={22} color={sc.accentText} accessibilityElementsHidden importantForAccessibility="no" />
+              <Text style={[typography.body, ink, s.tabular, s.flex]} testID="train-done-line">{doneWords(a, saved)}</Text>
+            </View>
+            <QuietTextButton label={c.see} onPress={() => onOpen?.(a.id)} style={s.see} testID="train-see" />
+          </View>
+        )) : (
+          <>
+            <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{c.today}</Text>
+            <Text accessibilityRole="header" style={[typography.h1, ink]}>{c.restDay}</Text>
+          </>
+        )}
+        {next ? (
+          <QuietRow label={c.next(dayInWords(dayOf(next), today), nameOfDay(next))} onPress={() => onOpen?.(next.id)} style={[s.next, { borderTopColor: sc.border }]} testID="train-next" />
+        ) : null}
       </View>
     );
   }
@@ -299,9 +357,24 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
   const writer = dayNote ? changes.noteBy : edited?.added || edited?.was?.notes !== undefined ? changes.by : workout.assigned_by_coach_id;
   const takenOut = clientTakenOutLine(changes.removed, by, known, plan.exercises.map((e) => e.exercise_external_id));
   const minutes = plan.durationMinutes ? ` · ${c.minutes(plan.durationMinutes)}` : '';
+  // The day's own that are done: not a missed day that was caught up today.
+  const before = dayOf(workout) === today ? done.filter((a) => dayOf(a) >= today) : [];
   return (
     <View style={s.body} testID="train-day">
-      <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{dayTitle(workout, today)}</Text>
+      {before.map((a) => (
+        <Pressable
+          key={a.id} accessibilityRole="button" accessibilityLabel={`${nameOfDay(a)}, ${doneWords(a, saved)}`} onPress={() => onOpen?.(a.id)}
+          style={({ pressed }) => [s.before, { borderBottomColor: sc.border }, pressed && s.pressed]} testID="train-before"
+        >
+          <Ionicons name="checkmark-circle" size={22} color={sc.accentText} />
+          <View style={s.flex}>
+            <Text style={[typography.h4, ink]}>{nameOfDay(a)}</Text>
+            <Text style={[typography.bodySmall, muted, s.tabular]}>{doneWords(a, saved)}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={sc.textMuted} />
+        </Pressable>
+      ))}
+      <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{before.length ? c.second(before.length) : dayTitle(workout, today)}</Text>
       <Text accessibilityRole="header" style={[typography.h1, ink]}>{drawnPlanName(plan.name, 'train')}</Text>
       <View style={s.startWrap}>
         <PrimaryButton
@@ -360,6 +433,13 @@ const s = StyleSheet.create({
   over: { marginBottom: 8 },
   lede: { marginTop: 8 },
   startWrap: { marginTop: 16, marginBottom: 20 },
+  startSkel: { height: layout.buttonHeight, borderRadius: radius.button },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  see: { marginTop: 4, marginLeft: -4 },
+  another: { marginTop: 24 },
+  next: { marginTop: 20, borderTopWidth: StyleSheet.hairlineWidth },
+  before: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: layout.rowMinHeight, paddingBottom: 14, marginBottom: 20, borderBottomWidth: StyleSheet.hairlineWidth },
+  pressed: { opacity: 0.6 },
   meta: { marginBottom: 12 },
   lead: { marginBottom: 12 },
   since: { marginBottom: 16 },

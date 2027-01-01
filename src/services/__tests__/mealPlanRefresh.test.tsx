@@ -77,6 +77,11 @@ const CLIENT = { kind: 'app', userId: 'client-1', role: 'student' } as const sat
 const COACH = { kind: 'app', userId: 'coach-1', role: 'coach' } as const satisfies PushSession;
 const CLIENT_TABS = ['Home', 'WorkoutTab', 'Log', 'MoreTab', 'CommunityTab'];
 const COACH_TABS = ['CommandCenter', 'ClientsStack', 'Templates', 'Messages', 'CommunityStack', 'SettingsStack'];
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 // MEALPLAN-LOCAL-DAY-M: the screen reads the phone's today, under the Food day's key for that day.
 const SCREEN_KEY = ['meal-plan', 'today', getTodayString()];
 const MINUTE = 60_000;

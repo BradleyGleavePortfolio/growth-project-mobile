@@ -11,8 +11,6 @@ import type { MoreStackParamList } from '../../navigation/ClientNavigator';
 export type CommunityStackParamList = {
   /** Container with the Space sub-tab switcher (Today / Hall / Cohorts / DMs). */
   CommunityTab: undefined;
-  /** The "today" object — universal home for what's happening for the client. */
-  CommunityToday: undefined;
   /** A Space view: Hall (workspace) or a specific Cohort. */
   CommunitySpace: { space: 'hall' | 'cohort'; cohortId?: string };
   /** SC-M1: one space as a chat stream. Registered only behind communitySpaceChat. */
@@ -33,7 +31,7 @@ export type CommunityStackParamList = {
   /** Opt-in roster leaderboard (the client's coach roster only). */
   Leaderboard: undefined;
   /** Leaderboard opt-in, display name and what is measured. */
-  LeaderboardSettings: undefined;
+  LeaderboardSettings: { at?: 'what-counts' } | undefined;
   /** Single DM conversation. */
   CommunityDmThread: { recipientId: string; participantLabel?: string };
   /** Compose a post (or, with a recipient, a DM). */

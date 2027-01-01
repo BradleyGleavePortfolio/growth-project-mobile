@@ -1,12 +1,13 @@
 /** AIB-FINISH-127 job 6 "Template to client": the client's copy, Ask AI with client_id, and Assign after the adjustment. */
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { lightTokens } from '../../../../theme/tokens';
 import { WorkoutsTab } from '../../../../screens/coach/client-detail/WorkoutsTab';
 import { copyWorkoutForClient } from '../AdjustForClient';
 import { ClientCopyBar } from '../ClientCopyBar';
-import AiBuilderSheet from '../../ai-builder/AiBuilderSheet';
+import { own, RomanBeside } from '../../../../testSupport/romanBeside';
 import { useAiBuilder } from '../../ai-builder/useAiBuilder';
+import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
 
 const mockApi = { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn() };
 jest.mock('../../../../services/api', () => ({
@@ -46,8 +47,8 @@ type Screen = Awaited<ReturnType<typeof render>>;
 const press = (s: Screen, id: string) => act(async () => { fireEvent.press(s.getByTestId(id)); });
 const fake = <T,>(v: unknown): T => v as T; // test seam: proxies stand in for theme colors and styles
 type TabProps = Parameters<typeof WorkoutsTab>[0];
-const renderTab = (onOpenClientCopy?: (id: string) => void) => render(
-  <WorkoutsTab workoutSessions={[]} clientName="Sam Lee" onOpenClientCopy={onOpenClientCopy}
+const renderTab = (onOpenClientCopy?: (id: string) => void, clientName = 'Sam Lee') => render(
+  <WorkoutsTab workoutSessions={[]} clientName={clientName} onOpenClientCopy={onOpenClientCopy}
     colors={fake<TabProps['colors']>(new Proxy({}, { get: () => '#123456' }))} styles={fake<TabProps['styles']>(new Proxy({}, { get: () => ({}) }))} />,
 );
 
@@ -75,7 +76,11 @@ describe('Adjust a saved workout for <first name>', () => {
     const onOpen = jest.fn();
     const s = await renderTab(onOpen);
     await waitFor(() => expect(s.getByText('Adjust a saved workout for Sam')).toBeTruthy());
+    const entry = s.getByTestId('workouts-adjust-with-ai');
+    expect(within(entry).getByTestId('roman-face', { includeHiddenElements: true })).toBeTruthy();
+    expect(entry.props.accessibilityHint).toBe('Copies the workout for this client and opens Ask Roman. Nothing reaches the client until you assign it.');
     await press(s, 'workouts-adjust-with-ai');
+    expect(s.getByText('Pick a saved workout. Sam gets a copy to adjust with Roman; the saved workout stays as it is.')).toBeTruthy();
     expect(s.getByLabelText('Adjust Push day for Sam')).toBeTruthy();
     await press(s, 'adjust-for-client-w1');
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith('copy-1'));
@@ -105,13 +110,28 @@ describe('Adjust a saved workout for <first name>', () => {
   });
 });
 
+describe('the face and the words of the row', () => {
+  it.each([[320, 1], [320, 2], [360, 1], [360, 1.3], [393, 1.3], [393, 2]])('%i wide, text at %f: they stay inside the outline, for a long first name too', async (width, fontScale) => {
+    for (const clientName of ['Sam Lee', 'Christopher Lee', 'Maximiliana-Alexandra Lee']) {
+      const s = await renderTab(jest.fn(), clientName);
+      const room = width - 48;
+      const drawn = onPhone([(await s.findByTestId('workouts-adjust-with-ai') as unknown as { toJSON: () => Part }).toJSON()], { width: room, height: 500, fontScale });
+      const [face, words] = [drawn.find(({ part }) => part.props.testID === 'roman-face'), drawn.find(({ part }) => part.type === 'Text')];
+      expect([clientName, face!.x >= 12, words!.x + words!.width <= room - 12]).toEqual([clientName, true, true]);
+      await s.unmount();
+    }
+  });
+});
+
 describe('Ask AI on the client copy', () => {
+  const COPY = [own('r0', 'seed:back-squat')];
   function Harness({ prepare }: { prepare: () => Promise<{ ok: boolean }> }) {
     const ai = useAiBuilder({ planId: 'copy-1', isBlank: false, prepare, onApplied: jest.fn(), clientId: 'client-1' });
-    return <AiBuilderSheet open onClose={jest.fn()} ai={ai} isBlank={false} sc={lightTokens} clientFirst="Sam" />;
+    return <RomanBeside ai={ai} rows={COPY} clientFirst="Sam" />;
   }
   const send = async (s: Screen) => {
-    await waitFor(() => expect(s.getByTestId('ai-builder-input')).toBeTruthy());
+    await waitFor(() => expect(s.getByTestId('ai-prompt-bar')).toBeTruthy());
+    await press(s, 'ai-prompt-bar');
     await act(async () => { fireEvent.changeText(s.getByTestId('ai-builder-input'), 'fit this to Sam'); });
     await press(s, 'ai-builder-send');
   };
@@ -122,7 +142,7 @@ describe('Ask AI on the client copy', () => {
     const s = await render(<Harness prepare={async () => ({ ok: true })} />);
     await send(s);
     await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/ai/gateway/workout-builder/propose', expect.objectContaining({ client_id: 'client-1', plan_id: 'copy-1', mode: 'edit' }), expect.anything()));
-    expect(s.getByText(/Checking limits and injuries$/)).toBeTruthy();
+    await waitFor(() => expect(s.getByText(/Checking limits and injuries$/)).toBeTruthy(), { timeout: 3_000 });
     await act(async () => { finish({ data: { draft_id: 'd1', summary: '0 changes.', dropped: [], context_used: ['exercise_library', 'goal', 'injuries'], screening_flag: false, changes: [] } }); });
     await waitFor(() => expect(s.getByText("Using your exercise library, Sam's goal, injuries")).toBeTruthy());
   });
@@ -147,6 +167,14 @@ describe('Assign the adjusted copy', () => {
     const s = await bar(async () => ({ ok: false }));
     await press(s, 'client-copy-assign');
     [expect(mockAssign).not.toHaveBeenCalled(), expect(s.getByTestId('client-copy-note').props.children).toMatch(/^Your last edit is still saving\./)];
+  });
+
+  it('rests while Roman works on the copy or a draft waits (ASK-ROMAN-BESIDE-M)', async () => {
+    const prepare = jest.fn(async () => ({ ok: true }));
+    const s = await render(<ClientCopyBar planId="copy-1" clientId="client-1" firstName="Sam" prepare={prepare} rests />);
+    expect(s.getByTestId('client-copy-assign').props.accessibilityState).toMatchObject({ disabled: true });
+    await press(s, 'client-copy-assign');
+    [expect(prepare).not.toHaveBeenCalled(), expect(s.getByText('Assign to Sam for today')).toBeTruthy()];
   });
 
   it('a failed assign names the client and stays retryable', async () => {

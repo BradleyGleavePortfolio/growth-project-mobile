@@ -133,6 +133,14 @@ describe('CommunitySafetyScreen', () => {
     expect(await findByText(APPROVED_COMMITMENT)).toBeTruthy();
   });
 
+  // CHAT-LOOK-M (the owner, 12-27: a space's messages have no dots): the page says where Report and Block are there.
+  it('CHAT-LOOK-M: says how to report or block in a space (press and hold) and everywhere else (the More button)', async () => {
+    mockGetInfo.mockRejectedValue(new Error('offline'));
+    mockListBlocks.mockResolvedValue([]);
+    const { findByText } = await renderScreen();
+    expect(await findByText(/^Every post, comment and direct message has a More button\. Tap it, or press and hold a message in a space, to report the content \(choose a reason\) or to block the person\. /)).toBeTruthy();
+  });
+
   // FR-877 B1: one render per test (an unmount inside a test leaves act() open and breaks the tests after it).
   const B1_LINE = /stops direct messages both ways\. In a direct message they see that you blocked them; nobody else is told\.$/;
 

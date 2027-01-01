@@ -89,6 +89,8 @@ export const withHealthNotes = (paragraph: string): string =>
 /** client-ai-v12 / v13: v6 / v8 with the sentence; shown only when the server answers with them. */
 export const AI_CONSENT_PARAGRAPH_HEALTH = withHealthNotes(AI_CONSENT_PARAGRAPH);
 export const AI_CONSENT_PARAGRAPH_HEALTH_CRISIS = withHealthNotes(AI_CONSENT_PARAGRAPH_CRISIS);
+/** ROMAN-QUIET-M: client-ai-v14, the paragraph from before the exception with the Health-notes sentence. */
+export const AI_CONSENT_PARAGRAPH_HEALTH_QUIET = withHealthNotes(AI_CONSENT_PARAGRAPH_PRE57C);
 
 /** Box 2 (optional, unticked by default). */
 export const AI_CONSENT_CHECKBOX_LABEL =
@@ -208,6 +210,10 @@ export const CONSENT_HEALTH_MEMORY_COPY_SHA256 = '2472c790626ed1ca2d6d7aaa87a39c
 export const CONSENT_HEALTH_CRISIS_MEMORY_COPY_SHA256 = '6c03faf6263e93a90f67eb56e748611a29c6cab7fc2af044f3922f61aff16d0c';
 export const CONSENT_COACH_FREE_HEALTH_MEMORY_COPY_SHA256 = '839832214a19353323a18f8e64443bba6db7172f3982c413a65281a72a441c54';
 export const CONSENT_COACH_FREE_HEALTH_CRISIS_MEMORY_COPY_SHA256 = '4030570aae763dd4b4ca578b0472298070e8ce0eea60cc18a123d952fc767ba1';
+
+/** ROMAN-QUIET-M: copy sha256 of client-ai-v14 / v15 (v15 is the server's memory paragraph). */
+export const AI_CONSENT_HEALTH_QUIET_COPY_SHA256 = 'bb2afc9a4bcecd760a59dc4aec62067c1649d05b57c64b49290319cbdcf911fb';
+export const AI_CONSENT_HEALTH_QUIET_MEMORY_COPY_SHA256 = '8159853f155221ada837902e05cd4ad696ecdc2ebaad169f8d2a099d9caab2e5';
 
 /**
  * The P0 screen a client sees and what its record names: `version` / `sha256` with this build's
@@ -555,12 +561,14 @@ const PLANT_BASED = new Set(['vegetarian', 'vegan']);
 
 /** Said of calories the server holds (engine.ts caloriesHeld): here, and by the weekly report. */
 export const HELD_STEADY = 'This is set to hold your weight steady.';
+/** The same, to a client who chose to lose fat and whose health answers hold the calories (FIRST-WEEK-M). */
+const HELD_FOR_HEALTH = 'You chose to lose body fat. Your health answers come first, so this holds your weight steady.';
 
-/** Macro reveal: Roman's short line, by goal. `held` (engine.ts caloriesHeld): the number makes nobody lose or gain; null: not known. */
-export function macroRomanLine(goal: unknown, firstName: string | null | undefined, floorApplied: boolean, held: boolean | null): string {
+/** Macro reveal: Roman's short line, by goal. `held` (engine.ts caloriesHeld): the number makes nobody lose or gain; null: not known. `screened`: a yes in the safety screening. */
+export function macroRomanLine(goal: unknown, firstName: string | null | undefined, floorApplied: boolean, held: boolean | null, screened = false): string {
   const name = firstName?.trim() ? `, ${firstName.trim()}` : '';
   const aim = held
-    ? HELD_STEADY
+    ? screened && goal === 'fat_loss' ? HELD_FOR_HEALTH : HELD_STEADY
     : held === false && goal === 'fat_loss'
       ? 'This is set to help you lose fat at a steady pace.'
       : held === false && goal === 'muscle_gain'
@@ -602,6 +610,20 @@ export function trainingDayPattern(daysPerWeek: number): number[] {
   return map[Math.min(7, Math.max(1, Math.round(daysPerWeek)))] ?? [];
 }
 
+/** The ready programs' days, counted from the first session's day: the server puts each workout on start_date + day_index. */
+const PROGRAM_DAYS: Readonly<Record<string, Readonly<Record<number, readonly number[]>>>> = {
+  'steady-foundations': { 2: [0, 3], 3: [0, 3, 6] },
+  'considered-strength': { 3: [0, 2, 4], 4: [0, 2, 4, 6] },
+  'strength-and-balance': { 4: [0, 1, 3, 4], 5: [0, 1, 3, 4, 5] },
+};
+
+/** Plan reveal: the weekdays (0 = Monday) on which the plan's workouts fall when the first is on `firstDay` (null: a Monday). */
+export function planWeekdays(key: string | undefined, daysPerWeek: number, firstDay: number | null): number[] {
+  const even = trainingDayPattern(daysPerWeek);
+  const days = PROGRAM_DAYS[key ?? '']?.[daysPerWeek] ?? even.map((d) => d - even[0]);
+  return days.map((d) => ((firstDay ?? 0) + d) % 7).sort();
+}
+
 /** Reveal and paused lines that name the coach (coachless versions in COACHLESS_COPY). */
 export const REVEAL_COPY = {
   physicianStart: 'Start once your physician gives you the OK. {Coach} has been told.',
@@ -635,16 +657,12 @@ export function welcomeBackLine(chapter: number): string | null {
   return topic ? REVEAL_COPY.welcomeBack.replace('{topic}', topic) : null;
 }
 
-const SESSION_LENGTH: Record<string, string> = {
-  '20_30': 'About 20 to 30 minutes each.',
-  '30_45': 'About 30 to 45 minutes each.',
-  '45_60': 'About 45 to 60 minutes each.',
-  '60_plus': 'Over an hour each.',
-};
-
-/** Plan reveal (prototype 40): the session length the client gave at T4, or null when skipped. */
-export function sessionLengthLine(t4: unknown): string | null {
-  return typeof t4 === 'string' ? SESSION_LENGTH[t4] ?? null : null;
+/** Plan reveal: how long the plan's own sessions take, the numbers Train shows; null while one of them is not known. */
+export function sessionMinutesLine(minutes: readonly (number | null)[]): string | null {
+  const known = minutes.filter((n): n is number => typeof n === 'number' && n > 0);
+  if (!known.length || known.length < minutes.length) return null;
+  const [least, most] = [Math.min(...known), Math.max(...known)];
+  return `About ${least === most ? least : `${least} to ${most}`} minutes each.`;
 }
 
 /** Monday-based weekday (0 = Monday) of the C1 first-session date, or null. */

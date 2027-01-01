@@ -9,6 +9,7 @@ import type {
 import type { SearchResult } from '../../../utils/log/types';
 import { clockOf } from '../../../utils/log/foodTimeline';
 import { firstNameOrNull } from '../../../utils/userName';
+import { AT_HOME, readLine } from '../grocery/amounts';
 
 /** Grouped whole numbers, as the meal plan page writes them (planStyleC formatPlanNumber). */
 const n = (v: number) => Math.round(v).toLocaleString('en-US');
@@ -84,9 +85,14 @@ export function somethingElseSheet(slot: DailyMealPlanSlot, coach: string): Plan
 /** R6: the plan meal page's route params, id-only (src/screens/client/README.md); every door builds them here. */
 export const planMealParams = (date: string, slotId: string) => ({ date, slotId });
 
-/** The words of the door to a meal's own page: a recipe's, or a meal of foods' (MEAL-FOODS-EAT-M); none with nothing to show there. */
-export const mealDoor = (recipeId: string | null | undefined, foods: readonly unknown[]): 'Recipe and grocery list' | 'Foods and grocery list' | null =>
-  (recipeId ? 'Recipe and grocery list' : foods.length > 0 ? 'Foods and grocery list' : null);
+/**
+ * The words of the door to a meal's own page: a recipe's, or a meal of foods' (MEAL-FOODS-EAT-M); none with nothing to show there.
+ * With the one shopping list (SHOP-V1-M) the food of a plan is on it by itself, and the page has the recipe or the foods only.
+ */
+export const mealDoor = (recipeId: string | null | undefined, foods: readonly unknown[], oneList: boolean): string | null => {
+  const what = recipeId ? 'Recipe' : foods.length > 0 ? 'Foods' : null;
+  return what && !oneList ? `${what} and grocery list` : what;
+};
 
 /** Every plan of the day, a plan assigned twice once (FoodDayView's rule). */
 export const plansOf = (data: ClientTodayResponse | null | undefined): DailyMealPlan[] =>
@@ -150,14 +156,21 @@ export function ingredientRows(recipe: RecipeLines | null, items: MealTemplateIt
   return named(items).map((i) => ({ name: i.name.trim(), amount: finite(i.grams) ? `${i.grams} g` : i.portion?.trim() || null }));
 }
 
-export type GroceryItem = { name: string; quantity?: number; unit?: string; source_recipe_id?: string };
-/** R9: the grocery list items for the page's ingredients; never an invented quantity and never a plan slot id. */
-export function groceryItems(recipe: RecipeLines | null, items: MealTemplateItem[] | null | undefined): GroceryItem[] {
-  if (recipe) return lines(recipe).map((name) => ({ name: name.slice(0, 200), source_recipe_id: recipe.id }));
+export type GroceryItem = { name: string; quantity?: number; unit?: string; source_recipe_id?: string; source_plan_slot_id?: string };
+/**
+ * R9: the grocery list items for the page's ingredients; never an invented quantity. Each names what it is from, so the list can add
+ * up one food and take one recipe off (GROCERY-PAGE-M): a recipe's lines the recipe, a meal of foods its place in the plan. What is
+ * at home already, water, is not bought.
+ */
+export function groceryItems(recipe: RecipeLines | null, items: MealTemplateItem[] | null | undefined, slotId?: string): GroceryItem[] {
+  if (recipe) {
+    return lines(recipe).filter((line) => !AT_HOME.has(readLine(line).name.toLowerCase())).map((name) => ({ name: name.slice(0, 200), source_recipe_id: recipe.id }));
+  }
+  const from = slotId ? { source_plan_slot_id: slotId } : null;
   return named(items).map((i) => {
     const name = i.name.trim().slice(0, 200);
-    if (finite(i.grams) && i.grams >= 0) return { name, quantity: i.grams, unit: 'g' };
+    if (finite(i.grams) && i.grams >= 0) return { name, quantity: i.grams, unit: 'g', ...from };
     const portion = i.portion?.trim();
-    return portion ? { name, unit: portion.slice(0, 50) } : { name };
+    return { name, ...(portion ? { unit: portion.slice(0, 50) } : null), ...from };
   });
 }

@@ -16,7 +16,7 @@
  *   - exercises the REAL `useCoachEmptyStatePayload` / `useCoachEmptyStates`
  *     hooks (it NEVER mocks the `useCoachCommunity` module),
  *   - mocks ONLY the API layer (`coachCommunityApi.getCoachEmptyStates` plus the
- *     screen's primary data query, e.g. `getCohorts` / `getInbox`),
+ *     screen's primary data query, `getInbox`),
  *   - asserts the missing-surface 200 drives the screen into the honest
  *     error/retry branch and asserts the Roman EMPTY-state surface (its
  *     `CoachEmptyState` container, its `*-avatar` face image, and the local
@@ -77,7 +77,6 @@ jest.mock('../../../api/coachCommunityApi', () => {
     coachCommunityApi: {
       ...actual.coachCommunityApi,
       getCoachEmptyStates: jest.fn(),
-      getCohorts: jest.fn(),
       getInbox: jest.fn(),
     },
   };
@@ -89,12 +88,10 @@ import {
   type CoachEmptyStateSurfaceKey as SurfaceKey,
 } from '../../../api/coachCommunityApi';
 import { COACH_EMPTY_FALLBACK } from '../../../components/community/coach/coachVoice';
-import CoachCommunityCohortsScreen from '../CoachCommunityCohortsScreen';
 import CoachCommunityInboxScreen from '../CoachCommunityInboxScreen';
 
 const mockGetEmptyStates =
   coachCommunityApi.getCoachEmptyStates as jest.Mock;
-const mockGetCohorts = coachCommunityApi.getCohorts as jest.Mock;
 const mockGetInbox = coachCommunityApi.getInbox as jest.Mock;
 
 /** A valid Roman copy payload for one surface (live, non-fallback variant). */
@@ -138,66 +135,28 @@ async function renderWithRealQuery(ui: React.ReactElement) {
 
 beforeEach(() => {
   mockGetEmptyStates.mockReset();
-  mockGetCohorts.mockReset();
   mockGetInbox.mockReset();
   mockNavigate.mockReset();
 });
 
 describe('coach screen empty-state CONTRACT path (real hook, mocked API only)', () => {
-  it('Cohorts: a 200 missing coach_community_cohorts_empty renders CoachErrorState + retry — never the Roman empty state, face, or fallback copy', async () => {
-    // The cohort LIST loads successfully and is genuinely empty, so the screen
-    // reaches its "quiet" branch and must resolve the Roman copy from the
-    // policy. The policy 200 is MISSING the cohorts surface.
-    mockGetCohorts.mockResolvedValue([]);
+  it('Inbox: tapping retry re-invokes the policy fetch (real retry wiring)', async () => {
+    mockGetInbox.mockResolvedValue({ items: [], next_cursor: null });
     mockGetEmptyStates.mockResolvedValue(
-      responseMissing('coach_community_cohorts_empty'),
+      responseMissing('coach_community_inbox_empty'),
     );
 
-    const { getByTestId, queryByTestId, queryByText } = await renderWithRealQuery(
-      <CoachCommunityCohortsScreen />,
-    );
-
-    // The honest error/retry surface appears once both queries settle.
-    await waitFor(() =>
-      expect(
-        getByTestId('coach-community-cohorts-empty-payload-error'),
-      ).toBeTruthy(),
-    );
-    expect(
-      getByTestId('coach-community-cohorts-empty-payload-error-retry'),
-    ).toBeTruthy();
-
-    // The calm Roman EMPTY state and its face image are NOT rendered.
-    expect(queryByTestId('coach-community-cohorts-empty')).toBeNull();
-    expect(queryByTestId('coach-community-cohorts-empty-avatar')).toBeNull();
-
-    // No local fallback copy (from coachVoice.ts) leaks onto the screen.
-    expect(
-      queryByText(COACH_EMPTY_FALLBACK.coach_community_cohorts_empty.copy),
-    ).toBeNull();
-    // Nor the live backend copy for that surface (it was omitted from the 200).
-    expect(
-      queryByText('live backend copy for coach_community_cohorts_empty'),
-    ).toBeNull();
-  });
-
-  it('Cohorts: tapping retry re-invokes the policy fetch (real retry wiring)', async () => {
-    mockGetCohorts.mockResolvedValue([]);
-    mockGetEmptyStates.mockResolvedValue(
-      responseMissing('coach_community_cohorts_empty'),
-    );
-
-    const { getByTestId } = await renderWithRealQuery(<CoachCommunityCohortsScreen />);
+    const { getByTestId } = await renderWithRealQuery(<CoachCommunityInboxScreen />);
 
     await waitFor(() =>
       expect(
-        getByTestId('coach-community-cohorts-empty-payload-error'),
+        getByTestId('coach-community-inbox-empty-payload-error'),
       ).toBeTruthy(),
     );
     const callsBefore = mockGetEmptyStates.mock.calls.length;
 
     await fireEvent.press(
-      getByTestId('coach-community-cohorts-empty-payload-error-retry'),
+      getByTestId('coach-community-inbox-empty-payload-error-retry'),
     );
 
     await waitFor(() =>
@@ -235,33 +194,33 @@ describe('coach screen empty-state CONTRACT path (real hook, mocked API only)', 
     ).toBeNull();
   });
 
-  it('Cohorts: while the policy fetch is in flight the screen shows a non-Roman spinner — never the empty-state face or copy', async () => {
-    // The cohort list is empty (quiet branch), but the policy fetch never
+  it('Inbox: while the policy fetch is in flight the screen shows a non-Roman spinner — never the empty-state face or copy', async () => {
+    // The inbox is empty (quiet branch), but the policy fetch never
     // settles, so the empty-state must be the loading branch: a plain spinner.
-    mockGetCohorts.mockResolvedValue([]);
+    mockGetInbox.mockResolvedValue({ items: [], next_cursor: null });
     mockGetEmptyStates.mockReturnValue(new Promise<never>(() => {}));
 
     const { getByTestId, queryByTestId, queryByText } = await renderWithRealQuery(
-      <CoachCommunityCohortsScreen />,
+      <CoachCommunityInboxScreen />,
     );
 
     // The non-Roman loading spinner for the empty-state surface appears once the
-    // (empty) cohort list settles and the policy query is still pending.
+    // (empty) inbox settles and the policy query is still pending.
     await waitFor(() =>
       expect(
-        getByTestId('coach-community-cohorts-empty-loading'),
+        getByTestId('coach-community-inbox-empty-loading'),
       ).toBeTruthy(),
     );
 
     // No Roman EMPTY state, no face, no error surface, no fallback copy while
     // the policy is loading.
-    expect(queryByTestId('coach-community-cohorts-empty')).toBeNull();
-    expect(queryByTestId('coach-community-cohorts-empty-avatar')).toBeNull();
+    expect(queryByTestId('coach-community-inbox-empty')).toBeNull();
+    expect(queryByTestId('coach-community-inbox-empty-avatar')).toBeNull();
     expect(
-      queryByTestId('coach-community-cohorts-empty-payload-error'),
+      queryByTestId('coach-community-inbox-empty-payload-error'),
     ).toBeNull();
     expect(
-      queryByText(COACH_EMPTY_FALLBACK.coach_community_cohorts_empty.copy),
+      queryByText(COACH_EMPTY_FALLBACK.coach_community_inbox_empty.copy),
     ).toBeNull();
   });
 });

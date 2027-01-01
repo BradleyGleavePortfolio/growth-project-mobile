@@ -1,14 +1,10 @@
 /**
- * homeRings — the numbers inside the three Home dials (UI-1 rings and tiles).
- * Each dial is its own number, never a combined score. Pure, so every rule is
- * unit tested: no invented data, "—" while a read is pending or failed, and the
- * Sleep dial never says "coming soon" (an empty ring and "Connect" instead, only
- * once the client's connections list none connected and the check-in has no hours).
+ * homeRings — the numbers inside the first two Home dials, Calories and Protein (RINGS-TODAY-M; the third, Movements, is
+ * movements.ts), and what the Sleep tile reads from Health. Each dial is its own number, never a combined score. Pure, so
+ * every rule is unit tested: no invented data, and "—" while a read is pending or failed.
  */
 import { bucketDateLocal } from '../../../utils/date';
-import type { WorkoutRowLike } from '../../../utils/workout/workoutDoneToday';
-import { assignmentDay, workoutDay } from '../../../utils/workout/workoutDay';
-import { DEFAULT_SLEEP_NEED_MIN, recoveryScore, sleepDeficit } from '../../../screens/client/wearables/recoveryData';
+import { recoveryScore, sleepDeficit } from '../../../screens/client/wearables/recoveryData';
 import type { WearableSamplesResponse } from '../../../api/wearablesSamplesApi';
 
 /** value: serif number in the ring; unit: the line under it; sub: muted line under the label ('' = none). */
@@ -43,52 +39,25 @@ export function foodDial(input: { ready: boolean; eaten: number | undefined; tar
   };
 }
 
-/** Monday 00:00 local of the week holding `now`, as YYYY-MM-DD, and the next Monday. */
-export function weekBounds(now: Date): { start: string; end: string } {
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-  const next = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7);
-  return { start: bucketDateLocal(monday), end: bucketDateLocal(next) };
+/** Protein against its target, the same rules as the calories (RINGS-TODAY-M). Both are rounded first, so the three numbers add up. */
+export function proteinDial(input: { ready: boolean; eaten: number | undefined; target: number | undefined }): DialView {
+  const target = input.target && input.target > 0 ? Math.round(input.target) : 0;
+  const unit = target ? 'left' : 'eaten';
+  if (!input.ready) return { value: '—', unit, sub: '', progress: 0 };
+  const eaten = Math.max(0, Math.round(input.eaten ?? 0));
+  if (!target) return { value: `${formatCount(eaten)} g`, unit, sub: '', progress: 0 };
+  return { value: `${formatCount(Math.max(0, target - eaten))} g`, unit, sub: `${formatCount(eaten)} of ${formatCount(target)} g`, progress: clamp01(eaten / target) };
 }
-
-const inWeek = (day: string, w: { start: string; end: string }): boolean => !!day && day >= w.start && day < w.end;
-
-export function trainDial(input: {
-  now: Date;
-  assignments: ReadonlyArray<{ scheduled_for?: string | null; completed_at?: string | null }> | null;
-  history: ReadonlyArray<WorkoutRowLike> | null;
-  daysPerWeek: number | undefined;
-  loading: boolean;
-}): DialView {
-  const unknown: DialView = { value: '—', unit: 'workouts', sub: 'This week', progress: 0 };
-  // A failed read is not a zero: a failed assignment read is no proof of no coach plan.
-  if (input.loading || input.assignments === null) return unknown;
-  const week = weekBounds(input.now);
-  // Each assignment on the day it was assigned for, each workout on its recorded day (utils/workout/workoutDay).
-  const planned = input.assignments.filter((a) => inWeek(assignmentDay(a), week));
-  if (planned.length > 0) {
-    const done = planned.filter((a) => !!a.completed_at).length;
-    return { value: `${done} of ${planned.length}`, unit: 'workouts', sub: 'This week', progress: clamp01(done / planned.length) };
-  }
-  if (input.history === null) return unknown;
-  // No coach assignments this week: the client's own workouts against days per week.
-  const days = new Set(
-    input.history
-      .filter((r) => r && r.completed !== false)
-      .map((r) => workoutDay(r))
-      .filter((d) => inWeek(d, week)),
-  );
-  const goal = input.daysPerWeek && input.daysPerWeek > 0 ? Math.round(input.daysPerWeek) : 0;
-  if (!goal) return { value: String(days.size), unit: 'workouts', sub: 'This week', progress: 0 };
-  return { value: `${days.size} of ${goal}`, unit: 'workouts', sub: 'This week', progress: clamp01(days.size / goal) };
-}
-
-/** 'unknown': a read is still pending or failed, so the dial shows "—", never "Connect". */
-export type SleepSource = 'health' | 'checkin' | 'none' | 'unknown';
-export type ReadState = 'pending' | 'failed' | 'ok';
 
 /** #RINGS-CONNECT: no source only once the client's connections answered with none connected, never from one bucket's data. */
 export const noHealthSource = (connections: { isSuccess: boolean; data?: ReadonlyArray<{ status: string }> }): boolean =>
   connections.isSuccess && !connections.data?.some((c) => c.status === 'connected');
+
+/** What every page with last night's sleep asks for: from seven days ago to the end of today, the same for the whole local day. */
+export function sleepWeek(now: Date, timeZone?: string): { from: string; to: string } {
+  const [y, m, d] = bucketDateLocal(now, timeZone).split('-').map(Number) as [number, number, number];
+  return { from: new Date(y, m - 1, d - 7).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
+}
 
 /** Whole-UTC-day records keep their calendar date; other samples use the local end (wake) day. */
 export function lastNightSleep(
@@ -96,7 +65,29 @@ export function lastNightSleep(
   now: Date,
   timeZone: string,
 ): { recovery: number | null; asleepMin: number | null } {
-  const today = bucketDateLocal(now, timeZone);
+  return nightOf(data, bucketDateLocal(now, timeZone), timeZone);
+}
+
+/** The night the large ring shows when no tracker gives a score (SLEEP-RING): last night, else the newest one of the seven days before. */
+export interface SleepNight { asleepMin: number | null; before: { asleepMin: number; day: string } | null }
+
+export function sleepNight(data: WearableSamplesResponse | undefined, now: Date, timeZone: string): SleepNight {
+  const { asleepMin } = lastNightSleep(data, now, timeZone);
+  if (asleepMin !== null) return { asleepMin, before: null };
+  const today = Date.parse(`${bucketDateLocal(now, timeZone)}T00:00:00Z`);
+  for (let ago = 1; ago <= 7; ago += 1) {
+    const day = new Date(today - ago * 86_400_000).toISOString().slice(0, 10);
+    const minutes = nightOf(data, day, timeZone).asleepMin;
+    if (minutes !== null) return { asleepMin: null, before: { asleepMin: minutes, day } };
+  }
+  return { asleepMin: null, before: null };
+}
+
+function nightOf(
+  data: WearableSamplesResponse | undefined,
+  today: string,
+  timeZone: string,
+): { recovery: number | null; asleepMin: number | null } {
   const night = data && {
     ...data,
     series: data.series.map((series) => ({
@@ -112,36 +103,4 @@ export function lastNightSleep(
     })),
   };
   return { recovery: recoveryScore(night), asleepMin: sleepDeficit(night)?.asleepMinutes ?? null };
-}
-
-export function sleepDial(input: {
-  recovery: number | null;
-  asleepMin: number | null;
-  checkInHours: number | null | undefined;
-  reads: { health: ReadState; checkIn: ReadState };
-  /** noHealthSource: the one state that may say "Connect" (and opens Connections). */
-  noSource: boolean;
-}): DialView & { source: SleepSource } {
-  if (input.recovery !== null) {
-    return {
-      value: `${Math.round(input.recovery)}%`,
-      unit: 'recovered',
-      sub: input.asleepMin !== null ? `${formatHm(input.asleepMin)} asleep` : '',
-      progress: clamp01(input.recovery / 100),
-      source: 'health',
-    };
-  }
-  if (input.asleepMin !== null) {
-    return { value: `${Math.round(input.asleepMin / 6) / 10}`, unit: 'h asleep', sub: '', progress: clamp01(input.asleepMin / DEFAULT_SLEEP_NEED_MIN), source: 'health' };
-  }
-  const unknown = { value: '—', unit: '', sub: '', progress: 0, source: 'unknown' as const };
-  if (input.reads.health === 'pending') return unknown;
-  // Health answered with no sleep, or failed: the check-in's verified hours still count.
-  const hours = typeof input.checkInHours === 'number' && input.checkInHours > 0 ? input.checkInHours : null;
-  if (hours !== null) {
-    return { value: `${Math.round(hours * 10) / 10}`, unit: 'h asleep', sub: '', progress: clamp01((hours * 60) / DEFAULT_SLEEP_NEED_MIN), source: 'checkin' };
-  }
-  // A connected client with nothing for last night keeps the dash, never "Connect".
-  if (input.reads.health !== 'ok' || input.reads.checkIn !== 'ok' || !input.noSource) return unknown;
-  return { value: 'Connect', unit: '', sub: '', progress: 0, source: 'none' };
 }

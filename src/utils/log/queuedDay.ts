@@ -104,11 +104,37 @@ export function withQueuedFoods(
   return { foodLogs: [...serverLogs, ...added], dailyTotals: totals };
 }
 
+/** A food the server has answered at `step` (utils/log/dayLog), or, `gone`, one taken out again: only its id. */
+export interface AnsweredFood { row: FoodLog; step: number; gone?: true }
+
+/**
+ * FOOD-DAY-ONE-M (B1): the server's read of `date` with the foods it has answered since (utils/log/answeredFood), each once: one the
+ * read holds already, by its key or its id, is not added again. DAY-READ-REST-M: and without the ones taken out, which a read
+ * asked before the server had done it still holds.
+ */
+export function withAnsweredFoods(logs: FoodLog[], totals: DayTotals, answered: AnsweredFood[], date: string): { foodLogs: FoodLog[]; dailyTotals: DayTotals } {
+  const out = logs.filter((l) => answered.some((a) => a.gone && a.row.id === l.id));
+  const kept = logs.filter((l) => !out.includes(l));
+  const added = answered.filter((a) => !a.gone && a.row.date === date
+    && !kept.some((l) => l.id === a.row.id || (!!a.row.clientUuid && l.clientUuid === a.row.clientUuid))).map((a) => a.row);
+  if (added.length + out.length === 0) return { foodLogs: logs, dailyTotals: totals };
+  const sum = (of: (l: DayTotals) => number) => added.reduce((t, l) => t + of(l), Math.max(0, out.reduce((t, l) => t - of(l), of(totals))));
+  return {
+    foodLogs: [...kept, ...added],
+    dailyTotals: { calories: sum((x) => x.calories), protein: sum((x) => x.protein), carbs: sum((x) => x.carbs), fat: sum((x) => x.fat) },
+  };
+}
+
+/** What the page says when a glass was not saved, until the next one is; the water row says it too (LogScreen). */
+const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
+export const waterNotSaved = (oz: number): string => `${Math.round(oz)}${WATER_NOT_SAVED}`;
+export const isWaterNotSaved = (message: string | null | undefined): boolean => !!message?.endsWith(WATER_NOT_SAVED);
+
 /** True for a row that counts in the day's numbers (everything but a refused offline food). */
 export const countsInDay = (log: FoodLog): boolean => log.offline !== 'refused';
 
-/** OFFLINE-WATER-WEIGHT-M: a water entry as the water card lists it; a glass on this phone carries its state. */
-export type ShownWaterEntry = WaterEntry & { offline?: 'waiting' | 'refused' };
+/** OFFLINE-WATER-WEIGHT-M: a water entry as the water card lists it; a glass on this phone carries its state, and when it was refused. */
+export type ShownWaterEntry = WaterEntry & { offline?: 'waiting' | 'refused'; refused_at?: string };
 
 const ML_PER_OZ = 29.5735;
 
@@ -132,7 +158,8 @@ export function withQueuedWater(
     const answerId = (item as SentWaterWeightLog).answerId;
     if ((answerId && onServer.has(answerId)) || added.some((a) => a.id === item.id)) continue;
     const offline = item.parkedAt ? 'refused' : 'waiting';
-    added.push({ id: item.id, amount_ml: item.log.amount_ml, logged_at: new Date(item.createdAt || Date.now()).toISOString(), offline });
+    added.push({ id: item.id, amount_ml: item.log.amount_ml, logged_at: new Date(item.createdAt || Date.now()).toISOString(), offline,
+      ...(item.parkedAt ? { refused_at: new Date(item.parkedAt).toISOString() } : {}) });
     if (offline === 'waiting') ml += item.log.amount_ml;
   }
   return { waterOz: Math.round(ml / ML_PER_OZ), waterEntries: added.length ? [...server.entries, ...added] : server.entries };

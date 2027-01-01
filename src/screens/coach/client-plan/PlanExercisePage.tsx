@@ -15,9 +15,9 @@ import { StatusBar } from 'expo-status-bar';
 import StepperField from '../../../components/coach/workout-builder/StepperField';
 import HapticPressable from '../../../components/HapticPressable';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { layout, radius, schemeCard, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
+import { layout, radius, schemeCard, schemeCardOutline, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { PrimaryButton, Screen, useWindowInsets } from '../../../ui';
-import { noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/coach/exerciseNote';
+import { noteExample, noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/coach/exerciseNote';
 import { clientLine, restSpoken, restTrained, restWords, setsWords, weightWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import { useCoachItalic } from '../../client/workouts/workoutStyleC';
 import ExerciseFindSheet from './ExerciseFindSheet';
@@ -107,7 +107,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
   };
   return (
     <ExercisePageLook id="plan-exercise" title={title} under={getsOnExercise(clientFirst)} letter={letter} name={nameOf(row.exercise_external_id)} row={row} rounds={roundsOf(visit.now, rowKey)}
-      note={{ value: note.notes ?? '', max: noteRoom(note), label: 'Note for your client', spoken: 'Note for your client', example: '1 mile, easy pace' }}
+      note={{ value: note.notes ?? '', max: noteRoom(note), label: 'Note for your client', spoken: 'Note for your client', example: noteExample(row.exercise_external_id) }}
       clientFirst={clientFirst} mark={clientLine(row, { was: wasOf(visit.now, row), added: row.added }, coachFirst, nameOf)}
       can={{ up: canMove(visit.now, rowKey, 'up'), down: canMove(visit.now, rowKey, 'down') }} place={placeIn(visit.now, rowKey)} remove={canRemove(visit.now) ? 'Remove from this day' : null}
       onChange={change} onNote={(notes) => { setNote({ ...note, notes }); change({ notes: noteToSave({ ...note, notes }) }); }} onMove={move} onSwap={swap} onRemove={remove} onClose={onClose} />
@@ -126,14 +126,15 @@ export interface ExercisePageLookProps {
   note: { value: string; max: number; label: string; spoken: string; example?: string };
   clientFirst: string | null;
   mark?: Words | null;
-  can: Record<Way, boolean>;
-  place: string | null;
+  /** The arrows of a client's own day. The workout builder has them on its list (BUILDER-ORDER-M). */
+  can?: Record<Way, boolean>;
+  place?: string | null;
   remove: string | null; // the words of its button; null where the exercise has to stay
   /** The workout builder's page (K3 C_row): what it has beside a client's day, and what is off while a save or an undo runs. */
   drawn?: { i: number; facts: string | null; card: ViewStyle; load: boolean; buttonsOff: boolean; boxesOff: boolean; held: boolean; dim: boolean };
   onChange: (part: RowChange) => void; // a load of 0 is none
   onNote: (text: string) => void;
-  onMove: (way: Way) => void;
+  onMove?: (way: Way) => void;
   onSwap: (exerciseId: string) => void; // the look closes the page by itself after it: the owner does not
   onRemove: () => void;
   onClose: () => void;
@@ -185,10 +186,10 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
   const nameOr = (words: React.ReactElement, bar: object) =>
     (name ? words : <View testID={`${id}-no-name`} accessible accessibilityLabel="Loading exercise names" style={[s.loading, bar]} />);
   const arrow = (way: Way) => {
-    const on = can[way] && !off;
+    const on = !!can?.[way] && !off;
     return (
       <HapticPressable accessibilityRole="button" accessibilityLabel={`Move ${way}`} accessibilityState={{ disabled: !on }} disabled={!on}
-        onPress={() => onMove(way)} style={[s.outlined, s.square, (!can[way] || dim) && s.off]}>
+        onPress={() => onMove?.(way)} style={[s.outlined, s.square, (!can?.[way] || dim) && s.off]}>
         <Ionicons name={`arrow-${way}`} size={20} color={sc.accentText} />
       </HapticPressable>
     );
@@ -284,7 +285,7 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
               </View>
             </View>
           </View>
-          {drawn ? <><View style={[s.line, s.actions]}>{removal}{reorder}</View>{standing}</> : (
+          {drawn ? <View style={[s.line, s.actions]}>{removal}</View> : (
             <>
               <View style={[s.line, s.actions]}>
                 <HapticPressable accessibilityRole="button" onPress={find} style={[s.line, s.outlined, s.swap]}>
@@ -343,7 +344,8 @@ const makeStyles = (sc: SemanticTokens) => {
     noteLabel: { marginTop: spacing.xs },
     box: { ...typography.body, ...hairline, backgroundColor: sc.bgSurface, borderRadius: radius.input, padding: spacing.md, textAlignVertical: 'top' },
     voice: { fontSize: 19 }, // on the line of the body text, so the box stays as high
-    sees: { ...schemeCard, backgroundColor: sc.bgSurface, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.sm },
+    sees: { borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, ...schemeCard, backgroundColor: sc.bgSurface,
+      borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.sm },
     seen: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
     actions: { flexWrap: 'wrap', marginVertical: spacing.sm },
     outlined: { ...middle, minHeight: layout.touchMin, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },

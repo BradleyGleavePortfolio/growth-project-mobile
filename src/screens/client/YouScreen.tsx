@@ -5,8 +5,8 @@
  * More rows until their homes ship), Sign out.
  * Coachless clients get every row; only Roman needs a coach (owner 10-17). Detail: src/screens/client/README.md.
  */
-import React, { useCallback, useEffect, useReducer, useState } from 'react';
-import { Alert, Image, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { Alert, Image, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
@@ -18,11 +18,15 @@ import type { ClientWorkoutAssignment } from '../../api/workoutBuilderApi';
 import { useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 import { JOIN_COACH_BODY, JOIN_COACH_TITLE } from '../../components/coachless/JoinCoachBanner';
 import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
+import { SignOutButton } from '../../components/SignOutButton';
 import { useStatusBarBand } from '../../components/StatusBarBand';
 import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import RomanAvatar from '../../components/roman/RomanAvatar';
+import RomanDisclosure from '../../components/roman/RomanDisclosure';
+import { ROMAN_DISCLOSURE } from '../../components/roman/romanVoice';
+import TourTip from '../../components/tour/TourTip';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { YOUR_PLANS_COPY, planPrice } from '../../components/purchase/YourPlansPanel';
 import { YOUR_PLANS_QUERY_KEY, listClientPlans, type ClientPlan } from '../../lib/packagePayment';
@@ -33,7 +37,7 @@ import { warningTap } from '../../utils/haptics';
 import { featureFlags } from '../../config/featureFlags';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { SegmentedRing, type SegmentState } from '../../ui/charts';
-import { Overline, PrimaryButton, QuietTextButton, Screen, TextLink, useScreenInsets } from '../../ui';
+import { Overline, PrimaryButton, QuietTextButton, Screen, useScreenInsets } from '../../ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, schemeCard, typography, type SemanticTokens } from '../../theme/tokens';
 import {
@@ -126,6 +130,7 @@ export default function YouScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
   const insets = useScreenInsets();
+  const pageArea = useRef<ScrollView>(null);
   useStatusBarBand(sc.surface.masthead); // the strip behind the clock, as Train; before the page's own focus read below
   // Large text: Edit moves under the name so the name keeps the width (no word split mid-name).
   const editUnder = useWindowDimensions().fontScale > 1.15;
@@ -294,7 +299,7 @@ export default function YouScreen() {
       key={key}
       onPress={() => { void HapticService.selection(); onPress(); }}
       accessibilityRole="button"
-      accessibilityLabel={[label, opts.detail, opts.tag].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, opts.detail, opts.tag, icon === 'roman' && ROMAN_DISCLOSURE].filter(Boolean).join(', ')}
       accessibilityHint={opts.hint}
       testID={`you-row-${key}`}
       style={({ pressed }) => [styles.row, !opts.first && styles.rowLine, opts.highlight && styles.rowNew, pressed && styles.pressed]}
@@ -309,6 +314,7 @@ export default function YouScreen() {
       <View style={styles.fill}>
         <Text style={opts.highlight ? styles.rowNewLabel : styles.rowLabel}>{label}</Text>
         {opts.detail ? <Text style={opts.highlight ? styles.rowNewDetail : styles.rowDetail}>{opts.detail}</Text> : null}
+        {icon === 'roman' ? <RomanDisclosure style={styles.what} /> : null}
       </View>
       {opts.tag ? <Text style={styles.tag}>{opts.tag}</Text> : null}
       <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />
@@ -343,7 +349,7 @@ export default function YouScreen() {
   ];
 
   return (
-    <Screen edges={[]} testID="you-screen" contentStyle={styles.screenContent}>
+    <Screen edges={[]} scrollRef={pageArea} testID="you-screen" contentStyle={styles.screenContent}>
       <View style={[styles.masthead, { paddingTop: insets.top + layout.statusBarGap + 16 }]}>
         {/* A pull-down shows forest above the masthead, never a bone gap (as MetricDetailV2). */}
         <View style={styles.bleed} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="you-masthead-bleed" />
@@ -352,6 +358,7 @@ export default function YouScreen() {
         {identity}
       </View>
       <View style={styles.body}>
+        <TourTip id="you" page={pageArea} style={{ marginBottom: 16 }} />
         {coachCard}
         {yourPlan.length > 0 ? section(yourPlan[0].section, yourPlan.map(itemRow)) : null}
         {section(YOU_COPY.account, row('plans', 'ticket-outline', YOU_COPY.yourPlans, () => navigation.navigate('ClientPackages'), {
@@ -361,7 +368,7 @@ export default function YouScreen() {
           () => navigation.navigate('NotificationSettings'), { detail: YOU_COPY.notificationsDetail, first: true }))}
         {health.length > 0 ? section(YOU_COPY.healthAndDevices, health.map(itemRow)) : null}
         {section(YOU_COPY.support, kept.map(itemRow))}
-        <TextLink label={YOU_COPY.signOut} tone="ink" underline={false} align="start" onPress={() => { void handleSignOut(); }} testID="you-sign-out" style={styles.signOut} />
+        <View style={styles.signOut}><SignOutButton onPress={() => { void handleSignOut(); }} /></View>
         <Text style={styles.version}>{YOU_COPY.version}</Text>
       </View>
       {sheet.visible ? (
@@ -437,6 +444,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   rowIcon: { width: 28, alignItems: 'center' },
   rowLabel: { ...typography.bodyMd, color: sc.textPrimary },
   rowDetail: { ...typography.bodySmall, color: sc.textMuted, marginTop: 2 },
+  what: { marginTop: 2 },
   // Style A's .lrow.new as More draws it: leaf tint, 62 high, 11/16 in, 14 to a 36 forest tile, 16/500 over 13.5 grey.
   rowNew: { minHeight: 62, paddingVertical: 11, gap: 14, backgroundColor: NEW_ROW.bg },
   rowNewIcon: { width: 36, height: 36, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', backgroundColor: NEW_ROW.tile },
@@ -447,5 +455,5 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     borderRadius: radius.chip, paddingHorizontal: 10, paddingVertical: 2, overflow: 'hidden',
   },
   signOut: { marginTop: 16 },
-  version: { ...typography.bodySmall, color: sc.textMuted, marginTop: 4, marginBottom: 8 },
+  version: { ...typography.bodySmall, color: sc.textMuted, marginTop: 16, marginBottom: 8 },
 });

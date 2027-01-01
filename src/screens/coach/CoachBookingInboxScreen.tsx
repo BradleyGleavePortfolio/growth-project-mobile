@@ -39,6 +39,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { QuietError, QuietLoading } from '../../ui/states/QuietStates';
@@ -53,19 +54,21 @@ import type { CoachingSession, SchedulingSessionStatus } from '../../api/schedul
 import { layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Loading, Masthead } from './meals/mealUi';
+import { Loading, Masthead, mealStyles } from './meals/mealUi';
 import { useFirstSteps } from './CalendarFirstSteps';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
-import { formatSessionSpan } from '../../calendar/calendarTime';
+import { formatSessionSpan, formatWhen } from '../../calendar/calendarTime';
 import { normalizeCallLinkInput, resolveCallLink } from '../../api/schedulingApi';
 import { WeekPage, useShownWeek, type CalendarNavigation, type OutcomeNotice, type ShownWeek } from './calendar/WeekPage';
 import { ButtonPair, ClientRound, Facts, LETTER_CAP, NothingThere, OutlineButton, SectionHead, ShowMore, WhiteCard, cardStyles } from './calendar/RequestCard';
 import { RequestsSection } from './calendar/RequestsSection';
 import { DOT, whenLine } from './calendar/requestWords';
+import { MoveSession, canMove } from './session/MoveSession';
 
 const REQUESTED: readonly SchedulingSessionStatus[] = ['requested'];
 const CONFIRMED: readonly SchedulingSessionStatus[] = ['scheduled', 'pending_provider'];
+const CHEVRON = 20;
 const ENDED_OPEN: readonly SchedulingSessionStatus[] = ['scheduled'];
 
 /**
@@ -82,6 +85,11 @@ function useRowOverKeyboard() {
   const inUse = useRef<View | null>(null);
   const pinned = useRef(0); // how high the part is that stays when the page scrolls (COACH-DAY-M)
   const drafts = useRef<Record<string, string>>({}); // a half typed link, by session: it outlives its row while the page stands
+  // COACH-SESSION-MOVE-M: the session a new time is picked for, in its open row. All the room goes to it, so nothing is pinned; and once
+  // the coach has touched it the page follows it no more, for each part of it that grows (calendar, wheels, words) comes into sight by itself.
+  const [picking, setPicking] = useState<string | null>(null);
+  const still = useRef(false);
+  const pick = useCallback((id: string | null) => { still.current = false; setPicking(id); }, []);
   const bring = useCallback(() => {
     const keyboardTop = inUse.current ? Keyboard.metrics()?.screenY : undefined;
     if (keyboardTop === undefined) return;
@@ -101,17 +109,17 @@ function useRowOverKeyboard() {
     place.measureLayout(body.current, (_x, y0, _width, tall) => {
       const top = bodyTop.current + y0;
       const under = top + tall + spacing.xl - (y.current + height.current);
-      const to = opened === 'middle' ? Math.max(0, top - height.current / 2) : Math.min(top - spacing.xl - pinned.current, under > 0 ? y.current + under : y.current);
+      const to = opened === 'middle' ? Math.max(0, top - height.current / 2) : Math.min(top - spacing.xl - (picking ? 0 : pinned.current), under > 0 ? y.current + under : y.current);
       if (height.current > 0 && to !== y.current) scroll.current?.scrollTo({ y: to, animated: opened !== 'middle' && !reduced });
     });
-  }, [reduced]);
+  }, [reduced, picking]);
   const toTop = useCallback(() => { scroll.current?.scrollTo({ y: 0, animated: false }); y.current = 0; }, []); // the phone says so only later
-  return { scroll, y, height, body, bodyTop, inUse, pinned, dragged, drafts, bring, show, toTop };
+  return { scroll, y, height, body, bodyTop, inUse, pinned, dragged, drafts, picking, pick, still, bring, show, toTop };
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
 /** The answers to sessions that are on their way: one at a time for each. The page hears them, so each is told, also when the row that sent it has gone. */
-function useAnswers(onSend?: () => void) {
+export function useAnswers(onSend?: () => void) {
   const ids = useRef(new Set<string>());
   const here = useRef(true);
   const [, draw] = useReducer((n: number) => n + 1, 0);
@@ -128,11 +136,11 @@ function useAnswers(onSend?: () => void) {
     },
   };
 }
-type Answers = ReturnType<typeof useAnswers>;
+export type Answers = ReturnType<typeof useAnswers>;
 
 /**
  * The page around every state: one scroll, the forest top first in it, forest above it on a pull down. `pinned` stays
- * under the bar when the top has scrolled away, but not while a keyboard is up: the room goes to the box in use.
+ * under the bar when the top has scrolled away, but not while a keyboard is up or a new time is picked: the room goes to that.
  */
 function CalendarPage({ keyboard, top, pinned, onPull, children }: { keyboard: RowOverKeyboard; top?: React.ReactNode; pinned?: React.ReactNode; onPull?: () => Promise<unknown>; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
@@ -156,7 +164,7 @@ function CalendarPage({ keyboard, top, pinned, onPull, children }: { keyboard: R
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
       onScrollBeginDrag={() => { keyboard.dragged.current = true; }}
       scrollEventThrottle={16}
-      stickyHeaderIndices={pins && !typing ? [2] : undefined}
+      stickyHeaderIndices={pins && !typing ? (keyboard.picking ? [] : [2]) : undefined} // []: with undefined a browser builds the open row anew, and the moving is gone
       onLayout={(e) => {
         keyboard.height.current = e.nativeEvent.layout.height;
         keyboard.bring(); // Android has made room for the keyboard: there is a way to scroll now
@@ -174,24 +182,30 @@ function CalendarPage({ keyboard, top, pinned, onPull, children }: { keyboard: R
   );
 }
 
-/** One session: the client's first letter, what it is, when, a grey line, then what the coach can do. */
-function SessionCard({ session, line, when, testID, children }: { session: CoachingSession; line: string; when?: string | null; testID?: string; children: React.ReactNode }) {
+/** One session: the client's first letter, what it is, when, a grey line, then what the coach can do; with `onOpen` the whole card is one button to its page. */
+function SessionCard({ session, line, when, testID, onOpen, children }: { session: CoachingSession; line: string; when?: string | null; testID?: string; onOpen?: () => void; children?: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const large = useWindowDimensions().fontScale > LETTER_CAP; // the words need the whole card then
-  const beside = 2 * spacing.lg + (large ? 0 : cardStyles.round.width + spacing.md);
-  return (
-    <WhiteCard testID={testID}>
-      <View style={[cardStyles.who, large && cardStyles.whoLarge]}>
-        <ClientRound session={session} />
-        <View style={cardStyles.words}>
-          <Text style={[cardStyles.semibold, { color: sc.textPrimary }]}>{session.title}</Text>
-          {/* The day, then the hours under it, no dot between: on one line a phone leaves "PM" alone on the next. */}
-          <Facts line={when ?? formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\n')} letter={11.4} beside={beside} style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]} />
-          <Facts line={line} letter={7.3} beside={beside} style={[typography.bodySmall, cardStyles.grey]} />
-        </View>
+  const beside = 2 * spacing.lg + (large ? 0 : cardStyles.round.width + spacing.md) + (onOpen ? CHEVRON + spacing.md : 0);
+  const who = (
+    <View style={[cardStyles.who, !!onOpen && mealStyles.fill, large && cardStyles.whoLarge]}>
+      <ClientRound session={session} />
+      <View style={[cardStyles.words, !!onOpen && !large && cardStyles.beside]}>
+        <Text style={[cardStyles.semibold, { color: sc.textPrimary }]}>{session.title}</Text>
+        {/* The day, then the hours under it, no dot between: on one line a phone leaves "PM" alone on the next. */}
+        <Facts line={when ?? formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\n')} letter={11.4} beside={beside} style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]} />
+        <Facts line={line} letter={7.3} beside={beside} style={[typography.bodySmall, cardStyles.grey]} />
       </View>
-      {children}
-    </WhiteCard>
+    </View>
+  );
+  if (!onOpen) return <WhiteCard testID={testID}>{who}{children}</WhiteCard>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${session.title}. ${formatWhen(session.start_at)}. ${line}`} onPress={onOpen} style={({ pressed }) => pressed && mealStyles.pressed} testID={testID}>
+      <WhiteCard style={styles.door}>
+        {who}
+        <Ionicons name="chevron-forward" size={CHEVRON} color={sc.textMuted} />
+      </WhiteCard>
+    </Pressable>
   );
 }
 
@@ -200,7 +214,7 @@ function SessionCard({ session, line, when, testID, children }: { session: Coach
  * on the screen, because the card leaves the list once the outcome saves.
  * `lead` given: only Mark done, as a word beside the line of its row, after `lead` (COACH-WEEK-M).
  */
-function SessionOutcomeActions({ session, answers, onNotice, lead }: { session: CoachingSession; answers: Answers; onNotice: (n: OutcomeNotice) => void; lead?: string }) {
+export function SessionOutcomeActions({ session, answers, onNotice, lead }: { session: CoachingSession; answers: Answers; onNotice: (n: OutcomeNotice) => void; lead?: string }) {
   const word = lead !== undefined;
   const { semanticColors: sc } = useTheme();
   const complete = useCompleteSession();
@@ -241,13 +255,13 @@ function SessionOutcomeActions({ session, answers, onNotice, lead }: { session: 
   );
 }
 
-function initialLinkText(raw: string | null | undefined): string {
+export function initialLinkText(raw: string | null | undefined): string {
   const link = resolveCallLink(raw);
   if (!link) return '';
   return link.kind === 'phone' ? link.display : link.url;
 }
 
-/** `onAnswer`: the page hears the answers to Save and to Cancel session and keeps a refusal, `refused` is what it kept; without it the row says all itself. */
+/** `onAnswer`: the page hears the answers to Save, Move session and Cancel session and keeps a refusal, `refused` is what it kept; without it the row says all itself. */
 function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, inView = true }: { session: CoachingSession; keyboard: RowOverKeyboard; answers: Answers;
   onAnswer?: (n: OutcomeNotice) => void; refused?: string; inView?: boolean }) {
   const { semanticColors: sc } = useTheme();
@@ -261,9 +275,27 @@ function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, in
   const inUse = useRef(false); // a box that goes away while it is in use says nothing of it
   useEffect(() => () => { if (inUse.current) keyboard.inUse.current = null; }, [keyboard.inUse]);
   useEffect(() => { if (!inView) setMessage(null); }, [inView]);
+  const { pick, still } = keyboard;
+  // Move session was pressed: also in the row this one takes the place of, when the session stands at another day of the week by now.
+  const [asked, setAsked] = useState(keyboard.picking === session.id);
+  const moving = asked && canMove(session);
+  useEffect(() => {
+    if (!moving) return undefined;
+    pick(session.id);
+    return () => pick(null);
+  }, [moving, pick, session.id]);
 
-  /** A link that was taken is said here; what the page keeps is not said twice. */
-  const hear = (n: OutcomeNotice) => { setMessage(onAnswer && (n.status || n.tone === 'error') ? null : n.text); onAnswer?.(n); };
+  /** A link that was taken is said here; what the page keeps or shows is not said twice. */
+  const hear = (n: OutcomeNotice) => { setMessage(onAnswer && (n.status || n.moved || n.tone === 'error') ? null : n.text); if (n.moved) setAsked(false); onAnswer?.(n); };
+  const quiet = () => { if (message ?? refused) { setMessage(null); onAnswer?.({ tone: 'ok', text: '' }); } };
+  /** The moving in the place of the link and the buttons, or they in its place. A half typed link is kept. */
+  const turn = (to: boolean) => {
+    if (inUse.current) { inUse.current = false; keyboard.inUse.current = null; }
+    Keyboard.dismiss();
+    quiet();
+    pick(to ? session.id : null);
+    setAsked(to);
+  };
   const save = () => {
     const parsed = normalizeCallLinkInput(link);
     if (!parsed.ok) {
@@ -287,6 +319,13 @@ function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, in
       } },
     ]);
   };
+  if (moving) {
+    return (
+      <MoveSession session={session} busy={busy} said={message ?? refused} live={message !== null} quiet={quiet} onKeep={() => turn(false)}
+        send={(call, moved, refusal) => answers.send(session.id, call, moved, refusal, hear)}
+        onTouch={() => { still.current = true; }} show={(part) => keyboard.show(part, true)} />
+    );
+  }
   return (
     <View ref={all} style={styles.stack}>
       <View ref={row} style={styles.stack}>
@@ -301,6 +340,7 @@ function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, in
         />
         <PrimaryButton label="Save call link" accessibilityLabel={`Save call link for ${session.title}`} disabled={busy} onPress={save} testID={`coach-save-link-${session.id}`} />
       </View>
+      {canMove(session) ? <OutlineButton label="Move session" accessibilityLabel={`Move ${session.title}`} disabled={busy} onPress={() => turn(true)} testID={`coach-move-session-${session.id}`} /> : null}
       <OutlineButton label="Cancel session" accessibilityLabel={`Cancel ${session.title}`} disabled={busy} onPress={onCancel} testID={`coach-cancel-session-${session.id}`} />
       {message ?? refused ? (
         // What the page heard, it has read aloud.
@@ -328,7 +368,7 @@ function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: Calenda
   return (
     <WeekPage
       week={week} navigation={navigation} firstSteps={firstSteps} toTop={keyboard.toTop} onTheWay={answers.onTheWay}
-      show={(block, how) => { if (!Keyboard.metrics() && !(how === true && keyboard.dragged.current)) keyboard.show(block, how === 'middle' ? how : true); }} // with the keyboard up the box in use goes first (bring)
+      show={(block, how) => { if (!Keyboard.metrics() && !keyboard.still.current && !(how === true && keyboard.dragged.current)) keyboard.show(block, how === 'middle' ? how : true); }} // with the keyboard up the box in use goes first (bring)
       page={(top, onPull, body, pinned) => <CalendarPage keyboard={keyboard} top={top} pinned={pinned} onPull={onPull}>{body}</CalendarPage>}
       linkActions={(s, onAnswer, refused) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} answers={answers} onAnswer={onAnswer} refused={refused} inView={week.inView} />}
       outcomeActions={(s, onNotice, lead) => <SessionOutcomeActions session={s} answers={answers} onNotice={onNotice} lead={lead} />}
@@ -454,11 +494,13 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
       ) : confirmed.length === 0 ? (
         <NothingThere testID="coach-agenda-empty">No confirmed sessions coming up.</NothingThere>
       ) : (
-        confirmed.map((s) => (
+        confirmed.map((s) => (navigation?.navigate ? (
+          <SessionCard key={s.id} session={s} line={agendaLine(s, true)} testID={`coach-agenda-${s.id}`} onOpen={() => navigation.navigate?.('CoachSession', { sessionId: s.id })} />
+        ) : (
           <SessionCard key={s.id} session={s} line={agendaLine(s)} testID={`coach-agenda-${s.id}`}>
             <CoachSessionActions session={s} keyboard={keyboard} answers={answers} />
           </SessionCard>
-        ))
+        )))
       )}
       {agendaQ.hasNextPage ? (
         <ShowMore label="Show more upcoming sessions" disabled={agendaQ.isFetchingNextPage} onPress={() => void agendaQ.fetchNextPage()} testID="coach-agenda-more" />
@@ -501,12 +543,12 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
   );
 }
 
-/** Coach agenda status line; a missing call link is a clear next action. */
-export function agendaLine(s: CoachingSession): string {
+/** Coach agenda status line; a missing call link is a clear next action. `door`: the link is added on the session's own page. */
+export function agendaLine(s: CoachingSession, door = false): string {
   const who = s.client_name ? ` with ${s.client_name}` : '';
   const link = resolveCallLink(s.video_url);
   if (s.meeting_link_status === 'pending' || (s.meeting_link_status === undefined && !link)) {
-    return `Confirmed${who}. No call link yet. Add a call link or phone number below so your client can join.`;
+    return `Confirmed${who}. No call link yet. ${door ? 'Open the session to add a call link or phone number.' : 'Add a call link or phone number below so your client can join.'}`;
   }
   if (s.status === 'pending_provider') return `Confirmed${who}. Call link is being prepared.`;
   if (link?.kind === 'phone') return `Confirmed${who}. Phone call on ${link.display}.`;
@@ -519,6 +561,7 @@ const styles = StyleSheet.create({
   pinned: { marginHorizontal: -layout.gutter, paddingHorizontal: layout.gutter, paddingBottom: 10, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
   body: { paddingTop: spacing.lg, gap: spacing.md },
   stack: { gap: 10 },
+  door: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   word: { minHeight: layout.touchMin, marginVertical: -11, justifyContent: 'center' }, // 44 to the finger, one line of 22 to the row
   wordPressed: { opacity: 0.5 },
   wordText: { fontFamily: voiceFaces.semibold, fontWeight: '600' },

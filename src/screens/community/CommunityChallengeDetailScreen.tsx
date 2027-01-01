@@ -1,38 +1,19 @@
 /**
- * CommunityChallengeDetailScreen — the full-screen detail for one community
- * challenge (v3-1). Route param: `challengeId`.
+ * CommunityChallengeDetailScreen: the page of one community challenge (v3-1). Route param: `challengeId`.
  *
- * BEHAVIORAL DESIGN (DESIGN_INTELLIGENCE Part III + §5.1 Screen Design Protocol):
- *   - The screen leads with the participant's OWN progress in real metric units
- *     — a competence signal (§3.7), never a "behind"/"losing" framing (§3.4).
- *   - The cohort-LOCAL leaderboard (Strava §3.2) is STRICTLY OPT-IN: it is shown
- *     only when the coach enabled it for the challenge AND the caller has opted
- *     in. Until then the surface offers a calm, no-pressure opt-in affordance and
- *     never reveals anyone's standing — zero shame, zero public failure (§3.4).
- *   - One primary action (Hick's Law): Join when not joined, otherwise Log
- *     progress via the ChallengeProgressSheet. Encouragement comments are a
- *     secondary, social-proof surface, reportable for moderation.
+ * CHALLENGE-PAGE-M: drawn as the owner's picked board (page 4, "this board design is chefs kiss"): the own number on a deep
+ * card, the one main button straight under it, the coach's words, the board, the notes. As a client says it: "One look: 7 of
+ * 12, 5 to go. Whether others see me is my choice."
+ *   - The own progress leads, in the challenge's own unit, and never as "behind" (DESIGN_INTELLIGENCE 3.4, 3.7).
+ *   - The board is STRICTLY OPT-IN (3.2): it is asked for only when the coach turned it on AND the person shares.
+ *   - One main button: Join, then Log progress (ChallengeProgressSheet).
+ * This file keeps the reads, the writes and the states; ChallengeBoard and ChallengeNotes draw what they give.
  *
- * FLAG POSTURE: this route is only registered in CommunityNavigator when
- * `featureFlags.communityChallenges` is true, so when the flag is OFF the screen
- * never enters the tree. As a defense-in-depth guard the body still renders a
- * neutral "not available" state if it is somehow reached with the flag off.
- *
- * DATA: uses `communityChallengesApi` directly via react-query (the shared
- * `useCommunity` hooks are out of this slice's scope). Every mutation invalidates
- * the relevant query so the UI reflects the server's monotonic truth. Tokens
- * only (no raw hex); line Ionicons only (no emoji); reduced-motion aware via the
- * progress sheet; real loading / empty / error states (no spinner-only screens).
+ * The route is registered only with `featureFlags.communityChallenges`; reached without it, the page says so and asks nothing.
+ * What an older server does not send (who set it, how many share, names) is not drawn, and never a nought.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import {
   useInfiniteQuery,
@@ -41,38 +22,42 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../../theme/useTheme';
-import { spacing, radius, typography } from '../../theme/tokens';
+import { forestPop as fp, neutral, radius } from '../../theme/tokens';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useBlockedUsersHydration } from '../../hooks/useBlockedUsersHydration';
+import { useChallengeWrites } from '../../hooks/useCommunityChallenges';
+import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { featureFlags } from '../../config/featureFlags';
 import { ComposerInput } from '../../components/community';
 import CommunityPage from '../../components/community/CommunityPage';
+import { CommunityDidNotLoad, CommunityWait } from '../../components/community/CommunityStates';
 import type { ComposerInputHandle } from '../../components/community/ComposerInput';
 import HapticPressable from '../../components/HapticPressable';
 import ChallengeProgressSheet from '../../components/community/ChallengeProgressSheet';
-import ChallengeCommentsEmptyState from '../../components/community/ChallengeCommentsEmptyState';
+import ChallengeBoard, { ChallengeDetails, withoutBlocked } from '../../components/community/challenges/ChallengeBoard';
+import ChallengeNotes, { type NoteAuthor } from '../../components/community/challenges/ChallengeNotes';
+import {
+  amountWords, ChallengeButton, ChallengeProgress, goalWords, Overline, phaseOf, spanWords, takesLog, TITLE, toGoWords, whenWords,
+} from '../../components/community/challenges/ChallengeParts';
+import { useSpaceMembers } from '../../components/community/space-chat/spaceMembers';
 import {
   communityChallengesApi,
   CHALLENGE_COMMENTS_PAGE_LIMIT,
   CHALLENGE_LEADERBOARD_PAGE_LIMIT,
-  type CommunityChallenge,
-  type CommunityChallengeComment,
-  type CommunityChallengeLeaderboardRow,
+  type CommunityChallengeDetail,
   type CommunityChallengeParticipation,
 } from '../../api/communityChallengesApi';
+import { MEMBER, memberName } from '../../api/memberName';
 import { CommunityApiError } from '../../api/communityApi';
 import { contentRejectedMessage } from '../../api/communitySafetyApi';
 import { leadsWithCrisisLine } from '../../lib/communityCrisisLine';
 import { crisisAlert, crisisWords, DIAL_ACTIONS } from '../../lib/crisisDial';
-import SafetyMenu from '../../components/community/SafetyMenu';
-import { SafetyHold, useSafetyHolds } from '../../components/community/SafetyHold';
-import VoiceRemovedPlaceholder from '../../components/community/removed/VoiceRemovedPlaceholder';
-import { removedRowLine } from '../../components/community/removed/removedRowLine';
 import { dedupeById } from '../../utils/dedupeById';
+import { atStart, firstNameFor, firstNameOrNull, YOUR_COACH } from '../../utils/userName';
 import { usePageState } from '../../hooks/useUnsentWords';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import type { CommunityRoute } from './communityNavTypes';
-import { describeCommunityFailure, type CommunityAction } from '../../api/communityErrors';
+import { challengeClosedWords, describeCommunityFailure, type CommunityAction } from '../../api/communityErrors';
 import { useConversationClosed, useServerAnswered, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
 
 const COMMENT_MAX = 2000; // mirror backend CreateChallengeCommentDto
@@ -86,6 +71,8 @@ function describeError(err: unknown, action: CommunityAction = 'challenge_action
   // Apple 1.2 content filter: show the server's rephrase message.
   const rejected = contentRejectedMessage(err);
   if (rejected) return rejected;
+  const closedWords = challengeClosedWords(err);
+  if (closedWords) return closedWords;
   if (err instanceof CommunityApiError) {
     switch (err.kind) {
       case 'forbidden':
@@ -103,15 +90,34 @@ function describeError(err: unknown, action: CommunityAction = 'challenge_action
   return describeCommunityFailure(err, action).message;
 }
 
+/** Says a list's count aloud once its answer is in; drawing the page again says nothing again. */
+function useCountSpoken(ready: boolean, count: number, words: (n: number) => string): void {
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (!ready || last.current === count) return;
+    last.current = count;
+    AccessibilityInfo.announceForAccessibility(words(count));
+  }, [ready, count, words]);
+}
+const notesSpoken = (n: number) => (n ? `Encouragement notes loaded, ${n} ${n === 1 ? 'item' : 'items'}` : 'Encouragement notes loaded, none yet');
+const boardSpoken = (n: number) => (n ? `Leaderboard loaded, ${n} ${n === 1 ? 'row' : 'rows'}` : 'Leaderboard loaded, no rows yet');
+
+/** The server no longer lets this person read the challenge, so what was saved of it goes; any other failure keeps it. */
+const refused = (err: unknown): boolean => err instanceof CommunityApiError && (err.kind === 'forbidden' || err.kind === 'gone' || err.status === 404);
+
+const NOT_CHANGED = 'Sharing did not change. Try again.';
+
 export default function CommunityChallengeDetailScreen(): React.ReactElement {
-  const { semanticColors } = useTheme();
   const route = useRoute<CommunityRoute<'CommunityChallengeDetail'>>();
   const challengeId = route.params?.challengeId ?? '';
   const client = useCurrentUser();
   const queryClient = useQueryClient();
 
   const page = usePageState();
-  const [sheetOpen, setSheetOpen] = useState(false);
+  /** The sheet keeps the number it was opened with, as on the tab, so its own "Goal reached" stays until it is closed. */
+  const [sheet, setSheet] = useState<{ open: boolean; mine: CommunityChallengeParticipation | null }>({ open: false, mine: null });
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [pulled, setPulled] = useState(false);
   // A calm, surfaced banner for a failed write action (join / opt-in / report /
   // comment). Every mutation has an onError that sets this, and the banner is
   // dismissible, so a failure is never silently swallowed.
@@ -130,160 +136,23 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
     [detail.isError, detail.error],
   );
 
-  // Comments are cursor-paginated: the page limit is part of the key (a
-  // distinct page size is a distinct cache entry) and the cursor is threaded
-  // through pageParam, so older notes stay reachable via fetchNextPage.
-  const comments = useInfiniteQuery({
-    queryKey: [
-      'community',
-      'challenge',
-      challengeId,
-      'comments',
-      CHALLENGE_COMMENTS_PAGE_LIMIT,
-    ],
-    queryFn: ({ pageParam }) =>
-      communityChallengesApi.listComments(challengeId, {
-        limit: CHALLENGE_COMMENTS_PAGE_LIMIT,
-        ...(pageParam ? { cursor: pageParam } : {}),
-      }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
-    enabled: !!challengeId && featureFlags.communityChallenges,
-  });
-  // COMMUNITY-C-M: the page stays open under others, so a note that arrived meanwhile is read when it is back in front.
-  useRefreshOnOpen(() => {
-    if (challengeId && featureFlags.communityChallenges) void comments.refetch({ cancelRefetch: false });
-  });
-  // BLOCK-ALL-M: banned from the space -> no note box and no "Leave the first note".
-  // FX-872: the note box draws only once the notes read came back (closed until the server says open).
-  const { closed, open, close } = useConversationClosed(null, [comments.error], useServerAnswered(comments));
-
-  const commentData = useMemo(
-    // Dedupe across pages: an overlapping/replayed cursor page must not feed a
-    // duplicate comment id to the FlatList (duplicate keys). First occurrence wins.
-    () => dedupeById(comments.data?.pages.flatMap((p) => p.comments) ?? []),
-    [comments.data],
-  );
-
-  const holds = useSafetyHolds(); // REPORT-ANY-M: a hold on another member's note opens its ••• menu
-  const participation = detail.data?.participation ?? null;
-  const joined = participation !== null;
-  const optedIn = participation?.leaderboard_opted_in ?? false;
-  const leaderboardEnabled = detail.data?.challenge.leaderboard_enabled ?? false;
-
-  // Leaderboard is fetched ONLY once the caller has opted in (and the coach
-  // enabled it). Off by default — we never request standings without consent.
-  // Cursor-paginated so a long cohort board pages in rather than fetching
-  // unbounded; the first page carries `available`/`opted_in`.
-  const leaderboard = useInfiniteQuery({
-    queryKey: [
-      'community',
-      'challenge',
-      challengeId,
-      'leaderboard',
-      CHALLENGE_LEADERBOARD_PAGE_LIMIT,
-    ],
-    queryFn: ({ pageParam }) =>
-      communityChallengesApi.getLeaderboard(challengeId, {
-        limit: CHALLENGE_LEADERBOARD_PAGE_LIMIT,
-        ...(pageParam ? { cursor: pageParam } : {}),
-      }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
-    enabled:
-      !!challengeId &&
-      featureFlags.communityChallenges &&
-      leaderboardEnabled &&
-      optedIn,
-  });
-
-  const leaderboardRows = useMemo(
-    // Dedupe across pages on user_id (the row's stable key): an overlapping or
-    // replayed cursor page must not feed a duplicate row to the FlatList. First
-    // occurrence wins, preserving the server's rank order.
-    () =>
-      dedupeById(
-        leaderboard.data?.pages.flatMap((p) => p.rows) ?? [],
-        (row) => row.user_id,
-      ),
-    [leaderboard.data],
-  );
-
-  // A failed optimistic write rolls the UI back and is also announced to
-  // assistive tech, not just shown, so a swallowed failure can never go
-  // unnoticed. The banner itself also carries a polite live region.
-  useEffect(() => {
-    if (actionError) {
-      AccessibilityInfo.announceForAccessibility(actionError);
-    }
-  }, [actionError]);
-
-  // The comments and leaderboard lists carry a list role + label, and also
-  // announce their loaded count once the async data settles so a screen reader
-  // hears the surface populate. A ref tracks the last announced count so an
-  // unrelated re-render never re-announces.
-  const commentsCount = commentData.length;
-  const lastCommentsAnnounced = useRef<number | null>(null);
-  useEffect(() => {
-    if (!comments.isSuccess) return;
-    if (lastCommentsAnnounced.current === commentsCount) return;
-    lastCommentsAnnounced.current = commentsCount;
-    AccessibilityInfo.announceForAccessibility(
-      commentsCount > 0
-        ? `Encouragement notes loaded, ${commentsCount} ${
-            commentsCount === 1 ? 'item' : 'items'
-          }`
-        : 'Encouragement notes loaded, none yet',
-    );
-  }, [comments.isSuccess, commentsCount]);
-
-  const leaderboardCount = leaderboardRows.length;
-  const lastLeaderboardAnnounced = useRef<number | null>(null);
-  useEffect(() => {
-    if (!leaderboard.isSuccess) return;
-    if (lastLeaderboardAnnounced.current === leaderboardCount) return;
-    lastLeaderboardAnnounced.current = leaderboardCount;
-    AccessibilityInfo.announceForAccessibility(
-      leaderboardCount > 0
-        ? `Leaderboard loaded, ${leaderboardCount} ${
-            leaderboardCount === 1 ? 'row' : 'rows'
-          }`
-        : 'Leaderboard loaded, no rows yet',
-    );
-  }, [leaderboard.isSuccess, leaderboardCount]);
-
-  // The true-empty surface is only shown once the comments query has actually
-  // resolved to zero rows, so a load error never masquerades as "empty", and
-  // not while the notes are read again. The copy is a neutral UI string, not a
-  // localized voice payload.
-  const commentsResolvedEmpty = comments.isSuccess && !comments.isFetching && commentData.length === 0;
-
   const detailKey = useMemo(
     () => ['community', 'challenge', challengeId] as const,
     [challengeId],
   );
 
-  const invalidateDetail = useCallback(() => {
+  /** The challenge, its board and its notes: all three stand under the challenge's own key. */
+  const readAgain = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: detailKey });
   }, [queryClient, detailKey]);
-
-  const invalidateLeaderboard = useCallback(() => {
-    void queryClient.invalidateQueries({
-      queryKey: ['community', 'challenge', challengeId, 'leaderboard'],
-    });
-  }, [queryClient, challengeId]);
-
-  /** The exact shape react-query caches for the detail query. */
-  type DetailCache = {
-    challenge: CommunityChallenge;
-    participation: CommunityChallengeParticipation | null;
-  };
+  type DetailCache = CommunityChallengeDetail;
 
   // Optimistic join: write a provisional participation row into the detail
   // cache immediately so the primary action and progress affordance flip
   // without waiting for the round-trip. onError restores the exact previous
   // cache and surfaces + announces the failure; onSettled reconciles with the
   // server's monotonic truth. A 409 (already joined) simply reconciles.
+  const busy = useRef({ join: false, share: false }); // two taps in one draw are one write
   const joinMutation = useMutation({
     mutationFn: () => communityChallengesApi.join(challengeId),
     onMutate: async (): Promise<{ previous: DetailCache | undefined }> => {
@@ -317,65 +186,176 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
       }
       setActionError(describeError(err));
     },
-    onSettled: () => invalidateDetail(),
+    onSettled: () => { busy.current.join = false; readAgain(); },
   });
 
-  const progressMutation = useMutation({
-    mutationFn: (value: number) =>
-      communityChallengesApi.updateProgress(challengeId, value),
-    onMutate: () => setActionError(null),
-    onSuccess: () => {
-      invalidateDetail();
-      invalidateLeaderboard();
-    },
-    onError: (err: unknown) => {
-      // On a 409 the server's monotonic total moved under us -- re-fetch detail
-      // + leaderboard so the next attempt starts from the true value. The sheet
-      // owns the inline error surface, so we do NOT raise the banner here; we
-      // let mutateAsync reject into the sheet's calm catch.
-      if (err instanceof CommunityApiError && err.kind === 'conflict') {
-        invalidateDetail();
-        invalidateLeaderboard();
-      }
-    },
+  // Logging is the tab's own write: the number the server took stands here and in the list at once, and both are read again.
+  // A refusal is the sheet's to tell (it keeps what was typed); after a 409 the re-read brings the true number.
+  const writes = useChallengeWrites();
+
+  // ── Sharing ──────────────────────────────────────────────────────────────
+  // Whether others see a person is that person's choice, so the last tap counts. It shows at once; one write runs at a
+  // time, and a tap made meanwhile is sent right after it, whatever came back. Without a yes from the server the page reads
+  // what is true before it says anything; if that cannot be read either, it stands as before the tap.
+  const lastWish = useRef<boolean | null>(null);
+  const [wish, setWish] = useState<boolean | null>(null); // while it is on its way
+  const keepShared = (on: boolean) => queryClient.setQueryData<DetailCache>(detailKey, (was) => (
+    was?.participation ? { ...was, participation: { ...was.participation, leaderboard_opted_in: on } } : was));
+  /** Sends a wish, then a newer one if there is one; answers what is true after it. */
+  const send = async (on: boolean): Promise<boolean> => {
+    const newer = () => lastWish.current !== on;
+    let now = on;
+    try {
+      await communityChallengesApi.setLeaderboardOptIn(challengeId, on);
+    } catch {
+      if (!newer()) now = await communityChallengesApi.getChallenge(challengeId).then((d) => d.participation?.leaderboard_opted_in ?? false, () => !on);
+    }
+    return newer() ? send(!on) : now;
+  };
+  const share = async (next: boolean) => {
+    lastWish.current = next;
+    setWish(next);
+    setActionError(null);
+    keepShared(next);
+    // The others leave the phone's memory with the tap. They are read anew when the server has said yes.
+    if (!next) queryClient.removeQueries({ queryKey: [...detailKey, 'leaderboard'] });
+    if (busy.current.share) return;
+    busy.current.share = true;
+    const now = await send(next);
+    busy.current.share = false;
+    keepShared(now);
+    setWish(null);
+    if (now !== lastWish.current) setActionError(NOT_CHANGED);
+    readAgain();
+  };
+
+  // Comments are cursor-paginated: the page limit is part of the key (a
+  // distinct page size is a distinct cache entry) and the cursor is threaded
+  // through pageParam, so older notes stay reachable via fetchNextPage.
+  const comments = useInfiniteQuery({
+    queryKey: [
+      'community',
+      'challenge',
+      challengeId,
+      'comments',
+      CHALLENGE_COMMENTS_PAGE_LIMIT,
+    ],
+    queryFn: ({ pageParam }) =>
+      communityChallengesApi.listComments(challengeId, {
+        limit: CHALLENGE_COMMENTS_PAGE_LIMIT,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled: !!challengeId && featureFlags.communityChallenges,
+  });
+  // COMMUNITY-C-M: the page stays open under others, so a note that arrived meanwhile is read when it is back in front.
+  useRefreshOnOpen(() => {
+    if (challengeId && featureFlags.communityChallenges) void comments.refetch({ cancelRefetch: false });
+  });
+  // BLOCK-ALL-M: banned from the space -> no note box and no "Leave the first note".
+  // FX-872: the note box draws only once the notes read came back (closed until the server says open).
+  const { closed, open, close } = useConversationClosed(null, [comments.error], useServerAnswered(comments));
+
+  // Who this person blocked, as the phone keeps it: their notes and their place go at once, before the next read.
+  useBlockedUsersHydration(client?.id, { fetchServer: false });
+  const blockedUsers = useBlockedUsersStore((st) => st.blocked);
+  const blocked = useMemo(() => new Set(blockedUsers.map((b) => b.id)), [blockedUsers]);
+
+  const commentData = useMemo(
+    // Dedupe across pages: an overlapping/replayed cursor page must not feed a
+    // duplicate comment id to the list (duplicate keys). First occurrence wins.
+    () => dedupeById(comments.data?.pages.flatMap((p) => p.comments) ?? []).filter((c) => !blocked.has(c.author_user_id)),
+    [comments.data, blocked],
+  );
+
+  const participation = detail.data?.participation ?? null;
+  const joined = participation !== null;
+  const optedIn = wish ?? participation?.leaderboard_opted_in ?? false;
+  const leaderboardEnabled = detail.data?.challenge.leaderboard_enabled ?? false;
+  /** The others are asked for and drawn only while the server itself says that this person shares. */
+  const seesBoard = leaderboardEnabled && optedIn && wish === null;
+  // A later read can show that a lost answer was a yes: then the sentence goes.
+  useEffect(() => {
+    if (optedIn === lastWish.current) setActionError((said) => (said === NOT_CHANGED ? null : said));
+  }, [optedIn]);
+
+  // Leaderboard is fetched ONLY once the caller has opted in (and the coach
+  // enabled it). Off by default — we never request standings without consent.
+  // Cursor-paginated so a long cohort board pages in rather than fetching
+  // unbounded; the first page carries `available`/`opted_in`.
+  const leaderboard = useInfiniteQuery({
+    queryKey: [
+      'community',
+      'challenge',
+      challengeId,
+      'leaderboard',
+      CHALLENGE_LEADERBOARD_PAGE_LIMIT,
+    ],
+    queryFn: ({ pageParam }) =>
+      communityChallengesApi.getLeaderboard(challengeId, {
+        limit: CHALLENGE_LEADERBOARD_PAGE_LIMIT,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled: !!challengeId && featureFlags.communityChallenges && seesBoard,
+    meta: { persist: false }, // names of other people: never in the phone's store (queryClient.ts)
   });
 
-  // ── Optimistic leaderboard opt-in / opt-out ──────────────────────────────
-  // Flipping the opt-in toggle updates the cached participation immediately so
-  // the leaderboard block reveals/hides without a round-trip. onError restores
-  // the snapshot (rollback) and surfaces+announces the failure; onSettled
-  // reconciles detail + leaderboard with the server.
-  const optInMutation = useMutation({
-    mutationFn: (next: boolean) =>
-      communityChallengesApi.setLeaderboardOptIn(challengeId, next),
-    onMutate: async (
-      next: boolean,
-    ): Promise<{ previous: DetailCache | undefined }> => {
-      setActionError(null);
-      await queryClient.cancelQueries({ queryKey: detailKey });
-      const previous = queryClient.getQueryData<DetailCache>(detailKey);
-      if (previous && previous.participation) {
-        queryClient.setQueryData<DetailCache>(detailKey, {
-          ...previous,
-          participation: {
-            ...previous.participation,
-            leaderboard_opted_in: next,
-          },
-        });
-      }
-      return { previous };
-    },
-    onError: (err: unknown, _next, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData<DetailCache>(detailKey, context.previous);
-      }
-      setActionError(describeError(err));
-    },
-    onSettled: () => {
-      invalidateDetail();
-      invalidateLeaderboard();
-    },
-  });
+  const places = useMemo(
+    // Dedupe across pages on user_id (the row's stable key): an overlapping or
+    // replayed cursor page must not draw a person twice. First occurrence wins,
+    // preserving the server's rank order.
+    () => (seesBoard ? withoutBlocked(dedupeById(leaderboard.data?.pages.flatMap((p) => p.rows) ?? [], (row) => row.user_id), blocked) : []),
+    [seesBoard, leaderboard.data, blocked],
+  );
+  // The own place leads the board, so a long one is read on until it is found.
+  const { hasNextPage: morePlaces, isFetchingNextPage: readingPlaces, isError: placesFailed, fetchNextPage: readPlaces } = leaderboard;
+  const lookingForOwn = seesBoard && morePlaces && !places.some((p) => p.is_self);
+  useEffect(() => {
+    if (lookingForOwn && !readingPlaces && !placesFailed) void readPlaces();
+  }, [lookingForOwn, readingPlaces, placesFailed, readPlaces]);
+
+  // A failed optimistic write rolls the UI back and is also announced to
+  // assistive tech, not just shown, so a swallowed failure can never go
+  // unnoticed. The banner itself also carries a polite live region.
+  useEffect(() => {
+    if (actionError) {
+      AccessibilityInfo.announceForAccessibility(actionError);
+    }
+  }, [actionError]);
+
+  useCountSpoken(comments.isSuccess, commentData.length, notesSpoken);
+  useCountSpoken(seesBoard && leaderboard.isSuccess, places.length, boardSpoken);
+
+  // A note carries only its author's id. The coach is known from the challenge; anyone else is looked up among the space's
+  // people, by the name the space's members see (the read Space info has). Not there: "Member", never an id.
+  const setBy = detail.data?.challenge.created_by?.is_coach ? detail.data.challenge.created_by_user_id : null;
+  const saved = detail.data?.challenge.created_by?.first_name;
+  const setByName = setBy && saved !== MEMBER ? firstNameOrNull(saved) : null; // the server's word for no name is not one
+  const cohortId = detail.data?.challenge.cohort_id ?? null;
+  const strangers = commentData.filter((c) => c.author_user_id !== client?.id && !(setByName && c.author_user_id === setBy));
+  const people = useSpaceMembers(cohortId ?? '', !!cohortId && !closed && strangers.length > 0);
+  const known = useMemo(() => new Map(people.data?.pages.flatMap((p) => p.members).map((m) => [m.user_id, m])), [people.data]);
+  const { hasNextPage: morePeople, isFetching: readingPeople, isError: peopleFailed, fetchNextPage: readPeople } = people;
+  const nameless = morePeople && strangers.some((c) => !known.has(c.author_user_id));
+  useEffect(() => {
+    if (nameless && !readingPeople && !peopleFailed) void readPeople();
+  }, [nameless, readingPeople, peopleFailed, readPeople]);
+  const author = (id: string): NoteAuthor => {
+    const member = known.get(id);
+    const coach = id === client?.coach_id || id === setBy || member?.role === 'coach';
+    if (id === client?.id) return { name: firstNameFor(client) ?? 'You', coach };
+    if (!coach) return { name: memberName(member?.display_name), coach };
+    return { name: (id === setBy && setByName) || firstNameOrNull(member?.display_name) || atStart(YOUR_COACH), coach };
+  };
+
+  // The true-empty surface is only shown once the comments query has actually
+  // resolved to zero rows, so a load error never masquerades as "empty", and
+  // not while the notes are read again. The copy is a neutral UI string, not a
+  // localized voice payload.
+  const commentsResolvedEmpty = comments.isSuccess && !comments.isFetching && commentData.length === 0;
 
   const commentMutation = useMutation({
     // SEND-ONCE-PHONE: the composer's draft key travels with the words, so Send again replays it.
@@ -395,17 +375,6 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
     },
   });
 
-  const handleSubmitProgress = useCallback(
-    async (value: number): Promise<{ completed: boolean }> => {
-      // Rejects on failure so the sheet keeps the draft + shows its calm inline
-      // error; resolves with the server-confirmed completion so the sheet can
-      // stage the completion peak. The sheet, not the screen, owns dismissal.
-      const result = await progressMutation.mutateAsync(value);
-      return { completed: result.completed };
-    },
-    [progressMutation],
-  );
-
   const focusComposer = useCallback(() => {
     composerRef.current?.focus();
   }, []);
@@ -416,438 +385,96 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
     }
   }, [comments]);
 
-  const onLeaderboardEndReached = useCallback(() => {
-    if (leaderboard.hasNextPage && !leaderboard.isFetchingNextPage) {
-      void leaderboard.fetchNextPage();
-    }
-  }, [leaderboard]);
-
-  const handlePrimaryAction = useCallback(() => {
-    if (!joined) {
-      joinMutation.mutate(undefined, { onSuccess: () => setSheetOpen(true) });
-      return;
-    }
-    setSheetOpen(true);
-  }, [joined, joinMutation]);
-
-  const primaryLabel = useMemo(() => {
-    if (joinMutation.isPending) return 'Joining…';
-    if (!joined) return 'Join this challenge';
-    if (participation?.completed) return 'Log more progress';
-    return 'Log progress';
-  }, [joined, joinMutation.isPending, participation?.completed]);
-
-  // ── Flag-off defense-in-depth ────────────────────────────────────────────
-  if (!featureFlags.communityChallenges) {
-    return (
-      <CommunityPage title="Challenge" headerTestID="community-challenge-header" testID="community-challenge-detail-screen">
-        <View style={styles.center}>
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            Challenges are not available right now.
-          </Text>
-        </View>
-      </CommunityPage>
-    );
-  }
-
-  // ── Loading ────────────────────────────────────────────────────────────────
-  if (detail.isLoading) {
-    return (
-      <CommunityPage title="Challenge" headerTestID="community-challenge-header" testID="community-challenge-detail-screen">
-        <View
-          style={styles.center}
-          accessibilityState={{ busy: true }}
-          testID="community-challenge-loading"
-        >
-          <ActivityIndicator
-            color={semanticColors.accent}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Loading the challenge"
-          />
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            Loading the challenge…
-          </Text>
-        </View>
-      </CommunityPage>
-    );
-  }
-
-  // ── Error ────────────────────────────────────────────────────────────────
-  if (detail.isError || !detail.data) {
-    return (
-      <CommunityPage title="Challenge" headerTestID="community-challenge-header" testID="community-challenge-detail-screen">
-        <View style={styles.center} testID="community-challenge-error">
-          <Ionicons
-            name="alert-circle-outline"
-            size={28}
-            color={semanticColors.textMuted}
-          />
-          <Text style={[styles.errorTitle, { color: semanticColors.textPrimary }]}>
-            This challenge did not load
-          </Text>
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            {detailErrorMessage}
-          </Text>
-          <HapticPressable
-            intent="light"
-            onPress={() => void detail.refetch()}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-            testID="community-challenge-retry"
-            style={[styles.retry, { borderColor: semanticColors.accent }]}
-          >
-            <Text style={[styles.retryLabel, { color: semanticColors.accentText }]}>
-              Try again
-            </Text>
-          </HapticPressable>
-        </View>
-      </CommunityPage>
-    );
-  }
-
-  const challenge = detail.data.challenge;
-  const target = challenge.target_value;
-  const unit = challenge.unit ?? '';
-  const value = participation?.progress_value ?? 0;
-  const fraction =
-    target !== null && target > 0
-      ? Math.min(Math.max(value / target, 0), 1)
-      : null;
-  const progressText =
-    target === null
-      ? `${value}${unit ? ` ${unit}` : ''} logged`
-      : `${value} of ${target}${unit ? ` ${unit}` : ''}`;
-
-  // A load error and a true-empty are distinct states and must never be
-  // conflated: a load error gets a calm retry (the composer stays available); a
-  // true empty (server-confirmed zero rows) gets a neutral empty state + CTA.
-  const commentsLoadError = comments.isError;
-  const commentsTrueEmpty = commentsResolvedEmpty;
-  const hasComments = commentData.length > 0;
-
-  const EMPTY_COMMENTS_MESSAGE =
-    'No encouragement notes yet. Be the first to leave one.';
-
-  const renderComment = ({ item }: { item: CommunityChallengeComment }) => {
-    const mine = item.author_user_id === client?.id;
-    // REMOVED-BY-M3: a comment a coach removed reads as one quiet line, with no words and no menu.
-    const removedLine = removedRowLine(item, 'comment', client?.id);
-    return (
-      <View
-        // The wrapper carries `listitem` semantics so assistive tech receives
-        // the list structure (the parent FlatList carries the `list` role),
-        // while the inner safety control keeps `button`. RN types the W3C
-        // `role` prop (not `accessibilityRole`) for list/listitem.
-        role="listitem"
-        style={[styles.comment, { borderColor: semanticColors.border }]}
-        testID={`community-challenge-comment-${item.id}`}
-      >
-        {removedLine ? (
-          <View style={styles.flexFill}>
-            <VoiceRemovedPlaceholder line={removedLine} testID={`community-challenge-comment-${item.id}-removed`} />
-          </View>
-        ) : (
-          <SafetyHold hold={!mine ? holds.hold(item.id) : undefined} style={styles.flexFill}>
-            <Text style={[styles.commentBody, { color: semanticColors.textPrimary }]}>{item.body}</Text>
-          </SafetyHold>
-        )}
-        {/* One report entry per comment (C-314-1): the SafetyMenu, with the
-            reason list and the 24-hour review copy. */}
-        {!mine && !removedLine ? (
-          <SafetyMenu
-            ref={holds.menu(item.id)}
-            targetType="comment"
-            targetId={item.id}
-            authorUserId={item.author_user_id}
-            viewerUserId={client?.id}
-            viewerCoachId={client?.coach_id}
-            testID={`community-challenge-comment-${item.id}-safety`}
-          />
-        ) : null}
-      </View>
-    );
+  const refresh = async () => {
+    setPulled(true);
+    await Promise.all([detail.refetch(), comments.refetch(), seesBoard ? leaderboard.refetch() : null]);
+    setPulled(false);
   };
 
-  const renderLeaderboardRow = (row: CommunityChallengeLeaderboardRow) => (
-    <View
-      key={row.user_id}
-      // The outer wrapper carries `listitem` semantics so assistive tech
-      // receives the list structure (the parent leaderboard FlatList carries
-      // `accessibilityRole="list"`). RN types the W3C `role` prop (not
-      // `accessibilityRole`) for list/listitem; this matches the EventCard
-      // precedent (see the comment row note).
-      role="listitem"
-      style={[
-        styles.lbRow,
-        { borderColor: semanticColors.border },
-      ]}
-      testID={`community-challenge-lb-${row.user_id}`}
-    >
-      <Text style={[styles.lbRank, { color: semanticColors.textMuted }]}>
-        {row.rank}
-      </Text>
-      <Text style={[styles.lbName, { color: semanticColors.textPrimary }]}>
-        {row.is_self ? 'You' : 'A cohort member'}
-      </Text>
-      <Text style={[styles.lbValue, { color: semanticColors.textPrimary }]}>
-        {row.progress_value}
-        {unit ? ` ${unit}` : ''}
-      </Text>
-    </View>
-  );
+  // Every state is the same page, and its bar keeps its height: the end of the bar is held until the i stands there.
+  const bar = { title: 'Challenge', headerTestID: 'community-challenge-header', testID: 'community-challenge-detail-screen' } as const;
+  const pageOf = (body: React.ReactNode) => <CommunityPage {...bar} trailing={<View />}>{body}</CommunityPage>;
+  // ── Flag-off defense-in-depth ────────────────────────────────────────────
+  if (!featureFlags.communityChallenges) {
+    return pageOf(<View style={s.off}><Text style={s.words}>Challenges are not available right now.</Text></View>);
+  }
+  if (detail.isLoading) {
+    return pageOf(<View style={s.wait}><CommunityWait label="Loading the challenge" testID="community-challenge-loading" /></View>);
+  }
+  if (!detail.data || refused(detail.error)) {
+    return pageOf(<CommunityDidNotLoad title="This challenge did not load" words={detailErrorMessage} busy={detail.isFetching}
+      onRetry={() => void detail.refetch()} testID="community-challenge-error" retryTestID="community-challenge-retry" />);
+  }
 
-  const Header = (
-    <View style={styles.headerBlock}>
-      {/* COMMUNITY-C-M: the whole title on the page; the bar's one line would cut a long one. */}
-      <Text style={[typography.h1, { color: semanticColors.textPrimary }]} accessibilityRole="header">{challenge.title}</Text>
-      {challenge.starts_at ? <Text style={[styles.description, { color: semanticColors.textMuted }]}>Starts {new Date(challenge.starts_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</Text> : null}
-      {challenge.ends_at ? <Text style={[styles.description, { color: semanticColors.textMuted }]}>Ends {new Date(challenge.ends_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</Text> : null}
-      {challenge.description ? (
-        <Text style={[styles.description, { color: semanticColors.textPrimary }]}>
-          {challenge.description}
-        </Text>
-      ) : null}
+  const { challenge } = detail.data;
+  const now = Date.now();
+  const phase = phaseOf(challenge, now);
+  const value = participation?.progress_value ?? 0;
+  const reached = !!participation?.completed;
+  const foot = [
+    reached ? 'Goal reached' : !joined ? goalWords(challenge) : phase === 'over' ? null : toGoWords(value, challenge),
+    whenWords(challenge, now),
+  ].filter(Boolean);
+  const toJoin = joined || phase === 'over' ? null : `Join to log your ${challenge.unit ?? 'progress'}. Your progress stays private unless you share it.`;
+  // The server before CHALLENGE-LIST-BE refuses sharing on a challenge for the whole community, and it sends no count.
+  const canShare = challenge.cohort_id !== null || challenge.sharing_count != null;
+  const mainAction = () => {
+    if (joined) { setSheet({ open: true, mine: participation }); return; }
+    if (busy.current.join) return;
+    busy.current.join = true;
+    joinMutation.mutate(undefined, { onSuccess: (mine) => { if (phase === 'running') setSheet({ open: true, mine }); } });
+  };
 
-      {/* The participant's OWN progress, first and foremost. */}
-      <View style={styles.progressBlock}>
-        <Text style={[styles.sectionLabel, { color: semanticColors.textMuted }]}>
-          Your progress
-        </Text>
-        {joined && fraction !== null ? (
-          <View
-            style={[styles.track, { backgroundColor: semanticColors.bgSurface }]}
-            accessibilityRole="progressbar"
-            accessibilityLabel={`Your progress: ${Math.round(fraction * 100)} percent`}
-            testID="community-challenge-progress-track"
-          >
-            <View
-              style={[
-                styles.fill,
-                {
-                  backgroundColor: semanticColors.accent,
-                  width: `${fraction * 100}%`,
-                },
-              ]}
-              testID="community-challenge-progress-fill"
-            />
+  const head = (
+    <View>
+      <View testID="community-challenge-top">
+        <View style={s.card} accessible accessibilityRole="header" accessibilityLiveRegion="polite" testID="community-challenge-card"
+          accessibilityLabel={[challenge.title, joined ? amountWords(value, challenge) : toJoin, ...foot].filter(Boolean).join(', ')}>
+          <Text style={s.title} accessibilityRole="header">{challenge.title}</Text>
+          {joined ? <ChallengeProgress deep numberSize={68} value={value} target={challenge.target_value} unit={challenge.unit} /> : null}
+          {toJoin ? <Text style={s.toJoin}>{toJoin}</Text> : null}
+          {foot.length ? <Text style={s.foot}>{foot.join(' · ')}</Text> : null}
+        </View>
+        {(joined ? takesLog(challenge, now) : phase !== 'over') || joinMutation.isPending ? (
+          <View style={s.main}>
+            <ChallengeButton label={joinMutation.isPending ? 'Joining…' : !joined ? 'Join this challenge' : reached ? 'Log more progress' : 'Log progress'}
+              busy={joinMutation.isPending} onPress={mainAction} testID="community-challenge-primary-action" />
           </View>
         ) : null}
-        <Text style={[styles.progressText, { color: semanticColors.textPrimary }]}>
-          {joined ? progressText : 'Join to start logging your progress.'}
-          {participation?.completed ? '  ·  Goal reached' : ''}
-        </Text>
       </View>
-
-      <HapticPressable
-        intent={joined ? 'medium' : 'success'}
-        onPress={handlePrimaryAction}
-        disabled={joinMutation.isPending}
-        accessibilityRole="button"
-        accessibilityLabel={primaryLabel}
-        testID="community-challenge-primary-action"
-        style={[styles.cta, { backgroundColor: semanticColors.accent }]}
-      >
-        <Text style={[styles.ctaLabel, { color: semanticColors.textOnAccent }]}>
-          {primaryLabel}
-        </Text>
-      </HapticPressable>
-
-      {/* Strictly opt-in, cohort-local leaderboard (Strava §3.2). */}
-      {leaderboardEnabled ? (
-        <View style={styles.lbBlock} testID="community-challenge-leaderboard">
-          <Text style={[styles.sectionLabel, { color: semanticColors.textMuted }]}>
-            Cohort leaderboard
-          </Text>
-          {optedIn && !leaderboard.isError && leaderboardRows.find((row) => row.is_self) ? (
-            <Text testID="community-challenge-self-rank" style={[styles.lbValue, { color: semanticColors.textPrimary }]}>
-              Your rank: {leaderboardRows.find((row) => row.is_self)?.rank}
-            </Text>
-          ) : null}
-          {!joined ? (
-            <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-              Join the challenge to take part in the leaderboard.
-            </Text>
-          ) : !optedIn ? (
-            // A neutral, equal-weight choice -- not a single nudge toward
-            // sharing. Privacy is the stated default and is offered FIRST; both
-            // options are the same visual weight (no primary/secondary framing)
-            // so opting out is as easy as opting in (§3.4, no pressure).
-            <View style={styles.optInBlock}>
-              <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-                Leaderboard sharing is off by default. Sharing puts your progress on your
-                cohort's leaderboard; logging works either way, and you can
-                change this any time.
-              </Text>
-              <View style={styles.optInChoiceRow}>
-                <HapticPressable
-                  intent="light"
-                  onPress={() => optInMutation.mutate(false)}
-                  disabled={optInMutation.isPending}
-                  accessibilityRole="button"
-                  accessibilityLabel="Keep progress off the leaderboard"
-                  testID="community-challenge-keep-private"
-                  style={[
-                    styles.optInChoice,
-                    { borderColor: semanticColors.border },
-                  ]}
-                >
-                  <Text style={[styles.optInLabel, { color: semanticColors.textPrimary }]}>
-                    Keep private
-                  </Text>
-                </HapticPressable>
-                <HapticPressable
-                  intent="medium"
-                  onPress={() => optInMutation.mutate(true)}
-                  disabled={optInMutation.isPending}
-                  accessibilityRole="button"
-                  accessibilityLabel="Share progress with the cohort"
-                  testID="community-challenge-optin"
-                  style={[
-                    styles.optInChoice,
-                    { borderColor: semanticColors.accent },
-                  ]}
-                >
-                  <Text style={[styles.optInLabel, { color: semanticColors.accentText }]}>
-                    {optInMutation.isPending ? 'Updating…' : 'Share progress'}
-                  </Text>
-                </HapticPressable>
-              </View>
-            </View>
-          ) : leaderboard.isLoading ? (
-            <View
-              style={styles.lbLoading}
-              accessibilityState={{ busy: true }}
-              testID="community-challenge-lb-loading"
-            >
-              <ActivityIndicator
-                color={semanticColors.accent}
-                accessibilityRole="progressbar"
-                accessibilityLabel="Loading the leaderboard"
-              />
-            </View>
-          ) : leaderboard.isError ? (
-            <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-              The leaderboard did not load just now.
-            </Text>
-          ) : leaderboardRows.length === 0 ? (
-            <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-              No shared progress to show yet.
-            </Text>
-          ) : (
-            <View>
-              {/* The leaderboard FlatList virtualizes the rows but delegates
-                  vertical scroll to the parent comments list
-                  (scrollEnabled=false) to avoid nested-scroll conflicts; the
-                  cursor-paginated "Show more" control below loads further
-                  pages since onEndReached cannot fire inside a non-scrolling
-                  nested list. */}
-              <FlatList
-                data={leaderboardRows}
-                accessibilityRole="list"
-                accessibilityLabel={
-                  leaderboardRows.length > 0
-                    ? `Leaderboard, ${leaderboardRows.length} ${
-                        leaderboardRows.length === 1 ? 'row' : 'rows'
-                      }`
-                    : 'Leaderboard, empty'
-                }
-                accessibilityLiveRegion="polite"
-                scrollEnabled={false}
-                removeClippedSubviews
-                renderItem={({ item }) => renderLeaderboardRow(item)}
-                keyExtractor={(row) => row.user_id}
-                testID="community-challenge-leaderboard-list"
-              />
-              {leaderboard.hasNextPage ? (
-                <HapticPressable
-                  intent="light"
-                  onPress={onLeaderboardEndReached}
-                  disabled={leaderboard.isFetchingNextPage}
-                  accessibilityRole="button"
-                  accessibilityLabel="Show more leaderboard rows"
-                  accessibilityState={{ busy: leaderboard.isFetchingNextPage }}
-                  testID="community-challenge-leaderboard-load-more"
-                  style={styles.optOutButton}
-                >
-                  <Text style={[styles.optOutLabel, { color: semanticColors.accentText }]}>
-                    {leaderboard.isFetchingNextPage ? 'Loading…' : 'Show more'}
-                  </Text>
-                </HapticPressable>
-              ) : null}
-              <HapticPressable
-                intent="light"
-                onPress={() => optInMutation.mutate(false)}
-                disabled={optInMutation.isPending}
-                accessibilityRole="button"
-                accessibilityLabel="Stop sharing progress on the leaderboard"
-                testID="community-challenge-optout"
-                style={styles.optOutButton}
-              >
-                <Text style={[styles.optOutLabel, { color: semanticColors.textMuted }]}>
-                  Stop sharing progress
-                </Text>
-              </HapticPressable>
-            </View>
-          )}
-        </View>
+      {challenge.description ? <Text style={s.description}>{challenge.description}</Text> : null}
+      {leaderboardEnabled && joined && (optedIn || canShare) ? (
+        <ChallengeBoard
+          shared={optedIn}
+          count={challenge.sharing_count}
+          coach={setByName}
+          onShare={() => void share(true)}
+          sharing={wish !== null}
+          places={places}
+          state={!seesBoard ? 'waiting' : placesFailed ? 'failed' : !leaderboard.data || lookingForOwn ? 'waiting' : 'ready'}
+          own={value}
+          unit={challenge.unit}
+          viewer={client}
+          more={morePlaces}
+          busy={leaderboard.isFetching}
+          onMore={() => void readPlaces()}
+          onRetry={() => void leaderboard.refetch()}
+        />
       ) : null}
-
-      <Text
-        style={[styles.sectionLabel, styles.commentsHeading, { color: semanticColors.textMuted }]}
-      >
-        Encouragement
-      </Text>
+      {closed ? null : <Overline header style={s.notes}>Notes from the group</Overline>}
     </View>
   );
 
-  // The footer below the comments list has four states: load error (calm
-  // retry; FX-872: no note box until a read succeeds), true-empty (neutral empty state + focus
-  // CTA), a load-more spinner while paging, or nothing.
-  const commentsFooter = closed ? null : commentsLoadError ? (
-    <View style={styles.emptyComments} testID="community-challenge-comments-load-error">
-      <Ionicons
-        name="cloud-offline-outline"
-        size={24}
-        color={semanticColors.textMuted}
-      />
-      <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-        Encouragement notes did not load.
-      </Text>
-      <HapticPressable
-        intent="light"
-        onPress={() => void comments.refetch()}
-        accessibilityRole="button"
-        accessibilityLabel="Try loading the notes again"
-        testID="community-challenge-comments-retry"
-        style={[styles.retry, { borderColor: semanticColors.accent }]}
-      >
-        <Text style={[styles.retryLabel, { color: semanticColors.accentText }]}>
-          Try again
-        </Text>
-      </HapticPressable>
-    </View>
-  ) : commentsTrueEmpty ? (
-    <View style={styles.emptyComments}>
-      <ChallengeCommentsEmptyState
-        message={EMPTY_COMMENTS_MESSAGE}
-        actionLabel="Leave the first note"
-        onAction={focusComposer}
-        testID="community-challenge-comments-empty"
-      />
-    </View>
-  ) : comments.isFetchingNextPage ? (
-    <View style={styles.emptyComments} testID="community-challenge-comments-load-more">
-      <ActivityIndicator
-        color={semanticColors.accent}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Loading more notes"
-      />
-    </View>
-  ) : null;
+  const details = (
+    <HapticPressable intent="light" onPress={() => setDetailsOpen(true)} accessibilityRole="button" accessibilityLabel="Challenge details"
+      style={s.info} testID="community-challenge-details">
+      <Ionicons name="information-circle-outline" size={24} color={fp.onDeep} />
+    </HapticPressable>
+  );
 
   return (
-    <CommunityPage title="Challenge" headerTestID="community-challenge-header" testID="community-challenge-detail-screen">
-
+    <CommunityPage {...bar} trailing={details}
+      subtitle={[spanWords(challenge, now), setByName ? `Set by ${setByName}` : null].filter(Boolean).join(' · ') || undefined}>
       {actionError ? (
         <HapticPressable
           intent="light"
@@ -863,32 +490,25 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
           // covers focus that is elsewhere on the screen.
           accessibilityLiveRegion="polite"
           testID="community-challenge-action-error"
-          style={[styles.banner, { borderColor: semanticColors.border }]}
+          style={s.banner}
         >
-          <Text style={[styles.bannerText, { color: semanticColors.textPrimary }]} {...crisisWords(actionError)} />
-          <Ionicons name="close" size={16} color={semanticColors.textMuted} />
+          <Text style={s.bannerText} {...crisisWords(actionError)} />
+          <Ionicons name="close" size={18} color={fp.n700} />
         </HapticPressable>
       ) : null}
 
-      <FlatList
-        data={hasComments && !closed ? commentData : []}
-        accessibilityRole="list"
-        accessibilityLabel={
-          commentData.length > 0
-            ? `Encouragement notes, ${commentData.length} ${
-                commentData.length === 1 ? 'item' : 'items'
-              }`
-            : 'Encouragement notes, empty'
-        }
-        accessibilityLiveRegion="polite"
-        renderItem={renderComment}
-        ListHeaderComponent={Header}
-        ListFooterComponent={commentsFooter}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        onEndReached={onCommentsEndReached}
-        onEndReachedThreshold={0.4}
-        testID="community-challenge-comments"
+      <ChallengeNotes
+        head={head}
+        notes={commentData}
+        author={author}
+        viewer={client}
+        // What did not load and what is truly empty are two states, never one for the other.
+        state={closed ? 'closed' : comments.isError ? 'failed' : commentsResolvedEmpty ? 'empty' : comments.isFetchingNextPage ? 'more' : 'ready'}
+        onEnd={onCommentsEndReached}
+        onRetry={() => void comments.refetch()}
+        onFirst={focusComposer}
+        refreshing={pulled}
+        onRefresh={refresh}
       />
 
       {closed ? <ConversationClosedLine testID="community-challenge-closed" /> : !open ? null : <ComposerInput
@@ -904,122 +524,38 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
       />}
 
       <ChallengeProgressSheet
-        visible={sheetOpen}
+        visible={sheet.open}
         challenge={challenge}
-        participation={participation}
-        onSubmit={handleSubmitProgress}
-        onClose={() => setSheetOpen(false)}
-        submitting={progressMutation.isPending}
+        participation={sheet.mine}
+        onSubmit={(next) => writes.log(challengeId, next)}
+        onClose={() => setSheet((was) => ({ ...was, open: false }))}
+        submitting={writes.logging}
         testID="community-challenge-progress-sheet"
       />
+      {detailsOpen ? (
+        <ChallengeDetails challenge={challenge} coach={setByName} onClose={() => setDetailsOpen(false)}
+          onStop={optedIn ? () => { setDetailsOpen(false); void share(false); } : undefined} />
+      ) : null}
     </CommunityPage>
   );
 }
 
-const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
-  },
-  muted: { fontFamily: typography.body.fontFamily, fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  errorTitle: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  retry: {
-    marginTop: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  retryLabel: { fontSize: 14, fontWeight: '600' },
-  listContent: { padding: spacing.lg, gap: spacing.sm },
-  headerBlock: { gap: spacing.lg, marginBottom: spacing.lg },
-  description: { fontFamily: typography.body.fontFamily, fontSize: 15, lineHeight: 22 },
-  progressBlock: { gap: spacing.xs },
-  sectionLabel: { fontFamily: typography.eyebrow.fontFamily, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
-  track: {
-    height: 4,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-    marginTop: spacing.xs,
-  },
-  fill: { height: '100%', borderRadius: radius.pill },
-  progressText: { ...typography.h2, fontVariant: ['tabular-nums'], marginTop: spacing.sm },
-  cta: {
-    minHeight: 48,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaLabel: { fontFamily: typography.body.fontFamily, fontSize: 15, fontWeight: '500' },
-  lbBlock: { gap: spacing.sm, marginTop: spacing.sm },
-  optInBlock: { gap: spacing.sm },
-  optInChoiceRow: { flexDirection: 'row', gap: spacing.sm },
-  optInChoice: {
-    flex: 1,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+const s = StyleSheet.create({
+  off: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  words: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, color: fp.n700, textAlign: 'center' },
+  wait: { padding: 16 },
+  info: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  // Measured on the board, page 4, at 390 wide: the card 16 from the sides, 20 inside.
+  card: { marginHorizontal: 16, padding: 20, paddingBottom: 18, borderRadius: 20, backgroundColor: fp.deep },
+  title: { ...TITLE, fontSize: 26, lineHeight: 30, color: fp.onDeep },
+  toJoin: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, color: fp.onDeep, marginTop: 8 },
+  foot: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: fp.onDeepMuted, marginTop: 10 },
+  main: { marginTop: 6, marginHorizontal: 16 },
+  description: { fontFamily: 'Inter_400Regular', fontSize: 17, lineHeight: 28, color: fp.ink, marginTop: 16, marginHorizontal: 20 },
+  notes: { marginTop: 20, marginBottom: 2, marginHorizontal: 20 },
   banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 48,
+    minHeight: 48, flexDirection: 'row', alignItems: 'center', columnGap: 12, marginTop: 12, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 12,
+    borderWidth: 1, borderColor: fp.sageLine, borderRadius: radius.input, backgroundColor: neutral[0],
   },
-  bannerText: { flex: 1, fontSize: 13, lineHeight: 18 },
-  optInButton: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  optInLabel: { fontSize: 14, fontWeight: '600' },
-  lbLoading: { paddingVertical: spacing.lg, alignItems: 'center' },
-  lbRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  lbRank: { fontFamily: typography.body.fontFamily, fontSize: 14, fontVariant: ['tabular-nums'], minWidth: 24 },
-  lbName: { fontFamily: typography.body.fontFamily, flex: 1, fontSize: 14 },
-  lbValue: { fontFamily: typography.body.fontFamily, fontSize: 14, fontVariant: ['tabular-nums'] },
-  optOutButton: { paddingVertical: spacing.md, minHeight: 48, justifyContent: 'center' },
-  optOutLabel: { fontSize: 13, fontWeight: '500' },
-  commentsHeading: { marginTop: spacing.md },
-  comment: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  commentBody: { fontFamily: typography.body.fontFamily, flex: 1, fontSize: 14, lineHeight: 20 },
-  flexFill: { flex: 1 },
-  emptyComments: {
-    paddingVertical: spacing.lg,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
+  bannerText: { flex: 1, fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 22, color: fp.ink },
 });

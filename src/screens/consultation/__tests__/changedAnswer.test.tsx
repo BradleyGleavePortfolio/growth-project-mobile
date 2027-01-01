@@ -16,7 +16,7 @@ import type { Answers } from '../../../lib/consultation/types';
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 
-const HELD = /hold your weight steady/;
+const HELD = /holds? your weight steady/;
 const LOSE = /lose fat at a steady pace/;
 
 /** Keeps the answers it is sent, makes one plan, and the answer that says so is lost once. */
@@ -45,8 +45,9 @@ async function changed(from: 'yes' | 'no', to: 'yes' | 'no') {
   const view = await flow(net.api);
   await fireEvent.press(await view.findByTestId('consult-prepare'));
   await waitFor(() => view.getByTestId('consult-problem-network'));
-  for (let i = 0; i < 12 && !view.queryByTestId('consult-screen-P7'); i += 1) await fireEvent.press(view.getByTestId('consult-back'));
-  await fireEvent.press(view.getByTestId(`consult-option-${to}`));
+  for (let i = 0; i < 12 && !view.queryByTestId('consult-screen-P'); i += 1) await fireEvent.press(view.getByTestId('consult-back'));
+  if (to === 'no') await fireEvent.press(view.getByTestId('consult-screening-none'));
+  else if (from === 'no') for (const id of ['consult-screening-some', 'consult-tick-P7']) await fireEvent.press(view.getByTestId(id));
   for (let i = 0; i < 12 && !view.queryByTestId('consult-screen-SUM'); i += 1) await fireEvent.press(view.getByTestId('consult-continue'));
   await waitFor(() => expect(net.holds()).toBe(to));
   expect(net.madeWith()).toBe(from);

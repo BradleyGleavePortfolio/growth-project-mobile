@@ -12,6 +12,7 @@ import { act, cleanup, render, within } from '@testing-library/react-native';
 import { TUTORIAL_STEPS } from '../../../tutorial/tutorialSteps';
 import { useTutorialStore } from '../../../tutorial/tutorialStore';
 
+jest.mock('../active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('@expo/vector-icons', () => ({ Ionicons: (p: Record<string, unknown>) => require('react').createElement('Ionicons', p) }));
 jest.mock('expo-status-bar', () => ({
   StatusBar: ({ style }: { style: string }) => require('react').createElement(require('react-native').Text, null, `icons-${style}`),
@@ -201,10 +202,10 @@ it('Your weeks: the This week card, of the same green, stands 24 pt under the to
   expect(gap).toBe(24);
 });
 
-it('a planned workout: Start workout stays pinned under the page, outside what scrolls', async () => {
+it('a planned workout of a later day: Start early (TRAIN-DONE) stays pinned under the page, outside what scrolls', async () => {
   const { view } = await open('WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, DEVICES[1]);
-  expect(within(view.getByTestId('assignment-detail-footer')).getByText('Start workout')).toBeTruthy();
-  expect(within(view.getByTestId('assignment-detail-scroll')).queryByText('Start workout')).toBeNull();
+  expect(within(view.getByTestId('assignment-detail-footer')).getByText('Start early')).toBeTruthy();
+  expect(within(view.getByTestId('assignment-detail-scroll')).queryByText('Start early')).toBeNull();
   expect(within(view.getByTestId('assignment-detail-scroll')).getByText('Pause at the bottom')).toBeTruthy();
 });
 
@@ -249,4 +250,18 @@ describe('the tour points at the first exercise of a planned workout', () => {
     await go(() => step('first_meal', 0));
     expect(view.getByText('Upper body')).toBeTruthy();
   });
+});
+
+// FIRST-WEEK-M: a workout of a ready program has one name on every page, its own.
+it.each(['ClientWorkoutViewer', 'YourWeeks'])('%s names a workout of a ready program by its own name', async (route) => {
+  const { featureFlags } = jest.requireMock('../../../config/featureFlags') as { featureFlags: { clientTrainV2: boolean } };
+  const was = featureFlags.clientTrainV2;
+  featureFlags.clientTrainV2 = true;
+  const long = 'Week 1 · Steady Foundations · Session A';
+  mockAssignments = [w(long, '2026-11-19', false)];
+  const { view } = await open(route);
+  expect(view.getByText('Session A')).toBeTruthy();
+  expect(view.queryByText(long)).toBeNull();
+  expect(view.getByLabelText(/^Open workout Session A/)).toBeTruthy();
+  featureFlags.clientTrainV2 = was;
 });

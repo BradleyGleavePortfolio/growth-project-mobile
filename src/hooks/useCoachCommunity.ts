@@ -11,7 +11,6 @@
  * coachId is ever threaded through these hooks.
  */
 import {
-  keepPreviousData,
   useQuery,
   useInfiniteQuery,
   useMutation,
@@ -23,7 +22,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
-import { useCommunityMe } from './useCommunity';
+import { communityKeys, useCommunityMe } from './useCommunity';
 import {
   coachCommunityApi,
   CoachCommunityApiError,
@@ -353,6 +352,8 @@ export function useCreateCohort(): UseMutationResult<
         // D10-BUILD-COMMUNITY: the new space's tag shows at once.
         ...(input.kind ? { kind: input.kind } : {}),
         ...(input.visibility ? { visibility: input.visibility } : {}),
+        // COACH-SPACE-LAYERS-M: and it sits in its section at once.
+        ...(input.parent_id ? { parent_id: input.parent_id } : {}),
       };
       qc.setQueryData<CoachCohort[]>(coachCommunityKeys.cohorts(), [
         optimistic,
@@ -450,21 +451,26 @@ export function useUpdateCohortAccess(
 
 /**
  * COACH-SPACE-ACCESS-M: the total line's number for the picked packages (the ids sorted, so a set is one read). None
- * picked reads nothing. While a new set is read the last number stays (placeholder); a failed read gives no number.
+ * picked reads nothing. The number is the picked set's own: none while a new set is read, none after a failed read.
  * The route names the coach's workspace: the one /community/me already holds for Spaces Home (same query, no new
  * read); until it is known, or with the community switched off, nothing is read and there is no number.
+ * COACH-SPACE-DATA-M (from mobile#1053): the count is never saved to the phone, and it is read again once the phone is
+ * back online, as every coach read.
  */
 export function usePackageReach(packageIds: readonly string[]): UseQueryResult<number> {
   const ids = [...packageIds].sort();
   const me = useCommunityMe();
   const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
-  return useQuery({
+  const on = workspaceId !== null && ids.length > 0;
+  const q = useQuery({
     queryKey: [...coachCommunityKeys.all, 'reach', workspaceId, ids.join(',')],
     queryFn: () => coachCommunityApi.getPackageReach(workspaceId as string, ids),
-    enabled: workspaceId !== null && ids.length > 0,
-    placeholderData: keepPreviousData,
+    enabled: on,
     staleTime: 30_000,
+    meta: { persist: false },
   });
+  useRefetchOnReconnect(q.refetch, on);
+  return q;
 }
 
 /** Variables for useModerateFlagged. */
@@ -544,3 +550,18 @@ export function useModerateFlagged(): UseMutationResult<
 // endpoint can reintroduce the action in a later PR.
 
 export type { CoachInboxItem };
+
+/**
+ * COACH-COMMUNITY-NAME-M: the coach's own name for the community. One key holds it for the coach's Home and the client's
+ * (useCommunityWorkspace): the answer goes in at once, then it is read again, which also drops a read that was already on
+ * its way with the old name. It is read after a failed Save too: the server may have the name and only its answer got lost.
+ */
+export function useRenameCommunity(workspaceId: string | null) {
+  const qc = useQueryClient();
+  const key = [...communityKeys.all, 'workspace', workspaceId];
+  return useMutation({
+    mutationFn: (name: string) => coachCommunityApi.renameWorkspace(workspaceId as string, name),
+    onSuccess: (saved) => { qc.setQueryData(key, saved); },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: key }); },
+  });
+}

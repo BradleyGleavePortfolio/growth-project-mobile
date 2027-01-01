@@ -7,6 +7,7 @@ import { libraryExerciseId, routineExerciseId } from './exerciseId';
 import { toServerMuscleGroup } from './muscleGroup';
 import { instantDay, workoutDay } from './workoutDay';
 import { unitField } from './exerciseUnit';
+import { isEmptied, notDoneReader, plannedDayOf, replacedReader, serverNotDone, setsOf } from './notDone';
 import { supersetsIn } from '../../screens/client/active-workout/supersetRounds';
 import type { RoutineExercise, SessionExercise } from '../../screens/client/active-workout/types';
 
@@ -123,12 +124,13 @@ export function formatLoggedSets(ex: {
   reps_per_set?: number[];
   /** TIMED-SETS-M: b#1219's read; "seconds" reads each count as sec, else as on main. */
   asked_unit?: string | null;
-}): string {
+}, askedSets?: number): string {
   const timed = ex.asked_unit === 'seconds';
   const weights = ex.weight_per_set || [];
   const reps = ex.reps_per_set || [];
   const n = Math.max(weights.length, reps.length);
-  const head = `${ex.sets_completed} ${ex.sets_completed === 1 ? 'set' : 'sets'}`;
+  const more = (askedSets ?? 0) > ex.sets_completed;
+  const head = `${more ? `${ex.sets_completed} of ${askedSets}` : ex.sets_completed} ${!more && ex.sets_completed === 1 ? 'set' : 'sets'}`;
   if (n === 0) return head;
   const parts: string[] = [];
   for (let i = 0; i < n; i++) {
@@ -149,8 +151,11 @@ type CoachSessionExercise = {
   sets_data?: unknown[];
   notes?: string | null;
   asked_unit?: string | null;
-  /** The planned day this exercise came from; none for one the client added or swapped in. */
+  /** The planned day this exercise came from, and its row there; none for one the client added or swapped in. */
   plan_assignment_id?: string | null;
+  plan_order?: number | null;
+  /** The sets the coach asked for; not kept for an older workout. */
+  asked_sets?: number | null;
 };
 export type CoachSessionRow = {
   id: string;
@@ -164,6 +169,10 @@ export type CoachSessionRow = {
   /** What the client said about the whole workout; not there from a server that keeps it on the planned day only. */
   post_rpe?: unknown;
   post_notes?: unknown;
+  /** What was assigned and not done, as the server counts it (utils/workout/notDone). */
+  not_done?: unknown;
+  /** Which exercise the client did in place of which of the coach's. */
+  swapped?: unknown;
   exercises?: CoachSessionExercise[];
 };
 
@@ -196,10 +205,7 @@ export function newestWorkoutsFirst<T extends OrderedWorkout>(rows: readonly T[]
  * nothing when they name two days.
  */
 function clientSaid(s: CoachSessionRow, plannedDays: unknown): { howHard: number | null; coachNote: string } {
-  const days = new Set((s.exercises || []).flatMap((e) => e.plan_assignment_id || []));
-  const from = s.post_rpe !== undefined || s.post_notes !== undefined || days.size !== 1 || !Array.isArray(plannedDays)
-    ? s
-    : (plannedDays as Array<Pick<CoachSessionRow, 'id' | 'post_rpe' | 'post_notes'>>).find((d) => days.has(d.id));
+  const from = s.post_rpe !== undefined || s.post_notes !== undefined ? s : plannedDayOf<CoachSessionRow>(s, plannedDays);
   const [rpe, note] = [from?.post_rpe, from?.post_notes];
   return {
     howHard: typeof rpe === 'number' && Number.isInteger(rpe) && rpe >= 1 && rpe <= 10 ? rpe : null,
@@ -218,7 +224,13 @@ function clientSaid(s: CoachSessionRow, plannedDays: unknown): { howHard: number
 export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
   // The summary sends its newest saves first; the coach reads newest day first.
   const list = newestWorkoutsFirst(Array.isArray(rows) ? (rows as CoachSessionRow[]) : []);
+  const readNotDone = notDoneReader(list, plannedDays);
+  const readReplaced = replacedReader(list, plannedDays);
   return list.map((s) => {
+    const left = readNotDone(s);
+    const replacedBy = readReplaced(s);
+    const rows = left?.whole ? left.rows : null;
+    const emptied = (s.exercises || []).filter((ex) => isEmptied(ex, rows));
     const finishedAt = s.completed_at || s.created_at || s.date || '';
     const finishedMs = new Date(finishedAt).getTime();
     const minutes = typeof s.duration_minutes === 'number' ? s.duration_minutes : null;
@@ -239,11 +251,19 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
       notes: typeof s.notes === 'string' ? s.notes.trim() : '',
       durationMinutes: minutes,
       ...clientSaid(s, plannedDays),
-      exercises: JSON.stringify((s.exercises || []).map((ex) => {
+      notDone: rows && rows.map((r) => {
+        const ex = emptied.find((e) => e.plan_order === r.planOrder);
+        return ex ? { ...r, name: r.name ?? ex.exercise_name ?? ex.name, note: textOf(ex.notes).trim() } : r;
+      }),
+      exercises: JSON.stringify((s.exercises || []).filter((ex) => !emptied.includes(ex)).map((ex) => {
         const name = ex.exercise_name || ex.name || 'Exercise';
         const weights = Array.isArray(ex.weight_per_set) ? ex.weight_per_set : [];
         const reps = Array.isArray(ex.reps_per_set) ? ex.reps_per_set : [];
-        const n = Math.max(weights.length, reps.length, ex.sets_completed ?? 0);
+        const n = setsOf(ex);
+        // "2 of 3 sets" only where this line lists every set done of the coach's row: a swapped-in exercise or a second
+        // workout of the day may hold some of them.
+        const askedSets = left?.rows.find((r) => r.planOrder === ex.plan_order && r.done === n)?.asked;
+        const inPlaceOf = replacedBy(ex);
         const sets = Array.isArray(ex.sets_data) && ex.sets_data.length > 0
           ? ex.sets_data
           : Array.from({ length: n }, (_, i) => ({
@@ -261,6 +281,8 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
           notes: typeof ex.notes === 'string' ? ex.notes.trim() : '',
           // TIMED-SETS-M: a set the coach asked in seconds reads sec (b#1219).
           ...(ex.asked_unit === 'seconds' ? { unit: 'seconds' as const } : {}),
+          ...(askedSets ? { askedSets } : {}),
+          ...(inPlaceOf ? { inPlaceOf } : {}),
         };
       })),
     };
@@ -270,11 +292,13 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
 /**
  * Set-by-set line for the coach's view of a finished client workout, in the
  * same words the client sees in history: "3 sets · 135 lb x 8, 145 lb x 6".
- * Only sets the client completed are listed.
+ * Only sets the client completed are listed; "2 of 3 sets" when the coach
+ * asked for more of them (SKIPPED-SEEN-M).
  */
 export function formatCoachSessionSets(
   sets: Array<{ weight?: number; reps?: number; completed?: boolean }>,
   unit?: string | null,
+  askedSets?: number,
 ): string {
   const done = (sets || []).filter((s) => s && s.completed !== false);
   return formatLoggedSets({
@@ -282,21 +306,25 @@ export function formatCoachSessionSets(
     sets_completed: done.length,
     weight_per_set: done.map((s) => Number(s.weight) || 0),
     reps_per_set: done.map((s) => Number(s.reps) || 0),
-  });
+  }, askedSets);
 }
 
 /**
  * Coach Timeline line under a logged workout: "4 exercises · 52 min". It
  * used to say "Logged" for every workout (WorkoutSession has no
  * completed_at), so the coach had to open another tab to see what was done.
+ * "6 of 8 exercises" when the server says that assigned ones were skipped.
  */
 export function workoutTimelineSubtitle(s: {
-  exercises?: unknown[] | null;
+  exercises?: CoachSessionExercise[] | null;
   duration_minutes?: number | null;
+  not_done?: unknown;
 }): string {
-  const n = Array.isArray(s.exercises) ? s.exercises.length : 0;
+  const rows = serverNotDone(s.not_done) ?? [];
+  const n = Array.isArray(s.exercises) ? s.exercises.filter((e) => !isEmptied(e, rows)).length : 0;
+  const all = n + rows.filter((r) => r.done === 0).length;
   const parts: string[] = [];
-  if (n > 0) parts.push(`${n} ${n === 1 ? 'exercise' : 'exercises'}`);
+  if (all > 0) parts.push(`${all > n ? `${n} of ${all}` : n} ${all === 1 ? 'exercise' : 'exercises'}`);
   if (typeof s.duration_minutes === 'number' && s.duration_minutes > 0) {
     parts.push(`${s.duration_minutes} min`);
   }
@@ -391,15 +419,19 @@ export function routineSessionExercises(exercisesJson: string): SessionExercise[
  * WORKOUT-RESUME-131: a saved live workout still exactly as it opened (no
  * ticked set, no notes, no edited or added set). The same test as leaving the
  * screen (TRAIN-GATE-128); anything else is the client's work and is kept.
+ * LINE-ON-M: a Skip alone is no work: who skips and leaves is not held by that workout. A list that cannot be read never
+ * counts as untouched, and never throws: Home and Train ask here.
  */
 export function isUntouchedSession(session: {
   exercisesJson: string;
   sessionExercises: SessionExercise[];
   workoutNotes?: string;
 }): boolean {
+  const list: unknown = session.sessionExercises;
   return (
     !(session.workoutNotes ?? '').trim() &&
-    JSON.stringify(session.sessionExercises) === JSON.stringify(routineSessionExercises(session.exercisesJson))
+    Array.isArray(list) &&
+    JSON.stringify(list.map((row: SessionExercise | null) => ({ ...row, skipped: undefined }))) === JSON.stringify(routineSessionExercises(session.exercisesJson))
   );
 }
 

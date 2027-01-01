@@ -144,7 +144,7 @@ it('an initial day-read failure keeps intake unknown and retry/food navigation r
   await fireEvent.press(screen.getByTestId('home-day-data-error-retry'));
   expect(mockDay.loadDayData).toHaveBeenCalledTimes(2);
   await fireEvent.press(await screen.findByLabelText('Log a meal'));
-  expect(mockNavigate).toHaveBeenCalledWith('Log');
+  expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
 });
 
 it.each(['lbs', 'kg'] as const)('%s: a failed water read stays unknown after food loads', async (unit) => {
@@ -205,10 +205,10 @@ it.each<[string, string | null, Partial<typeof mockEntitlement>]>([
   expect(screen.queryByLabelText('View access')).toBeNull();
   expect(screen.queryByLabelText('View access to log food')).toBeNull();
   await fireEvent.press(await screen.findByLabelText('Log a meal'));
-  expect(mockNavigate).toHaveBeenLastCalledWith('Log');
+  expect(mockNavigate).toHaveBeenLastCalledWith('Log', { screen: 'FoodDay', pop: true });
   for (const prompt of screen.getAllByLabelText(/^Log a meal to see your /)) {
     await fireEvent.press(prompt);
-    expect(mockNavigate).toHaveBeenLastCalledWith('Log');
+    expect(mockNavigate).toHaveBeenLastCalledWith('Log', { screen: 'FoodDay', pop: true });
   }
   expect(mockNavigate).not.toHaveBeenCalledWith('MoreTab', { screen: 'Membership', initial: false });
 });

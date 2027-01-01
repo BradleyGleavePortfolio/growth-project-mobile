@@ -17,6 +17,9 @@
  *     carries `next_cursor` (the id to pass back as `cursor` for the next
  *     page; null on the last page), so the screens page with useInfiniteQuery
  *     and never request an unbounded result set.
+ *   - CHALLENGES-TAB-M: the list, one challenge and its board ask for the newer view
+ *     (CHALLENGE_VIEW_HEADERS). What it adds is optional here, and a key this phone does
+ *     not know passes: a new key never stops a page that is already on phones.
  */
 import { z } from 'zod';
 import axios from 'axios';
@@ -39,6 +42,9 @@ export type CommunityChallengeStatus =
 
 // ─── Response schemas (mirror backend Zod) ────────────────────────────────────
 
+/** CHALLENGE-LIST-BE: asks for the names, the space and the caller's own progress. An older server sends today's answer. */
+const CHALLENGE_VIEW_HEADERS = { 'x-client-challenge-view': '2' };
+
 export const ChallengeSchema = z
   .object({
     id: z.string().uuid(),
@@ -57,8 +63,13 @@ export const ChallengeSchema = z
     created_at: z.string().datetime(),
     updated_at: z.string().datetime(),
     archived: z.boolean(),
+    // The newer view. `my_participation`: null is not joined, left out is not known.
+    my_participation: z.lazy(() => ParticipationSchema).nullable().optional(),
+    created_by: z.object({ first_name: z.string().nullable(), is_coach: z.boolean() }).passthrough().nullish(),
+    space: z.object({ id: z.string(), name: z.string() }).passthrough().nullish(),
+    sharing_count: z.number().nullish(),
   })
-  .strict();
+  .passthrough();
 export type CommunityChallenge = z.infer<typeof ChallengeSchema>;
 
 export const ParticipationSchema = z
@@ -73,7 +84,7 @@ export const ParticipationSchema = z
     last_logged_at: z.string().datetime().nullable(),
     leaderboard_opted_in: z.boolean(),
   })
-  .strict();
+  .passthrough();
 export type CommunityChallengeParticipation = z.infer<
   typeof ParticipationSchema
 >;
@@ -83,7 +94,7 @@ const ChallengeResponseSchema = z
     challenge: ChallengeSchema,
     participation: ParticipationSchema.nullable(),
   })
-  .strict();
+  .passthrough();
 export type CommunityChallengeDetail = z.infer<typeof ChallengeResponseSchema>;
 
 const ChallengeListResponseSchema = z
@@ -91,14 +102,14 @@ const ChallengeListResponseSchema = z
     challenges: z.array(ChallengeSchema),
     next_cursor: z.string().uuid().nullable(),
   })
-  .strict();
+  .passthrough();
 export type CommunityChallengeListPage = z.infer<
   typeof ChallengeListResponseSchema
 >;
 
 const ParticipationResponseSchema = z
   .object({ participation: ParticipationSchema })
-  .strict();
+  .passthrough();
 
 export const LeaderboardRowSchema = z
   .object({
@@ -106,8 +117,10 @@ export const LeaderboardRowSchema = z
     rank: z.number().int().positive(),
     progress_value: z.number(),
     is_self: z.boolean(),
+    name: z.string().nullish(),
+    avatar_url: z.string().nullish(),
   })
-  .strict();
+  .passthrough();
 export type CommunityChallengeLeaderboardRow = z.infer<
   typeof LeaderboardRowSchema
 >;
@@ -117,9 +130,10 @@ const LeaderboardResponseSchema = z
     available: z.boolean(),
     opted_in: z.boolean(),
     rows: z.array(LeaderboardRowSchema),
+    sharing_count: z.number().nullish(),
     next_cursor: z.string().uuid().nullable(),
   })
-  .strict();
+  .passthrough();
 export type CommunityChallengeLeaderboard = z.infer<
   typeof LeaderboardResponseSchema
 >;
@@ -262,6 +276,7 @@ export const communityChallengesApi = {
     return call(ChallengeListResponseSchema, () =>
       api.get<unknown>(`/community/workspaces/${workspaceId}/challenges`, {
         params,
+        headers: CHALLENGE_VIEW_HEADERS,
       }),
     );
   },
@@ -269,7 +284,7 @@ export const communityChallengesApi = {
   /** GET /community/challenges/:challengeId — definition + caller's own row. */
   getChallenge(challengeId: string): Promise<CommunityChallengeDetail> {
     return call(ChallengeResponseSchema, () =>
-      api.get<unknown>(`/community/challenges/${challengeId}`),
+      api.get<unknown>(`/community/challenges/${challengeId}`, { headers: CHALLENGE_VIEW_HEADERS }),
     );
   },
 
@@ -321,6 +336,7 @@ export const communityChallengesApi = {
     return call(LeaderboardResponseSchema, () =>
       api.get<unknown>(`/community/challenges/${challengeId}/leaderboard`, {
         params,
+        headers: CHALLENGE_VIEW_HEADERS,
       }),
     );
   },

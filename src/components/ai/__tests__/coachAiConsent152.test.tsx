@@ -2,7 +2,7 @@
  * COACH-AI-CONSENT (owner ruling op 2): a coach's own Roman grant in every state (never asked,
  * declined, granted, withdrawn, the server's typed refusal) on the one-time sheet, the Roman
  * screen, the Settings switch and AI refusals; the pinned words, their sha256 and the routes.
- * A refusal in the real coach room keeps the room and the draft; both builder sheets show CAC-5.
+ * A refusal in the real coach room keeps the room and the draft; the builder and the week show CAC-5.
  */
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -34,21 +34,20 @@ jest.mock('../../../ui/skeletons/Skeleton', () => ({ Skeleton: () => null }));
 
 import AiRefusalNotice, { type AiRefusalNoticeProps } from '../AiRefusalNotice';
 import RomanConsentGate from '../../roman/RomanConsentGate';
+import { ROMAN_DISCLOSURE } from '../../roman/romanVoice';
 import RomanChatScreen from '../../../screens/roman/RomanChatScreen';
-import AiBuilderSheet from '../../coach/ai-builder/AiBuilderSheet';
+import { own, RomanBeside } from '../../../testSupport/romanBeside';
 import { useAiBuilder } from '../../coach/ai-builder/useAiBuilder';
-import WeekAiSheet from '../../coach/ai-entry/WeekAiSheet';
+import { RomanWeek } from '../../../testSupport/romanWeek';
 import { RomanApiError } from '../../../api/romanApi';
 import { aiBuilderApi, toAiBuilderError, type AiBuilderProposal, type AiBuilderStatus } from '../../../api/aiBuilderApi';
 import type { ProgramDay } from '../../../api/programsApi';
 import { lightTokens, radius } from '../../../theme/tokens';
 import { CoachRomanSwitch } from '../../../screens/coach/settings/CoachRomanSwitch';
-import { makeStyles } from '../../../screens/coach/settings/styles';
 import { coachAiConsentApi, markCoachAskedAtSignUp, parseCoachAiConsentStatus, type CoachAiConsentOutcome, type CoachAiConsentState } from '../../../api/coachAiConsentApi';
 import { ROMAN_LOADING_A11Y_LABEL } from '../../roman/romanVoice';
 import { COACH_AI_CONSENT_COPY as COPY, COACH_AI_CONSENT_COPY_SHA256 } from '../../../lib/ai/coachAiConsentCopy';
 import { aiRefusalCopy, aiRefusalFromHttp, aiRefusalFromStreamCode, aiRefusalOf } from '../../../lib/ai/aiRefusal';
-import type { ThemeColors } from '../../../theme/ThemeProvider';
 import http from '../../../services/api';
 
 const ok = (state: CoachAiConsentState) => ({ kind: 'ok' as const, status: { state, granted: state === 'granted', asked: state !== 'not_asked' } });
@@ -186,16 +185,13 @@ describe.each([false, true])('refusal corners (compact=%s)', (compact) => {
 });
 
 describe('Settings > Privacy switch', () => {
-  const colors = new Proxy({}, { get: () => '#000000' }) as ThemeColors;
-  const styles = makeStyles(colors);
-
   it('on for a grant; off withdraws at once', async () => {
     const api = makeApi('granted');
-    const r = await render(<CoachRomanSwitch colors={colors} styles={styles} api={api} />);
+    const r = await render(<CoachRomanSwitch api={api} />);
     const sw = await r.findByTestId('coach-settings-roman-ai-switch');
     expect(sw.props.value).toBe(true);
-    expect(r.getByTestId('coach-settings-roman-ai-icon').props).toMatchObject({ name: 'shield-checkmark-outline', size: 20, color: colors.textSecondary });
-    expect(r.getByTestId('coach-settings-roman-ai-divider').props.style).toEqual(styles.divider);
+    // COACH-SETTINGS-C-M: the icon of a Style C row; the line to the next row is the card's (StyleCGroup), not this row's own.
+    expect(r.getByTestId('coach-settings-roman-ai-icon').children[0]).toMatchObject({ props: { name: 'shield-checkmark-outline', size: 22, color: lightTokens.accentText } });
     expect(r.getByText(COPY.switchHint)).toBeTruthy();
     await fireEvent(sw, 'valueChange', false);
     await waitFor(() => expect(r.getByTestId('coach-settings-roman-ai-switch').props.value).toBe(false));
@@ -204,7 +200,7 @@ describe('Settings > Privacy switch', () => {
 
   it('off after a withdrawal; a tap on the row opens the request and Allow turns it on', async () => {
     const api = makeApi('withdrawn');
-    const r = await render(<CoachRomanSwitch colors={colors} styles={styles} api={api} />);
+    const r = await render(<CoachRomanSwitch api={api} />);
     await fireEvent.press(await r.findByTestId('coach-settings-roman-ai'));
     expect(api.grant).not.toHaveBeenCalled();
     await fireEvent.press(await r.findByText(COPY.allow));
@@ -213,7 +209,7 @@ describe('Settings > Privacy switch', () => {
 
   it('a withdrawal that is not saved goes back on and says so', async () => {
     const api = { ...makeApi('granted'), withdraw: jest.fn(async () => ({ kind: 'unavailable' as const, status: 503 as const })) };
-    const r = await render(<CoachRomanSwitch colors={colors} styles={styles} api={api} />);
+    const r = await render(<CoachRomanSwitch api={api} />);
     await fireEvent(await r.findByTestId('coach-settings-roman-ai-switch'), 'valueChange', false);
     expect(await r.findByTestId('coach-settings-roman-ai-failed')).toBeTruthy();
     expect(r.getByTestId('coach-settings-roman-ai-switch').props.value).toBe(true);
@@ -236,12 +232,15 @@ describe('the coach Roman room keeps the room and the draft through the typed re
     await fireEvent.press(r.getByTestId('roman-composer-send'));
     expect(await r.findByText('Roman is off')).toBeTruthy();
     const draftKept = () => expect(r.getByTestId('roman-composer-input').props.value).toBe(DRAFT);
-    draftKept();
+    // ROMAN-CHAT-CLEAR-M (owner #DYN-E90): the box does not stay "full of the message sent". Not stored: the words are back
+    // in it. Stored: the message stands in the chat, and its words are back once the line asks to send it again.
+    const waiting = () => (refused.turnStored ? expect(r.getByTestId('roman-composer-input').props.value).toBe('') : draftKept());
+    waiting();
     await fireEvent.press(r.getByTestId('roman-ai-refusal-turn-on'));
     await fireEvent.press(await r.findByTestId('roman-ai-refusal-coach-sheet-not-now'));
     expect(decline).toHaveBeenCalledTimes(1);
     expect(r.queryByTestId('roman-consent-gate-off')).toBeNull();
-    draftKept();
+    waiting();
     await fireEvent.press(r.getByTestId('roman-ai-refusal-turn-on'));
     await fireEvent.press(await r.findByTestId('roman-ai-refusal-coach-sheet-allow'));
     expect(grant).toHaveBeenCalledTimes(1);
@@ -250,6 +249,8 @@ describe('the coach Roman room keeps the room and the draft through the typed re
       expect(await r.findByTestId('roman-ask-again')).toBeTruthy();
       expect(mockSend).toHaveBeenCalledTimes(1);
       draftKept();
+      await fireEvent.press(r.getByTestId('roman-composer-send'));
+      expect(mockSend).toHaveBeenLastCalledWith('s1', DRAFT, { idempotencyKey: expect.any(String) });
     } else {
       await waitFor(() => expect(r.getByTestId('roman-composer-input').props.value).toBe(''));
       // SEND-ONCE-PHONE: nothing was stored, so Allow resumes the same send with the same send-once key.
@@ -260,28 +261,30 @@ describe('the coach Roman room keeps the room and the draft through the typed re
   });
 });
 
-// Opus 6225592099 B2 / LS-760 COACH-AI-BUILDER-RECOVERY: both builder sheets show CAC-5, keep the ask, resume after Allow.
+// Opus 6225592099 B2 / LS-760 COACH-AI-BUILDER-RECOVERY: the builder and the week show CAC-5, keep the ask, resume after Allow.
 describe('workout builder Ask AI', () => {
   const STATUS: AiBuilderStatus = { state: 'on', create: true, edit: true, label: 'AI-suggested, coach-approved', credits: { remaining_pct: 50, resets_at: null } };
   const PROPOSAL: AiBuilderProposal = { draft_id: 'd1', summary: 'Day 1 progressed.', changes: [], dropped: [], context_used: [], screening_flag: false };
   const DAY: ProgramDay = { week_index: 0, day_index: 0, plan_id: 'plan-0', name: 'Push', type: 'strength', duration_estimate_minutes: null, exercise_count: 4, updated_at: '2026-10-16T00:00:00Z' };
+  const ROWS = [own('r0', 'seed:back-squat')];
   function Builder() {
     const ai = useAiBuilder({ planId: 'plan-0', isBlank: false, prepare: async () => ({ ok: true }), onApplied: () => undefined });
-    return <AiBuilderSheet open onClose={() => undefined} ai={ai} isBlank={false} sc={lightTokens} />;
+    return <RomanBeside ai={ai} rows={ROWS} />;
   }
   beforeEach(() => {
     jest.spyOn(aiBuilderApi, 'getStatus').mockResolvedValue(STATUS);
     jest.spyOn(coachAiConsentApi, 'grant').mockResolvedValue(ok('granted'));
   });
 
-  it('the builder sheet: CAC-5 with Turn on Roman, the instruction kept, asked again after Allow', async () => {
+  it('the builder: CAC-5 with Turn on Roman under the strip, the instruction kept, asked again after Allow', async () => {
     const propose = jest.spyOn(aiBuilderApi, 'propose').mockRejectedValueOnce(TYPED_403).mockResolvedValue(PROPOSAL);
     const r = await render(<Builder />);
+    await fireEvent.press(await r.findByTestId('ai-prompt-bar'));
     await fireEvent.changeText(await r.findByTestId('ai-builder-input'), 'swap squats');
     await fireEvent.press(r.getByTestId('ai-builder-send'));
     expect(await r.findByText('Roman is off')).toBeTruthy();
     expect(r.queryByTestId('ai-builder-error')).toBeNull();
-    expect(r.getByTestId('ai-builder-input').props.value).toBe('swap squats');
+    expect(r.getByTestId('ai-prompt-bar').props.accessibilityLabel).toBe(`Ask Roman to change this workout. ${ROMAN_DISCLOSURE} swap squats`);
     await fireEvent.press(r.getByTestId('ai-builder-roman-off-turn-on'));
     await fireEvent.press(await r.findByTestId('ai-builder-roman-off-coach-sheet-allow'));
     expect(await r.findByTestId('ai-builder-review')).toBeTruthy();
@@ -289,15 +292,16 @@ describe('workout builder Ask AI', () => {
     expect(r.queryByTestId('ai-builder-roman-off')).toBeNull();
   });
 
-  it('the week sheet: CAC-5 instead of the error line; after Allow the week is asked again', async () => {
+  it('a whole week: CAC-5 instead of the error line; after Allow the week is asked again', async () => {
     const propose = jest.spyOn(aiBuilderApi, 'propose').mockRejectedValueOnce(TYPED_403).mockResolvedValue(PROPOSAL);
-    const r = await render(<WeekAiSheet action="progress" week={0} days={[DAY]} status={STATUS} onClose={() => undefined} onApplied={() => undefined} />);
+    const r = await render(<RomanWeek days={[DAY]} status={STATUS} />);
+    await fireEvent.press(r.getByTestId('week-ai-progress'));
     expect(await r.findByText('Roman is off')).toBeTruthy();
     expect(r.queryByTestId('week-ai-error')).toBeNull();
-    await fireEvent.press(r.getByTestId('week-ai-roman-off-turn-on'));
-    await fireEvent.press(await r.findByTestId('week-ai-roman-off-coach-sheet-allow'));
+    await fireEvent.press(r.getByTestId('ai-builder-roman-off-turn-on'));
+    await fireEvent.press(await r.findByTestId('ai-builder-roman-off-coach-sheet-allow'));
     expect(await r.findByTestId('week-ai-day-0')).toBeTruthy();
     expect(propose).toHaveBeenCalledTimes(2);
-    expect(r.queryByTestId('week-ai-roman-off')).toBeNull();
+    expect(r.queryByTestId('ai-builder-roman-off')).toBeNull();
   });
 });

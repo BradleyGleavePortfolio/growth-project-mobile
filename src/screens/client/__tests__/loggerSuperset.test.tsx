@@ -9,6 +9,7 @@ import { Alert, AppState, Dimensions, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+jest.mock('../active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { romanChat: false, shareSheetV2: false, clientTrainV2: false } }));
 const mockUser = { id: 'client-a', role: 'student', coach_id: 'sam' };
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
@@ -378,6 +379,40 @@ describe('changed on the way', () => {
     expect(await play(view)).toBe('B1* B2*');
   });
 
+  // [the rests the coach wrote, what is done before the first exercise is removed, the rest after the next set]
+  it.each<[string, [number | null, number | null], (view: View) => Promise<unknown>, string]>([
+    ['its own', [90, 45], async () => undefined, '0:45'], ['none was written: the timer\'s own', [90, null], async () => undefined, '1:00'],
+    ['the client chose another one', [90, 45], (view) => pressLabel(view, 'Set rest for the superset to 120 seconds'), '2:00'],
+    ['swapped on the way', [90, 45], (view) => swap(view, 'Push-up', false), '0:45'],
+  ])('one of two removed: the other rests as the coach wrote for it, %s', async (_what, [a, b], before, time) => {
+    const view = await open({ ...PULL, rest: a }, { ...PUSH, rest: b });
+    await before(view);
+    await pressLabel(view, 'Remove Pull-up');
+    expect(await tick(view, 'A1')).toBe('A1*');
+    expect(within(view.getByTestId('rest-timer')).getByText(time)).toBeTruthy();
+  });
+
+  it("after a swap the name of last time's numbers says which set they come from", async () => {
+    mockHistory = [{ id: 'w', exercises: [{ exercise_name: 'Chin-up', sets_completed: 2, weight_per_set: [20, 25], reps_per_set: [7, 5] }] }];
+    const view = await open(...PAIR);
+    await tick(view, 'A1', 'B1');
+    await swap(view, 'Pull-up');
+    expect(view.getByLabelText('Chin-up, use previous set 1: 20 pounds, 7 reps')).toBeTruthy(); // it stands in round 2
+    await tick(view, 'B1', 'C2');
+    expect(view.getByLabelText('Chin-up, use previous set 2: 25 pounds, 5 reps')).toBeTruthy();
+  });
+
+  it('a set of the one swapped away is opened again: it is not the next one, holds no round open and can be done again', async () => {
+    const view = await open(...PAIR.map((r) => ({ ...r, sets: 2 })));
+    await tick(view, 'A1');
+    await swap(view, 'Pull-up');
+    await tick(view, 'A1');
+    expect([view.getByTestId('set-done-0-0').props.accessibilityState.checked, next(view)]).toEqual([false, 'C1']);
+    expect(await play(view)).toBe('C1* B1 C2*');
+    await tick(view, 'A1');
+    expect(view.getByText('4 / 4 sets')).toBeTruthy();
+  });
+
   // The arrows, as on the coach's page: the row, the way, the order after it.
   it.each<[string, number, -1 | 1, string]>([
     ['inside: past the next one', 1, 1, 'Squat Push-up Pull-up Curl Row Dip'], ['at its lower edge: the whole superset, past the next one in one jump', 2, 1, 'Squat Curl Row Pull-up Push-up Dip'],
@@ -442,6 +477,7 @@ describe('the app is left', () => {
   });
 });
 
+// LINE-MENU-M: the completion also names each row of the coach and the sets that were asked for; the rest is as it was.
 it('what is sent is what main sends: exercise by exercise, every set', async () => {
   const view = await open({ ...PULL, sets: 2, note: 'Slow.' }, { ...PUSH, sets: 2, unit: 'seconds' }, { ...SQUAT, sets: 1, id: 'seed:legs-004' });
   await tick(view, 'A1', 'B1', 'A2', 'C1');
@@ -459,9 +495,9 @@ it('what is sent is what main sends: exercise by exercise, every set', async () 
   };
   const set = (set_index: number, status = 'completed') => ({ set_index, status, actual_reps: 8, actual_weight_lbs: 50 });
   const completion_payload = { exercises: [
-    { exerciseName: 'Pull-up', workoutPlanExerciseId: null, sets: [set(1), set(2)] },
-    { exerciseName: 'Push-up', workoutPlanExerciseId: null, sets: [set(1), set(2, 'skipped')] },
-    { exerciseName: 'Squat', workoutPlanExerciseId: null, sets: [set(1)] },
+    { exerciseName: 'Pull-up', workoutPlanExerciseId: null, plan_order: 1, asked_sets: 2, sets: [set(1), set(2)] },
+    { exerciseName: 'Push-up', workoutPlanExerciseId: null, plan_order: 2, asked_sets: 2, sets: [set(1), set(2, 'skipped')] },
+    { exerciseName: 'Squat', workoutPlanExerciseId: null, plan_order: 3, asked_sets: 1, sets: [set(1)] },
   ] };
   expect(mockCreate.mock.calls).toStrictEqual([[payload]]);
   expect(mockQueue.mock.calls).toStrictEqual([[{

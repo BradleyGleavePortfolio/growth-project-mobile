@@ -23,6 +23,7 @@ import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { ClientDetailStyles } from './styles';
 import { logger } from '../../../utils/logger';
 
+import { sleepNight, sleepWeek } from '../../../components/home/rings/homeRings';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { WearableSamplesError } from '../../../api/wearablesSamplesApi';
 import { RecoveryRingHero } from '../../client/wearables/cards/RecoveryRingHero';
@@ -47,12 +48,6 @@ export interface SleepRecoveryTabProps {
   styles: ClientDetailStyles;
 }
 
-function windowRange(): { from: string; to: string } {
-  const to = new Date();
-  const from = new Date(to.getTime() - 7 * 24 * 60 * 60 * 1000);
-  return { from: from.toISOString(), to: to.toISOString() };
-}
-
 /** True when the thrown error is an authorisation failure (IDOR-gated). */
 function isForbidden(error: unknown): boolean {
   if (error instanceof WearableSamplesError) return error.status === 403;
@@ -64,14 +59,14 @@ function isForbidden(error: unknown): boolean {
 }
 
 export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabProps) {
-  const { from, to } = useMemo(() => windowRange(), []);
+  const now = new Date();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const localStyles = useMemo(() => makeStyles(colors), [colors]);
 
   const query = useWearableSamples({
     bucket: 'SLEEP_RECOVERY',
     clientId,
-    from,
-    to,
+    ...sleepWeek(now, timeZone),
     granularity: 'day',
     preferredOnly: true,
   });
@@ -125,12 +120,15 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
   return (
     <View testID="coach-recovery-tab">
       {/* Hero + medical-style anomaly band directly beneath it. */}
-      <View style={localStyles.heroWrap}>
-        <RecoveryRingHero score={score} colors={colors} size={200} />
+      <View style={[localStyles.heroWrap, score === null && localStyles.heroNight]}>
+        <RecoveryRingHero score={score} night={data && sleepNight(data, now, timeZone)} colors={colors} size={200} />
         <AnomalyBand trend={hrvTrend} colors={colors} />
       </View>
 
-      <WearableInsightPanel side="coach" bucket="SLEEP_RECOVERY" clientId={clientId} />
+      {/* HEALTH-EMPTY: without a sample there is nothing for Roman to read. */}
+      {data?.series.some((s) => s.sample_count > 0) && (
+        <WearableInsightPanel side="coach" bucket="SLEEP_RECOVERY" clientId={clientId} />
+      )}
 
       <View style={{ marginTop: 14 }}>
         <SleepStagesCard stages={stages} colors={colors} />
@@ -246,6 +244,7 @@ function makeStyles(colors: ThemeColors) {
     },
     retryText: { color: '#FFFFFF', fontWeight: '600', fontSize: 15 },
     heroWrap: { alignItems: 'center' },
+    heroNight: { marginBottom: 14 }, // Roman's card under it has no space of its own
     anomalyWrap: { width: '100%', marginTop: 12 },
     anomalyLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 4 },
     anomalyTrack: {

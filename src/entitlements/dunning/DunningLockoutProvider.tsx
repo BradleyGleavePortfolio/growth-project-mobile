@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState, BackHandler, StyleSheet, View, type AppStateStatus } from 'react-native';
 import { NavigationContainerRefContext } from '@react-navigation/native';
 import { featureFlags } from '../../config/featureFlags';
+import { openFood } from '../../navigation/openFood';
 import { queryClient } from '../../services/queryClient';
 import { captureError } from '../../services/sentry';
 import { dunningApi, type CancelPlanResponse, type ClientDunningStatus } from './dunningApi';
@@ -27,16 +28,16 @@ export const REACHABLE_WHILE_LOCKED: ReadonlySet<string> = new Set([
 /**
  * Owner ruling 2026-10-08 23:5x: no client is ever locked out of basic
  * functions. The screens ClientNavigator wraps OWN (@OpenToCoachlessClient
- * routes, which pass the lockout, b#899) and the Train and Food tabs stay
+ * routes, which pass the lockout, b#899) and the Train and Food tabs ('Log', until its first page FoodDay stands) stay
  * open and show the DunningBanner (DunningOwnScreen). Habits (/habits,
  * /check-ins) and New routine (/routines, local exercise list) are basic self
  * logging too. AIGuide is OWN but is Roman on /ai, a locked paid surface.
  * Home and the rest keep the lockout.
  */
 export const OPEN_FOR_OWN_LOGGING: ReadonlySet<string> = new Set([
-  'WorkoutTab', 'Log', 'PlanMeal', 'WorkoutMain', 'ActiveWorkout', 'WorkoutHistoryEdit', 'ClientWorkoutViewer',
+  'WorkoutTab', 'Log', 'FoodDay', 'PlanMeal', 'WorkoutMain', 'ActiveWorkout', 'WorkoutHistoryEdit', 'ClientWorkoutViewer',
   'WorkoutAssignmentDetail', 'ClientDailyMealPlan', 'Fast', 'ClientMacros', 'Habits', 'RoutineBuilder', 'YourWeeks',
-  'FoodWeek', 'Kitchen',
+  'FoodWeek', 'Kitchen', 'BuiltMeal',
 ]);
 
 /**
@@ -45,7 +46,7 @@ export const OPEN_FOR_OWN_LOGGING: ReadonlySet<string> = new Set([
  * /coach/my-guidelines) pass the lockout on the server, so the course and
  * Learn screens stay open behind the switch that shows them. With a switch
  * off its screens keep the lockout, exactly as before. The coach's guidelines
- * are Train's own page whatever the switches say, so no switch closes them.
+ * need no switch here: their page is registered only with learnHub.
  */
 export const OPEN_FOR_LEARN: ReadonlyArray<{ flag: 'learnCourses' | 'learnHub' | null; routes: ReadonlySet<string> }> = [
   { flag: 'learnCourses', routes: new Set(['Course', 'CourseWeek', 'CourseLesson', 'CourseComplete']) },
@@ -265,8 +266,8 @@ export function DunningLockoutProvider({
   const goBackToOpen = useCallback(() => {
     if (navRoot?.isReady() && navRoot.canGoBack()) navRoot.goBack();
   }, [navRoot]);
-  const openFood = useCallback(() => {
-    if (navRoot?.isReady()) navRoot.navigate('Log');
+  const toFood = useCallback(() => {
+    if (navRoot?.isReady()) openFood(navRoot);
   }, [navRoot]);
   const openTrain = useCallback(() => {
     if (navRoot?.isReady()) navRoot.navigate('WorkoutTab');
@@ -358,7 +359,7 @@ export function DunningLockoutProvider({
             onSignOut={onSignOut}
             supportReference={dunningLockoutStore.lastSignal()?.requestId ?? null}
             onBack={backToOpen ? goBackToOpen : undefined}
-            onOpenFood={navRoot ? openFood : undefined}
+            onOpenFood={navRoot ? toFood : undefined}
             onOpenTrain={navRoot ? openTrain : undefined}
             onOpenHabits={navRoot ? openHabits : undefined}
           />

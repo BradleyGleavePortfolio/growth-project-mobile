@@ -178,7 +178,6 @@ function SettingsStack() {
   return (
     <Settings.Navigator screenOptions={{ headerShown: false }}>
       <Settings.Screen name="SettingsHome" component={CoachSettings} />
-      <Settings.Screen name="BothPillars" component={() => <Text>Cross pillar destination</Text>} />
       <Settings.Screen name="ImportData" component={() => <Text>Import destination</Text>} />
     </Settings.Navigator>
   );
@@ -217,30 +216,14 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-describe('Both pillars entry', () => {
-  it.each(['fitness_only', 'finance_only', null] as const)('hides the entry for %s', async (practice_type) => {
-    jest.mocked(practiceTypeApi.get).mockResolvedValue({ data: { practice_type } } as Awaited<ReturnType<typeof practiceTypeApi.get>>);
-    const screen = await mount();
-    await waitFor(() => expect(practiceTypeApi.get).toHaveBeenCalled());
-    expect(screen.queryByText('Both pillars view')).toBeNull();
-    expect(screen.queryByText('Cross-pillar practice')).toBeNull();
-  });
-
-  it('hides the entry while unknown or after a failed practice read', async () => {
-    jest.mocked(practiceTypeApi.get).mockRejectedValueOnce(new Error('Network Error'));
-    const screen = await mount();
-    expect(screen.queryByText('Both pillars view')).toBeNull();
-    await waitFor(() => expect(practiceTypeApi.get).toHaveBeenCalled());
-    expect(screen.queryByText('Both pillars view')).toBeNull();
-  });
-
-  it('opens the registered BothPillars route for a both practice', async () => {
-    jest.mocked(practiceTypeApi.get).mockResolvedValue({ data: { practice_type: 'both' } } as Awaited<ReturnType<typeof practiceTypeApi.get>>);
-    const screen = await mount();
-    await fireEvent.press(await screen.findByLabelText('Open the cross-pillar coach surface'));
-    expect(ref.getCurrentRoute()?.name).toBe('BothPillars');
-    expect(screen.getByText('Cross pillar destination')).toBeTruthy();
-  });
+// HIDDEN-OUT-M: the second product's row left the app; the page no longer asks the server which practice the coach has.
+it.each(['both', 'fitness_only', 'finance_only', null] as const)('a coach of type %s sees no row about a second product, and the page does not ask', async (practice_type) => {
+  jest.mocked(practiceTypeApi.get).mockResolvedValue({ data: { practice_type } } as Awaited<ReturnType<typeof practiceTypeApi.get>>);
+  const screen = await mount();
+  await waitFor(() => expect(screen.getByTestId('settings-active-clients-value').props.children).toBe('0'));
+  await act(async () => { await new Promise((done) => { setImmediate(done); }); });
+  expect(screen.queryByText(/pillar/i)).toBeNull();
+  expect(practiceTypeApi.get).not.toHaveBeenCalled();
 });
 
 describe('Notification preferences row', () => {
@@ -258,7 +241,7 @@ describe('Notification preferences row', () => {
 // SMALL-TRUTHS-M, 5: the page behind it offers e-mail when the app has no chat.
 it('the Support row says what the page behind it does, with e-mail and with a chat', async () => {
   const r = await mount();
-  expect(r.getByLabelText('Contact support').props.accessibilityHint).toBe('Opens the support page');
+  expect(r.getByLabelText('Support, Write to the support team.').props.accessibilityHint).toBe('Opens the support page');
   expect(r.getByText('Write to the support team.')).toBeTruthy();
   expect(r.queryByText(/chat/i)).toBeNull();
 });

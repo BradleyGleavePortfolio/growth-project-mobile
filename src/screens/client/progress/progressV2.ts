@@ -9,6 +9,7 @@ import { workoutWeek, type WorkoutWeek } from '../../coach/client-detail/thisWee
 import { assignmentDay, workoutDay } from '../../../utils/workout/workoutDay';
 import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
+import { formatDate } from '../../../utils/date';
 import type { WeightLog } from '../../../types';
 
 export type WeightUnit = 'lb' | 'kg';
@@ -20,6 +21,8 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 export const unitOf = (weightUnit?: string | null): WeightUnit => (weightUnit === 'kg' ? 'kg' : 'lb');
 export const toUnit = (lbs: number, unit: WeightUnit) => (unit === 'kg' ? lbs * KG : lbs);
 export const toLbs = (value: number, unit: WeightUnit) => (unit === 'kg' ? value / KG : value);
+/** What counts as a weight. The server takes 40 to 1,500 lb; the kg bounds stay inside it once converted. */
+export const BOUNDS = { lb: [40, 1500], kg: [18.2, 680] } as const;
 /** One decimal, always: 168.9, 0.3. */
 export const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 /** A calendar day as UTC midnight, the x the 2a chart buckets on. */
@@ -54,6 +57,20 @@ export function trendMove(lbs: number, unit: WeightUnit): string {
   const n = one(Math.abs(toUnit(lbs, unit)));
   return n === '0.0' ? 'Trend steady' : `Trend ${lbs < 0 ? 'down' : 'up'} ${n} ${unit}`;
 }
+
+const yearOf = (day: string, today: string) => (day.slice(0, 4) === today.slice(0, 4) ? '' : `, ${day.slice(0, 4)}`);
+/** WEIGH-IN-FIX-M: "December 18", with the year when it is not this one. */
+export const dayYear = (day: string, today: string) => `${monthDay(day)}${yearOf(day, today)}`;
+/** "Today, December 23", "Yesterday, December 22", else "Friday, December 18". */
+export function dayWords(day: string, today: string): string {
+  const ago = (dayX(today) - dayX(day)) / DAY;
+  return `${ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : WEEKDAYS[utc(dayX(day)).getUTCDay()]}, ${dayYear(day, today)}`;
+}
+/** What a screen reader hears of a weigh-in: "December 18, 171.0 pounds, After the gym"; `of`: its note, or the device it is of. */
+export const spokenWeighIn = (log: WeightLog, unit: WeightUnit, today: string, of?: string | null) =>
+  [dayYear(log.date, today), `${one(toUnit(log.weight, unit))} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, of].filter(Boolean).join(', ');
+/** A row's day: "Fri, Dec 18". */
+export const rowDay = (day: string, today: string) => `${formatDate(day, 'shortDay')}${yearOf(day, today)}`;
 
 /** C8-S-227: "Monday was 169.1 lb" within the week, else "October 6 was ...". Null for today. */
 export function lastWas(log: WeightLog | null, unit: WeightUnit, today: string): string | null {

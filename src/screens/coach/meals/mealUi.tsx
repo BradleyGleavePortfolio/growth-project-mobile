@@ -47,10 +47,10 @@ export const sortedSlots = (p: DailyMealPlan) => [...p.slots].sort((a, b) => a.o
 /**
  * `trailing` sits at the right of the Back row (the meal page's "Edit details"); without it the masthead is as before.
  * `underBar`: the page keeps the phone's own bar in this same green (navigation/forestBar.tsx), which has Back, the clock's
- * height and the strip behind it, so the title starts right under the bar.
+ * height and the strip behind it, so the title starts right under the bar. `square`: Roman's strip stands right under it.
  */
-export function Masthead({ title, sub, onBack, trailing, underBar = false, children }: { title: React.ReactNode; sub?: string; onBack?: () => void;
-  trailing?: React.ReactNode; underBar?: boolean; children?: React.ReactNode }) {
+export function Masthead({ title, sub, onBack, trailing, underBar = false, square = false, children }: { title: React.ReactNode; sub?: string; onBack?: () => void;
+  trailing?: React.ReactNode; underBar?: boolean; square?: boolean; children?: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const clock = useScreenInsets().top + layout.statusBarGap;
   const back = onBack ? (
@@ -60,7 +60,7 @@ export function Masthead({ title, sub, onBack, trailing, underBar = false, child
     </Pressable>
   ) : null;
   return (
-    <View style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: underBar ? spacing.xs : clock }]}>
+    <View style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: underBar ? spacing.xs : clock }, square && s.square]}>
       {underBar ? null : <ForestStatusBar />}
       {trailing ? <View style={s.backRow}>{back}{trailing}</View> : back}
       {typeof title === 'string' ? <Text accessibilityRole="header" style={[s.title, { color: sc.textOnAccent }]}>{title}</Text> : title}
@@ -145,9 +145,10 @@ export function FirstCard({ title, body, children }: { title: string; body?: str
 /**
  * Masthead choice chips, one picked (cream fill, ink text); selection haptic. `pick` ends the row with a chip that
  * opens a date picker; when the choice is none of the items, that chip is the picked one and says it (`chosen`).
+ * `again`: a tap on the one that is on already is told too, for a page that chose it itself.
  */
-export function Chips<T extends string | number>({ items, value, onChange, label, scroll, pick }: { items: [T, string][]; value: T; onChange: (v: T) => void; label: string;
-  scroll?: boolean; pick?: { label: string; open: boolean; onPress: () => void; chosen?: string } }) {
+export function Chips<T extends string | number>({ items, value, onChange, label, scroll, again, pick }: { items: [T, string][]; value: T; onChange: (v: T) => void; label: string;
+  scroll?: boolean; again?: boolean; pick?: { label: string; open: boolean; onPress: () => void; chosen?: string } }) {
   const { semanticColors: sc } = useTheme();
   const look = (on: boolean) => ({ borderColor: on ? sc.bgSurface : sc.data.plannedOnDark, backgroundColor: on ? sc.bgSurface : 'transparent' });
   const ink = (on: boolean) => [on ? typography.bodyMd : typography.body, { color: on ? sc.textPrimary : sc.textOnAccent }];
@@ -157,7 +158,7 @@ export function Chips<T extends string | number>({ items, value, onChange, label
         const on = key === value;
         return (
           <Pressable key={String(key)} accessibilityRole="radio" accessibilityLabel={text} accessibilityState={{ checked: on }}
-            onPress={() => { if (!on) { void HapticService.selection(); onChange(key); } }}
+            onPress={() => { if (!on) void HapticService.selection(); if (!on || again) onChange(key); }}
             style={({ pressed }) => [s.chip, look(on), pressed && s.pressed]}>
             <Text style={ink(on)}>{text}</Text>
           </Pressable>
@@ -178,6 +179,7 @@ export function Chips<T extends string | number>({ items, value, onChange, label
 
 export const mealStyles = StyleSheet.create({
   mast: { marginHorizontal: -layout.gutter, paddingHorizontal: layout.gutter, paddingBottom: 20, gap: 6, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
+  square: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   back: { width: layout.touchMin, height: layout.touchMin, marginLeft: -10, justifyContent: 'center' },
   backRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { ...typography.display, fontSize: 40, lineHeight: 50 },

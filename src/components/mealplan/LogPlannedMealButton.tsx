@@ -9,9 +9,10 @@
  * (utils/log/logSubmit): online it creates the food and the entry and offers
  * Undo; offline it queues them exactly like the Food log.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, layout, radius, spacing, typography, type SemanticTokens } from '../../theme/tokens';
@@ -25,6 +26,7 @@ import type { DailyMealPlanSlot } from '../../api/mealTemplatesApi';
 import { MEAL_SECTIONS } from '../../utils/log/types';
 import { logMealOfSlot, type MealFood } from '../../utils/log/foodDay';
 import { hasParts, type Eaten } from '../../utils/log/mealFoods';
+import { uncountAnswered } from '../../utils/log/answeredFood';
 import { FoodLogValidationError, submitManualLogOffline, submitManualLogOnlineWithId } from '../../utils/log/logSubmit';
 import { logApi } from '../../services/api';
 import { notifyPendingFoodLogs } from '../../services/foodLogSync';
@@ -45,6 +47,18 @@ export interface PlannedMeal {
   protein?: number | null;
   carbs?: number | null;
   fat?: number | null;
+}
+
+/** RECIPE-PAGE-M: what a meal that is on no plan (a recipe) says and does in its own way. The plan's pages pass none of it. */
+export interface OwnMeal {
+  /** The words of the link that opens the sheet; it stands in the button's place (SHOP-V1-M: the page's button is another one's). */
+  link: string;
+  /** The words over the sheet's servings row and numbers. */
+  sheet: string;
+  /** What the count of logged meals calls it. */
+  source: string;
+  /** The day the page came into view: on another day, or at another meal, a finished log gives the button back. */
+  day: string;
 }
 
 type Field = 'calories' | 'protein' | 'carbs' | 'fat';
@@ -83,6 +97,16 @@ export function plannedMealFromSlot(slot: DailyMealPlanSlot): PlannedMeal {
 const mealLabel = (t: MealType) => (MEAL_SECTIONS.find((s) => s.type === t)?.label ?? 'Meal').toLowerCase();
 const shown = (v: number | null | undefined) => (isAmount(v) ? String(Math.round(v * 10) / 10) : '');
 
+const FEWEST = 0.5;
+const MOST = 10;
+/** "1/2", "1", "1 1/2". */
+const servingsShown = (n: number) => [Math.floor(n) || '', n % 1 ? '1/2' : ''].filter(Boolean).join(' ');
+/** The sum for so many servings: whole calories, grams with at most one digit after the point. */
+const sumFor = (meal: PlannedMeal, servings: number): Values => {
+  const sum = (v: number | null | undefined, digits: number) => (isAmount(v) ? String(Math.round((Math.round(v * 1000) * servings) / 10 ** (3 - digits)) / 10 ** digits) : '');
+  return { calories: sum(meal.calories, 0), protein: sum(meal.protein, 1), carbs: sum(meal.carbs, 1), fat: sum(meal.fat, 1) };
+};
+
 function sheetProblem(values: Values, type: MealType | null): string | null {
   if ([values.protein, values.carbs, values.fat].some((v) => parseAmount(v) == null)) {
     return 'Enter protein, carbs and fat. Use 0 if there is none.';
@@ -107,16 +131,18 @@ type Phase = 'idle' | 'saving' | 'logged' | 'queued' | 'undoing';
  * `planned` (GOAL-927-M, RULING 6): today's next meal on the meal plan draws C2 C_day's filled forest button,
  * "Ate it as planned"; its tap, write, sheet, Undo and accessibility label are the link's.
  * `foods` (MEAL-FOODS-EAT-M): the meal's foods; with two or more that have their numbers, "Only part of it" logs some of them.
+ * `eaten` (MEAL-AGAIN-M): the page counts the meal as eaten; `instead` then stands in the button's place (null: nothing).
+ * `own` (RECIPE-PAGE-M): a recipe's link to the sheet, its words and the sheet's servings row; `slot` is then the meal of now.
  */
-export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, foods }: {
-  meal: PlannedMeal; slot?: string | null; planSlotId?: string; planned?: boolean; foods?: MealFood[];
+export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, foods, own, eaten = false, instead }: {
+  meal: PlannedMeal; slot?: string | null; planSlotId?: string; planned?: boolean; foods?: MealFood[]; own?: OwnMeal; eaten?: boolean; instead?: React.ReactNode;
 }) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const tiles = useMemo(() => quickAddStyles(sc), [sc]);
   const insets = useScreenInsets();
   const name = meal.name.trim();
-  const initial: Values = {
+  const initial: Values = own ? sumFor(meal, 1) : {
     calories: shown(meal.calories), protein: shown(meal.protein), carbs: shown(meal.carbs), fat: shown(meal.fat),
   };
   const [phase, setPhase] = useState<Phase>('idle');
@@ -128,15 +154,34 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
   const [type, setType] = useState<MealType | null>(null);
   // The meal and its foods as they were when "Only part of it" was tapped: what is ticked is what is logged.
   const [part, setPart] = useState<{ meal: Eaten; foods: MealFood[]; type: MealType } | null>(null);
+  // No longer eaten, as after a Remove on the Food tab: "Added to today's breakfast" gives way to the button.
+  // Eaten now, as when a read finds a save whose answer was lost: the line about the time before goes.
+  const was = useRef(eaten);
+  useEffect(() => {
+    if (was.current && !eaten) setPhase((p) => (p === 'logged' || p === 'queued' ? 'idle' : p));
+    if (!was.current && eaten) setNote(null);
+    was.current = eaten;
+  }, [eaten]);
+  const [servings, setServings] = useState(1);
+  const [loggedOn, setLoggedOn] = useState('');
+  // Set at the tap itself: more taps can come before the page is drawn again.
+  const sending = useRef(false);
+  const cameAt = own ? `${own.day} ${slot}` : '';
+  useEffect(() => { setPhase((p) => (p === 'logged' || p === 'queued' ? 'idle' : p)); }, [cameAt]);
   if (!name) return null;
 
+  const planType = mealTypeForSlot(slot);
+  // A recipe's page can stand open over midnight.
+  const loggedDay = own && loggedOn && loggedOn !== dayForNewLog() ? "yesterday's" : "today's";
   const busy = phase === 'saving' || phase === 'undoing';
   const problem = sheetProblem(values, type);
 
-  const log = async (v: Values, t: MealType, foodName = name) => {
+  const log = async (v: Values, t: MealType, foodName = name, eaten = 1) => {
+    if (sending.current) return;
+    sending.current = true;
     setPhase('saving');
     setNote(null);
-    const args = { foodName, ...v, quantity: '1', unit: 'serving', date: dayForNewLog(), mealType: t, link: { planSlotId } };
+    const args = { foodName, ...v, quantity: String(eaten), unit: 'serving', date: dayForNewLog(), mealType: t, link: { planSlotId } };
     try {
       const net = await NetInfo.fetch();
       if (!isEffectivelyOnline({ isOnline: !!net.isConnected, isInternetReachable: net.isInternetReachable })) {
@@ -146,12 +191,13 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
       } else {
         const res = await submitManualLogOnlineWithId(args);
         void HapticService.success();
-        track(AnalyticsEvents.MEAL_LOGGED, { meal_type: t, source: 'meal_plan' });
+        track(AnalyticsEvents.MEAL_LOGGED, { meal_type: t, source: own?.source ?? 'meal_plan' });
         setEntryId(res.entryId);
         setPhase('logged');
         refreshFoodLog();
       }
       setLoggedTo(t);
+      setLoggedOn(args.date);
       setSheet(false);
       setPart(null);
     } catch (err) {
@@ -160,19 +206,25 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
       setNote(err instanceof FoodLogValidationError
         ? err.message
         : errorMessage(err, 'This meal was not added. Check the connection and try again.'));
+    } finally {
+      sending.current = false;
     }
   };
 
-  const onPress = () => {
-    const t = mealTypeForSlot(slot);
-    if (t && !sheetProblem(initial, t)) {
-      void log(initial, t);
-      return;
-    }
+  const openSheet = () => {
     setValues(initial);
-    setType(t);
+    setServings(1);
+    setType(planType);
     setNote(null);
     setSheet(true);
+  };
+  const onPress = () => {
+    if (planType && !sheetProblem(initial, planType)) void log(initial, planType);
+    else openSheet();
+  };
+  const serve = (n: number) => {
+    setServings(n);
+    setValues(sumFor(meal, n));
   };
 
   const close = () => {
@@ -180,7 +232,6 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
     setNote(null);
   };
 
-  const planType = mealTypeForSlot(slot);
   const openPart = foods && planType && hasParts(foods) && !sheetProblem(initial, planType) ? () => {
     setNote(null);
     setPart({ meal: { name, kcal: Number(initial.calories), protein: Number(initial.protein), carbs: Number(initial.carbs), fat: Number(initial.fat) }, foods, type: planType });
@@ -192,9 +243,10 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
     setNote(null);
     try {
       await logApi.deleteEntry(entryId);
+      uncountAnswered(entryId);
       setEntryId(null);
       setPhase('idle');
-      setNote(`Removed from today's ${mealLabel(loggedTo)}.`);
+      setNote(`Removed from ${loggedDay} ${mealLabel(loggedTo)}.`);
       refreshFoodLog();
     } catch (err) {
       setPhase('logged');
@@ -202,7 +254,12 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
     }
   };
 
-  const button = (
+  const button = own ? (
+    <HapticPressable onPress={openSheet} disabled={busy} accessibilityRole="button" accessibilityLabel={own.link} accessibilityState={{ disabled: busy, busy }}
+      style={[styles.action, styles.partLink]}>
+      <Text style={styles.partText}>{own.link}</Text>
+    </HapticPressable>
+  ) : (
     <HapticPressable onPress={onPress} disabled={busy} accessibilityRole="button"
       accessibilityLabel={`Log this meal: ${name}`} accessibilityState={{ disabled: busy, busy }} style={planned ? styles.planned : styles.action}>
       <Text style={planned ? styles.plannedText : styles.link}>{phase === 'saving' ? 'Saving…' : planned ? 'Ate it as planned' : 'Log this meal'}</Text>
@@ -211,20 +268,20 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
   return (
     <View style={styles.wrap}>
       {phase === 'logged' || phase === 'undoing' ? (
-        <View style={styles.row}>
-          <Text style={styles.muted} accessibilityLiveRegion="polite">{`Added to today's ${mealLabel(loggedTo)}.`}</Text>
+        <View style={[styles.row, own && styles.apart]}>
+          <Text style={styles.muted} accessibilityLiveRegion="polite">{`Added to ${loggedDay} ${mealLabel(loggedTo)}.`}</Text>
           {entryId ? (
             <HapticPressable onPress={undo} disabled={busy} accessibilityRole="button"
-              accessibilityLabel={`Undo, remove ${name} from today's food log`} style={styles.action}>
+              accessibilityLabel={`Undo, remove ${name} from ${loggedDay} food log`} style={styles.action}>
               <Text style={styles.link}>{phase === 'undoing' ? 'Removing…' : 'Undo'}</Text>
             </HapticPressable>
           ) : null}
         </View>
       ) : phase === 'queued' ? (
         <Text style={styles.muted} accessibilityLiveRegion="polite">
-          {`Saved offline. It syncs to today's ${mealLabel(loggedTo)} when the connection returns.`}
+          {`Saved offline. It syncs to ${loggedDay} ${mealLabel(loggedTo)} when the connection returns.`}
         </Text>
-      ) : openPart ? (
+      ) : eaten && instead !== undefined && !busy ? instead : openPart ? (
         <View style={planned ? undefined : styles.row}>
           {button}
           <HapticPressable onPress={openPart} disabled={busy} accessibilityRole="button" accessibilityLabel={`Only part of it: ${name}`}
@@ -252,9 +309,19 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
                 <Text style={styles.title} accessibilityRole="header">{name}</Text>
                 <Text style={styles.body14}>
                   {FIELDS.some(([f]) => initial[f])
-                    ? "Adds one entry to today's food log. Values come from your meal plan; change any that differ."
+                    ? own?.sheet ?? "Adds one entry to today's food log. Values come from your meal plan; change any that differ."
                     : "Adds one entry to today's food log."}
                 </Text>
+                {own ? (
+                  <View style={styles.servings} testID="meal-servings-row">
+                    <Text style={styles.servingsLabel}>Servings</Text>
+                    <View style={styles.stepper}>
+                      <Step icon="remove" label="Fewer servings" off={busy || servings <= FEWEST} onPress={() => serve(servings - 0.5)} />
+                      <Text testID="meal-servings" style={styles.count} accessibilityLiveRegion="polite" accessibilityLabel={`${servingsShown(servings)} ${servings > 1 ? 'servings' : 'serving'}`}>{servingsShown(servings)}</Text>
+                      <Step icon="add" label="More servings" off={busy || servings >= MOST} onPress={() => serve(servings + 0.5)} />
+                    </View>
+                  </View>
+                ) : null}
                 <MealChoiceRow value={type} onChange={setType} style={styles.choices} restColor={colors.graphite} />
                 {[FIELDS.slice(0, 2), FIELDS.slice(2)].map((pair) => (
                   <View key={pair[0][0]} style={tiles.row}>
@@ -268,7 +335,7 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
                   </View>
                 ))}
                 {note || problem ? <Text style={[styles.body14, styles.problem]} accessibilityRole="alert">{note || problem}</Text> : null}
-                <HapticPressable onPress={() => { if (type && !problem) void log(values, type); }}
+                <HapticPressable onPress={() => { if (type && !problem) void log(values, type, name, servings); }}
                   disabled={!!problem || busy} accessibilityRole="button" accessibilityState={{ disabled: !!problem || busy }}
                   style={[styles.planned, styles.save, (problem || busy) ? styles.saveOff : null]}>
                   <Text style={[styles.plannedText, problem || busy ? styles.saveOffText : null]}>
@@ -284,6 +351,18 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, 
         </Modal>
       ) : null}
     </View>
+  );
+}
+
+/** Minus or plus beside the count of the servings. */
+function Step({ icon, label, off, onPress }: { icon: 'remove' | 'add'; label: string; off: boolean; onPress: () => void }) {
+  const { semanticColors: sc } = useTheme();
+  const styles = useMemo(() => makeStyles(sc), [sc]);
+  return (
+    <HapticPressable intent="light" disableAnimation onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label}
+      accessibilityState={{ disabled: off }} style={styles.step}>
+      <Ionicons name={icon} size={22} color={off ? sc.textOnDisabled : sc.accent} />
+    </HapticPressable>
   );
 }
 
@@ -305,6 +384,15 @@ function makeStyles(sc: SemanticTokens) {
     partLink: { alignSelf: 'center', paddingHorizontal: 8, marginTop: 4 },
     partText: { ...typography.bodyMd, color: sc.accentText, textDecorationLine: 'underline' },
     muted: { ...typography.bodySmall, color: sc.textMuted },
+    // RECIPE-PAGE-M (sheet 44, frames 6 and 7): the answer left and Undo right; the servings row.
+    apart: { justifyContent: 'space-between' },
+    servings: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14 },
+    servingsLabel: { ...typography.body, color: sc.textPrimary },
+    stepper: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    step: {
+      width: layout.touchMin, height: layout.touchMin, borderRadius: radius.button, borderWidth: 1, borderColor: sc.border, alignItems: 'center', justifyContent: 'center',
+    },
+    count: { ...typography.h2, color: sc.textPrimary, minWidth: 52, textAlign: 'center', fontVariant: ['lining-nums'] },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: sc.overlay },
     sheet: {
       backgroundColor: sc.bgPrimary, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, maxHeight: '92%',

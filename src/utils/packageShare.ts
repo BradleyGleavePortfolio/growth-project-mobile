@@ -1,5 +1,5 @@
 // Single source of truth for package share URLs. Reused by:
-//   • CoachPackageEditScreen.handleShare (native share sheet)
+//   • payments/packageSharing.tsx (native share sheet and QR code)
 //   • Deep-link parsing in RootNavigator (tgp:// and HTTPS prefixes)
 //
 // The universal-link host stays in lockstep with the AASA / assetlinks

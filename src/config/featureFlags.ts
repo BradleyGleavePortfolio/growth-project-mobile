@@ -182,15 +182,13 @@ export const featureFlags = {
 
   // ─── Launch — Roman-led client tutorial (C08 + C09) ──────────────────────
   /**
-   * The action-gated Roman tour after the plan reveal, the pinned macro and
-   * plan explanation cards on Home and Train, the Home "Message your coach"
-   * row, the Profile and more "Connected devices" / "Health and sleep" rows at
+   * Roman's tips, one card at the top of each page the first time it is opened
+   * (src/tour/README.md), the pinned macro card and the "Message your coach"
+   * row on the older Home, the Profile and more "Connected devices" / "Health and sleep" rows at
    * the top of the list (AUDIT-11-125: without it they still show after the
    * plan rows on iPhone and in Health Connect builds), and Settings > Tutorial. OFF by default unconditionally (owner decision
    * T-1); ON only in the `clinic` EAS build profile. Turning it off is the
-   * whole rollback: no overlay, no cards, no rows, and startClientTutorial()
-   * returns false. See src/tutorial/README.md for the companion flags the
-   * clinic build needs.
+   * whole rollback: no tips, no cards, no rows.
    *
    * env: EXPO_PUBLIC_FF_CLIENT_TUTORIAL
    */
@@ -222,9 +220,9 @@ export const featureFlags = {
    *  at most two suggested actions, list rows for busy kinds). Needs coachBrief
    *  too. Off in every profile; off shows today's brief screen unchanged. */
   coachBriefGate: readFlag('EXPO_PUBLIC_FF_COACH_BRIEF_GATE', false),
-  /** Admin Control Room — governance view, gated to admin role. */
+  /** Admin Control Room. No route reads it since HIDDEN-OUT-M; it goes with the page's file. */
   adminControlRoom: readFlag('EXPO_PUBLIC_FF_ADMIN_CONTROL_ROOM', isDev),
-  /** Private community hub — rooms, cohorts, announcements, coach-led threads. */
+  /** Private community hub. No route reads it since HIDDEN-OUT-M; it goes with the page's file. */
   privateCommunityHub: readFlag('EXPO_PUBLIC_FF_PRIVATE_COMMUNITY_HUB', isDev),
   /** Voice notes in community chat: hold the mic to record, rows play them back. ON in v1 on iPhone and Android
    *  (#203-E181, SWITCH-ON-M under #ALM-E116), free for every member. The server's own switch is the off switch:
@@ -682,10 +680,10 @@ export const featureFlags = {
    */
   coachAiCredits: readFlag('EXPO_PUBLIC_FF_COACH_AI_CREDITS', false),
   /**
-   * Roman's line N7 ("Ask me as often as you like. Every conversation uses
-   * your AI credits.") on the AI credit screens. It is true only once
-   * backend #1016 (coaches have no daily Roman number, NOLOCK-R3) is deployed,
-   * so it has its own switch. OFF by default unconditionally.
+   * Nothing reads it since CREDITS-CLEAR-M (12-27): Roman's line N7 ("Ask me
+   * as often as you like. Every conversation uses your AI credits.") left the
+   * setup. It stays because eas.json names it and may not change. OFF by
+   * default unconditionally.
    *
    * env: EXPO_PUBLIC_FF_COACH_ROMAN_NO_DAILY_LIMIT
    */

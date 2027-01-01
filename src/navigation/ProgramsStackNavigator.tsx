@@ -25,6 +25,7 @@ import MealPlanAssignScreen from "../screens/coach/meals/MealPlanAssignScreen";
 import { featureFlags } from "../config/featureFlags";
 import type { ProgramsStackParamList } from "../screens/coach/programs/types";
 import { mast } from "../screens/client/workouts/workoutStyleC";
+import { forestBar, forestBarLayout } from "./forestBar";
 import { colors, voiceFaces } from "../theme/tokens";
 
 const Stack = createNativeStackNavigator<ProgramsStackParamList>();
@@ -50,12 +51,14 @@ export default function ProgramsStackNavigator() {
       <Stack.Screen
         name="ProgramEditor"
         component={ProgramEditorScreen}
-        options={{ title: "Program" }}
+        options={{ title: "Program", ...forestBar }}
+        layout={forestBarLayout}
       />
       <Stack.Screen
         name="ProgramForm"
         component={ProgramFormScreen}
-        options={{ title: "New program" }}
+        options={{ title: "New program", ...forestBar }}
+        layout={forestBarLayout}
       />
       <Stack.Screen
         name="ProgramDayPicker"

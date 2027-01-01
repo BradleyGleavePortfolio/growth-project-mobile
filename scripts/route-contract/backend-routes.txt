@@ -1,7 +1,8 @@
-# backend-main c1743f595f14805eaebb531e97fe78710cd759a6
+# backend-main 649baf4b62badee30982fc7105110d31ac475f0c
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
+DELETE /api/coach/clients/:id/notes/:id
 DELETE /api/coach/clients/:id/workouts/:id/comment
 DELETE /api/coach/daily-meal-plans/:id
 DELETE /api/coach/invite-codes/:id
@@ -13,6 +14,7 @@ DELETE /api/community/blocks/:id
 DELETE /api/community/cohorts/:id
 DELETE /api/community/cohorts/:id/members/:id
 DELETE /api/community/cohorts/:id/notifications/silence
+DELETE /api/community/cohorts/:id/pin
 DELETE /api/community/cohorts/:id/threads/:id/leave
 DELETE /api/community/cohorts/:id/threads/:id/mute
 DELETE /api/community/messages/:id
@@ -118,6 +120,7 @@ GET /api/build-week/days/:id
 GET /api/build-week/me
 GET /api/check-ins
 GET /api/check-ins/:id
+GET /api/check-ins/ask
 GET /api/client/copilot
 GET /api/client/copilot/questions
 GET /api/coach/adjustments
@@ -135,9 +138,11 @@ GET /api/coach/brief/today
 GET /api/coach/broadcasts
 GET /api/coach/broadcasts/:id
 GET /api/coach/broadcasts/segment-options
+GET /api/coach/card
 GET /api/coach/client-tags
 GET /api/coach/clients
 GET /api/coach/clients/:id/build-week
+GET /api/coach/clients/:id/call-page
 GET /api/coach/clients/:id/check-ins
 GET /api/coach/clients/:id/consultation
 GET /api/coach/clients/:id/consultation/revisions
@@ -147,6 +152,7 @@ GET /api/coach/clients/:id/macros/current
 GET /api/coach/clients/:id/meal-plans
 GET /api/coach/clients/:id/messages
 GET /api/coach/clients/:id/messages/pins
+GET /api/coach/clients/:id/notes
 GET /api/coach/clients/:id/plan-days
 GET /api/coach/clients/:id/planned-workouts
 GET /api/coach/clients/:id/sessions/past
@@ -221,7 +227,9 @@ GET /api/community/leaderboard
 GET /api/community/me
 GET /api/community/me/activity
 GET /api/community/me/coach-inbox
+GET /api/community/me/threads
 GET /api/community/messages/:id
+GET /api/community/messages/:id/replies
 GET /api/community/moderation/flagged
 GET /api/community/plan-context/resolve
 GET /api/community/posts/:id
@@ -258,6 +266,8 @@ GET /api/exercises/search
 GET /api/fasting/history
 GET /api/foods/:id
 GET /api/foods/barcode/:id
+GET /api/foods/chains
+GET /api/foods/chains/:id
 GET /api/foods/search
 GET /api/habits
 GET /api/habits/logs
@@ -282,6 +292,8 @@ GET /api/me/delete-account/confirm
 GET /api/me/delete-account/status
 GET /api/me/feature-flags
 GET /api/me/first-win/status
+GET /api/me/foods/built
+GET /api/me/foods/built/:id
 GET /api/me/foods/favorites
 GET /api/me/foods/saved-meals
 GET /api/me/leaderboard
@@ -291,6 +303,7 @@ GET /api/me/meal-plan/today
 GET /api/me/onboarding
 GET /api/me/payout-methods
 GET /api/me/roman/usage
+GET /api/me/shopping-list
 GET /api/me/timeline
 GET /api/meal-plans
 GET /api/meal-plans/:id
@@ -324,7 +337,9 @@ GET /api/scheduling/auth/google/callback
 GET /api/scheduling/auth/google/initiate
 GET /api/scheduling/coach/availability-overrides
 GET /api/scheduling/coach/booking-options
+GET /api/scheduling/coach/bookings/dates
 GET /api/scheduling/coach/calendar
+GET /api/scheduling/coach/calendar/month
 GET /api/scheduling/coaches/:id/availability
 GET /api/scheduling/coaches/:id/open-slots
 GET /api/scheduling/coaches/:id/session-types
@@ -435,6 +450,7 @@ GET /api/v1/coach/programs/:id/assignees
 GET /api/v1/coach/programs/:id/revisions
 GET /api/v1/coach/programs/saved-workouts
 GET /api/v1/coach/purchases
+GET /api/v1/coach/unpaid-choices
 GET /api/v1/connect/accounts/me
 GET /api/v1/connect/onboarding/refresh
 GET /api/v1/connect/onboarding/return
@@ -465,6 +481,7 @@ GET /billing/update-card
 GET /checkout
 GET /consumer-health-privacy
 GET /download/android
+GET /download/android/:id
 GET /download/ios
 GET /email/unsubscribe
 GET /health
@@ -497,6 +514,7 @@ PATCH /api/ai/gateway/drafts/:id
 PATCH /api/assignments/:id
 PATCH /api/assignments/:id/complete
 PATCH /api/coach/broadcasts/:id
+PATCH /api/coach/card
 PATCH /api/coach/clients/:id/messages/:id
 PATCH /api/coach/daily-meal-plans/:id
 PATCH /api/coach/meal-plans/:id
@@ -510,10 +528,12 @@ PATCH /api/community/events/:id
 PATCH /api/community/messages/:id
 PATCH /api/community/moderation/items/:id
 PATCH /api/community/posts/:id
+PATCH /api/community/workspaces/:id
 PATCH /api/community/workspaces/:id/layout
 PATCH /api/habits/:id
 PATCH /api/lists/items/:id
 PATCH /api/me/foods/saved-meals/:id
+PATCH /api/me/shopping-list
 PATCH /api/messages/:id
 PATCH /api/notifications/preferences
 PATCH /api/scheduling/coach/availability-overrides/:id
@@ -594,9 +614,14 @@ POST /api/coach/clients/:id/macros
 POST /api/coach/clients/:id/meal-plans
 POST /api/coach/clients/:id/messages
 POST /api/coach/clients/:id/messages/:id/pin
+POST /api/coach/clients/:id/messages/done
+POST /api/coach/clients/:id/messages/photos/upload-url
 POST /api/coach/clients/:id/messages/read
 POST /api/coach/clients/:id/messages/voice-upload
 POST /api/coach/clients/:id/nudges
+POST /api/coach/clients/:id/plan-days
+POST /api/coach/clients/:id/plan-days/move
+POST /api/coach/clients/:id/plan-days/undo
 POST /api/coach/clients/:id/planned-workouts/remove
 POST /api/coach/clients/:id/time-offers
 POST /api/coach/clients/:id/unarchive
@@ -641,6 +666,7 @@ POST /api/community/blocks
 POST /api/community/challenges/:id/archive
 POST /api/community/challenges/:id/comments
 POST /api/community/challenges/:id/comments/:id/report
+POST /api/community/challenges/:id/end
 POST /api/community/challenges/:id/join
 POST /api/community/classroom/:id/archive
 POST /api/community/classroom/:id/media
@@ -659,6 +685,7 @@ POST /api/community/events/:id/replay
 POST /api/community/events/:id/rsvp
 POST /api/community/me/activity/read
 POST /api/community/messages/:id/reactions
+POST /api/community/messages/:id/replies/read
 POST /api/community/moderation/reports
 POST /api/community/posts/:id/comments
 POST /api/community/posts/:id/reactions
@@ -714,6 +741,7 @@ POST /api/me/ai-consent/roman
 POST /api/me/delete-account
 POST /api/me/delete-account/cancel
 POST /api/me/first-win/complete
+POST /api/me/foods/built
 POST /api/me/foods/favorites
 POST /api/me/foods/saved-meals
 POST /api/me/foods/saved-meals/:id/log
@@ -724,6 +752,7 @@ POST /api/me/payout-methods/financial-connections/complete
 POST /api/me/payout-methods/financial-connections/session
 POST /api/messages
 POST /api/messages/:id/pin
+POST /api/messages/photos/upload-url
 POST /api/messages/read
 POST /api/messages/report
 POST /api/messages/voice-upload
@@ -738,6 +767,7 @@ POST /api/roman/sessions
 POST /api/roman/sessions/:id/messages
 POST /api/routines
 POST /api/scheduling/coach/availability-overrides
+POST /api/scheduling/coach/bookings
 POST /api/scheduling/coaches/:id/availability
 POST /api/scheduling/session-types
 POST /api/scheduling/sessions
@@ -829,8 +859,11 @@ POST /api/v1/coach/programs/:id/archive
 POST /api/v1/coach/programs/:id/assign
 POST /api/v1/coach/programs/:id/duplicate
 POST /api/v1/coach/programs/:id/restore
+POST /api/v1/coach/programs/:id/weeks/:id/copy
+POST /api/v1/coach/programs/:id/weeks/copy/undo
 POST /api/v1/coach/purchases/:id/dispute-restart
 POST /api/v1/coach/purchases/:id/refund
+POST /api/v1/coach/unpaid-choices/:id
 POST /api/v1/connect/accounts/create
 POST /api/v1/connect/accounts/dashboard-link
 POST /api/v1/connect/accounts/onboarding-link
@@ -889,6 +922,7 @@ PUT /api/coach/brief/log/today
 PUT /api/coach/brief/preferences
 PUT /api/coach/clients/:id/messages/inbox-pin
 PUT /api/coach/clients/:id/messages/mute
+PUT /api/coach/clients/:id/notes/:id
 PUT /api/coach/clients/:id/plan-days/:id
 PUT /api/coach/clients/:id/tags
 PUT /api/coach/clients/:id/workouts/:id/comment
@@ -898,13 +932,17 @@ PUT /api/coach/team
 PUT /api/community/challenges/:id/leaderboard-opt-in
 PUT /api/community/challenges/:id/progress
 PUT /api/community/cohorts/:id/notifications
+PUT /api/community/cohorts/:id/pin
 PUT /api/community/cohorts/:id/threads/:id/leave
 PUT /api/community/cohorts/:id/threads/:id/mute
+PUT /api/community/me/full-name
 PUT /api/contracts/templates/:id
 PUT /api/lessons/:id
 PUT /api/log/food/:id
 PUT /api/log/food/:id/photo
+PUT /api/me/foods/built/entries/:id
 PUT /api/me/onboarding/consultation
+PUT /api/me/shopping-list/recipes/:id
 PUT /api/messages/inbox-pin
 PUT /api/messages/mute
 PUT /api/notifications/timezone
@@ -914,7 +952,9 @@ PUT /api/scheduling/sessions/:id/recap
 PUT /api/talent-marketplace/me/portfolio
 PUT /api/v1/client/lessons/:id/position
 PUT /api/v1/coach/packages/:id/contents/reorder
+PUT /api/v1/coach/packages/:id/welcome
 PUT /api/v1/coach/programs/:id/days/:id/:id
 PUT /api/v1/invite-codes/:id/package-binding
+PUT /api/v1/wearables/samples/weights
 PUT /api/workout-plans/:id/exercises
 PUT /api/workouts/:id

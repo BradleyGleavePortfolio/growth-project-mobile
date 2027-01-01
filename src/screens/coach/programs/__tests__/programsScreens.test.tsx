@@ -17,6 +17,7 @@ jest.mock("@react-navigation/native", () => ({
     setOptions: jest.fn(),
   }),
   useFocusEffect: jest.fn(),
+  usePreventRemove: jest.fn(),
 }));
 
 jest.mock("react-native-safe-area-context", () => {
@@ -35,6 +36,7 @@ jest.mock("../../../../theme/ThemeProvider", () => ({
 
 const mockInvalidateQueries = jest.fn();
 jest.mock("@tanstack/react-query", () => ({
+  ...jest.requireActual("@tanstack/react-query"),
   // EXPO_PUBLIC_FF_COACH_LESSONS (lessons on the library) reads a query and a save mutation; they stay idle here.
   useQuery: () => ({ data: undefined, isLoading: true, isError: false, refetch: jest.fn() }),
   useMutation: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false }),
@@ -65,7 +67,7 @@ jest.mock("../../../../hooks/usePrograms", () => ({
   useInvalidatePrograms: () => jest.fn(),
 }));
 
-// AIB-FINISH-127: the library's New workout with AI entry (Ask AI status visible + the builder's autosave flag).
+// AIB-FINISH-127: the library's New workout with Roman entry (Ask AI status visible + the builder's autosave flag).
 let mockAutosaveFlag = false;
 const mockAiEntry = jest.fn(() => ({ visible: true, status: null }));
 jest.mock("../../../../config/featureFlags", () => {
@@ -78,15 +80,8 @@ jest.mock("../../../../components/coach/ai-entry/useAiEntryStatus", () => ({
   useAiEntryStatus: () => mockAiEntry(),
 }));
 
-jest.mock("../../../../components/coach/ai-entry/WeekAiSheet", () => ({
-  __esModule: true,
-  WEEK_AI_TITLES: { progress: "Progress this week with AI", deload: "Make this a deload week" },
-  default: ({ onApplied }: { onApplied: (changes: number, days: number) => void }) => {
-    const { Pressable } = jest.requireActual("react-native");
-    return <Pressable accessibilityLabel="Apply to the week" onPress={() => onApplied(2, 2)} />;
-  },
-}));
 
+import { aiBuilderApi } from "../../../../api/aiBuilderApi";
 import ProgramsLibraryScreen from "../ProgramsLibraryScreen";
 import ProgramEditorScreen from "../ProgramEditorScreen";
 
@@ -182,10 +177,10 @@ describe("ProgramsLibraryScreen", () => {
 
   it.each([
     [true, true, true], [false, true, false], [true, false, false],
-  ])("New workout with AI (status visible %s, autosave %s) shows %s and opens the builder straight into Ask AI", async (visible, flag, shown) => {
+  ])("New workout with Roman (status visible %s, autosave %s) shows %s and opens the builder straight into Ask AI", async (visible, flag, shown) => {
     [(mockAutosaveFlag = flag), mockAiEntry.mockReturnValue({ visible, status: null }), mockProgramList.mockReturnValue(listResult())];
     const screen = await render(<ProgramsLibraryScreen />);
-    const entry = screen.queryByLabelText("New workout with AI");
+    const entry = screen.queryByLabelText("New workout with Roman");
     expect(!!entry).toBe(shown);
     if (entry) {
       await fireEvent.press(entry);
@@ -255,9 +250,12 @@ describe("ProgramEditorScreen", () => {
     });
     const screen = await renderEditor();
     expect(screen.getByText("Partner intro")).toBeTruthy();
+    // One week at a time (DECISION 7989170425): week 2 is one step away.
+    await fireEvent.press(screen.getByLabelText("Next week"));
     expect(
       screen.getByLabelText("Week 2, Day 7: rest day, empty"),
     ).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Previous week"));
     await fireEvent.press(
       screen.getByLabelText("Week 1, Day 1: Full body A, 6 exercises"),
     );
@@ -330,14 +328,17 @@ describe("ProgramEditorScreen", () => {
       data: { ...SUMMARY, days: [day(0, 0, "plan-a"), day(0, 2, "plan-b"), day(1, 0, "plan-c")], packages: [] },
       error: null, isLoading: false, refetch: mockRefetch,
     });
-    const alert = jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.[0]?.onPress?.());
+    const change = { change_id: "c0", kind: "changed" as const, op: {}, before: null, after: null, reason: "One more rep.", warnings: [], exercise: { id: "e", name: "Row", thumbnail_url: null } };
+    jest.spyOn(aiBuilderApi, "propose").mockImplementation(async (ask) => ({ draft_id: ask.plan_id, summary: "", changes: [change], dropped: [], context_used: [], screening_flag: false }));
+    jest.spyOn(aiBuilderApi, "apply").mockResolvedValue({ status: "approved", materialised_ref: null });
     const screen = await renderEditor();
-    await fireEvent.press(screen.getAllByLabelText("Ask AI")[0]);
-    await fireEvent.press(screen.getByLabelText("Apply to the week"));
+    await fireEvent.press(screen.getAllByLabelText("Ask Roman")[0]);
+    await fireEvent.press(screen.getByLabelText("One step up"));
+    await fireEvent.press(await screen.findByLabelText("Apply 2 changes"));
     const asked = mockInvalidateQueries.mock.calls.map(([q]) => q);
     // A plan nobody has open is read again too, or the builder would open with the old one.
     expect(asked).toEqual(["plan-a", "plan-b"].map((id) => expect.objectContaining({ queryKey: ["workout-plans", id], refetchType: "all" })));
-    alert.mockRestore();
+    jest.restoreAllMocks();
   });
 
   // SMALL-TRUTHS-M, 8: the app has no list of regimes; the button could only set a tag.

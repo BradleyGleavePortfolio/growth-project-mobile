@@ -23,7 +23,7 @@ jest.mock('../../../theme/ThemeProvider', () => ({
 }));
 
 import PushPermissionCard, { pushPrimerDismissedKey } from '../PushPermissionCard';
-import { __resetTutorialStoreForTests, useTutorialStore } from '../../../tutorial/tutorialStore';
+import { useTourStore } from '../../../tour/tourStore';
 
 describe('PushPermissionCard (deferred OS prompt)', () => {
   beforeEach(() => {
@@ -36,7 +36,7 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     mockUser.coach_id = linked ? 'c1' : '';
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
     const { findByText, getByLabelText } = await render(<PushPermissionCard />);
-    expect(await findByText(linked ? /plan updates from your coach/ : /reminders you set in the app/)).toBeTruthy();
+    expect(await findByText(linked ? 'Turn on notifications so you see it when your coach writes.' : /reminders you set in the app/)).toBeTruthy();
     expect(getByLabelText('Turn on notifications')).toBeTruthy();
     expect(getByLabelText('Not now')).toBeTruthy();
   });
@@ -54,6 +54,20 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     expect(mockStore.get(pushPrimerDismissedKey('u1'))).toBe('true');
   });
 
+  it('MSG-TIME-M: first on Home it tells the page whether it stands there', async () => {
+    mockUser.coach_id = 'c1';
+    mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
+    const shown = jest.fn();
+    const { findByText, getByLabelText } = await render(<PushPermissionCard presentation="home" onShown={shown} />);
+    expect(await findByText('Turn on notifications so you see it when your coach writes.')).toBeTruthy();
+    expect(shown).toHaveBeenLastCalledWith(true);
+    expect(getByLabelText('Turn on notifications')).toBeTruthy();
+    expect(getByLabelText('Not now')).toBeTruthy();
+    expect(mockRegister).not.toHaveBeenCalled(); // the phone's own question only after the tap
+    await fireEvent.press(getByLabelText('Not now'));
+    expect(shown).toHaveBeenLastCalledWith(false);
+  });
+
   it('coach audience (C-S-PUSH-3): coach copy, then the same token registration on tap', async () => {
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
     mockRegister.mockResolvedValue({ token: 'coach-tok', granted: true });
@@ -62,24 +76,37 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     );
     await findByTestId('push-permission-card');
     expect(getByText('Turn on notifications so you see client messages and bookings as they arrive.')).toBeTruthy();
-    expect(queryByText(/plan updates from your coach/)).toBeNull();
+    expect(queryByText(/when your coach writes/)).toBeNull();
     await fireEvent.press(getByTestId('push-permission-enable'));
     await waitFor(() => expect(mockRegister).toHaveBeenCalledWith({ requestPermission: true }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('coach-tok'));
     expect(mockStore.get(pushPrimerDismissedKey('u1'))).toBe('true');
   });
 
-  it('TOUR-133: hides while the tour priming card shows, and stays away once that is answered', async () => {
+  it('TOUR-133: hides while the three pages are due, and stays away after them once it was answered', async () => {
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
-    useTutorialStore.setState({ priming: true });
+    useTourStore.setState({ userId: 'u1', known: true });
     const { queryByTestId } = await render(<PushPermissionCard />);
-    await new Promise((r) => setTimeout(r, 10));
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     expect(queryByTestId('push-permission-card')).toBeNull();
-    mockStore.set(pushPrimerDismissedKey('u1'), 'true'); // "Not now" on the priming card
-    await act(async () => useTutorialStore.setState({ priming: false }));
-    await new Promise((r) => setTimeout(r, 10));
+    mockStore.set(pushPrimerDismissedKey('u1'), 'true'); // "Not now", said before the pages were over
+    await act(async () => useTourStore.setState({ seen: ['story'] }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     expect(queryByTestId('push-permission-card')).toBeNull();
-    __resetTutorialStoreForTests();
+    useTourStore.setState(useTourStore.getInitialState(), true);
+  });
+
+  it('TOUR-KEEP-M, TOUR-STORIES-M: stays away while the three pages are due, or nobody knows yet, so it does not come and go', async () => {
+    mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
+    useTourStore.setState({ userId: 'u1' });
+    const { queryByTestId, findByTestId } = await render(<PushPermissionCard />);
+    const still = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 10)); }); return !!queryByTestId('push-permission-card'); };
+    expect(await still()).toBe(false);
+    await act(async () => useTourStore.setState({ known: true })); // the pages are due
+    expect(await still()).toBe(false);
+    await act(async () => useTourStore.setState({ skipped: true })); // the account said: skipped
+    expect(await findByTestId('push-permission-card')).toBeTruthy();
+    useTourStore.setState(useTourStore.getInitialState(), true);
   });
 
   it('stays hidden when already granted', async () => {

@@ -106,10 +106,10 @@ describe('the frame of every question (B_goal, B_screening)', () => {
     expect(within(r.getByTestId('consult')).getByText('Before we start')).toBeTruthy();
   });
 
-  it('the screening count sits in a cream pill; what is left of the time stays', async () => {
-    const { r } = await renderQ('P4');
-    expect(ground(r.getByText('Question 4 of 7'))).toBe(colors.cream);
-    expect(r.getByText('About 2 minutes left')).toBeTruthy();
+  it('the seven screening questions stand in one cream card; what is left of the time stays', async () => {
+    const { r } = await renderQ('P');
+    expect(flat(r.getByTestId('consult-screening-list')).backgroundColor).toBe(colors.cream);
+    expect(r.getByText('About 1 minute left')).toBeTruthy();
     expect(r.getByText('Pause')).toBeTruthy();
   });
 });
@@ -182,7 +182,7 @@ describe('the questions', () => {
   it('W1: the greeting, Roman on forest, how long it takes in a pill (B_consult)', async () => {
     const { r, onNext } = await renderQ('W1');
     expect(ground(r.getByTestId('roman-line-text'))).toBe(FOREST);
-    expect(ground(r.getByText('About five minutes.'))).toBe(colors.cream);
+    expect(ground(r.getByText('12 short pages.'))).toBe(colors.cream);
     await fireEvent.press(r.getByTestId('consult-continue'));
     expect(onNext).toHaveBeenCalledTimes(1);
   });
@@ -247,7 +247,7 @@ describe('the result pages', () => {
     expect(r.getByLabelText('Protein 150 grams')).toBeTruthy();
     expect(r.queryByLabelText(/^Carbs/)).toBeNull();
     expect(flat(r.getByTestId('consult-finish')).backgroundColor).toBe(lightTokens.textOnAccent);
-    expect(r.getByLabelText(`Roman says: ${RESULT.program.why.join(' ')}`)).toBeTruthy();
+    expect(r.getByLabelText(`Roman says: ${RESULT.program.why[0]}`)).toBeTruthy();
   });
 
   it('paused and could not save: the words on a forest card, one forest button', async () => {

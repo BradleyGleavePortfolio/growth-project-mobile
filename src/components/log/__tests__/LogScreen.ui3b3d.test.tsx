@@ -1,5 +1,5 @@
 // UI-3b + UI-3d through the real LogScreen (flag on): a coached client with no plan for the day gets the usual day with no
-// join-a-coach card; Extras "Add" opens the search sheet with the meal choice (MealChoiceRow) on the meal up next and files the
+// join-a-coach card; Extras "Add" opens the search sheet with the meal choice (MealChoiceRow) on the meal of the clock (MEAL-CLOCK) and files the
 // food under the meal picked; "Something else" and the classic Add food keep their meal and show no meal choice.
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -97,34 +97,34 @@ it('UI-3b: a coached client with no plan and no usual meal gets the Style C firs
   expect(await screen.findByTestId('food-search-meal')).toHaveTextContent('Dinner');
 });
 
-it('UI-3d: Extras Add opens on the meal up next with the four meals, and files the food under the meal picked', async () => {
+it('UI-3d: Extras Add opens on the meal of the clock (noon) with the four meals, and files the food under the meal picked', async () => {
   usualSnack();
   await show();
   await fireEvent.press(await screen.findByTestId('food-day-add'));
-  expect(await screen.findByTestId('food-search-meal')).toHaveTextContent('Snacks');
-  expect(meal('Snacks').props.accessibilityState.checked).toBe(true);
+  expect(await screen.findByTestId('food-search-meal')).toHaveTextContent('Lunch');
+  expect(meal('Lunch').props.accessibilityState.checked).toBe(true);
   expect(within(screen.getByTestId('food-search-meals')).getAllByRole('radio').map((m) => m.props.accessibilityLabel))
     .toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snacks']);
-  await fireEvent.press(meal('Lunch'));
-  expect(screen.getByTestId('food-search-meal')).toHaveTextContent('Lunch');
-  expect(meal('Lunch').props.accessibilityState.checked).toBe(true);
-  expect(meal('Snacks').props.accessibilityState.checked).toBe(false);
+  await fireEvent.press(meal('Dinner'));
+  expect(screen.getByTestId('food-search-meal')).toHaveTextContent('Dinner');
+  expect(meal('Dinner').props.accessibilityState.checked).toBe(true);
+  expect(meal('Lunch').props.accessibilityState.checked).toBe(false);
   await fireEvent.press(await screen.findByText('Rolled oats'));
   // C2-S-33: "Add another food" logs and keeps the add sheet open.
   await fireEvent.press(await screen.findByTestId('quantity-add-another'));
   await waitFor(() => expect(logApi.logFood).toHaveBeenCalledTimes(1));
-  expect(lastWrite()).toEqual(expect.objectContaining({ meal_type: 'lunch', food_item_id: 'f1' }));
+  expect(lastWrite()).toEqual(expect.objectContaining({ meal_type: 'dinner', food_item_id: 'f1' }));
   expect(lastWrite()).not.toHaveProperty('plan_slot_id');
   expect(lastWrite()).not.toHaveProperty('fills_usual_meal');
-  expect(await screen.findByText('Rolled oats added to Lunch.')).toBeTruthy();
-  // While the sheet stays open the choice holds: the next food goes to Lunch too.
+  expect(await screen.findByText('Rolled oats added to Dinner.')).toBeTruthy();
+  // While the sheet stays open the choice holds: the next food goes to Dinner too.
   expect(await screen.findByText('Added Rolled oats.')).toBeTruthy();
-  expect(meal('Lunch').props.accessibilityState.checked).toBe(true);
-  expect(screen.getByTestId('food-search-meal')).toHaveTextContent('Lunch');
+  expect(meal('Dinner').props.accessibilityState.checked).toBe(true);
+  expect(screen.getByTestId('food-search-meal')).toHaveTextContent('Dinner');
   await fireEvent.press(await screen.findByText('Rolled oats'));
   await fireEvent.press(await screen.findByTestId('quantity-log-food'));
   await waitFor(() => expect(logApi.logFood).toHaveBeenCalledTimes(2));
-  expect(lastWrite()).toEqual(expect.objectContaining({ meal_type: 'lunch', food_item_id: 'f1' }));
+  expect(lastWrite()).toEqual(expect.objectContaining({ meal_type: 'dinner', food_item_id: 'f1' }));
 });
 
 it('UI-3d: the meal choice also works on a coached plan day, and a manual entry follows the meal picked', async () => {
@@ -132,7 +132,7 @@ it('UI-3d: the meal choice also works on a coached plan day, and a manual entry 
     meal_template: { name: 'Greek yogurt bowl', calories_kcal: 210, protein_g: 30, carbs_g: 20, fats_g: 5, items: [] } }] } }] };
   await show();
   await fireEvent.press(await screen.findByTestId('food-day-add'));
-  expect(await screen.findByTestId('food-search-meal')).toHaveTextContent('Snacks');
+  expect(await screen.findByTestId('food-search-meal')).toHaveTextContent('Lunch');
   await fireEvent.press(meal('Dinner'));
   await fireEvent.press(await screen.findByText('Quick add'));
   expect(meal('Dinner').props.accessibilityState.checked).toBe(true);
@@ -153,10 +153,10 @@ it('UI-3d: Something else keeps the plan meal and shows no meal choice, and the 
   await fireEvent.press(screen.getByLabelText('Close food search'));
   await fireEvent.press(await screen.findByTestId('food-day-add'));
   expect(await screen.findByTestId('food-search-meals')).toBeTruthy();
-  expect(meal('Snacks').props.accessibilityState.checked).toBe(true);
+  expect(meal('Lunch').props.accessibilityState.checked).toBe(true);
 });
 
-it('UI-3d: a sheet reopened from Extras starts again on the meal up next, not the last meal picked', async () => {
+it('UI-3d: a sheet reopened from Extras starts again on the meal of the clock, not the last meal picked', async () => {
   usualSnack();
   await show();
   await fireEvent.press(await screen.findByTestId('food-day-add'));
@@ -164,5 +164,10 @@ it('UI-3d: a sheet reopened from Extras starts again on the meal up next, not th
   expect(screen.getByTestId('food-search-meal')).toHaveTextContent('Breakfast');
   await fireEvent.press(screen.getByLabelText('Close food search'));
   await fireEvent.press(await screen.findByTestId('food-day-add'));
-  expect(await screen.findByTestId('food-search-meal')).toHaveTextContent('Snacks');
+  expect(await screen.findByTestId('food-search-meal')).toHaveTextContent('Lunch');
+});
+
+it('FIRST-WEEK-M: a date that turns at large text takes its month along; no number stands alone on a line', async () => {
+  await show();
+  expect(await screen.findByText('TODAY, THURSDAY, NOVEMBER\u00a05')).toBeTruthy();
 });

@@ -31,6 +31,9 @@ import { needsLead } from '../../../utils/coach/needsYou';
 import { featureFlags } from '../../../config/featureFlags';
 import { safetyGold } from '../../../theme/safetyGold';
 import { PlanEndedHomeRow, PlanEndedList } from './PlanEnded';
+import { NewClientsCard, NewClientsList } from './NewClients';
+import RomanDisclosure from '../../../components/roman/RomanDisclosure';
+import { ROMAN_DISCLOSURE } from '../../../components/roman/romanVoice';
 import { RomanMark } from './RomanMark';
 import { UnpaidCard } from './UnpaidCard';
 import { draftChips } from '../romanDraftsCount';
@@ -63,6 +66,7 @@ export default function CoachHomeV11(p: Props) {
   const [list, setList] = useState<'wins' | 'reach' | null>(null);
   const planEnded = usePlanEnded(blockList);
   const [ended, setEnded] = useState(false); // the plan-ended list, over the Home
+  const [freshOpen, setFreshOpen] = useState(false); // the new clients' list, over the Home (NEW-CLIENTS)
   const o = data.overview;
   const home = data.home;
   const roster = o?.roster_size ?? 0;
@@ -262,7 +266,7 @@ export default function CoachHomeV11(p: Props) {
       </Pressable>
     ) : null;
     const ask = p.onAskRoman ? ( // beside the title while drafts wait (first-screen fold, LS B2); last row otherwise
-      <Pressable style={s.askRoman} onPress={tap(p.onAskRoman)} accessibilityRole="button" accessibilityLabel="Ask Roman" testID="home-ask-roman">
+      <Pressable style={s.askRoman} onPress={tap(p.onAskRoman)} accessibilityRole="button" accessibilityLabel={`Ask Roman. ${ROMAN_DISCLOSURE}`} testID="home-ask-roman">
         <Text style={[cs.strong, s.small, { color: sc.accentText }]}>Ask Roman</Text>
       </Pressable>
     ) : null;
@@ -287,12 +291,12 @@ export default function CoachHomeV11(p: Props) {
         {chips.length > 0 ? (
           <View style={s.chips}>
             {chips.map(([c, label]) => (
-              <View key={label} style={[s.chip, { backgroundColor: sc.bgPrimary }]}><Text style={[cs.strong, s.small]}>{c} <Text style={[cs.body, s.small]}>{label}</Text></Text></View>
+              <View key={label} style={[s.chip, { backgroundColor: sc.bgPrimary, borderColor: sc.border }]}><Text style={[cs.strong, s.small]}>{c} <Text style={[cs.body, s.small]}>{label}</Text></Text></View>
             ))}
           </View>
         ) : null}
         {bigText ? null : approve}
-        {askUp ? null : ask}
+        {!ask ? null : askUp || bigText ? <><RomanDisclosure inLabel />{askUp ? null : ask}</> : <View style={s.askRow}><RomanDisclosure inLabel style={s.grow} />{ask}</View>}
       </View>
     );
   })();
@@ -343,7 +347,7 @@ export default function CoachHomeV11(p: Props) {
     <View style={[s.fill, { backgroundColor: sc.bgPrimary }]}>
       <ScrollView
         style={s.fill} contentContainerStyle={{ paddingBottom: 32 + bottom }} testID="coach-home-v11"
-        importantForAccessibility={ended ? 'no-hide-descendants' : 'auto'} // TalkBack stays in the list over it (LO C1)
+        importantForAccessibility={ended || freshOpen ? 'no-hide-descendants' : 'auto'} // TalkBack stays in the list over it (LO C1)
         refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={() => { void reload(true); void planEnded.reload(); }} tintColor={sc.accent} />}
       >
         <View style={[s.hero, { paddingTop: top + 4 }]} testID="home-hero">
@@ -383,6 +387,7 @@ export default function CoachHomeV11(p: Props) {
         <View style={s.page} testID="home-page">
           {needsTile /* first under the masthead, always above Roman (#197-E5) */}
           <UnpaidCard focused={focused} pulled={data.refreshing} />
+          {data.rosterState === 'ok' ? <NewClientsCard data={data.fresh} onOpen={() => setFreshOpen(true)} /> : null}
           {p.belowHero?.(!!o && roster === 0)}
           {roman}
           {business}
@@ -391,6 +396,9 @@ export default function CoachHomeV11(p: Props) {
       </ScrollView>
       {ended && planEnded.page ? (
         <PlanEndedList page={planEnded.page} loading={planEnded.loading} error={planEnded.error} onReload={() => void planEnded.reload()} onClose={() => setEnded(false)} onAsk={(a) => setAsk({ ...a, onGone: () => void planEnded.reload() })} covered={!!ask} />
+      ) : null}
+      {freshOpen ? (
+        <NewClientsList data={data.fresh} now={data.now} refreshing={data.refreshing} failed={data.rosterState === 'error'} onReload={() => void reload(true)} onClose={() => setFreshOpen(false)} />
       ) : null}
       <HomeSheet list={sheetList} ask={ask} onCloseList={() => setList(null)} onCloseAsk={() => setAsk(null)} onSent={() => { void reload(false); void planEnded.reload(); }} />
     </View>
@@ -433,11 +441,12 @@ const s = StyleSheet.create({
   split: { marginTop: 4 },
   romanHead: { flexDirection: 'row', alignItems: 'center', gap: 12 }, // GOAL `.rom .row` gap 12 beside the 38 pt `.rav`
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-  chip: { minHeight: 32, borderRadius: radius.button, paddingHorizontal: 10, justifyContent: 'center' },
+  chip: { minHeight: 32, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.button, paddingHorizontal: 10, justifyContent: 'center' },
   approve: { minHeight: 52, marginTop: 12, borderRadius: radius.button, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   approveText: { ...typography.bodyMd, fontSize: 17, lineHeight: 22, flexShrink: 1, textAlign: 'center' },
   approveBadge: { minWidth: 28, height: 28, borderRadius: radius.chip, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: forestPop.leaf },
   approveBadgeText: { ...typography.bodyMd, fontSize: 15, lineHeight: 18, color: forestPop.deep },
+  askRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }, // what Roman is, beside the words that are tapped
   askRoman: { minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center', paddingLeft: 4 },
   // A `.mon`, `.dol`, `.mv2`: the glance card, its 40-point mark and the amount.
   biz: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },

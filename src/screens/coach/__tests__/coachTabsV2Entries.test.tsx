@@ -142,14 +142,13 @@ it('Money: no Back on the Money tab root, Back above it, and flag off Back as to
 
 const read = (rel: string) => fs.readFileSync(path.join(__dirname, '..', '..', '..', rel), 'utf8');
 it.each([
-  ['Settings Back', 'screens/coach/SettingsScreen.tsx', /featureFlags\.coachTabsV2 && navigation\.canGoBack\(\) \?[\s\S]{0,80}onPress=\{\(\) => navigation\.goBack\(\)\}[\s\S]{0,80}accessibilityLabel="Back"/],
+  ['Settings Back', 'screens/coach/SettingsScreen.tsx', /const back = featureFlags\.coachTabsV2 && navigation\.canGoBack\(\) \? \(\) => navigation\.goBack\(\) : undefined;[\s\S]*<StyleCYouBar onBack=\{back\} backTestID="settings-back" \/>/],
   ['Settings Money row', 'screens/coach/SettingsScreen.tsx', /if \(featureFlags\.coachTabsV2\) navigation\.navigate\('MoneyStack', \{ screen: 'CoachMoney', pop: true \}\);/],
   ['Settings booking rows', 'screens/coach/SettingsScreen.tsx', /const bookingTab = featureFlags\.coachTabsV2 \? 'CalendarStack' : 'ClientsStack';/],
   ['Home Money card', 'screens/coach/command-center/CoachHomeCards.tsx', /featureFlags\.coachTabsV2\s*\?\s*navigation\.navigate\("MoneyStack", \{ screen: "CoachMoney", pop: true \}\)/],
   ['Overview Money', 'screens/coach/command-center/CommandCenterScreen.tsx', /featureFlags\.coachTabsV2\s*\?\s*navigation\.navigate\('MoneyStack', \{ screen: 'CoachMoney', pop: true \}\)/],
   ['Team Back', 'screens/coach/TeamManagementScreen.tsx', /featureFlags\.coachTabsV2 && navigation\.canGoBack\(\) \?[\s\S]{0,80}onPress=\{\(\) => navigation\.goBack\(\)\}/],
   ['Clients Team entry', 'screens/coach/ClientsListScreen.tsx', /teamEntry \? \([\s\S]{0,120}onPress=\{\(\) => navigation\.getParent\(\)\?\.navigate\('TeamStack'\)\}[\s\S]{0,120}accessibilityLabel="Team"/],
-  ['Community Back', 'navigation/CoachCommunityNavigator.tsx', /featureFlags\.coachTabsV2 \? \{[\s\S]{0,120}onPress=\{\(\) => navigation\.goBack\(\)\}[\s\S]{0,160}accessibilityLabel="Back"/],
 ])('%s is wired behind the flag', (_name, file, wire) => {
   expect(read(file)).toMatch(wire);
 });

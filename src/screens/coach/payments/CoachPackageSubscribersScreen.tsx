@@ -20,7 +20,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase, RouteProp } from '@react-navigation/native';
 
-import { coachPackagesApi, PackageSubscribersResponse, PackageSubscriber } from '../../../api/packagesApi';
+import { coachPackagesApi, PackagePieces, PackageSubscribersResponse, PackageSubscriber } from '../../../api/packagesApi';
 import { errorMessage, errorStatus } from '../../../types/common';
 import { useTheme } from '../../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
@@ -73,6 +73,21 @@ function formatDate(iso: string | null | undefined): string | null {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(/ /g, '\u00a0');
+}
+
+/** START-SELF: what the client was given of the package, by name; then what could not be given and what was left out. */
+export function piecesLines(p: PackagePieces | undefined): { text: string; failed?: true }[] {
+  if (!p) return [];
+  // The same name once: "message (3)". "check-in" never breaks over two lines.
+  const say = (before: string, names: string[], end = '') => names.length === 0 ? '' : `${before}: ${[...new Set(names)].map((name) => {
+    const n = names.filter((other) => other === name).length;
+    return n > 1 ? `${name} (${n})` : name;
+  }).join(', ').replace(/-/g, '\u2011')}${end}`;
+  return [
+    { text: [say('Given', p.given, '.'), say('To come', p.coming, '.')].filter(Boolean).join(' ') },
+    { text: say('Could not be given', p.failed), failed: true as const },
+    { text: say('Left out, one was running already', p.left_out) },
+  ].filter((line) => line.text);
 }
 
 export default function CoachPackageSubscribersScreen({ navigation, route }: Props) {
@@ -154,7 +169,7 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
   const size = Math.min(32, Math.floor((width / 2 - layout.gutter - NUMBER_GAP)
     / (Math.max(active?.length ?? 1, mrr?.length ?? 1) * 0.5 * fontScale)));
   // The green top (shared Masthead) owns the room under the status bar and is the head of the list: it is there from the
-  // first moment and scrolls away with the page. A pull shows green above it, never a gap of sand.
+  // first moment and scrolls away with the page. A pull shows green above it, never a gap of the page.
   return (
     <Screen edges={[]} scroll={false} contentStyle={styles.body} testID="coach-package-subscribers">
       <FlatList
@@ -274,6 +289,9 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
               <Text style={styles.rowMeta}>
                 Package price {formatCurrencyCents(item.amountCents, item.currency)}
               </Text>
+              {piecesLines(item.pieces).map(({ text, failed }) => (
+                <Text key={text} style={[styles.rowMeta, failed && styles.rowFailed]}>{text}</Text>
+              ))}
             </View>
           );
         }}
@@ -317,9 +335,10 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
     rowName: { ...typography.bodyMd, fontFamily: typography.micro.fontFamily, fontWeight: '600', color: semanticColors.textPrimary },
     rowMeta: { ...typography.bodySmall, color: colors.graphite },
+    rowFailed: { color: tokens.semantic.warning.fg },
     pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip },
     pillOk: { backgroundColor: tokens.brand[50] },
-    // On the sand these two need an edge to stand out.
+    // On the page these two need an edge to stand out.
     pillAttention: { backgroundColor: tokens.semantic.warning.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: tokens.semantic.warning.border },
     pillMuted: { backgroundColor: semanticColors.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: semanticColors.border },
     pillText: { ...typography.caption, letterSpacing: 0.5, textTransform: 'uppercase', color: colors.graphite },

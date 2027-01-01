@@ -50,7 +50,7 @@ jest.mock('../../../services/api', () => ({
 }));
 const mockRefetch = jest.fn(async () => ({}));
 let mockQuery: { data?: unknown[]; isLoading?: boolean; isError?: boolean } = {};
-jest.mock('../../../hooks/useWorkoutBuilder', () => ({ useMyWorkoutAssignments: () => ({ ...mockQuery, refetch: mockRefetch }) }));
+jest.mock('../../../hooks/useWorkoutBuilder', () => ({ useMyWorkoutAssignments: () => ({ ...mockQuery, refetch: mockRefetch }), handListedAssignment: jest.fn() }));
 jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: (on: boolean) => ({ data: on ? [{ coach_id: 'coach', name: 'Sam Rivera' }] : undefined }) }));
 let mockNames: { names: Record<string, string>; loading: boolean } = { names: {}, loading: false };
 jest.mock('../../../hooks/useExerciseNames', () => ({ useExerciseNames: () => mockNames }));
@@ -79,7 +79,7 @@ const fullBody = {
   ],
 };
 // Done earlier today, so the week holds both on any weekday.
-const doneEarlier = { ...fullBody, id: 'a0', completed_at: at(today) };
+const doneEarlier = { ...fullBody, id: 'a0', completed_at: at(today), snapshot: { plan_name: 'Mobility', plan_type: 'strength' } };
 const dateNum = (day: string) => Number(day.slice(8));
 
 function forestButtons(view: { toJSON: () => unknown }): string[] {
@@ -168,7 +168,7 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText(label)).toBeTruthy());
     const seen = screenOrder(view);
-    const at = ['Today', 'Full body A', 'train-start', 'train-coach-note', 'train-details', 'train-block-A'].map((m) => seen.indexOf(m));
+    const at = ['Second workout today', 'Full body A', 'train-start', 'train-coach-note', 'train-details', 'train-block-A'].map((m) => seen.indexOf(m));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
@@ -180,17 +180,13 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     expect(view.queryByText('0 completed')).toBeNull();
   });
 
-  it('Start workout opens the live workout with the assignment and the real names, with a medium haptic', async () => {
+  it('Start workout opens the page before the workout of the day, with a medium haptic', async () => {
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText('Start workout')).toBeTruthy());
     await fireEvent.press(view.getByTestId('train-start'));
     expect(HapticService.mediumImpact).toHaveBeenCalledTimes(1);
-    const [screen, params] = mockNavigate.mock.calls[mockNavigate.mock.calls.length - 1];
-    expect(screen).toBe('ActiveWorkout');
-    expect(params).toMatchObject({ routineId: 'p1', routineName: 'Full body A', assignmentId: 'a1' });
-    const sent = JSON.parse(params.exercises) as Array<{ exerciseId: string; exerciseName: string; sets: number }>;
-    expect(sent.map((e) => e.exerciseName)).toEqual(['Back squat', 'Pull-up', 'Push-up']);
-    expect(sent[0]).toMatchObject({ exerciseId: 'squat', sets: 4 });
+    // Its exercises, their names and what the logger is handed: lineStart.screen.test.tsx and lineWalk.nav.test.tsx.
+    expect(mockNavigate.mock.calls.at(-1)).toEqual(['WorkoutAssignmentDetail', { assignmentId: 'a1' }]);
   });
 
   it('waits for the exercise names, and reads Resume workout when this workout is in progress', async () => {
@@ -205,6 +201,18 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText('Resume workout')).toBeTruthy());
     expect(mockLoadSession).toHaveBeenCalledWith('c1');
+  });
+
+  // LINE-ON-M: a list that cannot be read is no untouched workout, and Train still opens.
+  it.each([
+    ['without its list', {}],
+    ['with null for its list', { sessionExercises: null }],
+    ['with another kind for its list', { sessionExercises: { 0: { exerciseName: 'Goblet Squat' } } }],
+    ['with null in its list', { sessionExercises: [null] }],
+  ])('reads Resume workout for one saved %s', async (_case, broken) => {
+    mockLoadSession.mockResolvedValue({ session: { assignmentId: 'a1', exercisesJson: '[]', ...broken } });
+    const view = await render(<WorkoutScreen />);
+    await waitFor(() => expect(view.getByText('Resume workout')).toBeTruthy());
   });
 
   it.each([
@@ -278,13 +286,14 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     await waitFor(() => expect(mockGetRoutines).toHaveBeenCalledTimes(2));
   });
 
-  it('loading and failed reads are true: a calm skeleton and disabled Start, then Try again', async () => {
+  it('loading and failed reads are true: a calm skeleton without a Start, then Try again', async () => {
     mockQuery = { isLoading: true };
     const loading = await render(<WorkoutScreen />);
     await waitFor(() => expect(loading.getAllByLabelText("Loading today's workout").length).toBe(2));
     expect(loading.getByText('Workouts')).toBeTruthy();
-    expect(loading.getByTestId('train-start').props.accessibilityState).toMatchObject({ disabled: true });
-    expect(forestButtons(loading)).not.toContain('Start workout');
+    // TRAIN-DONE: nobody knows yet whether there is one to start, so no button says so.
+    expect(loading.queryByText('Start workout')).toBeNull();
+    expect(loading.queryByTestId('train-start')).toBeNull();
     await loading.unmount();
     mockQuery = { isError: true };
     const failed = await render(<WorkoutScreen />);
@@ -298,11 +307,11 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
 
 describe('C1 Train tab helpers', () => {
   const open = (id: string, day: string) => ({ id, scheduled_for: at(day), completed_at: null });
-  it('features today, else the next open workout, else the latest missed one', () => {
+  it('features today; nothing while a later one is to come (TRAIN-DONE); else the latest missed one', () => {
     const later = open('later', addDays(today, 2));
     const missed = open('missed', addDays(today, -2));
     expect(featuredWorkout([later, open('now', today), missed], today)?.id).toBe('now');
-    expect(featuredWorkout([missed, later], today)?.id).toBe('later');
+    expect(featuredWorkout([missed, later], today)).toBeNull();
     expect(featuredWorkout([open('old', addDays(today, -3)), missed], today)?.id).toBe('missed');
     expect(featuredWorkout([{ ...later, completed_at: at(today) }], today)).toBeNull();
   });

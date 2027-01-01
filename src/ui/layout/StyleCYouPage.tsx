@@ -69,7 +69,7 @@ export function useRowRoom() {
 export const styleCYouContent: ViewStyle = { flexGrow: 1, paddingHorizontal: 0, paddingBottom: 0 };
 
 /** Screen's header: Back (and one optional control) on the green, from the very top edge; the status bar turns light. */
-export function StyleCYouBar({ onBack, backLabel, trailing }: { onBack?: () => void; backLabel?: string; trailing?: React.ReactNode }) {
+export function StyleCYouBar({ onBack, backLabel, backTestID, trailing }: { onBack?: () => void; backLabel?: string; backTestID?: string; trailing?: React.ReactNode }) {
   const color = { backgroundColor: ground(useTheme().semanticColors) };
   const inset = useScreenInsets().top;
   return (
@@ -77,7 +77,7 @@ export function StyleCYouBar({ onBack, backLabel, trailing }: { onBack?: () => v
       <MastheadBand color={color.backgroundColor} />
       {/* The inset itself, green while the page slides in and the band is not its own yet; no higher (the offline band). */}
       <View testID="you-bar-inset" style={[s.overTop, color, { height: inset }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" />
-      <StyleCBackRow onBack={onBack} backLabel={backLabel} trailing={trailing} />
+      <StyleCBackRow onBack={onBack} backLabel={backLabel} backTestID={backTestID} trailing={trailing} />
     </View>
   );
 }
@@ -158,10 +158,16 @@ export interface StyleCRowProps {
 }
 
 /** A row's icon. It only decorates, so it leaves when the words need its room. */
-export function StyleCRowIcon({ name, color }: { name: string; color?: string }) {
+export function StyleCRowIcon({ name, color, testID }: { name: string; color?: string; testID?: string }) {
   const sc = useTheme().semanticColors;
   if (!useRowRoom().roomy) return null;
-  return <View style={styleCRow.icon}><Ionicons name={name as React.ComponentProps<typeof Ionicons>['name']} size={22} color={color ?? sc.accentText} /></View>;
+  return <View testID={testID} style={styleCRow.icon}><Ionicons name={name as React.ComponentProps<typeof Ionicons>['name']} size={22} color={color ?? sc.accentText} /></View>;
+}
+
+/** The drawn ring of a single choice (C_profile): forest, with its dot, on the one that is chosen. */
+export function StyleCRing({ on }: { on: boolean }) {
+  const sc = useTheme().semanticColors;
+  return <View style={[s.ring, { borderColor: on ? sc.accent : sc.textMuted }]}>{on ? <View style={[s.dot, { backgroundColor: sc.accent }]} /> : null}</View>;
 }
 
 /** One row of a card. It reads as QuietRow does: "label, detail, value". */
@@ -174,7 +180,7 @@ export function StyleCRow({ label, detail, value, icon, onPress, checked, haptic
   const valueText = value ? <Text maxFontSizeMultiplier={GROWS} style={[s.value, under ? s.valueUnder : s.valueRight]}>{value}</Text> : null;
   const body = (
     <>
-      {radio ? <View style={[s.ring, { borderColor: checked ? sc.accent : sc.textMuted }]}>{checked ? <View style={[s.dot, { backgroundColor: sc.accent }]} /> : null}</View> : null}
+      {radio ? <StyleCRing on={checked} /> : null}
       {icon ? <StyleCRowIcon name={icon} /> : null}
       <View style={stacks ? null : s.words}>
         <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text>
@@ -199,10 +205,10 @@ export function StyleCRow({ label, detail, value, icon, onPress, checked, haptic
 }
 
 /** A row with a switch: forest when on, the warm border colour when off (C_app). */
-export function StyleCSwitchRow({ label, detail, on, onChange }: { label: string; detail?: string; on: boolean; onChange: (on: boolean) => void }) {
+export function StyleCSwitchRow({ label, detail, icon, on, onChange }: { label: string; detail?: string; icon?: string; on: boolean; onChange: (on: boolean) => void }) {
   const sc = useTheme().semanticColors;
   return (
-    <StyleCRow label={label} detail={detail} trailing={(
+    <StyleCRow label={label} detail={detail} icon={icon} trailing={(
       <Switch accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={detail} value={on} onValueChange={onChange}
         trackColor={{ false: sc.border, true: sc.accent }} thumbColor={sc.textOnAccent} ios_backgroundColor={sc.border} />
     )} />

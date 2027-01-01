@@ -10,7 +10,7 @@
 import React from 'react';
 import { Dimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { getTodayString } from '../../../utils/date';
 
 let mockRings = true;
@@ -38,6 +38,7 @@ const mockUser: { id: string; name: string; firstName: string; coach_id: string 
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 const mockTargets = { calories: 1789, protein: 150, carbs: 185, fat: 50 };
 let mockHasTargets = true;
+let mockChatClosed = false;
 jest.mock('../../../hooks/useMacroTargets', () => ({ useMacroTargets: () => (mockHasTargets ? mockTargets : null) }));
 jest.mock('../../../hooks/useMacros', () => ({ useCurrentMacrosForSelf: () => ({ data: undefined }) }));
 jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => 0 }));
@@ -54,7 +55,7 @@ jest.mock('../../../hooks/useDeviceHealthOnOpen', () => ({ useDeviceHealthOnOpen
 jest.mock('../../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
-  useTodayCheckIn: () => mockRead(null), useWeightHistory: () => mockRead({ logs: [] }),
+  useTodayCheckIn: () => mockRead(null),
   useHabits: () => mockRead([]), useHabitLogs: () => mockRead([]),
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
@@ -62,7 +63,10 @@ jest.mock('../../../entitlements/EntitlementProvider', () => ({
 }));
 jest.mock('../../../services/api', () => ({
   __esModule: true,
-  default: { get: async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { name: 'Sam Carter' } : [], headers: {} }) },
+  default: { get: async (url: string) => ({
+    data: url === '/v1/clients/me/coach' ? { name: 'Sam Carter' } : [],
+    headers: mockChatClosed && url === '/messages?limit=1' ? { 'x-conversation-closed': 'blocked_by_them' } : {},
+  }) },
   workoutApi: { getAll: async () => ({ data: [] }) },
   usersApi: { updatePushToken: jest.fn(async () => undefined) },
 }));
@@ -74,7 +78,7 @@ jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({
   HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), success: jest.fn(), warning: jest.fn(), error: jest.fn() },
 }));
-// Home sections with their own reads and tests; the tour's two (TutorialHomeSlot, PushPermissionCard) stay real.
+// Home sections with their own reads and tests; the tour's two (TutorialHomeSlot on the older Home, PushPermissionCard) stay real.
 jest.mock('../../../components/coachless/CoachlessHomeSlot', () => () => null);
 jest.mock('../../../components/home/ProfileNudge', () => () => null);
 jest.mock('../../../entitlements/dunning/DunningBanner', () => ({ DunningBanner: () => null }));
@@ -181,7 +185,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await prefsStorage.delete(pushPrimerDismissedKey('u1'));
   __resetTutorialStoreForTests();
-  mockRings = true; mockHasTargets = true;
+  mockRings = true; mockHasTargets = true; mockChatClosed = false;
   mockUser.coach_id = 'c1';
   mockNavigate.mockImplementation((name: string) => { if (PATHS[name]) setTutorialRoute(PATHS[name]); });
 });
@@ -199,8 +203,7 @@ describe('the tour on the new Home', () => {
     expect(tour().status).toBe('completed'); // step 7's "Got it"
     expect(tour().outcomes).toMatchObject({ macros: 'done', first_message: 'done', complete: 'done' });
     expect(screen.getByTestId('tutorial-push-priming')).toBeTruthy();
-    expect(screen.queryByTestId('push-permission-card')).toBeNull(); // Home never asks beside the tour
-    await act(async () => { fireEvent.press(screen.getByLabelText('Not now')); });
+    await act(async () => { fireEvent.press(within(screen.getByTestId('tutorial-push-priming')).getByLabelText('Not now')); });
     expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
   });
 
@@ -224,14 +227,14 @@ describe('the tour on the new Home', () => {
     expect(screen.getByLabelText('Continue')).toBeTruthy();
   });
 
-  it('step 5 points at the Food dial, and only then', async () => {
+  it('step 5 points at the Calories dial, and only then', async () => {
     await open();
-    expect(screen.queryByTestId('home-dial-food-spot')).toBeNull();
+    expect(screen.queryByTestId('home-dial-calories-spot')).toBeNull();
     await start();
     await walk('macros');
-    expect(screen.getByTestId('home-dial-food-spot')).toBeTruthy();
+    expect(screen.getByTestId('home-dial-calories-spot')).toBeTruthy();
     await leaveGate();
-    expect(screen.queryByTestId('home-dial-food-spot')).toBeNull();
+    expect(screen.queryByTestId('home-dial-calories-spot')).toBeNull();
   });
 
   it('large text on a small phone: the short line is used where the whole one would cover the dial', async () => {
@@ -266,12 +269,12 @@ describe('the tour on the new Home', () => {
     expect(whole).toMatch(/^Here are your daily numbers: 1,789 calories.* Sam set these for you\.$/);
   });
 
-  it('a tap on the Food dial ends step 5 as well, and still opens Food', async () => {
+  it('a tap on the Calories dial ends step 5 as well, and still opens Food', async () => {
     await open();
     await start();
     await walk('macros');
-    await fireEvent.press(screen.getByTestId('home-dial-food'));
-    expect(mockNavigate).toHaveBeenCalledWith('Log');
+    await fireEvent.press(screen.getByTestId('home-dial-calories'));
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     expect(tour().outcomes.macros).toBe('done');
     expect(stepId()).toBe('first_message');
   });
@@ -310,15 +313,27 @@ describe('a client who is not on the usual path', () => {
     expect(line()).not.toMatch(/numbers/);
   });
 
-  it('skipped on step 5: it stays skipped, and picking it up again leads to the end', async () => {
+  it('skipped on step 5: it stays skipped, Home offers nothing, and "Show the tips again" leads to the end', async () => {
     await savedOnStep5({ status: 'paused' });
     await open();
     expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
     // Home's own notification card is free again after a Skip; one notice at a time, so it goes first.
     await fireEvent.press(await screen.findByLabelText('Not now'));
-    await fireEvent.press(await screen.findByTestId('tutorial-reoffer'));
-    expect(await walk()).toEqual(['Step 5 of 7', 'Step 6 of 7']);
+    expect(screen.queryByText(/tour/i)).toBeNull(); // #203-E165: no line that brings it back
+    await act(async () => { startClientTutorial(null, { restart: true }); }); // the row in Settings
+    expect(await walk()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Step ${n} of 7`));
     expect(tour().status).toBe('completed');
+  });
+
+  it('the coaching chat is closed (either person blocked the other): the coach step leaves by itself, as Later', async () => {
+    mockChatClosed = true;
+    await open();
+    await start();
+    await walk('macros');
+    await leaveGate();
+    await waitFor(() => expect(tour().outcomes.first_message).toBe('deferred'));
+    expect(stepId()).toBe('complete');
+    expect(screen.queryByTestId('home-message-coach')).toBeNull();
   });
 });
 
@@ -333,7 +348,7 @@ it('the older Home keeps its own step 5: the targets card, its words and no Cont
   await fireEvent(screen.getByTestId('tutorial-card'), 'layout', { nativeEvent: { layout: { height: 5000 } } });
   expect(line()).toMatch(whole); // no short line here, at any text size
   expect(screen.queryByTestId('tutorial-ack')).toBeNull();
-  expect(screen.queryByTestId('home-dial-food-spot')).toBeNull();
+  expect(screen.queryByTestId('home-dial-calories-spot')).toBeNull();
   await fireEvent.press(screen.getByLabelText('How to use these numbers'));
   expect(tour().outcomes.macros).toBe('done');
   expect(screen.getByTestId('macro-explanation-body')).toBeTruthy();

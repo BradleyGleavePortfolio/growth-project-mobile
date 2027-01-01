@@ -122,7 +122,7 @@ export default function NameAskScreen({ onDone, offline = false, gone = false, .
       <View style={styles.header}>
         <Headline style={styles.title}>What is your name?</Headline>
         <Text style={[typography.bodySmall, { color: sc.textMuted }]}>
-          {who?.role === 'coach' ? 'Your clients see this name.' : 'Your coach and other members see this name.'}
+          {who?.role === 'coach' ? 'Your clients see this name.' : 'Your coach sees this name. Other members see your first name.'}
         </Text>
         <Text style={[typography.bodySmall, { color: sc.textMuted }]}>Check the spelling. You cannot change it in the app yet.</Text>
       </View>

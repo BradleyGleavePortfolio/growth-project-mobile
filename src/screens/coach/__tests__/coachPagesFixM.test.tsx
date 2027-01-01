@@ -8,24 +8,32 @@ import React from "react";
 import fs from "fs";
 import path from "path";
 import {
+  Dimensions,
   Platform,
   StyleSheet,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
-import { layout, lightTokens, radius } from "../../../theme/tokens";
-import { useTheme } from "../../../theme/ThemeProvider";
+import {
+  colors as tokenColors,
+  forestPop,
+  layout,
+  lightTokens,
+  neutral,
+  radius,
+} from "../../../theme/tokens";
 import { coachCodesApi, type CoachCode } from "../../../api/coachCodesApi";
 import CoachCodesScreen from "../CoachCodesScreen";
 import CoachSetupScreen from "../setup/CoachSetupScreen";
 import ProgramFormScreen from "../programs/ProgramFormScreen";
 import { Chip, SmallButton } from "../programs/ProgramUi";
 import { ProfileSection } from "../settings/ProfileSection";
-import { makeStyles as makeSettingsStyles } from "../settings/styles";
+import { SettingsRow } from "../settings/SettingsRow";
 import { describeError } from "../../../lib/coachSetup/errors";
+import { builderRows } from "../../../testSupport/builderRows";
 
 // ─── Mocks (one set for the five pages) ──────────────────────────────────────
 
@@ -345,18 +353,13 @@ function ProfileHarness(props: {
   lastName?: string;
   email?: string;
 }) {
-  const { colors } = useTheme();
-  const styles = makeSettingsStyles(colors);
   return (
     <ProfileSection
-      initials="SL"
       name={[props.firstName, props.lastName].filter(Boolean).join(" ") || null}
       email={props.email}
-      bioText="Add a short bio"
+      bio="Add a short bio"
       onOpenBio={jest.fn()}
       onOpenPassword={jest.fn()}
-      colors={colors}
-      styles={styles}
     />
   );
 }
@@ -433,18 +436,19 @@ describe.each(DEVICES)(
     });
 
     it.each([
-      ["Get paid (W2)", async () => mountSetup(top), "coach-setup-back"],
-      ["Workout editor (W3)", async () => mountBuilder(top), "builder-top-bar"],
+      ["Get paid (W2)", async () => mountSetup(top), "coach-setup-back", 0],
+      // BUILDER-TOP-M: C_day draws the builder's bar 8 pt higher, so its gap is 4 and not 12.
+      ["Workout editor (W3)", async () => mountBuilder(top), "builder-top-bar", 8],
     ] as const)(
       "%s: the page root pads the inset plus the gap and the first row sits below it",
-      async (_name, mount, firstRow) => {
+      async (_name, mount, firstRow, higher) => {
         setOs(os);
         const view = await mount();
         const tree = view.toJSON();
         const root = Array.isArray(tree) ? tree[0] : tree;
-        expect(flat(root?.props.style).paddingTop).toBe(want);
+        expect(flat(root?.props.style).paddingTop).toBe(want - higher);
         expect(roomAbove(view.getByTestId(firstRow))).toBeGreaterThanOrEqual(
-          want,
+          want - higher,
         );
       },
     );
@@ -453,8 +457,9 @@ describe.each(DEVICES)(
 
 describe("top room on the pages that already hold it (W3)", () => {
   it("Settings keeps the inset plus the gap on its header", () => {
+    // COACH-SETTINGS-C-M: the shared page wrapper adds both now (Screen, edges top), and the bar paints them green.
     expect(read("../SettingsScreen.tsx")).toMatch(
-      /paddingTop: insets\.top \+ layout\.statusBarGap/,
+      /<Screen edges=\{\['top'\]\} contentStyle=\{styleCYouContent\} header=\{<StyleCYouBar /,
     );
   });
 
@@ -566,12 +571,16 @@ describe("Codes (CO_A)", () => {
 // ─── Workout editor: W4 pills, W6 AI bar, U2 (W5 and U5, the search lines: client-plan/exerciseSearchPause) ────
 
 describe("Workout editor (WE_A)", () => {
+  const { minutesBox, pickType } = builderRows({ act, fireEvent, within });
+  // BUILDER-TOP-M: the pills stand behind the three dots, in "Type and minutes".
   it("W4: the pills read Strength / Cardio / Mobility, grow in a wrapping row with 12 pt sides", async () => {
     const view = await mountBuilder(47);
+    expect(view.queryByText("Cardio")).toBeNull();
+    await minutesBox(view);
     for (const word of ["Strength", "Cardio", "Mobility"]) {
       const label = view.getByText(word);
       const pill = hostAncestors(label).find(
-        (n) => n.props.accessibilityRole === "button",
+        (n) => n.props.accessibilityRole === "radio",
       );
       expect(pill).toBeTruthy();
       expect(flat(pill?.props.style).paddingHorizontal).toBe(12);
@@ -588,10 +597,10 @@ describe("Workout editor (WE_A)", () => {
 
   it("U2: the type sent to the server stays lower case", async () => {
     const view = await mountBuilder(47);
-    await act(async () => {
-      await fireEvent.press(view.getByText(/^cardio$/i));
-    });
+    await pickType(view, "Cardio");
     const bar = await view.findByTestId("ai-prompt-bar");
+    // BUILDER-TOP-2-M: this stand-in's window never says that it has gone; the page waits no longer than a sheet slides.
+    await act(async () => { await new Promise((gone) => setTimeout(gone, 800)); });
     await act(async () => {
       await fireEvent.press(bar);
     });
@@ -601,20 +610,22 @@ describe("Workout editor (WE_A)", () => {
     );
   });
 
-  it("W6: the AI bar is outlined (1 pt accent, radius 12) with sparkles-outline 20 and accent words", async () => {
+  it("W6 (ASK-ROMAN-BESIDE-M): the field is white and round beside Roman's face of 56, on the green of the head", async () => {
+    const window0 = Dimensions.get("window");
+    await act(async () => { Dimensions.set({ window: { ...window0, width: 390, height: 844 }, screen: window0 }); });
     const view = await mountBuilder(47);
     const bar = await view.findByTestId("ai-prompt-bar");
     const s = flat(bar.props.style);
-    expect(s.borderWidth).toBe(1);
-    expect(s.borderColor).toBe(lightTokens.accent);
-    expect(s.borderRadius).toBe(radius.button);
-    const words = view.getByText("Ask AI to build this workout");
+    expect([s.borderWidth, s.backgroundColor, s.borderRadius, s.minHeight]).toEqual([undefined, neutral[0], 25, 50]);
+    expect(flat(view.getByTestId("roman-strip").props.style).backgroundColor).toBe(lightTokens.surface.forestBand);
+    const words = view.getByText("Ask Roman to build this workout");
     expect(hostAncestors(words)).toContain(bar);
-    expect(flat(words.props.style).color).toBe(lightTokens.accentText);
-    const icon = view.getByTestId("icon-sparkles-outline");
-    expect(hostAncestors(icon)).toContain(bar);
-    expect(icon.props.iconSize).toBe(20);
+    expect(flat(words.props.style).color).toBe(forestPop.n700);
+    expect(view.getByLabelText("Roman, AI assistant")).toBeTruthy();
+    expect(flat(view.getByLabelText("Roman", { includeHiddenElements: true }).props.style).width).toBe(56);
+    expect(view.queryByTestId("icon-sparkles-outline")).toBeNull();
     expect(view.queryByText("Describe the workout to build")).toBeNull();
+    await act(async () => { Dimensions.set({ window: window0, screen: window0 }); });
   });
 });
 
@@ -714,75 +725,50 @@ describe("New program (NP_A)", () => {
 
 // ─── Settings: W11 Email row, W12 Name row, W13 count, U3 ────────────────────
 
+// COACH-SETTINGS-C-M: these rows are Style C rows now (StyleCRow, settings/SettingsRow). A row's value goes under its
+// label before a word of either breaks, so what W11 and U3 held with a style of the label is held by the shared row.
 describe("Settings (SE_A)", () => {
-  it("W11: the Email label keeps its width and the address takes one line, cut in the middle", async () => {
+  it("W11: the Email label keeps its width and the address stands whole on the second line", async () => {
     const view = await render(
       <ProfileHarness
         firstName="Sam"
         lastName="Lee"
-        email="coach@example.com"
+        email="coach@example.org"
       />,
     );
-    const label = view.getByText("Email");
-    expect(flat(label.props.style).flexShrink).toBe(0);
-    expect(flat(label.props.style).flex).toBeUndefined();
-    const value = view
-      .getAllByText("coach@example.com")
-      .find((t) => t.props.ellipsizeMode === "middle");
-    expect(value).toBeTruthy();
-    expect(value?.props.numberOfLines).toBe(1);
-    expect(flat(value?.props.style).flex).toBe(1);
-    expect(flat(value?.props.style).textAlign).toBe("right");
+    const address = view.getByText("coach@example.org");
+    expect(address.props.numberOfLines).toBeUndefined();
+    expect(address.parent?.children.indexOf(address)).toBe(1);
+    expect(address.parent?.children[0]).toBe(view.getByText("Email"));
   });
 
-  it('W12: with no name the Name row says "Not added yet" in the muted value style', async () => {
-    const view = await render(<ProfileHarness email="coach@example.com" />);
-    const word = view.getByText("Not added yet");
-    const row = hostAncestors(word)[0];
-    expect(
-      row.queryAll(
-        (n: TestInstance) =>
-          typeof n.type === "string" && n.props.children === "Name",
-      ).length,
-    ).toBe(1);
-    expect(flat(word.props.style).maxWidth).toBe(140);
-    expect(read("../settings/ProfileSection.tsx")).toMatch(
-      /<Text style=\{styles\.rowValueMuted\}[^>]*>Not added yet<\/Text>/,
+  it('W12: with no name the Name row says "Not added yet" in the graphite of every value', async () => {
+    const view = await render(<ProfileHarness email="coach@example.org" />);
+    expect(view.getByLabelText("Name, Not added yet")).toBeTruthy();
+    expect(flat(view.getByText("Not added yet").props.style).color).toBe(
+      tokenColors.graphite,
     );
     const named = await render(
       <ProfileHarness
         firstName="Sam"
         lastName="Lee"
-        email="coach@example.com"
+        email="coach@example.org"
       />,
     );
     expect(named.queryByText("Not added yet")).toBeNull();
   });
 
-  it("W13: the Active clients count is Inter 500 16/26 with tabular figures, on its own style", () => {
-    const styles = makeSettingsStyles(
-      lightTokens as unknown as Parameters<typeof makeSettingsStyles>[0],
-    ) as unknown as Record<string, Style>;
-    const count = flat(styles.rowValueCount);
-    expect(count.fontFamily).toBe("Inter_500Medium");
-    expect(count.fontSize).toBe(16);
-    expect(count.lineHeight).toBe(26);
-    expect(count.fontVariant).toEqual(["tabular-nums"]);
+  it("W13: a count keeps tabular figures", async () => {
+    const view = await render(
+      <SettingsRow label="Active clients" value="12" testID="count" />,
+    );
+    expect(flat(view.getByTestId("count-value").props.style)).toMatchObject({
+      fontSize: 16,
+      fontVariant: ["tabular-nums"],
+    });
     expect(read("../SettingsScreen.tsx")).toMatch(
-      /<Text style=\{styles\.rowValueCount\} testID="settings-active-clients-value">/,
+      /label="Active clients" value=\{formatClientCount\(clientCount\)\} testID="settings-active-clients"/,
     );
-  });
-
-  it("U3: the shared row styles keep their faces (AI credits stays on rowValueHighlight)", () => {
-    const styles = makeSettingsStyles(
-      lightTokens as unknown as Parameters<typeof makeSettingsStyles>[0],
-    ) as unknown as Record<string, Style>;
-    expect(flat(styles.rowLabel).flex).toBe(1);
-    expect(flat(styles.rowValue).flexShrink).toBe(1);
-    expect(flat(styles.rowValueHighlight).fontFamily).toBe(
-      "CormorantGaramond_500Medium",
-    );
-    expect(flat(styles.rowValueMuted).maxWidth).toBe(140);
   });
 });
 

@@ -149,6 +149,28 @@ describe('SleepRecoveryTab — factual sleep headline', () => {
   });
 });
 
+describe('SleepRecoveryTab — the ring without a score (SLEEP-RING)', () => {
+  const answer = (data: unknown) => mockUseWearableSamples.mockReturnValue({
+    data, isError: false, isLoading: !data, isRefetching: false, refetch: jest.fn(), error: null,
+  });
+
+  it('shows the coach the client\'s hours asleep last night', async () => {
+    const wake = new Date();
+    wake.setHours(6, 0, 0, 0);
+    answer(resp([{ metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 1,
+      samples: [{ start_at: new Date(wake.getTime() - 432 * 60_000).toISOString(), end_at: wake.toISOString(), value: 432, provider: 'HEALTH_CONNECT' }] }]));
+    const { getByTestId } = await render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
+    expect(getByTestId('recovery-ring-hero')).toHaveTextContent('7 h 12 masleep last night');
+  });
+
+  it('claims no missing night while the read is on its way', async () => {
+    answer(undefined);
+    const { getByTestId, queryByTestId } = await render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
+    expect(getByTestId('recovery-ring-hero')).toHaveTextContent('Loading');
+    expect(queryByTestId('sleep-ring-missing')).toBeNull();
+  });
+});
+
 describe('SleepRecoveryTab — other errors (#36)', () => {
   it('surfaces a retry on a non-403 failure', async () => {
     // refetch returns a Promise (React Query contract) so the tab's
@@ -200,5 +222,19 @@ describe('SleepRecoveryTab — coach-only overlays', () => {
     expect(getByTestId('coach-cohort-comparison')).toBeTruthy();
     expect(getByText('Client average 38 ms')).toBeTruthy();
     expect(getByTestId('coach-recovery-tab')).toBeTruthy();
+  });
+});
+
+describe('SleepRecoveryTab — a client without health data (HEALTH-EMPTY)', () => {
+  it.each([
+    ['no card of Roman without a sample', [], 0],
+    ['Roman\'s card with one', [{ metric: 'HRV_MS' as const, unit: 'ms', provider_used: 'OURA' as const, sample_count: 1, samples: [s(60)] }], 1],
+  ])('%s', async (_name, series, cards) => {
+    mockUseWearableSamples.mockReturnValue({
+      data: resp(series), isError: false, isLoading: false, isRefetching: false, refetch: jest.fn(), error: null,
+    });
+    const { getByTestId, queryAllByTestId } = await render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
+    expect(getByTestId('coach-recovery-tab')).toBeTruthy();
+    expect(queryAllByTestId('coach-insight-loading')).toHaveLength(cards);
   });
 });

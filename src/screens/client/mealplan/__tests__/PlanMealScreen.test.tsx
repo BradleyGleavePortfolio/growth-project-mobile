@@ -25,10 +25,12 @@ jest.mock('../../../../services/api', () => ({
   __esModule: true,
   default: { get: (...a: unknown[]) => mockGet(...a) },
   recipesApi: { getById: (...a: unknown[]) => mockRecipe(...a) },
-  listsApi: { bulkAdd: (...a: unknown[]) => mockBulkAdd(...a) },
+  listsApi: { bulkAdd: (...a: unknown[]) => mockBulkAdd(...a), getOneList: () => mockOneList() },
   logApi: { getDaily: (...a: unknown[]) => mockDaily(...a), deleteEntry: jest.fn(), logFood: jest.fn() },
   foodApi: { create: jest.fn() },
 }));
+// SHOP-V1-M: the server of today has no one list.
+const mockOneList = jest.fn();
 // The [R41] phone sizes: 390 x 844 at 100% and 320 x 568 at 130%.
 let mockWindow = { width: 390, height: 844, scale: 2, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
@@ -86,6 +88,7 @@ beforeEach(() => {
   mockRecipe.mockResolvedValue({ data: recipe });
   mockDaily.mockResolvedValue({ data: { entries: [] } });
   mockBulkAdd.mockResolvedValue({ data: { added: 4 } });
+  mockOneList.mockRejectedValue({ response: { status: 404 } });
 });
 
 describe('case 7: S7 to S9, the page with a recipe', () => {
@@ -110,6 +113,24 @@ describe('case 7: S7 to S9, the page with a recipe', () => {
     expect(screen.getByText('Add ingredients to grocery list')).toBeTruthy();
     expect(screen.queryByText(/Roman/)).toBeNull();
   });
+
+  it("RECIPE-PAGE-M 10: a linked recipe of the app stands as a coach's does, with its own allergen line; its ingredients stay whole lines", async () => {
+    serve();
+    mockRecipe.mockResolvedValue({ data: { ...recipe, library_key: 'tgp/traybake', allergens: ['fish', 'dairy'], allergens_may_contain: ['dairy'],
+      ingredient_lines: recipe.ingredients.map((name) => ({ name, amount: null, quantity: null, unit: '' })) } });
+    await show();
+    expect(await screen.findByText(/^Contains fish\. May contain dairy\. Check the ingredients/)).toBeTruthy();
+    for (const line of recipe.ingredients) expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.getByText('Ate it as planned')).toBeTruthy();
+  });
+
+  it.each([[true, 'The author lists no peanuts, tree nuts, dairy, eggs, fish, shellfish, soy, sesame or gluten.'], [false, 'Allergens not declared.']])(
+    'RECIPES-READY-M: a linked recipe that names none of the nine, its list whole: %s', async (allergens_declared, words) => {
+      serve();
+      mockRecipe.mockResolvedValue({ data: { ...recipe, allergens: [], allergens_declared } });
+      await show();
+      expect(await screen.findByText(`${words} Check the ingredients below before you cook.`)).toBeTruthy();
+    });
 
   it('S8: once the meal is eaten its status line takes the button\'s place; the grocery link stays', async () => {
     serve();
@@ -227,6 +248,15 @@ describe('case 9: S13, the grocery add', () => {
     expect(screen.getByText('4 ingredients added to your grocery list.')).toBeTruthy();
     await fireEvent.press(screen.getByText('View List'));
     expect(mockNavigate).toHaveBeenCalledWith('GroceryList');
+  });
+
+  it('SHOP-V1-M: on the one list the food of a planned meal stands by itself, so nothing is added here', async () => {
+    mockOneList.mockResolvedValue({ data: { date: TODAY, meals: [], recipes: [], items: [] } });
+    serve();
+    await show();
+    await screen.findByTestId('plan-meal-ingredients');
+    await waitFor(() => expect(screen.queryByText('Add ingredients to grocery list')).toBeNull());
+    expect(screen.getByText('Ate it as planned')).toBeTruthy();
   });
 
   it('a failed add says so and claims nothing', async () => {

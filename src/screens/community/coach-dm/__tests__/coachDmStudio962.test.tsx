@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockGetClients = jest.fn();
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('../../../../services/api', () => ({
   __esModule: true,
   default: {
@@ -77,17 +78,7 @@ jest.mock('../../../../components/community/CommunityTermsGate', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
-// Today's home reads its own dashboard; its three cards are not under test, only the one Direct messages row beside them.
-jest.mock('../../../../hooks/useCoachCommunity', () => ({
-  ...jest.requireActual('../../../../hooks/useCoachCommunity'),
-  useCoachDashboard: () => ({
-    data: { unread_inbox_count: 2, active_cohort_count: 1, flagged_today_count: 0 },
-    isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(),
-  }),
-  useCoachEmptyStatePayload: () => ({ status: 'loading', retry: jest.fn() }),
-}));
-for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityCohortsScreen', 'CoachCommunityCohortDetailScreen',
-  'CoachCommunityPostDetailScreen', 'CoachCommunityModerationScreen', 'CoachCommunityEventsScreen',
+for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityPostDetailScreen', 'CoachCommunityModerationScreen', 'CoachCommunityEventsScreen',
   'CommunityWearablePromptsScreen', 'CommunityVoiceNoteDetail']) {
   jest.doMock(`../../${name}`, () => ({ __esModule: true, default: function Screen() { return null; }, InboxNoticeCard: () => null }));
 }
@@ -115,6 +106,11 @@ const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12
 const LIST_URL = `/community/workspaces/${WS}/dms`;
 const msgsUrl = (other: string) => `/community/workspaces/${WS}/dms/${other}/messages`;
 const HOUR = 3_600_000;
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
 /** GET /community/me for a workspace coach: their own workspace, no membership (community.service.ts:110-183). */
@@ -336,6 +332,15 @@ describe('c. the day row (S_thread_ios.html:70 .sep; the frame reads "Monday" fo
   });
 });
 
+it('COACH-SPACE-SMALL-M: a short talk stands at the top, as the member sees it (the list is turned over, so its end is the top)', async () => {
+  serve(base({ [msgsUrl(JORDAN)]: { messages: CONVERSATION } }));
+  const view = await openThread(JORDAN, 'Jordan Lee');
+  let list = (await view.findByTestId(`coach-dm-message-${uuid(905)}`)).parent;
+  while (list && !list.props.contentContainerStyle) list = list.parent;
+  expect(StyleSheet.flatten(list?.props.contentContainerStyle as never)).toMatchObject({ flexGrow: 1, justifyContent: 'flex-end' });
+  expect(StyleSheet.flatten(list?.props.style as never)).toMatchObject({ transform: [{ scaleY: -1 }] });
+});
+
 describe('d. Report and Block sits at the client\'s bubble edge (S_thread_ios.html:71 .mrow2 gap 0; :73 .bub max-width 74%)', () => {
   it('the bubble\'s box takes the bubble\'s width up to 74%, with the 44 pt mark right after it', async () => {
     serve(base({ [msgsUrl(JORDAN)]: { messages: CONVERSATION } }));
@@ -438,17 +443,18 @@ describe('i. Report and Block names the first name (S_report_menu_ios.html: "Blo
   });
 });
 
-describe('j. the Direct messages row on today\'s home moves toward Studio\'s row (S_entry_ios.html: .row :56 with #E0EBE4, .nm :57, .meta :58)', () => {
-  // The row's fill is the scheme's cream card with its forest edge since owner ruling 203-E91 (Studio draws sage).
-  it('a cream card row with the forest edge, 64 pt, the square bubble at 22 pt in forest, 16.5 pt name and 13.5 pt count', async () => {
+describe('j. the Direct messages row (COACH-COMMUNITY-HOME-M, #ALM-E202: no cream, no count of conversations)', () => {
+  it('behind the community\'s name: a plain row of 50, a line icon of 22 in forest, the name 16.5 and nothing after it', async () => {
     serve(base());
     const view = await mount();
-    await waitFor(() => expect(view.getByTestId('coach-dm-entry-count')).toBeTruthy());
-    const row = view.getByTestId('coach-dm-entry');
-    expect(flat(row)).toEqual(expect.objectContaining({ ...schemeCard, minHeight: 64, paddingHorizontal: 18, gap: 14 }));
-    expect(iconIn(row, 'chatbox-outline')?.props).toEqual(expect.objectContaining({ size: 22, color: fp.forest }));
+    await waitFor(() => expect(view.getByTestId('coach-home-name')).toBeTruthy());
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-name')); });
+    const row = await waitFor(() => view.getByTestId('coach-home-menu-dms'));
+    expect(flat(row).minHeight).toBeGreaterThanOrEqual(50);
+    expect(flat(row).backgroundColor).toBeUndefined();
+    expect(within(row).getByTestId('glyph-chat', { includeHiddenElements: true }).props).toMatchObject({ width: 22, height: 22 });
     expect(flat(within(row).getByText('Direct messages'))).toEqual(expect.objectContaining({ fontSize: 16.5, color: colors.ink }));
-    expect(flat(view.getByTestId('coach-dm-entry-count'))).toEqual(expect.objectContaining({ fontSize: 13.5, color: fp.n700 }));
+    expect(within(row).getAllByText(/./)).toHaveLength(1);
   });
 });
 

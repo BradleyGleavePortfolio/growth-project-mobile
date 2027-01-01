@@ -19,6 +19,7 @@ const mockFlags = { clientCalendar: true, communityTab: true, romanChat: false, 
 let mockMutateOptions: { onSuccess?: (data: unknown) => void } | null = null;
 const mockLoadSession = jest.fn();
 
+jest.mock('../../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }),
 }));
@@ -49,12 +50,6 @@ jest.mock('../../offline', () => ({
 }));
 jest.mock('../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../components/roman/RomanVoiceLogReadback', () => () => null);
-let mockTourNavigate: ((target: object) => void) | null = null;
-jest.mock('../../components/tutorial/TutorialHost', () =>
-  ({ children, onNavigate }: { children: React.ReactNode; onNavigate: (target: object) => void }) => {
-    mockTourNavigate = onNavigate;
-    return children;
-  });
 jest.mock('../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (screen: unknown) => screen }));
 jest.mock('../../components/community/CommunityTermsGate', () => ({ withCommunityTerms: (screen: unknown) => screen }));
 jest.mock('../../components/community/UnreadBadge', () => () => null);
@@ -176,30 +171,10 @@ describe('NAV-FIX: a Train link keeps open work', () => {
 
   it('with nothing open, a workout push still returns to the one Train root', async () => {
     const { ref } = await mountClient();
-    await act(async () => ref.navigate('WorkoutTab', { screen: 'CoachGuidelines' }));
+    await act(async () => ref.navigate('WorkoutTab', { screen: 'ClientWorkoutViewer' }));
 
     await act(async () => trainTaps[1][1]());
 
     expect(stackOf(ref, 'WorkoutTab')).toEqual(['WorkoutMain']);
-  });
-
-  it('the tour lands on the one Home root, never a second copy', async () => {
-    mockFlags.clientTutorial = true;
-    try {
-      const ref = createNavigationContainerRef<ParamListBase>();
-      await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
-      await act(async () => ref.navigate('Home', { screen: 'Messages' }));
-      expect(stackOf(ref, 'Home')).toEqual(['HomeMain', 'Messages']);
-
-      await act(async () => mockTourNavigate!({ tab: 'Home', screen: 'HomeMain', pop: true }));
-      expect(stackOf(ref, 'Home')).toEqual(['HomeMain']);
-
-      // Without pop (main before NAV-FIX) the same return stacked a second Home.
-      await act(async () => ref.navigate('Home', { screen: 'Messages' }));
-      await act(async () => mockTourNavigate!({ tab: 'Home', screen: 'HomeMain' }));
-      expect(stackOf(ref, 'Home')).toEqual(['HomeMain', 'Messages', 'HomeMain']);
-    } finally {
-      mockFlags.clientTutorial = false;
-    }
   });
 });

@@ -143,10 +143,10 @@ describe('A-01 analytics exclusion', () => {
     // The audit's probe: a screening yes with a private note on P4.
     const a = answersBeforeSafety();
     Object.assign(a, { P1: 'no', P2: 'no', P3: 'no', P4: 'yes', P4_note: 'Private health note' });
-    await seedLocal(a, 'P4');
+    await seedLocal(a, 'P');
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-P4'));
-    expect(r.getByTestId('consult-option-yes')).toBeTruthy();
+    await waitFor(() => r.getByTestId('consult-screen-P'));
+    expect(r.getByTestId('consult-detail-text-P4')).toBeTruthy();
     await expectNothingCaptured(r);
 
     await seedLocal(answersBeforeSafety(), 'B3');
@@ -183,9 +183,9 @@ describe('A-01 analytics exclusion', () => {
     await waitFor(() => r.getByTestId('consult-problem-unknown'));
     await expectNothingCaptured(r);
 
-    await seedLocal(answersBeforeSafety(), 'N3');
+    await seedLocal(answersBeforeSafety(), 'S');
     const p = await renderFlow(makeApi());
-    await waitFor(() => p.getByTestId('consult-screen-N3'));
+    await waitFor(() => p.getByTestId('consult-screen-S'));
     await fireEvent.press(p.getByTestId('consult-finish-later'));
     await waitFor(() => p.getByTestId('consult-paused'));
     await expectNothingCaptured(p);
@@ -257,7 +257,7 @@ describe('A-02 agreement before any upload', () => {
     delete a.P0;
     Object.assign(a, { T3: 'yes', T3_areas: ['knee'], T3_note: 'Recent surgery' });
     const api = makeApi();
-    await seedLocal(a, 'T4');
+    await seedLocal(a, 'S');
     const r = await renderFlow(api);
     // The first gap is the agreement, so the flow resumes there.
     await waitFor(() => r.getByTestId('consult-screen-P0'));
@@ -297,20 +297,17 @@ describe('A-02 consent-first PUT (backend #607)', () => {
     await fireEvent.press(r.getByTestId('consult-continue'));
     await waitFor(() => r.getByTestId('consult-screen-G1'));
     await fireEvent.press(r.getByTestId('consult-option-fat_loss'));
-    await waitFor(() => r.getByTestId('consult-screen-G2'));
-    await fireEvent.press(r.getByTestId('consult-chip-energy'));
-    await fireEvent.press(r.getByTestId('consult-continue'));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
     expect(Object.keys(save.mock.calls[0][0].answers)).toEqual(['P0']); // failed
     expect(Object.keys(save.mock.calls[1][0].answers)).toEqual(['P0']); // P0 first again
-    expect(save.mock.calls[2][0].answers).toMatchObject({ G1: 'fat_loss', G2: ['energy'] });
+    expect(save.mock.calls[2][0].answers).toMatchObject({ G1: 'fat_loss' });
   });
 
   it('a server that already holds a current P0 gets the answers directly', async () => {
     const api = makeApi({ getState: serverWithConsent() });
-    await seedLocal(answersBeforeSafety(), 'N3', { dirty: true, editedAt: '2026-09-30T19:00:00Z', synced: { saved_at: '2026-09-30T18:00:00Z', revision: 1 } });
+    await seedLocal(answersBeforeSafety(), 'S', { dirty: true, editedAt: '2026-09-30T19:00:00Z', synced: { saved_at: '2026-09-30T18:00:00Z', revision: 1 } });
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-N3'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     await fireEvent.press(r.getByTestId('consult-finish-later'));
     await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
     expect(Object.keys(api.save.mock.calls[0][0].answers).length).toBeGreaterThan(1);
@@ -602,9 +599,9 @@ describe('A-04 encrypted, bounded, purged draft', () => {
   });
 
   it('the mounted flow cannot write after a purge (late answer from an unmounting screen)', async () => {
-    await seedLocal(answersBeforeSafety(), 'N3');
+    await seedLocal(answersBeforeSafety(), 'S');
     const r = await renderFlow(makeApi());
-    await waitFor(() => r.getByTestId('consult-screen-N3'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     await purgeConsultationDraft('u1');
     await fireEvent.press(r.getByTestId('consult-chip-4'));
     await act(async () => { await new Promise((res) => setTimeout(res, 0)); });

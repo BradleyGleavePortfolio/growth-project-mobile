@@ -13,7 +13,7 @@ import { DAY_LABELS } from '../../client/habits/constants';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { resolveCoachTargets } from '../../../utils/coach/foodReview';
-import { checkInLine, dayLabel, doneLine, foodLine, toGoLine, weekHeadline, workoutsLine, type WorkoutWeek } from './thisWeek';
+import { checkInLine, dayLabel, doneLine, foodLine, plusDays, toGoLine, weekHeadline, workoutsLine, type WorkoutWeek } from './thisWeek';
 import type { ThisWeekRead } from './useThisWeek';
 import type { TabKey } from './types';
 
@@ -24,9 +24,10 @@ export const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
  * The masthead above the tabs: Back, More, the name ("Archived client" under it when archived) and, when known,
  * the week. `onMore` is absent while the archive status is unknown (never a dead button); `drawKey` draws the
  * ring once per client per week; `rounded`: no tabs below (loading, error), so the masthead rounds its own bottom.
+ * `onDay` (PLAN-DAY-DOORS-M): each day of the strip is a button that opens it; absent, the strip only shows the week.
  */
-export function FileHead({ name, onBack, onMore, week, drawKey, rounded, archived }: {
-  name: string; onBack: () => void; onMore?: () => void; week?: WorkoutWeek | null; drawKey?: string; rounded?: boolean; archived?: boolean;
+export function FileHead({ name, onBack, onMore, onDay, week, drawKey, rounded, archived }: {
+  name: string; onBack: () => void; onMore?: () => void; onDay?: (day: string) => void; week?: WorkoutWeek | null; drawKey?: string; rounded?: boolean; archived?: boolean;
 }) {
   const sc = useTheme().semanticColors;
   const light = { color: sc.textOnAccent };
@@ -62,13 +63,26 @@ export function FileHead({ name, onBack, onMore, week, drawKey, rounded, archive
               {toGoLine(week) ? <Text maxFontSizeMultiplier={CAP} style={[typography.body, muted]}>{toGoLine(week)}</Text> : null}
             </View>
           </View>
-          <View style={s.strip}>
-            {week.days.map((state, d) => (
-              <View key={d} style={s.day}>
-                <Text maxFontSizeMultiplier={CAP} style={[typography.caption, muted]} importantForAccessibility="no" aria-hidden>{DAY_LABELS[d]}</Text>
-                <DayMark onDark state={state} day={week.dates[d]} label={dayLabel(week, d)} testID={`file-day-${d}`} />
-              </View>
-            ))}
+          <View style={[s.strip, onDay && s.stripOfDoors]}>
+            {week.days.map((state, d) => {
+              const id = `file-day-${d}`;
+              const mark = (
+                <>
+                  <Text maxFontSizeMultiplier={CAP} style={[typography.caption, muted]} importantForAccessibility="no" aria-hidden>{DAY_LABELS[d]}</Text>
+                  <DayMark onDark state={state} day={week.dates[d]} label={dayLabel(week, d)} testID={onDay ? undefined : id} />
+                </>
+              );
+              if (!onDay) return <View key={d} style={s.day}>{mark}</View>;
+              return (
+                <Pressable
+                  key={d} testID={id} accessibilityRole="button" accessibilityLabel={dayLabel(week, d)}
+                  accessibilityHint={`Opens this day on ${name.trim() ? `${firstOf(name)}'s` : 'the'} plan`}
+                  onPress={() => onDay(plusDays(week.week, d))} style={({ pressed }) => [s.door, pressed && s.pressed]}
+                >
+                  <View style={s.day} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden aria-hidden>{mark}</View>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
       ) : null}
@@ -127,7 +141,8 @@ export function FileNotice({ first, onRetry }: { first: string; onRetry: () => v
 
 /** Static card placeholders (no shimmer); a screen reader hears K1-S-115. */
 export function FilePlaceholders({ first }: { first: string }) {
-  const bg = { backgroundColor: useTheme().semanticColors.bgSurface };
+  const sc = useTheme().semanticColors;
+  const bg = { backgroundColor: sc.bgSurface, borderColor: sc.border };
   return (
     <View accessible accessibilityLabel={`Loading ${first}'s file`} testID="file-loading">
       {[0, 1, 2].map((i) => <View key={i} style={[s.card, s.placeholder, bg]} />)}
@@ -159,7 +174,7 @@ export function FileCard({ card }: { card: WeekCard }) {
   return (
     <Pressable
       onPress={() => { HapticService.selection(); card.onPress(); }}
-      accessibilityRole="button" style={[s.card, s.row, { backgroundColor: sc.bgSurface }]} testID={`file-card-${card.key}`}
+      accessibilityRole="button" style={[s.card, s.row, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID={`file-card-${card.key}`}
     >
       <View style={s.flex}>
         <Text maxFontSizeMultiplier={CAP} style={[typography.h4, { color: sc.textPrimary }]}>{card.title}</Text>
@@ -170,13 +185,14 @@ export function FileCard({ card }: { card: WeekCard }) {
   );
 }
 
-/** The This week tab: Workouts, Food, Check-ins and Weigh-ins, each opening its tab. Food's target is Summary's (the coach's, else the client's own). */
-export function ThisWeekBody({ first, read, profile, onOpen, onRetry }: {
-  first: string; read: ThisWeekRead; profile: Parameters<typeof resolveCoachTargets>[1]; onOpen: (tab: TabKey) => void; onRetry: () => void;
+/** The This week tab: the page before the call where the server has it (CALL-PAGE), then Workouts, Food, Check-ins and Weigh-ins, each opening its tab. Food's target is Summary's (the coach's, else the client's own). */
+export function ThisWeekBody({ first, read, profile, onOpen, onCall, onRetry }: {
+  first: string; read: ThisWeekRead; profile: Parameters<typeof resolveCoachTargets>[1]; onOpen: (tab: TabKey) => void; onCall: () => void; onRetry: () => void;
 }) {
   if (read.kind === 'loading') return <FilePlaceholders first={first} />;
   if (read.kind === 'error') return <FileNotice first={first} onRetry={onRetry} />;
   const cards: WeekCard[] = [
+    ...(read.callPage ? [{ key: 'call', title: 'Before the call', line: 'Your notes, macros and movements', onPress: onCall }] : []),
     { key: 'workouts', title: 'Workouts', line: workoutsLine(read.week), onPress: () => onOpen('workouts') },
     { key: 'food', title: 'Food', line: foodLine(read.food, resolveCoachTargets(read.target, profile)?.calories ?? null), onPress: () => onOpen('logs') },
     { key: 'checkins', title: 'Check-ins', line: checkInLine(read.checkIns), onPress: () => onOpen('timeline') },
@@ -194,6 +210,9 @@ const s = StyleSheet.create({
   weekWords: { flex: 1, gap: 2 },
   strip: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   day: { alignItems: 'center', gap: 6, minWidth: 40 },
+  stripOfDoors: { marginHorizontal: -5 }, // seven equal parts whose marks stand where they stood
+  door: { flex: 1, minHeight: layout.touchMin },
+  pressed: { opacity: 0.6 },
   rounded: { borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet, paddingBottom: 24 },
   tabsWrap: { borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet, overflow: 'hidden' },
   tabs: { paddingHorizontal: layout.gutter, gap: 24 },
@@ -201,7 +220,7 @@ const s = StyleSheet.create({
   underline: { height: 3, marginTop: 8, borderRadius: 2 },
   notice: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: radius.card, borderWidth: 1, marginTop: 16 },
   retry: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center', paddingHorizontal: 20, borderRadius: radius.button, borderWidth: 1.5, marginTop: 12 },
-  card: { borderRadius: radius.card, padding: 20, marginTop: 12 },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: 20, marginTop: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
   placeholder: { height: 88 },
   footer: { paddingHorizontal: layout.gutter, paddingTop: layout.footerTopGap, paddingBottom: layout.gutter },

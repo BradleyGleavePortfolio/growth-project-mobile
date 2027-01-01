@@ -14,11 +14,6 @@ import AuthNavigator from './AuthNavigator';
 import ClientNavigator from './ClientNavigator';
 import CoachNavigator from './CoachNavigator';
 import CoachWizardNavigator from './CoachWizardNavigator';
-// OnboardingNavigator (legacy 10-step) is intentionally imported but not
-// mounted — kept so the legacy screens stay in the build for reference
-// implementation and future rollback. See the file header for context.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import OnboardingNavigator from './OnboardingNavigator';
 // B14 (CONSULT-ALL-M-133): the lean flow is no longer mounted; every new
 // client gets the consultation. LEAN-CUT-133 deletes the lean files.
 import ConsultationOnboardingNavigator from './ConsultationOnboardingNavigator';
@@ -30,6 +25,8 @@ import { secureStorage } from '../services/secureStorage';
 import { Colors } from '../constants/colors';
 import { useNetworkStatus, isEffectivelyOnline } from '../hooks/useNetworkStatus';
 import { useFoodLogQueueSync } from '../hooks/useFoodLogQueueSync';
+import { useGroceryChangesSync } from '../hooks/useGroceryChangesSync';
+import { useClientNotesSync } from '../hooks/useClientNotesSync';
 import { isScreenshotMode } from '../screenshots';
 // v1-5 Community tab deep-link gate. The CommunityTab link is registered ONLY
 // when featureFlags.communityTab is true; when the flag is OFF the spread below
@@ -51,6 +48,7 @@ import { identify as analyticsIdentify } from '../lib/analytics';
 // Reconcile: if the lean onboarding completed but we never confirmed a 200
 // from PUT /profile (offline at finish, etc.), retry once on app open.
 import { useLeanOnboardingReconcile } from '../hooks/useLeanOnboardingReconcile';
+import { followCoachHaptics } from '../ui/haptics/haptics.service';
 
 // Phase 7A: 'day1win' is inserted between onboarding and the main client
 // navigator. On first cold start after onboarding the app checks
@@ -104,6 +102,7 @@ import { createLatestRunGuard, isStartupTimeout, withStartupTimeout } from '../l
 import { readDraft as readCoachConsultDraft } from '../lib/coachConsultation/draft';
 import { StartupErrorScreen, StartupPending } from '../components/StartupErrorScreen';
 import { incomingLinkPath, isPublicLinkPath } from './incomingLinks';
+import { openFood } from './openFood';
 
 // A-2 helper. Convert `https://app.trygrowthproject.com/<path>` to its
 // `tgp://<path>` equivalent so the post-signOut replay never escapes to
@@ -256,7 +255,8 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
       ...(isScreenshotMode()
         ? ({
             Home: 'home',
-            Log: 'log',
+            // RECIPES-FOOD-M: Food's own stack; a page opened over the day keeps it beneath.
+            Log: { initialRouteName: 'FoodDay', screens: { FoodDay: 'log', Recipes: 'recipes' } },
           } as Record<string, unknown>)
         : {}),
       // MoreTab linking — combines:
@@ -300,7 +300,6 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
           ...(isScreenshotMode()
             ? {
                 ClientDailyMealPlan: 'plan',
-                Recipes: 'recipes',
                 Progress: 'progress',
                 Fast: 'fast',
               }
@@ -428,6 +427,9 @@ export default function RootNavigator() {
   useEffect(() => {
     if (sessionUserId) analyticsIdentify(sessionUserId);
   }, [sessionUserId]);
+  // COACH-SETTINGS-2-M: the pages of a coach play haptics by the coach's own switch, all others by the client's.
+  const coachInside = authState === 'coach' || authState === 'coach_wizard' ? sessionUserId ?? null : null;
+  useEffect(() => { void followCoachHaptics(coachInside); }, [coachInside]);
   const pendingDay1Target = useRef<WinType | null>(null);
   const selectedDay1Target = useRef<{ winType: WinType; userId: string } | null>(null);
   const [day1SavedWin, setDay1SavedWin] = useState<{ winType: WinType; userId: string } | undefined>();
@@ -700,6 +702,8 @@ export default function RootNavigator() {
   // then reloads so they appear (useFoodLogQueueSync).
   const network = useNetworkStatus();
   useFoodLogQueueSync(authState === 'student', isEffectivelyOnline(network));
+  useGroceryChangesSync(authState === 'student', isEffectivelyOnline(network));
+  useClientNotesSync(authState === 'coach', isEffectivelyOnline(network));
   const wasOnlineRef = useRef<boolean>(true);
   useEffect(() => {
     const online = isEffectivelyOnline(network);
@@ -1064,7 +1068,7 @@ export default function RootNavigator() {
         navigate: (name: string, params?: object) => void;
       };
       if (target === 'first_meal') {
-        nav.navigate('Log');
+        openFood(nav);
       } else if (target === 'first_checkin') {
         nav.navigate('Home', { screen: 'Habits' });
       } else if (target === 'logged_first_weight') {

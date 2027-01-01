@@ -6,7 +6,6 @@ import {
   FlatList,
   ActivityIndicator,
   Image,
-  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, gold, layout, radius, typography } from '../../theme/tokens';
@@ -23,6 +22,8 @@ import { formatPortion } from '../../utils/log/quickLog';
 import { calcMacros } from '../../utils/log/macros';
 import { labelServingFacts } from '../../utils/log/labelServing';
 import { SheetGlyph } from './AddSheetGlyphs';
+import DayTools from './day/DayTools';
+import KeptPhotoRow from './day/KeptPhotoRow';
 import { MealArt } from '../../screens/client/mealplan/planStyleC';
 import type { PlanMealSheet } from '../../screens/client/mealplan/planMeal';
 import OpenFoodFactsCredit from './OpenFoodFactsCredit';
@@ -35,6 +36,8 @@ const TAB_WORDS: Record<BrowseTab, string> = { recent: 'Recent', frequent: 'Freq
 interface Props {
   /** What the sheet puts over the tools, first in the block that scrolls with the foods. */
   over?: React.ReactNode;
+  /** BOWL-PHONE: what stands right under the search box, whatever the search itself answers. */
+  underSearch?: React.ReactNode;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onClearSearch: () => void;
@@ -74,7 +77,7 @@ interface Props {
   repeatMealTitle?: string;
   onRepeatMeal?: () => void;
   saving?: boolean;
-  /** MEAL-PHOTO-M: opens the photo chooser; absent (Android, R3), column 2 stays empty as before. */
+  /** MEAL-PHOTO-M: opens the photo chooser; absent (Android, R3), Quick add has the whole row. */
   onMealPhoto?: () => void;
   /** KITCHEN-DOOR-M (R3): the Saved meals tab, only in a sheet with no plan or usual-meal link. */
   saved?: SavedPart;
@@ -120,7 +123,7 @@ function FoodThumb({ item }: { item: SearchResult }) {
   return <FoodImage name={item.name || '?'} size={48} drawn drawing={drawingFor(item.name, item.food_group)} />;
 }
 
-function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void }) {
+export function FoodRow({ item, onPress, art }: { item: SearchResult; onPress: () => void; /** Its own drawing, in the photo's place. */ art?: React.ReactNode }) {
   const styles = makeStyles(useTheme().semanticColors);
   const facts = foodRowFacts(item);
   return (
@@ -131,7 +134,7 @@ function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void })
       accessibilityRole="button"
       accessibilityLabel={`${item.name}, ${facts.line}, ${facts.kcal} kcal`}
     >
-      <FoodThumb item={item} />
+      {art ?? <FoodThumb item={item} />}
       <View style={styles.searchResultLeft}>
         <Text style={styles.searchResultName}>{item.name}</Text>
         <Text style={styles.searchResultMacros}>{facts.line}</Text>
@@ -143,6 +146,7 @@ function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void })
 
 export default function FoodSearchView({
   over,
+  underSearch,
   searchQuery,
   onSearchChange,
   onClearSearch,
@@ -173,10 +177,6 @@ export default function FoodSearchView({
 }: Props) {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
-  // Past 100% text the manual tile takes two shares (REFINE-968's rule), so its words stay inside the tile. With Photo of
-  // a meal in column 2 the row keeps the drawing's three equal columns: a quarter of 320 pt cannot hold "Photo" at 130%
-  // (MEAL-PHOTO-M R1), and a third holds "Quick" and "Photo" both.
-  const wideTile = useWindowDimensions().fontScale > 1 && !onMealPhoto;
   const browseList = recentTab === 'recent' ? recentFoods : frequentFoods;
   const showList = searchQuery.length >= 2 ? searchResults : browseList;
   const showEmpty =
@@ -233,38 +233,15 @@ export default function FoodSearchView({
         </View>
       ) : null}
       {!searchingNow && onEnterManualMode ? (
-        // REFINE-968 (C_add.html :121 .c-big2): the drawn three columns, main's manual entry in the first with the drawn
-        // "Quick add" words and bolt (QUICKADD-968; the drawing has it third, working tiles fill from the left); column 2
-        // MEAL-PHOTO-M's Photo of a meal (iOS), column 3 holds its place for a later barcode tile (never a dead tile).
-        <View style={styles.toolsRow} testID="food-tools">
-          <HapticPressable
-            intent="light"
-            containerStyle={[styles.toolCell, wideTile && styles.toolCellWide]}
-            style={styles.toolTile}
-            onPress={() => onEnterManualMode()}
-            accessibilityRole="button"
-            accessibilityLabel="Quick add, enter a food manually"
-          >
-            <SheetGlyph name="bolt" size={24} color={sc.accentText} />
-            <Text style={styles.toolTileText}>Quick add</Text>
-          </HapticPressable>
-          {onMealPhoto ? (
-            <HapticPressable
-              intent="light"
-              containerStyle={styles.toolCell}
-              style={styles.toolTile}
-              onPress={onMealPhoto}
-              accessibilityRole="button"
-              accessibilityLabel="Photo of a meal"
-              accessibilityHint="Take or choose a photo to keep with the next food you add"
-            >
-              <SheetGlyph name="camera" size={24} color={sc.accentText} />
-              <Text style={styles.toolTileText}>Photo of a meal</Text>
-            </HapticPressable>
-          ) : <View style={styles.toolCell} />}
-          <View style={styles.toolCell} />
-        </View>
+        // C_add.html :121 .c-big2, in the drawing's order: Photo of a meal first (MEAL-PHOTO-M), Quick add last (REFINE-968's
+        // words and bolt). FOOD-C2-MATCH-M: they share the width; the drawn barcode tile between them is not offered yet.
+        <DayTools testID="food-tools" style={styles.tools} tools={[
+          ...(onMealPhoto ? [{ label: 'Photo of a meal', glyph: 'camera' as const, onPress: onMealPhoto,
+            hint: 'Take or choose a photo to keep with the next food you add' }] : []),
+          { label: 'Quick add', glyph: 'bolt', onPress: () => onEnterManualMode(), spoken: 'Quick add, enter a food manually' },
+        ]} />
       ) : null}
+      {onMealPhoto ? <KeptPhotoRow alone={searchingNow} /> : null}
       <View style={[styles.searchBar, (searchingNow || !onEnterManualMode) && styles.searchBarAlone]} testID="food-search-line">
         <SheetGlyph name="search" size={22} color={sc.textMuted} />
         <TextInput
@@ -282,6 +259,7 @@ export default function FoodSearchView({
           </HapticPressable>
         )}
       </View>
+      {underSearch}
       {planMeal ? <Text style={styles.footnote} testID="food-search-footnote">{planMeal.footnote}</Text> : null}
       {corrected ? <Text style={styles.footnote} testID="food-search-corrected">Showing results for "{corrected}"</Text> : null}
 
@@ -388,7 +366,7 @@ export default function FoodSearchView({
             </View>
           ) : showEmpty ? (
             <View style={styles.emptyStateContainer}>
-              <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>
+              {underSearch && !searchError ? null : <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>}
               {searchError ? (
                 <>
                   {quickAddIt ? <Text style={styles.emptyStateSubtitle}>Check the connection and retry, or enter food details manually below.</Text> : null}
@@ -451,25 +429,8 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
   modalBody: {
     flex: 1,
   },
-  // REFINE-968, C_add.html :121-122 (.c-big2): three equal columns, gap 8, 12 above and below; the tile a 1 pt forest
-  // border, corner 16, at least 72 tall, the 24 pt glyph above the label (gap 6), padding 8 12, Inter 500 15/19.
-  toolsRow: { flexDirection: 'row', gap: 8, marginHorizontal: layout.gutter, marginTop: 12, marginBottom: 12 },
-  toolCell: { flex: 1 },
-  toolCellWide: { flex: 2 },
-  toolTile: {
-    // MEAL-PHOTO-M: with two working tiles each fills the row's height, as the drawn grid's tiles do.
-    flexGrow: 1,
-    minHeight: 72,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 6,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: sc.accent,
-  },
-  toolTileText: { fontFamily: typography.bodyMd.fontFamily, fontSize: 15, lineHeight: 19, color: sc.accentText },
+  // C_add.html :121 (.c-big2): 12 above and below the tools.
+  tools: { marginHorizontal: layout.gutter, marginTop: 12, marginBottom: 12 },
   // :112 (.c-search): gap 10, a 1.5 pt ink underline, at least 50 tall.
   searchBar: {
     flexDirection: 'row',

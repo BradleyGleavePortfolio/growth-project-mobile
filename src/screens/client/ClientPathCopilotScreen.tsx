@@ -24,9 +24,10 @@ import EmptyState from '../../components/EmptyState';
 import { AI_REFUSAL_ACTIONS } from '../../components/ai/AiRefusalNotice';
 import CopilotComposer from '../../components/copilot/CopilotComposer';
 import RomanAvatar from '../../components/roman/RomanAvatar';
+import RomanDisclosure from '../../components/roman/RomanDisclosure';
 import RomanTypingIndicator from '../../components/roman/RomanTypingIndicator';
 import {
-  ROMAN_AI_ON_ASK_AGAIN, ROMAN_ERROR_TRANSIENT, ROMAN_OFFLINE_BODY, ROMAN_OFFLINE_TITLE, ROMAN_QUICK_STARTS, ROMAN_ROOM_FOOTER,
+  ROMAN_AI_ON_ASK_AGAIN, ROMAN_ERROR_TRANSIENT, ROMAN_OFFLINE_BODY, ROMAN_OFFLINE_TITLE, ROMAN_QUICK_STARTS,
   ROMAN_HELD_NO_ANSWER_COPILOT, ROMAN_HELD_NOT_READY_COPILOT, romanPoolEmpty, romanRateLimited,
 } from '../../components/roman/romanVoice';
 import RomanHeldCard from '../../components/roman/RomanHeldCard';
@@ -105,6 +106,8 @@ function CoachLock() {
       <LedgerButton label={JOIN_A_COACH} onPress={messageCoach} style={s.lockJoin} testID={`${id}-join`} />
       <Text style={[s.lockHelp, { color: ledger.muted }]} testID={`${id}-crisis`} {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
       {openSupport ? <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={() => void openSupport()} size="small" align="start" tone="accent" style={s.lockSupport} testID={`${id}-support`} /> : null}
+      {/* Last on the page, so that it takes no room from the crisis line (as JoinCoachState). */}
+      <RomanDisclosure short color={ledger.muted} style={s.lockLine} />
     </Screen>
   );
 }
@@ -244,7 +247,7 @@ function PathView() {
               <LedgerRetry message={loadFailureMessage(q.error, 'Your path')} onRetry={() => void q.refetch()} retrying={q.isRefetching} testID="copilot-error" />
             ) : null}
             {turns.map((t, i) => (
-              <View key={t.id} onLayout={(e) => reveal.turn(i, e.nativeEvent.layout.y)}>
+              <View key={t.id} onLayout={(e) => reveal.turn(i, e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
                 <Turn turn={t} coach={coach} onRetry={() => onAsk(t.question, t.id)} onSent={(sid) => { setSent((p) => new Set(p).add(sid)); refresh(); }}
                   folded={i === turns.length - 1 && sent.has(t.answer?.reply?.suggestion?.id ?? '')} />
               </View>
@@ -278,7 +281,6 @@ function PathView() {
             ) : null}
             {listed.length > 0 ? <SuggestionStatusList items={listed} coach={coach} /> : null}
             {total > 0 ? <PastQuestionsRow total={total} onPress={() => navigation.push('Copilot', { view: 'questions' })} /> : null}
-            <Text style={[ledgerType.foot, s.footer, { color: ledger.muted }]} testID="copilot-footer">{ROMAN_ROOM_FOOTER}</Text>
           </View>
         </ScrollView>
       </Screen>
@@ -289,35 +291,47 @@ function PathView() {
 /**
  * Brings a follow-up question to the top of the view when it is asked (the first one already sits under the folded
  * masthead) and keeps following it while its answer grows, until the answer is in or the client scrolls.
+ * ROMAN-NOTICE-M: a crisis reply has its buttons at its foot, so the page goes on to the foot of that turn, also when
+ * "Message" joins them a moment later or the keyboard is opened. Only from the question on (an earlier one asked again
+ * too), and only until the client moves the page.
  */
 function useReveal(turns: CopilotTurn[]) {
   const ref = useRef<ScrollView>(null);
-  const m = useRef({ body: 0, view: 0, content: 0, y: null as number | null, seen: 1 });
+  const m = useRef({ body: 0, view: 0, content: 0, y: null as number | null, seen: 1, waiting: false, untouched: false, at: -1, top: 0, foot: 0 });
   // The erased chat's turns went: back to the top of the board, and the next first question sits under the folded
   // masthead again.
   const had = useRef(0);
   if (turns.length === 0 && had.current > 0) Object.assign(m.current, { y: 0, seen: 1 });
   had.current = turns.length;
-  const last = turns[turns.length - 1];
-  const waiting = !!last && !last.answer && !last.error;
+  const open = turns.findIndex((t) => !t.answer && !t.error);
+  const waiting = open >= 0;
+  if (waiting && !m.current.waiting) Object.assign(m.current, { at: open, untouched: true, y: null }); // asked, or asked again
+  m.current.waiting = waiting;
+  const urgent = !!turns[m.current.at]?.answer?.safety?.length;
   const follow = () => {
     const r = m.current;
     if (r.y == null) return;
-    ref.current?.scrollTo({ y: Math.max(0, Math.min(r.y, r.content - r.view)), animated: true });
-    if (!waiting) r.y = null;
+    const end = r.content - r.view;
+    ref.current?.scrollTo({ y: Math.max(0, Math.min(r.y, end)), animated: true });
+    if (!waiting && (!urgent || r.y <= end)) r.y = null; // the turn can be told before the page that has grown with it
+  };
+  const toFoot = () => {
+    const r = m.current;
+    if (!urgent || !r.untouched) return;
+    r.y = Math.max(r.at === 0 ? 0 : r.top - 12, r.foot - r.view);
+    follow();
   };
   return {
     ref,
     body: (y: number) => { m.current.body = y; },
-    view: (h: number) => { m.current.view = h; },
+    view: (h: number) => { m.current.view = h; toFoot(); },
     content: (h: number) => { m.current.content = h; follow(); },
-    stop: () => { m.current.y = null; },
-    turn: (i: number, y: number) => {
+    stop: () => { m.current.y = null; m.current.untouched = false; },
+    turn: (i: number, y: number, height: number) => {
       const r = m.current;
-      if (i < r.seen || i !== turns.length - 1) return;
-      r.seen = i + 1;
-      r.y = r.body + y - 12;
-      follow();
+      const top = r.body + y;
+      if (i >= r.seen && i === turns.length - 1) { r.seen = i + 1; r.y = top - 12; follow(); }
+      if (i === r.at) { r.top = top; r.foot = top + height; toFoot(); }
     },
   };
 }
@@ -498,7 +512,8 @@ function AnswerView({ item }: { item: PastQuestion }) {
   return (
     <>
       <ForestStatusBar />
-      <Screen edges={['bottom']} testID="copilot-past-answer" contentStyle={s.list}>
+      {/* A saved answer is still Roman's: the one line stands at the foot of its page too. */}
+      <Screen edges={['bottom']} testID="copilot-past-answer" contentStyle={s.list} footer={<RomanDisclosure short color={ledger.muted} style={s.savedFoot} />}>
         <Mast back={A.past} title={C.title} compact />
         <View style={[s.body, s.turn, { paddingHorizontal: g, paddingTop: 18 }]}>
           <Asked question={item.question ?? ''} at={new Date(item.askedAt)} day={shortDay(item.askedAt)} />
@@ -511,8 +526,6 @@ function AnswerView({ item }: { item: PastQuestion }) {
           {q.data ? (
             <SuggestionSlot suggestion={sug} coach={sug?.status === 'suggested' ? coach : C.yourCoach} onSent={() => void qc.invalidateQueries({ queryKey: ['copilot'] })} />
           ) : null}
-          {/* The room's line under a saved answer too (Sol B-S2): it is still Roman's guidance. */}
-          {q.data ? <Text style={[ledgerType.foot, s.footer, s.savedFoot, { color: ledger.muted }]} testID="copilot-answer-footer">{ROMAN_ROOM_FOOTER}</Text> : null}
         </View>
       </Screen>
     </>
@@ -547,8 +560,6 @@ const s = StyleSheet.create({
   // .chips 14 under the answer (the page's gap is 16).
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -2 },
   more: { maxWidth: '100%', minHeight: 44, justifyContent: 'center', borderWidth: 1, borderRadius: radius.button, paddingHorizontal: 14, paddingVertical: 8 },
-  footer: { textAlign: 'center', paddingTop: 0, paddingBottom: 2 },
-  savedFoot: { marginTop: 4 },
   bones: { minHeight: 52, justifyContent: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 14 },
   bone: { height: 12, borderRadius: 6 },
   boneLong: { width: '72%' },
@@ -560,5 +571,7 @@ const s = StyleSheet.create({
   lockBody: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, marginTop: 10 },
   lockJoin: { alignSelf: 'stretch', marginTop: 24 },
   lockHelp: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 21, marginTop: 20 },
+  savedFoot: { textAlign: 'center' },
   lockSupport: { marginTop: 8 }, // a TextLink can be pressed 8 points above its box: none of them over "call or text 988"
+  lockLine: { marginTop: 24 },
 });

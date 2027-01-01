@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within, type RenderResult } from '@testing-library/react-native';
 import { featureFlags } from '../../../config/featureFlags';
 import { colors, lightTokens, radius } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -16,7 +16,7 @@ import QuestionScreen, { TILE_SCREENS } from '../QuestionScreen';
 import ConsultationFlow from '../ConsultationFlow';
 import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
 import { makeApi, resetStores, seedLocal } from '../../../lib/consultation/__fixtures__/flowHarness';
-import { SCREENS, screenById } from '../../../lib/consultation/definitions';
+import { QUESTIONS, SCREENS, screenById } from '../../../lib/consultation/definitions';
 import type { Answers, ScreenDef } from '../../../lib/consultation/types';
 
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
@@ -59,7 +59,7 @@ it('ships off, read from its own env key, on every question but the agreement', 
     if (saved !== undefined) process.env.EXPO_PUBLIC_FF_CONSULT_TILES_V2 = saved;
   }
   // CONSULT-C-M: the owner's pick covers every question; the agreement (P0) keeps its own look.
-  expect([...TILE_SCREENS].sort()).toEqual(SCREENS.map((x) => x.id).filter((id) => id !== 'P0').sort());
+  expect([...TILE_SCREENS].sort()).toEqual([...new Set([...SCREENS, ...QUESTIONS].map((x) => x.id))].filter((id) => id !== 'P0').sort());
 });
 
 it('off: main hairline rows, quiet tabs, no cards, no haptic', async () => {
@@ -125,13 +125,49 @@ describe('on', () => {
     expect(r.queryByTestId('unit-imperial-rule')).toBeNull();
     for (const c of ['consult-card-height', 'consult-card-weight']) expect(flat(r.getByTestId(c))).toMatchObject({ backgroundColor: colors.cream, borderRadius: radius.card });
     await fireEvent.press(r.getByTestId('unit-metric'));
-    expect(onAnswer).toHaveBeenLastCalledWith('B3', { height_cm: 167.6, weight_lbs: 172, unit: 'metric' });
     expect(r.getByTestId('unit-metric').props.accessibilityState).toEqual({ selected: true });
-    await fireEvent(r.getByTestId('wheel-weight'), 'accessibilityAction', inc);
-    expect(onAnswer).toHaveBeenLastCalledWith('B3', { height_cm: 167.6, weight_lbs: 174, unit: 'metric' });
+    // FIRST-WEEK-M: only a height and a weight that the client chose are saved. No wheel starts chosen, and Continue waits for both.
+    const waits = () => r.getByTestId('consult-continue').props.accessibilityState.disabled;
+    for (const w of ['wheel-height', 'wheel-weight']) expect(r.getByTestId(w).props.accessibilityValue).toBeUndefined();
+    await fireEvent(r.getByTestId('wheel-height'), 'accessibilityAction', inc);
+    expect([waits(), onAnswer.mock.calls, r.getByTestId('wheel-height').props.accessibilityValue]).toEqual([true, [], { text: '169 cm' }]);
     await fireEvent.press(r.getByTestId('consult-continue'));
-    expect(onNext).toHaveBeenCalledWith({ B3: { height_cm: 167.6, weight_lbs: 174, unit: 'metric' } });
+    expect(onNext).not.toHaveBeenCalled();
+    await fireEvent(r.getByTestId('wheel-weight'), 'accessibilityAction', inc);
+    expect([waits(), onAnswer.mock.calls]).toEqual([false, [['B3', { height_cm: 169, weight_lbs: 174, unit: 'metric' }]]]);
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    expect(onNext).toHaveBeenCalledWith({ B3: { height_cm: 169, weight_lbs: 174, unit: 'metric' } });
     expect(tick).toHaveBeenCalledTimes(1);
+  });
+
+  it('B3: somebody who is as tall and as heavy as the wheels rest taps the two rows, and Continue takes them', async () => {
+    const { r, onNext } = await renderQ('B3');
+    const waits = () => r.getByTestId('consult-continue').props.accessibilityState.disabled;
+    const row = (words: string) => r.getByText(words, { includeHiddenElements: true });
+    await fireEvent.press(row('5 ft 6 in'));
+    expect([waits(), r.getByTestId('wheel-height').props.accessibilityValue, r.getByTestId('wheel-weight').props.accessibilityValue]).toEqual([true, { text: '5 ft 6 in' }, undefined]);
+    await fireEvent.press(row('172 lb'));
+    expect(waits()).toBe(false);
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    expect(onNext).toHaveBeenCalledWith({ B3: { height_cm: 167.6, weight_lbs: 172, unit: 'imperial' } });
+  });
+
+  it('B3: while Continue waits, one quiet line under it says what is missing, and Continue does not move when it goes', async () => {
+    const line = 'Choose your height and weight.';
+    const { r } = await renderQ('B3');
+    const foot = r.getByTestId('consult-footer');
+    const said = () => within(foot).queryByText(line);
+    expect(said()).toBeTruthy();
+    expect(r.getByTestId('consult-continue').props.accessibilityHint).toBe(line);
+    await fireEvent(r.getByTestId('wheel-height'), 'accessibilityAction', inc);
+    expect(said()).toBeTruthy();
+    await fireEvent(r.getByTestId('wheel-weight'), 'accessibilityAction', inc);
+    // Gone for the eye and for a screen reader; its room stays, so that the button stays where the finger is going.
+    expect([said(), r.getByTestId('consult-continue').props.accessibilityHint]).toEqual([null, undefined]);
+    expect(flat(within(foot).getByText(line, { includeHiddenElements: true })).opacity).toBe(0);
+    const saved = await renderQ('B3', { B3: { height_cm: 165.1, weight_lbs: 172, unit: 'imperial' } });
+    expect(saved.r.queryByText(line, { includeHiddenElements: true })).toBeNull();
+    for (const id of ['B2', 'B4']) expect((await renderQ(id)).r.queryByText(line, { includeHiddenElements: true })).toBeNull();
   });
 
   it('B2: one card for the three wheels, a full date, and the as-built under-16 stop', async () => {
@@ -147,6 +183,14 @@ describe('on', () => {
     expect(young.r.getByText('TGP Fitness is for ages 16 and up.')).toBeTruthy();
     await fireEvent.press(young.r.getByTestId('consult-under-age-change'));
     expect(young.r.getByTestId('consult-card-dob')).toBeTruthy();
+  });
+
+  it('B3: a saved height and weight stand chosen, and Continue takes them', async () => {
+    const saved = { height_cm: 165.1, weight_lbs: 172, unit: 'imperial' as const };
+    const { r, onNext } = await renderQ('B3', { B3: saved });
+    expect([r.getByTestId('wheel-height'), r.getByTestId('wheel-weight')].map((w) => w.props.accessibilityValue)).toEqual([{ text: '5 ft 5 in' }, { text: '172 lb' }]);
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    expect(onNext).toHaveBeenCalledWith({ B3: saved });
   });
 
   it('B4: a goal wheel card; Continue sends the number, "No number, just the goal" sends none', async () => {
@@ -185,30 +229,29 @@ async function savedBody(on: boolean, start: string, clear: string[], steps: (r:
 const screen = (r: RenderResult, id: string) => waitFor(() => r.getByTestId(`consult-screen-${id}`));
 
 const WALKS: Array<[string, string, string[], (r: RenderResult) => Promise<void>, Answers]> = [
-  ['body chapter', 'B1', ['B1', 'B2', 'B3', 'B4'], async (r) => {
-    await fireEvent.press(r.getByTestId('consult-option-male'));
-    await screen(r, 'B2');
+  ['body chapter', 'B2', ['B2', 'B3', 'B4', 'B1'], async (r) => {
     for (const w of ['wheel-dob-month', 'wheel-dob-day', 'wheel-dob-year']) await fireEvent(r.getByTestId(w), 'accessibilityAction', inc);
     await fireEvent.press(r.getByTestId('consult-continue'));
     await screen(r, 'B3');
     await fireEvent.press(r.getByTestId('unit-metric'));
-    await fireEvent(r.getByTestId('wheel-weight'), 'accessibilityAction', inc);
+    for (const w of ['wheel-height', 'wheel-weight']) await fireEvent(r.getByTestId(w), 'accessibilityAction', inc);
     await fireEvent.press(r.getByTestId('consult-continue'));
     await screen(r, 'B4');
     await fireEvent.press(r.getByTestId('consult-skip'));
-    await screen(r, 'L1');
-  }, { B1: 'male', B2: '1997-10-29', B3: { height_cm: 167.6, weight_lbs: 174, unit: 'metric' }, B4: null }],
-  ['training experience', 'T1', ['T1'], async (r) => {
+    await screen(r, 'L');
+    await fireEvent.press(r.getByTestId('consult-chip-male'));
+  }, { B1: 'male', B2: '1997-10-29', B3: { height_cm: 169, weight_lbs: 174, unit: 'metric' }, B4: null }],
+  ['training experience', 'T', ['T1'], async (r) => {
     await fireEvent.press(r.getByTestId('consult-option-intermediate'));
-    await screen(r, 'T2');
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    await screen(r, 'T3');
   }, { T1: 'intermediate' }],
-  ['food', 'N1', ['N1', 'N2'], async (r) => {
-    await fireEvent.press(r.getByTestId('consult-option-vegetarian'));
-    await screen(r, 'N2');
-    for (const c of ['dairy', 'nuts', 'other']) await fireEvent.press(r.getByTestId(`consult-chip-${c}`));
+  ['food', 'N', ['N1', 'N2'], async (r) => {
+    for (const c of ['vegetarian', 'dairy', 'nuts']) await fireEvent.press(r.getByTestId(`consult-chip-${c}`));
+    await fireEvent.press(r.getAllByTestId('consult-chip-other')[1]); // the first belongs to the way of eating
     await fireEvent.changeText(r.getByTestId('consult-detail-text-N2'), 'Mushrooms');
     await fireEvent.press(r.getByTestId('consult-continue'));
-    await screen(r, 'N3');
+    await screen(r, 'P');
   }, { N1: 'vegetarian', N2: ['dairy', 'nuts', 'other'], N2_other: 'Mushrooms' }],
 ];
 

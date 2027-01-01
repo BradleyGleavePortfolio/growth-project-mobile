@@ -246,21 +246,21 @@ describe('STRIP-945-M B: the space name sits where the picked Style 2 frames put
     ['the open chat', 'c-a', 'Running', 'space-chat-row-a2', null],
     ["a new space's first row", 'c-new', 'Fresh start', 'space-chat-start', null],
     ['closed while she reads', 'c-a', 'Running', 'space-chat-no-access', closeWhileOpen(403)],
-  ] as const)('%s: the name\'s box starts 76 pt from the left edge; the hash and the member count stay at 56', async (_n, cohortId, name, ready, then) => {
+  ] as const)('%s: the name\'s box starts 80 pt from the left edge (CHAT-LOOK-M, the owner\'s goal picture of 12-27; 76 before); the hash and the member count stay at 56', async (_n, cohortId, name, ready, then) => {
     mockParams.current = { cohortId };
     const r = await front();
     if (then) await then(r);
     await r.findByTestId(ready);
-    const title = r.getAllByText(name).find((t) => hostParent(t as unknown as Host) && hostKids(hostParent(t as unknown as Host)!).some((k) => k.props.testID === 'space-chat-hash'));
+    const title = r.getAllByText(name).find((t) => hostParent(t as unknown as Host) && hostKids(hostParent(t as unknown as Host)!).some((k) => k.props.testID === 'space-chat-sign'));
     expect(title).toBeTruthy();
-    const hash = hostKids(hostParent(title as unknown as Host)!).find((k) => k.props.testID === 'space-chat-hash')!;
-    expect([leftOf(hash), leftOf(title as unknown as Host)]).toEqual([56, 76]);
+    const hash = hostKids(hostParent(title as unknown as Host)!).find((k) => k.props.testID === 'space-chat-sign')!;
+    expect([leftOf(hash), leftOf(title as unknown as Host)]).toEqual([56, 80]);
     const count = hostKids(hostParent(hostParent(title as unknown as Host)!)!)[1];
     expect(leftOf(count)).toBe(56);
     await r.unmount();
   });
 
-  it("the glyph's own box stays 18 wide with a 6 pt right margin: in the bar, in the first row's tile and in Space info", async () => {
+  it("the glyph's own box stays 18 wide with no margin of its own (a name stands 6 pt after it by the row's gap): in the bar, in the first row's tile and in Space info", async () => {
     mockParams.current = { cohortId: 'c-new' };
     const r = await front();
     await r.findByTestId('space-chat-start');
@@ -270,7 +270,7 @@ describe('STRIP-945-M B: the space name sits where the picked Style 2 frames put
     const boxes = [...r.getAllByTestId('space-chat-hash', hidden), within(sheet).getByTestId('space-chat-hash', hidden)]
       .map((h) => { const st = css(h as unknown as Host); return [st.width, st.marginRight]; });
     expect(boxes.length).toBeGreaterThanOrEqual(3);
-    for (const b of boxes) expect(b).toEqual([18, 6]);
+    for (const b of boxes) expect(b).toEqual([18, undefined]);
     await waitFor(() => expect(within(sheet).getByText('Fresh start')).toBeTruthy());
     await r.unmount();
   });

@@ -12,7 +12,7 @@ import { COPILOT_PATHS } from '../../../../api/copilotApi';
 import { openOrResumeSession, sendMessage } from '../../../../api/romanApi';
 import ClientPathCopilotScreen from '../../ClientPathCopilotScreen';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
-import { ROMAN_ROOM_FOOTER } from '../../../../components/roman/romanVoice';
+import { ROMAN_IS_AI } from '../../../../components/roman/romanVoice';
 import { lightTokens } from '../../../../theme/tokens';
 import { SuggestionCard } from '../SuggestionCard';
 import { SuggestionStatusList } from '../SuggestionStatusList';
@@ -110,8 +110,8 @@ test('B-852R3-1, B-S1, C-852R3-2: history rows carry the 22 ink chevron and "day
   const s = await render(wrap(<ClientPathCopilotScreen />));
   await s.findByTestId('copilot-past-m1');
   expect(hint(s.getByTestId('copilot-past-m1-chevron'))).toBe(`chevron-forward 22 ${lightTokens.textPrimary}`);
-  expect(s.getByText('Sun 18 Oct')).toBeTruthy();
-  expect(s.getByText('Thu 15 Oct \u00B7')).toBeTruthy();
+  expect(s.getByText('Sun, Oct 18')).toBeTruthy();
+  expect(s.getByText('Thu, Oct 15 \u00B7')).toBeTruthy();
   expect(flat(s.getByTestId('copilot-past-m5-outcome'))).toMatchObject({ backgroundColor: '#F7EFD6' });
   const more = s.getByTestId('copilot-past-more');
   expect(flat(more)).toMatchObject({ minHeight: 44 });
@@ -120,13 +120,13 @@ test('B-852R3-1, B-S1, C-852R3-2: history rows carry the 22 ink chevron and "day
   expect(words.textDecorationLine).toBeUndefined();
 });
 
-test('B-S2: a saved answer carries the room\'s footer, before and after Send', async () => {
+test('B-S2: a saved answer carries the room\'s one line, before and after Send', async () => {
   mockParams = { view: 'answer', item: { sessionId: 'sess-1', messageId: 'm2', question: 'Can I swap Thursday for Friday?', askedAt: '2026-10-15T09:00:00Z', outcome: null } };
   routeGet([{ id: 'm2', role: 'assistant', content: 'Friday works.', copilot: { sources: [], suggestion: SUGGESTED } }]);
   const s = await render(wrap(<ClientPathCopilotScreen />));
-  const foot = await s.findByTestId('copilot-answer-footer');
-  expect(foot.props.children).toBe(ROMAN_ROOM_FOOTER);
-  expect(flat(foot)).toMatchObject({ fontSize: 12, color: '#5A5A56', textAlign: 'center' });
+  const foot = await s.findByTestId('roman-disclosure');
+  expect(foot.props.children).toBe(ROMAN_IS_AI);
+  expect(flat(foot)).toMatchObject({ fontSize: 13, color: '#5A5A56', textAlign: 'center' });
   expect(s.getByTestId('copilot-send')).toBeTruthy();
 });
 
@@ -211,7 +211,7 @@ test('B-S4: a status line is said once when it changes, never on the first draw 
   expect(say).not.toHaveBeenCalled();
   await s.rerender(<SuggestionStatusList items={[{ ...pending, status: 'approved', decided_at: '2026-10-22T09:00:00Z' }] as never} coach="Alex" />);
   expect(say).toHaveBeenCalledTimes(1);
-  expect(say.mock.calls[0][0]).toMatch(/^Move Lower body B to Fri 23 Oct\. /);
+  expect(say.mock.calls[0][0]).toMatch(/^Move Lower body B to Fri, Oct 23\. /);
   expect(flat(s.getByTestId('copilot-status-approved-line'))).toMatchObject({ marginTop: 3 });
   say.mockRestore();
 });

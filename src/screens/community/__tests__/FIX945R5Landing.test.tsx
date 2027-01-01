@@ -309,7 +309,7 @@ describe('FIX-945R5 B1, class-first: which ways in reach the chat already on scr
 
   it.each([
     ['Community home (SpaceTree navigate)', ['CommunityTab', 'CommunitySpaceChat'], 'CommunityTab'],
-    ["the coach's space list, opened over the chat (CoachCommunityCohortsScreen)", ['CoachCommunityCohorts', 'CommunitySpaceChat'], 'CoachCommunityCohorts'],
+    ["the coach's Home, its list of spaces", ['CoachCommunityHome', 'CommunitySpaceChat'], 'CoachCommunityHome'],
     ["the coach's inbox (CoachCommunityInboxScreen, with the message)", ['CoachCommunityInbox', 'CommunitySpaceChat'], 'CoachCommunityInbox'],
   ])('a list tap from %s mounts a new chat: a fresh open', (_n, names, list) => {
     const { r, options, state, key } = chatOnTop(names);

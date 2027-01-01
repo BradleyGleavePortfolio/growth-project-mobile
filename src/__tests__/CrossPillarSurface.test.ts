@@ -3,10 +3,10 @@
 // Source-level reads to guarantee:
 //   1. The cross-pillar API client is typed (no `Record<string, unknown>`)
 //      and lives where the screens import from.
-//   2. The Settings entry navigates to the live nested navigator. The
-//      Stage-2 stub route has been removed from production builds.
-//   3. The Stage-3 `coach_practice_type` enum is present on both Prisma
+//   2. The Stage-3 `coach_practice_type` enum is present on both Prisma
 //      schemas (fitness mobile imports it through the typed contract).
+//
+// No build holds the surface any more: no row, no route (HIDDEN-OUT-M, hiddenOut.test.ts).
 //
 // We deliberately do NOT mount the cross-pillar screens in RTL — they
 // pull a deep tree (theme, navigation, hooks) and the value of those
@@ -61,33 +61,5 @@ describe('cross-pillar API client — typed contract', () => {
   it('renders the cross-pillar wire shapes the backend returns', () => {
     expect(typesSrc).toMatch(/CrossPillarRosterRow/);
     expect(typesSrc).toMatch(/identity_mapping:\s*['"]email['"]/);
-  });
-});
-
-describe('Coach navigator wiring — live cross-pillar surface', () => {
-  const navSrc = read('src/navigation/CoachNavigator.tsx');
-
-  it('imports the new CrossPillarNavigator', () => {
-    expect(navSrc).toMatch(/from\s+['"]\.\.\/screens\/coach\/cross-pillar\/CrossPillarNavigator['"]/);
-  });
-
-  it('mounts CrossPillarNavigator at the BothPillars route (not the stub)', () => {
-    // The Stage-2 stub has been removed from production builds; only the
-    // live navigator remains.
-    expect(navSrc).toMatch(/<SettingsStack\.Screen\s+name="BothPillars"\s+component=\{CrossPillarNavigator\}/);
-    expect(navSrc).not.toMatch(/BothPillarsLegacyStub/);
-  });
-});
-
-describe('Settings entry copy — live, not preview', () => {
-  const settingsSrc = read('src/screens/coach/SettingsScreen.tsx');
-
-  it('does not advertise the screen as "Stage 3 wires real data"', () => {
-    expect(settingsSrc).not.toMatch(/Stage 3 wires/);
-  });
-
-  it('describes the live cross-pillar capabilities to the coach', () => {
-    expect(settingsSrc).toMatch(/Unified roster/);
-    expect(settingsSrc).toMatch(/holistic insights/);
   });
 });

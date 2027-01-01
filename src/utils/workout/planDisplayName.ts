@@ -3,14 +3,12 @@
  * the rings Home offers. The switches are read at call time:
  * - Home follows clientHomeRings alone (the classic Home, with it off, is as before).
  * - The new Train's day and its missed-day card follow clientTrainV2.
- * - The plan card's "Next:" follows either.
+ * - The plan card's "Next:" and the Calendar's days follow either.
  * Only a drawn name is shortened. The stored name (assignmentPlanName) is what the logger saves and sends.
  */
 import { featureFlags } from '../../config/featureFlags';
-import { getTodayString } from '../date';
-import { nextAssignment, type OpenAssignmentLike } from './nextAssignment';
 
-/** Where a plan name is drawn: the rings Home, the new Train (day and missed-day card), the plan card's Next. */
+/** Where a plan name is drawn: the rings Home, the new Train (day and missed-day card), the plan card's Next and the Calendar ('card'). */
 export type PlanSurface = 'home' | 'train' | 'card';
 
 /** The rings Home is on (featureFlags.clientHomeRings). */
@@ -34,9 +32,4 @@ export function drawnPlanName(name: string, surface: PlanSurface): string;
 export function drawnPlanName(name: string | undefined, surface: PlanSurface): string | undefined;
 export function drawnPlanName(name: string | undefined, surface: PlanSurface): string | undefined {
   return name && builtScreenOn(surface) ? shortPlanName(name) : name;
-}
-
-/** Train's workout for the day (TrainToday's featuredWorkout): today's open one, else the next, else the latest. */
-export function dayAssignment<T extends OpenAssignmentLike>(rows: ReadonlyArray<T>): T | null {
-  return nextAssignment(rows, getTodayString());
 }

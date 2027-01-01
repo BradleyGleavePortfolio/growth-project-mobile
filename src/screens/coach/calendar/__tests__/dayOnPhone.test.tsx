@@ -43,7 +43,16 @@ const ON_THE_HOUR = {
   ],
   stretches: lies(13, 'open 9:00 10:00, break 10:45 11:15, open 11:15 12:45, outside 12:45 14:45, off 14:45 16:45=Dentist, open 16:45 18:00'),
 };
-const DAYS = { 'the drawing': {}, 'a tight day': TIGHT, 'words at the hours': ON_THE_HOUR };
+/** Sessions that were moved: an hour, three quarters, half an hour, two side by side, and the next one within the hour. */
+const FROM = { moved_by_role: 'coach' as const, moved_from_start_at: jan('6 9:00').toISOString() };
+const MOVED = {
+  sessions: [
+    one('Maya Lind', 'Form review', '13 10:00', '13 10:45', { ...LINK, ...FROM }), one('Jordan Fox', 'Strength session', '13 18:00', '13 19:00', FROM), one('Wilhelmina Hart', 'Check-in call', '13 20:00', '13 20:30', FROM),
+    one('Ana Reyes', 'Check-in call', '13 21:00', '13 22:00', FROM), one('Gus Webb', 'Check-in call', '13 21:15', '13 22:15', { ...FROM, moved_by_role: 'client' }), one('Ivy Stone', 'Check-in call', '13 23:00', '13 23:45', FROM),
+  ],
+  stretches: ON_THE_HOUR.stretches,
+};
+const DAYS = { 'the drawing': {}, 'a tight day': TIGHT, 'words at the hours': ON_THE_HOUR, 'moved ones': MOVED };
 beforeEach(() => {
   week = {};
   api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, timezone: 'UTC', ...weekOf(new Date(from)), ...week }) as never);
@@ -114,11 +123,11 @@ it.each(SIZES)('1, 3: %i wide, text at %d: the tabs in one row with all their wo
     await fireEvent.press(view.getByTestId(tab));
     const parts = lay();
     const all = buttons(parts).filter((p) => p.part.props.accessibilityRole === 'tab' || /^calendar-day-\d$/.test(String(p.part.props.testID)));
-    expect(all).toHaveLength(10);
+    expect(all).toHaveLength(11);
     for (const b of all) expect([b.part.props.accessibilityLabel, b.width >= 43.99, b.height >= 44, b.x >= 0, right(b) <= width]).toEqual([b.part.props.accessibilityLabel, true, true, true, true]);
     all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect([a.part.props.accessibilityLabel, b.part.props.accessibilityLabel, a.y !== b.y || right(a) <= b.x + 0.01]).toEqual([a.part.props.accessibilityLabel, b.part.props.accessibilityLabel, true])));
-    const words = ['Day', 'Week', 'Requests 50+'].map((w) => parts.find((p) => p.part.type === 'Text' && drawn(p.part) === w)!);
-    expect([new Set(words.map((p) => p.y)).size, words[0].x, right(words[2]) <= width - 24 + 0.5]).toEqual([1, 24, true]);
+    const words = ['Day', 'Week', 'Month', 'Requests 50+'].map((w) => parts.find((p) => p.part.type === 'Text' && drawn(p.part) === w)!);
+    expect([new Set(words.map((p) => p.y)).size, words[0].x, right(words[3]) <= width - 24 + 0.5]).toEqual([1, 24, true]);
   }
 });
 

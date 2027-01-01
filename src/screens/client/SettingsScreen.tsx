@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -24,13 +24,14 @@ import { cancelFastEndAlert } from '../../utils/fastingAlert';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { errorMessage } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
+import { SignOutButton } from '../../components/SignOutButton';
 import ClientTutorialSetting from './settings/ClientTutorialSetting';
 import { featureFlags } from '../../config/featureFlags';
 import { coachSharingCopy } from '../../components/coachSharing/coachSharingCopy';
 import { readCoachSharing } from '../../api/coachSharingApi';
 import { useFocusEffect, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { colors as palette, layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
-import { PrimaryButton, Screen, TextLink, useWindowInsets } from '../../ui';
+import { PrimaryButton, Screen, useWindowInsets } from '../../ui';
 import {
   StyleCGroup, StyleCInput, StyleCProblem, StyleCRow, StyleCRowIcon, StyleCSwitchRow, StyleCYouBar, StyleCYouBody, StyleCYouMasthead,
   styleCRow, styleCYouContent,
@@ -92,6 +93,12 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
+  // The password that was sent and got no answer: "the same as your current one" then means that it was set.
+  const unsurePassword = useRef('');
+  // Goes on with every Close: a password that was not sent yet is not sent then.
+  const passwordTurn = useRef(0);
+  const typedPassword = useRef('');
+  typedPassword.current = newPassword;
   const [checkInChoice, setCheckInChoice] = useState<{
     userId: string; time: DayOneCheckInTime;
   } | null>(null);
@@ -153,6 +160,19 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
     ? `${checkInTime.hour % 12 || 12}:${String(checkInTime.minute).padStart(2, '0')} ${checkInTime.hour < 12 ? 'AM' : 'PM'}`
     : null;
 
+  const closePassword = () => {
+    passwordTurn.current += 1;
+    unsurePassword.current = '';
+    setShowPasswordModal(false);
+    setPasswordError('');
+    setNewPassword('');
+    setConfirmPassword('');
+  };
+  const passwordChanged = (close: boolean) => {
+    successTap();
+    if (close) closePassword();
+    Alert.alert('Password updated', 'Your password has been changed.');
+  };
   const handleChangePassword = async () => {
     setPasswordError('');
     const problem = newPasswordProblem(newPassword);
@@ -165,17 +185,18 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
       return;
     }
     setPasswordBusy(true);
-    const result = await updateSupabasePassword(newPassword);
+    const turn = passwordTurn.current;
+    const result = await updateSupabasePassword(newPassword, {
+      left: () => passwordTurn.current !== turn,
+      onLate: () => passwordChanged(typedPassword.current === newPassword),
+    });
     setPasswordBusy(false);
-    if (!result.ok) {
+    if (!result.ok && !(result.same && unsurePassword.current === newPassword)) {
+      if (result.unsure) unsurePassword.current = newPassword;
       setPasswordError(result.message);
       return;
     }
-    successTap();
-    setShowPasswordModal(false);
-    setNewPassword('');
-    setConfirmPassword('');
-    Alert.alert('Password updated', 'Your password has been changed.');
+    passwordChanged(true);
   };
 
   const handleSignOut = async () => {
@@ -332,8 +353,6 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
               <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
             </HapticPressable>
           </StyleCGroup>
-          <TextLink label="Sign out" tone="ink" underline={false} align="start"
-            onPress={() => { void handleSignOut(); }} />
         </SettingsSection>
 
         <SettingsSection title="Training and food" id="training-food">
@@ -401,6 +420,8 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
           </StyleCGroup>
         </SettingsSection>
 
+        <SignOutButton onPress={() => { void handleSignOut(); }} />
+
         <SettingsSection title="About" id="about">
           <StyleCGroup>
             <View style={[styleCRow.row, styles.about]}>
@@ -421,12 +442,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
               <HapticPressable
                 intent="light"
                 style={styles.modalClose}
-                onPress={() => {
-                  setShowPasswordModal(false);
-                  setPasswordError('');
-                  setNewPassword('');
-                  setConfirmPassword('');
-                }}
+                onPress={closePassword}
                 accessibilityRole="button"
                 accessibilityLabel="Close"
               >

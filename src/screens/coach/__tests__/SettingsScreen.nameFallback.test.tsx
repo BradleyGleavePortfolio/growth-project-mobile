@@ -3,8 +3,9 @@
  *
  * Every sign-in answer (POST /auth/login, /auth/google, /auth/apple, GET /auth/me) carries `name` only; the server
  * saves the address there when a Google or Apple sign-up has no name. A coach whose saved name is the address sees
- * the Name row's own empty words ("Not added yet") and no address on the profile card's name line; the address
- * shows only where it belongs, the card's email line and the Email row. A real saved name shows on both.
+ * the Name row's own empty words ("Not added yet") and no address on the name's line under the title; the address
+ * shows only where it belongs, its own line there and the Email row. A real saved name shows on both. The round with the
+ * initials is for the eye alone (COACH-SETTINGS-C-M: the name beside it is spoken), so a case asks for what is hidden too.
  */
 import React from 'react';
 import { render, waitFor } from '@testing-library/react-native';
@@ -20,7 +21,6 @@ jest.mock('../../../services/api', () => ({
   default: { post: jest.fn(), get: jest.fn(), delete: jest.fn() },
   profileApi: { get: jest.fn(async () => ({ data: {} })) },
   coachApi: { getClients: jest.fn(async () => ({ data: [] })) },
-  practiceTypeApi: { get: jest.fn(async () => ({ data: { practice_type: null } })) },
   notificationsApi: {
     getPreferences: jest.fn(async () => ({ data: {} })),
     updatePreferences: jest.fn(async () => ({ data: {} })),
@@ -66,7 +66,7 @@ jest.mock('../settings/BillingSection', () => ({ BillingSection: () => null }));
 jest.mock('../settings/DangerZone', () => ({ DangerZone: () => null }));
 
 import CoachSettings from '../SettingsScreen';
-import { practiceTypeApi } from '../../../services/api';
+import { coachApi } from '../../../services/api';
 
 const Stack = createNativeStackNavigator();
 async function mount() {
@@ -77,7 +77,7 @@ async function mount() {
       </Stack.Navigator>
     </NavigationContainer>,
   );
-  await waitFor(() => expect(practiceTypeApi.get).toHaveBeenCalled());
+  await waitFor(() => expect(coachApi.getClients).toHaveBeenCalled());
   return view;
 }
 
@@ -89,10 +89,10 @@ describe('coach Settings: a saved name that is the address (t2)', () => {
     mockUser = { id: 'c1', role: 'coach', email: address, name: address };
     const view = await mount();
     expect(view.getByText('Not added yet')).toBeTruthy();
-    // The card's email line and the Email row; never the card's name line or the Name row.
+    // The line under the title and the Email row; never the name's line there or the Name row.
     expect(view.getAllByText(address)).toHaveLength(2);
-    expect(view.queryByText(address[0].toUpperCase())).toBeNull();
-    expect(view.queryByText(address[0])).toBeNull();
+    expect(view.queryByText(address[0].toUpperCase(), { includeHiddenElements: true })).toBeNull();
+    expect(view.queryByText(address[0], { includeHiddenElements: true })).toBeNull();
   });
 
   it('a phone that holds the address as firstName draws no address as the name either', async () => {
@@ -100,16 +100,16 @@ describe('coach Settings: a saved name that is the address (t2)', () => {
     const view = await mount();
     expect(view.getByText('Not added yet')).toBeTruthy();
     expect(view.getAllByText(ADDRESS)).toHaveLength(2);
-    expect(view.queryByText('c')).toBeNull();
+    expect(view.queryByText('c', { includeHiddenElements: true })).toBeNull();
   });
 });
 
 describe('coach Settings: a real saved name (t6)', () => {
-  it('a name from the server shows on the card and in the Name row, with its initials', async () => {
+  it('a name from the server shows under the title and in the Name row, with its initials', async () => {
     mockUser = { id: 'c1', role: 'coach', email: ADDRESS, name: 'Sam Carter' };
     const view = await mount();
     expect(view.getAllByText('Sam Carter')).toHaveLength(2);
-    expect(view.getByText('SC')).toBeTruthy();
+    expect(view.getByText('SC', { includeHiddenElements: true })).toBeTruthy();
     expect(view.queryByText('Not added yet')).toBeNull();
     expect(view.getAllByText(ADDRESS)).toHaveLength(2);
   });
@@ -118,7 +118,7 @@ describe('coach Settings: a real saved name (t6)', () => {
     mockUser = { id: 'c1', role: 'coach', email: ADDRESS, firstName: 'Sam', lastName: 'Carter' };
     const view = await mount();
     expect(view.getAllByText('Sam Carter')).toHaveLength(2);
-    expect(view.getByText('SC')).toBeTruthy();
+    expect(view.getByText('SC', { includeHiddenElements: true })).toBeTruthy();
     expect(view.queryByText('Not added yet')).toBeNull();
   });
 });

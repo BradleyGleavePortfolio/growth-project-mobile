@@ -8,8 +8,8 @@ import type { DayState, SegmentState } from '../../../ui/charts/StyleCMarks';
 export const TIMELINE_PAGE = 100;
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/** The week read: `week_start`, `today` and each row's `day` are YYYY-MM-DD in the client's zone. `can_edit_days` false: this coach may not change the plan. */
-export interface ClientWeek { week_start: string; today: string; can_edit_days?: boolean; assignments: { day: string; completed_at?: string | null; skipped_at?: string | null }[] }
+/** The week read: `week_start`, `today` and each row's `day` are YYYY-MM-DD in the client's zone. `can_edit_days` false: this coach may not change the plan. Only true opens its days. */
+export interface ClientWeek { week_start: string; today: string; can_edit_days?: boolean; /** CALL-PAGE: this server has the page before the call for this coach. */ call_page?: boolean; /** false: the client keeps the workouts private, so none are listed. */ shared?: boolean; assignments: { day: string; completed_at?: string | null; skipped_at?: string | null }[] }
 export interface MealRow { id: string; date?: string | null; logged_at?: string | null; quantity_multiplier?: number | null; food_item?: { calories?: number | null } | null }
 export interface CheckInRow { date: string; reviewed_by_coach?: boolean }
 
@@ -20,7 +20,7 @@ export interface WorkoutWeek {
 
 const DAY_MS = 86_400_000;
 const daysFrom = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
-const plusDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY_MS).toISOString().slice(0, 10);
+export const plusDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY_MS).toISOString().slice(0, 10);
 
 /**
  * The ring and the day strip. A skipped session counts as missed; "Missed {day}" names a day only once it has come.

@@ -22,9 +22,9 @@ const TEN: [string, string, number, [number, string], [number, string]][] = [
   ['Bread, whole wheat', '1 slice (28g)', 28, [2, 'serving'], [1, 'serving']], ['Broccoli, raw', '1 cup chopped (91g)', 91, [1, 'cup'], [150, 'g']],
 ];
 /** The words beside each row's name on the real page; the server keeps `quantity ?? 1` and `unit ?? null` (lists.service.ts bulkAddItems). */
-async function words(items: { quantity?: number; unit?: string }[]) {
+async function words(items: { quantity?: number; unit?: string; source_plan_slot_id?: string }[]) {
   jest.mocked(listsApi.getList).mockImplementation(async (type) => ({ data: type !== 'grocery' ? [] : items.map((i, n) => (
-    { id: `r${n}`, name: `Row ${n}`, quantity: i.quantity ?? 1, unit: i.unit ?? null, is_checked: false, added_at: '2026-12-01' })) }) as never);
+    { id: `r${n}`, name: `Row ${n}`, quantity: i.quantity ?? 1, unit: i.unit ?? null, source_plan_slot_id: i.source_plan_slot_id ?? null, is_checked: false, added_at: '2026-12-01' })) }) as never);
   const page = await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><GroceryListScreen /></QueryClientProvider>);
   await screen.findByText('Row 0');
   const out = items.map((_, n) => (screen.getByText(`Row ${n}`).parent!.children as { children: unknown[] }[])[1]?.children.join('') ?? '');
@@ -37,9 +37,17 @@ it('says each amount once: ten foods, two amounts each, as the meal\'s own page 
     serving_description: serving, serving_size_grams: grams, nutrient_basis: 'PER_100G' }), quantity, unit)));
   expect(lines).toHaveLength(20);
   // Five at a time: a longer list is drawn as it scrolls.
-  for (const at of [0, 5, 10, 15]) expect(await words(groceryItems(null, lines.slice(at, at + 5)))).toEqual(ingredientRows(null, lines.slice(at, at + 5)).map((r) => r.amount));
+  // With the meal's slot, as PlanMealScreen sends them, and without it, as version 1.0.0 did.
+  for (const slot of ['slot-1', undefined]) for (const at of [0, 5, 10, 15]) expect(await words(groceryItems(null, lines.slice(at, at + 5), slot))).toEqual(ingredientRows(null, lines.slice(at, at + 5)).map((r) => r.amount));
 });
 
-it('any other row reads as before', async () => {
-  expect(await words([{ quantity: 2, unit: 'litres' }, { quantity: 1, unit: 'can' }, { quantity: 2, unit: '6 oz' }, { quantity: 3 }, {}])).toEqual(['2 litres', '1 can', '2 6 oz', '3 unit', '']);
+// GROCERY-PAGE-M, point 1: "unit" is no word for a shop; the number stands alone.
+it('any other row reads as before, and "unit" is never said', async () => {
+  expect(await words([{ quantity: 2, unit: 'litres' }, { quantity: 1, unit: 'can' }, { quantity: 2, unit: '6 oz' }, { quantity: 3 }, {}])).toEqual(['2 litres', '1 can', '2 6 oz', '3', '']);
+});
+
+it("an amount in words that begins with a fraction sign or with About is said once, without the list's own 1", async () => {
+  const said = ['\u00BD cup (43 g)', '\u2153 cup', 'About 12 chips'];
+  expect(await words(said.map((unit) => ({ unit })))).toEqual(said);
+  expect(await words([{ quantity: 2, unit: '\u00BD cup' }, { unit: 'cup' }])).toEqual(['2 \u00BD cup', '1 cup']);
 });

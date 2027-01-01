@@ -134,7 +134,7 @@ function DayGrid({ d, now, next, forest, out, nameOf, acts, show }: DayPageProps
           <View {...drawn} style={{ paddingTop: 1.5 + pad, paddingLeft: LEFT, paddingRight: 11 }}>
             <View style={styles.pair}>
               <Text maxFontSizeMultiplier={2} numberOfLines={1} style={[styles.title, { color: ink }]}>{shown.title}</Text>
-              {shown.right && !action ? <Text maxFontSizeMultiplier={2} numberOfLines={1} style={[styles.small, styles.right, asks && styles.bold, second]}>{words.right}</Text> : null}
+              {shown.right && !action ? <Text maxFontSizeMultiplier={2} numberOfLines={1} style={[styles.small, styles.right, asks && styles.bold, second]}>{shown.word}</Text> : null}
             </View>
             {shown.line ? <Text maxFontSizeMultiplier={2} numberOfLines={shown.lines} style={[styles.small, asks && styles.bold, second]}>{shown.line}</Text> : null}
           </View>

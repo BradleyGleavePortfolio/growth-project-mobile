@@ -122,7 +122,8 @@ beforeEach(() => {
   });
   jest.mocked(logApi.logFood).mockImplementation(async (data) => {
     mockEntries.push({
-      id: 'entry', food_item_id: String(data.food_item_id), user_id: 'client',
+      id: jest.mocked(logApi.deleteEntry).mock.calls.length ? 'entry-after' : 'entry', // an id that was taken out is never given again
+      food_item_id: String(data.food_item_id), user_id: 'client',
       meal_type: data.meal_type as MealType, quantity_multiplier: data.quantity_multiplier ?? 1,
       original_quantity: data.original_quantity, original_unit: data.original_unit,
       food_item: data.food_item_id === 'banana' ? mockBanana : mockFood,
@@ -206,7 +207,7 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
     );
     const view = await render(ui(false));
     if (flow === 'manual') {
-      // C_first's Enter manually opens the add sheet on its manual form (FoodDayView.tsx:338).
+      // To lunch, for it is noon (MEAL-CLOCK). C_first's Enter manually opens the add sheet on its manual form (FoodDayView.tsx:338).
       await fireEvent.press(await screen.findByTestId('food-day-first-manual'));
       await fireEvent.changeText(await screen.findByPlaceholderText('Food name'), 'Rolled oats');
       for (const [index, value] of ['379', '13', '68', '6.5'].entries()) {
@@ -221,9 +222,9 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     await view.rerender(ui(true));
     await view.rerender(ui(false));
-    expect(screen.getByText(flow === 'manual' ? 'Rolled oats added to Breakfast.' : '1 food added to Breakfast.')).toBeTruthy();
+    expect(screen.getByText(flow === 'manual' ? 'Rolled oats added to Lunch.' : '1 food added to Breakfast.')).toBeTruthy();
     expect(logApi.logFood).toHaveBeenCalledTimes(1);
-    expect(logApi.logFood).toHaveBeenCalledWith(expect.objectContaining({ date: mockDate, meal_type: 'breakfast' }));
+    expect(logApi.logFood).toHaveBeenCalledWith(expect.objectContaining({ date: mockDate, meal_type: flow === 'manual' ? 'lunch' : 'breakfast' }));
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
@@ -255,7 +256,7 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
     expect(onSaved).toHaveBeenCalledTimes(1);
 
     // The Breakfast row now holds one food: a tap opens its edit sheet.
-    await fireEvent.press(await screen.findByLabelText('Breakfast. Rolled oats'));
+    await fireEvent.press(await screen.findByLabelText(/^Breakfast\. Rolled oats\. \d+ kcal/));
     await fireEvent.press(screen.getByRole('button', { name: 'Edit unit oz' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Edit unit g' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Lunch' }));
@@ -266,11 +267,11 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
     expect(logApi.updateEntry).toHaveBeenCalledWith('entry', {
       quantity_multiplier: 0.8, original_quantity: 80, original_unit: 'g', meal_type: 'breakfast',
     });
-    await fireEvent.press(await screen.findByLabelText('Breakfast. Rolled oats'));
+    await fireEvent.press(await screen.findByLabelText(/^Breakfast\. Rolled oats\. \d+ kcal/));
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
 
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    await fireEvent.press(await screen.findByLabelText('Breakfast. Rolled oats'));
+    await fireEvent.press(await screen.findByLabelText(/^Breakfast\. Rolled oats\. \d+ kcal/));
     await fireEvent.press(screen.getByRole('button', { name: 'Delete entry' }));
     expect(alert).toHaveBeenCalledWith('Delete food', 'Remove Rolled oats?', expect.any(Array));
     expect(logApi.deleteEntry).not.toHaveBeenCalled();
@@ -379,7 +380,11 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
     await fireEvent.press(await screen.findByLabelText('Previous day'));
     expect(useClientStore.getState().selectedDate).toBe(mockDate);
     await mealRow('breakfast');
-    for (const oz of [8, 12, 16]) await fireEvent.press(screen.getByLabelText(`Add ${oz} ounces of water`));
+    // The row adds 8 and 16 (FOOD-C2-MATCH-M); a tap on its words opens the whole card, which has 12 too.
+    for (const oz of [8, 16]) await fireEvent.press(screen.getByLabelText(`Add ${oz} ounces of water`));
+    await fireEvent.press(screen.getByLabelText("Water, 24 of 100 ounces. Show today's water"));
+    await fireEvent.press(screen.getByLabelText('Add 12 ounces of water'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(waterApi.log).toHaveBeenCalledTimes(3);
     for (const [call] of jest.mocked(waterApi.log).mock.calls) expect(call).toMatchObject({ date: mockDate });
     expect(useClientStore.getState().waterOz).toBe(36);

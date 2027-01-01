@@ -23,9 +23,10 @@ jest.mock('../../../services/sentry', () => ({
   ...jest.requireActual('../../../services/sentry'),
   captureError: jest.fn(),
 }));
-const mockStartClientTutorial = jest.fn((..._args: unknown[]) => true);
-jest.mock('../../../tutorial/tutorialStore', () => ({
-  startClientTutorial: (...args: unknown[]) => mockStartClientTutorial(...args),
+const mockReportMacroDisplay = jest.fn();
+jest.mock('../../../macros/macroDisplayStore', () => ({
+  ...jest.requireActual('../../../macros/macroDisplayStore'),
+  reportMacroDisplay: (...args: unknown[]) => mockReportMacroDisplay(...args),
 }));
 
 function renderFlow(api: ConsultationApi, onFinished = jest.fn()) {
@@ -44,7 +45,7 @@ function renderFlow(api: ConsultationApi, onFinished = jest.fn()) {
 }
 
 beforeEach(async () => {
-  mockStartClientTutorial.mockClear();
+  mockReportMacroDisplay.mockClear();
   await resetStores();
 });
 
@@ -69,55 +70,50 @@ describe('ConsultationFlow', () => {
   it('auto-advances single-select rows, goes back, and saves at the chapter end', async () => {
     const api = makeApi();
     const P0 = fullAnswers().P0;
-    await seedLocal({ P0 }, 'G1');
+    const { B2, B3 } = fullAnswers();
+    await seedLocal({ P0, B2, B3 }, 'G1');
     const r = await renderFlow(api);
     await waitFor(() => r.getByTestId('consult-screen-G1'));
     await fireEvent.press(r.getByTestId('consult-option-fat_loss'));
-    await waitFor(() => r.getByTestId('consult-screen-G2'));
-    expect(api.save).not.toHaveBeenCalled();
+    await waitFor(() => r.getByTestId('consult-screen-B2')); // Goals is one page now: saved with it (START-SHORT)
 
     await fireEvent.press(r.getByTestId('consult-back'));
     await waitFor(() => r.getByTestId('consult-screen-G1'));
     expect(r.getByTestId('consult-option-fat_loss').props.accessibilityState).toMatchObject({ selected: true });
-    await fireEvent.press(r.getByTestId('consult-option-fat_loss'));
-    await waitFor(() => r.getByTestId('consult-screen-G2'));
-
-    // G2: Continue disabled until a chip; chips cap at three.
-    expect(r.getByTestId('consult-continue').props.accessibilityState).toMatchObject({ disabled: true });
-    for (const v of ['energy', 'strength', 'family']) await fireEvent.press(r.getByTestId(`consult-chip-${v}`));
-    expect(r.getByText('Up to three.')).toBeTruthy();
-    await fireEvent.press(r.getByTestId('consult-chip-event'));
-    expect(r.getByTestId('consult-chip-event').props.accessibilityState).toMatchObject({ selected: false });
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(2));
+    await fireEvent.press(r.getByTestId('consult-option-muscle_gain'));
+    await waitFor(() => r.getByTestId('consult-screen-B2'));
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(3));
     await fireEvent.press(r.getByTestId('consult-continue'));
-    await waitFor(() => r.getByTestId('consult-screen-B1'));
+    await waitFor(() => r.getByTestId('consult-screen-B3'));
+    expect(api.save).toHaveBeenCalledTimes(3); // not in the middle of a chapter
 
     // Consent first (backend #607): P0 on its own, then the chapter.
-    expect(api.save).toHaveBeenCalledTimes(2);
     expect(api.save).toHaveBeenNthCalledWith(1, { version: 'consult-v1', answers: { P0 } });
     const second = api.save.mock.calls[1][0];
     expect(second.version).toBe('consult-v1');
     // The answers given, plus explicit clears (null) for closed details and
     // hidden screens (Opus B-06); nothing else.
     const given = Object.fromEntries(Object.entries(second.answers).filter(([, v]) => v !== null));
-    expect(given).toEqual({ P0, G1: 'fat_loss', G2: ['energy', 'strength', 'family'] });
+    expect(given).toEqual({ P0, B2, B3, G1: 'fat_loss' });
     expect(second.answers).toHaveProperty('G2_other', null);
   });
 
   it('resumes on the saved screen', async () => {
-    await seedLocal(answersBeforeSafety(), 'N3');
+    await seedLocal(answersBeforeSafety(), 'S');
     const r = await renderFlow(makeApi());
-    await waitFor(() => r.getByTestId('consult-screen-N3'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
   });
 
 
   it('skips P8 when every screening answer is no', async () => {
     const a = fullAnswers();
     delete a.C1;
-    await seedLocal({ ...a, P7: undefined }, 'P7');
+    await seedLocal({ ...a, P7: undefined }, 'P');
     const r = await renderFlow(makeApi());
-    await waitFor(() => r.getByTestId('consult-screen-P7'));
-    expect(r.getByText('Question 7 of 7')).toBeTruthy();
-    await fireEvent.press(r.getByTestId('consult-option-no'));
+    await waitFor(() => r.getByTestId('consult-screen-P'));
+    await fireEvent.press(r.getByTestId('consult-screening-none'));
+    await fireEvent.press(r.getByTestId('consult-continue'));
     await waitFor(() => r.getByTestId('consult-screen-C1'));
   });
 
@@ -125,18 +121,13 @@ describe('ConsultationFlow', () => {
     const a = fullAnswers();
     delete a.C1;
     delete a.P4;
-    await seedLocal(a, 'P4');
+    await seedLocal(a, 'P');
     const r = await renderFlow(makeApi());
-    await waitFor(() => r.getByTestId('consult-screen-P4'));
-    await fireEvent.press(r.getByTestId('consult-option-yes'));
-    // Yes does not auto-advance: it reveals an optional note and Continue.
-    expect(r.getByTestId('consult-screen-P4')).toBeTruthy();
+    await waitFor(() => r.getByTestId('consult-screen-P'));
+    await fireEvent.press(r.getByTestId('consult-screening-some'));
+    await fireEvent.press(r.getByTestId('consult-tick-P4'));
     await fireEvent.changeText(r.getByTestId('consult-detail-text-P4'), 'Old knee surgery');
     await fireEvent.press(r.getByTestId('consult-continue'));
-    for (const n of [5, 6, 7]) {
-      await waitFor(() => r.getByTestId(`consult-screen-P${n}`));
-      await fireEvent.press(r.getByTestId('consult-option-no'));
-    }
     await waitFor(() => r.getByTestId('consult-screen-P8'));
     expect(r.getByText('Thanks for answering honestly, Maya.')).toBeTruthy();
     const guidance = r.getByText(/Choose an effort where you can still hold a conversation/);
@@ -176,18 +167,18 @@ describe('ConsultationFlow', () => {
     expect(r.getByText('Your plan · Four weeks')).toBeTruthy();
     expect(r.getByText('Your first session is tomorrow.')).toBeTruthy();
     expect(r.queryByTestId('plan-physician-line')).toBeNull();
-    // The tutorial (#309) starts only after the plan reveal's finish, never earlier.
-    expect(mockStartClientTutorial).not.toHaveBeenCalled();
+    // How the numbers are shown in the first week goes on with the plan reveal's finish, never earlier.
+    expect(mockReportMacroDisplay).not.toHaveBeenCalled();
 
     await fireEvent.press(r.getByTestId('consult-finish'));
-    expect(mockStartClientTutorial).toHaveBeenCalledTimes(1);
-    expect(mockStartClientTutorial).toHaveBeenCalledWith(RESULT);
+    expect(mockReportMacroDisplay).toHaveBeenCalledTimes(1);
+    expect(mockReportMacroDisplay).toHaveBeenCalledWith(RESULT);
     expect(onFinished).toHaveBeenCalledWith(RESULT);
   });
 
-  it('a tutorial start failure never blocks finishing the consultation', async () => {
-    mockStartClientTutorial.mockImplementationOnce(() => {
-      throw new Error('tutorial store unavailable');
+  it('a fault in how the numbers are shown never blocks finishing the consultation', async () => {
+    mockReportMacroDisplay.mockImplementationOnce(() => {
+      throw new Error('store unavailable');
     });
     const api = makeApi();
     const onFinished = jest.fn();
@@ -219,10 +210,11 @@ describe('ConsultationFlow', () => {
     });
     await seedLocal(fullAnswers({ L1: undefined }), 'SUM');
     const r = await renderFlow(api);
-    // L1 is missing, so resume goes to L1 rather than the summary.
-    await waitFor(() => r.getByTestId('consult-screen-L1'));
+    // L1 is missing, so resume goes to its page rather than the summary.
+    await waitFor(() => r.getByTestId('consult-screen-L'));
     await fireEvent.press(r.getByTestId('consult-option-moderate'));
-    await waitFor(() => r.getByTestId('consult-screen-L2'));
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    await waitFor(() => r.getByTestId('consult-screen-T'));
   });
 
   it('409 consultation_incomplete from the server shows a calm problem state and a way back', async () => {
@@ -360,20 +352,20 @@ describe('ConsultationFlow', () => {
 
   it('Pause / Finish later saves and keeps the place', async () => {
     const api = makeApi();
-    await seedLocal(answersBeforeSafety(), 'N3');
+    await seedLocal(answersBeforeSafety(), 'S');
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-N3'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     await fireEvent.press(r.getByTestId('consult-finish-later'));
     await waitFor(() => r.getByTestId('consult-paused'));
     await waitFor(() => expect(api.save).toHaveBeenCalledTimes(2)); // P0 alone, then the rest
     await fireEvent.press(r.getByTestId('consult-resume'));
-    await waitFor(() => r.getByTestId('consult-screen-N3'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
   });
 
   it('every pressable control on a question screen has an accessibility label', async () => {
-    await seedLocal(answersBeforeSafety(), 'N2');
+    await seedLocal(answersBeforeSafety(), 'N');
     const r = await renderFlow(makeApi());
-    await waitFor(() => r.getByTestId('consult-screen-N2'));
+    await waitFor(() => r.getByTestId('consult-screen-N'));
     const pressables = [
       ...r.queryAllByRole('button'),
       ...r.queryAllByRole('checkbox'),
@@ -419,17 +411,17 @@ describe('C-8 Privacy Policy link on P0', () => {
 });
 
 describe('B-06 cleared details are cleared on the server (null), not kept', () => {
-  it('deselecting "other" on G2 sends G2_other: null with the chapter save', async () => {
+  it('deselecting "other" on N2 sends N2_other: null with the chapter save', async () => {
     const api = makeApi({ getState: serverWithConsent() });
-    await seedLocal({ P0: P0_CURRENT, G1: 'fat_loss', G2: ['energy', 'other'], G2_other: 'Run a 10k' }, 'G2', synced);
+    await seedLocal({ ...answersBeforeSafety(), P0: P0_CURRENT, N2: ['dairy', 'other'], N2_other: 'Lentils' }, 'N', synced);
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-G2'));
-    await fireEvent.press(r.getByTestId('consult-chip-other'));
+    await waitFor(() => r.getByTestId('consult-screen-N'));
+    await fireEvent.press(r.getAllByTestId('consult-chip-other')[1]);
     await fireEvent.press(r.getByTestId('consult-continue'));
     await waitFor(() => expect(api.save).toHaveBeenCalled());
     const body = lastBody(api.save);
-    expect(body.G2).toEqual(['energy']);
-    expect(body).toHaveProperty('G2_other', null);
+    expect(body.N2).toEqual(['dairy']);
+    expect(body).toHaveProperty('N2_other', null);
   });
 
   it('emptying the T3 note while T3 is still yes sends T3_note: null', async () => {

@@ -26,7 +26,7 @@ import type {
 } from '../../../api/romanChatsApi';
 
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
-jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { roman_crisis_alert: false } }) }));
+jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { roman_crisis_alert: false }, data: { flags: { roman_crisis_alert: false } } }) }));
 jest.mock('../../../utils/haptics', () => ({ lightTap: jest.fn(), mediumTap: jest.fn(), warningTap: jest.fn(), selectionTap: jest.fn() }));
 jest.mock('../../../utils/logger', () => ({ logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn(), debug: jest.fn(), log: jest.fn() } }));
 jest.mock('../../../theme/ThemeProvider', () => ({
@@ -127,7 +127,8 @@ describe('list', () => {
         'Your conversations with Roman are kept until you delete them or your account. Your coach never sees them. ' +
         'One exception: if Roman sends you an urgent medical safety reply or an eating-disorder safety reply, your coach sees the message that prompted it, so they can check in with you. ' +
         'Deleting a conversation removes it for good.';
-      expect(ROMAN_CHATS_COPY.intro).toBe(expected);
+      // ROMAN-QUIET-M: the page adds the exception while the flags name it; the text itself no longer holds it.
+      expect(ROMAN_CHATS_COPY.intro).toBe(expected.replace(/One exception: .* check in with you\. /, ''));
       expect(screen.getByTestId('roman-chats-intro').props.children).toBe(expected);
       expect(screen.getByTestId('roman-chats-intro').props.numberOfLines).toBeUndefined();
     },
@@ -151,7 +152,7 @@ describe('list', () => {
     expect(screen.getByTestId('roman-chat-delete-ca1').props.accessibilityLabel).toBe(
       `Delete the conversation from ${chatDateLabel(A1)}`,
     );
-    expect(screen.getByText(ROMAN_CHATS_COPY.intro)).toBeTruthy();
+    expect(screen.getByText(/^Your conversations with Roman are kept until .* Deleting a conversation removes it for good\.$/)).toBeTruthy();
     expect(api.list).toHaveBeenCalledWith(bindingOf('user-a'), {});
   });
 
@@ -470,6 +471,21 @@ it('the row exposes list structure for assistive tech', async () => {
 });
 
 describe('B-331-1: two chats on the same local day are told apart', () => {
+  // The year is written only for a chat of another year, so the day is the test's own: October 2, 2026. Only the date is set, every timer stays real.
+  beforeAll(() => {
+    jest.useFakeTimers({ now: new Date(2026, 9, 2, 12, 0), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+      'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime',
+      'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] });
+  });
+  afterAll(() => jest.useRealTimers());
+
+  it('in the new year a chat of last year says its year, one of this year does not', () => {
+    const chatOf = (d: Date) => chat('cy', d.toISOString());
+    const newYear = new Date(2027, 0, 1, 9, 0);
+    expect(chatDateLabel(chatOf(new Date(2026, 11, 31, 15, 0)), newYear)).toBe('Thursday, December 31, 2026 at 3:00 PM');
+    expect(chatDateLabel(chatOf(new Date(2027, 0, 1, 8, 0)), newYear)).toBe('Friday, January 1 at 8:00 AM');
+  });
+
   it('rows, accessibility labels and the permanent-delete confirm name the start time', async () => {
     // Two backend sessions (one per UTC day) can start on one local date, for
     // example 3 PM and 6 PM on a Pacific Thursday. Built in the runner's local

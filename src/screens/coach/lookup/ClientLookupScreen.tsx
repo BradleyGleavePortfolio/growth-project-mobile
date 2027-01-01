@@ -5,10 +5,10 @@
  * and side index under "Opened recently". Mockups and HTML:
  * tgp-agent-context planning/v1_1_ui/ui-4-client-lookup/.
  * COACH-CLIENTS-C-M (K1 Style C, C_list): the date, title, count, buttons and the search box are on the forest top
- * (meals/mealUi Masthead); clients are white cards on sand, and A to Z rows under serif letters. What stands where is UI-4's.
+ * (meals/mealUi Masthead); clients are outlined white cards on the page, and A to Z rows under serif letters. What stands where is UI-4's.
  */
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, AppState, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -25,17 +25,18 @@ import { useShareStop } from '../../../lib/coachSetup/shareStop';
 import { coachApi } from '../../../services/api';
 import { ROSTER_PAGE_SIZE, useCoachStore } from '../../../store/coachStore';
 import { rememberUnreadCounts } from '../../../store/closedClientsStore';
+import { NOT_READ, dropUnsent, markDone, nextInOrder, sendDone, undoDone, useWaiting } from '../../../store/doneMarksStore';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors as palette, layout, radius, spacing, typography } from '../../../theme/tokens';
 import { Overline, useScreenInsets } from '../../../ui';
 import { AndroidKeyboardSpace } from '../../../ui/layout/KeyboardAvoidingView';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { EmptyStateNoResults } from '../../../ui/empty-states';
-import { matchesRosterSearch, rosterDisplayName, sortRoster, type RosterClient } from '../../../utils/coach/clientRoster';
+import { rosterDisplayName, sortRoster, type RosterClient } from '../../../utils/coach/clientRoster';
 import {
   FILTER_LABELS, SEARCH_FIRST_AT, firstName, groupByLetter, initialsOf, lastLoggedWord, lookupReason, matchesLookupFilter,
-  needsYouSentence, parseLookupQuery, readRecentClientIds, recentFromRoster, rememberRecentClient,
-  type LookupAction, type LookupFilter, type LookupReason, type UnreadByClient,
+  narrowRoster, needsYouSentence, readRecentClientIds, readWaiting, recentFromRoster, rememberRecentClient,
+  type LookupAction, type LookupFilter, type LookupReason, type UnreadByClient, type WaitingByClient,
 } from '../../../utils/coach/clientLookup';
 import { HomeSheet, type DraftAsk } from '../home-v11/DraftSheets';
 import {
@@ -52,6 +53,8 @@ import { Masthead } from '../meals/mealUi';
 import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCenterApi';
 import { readOpenAlerts } from '../command-center/coachHomeSources';
 import { needsYouAreas } from '../../../utils/coach/needsYou';
+import { GivenLine } from '../several/GivenLine';
+import { broadcastsOn, canGive } from '../several/several';
 import LookupSideIndex, { LETTERS } from './LookupSideIndex';
 
 // route.params.view 'needs' (for the coach Home's Needs you tile): the Needs you layout at any roster size, only clients with an
@@ -81,6 +84,8 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const endedSeq = useRef(0);
   const [ask, setAsk] = useState<DraftAsk | null>(null);
   const [unread, setUnread] = useState<UnreadByClient>({});
+  const [waits, setWaits] = useState(NOT_READ); // the same answer: who was read and not answered (NEEDS-ANSWER-M)
+  const newest = useRef(0); // the read shown: answers can cross, and an older one changes nothing
   // LS-933R2 B1: the same answer's b#1153 closed_client_ids (a block either way; absent on an older server, read as
   // MessagesScreen does), for this coach; null until it has answered once. The peek's Send nudge waits for it.
   const [closedIds, setClosedIds] = useState<{ coach: string; ids: ReadonlySet<string> } | null>(null);
@@ -120,6 +125,16 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const { state: share, again } = useShareStop(navigation);
   const archived = filterStatus === 'archived';
   const needsView = route?.params?.view === 'needs';
+  // SEVERAL-PICK-M: "Select" stands only where something can be done for several, a message (broadcasts) or a plan (SEVERAL-GIVE-M).
+  const [several, setSeveral] = useState(false);
+  const said = route?.params?.said;
+  useEffect(() => {
+    if (!said) return undefined;
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    AccessibilityInfo.announceForAccessibility(said);
+    const gone = setTimeout(() => navigation.setParams({ said: undefined }), 6000);
+    return () => clearTimeout(gone);
+  }, [said, navigation]);
 
   // The chip shows only on the 15+ (Search first) list, not Archived (owner 6352485746): no read for a list that can't show it.
   const wantEnded = useRef(false);
@@ -140,10 +155,15 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const loadSide = useCallback(async () => {
     if (!coachId) return;
     setUnreadState('loading');
+    broadcastsOn().then(setSeveral, () => undefined); // no answer: as it was, asked again on the next look or pull
     setRecentIds(await readRecentClientIds(coachId));
+    const began = nextInOrder();
     const [u, a] = await Promise.allSettled([coachApi.getUnreadCounts(), coachApi.getClients('archived', undefined, ROSTER_PAGE_SIZE), loadEnded(), loadAlerts()]);
+    if (began < newest.current) return;
     // A failed unread read keeps the counts already shown. The archived count shows only when one page holds them all.
     if (u.status === 'fulfilled') {
+      newest.current = began;
+      setWaits({ map: readWaiting(u.value?.data), began });
       setUnread((u.value?.data?.by_client as UnreadByClient) ?? {});
       const closed: unknown = u.value?.data?.closed_client_ids;
       setClosedIds({ coach: coachId, ids: new Set(Array.isArray(closed) ? closed.filter((x): x is string => typeof x === 'string') : []) });
@@ -159,6 +179,13 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     if (needsView && archived) { setFilterStatus('active'); return; }
     if (coachId) loadClients(coachId, filterStatus);
   }, [coachId, filterStatus, loadClients, needsView, archived, setFilterStatus]);
+  // NEEDS-ANSWER-M: Done is sent when the coach leaves the list: a chat, a client's file, Back, another tab (all blur) or the app.
+  useEffect(() => navigation.addListener('blur', () => sendDone(coachId)), [navigation, coachId]);
+  useEffect(() => {
+    if (!coachId) return undefined;
+    const app = AppState.addEventListener('change', (state) => { if (state === 'background') sendDone(coachId); });
+    return () => { app.remove(); dropUnsent(coachId); };
+  }, [coachId]);
   useEffect(() => {
     void loadSide();
     return navigation.addListener('focus', () => {
@@ -171,6 +198,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const onRefresh = useCallback(async () => {
     if (!coachId) return;
     setRefreshing(true);
+    sendDone(coachId); // a pull takes the rows with Undo away
     again();
     await Promise.all([loadClients(coachId, filterStatus, { silent: true }), loadSide()]).finally(() => setRefreshing(false));
   }, [again, coachId, filterStatus, loadClients, loadSide]);
@@ -190,7 +218,6 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     return navigation.getParent()?.addListener('blur', () => navigation.setParams({ view: undefined }));
   }, [navigation, needsView]);
   const searchFirst = archived || (!needsView && (activeTotal.current ?? roster.length) >= SEARCH_FIRST_AT);
-  const parsed = parseLookupQuery(query);
   wantEnded.current = searchFirst && !archived;
   const showEnded = wantEnded.current;
   const haveEnded = !!ended && ended.coach === coachId;
@@ -204,6 +231,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   // Owner (b#1141): a blocked pair gets no messaging at all, so no Message, Nudge, Reply or Say hello on any lookup row.
   const blockedIds = useMemo(() => new Set(blockList.blockedIds), [blockList.blockedIds]);
   const canMessage = (c: RosterClient) => !blockedIds.has(c.id);
+  const { waiting, undo } = useWaiting(coachId, waits, blockedIds);
   // LS-933R2 B1: the peek's Send nudge is messaging too: 'me' (this coach blocked them, the rows' rule), 'them' (the
   // server's closed_client_ids, a block either way), 'open', or null while either list is unread.
   const closedKnown = !!closedIds && closedIds.coach === coachId;
@@ -220,14 +248,22 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     [ended, coachId, blockList.known, blockList.blockedIds],
   );
   const endedOn = chip === 'ended' && endedPage != null;
-  const filters = chip && chip !== 'ended' && !parsed.filters.includes(chip) ? [...parsed.filters, chip] : parsed.filters;
-  const narrowing = parsed.text.length > 0 || filters.length > 0 || endedOn;
-  const matches = (c: RosterClient) => matchesRosterSearch(c, parsed.text) && filters.every((f) => matchesLookupFilter(c, f, unread));
+  const { narrowing: narrowed, matches } = narrowRoster(query, chip === 'ended' ? null : chip, unread);
+  const narrowing = narrowed || endedOn;
   // L2: the server's order (newest end first), and only clients on this coach's own list; typing still narrows it.
   const byId = new Map(roster.map((c) => [c.id, c]));
   const endedRows = endedOn && endedPage ? endedPage.items.flatMap((r) => { const c = byId.get(r.client_id); return c && matches(c) ? [{ c, r }] : []; }) : [];
   const results = endedOn ? endedRows.map((x) => x.c) : roster.filter(matches);
   const recent = recentFromRoster(recentIds, archived ? [] : roster);
+
+  const canSelect = (several || canGive()) && !archived && !needsView && roster.length > 1;
+  const pick = (c?: RosterClient) => navigation.navigate('SelectClients', { from: searchFirst ? { filter: chip === 'ended' && !endedOn ? null : chip, query } : { filter: null, query: '' }, ...(c ? { ids: [c.id] } : null) });
+  const holdToPick = (c: RosterClient) => (canSelect ? () => pick(c) : undefined);
+  const select = canSelect ? (
+    <HapticPressable intent="light" containerStyle={s.selectBox} style={s.select} onPress={() => pick()} accessibilityRole="button" accessibilityLabel="Select" accessibilityHint="Pick several clients" testID="lookup-select">
+      <Text style={s.selectText}>Select</Text>
+    </HapticPressable>
+  ) : null;
 
   // A row tap opens the peek sheet (and Opened recently); each sheet button opens today's screen for it.
   const openClient = (c: RosterClient) => {
@@ -278,7 +314,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     return (
       <View key={c.id} style={[s.row, under && s.rowUnder, searchFirst ? s.rowCard : k > 0 && s.rowLine]}>
         <View style={under ? null : s.mid}>
-          <HapticPressable intent="light" style={s.rowMain} onPress={() => openClient(c)} accessibilityRole="button" accessibilityLabel={[name, r.text, messaged].filter(Boolean).join(', ')} testID={`lookup-row-${c.id}`}>
+          <HapticPressable intent="light" style={s.rowMain} onPress={() => openClient(c)} onLongPress={holdToPick(c)} accessibilityRole="button" accessibilityLabel={[name, r.text, messaged].filter(Boolean).join(', ')} testID={`lookup-row-${c.id}`}>
             {avatar(c, 40)}
             <View style={s.mid}>
               <Text style={s.name} numberOfLines={2}>{name}</Text>
@@ -327,7 +363,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const listing = !loading && !failed && searchFirst;
   const header = (
     <>
-      {/* iOS overscroll above the green stays forest, never a sand strip. */}
+      {/* iOS overscroll above the green stays forest, never a strip of the page. */}
       <View style={s.pull} importantForAccessibility="no" accessibilityElementsHidden pointerEvents="none" testID="lookup-pull" />
       <View onLayout={(e) => setGreenH(e.nativeEvent.layout.height)} testID="lookup-masthead">
         <Masthead
@@ -367,6 +403,13 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           ) : null}
         </Masthead>
       </View>
+      {said ? (
+        <View style={s.said} testID="lookup-said">
+          <Ionicons name="checkmark-circle-outline" size={20} color={colors.primary} />
+          <Text style={s.saidText}>{said}</Text>
+        </View>
+      ) : null}
+      <GivenLine onOpen={(run) => navigation.navigate('SeveralGiven', { run })} />
       {teamEntry ? <HapticPressable intent="light" style={s.azRow} onPress={() => navigation.getParent()?.navigate('TeamStack')} accessibilityRole="button" accessibilityLabel="Team" testID="lookup-team-entry">
         <Ionicons name="briefcase-outline" size={20} color={colors.textSecondary} /><Text style={s.azName}>Team</Text><Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
       </HapticPressable> : null}
@@ -391,14 +434,19 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     // Mockup 1's order: last logged first (sortRoster 'recent').
     // A blocked client's Reply, Nudge or Say hello is no action at all, so the sentence, the Needs you view and the Home's
     // tile never count it (one rule: needsYouReason).
-    const all = sortRoster(roster, 'recent').map((c) => ({ c, r: needsYouReason(c, unread, blockedIds) }));
+    const all = sortRoster(roster, 'recent').map((c) => ({ c, r: needsYouReason(c, unread, blockedIds, undefined, waiting) }));
     const rows = needsView ? all.filter((x) => x.r.action) : all;
     const needs = all.filter((x) => x.r.action).length;
     body = (
       <>
         {stale}
         {/* The sentence counts everyone, so the Needs you view with no one waiting still reads "Twelve are steady." */}
-        {all.length > 0 ? <Text style={s.sentence} testID="lookup-sentence">{needsYouSentence(needs, all.length - needs)}</Text> : null}
+        {all.length > 0 ? (
+          <View style={s.sentenceRow}>
+            <Text style={s.sentence} testID="lookup-sentence">{needsYouSentence(needs, all.length - needs)}</Text>
+            {select}
+          </View>
+        ) : null}
         {rows.length > 0 ? <View style={s.listCard} testID="lookup-card">{rows.map(({ c, r }, k) => clientRow(c, r, r.action ? (
           <HapticPressable intent="light" style={s.act} onPress={() => runAction(c, r.action as LookupAction)} accessibilityRole="button" accessibilityLabel={`${ACTION_LABEL[r.action]}, ${rosterDisplayName(c)}`} testID={`lookup-act-${c.id}`}>
             <Text style={s.actText}>{ACTION_LABEL[r.action]}</Text>
@@ -456,7 +504,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
         {stale}
         {narrowing ? (
           <>
-            <View style={s.sect}><Overline style={s.eyebrow}>{results.length} {results.length === 1 ? 'result' : 'results'}</Overline></View>
+            <View style={s.sect}><Overline style={s.eyebrow}>{results.length} {results.length === 1 ? 'result' : 'results'}</Overline>{results.length > 0 ? select : null}</View>
             {results.length > 0 ? (endedOn ? endedRows.map(endedRow) : results.map(quickRow)) : <EmptyStateNoResults query={query} onClearSearch={() => { setQuery(''); setChip(null); }} />}
           </>
         ) : (
@@ -469,7 +517,8 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
             ) : null}
             <View style={[s.sect, s.azList]} onLayout={(e) => setEveryoneY(e.nativeEvent.layout.y)} testID="lookup-everyone">
               <Overline style={s.eyebrow}>{archived ? 'Archived' : 'Everyone'} {roster.length}</Overline>
-              <Text style={s.note}>A to Z</Text>
+              <Text style={[s.note, !!select && s.noteBeside]}>A to Z</Text>
+              {select}
             </View>
             <View style={s.azList} onLayout={(e) => { azBase.current = e.nativeEvent.layout.y; }}>
               {sections.map(({ letter, clients: group }) => (
@@ -479,7 +528,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
                     const name = rosterDisplayName(c);
                     const when = lastLoggedWord(c);
                     return (
-                      <HapticPressable key={c.id} intent="light" style={s.azRow} onPress={() => openClient(c)} accessibilityRole="button" accessibilityLabel={`${name}, ${when}`} testID={`lookup-az-${c.id}`}>
+                      <HapticPressable key={c.id} intent="light" style={s.azRow} onPress={() => openClient(c)} onLongPress={holdToPick(c)} accessibilityRole="button" accessibilityLabel={`${name}, ${when}`} testID={`lookup-az-${c.id}`}>
                         {avatar(c, 32)}
                         <View style={s.azWords}>
                           <Text style={s.azFull} numberOfLines={2}>{name}</Text>
@@ -515,13 +564,20 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   );
   if (needsView) {
     // NEEDS-YOU-M: variant B of NEEDS-YOU-R2, the Home card's grouping (needsYouAreas), so its numbers are the list's.
-    const rows = sortRoster(archived ? [] : roster, 'recent').map((client) => ({ client, reason: needsYouReason(client, unread, blockedIds) }))
-      .filter((r) => r.reason.action !== null);
+    const all = sortRoster(archived ? [] : roster, 'recent');
+    const areasOf = (who: WaitingByClient) => needsYouAreas(
+      all.map((client) => ({ client, reason: needsYouReason(client, unread, blockedIds, undefined, who) })).filter((r) => r.reason.action !== null),
+      unread, alerts.items, blockedIds, who,
+    );
+    // NEEDS-ANSWER-M: the numbers leave out who was marked Done; that row stands in its place, with Undo, until the coach leaves.
+    const routine = areasOf({ ...waiting, ...undo }).routine.map((r) => (r.reason.since && undo[r.client.id] ? { ...r, done: true } : r));
+    const openActions = () => navigation.getParent()?.navigate('CommandCenter', { tab: 'action-queue' });
     return (
       <View style={s.screen} onLayout={onPage}>
         <ForestStatusBar />
         <NeedsYouList
-          areas={needsYouAreas(rows, unread, alerts.items, blockedIds)}
+          areas={areasOf(waiting)}
+          routine={routine}
           rosterCount={roster.length}
           loading={archived || isLoading || !blockKnown || alerts.state === 'loading' || unreadState === 'loading'}
           error={loadError || (unreadState === 'error' ? 'Clients did not load. Check the connection and try again.' : null)}
@@ -531,13 +587,14 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           onRetry={() => { if (coachId) loadClients(coachId, 'active'); void loadSide(); }}
           onBack={() => navigation.getParent()?.navigate('CommandCenter')}
           onOpenSafety={(i) => {
-            if (!isSafetyAlert(i)) return;
-            navigation.navigate('CoachSafetyAlert', { alertType: i.alert_type, clientId: i.client_id, clientName: i.client_name, quote: i.quote ?? null, sentAt: i.sent_at ?? i.created_at });
+            if (!isSafetyAlert(i)) openActions(); // a community alert is dismissed only there
+            else navigation.navigate('CoachSafetyAlert', { alertType: i.alert_type, clientId: i.client_id, clientName: i.client_name, quote: i.quote ?? null, sentAt: i.sent_at ?? i.created_at });
           }}
           // Every other alert opens Actions, where it is read and dismissed (the Home has no Open alerts row now).
-          onOpenAlert={() => navigation.getParent()?.navigate('CommandCenter', { tab: 'action-queue' })}
+          onOpenAlert={openActions}
           onOpenClient={openClient}
           onAction={runAction}
+          onDone={(c, done) => { if (coachId) { if (done) markDone(coachId, c.id, waiting[c.id]); else undoDone(coachId, c.id); } }}
         />
         {overlays}
       </View>
@@ -600,7 +657,15 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     countSlot: { flexGrow: 1, maxWidth: '100%' },
     count: { ...typography.bodySmall, color: sem.textOnMastheadMuted },
     broadcasts: { marginTop: 2 },
-    sentence: { ...typography.bodySmall, color: colors.textPrimary, marginTop: 18, marginBottom: 12 },
+    said: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+    saidText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', color: colors.textPrimary, flex: 1 },
+    sentenceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12, marginTop: 18, marginBottom: 12 },
+    sentence: { ...typography.bodySmall, color: colors.textPrimary, flex: 1 },
+    // A word of 44 by 44 to the finger that takes no more of the line than its letters.
+    selectBox: { marginVertical: -11, flexShrink: 0 },
+    select: { minWidth: layout.touchMin, minHeight: layout.touchMin, justifyContent: 'center', alignItems: 'flex-end' },
+    selectText: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold', color: colors.primary },
+    noteBeside: { marginRight: 'auto' },
     row: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingRight: 12 },
     rowUnder: { flexDirection: 'column', alignItems: 'stretch' },
     rowCard: { marginTop: 8, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: sem.border, backgroundColor: sem.bgSurface },

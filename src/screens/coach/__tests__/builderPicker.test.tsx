@@ -29,12 +29,13 @@ const rowOf = (ex: string, i = 0) => ({
   id: `10000000-0000-4000-8000-00000000000${i}`, workout_plan_id: 'p1', exercise_external_id: ex, order: i + 1, sets: 4, reps_or_duration_seconds: 5,
   unit: 'reps', rest_seconds: 150, weight_lbs: 185, superset_group_id: null, notes: 'Pause one second.',
 });
-const mockEnv = { rows: [] as object[], name: 'Full body A', program: 'program-1' as string | null, autosave: true, head: 0, puts: [] as unknown[], hold: undefined as Promise<void> | undefined };
+const mockEnv = { rows: [] as object[], name: 'Full body A', program: 'program-1' as string | null, autosave: true, head: 0, puts: [] as unknown[], hold: undefined as Promise<void> | undefined, read: undefined as Promise<void> | undefined };
 const mockTok = () => (0xabc000 + mockEnv.head).toString(16).padStart(16, '0');
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS); // BUILDER-TOP-M: support opens once this page has gone
 jest.mock('../../../services/api', () => {
   const plan = () => ({ id: 'p1', coach_id: 'c', name: mockEnv.name, type: 'strength', duration_estimate_minutes: 55, created_at: '', updated_at: '', archived_at: null, program_id: mockEnv.program, exercises: JSON.parse(JSON.stringify(mockEnv.rows)) });
   return { __esModule: true, default: {
-    get: async (url: string) => ({ data: url.endsWith('/revisions') ? { revisions: [] } : plan() }),
+    get: async (url: string) => { await mockEnv.read; return { data: url.endsWith('/revisions') ? { revisions: [] } : plan() }; },
     patch: async (url: string, body: { lock_token: string }) => {
       if (url.endsWith('/autosave') && body.lock_token !== mockTok()) throw Object.assign(new Error('409'), { isAxiosError: true, response: { status: 409, data: { code: 'autosave_lock_stale', head_revision_index: mockEnv.head, lock_token: mockTok() }, headers: {} } });
       mockEnv.head += 1;
@@ -108,7 +109,7 @@ beforeEach(async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   said = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockClear().mockImplementation(() => undefined);
-  Object.assign(mockEnv, { rows: [rowOf(SQUAT)], name: 'Full body A', program: 'program-1', autosave: true, head: 0, puts: [], hold: undefined });
+  Object.assign(mockEnv, { rows: [rowOf(SQUAT)], name: 'Full body A', program: 'program-1', autosave: true, head: 0, puts: [], hold: undefined, read: undefined });
 });
 afterEach(async () => {
   await line(true); await clearUserCache();
@@ -130,6 +131,23 @@ describe('the page as it opens', () => {
   ])('%s: it opens on "%s"', async (_what, pill, rows) => {
     mockEnv.rows = rows;
     expect(pillsOf(await openIt())[0]).toBe(pill);
+  });
+  it.each([['goes to the muscle of its last exercise', null, 'Muscle: Legs'], ['stays on the muscle the coach has chosen', 'Back', 'Muscle: Back'], ['stays on all of them when the coach has chosen that', 'All muscles', 'Muscle: All']])(
+    'opened before the workout has been read, it %s', async (_what, choice, pill) => {
+      let read: () => void = () => undefined;
+      mockEnv.read = new Promise((done) => { read = done; });
+      const v = await openIt();
+      expect(pillsOf(v)[0]).toBe('Muscle: All');
+      if (choice) await choose(v, 'muscle', choice);
+      await act(async () => { read(); });
+      await wait(500);
+      expect([!!v.queryByText('Add to Full body A'), pillsOf(v)[0]]).toEqual([true, pill]);
+    });
+  it('an exercise that an older plan keeps by its words, "bench press", is in this day too', async () => {
+    mockEnv.rows = [rowOf('bench press')];
+    const v = await openIt();
+    await type(v, 'barbell bench press');
+    expect(spoken(v)[0]).toBe('Barbell Bench Press, chest, barbell, already in this day');
   });
   it('a workout without a name is "this workout"', async () => {
     const v = await openIt('new');
@@ -243,19 +261,28 @@ describe('tick and add', () => {
     await act(async () => { void fireEvent.press(button); void fireEvent.press(button); });
     expect([rowsOf(v).length, said.mock.calls.length]).toEqual([2, 1]);
   });
-  it('a tap in the same moment as "Save changes", before the button turns grey: not taken, the page stays with its ticks, and once the save has its answer it adds', async () => {
+  it('a tap in the same moment as "Try again" of a first save that failed, before the button turns grey: not taken, the page stays with its ticks, and once the save has its answer it adds', async () => {
+    const refused = () => Object.assign(new Error('400'), { isAxiosError: true, response: { status: 400, data: {}, headers: {} } });
     let refuse: () => void = () => undefined;
-    mockEnv.hold = new Promise<void>((_done, no) => { refuse = () => no(Object.assign(new Error('400'), { isAxiosError: true, response: { status: 400, data: {}, headers: {} } })); });
-    const v = await openIt();
+    const answer = () => new Promise<void>((_done, no) => { refuse = () => no(refused()); });
+    mockEnv.hold = answer();
+    const v = await open('new');
+    await addExercises(v, SQUAT);
+    await act(async () => { refuse(); });
+    await wait(500);
+    mockEnv.hold = answer();
+    await openPicker(v); await wait(100);
     await tick(v, PULL);
-    const [save, add] = ['builder-save', 'picker-add'].map((id) => v.getByTestId(id));
-    await act(async () => { void fireEvent.press(save); void fireEvent.press(add); });
-    expect([isOpen(v), rowsOf(v).length, foot(v), said.mock.calls, mockEnv.puts.length]).toEqual([true, 1, ['Add 1 exercise', false], [], 1]);
+    const [again, add] = [v.getByLabelText('Try again'), v.getByTestId('picker-add')];
+    await act(async () => { void fireEvent.press(again); void fireEvent.press(add); });
+    await wait(50);
+    expect([isOpen(v), rowsOf(v).length, foot(v), said.mock.calls.length, mockEnv.puts.length]).toEqual([true, 1, ['Add 1 exercise', false], 1, 2]);
     await act(async () => { refuse(); });
     await wait(500);
     expect(foot(v)).toEqual(['Add 1 exercise', true]);
+    mockEnv.hold = undefined;
     await press(v.getByTestId('picker-add'));
-    expect([isOpen(v), rowsOf(v).length]).toEqual([false, 2]);
+    expect([isOpen(v), (mockEnv.puts.at(-1) as unknown[]).length]).toEqual([false, 2]); // both are in the save it leads to
   });
   it.each([['Back', (v: View) => press(within(v.getByTestId('exercise-picker')).getByLabelText('Back'))], ['the Back of an Android phone', (v: View) => act(async () => { await fireEvent(v.getByTestId('exercise-picker'), 'requestClose'); })]])(
     '%s: nothing is added, and opened again nothing is ticked', async (_way, back) => {
@@ -291,12 +318,11 @@ describe('tick and add', () => {
     const mine = to.mock.contexts.findIndex((c) => (c as unknown as ScrollView).props.testID === 'builder-page');
     expect(to.mock.calls[mine]).toEqual([{ y: 1_000 - 54, animated: false }]);
   });
-  it('a new workout that is on no server yet: "Create plan" saves them', async () => {
+  it('a new workout that is on no server yet: adding them saves it with them', async () => {
     const v = await open('new');
     expect(v.getByText('No exercises yet. Add the first one below.')).toBeTruthy();
-    await addExercises(v, SQUAT, PULL);
     await act(async () => { await fireEvent.changeText(v.getByLabelText('Plan name'), 'Leg day'); });
-    await press(v.getByTestId('builder-save'));
+    await addExercises(v, SQUAT, PULL);
     await wait(500);
     expect(mockEnv.puts).toEqual([[SQUAT, PULL].map((id, i) => expect.objectContaining({ exercise_external_id: id, order: i + 1, sets: 3, reps_or_duration_seconds: 8, rest_seconds: 90 }))]);
   });
@@ -357,10 +383,10 @@ describe('Recent', () => {
 
 describe('the button of the builder', () => {
   const button = (v: View) => v.getByTestId('builder-add');
-  it('is outlined, as wide as the page, beside the one filled button', async () => {
+  it('is the one filled button', async () => {
     const v = await open();
-    expect(flat(button(v))).toMatchObject({ borderWidth: 1, borderColor: lightTokens.accent, minHeight: 54, borderRadius: 12 });
-    expect([flat(button(v)).backgroundColor, v.queryByTestId('builder-add-line'), v.queryByLabelText('Search exercise catalog')]).toEqual([undefined, null, null]);
+    expect(flat(button(v))).toMatchObject({ backgroundColor: lightTokens.accent, minHeight: 54, borderRadius: 12 });
+    expect([v.queryByTestId('builder-save'), v.queryByTestId('builder-add-line'), v.queryByLabelText('Search exercise catalog')]).toEqual([null, null, null]);
   });
   it.each([
     ['a workout that saves itself', 'p1', true, 'Adding exercises needs a connection. Changes to sets, reps and load still save.'],

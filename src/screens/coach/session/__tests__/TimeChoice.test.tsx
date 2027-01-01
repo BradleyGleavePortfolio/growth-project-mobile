@@ -80,6 +80,7 @@ describe('2: the days and the times', () => {
     expect([r.days(), r.times(), r.has('More times')]).toEqual([['Tomorrow', '[Fri 15]', 'Mon 18'], NINE, true]);
     expect([onChange.mock.calls, r.queryByTestId('time-client')]).toEqual([[], null]);
     await r.tap('More times');
+    await wait(500);
     await r.tap('1:00 PM');
     expect(r.has('Sat 3:00 AM for Jordan')).toBe(true);
     expect([r.times(), r.has('More times'), onChange.mock.calls]).toEqual([[...NINE, '12:30 PM', '[1:00 PM]'], false, [[jan(15, 13)]]]);
@@ -217,9 +218,12 @@ describe('2: any other time', () => {
     const other = () => r.getByRole('button', { name: 'Pick any other time' });
     await fireEvent.press(other());
     expect(other().props.accessibilityState).toEqual({ expanded: true });
+    await wait(500);
     await fireEvent.press(other());
     expect([r.wheels(), onChange.mock.calls]).toEqual([undefined, []]);
+    await wait(500);
     await fireEvent.press(other());
+    await wait(500);
     await r.tap('1:00 PM');
     expect([r.wheels(), onChange.mock.calls]).toEqual([undefined, [[jan(14, 13)]]]);
   });
@@ -248,6 +252,7 @@ describe('2: any other time', () => {
       expect(r.wheels()?.mode).toBe(day ? 'time' : 'date');
       await act(async () => r.wheels()?.onDismiss?.());
       expect([r.wheels(), onChange.mock.calls]).toEqual([undefined, []]);
+      await wait(500);
     }
   });
 });
@@ -338,7 +343,7 @@ describe('fix round 1', () => {
 it.each([320, 375, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text] as const)))('2: %i wide, text at %d: no word is cut or broken, every button is 44 or more', async (width, fontScale) => {
   const size = phone(width, fontScale);
   const r = await mount({ value: jan(26, 7), taken: FRI[4], clientZone: 'Asia/Tokyo', clientName: 'Maximiliana' });
-  for (const word of ['Fri 15', 'More times', 'Pick any other time']) await r.tap(word);
+  for (const word of ['Fri 15', 'More times', 'Pick any other time']) { await r.tap(word); await wait(500); }
   const role = (p: Placed) => String(p.part.props.accessibilityRole);
   const box = (style: object, inside: unknown) => ({ type: 'View', props: { style }, children: [inside] }) as Part;
   const all = onPhone([box({ paddingHorizontal: 24 }, box({ padding: 16 }, r.toJSON()))], size);

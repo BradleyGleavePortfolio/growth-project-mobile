@@ -33,6 +33,8 @@ import axios from 'axios';
 import api from '../services/api';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { featureFlags } from '../config/featureFlags';
+import { crisisLineOwner, showCrisisLineFor } from '../lib/communityCrisisLine';
+import { CommunityWorkspaceResponseSchema, type CommunityWorkspaceResponse } from './communityApi';
 
 // ─── Shared enums (mirror backend) ───────────────────────────────────────────
 
@@ -152,26 +154,34 @@ export const CoachCohortSchema = z
     id: z.string().uuid(),
     name: z.string(),
     member_count: z.number().int().nonnegative(),
-    /** Unread per space: the server sends none yet, so this is always 0. */
+    /** COACH-SPACE-DATA-M: the coach's new messages in this space, 0 to 99 (99: 99 or more); 0 when the server sends none. */
     unread_count: z.number().int().nonnegative(),
     created_at: z.string().optional(),
     /** D10-BUILD-COMMUNITY: the server's kind and visibility, as plain strings so an unknown value never fails the list. */
     kind: z.string().optional(),
     visibility: z.string().optional(),
-    /** COACH-SPACE-ACCESS-M: a package space's packages; GET /community/cohorts/:id sends them to its coach only. */
+    /** COACH-SPACE-LAYERS-M (b#1272 CONTRACT 7325950774): the section it sits in (null: the top level), and its order
+     *  among the rows with the same parent_id. A server without layers sends neither. */
+    parent_id: z.string().nullable().optional(),
+    sort_order: z.number().optional(),
+    /** COACH-SPACE-ACCESS-M: a package space's packages; the list and GET /community/cohorts/:id send them to its coach
+     *  only (null to anyone else, [] when it has none). */
     package_ids: z.array(z.string()).nullable().optional(),
   })
   .passthrough();
 export type CoachCohort = z.infer<typeof CoachCohortSchema>;
 
 /**
- * D10-BUILD-COMMUNITY: what a coach may choose for a new space (CreateCohortDto); never 'members' or 'section'.
+ * D10-BUILD-COMMUNITY: what a coach may choose for a new space (CreateCohortDto); never 'members'.
  * package_ids go only with 'package' (FIX-D10C-1: the server refuses them beside any other visibility). 'public' only
- * from New space's "Before {space} goes public" page (COACH-PUBLIC-SPACE-M).
+ * from New space's "Before {space} goes public" page (COACH-PUBLIC-SPACE-M). COACH-SPACE-LAYERS-M: a section is a kind
+ * too, and parent_id (a section from the coach's own list) puts the new space inside one; sent only when one was
+ * picked, so a top-level body keeps its keys.
  */
+type NewSpaceKind = 'chat' | 'announcement' | 'section';
 export type CreateCohortInput =
-  | { name: string; kind?: 'chat' | 'announcement'; visibility?: 'clients' | 'public'; package_ids?: never }
-  | { name: string; kind?: 'chat' | 'announcement'; visibility: 'package'; package_ids: string[] };
+  | { name: string; kind?: NewSpaceKind; visibility?: 'clients' | 'public'; package_ids?: never; parent_id?: string }
+  | { name: string; kind?: NewSpaceKind; visibility: 'package'; package_ids: string[]; parent_id?: string };
 
 /**
  * COACH-SPACE-ACCESS-M: who may join a space the coach already has (PATCH /community/cohorts/:id, UpdateCohortDto's
@@ -555,6 +565,20 @@ function idempotentHeaders(): { headers: Record<string, string> } {
 // the fields the phone reads from the backend DTOs (file:line on each) and map
 // them onto the Coach* types the screens already use.
 
+/** A field an older server leaves out: absent stays absent, and any other shape reads as `odd`, so one bad field never
+ *  fails the coach's list. The cast keeps one input and output type, which call<T>(z.ZodType<T>) needs. */
+const lenient = <S extends z.ZodTypeAny>(field: S, odd: z.output<S> | undefined) =>
+  field.optional().catch(odd) as unknown as z.ZodOptional<S>;
+
+/** COACH-SPACE-DATA-M: what a space's row says beside its name (community-cohort.dto.ts): the coach's new messages (list
+ *  rows only, 0 to 99), its section, its order there, and its packages. */
+const SPACE_ROW_FIELDS = {
+  unread_count: lenient(z.number().int().min(0).max(99), undefined),
+  parent_id: lenient(z.string().nullable(), null),
+  sort_order: lenient(z.number(), undefined),
+  package_ids: lenient(z.array(z.string()).nullable(), null),
+};
+
 /** GET /community/cohorts row: src/community/dto/community-cohort.dto.ts:16-28. */
 const CohortSummaryWireSchema = z
   .object({
@@ -562,6 +586,7 @@ const CohortSummaryWireSchema = z
     workspace_id: z.string().uuid(),
     name: z.string(),
     member_count: z.number().int().nonnegative(),
+    ...SPACE_ROW_FIELDS,
   })
   .passthrough();
 
@@ -585,6 +610,7 @@ const CohortAdminWireSchema = z
     workspace_id: z.string().uuid(),
     name: z.string(),
     created_at: z.string(),
+    ...SPACE_ROW_FIELDS,
   })
   .passthrough();
 
@@ -650,9 +676,10 @@ function toCohort(c: {
   id: string;
   name: string;
   member_count?: number;
+  unread_count?: number;
   created_at?: string;
 }): CoachCohort {
-  return { ...c, member_count: c.member_count ?? 0, unread_count: 0 };
+  return { ...c, member_count: c.member_count ?? 0, unread_count: c.unread_count ?? 0 };
 }
 
 /** Same calendar day on this phone. */
@@ -742,6 +769,27 @@ function isInboxNotCoach(err: unknown): boolean {
   const data = cause.response?.data as { code?: unknown } | undefined;
   return data?.code === INBOX_NOT_COACH_CODE;
 }
+
+/**
+ * COACH-EDIT-LAYOUT-M: one space's place in PATCH /community/workspaces/:id/layout (b#1272 CONTRACT 7325950774):
+ * exactly these three keys (the server refuses any other), parent_id always present (null: the top level).
+ */
+export type LayoutRow = { id: string; parent_id: string | null; sort_order: number };
+/** The 200: every live space after the save, by sort_order. */
+const LayoutWireSchema = z
+  .object({
+    spaces: z.array(
+      z
+        .object({
+          id: z.string().uuid(),
+          parent_id: z.string().uuid().nullable(),
+          sort_order: z.number().int(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+export type LayoutSaved = z.infer<typeof LayoutWireSchema>['spaces'];
 
 export const coachCommunityApi = {
   /**
@@ -1018,6 +1066,39 @@ export const coachCommunityApi = {
         idempotentHeaders(),
       ),
     ).then((r) => ({ memberNotice: r.member_notice ?? null }));
+  },
+
+  /**
+   * COACH-EDIT-LAYOUT-M: PATCH /community/workspaces/:workspaceId/layout (b#1272 CONTRACT 7325950774), Edit layout's
+   * Done: the spaces whose section or order changed, in one call (1 to 200 rows). The coach or owner only (a client
+   * gets 403 community.cohort.not_coach); 400 community.layout.unknown_space, invalid_parent or too_deep when the
+   * layout changed elsewhere. A move keeps each space's visibility (server rule). The caller passes the workspace id
+   * of GET /community/me (createCohort's source), so a save reads nothing else. Idempotent (R19).
+   */
+  saveLayout(workspaceId: string, spaces: readonly LayoutRow[]): Promise<LayoutSaved> {
+    return call(LayoutWireSchema, () =>
+      api.patch<unknown>(
+        `/community/workspaces/${workspaceId}/layout`,
+        { spaces: spaces.map(({ id, parent_id, sort_order }) => ({ id, parent_id, sort_order })) },
+        idempotentHeaders(),
+      ),
+    ).then((r) => r.spaces);
+  },
+
+  /**
+   * COACH-COMMUNITY-NAME-M: PATCH /community/workspaces/:workspaceId (b#1460), the coach's own name for the community. Its
+   * coach alone; 400 for a name that is not 2 to 60 characters, 422 community.content.rejected for words that may not
+   * stand. The answer is the community as its coach reads it (GET, with `named`). A name the crisis check marked shows the
+   * 911 and 988 line, as every community text does; the mark goes no further.
+   */
+  renameWorkspace(workspaceId: string, name: string): Promise<CommunityWorkspaceResponse> {
+    const owner = crisisLineOwner();
+    return call(CommunityWorkspaceResponseSchema, () =>
+      api.patch<unknown>(`/community/workspaces/${workspaceId}`, { name }, idempotentHeaders()),
+    ).then(({ crisis_flag, ...saved }) => {
+      showCrisisLineFor({ crisis_flag }, owner);
+      return saved;
+    });
   },
 };
 

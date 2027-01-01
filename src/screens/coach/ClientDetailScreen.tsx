@@ -45,6 +45,7 @@ import { layout, radius, typography } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
 import { FileHead, FileNotice, FilePlaceholders, FileTabs, MessageButton, ThisWeekBody, firstOf } from './client-detail/StyleCFile';
 import { useThisWeek } from './client-detail/useThisWeek';
+import type { PlanDoor } from './client-detail/ClientPlanNow';
 import { SafetyAlertCard } from './client-detail/SafetyAlertCard';
 import { openInboxChat } from '../../navigation/coachInbox';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -112,6 +113,16 @@ function ClientFile({ navigation, route }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>(route.params.initialTab ?? (styleC ? 'week' : 'summary'));
   const thisWeek = useThisWeek(clientId, styleC, activeTab === 'week');
   const week = thisWeek.read.kind === 'ok' ? thisWeek.read.week : null;
+  // PLAN-DAY-DOORS-M: the client's own days, for a coach the server lets change them. One page, however fast the taps come:
+  // only the file in front opens it. Pushed, so an open page with an unsent change never turns into another one.
+  const daysOpen = useRef(false);
+  const openDays = (at: PlanDoor) => {
+    if (!navigation.isFocused()) return;
+    HapticService.selection();
+    daysOpen.current = true;
+    navigation.push('ClientPlan', { clientId, clientName, ...at });
+  };
+  const mayEditDays = thisWeek.read.kind === 'ok' && thisWeek.read.mayEditDays;
   // AIB-6: Workouts tab "Build a program with AI" opens the Coach AI program generator (Summary tab) once.
   const [aiProgramRequest, setAiProgramRequest] = useState(false);
   // DRAFT-FOUND-M: the look for a draft goes on while this file is open, whatever tab is. When no form opens, the section has
@@ -154,17 +165,23 @@ function ClientFile({ navigation, route }: Props) {
   }, [clientId, loadData]);
 
   // Back on the file, from the chat over it, another tab or another app: read it again, so a food limit named meanwhile is
-  // there. The first focus is the opening, which reads already.
+  // there. The first focus is the opening, which reads already. From the client's own days the week is read again too.
+  const { readBehind } = thisWeek;
   useEffect(() => {
     let away = false;
-    const again = () => { void readAgain(); setPlanReads((n) => n + 1); };
+    const again = () => {
+      void readAgain();
+      setPlanReads((n) => n + 1);
+      if (daysOpen.current) void readBehind();
+      daysOpen.current = false;
+    };
     const offs = [
       navigation.addListener?.('blur', () => { away = true; }),
       navigation.addListener?.('focus', () => { if (away) again(); away = false; }),
     ];
     const app = AppState.addEventListener('change', (state) => { if (state === 'active' && !away) again(); });
     return () => { offs.forEach((off) => off?.()); app?.remove(); };
-  }, [navigation, readAgain]);
+  }, [navigation, readAgain, readBehind]);
 
   useEffect(() => {
     if (activeTab === 'timeline') {
@@ -279,6 +296,7 @@ function ClientFile({ navigation, route }: Props) {
     <FileHead
       name={clientName} onBack={() => navigation.goBack()} rounded={rounded} archived={isArchived === true}
       onMore={isArchived !== null && !archiveBusy ? openMore : undefined}
+      onDay={mayEditDays ? (day) => openDays({ day }) : undefined}
       week={rounded ? null : week} drawKey={week ? `${clientId}:${week.week}` : undefined}
     />
   );
@@ -468,7 +486,7 @@ function ClientFile({ navigation, route }: Props) {
           reloadKey={planReloadKey}
           colors={colors}
         />
-        {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={setActiveTab} onRetry={thisWeek.retry} />}
+        {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={setActiveTab} onCall={() => navigation.navigate('CallPage', { clientId, clientName })} onRetry={thisWeek.retry} />}
         {activeTab === 'summary' && (
           <SummaryTab
             profile={profile}
@@ -501,6 +519,7 @@ function ClientFile({ navigation, route }: Props) {
                 ? () => navigation.navigate('ClientPayments', { clientId, clientName })
                 : undefined
             }
+            onBook={nudgeGate.open && isArchived === false ? () => navigation.navigate('CoachBook', { clientId }) : undefined}
             openWorkoutRequest={aiProgramRequest}
             onWorkoutRequestHandled={clearAiProgramRequest}
             colors={colors}
@@ -531,6 +550,7 @@ function ClientFile({ navigation, route }: Props) {
               clientId, reload: planReads, page,
               today: thisWeek.read.kind === 'ok' ? thisWeek.read.today : undefined,
               onChanged: () => { if (styleC) void thisWeek.refresh(); },
+              onEdit: mayEditDays ? openDays : undefined,
             }}
             colors={colors}
             styles={styles}

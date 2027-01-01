@@ -5,6 +5,9 @@
  * backend module isn't deployed (PACKAGES_NOT_CONFIGURED), the screen
  * renders an actionable "coming soon" state with the upstream message,
  * never a fake list.
+ *
+ * A package on sale has Share and QR code on its card; while Get paid is not
+ * finished one card over the list says so instead (packageSharing.tsx).
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,10 +37,14 @@ import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import GreenBack from '../../../components/coach/GreenBack';
 import { colors, layout, radius, typography } from '../../../theme/tokens';
 import { Masthead, mealStyles } from '../meals/mealUi';
+import { isShareable, priceWords, ShareButtons, usePackageLink, usePayGate } from './packageSharing';
 
 interface Props {
   navigation: NavigationProp<ParamListBase>;
 }
+
+/** Seen by the owner in the picked drawing (#ALM-E209). On the page of one package it is FINISH_GET_PAID_TO_SHARE. */
+const FINISH_GET_PAID_TO_SHARE_ANY = 'Finish Get paid setup to share your packages.';
 
 interface EmptyConfig {
   // Code stays for telemetry/logs only — never rendered.
@@ -119,6 +126,13 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
     setRefreshing(false);
   }, [load]);
 
+  const [payGate, askPayGate] = usePayGate(navigation, items.some(isShareable));
+  const link = usePackageLink({
+    keep: (id, shareToken) => setItems((now) => now.map((p) => (p.id === id ? { ...p, shareToken } : p))),
+    inFront: () => navigation.isFocused?.() ?? true,
+    row: (id) => items.find((p) => p.id === id),
+  });
+
   const handleCreate = () => {
     mediumTap();
     navigation.navigate('CoachPackageEdit', { packageId: null });
@@ -132,6 +146,24 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
   };
 
   const card = [mealStyles.card, styles.ground];
+  const room = useWindowDimensions().width - 2 * layout.gutter - 42; // in a card, without its 20 at each side and its edges
+  const sharing = payGate === 'ready' || payGate === 'loading';
+  const notReady = payGate === 'not_ready';
+  // One card for the whole list, never one on each package.
+  const payCard = items.some(isShareable) && (notReady || payGate === 'error') ? (
+    <View style={[card, styles.payCard]} testID="packages-need-get-paid">
+      <Text style={styles.payText}>{notReady ? FINISH_GET_PAID_TO_SHARE_ANY : 'This could not be checked just now.'}</Text>
+      <TouchableOpacity
+        style={styles.again}
+        onPress={notReady ? () => navigation.navigate('CoachSetup', { section: 'get_paid' }) : askPayGate}
+        accessibilityRole="button"
+        accessibilityLabel={notReady ? 'Get paid' : 'Try again'}
+      >
+        {notReady ? <Ionicons name="card-outline" size={20} color={semanticColors.accent} /> : null}
+        <Text style={styles.againText}>{notReady ? 'Get paid' : 'Try again'}</Text>
+      </TouchableOpacity>
+    </View>
+  ) : null;
   const renderEmpty = () => {
     if (reading) {
       return (
@@ -163,7 +195,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
   };
 
   // The green top (shared Masthead) owns the room under the status bar and is the head of the list: it is there from the
-  // first moment and scrolls away with the page. A pull shows green above it, never a gap of sand.
+  // first moment and scrolls away with the page. A pull shows green above it, never a gap of the page.
   return (
     <Screen edges={[]} scroll={false} contentStyle={styles.body} testID="coach-packages">
       <FlatList
@@ -206,6 +238,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
                 ) : null}
               </View>
             ) : null}
+            {payCard}
           </>
         }
         // Android draws the pull sign around the list, so it is there from the start (off): one that came with the
@@ -222,14 +255,32 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
           )
         }
         renderItem={({ item }) => (
-          <PackageRow
-            pkg={item}
-            semanticColors={semanticColors}
-            styles={styles}
-            onPress={() => handleOpenItem(item)}
-          />
+          // A plain box: a button inside a button is not read out by a screen reader.
+          <View style={[card, styles.box]}>
+            <PackageRow
+              pkg={item}
+              semanticColors={semanticColors}
+              styles={styles}
+              room={room}
+              overButtons={sharing && isShareable(item)}
+              onPress={() => handleOpenItem(item)}
+            />
+            {sharing && isShareable(item) ? (
+              <View style={styles.buttons}>
+                <ShareButtons
+                  name={item.title}
+                  room={room}
+                  still={payGate === 'loading'}
+                  busy={link.isMaking(item.id)}
+                  onShare={() => void link.share(item)}
+                  onCode={() => void link.showCode(item)}
+                />
+              </View>
+            ) : null}
+          </View>
         )}
       />
+      {link.page}
     </Screen>
   );
 }
@@ -238,21 +289,26 @@ function PackageRow({
   pkg,
   semanticColors,
   styles,
+  room,
+  overButtons,
   onPress,
 }: {
   pkg: CoachPackage;
   semanticColors: SemanticTokens;
   styles: ReturnType<typeof makeStyles>;
+  room: number;
+  overButtons: boolean;
   onPress: () => void;
 }) {
   const archived = pkg.status === 'archived';
   // Beside the widest state (Archived: 66, and 20 at its sides) the name needs room for a word like "transformation" (123):
   // without it the name has the whole line and the state stands under it.
-  const { width, fontScale } = useWindowDimensions();
-  const under = width - 2 * layout.gutter - 42 - CARD_GAP - 20 < (123 + 66) * fontScale;
+  const { fontScale } = useWindowDimensions();
+  const under = room - CARD_GAP - 20 < (123 + 66) * fontScale;
+  const { price, per } = priceWords(pkg);
   return (
     <TouchableOpacity
-      style={[mealStyles.card, styles.ground, styles.card]}
+      style={[styles.card, overButtons && styles.cardOverButtons]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Edit ${pkg.title}`}
@@ -280,19 +336,8 @@ function PackageRow({
         </View>
       </View>
       <Text maxFontSizeMultiplier={1.6} style={styles.cardPrice}>
-        {formatCurrencyCents(pkg.priceCents, pkg.currency)}
-        {pkg.billingInterval !== 'one_time' ? (
-          <Text style={styles.cardPriceMeta}>
-            {' '}/ {pkg.intervalCount > 1 ? `${pkg.intervalCount} ` : ''}
-            {pkg.billingInterval === 'weekly'
-              ? 'wk'
-              : pkg.billingInterval === 'monthly'
-              ? 'mo'
-              : pkg.billingInterval === 'quarterly'
-              ? 'qtr'
-              : 'yr'}
-          </Text>
-        ) : null}
+        {price}
+        {per ? <Text style={styles.cardPriceMeta}>{per}</Text> : null}
       </Text>
       <View style={styles.cardMetaRow}>
         <Text style={styles.cardMeta}>
@@ -331,9 +376,15 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     errorCard: { borderLeftWidth: 3, borderLeftColor: colors.error },
     errorText: { ...typography.body, color: semanticColors.textPrimary },
     // Outlined, as the editor's Try again.
-    again: { minHeight: layout.buttonHeight, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: semanticColors.accent, borderRadius: radius.button },
-    againText: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center', color: semanticColors.accent },
-    card: { gap: 4 },
+    again: { minHeight: layout.buttonHeight, paddingVertical: 12, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: semanticColors.accent, borderRadius: radius.button },
+    againText: { ...typography.bodyMd, lineHeight: 22, flexShrink: 1, textAlign: 'center', color: semanticColors.accent },
+    payCard: { gap: 14 },
+    payText: { ...typography.body, lineHeight: 24, color: semanticColors.textPrimary },
+    // The upper part reaches to the card's edges, so all of it opens the package; 14 between its words and the buttons.
+    box: { padding: 0, gap: 0 },
+    card: { padding: 20, gap: 4 },
+    cardOverButtons: { paddingBottom: 14 },
+    buttons: { paddingHorizontal: 20, paddingBottom: 20 },
     cardHeader: {
       flexDirection: 'row',
       justifyContent: 'space-between',

@@ -14,6 +14,7 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import FoodSearchView from '../FoodSearchView';
+import { openFood } from '../../../navigation/openFood';
 import { gold } from '../../../theme/tokens';
 
 jest.mock('../../../config/featureFlags', () => {
@@ -32,7 +33,7 @@ const mockUser = { id: 'jordan', role: 'client' };
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: 0 }) }));
 jest.mock('../../../components/community/UnreadBadge', () => () => null);
-jest.mock('../../../components/tutorial/TutorialHost', () => ({ children }: { children: React.ReactNode }) => children);
+jest.mock('../../../components/tour/TourHost', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (s: unknown) => s }));
 jest.mock('../../../entitlements/dunning/UpdateCardScreen', () => () => null);
 jest.mock('../../../components/community/CommunityTermsGate', () => ({ withCommunityTerms: (s: unknown) => s }));
@@ -390,10 +391,9 @@ describe('case 14: guards (green by design; a guard is not a mutation proof)', (
   });
 });
 
-describe('case 10, the navigator half: Open Kitchen\'s call never leaves two Kitchens in the You stack (R8)', () => {
+describe('case 10, the navigator half: Open Kitchen\'s call never leaves two Kitchens in the Food stack (R8)', () => {
   type StateLike = { routes: Array<{ name: string; state?: StateLike }> };
-  const youStack = (st: unknown) => ((st as StateLike).routes.find((r) => r.name === 'MoreTab')?.state?.routes ?? []).map((r) => r.name);
-  const OPEN_KITCHEN = ['MoreTab', { screen: 'Kitchen', initial: false, pop: true }] as const;
+  const foodStack = (st: unknown) => ((st as StateLike).routes.find((r) => r.name === 'Log')?.state?.routes ?? []).map((r) => r.name);
   let ClientNavigator: React.ComponentType;
   beforeAll(() => {
     const fsMod = jest.requireActual<typeof fs>('fs');
@@ -413,24 +413,18 @@ describe('case 10, the navigator half: Open Kitchen\'s call never leaves two Kit
     const go = ref as unknown as { navigate: (name: string, params?: object) => void };
     await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
     for (const [name, params] of before) await act(async () => go.navigate(name, params));
-    await act(async () => go.navigate('Log'));
-    await act(async () => go.navigate(OPEN_KITCHEN[0], OPEN_KITCHEN[1]));
+    await act(async () => openFood(go));
+    await act(async () => go.navigate('Kitchen'));
     return ref;
   }
-  it('from You never opened, and from the You home: You, then the Kitchen; Back lands on You', async () => {
-    const cold = await start([]);
-    await waitFor(() => expect(youStack(cold.getRootState())).toEqual(['MoreIndex', 'Kitchen']));
-    const home = await start([['MoreTab']]);
-    await waitFor(() => expect(youStack(home.getRootState())).toEqual(['MoreIndex', 'Kitchen']));
-    await act(async () => home.goBack());
-    await waitFor(() => expect(youStack(home.getRootState())).toEqual(['MoreIndex']));
+  it('from the Food day: the Food day, then the Kitchen; Back lands on the Food day', async () => {
+    const ref = await start([]);
+    await waitFor(() => expect(foodStack(ref.getRootState())).toEqual(['FoodDay', 'Kitchen']));
+    await act(async () => ref.goBack());
+    await waitFor(() => expect(foodStack(ref.getRootState())).toEqual(['FoodDay']));
   });
-  it('from the Kitchen (its Log food opened the Food tab): back to that one Kitchen', async () => {
-    const ref = await start([['MoreTab', { screen: 'Kitchen', initial: false }]]);
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'Kitchen']));
-  });
-  it('from Recipes over the Kitchen: Recipes goes, the one Kitchen shows', async () => {
-    const ref = await start([['MoreTab', { screen: 'Kitchen', initial: false }], ['MoreTab', { screen: 'Recipes' }]]);
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'Kitchen']));
+  it.each([['the Kitchen', 'Kitchen'], ['Recipes over it', 'Recipes']])('from the Food day that "Log food" brought back from %s: that one Kitchen', async (_what, page) => {
+    const ref = await start([['Log', { screen: 'Kitchen', initial: false }], ['Log', { screen: page }]]);
+    await waitFor(() => expect(foodStack(ref.getRootState())).toEqual(['FoodDay', 'Kitchen']));
   });
 });

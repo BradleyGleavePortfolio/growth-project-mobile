@@ -29,7 +29,6 @@ import CoachBookingOptionsScreen, {
   validateBookingDraft,
 } from '../CoachBookingOptionsScreen';
 import { BookingOptionsEntry } from '../settings/BookingOptionsEntry';
-import { makeStyles } from '../settings/styles';
 
 const api = schedulingApi as jest.Mocked<typeof schedulingApi>;
 
@@ -140,7 +139,7 @@ describe('CoachBookingOptionsScreen', () => {
       await type('window', '1');
       expect(await save()).toEqual({ booking_window_days: 1 });
       expect(r.getByTestId('booking-options-error-min_notice_minutes').props.children).toBe(message);
-      expect(r.getByTestId('booking-options-form-error').props.children).toMatch(/^Booking options were not saved\. Fix the option marked below/);
+      expect(r.getByTestId('booking-options-form-error').props.children).toMatch(/^Booking options were not saved\. Fix the option marked above/);
       api.updateMyBookingOptions.mockImplementation(async (input) => ({ ...VIEW, ...input }));
       // The coach wants the 2 hours the field shows: typed again or left as it stands, it goes now, with what was not saved.
       await type('notice', '2');
@@ -253,12 +252,9 @@ describe('booking options rules', () => {
 });
 
 describe('Settings entry', () => {
-  const colors = { textSecondary: '#ccc', textMuted: '#888' } as never;
-  const styles = makeStyles({} as never);
-
   it('shows the Booking Options row when the backend answers', async () => {
     const onOpen = jest.fn();
-    const r = await renderQ(<BookingOptionsEntry styles={styles} colors={colors} onOpen={onOpen} />);
+    const r = await renderQ(<BookingOptionsEntry onOpen={onOpen} />);
     await waitFor(() => expect(api.getMyBookingOptions).toHaveBeenCalled());
     await fireEvent.press(r.getByTestId('settings-booking-options'));
     expect(onOpen).toHaveBeenCalled();
@@ -266,7 +262,7 @@ describe('Settings entry', () => {
 
   it('hides the row when the backend does not offer booking options (404)', async () => {
     api.getMyBookingOptions.mockRejectedValue({ response: { status: 404, data: { message: 'Cannot GET /scheduling/coach/booking-options' } } });
-    const r = await renderQ(<BookingOptionsEntry styles={styles} colors={colors} onOpen={jest.fn()} />);
+    const r = await renderQ(<BookingOptionsEntry onOpen={jest.fn()} />);
     await waitFor(() => expect(r.queryByTestId('settings-booking-options')).toBeNull());
     expect(api.getMyBookingOptions).toHaveBeenCalledTimes(1);
   });

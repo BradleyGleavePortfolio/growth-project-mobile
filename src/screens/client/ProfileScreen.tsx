@@ -18,6 +18,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
+import { SignOutButton } from '../../components/SignOutButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -35,13 +36,13 @@ import MilestoneCabinet from '../../components/community/MilestoneCabinet';
 import { track } from '../../lib/analytics';
 import { useEffect } from 'react';
 import { colors as palette, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
-import { Screen, TextLink } from '../../ui';
+import { Screen } from '../../ui';
 import { StyleCMastText } from '../../ui/layout/StyleCPage';
 import {
   StyleCGroup, StyleCSection, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCCard, styleCRow, styleCYouContent, useRowRoom,
 } from '../../ui/layout/StyleCYouPage';
 import { useTheme } from '../../theme/ThemeProvider';
-import { getProfileCompletion } from '../../lib/profileCompletion';
+import { getProfileCompletion, resolveProfileFields } from '../../lib/profileCompletion';
 import { buildProfileRows, buildTargetRows, type ProfileValues } from './profileDisplay';
 import { nameOrNull } from '../../utils/userName';
 type Nav = NativeStackNavigationProp<MoreStackParamList>;
@@ -87,10 +88,11 @@ export default function ProfileScreen() {
         if (!res.data || typeof res.data !== 'object') return;
         keep({ profile: res.data, wrote: read.current.wrote });
         // PROFILE-DATE-M: the copy can lack an allergy this row has (a save whose answer was lost, a sign-up whose last read
-        // failed). It learns it here, or Edit profile would go on from the old "None". An empty list says nothing (nobody
-        // may have asked), and a row that is older than a food save, or than the page's next read, never goes over it.
-        const list = res.data.dietary_restrictions;
-        if (own === read.current && Array.isArray(list) && list.length > 0 && !('diet_restrictions' in own.wrote) && readUserCacheSync()?.id === userId) {
+        // failed). It learns it here, or Edit profile would go on from the old "None". An empty list says "None" only of a
+        // client who was asked (resolveProfileFields), so an allergy whose take-off had no answer goes on Edit profile too.
+        // A row that is older than a food save, or than the page's next read, never goes over it.
+        const list = resolveProfileFields(res.data).diet_restrictions;
+        if (own === read.current && Array.isArray(list) && !('diet_restrictions' in own.wrote) && readUserCacheSync()?.id === userId) {
           patchUserCache({ profile: { dietary_restrictions: list, diet_restrictions: list } }).catch(() => logger.warn('ProfileScreen', 'Food answers not kept on this phone'));
         }
       })
@@ -298,8 +300,7 @@ export default function ProfileScreen() {
 
       <MilestoneCabinet isFoundingMember={foundingData?.isFoundingMember ?? false} />
 
-      <TextLink label="Sign out" tone="ink" underline={false} style={styles.signOut}
-        onPress={() => { void handleSignOut(); }} />
+      <SignOutButton onPress={() => { void handleSignOut(); }} />
       </StyleCYouBody>
     </Screen>
   );
@@ -410,8 +411,5 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   valueBeside: {
     maxWidth: '55%',
     textAlign: 'right',
-  },
-  signOut: {
-    marginTop: 8,
   },
 });

@@ -148,14 +148,13 @@ jest.mock('../offline', () => ({ triggerSync: jest.fn(async () => undefined) }))
 jest.mock('../entitlements/EntitlementProvider', () => ({
   EntitlementProvider: ({ children }: { children: unknown }) => children,
 }));
-// #836 Sol B2: Roman's tour on (with the consultation) only where a test says so.
-let mockTourOn = false;
+// The setup questions are off: this client opens on Home. The tour is on, as in the app.
 jest.mock('../config/featureFlags', () => {
   const actual = jest.requireActual('../config/featureFlags');
   return {
     ...actual,
     featureFlags: new Proxy(actual.featureFlags, {
-      get: (t, k) => (k === 'clientTutorial' || k === 'consultationOnboarding' ? mockTourOn : Reflect.get(t, k)),
+      get: (t, k) => (k === 'consultationOnboarding' ? false : k === 'clientTutorial' ? true : Reflect.get(t, k)),
     }),
   };
 });
@@ -166,9 +165,7 @@ import { Platform } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import RootNavigator from '../navigation/RootNavigator';
 import { queryClient } from '../services/queryClient';
-import { __resetTutorialStoreForTests } from '../tutorial/tutorialStore';
-import { tutorialStorageKey } from '../tutorial/tutorialStorage';
-import { initialTutorialState } from '../tutorial/tutorialMachine';
+import { tourCopyKey } from '../tour/tourStore';
 
 const STUDENT = {
   id: 'client-S',
@@ -194,6 +191,8 @@ beforeEach(async () => {
   await AsyncStorage.setItem('prefs:auth.user_data', JSON.stringify(STUDENT));
   await AsyncStorage.setItem('onboarding_complete', 'true');
   await AsyncStorage.setItem('day_one_completed', 'true');
+  // This client has read Roman's three pages: the sheet waits for them (TOUR-STORIES-M, packagePromptGate.test.ts).
+  await AsyncStorage.setItem(tourCopyKey('client-S'), JSON.stringify({ skipped: false, seen: ['story'] }));
   // Dismissed more than 24h ago, so only the entitlement decides.
   await AsyncStorage.setItem(PROMPT_KEY, new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString());
 });
@@ -303,45 +302,6 @@ describe('RootNavigator package prompt on first Home (#161-5 op 1)', () => {
   });
 });
 
-// #836 Sol B2 / Opus C1: start-up reads the saved tour; the live store is empty until TutorialHost mounts.
-describe('RootNavigator package prompt waits for Roman\'s tour after a restart', () => {
-  const api = jest.requireMock('../services/api').default;
-  const answer = (completed: boolean) => async (url: string) =>
-    ({ data: url === '/me/onboarding' ? { completed } : { is_complete: true } });
-  beforeEach(async () => {
-    await AsyncStorage.removeItem(PROMPT_KEY); // iPhone first Home: no time saved yet
-    mockTourOn = true;
-    __resetTutorialStoreForTests();
-    setOS('ios');
-    mockGetEntitlement.mockResolvedValue(NO_PLAN);
-  });
-  afterEach(() => {
-    mockTourOn = false;
-    api.get.mockImplementation(async () => ({ data: { is_complete: true } }));
-  });
-
-  it.each([
-    ['restart mid-tour', 'active', false, false],
-    ['fresh install after the consultation (nothing saved)', null, true, false],
-    ['tour finished', 'completed', true, true],
-    ['tour skipped ("Skip the tour")', 'paused', true, true],
-    ['nothing saved, no consultation on the server', null, false, true],
-  ])('iPhone, %s', async (_label, tour, consulted, sheet) => {
-    api.get.mockImplementation(answer(consulted as boolean));
-    if (tour) {
-      const saved = { state: { ...initialTutorialState(), status: tour }, payload: null };
-      await AsyncStorage.setItem(tutorialStorageKey('client-S'), JSON.stringify(saved));
-    }
-    const r = await mount();
-    if (sheet) expect((await r.findByTestId('package-prompt')).props.recordShown).toBe(true);
-    else {
-      await r.findByTestId('nav-client');
-      expect(r.queryByTestId('package-prompt')).toBeNull();
-      expect(await AsyncStorage.getItem(PROMPT_KEY)).toBeNull();
-    }
-  });
-});
-
 // AUDIT-01-125: "Skip for now" on the Day One screen holds for that user.
 describe('RootNavigator Day 1 Win skip is remembered per user', () => {
   const { firstWinApi } = jest.requireMock('../services/firstWinApi');
@@ -359,7 +319,7 @@ describe('RootNavigator Day 1 Win skip is remembered per user', () => {
   });
 
   it.each([
-    ['first_meal', 'Log', undefined],
+    ['first_meal', 'Log', { screen: 'FoodDay', pop: true }],
     ['first_checkin', 'Home', { screen: 'Habits' }],
     ['logged_first_weight', 'MoreTab', { screen: 'Progress', initial: false }],
   ] as const)('%s opens the real destination and returns only for its matching save', async (winType, route, params) => {
@@ -399,7 +359,7 @@ describe('RootNavigator Day 1 Win skip is remembered per user', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
     mockNavigationReady = true;
     await act(async () => mockOnNavigationReady());
-    expect(mockNavigate).toHaveBeenCalledWith('Log');
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
     await act(async () => mockOnNavigationReady());
     expect(mockNavigate).toHaveBeenCalledTimes(1);
   });

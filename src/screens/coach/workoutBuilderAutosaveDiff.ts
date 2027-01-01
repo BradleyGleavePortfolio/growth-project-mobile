@@ -20,7 +20,7 @@
  *     on a page whose plan has not loaded, produces none.
  *   - The live order changed                                     -> reorder over the
  *     surviving server row_ids, once every row has one.
- *   - Plan name / type changed                                   -> plan_meta.
+ *   - Plan name / type / minutes changed                         -> plan_meta.
  *
  * Ordering matters: meta first, then upserts (so a row exists before a reorder
  * references it), then removes, then a single trailing reorder. The backend
@@ -71,6 +71,8 @@ export interface AutosaveDraftRow {
 export interface AutosaveDraftMeta {
   name: string;
   type: WorkoutType;
+  /** BUILDER-TOP-M: null is none. Left out while the server is not known to save them by themselves: then they are never sent. */
+  minutes?: number | null;
 }
 
 /** The full working copy the screen owns and hands to useAutosave. */
@@ -286,10 +288,13 @@ export function layChanges(
 
     const name = isOurs(base.meta.name.trim(), mine.meta.name.trim(), server.meta.name.trim(), sent.map((c) => c.meta.name.trim()));
     const type = isOurs(base.meta.type, mine.meta.type, server.meta.type, sent.map((c) => c.meta.type));
+    // A copy from before the minutes were known says nothing about them.
+    const minutes = base.meta.minutes !== undefined && mine.meta.minutes !== undefined && server.meta.minutes !== undefined
+      && isOurs<number | null | undefined>(base.meta.minutes, mine.meta.minutes, server.meta.minutes, sent.flatMap((c) => (c.meta.minutes === undefined ? [] : [c.meta.minutes])));
     return {
       base: named(below.base),
       mine: {
-        meta: { name: (name ? mine : server).meta.name, type: (type ? mine : server).meta.type },
+        meta: { name: (name ? mine : server).meta.name, type: (type ? mine : server).meta.type, ...(server.meta.minutes === undefined ? {} : { minutes: (minutes ? mine : server).meta.minutes }) },
         rows: order.map((key) => rows.get(key) as AutosaveDraftRow),
         removed,
       },
@@ -310,7 +315,7 @@ export function diffWorkingCopy(
   const ops: AutosaveOp[] = [];
 
   // ── plan_meta ──────────────────────────────────────────────────────────────
-  const metaPatch: { name?: string; type?: WorkoutType } = {};
+  const metaPatch: { name?: string; type?: WorkoutType; duration_estimate_minutes?: number | null } = {};
   const trimmedNext = next.meta.name.trim();
   const trimmedPrev = prev.meta.name.trim();
   if (trimmedNext.length > 0 && trimmedNext !== trimmedPrev) {
@@ -319,7 +324,10 @@ export function diffWorkingCopy(
   if (next.meta.type !== prev.meta.type) {
     metaPatch.type = next.meta.type;
   }
-  if (metaPatch.name !== undefined || metaPatch.type !== undefined) {
+  if (prev.meta.minutes !== undefined && next.meta.minutes !== undefined && next.meta.minutes !== prev.meta.minutes) {
+    metaPatch.duration_estimate_minutes = next.meta.minutes;
+  }
+  if (Object.keys(metaPatch).length > 0) {
     ops.push({ op: 'plan_meta', meta: metaPatch });
   }
 

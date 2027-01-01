@@ -12,8 +12,8 @@ import { render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import QuestionScreen, { goalWeightNote } from '../QuestionScreen';
 import { ROMAN_VOICE_FONT, wheelOpacity } from '../components';
-import { COACHLESS_COPY, SCREENS, screenById } from '../../../lib/consultation/definitions';
-import { defaultMeasureUnit, fillCopy, type CopyContext } from '../../../lib/consultation/engine';
+import { COACHLESS_COPY, QUESTIONS, SCREENS, screenById } from '../../../lib/consultation/definitions';
+import { fillCopy, type CopyContext } from '../../../lib/consultation/engine';
 import { P8_COPY, REVEAL_COPY } from '../../../lib/consultation/copy';
 import type { Answers, ScreenDef } from '../../../lib/consultation/types';
 import { featureFlags } from '../../../config/featureFlags';
@@ -57,9 +57,9 @@ function renderScreen(id: string, answers: Answers = {}, ctx: CopyContext = { fi
 const HELPER_LINES = [goalWeightNote(100, 172, 'fat_loss'), goalWeightNote(200, 172, 'fat_loss')].filter(Boolean);
 const flat = (style: StyleProp<TextStyle>): TextStyle => StyleSheet.flatten(style) ?? {};
 
-/** Every template string a screen shows. */
+/** Every template string a screen shows, those of the questions it asks together too. */
 function screenStrings(screen: ScreenDef): string[] {
-  return [screen.roman, screen.question, screen.sub, screen.why, screen.detail?.textLabel, screen.detail?.chipsLabel].filter(
+  return [...(screen.parts ?? []).flatMap(screenStrings), screen.roman, screen.question, screen.sub, screen.why, screen.detail?.textLabel, screen.detail?.chipsLabel].filter(
     (t): t is string => typeof t === 'string',
   );
 }
@@ -77,10 +77,10 @@ describe.each(SIZES)('consultation questions at %o', (size) => {
     for (const u of ['imperial', 'metric']) {
       expect(flat(r.getByTestId(`unit-${u}`).props.style).backgroundColor).toBeUndefined();
     }
-    // GB phone: metric by default; the selected tab carries the rule.
-    expect(r.getByTestId('unit-metric').props.accessibilityState).toEqual({ selected: true });
-    expect(flat(r.getByTestId('unit-metric-rule').props.style).backgroundColor).not.toBe('transparent');
-    expect(flat(r.getByTestId('unit-imperial-rule').props.style).backgroundColor).toBe('transparent');
+    // Feet, inches and pounds first, on a phone from GB too; the selected tab carries the rule.
+    expect(r.getByTestId('unit-imperial').props.accessibilityState).toEqual({ selected: true });
+    expect(flat(r.getByTestId('unit-imperial-rule').props.style).backgroundColor).not.toBe('transparent');
+    expect(flat(r.getByTestId('unit-metric-rule').props.style).backgroundColor).toBe('transparent');
   });
 
   it('wheels are serif, the selected value is larger and the band sits behind it (07-09)', async () => {
@@ -119,27 +119,18 @@ describe('copy and defaults', () => {
     expect(p8.roman).toBe('That helps me keep you safe.');
   });
 
-  it('B3 defaults from the region: US, Liberia, Myanmar imperial; elsewhere metric; unknown imperial', async () => {
-    expect(defaultMeasureUnit('US')).toBe('imperial');
-    expect(defaultMeasureUnit('lr')).toBe('imperial');
-    expect(defaultMeasureUnit('MM')).toBe('imperial');
-    expect(defaultMeasureUnit('GB')).toBe('metric');
-    expect(defaultMeasureUnit('DE')).toBe('metric');
-    expect(defaultMeasureUnit(null)).toBe('imperial');
-  });
-
   it('wheel neighbours fade with distance', async () => {
     expect([0, 1, -1, 2, 5].map(wheelOpacity)).toEqual([1, 0.6, 0.6, 0.3, 0.3]);
   });
 
   it('every coachless variant replaces a line the consultation really shows', async () => {
-    const shown = new Set<string>([...SCREENS.flatMap(screenStrings), ...P8_COPY.guidance, ...P8_COPY.next, ...Object.values(REVEAL_COPY), ...HELPER_LINES]);
+    const shown = new Set<string>([...[...SCREENS, ...QUESTIONS].flatMap(screenStrings), ...P8_COPY.guidance, ...P8_COPY.next, ...Object.values(REVEAL_COPY), ...HELPER_LINES]);
     for (const key of Object.keys(COACHLESS_COPY)) expect(shown.has(key)).toBe(true);
   });
 
   it('a coachless client is never told about a coach, on any question, P8, reveal or paused line', async () => {
     const ctx: CopyContext = { firstName: 'Maya', coachless: true, coachName: 'Bradley', now: NOW };
-    const lines = [...SCREENS.filter((s) => s.id !== 'P0').flatMap(screenStrings), ...P8_COPY.guidance, ...P8_COPY.next, ...Object.values(REVEAL_COPY), ...HELPER_LINES];
+    const lines = [...[...SCREENS, ...QUESTIONS].filter((s) => s.id !== 'P0').flatMap(screenStrings), ...P8_COPY.guidance, ...P8_COPY.next, ...Object.values(REVEAL_COPY), ...HELPER_LINES];
     for (const t of lines) expect(fillCopy(t, ctx)).not.toMatch(/coach|Bradley/i);
     // A coached client keeps the coach's name.
     expect(fillCopy('{Coach} can build around what you already like.', { coachName: 'Bradley' })).toBe(

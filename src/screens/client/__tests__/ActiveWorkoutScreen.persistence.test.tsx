@@ -162,6 +162,14 @@ describe('activeWorkoutSession helpers', () => {
     expect(raw).toBeNull();
   });
 
+  it.each([['no list', undefined], ['null', null], ['another kind', { 0: { exerciseName: 'Goblet Squat', sets: [] } }], ['null in the list', [null]]])(
+    'loadActiveWorkoutSession hands on no workout whose exercises cannot be read: %s',
+    async (_case, sessionExercises) => {
+      await AsyncStorage.setItem(activeWorkoutSessionKey(USER_A), JSON.stringify({ ...baseSession(), version: ACTIVE_WORKOUT_SESSION_VERSION, updatedAtMs: NOW, sessionExercises }));
+      expect(await loadActiveWorkoutSession(USER_A, NOW)).toBeNull();
+    },
+  );
+
   it('clearActiveWorkoutSession removes the stored entry for that user only', async () => {
     await saveActiveWorkoutSession(USER_A, baseSession(), NOW);
     await saveActiveWorkoutSession(USER_B, baseSession({ routineName: 'Pull Day' }), NOW);
@@ -169,6 +177,16 @@ describe('activeWorkoutSession helpers', () => {
     expect(await AsyncStorage.getItem(activeWorkoutSessionKey(USER_A))).toBeNull();
     // User B's session is untouched.
     expect(await AsyncStorage.getItem(activeWorkoutSessionKey(USER_B))).toBeTruthy();
+  });
+
+  it('the last page\'s answers come back with the workout and are cleared with it; a workout of an older app has none', async () => {
+    await saveActiveWorkoutSession(USER_A, baseSession({ effort: 8, coachNote: 'Felt strong' }), NOW);
+    expect((await loadActiveWorkoutSession(USER_A, NOW))!.session).toMatchObject({ effort: 8, coachNote: 'Felt strong' });
+    await clearActiveWorkoutSession(USER_A);
+    expect(await AsyncStorage.getAllKeys()).toEqual([]);
+    await saveActiveWorkoutSession(USER_A, baseSession(), NOW);
+    const older = (await loadActiveWorkoutSession(USER_A, NOW))!.session;
+    expect([older.effort, older.coachNote, older.sessionExercises]).toEqual([undefined, undefined, baseSession().sessionExercises]);
   });
 
   it('clearActiveWorkoutSession does not throw when nothing is stored', async () => {

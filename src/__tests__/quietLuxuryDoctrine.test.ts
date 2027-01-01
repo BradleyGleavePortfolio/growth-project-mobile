@@ -44,6 +44,19 @@ const ALLOWLIST_LEADERBOARD_REFERENCE: Set<string> = new Set([
   // C6-M1S: the same opt-in leaderboard row on Community Home (behind communityHomeV2).
   path.join(ROOT, 'components', 'community', 'SpaceTree.tsx'),
   path.join(ROOT, 'screens', 'community', '__tests__', 'CommunityHomeScreen.test.tsx'),
+  path.join(ROOT, 'screens', 'community', '__tests__', 'ClientCommunityHome.test.tsx'),
+  // COACH-CHALLENGE-START-M: the coach's own switch for that opt-in board, off at first (owner 12-27, #ALM-E205, pages B2 and B7).
+  path.join(ROOT, 'components', 'community', 'coach', 'ChallengeFormParts.tsx'),
+  // CHALLENGES-TAB-M: the same row on the Challenges tab, as the goal picture draws it.
+  path.join(ROOT, 'components', 'community', 'challenges', 'ChallengesTab.tsx'),
+  path.join(ROOT, 'components', 'community', 'challenges', '__tests__', 'ChallengesTab.test.tsx'),
+  // CHALLENGE-PAGE-M: the opt-in board of one challenge, taken out of CommunityChallengeDetailScreen; the same spoken words.
+  path.join(ROOT, 'components', 'community', 'challenges', 'ChallengeBoard.tsx'),
+  // CHALLENGE-DOOR: the same board as the coach of the community reads it, on the coach's page of one challenge.
+  path.join(ROOT, 'screens', 'community', 'CoachChallengeScreen.tsx'),
+  // The seats' cases of growth-project-mobile#1334 round 1, kept unchanged: they answer the page's read of the board (test files, not shipped).
+  path.join(ROOT, 'screens', 'community', '__tests__', 'CommunityChallengeDetailScreen.goal.btest.test.tsx'),
+  path.join(ROOT, 'screens', 'community', '__tests__', 'LOCPM1.goalReached.btest.test.tsx'),
 ]);
 
 function walk(dir: string): string[] {

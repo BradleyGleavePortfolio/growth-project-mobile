@@ -54,6 +54,7 @@ import React from 'react';
 import { ActionSheetIOS, Alert, BackHandler, Linking, type AlertButton } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { turnWheel } from '../../testSupport/turnWheel';
 import ConsultationOnboardingNavigator from '../ConsultationOnboardingNavigator';
 import { deletionApi } from '../../services/api';
 import { dataExportApi, DOWNLOAD_ROUTE } from '../../services/dataExportApi';
@@ -80,7 +81,7 @@ type R = Awaited<ReturnType<typeof render>>;
 
 async function pickUnder16(r: R) {
   await r.findByTestId('consult-screen-B2');
-  await fireEvent(r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: 0 } } });
+  await turnWheel(fireEvent, r.getByTestId('wheel-dob-month-scroll', { includeHiddenElements: true }), 0);
   for (const w of ['wheel-dob-day', 'wheel-dob-year']) {
     await fireEvent(r.getByTestId(w), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
   }
@@ -177,6 +178,35 @@ describe('AGEDELETE: every refused path in the consultation reaches Download my 
     expect(refused(calls)).toEqual([]);
   }, 30000);
 });
+
+it('SIGN-OUT: the first page, which has no Finish later and no Back, leads to the same four ways out; the date of birth keeps to Finish later', async () => {
+  const r = await render(
+    <NavigationContainer>
+      <ConsultationOnboardingNavigator />
+    </NavigationContainer>,
+  );
+  await r.findByTestId('consult-screen-W1');
+  expect([!!r.queryByTestId('consult-finish-later'), !!r.queryByLabelText('Back')]).toEqual([false, false]);
+  await fireEvent.press(r.getByTestId('age-account-support'));
+  const [{ options }, pick] = jest.mocked(ActionSheetIOS.showActionSheetWithOptions).mock.calls.at(-1)!;
+  expect(options).toEqual(['Download my data', 'Delete my account', 'Contact support', 'Sign out', 'Cancel']);
+  await act(async () => pick(options.indexOf('Sign out')));
+  const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[];
+  expect(signOut).not.toHaveBeenCalled();
+  await act(async () => buttons.find((b) => b.text === 'Sign out')?.onPress?.());
+  expect(signOut).toHaveBeenCalledTimes(1);
+  await r.unmount();
+  const a = fullAnswers();
+  delete a.B2;
+  await seedLocal(a, 'B2');
+  const later = await render(
+    <NavigationContainer>
+      <ConsultationOnboardingNavigator />
+    </NavigationContainer>,
+  );
+  await later.findByTestId('consult-screen-B2');
+  expect([!!later.queryByTestId('consult-finish-later'), !!later.queryByTestId('age-account-support')]).toEqual([true, false]);
+}, 30000);
 
 describe('AGEDELETE: each route the two account screens call is allowed before the age is confirmed', () => {
   const ROUTES: Array<[string, string, () => Promise<unknown>, string]> = [

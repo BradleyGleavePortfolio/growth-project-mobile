@@ -64,7 +64,8 @@ it('24: the link to today\'s check-in opens the form, not the list of habits; fo
   expect(resolveAppLink(path, 'coach')).toBeNull();
 });
 
-// STORE-ROWS-M (#203-E221): these pages are empty for everybody, so no link from outside, no push and no saved alert opens one.
+// STORE-ROWS-M (#203-E221): no link from outside, no push and no saved alert opens one of these pages. RECIPES-FOOD-M: Recipes and the
+// Prep guide have their rows on the Food day and in the Kitchen; nothing sends a link to them, so none is read.
 it.each(['recipes', 'recipes/r1', 'prep-guide', 'prep', 'guidelines', 'coach-guidelines', 'import', 'import-data', 'coach/import', 'coach/import-data'])(
   'the path %s opens no page for a client or a coach', (path) => {
     expect(resolveAppLink(path, 'student')).toBeNull();
@@ -78,7 +79,7 @@ it.each(['workouts', 'home'])('the client root path %s returns to the open root 
 it.each([
   [`coach/clients/${ID}`, 'ClientsStack', 'ClientDetail'],
   [`coach/clients/${ID}/checkins`, 'ClientsStack', 'ClientDetail'],
-  [`coach/sessions/${ID}`, 'CalendarStack', 'CoachBookingInbox'],
+  [`coach/sessions/${ID}`, 'CalendarStack', 'CoachSession'],
   ['coach/brief/today', 'SettingsStack', 'CoachBrief'],
   ['coach/invite-codes', 'ClientsStack', 'InviteCodes'],
   ['messages', 'Messages', 'MessagesInbox'],

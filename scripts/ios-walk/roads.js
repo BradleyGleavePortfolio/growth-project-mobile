@@ -60,45 +60,44 @@ const to = (what, foot = row('Home')) => {
 const step = (page, route, ...what) => ({ page, route, do: what.flat() });
 
 const SETTINGS = { ...row('Settings'), below: row('Fasting') }; // the row, not the heading of the same name
-const BAR = { id: 'active-workout-footer' };
 const CLIENT = [
   { name: 'food', open: '04-food', steps: [
-    step('food-day', 'Log', see('Oats with berries')),
-    step('food-add', 'Log', to('food-day-add'), tap('food-day-add'), see('Search foods...')),
-    step('food-search', 'Log', press('Search foods...'), type('banana'), see('Banana, raw')),
-    step('food-portion', 'Log', press('Banana, raw'), seeId('quantity-log-food')),
-    step('food-saved', 'Log', tap('quantity-log-food'), see('Banana, raw added to Dinner')),
+    step('food-day', 'FoodDay', see('Oats with berries')),
+    step('food-add', 'FoodDay', to('food-day-add'), tap('food-day-add'), see('Search foods...')),
+    step('food-search', 'FoodDay', press('Search foods...'), type('banana'), see('Banana, raw')),
+    step('food-portion', 'FoodDay', press('Banana, raw'), seeId('quantity-log-food')),
+    step('food-saved', 'FoodDay', tap('quantity-log-food'), see('Banana, raw added to Dinner')),
   ] },
   { name: 'workout', open: '01-home', steps: [
     step('train', 'WorkoutMain', see('Message Sam'), whole('Train'), seeId('train-start')),
-    step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
-    step('workout-weight', 'ActiveWorkout', to('set-weight-0-0', BAR), tap('set-weight-0-0'), { eraseText: 5 }, type('140'), wait({ id: 'set-weight-0-0', text: '140' })),
-    step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('Add 30 seconds')),
-    step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
-    step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done'), seeId('train-start')),
+    step('workout-start', 'WorkoutAssignmentDetail', tap('train-start'), see('8 exercises')),
+    step('workout-live', 'ActiveWorkout', tap('line-button'), see('Set 1 of 3')),
+    step('workout-weight', 'ActiveWorkout', tap('line-weight'), { eraseText: 5 }, type('140'), wait({ id: 'line-weight-field', text: '140' })),
+    step('workout-set-done', 'ActiveWorkout', tap('line-button'), see('Start set 2')),
+    step('workout-dots', 'ActiveWorkout', tap('line-dots'), see('Save for later')),
+    step('workout-finished', 'ActiveWorkout', tap('line-finish'), see('Send to Sam')),
+    step('workout-sent', 'WorkoutMain', tap('line-button'), see('2 of 4 done'), seeId('train-start')),
   ] },
   { name: 'messages', open: '05-messages', steps: [
     step('message-typed', 'Messages', see('Traveling Thursday'), press('Message text'),
       type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?'), see('step ups this week?')),
     step('message-sent', 'Messages', press('Send message'), see('Message: Legs are sore')),
   ] },
-  // The app's own tour (src/tutorial/tutorialSteps.ts), started again from Settings: each of its steps by the button a person
-  // has. Its line of praise stands for three seconds and then leaves, so the next line counts as well.
+  // Roman's three pages and tips (src/tour/tourTips.ts), brought back in Settings: the pages over Home first, then one card
+  // on each page the first time it is opened, and Home's after another one. "Got it" is tapped once; the others end when the tab is left.
   { name: 'tour', open: '01-home', steps: [
-    step('tour-1-welcome', 'HomeMain', see('Message Sam'), whole('You'), to(SETTINGS), { tapOn: SETTINGS }, to('tutorial-settings-button'), tap('tutorial-settings-button'), see('I am Roman')),
-    step('tour-2-train', 'HomeMain', tap('tutorial-ack'), see('This is Train')),
-    step('tour-2-first-day', 'WorkoutMain', whole('Train'), see('Tap your first day')),
-    step('tour-3-first-exercise', 'WorkoutAssignmentDetail', tap('plan-next-day'), see('Start with the first move')),
-    step('tour-4-food', 'WorkoutAssignmentDetail', tap('tutorial-ack'), see('This is Food')),
-    step('tour-4-add-food', 'Log', whole('Log food'), see('choose one thing you have eaten')),
-    step('tour-4-logged', 'Log', to('food-day-add'), tap('food-day-add'), press('Search foods...'), type('banana'), press('Banana, raw'), tap('quantity-log-food'), see('This is the single habit', 'Your daily numbers live on Home')),
-    step('tour-5-home', 'Log', see('Your daily numbers live on Home')),
-    step('tour-5-targets', 'HomeMain', whole('Home'), seeId('tutorial-ack')),
-    step('tour-6-message', 'HomeMain', tap('tutorial-ack'), see('This is where you talk with')),
-    step('tour-6-hello', 'Messages', tap('tutorial-take-me-there'), see('a quick hello')),
-    step('tour-6-sent', 'Messages', press('Message text'), type('Hello Sam. I want to feel strong by the summer.'), press('Send message'), see('will see it in your conversation', 'That is everything')),
-    step('tour-7-complete', 'Messages', see('That is everything')),
-    step('tour-end', 'HomeMain', tap('tutorial-ack'), tap('tutorial-push-later'), see('Message Sam')),
+    step('tour-settings', 'Settings', see('Message Sam'), whole('You'), to(SETTINGS), { tapOn: SETTINGS }, to('tutorial-settings-button')),
+    step('tour-story', 'HomeMain', tap('tutorial-settings-button'), see('I am Roman.')),
+    step('tour-story-coach', 'HomeMain', tap('tour-story-next'), see('Sam and Roman')),
+    step('tour-story-tips', 'HomeMain', tap('tour-story-next'), see('One thing at a time')),
+    step('tour-again', 'HomeMain', tap('tour-story-next'), see('Message Sam')),
+    step('tour-train', 'WorkoutMain', whole('Train'), see('This is Train')),
+    step('tour-train-read', 'WorkoutMain', tap('tour-tip-ok'), seeId('train-start')),
+    step('tour-food', 'FoodDay', whole('Log food'), see('This is Food')),
+    step('tour-calendar', 'CalendarHome', whole('Calendar'), see('This is Calendar')),
+    step('tour-you', 'MoreIndex', whole('You'), whole('You'), see('This is You')), // the first tap comes back to Settings, the second to the top
+    step('tour-home', 'HomeMain', whole('Home'), see('Ask me about your plan any time')),
+    step('tour-end', 'HomeMain', tap('tour-tip-ok'), see('Message Sam')),
   ] },
   { name: 'roman', open: '02-roman', steps: [
     step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?'), see('What is for dinner tonight?')),

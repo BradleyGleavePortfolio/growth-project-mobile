@@ -13,7 +13,7 @@ import ConsultationFlow from '../ConsultationFlow';
 import { CompleteProblemScreen, MacroRevealScreen, PausedScreen, PlanRevealScreen, SummaryScreen } from '../RevealScreens';
 import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
 import { makeApi, RESULT, resetStores, seedLocal } from '../../../lib/consultation/__fixtures__/flowHarness';
-import { firstSessionWeekday, sessionLengthLine, welcomeBackLine } from '../../../lib/consultation/copy';
+import { firstSessionWeekday, welcomeBackLine } from '../../../lib/consultation/copy';
 import { fillCopy } from '../../../lib/consultation/engine';
 
 const mockNet = { isOnline: true, isInternetReachable: null as boolean | null };
@@ -101,14 +101,13 @@ describe('reveals and states', () => {
     expect(r.queryByText(/coach/i)).toBeNull();
   });
 
-  it('plan reveal: the first day is ring-highlighted and the session length shows (40)', async () => {
-    const r = await render(<PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
+  it('plan reveal: the first day is ring-highlighted and the length of its own sessions shows (40)', async () => {
+    const r = await render(<PlanRevealScreen result={RESULT} minutes={[30, 25, 30]} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
     expect(firstSessionWeekday('2026-10-01')).toBe(3); // Thursday
     expect(r.getByTestId('plan-first-day-ring')).toBeTruthy();
     expect(r.getByTestId('plan-week-strip').props.accessibilityLabel).toMatch(/First session: Thursday$/);
     expect(r.getByText('Your first session is tomorrow.')).toBeTruthy();
-    expect(r.getByTestId('plan-week-line').props.children).toBe('3 days a week. About 30 to 45 minutes each.');
-    expect(sessionLengthLine(undefined)).toBeNull();
+    expect(r.getByTestId('plan-week-line').props.children).toBe('3 days a week. About 25 to 30 minutes each.');
   });
 
   it('plan reveal for a coachless client with a screening yes keeps the physician line, drops the coach', async () => {
@@ -129,11 +128,11 @@ describe('reveals and states', () => {
   it('welcome back: a resume greets the client on the screen it lands on, then the chapter line returns (42)', async () => {
     const a = fullAnswers();
     for (const k of ['S1', 'S2', 'S3', 'S3b', 'N1', 'N2', 'N3', 'N4', 'N5', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'C1']) delete a[k];
-    await seedLocal(a, 'S1');
+    await seedLocal(a, 'S');
     const r = await render(
       <ConsultationFlow userId="u1" firstName="Maya" api={makeApi()} onFinished={jest.fn()} now={() => NOW} autoAdvanceMs={0} prepMinMs={0} />,
     );
-    await waitFor(() => r.getByTestId('consult-screen-S1'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     expect(r.getByText('Welcome back, Maya. You were telling me about your schedule.')).toBeTruthy();
     expect(r.queryByText('Now the practical part: when and where.')).toBeNull();
     expect(fillCopy(welcomeBackLine(5) as string, {})).toBe('Welcome back. You were telling me about your schedule.');

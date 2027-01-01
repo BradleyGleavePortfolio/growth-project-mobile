@@ -2,7 +2,7 @@
 // frames @ 119dbbef; C2 style-c C_recipe @ a9434a53 where ctx#457 draws no recipe page) on what the earlier rounds left
 // as notes. Each case mounts the real screen (KitchenTitle954's mocks) at iPhone 390 / 100% and 320 x 568 / 130% and
 // checks the drawing's own number, quoted from the frame's CSS beside it. Colours the theme cannot hit exactly are an
-// alpha of an existing token over the paper (bone #F7EED9, owner #203-E86); each case says how close the drawing allows.
+// alpha of an existing token over the paper (bone #FFFDF8); each case says how close the drawing allows.
 import React from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
 import { render, waitFor } from '@testing-library/react-native';
@@ -111,10 +111,9 @@ async function mount(Screen: React.ComponentType, state: State, size: Size) {
   return ui;
 }
 
-// A colour as drawn on the paper: hex, or an rgba() laid over #F7EED9. The frames were drawn on the near-white paper the
-// app had before owner #203-E86; over Sunlit sand the token recipes land further from the frames' hexes, and those
-// cases state their measured distance.
-const PAPER = [0xf7, 0xee, 0xd9];
+// A colour as drawn on the paper: hex, or an rgba() laid over #FFFDF8. The frames were drawn on a near-white paper; the
+// cases state how far the token recipes land from the frames' hexes on the app's own white.
+const PAPER = [0xff, 0xfd, 0xf8];
 function onPaper(colour: unknown): number[] {
   const text = String(colour);
   const hex = /^#([0-9a-f]{6})$/i.exec(text);
@@ -157,10 +156,9 @@ describe.each([['Grocery', GroceryListScreen]] as const)('%s list rows', (_name,
   });
 
   it.each(EACH)('D3: the Qty and Unit underlines are the drawn #B9B2A7 (%s)', async (_s, size) => {
-    // shopping-partly: .fld.sm{border-bottom-color:#B9B2A7;...}; stone at 0.9 over the paper is within 2.5 of it per channel (2.4).
+    // shopping-partly: .fld.sm{border-bottom-color:#B9B2A7;...}; stone at 0.9 over the paper is within 1.5 of it per channel.
     const ui = await mount(Screen, 'loaded', size);
-    // Over Sunlit sand the same recipe is 3.0 levels off (2.5 or less on the earlier papers).
-    for (const field of ['Qty', 'Unit']) expect(furthest(flat(ui.getByPlaceholderText(field) as unknown as Host).borderColor, '#B9B2A7')).toBeLessThanOrEqual(3.1);
+    for (const field of ['Qty', 'Unit']) expect(furthest(flat(ui.getByPlaceholderText(field) as unknown as Host).borderColor, '#B9B2A7')).toBeLessThanOrEqual(1.6);
   });
 
   it.each(EACH)('D5-D6: the loading rows draw the frame\'s lighter line and ring (%s)', async (_s, size) => {
@@ -169,12 +167,11 @@ describe.each([['Grocery', GroceryListScreen]] as const)('%s list rows', (_name,
     const nodes = hosts(ui.root as unknown as Host).map(flat);
     const lines = nodes.filter((st) => st.flexDirection === 'row' && num(st.borderBottomWidth) > 0 && st.paddingVertical === 14);
     expect(lines).toHaveLength(5);
-    // Over Sunlit sand: the line (border at 0.5) is 12.5 levels off and the ring (stone at 0.62) 8.0, both in blue, the
-    // channel the sand page moves most; they were within 3 and 4 on the earlier papers.
-    lines.forEach((st) => expect(furthest(st.borderColor, '#ECE7DF')).toBeLessThanOrEqual(12.6));
+    // The line (border at 0.5) is 3.0 levels off and the ring (stone at 0.62) 3.8.
+    lines.forEach((st) => expect(furthest(st.borderColor, '#ECE7DF')).toBeLessThanOrEqual(3.1));
     const rings = nodes.filter((st) => st.width === 28 && st.height === 28 && st.borderWidth === 1.5);
     expect(rings).toHaveLength(5);
-    rings.forEach((st) => expect(furthest(st.borderColor, '#CFC8BD')).toBeLessThanOrEqual(8));
+    rings.forEach((st) => expect(furthest(st.borderColor, '#CFC8BD')).toBeLessThanOrEqual(3.9));
   });
 });
 
@@ -182,10 +179,9 @@ const FIVE = [['Grocery', GroceryListScreen], ['Prep', PrepGuideScreen], ['Recip
 it.each(FIVE.flatMap(([name, Screen]) => SIZES.map((size) => [name, size.size, Screen, size] as const)))(
   'D4: the warm notice on %s is the drawn #F2EEE6 (%s)', async (_name, _s, Screen, size) => {
     // shopping-error / prep-error: .notice{background:#F2EEE6;border-left:3px solid #B08D57;...}. Over the paper, trackLight
-    // (#E6DFD3) needs 0.29, 0.44 and 0.47 for red, green and blue: no one alpha is exact, the closest is 2.1 levels off.
-    // Over Sunlit sand (owner #203-E86) the same 0.42 recipe is 15.5 levels off at most (in blue), warmer than the frame.
+    // (#E6DFD3) needs 0.52, 0.50 and 0.49 for red, green and blue: no one alpha is exact, and 0.42 is 2.5 levels off.
     const ui = await mount(Screen, 'error', size);
-    expect(furthest(flat(ui.getAllByRole('alert')[0] as unknown as Host).backgroundColor, '#F2EEE6')).toBeLessThanOrEqual(15.6);
+    expect(furthest(flat(ui.getAllByRole('alert')[0] as unknown as Host).backgroundColor, '#F2EEE6')).toBeLessThanOrEqual(2.6);
   });
 
 it('D7: the Add all sheet dims the whole page, its rounded top included, in the drawn ink', async () => {
@@ -217,26 +213,26 @@ it.each(EACH)('D10: the prep-day chips draw the plain calendar (%s)', async (_s,
 });
 
 it.each(EACH)('D11: the method numerals are gold, at 4.5:1 or better on the paper (%s)', async (_s, size) => {
-  // C_recipe (ios390, 100%): the step numerals are drawn in gold on the paper; on Sunlit sand gold 800 keeps body-text
-  // contrast (6.59:1; gold 700 is 4.36:1 there, 4.78:1 on main's page).
+  // C_recipe (ios390, 100%): the step numerals are drawn in gold on the paper; gold 800 is 7.48:1 there.
   const ui = await mount(RecipeDetailScreen, 'loaded', size);
   const colour = flat(await waitFor(() => ui.getByText('1') as unknown as Host)).color as string;
   expect(colour).toBe(gold[800]);
-  expect(contrast(colour, '#F7EED9')).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(colour, '#FFFDF8')).toBeGreaterThanOrEqual(4.5);
 });
 
 it.each(EACH)('D12: a Recipes row follows the drawn kitchen row (%s)', async (_s, size) => {
   // prep-plan: .rrow{display:flex;align-items:flex-start;gap:16px;padding:14px 0;...} .tile 64 (52 at 130%, .big .rrow .tile)
   // .rname{font-size:21px;line-height:1.25} .meta2{font-size:13px;line-height:1.45}
   const ui = await mount(RecipesScreen, 'loaded', size);
-  const row = await waitFor(() => ui.getByRole('button', { name: 'Open Lentil soup' }) as unknown as Host);
+  const row = await waitFor(() => ui.getByRole('button', { name: /^Lentil soup, / }) as unknown as Host);
   const tile = flat(ui.getByTestId('stylec-thumb', { includeHiddenElements: true }) as unknown as Host);
   expect(tile.width).toBe(size.fontScale > 1.15 ? 52 : 64);
-  const inside = hosts(row).map(flat);
-  expect(inside.filter((st) => st.paddingTop === 14 || st.paddingVertical === 14).length).toBeGreaterThanOrEqual(2);
+  const inside = [row, ...hosts(row)].map(flat);
+  // RECIPES-M point 1: the row itself has the 14, as on the Prep guide, no longer its tile and its words apart.
+  expect(inside.filter((st) => st.paddingTop === 14 || st.paddingVertical === 14)).toHaveLength(1);
   expect(inside.some((st) => st.paddingVertical === 20 || st.paddingTop === 20)).toBe(false);
   expect(flat(ui.getByText('Lentil soup') as unknown as Host)).toMatchObject({ fontSize: 21, lineHeight: 26.25 });
-  expect(flat(ui.getByText(/^Declared free of/) as unknown as Host)).toMatchObject({ fontSize: 13, lineHeight: 18.85 });
+  expect(flat(ui.getByText(/^Lists none of/) as unknown as Host)).toMatchObject({ fontSize: 13, lineHeight: 18.85 });
 });
 
 it.each(EACH)('D13: Recipes loads with the row\'s own shape, as Prep does (%s)', async (_s, size) => {
@@ -252,6 +248,6 @@ it.each(EACH)('D14: the ingredient leader is the drawn #B9B2A7 dotted line (%s)'
   await waitFor(() => expect(ui.getByText('Red lentils')).toBeTruthy());
   const leaders = hosts(ui.root as unknown as Host).map(flat).filter((st) => st.borderStyle === 'dotted');
   expect(leaders).toHaveLength(1);
-  // Over the Sunlit sand paper stone at 0.9 is 3.0 levels from the frame's hex at most (2.4 on the earlier papers).
-  expect(furthest(leaders[0].borderColor, '#B9B2A7')).toBeLessThanOrEqual(3.1);
+  // Stone at 0.9 is 1.5 levels from the frame's hex at most.
+  expect(furthest(leaders[0].borderColor, '#B9B2A7')).toBeLessThanOrEqual(1.6);
 });
