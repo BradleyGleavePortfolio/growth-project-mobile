@@ -59,7 +59,11 @@ let mockGeneration = 1;
 jest.mock('../../../services/health/sessionFence', () => ({ currentAuthGeneration: () => mockGeneration }));
 jest.mock('../../../utils/logger', () => ({ logger: { warn: jest.fn(), log: jest.fn(), error: jest.fn() } }));
 jest.mock('../../../store/clientStore', () => ({ useClientStore: () => ({ logWater: jest.fn() }) }));
-jest.mock('../../../components/home/HomeHeaderActions', () => () => null);
+let mockUnread: (n: number) => void = () => undefined;
+jest.mock('../../../components/home/HomeHeaderActions', () => (p: { onUnreadMessages?: (n: number) => void }) => {
+  if (p.onUnreadMessages) mockUnread = p.onUnreadMessages;
+  return null;
+});
 jest.mock('../../../components/coachless/CoachlessHomeSlot', () => () => null);
 jest.mock('../../../components/home/rings/HomeRomanLine', () => () => null);
 jest.mock('../../../components/renewal/RenewalHome', () => (p: { style?: unknown }) => (mockDue.has('renewal')
@@ -126,6 +130,19 @@ it.each<[NoticeId, string]>([
   const at = (testID: string) => tree.indexOf(`"${testID}"`);
   expect(at('home-tiles')).toBeGreaterThan(0);
   expect(at('home-notice-slot')).toBeGreaterThan(at('home-tiles'));
+});
+
+it('MSG-TIME-M: while a message of the coach waits, the ask for alerts stands first on the page, once, and stays there when it is read', async () => {
+  mockDue.add('push').add('invite');
+  await render(<RingsHomeScreen {...props} />);
+  expect(screen.queryByText(/^push /)).toBeNull(); // nothing waits: it keeps its turn in the slot, behind the invite
+  for (const unread of [1, 0]) {
+    await act(() => mockUnread(unread));
+    expect(screen.getAllByText(/^push /).map((t) => t.props.children)).toEqual([expect.stringContaining('"presentation":"home","coachWrites":true')]);
+    const tree = JSON.stringify(screen.toJSON(), (k, v) => (k === 'refreshControl' ? undefined : v));
+    const at = ['"home-dials"', '"push {', '"home-continue-cta"', '"home-tiles"', '"invite {'].map((id) => tree.indexOf(id));
+    expect(at.every((i, n) => i > (n ? at[n - 1] : 0))).toBe(true);
+  }
 });
 
 it('with every notice due, the failed payment shows alone under the dials and the invite in the slot at the foot (#RINGS-PAY-SLOT)', async () => {

@@ -54,6 +54,16 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     expect(mockStore.get(pushPrimerDismissedKey('u1'))).toBe('true');
   });
 
+  it('MSG-TIME-M: while a message of the coach waits it says why, in the order\'s words', async () => {
+    mockUser.coach_id = 'c1';
+    mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
+    const { findByText, getByLabelText } = await render(<PushPermissionCard presentation="home" coachWrites />);
+    expect(await findByText('Your coach is writing to you. Turn on notifications so you see it.')).toBeTruthy();
+    expect(getByLabelText('Turn on notifications')).toBeTruthy();
+    expect(getByLabelText('Not now')).toBeTruthy();
+    expect(mockRegister).not.toHaveBeenCalled(); // the phone's own question only after the tap
+  });
+
   it('coach audience (C-S-PUSH-3): coach copy, then the same token registration on tap', async () => {
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
     mockRegister.mockResolvedValue({ token: 'coach-tok', granted: true });
