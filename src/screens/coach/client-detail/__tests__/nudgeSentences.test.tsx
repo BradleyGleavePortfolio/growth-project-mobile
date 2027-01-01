@@ -53,9 +53,10 @@ const AWAY = 'Marcus, I have not seen you here in a while. How are you?';
 const WORKOUT = 'Ready for a short workout today?';
 const WAY = 'Is anything in the way? One line back is enough.';
 const colors = jest.requireActual('../../../client/wearables/recoveryTestColors').testColors as ThemeColors;
+/** With a day in `lastActiveOn` he has trained before: on December 20, unless `extra` says otherwise. */
 const marcus = (lastActiveOn: string | null | undefined, extra: object = {}) => ({
   id: 'c1', firstName: 'Marcus', lastName: 'Webb', email: 'marcus@example.org', createdAt: '2026-07-03T09:00:00.000Z',
-  ...(lastActiveOn === undefined ? {} : { activity: { lastActiveOn, checkInsToReview: null } }), ...extra,
+  ...(lastActiveOn === undefined ? {} : { activity: { lastActiveOn, checkInsToReview: null, ...(lastActiveOn ? { lastWorkoutOn: '2026-12-20' } : {}) } }), ...extra,
 }) as unknown as RosterClient;
 
 const week = (workout: boolean) => ({ day: 3, signedUp: true, plan: workout, workout, meal: true, stuck: null, messagedOn: null });
@@ -125,16 +126,22 @@ describe.each([['on a list', onList], ['on the client\'s page', onPage]] as cons
     ['logged two days ago', marcus('2027-01-03'), [WORKOUT, WAY]],
     ['logged yesterday', marcus('2027-01-04'), [WORKOUT, WAY]],
     ['logged today', marcus('2027-01-05'), [WORKOUT, WAY]],
-    ['nothing logged yet: no day is known', marcus(null), [WORKOUT, WAY]],
-    ['a day the server does not say', marcus(undefined), [WORKOUT, WAY]],
+    ['nothing logged yet: no day is known', marcus(null), [WAY]],
+    ['a day the server does not say', marcus(undefined), [WAY]],
     ['the list was read yesterday: they may have logged since', marcus('2026-12-24', { readOn: '2027-01-04' }), [WORKOUT, WAY]],
     ['trained today: no "Ready for a short workout today?"', marcus('2027-01-05', { activity: { lastActiveOn: '2027-01-05', lastWorkoutOn: '2027-01-05', checkInsToReview: null } }), [WAY]],
+    ['after the first week, logs food and has never trained (may still wait for the physician, or has no program)', marcus('2027-01-04', { firstWeek: null, activity: { lastActiveOn: '2027-01-04', checkInsToReview: null } }), [WAY]],
     ['in the first week, with no workout done (no program yet, or the physician is asked first)', marcus('2027-01-05', { firstWeek: week(false) }), [WAY]],
     ['in the first week, and has trained', marcus('2027-01-04', { firstWeek: week(true) }), [WORKOUT, WAY]],
   ])('%s', async (_case, client, sentences) => {
     await open(client);
     expect([offered(), picked()]).toEqual([sentences, [sentences[0]]]);
   });
+});
+
+it("the client's page, opened before the list is loaded: nothing is known, no workout is offered", async () => {
+  await onPage(undefined);
+  expect([offered(), picked()]).toEqual([[WAY], [WAY]]);
 });
 
 it('no name, no name in the words: a client saved as an address, a coach without a name', async () => {
