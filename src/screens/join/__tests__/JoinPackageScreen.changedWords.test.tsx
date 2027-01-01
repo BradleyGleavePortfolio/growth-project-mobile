@@ -4,6 +4,7 @@
  * changed price is. The real purchase hook runs; only the network, Stripe and Sentry are stand-ins.
  */
 import React from 'react';
+import { ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { type JoinOutcome, takePresentedJoin } from '../../../lib/joinPackage';
@@ -74,6 +75,18 @@ it.each([['one plan', joinOf(A)], ['several plans', joinOf(A, [A, B])]] as const
     expect(ui.queryByTestId('plan-terms')).toBeNull();
     expect(mockPresent).not.toHaveBeenCalled();
   });
+
+it('the pay button is pinned and long words push the question down: the page brings the question into sight, and only that', async () => {
+  const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear();
+  mockPost.mockResolvedValue(intent(5900));
+  const ui = await render(<JoinPackageScreen join={joinOf(A)} onClose={jest.fn()} />);
+  const stands = (y: number) => fireEvent(ui.getByTestId('join-package-question'), 'layout', { nativeEvent: { layout: { x: 0, y, width: 364, height: 200 } } });
+  await stands(1400);
+  expect(to).not.toHaveBeenCalled();
+  await tap(ui, 'join-package-pay');
+  await stands(1380);
+  expect(to.mock.calls.map(([place]) => (place as { y: number }).y)).toEqual([1380]);
+});
 
 describe('"Finish joining" opened without a signal', () => {
   const open = async () => {
