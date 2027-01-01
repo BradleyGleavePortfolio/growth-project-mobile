@@ -581,6 +581,7 @@ describe("MoneyScreen", () => {
     }
     const color = (words: string) => StyleSheet.flatten(r.getByText(words).props.style).color;
     expect(color(PAYOUT_LABEL.failed)).not.toBe(color("On the way to your bank"));
+    await r.unmount();
     Dimensions.set({ window: before });
   });
 
