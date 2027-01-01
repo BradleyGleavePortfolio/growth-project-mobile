@@ -17,16 +17,19 @@ const usualAt = (chain: string, meal_type: string, date: string): Usual => ({
 describe('the chain in the letters typed', () => {
   it.each([
     ['chipotle', 'chipotle'], ['Chipo', 'chipotle'], ['chipolte', 'chipotle'], ['CHIPOTLE mexican grill', 'chipotle'], ['chipotle bowl', 'chipotle'],
-    ['sub', 'subway'], ['sub way', 'subway'], ['chick fil a', 'chick-fil-a'], ['Chick-fil-A', 'chick-fil-a'], ['chickfila', 'chick-fil-a'],
+    ['subw', 'subway'], ['sub way', 'subway'], ['chick fil a', 'chick-fil-a'], ['Chick-fil-A', 'chick-fil-a'], ['chickfila', 'chick-fil-a'],
     ['cfa', 'chick-fil-a'], ['corner gr', 'corner-grill'],
   ])('%s is %s', (typed, key) => expect(findChain(chains, typed)?.chain.key).toBe(key));
 
-  it.each([['ch'], ['chicken breast'], ['2 eggs'], ['submarine'], [''], ['  ']])(
+  // What people type on their way to chicken, chips and a submarine roll: nothing jumps in.
+  it.each([['ch'], ['chi'], ['chic'], ['chick'], ['chicken'], ['chicken breast'], ['chip'], ['chips'], ['sub'], ['2 eggs'], ['submarine'], [''], ['  ']])(
     '%s is none of them', (typed) => expect(findChain(chains, typed)).toBeNull());
 
   it('two chains with one beginning: neither, until a letter tells them apart', () => {
-    expect(findChain(chains, 'chi')).toBeNull();
-    expect(findChain(chains, 'chil')?.chain.key).toBe('chili-hut');
+    const two = [...chains, { ...chains[3], key: 'chili-hub', name: 'Chili Hub' }];
+    expect(findChain(chains, 'chili hu')?.chain.key).toBe('chili-hut');
+    expect(findChain(two, 'chili hu')).toBeNull();
+    expect(findChain(two, 'chili hut')?.chain.key).toBe('chili-hut');
   });
 
   it('what is typed after the name is looked for in its menu', () => {
@@ -34,12 +37,13 @@ describe('the chain in the letters typed', () => {
     expect(findChain(chains, 'chipotle guac')).toMatchObject({ chain: { key: 'chipotle' }, rest: 'guac' });
     expect(names('guac')).toEqual(['Guacamole']);
     expect(names('zzz')).toEqual([]);
-    expect(names('')).toHaveLength(5);
+    expect(names('')).toEqual(['Chicken', 'Guacamole', 'Black beans', 'White rice', 'Cheese']);
+    expect(names('', 'chick-fil-a')).toEqual([]);
   });
 
   it('no part that is a difference to a finished meal stands by itself, and no part twice', () => {
     for (const menu of Object.values(menus)) {
-      const all = singleParts(menu, '', 500);
+      const all = singleParts(menu, 'e', 500);
       expect(all.every(({ part }) => (part.kcal ?? -1) >= 0 && part.kind !== 'none')).toBe(true);
       expect(new Set(all.map(({ part }) => part.name)).size).toBe(all.length);
     }

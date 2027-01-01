@@ -18,8 +18,8 @@ import MealDrawing, { PartDrawing } from './MealDrawing';
 
 const whole = (v: number) => Math.round(v).toLocaleString('en-US');
 /** The bowl beside the words: at larger letters the words have the whole width. */
-const ART = 176;
-const ART_ROOM = 112;
+const ART = 204;
+const ART_ROOM = 140;
 
 export interface ChainDoorProps {
   door: Door;
@@ -54,7 +54,7 @@ export default function ChainDoor({ door, left, saving, textSize, onBuild, onLog
 
   const band = (art: React.ReactNode, words: React.ReactNode) => (
     <View style={[s.band, { backgroundColor: sc.surface.forestBand }]}>
-      <View style={[s.bandWords, drawn && { paddingRight: ART_ROOM + 12 }]}>{words}</View>
+      <View style={[s.bandWords, drawn && { paddingRight: ART_ROOM - 8 }]}>{words}</View>
       {drawn ? (
         <View style={s.art} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{art}</View>
       ) : null}
@@ -66,7 +66,7 @@ export default function ChainDoor({ door, left, saving, textSize, onBuild, onLog
       <View style={[s.card, { borderColor: sc.border, backgroundColor: sc.bgSurface }]} testID="chain-door-coming">
         {band(null, (
           <>
-            <Text style={[s.name, light]} accessibilityRole="header">{door.chain.name}</Text>
+            <Text style={[s.chain, light]} accessibilityRole="header">{door.chain.name}</Text>
             <Text style={[s.words, light]}>The menu is not on this phone yet. It comes with the next signal and then stays.</Text>
           </>
         ))}
@@ -92,10 +92,10 @@ export default function ChainDoor({ door, left, saving, textSize, onBuild, onLog
         ))}
         <View style={s.foot}>
           {after ? <Text style={[s.small, ink]} testID="chain-usual-leaves">{after}</Text> : null}
-          <View style={s.pair}>
-            <PrimaryButton label="Log it" loading={saving} onPress={() => onLogUsual(usual)} style={s.first} testID="chain-usual-log"
+          <View style={textSize > 1.3 ? s.under : s.pair}>
+            <PrimaryButton label="Log it" loading={saving} onPress={() => onLogUsual(usual)} style={textSize <= 1.3 && s.first} testID="chain-usual-log"
               accessibilityLabel={`Log it: your usual at ${usual.chain_name}, ${whole(usual.kcal)} kcal`} />
-            <PrimaryButton label="Change" tone="outline" disabled={saving} onPress={() => onBuild(menu, usual.meal)} style={s.second}
+            <PrimaryButton label="Change" tone="outline" disabled={saving} onPress={() => onBuild(menu, usual.meal)} style={textSize <= 1.3 && s.second}
               testID="chain-usual-change" accessibilityLabel={`Change your usual at ${usual.chain_name}`} />
           </View>
           <TextLink label="Build a new meal" tone="accent" disabled={saving} onPress={() => onBuild(menu)} testID="chain-build-new" style={s.link} />
@@ -111,11 +111,11 @@ export default function ChainDoor({ door, left, saving, textSize, onBuild, onLog
       <View style={[s.card, { borderColor: sc.border, backgroundColor: sc.bgSurface }]} testID="chain-door-build">
         {band(<MealDrawing menu={menu} size={ART} />, (
           <>
-            <Text style={[s.name, light]} accessibilityRole="header">{menu.name}</Text>
+            <Text style={[s.chain, light]} accessibilityRole="header">{menu.name}</Text>
             <Text style={[s.words, light]}>Build it in the order it was served. Each portion is filled in.</Text>
           </>
         ))}
-        <View style={s.foot}><PrimaryButton label="Build your meal" onPress={() => onBuild(menu)} testID="chain-build" /></View>
+        <View style={s.foot}><PrimaryButton label={'Build your meal\u00A0\u00A0\u2192'} accessibilityLabel="Build your meal" onPress={() => onBuild(menu)} testID="chain-build" /></View>
       </View>
       {parts.length > 0 ? (
         <View style={s.parts} testID="chain-parts">
@@ -137,15 +137,17 @@ const s = StyleSheet.create({
   bandWords: { gap: 8 },
   // The bowl runs out of the card at the right, as drawn.
   art: { position: 'absolute', right: ART_ROOM - ART, top: 0, bottom: 0, justifyContent: 'center' },
-  name: { ...typography.h2 },
+  chain: { ...typography.h1 },
+  name: { ...typography.h2, fontSize: 27, lineHeight: 33 },
   words: { ...typography.bodySmall, fontSize: 15, lineHeight: 21 },
   number: { ...typography.h1, fontVariant: ['lining-nums', 'tabular-nums'] },
   small: { ...typography.bodySmall, fontSize: 14, lineHeight: 20 },
   centre: { textAlign: 'center' },
   foot: { padding: 16, gap: 12 },
-  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  pair: { flexDirection: 'row', gap: 12 },
+  under: { gap: 12 },
   first: { flexGrow: 3, flexBasis: 140, width: undefined },
   second: { flexGrow: 2, flexBasis: 110, width: undefined },
-  link: { alignSelf: 'center' },
+  link: { alignSelf: 'center', marginVertical: -6 },
   parts: { marginHorizontal: layout.gutter, marginTop: 4 },
 });
