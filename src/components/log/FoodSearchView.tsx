@@ -86,11 +86,11 @@ interface Props {
 const shownNumber = (value: number) => Number.isFinite(value) ? String(Math.round(value)) : '—';
 
 // STYLEC-916 (C2 C_add): one portion and protein line, and the calories of that same portion.
-// A food from the log shows the portion logged last time; any other food shows its nutrition basis.
+// A food from the log shows the portion logged last time; any other food the portion its page opens on.
 export function foodRowFacts(item: SearchResult): { line: string; kcal: string } {
   let portion = item.nutrient_basis === 'PER_SERVING' ? (item.serving_size || '1 serving') : '100 g';
   let { calories, protein } = item;
-  // FOOD-SEARCH-M: a label serving the server sent shows as its default pick logs it (one serving, labelServing.ts).
+  // FOOD-SEARCH-M, FOOD-FIRST: a serving of its own shows as its default pick logs it (one serving, labelServing.ts).
   const label = labelServingFacts(item);
   if (label) ({ portion, calories, protein } = label);
   if (item.last_quantity && item.last_quantity > 0 && item.last_unit) {

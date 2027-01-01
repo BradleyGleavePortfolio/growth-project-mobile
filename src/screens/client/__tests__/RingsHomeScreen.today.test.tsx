@@ -182,7 +182,7 @@ describe('the three rings', () => {
     mockUnsent.mockResolvedValue([finished('A', 8, 8)]);
     await render(<HomeScreen />);
     await sees(movements('8 of 8 done'));
-    expect(screen.getByLabelText('Open Train')).toBeTruthy();
+    expect(screen.getByLabelText('Log lunch')).toBeTruthy(); // noon (HOME-NEXT-STEP)
   });
 
   it('a rest day, and a client without a plan', async () => {

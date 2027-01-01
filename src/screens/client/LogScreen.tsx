@@ -300,13 +300,16 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   const planSheet = sheetPlanSlot
     ? somethingElseSheet(sheetPlanSlot, firstName(cache?.getQueryData<{ name?: string }>(['clients', 'me', 'coach'])?.name)) : undefined;
   const navigation = React.useContext(contextOf(Navigation.NavigationContext)) as {
-    navigate: (name: string, params?: object) => void; addListener?: (event: 'blur' | 'focus', heard: () => void) => () => void;
+    navigate: (name: string, params?: object) => void; setParams?: (params: object) => void;
+    addListener?: (event: 'blur' | 'focus', heard: () => void) => () => void;
   } | undefined;
   // Also on the way back: a food may have been saved after the client left.
   useEffect(() => {
     const off = (['blur', 'focus'] as const).map((event) => navigation?.addListener?.(event, () => setSavedMessage(null)));
     return () => off.forEach((stop) => stop?.());
   }, [navigation]);
+  // HOME-NEXT-STEP: the meal Home's button asked for; FoodDayView takes it once.
+  const askedMeal = (React.useContext(contextOf(Navigation.NavigationRouteContext)) as { params?: { meal?: MealType } } | undefined)?.params?.meal;
   // FOOD-PAGES-WEEK-ONE-M (part 1): the sheet opens on the foods. The search box takes the keyboard by itself only when the
   // sheet stands, its foods have answered and there is nothing to choose, or at once for a client who came in through the
   // first day's "Search foods..."; once, and never when the client has touched the sheet.
@@ -1058,6 +1061,8 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
           onEditFood={handleEditFood}
           onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('PlanMeal', planMealParams(selectedDate, slotId)) : undefined}
           menu={menu}
+          askedMeal={askedMeal}
+          onAsked={() => { navigation?.setParams?.({ meal: undefined }); pageArea.current?.scrollTo({ y: 0, animated: false }); }}
         >
             {/* FOODEDIT-C-M: the older food log (the switch off) on the Food day's forest masthead and paper page (C2 C_day,
                 C_error, C_offline): the same parts in the same order. While the day has an error, its numbers stay under it. */}

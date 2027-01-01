@@ -1,5 +1,5 @@
 /**
- * FOOD-C2-MATCH-M (C_first, C_add .c-big2): the row of drawn tools over the foods, on a first day and in the Add sheet. The
+ * FOOD-C2-MATCH-M (C_first, C_add .c-big2): the row of drawn tools over the foods in the Add sheet. The
  * tools it is given share the width equally, 8 apart: one is as wide as the page, two are halves. No place is ever empty.
  */
 import React from 'react';
