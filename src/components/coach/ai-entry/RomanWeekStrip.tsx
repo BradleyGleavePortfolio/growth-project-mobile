@@ -102,5 +102,5 @@ const st = StyleSheet.create({
   what: { marginTop: spacing.md },
   under: { paddingHorizontal: layout.gutter },
   // The rows go from edge to edge of the card, as they do on the builder's page.
-  day: { paddingHorizontal: layout.gutter, paddingBottom: spacing.lg },
+  day: { paddingHorizontal: layout.gutter },
 });

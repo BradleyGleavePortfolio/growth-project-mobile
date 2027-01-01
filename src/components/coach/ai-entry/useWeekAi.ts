@@ -92,7 +92,8 @@ export function useWeekAi({ days, status, onApplied }: Args) {
       } catch (err) {
         if (mine !== run.current) return;
         const e = toAiBuilderError(err);
-        const copy = describeAiBuilderError(e.code, e.resetsAt);
+        // The builder's own line for this tells the coach what else to write, and here is no field.
+        const copy = e.code === 'no_safe_proposal' ? WEEK_WORDS.noSafe : describeAiBuilderError(e.code, e.resetsAt);
         fireAiHaptic('error');
         if (!PER_DAY.includes(e.code)) {
           setError(copy);

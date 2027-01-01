@@ -151,6 +151,19 @@ const said = () => read(host(screen.getByTestId("program-page")));
 const SENTENCE = "Day 1 of week 1 lands on the start date. Tap a day to open, fill or clear it.";
 const inOpenDay = (node: unknown) => above(node).some((n) => same(n, panel()));
 
+/** The page is scrolled by 100 and shows 500; the open day is `high` from `at` on, and so is the answer in it unless it has a place of its own. */
+const placed = async (at: number, high: number, answer = { at, high }) => {
+  const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
+  // The mock's host views answer where they are at once, as the phone does.
+  jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, "measureLayout").mockImplementation(function (this: { props: Record<string, unknown> }, _within, done) {
+    if (this.props.accessibilityLabel) done(12, at, 318, high); // the open day says which day it is
+    else done(24, answer.at, 294, answer.high);
+  });
+  await fireEvent(screen.getByTestId("program-page"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 500 } } });
+  await fireEvent.scroll(screen.getByTestId("program-page"), { nativeEvent: { contentOffset: { x: 0, y: 100 } } });
+  return scroll;
+};
+
 beforeEach(() => {
   Object.assign(mockServer, { program: program(), saved: [], fail: null, hold: null, asks: [], change: () => ({}) });
   [mockAi, mockAutosave] = [true, true];
@@ -349,18 +362,6 @@ describe("one program", () => {
     expect(read(host(panel()))).toEqual(["Week 1, Day 2", "Rest day."]);
   });
 
-  /** The page is scrolled by 100 and shows 500; the open day is `high` from `at` on, and so is the answer in it unless it has a place of its own. */
-  const placed = async (at: number, high: number, answer = { at, high }) => {
-    const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
-    // The mock's host views answer where they are at once, as the phone does.
-    jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, "measureLayout").mockImplementation(function (this: { props: Record<string, unknown> }, _within, done) {
-      if (this.props.accessibilityLabel) done(12, at, 318, high); // the open day says which day it is
-      else done(24, answer.at, 294, answer.high);
-    });
-    await fireEvent(screen.getByTestId("program-page"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 500 } } });
-    await fireEvent.scroll(screen.getByTestId("program-page"), { nativeEvent: { contentOffset: { x: 0, y: 100 } } });
-    return scroll;
-  };
   const laidOut = (high: number) => fireEvent(host(panel()) as never, "layout", { nativeEvent: { layout: { x: 12, y: 0, width: 318, height: high } } });
   it.each([
     ["low on the page: its end comes up over the foot", 900, 200, 624], ["taller than the room: its row stays in sight", 900, 700, 840],
@@ -828,11 +829,50 @@ describe("one week at a time (DECISION 7989170425)", () => {
       expect(roman()).toBe(APPLIED);
     });
 
+    // The page shows 500: a strip of more than 300 would leave no room for the week.
+    const strip = async (high: number) => fireEvent(host(screen.getByTestId("roman-week-strip").parent as never) as never, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: high } } });
+    const stays = () => screen.getByTestId("program-page").props.stickyHeaderIndices;
+
+    it("the choices come into sight each time they open, and the strip stays at the top of the page while a draft waits", async () => {
+      answers(1, 1, 1);
+      await ask();
+      const scroll = await placed(500, 200);
+      await strip(200);
+      expect([scroll.mock.calls, stays()]).toEqual([[[{ y: 224, animated: true }]], undefined]);
+      await press("Cancel");
+      await press("Ask Roman");
+      await strip(200);
+      expect(scroll).toHaveBeenCalledTimes(2);
+      await press("One step up");
+      await strip(165);
+      expect([scroll.mock.calls.length, stays()]).toEqual([2, [1]]);
+      await press("Apply 3 changes");
+      await strip(119);
+      // The last line stands under the head: to the top, and with large letters as far down as it needs.
+      expect([scroll.mock.calls.slice(2), stays()]).toEqual([[[{ y: 0, animated: true }], [{ y: 224, animated: true }]], undefined]);
+    });
+
+    it("with large letters a strip that would fill the page scrolls with it, and Roman's words come into sight when they change", async () => {
+      answers(1, 1, 1);
+      await ask();
+      const scroll = await placed(60, 400);
+      await strip(400);
+      await press("One step up");
+      scroll.mockClear();
+      await strip(400);
+      expect([scroll.mock.calls, stays()]).toEqual([[[{ y: 60, animated: true }]], undefined]);
+      // A change taken out far down the page leaves the coach there.
+      await fireEvent.press(row(5, 1));
+      await fireEvent.press(screen.getByTestId("ai-keep-c0"));
+      await strip(360);
+      expect(scroll).toHaveBeenCalledTimes(1);
+    });
+
     it("one day that failed leaves the others: its row says why, and it does not open", async () => {
       answers(2, noSafe, 1);
       await ask();
       await press("Deload week");
-      expect(row(5, 3).props).toMatchObject({ accessibilityLabel: expect.stringMatching(/^Week 5, Day 3: Upper body, No safe change found/), accessibilityState: { disabled: true } });
+      expect(row(5, 3).props).toMatchObject({ accessibilityLabel: "Week 5, Day 3: Upper body, No safe change found for this day.", accessibilityState: { disabled: true } });
       expect([row(5, 1).props.accessibilityLabel, !!screen.getByLabelText("Apply 3 changes")]).toEqual(["Week 5, Day 1: Full body A, 2 changes, fewer sets", true]);
     });
 

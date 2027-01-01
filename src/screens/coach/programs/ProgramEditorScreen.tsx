@@ -209,13 +209,17 @@ export default function ProgramEditorScreen({
   const [stripHigh, setStripHigh] = useState(0);
   const stripRef = useRef<View>(null);
   const pinned = works && stripHigh < seen.current.height * STRIP_STAYS;
-  // The choices open over the button that was tapped, and the last line comes where the head is: both are brought into sight.
-  const stripShown = useRef("");
+  // The choices open over the button that was tapped, and the last line comes where the head is: both are brought into
+  // sight. So is a strip too tall to stay there, when Roman has something else to say.
+  const stripSaid = useRef<string | null>(null);
+  useEffect(() => { if (!romanHere) stripSaid.current = null; }, [romanHere]);
   const showStrip = (high: number) => {
     setStripHigh(high);
-    if (stripShown.current === roman.phase) return;
-    stripShown.current = roman.phase;
-    if (roman.phase === "choosing") bring(stripRef.current, 0);
+    const says = `${roman.phase} ${roman.error ?? ""}`;
+    if (stripSaid.current === says) return;
+    stripSaid.current = says;
+    if (roman.phase === "done") bring(stripRef.current, 0, 0);
+    else if (roman.phase === "choosing" || high >= seen.current.height * STRIP_STAYS) bring(stripRef.current, 0);
   };
   useEffect(() => {
     if (roman.phase === "done") page.current?.scrollTo({ y: 0, animated: !reduced });
