@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   AppState,
   View,
@@ -27,7 +27,7 @@ import { PrimaryButton, TextLink, Screen } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { SpaceToast } from '../../components/community/space-chat/SpaceToast';
-import { bringBackChanges, fetchOneList, GROCERY_KEY as QUERY_KEY, nameWaits, ownerNow, remove, sameName, sendAll, tick, untick, useChangesWait } from './grocery/changes';
+import { bringBackChanges, fetchOneList, finishTakeOff, GROCERY_KEY as QUERY_KEY, nameWaits, remove, sameName, sendAll, takeOff, tick, undoTakeOff, untick, useChangesWait, useTakenOff } from './grocery/changes';
 import { linesOf, PLAN, sectionsOf, sourceOf, sourcesOf, type GroceryLine, type ListItem } from './grocery/lines';
 import { StyleCCheck, StyleCDashes, StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, useBottomInset, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
 
@@ -56,24 +56,24 @@ const onList = (type: ListType) => (item: ListItem) => fromShopping(item) === (t
 /** What is still to get, one food once (GROCERY-PAGE-M). */
 export const toGet = (rows: ListItem[], type: ListType) => linesOf(rows.filter(onList(type))).filter((line) => !line.checked).length;
 
-/** ctx#527 style 1, the Masthead switch (src/build.py:120-123): two equal segments inside a 1 pt forest-band line, 4 pt
- *  inset and gap; the chosen one bone with ink, a check and weight 600, so it is told by more than colour; each label
- *  with its to-get count, wrapping under it at large text, never cut. Spoken as a tab: "Grocery, 4 to get". */
-function ListSwitch({ chosen, counts, onChoose }: { chosen: ListType; counts: Record<ListType, number>; onChoose: (type: ListType) => void }) {
+/** ctx#527 style 1, the Masthead switch (src/build.py:120-123): equal segments inside a 1 pt forest-band line, 4 pt
+ *  inset and gap; the chosen one bone with ink, a check and weight 600, so it is told by more than colour; a label with
+ *  its to-get count wraps under it at large text, never cut. Spoken as a tab: "Grocery, 4 to get". */
+export function ListSwitch<T extends string>({ tabs, chosen, onChoose }: { tabs: { id: T; tab: string; left?: number }[]; chosen: T; onChoose: (id: T) => void }) {
   const { semanticColors: sc } = useTheme();
   return (
     <View accessibilityRole="tablist" style={[switchStyles.bar, { borderColor: sc.surface.forestBandLine }]}>
-      {LIST_TYPES.map((type) => {
-        const on = type === chosen;
+      {tabs.map(({ id, tab, left }) => {
+        const on = id === chosen;
         // The bone fill is bone in both themes, so its words stay ink (the theme's textPrimary turns light in dark mode).
         const ink = on ? palette.ink : withAlpha(sc.textOnAccent, 0.86);
         return (
           <Pressable
-            key={type}
+            key={id}
             accessibilityRole="tab"
-            accessibilityLabel={`${LISTS[type].tab}, ${counts[type]} to get`}
+            accessibilityLabel={left === undefined ? tab : `${tab}, ${left} to get`}
             accessibilityState={{ selected: on }}
-            onPress={() => onChoose(type)}
+            onPress={() => onChoose(id)}
             style={[switchStyles.segment, on && { backgroundColor: sc.textOnAccent }]}
           >
             {on ? (
@@ -81,11 +81,46 @@ function ListSwitch({ chosen, counts, onChoose }: { chosen: ListType; counts: Re
                 <Ionicons name="checkmark" size={14} color={ink} />
               </View>
             ) : null}
-            <Text maxFontSizeMultiplier={1.3} style={[switchStyles.label, on && switchStyles.labelOn, { color: ink }]}>{LISTS[type].tab}</Text>
-            <Text maxFontSizeMultiplier={1.3} style={[switchStyles.label, switchStyles.count, { color: ink }]}>{counts[type]}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={[switchStyles.label, on && switchStyles.labelOn, { color: ink }]}>{tab}</Text>
+            {left === undefined ? null : <Text maxFontSizeMultiplier={1.3} style={[switchStyles.label, switchStyles.count, { color: ink }]}>{left}</Text>}
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** One line of a list: the ring, the name, how much, why it is there, and the cross that takes it off. */
+export function ListRow({ line, from, done = line.checked, styles, onToggle, onRemove }: {
+  line: GroceryLine; from: string | null; done?: boolean; styles: ReturnType<typeof makeStyles>; onToggle: () => void; onRemove: () => void;
+}) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <View style={styles.itemRow}>
+      <TouchableOpacity
+        accessibilityRole="checkbox" accessibilityLabel={`${done ? 'Uncheck' : 'Check'} ${line.name}`} accessibilityState={{ checked: done }}
+        style={styles.checkbox}
+        onPress={onToggle}
+        activeOpacity={0.7}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <StyleCCheck checked={done} />
+      </TouchableOpacity>
+      {/* One hand in the shop: the name and the amount tick too. A screen reader has the ring for it and reads these as words. */}
+      <Pressable accessible={false} onPress={onToggle} style={styles.itemContent}>
+        <Text style={[styles.itemName, from ? styles.itemNameOver : null, done && styles.itemNameChecked]}>{line.name}</Text>
+        {line.amount ? <Text style={[styles.itemMeta, from ? styles.itemMetaOver : null]}>{line.amount}</Text> : null}
+        {from ? <Text style={styles.itemFrom}>{from}</Text> : null}
+      </Pressable>
+      <TouchableOpacity
+        accessibilityRole="button" accessibilityLabel={`Remove ${line.name}`}
+        style={styles.deleteBtn}
+        onPress={onRemove}
+        activeOpacity={0.7}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <Ionicons name="close" size={20} color={sc.textMuted} />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -176,21 +211,13 @@ export default function GroceryListScreen() {
   }, [navigation, queryClient, refetch, wait]);
 
   // A recipe taken off is out of sight at once and leaves the list when its Undo goes: after eight seconds, with the next one, or
-  // with the page. Until then nothing is sent, so Undo needs no signal.
-  const [off, setOff] = useState<{ title: string; rows: string[]; owner?: string } | null>(null);
-  const offNow = useRef(off);
-  const setTakenOff = useCallback((next: typeof off) => { offNow.current = next; setOff(next); }, []);
-  const finishTakeOff = useCallback(() => {
-    const done = offNow.current;
-    if (!done) return;
-    setTakenOff(null);
-    if (done.owner === ownerNow()) remove(queryClient, done.rows);
-  }, [queryClient, setTakenOff]);
-  useEffect(() => finishTakeOff, [finishTakeOff]);
+  // with the page (grocery/changes.ts). Until then nothing is sent, so Undo needs no signal.
+  const off = useTakenOff(queryClient);
+  useEffect(() => () => finishTakeOff(queryClient), [queryClient]);
   const bottomInset = useBottomInset();
 
   const { items, lines, counts } = useMemo(() => {
-    const rows = (data ?? []).filter((row) => !off?.rows.includes(row.id));
+    const rows = (data ?? []).filter((row) => !off?.ids.includes(row.id));
     const shown = rows.filter(onList(chosen));
     return { items: shown, lines: linesOf(shown), counts: { grocery: toGet(rows, 'grocery'), shopping: toGet(rows, 'shopping') } };
   }, [data, off, chosen]);
@@ -259,8 +286,7 @@ export default function GroceryListScreen() {
   };
   const handleTakeOff = ({ id, rows }: { id: string; rows: string[] }) => {
     void HapticService.mediumImpact();
-    finishTakeOff();
-    setTakenOff({ title: capital(titleOf(id)), rows, owner: ownerNow() });
+    takeOff(queryClient, `${capital(titleOf(id))} is off the list.`, rows, false);
   };
 
   const handleClearChecked = useCallback(() => {
@@ -271,42 +297,15 @@ export default function GroceryListScreen() {
       `Remove ${checked.length} checked item${checked.length > 1 ? 's' : ''}?`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Clear', style: 'destructive', onPress: () => { finishTakeOff(); clearCheckedMutation.mutate(type); } },
+        { text: 'Clear', style: 'destructive', onPress: () => { finishTakeOff(queryClient); clearCheckedMutation.mutate(type); } },
       ],
     );
-  }, [checked.length, chosen, clearCheckedMutation, finishTakeOff]);
+  }, [checked.length, chosen, clearCheckedMutation, queryClient]);
 
-  const renderLine = (line: GroceryLine) => {
-    const from = sources.length > 1 && line.from.length > 0 ? capital(sourceWords(line.from, titleOf)) : null;
-    return (
-    <View style={styles.itemRow}>
-      <TouchableOpacity
-        accessibilityRole="checkbox" accessibilityLabel={`${line.checked ? 'Uncheck' : 'Check'} ${line.name}`} accessibilityState={{ checked: line.checked }}
-        style={styles.checkbox}
-        onPress={() => handleToggle(line)}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <StyleCCheck checked={line.checked} />
-      </TouchableOpacity>
-      {/* One hand in the shop: the name and the amount tick too. A screen reader has the ring for it and reads these as words. */}
-      <Pressable accessible={false} onPress={() => handleToggle(line)} style={styles.itemContent}>
-        <Text style={[styles.itemName, from ? styles.itemNameOver : null, line.checked && styles.itemNameChecked]}>{line.name}</Text>
-        {line.amount ? <Text style={[styles.itemMeta, from ? styles.itemMetaOver : null]}>{line.amount}</Text> : null}
-        {from ? <Text style={styles.itemFrom}>{from}</Text> : null}
-      </Pressable>
-      <TouchableOpacity
-        accessibilityRole="button" accessibilityLabel={`Remove ${line.name}`}
-        style={styles.deleteBtn}
-        onPress={() => handleDelete(line)}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <Ionicons name="close" size={20} color={colors.textMuted} />
-      </TouchableOpacity>
-    </View>
-    );
-  };
+  const renderLine = (line: GroceryLine) => (
+    <ListRow line={line} from={sources.length > 1 && line.from.length > 0 ? capital(sourceWords(line.from, titleOf)) : null} styles={styles}
+      onToggle={() => handleToggle(line)} onRemove={() => handleDelete(line)} />
+  );
 
   const listData: Array<GroceryLine | { type: 'header'; label: string; count: number }> = sectionsOf(lines)
     .flatMap((section) => [{ type: 'header' as const, label: section.title, count: section.lines.length }, ...section.lines]);
@@ -323,7 +322,7 @@ export default function GroceryListScreen() {
       <StyleCMasthead title={list.title} onBack={() => navigation.goBack()}>
         {/* ctx#527 style 1: the switch once the read has answered (operator R3), then the chosen list's summary. */}
         {!isLoading && !failed ? (
-          <ListSwitch chosen={chosen} counts={counts} onChoose={choose} />
+          <ListSwitch tabs={LIST_TYPES.map((id) => ({ id, tab: LISTS[id].tab, left: counts[id] }))} chosen={chosen} onChoose={choose} />
         ) : null}
         {!isLoading && !failed && items.length > 0 ? (
           <View style={switchStyles.summary}>
@@ -435,7 +434,7 @@ export default function GroceryListScreen() {
         /></AndroidKeyboardSpace>
       {off ? (
         <View style={[styles.toast, { bottom: bottomInset }]} pointerEvents="box-none">
-          <SpaceToast key={off.rows[0]} text={`${off.title} is off the list.`} action="Undo" onAction={() => setTakenOff(null)} onTimeout={finishTakeOff} testID="grocery-toast" />
+          <SpaceToast key={off.ids[0]} text={off.words} action="Undo" onAction={() => undoTakeOff(queryClient)} testID="grocery-toast" />
         </View>
       ) : null}
     </Screen>
@@ -552,7 +551,7 @@ const makeStyles = (colors: Pick<ThemeColors, 'background' | 'surface' | 'primar
   itemMeta: { fontFamily: typography.body.fontFamily, fontSize: 15, letterSpacing: 0, color: colors.textMuted, fontVariant: ['tabular-nums'], textAlign: 'right', flexShrink: 0, marginLeft: 'auto' },
   // Where it comes from, on a line of its own under the name (and under an amount that did not fit beside it).
   itemNameOver: { paddingBottom: 2 },
-  itemMetaOver: { paddingTop: 8 },
+  itemMetaOver: { alignSelf: 'flex-end', lineHeight: 20, paddingBottom: 4 },
   itemFrom: { ...typography.bodySmall, fontSize: 13, lineHeight: 17, color: colors.textMuted, flexBasis: '100%', paddingBottom: 10 },
   // ctx#457 .rm: the 44 pt box ends at the gutter with the cross at its right edge, so the amount ends 50 pt in.
   deleteBtn: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
@@ -579,7 +578,7 @@ const switchStyles = StyleSheet.create({
   segment: {
     flex: 1, minHeight: layout.touchMin, minWidth: layout.touchMin, borderRadius: radius.input,
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center',
-    columnGap: 6, paddingVertical: 6, paddingHorizontal: 8,
+    columnGap: 5, paddingVertical: 6, paddingHorizontal: 2,
   },
   label: { fontFamily: typography.body.fontFamily, fontSize: 15, lineHeight: 19, letterSpacing: 0, textAlign: 'center' },
   labelOn: { fontFamily: 'Inter_600SemiBold', fontWeight: '600' },

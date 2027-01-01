@@ -12,7 +12,7 @@ import { render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import QuestionScreen, { goalWeightNote } from '../QuestionScreen';
 import { ROMAN_VOICE_FONT, wheelOpacity } from '../components';
-import { COACHLESS_COPY, SCREENS, screenById } from '../../../lib/consultation/definitions';
+import { COACHLESS_COPY, QUESTIONS, SCREENS, screenById } from '../../../lib/consultation/definitions';
 import { fillCopy, type CopyContext } from '../../../lib/consultation/engine';
 import { P8_COPY, REVEAL_COPY } from '../../../lib/consultation/copy';
 import type { Answers, ScreenDef } from '../../../lib/consultation/types';
@@ -57,9 +57,9 @@ function renderScreen(id: string, answers: Answers = {}, ctx: CopyContext = { fi
 const HELPER_LINES = [goalWeightNote(100, 172, 'fat_loss'), goalWeightNote(200, 172, 'fat_loss')].filter(Boolean);
 const flat = (style: StyleProp<TextStyle>): TextStyle => StyleSheet.flatten(style) ?? {};
 
-/** Every template string a screen shows. */
+/** Every template string a screen shows, those of the questions it asks together too. */
 function screenStrings(screen: ScreenDef): string[] {
-  return [screen.roman, screen.question, screen.sub, screen.why, screen.detail?.textLabel, screen.detail?.chipsLabel].filter(
+  return [...(screen.parts ?? []).flatMap(screenStrings), screen.roman, screen.question, screen.sub, screen.why, screen.detail?.textLabel, screen.detail?.chipsLabel].filter(
     (t): t is string => typeof t === 'string',
   );
 }
@@ -124,13 +124,13 @@ describe('copy and defaults', () => {
   });
 
   it('every coachless variant replaces a line the consultation really shows', async () => {
-    const shown = new Set<string>([...SCREENS.flatMap(screenStrings), ...P8_COPY.guidance, ...P8_COPY.next, ...Object.values(REVEAL_COPY), ...HELPER_LINES]);
+    const shown = new Set<string>([...[...SCREENS, ...QUESTIONS].flatMap(screenStrings), ...P8_COPY.guidance, ...P8_COPY.next, ...Object.values(REVEAL_COPY), ...HELPER_LINES]);
     for (const key of Object.keys(COACHLESS_COPY)) expect(shown.has(key)).toBe(true);
   });
 
   it('a coachless client is never told about a coach, on any question, P8, reveal or paused line', async () => {
     const ctx: CopyContext = { firstName: 'Maya', coachless: true, coachName: 'Bradley', now: NOW };
-    const lines = [...SCREENS.filter((s) => s.id !== 'P0').flatMap(screenStrings), ...P8_COPY.guidance, ...P8_COPY.next, ...Object.values(REVEAL_COPY), ...HELPER_LINES];
+    const lines = [...[...SCREENS, ...QUESTIONS].filter((s) => s.id !== 'P0').flatMap(screenStrings), ...P8_COPY.guidance, ...P8_COPY.next, ...Object.values(REVEAL_COPY), ...HELPER_LINES];
     for (const t of lines) expect(fillCopy(t, ctx)).not.toMatch(/coach|Bradley/i);
     // A coached client keeps the coach's name.
     expect(fillCopy('{Coach} can build around what you already like.', { coachName: 'Bradley' })).toBe(

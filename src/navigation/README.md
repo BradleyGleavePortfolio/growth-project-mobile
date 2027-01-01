@@ -161,6 +161,7 @@ There are no navigation-level jest tests; the structure is exercised end-to-end 
 
 ## Release notes
 
+- The client's six tabs are not equally wide (ROMAN-CHAT): Calendar has 1.15 and Community 1.6 parts, You 0.85, the others 1 (`TAB_SHARE` in `ClientNavigator.tsx`), so "Community" stands clear of the edge at the size of the other words. `clientTabLabels.test.tsx`.
 - The 4-tab bar (Home / Train / Log / Profile) was consolidated from an earlier 9-tab layout. The old screen names are preserved inside the `MoreStack` so any external `navigate()` calls (analytics, push payloads) keep working.
 - The `MoreStack` registers `AIGuide` and `Membership` (sale-readiness, #67). Both are static targets of `MoreScreen` rows; neither is a deep-link target and neither requires backend changes (`Membership` reads only `usersApi.getFoundingNumber` and `aiApi.getStructuredContext`).
 - LEARN-A (flag `learnHub`): the `MoreStack` adds `Learn` (`LearnScreen`), `LearnLesson` (`{ id: string }`, the lesson view; Next replaces it so Back returns to Learn) and `CoachGuidelines` (Read all on Learn). With the flag off none of the three exists there: a push or a link that names one opens Notifications or nothing, and a saved route opens You (`learnOffDoors.test.tsx`). With it on, `CoachGuidelines` in both the `WorkoutStack` (Train header) and the `MoreStack` renders `LearnGuidelinesScreen`.
@@ -235,6 +236,7 @@ New screen names added to `ClientsStackParamList`:
 | `NotificationPreferences` | `NotificationPreferencesScreen` | Per-kind channel toggles + the fixed quiet hours (read-only) |
 | `ClientPayments` | `ClientPaymentsScreen` | `{ clientId, clientName? }`. A client's payments with refund, pause, resume and cancel (COACH-PAY-M-130). Registered unflagged; its only entry, Summary > Payments on `ClientDetail`, shows while the server flag `coach_payment_actions` is on. Draws its own Back. |
 | `ClientPlan` | `ClientPlanScreen` | `{ clientId, clientName, day?, workoutId?, programId? }`. One client's own days, week by week, to look at and change (PLAN-DAY-DOORS-M). Pushed from `ClientDetail` only: a day of the week strip, or Edit in "On {first}'s plan now". Not in `incomingLinks.ts`. |
+| `CallPage` | `CallPageScreen` | `{ clientId, clientName }`. One page before the weekly call: the coach's private notes and the numbers of the seven days before today (CALL-PAGE). Opened from `ClientDetail` (This week) and from `CoachSession` when the session is today or tomorrow, in either stack; only where `GET /coach/clients/:id/week` answers `call_page: true`. Not in `incomingLinks.ts`. |
 
 ### Unread count polling
 

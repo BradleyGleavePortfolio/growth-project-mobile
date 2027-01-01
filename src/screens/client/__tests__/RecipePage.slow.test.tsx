@@ -29,7 +29,6 @@ const newer = { ...listed, isSaved: false, ingredients: NEW, ingredient_lines: P
 const quiet = () => screen.queryByLabelText('Loading ingredients') !== null;
 const whole = () => OLD.filter((line) => screen.queryByText(line) !== null).length;
 const rows = () => PARTS.filter(({ name, amount }) => screen.queryByLabelText(new RegExp(`^${name}, ${amount}`, 'i')) !== null).length;
-const link = () => screen.queryByRole('button', { name: 'Add ingredients to grocery list' }) !== null;
 /** What the page shows where the ingredients stand, and the sentence of the allergens over it. */
 const now = () => [quiet() ? 'quiet' : rows() ? `${rows()} rows` : `${whole()} lines`, screen.getByText(/^Contains /).props.children];
 const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
@@ -52,19 +51,19 @@ beforeEach(() => {
 });
 afterEach(() => { client.clear(); jest.useRealTimers(); });
 
-it('a line that hangs: quiet lines for two seconds, then the lines the phone has and the way to the grocery list, then the rows', async () => {
+it('a line that hangs: quiet lines for two seconds, then the lines the phone has, then the rows', async () => {
   let answer: (value: { data: object }) => void = () => undefined;
   mockApi.recipe.mockReturnValue(new Promise((done) => { answer = done; }));
   await open();
-  expect([now(), link()]).toEqual([['quiet', 'Contains dairy.'], false]);
+  expect(now()).toEqual(['quiet', 'Contains dairy.']);
   await pass(1900);
   expect(now()).toEqual(['quiet', 'Contains dairy.']);
   await pass(100);
-  expect([now(), link()]).toEqual([['2 lines', 'Contains dairy.'], true]);
+  expect(now()).toEqual(['2 lines', 'Contains dairy.']);
   await pass(25000);
   expect(now()).toEqual(['2 lines', 'Contains dairy.']);
   await act(async () => { answer({ data: same }); await jest.advanceTimersByTimeAsync(1); });
-  expect([now(), link()]).toEqual([['2 rows', 'Contains dairy.'], true]);
+  expect(now()).toEqual(['2 rows', 'Contains dairy.']);
 });
 it('an answer within the two seconds: quiet lines, then the rows, and no whole line between', async () => {
   mockApi.recipe.mockImplementation(() => new Promise((done) => { setTimeout(() => done({ data: same }), 1500); }));

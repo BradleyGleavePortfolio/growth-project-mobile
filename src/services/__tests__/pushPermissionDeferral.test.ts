@@ -4,6 +4,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { AppState, type AppStateStatus } from 'react-native';
 
 const mockGetPerms = jest.fn();
 const mockRequestPerms = jest.fn();
@@ -25,6 +26,11 @@ jest.mock('expo-notifications', () => ({
   AndroidImportance: { MAX: 5 },
 }));
 
+const mockUpdatePushToken = jest.fn((_t: string) => Promise.resolve({ data: {} }));
+jest.mock('../api', () => ({ usersApi: { updatePushToken: (t: string) => mockUpdatePushToken(t) } }));
+
+import { authEvents } from '../../utils/authEvents';
+import { keepPushAddressSent } from '../pushAddress';
 import {
   registerForPushNotifications,
   installNotificationResponseHandler,
@@ -63,6 +69,43 @@ describe('registerForPushNotifications', () => {
     const res = await registerForPushNotifications();
     expect(mockRequestPerms).toHaveBeenCalledTimes(1);
     expect(res.token).toBe('tok');
+  });
+});
+
+describe('keepPushAddressSent: start, sign-in and return to the front never open the phone\'s own question', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it.each(['undetermined', 'denied', 'granted'])('permission %s', async (status) => {
+    jest.clearAllMocks();
+    mockGetPerms.mockResolvedValue({ status });
+    mockRequestPerms.mockResolvedValue({ status: 'granted' });
+    mockGetToken.mockRejectedValue(new Error('no address yet')); // never arrives, so every return to the front tries again
+    let heard: (s: AppStateStatus) => void = () => undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_type, handler) => {
+      heard = handler as (s: AppStateStatus) => void;
+      return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+    let session: string | null = 'signed-in';
+    const stop = keepPushAddressSent(async () => session);
+    try {
+      await settle();
+      expect(mockGetPerms).toHaveBeenCalledTimes(1); // the start
+      session = null;
+      authEvents.emit('logout');
+      await settle();
+      expect(mockGetPerms).toHaveBeenCalledTimes(1);
+      session = 'somebody';
+      authEvents.emit('login');
+      await settle();
+      expect(mockGetPerms).toHaveBeenCalledTimes(2); // the sign-in
+      heard('background');
+      heard('active');
+      await settle();
+      expect(mockGetPerms).toHaveBeenCalledTimes(3); // the return
+      expect(mockRequestPerms).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
   });
 });
 
@@ -164,7 +207,8 @@ describe('app wiring (source guards)', () => {
     expect(APP).toMatch(/return installNotificationResponseHandler\(routePushTap\);\s*\n\s*\}, \[\]\);/);
   });
   it('sign-in token registration never requests permission', () => {
-    expect(APP).toMatch(/registerForPushNotifications\(\{ requestPermission: false \}\)/);
+    // The call lives in pushAddress.ts; what it does is proved above (keepPushAddressSent).
+    expect(APP).toMatch(/useEffect\(\(\) => keepPushAddressSent\(/);
     expect(APP).not.toMatch(/registerForPushNotifications\(\)/);
   });
 });

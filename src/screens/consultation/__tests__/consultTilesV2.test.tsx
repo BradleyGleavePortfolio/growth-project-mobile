@@ -16,7 +16,7 @@ import QuestionScreen, { TILE_SCREENS } from '../QuestionScreen';
 import ConsultationFlow from '../ConsultationFlow';
 import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
 import { makeApi, resetStores, seedLocal } from '../../../lib/consultation/__fixtures__/flowHarness';
-import { SCREENS, screenById } from '../../../lib/consultation/definitions';
+import { QUESTIONS, SCREENS, screenById } from '../../../lib/consultation/definitions';
 import type { Answers, ScreenDef } from '../../../lib/consultation/types';
 
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
@@ -59,7 +59,7 @@ it('ships off, read from its own env key, on every question but the agreement', 
     if (saved !== undefined) process.env.EXPO_PUBLIC_FF_CONSULT_TILES_V2 = saved;
   }
   // CONSULT-C-M: the owner's pick covers every question; the agreement (P0) keeps its own look.
-  expect([...TILE_SCREENS].sort()).toEqual(SCREENS.map((x) => x.id).filter((id) => id !== 'P0').sort());
+  expect([...TILE_SCREENS].sort()).toEqual([...new Set([...SCREENS, ...QUESTIONS].map((x) => x.id))].filter((id) => id !== 'P0').sort());
 });
 
 it('off: main hairline rows, quiet tabs, no cards, no haptic', async () => {
@@ -229,9 +229,7 @@ async function savedBody(on: boolean, start: string, clear: string[], steps: (r:
 const screen = (r: RenderResult, id: string) => waitFor(() => r.getByTestId(`consult-screen-${id}`));
 
 const WALKS: Array<[string, string, string[], (r: RenderResult) => Promise<void>, Answers]> = [
-  ['body chapter', 'B1', ['B1', 'B2', 'B3', 'B4'], async (r) => {
-    await fireEvent.press(r.getByTestId('consult-option-male'));
-    await screen(r, 'B2');
+  ['body chapter', 'B2', ['B2', 'B3', 'B4', 'B1'], async (r) => {
     for (const w of ['wheel-dob-month', 'wheel-dob-day', 'wheel-dob-year']) await fireEvent(r.getByTestId(w), 'accessibilityAction', inc);
     await fireEvent.press(r.getByTestId('consult-continue'));
     await screen(r, 'B3');
@@ -240,19 +238,20 @@ const WALKS: Array<[string, string, string[], (r: RenderResult) => Promise<void>
     await fireEvent.press(r.getByTestId('consult-continue'));
     await screen(r, 'B4');
     await fireEvent.press(r.getByTestId('consult-skip'));
-    await screen(r, 'L1');
+    await screen(r, 'L');
+    await fireEvent.press(r.getByTestId('consult-chip-male'));
   }, { B1: 'male', B2: '1997-10-29', B3: { height_cm: 169, weight_lbs: 174, unit: 'metric' }, B4: null }],
-  ['training experience', 'T1', ['T1'], async (r) => {
+  ['training experience', 'T', ['T1'], async (r) => {
     await fireEvent.press(r.getByTestId('consult-option-intermediate'));
-    await screen(r, 'T2');
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    await screen(r, 'T3');
   }, { T1: 'intermediate' }],
-  ['food', 'N1', ['N1', 'N2'], async (r) => {
-    await fireEvent.press(r.getByTestId('consult-option-vegetarian'));
-    await screen(r, 'N2');
-    for (const c of ['dairy', 'nuts', 'other']) await fireEvent.press(r.getByTestId(`consult-chip-${c}`));
+  ['food', 'N', ['N1', 'N2'], async (r) => {
+    for (const c of ['vegetarian', 'dairy', 'nuts']) await fireEvent.press(r.getByTestId(`consult-chip-${c}`));
+    await fireEvent.press(r.getAllByTestId('consult-chip-other')[1]); // the first belongs to the way of eating
     await fireEvent.changeText(r.getByTestId('consult-detail-text-N2'), 'Mushrooms');
     await fireEvent.press(r.getByTestId('consult-continue'));
-    await screen(r, 'N3');
+    await screen(r, 'P');
   }, { N1: 'vegetarian', N2: ['dairy', 'nuts', 'other'], N2_other: 'Mushrooms' }],
 ];
 

@@ -28,6 +28,8 @@ interface Props {
   id: TipId;
   /** What the page scrolls in, given in its loading state too: it goes to its top as the tip opens, and for nothing else. */
   page: RefObject<ScrollView | null>;
+  /** Something else on the page goes first. A tip that is due stays away and does not count as seen; it opens as soon as this ends. */
+  waits?: boolean;
   /** The room around the card; the gutter is the page's own. */
   style?: StyleProp<ViewStyle>;
 }
@@ -37,7 +39,7 @@ export default function TourTip(props: Props): React.ReactElement | null {
   return who === undefined ? null : <Tip {...props} who={who} />;
 }
 
-function Tip({ id, page, style, who }: Props & { who: TipReader | null }): React.ReactElement | null {
+function Tip({ id, page, waits = false, style, who }: Props & { who: TipReader | null }): React.ReactElement | null {
   // False as well once another page is pushed over this one, or its tab is left.
   const inFront = useIsFocused();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -50,8 +52,9 @@ function Tip({ id, page, style, who }: Props & { who: TipReader | null }): React
     if (id === 'home' && !TIP_IDS.some((other) => other !== 'home' && s.seen.includes(other))) return null;
     return tourTips[id](who);
   });
+  const held = waits && line !== null;
   useLayoutEffect(() => {
-    if (!inFront || useTourStore.getState().visit === id) return;
+    if (!inFront || held || useTourStore.getState().visit === id) return;
     showTip(id, line);
     if (line !== null) page.current?.scrollTo({ y: 0, animated: false }); // null while the page itself is new: it is at its top
     // Not taken off with the card: a page that is on its skeleton when the client leaves has no card then.
@@ -59,8 +62,8 @@ function Tip({ id, page, style, who }: Props & { who: TipReader | null }): React
       off();
       leaveTip(id);
     });
-  }, [inFront, id, line, navigation, page]);
-  return line === null ? null : <Card id={id} line={line} style={style} />;
+  }, [inFront, held, id, line, navigation, page]);
+  return line === null || held ? null : <Card id={id} line={line} style={style} />;
 }
 
 function Card({ id, line, style }: { id: TipId; line: string; style?: StyleProp<ViewStyle> }): React.ReactElement {
