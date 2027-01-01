@@ -49,6 +49,7 @@ const props: React.ComponentProps<typeof RingsHomeScreen> = {
   workout: { history: [], assignments: [], active: null, unsent: [], kept: null, exists: true, label: 'Start Full Body A', hint: '', onContinue: jest.fn(), hasCoachPlan: true, starts: true },
   refreshing: false,
   onRefresh: async () => undefined,
+  onTryAgain: async () => undefined,
 };
 const SENTENCE = 'Turn on notifications so you see it when your coach writes.';
 

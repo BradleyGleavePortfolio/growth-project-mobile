@@ -137,6 +137,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     loadDayData,
     refreshShownDay,
     logWater,
+    addWaterAgain,
     removeWaterEntry,
     removeFoodLogLocally,
     queuedFoods,
@@ -950,6 +951,14 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     setRefreshing(false);
   }, [currentUser?.id, selectedDate, online]);
 
+  // LAST-MENDS-2: "Try again" under a glass that was not saved adds that glass; under a day that was not read it reads the day.
+  const tryAgain = async () => {
+    if (!currentUser || !isWaterNotSaved(loadError)) return onRefresh();
+    setRefreshing(true);
+    await addWaterAgain(currentUser.id, online);
+    setRefreshing(false);
+  };
+
   const clearSearch = () => {
     handleSearch('');
   };
@@ -1004,7 +1013,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   );
   // The day could not be read, or something in it could not be saved: said first on the page, with the same re-read as a pull.
   const problem = loadError ? (
-    <DayNotice message={loadError} onRetry={() => void onRefresh()} busy={isLoading || refreshing} testID="log-day-data-error" />
+    <DayNotice message={loadError} onRetry={() => void tryAgain()} busy={isLoading || refreshing} testID="log-day-data-error" />
   ) : null;
   const summary = (part?: 'hero' | 'macros') => (
     <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} part={part} notKnown={notKnownIn(foodLogs)} />
