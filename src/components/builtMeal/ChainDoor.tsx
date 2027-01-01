@@ -3,7 +3,7 @@
  * 25): the chain that is typed, "Your usual at ...", a menu still on its way, and a chain that has published no numbers.
  */
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { FoodRow } from '../log/FoodSearchView';
 import { sampleMeal, singleParts, type Door } from '../../lib/builtMeal/findChain';
 import type { BuiltMeal, Menu, Usual } from '../../lib/builtMeal/types';
@@ -16,6 +16,7 @@ import { partFood } from '../../utils/log/builtMealSave';
 import type { SearchResult } from '../../utils/log/types';
 import { trayOf } from './layers';
 import MealDrawing, { Tray } from './MealDrawing';
+import { BASE } from './pictures';
 
 const whole = (v: number) => Math.round(v).toLocaleString('en-US');
 /** The bowl beside the words, and two buttons side by side: at larger letters the words have the whole width. */
@@ -65,7 +66,7 @@ export default function ChainDoor({ door, left, saving, textSize, onBuild, onLog
   if (door.kind === 'coming') {
     return (
       <View style={[s.card, { borderColor: sc.border, backgroundColor: sc.bgSurface }]} testID="chain-door-coming">
-        {band(null, (
+        {band(<Image source={BASE.bowl} style={s.faint} fadeDuration={0} />, (
           <>
             <Text style={[s.chain, light]} accessibilityRole="header">{door.chain.name}</Text>
             <Text style={[s.words, light]}>The menu is not on this phone yet. It comes with the next signal and then stays.</Text>
@@ -150,6 +151,7 @@ const s = StyleSheet.create({
   first: { flexGrow: 3, flexBasis: 140, width: undefined },
   second: { flexGrow: 2, flexBasis: 110, width: undefined },
   link: { alignSelf: 'center', marginVertical: -6 },
+  faint: { width: ART, height: ART, opacity: 0.45 },
   tray: { width: 48, height: 48 },
   parts: { marginHorizontal: layout.gutter, marginTop: 4 },
 });
