@@ -1,0 +1,5 @@
+src/screens/coach/broadcasts/__tests__/broadcastLeaveGuard131.test.tsx
+src/screens/coach/broadcasts/__tests__/broadcasts.test.tsx
+src/screens/coach/broadcasts/__tests__/broadcastsLook.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/__tests__/memberContentAccess.test.tsx
