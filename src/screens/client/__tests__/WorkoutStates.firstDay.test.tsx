@@ -1,7 +1,7 @@
 /**
  * WORKOUT-STATES-M (C1 v2 C7, frames C2_first and C2_loading): the Train tab's first day with clientTrainV2 on.
  *   - A coached client whose coach has set no workout yet reads her coach's card ("Sam is building your first plan. ...")
- *     on the scheme's cream card above "Nothing planned yet.", and "Message Sam" under the own workout, only while the
+ *     on the scheme's cream card above "Nothing planned yet.", and "Message Sam" under Quick workout, only while the
  *     coaching chat is known to be open (owner 10-23 "Dissapear"; FR-880R2 and FR-880R3's one hook).
  *   - Until she has a workout of her own or from the coach, the three lines that only say there is nothing yet are left
  *     off (Recent workouts with "No recent workouts", and the two chart lines); a failed read keeps main's page.
@@ -175,7 +175,7 @@ beforeEach(() => {
 });
 
 describe('WORKOUT-STATES-M: the first day on Train (C2_first)', () => {
-  it('1. first day with a coach: the card, the title, the line, the own workout, Message Sam, My routines; no "nothing yet" lines', async () => {
+  it('1. first day with a coach: the card, the title, the line, Quick workout, Message Sam, My routines; no "nothing yet" lines', async () => {
     const view = await firstDay();
     const card = view.getByTestId('train-first-card');
     expect(within(card).getByText(CARD)).toBeTruthy();
@@ -185,11 +185,11 @@ describe('WORKOUT-STATES-M: the first day on Train (C2_first)', () => {
     expect(within(card).getByText('S', { includeHiddenElements: true })).toBeTruthy();
     expect(within(card).queryByText('S', { includeHiddenElements: false })).toBeNull();
     const order = words(view);
-    const want = [CARD, 'Nothing planned yet.', LINE, 'Start your own workout', 'Write down what you did', 'Message Sam', 'My routines'];
+    const want = [CARD, 'Nothing planned yet.', LINE, 'Quick workout', 'Start an empty session', 'Message Sam', 'My routines'];
     const pos = want.map((w) => order.indexOf(w));
     expect(pos.every((i) => i >= 0)).toBe(true);
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);
-    expect(forestButtons(view)).toEqual(['Start your own workout']);
+    expect(forestButtons(view)).toEqual(['Quick workout']);
     expect(view.getByText('No routines yet')).toBeTruthy();
     const create = view.getAllByLabelText('Create a routine');
     await fireEvent.press(create[create.length - 1]);
@@ -255,8 +255,8 @@ describe('WORKOUT-STATES-M: the first day on Train (C2_first)', () => {
     expect(all.filter((w) => /coach/i.test(w))).toEqual([]);
     expect(view.getByText('My routines')).toBeTruthy();
     expect(view.getAllByLabelText('Create a routine').length).toBeGreaterThan(0);
-    await fireEvent.press(view.getByLabelText('Start your own workout'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('OwnWorkout', expect.objectContaining({ live: true }));
+    await fireEvent.press(view.getByLabelText('Quick workout'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' });
   });
 
   it('5b. no coach: the first day leaves off the three "nothing yet" lines too', async () => {

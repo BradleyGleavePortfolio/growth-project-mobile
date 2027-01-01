@@ -3,7 +3,7 @@
  *   - The week masthead (ring and day strip), the coach's first note on sage, today's workout with Start
  *     workout under its name (#TRAIN-START-TOP) as the one forest action, and lettered blocks.
  *   - Start opens the live workout with the assignment (no dead button); it waits for the exercise names.
- *   - Coachless: "Your plan", no coach voice, the own workout stays; loading and failed states are true.
+ *   - Coachless: "Your plan", no coach voice, Quick workout stays; loading and failed states are true.
  *   - A note is signed only by the coach who set the workout (fix round 1, B1); Roman-adjusted rows keep the
  *     Detail screen's "Updated by your coach" mark.
  *   - The flag is off by default, and off the tab is today's (WorkoutScreen.calm130 and coachless135).
@@ -152,9 +152,9 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     expect(view.getByTestId('train-block-B')).toBeTruthy();
     expect(view.queryByText('From your coach')).toBeNull();
     expect(forestButtons(view)).toEqual(['Start workout']);
-    // the own workout and the coach list stay one tap away.
-    await fireEvent.press(view.getByLabelText('Start your own workout'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('OwnWorkout', expect.objectContaining({ live: true }));
+    // Quick workout and the coach list stay one tap away.
+    await fireEvent.press(view.getByLabelText('Quick workout'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' });
     await fireEvent.press(view.getByLabelText('Workout plans'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
     expect(view.getByText('1 completed')).toBeTruthy();
@@ -244,7 +244,7 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     expect(view.queryByTestId('train-block-B-adjusted')).toBeNull();
   });
 
-  it('first day with a coach: Nothing planned yet, the coach line, the own workout leads', async () => {
+  it('first day with a coach: Nothing planned yet, the coach line, Quick workout leads', async () => {
     mockQuery = { data: [] };
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText('Nothing planned yet.')).toBeTruthy());
@@ -254,7 +254,7 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     expect(view.getByLabelText('Exercise library')).toBeTruthy();
     expect(view.queryByTestId('train-week-ring')).toBeNull();
     expect(view.getByLabelText(`${dateNum(today)}, Today`)).toBeTruthy();
-    expect(forestButtons(view)).toEqual(['Start your own workout']);
+    expect(forestButtons(view)).toEqual(['Quick workout']);
   });
 
   it('coachless: Your plan, no coach voice, every logging route kept', async () => {
@@ -265,8 +265,8 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     expect(empty.getByText('Nothing planned yet.')).toBeTruthy();
     expect(empty.queryByText(/sends a plan/)).toBeNull();
     expect(empty.queryByLabelText('Coach guidelines')).toBeNull();
-    await fireEvent.press(empty.getByLabelText('Start your own workout'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('OwnWorkout', expect.objectContaining({ live: true }));
+    await fireEvent.press(empty.getByLabelText('Quick workout'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' });
     await empty.unmount();
     mockQuery = { data: [fullBody] };
     const view = await render(<WorkoutScreen />);

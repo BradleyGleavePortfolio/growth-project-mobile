@@ -3,9 +3,9 @@
  * states in the calm layout, with every action kept.
  *
  *   - One forest action per state: the coach's pending workout when there is
- *     one, otherwise the own workout; after a load failure, Try again.
+ *     one, otherwise Quick workout; after a load failure, Try again.
  *   - Completed coach workouts stay one tap away with 0 or 1 pending (U10).
- *   - A load failure keeps the header, coach workouts, the own workout and
+ *   - A load failure keeps the header, coach workouts, Quick workout and
  *     Create a routine instead of replacing the whole tab, and says what did
  *     not load without claiming retries that never ran.
  *   - Copy names a coach only when there is one (U5); weights read "lb" (U4).
@@ -107,7 +107,7 @@ const lifted = (id: string) => ({
   id, date: new Date(Date.now() - 60_000).toISOString(), workout_name: `Session ${id}`, duration_minutes: 30, notes: '',
   exercises: [{ muscle_group: 'chest', exercise_name: 'Bench Press', sets_completed: 1, weight_per_set: [100], reps_per_set: [5] }],
 });
-const OWN = ['OwnWorkout', expect.objectContaining({ live: true })];
+const QUICK = ['ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' }];
 const FAILED_LINE = 'Your routines and history did not load. Check the connection, then try again.';
 
 beforeEach(() => {
@@ -121,13 +121,13 @@ beforeEach(() => {
 });
 
 describe('Train tab: one forest action and every route kept (TRAIN-TAB-FIN-130)', () => {
-  it('day one: the own workout is the one forest action, the title is Cormorant, header and routine routes stay', async () => {
+  it('day one: Quick workout is the one forest action, the title is Cormorant, header and routine routes stay', async () => {
     const view = await render(<WorkoutScreen />);
-    await waitFor(() => expect(view.getByText('Start your own workout')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Quick workout')).toBeTruthy());
     expect(StyleSheet.flatten(view.getByText('Workouts').props.style).fontFamily).toBe(typography.h1.fontFamily);
-    expect(forestButtons(view)).toEqual(['Start your own workout']);
-    await fireEvent.press(view.getByLabelText('Start your own workout'));
-    expect(mockNavigate).toHaveBeenLastCalledWith(...OWN);
+    expect(forestButtons(view)).toEqual(['Quick workout']);
+    await fireEvent.press(view.getByLabelText('Quick workout'));
+    expect(mockNavigate).toHaveBeenLastCalledWith(...QUICK);
     for (const button of view.getAllByLabelText('Create a routine')) {
       mockNavigate.mockClear();
       await fireEvent.press(button);
@@ -140,7 +140,7 @@ describe('Train tab: one forest action and every route kept (TRAIN-TAB-FIN-130)'
     expect(view.queryByLabelText('Workout plans')).toBeNull();
   });
 
-  it('one pending coach workout leads; completed coach workouts and the own workout stay one tap away', async () => {
+  it('one pending coach workout leads; completed coach workouts and Quick workout stay one tap away', async () => {
     mockUser = { ...mockUser, coach_id: 'coach' };
     mockAssignments = [pending('a1', 'Upper body A'), done('a0')];
     const view = await render(<WorkoutScreen />);
@@ -151,8 +151,8 @@ describe('Train tab: one forest action and every route kept (TRAIN-TAB-FIN-130)'
     expect(view.getByText('1 completed')).toBeTruthy();
     await fireEvent.press(view.getByLabelText('Workout plans'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
-    await fireEvent.press(view.getByLabelText('Start your own workout'));
-    expect(mockNavigate).toHaveBeenLastCalledWith(...OWN);
+    await fireEvent.press(view.getByLabelText('Quick workout'));
+    expect(mockNavigate).toHaveBeenLastCalledWith(...QUICK);
   });
 
   it('two pending: the one forest action opens the list, and the Workout plans row opens it too (owner #203-E80)', async () => {
@@ -167,17 +167,17 @@ describe('Train tab: one forest action and every route kept (TRAIN-TAB-FIN-130)'
     expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
   });
 
-  it('nothing pending but some completed: the own workout leads and the completed list stays reachable', async () => {
+  it('nothing pending but some completed: Quick workout leads and the completed list stays reachable', async () => {
     mockUser = { ...mockUser, coach_id: 'coach' };
     mockAssignments = [done('a0'), done('a9')];
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText('2 completed')).toBeTruthy());
-    expect(forestButtons(view)).toEqual(['Start your own workout']);
+    expect(forestButtons(view)).toEqual(['Quick workout']);
     await fireEvent.press(view.getByLabelText('Workout plans'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
   });
 
-  it('a load failure keeps the header, the own workout and Create a routine, says what failed, and Try again reloads', async () => {
+  it('a load failure keeps the header, Quick workout and Create a routine, says what failed, and Try again reloads', async () => {
     mockGetRoutines.mockRejectedValueOnce(new Error('Network Error'));
     mockGetRoutines.mockResolvedValue({ data: [{ id: 'r1', name: 'Full body', exercises: [], is_template: false }] });
     const view = await render(<WorkoutScreen />);
@@ -189,14 +189,14 @@ describe('Train tab: one forest action and every route kept (TRAIN-TAB-FIN-130)'
     expect(mockNavigate).toHaveBeenLastCalledWith('ExerciseLibrary');
     await fireEvent.press(view.getByLabelText('Create a routine'));
     expect(mockNavigate).toHaveBeenLastCalledWith('RoutineBuilder');
-    await fireEvent.press(view.getByLabelText('Start your own workout'));
-    expect(mockNavigate).toHaveBeenLastCalledWith(...OWN);
+    await fireEvent.press(view.getByLabelText('Quick workout'));
+    expect(mockNavigate).toHaveBeenLastCalledWith(...QUICK);
     await act(async () => {
       await fireEvent.press(view.getByLabelText('Try again'));
     });
     await waitFor(() => expect(view.getByText('Full body')).toBeTruthy());
     expect(view.queryByText(FAILED_LINE)).toBeNull();
-    expect(forestButtons(view)).toEqual(['Start your own workout']);
+    expect(forestButtons(view)).toEqual(['Quick workout']);
   });
 
   it('a load failure keeps a pending coach workout one tap away as a quiet row', async () => {

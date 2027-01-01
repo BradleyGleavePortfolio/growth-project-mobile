@@ -12,8 +12,7 @@ import { runWords as w } from './runWords';
 import { useRunComment } from './useRuns';
 
 type Row = { title: string; line?: string; comment?: string; icon: 'chevron-forward' | 'checkmark' | 'time-outline'; onPress: () => void; testID: string };
-/** A row under the day: what was done, with its tick, or the way on. */
-export function RunRow({ title, line, comment, icon, onPress, testID }: Row) {
+function RunRow({ title, line, comment, icon, onPress, testID }: Row) {
   const sc = useTheme().semanticColors;
   return (
     <HapticPressable
@@ -58,13 +57,10 @@ export function RunLines({ run, coached, style }: { run: SavedRun; coached: bool
     </>
   );
 }
-export function TrainRuns({ runs, coached, onLog, onOpen, children }: {
-  runs: readonly SavedRun[]; coached: boolean; onLog: () => void; onOpen: (run: SavedRun) => void; /** OWN-WORKOUT-M: today's own workouts. */ children?: React.ReactNode;
-}): React.ReactElement {
+export function TrainRuns({ runs, coached, onLog, onOpen }: { runs: readonly SavedRun[]; coached: boolean; onLog: () => void; onOpen: (run: SavedRun) => void }): React.ReactElement {
   return (
     <View style={styles.rows} testID="train-runs">
       {runs.map((run, i) => <LoggedRun key={run.id ?? run.key ?? i} run={run} coached={coached} onPress={() => onOpen(run)} testID={`train-run-${i}`} />)}
-      {children}
       <RunRow title={w.log} icon="chevron-forward" onPress={onLog} testID="train-log-run" />
     </View>
   );

@@ -59,8 +59,6 @@ import { chatHidesTabBar } from './chatTabBar';
 import { summaryHidesTabBar } from './workoutSummaryTabBar';
 import WorkoutHistoryEditScreen from '../screens/client/WorkoutHistoryEditScreen';
 import RunLogScreen from '../screens/client/run/RunLogScreen';
-import OwnWorkoutScreen from '../screens/client/own/OwnWorkoutScreen';
-import type { Past, SavedOwn } from '../utils/own/ownWorkout';
 import type { SavedRun } from '../utils/run/runLog';
 import RoutineBuilderScreen from '../screens/client/RoutineBuilderScreen';
 import CoachGuidelinesScreen from '../screens/client/CoachGuidelinesScreen';
@@ -201,7 +199,6 @@ const ProtectedWorkoutScreen = withProtectedScreen(WorkoutScreen, OWN);
 const ProtectedActiveWorkoutScreen = withProtectedScreen(ActiveWorkoutScreen, OWN);
 const ProtectedWorkoutHistoryEditScreen = withProtectedScreen(WorkoutHistoryEditScreen, OWN);
 const ProtectedRunLogScreen = withProtectedScreen(RunLogScreen, OWN);
-const ProtectedOwnWorkoutScreen = withProtectedScreen(OwnWorkoutScreen, OWN);
 const ProtectedClientWorkoutViewerScreen = withProtectedScreen(ClientWorkoutViewerScreen, OWN);
 const ProtectedYourWeeksScreen = withProtectedScreen(YourWeeksScreen, OWN);
 const ProtectedWorkoutAssignmentDetailScreen = withProtectedScreen(WorkoutAssignmentDetailScreen, OWN);
@@ -293,7 +290,6 @@ export type WorkoutStackParamList = {
   WorkoutHistoryEdit: { workout: string };
   /** RUN-LOG-M: a run asked question by question. `last`: the newest of each kind; `open`: a saved one, on its page. */
   RunLog: { last?: SavedRun[]; open?: SavedRun } | undefined;
-  OwnWorkout: { live: boolean; past?: Past[]; last?: SavedRun[]; open?: SavedOwn };
   RoutineBuilder: { routineId?: string } | undefined;
   CoachGuidelines: undefined;
   /**
@@ -631,7 +627,6 @@ function WorkoutStackNavigator() {
       <WorkoutStackNav.Screen name="WorkoutHistoryEdit" component={ProtectedWorkoutHistoryEditScreen} />
       {/* The phone's own back asks first while the clock runs, as in the workout. */}
       <WorkoutStackNav.Screen name="RunLog" component={ProtectedRunLogScreen} options={{ gestureEnabled: false }} />
-      <WorkoutStackNav.Screen name="OwnWorkout" component={ProtectedOwnWorkoutScreen} options={{ gestureEnabled: false }} />
       <WorkoutStackNav.Screen name="RoutineBuilder"  component={ProtectedRoutineBuilderScreen} />
       <WorkoutStackNav.Screen name="CoachGuidelines" component={featureFlags.learnHub ? LearnGuidelinesScreen : CoachGuidelinesScreen} />
       {/* Mux video + exercise library v1. */}

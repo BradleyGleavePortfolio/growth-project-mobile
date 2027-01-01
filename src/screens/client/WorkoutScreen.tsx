@@ -67,9 +67,6 @@ import TrainMessageCoach from './train/TrainMessageCoach';
 import { readRun, readRunExercise, type SavedRun } from '../../utils/run/runLog';
 import { RunLines, RunningClock, TrainRuns } from './run/TrainRuns';
 import { lastOfEachKind, useRuns } from './run/useRuns';
-import { OwnLead, OwnLines, OwnQuiet, OwnToday } from './own/TrainOwn';
-import { ownWords } from './own/ownWords';
-import type { SavedOwn } from '../../utils/own/ownWorkout';
 // §2.8 Workout complete — Roman speaks beside his face (the card co-locates
 // <RomanAvatar />). Gated behind featureFlags.romanChat (default OFF), the
 // dedicated Roman flag. TRAIN-TAB-FIN-130: a load failure shows CoachErrorState
@@ -427,17 +424,11 @@ export default function WorkoutScreen() {
   const [historySessions, setHistorySessions] = useState<ApiSession[]>([]);
   const [showAllHistory, setShowAllHistory] = useState(false);
 
-  const { runs, clock, own, openOwn, past } = useRuns(historySessions, userId);
+  const { runs, clock } = useRuns(historySessions, userId);
   const todaysRuns = runs.filter((run) => run.day === getTodayString());
-  // OWN-WORKOUT-M: one that is open is there again on the page it stood on, whatever was tapped.
-  const ownWorkout = (live: boolean, open?: SavedOwn) => navigation.navigate('OwnWorkout', { live, past, last: lastOfEachKind(runs), open });
-  const ownWays = { open: openOwn, onStart: () => ownWorkout(openOwn?.w.live ?? true), onWrite: () => ownWorkout(false) };
-  const ownDays = useMemo(() => [...runs, ...own].map(({ day }) => day), [runs, own]);
   const logRun = () => navigation.navigate('RunLog', { last: lastOfEachKind(runs) });
   const openRun = (run: SavedRun) => navigation.navigate('RunLog', { open: run });
-  const runRows = <TrainRuns runs={todaysRuns} coached={!coachless} onLog={logRun} onOpen={openRun}>
-    <OwnToday coached={!coachless} own={own.filter(({ day }) => day === getTodayString())} onOpen={(one) => ownWorkout(false, one)} />
-  </TrainRuns>;
+  const runRows = <TrainRuns runs={todaysRuns} coached={!coachless} onLog={logRun} onOpen={openRun} />;
 
   // FU-WORKLOG-126: coach-assigned workouts. This tab stays mounted, and the
   // query only refetched after a finished assigned workout, so a workout the
@@ -658,6 +649,10 @@ export default function WorkoutScreen() {
     );
   };
 
+  const startQuickWorkout = () => {
+    navigation.navigate('ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' });
+  };
+
   const totalVolumeThisWeek = weeklyVolume[weeklyVolume.length - 1]?.volume || 0;
 
   // §2.8 Roman's workout-complete line is driven by a REAL just-completed
@@ -749,8 +744,8 @@ export default function WorkoutScreen() {
 
   // TRAIN-TAB-FIN-130: one forest action per state. After a failed load it is
   // Try again; with a pending coach workout it is that workout; otherwise it
-  // is the client's own workout. Every other action is a hairline row. A failed load no
-  // longer replaces the tab: the header, sync rows, coach workouts, the own
+  // is Quick workout. Every other action is a hairline row. A failed load no
+  // longer replaces the tab: the header, sync rows, coach workouts, Quick
   // workout and Create a routine stay; only what did not load is replaced.
   const assignedLabel =
     pendingAssignments.length === 1
@@ -782,7 +777,7 @@ export default function WorkoutScreen() {
       contentStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.accent} colors={[sc.accent]} />}
     >
-        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} own={ownDays} reading={reading} wait={startWait} userId={currentUser?.id}
+        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} reading={reading} wait={startWait} userId={currentUser?.id}
           // Twelve points under the green top, which leaves 24 itself.
           tip={<TourTip id="train" page={pageArea} style={{ marginHorizontal: layout.gutter, marginTop: trainV2 ? -12 : 12, marginBottom: 20 }} />}>
           {header}
@@ -830,11 +825,14 @@ export default function WorkoutScreen() {
           </FadeInView>
         ) : null}
 
-        {/* OWN-WORKOUT-M: the client's own workout leads when nothing from the coach waits and the
-            load worked; otherwise it is one hairline row beside the coach rows. */}
+        {/* Quick workout leads when nothing from the coach waits and the load
+            worked; otherwise it is a hairline row beside the coach rows. */}
         {quickLeads ? (
           <View style={styles.hero}>
-            <OwnLead {...ownWays} />
+            <HapticPressable intent="medium" onPress={startQuickWorkout} accessibilityRole="button" accessibilityLabel="Quick workout" style={styles.primaryButton} testID="workout-quick-start">
+              <Text style={styles.primaryLabel}>Quick workout</Text>
+            </HapticPressable>
+            <Text style={styles.heroNote}>Start an empty session</Text>
             {/* WORKOUT-STATES-M (C2_first, R3): a coached client with no workout from the coach yet; the link shows only
                 while the coaching chat is known open. */}
             {trainV2 && !coachless && currentUser?.coach_id && trainState === 'ready' && assignmentRows.length === 0 ? (
@@ -850,7 +848,9 @@ export default function WorkoutScreen() {
             {showAllCoachRow ? (
               <QuietRow title="Workout plans" meta={plansLine} label="Workout plans" onPress={openPlans} testID="workout-all-coach-workouts" styles={styles} iconColor={sc.textMuted} />
             ) : null}
-            {quickLeads ? null : <OwnQuiet {...ownWays} />}
+            {quickLeads ? null : (
+              <QuietRow title="Quick workout" meta="Start an empty session" label="Quick workout" onPress={startQuickWorkout} testID="workout-quick-start" styles={styles} iconColor={sc.textMuted} />
+            )}
           </View>
         ) : null}
 
@@ -926,11 +926,10 @@ export default function WorkoutScreen() {
         ) : (
           historyRows.map((session, index) => {
             const run = readRun(session);
-            const mine = run ? null : own.find((one) => one.id === session.id) ?? null;
             return (
             <View key={session.id} style={[styles.historyCard, index > 0 && styles.rowDivider]}>
               <View style={styles.historyHeader}>
-                <Text style={styles.historyTitle}>{run ? run.kind.word : mine ? ownWords.yours : sessionName(session) || 'Workout'}</Text>
+                <Text style={styles.historyTitle}>{run ? run.kind.word : sessionName(session) || 'Workout'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                   <Text style={styles.historyDate}>
                     {dayStart(workoutDay(session))?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) ?? ''}
@@ -939,7 +938,6 @@ export default function WorkoutScreen() {
                     intent="light"
                     onPress={() => {
                       if (run) openRun(runs.find((one) => one.id === run.id) ?? run);
-                      else if (mine) ownWorkout(false, mine);
                       else navigation.navigate('WorkoutHistoryEdit', { workout: JSON.stringify(session) });
                     }}
                     hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}
@@ -961,11 +959,10 @@ export default function WorkoutScreen() {
                 </View>
               </View>
               {run ? <RunLines run={run} coached={!coachless} style={styles.historyMeta} /> : null}
-              {mine ? <OwnLines own={mine} coached={!coachless} /> : null}
-              {!run && !mine && session.duration_minutes ? (
+              {!run && session.duration_minutes ? (
                 <Text style={styles.historyMeta}>{formatDuration(session.duration_minutes)}</Text>
               ) : null}
-              {(run || mine ? [] : session.exercises || []).map((ex, i) => (
+              {(run ? [] : session.exercises || []).map((ex, i) => (
                 <View key={i} style={styles.historyExercise}>
                   <Text style={styles.exerciseName}>{ex.exercise_name}</Text>
                   {readRunExercise(ex) ? null : <Text style={styles.exerciseSets}>{formatLoggedSets(ex)}</Text>}
@@ -974,7 +971,7 @@ export default function WorkoutScreen() {
               ))}
               {/* FU-WORKLOG2-126: the note written at Finish was only visible
                   inside Edit. */}
-              {!mine && session.workout_name && session.notes ? (
+              {session.workout_name && session.notes ? (
                 <Text style={styles.historyMeta} testID={`workout-note-${session.id}`}>Note: {session.notes}</Text>
               ) : null}
             </View>

@@ -18,7 +18,7 @@ import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustF
 import { spacing, typography } from '../../../theme/tokens';
 import { LINE_PAGES } from '../../client/active-workout/line/lineSwitch';
 import { lineWords } from '../../client/active-workout/line/lineWords';
-import { CoachOwnCard, CoachRunCard } from './CoachRunCard';
+import { CoachRunCard } from './CoachRunCard';
 
 export function WorkoutsTab({
   workoutSessions,
@@ -117,11 +117,10 @@ export function WorkoutsTab({
         </View>
       ) : (
         workoutSessions.map((session) => {
-          const card = { comment: session.comment, clientId, first: clientName?.trim().split(/\s+/)[0], look: { heading, body, meta }, onSent };
-          if (session.run || session.own) {
+          if (session.run) {
             return (
               <View key={session.id} testID={`coach-session-${session.id}`} style={[rule, { paddingVertical: spacing.xl }]}>
-                {session.run ? <CoachRunCard run={session.run} {...card} /> : session.own ? <CoachOwnCard own={session.own} {...card} /> : null}
+                <CoachRunCard run={session.run} comment={session.comment} clientId={clientId} first={clientName?.trim().split(/\s+/)[0]} look={{ heading, body, meta }} onSent={onSent} />
               </View>
             );
           }

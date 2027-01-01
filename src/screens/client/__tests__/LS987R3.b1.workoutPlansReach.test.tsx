@@ -113,7 +113,7 @@ describe('LS-987R3 B1: the owner\'s flow starts at a "Workout plans" button when
     mockFlags.clientTrainV2 = on;
     mockAssignments = rows;
     const { ref, view } = await openTrain();
-    expect((await view.findAllByLabelText('Start your own workout')).length).toBeGreaterThan(0);
+    expect((await view.findAllByLabelText('Quick workout')).length).toBeGreaterThan(0);
     const plans = view.queryByLabelText('Workout plans');
     expect(plans).not.toBeNull();
     await fireEvent.press(plans!);

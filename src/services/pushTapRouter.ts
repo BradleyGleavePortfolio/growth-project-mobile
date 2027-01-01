@@ -44,7 +44,7 @@ export interface PushNavigator {
 }
 
 /** Open work a root link never closes: its tab opens as the client left it (NAV-FIX C1). */
-const KEEP_OPEN = new Set(['ActiveWorkout', 'RoutineBuilder', 'WorkoutHistoryEdit', 'RunLog', 'OwnWorkout']);
+const KEEP_OPEN = new Set(['ActiveWorkout', 'RoutineBuilder', 'WorkoutHistoryEdit', 'RunLog']);
 
 function holdsOpenWork(nav: PushNavigator, root: string): boolean {
   const tab = nav.getRootState()?.routes?.find((r) => r.name === root);
