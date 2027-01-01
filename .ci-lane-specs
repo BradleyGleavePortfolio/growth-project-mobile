@@ -1,0 +1,7 @@
+src/utils/__tests__/appVersion.test.tsx
+src/components/__tests__/signOutButton.test.tsx
+src/services/__tests__/appLifecycleEvents.test.ts
+src/__tests__/iosUsCreditPackLink.test.tsx
+src/__tests__/androidCreditPackLink.test.tsx
+src/__tests__/membershipWebsiteLinkIos.test.tsx
+src/__tests__/iosNonP2PSurfacesMatrix.test.tsx
