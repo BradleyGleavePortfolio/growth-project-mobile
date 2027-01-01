@@ -87,8 +87,12 @@ async function open(coach: string, route?: never) {
 }
 type V = Awaited<ReturnType<typeof open>>;
 const send = async (view: V) => {
-  await fireEvent.changeText(view.getByLabelText('Nudge title'), 'Check in');
-  await fireEvent.changeText(view.getByLabelText('Nudge message'), 'How are you doing?');
+  // A form that opens with a sentence picked has no title to write.
+  const title = view.queryByLabelText('Nudge title');
+  if (title) {
+    await fireEvent.changeText(title, 'Check in');
+    await fireEvent.changeText(view.getByLabelText('Nudge message'), 'How are you doing?');
+  }
   await fireEvent.press(view.getByText('Send'));
   await act(async () => undefined);
 };
