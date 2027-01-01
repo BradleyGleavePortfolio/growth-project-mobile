@@ -43,7 +43,7 @@ export default function HomeActivitySwitch({ value, onChange, count, idPrefix, c
   }, [at, reduce, x]);
   return (
     <View accessibilityRole="tablist" style={s.track} testID={`${idPrefix}-switch`} onLayout={(e) => setInner(e.nativeEvent.layout.width - 8)}>
-      <Animated.View style={[s.pill, inner > 0 ? { width: w, transform: [{ translateX: x }] } : { width: '50%', left: value === 'home' ? 4 : '50%' }]}
+      <Animated.View style={[s.pill, inner > 0 ? { width: w, transform: [{ translateX: x }] } : { width: `${100 / tabs.length}%`, left: chosen > 0 ? `${(100 * chosen) / tabs.length}%` : 4 }]}
         testID={`${idPrefix}-switch-pill`} />
       {tabs.map((t, i) => (
         <Pressable
@@ -56,7 +56,7 @@ export default function HomeActivitySwitch({ value, onChange, count, idPrefix, c
             void HapticService.selection();
             onChange(t);
           }}
-          style={challenges && inner > 0 ? [s.seg, s.measured, { width: widths[i] }] : s.seg}
+          style={[s.seg, challenges && inner > 0 ? { width: widths[i] } : s.even]}
           testID={`${idPrefix}-tab-${t}`}
         >
           <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[s.label, { color: t === value ? fp.ink : fp.onDeepMuted }]}>
@@ -77,8 +77,8 @@ const s = StyleSheet.create({
   track: { flexDirection: 'row', padding: 4, borderRadius: 12, backgroundColor: fp.forest },
   pill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 9, backgroundColor: fp.leaf },
   // Tight sides so "Activity" and "99+" fit whole in half of a 320 pt track at 130% text.
-  seg: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
-  measured: { flex: 0, paddingHorizontal: 0 },
+  seg: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  even: { flex: 1, paddingHorizontal: 4 },
   label: { fontFamily: 'Inter_600SemiBold', fontSize: 14, lineHeight: 19, flexShrink: 1 },
   badge: { minWidth: 24, minHeight: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: fp.leaf, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 16, color: fp.ink },

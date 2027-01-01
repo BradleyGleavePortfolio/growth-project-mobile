@@ -132,7 +132,7 @@ export function ChallengeProgress({ value, target, unit, deep = false, numberSiz
             ? Array.from({ length: goal }, (_, i) => (
               <View key={i} style={[s.piece, i < Math.floor(value) ? done : open]} testID={i < Math.floor(value) ? 'challenge-piece-done' : 'challenge-piece-open'} />
             ))
-            : <View style={[s.piece, open, people ? s.round : null, people && deep ? s.trackDeep : null]}><View style={[s.fill, done, people ? s.round : null, { width: `${Math.min(100, Math.max(0, (value / goal) * 100))}%` }]} testID="challenge-bar-fill" /></View>}
+            : <View style={[s.piece, open, people ? s.round : null, people && deep ? s.trackDeep : null]}><View style={[s.fill, value > 0 ? done : null, people ? s.round : null, { width: `${Math.min(100, Math.max(0, (value / goal) * 100))}%` }]} testID="challenge-bar-fill" /></View>}
         </View>
       )}
     </View>
