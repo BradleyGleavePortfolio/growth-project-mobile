@@ -71,10 +71,10 @@ export function OwnQuiet({ open, onStart, onWrite, physician }: OwnWays): React.
   const sc = useTheme().semanticColors;
   if (open) return <Row title={w.goOn} line={since(open)} icon="time-outline" onPress={onStart} testID="own-go-on" />;
   return (
-    <View style={physician?.waits && styles.waits}>
+    <View style={[styles.ways, { borderBottomColor: sc.border }, physician?.waits && styles.waits]}>
       <PhysicianStart physician={physician} on="own">
         {() => (
-          <View style={[styles.quiet, { borderBottomColor: sc.border }]}>
+          <View style={styles.quiet}>
             <QuietTextButton label={w.start} onPress={onStart} size="small" underline testID="own-start" style={styles.way} />
             <QuietTextButton label={w.write} onPress={onWrite} size="small" underline testID="own-write" style={styles.way} />
           </View>
@@ -117,10 +117,11 @@ const styles = StyleSheet.create({
   note: { marginTop: 8 },
   fill: { flex: 1 },
   way: { maxWidth: '100%' },
-  waits: { paddingTop: 20 },
+  ways: { marginHorizontal: -4, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  waits: { paddingVertical: 20 },
   today: { marginHorizontal: layout.gutter, marginBottom: 24 },
   row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: -StyleSheet.hairlineWidth },
   center: { textAlign: 'center' },
   pressed: { opacity: 0.6 },
-  quiet: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, minHeight: 56, alignItems: 'center', marginHorizontal: -4, borderBottomWidth: StyleSheet.hairlineWidth },
+  quiet: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, minHeight: 56, alignItems: 'center', marginHorizontal: -4 },
 });

@@ -17,13 +17,15 @@ const LINE = fillCopy(REVEAL_COPY.physicianStart, { coachless: true });
 /** The finger's reach past "I have the OK": nothing on the upper side, where the button ends 3 pt above it. */
 const REACH = { top: 0, bottom: 8, left: 8, right: 8 };
 
-export function PhysicianStart({ physician, starts = true, dark = false, on, children }: {
+export function PhysicianStart({ physician, starts = true, dark = false, left = false, on, children }: {
   /** None: the page shows the line at another button. */
   physician?: PhysicianOk;
   /** The button starts a workout: not one under way. */
   starts?: boolean;
   /** On a page in the dark green. */
   dark?: boolean;
+  /** In a card whose words begin at the left. */
+  left?: boolean;
   /** The page, for the test ids. */
   on: string;
   /** The button; `quiet`: in outline. */
@@ -35,10 +37,10 @@ export function PhysicianStart({ physician, starts = true, dark = false, on, chi
   return (
     <>
       {/* It grows as far as the words of the button under it, so that the button stays over the tab bar at the largest letters. */}
-      {waits ? <Text testID={`${on}-physician-line`} maxFontSizeMultiplier={1.6} style={[styles.line, { color: dark ? sc.textOnAccent : sc.textPrimary }]}>{LINE}</Text> : null}
+      {waits ? <Text testID={`${on}-physician-line`} maxFontSizeMultiplier={1.6} style={[styles.line, left && styles.left, { color: dark ? sc.textOnAccent : sc.textPrimary }]}>{LINE}</Text> : null}
       {children(waits || (!!asked && !asked.known))}
       {waits ? (
-        <TextLink label="I have the OK" tone={dark ? 'onForest' : 'accent'} labelStyle={styles.ok} onPress={asked!.haveIt} hitSlop={REACH} style={styles.link} testID={`${on}-physician-ok`} />
+        <TextLink label="I have the OK" tone={dark ? 'onForest' : 'accent'} labelStyle={[styles.ok, left && styles.left]} align={left ? 'start' : 'center'} onPress={asked!.haveIt} hitSlop={REACH} style={[styles.link, left && styles.edge]} testID={`${on}-physician-ok`} />
       ) : null}
     </>
   );
@@ -48,5 +50,7 @@ const styles = StyleSheet.create({
   line: { ...typography.body, lineHeight: 24, textAlign: 'center', marginBottom: 14 },
   // 14 pt from the button to the words and what follows where it stands without them: the 44 pt the finger has reach past the words.
   link: { marginTop: 3, marginBottom: -11 },
+  left: { textAlign: 'left' },
+  edge: { paddingHorizontal: 0 },
   ok: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center' },
 });

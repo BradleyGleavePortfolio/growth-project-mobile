@@ -127,7 +127,7 @@ export function MissedDayCard({ rows, today, reading, wait, userId, physician }:
       <Text style={[typography.body, { color: sc.textPrimary }]}>{c.body}</Text>
       <View style={s.ways}>
         {/* "Log it" opens the workout; the buttons of this card are in outline always. */}
-        <PhysicianStart physician={physician} starts={!resume} on="missed">
+        <PhysicianStart physician={physician} starts={!resume} left on="missed">
           {() => (
             <View style={s.actions}>
               {moveTo ? (
