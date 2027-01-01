@@ -1,0 +1,121 @@
+/**
+ * What the pages of an own workout stand in (OWN-WORKOUT-M; made for the run log, which waits): a top row, one short question,
+ * the answers at the foot where the thumb is. Colors and measures are those of the "Line by line" pages.
+ */
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle } from 'react-native';
+import HapticPressable from '../../../components/HapticPressable';
+import { radius } from '../../../theme/tokens';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
+import { useScreenInsets } from '../../../ui/layout/Screen';
+import { useScreenAreaKeyboardOffset } from '../../../ui/layout/ScreenArea';
+import { MastheadBand } from '../workouts/workoutStyleC';
+import { BigButton, TopIcon, type LineButton } from '../active-workout/line/LinePage';
+import { inter, serif } from '../active-workout/line/LineRows';
+import { GUTTER, TOP_ROW, fitTitle, foot, lineColors, linesOf } from '../active-workout/line/lineRules';
+
+export const c = lineColors.light;
+/** Letters grow with the phone's text to half as much again; the largest ones are given by the room. */
+export function useRunSizes() {
+  const { width, fontScale } = useWindowDimensions();
+  const grow = Math.min(fontScale || 1, 1.5);
+  return { col: width - 2 * GUTTER, width, scale: fontScale || 1, grow, label: Math.round(17 * grow), small: Math.round(16 * grow) };
+}
+
+export interface FrameProps {
+  /** Left: one question back. */
+  onBack?: () => void;
+  /** Right: a cross, or a word in its place. */
+  onCross?: () => void; word?: { label: string; onPress: () => void };
+  button?: LineButton; under?: React.ReactNode; children: React.ReactNode; onRoom?: (height: number) => void; testID: string;
+  /** OWN-WORKOUT-M: the dark page of a rest; what stays while the rest scrolls; what stands under the button. */
+  dark?: boolean; head?: React.ReactNode; after?: React.ReactNode;
+}
+export function RunFrame({ onBack, onCross, word, button, under, children, onRoom, testID, dark = false, head, after }: FrameProps): React.ReactElement {
+  const look = lineColors[dark ? 'dark' : 'light'];
+  const insets = useScreenInsets();
+  const { col, scale, label } = useRunSizes();
+  const keyboardOffset = useScreenAreaKeyboardOffset();
+  return (
+    <View style={[styles.fill, { backgroundColor: look.page }]} testID={testID}>
+      {dark ? <MastheadBand color={look.page} /> : null}
+      <KeyboardAvoidingView style={[styles.fill, { paddingTop: insets.top }]} keyboardVerticalOffset={keyboardOffset}>
+        {onBack || onCross || word ? (
+          <View style={styles.top}>
+            {onBack ? <TopIcon name="back" onPress={onBack} color={look.soft} /> : null}
+            <View style={styles.fill} />
+            {word ? (
+              <Pressable onPress={word.onPress} accessibilityRole="button" testID="run-finish" hitSlop={{ left: 8, right: 8 }} style={({ pressed }) => [styles.word, pressed && styles.pressed]}>
+                <Text allowFontScaling={false} style={[inter(label), styles.bold]}>{word.label}</Text>
+              </Pressable>
+            ) : onCross ? <TopIcon name="cross" onPress={onCross} color={look.soft} right /> : null}
+          </View>
+        ) : null}
+        {head ? <View style={styles.foot}>{head}</View> : null}
+        <ScrollView
+          style={styles.fill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+          onLayout={(e) => onRoom?.(e.nativeEvent.layout.height)}
+        >
+          {children}
+        </ScrollView>
+        <View style={[styles.foot, { paddingBottom: foot(insets.bottom) }]}>
+          {under}
+          {button ? <BigButton {...button} colors={look} col={col} scale={scale} /> : null}
+          {after}
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+export function Question({ text, style }: { text: string; style?: TextStyle }): React.ReactElement {
+  const { col, grow } = useRunSizes();
+  const large = Math.round(46 * grow);
+  const one = [large, Math.round(large * 0.87)].find((size) => linesOf(text, 'upright', size, col) < 2);
+  const size = fitTitle(text, one ?? Math.round(large * 0.87), col);
+  return <Text allowFontScaling={false} accessibilityRole="header" testID="run-question" style={[serif(size), styles.question, style]}>{text}</Text>;
+}
+
+export function Chip({ words, onPress, testID }: { words: string; onPress: () => void; testID: string }): React.ReactElement {
+  const { label } = useRunSizes();
+  return (
+    <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={words} testID={testID}
+      style={({ pressed }: { pressed: boolean }) => [styles.chip, pressed && styles.pressed]}>
+      <Text allowFontScaling={false} numberOfLines={1} style={inter(label)}>{words}</Text>
+    </HapticPressable>
+  );
+}
+export function Quiet({ words, onPress, testID }: { words: string; onPress: () => void; testID: string }): React.ReactElement {
+  const { label } = useRunSizes();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
+      <Text allowFontScaling={false} style={inter(label, c.soft)}>{words}</Text>
+    </Pressable>
+  );
+}
+
+/** Heights of what stands over and under the number, and what is left for it. */
+export function useRoom(): { room?: number; page: (height: number) => void; part: (name: string) => { onLayout: (e: LayoutChangeEvent) => void } } {
+  const [high, setHigh] = useState<Record<string, number>>({});
+  const set = (name: string, height: number) => setHigh((was) => (was[name] === height ? was : { ...was, [name]: height }));
+  const { page, ...parts } = high;
+  return {
+    room: page ? page - Object.values(parts).reduce((sum, one) => sum + one, 0) : undefined,
+    page: (height) => set('page', height),
+    part: (name) => ({ onLayout: (e) => set(name, e.nativeEvent.layout.height) }),
+  };
+}
+
+export const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  pressed: { opacity: 0.6 },
+  bold: { fontFamily: 'Inter_600SemiBold' },
+  center: { textAlign: 'center' },
+  top: { height: TOP_ROW, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: GUTTER },
+  word: { minWidth: TOP_ROW, height: TOP_ROW, alignItems: 'flex-end', justifyContent: 'center' },
+  content: { flexGrow: 1, paddingHorizontal: GUTTER, paddingBottom: 12 },
+  foot: { paddingHorizontal: GUTTER },
+  question: { marginTop: 6 },
+  chip: { alignSelf: 'flex-start', minHeight: 48, borderRadius: radius.chip, borderWidth: 1, borderColor: c.edge, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
+  quiet: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+});

@@ -33,6 +33,7 @@ import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
 import { PHYSICIAN_OK_KEY } from '../storage/physicianOk';
+import { OWN_DRAFT_PREFIX } from '../storage/ownDraft';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
 import { stopOnDeviceHealthWork } from './health/sessionFence';
 import { LEGACY_DRAFT_PREFIX, purgeConsultationDraft } from '../lib/consultation/storage';
@@ -131,6 +132,8 @@ const ASYNC_SIGN_OUT_PREFIXES = [
   // device from inheriting the previous user's session and seeing a
   // "Resume?" prompt with someone else's working state.
   'active_workout_session:',
+  // OWN-WORKOUT-M: an own workout that is not saved yet.
+  OWN_DRAFT_PREFIX,
   // Per-user deep-link landing for invite acceptance (R15). The deep-link
   // handler writes `pending_invite_code:<userId>` (or `:anonymous`); the
   // bare `pending_invite_code` legacy key is wiped via ASYNC_SIGN_OUT_KEYS.
