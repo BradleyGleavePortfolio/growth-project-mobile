@@ -65,7 +65,7 @@ export function useMyChallenges(list: readonly CommunityChallenge[], allOrNone =
 /** Joining and logging. The server's answer shows at once in both reads, which are then asked again. */
 export function useChallengeWrites() {
   const qc = useQueryClient();
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ id: string; words: string } | null>(null);
   const keep = (mine: CommunityChallengeParticipation, id: string) => {
     qc.setQueryData<CommunityChallengeDetail>(one(id), (was) => was && { ...was, participation: mine });
     qc.setQueriesData<InfiniteData<CommunityChallengeListPage>>({ queryKey: LISTS }, (was) => was && {
@@ -79,7 +79,7 @@ export function useChallengeWrites() {
     mutationFn: (id: string) => communityChallengesApi.join(id),
     onMutate: () => setProblem(null),
     onSuccess: keep,
-    onError: (err) => setProblem(describeCommunityFailure(err, 'challenge_action').message),
+    onError: (err, id) => setProblem({ id, words: describeCommunityFailure(err, 'challenge_action').message }),
     onSettled: (_mine, _err, id) => { joining.current = false; readAgain(id); },
   });
   const log = useMutation({
@@ -94,8 +94,9 @@ export function useChallengeWrites() {
       join.mutate(id);
     },
     joining: join.isPending,
-    /** Why the last join did not go through. A log that fails is told by its sheet: `log` rejects. */
+    /** Of which challenge the last join did not go through, and why. A log that fails is told by its sheet: `log` rejects. */
     problem,
+    forget: () => setProblem(null),
     log: async (id: string, value: number) => ({ completed: (await log.mutateAsync({ id, value })).completed }),
     logging: log.isPending,
   };
