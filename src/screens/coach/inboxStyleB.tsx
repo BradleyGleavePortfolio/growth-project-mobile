@@ -125,16 +125,16 @@ export function InboxSkeleton({ rows = 5, hero = false }: { rows?: number; hero?
 export const inboxB = StyleSheet.create({
   page: { backgroundColor: B.page },
   filters: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 }, // 44 pt targets (hitSlop) around 36 pt pills, as on Clients
-  chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 18, borderRadius: radius.chip, borderWidth: 1, borderColor: B.line, backgroundColor: B.chip },
-  chipOn: { backgroundColor: B.deep, borderColor: B.deep },
-  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600', color: B.body },
-  chipTextOn: { color: B.onDeep },
+  chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: B.onDeepMuted },
+  chipOn: { backgroundColor: B.onDeep, borderColor: B.onDeep },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600', color: B.onDeep },
+  chipTextOn: { color: B.deep },
   errorCard: { backgroundColor: B.tile, borderRadius: radius.card, padding: 20, gap: 8 },
   errorTitle: { fontFamily: SERIF, fontSize: 24, lineHeight: 31, color: B.ink },
   errorBody: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 23, color: B.body },
   retry: { marginTop: 8, minHeight: 48, borderRadius: radius.button, borderWidth: 1.5, borderColor: B.deep, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   retryText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600', color: B.deep },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginTop: 2, backgroundColor: B.chip, borderRadius: radius.input, borderWidth: 1, borderColor: B.line, paddingHorizontal: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, backgroundColor: B.chip, borderRadius: radius.input, borderWidth: 1, borderColor: B.line, paddingHorizontal: 14 },
   searchOn: { borderColor: B.deep, borderWidth: 1.5 },
   // LS-952 C2: minWidth 0 lets the field give way to the clear control (a web input keeps its own width otherwise)
   searchInput: { flex: 1, minWidth: 0, minHeight: 44, fontFamily: 'Inter_400Regular', fontSize: 16, color: B.ink, paddingVertical: 10 },
@@ -144,12 +144,12 @@ export const inboxB = StyleSheet.create({
 
 const s = StyleSheet.create({
   pressed: { opacity: 0.85 },
-  roman: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 8, paddingRight: 12, paddingVertical: 5, borderRadius: radius.card, borderWidth: 1, borderColor: B.line, backgroundColor: B.chip },
+  roman: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingLeft: 8, paddingRight: 12, paddingVertical: 5, borderRadius: radius.card, borderWidth: 1, borderColor: B.line, backgroundColor: B.chip },
   ring: { flexShrink: 0, borderWidth: 2, borderColor: colors.romanAccent, borderRadius: radius.chip, padding: 2 },
   romanText: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, fontWeight: '600', color: B.deep },
   tile: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: B.tile, borderRadius: radius.card, paddingVertical: 16, paddingHorizontal: 14, marginBottom: 10 },
   ghostTile: { height: 72, borderRadius: radius.card, backgroundColor: B.ghost, marginBottom: 10 },
-  ghostHero: { height: 48, borderRadius: radius.card, backgroundColor: B.ghostHero, marginBottom: 10 },
+  ghostHero: { height: 46, borderRadius: radius.card, backgroundColor: B.ghostHero, marginBottom: 10 },
   mono: { width: 36, height: 36, borderRadius: radius.chip, backgroundColor: B.deep, alignItems: 'center', justifyContent: 'center' },
   monoText: { fontFamily: SERIF, fontSize: 16, lineHeight: 20, color: B.onDeep },
   tileBody: { flex: 1, gap: 4 },

@@ -133,9 +133,9 @@ function findJ(node: unknown, id: string): J | null {
   if (j.props?.testID === id) return j;
   return findJ(j.children ?? [], id);
 }
-/** The loading ghost of Roman's card (InboxSkeleton hero: the 48 pt line) under the inbox's loading state. */
+/** The loading ghost of Roman's card (InboxSkeleton hero: the 46 pt line) under the inbox's loading state. */
 const ghosts = (view: View) => (findJ(view.toJSON(), 'inbox-loading')?.children ?? [])
-  .filter((c) => typeof c !== 'string' && (StyleSheet.flatten(c.props.style as ViewStyle) as ViewStyle | undefined)?.height === 48).length;
+  .filter((c) => typeof c !== 'string' && (StyleSheet.flatten(c.props.style as ViewStyle) as ViewStyle | undefined)?.height === 46).length;
 
 beforeEach(() => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

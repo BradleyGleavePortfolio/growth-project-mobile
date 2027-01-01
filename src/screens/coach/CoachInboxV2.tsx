@@ -302,7 +302,24 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
 
   return (
     <Screen edges={[]} scroll={false} contentStyle={styles.bare} style={inboxB.page} testID="coach-inbox">
-      <InboxTop unread={totalUnread}>
+      <InboxTop unread={totalUnread} filters={(
+        <View style={inboxB.filters} accessibilityRole="tablist">
+          {(['all', 'unread'] as const).map((f) => (
+            <TouchableOpacity
+              key={f}
+              style={[inboxB.chip, filter === f && inboxB.chipOn]}
+              onPress={() => setFilter(f)}
+              hitSlop={{ top: 4, bottom: 4 }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: filter === f }}
+              accessibilityLabel={f === 'all' ? 'All conversations' : 'Unread conversations'}
+            >
+              <Text style={[inboxB.chipText, filter === f && inboxB.chipTextOn]}>{f === 'all' ? 'All' : 'Unread'}</Text>
+            </TouchableOpacity>
+          ))}
+          {busy ? <ActivityIndicator size="small" color={coachInboxB.onDeep} style={styles.busy} /> : null}
+        </View>
+      )}>
         <View style={[inboxB.search, searchQuery.length > 0 && inboxB.searchOn]}>
           <Ionicons name="search" size={20} color={coachInboxB.muted} />
           <TextInput
@@ -320,24 +337,6 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
           ) : null}
         </View>
       </InboxTop>
-      <View style={styles.filters}>
-        <View style={inboxB.filters} accessibilityRole="tablist">
-          {(['all', 'unread'] as const).map((f) => (
-            <TouchableOpacity
-              key={f}
-              style={[inboxB.chip, filter === f && inboxB.chipOn]}
-              onPress={() => setFilter(f)}
-              hitSlop={{ top: 4, bottom: 4 }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: filter === f }}
-              accessibilityLabel={f === 'all' ? 'All conversations' : 'Unread conversations'}
-            >
-              <Text style={[inboxB.chipText, filter === f && inboxB.chipTextOn]}>{f === 'all' ? 'All' : 'Unread'}</Text>
-            </TouchableOpacity>
-          ))}
-          {busy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
-        </View>
-      </View>
 
       <FlatList
         data={rows}
@@ -381,8 +380,8 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
 const styles = StyleSheet.create({
   // InboxTop owns the top: its green runs to the edge, as on Clients.
   bare: { paddingHorizontal: 0, paddingBottom: 0 },
-  filters: { paddingHorizontal: layout.gutter, paddingVertical: 10 },
-  listContent: { paddingHorizontal: layout.gutter, paddingBottom: 100 },
+  listContent: { paddingHorizontal: layout.gutter, paddingTop: 10, paddingBottom: 100 },
   heroWrap: { marginBottom: 8 },
   spinner: { marginTop: 24 },
+  busy: { position: 'absolute', right: '100%', marginRight: 8 }, // beside All, so nothing moves while a pin is saved
 });

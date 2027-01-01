@@ -129,7 +129,7 @@ const GUTTERS: Array<[string, string[]]> = [
   ['AIWorkoutDraftScreen.tsx', ['header', 'scrollContent', 'footer']],
   ['ClientInsightScreen.tsx', ['header', 'scrollContent', 'footer']],
   ['InboxTop.tsx', ['top']], // the green top of both lists (INBOX-LOOK)
-  ['CoachInboxV2.tsx', ['filters', 'listContent']],
+  ['CoachInboxV2.tsx', ['listContent']],
   ['MessagesScreen.tsx', ['listContent']],
   // Its box to write in is the client's own (COACH-CHAT-BOX-M, boxB in StyleBThread): 16 from the edge on both sides of the chat.
   ['ClientMessagesScreen.tsx', ['chatHeader', 'chatList', 'errorBanner']],
