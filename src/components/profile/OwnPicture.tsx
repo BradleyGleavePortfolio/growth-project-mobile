@@ -29,6 +29,7 @@ export const OWN_PICTURE_COPY = {
   askRemove: 'Remove your picture?',
   askRemoveBody: 'Your initials take its place.',
   show: 'Show it in the community',
+  checked: 'An automatic safety check by OpenAI looks at it before it is saved.',
   seenByCoach: 'Only your coaches see it.',
   seenByAll: 'Your coaches and your community see it.',
   seenOfCoach: 'Your clients see it, and so does anyone who opens your invite link.',
@@ -132,6 +133,7 @@ export function OwnPictureWords({ who }: { who: Who }): React.ReactElement | nul
         </View>
       ) : null}
       <StyleCMastText kind="muted">{seen}</StyleCMastText>
+      {own.can_add ? <StyleCMastText kind="muted">{OWN_PICTURE_COPY.checked}</StyleCMastText> : null}
     </View>
   );
 }

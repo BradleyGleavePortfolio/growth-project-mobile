@@ -93,6 +93,7 @@ it('adds a picture: a square written anew, uploaded, checked, then it stands wit
   await open();
   expect(screen.queryByText('Show it in the community')).toBeNull();
   expect(screen.getByText('Only your coaches see it.')).toBeTruthy();
+  expect(screen.getByText('An automatic safety check by OpenAI looks at it before it is saved.')).toBeTruthy();
   await fireEvent.press(screen.getByText('Add a picture'));
   await settle();
   expect(mockPick).toHaveBeenCalledWith(expect.objectContaining({ allowsEditing: true, aspect: [1, 1], exif: false }));

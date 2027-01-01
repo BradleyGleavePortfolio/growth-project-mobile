@@ -103,7 +103,7 @@ function Row({ person, query, onPick }: { person: SpaceMember; query: string; on
       onPress={() => onPick(person)} accessibilityRole="button" accessibilityLabel={`Mention ${name}${coach ? ', Coach' : ''}`}
       style={s.row} testID={`space-mention-row-${person.user_id}`}
     >
-      <MonogramBadge personId={coach ? person.user_id : undefined} name={name} tile={s.tile}>
+      <MonogramBadge personId={coach ? person.user_id : undefined} avatarUrl={person.avatar_url} name={name} tile={s.tile}>
         <View style={[s.tile, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]}>
           <Text style={[coach ? s.coachInitial : s.initial, { color: tile.fg }]}>{name.trim().charAt(0).toUpperCase()}</Text>
         </View>

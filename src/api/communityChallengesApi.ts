@@ -151,6 +151,7 @@ export const ChallengeCommentSchema = z
     created_at: z.string().datetime(),
     removed_at: z.string().optional(),
     removed_by: RemovedBySchema.optional(),
+    avatar_url: z.string().nullish(), // the writer's picture, only with the challenge view header
   })
   .strict();
 export type CommunityChallengeComment = z.infer<typeof ChallengeCommentSchema>;
@@ -354,7 +355,7 @@ export const communityChallengesApi = {
     return call(ChallengeCommentListResponseSchema, () =>
       api.get<unknown>(`/community/challenges/${challengeId}/comments`, {
         params,
-        headers: REMOVED_ROWS_HEADERS,
+        headers: { ...REMOVED_ROWS_HEADERS, ...CHALLENGE_VIEW_HEADERS },
       }),
     );
   },

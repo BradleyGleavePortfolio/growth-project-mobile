@@ -266,7 +266,7 @@ function Person({ m, you, yours, onMessage }: { m: SpaceMember; you: boolean; yo
   return (
     <View style={s.person}>
       <View style={s.personMain} accessible accessibilityLabel={line ? `${name}, ${line.toLowerCase()}` : name} testID={`space-info-person-${m.user_id}`}>
-        <MonogramBadge personId={coach ? m.user_id : undefined} name={name} tile={s.avatar}>
+        <MonogramBadge personId={coach ? m.user_id : undefined} avatarUrl={m.avatar_url} name={name} tile={s.avatar}>
           <View style={[s.avatar, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]}>
             <Text style={[coach ? s.coachInitial : s.initial, { color: tile.fg }]}>{name.trim().charAt(0).toUpperCase()}</Text>
           </View>
