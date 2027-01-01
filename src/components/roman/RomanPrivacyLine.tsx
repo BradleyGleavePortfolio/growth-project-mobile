@@ -46,6 +46,6 @@ function Line({ onPress }: { onPress: () => void }): React.ReactElement | null {
 }
 
 const styles = StyleSheet.create({
-  line: { minHeight: layout.touchMin, justifyContent: 'center', paddingLeft: ROMAN_GREETING_INSET, paddingRight: spacing.xl },
+  line: { minHeight: layout.touchMin, justifyContent: 'center', paddingVertical: spacing.md, paddingLeft: ROMAN_GREETING_INSET, paddingRight: spacing.xl },
   words: { ...typography.bodySmall, fontSize: 13, lineHeight: 18 },
 });
