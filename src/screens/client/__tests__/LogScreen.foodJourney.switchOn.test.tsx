@@ -207,7 +207,7 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
     );
     const view = await render(ui(false));
     if (flow === 'manual') {
-      // C_first's Enter manually opens the add sheet on its manual form (FoodDayView.tsx:338).
+      // To lunch, for it is noon (MEAL-CLOCK). C_first's Enter manually opens the add sheet on its manual form (FoodDayView.tsx:338).
       await fireEvent.press(await screen.findByTestId('food-day-first-manual'));
       await fireEvent.changeText(await screen.findByPlaceholderText('Food name'), 'Rolled oats');
       for (const [index, value] of ['379', '13', '68', '6.5'].entries()) {
@@ -222,9 +222,9 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     await view.rerender(ui(true));
     await view.rerender(ui(false));
-    expect(screen.getByText(flow === 'manual' ? 'Rolled oats added to Breakfast.' : '1 food added to Breakfast.')).toBeTruthy();
+    expect(screen.getByText(flow === 'manual' ? 'Rolled oats added to Lunch.' : '1 food added to Breakfast.')).toBeTruthy();
     expect(logApi.logFood).toHaveBeenCalledTimes(1);
-    expect(logApi.logFood).toHaveBeenCalledWith(expect.objectContaining({ date: mockDate, meal_type: 'breakfast' }));
+    expect(logApi.logFood).toHaveBeenCalledWith(expect.objectContaining({ date: mockDate, meal_type: flow === 'manual' ? 'lunch' : 'breakfast' }));
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
