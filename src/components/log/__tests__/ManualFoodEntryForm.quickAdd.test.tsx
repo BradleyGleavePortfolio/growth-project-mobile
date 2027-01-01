@@ -2,6 +2,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import ManualFoodEntryForm from '../ManualFoodEntryForm';
+import { QuantityPickerContent } from '../QuantityPickerModal';
 import DayTotalsLine from '../day/DayTotalsLine';
 
 const fields = { foodName: 'Shake', calories: '180', protein: '30', carbs: '', fat: '', quantity: '1', unit: 'serving' };
@@ -47,4 +48,17 @@ it("the day's line says which sums are not whole", async () => {
   expect(screen.getByText(/Carbs and fat of 1 food are not known\.$/)).toBeTruthy();
   await view.rerender(<DayTotalsLine s={s} totals={{ ...totals, notKnown: null }} />);
   expect(screen.queryByText(/not known/)).toBeNull();
+});
+
+it('another unit of a food whose carbs are not known is the same food, and still says so', async () => {
+  const soup = { id: 'soup', name: 'Soup', calories: 50, protein: 5, carbs: NaN, fat: 2, nutrient_basis: 'PER_100G', serving_size: '1 bowl', serving_size_grams: 240, supports_volume_units: false } as const;
+  const unit = jest.fn();
+  const sheet = (selectedUnit: string, quantityInput: string) => (
+    <QuantityPickerContent selectedFood={soup} quantityInput={quantityInput} selectedUnit={selectedUnit} onQuantityChange={jest.fn()} onUnitChange={unit} onConfirm={jest.fn()} onCancel={jest.fn()} />
+  );
+  const view = await render(sheet('g', '120'));
+  await fireEvent.press(screen.getByLabelText('Portion unit serving'));
+  expect(unit).toHaveBeenCalledWith('serving', '0.5');
+  await view.rerender(sheet('serving', '0.5'));
+  expect(screen.getByTestId('portion-summary')).toHaveTextContent('60 kcal, 6 g protein, carbs not known, 2 g fat.');
 });
