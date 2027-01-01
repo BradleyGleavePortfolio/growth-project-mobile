@@ -34,7 +34,7 @@ describe('another unit is the same food', () => {
     await render(<Sheet food={chicken} quantity="120" unit="g" />);
     await tab('serving');
     expect(amount()).toBe('0.7');
-    expect(screen.getByTestId('portion-summary')).toHaveTextContent(/^199\u00A0kcal/);
+    expect(screen.getByTestId('portion-summary')).toHaveTextContent('199 kcal, 37 g protein, 0 g carbs, 4 g fat.');
     await tab('oz');
     expect(amount()).toBe('4.23');
     await tab('oz');
@@ -69,10 +69,10 @@ it('the Add sheet: search first, then "Enter manually" and the photo, and no sec
     searchError={null} searchResults={[]} didYouMean={[]} recentTab="recent" onRecentTabChange={nothing} recentFoods={[]} frequentFoods={[]} onSelectFood={nothing}
     onEnterManualMode={typeIt} onMealPhoto={nothing} {...more} />;
   const page = await render(sheet());
-  const read = JSON.stringify(screen.toJSON());
-  const at = ['food-search-line', 'Enter manually', 'Photo of a meal', 'food-search-tabs'].map((what) => read.indexOf(what));
-  expect(at).toEqual([...at].sort((a, b) => a - b));
-  expect(at[0]).toBeGreaterThan(-1);
+  const drawn = screen.root!.queryAll((node) => !!node.props.testID || node.props.accessibilityRole === 'button')
+    .map((node) => node.props.testID ?? node.props.accessibilityLabel);
+  const ways = ['food-search-line', 'Enter manually', 'Photo of a meal', 'food-search-tabs'];
+  expect(drawn.filter((what) => ways.includes(what))).toEqual(ways);
   await fireEvent.press(screen.getByRole('button', { name: 'Enter manually' }));
   expect(typeIt).toHaveBeenCalledWith();
   for (const more of [{}, { browseUnavailable: true }, { searchQuery: 'zzzz' }, { searchQuery: 'whey', searchResults: [whey] }, { searchQuery: 'whey', searchError: 'Search unavailable.' }]) {

@@ -159,7 +159,7 @@ describe('FOOD-1-M R2 the Food tab after midnight, on the Style C day', () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId('food-day-add'));
     });
-    await fireEvent.press(await screen.findByText('Quick add'));
+    await fireEvent.press(await screen.findByText('Enter manually'));
     expect(await fillManualAndLog()).toMatchObject({ date: '2026-10-28' });
   });
 });

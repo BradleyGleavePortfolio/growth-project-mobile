@@ -53,7 +53,7 @@ it("builds the owner's bowl in eight taps, with the total and what is left in si
 });
 
 it('LAST-MENDS-3: the protein left is what the day says after the bowl is logged', async () => {
-  // 22.5 g and the 46 g of the bowl are 68.5 g, 69 on every page: 71 of 140 are left.
+  // Half a gram in the day: every page rounds the sum, not what is left of it.
   await open(chipotle, { meal: meal('supergreens', 'chicken:half', 'steak:half'), day: { ...day!, eaten: { kcal: 380, protein_g: 22.5 } } });
   const { protein_g } = totalOf(chipotle, meal('supergreens', 'chicken:half', 'steak:half'));
   expect(words('built-day')).toContain(`${140 - Math.round(22.5 + protein_g)} g protein left`);

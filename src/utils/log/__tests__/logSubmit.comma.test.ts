@@ -1,4 +1,4 @@
-/** DECISION on growth-project-mobile#1253, point 5: a number typed with a comma in the client's own Quick add. */
+/** DECISION on growth-project-mobile#1253, point 5: a number typed with a comma in the client's own Enter manually. */
 import { enqueue } from '../../../services/foodLogQueue';
 import { submitManualLogOffline } from '../logSubmit';
 

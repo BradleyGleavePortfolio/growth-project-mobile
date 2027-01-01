@@ -19,7 +19,7 @@ function Harness(p: { left?: { kcal: number; protein: number } | null; onAddAnot
   return (
     <QuantityPickerContent selectedFood={chicken} quantityInput={qty} selectedUnit="g" mealLabel="Lunch"
       onQuantityChange={setQty} onUnitChange={jest.fn()} onCancel={p.onCancel ?? jest.fn()} onConfirm={p.onConfirm ?? jest.fn()}
-      dayLeft={p.left} onAddAnother={p.onAddAnother} />
+      day={p.left && { target: { calories: p.left.kcal, protein: p.left.protein }, eaten: { calories: 0, protein: 0 } }} onAddAnother={p.onAddAnother} />
   );
 }
 
