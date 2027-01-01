@@ -147,7 +147,7 @@ export default function ChallengesTab({ challenges, onRead, saved }: {
           visible={sheet.open}
           challenge={sheet.challenge}
           participation={sheet.mine ?? null}
-          onSubmit={(value) => writes.log(sheet.challenge.id, value)}
+          onSubmit={(value, correct) => writes.log(sheet.challenge.id, value, correct)}
           onClose={() => setSheet({ ...sheet, open: false })}
           submitting={writes.logging}
           testID="community-challenge-progress"
