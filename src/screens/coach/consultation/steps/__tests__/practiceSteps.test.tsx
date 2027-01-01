@@ -249,7 +249,7 @@ describe('K5-K8 in the flow (default registry, nothing injected)', () => {
     const ui = await render(<CoachConsultationFlow userId="c2" user={{ name: 'Ana' }} api={api} onComplete={jest.fn()} />);
     await waitFor(() => expect(ui.getByTestId('k6-error')).toBeTruthy());
     await fireEvent.press(ui.getByTestId('k6-later'));
-    expect(ui.getByText('Your link is in Settings > Invite Codes.')).toBeTruthy();
+    expect(ui.getByText('Your link is in Settings > Codes.')).toBeTruthy();
   });
 
   it('offers K7 between K6 and K8 when the importer is on and the coach has clients', async () => {

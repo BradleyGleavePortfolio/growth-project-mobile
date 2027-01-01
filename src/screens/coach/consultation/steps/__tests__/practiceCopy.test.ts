@@ -21,7 +21,7 @@ describe('K8 summary sentences', () => {
     expect(out.map((s) => s.key)).toEqual(['card', 'link']);
     expect(out[0].sentence).toBe('Jordan Reyes.');
     expect(practiceSummary({}).map((s) => s.key)).toEqual(['link']);
-    expect(practiceSummary({}).slice(-1)[0].sentence).toBe('Your link is in Settings > Invite Codes.');
+    expect(practiceSummary({}).slice(-1)[0].sentence).toBe('Your link is in Settings > Codes.');
     expect(practiceSummary({ linkLoaded: true }).slice(-1)[0].sentence).toBe('Your link is ready to share.');
   });
 

@@ -561,7 +561,7 @@ describe("MoneyScreen", () => {
     const { findByTestId, getByText } = await render(<MoneyScreen />);
     const row = await findByTestId("money-buy-credits");
     expect(row.props.accessibilityLabel).toBe("Buy more AI credits");
-    getByText("Buy more credits");
+    getByText("Buy more AI credits");
     await fireEvent.press(row);
     expect(mockNavigate).toHaveBeenCalledWith("CreditPackCheckout", undefined);
   });

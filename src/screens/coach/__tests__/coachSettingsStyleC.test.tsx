@@ -182,21 +182,21 @@ type Row = [label: string, icon: string, target: unknown[] | null, detail?: stri
 const TODAY: [string, Row[]][] = [
   ['Account', [['Name', 'person-outline', null], ['Email', 'mail-outline', null], ['Bio', 'create-outline', null], ['Change password', 'lock-closed-outline', null]]],
   ['Owner', [['Featured coach', 'star-outline', tab('FeaturedCoachEditor')]]],
-  ['Client management', [['Active clients', 'people-outline', null], ['Import my records', 'cloud-download-outline', ['ImportData']], ['Invite codes', 'link-outline', tab('InviteCodes')],
-    ['Bulk invite clients', 'mail-outline', tab('BulkInvite')], ['Invites & email', 'paper-plane-outline', tab('CoachInvites')]]],
-  ['Payments', [['Packages', 'pricetags-outline', ['CoachPackagesList']], ['Payouts (Stripe Connect)', 'wallet-outline', ['CoachConnect']],
+  ['Client management', [['Active clients', 'people-outline', null], ['Import my records', 'cloud-download-outline', ['ImportData']], ['Codes', 'link-outline', tab('InviteCodes')],
+    ['Invite clients by email', 'mail-outline', tab('BulkInvite')], ['Invites', 'paper-plane-outline', tab('CoachInvites')]]],
+  ['Payments', [['Packages', 'pricetags-outline', ['CoachPackagesList']], ['Payouts', 'wallet-outline', ['CoachConnect']],
     ['Money', 'cash-outline', ['MoneyStack', { screen: 'CoachMoney', pop: true }]], ['AI credits', 'pie-chart-outline', null]]],
-  ['Coach tools', [['Workout builder', 'barbell-outline', ['Templates', { screen: 'CoachWorkoutBuilder', initial: false }]], ['Booking inbox', 'calendar-outline', calendar('CoachBookingInbox')],
-    ['Availability', 'time-outline', calendar('CoachAvailabilityEditor', { params: { coachId: 'c1' } })], ['Booking options', 'options-outline', calendar('CoachBookingOptions')],
+  ['Coach tools', [['New workout plan', 'barbell-outline', ['Templates', { screen: 'CoachWorkoutBuilder', initial: false }]], ['Calendar', 'calendar-outline', calendar('CoachBookingInbox')],
+    ['Weekly availability', 'time-outline', calendar('CoachAvailabilityEditor', { params: { coachId: 'c1' } })], ['Booking options', 'options-outline', calendar('CoachBookingOptions')],
     ['Appointment types', 'list-outline', calendar('CoachAppointmentTypes', { params: { coachId: 'c1' } })], ['Time off', 'airplane-outline', calendar('CoachTimeOff')]]],
   ['Business', [['Business profile', 'business-outline', ['CoachTeamProfile']]]],
-  ['Notifications', [['Notification preferences', 'notifications-outline', tab('NotificationPreferences', { initial: false })]]],
+  ['Notifications', [['Notification settings', 'notifications-outline', tab('NotificationPreferences', { initial: false })]]],
   ['App preferences', [['Haptics', 'phone-portrait-outline', null]]],
   ['Security', [['Biometric unlock', '', null]]],
   ['Concierge', [['Roman', '', ['RomanChat'], 'Ask about programming, nutrition or running your practice.']]],
   ['Privacy', [['Roman (AI by Anthropic)', 'shield-checkmark-outline', null], ['Blocked users', 'ban-outline', ['BlockedUsers'], "Review and unblock people you've blocked from DMs"],
     ['Your conversations with Roman', 'time-outline', ['RomanConversations'], 'Kept until you delete them or your account']]],
-  ['Privacy and data', [['Trust and privacy', 'shield-checkmark-outline', ['TrustCenter']], ['My data', 'download-outline', ['DataExport']], ['Delete my account', 'trash-outline', ['DeleteAccount']]]],
+  ['Privacy and data', [['Trust & Privacy', 'shield-checkmark-outline', ['TrustCenter']], ['My data', 'download-outline', ['DataExport']], ['Delete account', 'trash-outline', ['DeleteAccount']]]],
   ['Support', [['Support', 'chatbubble-ellipses-outline', ['SupportInbox'], 'Write to the support team.'], ['Help center', 'help-circle-outline', null, 'Guides for inviting clients, billing, and troubleshooting']]],
 ];
 const NOT_FOR: Record<string, string[]> = {
@@ -249,10 +249,10 @@ it('4: a screen reader hears the words that stand there, what more was said is t
   for (const n of pressed) expect(n.props.accessibilityLabel).toBe(wordsIn(n).join(', '));
   const hints: Record<string, string> = {
     Money: 'Opens earnings, payouts and business numbers', 'Import my records': 'Import data from another platform',
-    'Notification preferences': 'Channel and quiet-hour controls', Roman: 'Ask about programming, nutrition or running your practice.',
+    'Notification settings': 'Channel and quiet-hour controls', Roman: 'Ask about programming, nutrition or running your practice.',
     'Blocked users': "View and manage the users you've blocked", 'Your conversations with Roman': 'See, open and delete your past conversations with Roman',
     'My data': 'Download a copy of your personal data',
-    'Delete my account': 'Opens the account deletion screen with a 14-day grace period', Support: 'Opens the support page', 'Help center': 'Opens the help center in your browser',
+    'Delete account': 'Opens the account deletion screen with a 14-day grace period', Support: 'Opens the support page', 'Help center': 'Opens the help center in your browser',
   };
   for (const [label, hint] of Object.entries(hints)) expect([label, button(row(ui, label)).props.accessibilityHint]).toEqual([label, hint]);
   const ids = ['settings-header', 'settings-featured-coach', 'settings-active-clients', 'settings-active-clients-value', 'settings-import-data', 'settings-bulk-invite', 'settings-invites-and-email',
@@ -347,7 +347,7 @@ it('8: the three states of the deletion row, with today\'s words', async () => {
   let ui = await show();
   expect(ui.getByLabelText('Account deletion, Checking\u2026').props.accessibilityRole).toBeUndefined();
   await status.give({ state: 'none' });
-  expect(flat(ui.getByText('Delete my account')).color).toBe(colors.error);
+  expect(flat(ui.getByText('Delete account')).color).toBe(colors.error);
   await ui.unmount();
   wire['GET /me/delete-account/status'] = says({ state: 'confirmed', purge_after: '2027-01-08T12:00:00.000Z' });
   ui = await show();
@@ -366,7 +366,7 @@ it('8: a deletion that is canceled is gone from the row at once, and a read that
   const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)![2];
   await act(async () => { await buttons?.find((b) => b.text === 'Keep account')?.onPress?.(); });
   expect(gone(ui.queryByText('Deletion scheduled'))).toBe(true);
-  expect(gone(ui.queryByText('Delete my account'))).toBe(false);
+  expect(gone(ui.queryByText('Delete account'))).toBe(false);
   expect(jest.mocked(Alert.alert).mock.calls.at(-1)).toEqual(['Deletion canceled', 'Your account is no longer scheduled for deletion.']);
 });
 
@@ -957,5 +957,5 @@ it('16: back from a page behind a row nothing on the page goes and comes again, 
   expect(JSON.stringify(ui.toJSON())).toBe(before);
   // The new answers still count.
   await deletion.give({ state: 'none' });
-  expect(ui.getByText('Delete my account')).toBeTruthy();
+  expect(ui.getByText('Delete account')).toBeTruthy();
 });

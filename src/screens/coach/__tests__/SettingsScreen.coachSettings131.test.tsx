@@ -230,7 +230,7 @@ describe('Notification preferences row', () => {
   it('opens the coach NotificationPreferences screen, with the Clients list below it', async () => {
     const r = await mount();
     await act(async () => {
-      fireEvent.press(r.getByLabelText('Notification preferences'));
+      fireEvent.press(r.getByLabelText('Notification settings'));
     });
     await waitFor(() => expect(r.getByText('Notification preferences screen')).toBeTruthy());
     expect(ref.getCurrentRoute()?.name).toBe('NotificationPreferences');
@@ -250,14 +250,14 @@ it('the Support row says what the page behind it does, with e-mail and with a ch
 describe('Import my records row', () => {
   const place = (r: Awaited<ReturnType<typeof mount>>) => {
     const words = JSON.stringify(r.toJSON());
-    return ['Active clients', 'Import my records', 'Invite codes', 'Bulk invite clients']
+    return ['Active clients', 'Import my records', 'Codes', 'Invite clients by email']
       .map((w): [string, number] => [w, words.indexOf(`"${w}"`)]).filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1]).map(([w]) => w);
   };
 
   it.each([['the store build (import switch on)', true], ['the switch off', false]])('%s: no row while the flow is not ready', async (_what, on) => {
     jest.replaceProperty(featureFlags, 'extensionImport', on);
     const r = await mount();
-    expect(place(r)).toEqual(['Active clients', 'Invite codes', 'Bulk invite clients']);
+    expect(place(r)).toEqual(['Active clients', 'Codes', 'Invite clients by email']);
     expect(r.queryByTestId('settings-import-data')).toBeNull();
     expect(r.queryByText(/import/i)).toBeNull();
   });
@@ -266,7 +266,7 @@ describe('Import my records row', () => {
     mockImportReady = true;
     jest.replaceProperty(featureFlags, 'extensionImport', true);
     const r = await mount();
-    expect(place(r)).toEqual(['Active clients', 'Import my records', 'Invite codes', 'Bulk invite clients']);
+    expect(place(r)).toEqual(['Active clients', 'Import my records', 'Codes', 'Invite clients by email']);
     await fireEvent.press(r.getByTestId('settings-import-data'));
     expect(ref.getCurrentRoute()?.name).toBe('ImportData');
     await r.unmount();

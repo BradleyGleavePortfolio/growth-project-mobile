@@ -144,16 +144,16 @@ describe("PK-2 Money page: AI pool with Buy more credits", () => {
     const r = await openMoneyFromHome();
     expect(mockGet).toHaveBeenCalledWith("/coach/ai/budget");
     expect(r.getByTestId("money-ai-pool-amount").props.children).toBe("$42 / $125");
-    expect(r.getByText(/^AI Usage:/)).toBeTruthy();
+    expect(r.getByText(/^AI credits:/)).toBeTruthy();
     expect(r.getByTestId("money-ai-pool-fill")).toHaveStyle({ width: "33.6%" });
-    expect(r.getByLabelText("AI Usage: $42 / $125").props.accessibilityValue).toEqual({
+    expect(r.getByLabelText("AI credits: $42 / $125 used").props.accessibilityValue).toEqual({
       min: 0,
       max: 100,
       now: 34,
     });
 
     await act(async () => {
-      fireEvent.press(r.getByText("Buy more credits")); // tap 2
+      fireEvent.press(r.getByText("Buy more AI credits")); // tap 2
     });
     expect(ref.getCurrentRoute()?.name).toBe("CreditPackCheckout");
     // PK-1 Option 1: no pack is preselected; the coach picks it there.
@@ -196,7 +196,7 @@ describe("PK-2 Money page: AI pool with Buy more credits", () => {
     await r.findByTestId("money-head-coach");
     expect((await r.findByTestId("money-ai-pool-amount")).props.children).toBe("$42 / $125");
     await act(async () => {
-      fireEvent.press(r.getByText("Buy more credits"));
+      fireEvent.press(r.getByText("Buy more AI credits"));
     });
     expect(ref.getCurrentRoute()?.name).toBe("CreditPackCheckout");
   });

@@ -364,7 +364,7 @@ describe('3 and 4 the sign-up talk', () => {
     expect(view.queryByText(/ready to share|Share your link there/)).toBeNull();
     // Another coach on the same phone, whose link this phone has not read: as today.
     const other = await ready('coach-other');
-    expect(other.link).toHaveTextContent('Your linkYour link is in Settings > Invite Codes.');
+    expect(other.link).toHaveTextContent('Your linkYour link is in Settings > Codes.');
   });
 
   it.each(['false', 'missing'] as const)('the field %s: the page after it is as today', async (says) => {
@@ -379,7 +379,7 @@ describe('3 and 4 the sign-up talk', () => {
     mockCoach = 'coach-fails';
     await open(PLACES[2], 'fails');
     const { view, link } = await ready('coach-fails');
-    expect(link).toHaveTextContent('Your linkYour link is in Settings > Invite Codes.');
+    expect(link).toHaveTextContent('Your linkYour link is in Settings > Codes.');
     expect(view.getByText('Next is your Clients page. Share your link there to bring in your first client.')).toBeTruthy();
   });
 });
