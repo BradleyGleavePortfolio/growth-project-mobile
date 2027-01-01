@@ -56,24 +56,24 @@ const onList = (type: ListType) => (item: ListItem) => fromShopping(item) === (t
 /** What is still to get, one food once (GROCERY-PAGE-M). */
 export const toGet = (rows: ListItem[], type: ListType) => linesOf(rows.filter(onList(type))).filter((line) => !line.checked).length;
 
-/** ctx#527 style 1, the Masthead switch (src/build.py:120-123): two equal segments inside a 1 pt forest-band line, 4 pt
- *  inset and gap; the chosen one bone with ink, a check and weight 600, so it is told by more than colour; each label
- *  with its to-get count, wrapping under it at large text, never cut. Spoken as a tab: "Grocery, 4 to get". */
-function ListSwitch({ chosen, counts, onChoose }: { chosen: ListType; counts: Record<ListType, number>; onChoose: (type: ListType) => void }) {
+/** ctx#527 style 1, the Masthead switch (src/build.py:120-123): equal segments inside a 1 pt forest-band line, 4 pt
+ *  inset and gap; the chosen one bone with ink, a check and weight 600, so it is told by more than colour; a label with
+ *  its to-get count wraps under it at large text, never cut. Spoken as a tab: "Grocery, 4 to get". */
+export function ListSwitch<T extends string>({ tabs, chosen, onChoose }: { tabs: { id: T; tab: string; left?: number }[]; chosen: T; onChoose: (id: T) => void }) {
   const { semanticColors: sc } = useTheme();
   return (
     <View accessibilityRole="tablist" style={[switchStyles.bar, { borderColor: sc.surface.forestBandLine }]}>
-      {LIST_TYPES.map((type) => {
-        const on = type === chosen;
+      {tabs.map(({ id, tab, left }) => {
+        const on = id === chosen;
         // The bone fill is bone in both themes, so its words stay ink (the theme's textPrimary turns light in dark mode).
         const ink = on ? palette.ink : withAlpha(sc.textOnAccent, 0.86);
         return (
           <Pressable
-            key={type}
+            key={id}
             accessibilityRole="tab"
-            accessibilityLabel={`${LISTS[type].tab}, ${counts[type]} to get`}
+            accessibilityLabel={left === undefined ? tab : `${tab}, ${left} to get`}
             accessibilityState={{ selected: on }}
-            onPress={() => onChoose(type)}
+            onPress={() => onChoose(id)}
             style={[switchStyles.segment, on && { backgroundColor: sc.textOnAccent }]}
           >
             {on ? (
@@ -81,11 +81,46 @@ function ListSwitch({ chosen, counts, onChoose }: { chosen: ListType; counts: Re
                 <Ionicons name="checkmark" size={14} color={ink} />
               </View>
             ) : null}
-            <Text maxFontSizeMultiplier={1.3} style={[switchStyles.label, on && switchStyles.labelOn, { color: ink }]}>{LISTS[type].tab}</Text>
-            <Text maxFontSizeMultiplier={1.3} style={[switchStyles.label, switchStyles.count, { color: ink }]}>{counts[type]}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={[switchStyles.label, on && switchStyles.labelOn, { color: ink }]}>{tab}</Text>
+            {left === undefined ? null : <Text maxFontSizeMultiplier={1.3} style={[switchStyles.label, switchStyles.count, { color: ink }]}>{left}</Text>}
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** One line of a list: the ring, the name, how much, why it is there, and the cross that takes it off. */
+export function ListRow({ line, from, done = line.checked, styles, onToggle, onRemove }: {
+  line: GroceryLine; from: string | null; done?: boolean; styles: ReturnType<typeof makeStyles>; onToggle: () => void; onRemove: () => void;
+}) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <View style={styles.itemRow}>
+      <TouchableOpacity
+        accessibilityRole="checkbox" accessibilityLabel={`${done ? 'Uncheck' : 'Check'} ${line.name}`} accessibilityState={{ checked: done }}
+        style={styles.checkbox}
+        onPress={onToggle}
+        activeOpacity={0.7}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <StyleCCheck checked={done} />
+      </TouchableOpacity>
+      {/* One hand in the shop: the name and the amount tick too. A screen reader has the ring for it and reads these as words. */}
+      <Pressable accessible={false} onPress={onToggle} style={styles.itemContent}>
+        <Text style={[styles.itemName, from ? styles.itemNameOver : null, done && styles.itemNameChecked]}>{line.name}</Text>
+        {line.amount ? <Text style={[styles.itemMeta, from ? styles.itemMetaOver : null]}>{line.amount}</Text> : null}
+        {from ? <Text style={styles.itemFrom}>{from}</Text> : null}
+      </Pressable>
+      <TouchableOpacity
+        accessibilityRole="button" accessibilityLabel={`Remove ${line.name}`}
+        style={styles.deleteBtn}
+        onPress={onRemove}
+        activeOpacity={0.7}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <Ionicons name="close" size={20} color={sc.textMuted} />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -267,37 +302,10 @@ export default function GroceryListScreen() {
     );
   }, [checked.length, chosen, clearCheckedMutation, queryClient]);
 
-  const renderLine = (line: GroceryLine) => {
-    const from = sources.length > 1 && line.from.length > 0 ? capital(sourceWords(line.from, titleOf)) : null;
-    return (
-    <View style={styles.itemRow}>
-      <TouchableOpacity
-        accessibilityRole="checkbox" accessibilityLabel={`${line.checked ? 'Uncheck' : 'Check'} ${line.name}`} accessibilityState={{ checked: line.checked }}
-        style={styles.checkbox}
-        onPress={() => handleToggle(line)}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <StyleCCheck checked={line.checked} />
-      </TouchableOpacity>
-      {/* One hand in the shop: the name and the amount tick too. A screen reader has the ring for it and reads these as words. */}
-      <Pressable accessible={false} onPress={() => handleToggle(line)} style={styles.itemContent}>
-        <Text style={[styles.itemName, from ? styles.itemNameOver : null, line.checked && styles.itemNameChecked]}>{line.name}</Text>
-        {line.amount ? <Text style={[styles.itemMeta, from ? styles.itemMetaOver : null]}>{line.amount}</Text> : null}
-        {from ? <Text style={styles.itemFrom}>{from}</Text> : null}
-      </Pressable>
-      <TouchableOpacity
-        accessibilityRole="button" accessibilityLabel={`Remove ${line.name}`}
-        style={styles.deleteBtn}
-        onPress={() => handleDelete(line)}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <Ionicons name="close" size={20} color={colors.textMuted} />
-      </TouchableOpacity>
-    </View>
-    );
-  };
+  const renderLine = (line: GroceryLine) => (
+    <ListRow line={line} from={sources.length > 1 && line.from.length > 0 ? capital(sourceWords(line.from, titleOf)) : null} styles={styles}
+      onToggle={() => handleToggle(line)} onRemove={() => handleDelete(line)} />
+  );
 
   const listData: Array<GroceryLine | { type: 'header'; label: string; count: number }> = sectionsOf(lines)
     .flatMap((section) => [{ type: 'header' as const, label: section.title, count: section.lines.length }, ...section.lines]);
@@ -314,7 +322,7 @@ export default function GroceryListScreen() {
       <StyleCMasthead title={list.title} onBack={() => navigation.goBack()}>
         {/* ctx#527 style 1: the switch once the read has answered (operator R3), then the chosen list's summary. */}
         {!isLoading && !failed ? (
-          <ListSwitch chosen={chosen} counts={counts} onChoose={choose} />
+          <ListSwitch tabs={LIST_TYPES.map((id) => ({ id, tab: LISTS[id].tab, left: counts[id] }))} chosen={chosen} onChoose={choose} />
         ) : null}
         {!isLoading && !failed && items.length > 0 ? (
           <View style={switchStyles.summary}>

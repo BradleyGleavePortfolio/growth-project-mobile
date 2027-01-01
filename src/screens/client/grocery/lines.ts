@@ -67,7 +67,7 @@ export function linesOf(items: ListItem[]): GroceryLine[] {
  *  person typed stands on top, as in a short list: it lands under the field it was typed in. */
 const GROUPS_FROM = 12;
 
-export function sectionsOf(lines: GroceryLine[]): { title: string; lines: GroceryLine[] }[] {
+export function sectionsOf<L extends GroceryLine>(lines: L[]): { title: string; lines: L[] }[] {
   const toGet = lines.filter((line) => !line.checked);
   const grouped = lines.length >= GROUPS_FROM && lines.some((line) => !line.typed);
   const sections = grouped

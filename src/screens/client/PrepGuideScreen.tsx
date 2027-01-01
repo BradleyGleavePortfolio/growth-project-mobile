@@ -16,6 +16,8 @@ import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/rea
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { prepGuideApi, listsApi } from '../../services/api';
 import { typedWords } from './grocery/amounts';
+import { ONE_LIST_KEY } from './grocery/changes';
+import { shopWords, useOneList } from './grocery/oneList';
 import { groceryItems } from './mealplan/planMeal';
 
 import FadeInView from '../../components/FadeInView';
@@ -118,10 +120,18 @@ export default function PrepGuideScreen() {
 
   const openRecipe = useCallback((recipeId: string) => navigation.navigate('RecipeDetail', { recipeId }), [navigation]);
 
+  // SHOP-V1-M: the one list takes a recipe as a whole, and only what of it does not stand there already.
+  const one = !!useOneList().list;
   const addToGroceryMutation = useMutation({
     // GROCERY-PAGE-M: each recipe's own lines, so the grocery list knows which recipe a food is for and can take it off. The list
     // adds one food up itself. A recipe that cannot be read: this page's sums go, as before.
     mutationFn: async (guide: PrepGuideData) => {
+      if (one) {
+        const puts = await Promise.allSettled(guide.recipes.map(({ id }) => listsApi.putRecipeOnOneList(id)));
+        const counts = puts.flatMap((put) => (put.status === 'fulfilled' ? [put.value.data.added] : []));
+        if (counts.length === 0) throw new Error('no recipe went on the list');
+        return counts.reduce((sum, n) => sum + n, 0);
+      }
       const answers = await Promise.all(guide.recipes.map(({ id }) => queryClient.fetchQuery(recipeRead<PageRecipe>(id)))).catch(() => []);
       const lines = answers.every(given) ? answers.flatMap((answer) => groceryItems(given(answer) ?? null, null)) : [];
       await listsApi.bulkAdd('grocery', lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => {
@@ -134,18 +144,18 @@ export default function PrepGuideScreen() {
     onSuccess: (added) => {
       void HapticService.success();
       // Invalidate grocery list so it's fresh when user navigates to it
-      void queryClient.invalidateQueries({ queryKey: ['lists', 'grocery'] });
+      void queryClient.invalidateQueries({ queryKey: one ? ONE_LIST_KEY : ['lists', 'grocery'] });
       setAdded(added);
     },
     onError: () =>
-      Alert.alert('Could not add the ingredients', 'Nothing was added to your grocery list. Try again.'),
+      Alert.alert('Could not add the ingredients', shopWords('Nothing was added to your grocery list. Try again.', one)),
   });
 
   const handleAddToGrocery = useCallback(() => {
     if (!data?.aggregated_ingredients.length) return;
     Alert.alert(
-      'Add to Grocery List?',
-      `Add ${plural(data.aggregated_ingredients.length, 'ingredient')} from these recipes to your grocery list?`,
+      shopWords('Add to Grocery List?', one),
+      shopWords(`Add ${plural(data.aggregated_ingredients.length, 'ingredient')} from these recipes to your grocery list?`, one),
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -154,7 +164,7 @@ export default function PrepGuideScreen() {
         },
       ],
     );
-  }, [data, addToGroceryMutation]);
+  }, [data, addToGroceryMutation, one]);
 
   return (
     <Screen edges={['top']} scroll={false} {...page} testID="grocery-prep-screen">
@@ -282,8 +292,9 @@ export default function PrepGuideScreen() {
         )}
       </StyleCPaper>
       </ScrollView>
-      {/* Add all: one full-width button pinned under the list (ctx#457), the same confirm and words as before. */}
-      {shown ? (
+      {/* Add all: one full-width button pinned under the list (ctx#457), the same confirm and words as before. The food of a plan is on the
+          one list by itself. */}
+      {shown && !(one && fromPlan) ? (
         <View style={styles.foot}>
           <TouchableOpacity
             accessibilityRole="button" accessibilityLabel="Add all ingredients"
@@ -307,8 +318,8 @@ export default function PrepGuideScreen() {
     <StyleCSheet
       visible={added != null}
       icon="cart-outline"
-      title="Added to Grocery List"
-      body={`${plural(added ?? 0, 'ingredient')} added to your grocery list.`}
+      title={shopWords('Added to Grocery List', one)}
+      body={shopWords(added === 0 ? 'Everything here is on your grocery list.' : `${plural(added ?? 0, 'ingredient')} added to your grocery list.`, one)}
       action="View List"
       onAction={() => { setAdded(null); navigation.navigate('GroceryList'); }}
       link="OK"
