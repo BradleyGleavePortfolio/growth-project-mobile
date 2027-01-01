@@ -231,8 +231,8 @@ const TAB_BUTTON_PADDING = 5;
  * ROMAN-CHAT (the owner's Samsung, 01-01): in six equal tabs "Community" had 5 points to the edge of a phone 412 wide, and
  * none with the letters a little larger. A long word has a wider tab; the letters keep their size.
  */
-const TAB_SHARE: Record<string, number> = { CalendarTab: 1.1, MoreTab: 0.9, CommunityTab: 1.35 };
-const TAB_SHARES = 6.35; // of all six; with one switched off the others only have more
+const TAB_SHARE: Record<string, number> = { CalendarTab: 1.15, MoreTab: 0.85, CommunityTab: 1.6 };
+const TAB_SHARES = 6.6; // of all six; with one switched off the others only have more
 const tabShare = (route: string) => TAB_SHARE[route] ?? 1;
 // ─── Param lists ──────────────────────────────────────────────────────────────
 

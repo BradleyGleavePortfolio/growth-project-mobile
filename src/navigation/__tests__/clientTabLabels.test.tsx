@@ -96,7 +96,7 @@ it.each([320, 360, 390, 412])('every label is whole on a phone %i wide, at every
       expect({ word, whole: drawn <= tab }).toEqual({ word, whole: true });
       if (fontScale === 1) expect(fontSize).toBe(typography.tabLabel.fontSize);
       if (fontScale === 1 && width >= 360 && word === 'Community') expect((tab - drawn) / 2).toBeGreaterThanOrEqual(8);
-      if (width === 412 && word === 'Community') expect((tab - drawn) / 2).toBeGreaterThanOrEqual(5);
+      if (width >= 360 && word === 'Community') expect((tab - drawn) / 2).toBeGreaterThanOrEqual(5);
     }
     await view.unmount();
     dims.mockRestore();
