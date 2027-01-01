@@ -266,7 +266,7 @@ describe('You home', () => {
     let last = '';
     for (const el of screen.getAllByText(/./)) {
       const said = String(el.props.children);
-      if (el.props.accessibilityRole === 'header') { last = said; groups[last] = []; }
+      if (el.props.accessibilityRole === 'header') { last = said; groups[last] = []; continue; }
       const row = screen.queryAllByTestId(/^you-row-/).find((r) => r.props.accessibilityLabel?.split(',')[0] === said);
       if (row && last) groups[last].push(said);
     }
@@ -286,9 +286,7 @@ describe('You home', () => {
     Object.assign(mockFlags, STORE);
     await draw();
     if (!alone) await screen.findByText('Sam Rivera');
-    const { [alone ? 'Join a coach' : 'Your coach']: first, ...groups } = under();
-    expect(first).toEqual([]);
-    expect(Object.entries(groups)).toEqual(Object.entries(HEADINGS));
+    expect(Object.entries(under())).toEqual([['You', []], [alone ? 'Join a coach' : 'Your coach', []], ...Object.entries(HEADINGS)]);
     expect(screen.queryByText('Support')).toBeNull();
     const all = screen.getAllByText(/./).map((el) => String(el.props.children));
     expect(all.indexOf('Sign out')).toBeGreaterThan(all.indexOf('Community'));
