@@ -96,7 +96,7 @@ jest.mock('../storage/mmkv', () => {
 const mockInbox = { thread_id: 't', kind: 'coach_client', coach_id: 'coach-9', client_id: 'client-1', last_message: null, counterpart: { user_id: 'coach-9', display_name: 'Coach Nine' }, unread_count: 0, muted: false, muted_until: null, pinned: false, blocked_by_me: false, last_activity_at: null };
 jest.mock('../services/api', () => ({
   __esModule: true,
-  default: { get: async (url: string) => ({ data: { items: url === '/messages/inbox' ? [mockInbox] : [], next_cursor: null, total_unread: 0 } }), post: (u: string, b: Record<string, unknown>) => mockPost(u, b), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+  default: { get: async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { id: 'coach-9', name: 'Coach Nine' } : { items: url === '/messages/inbox' ? [mockInbox] : [], next_cursor: null, total_unread: 0 } }), post: (u: string, b: Record<string, unknown>) => mockPost(u, b), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
   messagesApi: { coachReview: async () => ({ data: {} }), markRead: async () => ({ data: {} }), list: async ({ before }: { before?: string }) => {
     if (mockServer.off) throw mockNoAnswer();
     if (mockServer.alone) throw Object.assign(mockNoAnswer(), { response: { status: 409, data: { code: 'NO_COACH_ASSIGNED' } } });

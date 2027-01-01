@@ -25,7 +25,7 @@ import {
 } from '../offline/sync/sync-engine';
 import { countWaterWeight, flush as flushFoodLogQueue, getQueueLength as foodQueueLength } from './foodLogQueue';
 import { BROWSE_COPY_KEY_PREFIX } from '../utils/log/browseCache';
-import { OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
+import { COACH_KEY_PREFIX, OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
 import { wipe as wipeChatPhotos } from './chatPhotos';
 import './pickedPhotos'; // hears the 'logout' at the end and erases what the photo library left
 import { signOutQueues } from './signOutQueues';
@@ -185,6 +185,7 @@ const PER_USER_KEY_PREFIXES = [
   IMPORT_OFFER_DECISION_KEY_PREFIX,
   // Style B coach messages still waiting to send (services/messageOutbox), handled like the foods above.
   OUTBOX_KEY_PREFIX,
+  COACH_KEY_PREFIX,
   // GROCERY-PAGE-M: ticks and removals on the grocery list that wait for a signal.
   'grocery_changes_', // = screens/client/grocery/changes GROCERY_CHANGES_KEY_PREFIX
   // CALL-PAGE: a coach's private notes that wait for a signal.
