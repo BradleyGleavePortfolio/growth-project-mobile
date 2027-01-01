@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import Colors from '../constants/colors';
-import { layout, radius } from '../theme/tokens';
+import { layout, lightTokens, radius } from '../theme/tokens';
 import type { ThemeColors } from '../theme/ThemeProvider';
 import type { WeightLog } from '../types';
 import { makeStyles } from '../screens/coach/client-detail/styles';
@@ -80,21 +80,21 @@ it('R3: shared action pills wrap, reserve two columns and allow the label to wra
 
 it('Summary actions keep their existing destinations', async () => {
   const actions = [
-    ['Open messages', jest.fn()],
     ['Send nudge notification', jest.fn()],
     ['Review client macros', jest.fn()],
-    ['Open client workouts', jest.fn()],
     ['Ask Roman to draft a check-in nudge', jest.fn()],
   ] as const;
   const v = await render(<SummaryTab {...props}
     profile={null} answer="read" weightLogs={[]} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
     nudgeSuccess={false} colors={colors} styles={styles}
-    onOpenMessages={actions[0][1]} onOpenNudge={actions[1][1]}
-    onOpenMacrosReview={actions[2][1]} onOpenWorkoutBuilder={actions[3][1]}
-    onOpenAskAi={actions[4][1]}
+    onOpenMessages={jest.fn()} onOpenNudge={actions[0][1]}
+    onOpenMacrosReview={actions[1][1]} onOpenWorkoutBuilder={jest.fn()}
+    onOpenAskAi={actions[2][1]}
   />);
   expect(within(v.getByLabelText('Ask Roman to draft a check-in nudge')).getByTestId('roman-face', { includeHiddenElements: true })).toBeTruthy();
   expect(within(v.getByTestId('coach-ai-cta-insight')).getByTestId('roman-face', { includeHiddenElements: true })).toBeTruthy();
+  // REFINE-2-6: the tab Workouts and the page's own Message are the one way to each.
+  for (const label of ['Open messages', 'Open client workouts']) expect(v.queryByLabelText(label)).toBeNull();
   for (const [label, handler] of actions) {
     expect(flat(v.getByLabelText(label).props.style).minHeight).toBe(layout.touchMin);
     await fireEvent.press(v.getByLabelText(label));
@@ -110,17 +110,25 @@ const luminance = (hex: string) => {
   return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
 };
 
-it.each([
-  ['Protein', Colors.protein],
-  ['Carbs', Colors.carbs],
-  ['Fat', Colors.fat],
-])('R4: %s values meet 4.5:1 on their actual cream surface, preserving the bar colour', async (label, color) => {
-  const v = await render(<MacroCard label={label} color={color} value={42} target={100} unit="g" />);
+const { moss, trackLight } = lightTokens.data;
+it.each(['Protein', 'Carbs', 'Fat'])('R4: %s values meet 4.5:1 on their card, and the bar is the one green of Before the call', async (label) => {
+  const v = await render(<MacroCard label={label} value={42} target={100} unit="g" />);
   const valueColor = flat(v.getByText('42g').props.style).color as string;
   const ratio = (luminance(styles.macroCard.backgroundColor) + 0.05) / (luminance(valueColor) + 0.05);
   expect(valueColor).toBe(Colors.primary);
   expect(ratio).toBeGreaterThanOrEqual(4.5);
-  expect(v.container.queryAll((node) => flat(node.props.style)?.backgroundColor === color).length).toBeGreaterThan(0);
+  for (const color of [moss, trackLight]) expect(v.container.queryAll((node) => flat(node.props.style)?.backgroundColor === color)).toHaveLength(1);
+});
+
+it('REFINE-2-6: the page of one client is white cards with a hairline, as Before the call; its buttons are outlined, in normal letters', () => {
+  for (const key of ['calorieCard', 'macroCard', 'profileGrid', 'progressStat', 'weighIns', 'emptyCard', 'foodReviewDayCard'] as const) {
+    expect([key, styles[key]]).toEqual([key, expect.objectContaining({ backgroundColor: colors.background, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border })]);
+  }
+  expect(styles.calorieCard.marginTop).toBeGreaterThan(0); // not under the green top
+  expect(styles.logItem).not.toHaveProperty('backgroundColor'); // a meal stands in the card of its day: no card in a card
+  expect(styles.actionPill).toMatchObject({ backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary, borderRadius: radius.button });
+  for (const key of ['actionPillText', 'macroCardLabel', 'progressStatLabel', 'logMeal'] as const) expect(styles[key]).not.toHaveProperty('textTransform');
+  expect(styles.caloriePctFill.backgroundColor).toBe(moss);
 });
 
 it('R5: the shared button of Roman\'s drafts is at least 44 pt and still opens the inbox', async () => {
