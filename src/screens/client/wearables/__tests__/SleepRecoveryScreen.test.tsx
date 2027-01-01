@@ -53,8 +53,20 @@ function s(
   value: number,
   provider: SampleDatum['provider'] = 'OURA',
 ): SampleDatum {
-  return { start_at: '2026-05-01T22:00:00Z', end_at: '2026-05-01T22:00:01Z', value, provider };
+  return nightAgo(0, value, provider);
 }
+
+/** A night that ended at six in the morning, so many days ago. */
+function nightAgo(days: number, value: number, provider: SampleDatum['provider'] = 'OURA'): SampleDatum {
+  const wake = new Date();
+  wake.setDate(wake.getDate() - days);
+  wake.setHours(6, 0, 0, 0);
+  return { start_at: new Date(wake.getTime() - value * 60_000).toISOString(), end_at: wake.toISOString(), value, provider };
+}
+
+const answered = (series: WearableSamplesResponse['series']) => ({
+  data: resp(series), isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(), error: null,
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -158,7 +170,7 @@ describe('SleepRecoveryScreen', () => {
     expect(deficit).toBe(comparison);
     expect(`${reassurance} ${deficit}`).not.toMatch(/\b(close|good|poor|ready|recovered|your sleep need)\b/i);
     expect(getByLabelText(`${headline} ${comparison}`)).toBeTruthy();
-    expect(getByTestId('recovery-state-label').props.children).toBe('Recovery');
+    expect(getByTestId('sleep-ring-label').props.children).toBe('asleep last night');
   });
 
   it.each([466, 480, 540])('keeps the duration banner hidden for %i minutes', async (minutes) => {
@@ -194,6 +206,40 @@ describe('SleepRecoveryScreen', () => {
     expect(mockUseWearableSamples).toHaveBeenCalledWith(
       expect.not.objectContaining({ clientId: expect.anything() }),
     );
+  });
+
+  it('reads what Home reads, so the ring and Home\'s Sleep tile have one answer', async () => {
+    mockUseWearableSamples.mockReturnValue(answered([
+      { metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 1, samples: [nightAgo(0, 432, 'HEALTH_CONNECT')] },
+    ]));
+    const { getByTestId } = await render(<SleepRecoveryScreen />);
+    expect(getByTestId('recovery-ring-hero')).toHaveTextContent('7 h 12 masleep last night');
+    const now = new Date();
+    expect(mockUseWearableSamples).toHaveBeenCalledWith({
+      bucket: 'SLEEP_RECOVERY', granularity: 'day', preferredOnly: true,
+      from: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7).toISOString(),
+      to: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString(),
+    });
+  });
+
+  it('the line under the ring speaks of the night in the ring, not of an older one with stages', async () => {
+    mockUseWearableSamples.mockReturnValue(answered([
+      { metric: 'SLEEP_LIGHT_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 1, samples: [nightAgo(2, 300, 'HEALTH_CONNECT')] },
+      { metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 2,
+        samples: [nightAgo(2, 300, 'HEALTH_CONNECT'), nightAgo(0, 420, 'HEALTH_CONNECT')] },
+    ]));
+    const { getByTestId } = await render(<SleepRecoveryScreen />);
+    expect(getByTestId('sleep-ring-time')).toHaveTextContent('7 h');
+    expect(getByTestId('phantom-calm-reassurance').props.children).toBe('7h asleep');
+  });
+
+  it('without last night says so and names the last night there is', async () => {
+    mockUseWearableSamples.mockReturnValue(answered([
+      { metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 1, samples: [nightAgo(2, 410, 'HEALTH_CONNECT')] },
+    ]));
+    const { getByTestId } = await render(<SleepRecoveryScreen />);
+    expect(getByTestId('sleep-ring-missing')).toHaveTextContent('No sleep for last night yet');
+    expect(getByTestId('sleep-ring-before')).toHaveTextContent(/^6 h 50 m asleep on \w{3}, \w{3} \d+$/);
   });
 
   it('renders the recovery hero with the score', async () => {

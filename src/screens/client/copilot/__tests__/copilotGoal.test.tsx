@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '../../../../services/api';
 import { openOrResumeSession, RomanApiError, sendMessage } from '../../../../api/romanApi';
 import ClientPathCopilotScreen from '../../ClientPathCopilotScreen';
-import { ROMAN_DISCLOSURE, ROMAN_DISCLOSURE_LINES } from '../../../../components/roman/romanVoice';
+import { ROMAN_IS_AI } from '../../../../components/roman/romanVoice';
 import { heardOfRoman } from '../../../../testSupport/whatRomanIs';
 
 const mockText = (t: string) => <Text>{t}</Text>;
@@ -59,13 +59,13 @@ beforeEach(() => {
 
 // GOAL style A (Opus B-G1..B-G4, Sol B-851-G2/G3 on m#851): quick chips after an answer, limits inline, the composer.
 
-test('after an answer the starters not asked yet stay as chips; the disclaimer sits in the page, not under the field', async () => {
+test('after an answer the starters not asked yet stay as chips; the one line stands under the field, none in the page', async () => {
   get.mockResolvedValue({ data: { week: { ...WEEK, target: { ...WEEK.target, from: '2020-01-06T00:00:00Z' } }, suggestions: [] } } as never);
   send.mockResolvedValueOnce({ text: 'Your target is 2,150 kcal [1]. It held this week.', messageId: 'm1', interrupted: false,
     copilot: { sources: FACTS, suggestion: null } } as never);
   const s = await render(wrap(<ClientPathCopilotScreen />));
-  expect((await s.findByTestId('copilot-footer')).props.children).toBe('Workout and food guidance only. Not medical advice.');
-  expect(s.queryByTestId('roman-composer-footer')).toBeNull();
+  expect(within(await s.findByTestId('copilot-composer')).getByText(ROMAN_IS_AI)).toBeTruthy();
+  expect(s.queryByText(/guidance only/)).toBeNull();
   expect(s.queryByTestId('copilot-more')).toBeNull();
   await act(async () => fireEvent.press(s.getByText('Explain my targets')));
   // No change offered: the full answer, serif lead and facts (frame 03).
@@ -196,16 +196,16 @@ test('ROMAN-NOTICE-M: what Roman is stands under the box of Your path, before a 
   send.mockResolvedValueOnce({ text: 'A good week.', messageId: 'm1', interrupted: false, copilot: { sources: [], suggestion: null } } as never);
   const s = await render(wrap(<ClientPathCopilotScreen />));
   const box = within(await s.findByTestId('copilot-composer'));
-  expect(box.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy();
-  expect(heardOfRoman(s)).toEqual([`Message Roman. ${ROMAN_DISCLOSURE}`]);
+  expect(box.getByText(ROMAN_IS_AI)).toBeTruthy();
+  expect(heardOfRoman(s)).toEqual([`Message Roman. ${ROMAN_IS_AI}`]);
   await act(async () => fireEvent.press(s.getByText('How was my week')));
   expect(await s.findByText('A good week.')).toBeTruthy();
-  expect(heardOfRoman(s)).toEqual([`Message Roman. ${ROMAN_DISCLOSURE}`]);
+  expect(heardOfRoman(s)).toEqual([`Message Roman. ${ROMAN_IS_AI}`]);
 });
 
-test('ROMAN-NOTICE-M: with no coach the page is locked: nothing to ask, no line', async () => {
+test('ROMAN-CHAT: with no coach the page is locked: nothing to ask, the line at its end', async () => {
   mockNeedsCoach = true;
   const s = await render(wrap(<ClientPathCopilotScreen />));
   expect(s.getByText('Roman works with a coach')).toBeTruthy();
-  expect(heardOfRoman(s)).toEqual([]);
+  expect(heardOfRoman(s)).toEqual([ROMAN_IS_AI]);
 });

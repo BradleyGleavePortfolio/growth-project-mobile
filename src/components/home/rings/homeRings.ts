@@ -53,13 +53,41 @@ export function proteinDial(input: { ready: boolean; eaten: number | undefined; 
 export const noHealthSource = (connections: { isSuccess: boolean; data?: ReadonlyArray<{ status: string }> }): boolean =>
   connections.isSuccess && !connections.data?.some((c) => c.status === 'connected');
 
+/** What every page with last night's sleep asks for: from seven days ago to the end of today, the same for the whole local day. */
+export function sleepWeek(now: Date, timeZone?: string): { from: string; to: string } {
+  const [y, m, d] = bucketDateLocal(now, timeZone).split('-').map(Number) as [number, number, number];
+  return { from: new Date(y, m - 1, d - 7).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
+}
+
 /** Whole-UTC-day records keep their calendar date; other samples use the local end (wake) day. */
 export function lastNightSleep(
   data: WearableSamplesResponse | undefined,
   now: Date,
   timeZone: string,
 ): { recovery: number | null; asleepMin: number | null } {
-  const today = bucketDateLocal(now, timeZone);
+  return nightOf(data, bucketDateLocal(now, timeZone), timeZone);
+}
+
+/** The night the large ring shows when no tracker gives a score (SLEEP-RING): last night, else the newest one of the seven days before. */
+export interface SleepNight { asleepMin: number | null; before: { asleepMin: number; day: string } | null }
+
+export function sleepNight(data: WearableSamplesResponse | undefined, now: Date, timeZone: string): SleepNight {
+  const { asleepMin } = lastNightSleep(data, now, timeZone);
+  if (asleepMin !== null) return { asleepMin, before: null };
+  const today = Date.parse(`${bucketDateLocal(now, timeZone)}T00:00:00Z`);
+  for (let ago = 1; ago <= 7; ago += 1) {
+    const day = new Date(today - ago * 86_400_000).toISOString().slice(0, 10);
+    const minutes = nightOf(data, day, timeZone).asleepMin;
+    if (minutes !== null) return { asleepMin: null, before: { asleepMin: minutes, day } };
+  }
+  return { asleepMin: null, before: null };
+}
+
+function nightOf(
+  data: WearableSamplesResponse | undefined,
+  today: string,
+  timeZone: string,
+): { recovery: number | null; asleepMin: number | null } {
   const night = data && {
     ...data,
     series: data.series.map((series) => ({

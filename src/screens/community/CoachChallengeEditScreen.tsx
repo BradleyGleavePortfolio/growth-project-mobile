@@ -1,13 +1,14 @@
 /**
  * CoachChallengeEditScreen (COACH-CHALLENGE-START-M, part 1; "coach starts challenge - style B", #ALM-E205): one page to start
  * a challenge (drawn pages B2 and B3) and, with the route's `challengeId`, to change it (B7: no tiles, no space, "Save
- * changes"). The route stands only with communityChallenges on; no door leads here yet, that comes with part 2.
+ * changes"). The route stands only with communityChallenges on. The doors: the row behind the community's name, the plus of
+ * the Challenges tab, and Change on a challenge (CHALLENGE-DOOR).
  *
  * Start. Five ready tiles and Your own fill in the goal and what counts; it opens on 12 sessions, in this month, in the space
  * Everyone, with the board off. The name writes itself ("12 sessions in October") until the coach types one. The sentence
  * that goes with 12 sessions stands only while it is 12 sessions. No board in a public space, so no row for it there. One tap
- * sends once; a failure keeps every entry, says why, and Try again carries the same key (lib/sendOnce). Then the chat of the
- * space stands in the form's place.
+ * sends once; a failure keeps every entry, says why, and Try again carries the same key (lib/sendOnce). The server keeps no
+ * key for a start, so Try again looks for the challenge first. Then the challenge's own page stands in the form's place.
  *
  * Change. The challenge is read anew first; the form then stands on what that read said, whatever a later one brings, and
  * sends only what is different from it. Once somebody has joined, the unit stays, or 7 sessions would turn into 7 steps; a
@@ -19,20 +20,20 @@ import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWind
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StackActions, useNavigation, useRoute } from '@react-navigation/native';
 import {
-  addDays, BoardRow, dayOf, DaysRow, daysOf, EYEBROW, FormBar, FormFoot, FormRow, GOAL_MOST, GoalRow, lastDayOf, LENGTHS, lengthWords, NameLine, nameOf, OWN, READY,
+  addDays, BoardRow, dayOf, DaysRow, daysOf, EYEBROW, FormBar, FormFoot, FormRow, GOAL_MOST, GoalRow, LENGTHS, lengthWords, NameLine, nameOf, OWN, READY,
   ReadyTiles, readyWords, sameDay, SIDE, SmallWords, WordsRow, type Days, type Length,
 } from '../../components/community/coach/ChallengeFormParts';
 import CoachGlyph, { type CoachGlyphName } from '../../components/community/coach/CoachGlyph';
 import HapticPressable from '../../components/HapticPressable';
-import { featureFlags } from '../../config/featureFlags';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { challengeFailure, LAST_AFTER_FIRST, UNIT_STAYS, type ChallengeFields, type CoachChallenge } from '../../api/coachChallengesApi';
 import type { CoachCohort } from '../../api/coachCommunityApi';
 import { useChangeChallenge, useCoachChallenge, useStartChallenge } from '../../hooks/useCoachChallenges';
 import { useCoachCohorts } from '../../hooks/useCoachCommunity';
 import { useNextWindow } from '../../hooks/useNextWindow';
-import { useDraftSendKey } from '../../lib/sendOnce';
+import { failedSendKeepsKey, useDraftSendKey } from '../../lib/sendOnce';
 import { colors, forestPop as fp, radius, withAlpha } from '../../theme/tokens';
+import { firstDayOf, lastDayOf } from '../../utils/challengeDays';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { Screen } from '../../ui/layout/Screen';
@@ -50,12 +51,13 @@ const isReady = (unit: string): boolean => READY.some((r) => r.unit === unit);
 
 /** What the challenge said when it was read, in the form's own terms. */
 function readAs(c: CoachChallenge) {
-  const days: Days = { first: dayOf(new Date(c.starts_at ?? c.created_at)), last: c.ends_at ? lastDayOf(c.ends_at) : null };
+  const days: Days = { first: c.starts_at ? firstDayOf(c.starts_at) : dayOf(new Date(c.created_at)), last: c.ends_at ? lastDayOf(c.ends_at) : null };
   const goal = Math.min(GOAL_MOST, Math.max(1, Math.round(c.target_value ?? 1)));
   const unit = c.unit?.trim() ?? '';
   // February has 28 days: 4 weeks and the month both fit, and the name knows which one it was.
   const fits = LENGTHS.filter((l) => { const d = daysOf(l, days.first); return sameDay(d.first, days.first) && sameDay(d.last, days.last); });
-  const length = fits.find((l) => nameOf(goal, unit, l, days.first) === c.title) ?? fits[fits.length - 1] ?? null;
+  // Days picked by hand can be 14 all the same; the name without a length says so, and then it still follows the goal.
+  const length = c.title === nameOf(goal, unit, null, days.first) ? null : fits.find((l) => nameOf(goal, unit, l, days.first) === c.title) ?? fits[fits.length - 1] ?? null;
   return { days, goal, unit, length, title: c.title, words: c.description ?? '', board: c.leaderboard_enabled };
 }
 
@@ -118,12 +120,14 @@ function ChallengeForm({ challenge }: { challenge?: CoachChallenge }): React.Rea
 
   const cohorts = useCoachCohorts();
   const spaces = homeTree(cohorts.data ?? []).map((r) => r.cohort).filter((c) => !isSection(c) && typeof c.workspace_id === 'string');
-  const space = challenge ? spaces.find((c) => c.id === challenge.cohort_id) : spaces.find((c) => c.id === spaceId) ?? spaces.find(isEveryone);
-  const noBoard = space?.visibility === 'public';
+  const space = challenge ? spaces.find((c) => c.id === challenge.cohort_id) : spaces.find((c) => (spaceId === null ? isEveryone(c) : c.id === spaceId)); // one that was picked and is gone: the button waits
+  // No board in a public space, and none offered while it is not known which space a challenge is in.
+  const noBoard = space?.visibility === 'public' || (!!challenge?.cohort_id && !space);
 
   const moved = !was || !sameDay(days.first, was.days.first) || !sameDay(days.last, was.days.last);
   const daysStand = !moved || (days.last !== null && days.last > days.first);
-  const begun = was !== null && was.days.first <= today;
+  // By the clock, as the server has it: on a phone away from home the first day can begin on another day.
+  const [begun] = useState(() => challenge !== undefined && Date.parse(challenge.starts_at ?? challenge.created_at) <= Date.now());
   const canPick = (l: Length) => { const d = daysOf(l, from); return d.last >= today && (!begun || sameDay(d.first, from)); };
 
   const fields: ChallengeFields = {
@@ -144,26 +148,34 @@ function ChallengeForm({ challenge }: { challenge?: CoachChallenge }): React.Rea
   const change = useChangeChallenge(challenge?.id ?? '');
   const draft = useDraftSendKey();
   const sending = useRef(false);
+  /** What was sent last and not answered with a yes: the server may have it. */
+  const tried = useRef<{ key?: string; changes: Partial<ChallengeFields> }>({ changes: {} });
   const busy = start.isPending || change.isPending;
   const waits = blank || !daysStand || (was ? unit === '' && was.unit !== '' : unit === '' || !space);
-  const leave = () => {
-    if (was || !space || !featureFlags.communitySpaceChat) navigation.goBack();
-    else navigation.dispatch(StackActions.replace('CommunitySpaceChat', { cohortId: space.id }));
+  const leave = (started?: string | null) => {
+    if (started) navigation.dispatch(StackActions.replace('CoachChallenge', { challengeId: started }));
+    else navigation.goBack();
   };
   const send = () => {
     if (sending.current || busy || waits) return;
-    if (was && Object.keys(changes).length === 0) return leave(); // nothing to save
+    // What a lost answer may have saved goes along as it stands now, also when it is back where it was.
+    const now: ChallengeFields = { ...fields, description: words };
+    const edits = { ...Object.fromEntries((Object.keys(tried.current.changes) as (keyof ChallengeFields)[]).map((k) => [k, now[k]])), ...changes } as Partial<ChallengeFields>;
+    if (was && Object.keys(edits).length === 0) return leave(); // nothing to save
     sending.current = true;
     Keyboard.dismiss();
     setFailed(null);
     const after = {
-      onSuccess: () => { draft.sent(); void HapticService.success(); leave(); },
-      onError: (err: unknown) => { draft.failed(err); sending.current = false; void HapticService.error(); setFailed(challengeFailure(err, was ? 'change' : 'start')); },
+      onSuccess: (started?: string | null | void) => { draft.sent(); void HapticService.success(); leave(started || null); },
+      onError: (err: unknown) => { draft.failed(err); sending.current = false; if (was) tried.current.changes = failedSendKeepsKey(err) ? edits : {}; void HapticService.error(); setFailed(challengeFailure(err, was ? 'change' : 'start')); },
     };
-    if (was) return change.mutate(changes, after);
+    if (was) return change.mutate(edits, after);
     if (!space) return;
     const body = { ...fields, cohort_id: space.id };
-    start.mutate({ workspaceId: String(space.workspace_id), body, key: draft.keyFor(JSON.stringify(body)) }, after);
+    const key = draft.keyFor(JSON.stringify(body));
+    const again = key === tried.current.key;
+    tried.current.key = key;
+    start.mutate({ workspaceId: String(space.workspace_id), body, key, again }, after);
   };
   /** Every entry goes through here: what the last tap was refused for may be mended by it. */
   const entry = <A extends unknown[]>(set: (...a: A) => void) => (...a: A) => { setFailed(null); set(...a); };

@@ -45,14 +45,6 @@ jest.mock("@expo/vector-icons", () => ({
 }));
 let mockAi = true;
 jest.mock("../../../../components/coach/ai-entry/useAiEntryStatus", () => ({ useAiEntryStatus: () => ({ visible: mockAi, status: null }) }));
-jest.mock("../../../../components/coach/ai-entry/WeekAiSheet", () => ({
-  __esModule: true,
-  WEEK_AI_TITLES: { progress: "Progress this week with Roman", deload: "Make this a deload week" },
-  default: ({ onApplied, onClose }: { onApplied: (changes: number, days: number) => void; onClose: () => void }) => {
-    const { Pressable } = jest.requireActual("react-native");
-    return <Pressable accessibilityLabel="Apply to the week" onPress={() => { onApplied(4, 3); onClose(); }} />;
-  },
-}));
 let mockAutosave = true;
 jest.mock("../../../../config/featureFlags", () => {
   const actual = jest.requireActual("../../../../config/featureFlags");
@@ -64,6 +56,7 @@ jest.mock("../../CoachWorkoutBuilderScreen", () => {
   return { __esModule: true, default: Builder };
 });
 
+import { aiBuilderApi, type AiBuilderProposal } from "../../../../api/aiBuilderApi";
 import { STATUS_BAR_BONE, StatusBarBand } from "../../../../components/StatusBarBand";
 import { gold, lightTokens } from "../../../../theme/tokens";
 import ProgramsStackNavigator from "../../../../navigation/ProgramsStackNavigator";
@@ -157,6 +150,19 @@ const toWeek = async (to: number) => {
 const said = () => read(host(screen.getByTestId("program-page")));
 const SENTENCE = "Day 1 of week 1 lands on the start date. Tap a day to open, fill or clear it.";
 const inOpenDay = (node: unknown) => above(node).some((n) => same(n, panel()));
+
+/** The page is scrolled by 100 and shows 500; the open day is `high` from `at` on, and so is the answer in it unless it has a place of its own. */
+const placed = async (at: number, high: number, answer = { at, high }) => {
+  const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
+  // The mock's host views answer where they are at once, as the phone does.
+  jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, "measureLayout").mockImplementation(function (this: { props: Record<string, unknown> }, _within, done) {
+    if (this.props.accessibilityLabel) done(12, at, 318, high); // the open day says which day it is
+    else done(24, answer.at, 294, answer.high);
+  });
+  await fireEvent(screen.getByTestId("program-page"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 500 } } });
+  await fireEvent.scroll(screen.getByTestId("program-page"), { nativeEvent: { contentOffset: { x: 0, y: 100 } } });
+  return scroll;
+};
 
 beforeEach(() => {
   Object.assign(mockServer, { program: program(), saved: [], fail: null, hold: null, asks: [], change: () => ({}) });
@@ -356,18 +362,6 @@ describe("one program", () => {
     expect(read(host(panel()))).toEqual(["Week 1, Day 2", "Rest day."]);
   });
 
-  /** The page is scrolled by 100 and shows 500; the open day is `high` from `at` on, and so is the answer in it unless it has a place of its own. */
-  const placed = async (at: number, high: number, answer = { at, high }) => {
-    const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
-    // The mock's host views answer where they are at once, as the phone does.
-    jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, "measureLayout").mockImplementation(function (this: { props: Record<string, unknown> }, _within, done) {
-      if (this.props.accessibilityLabel) done(12, at, 318, high); // the open day says which day it is
-      else done(24, answer.at, 294, answer.high);
-    });
-    await fireEvent(screen.getByTestId("program-page"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 500 } } });
-    await fireEvent.scroll(screen.getByTestId("program-page"), { nativeEvent: { contentOffset: { x: 0, y: 100 } } });
-    return scroll;
-  };
   const laidOut = (high: number) => fireEvent(host(panel()) as never, "layout", { nativeEvent: { layout: { x: 12, y: 0, width: 318, height: high } } });
   it.each([
     ["low on the page: its end comes up over the foot", 900, 200, 624], ["taller than the room: its row stays in sight", 900, 700, 840],
@@ -744,27 +738,174 @@ describe("one week at a time (DECISION 7989170425)", () => {
     expect([row(1, 1).props.accessibilityLabel, !!panel()]).toEqual(["Week 1, Day 1: rest day, empty", false]);
   });
 
-  it("the Ask AI answer stands under the button of its own week, and is there when the coach comes back to it", async () => {
-    jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.[0]?.onPress?.());
-    mockServer.program = program({ weeks: 6 });
-    await openProgram();
-    await toWeek(5);
-    const ask = screen.getByLabelText("Ask Roman");
-    expect(ask.props.accessibilityHint).toBe("Progress week 5 or make it a deload week");
-    // C_week: a small button with a forest edge on the page's ground.
-    expect(flat(ask)).toMatchObject({ minHeight: 44, borderWidth: 1, borderColor: lightTokens.accent, backgroundColor: "transparent" });
-    expect(within(ask).getByTestId("roman-face", { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.queryByTestId("sign-sparkles-outline")).toBeNull();
-    await press("Ask Roman");
-    await press("Apply to the week");
-    const APPLIED = "Applied 4 changes across 3 days in week 5.";
-    const place = () => said().slice(said().indexOf(APPLIED) - 1, said().indexOf(APPLIED) + 2);
-    expect(place()).toEqual(["Ask Roman", APPLIED, "Week 5, Day 1: Full body A, 6 exercises"]);
-    expect(screen.getByText(APPLIED).props.accessibilityLiveRegion).toBe("polite");
-    await press("Next week");
-    expect([weekOn(), said().includes(APPLIED)]).toEqual(["Week 6 of 6", false]);
-    await press("Previous week");
-    expect(place()).toEqual(["Ask Roman", APPLIED, "Week 5, Day 1: Full body A, 6 exercises"]);
+  describe("ROMAN-WEEK: a whole week with Roman on the page", () => {
+    const change = (id: string, name: string, reps: number) => ({
+      change_id: id, kind: "changed" as const, op: {}, exercise: { id: `seed:${id}`, name, thumbnail_url: null }, reason: "One more rep in each set.", warnings: [],
+      before: { exercise_external_id: `seed:${id}`, sets: 3, reps_or_duration_seconds: reps }, after: { exercise_external_id: `seed:${id}`, sets: 3, reps_or_duration_seconds: reps + 1 },
+    });
+    const answer = (plan: string, n: number): AiBuilderProposal => ({
+      draft_id: `draft-${plan}`, summary: "One more rep.", dropped: [], context_used: [], screening_flag: false,
+      changes: [change("c0", "Back Squat", 8), change("c1", "Bench Press", 10), change("c2", "Row", 9), change("c3", "Plank", 30)].slice(0, n),
+    });
+    let propose: jest.SpyInstance, apply: jest.SpyInstance, discard: jest.SpyInstance;
+    /** Each day's answer, in the order they are asked; `null` comes only when the test says so. */
+    const late: ((a: AiBuilderProposal) => void)[] = [];
+    const answers = (...counts: (number | Error | null)[]) => counts.forEach((c, i) => propose.mockImplementationOnce(
+      (ask: { plan_id: string }) => (c instanceof Error ? Promise.reject(c) : c === null ? new Promise((done) => { late[i] = done; }) : Promise.resolve(answer(ask.plan_id, c))),
+    ));
+    beforeEach(() => {
+      propose = jest.spyOn(aiBuilderApi, "propose").mockRejectedValue(new Error("not asked for"));
+      apply = jest.spyOn(aiBuilderApi, "apply").mockResolvedValue({ status: "approved", materialised_ref: null });
+      discard = jest.spyOn(aiBuilderApi, "discard").mockResolvedValue({ status: "rejected", materialised_ref: null });
+    });
+    const roman = () => screen.queryByTestId("roman-words")?.props.children ?? null;
+    const noSafe = Object.assign(new Error("422"), { isAxiosError: true, response: { status: 422, data: {} } });
+    const ask = async (week = 5) => {
+      mockServer.program = program({ weeks: 6 });
+      await openProgram();
+      await toWeek(week);
+      await press("Ask Roman");
+    };
+
+    it("the choices stand in the strip under the green head, in place of a system box; Cancel and another week take them away", async () => {
+      const box = jest.spyOn(Alert, "alert");
+      mockServer.program = program({ weeks: 6 });
+      await openProgram();
+      await toWeek(5);
+      const button = screen.getByLabelText("Ask Roman");
+      expect(button.props.accessibilityHint).toBe("Progress week 5 or make it a deload week");
+      // C_week: a small button with a forest edge on the page's ground.
+      expect(flat(button)).toMatchObject({ minHeight: 44, borderWidth: 1, borderColor: lightTokens.accent, backgroundColor: "transparent" });
+      expect(within(button).getByTestId("roman-face", { includeHiddenElements: true })).toBeTruthy();
+      await press("Ask Roman");
+      expect([roman(), !!screen.getByLabelText("One step up"), !!screen.getByLabelText("Deload week"), !!screen.getByLabelText("Copy week 5"), !!screen.getByLabelText("Assign to clients")]).toEqual(["What does week 5 need?", true, true, true, true]);
+      await press("Cancel");
+      expect(screen.queryByTestId("roman-week-strip")).toBeNull();
+      await press("Ask Roman");
+      await press("Next week");
+      await press("Previous week");
+      expect([screen.queryByTestId("roman-week-strip"), box.mock.calls.length, propose.mock.calls.length]).toEqual([null, 0, 0]);
+    });
+
+    it("C9: a day stands in its row before the next has answered, and the page's own buttons are away", async () => {
+      answers(4, 3, null);
+      await ask();
+      await press("One step up");
+      expect(roman()).toBe("One step up for the week. Two of three days are in.");
+      const DAYS = (third: string) => [
+        "Week 5, Day 1: Full body A, 4 changes, one step up", "Week 5, Day 2: rest day, empty", "Week 5, Day 3: Upper body, 3 changes, one step up", "Week 5, Day 4: rest day, empty",
+        `Week 5, Day 5: Conditioning, ${third}`, "Week 5, Day 6: rest day, empty", "Week 5, Day 7: rest day, empty",
+      ];
+      const rowsNow = () => [1, 2, 3, 4, 5, 6, 7].map((d) => row(5, d).props.accessibilityLabel);
+      expect(rowsNow()).toEqual(DAYS("Roman is on this day"));
+      expect([1, 2, 5].map((d) => row(5, d).props.accessibilityState.disabled ?? false)).toEqual([false, true, true]);
+      expect(["Copy week 5", "Ask Roman", "Assign to clients", "Edit details", "Archive"].map((label) => screen.queryByLabelText(label))).toEqual([null, null, null, null, null]);
+      expect([apply.mock.calls.length, mockServer.asks.filter((a) => a.method !== "get")]).toEqual([0, []]);
+      await act(async () => late[2](answer("plan-4-4", 1)));
+      await settle();
+      expect([roman(), rowsNow()]).toEqual(["Here are 8 changes. Take out what you do not want.", DAYS("1 change, one step up")]);
+      expect(screen.getByText("There is no Undo for a whole week.")).toBeTruthy();
+    });
+
+    it("a tap on a day opens its changes with crosses; what is taken out is not sent, and the last line counts what went in", async () => {
+      answers(4, 3, 1);
+      await ask();
+      await press("One step up");
+      await fireEvent.press(row(5, 3));
+      const day3 = within(screen.getByTestId("week-ai-day-2"));
+      expect([!!day3.getByText("Back Squat"), !!day3.getByText(/was 3 × 8/), screen.queryByLabelText("Open in workout builder"), screen.queryByTestId("week-ai-day-0")]).toEqual([true, true, null, null]);
+      await fireEvent.press(day3.getByTestId("ai-keep-c1"));
+      expect([row(5, 3).props.accessibilityLabel, roman()]).toEqual(["Week 5, Day 3: Upper body, 2 changes, one step up", "That change is out. Seven are left."]);
+      expect([apply.mock.calls.length, discard.mock.calls.length]).toEqual([0, 0]);
+      await press("Apply 7 changes");
+      expect(apply.mock.calls).toEqual([["draft-plan-4-0", ["c0", "c1", "c2", "c3"]], ["draft-plan-4-2", ["c0", "c2"]], ["draft-plan-4-4", ["c0"]]]);
+      const APPLIED = "Applied 7 changes across 3 days in week 5.";
+      expect([roman(), row(5, 3).props.accessibilityLabel, !!screen.getByLabelText("Assign to clients"), !!screen.getByText("There is no Undo for a whole week.")]).toEqual([APPLIED, "Week 5, Day 3: Upper body, 6 exercises", true, true]);
+      expect(screen.queryByText(/coach-approved/)).toBeNull();
+      // It stands over its own week, and is there when the coach comes back to it.
+      await press("Next week");
+      expect([weekOn(), roman()]).toEqual(["Week 6 of 6", null]);
+      await press("Previous week");
+      expect(roman()).toBe(APPLIED);
+    });
+
+    // The page shows 500: a strip of more than 300 would leave no room for the week.
+    const strip = async (high: number) => fireEvent(host(screen.getByTestId("roman-week-strip").parent as never) as never, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: high } } });
+    const stays = () => screen.getByTestId("program-page").props.stickyHeaderIndices;
+
+    it("the choices come into sight each time they open, and the strip stays at the top of the page while a draft waits", async () => {
+      answers(1, 1, 1);
+      await ask();
+      const scroll = await placed(500, 200);
+      await strip(200);
+      expect([scroll.mock.calls, stays()]).toEqual([[[{ y: 224, animated: true }]], undefined]);
+      await press("Cancel");
+      await press("Ask Roman");
+      await strip(200);
+      expect(scroll).toHaveBeenCalledTimes(2);
+      await press("One step up");
+      await strip(165);
+      expect([scroll.mock.calls.length, stays()]).toEqual([2, [1]]);
+      await press("Apply 3 changes");
+      await strip(119);
+      // The last line stands under the head: to the top, and with large letters as far down as it needs.
+      expect([scroll.mock.calls.slice(2), stays()]).toEqual([[[{ y: 0, animated: true }], [{ y: 224, animated: true }]], undefined]);
+    });
+
+    it("with large letters a strip that would fill the page scrolls with it, and Roman's words come into sight when they change", async () => {
+      answers(1, 1, 1);
+      await ask();
+      const scroll = await placed(60, 400);
+      await strip(400);
+      await press("One step up");
+      scroll.mockClear();
+      await strip(400);
+      expect([scroll.mock.calls, stays()]).toEqual([[[{ y: 60, animated: true }]], undefined]);
+      // A change taken out far down the page leaves the coach there.
+      await fireEvent.press(row(5, 1));
+      await fireEvent.press(screen.getByTestId("ai-keep-c0"));
+      await strip(360);
+      expect(scroll).toHaveBeenCalledTimes(1);
+    });
+
+    it("one day that failed leaves the others: its row says why, and it does not open", async () => {
+      answers(2, noSafe, 1);
+      await ask();
+      await press("Deload week");
+      expect(row(5, 3).props).toMatchObject({ accessibilityLabel: "Week 5, Day 3: Upper body, No safe change found for this day.", accessibilityState: { disabled: true } });
+      expect([row(5, 1).props.accessibilityLabel, !!screen.getByLabelText("Apply 3 changes")]).toEqual(["Week 5, Day 1: Full body A, 2 changes, fewer sets", true]);
+    });
+
+    it("Back and another week ask first; Leave turns every draft down, and nothing was applied", async () => {
+      const box = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+      const choose = async (i: number) => { await act(async () => box.mock.calls.at(-1)?.[2]?.[i]?.onPress?.()); await settle(); };
+      answers(1, 1, 1);
+      await ask();
+      await press("One step up");
+      await press("Next week");
+      expect([box.mock.calls[0][0], weekOn()]).toEqual(["Leave without Roman's draft?", "Week 5 of 6"]);
+      await choose(0);
+      expect(!!screen.getByLabelText("Apply 3 changes")).toBe(true);
+      await go(() => nav.goBack());
+      expect([box.mock.calls.length, nav.getCurrentRoute()?.name]).toEqual([2, "ProgramEditor"]);
+      await choose(1);
+      expect([nav.getCurrentRoute()?.name, discard.mock.calls.map(([id]) => id), apply.mock.calls.length]).toEqual(["ProgramsLibrary", ["draft-plan-4-0", "draft-plan-4-2", "draft-plan-4-4"], 0]);
+    });
+
+    it("no answer to one day's Apply, and no signal for the page's own read: the page, the draft and the choices stay, and a second tap settles it", async () => {
+      answers(2, 1, 1);
+      await ask();
+      await press("One step up");
+      const lost = Object.assign(new Error("Network Error"), { isAxiosError: true });
+      apply.mockResolvedValueOnce({ status: "approved", materialised_ref: null }).mockRejectedValueOnce(lost);
+      mockServer.fail = offline;
+      await press("Apply 4 changes");
+      expect(screen.getByTestId("week-ai-error")).toHaveTextContent("Applied 3 changes. The answer did not arrive. Tap Apply again. Nothing is applied twice.");
+      expect([row(5, 1), row(5, 3)].map((r) => r.props.accessibilityLabel)).toEqual(["Week 5, Day 1: Full body A, 6 exercises", "Week 5, Day 3: Upper body, 1 change, one step up"]);
+      mockServer.fail = null;
+      await press("Apply 1 change");
+      expect([apply.mock.calls.length, roman()]).toEqual([4, "Applied 4 changes across 3 days in week 5."]);
+    });
   });
 
   it("a program made shorter elsewhere while a later week is open goes to its last week, and stays there when it is long again", async () => {

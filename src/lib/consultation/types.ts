@@ -17,6 +17,8 @@ export type TemplateId =
   | 'measure' // T-D: height and weight wheels with unit tabs
   | 'goalWeight' // T-D: optional goal weight wheel
   | 'yesno' // T-E: yes / no with an optional detail block on yes
+  | 'screening' // P1-P7 on one page: one answer for all seven, or tick which apply (START-SHORT)
+  | 'group' // short questions that belong together, one under the other (START-SHORT)
   | 'consent' // P0: the single "I agree" box
   | 'message'; // P8: Roman message, never blocks
 
@@ -79,7 +81,7 @@ export interface ScreenDef {
   /** Roman's chapter line, shown with his face above the question. */
   roman?: string;
   question: string;
-  /** Smaller question style for long questions (T3, P1-P7). */
+  /** Smaller question style for long questions (T3, P8). */
   longQuestion?: boolean;
   sub?: string;
   why?: string;
@@ -106,12 +108,12 @@ export interface ScreenDef {
   pause?: boolean;
   /** Primary CTA label when a CTA is shown. */
   cta?: string;
-  /** Screening question number (P1-P7) for "Question n of 7". */
-  screeningIndex?: number;
   validation?: ValidationRule;
   detail?: DetailDef;
   /** Screen is shown only when this condition holds. */
   showWhen?: Condition;
+  /** START-SHORT: the questions this page asks together. Each keeps its own answer key; the page itself has none. */
+  parts?: readonly ScreenDef[];
 }
 
 /** A single answer value. Arrays for multi-select, objects for paired inputs. */

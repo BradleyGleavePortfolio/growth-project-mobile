@@ -948,6 +948,7 @@ PUT /api/scheduling/sessions/:id/recap
 PUT /api/talent-marketplace/me/portfolio
 PUT /api/v1/client/lessons/:id/position
 PUT /api/v1/coach/packages/:id/contents/reorder
+PUT /api/v1/coach/packages/:id/welcome
 PUT /api/v1/coach/programs/:id/days/:id/:id
 PUT /api/v1/invite-codes/:id/package-binding
 PUT /api/v1/wearables/samples/weights

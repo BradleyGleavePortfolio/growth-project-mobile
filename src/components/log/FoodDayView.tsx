@@ -43,7 +43,7 @@ import { addDays, formatDate, getTodayString } from '../../utils/date';
 import { assignmentDay } from '../../utils/workout/workoutDay';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, type DaySlot, type PastDay } from '../../utils/log/foodDay';
-import { buildTimeline, clockOf, dayLeft, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
+import { buildTimeline, clockOf, dayLeft, mealOfClock, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
 import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
 import { hasParts } from '../../utils/log/mealFoods';
@@ -394,7 +394,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   );
 
   const row = (it: TimelineItem) => {
-    if (it.kind === 'now') return nowRow(s, it.min, () => p.onSomethingElse(next?.mealType ?? 'snack'));
+    if (it.kind === 'now') return nowRow(s, it.min, () => p.onSomethingElse(mealOfClock(it.min)));
     if (it.kind === 'extra') return extraRow(s, it.log, reduced, p.onEditFood, isPlan, photoOf([it.log]), drawn);
     if (it.kind === 'workout') return workoutRow(s, it.name, it.min);
     return it.slot === next ? nextRow(it.slot, it.min) : slotRow(it.slot, it.min);

@@ -18,6 +18,7 @@
 
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { readWithFinishes } from '../offline/sync/sync-engine';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { refreshSavedWorkouts } from './usePrograms';
 import {
@@ -156,10 +157,14 @@ export function useAssignWorkoutPlan() {
   });
 }
 
+/** TRAIN-DONE: the coach's workouts. One that was finished on this phone is done here, also while the server does not know. */
+export const readMyAssignments = (): Promise<ClientWorkoutAssignmentWithPlan[]> =>
+  readWithFinishes(() => workoutBuilderApi.listMyAssignments(), (rows, lay) => (Array.isArray(rows) ? rows.map(lay) : rows));
+
 export function useMyWorkoutAssignments() {
   return useQuery<ClientWorkoutAssignmentWithPlan[]>({
     queryKey: ['assignments', 'me'],
-    queryFn: () => workoutBuilderApi.listMyAssignments(),
+    queryFn: readMyAssignments,
     staleTime: FIVE_MIN_MS,
   });
 }
@@ -192,13 +197,10 @@ export function useMyWorkoutAssignment(assignmentId: string | undefined) {
   return useQuery<ClientWorkoutAssignmentWithPlan>({
     queryKey: ['assignments', assignmentId],
     queryFn: () =>
-      workoutBuilderApi.getMyAssignment(assignmentId as string).then(
-        (r) => r.data,
-        (error) => {
-          if (error?.response?.status === 404) forgetAssignment(qc, assignmentId as string, error);
-          throw error;
-        },
-      ),
+      readWithFinishes(() => workoutBuilderApi.getMyAssignment(assignmentId as string).then((r) => r.data), (row, lay) => (row ? lay(row) : row)).catch((error) => {
+        if (error?.response?.status === 404) forgetAssignment(qc, assignmentId as string, error);
+        throw error;
+      }),
     enabled: !!assignmentId,
     // CLIENT-FRESH-READ-M: the kept workout shows at once and is read again on every opening, and (staleTime) when a link
     // puts another workout on the open page: the coach can have changed it.

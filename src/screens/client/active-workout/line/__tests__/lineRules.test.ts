@@ -165,6 +165,23 @@ describe('fitting words', () => {
     expect(ems('Hyperextensions', 'upright', -0.005) * of(fit, 'name')!.size!).toBeLessThanOrEqual(312 + 0.02 * of(fit, 'name')!.size!);
   });
 
+  // SMALL-LOOKS: the line under the clip and a coach's note had no such rule, so a phone broke their longest word.
+  it.each([1.3, 2, 3.1])('at text size %s the widest word of the line under the clip and of a note still fits the column', (scale) => {
+    for (const phone of ['360x780', 'MEDIUM', '412x915'] as const) for (const name of ['Hyperextension', 'Copenhagen Plank', 'Push-up']) {
+      const line = `${name}, 10\u00a0times`;
+      const rest = lay(phone, 'rest', { scale, groups: [[{ kind: 'time', text: '0:41' }], [clip(), { kind: 'line', text: line }]] });
+      const note = `Warm-up/cooldown for the ${name}.`;
+      const now = lay(phone, 'now', { scale, groups: [set(name, lead('10\u00a0times')), [{ kind: 'coach', text: note }]] });
+      for (const [row, letters] of [[of(rest, 'line')!, 'upright'], [of(now, 'coach')!, 'italic']] as const) {
+        const widest = Math.max(...row.text!.split(' ').map((word) => ems(word, letters)));
+        expect([phone, row.text, widest * row.size! <= PHONES[phone][0] - 48]).toEqual([phone, row.text, true]);
+      }
+    }
+    // A web address in a note does not make all of it tiny: it is broken, as before, at the size of normal text.
+    const link = of(lay('360x780', 'now', { scale, groups: [set('Plank', lead('10\u00a0times')), [{ kind: 'coach', text: `Look: ${'https://example.com/'.repeat(5)}` }]] }), 'coach')!;
+    expect(link.size).toBe(sizes(360, 780).line);
+  });
+
   it('a long note keeps whole words, then three dots', () => {
     const lines = (words: string) => linesOf(words, 'italic', 24, 345);
     const short = cut(NOTE, 2, lines);

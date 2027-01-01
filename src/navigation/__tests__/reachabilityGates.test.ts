@@ -198,12 +198,21 @@ describe('no door to a page that is empty for everybody (STORE-ROWS-M, #203-E221
   it.each([
     ['Recipes', [path.join('client', 'kitchen', 'KitchenMenu.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
     ['PrepGuide', [path.join('client', 'kitchen', 'KitchenMenu.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
-    ['CoachGuidelines', [path.join('client', 'learn', 'LearnScreen.tsx')], null], // Learn itself waits for learnHub
+    ['CoachGuidelines', [path.join('client', 'learn', 'LearnScreen.tsx')], 'learnHub'], // Learn itself waits for it
     ['ImportData', [path.join('coach', 'SettingsScreen.tsx')], 'IMPORT_FROM_OTHER_APPS_READY'],
-  ])('%s: only these files hold a door, and each asks whether the page is ready', (route, files, ready) => {
+  ])('%s: only these files hold a door, and each asks whether the page is ready, as the navigator does', (route, files, ready) => {
     expect(openers(route)).toEqual(files);
-    for (const file of ready ? files : []) expect(read('screens', file).split(ready as string).length).toBeGreaterThan(2); // import and use
-    expect(CLIENT_NAV.includes(`name="${route}"`) || COACH_NAV.includes(`name="${route}"`)).toBe(true); // the route stays
+    for (const file of ready === 'learnHub' ? [] : files) expect(read('screens', file).split(ready).length).toBeGreaterThan(2); // import and use
+    // HIDDEN-OUT-M: the page is registered only behind the same word, so a store build holds no page without a door. Recipes are
+    // on (below), so theirs stand without a condition.
+    const nav = CLIENT_NAV.includes(`name="${route}"`) ? CLIENT_NAV : COACH_NAV;
+    const registered = nav.split(`name="${route}"`).slice(0, -1);
+    expect(registered.length).toBeGreaterThan(0);
+    for (const before of ready === 'RECIPES_READY' ? [] : registered) {
+      const gate = before.lastIndexOf(`${ready} && `);
+      expect(gate).toBeGreaterThan(-1);
+      expect(before.slice(gate)).not.toMatch(/\/>\}|\)\}/); // the gate is still open where the page is registered
+    }
   });
   it('RECIPES-ON-M: the client has the library to open, a coach has no recipe to link yet', () => {
     expect([RECIPES_READY, RECIPES_CAN_BE_WRITTEN]).toEqual([true, false]);

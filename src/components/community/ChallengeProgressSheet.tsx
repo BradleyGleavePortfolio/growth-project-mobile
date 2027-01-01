@@ -36,6 +36,7 @@ import { useTheme } from '../../theme/useTheme';
 import { spacing, radius, motion } from '../../theme/tokens';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { logger } from '../../utils/logger';
+import { challengeClosedWords } from '../../api/communityErrors';
 import type {
   CommunityChallenge,
   CommunityChallengeParticipation,
@@ -82,6 +83,8 @@ export default function ChallengeProgressSheet({
   const [reduceMotion, setReduceMotion] = useState(false);
   // Calm, surfaced error for a rejected submit (no silent swallow).
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // The challenge is over or has not begun: its sentence and Done stand in place of the field, for a try more cannot help.
+  const [closedWords, setClosedWords] = useState<string | null>(null);
   // Completion PEAK: after a server-confirmed goal completion the sheet stays
   // open in this state (fill at 100%, success haptic, closure copy + Done).
   const [celebrating, setCelebrating] = useState(false);
@@ -94,6 +97,7 @@ export default function ChallengeProgressSheet({
     if (visible) {
       setDraft(String(current));
       setSubmitError(null);
+      setClosedWords(null);
       setCelebrating(false);
     }
   }, [visible, current]);
@@ -204,7 +208,13 @@ export default function ChallengeProgressSheet({
       } else {
         onClose();
       }
-    } catch {
+    } catch (err) {
+      const closed = challengeClosedWords(err);
+      if (closed) {
+        setDraft(String(current)); // the number goes back to what is saved
+        setClosedWords(closed);
+        return;
+      }
       // Surface a calm, non-shaming error and KEEP the draft so the user can
       // retry, never silently swallowing the failure or leaving state dangling.
       setSubmitError(
@@ -213,7 +223,7 @@ export default function ChallengeProgressSheet({
     } finally {
       submittingRef.current = false;
     }
-  }, [draftValid, submitting, onSubmit, nextValue, onClose]);
+  }, [draftValid, submitting, onSubmit, nextValue, onClose, current]);
 
   const widthInterpolation = fill.interpolate({
     inputRange: [0, 1],
@@ -227,6 +237,21 @@ export default function ChallengeProgressSheet({
     target === null
       ? `${nextValue}${unit ? ` ${unit}` : ''} logged`
       : `${nextValue} of ${target}${unit ? ` ${unit}` : ''}`;
+
+  const done = (
+    <HapticPressable
+      intent="light"
+      onPress={onClose}
+      accessibilityRole="button"
+      accessibilityLabel="Done"
+      testID={`${testID ?? 'challenge-progress'}-done`}
+      style={[styles.cta, { backgroundColor: semanticColors.accent }]}
+    >
+      <Text style={[styles.ctaLabel, { color: semanticColors.textOnAccent }]}>
+        Done
+      </Text>
+    </HapticPressable>
+  );
 
   return (
     <Modal
@@ -329,19 +354,20 @@ export default function ChallengeProgressSheet({
               <Text style={[styles.celebrateBody, { color: semanticColors.textMuted }]}>
                 Nicely done. Your total is locked in.
               </Text>
-              <HapticPressable
-                intent="light"
-                onPress={onClose}
-                accessibilityRole="button"
-                accessibilityLabel="Done"
-                testID={`${testID ?? 'challenge-progress'}-done`}
-                style={[styles.cta, { backgroundColor: semanticColors.accent }]}
-              >
-                <Text style={[styles.ctaLabel, { color: semanticColors.textOnAccent }]}>
-                  Done
-                </Text>
-              </HapticPressable>
+              {done}
             </View>
+          ) : closedWords ? (
+            <>
+              <Text
+                style={[styles.closedWords, { color: semanticColors.textPrimary }]}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                testID={`${testID ?? 'challenge-progress'}-closed`}
+              >
+                {closedWords}
+              </Text>
+              {done}
+            </>
           ) : (
           <>
           <Text style={[styles.inputLabel, { color: semanticColors.textMuted }]}>
@@ -488,6 +514,7 @@ const styles = StyleSheet.create({
   celebrateBody: { fontSize: 14 },
   helperText: { fontSize: 13, marginTop: spacing.xs },
   errorText: { fontSize: 14, fontWeight: '600', marginTop: spacing.xs },
+  closedWords: { fontSize: 15, lineHeight: 22, marginTop: spacing.md },
   inputLabel: { fontSize: 13, marginTop: spacing.md },
   input: {
     minHeight: 48,

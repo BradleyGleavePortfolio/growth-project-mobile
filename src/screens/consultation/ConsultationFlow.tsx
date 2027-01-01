@@ -113,6 +113,7 @@ import { logger } from '../../utils/logger';
 import { shortReference, supportReferenceOf } from '../../utils/correlation';
 import { reportUnexpected, UnexpectedFailure } from '../../lib/consultation/report';
 import { reportMacroDisplay } from '../../macros/macroDisplayStore';
+import { AccountAndSupport } from './AccountAndSupport';
 import QuestionScreen from './QuestionScreen';
 import { AnalyticsExcluded, palette, STEP_MS } from './components';
 import {
@@ -973,14 +974,23 @@ export default function ConsultationFlow({
     [clearTimer, enqueueSave, nowFn, persistLocal, setPhaseBoth, showScreen],
   );
 
-  const onAnswer = useCallback(
-    (key: string, value: AnswerValue | undefined, opts?: { advance?: boolean }) => {
+  /** Several answers of one page at once; `undefined` takes an answer away. */
+  const onAnswers = useCallback(
+    (patch: Answers) => {
       // Any answer change cancels a pending auto-advance (Sol B-01).
       clearTimer();
-      const next = { ...answersRef.current, [key]: value };
-      if (value === undefined) delete next[key];
+      const next = { ...answersRef.current, ...patch };
+      for (const key of Object.keys(patch)) if (patch[key] === undefined) delete next[key];
       setAnswers(next);
       persistLocal(next, screenRef.current);
+      return next;
+    },
+    [clearTimer, persistLocal, setAnswers],
+  );
+
+  const onAnswer = useCallback(
+    (key: string, value: AnswerValue | undefined, opts?: { advance?: boolean }) => {
+      const next = onAnswers({ [key]: value });
       // Only the question it was made on moves on: a second tap that still meets the old page, in the moment the next one
       // comes, never leaves that next one unseen.
       const from = screenRef.current;
@@ -989,7 +999,7 @@ export default function ConsultationFlow({
         else timer.current = setTimeout(() => goNext(from, answersRef.current), autoAdvanceMs);
       }
     },
-    [autoAdvanceMs, clearTimer, goNext, persistLocal, setAnswers],
+    [autoAdvanceMs, goNext, onAnswers],
   );
 
   const onNext = useCallback(
@@ -1297,12 +1307,14 @@ export default function ConsultationFlow({
         ctx={ctx}
         now={now}
         onAnswer={onAnswer}
+        onAnswers={onAnswers}
         onNext={onNext}
         onBack={prev ? () => void onBack() : null}
         onFinishLater={screen.chapter === 0 ? null : onFinishLater}
         romanOverride={welcomeBackId === screen.id ? welcomeBackLine(screen.chapter) : null}
         consent={{ error: consentError, aiAllowed: aiShown, aiReady, aiUnconfirmed, aiUnknown, aiMemory, aiCrisis, aiHealth, coachSharing, oneBoxOnly }}
-        escape={(stopped) => (stopped ? <EscapeRow {...exits} /> : null)}
+        // SIGN-OUT: the first page has no Finish later and no Back; whoever is here by mistake finds the way out on it.
+        escape={(stopped) => (stopped ? <EscapeRow {...exits} /> : screen.id === 'W1' ? <AccountAndSupport {...exits} /> : null)}
       />
     );
   }
