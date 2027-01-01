@@ -10,7 +10,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { gold, layout, radius, typography, withAlpha } from '../../../theme/tokens';
 import { HUGE, LARGE, type } from './frame';
 import { Source, Toggle } from './steps';
-import { asPicked, leftWords, lower, num, numberless, startHasKcal, stepKcal, stepWords } from './words';
+import { asPicked, leftWords, num, numberless, startHasKcal, stepKcal, stepWords } from './words';
 
 export interface Day { today: boolean; target: { kcal: number; protein_g: number }; eaten: { kcal: number; protein_g: number }; meals: { label: string; kcal: number }[] }
 
@@ -57,12 +57,11 @@ export default function WholeMeal({ menu, meal, was, day, usual, scale, onOpen }
         { changed: !!was && (was.start !== meal.start || was.count !== meal.count) })}
       {steps.map((step, i) => {
         const keys = step.groups.flatMap((g) => picksOf(meal, g)).map((p) => p.part);
-        const { said, list } = start ? stepWords(menu, meal, step) : { said: 'Nothing yet', list: '' };
-        const words = joined && i === 0 ? `${startWords(menu, meal)}, ${lower(said)}` : said;
-        const notes = numberless(menu, meal, step).map((name) => `${menu.name} gives no number for ${lower(name)}. It is not in the total.`);
+        const { said, list } = start ? stepWords(menu, meal, step, joined && i === 0 ? startWords(menu, meal) : '') : { said: 'Nothing yet', list: '' };
+        const notes = numberless(menu, meal, step).map((name) => `${menu.name} gives no number for ${name}. It is not in the total.`);
         // Nothing was swapped or left out: the meal as it comes.
         const asItComes = keys.length === 0 && !!start && (!!step.comes_with || step.groups.every((g) => g.parts.every((p) => menu.parts[p.part].kind === 'none')));
-        return line(step.key, step.short, asItComes ? <StartDrawing menu={menu} start={meal.start} size={ART} /> : art(keys, step.groups.length === 1 && !!step.groups[0].shared), words, start && !(asItComes && step.comes_with) ? stepKcal(menu, meal, step) : null,
+        return line(step.key, step.short, asItComes ? <StartDrawing menu={menu} start={meal.start} size={ART} /> : art(keys, step.groups.length === 1 && !!step.groups[0].shared), said, start && !(asItComes && step.comes_with) ? stepKcal(menu, meal, step) : null,
           { list, notes, changed: !!was && (asPicked(was, step) !== asPicked(meal, step) || (joined && i === 0 && was.start !== meal.start)) });
       })}
       {usual ? (
