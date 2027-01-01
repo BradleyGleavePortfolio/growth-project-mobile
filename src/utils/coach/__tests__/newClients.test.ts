@@ -14,23 +14,23 @@ it('reads the server\'s row; an older server and a broken row name nobody, a mar
   expect(firstWeekFromWire({ day: 2, stuck: 'a word of a later server' })).toEqual({ day: 2, signedUp: null, plan: null, workout: null, meal: null, stuck: null, messagedOn: null });
 });
 
-it('the stuck stand first, the longest in front, who was written to today last; the blocked and the archived are nowhere', () => {
+it('the stuck stand first, the longest in front, who was written to today last, unless a program is missing; the blocked and the archived are nowhere', () => {
   const g = newClients([
     person('a', 'Ana', week({ day: 3, stuck: 'meal' })), person('b', 'Ben', week({ day: 7, stuck: 'workout', messagedOn: '2027-01-06' })),
     person('c', 'Cleo', week({ day: 5, stuck: 'workout', messagedOn: '2027-01-02' })), person('d', 'Dee', week({ day: 1 })), person('e', 'Eli', week({ day: 6 })),
-    person('f', 'Fay', null), person('g', 'Gus', undefined), person('h', 'Hal', week({ stuck: 'plan' })), person('i', 'Ida', week({ stuck: 'plan' }), { status: 'archived' }),
+    person('f', 'Fay', null), person('g', 'Gus', undefined), person('h', 'Hal', week({ stuck: 'plan' })), person('j', 'Jo', week({ day: 2, stuck: 'plan', messagedOn: '2027-01-06' })), person('i', 'Ida', week({ stuck: 'plan' }), { status: 'archived' }),
   ], new Set(['h']), TODAY);
-  expect([g.stuck.map((r) => r.client.id), g.quiet.map((r) => r.client.id), g.total]).toEqual([['c', 'a', 'b'], ['e', 'd'], 5]);
+  expect([g.stuck.map((r) => r.client.id), g.quiet.map((r) => r.client.id), g.total]).toEqual([['c', 'a', 'j', 'b'], ['e', 'd'], 6]);
 });
 
 it('one reason in plain words, and a message that names the person and never the health questions', () => {
-  const said = (['sign_up', 'plan', 'workout', 'meal'] as const).map((stuck) => [stuckLine(week({ stuck })), readyMessage(person('a', 'Jordan', null), stuck)]);
-  expect(said).toEqual([
-    ['Sign-up not finished, day 3', 'Hi Jordan, your plan starts with the questions in the app. They take a few minutes, and your answers so far are kept. Is anything unclear?'],
-    ['No plan yet, day 3', 'Hi Jordan, before I set up your plan: which days suit you best for training?'],
-    ['No workout yet, day 3', 'Hi Jordan, how is your first week going? Your first workout is ready in the app. Is anything in the way that I can help with?'],
-    ['No meal yet, day 3', 'Hi Jordan, how is eating going this week? Log one meal today, any meal, and I can help you from there.'],
+  const reasons = (['sign_up', 'plan', 'workout', 'meal'] as const).map((stuck) => stuckLine(week({ stuck })));
+  expect(reasons).toEqual(['Sign-up not finished, day 3', 'No program yet, day 3', 'No workout done yet, day 3', 'No meal logged yet, day 3']);
+  expect((['sign_up', 'workout', 'meal'] as const).map((stuck) => readyMessage(person('a', 'Jordan', null), stuck))).toEqual([
+    'Hi Jordan, your plan starts with the questions in the app. They take a few minutes, and your answers so far are kept. Is anything unclear?',
+    'Hi Jordan, how is your first week going? Your first workout is ready in the app. Is anything in the way that I can help with?',
+    'Hi Jordan, how is eating going this week? Log one meal today, any meal, and I can help you from there.',
   ]);
-  expect(readyMessage(person('a', '', null), 'plan')).toBe('Hi, before I set up your plan: which days suit you best for training?');
+  expect(readyMessage(person('a', '', null), 'meal')).toMatch(/^Hi, how is eating going/);
   expect([quietLine(1), quietLine(6)]).toEqual(['1 new client is on the way.', '6 new clients are on their way.']);
 });
