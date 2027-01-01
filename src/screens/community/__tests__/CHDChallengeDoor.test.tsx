@@ -337,7 +337,9 @@ describe('the third tab', () => {
     const size = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 360, height: 740, scale: 3, fontScale: 1.3 });
     const view = await render(<HomeActivitySwitch value="challenges" onChange={() => undefined} count={12} idPrefix="t" challenges />);
     await act(async () => { fireEvent(view.getByTestId('t-switch'), 'layout', { nativeEvent: { layout: { width: 320, height: 48, x: 0, y: 0 } } }); });
-    const widths = view.getAllByRole('tab').map((t) => (require('react-native').StyleSheet.flatten(t.props.style) as { width: number }).width);
+    const tabStyles: { width: number; flex?: number }[] = view.getAllByRole('tab').map((t) => require('react-native').StyleSheet.flatten(t.props.style));
+    const widths = tabStyles.map((t) => t.width);
+    expect(tabStyles.map((t) => t.flex)).toEqual([undefined, undefined, undefined]); // a flex of 0 beside it leaves no width in a browser
     expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(312, 3);
     expect(widths[2]).toBeGreaterThan(widths[0]);
     size.mockRestore();
