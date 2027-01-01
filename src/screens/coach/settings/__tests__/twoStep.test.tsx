@@ -104,7 +104,7 @@ async function settings() {
     </NavigationContainer>,
   );
   const press = (id: string) => act(async () => { await fireEvent.press(ui.getByTestId(id)); });
-  const row = (word: string) => waitFor(() => expect(ui.getByTestId('settings-two-step').props.accessibilityLabel).toBe(`Two-step sign-in, ${word}`));
+  const row = (word: string) => waitFor(() => expect(ui.getByTestId('settings-two-step').props.accessibilityLabel).toBe(`Two\u2011step sign\u2011in, ${word}`));
   const digits = (code: string) => act(async () => { await fireEvent.changeText(ui.getByTestId('six-digits'), code); });
   const open = async () => { await row('Off'); await press('settings-two-step'); };
   return { ui, nav, press, row, digits, open };

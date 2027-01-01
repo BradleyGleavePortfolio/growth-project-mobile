@@ -12,6 +12,8 @@ import { styleCWords } from '../../../ui/layout/StyleCYouParts';
 import { successTap } from '../../../utils/haptics';
 import { SettingsSheet } from './SettingsSheet';
 
+/** Breaks between its two words and never inside one. */
+const LABEL = 'Two\u2011step sign\u2011in';
 const NO_ANSWER = 'No answer yet. Check your connection, then tap again.';
 const STAYS_ON = 'Two-step sign-in is still on. Sign out, sign in again, then turn it off.';
 
@@ -37,7 +39,7 @@ export function TwoStepRow({ state, onTurnOn }: { state: SecondStepState; onTurn
 
   return (
     <>
-      <StyleCRow icon="keypad-outline" label="Two-step sign-in" value={state.on ? 'On' : 'Off'} testID="settings-two-step"
+      <StyleCRow icon="keypad-outline" label={LABEL} value={state.on ? 'On' : 'Off'} testID="settings-two-step"
         onPress={() => { if (!state.on) onTurnOn(); else { setError(''); setOpen(true); } }} />
       <SettingsSheet visible={open} title="Two-step sign-in is on" error={error} action="Turn off" spoken="Turn off two-step sign-in"
         busy={busy} held={busy} onAction={() => void off()} onCancel={() => setOpen(false)}>

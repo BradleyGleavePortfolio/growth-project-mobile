@@ -24,7 +24,7 @@ const MAKES_WAY_MS = 2000;
 
 const WAYS = [
   ['You have your key', 'Type it into the app that makes your codes, Passwords or Google Authenticator. Your codes come back.'],
-  ['Another phone is still signed in', 'On that phone, open Settings, tap Two-step sign-in, then Turn off.'],
+  ['Another phone is still signed in', 'On that phone, open Settings, tap Two\u2011step sign\u2011in, then Turn off.'],
   ['You have neither', 'Contact support. It is turned off only after support has spoken with you.'],
 ] as const;
 

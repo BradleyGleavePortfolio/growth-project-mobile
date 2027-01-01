@@ -186,13 +186,13 @@ export default function TwoStepSetupScreen({ navigation }: { navigation: Navigat
     <Screen key="key" edges={['top']} testID="two-step-key" scrollRef={pageRef} header={header}
       footer={failed ? <PrimaryButton label="Try again" onPress={() => void start()} testID="two-step-retry" /> : (
         <>
-          <PrimaryButton label={`Open ${CODES_APP}`} onPress={open} disabled={!key || !written} testID="two-step-open" />
+          <PrimaryButton label={`Open ${CODES_APP}`} onPress={open} disabled={!key || !written} wrap testID="two-step-open" />
           <TextLink label="I added the key myself" disabled={!key || !written} onPress={() => setPage(2)} testID="two-step-added" />
         </>
       )}>
       <Headline style={s.title}>Get your codes</Headline>
       <Text style={styleCWords.body}>
-        {`${IPHONE ? 'The Passwords app on this iPhone' : 'Google Authenticator is a free app that'} makes a six-digit code, new every 30 seconds. A sign-in on a new phone will ask for it.`}
+        {`${IPHONE ? 'The Passwords app on this iPhone' : 'Google Authenticator is a free app that'} makes a six-digit code, new every 30 seconds. A sign\u2011in on a new phone will ask for it.`}
       </Text>
       {failed ? (
         <Text style={[styleCWords.strong, s.failed]} accessibilityRole="alert" accessibilityLiveRegion="assertive">Your key did not load. Check your connection, then try again.</Text>
@@ -200,7 +200,7 @@ export default function TwoStepSetupScreen({ navigation }: { navigation: Navigat
         <>
           <View style={[styleCCard(sc), s.card]}>
             <View style={s.cardHead}>
-              <Overline>Your key</Overline>
+              <Overline style={s.over}>Your key</Overline>
               <TextLink label={copied ? 'Copied' : 'Copy'} accessibilityLabel={copied ? 'Copied' : 'Copy your key'} tone="accent" disabled={!key} onPress={() => void copy()} style={s.copy} testID="two-step-copy" />
             </View>
             {key ? (
@@ -230,6 +230,7 @@ const s = StyleSheet.create({
   failed: { marginTop: 16 },
   card: { paddingHorizontal: 16, paddingBottom: 14, marginTop: 16 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  over: { color: colors.graphite, marginBottom: 0 },
   copy: { paddingHorizontal: 0 },
   key: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 2, marginBottom: 6 },
   // Four groups in a row as in the drawing; large letters take as many as fit.
