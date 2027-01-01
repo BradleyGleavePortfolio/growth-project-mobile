@@ -139,6 +139,9 @@ export async function showOwnPicture(on: boolean): Promise<void> {
   if (mine.trouble && mine.own) set({ own: { ...mine.own, show_in_community: before.show_in_community } });
 }
 
+/** The page closed: what went wrong was read there and does not stand on the next one. */
+export const forgetTrouble = (): void => { if (mine.trouble) set({ trouble: null }); };
+
 /** This account's own picture, read when the page opens. */
 export function useOwnPicture(): Mine {
   const now = useSyncExternalStore(listen, () => mine);

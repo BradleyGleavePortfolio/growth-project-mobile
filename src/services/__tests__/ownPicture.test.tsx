@@ -127,6 +127,18 @@ it.each([
   expect(mockServer.put).toHaveBeenCalledTimes(1);
 });
 
+it('what went wrong is gone when the page opens again', async () => {
+  mockServer.put.mockRejectedValue(fails(422, 'PHOTO_NOT_ALLOWED'));
+  const view = await open();
+  await fireEvent.press(screen.getByText('Add a picture'));
+  await settle();
+  expect(screen.getByTestId('own-picture-trouble')).toBeTruthy();
+  await view.unmount();
+  await open();
+  expect(screen.getByText('Add a picture')).toBeTruthy();
+  expect(screen.queryByTestId('own-picture-trouble')).toBeNull();
+});
+
 it('a lost answer asks once more with the same key', async () => {
   mockServer.put.mockRejectedValueOnce(fails(0)).mockResolvedValue({ data: own({ url: LINK }) });
   await open();

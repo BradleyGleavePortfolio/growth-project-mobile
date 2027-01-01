@@ -4,12 +4,12 @@
  * wrong), and for a client OwnPictureSwitch, a white card. While the server knows no pictures, or this account's own was
  * not read yet, OwnMark draws the initials as they were and the other two draw nothing.
  */
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CommunityApiError } from '../../api/apiCall';
 import { describeCommunityFailure } from '../../api/communityErrors';
-import { addOwnPicture, removeOwnPicture, showOwnPicture, useOwnPicture } from '../../services/ownPicture';
+import { addOwnPicture, forgetTrouble, removeOwnPicture, showOwnPicture, useOwnPicture } from '../../services/ownPicture';
 import { crisisWords } from '../../lib/crisisDial';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, typography, withAlpha } from '../../theme/tokens';
@@ -95,6 +95,7 @@ export function OwnMark({ id, name, tile, children }: { id?: string | null; name
 export function OwnPictureWords({ who }: { who: Who }): React.ReactElement | null {
   const sc = useTheme().semanticColors;
   const { ready, own, busy, trouble } = useOwn();
+  useEffect(() => forgetTrouble, []);
   if (!ready || !own) return null;
   const act = (label: string, spoken: string, run: () => void, testID: string) => (
     <Pressable onPress={run} accessibilityRole="button" accessibilityLabel={spoken} testID={testID} style={({ pressed }) => [s.act, pressed && s.pressed]}>
