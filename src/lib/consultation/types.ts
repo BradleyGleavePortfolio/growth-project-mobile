@@ -18,6 +18,7 @@ export type TemplateId =
   | 'goalWeight' // T-D: optional goal weight wheel
   | 'yesno' // T-E: yes / no with an optional detail block on yes
   | 'screening' // P1-P7 on one page: one answer for all seven, or tick which apply (START-SHORT)
+  | 'group' // short questions that belong together, one under the other (START-SHORT)
   | 'consent' // P0: the single "I agree" box
   | 'message'; // P8: Roman message, never blocks
 
