@@ -9,6 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../../components/HapticPressable';
 import {
   BLOCKED_BY_ME_LINE, CLOSED_LINE, ConversationClosedLine, blockedYouLine, useClosedBy, useConversationClosed,
@@ -151,7 +152,7 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
                   <Text maxFontSizeMultiplier={1} style={[typography.eyebrow, s.ringDone, muted]}>done</Text>
                 </SegmentedRing>
               ) : (
-                <View style={s.avatar}><Text style={s.avatarText}>{initialsOf(client)}</Text></View>
+                <MonogramBadge personId={client.id} name={rosterDisplayName(client)} tile={s.avatar}><View style={s.avatar}><Text style={s.avatarText}>{initialsOf(client)}</Text></View></MonogramBadge>
               )}
               <View style={s.mid}>
                 <Text style={[s.name, light]} accessibilityRole="header" numberOfLines={2}>{rosterDisplayName(client)}</Text>

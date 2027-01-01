@@ -255,6 +255,7 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
     const flags = [t.pinned ? 'pinned' : '', t.muted ? 'muted' : '', unread ? `${unread} unread` : ''].filter(Boolean);
     return (
       <InboxTile
+        personId={t.client_id}
         name={name}
         preview={inboxPreview(t)}
         italic={t.last_message?.kind === 'deleted'}
@@ -273,6 +274,7 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
 
   const renderClient = (clientId: string, name: string) => (
     <InboxTile
+      personId={clientId}
       name={name}
       preview="No messages yet. Tap to start the conversation."
       onPress={() => openThread(clientId, name)}

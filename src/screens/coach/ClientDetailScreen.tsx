@@ -10,6 +10,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { coachApi } from '../../services/api';
 
@@ -411,11 +412,13 @@ function ClientFile({ navigation, route }: Props) {
           </View>
         </View>
         <View style={styles.headerCenter} testID="client-file-header-identity">
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {clientName.split(' ').map((n) => n[0]).join('')}
-            </Text>
-          </View>
+          <MonogramBadge personId={clientId} name={clientName} tile={styles.avatar}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {clientName.split(' ').map((n) => n[0]).join('')}
+              </Text>
+            </View>
+          </MonogramBadge>
           <View style={styles.headerLabels}>
             <Text style={styles.clientName}>{clientName}</Text>
             <Text style={styles.clientStatus}>

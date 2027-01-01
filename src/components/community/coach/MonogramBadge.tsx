@@ -16,7 +16,9 @@ import { useTheme } from '../../../theme/useTheme';
 export interface MonogramBadgeProps {
   /** Display name used to derive initials + a stable tile hue. */
   name: string;
-  /** The server's link to the picture, or null: no picture, or none for this viewer. */
+  /** Whose mark it is, where the page knows: their picture comes by itself, if this viewer may see it. */
+  personId?: string | null;
+  /** For a row that brings its own answer, as a community's do: the link, or null (no picture, or none for this viewer). */
   avatarUrl?: string | null;
   /** The style of the initials in `children`: the picture stands in their place, in their shape. */
   tile?: StyleProp<ViewStyle>;
@@ -48,6 +50,7 @@ function hueIndex(name: string, modulo: number): number {
 
 export default function MonogramBadge({
   name,
+  personId,
   avatarUrl,
   size = 40,
   tile,
@@ -55,7 +58,7 @@ export default function MonogramBadge({
   testID,
 }: MonogramBadgeProps): React.ReactElement {
   const { semanticColors } = useTheme();
-  const picture = usePicture(avatarUrl);
+  const picture = usePicture(personId, avatarUrl);
 
   // A small, theme-anchored tint ramp. These are derived tints layered over the
   // surface so the monogram reads on both light and dark backgrounds; the text

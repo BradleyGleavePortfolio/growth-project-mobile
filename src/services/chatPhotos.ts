@@ -90,30 +90,43 @@ export async function pickFromLibrary(most: number): Promise<string[]> {
  * The picker's file as a JPEG of its own, written anew from the pixels: place, time and camera data are gone, a screenshot
  * and an HEIC become a JPEG too. Never larger than it was. Null for a picture that cannot be read; rejects when the phone
  * is full. The picker's file goes in every case. One at a time: a photo of 48 megapixels takes 200 MB while it is open.
+ * `square` (PROFILE-PICTURE-M): its middle, where a phone's own cropping did not make it a square.
  */
-export async function makeSmall(account: string, from: string): Promise<ChatPhoto | null> {
+export async function writeAnew(from: string, longest: number, square = false): Promise<{ uri: string; width: number; height: number } | null> {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { ImageManipulator, SaveFormat } = require('expo-image-manipulator') as typeof import('expo-image-manipulator');
   const open: Array<{ release: () => void }> = [];
   const use = <T extends { release: () => void }>(it: T): T => { open.push(it); return it; };
-  let made: string | undefined;
   try {
     let image: import('expo-image-manipulator').ImageRef;
     try {
       const work = use(ImageManipulator.manipulate(from));
       image = use(await work.renderAsync());
+      if (square && image.width !== image.height) {
+        const side = Math.min(image.width, image.height);
+        image = use(await work.crop({ originX: Math.floor((image.width - side) / 2), originY: Math.floor((image.height - side) / 2), width: side, height: side }).renderAsync());
+      }
       const { width, height } = image;
-      if (Math.max(width, height) > LONGEST_SIDE) image = use(await work.resize(width > height ? { width: LONGEST_SIDE } : { height: LONGEST_SIDE }).renderAsync());
+      if (Math.max(width, height) > longest) image = use(await work.resize(width > height ? { width: longest } : { height: longest }).renderAsync());
     } catch {
       return null;
     }
     const { width, height } = image;
-    made = (await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG })).uri;
-    return await keep(account, made, width, height);
+    return { uri: (await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG })).uri, width, height };
   } finally {
     open.forEach((it) => it.release());
     await erase(from);
-    if (made) await erase(made);
+  }
+}
+
+/** One photo of the library for the chat (writeAnew), kept for this account. */
+export async function makeSmall(account: string, from: string): Promise<ChatPhoto | null> {
+  const made = await writeAnew(from, LONGEST_SIDE);
+  if (!made) return null;
+  try {
+    return await keep(account, made.uri, made.width, made.height);
+  } finally {
+    await erase(made.uri);
   }
 }
 

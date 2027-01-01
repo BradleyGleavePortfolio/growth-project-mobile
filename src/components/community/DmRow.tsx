@@ -9,6 +9,7 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import MonogramBadge from './coach/MonogramBadge';
 import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/useTheme';
 import { Ionicons } from '@expo/vector-icons';
@@ -98,7 +99,7 @@ export default function DmRow({
       style={[styles.row, { borderBottomColor: semanticColors.border },
         studio ? styles.studioRow : null, studioLight ? { borderBottomColor: forestPop.sageLine } : null]}
     >
-      {studio ? (
+      <MonogramBadge personId={thread.other_user_id} name={participantLabel} tile={studio ? styles.tile : styles.avatar}>{studio ? (
         <View style={[styles.tile, { backgroundColor: forestPop.sage }]} testID={testID ? `tile-${testID}` : undefined}>
           {now ? <View style={styles.ring} testID={testID ? `ring-${testID}` : undefined} /> : null}
           {initials ? <Text style={[styles.tileText, { color: forestPop.forest }]}>{initials}</Text> : null}
@@ -115,7 +116,7 @@ export default function DmRow({
             {participantLabel === NO_NAME ? null : participantLabel.slice(0, 1).toUpperCase()}
           </Text>
         </View>
-      )}
+      )}</MonogramBadge>
       <View style={styles.body}>
         <Text
           style={[styles.name, { color: semanticColors.textPrimary }, studio ? styles.studioName : null]}

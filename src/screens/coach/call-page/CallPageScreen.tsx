@@ -7,10 +7,11 @@ import React, { useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { callPageApi, type CallNote, type CallPage } from '../../../api/callPageApi';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { spacing, typography, voiceFaces } from '../../../theme/tokens';
+import { radius, spacing, typography, voiceFaces } from '../../../theme/tokens';
 import { errorStatus } from '../../../types/common';
 import { PrimaryButton, Screen, TextLink } from '../../../ui';
 import { usePullToRefresh } from '../../../ui/layout/StyleCPage';
@@ -84,6 +85,7 @@ function Page({ clientId, clientName }: Params) {
   const top = (
     <>
       <Text style={[s.eyebrow, { color: sc.data.leaf }]}>Before the call</Text>
+      <MonogramBadge personId={clientId} name={name ?? ''} tile={s.face}>{null}</MonogramBadge>
       <Text accessibilityRole="header" numberOfLines={2} style={[mealStyles.title, { color: sc.textOnAccent }]}>{name ?? 'Your client'}</Text>
       {page ? <Text style={[typography.body, { color: sc.textOnAccent }]} testID="call-when">{sessionWords(page.next_session, now)}</Text> : null}
     </>
@@ -173,6 +175,7 @@ function Numbers({ title, told, testID }: { title: string; told: Told; testID: s
 
 const s = StyleSheet.create({
   content: { gap: 14, paddingBottom: spacing.xl },
+  face: { width: 48, height: 48, borderRadius: radius.chip, marginVertical: 6 }, // the client's picture, when there is one
   part: { gap: spacing.sm },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   eyebrow: { ...typography.eyebrow, letterSpacing: 1, lineHeight: 16, fontFamily: voiceFaces.semibold, fontWeight: '600' },

@@ -18,6 +18,7 @@ import {
   TouchableOpacity,
   Image,
 } from 'react-native';
+import MonogramBadge from '../community/coach/MonogramBadge';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { SemanticTokens } from '../../theme/tokens';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
@@ -122,17 +123,11 @@ export default function CoachIntroductionBanner() {
     <View style={styles.banner} testID="coach-intro-banner">
       {/* Avatar */}
       <View style={styles.avatarContainer}>
-        {coach.avatar_url ? (
-          <Image
-            source={{ uri: coach.avatar_url }}
-            style={styles.avatar}
-            accessibilityLabel={`${name ?? 'Your coach'} avatar`}
-          />
-        ) : (
+        <MonogramBadge personId={coachId} avatarUrl={coach.avatar_url} name={name ?? ''} tile={styles.avatar}>
           <View style={styles.avatarFallback}>
             <Text style={styles.avatarInitials}>{initials}</Text>
           </View>
-        )}
+        </MonogramBadge>
       </View>
 
       {/* Text */}

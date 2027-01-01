@@ -253,6 +253,7 @@ export default function CommunityDmListScreen({
   const header = coachFirst ? (
     <>
       <DmCoachCard
+        coachId={coachId}
         name={coachName ?? 'Coach'}
         letter={coachName ? Array.from(initialsOf(coachName) ?? '')[0] ?? null : null}
         lastMessageAt={lastAt}

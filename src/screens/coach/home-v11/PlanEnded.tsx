@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import { Animated, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { forestPop, neutral, radius, typography } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui';
@@ -58,9 +59,11 @@ export function PlanEndedHomeRow({ page, onOpen }: { page: PlanEndedPage; onOpen
           <KeepTail parts={homeParts(first)} style={hs.line} box={hs.grow} testID="home-plan-ended-line" />
           <View style={hs.monos} importantForAccessibility="no-hide-descendants">
             {page.items.slice(0, 3).map((r, i) => (
-              <View key={r.client_id} style={[hs.mono, i > 0 && hs.monoOver, { zIndex: 3 - i }]}>
-                <Text style={hs.monoText} maxFontSizeMultiplier={1.2}>{initialsOf(r.name)}</Text>
-              </View>
+              <MonogramBadge key={r.client_id} personId={r.client_id} name={r.name} tile={[hs.mono, i > 0 && hs.monoOver, { zIndex: 3 - i }]}>
+                <View style={[hs.mono, i > 0 && hs.monoOver, { zIndex: 3 - i }]}>
+                  <Text style={hs.monoText} maxFontSizeMultiplier={1.2}>{initialsOf(r.name)}</Text>
+                </View>
+              </MonogramBadge>
             ))}
           </View>
         </View>
@@ -148,7 +151,7 @@ export function PlanEndedList({ page, loading, error, onReload, onClose, onAsk, 
                 accessibilityRole="button" accessibilityState={{ expanded: open }}
                 accessibilityLabel={[r.name, rowLine(r), messaged].filter(Boolean).join('. ')} testID={`plan-ended-row-${r.client_id}`}
               >
-                <View style={ls.mono}><Text style={ls.monoText} maxFontSizeMultiplier={1.2}>{initialsOf(r.name)}</Text></View>
+                <MonogramBadge personId={r.client_id} name={r.name} tile={ls.mono}><View style={ls.mono}><Text style={ls.monoText} maxFontSizeMultiplier={1.2}>{initialsOf(r.name)}</Text></View></MonogramBadge>
                 <View style={cs.rowText}>
                   <Text style={[ls.name, { color: ink }]}>{r.name}</Text>
                   <KeepTail parts={rowParts(r)} style={[ls.line, lineColor]} testID={`plan-ended-line-${r.client_id}`} />

@@ -216,6 +216,7 @@ function LegacyCoachMessages({ tap }: { tap?: InboxTap }) {
         }
         renderItem={({ item }) => (
           <InboxTile
+            personId={item.id}
             name={item.name}
             preview={item.unread > 0 ? `${item.unread} new message${item.unread !== 1 ? 's' : ''}` : 'Tap to open conversation'}
             unread={item.unread}

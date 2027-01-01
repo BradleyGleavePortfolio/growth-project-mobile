@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { coachApi } from '../../../services/api';
@@ -183,7 +184,7 @@ const PickRow = React.memo(function PickRow({ client, line, on, first, onToggle 
   return (
     <Pressable onPress={() => onToggle(client.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${name}, ${line}`} testID={`select-row-${client.id}`}
       style={({ pressed }) => [s.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border }, pressed && ms.pressed]}>
-      <View style={[s.disc, { borderColor: sc.surface.sageLine }]}><Text style={[s.initials, { color: sc.accentText }]} maxFontSizeMultiplier={1.3}>{initialsOf(client)}</Text></View>
+      <MonogramBadge personId={client.id} name={name} tile={[s.disc, { borderColor: sc.surface.sageLine }]}><View style={[s.disc, { borderColor: sc.surface.sageLine }]}><Text style={[s.initials, { color: sc.accentText }]} maxFontSizeMultiplier={1.3}>{initialsOf(client)}</Text></View></MonogramBadge>
       <View style={s.words}>
         <Text style={[s.name, { color: sc.textPrimary }]}>{name}</Text>
         <Text style={[typography.bodySmall, { color: quiet }]}>{line}</Text>

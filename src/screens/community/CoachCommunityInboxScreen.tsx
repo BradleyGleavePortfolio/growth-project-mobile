@@ -599,22 +599,14 @@ function InboxAvatar({
   item: CoachInboxItem;
 }): React.ReactElement {
   const testID = `coach-community-inbox-avatar-${item.id}`;
-  if (item.avatar_url) {
-    return (
-      <MonogramBadge
-        name={item.client_name}
-        avatarUrl={item.avatar_url}
-        size={44}
-        testID={testID}
-      />
-    );
-  }
   return (
-    <View style={styles.monogram} testID={testID}>
-      <Text style={styles.monogramText} allowFontScaling={false}>
-        {initialsOf(item.client_name)}
-      </Text>
-    </View>
+    <MonogramBadge personId={item.client_user_id} name={item.client_name} avatarUrl={item.avatar_url} tile={styles.monogram} testID={testID}>
+      <View style={styles.monogram} testID={testID}>
+        <Text style={styles.monogramText} allowFontScaling={false}>
+          {initialsOf(item.client_name)}
+        </Text>
+      </View>
+    </MonogramBadge>
   );
 }
 

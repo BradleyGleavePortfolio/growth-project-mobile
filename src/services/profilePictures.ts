@@ -1,16 +1,28 @@
 /**
- * PROFILE-PICTURE-M: the profile pictures this phone shows. The server sends a link that ends and is a new one at every
- * read, so a picture is kept under its KEY, which is the link without its signature: a list that is read again draws the
- * same file, nothing flickers and nothing loads twice, and with no signal the last one stands. The links are never saved
- * here, never logged. The files are in the app's cache and go at every sign-out.
+ * PROFILE-PICTURE-M: the profile pictures this phone shows (jobs' contract: GET /me/people-pictures, and `avatar_url` on
+ * the rows of a community).
+ *
+ * - The server's link ends after minutes and is a new one at every read, so a picture is kept under its KEY, the link
+ *   without its query: a list that is read again draws the same file, nothing flickers and nothing loads twice.
+ * - Who may see whom is the server's alone. A mark names a person; the ids of a page go out in one call. Who is not in the
+ *   answer has no picture here any more, its file goes at once. With no answer the last one stands, or the initials.
+ * - `people.json` beside the files says whose they are, so they stand with no signal too. It holds ids and file names,
+ *   never a link. Everything is in the app's cache and goes at every sign-out.
+ * - Nothing is asked for until the server says that it knows pictures (hooks/usePictures opens and closes this).
  */
 import { useEffect, useSyncExternalStore } from 'react';
-import { cacheDirectory, deleteAsync, downloadAsync, makeDirectoryAsync, moveAsync, readDirectoryAsync } from 'expo-file-system/legacy';
+import { cacheDirectory, deleteAsync, downloadAsync, makeDirectoryAsync, moveAsync, readAsStringAsync, readDirectoryAsync, writeAsStringAsync } from 'expo-file-system/legacy';
 import { authEvents } from '../utils/authEvents';
 
+export type AskForPeople = (ids: string[]) => Promise<Record<string, string>>;
+
 const folder = `${cacheDirectory}ProfilePictures/`;
-/** More than this and the folder starts anew: nobody looks at so many people. */
+const index = `${folder}people.json`;
+/** The server's limit for one call. */
+const AT_ONCE = 100;
+/** More people than this and the folder starts anew. */
 const MOST = 400;
+const FRESH_MS = 10 * 60_000;
 const AGAIN_MS = 60_000;
 
 /** The file a link's picture is kept in; null for anything that is no secure link. */
@@ -19,78 +31,202 @@ export function pictureName(link: string | null | undefined): string | null {
   return path ? `${path.replace(/\.jpe?g$/i, '').replace(/[^A-Za-z0-9]+/g, '-').slice(-150)}.jpg` : null;
 }
 
+/** Whose pictures these are; null while the server knows none. */
+let account: string | null = null;
+let ask: AskForPeople | null = null;
+/** Each person asked about: the file of their picture, or none, and when the server last said so. */
+const people = new Map<string, { name: string | null; at: number }>();
 const there = new Set<string>();
-const coming = new Set<string>();
+const coming = new Map<string, Promise<void>>();
 const missed = new Map<string, { link: string; at: number }>();
+const queue = new Set<string>();
 const pages = new Set<() => void>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+let round = 0; // moves on when every mark on the page has to ask again
 let life = 0; // moves on at every sign-out: what comes for the last account is not kept
 let listed: Promise<void> | undefined;
 let cleared: Promise<unknown> = Promise.resolve(); // the next account's folder is made after the last one's is gone
+let writing: Promise<unknown> = Promise.resolve();
 
 const draw = () => pages.forEach((page) => page());
 const listen = (page: () => void) => { pages.add(page); return () => { pages.delete(page); }; };
 const erase = (path: string) => Promise.resolve().then(() => deleteAsync(path, { idempotent: true })).catch(() => undefined);
 
-/** What an earlier start of the app left here, once. */
+const readIndex = async (): Promise<{ account: string; people: Record<string, string> } | null> => {
+  try {
+    return JSON.parse(await readAsStringAsync(index));
+  } catch {
+    return null;
+  }
+};
+
+/** What an earlier start of the app left here, once: the pictures of `people.json`. Every other file goes. */
 const list = () => (listed ??= (async () => {
   const mine = life;
+  await cleared;
   try {
-    await cleared;
     await makeDirectoryAsync(folder, { intermediates: true });
-    const names = (await readDirectoryAsync(folder)).filter((name) => name.endsWith('.jpg'));
+    const names = (await readDirectoryAsync(folder)).filter((name) => name !== 'people.json');
+    const left = names.length && names.length <= MOST ? await readIndex() : null;
     if (mine !== life) return;
-    if (names.length > MOST) await Promise.all(names.map((name) => erase(folder + name)));
-    else if (names.length) { names.forEach((name) => there.add(name)); draw(); }
+    const known = left && (!account || left.account === account) ? left.people : {};
+    for (const [id, name] of Object.entries(known)) {
+      if (!names.includes(name)) continue;
+      there.add(name);
+      if (!people.has(id)) people.set(id, { name, at: 0 });
+    }
+    await Promise.all(names.filter((name) => !there.has(name) && !coming.has(name)).map((name) => erase(folder + name)));
+    draw();
   } catch {
-    // No folder: every picture comes anew.
+    // No list: every picture comes anew.
   }
 })());
 
-async function bring(name: string, link: string): Promise<void> {
+function write(): void {
+  const mine = life;
+  writing = writing.then(async () => {
+    if (mine !== life || !account) return;
+    const known = Object.fromEntries([...people].flatMap(([id, { name }]) => (name && there.has(name) ? [[id, name]] : [])));
+    await writeAsStringAsync(index, JSON.stringify({ account, people: known }));
+    if (mine !== life) await erase(index);
+  }).catch(() => undefined);
+}
+
+/** The picture behind this link, onto the phone. Never rejects. */
+function bring(name: string, link: string): Promise<void> {
   const before = missed.get(name);
-  if (coming.has(name) || (before?.link === link && Date.now() - before.at < AGAIN_MS)) return;
-  coming.add(name);
+  if (there.has(name) || (before?.link === link && Date.now() - before.at < AGAIN_MS)) return Promise.resolve();
+  const on = coming.get(name);
+  if (on) return on;
   const mine = life;
   const half = `${folder}${name}.${mine}.part`;
+  const run = (async () => {
+    try {
+      await list();
+      if (there.has(name) || mine !== life) return;
+      const answer = await downloadAsync(link, half);
+      if (answer.status !== 200) throw new Error('no picture');
+      if (mine !== life) return;
+      await moveAsync({ from: half, to: folder + name });
+      if (mine !== life) { void erase(folder + name); return; }
+      missed.delete(name);
+      there.add(name);
+      draw();
+    } catch {
+      if (mine === life) missed.set(name, { link, at: Date.now() });
+    } finally {
+      void erase(half);
+      if (mine === life) coming.delete(name);
+    }
+  })();
+  coming.set(name, run);
+  return run;
+}
+
+/** What the server says of one person now: their picture, or none. The one before stands until the new one is here. */
+async function put(id: string, link: string | null): Promise<void> {
+  const mine = life;
+  const name = pictureName(link);
+  if (name && link) await bring(name, link);
+  if (mine !== life) return;
+  const before = people.get(id)?.name;
+  if (name && !there.has(name)) { people.set(id, { name: before ?? null, at: 0 }); return; } // asked again by the next page
+  people.set(id, { name, at: Date.now() });
+  if (before && before !== name && there.delete(before)) void erase(folder + before);
+  draw();
+  write();
+}
+
+async function askNow(): Promise<void> {
+  timer = undefined;
+  await list();
+  const mine = life;
+  const ids = [...queue].slice(0, AT_ONCE);
+  ids.forEach((id) => queue.delete(id));
+  if (queue.size) timer = setTimeout(() => { void askNow(); }, 0);
+  if (!ids.length || !ask) return;
   try {
-    await list();
-    if (there.has(name) || mine !== life) return;
-    const answer = await downloadAsync(link, half);
-    if (answer.status !== 200) throw new Error('no picture');
-    if (mine !== life) return;
-    await moveAsync({ from: half, to: folder + name });
-    if (mine !== life) { void erase(folder + name); return; }
-    missed.delete(name);
-    there.add(name);
-    draw();
+    const links = await ask(ids);
+    if (mine === life) await Promise.all(ids.map((id) => put(id, links[id] ?? null)));
   } catch {
-    if (mine === life) missed.set(name, { link, at: Date.now() });
-  } finally {
-    void erase(half);
-    if (mine === life) coming.delete(name);
+    // No answer: what is there stands, and the next page asks again.
   }
 }
 
-/** The picture behind this link as a file of this phone, or null while there is none: then the initials stand. */
-export function usePicture(link: string | null | undefined): { uri: string; lost: () => void } | null {
-  const name = pictureName(link);
-  const here = useSyncExternalStore(listen, () => !!name && there.has(name));
-  useEffect(() => { if (name && link && !here) void bring(name, link); }, [name, link, here]);
+function want(id: string): void {
+  if (!ask || Date.now() - (people.get(id)?.at ?? 0) < FRESH_MS) return;
+  queue.add(id);
+  timer ??= setTimeout(() => { void askNow(); }, 50); // the rows of one page go out together
+}
+
+/** The server knows pictures, and `reader` asks it for some people's. */
+export function openPictures(of: string, reader: AskForPeople): void {
+  if (account === of && ask) return;
+  account = of;
+  ask = reader;
+  round += 1;
+  void list();
+  draw();
+}
+export const picturesOpen = (): boolean => !!ask;
+export const usePicturesOpen = (): boolean => useSyncExternalStore(listen, picturesOpen);
+/** Whether this account's pictures were open when the app was last here: then the kept ones may stand with no signal. */
+export async function keptFor(of: string): Promise<boolean> {
+  await cleared;
+  return (await readIndex())?.account === of;
+}
+
+/** Every person a page shows is asked about again: the app came back, or a block was made or lifted. */
+export function askAgain(forget: string[] = [], all = false): void {
+  if (!ask) return;
+  if (all) people.forEach((person) => { person.at = 0; });
+  for (const id of forget) {
+    const name = people.get(id)?.name;
+    people.set(id, { name: null, at: Date.now() });
+    if (name && there.delete(name)) void erase(folder + name);
+  }
+  round += 1;
+  draw();
+  if (forget.length) write();
+}
+
+/** This account's own picture has changed: it stands on every page as soon as it is on the phone. */
+export const learnPicture = (id: string, link: string | null): Promise<void> => (id === account ? put(id, link) : Promise.resolve());
+
+/**
+ * The picture of a person as a file of this phone, or null: then the initials stand. By `personId` where the page knows
+ * who it is; by `link` where the row brings its own answer (a community), and until the server has answered for the person.
+ */
+export function usePicture(personId: string | null | undefined, link?: string | null): { uri: string; lost: () => void } | null {
+  const open = usePicturesOpen();
+  const turn = useSyncExternalStore(listen, () => round);
+  const who = open && personId ? personId : null;
+  const linked = pictureName(link);
+  const name = useSyncExternalStore(listen, () => {
+    const known = who ? people.get(who) : undefined;
+    const file = known?.name ?? (known?.at ? null : linked);
+    return file && there.has(file) ? file : null;
+  });
+  useEffect(() => { if (who) want(who); }, [who, turn]);
+  useEffect(() => { if (linked && link && !name) void bring(linked, link); }, [linked, link, name]);
   // `lost`: the phone cleared its cache under the app, or the file is no picture.
-  return name && here ? { uri: folder + name, lost: () => {
+  return name ? { uri: folder + name, lost: () => {
     if (!there.delete(name)) return;
-    missed.set(name, { link: link ?? '', at: Date.now() });
+    if (who) people.set(who, { name: null, at: 0 });
     void erase(folder + name);
+    missed.set(name, { link: link ?? '', at: Date.now() });
     draw();
   } } : null;
 }
 
-/** Sign-out: every picture of everybody, and what is still on its way. Never rejects. */
+/** Sign-out, or a server that knows none: every picture of everybody, and what is on its way. Never rejects. */
 export async function clearPictures(): Promise<void> {
   life += 1;
+  clearTimeout(timer);
+  timer = undefined;
   listed = undefined;
-  [there, coming].forEach((names) => names.clear());
-  missed.clear();
+  account = ask = null;
+  [there, coming, people, missed, queue].forEach((kept) => kept.clear());
   draw();
   cleared = erase(folder);
   await cleared;

@@ -39,6 +39,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { StackActions } from "@react-navigation/native";
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { useTheme } from "../../../theme/ThemeProvider";
 import {
   layout,
@@ -503,14 +504,16 @@ export default function ProgramAssignScreen({
               style={styles.client}
             >
               {/* C_assign cols 48-119: the sage disc with the name's initial in serif, not read aloud. */}
-              <View
-                testID="assign-initial"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={styles.initial}
-              >
-                <Text style={styles.initialText}>{item.name.trim().charAt(0).toUpperCase()}</Text>
-              </View>
+              <MonogramBadge personId={item.id} name={item.name} tile={styles.initial}>
+                <View
+                  testID="assign-initial"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={styles.initial}
+                >
+                  <Text style={styles.initialText}>{item.name.trim().charAt(0).toUpperCase()}</Text>
+                </View>
+              </MonogramBadge>
               <View style={{ flex: 1 }}>
                 <Text style={styles.clientName}>
                   {nameById.get(item.id) ?? item.name}

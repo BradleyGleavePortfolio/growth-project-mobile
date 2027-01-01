@@ -20,6 +20,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PixelRatio, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import api from '../../services/api';
 import { messagingV2Api, type InboxThread } from '../../api/messagingV2Api';
 import { inboxLine } from '../../components/messaging/threadV2';
@@ -264,10 +265,12 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
             <Pressable onPress={tap(() => navigation.navigate('Messages'))} accessibilityRole="button" accessibilityLabel={coachLabel} testID="inbox-coach" style={({ pressed }) => [s.card, s.hero, { backgroundColor: sc.accent }, pressed && s.pressed]}>
               <View style={[s.top, s.wrapTop]}>
                 <View style={[s.top, s.coachWho]}>
-                  <View style={[s.mono, { backgroundColor: sc.textOnAccent }]}>
-                    {first ? <Text style={[s.monoText, { color: sc.accent }]}>{first.charAt(0).toUpperCase()}</Text>
-                      : <Ionicons name="person-outline" size={24} color={sc.accent} />}
-                  </View>
+                  <MonogramBadge personId={coach.id} name={first ?? ''} tile={s.mono}>
+                    <View style={[s.mono, { backgroundColor: sc.textOnAccent }]}>
+                      {first ? <Text style={[s.monoText, { color: sc.accent }]}>{first.charAt(0).toUpperCase()}</Text>
+                        : <Ionicons name="person-outline" size={24} color={sc.accent} />}
+                    </View>
+                  </MonogramBadge>
                   <View style={s.coachWho}>
                     <Text style={[s.over, { color: gold[200] }]}>Your coach</Text>
                     <Text style={[coachNameStyle, { color: sc.textOnAccent }]}>{first ?? 'Message your coach'}</Text>

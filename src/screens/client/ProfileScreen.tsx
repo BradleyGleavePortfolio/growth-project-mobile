@@ -32,6 +32,7 @@ import { logger } from '../../utils/logger';
 import { MoreStackParamList } from '../../navigation/ClientNavigator';
 import { useFoundingNumber } from '../../hooks/useIdentity';
 import { resolveIdentityTitle } from '../../lib/identityTitle';
+import { OwnMark, OwnPictureSwitch, OwnPictureWords } from '../../components/profile/OwnPicture';
 import MilestoneCabinet from '../../components/community/MilestoneCabinet';
 import { track } from '../../lib/analytics';
 import { useEffect } from 'react';
@@ -195,19 +196,25 @@ export default function ProfileScreen() {
       <StyleCYouMasthead
         title={name || 'No name set'}
         eyebrow="Profile"
-        mark={initial ? (
-          <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
-          </View>
-        ) : null}
+        mark={(
+          <OwnMark id={currentUser?.id} name={name ?? ''} tile={styles.avatar}>
+            {initial ? (
+              <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
+              </View>
+            ) : null}
+          </OwnMark>
+        )}
       >
         {currentUser?.email ? (
           <View accessible accessibilityLabel={currentUser.email}><StyleCMastText kind="muted">{room.address(currentUser.email, 7.5)}</StyleCMastText></View>
         ) : null}
+        <OwnPictureWords who="client" />
         {/* Current client-coach sharing state */}
         {privacyCopy ? <StyleCMastText style={styles.privacyLine}>{privacyCopy}</StyleCMastText> : null}
       </StyleCYouMasthead>
       <StyleCYouBody>
+      <OwnPictureSwitch />
       {/* Quick Actions — 2×2 grid */}
       <View style={styles.actionsGrid}>
         <HapticPressable

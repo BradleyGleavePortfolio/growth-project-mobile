@@ -7,6 +7,7 @@ import {
   TextInput,
   RefreshControl,
 } from 'react-native';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../components/HapticPressable';
 import PushPermissionCard from '../../components/home/PushPermissionCard';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -154,9 +155,11 @@ function ClientsRosterList({ navigation }: Props) {
         accessibilityLabel={`Open client ${a11y}`}
         testID={`client-row-${item.id}`}
       >
-        <View style={[styles.avatar, archived && styles.avatarArchived]}>
-          <Text style={styles.avatarText}>{initials(item)}</Text>
-        </View>
+        <MonogramBadge personId={item.id} name={name} tile={[styles.avatar, archived && styles.avatarArchived]}>
+          <View style={[styles.avatar, archived && styles.avatarArchived]}>
+            <Text style={styles.avatarText}>{initials(item)}</Text>
+          </View>
+        </MonogramBadge>
         <View style={styles.clientInfo}>
           <Text style={styles.clientName} numberOfLines={1}>
             {name}

@@ -12,6 +12,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { readUserCacheSync } from '../../../lib/userCache';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { weightApi, type WeighInChange } from '../../../services/api';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -231,9 +233,11 @@ export default function LogWeightSheetV2({ visible, unit: unitNow, today, lastLo
               style={[s.notes, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgPrimary }]} />
             {coachName !== null ? (
               <View style={[s.row, s.share]} testID="log-weight-sharing">
-                <View style={[s.avatar, { backgroundColor: sc.surface.forestBand }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Text style={[s.initial, { color: sc.textOnAccent }]}>{(coachName ?? 'C').charAt(0).toUpperCase()}</Text>
-                </View>
+                <MonogramBadge personId={readUserCacheSync()?.coach_id} name={coachName ?? ''} tile={s.avatar}>
+                  <View style={[s.avatar, { backgroundColor: sc.surface.forestBand }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <Text style={[s.initial, { color: sc.textOnAccent }]}>{(coachName ?? 'C').charAt(0).toUpperCase()}</Text>
+                  </View>
+                </MonogramBadge>
                 <Text style={[s.small, s.flex, { color: sc.textPrimary }]}>{coachName ?? 'Your coach'} sees weigh-ins.</Text>
               </View>
             ) : null}

@@ -34,6 +34,7 @@ import {
   type NativeSyntheticEvent, type TextLayoutEventData,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import MonogramBadge from '../coach/MonogramBadge';
 import { QuietOverline } from '../../../ui';
 import { QuietError, QuietLoading, loadFailureMessage } from '../../../ui/states/QuietStates';
 import HapticPressable from '../../HapticPressable';
@@ -265,9 +266,11 @@ function Person({ m, you, yours, onMessage }: { m: SpaceMember; you: boolean; yo
   return (
     <View style={s.person}>
       <View style={s.personMain} accessible accessibilityLabel={line ? `${name}, ${line.toLowerCase()}` : name} testID={`space-info-person-${m.user_id}`}>
-        <View style={[s.avatar, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]}>
-          <Text style={[coach ? s.coachInitial : s.initial, { color: tile.fg }]}>{name.trim().charAt(0).toUpperCase()}</Text>
-        </View>
+        <MonogramBadge personId={coach ? m.user_id : undefined} name={name} tile={s.avatar}>
+          <View style={[s.avatar, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]}>
+            <Text style={[coach ? s.coachInitial : s.initial, { color: tile.fg }]}>{name.trim().charAt(0).toUpperCase()}</Text>
+          </View>
+        </MonogramBadge>
         <View style={s.who}>
           <Text style={s.name} numberOfLines={2}>{name}</Text>
           {line ? <Text style={s.you}>{line}</Text> : null}

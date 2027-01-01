@@ -10,6 +10,7 @@
 import React, { useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../../components/HapticPressable';
 import type { ActionQueueItem } from '../../../services/commandCenterApi';
 import { safetyGold } from '../../../theme/safetyGold';
@@ -83,8 +84,8 @@ export default function NeedsYouList(p: NeedsYouListProps) {
     p.onDone?.(r.client, !r.done);
   };
 
-  const avatar = (text: string, gold = false) => (
-    <View style={[s.avatar, gold && s.avatarGold]}><Text style={s.avatarText} maxFontSizeMultiplier={1.3}>{text}</Text></View>
+  const avatar = (id: string, text: string, gold = false) => (
+    <MonogramBadge personId={id} name={text} tile={[s.avatar, gold && s.avatarGold]}><View style={[s.avatar, gold && s.avatarGold]}><Text style={s.avatarText} maxFontSizeMultiplier={1.3}>{text}</Text></View></MonogramBadge>
   );
   const dotLine = (text: string, tone: 'quiet' | 'alert' | 'routine' | 'new' | 'safety', lines = 3) => (
     <View style={s.dotRow}>
@@ -111,7 +112,7 @@ export default function NeedsYouList(p: NeedsYouListProps) {
         key={i.alert_id} intent="light" style={[s.row, k > 0 && s.rowLine]} onPress={() => p.onOpenSafety(i)}
         accessibilityRole="button" accessibilityLabel={`Safety alert. ${i.client_name}. ${when}. ${line}`} testID={`needs-safety-${i.alert_id}`}
       >
-        {avatar(initialsOfName(i.client_name), true)}
+        {avatar(i.client_id, initialsOfName(i.client_name), true)}
         <View style={s.mid}>
           <Text style={s.name} numberOfLines={2}>{i.client_name}</Text>
           {when ? <Text style={s.when}>{when}</Text> : null}
@@ -128,7 +129,7 @@ export default function NeedsYouList(p: NeedsYouListProps) {
         key={i.alert_id} intent="light" style={[s.row, k > 0 && s.rowLine]} onPress={() => p.onOpenAlert(i)}
         accessibilityRole="button" accessibilityLabel={`${i.client_name}. ${when}. ${i.message}`} testID={`needs-alert-${i.alert_id}`}
       >
-        {avatar(initialsOfName(i.client_name))}
+        {avatar(i.client_id, initialsOfName(i.client_name))}
         <View style={s.mid}>
           <Text style={s.name} numberOfLines={2}>{i.client_name}</Text>
           {when ? <Text style={s.when}>{when}</Text> : null}
@@ -153,7 +154,7 @@ export default function NeedsYouList(p: NeedsYouListProps) {
             intent="light" style={s.rowMain} onPress={() => p.onOpenClient(r.client)} accessibilityRole="button"
             accessibilityLabel={[name, when, text, r.also].filter(Boolean).join(', ')} testID={`needs-row-${r.client.id}`}
           >
-            {avatar(initialsOf(r.client))}
+            {avatar(r.client.id, initialsOf(r.client))}
             <View style={s.mid}>
               <Text style={s.name} numberOfLines={2}>{name}</Text>
               {joined || when ? <Text style={s.when}>{joined || when}</Text> : null}
