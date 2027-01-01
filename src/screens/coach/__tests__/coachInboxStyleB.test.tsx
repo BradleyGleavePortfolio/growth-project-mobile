@@ -110,14 +110,13 @@ it('sits on the app page (owner #197-E6)', async () => {
   expect(String(bg).toUpperCase()).toBe('#FFFDF8');
 });
 
-it('the drafts screen says how many wait, counts them by kind, and Back goes back', async () => {
+it('the drafts screen says how many wait, with no tiles under it, and Back goes back', async () => {
   mockDrafts.mockReturnValue({ data: { drafts: queue }, isLoading: false, isError: false, isFetching: false, error: null, refetch: jest.fn() });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await render(<QueryClientProvider client={qc}><PendingAiDraftsScreen /></QueryClientProvider>);
   expect(await view.findByText('3 drafts to review')).toBeTruthy();
   expect(view.getByText('Roman')).toBeTruthy();
-  expect(view.getByLabelText('2 Workouts')).toBeTruthy();
-  expect(view.getByLabelText('1 Nudge')).toBeTruthy();
+  expect([view.queryByLabelText('2 Workouts'), view.queryByLabelText('1 Nudge')].map(Boolean)).toEqual([false, false]);
   expect(StyleSheet.flatten(view.getByTestId('pending-ai-drafts-screen').props.style).backgroundColor).toBe(coachInboxB.page);
   fireEvent.press(view.getByRole('button', { name: 'Back' }));
   expect(mockGoBack).toHaveBeenCalled();
