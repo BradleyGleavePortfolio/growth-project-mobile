@@ -1,7 +1,7 @@
 /** K1-OVERVIEW (agent 150): the Style C client file behind coachTabsV2; every tap lands somewhere real; flag off, unchanged. */
 import React from 'react';
 import { Alert, ScrollView, StyleSheet } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -125,7 +125,7 @@ it('flag on: opens on This week with the name, the ring, the day strip and the f
   expect(view.getByLabelText('This week').props.accessibilityState).toEqual({ selected: true });
   expect(view.getByRole('header').props.children).toBe('Test client');
   expect(view.getByLabelText('1 of 1 done')).toBeTruthy();
-  expect(view.getAllByText('1 of 1 done').length).toBe(2); // headline and Workouts card
+  expect(view.getAllByText('1 of 1 done').length).toBe(1); // the Workouts card: LEFT-OVERS, beside the ring it is not said twice
   expect(view.getByTestId('file-day-0').props.accessibilityLabel).toMatch(/^Mon \d+ done$/);
   expect(view.getByText('1 this week · 1 to review')).toBeTruthy();
   expect(view.getByText('Message Test')).toBeTruthy();
@@ -158,6 +158,19 @@ it('nothing planned and archived: no ring, the Workouts card and the masthead sa
   expect(view.queryByTestId('file-week')).toBeNull();
 });
 
+it.each([
+  ['nothing missed: what is to go', [['13', true], ['15', false], ['16', false]], ['1 of 3', 'done', 'This week · Workouts', '2 to go']],
+  ['one missed: the day, then what is to go', [['12', false], ['15', false]], ['0 of 2', 'done', 'This week · Workouts', 'Missed Mon', '1 to go']],
+  ['all done: the ring says it', [['12', true], ['13', true]], ['2 of 2', 'done', 'This week · Workouts']],
+] as [string, [string, boolean][], string[]][])('LEFT-OVERS: the ring and what it does not say. %s', async (_what, rows, words) => {
+  clientWeek = { week_start: '2026-10-12', today: '2026-10-13', assignments: rows.map(([d, done]) => ({ id: d, day: `2026-10-${d}`, completed_at: done ? today : null, skipped_at: null })) };
+  const view = await render(file());
+  const week = within(await view.findByTestId('file-week'));
+  const letters = /^([MTWFS]|\d+)$/; // the strip's days
+  expect(week.getAllByText(/./).map((t) => [t.props.children].flat().join('')).filter((w) => !letters.test(w))).toEqual(words);
+  expect(week.getByLabelText(`${words[0]} done`)).toBeTruthy(); // a screen reader still hears the ring
+});
+
 // DECISION 7991572228 on #1166: the file and the page of the client's days draw one week by one rule.
 it('a day from today on with one workout left out and one still to come is not missed, as on the page of the client\'s days', async () => {
   const left = { completed_at: null, skipped_at: '2026-10-13T09:00:00.000Z' };
@@ -165,7 +178,7 @@ it('a day from today on with one workout left out and one still to come is not m
   const rows = [{ id: 'a', day: '2026-10-13', ...left }, { id: 'b', day: '2026-10-13', ...open }, { id: 'c', day: '2026-10-15', ...left }, { id: 'd', day: '2026-10-15', ...open }];
   clientWeek = { week_start: '2026-10-12', today: '2026-10-13', assignments: rows };
   const view = await render(file());
-  expect((await view.findAllByText('0 of 4 done')).length).toBe(2); // headline and Workouts card
+  expect((await view.findAllByText('0 of 4 done')).length).toBe(1); // the Workouts card; the ring says it in the green
   const strip = [0, 1, 2, 3, 4, 5, 6].map((d) => view.getByTestId(`file-day-${d}`).props.accessibilityLabel);
   expect(strip).toEqual(['Mon 12', 'Tue 13 today', 'Wed 14', 'Thu 15 planned', 'Fri 16', 'Sat 17', 'Sun 18']);
   const page = stripOf({

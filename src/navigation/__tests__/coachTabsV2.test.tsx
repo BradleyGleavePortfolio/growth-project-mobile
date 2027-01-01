@@ -233,7 +233,7 @@ it('flag on: the Calendar gear opens Hours and rules with Back to the inbox', as
 const SETTINGS = ['SettingsHome', 'SupportInbox', 'CreditPackCheckout', 'CoachBrief', 'CoachSetup', 'CoachPackagesList', 'CoachMoney'];
 const CLIENTS = [
   'CoachBook', 'CallPage',
-  'ClientsList', 'ClientDetail', 'ClientMessages', 'InviteCodes', 'RiskBoard', 'CoachSafetyAlert', 'ClientConsultation',
+  'ClientsList', 'ClientDetail', 'ClientMessages', 'InviteCodes', 'CoachSafetyAlert', 'ClientConsultation',
   'NotificationCenter', 'NotificationPreferences', 'FeaturedCoachEditor', 'CoachWorkoutBuilder', 'CoachInvites', 'BulkInvite',
   'CoachCommunityModeration', 'CoachBroadcasts', 'CoachBookingInbox', 'CoachAvailabilityEditor', 'CoachBookingOptions',
   'CoachAppointmentTypes', 'CoachTimeOff', 'SelectClients', 'SeveralActions', 'AskCheckIn', 'CoachBroadcastComposer',
@@ -269,7 +269,7 @@ it.each([true, false])('coachTabsV2 %s: every navigate() and push target lands o
 // HIDDEN-OUT-M: pages no row opens are not registered, so an old notice or a saved route that names one opens a page that is there.
 const OUT: Target[] = [
   ...['BothPillars', 'Billing', 'AdminControlRoom', 'ImportData'].map((s): Target => ['SettingsStack', s]),
-  ...['Dashboard', 'ClientRiskDetail', 'BloodworkReviewQueue'].map((s): Target => ['ClientsStack', s]),
+  ...['Dashboard', 'ClientRiskDetail', 'RiskBoard', 'BloodworkReviewQueue'].map((s): Target => ['ClientsStack', s]),
 ];
 it.each(OUT)('%s > %s: not registered; a notice lands on Notifications, a saved route on the first page of its tab', async (root, screen) => {
   Object.assign(mockFlags, { extensionImport: true, adminControlRoom: true }); // as the store build has the import, and a developer's the room
