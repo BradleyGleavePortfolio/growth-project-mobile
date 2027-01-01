@@ -13,7 +13,7 @@ import { useNextWindow } from '../../hooks/useNextWindow';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { drop, letGo, makeSmall, MAX_PHOTOS, pickFromLibrary, uri, type ChatPhoto } from '../../services/chatPhotos';
 import { clearPicked, readsPicked } from '../../services/pickedPhotos';
-import { colors, layout, lightTokens, radius, spacing, typography, withAlpha } from '../../theme/tokens';
+import { colors, forestPop, layout, lightTokens, radius, spacing, typography, withAlpha } from '../../theme/tokens';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import { authEvents } from '../../utils/authEvents';
@@ -167,19 +167,19 @@ export function ChatPhotoTray({ tray }: { tray: PhotoTray }): React.ReactElement
 
 const s = StyleSheet.create({
   pressed: { opacity: 0.85 },
-  plus: { width: layout.touchMin, height: layout.touchMin, borderRadius: radius.chip, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: layout.touchMin, height: layout.touchMin, borderRadius: radius.chip, backgroundColor: forestPop.sage, alignItems: 'center', justifyContent: 'center' },
   over: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.ink, 0.4) },
   sheet: { backgroundColor: lightTokens.bgSurface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
   grab: { width: 36, height: 5, borderRadius: radius.chip, alignSelf: 'center', marginBottom: spacing.lg, backgroundColor: lightTokens.border },
   title: { ...typography.h2, color: colors.ink, marginBottom: spacing.lg },
-  tile: { minHeight: 104, borderRadius: radius.card, backgroundColor: colors.cream, padding: spacing.lg, gap: spacing.md, justifyContent: 'space-between' },
+  tile: { minHeight: 104, borderRadius: radius.card, backgroundColor: forestPop.sage, padding: spacing.lg, gap: spacing.md, justifyContent: 'space-between' },
   tileText: { ...typography.bodyMd, color: colors.ink },
   cancel: { minHeight: layout.touchMin, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center' },
   cancelText: { ...typography.bodyMd, color: colors.forest },
   // A picture of 72 with the middle of its x on the corner: a full tap reaches 18 over it, and three fit in 320.
   tray: { flexDirection: 'row', paddingHorizontal: spacing.lg },
   cell: { width: 90, height: 90, marginRight: -6, justifyContent: 'flex-end' },
-  small: { width: 72, height: 72, borderRadius: radius.input, overflow: 'hidden', backgroundColor: colors.cream },
+  small: { width: 72, height: 72, borderRadius: radius.input, overflow: 'hidden', backgroundColor: forestPop.sage },
   made: { alignItems: 'center', justifyContent: 'center' },
   away: { position: 'absolute', top: 0, right: 0, width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 24, height: 24, borderRadius: radius.chip, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },

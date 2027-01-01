@@ -8,7 +8,6 @@ import {
   TextInput,
   Keyboard,
   Alert,
-  Platform,
   useWindowDimensions,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -1092,7 +1091,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       <ChatPhotoTray tray={tray} />
 
       <View style={[styleB ? boxB.bar : styles.inputBar, foot > 0 && { paddingBottom: 8 + foot }]}>
-        {styleB && thread.enabled && Platform.OS === 'ios' ? <ChatPhotoPlus tray={tray} /> : null}
+        {styleB && thread.enabled ? <ChatPhotoPlus tray={tray} /> : null}
         <TextInput
           style={styleB ? [boxB.field, boxHeightB(phone)] : styles.chatInput}
           placeholder={replyTarget ? 'Reply…' : 'Type a message...'}
