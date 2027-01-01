@@ -44,7 +44,7 @@ it('nothing of a food that is asked away is shown, and a slip beside an ask stay
     expect([typed, found(typed).filter((recipe) => listedAllergens(recipe).some((code) => away.includes(code))).map(({ title }) => title)]).toEqual([typed, []]);
     expect(titles(typed).length).toBeGreaterThan(0);
   }
-  for (const typed of ['no tunna', 'tunna free', 'without tunna', 'non seafood', 'on seafood', 'no seafod', 'salmon on rice', 'eggs on rice', 'eggs on toast', 'lactose']) expect([typed, titles(typed)]).toEqual([typed, []]);
+  for (const typed of ['no tunna', 'tunna free', 'tunna fr', 'salmom fr', 'dinner for two shrip fr', 'without tunna', 'non seafood', 'on seafood', 'no seafod', 'salmon on rice', 'eggs on rice', 'eggs on toast', 'lactose']) expect([typed, titles(typed)]).toEqual([typed, []]);
 });
 
 it('"seafood" is fish and shellfish, and what was read before is read as before', () => {
