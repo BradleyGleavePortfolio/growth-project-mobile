@@ -1,13 +1,14 @@
 /** AIB-6: entry visibility, week-level Ask AI grouped by day, revision history chips, client Workouts tab entry (plan section 6). */
 import React from 'react';
 import { Text } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { lightTokens } from '../../../../theme/tokens';
-import WeekAiSheet from '../WeekAiSheet';
+import { RomanWeek } from '../../../../testSupport/romanWeek';
 import RevisionHistorySheet, { revisionLine } from '../RevisionHistorySheet';
 import { useAiEntryStatus } from '../useAiEntryStatus';
 import { WorkoutsTab } from '../../../../screens/coach/client-detail/WorkoutsTab';
+import { ROMAN_DISCLOSURE_LINES } from '../../../roman/romanVoice';
 import type { ProgramDay } from '../../../../api/programsApi';
 import type { AiBuilderStatus } from '../../../../api/aiBuilderApi';
 
@@ -42,16 +43,14 @@ beforeEach(() => {
   mockApi.patch.mockResolvedValue({ data: { status: 'approved' } });
 });
 
-describe('WeekAiSheet', () => {
-  it('asks once per filled day in day order, groups cards by day, and keeps each day\'s choices apart (ids restart at c0)', async () => {
+describe('a week with Roman', () => {
+  it('asks once per filled day in day order, and keeps each day\'s choices apart (ids restart at c0)', async () => {
     mockApi.post
       .mockResolvedValueOnce({ data: proposal(0, ['c0']) })
       .mockResolvedValueOnce({ data: proposal(3, ['c0', 'c1']) });
     const onApplied = jest.fn();
-    const onClose = jest.fn();
-    const s = await render(
-      <WeekAiSheet action="progress" week={0} days={[day(3, 'Pull'), day(0, 'Push')]} status={status('on')} onClose={onClose} onApplied={onApplied} />,
-    );
+    const s = await render(<RomanWeek days={[day(3, 'Pull'), day(0, 'Push')]} status={status('on')} onApplied={onApplied} />);
+    await press(s, 'week-ai-progress');
     await waitFor(() => expect(s.getByTestId('week-ai-apply')).toBeTruthy());
     expect(mockApi.post.mock.calls.map((c) => c[1].plan_id)).toEqual(['plan-0', 'plan-3']);
     expect(mockApi.post.mock.calls[0][1]).toEqual(expect.objectContaining({ mode: 'edit', quick_action: 'progress' }));
@@ -59,39 +58,53 @@ describe('WeekAiSheet', () => {
     expect(s.getByTestId('week-ai-day-3')).toHaveTextContent(/Lift c1/);
     expect(s.getByText('Apply 3 changes')).toBeTruthy();
 
-    // Monday's c0 off must leave Thursday's c0 on.
-    await act(async () => { fireEvent(s.getByTestId('week-ai-keep-plan-0:c0'), 'valueChange', false); });
-    expect(s.getByTestId('week-ai-keep-plan-0:c0').props.value).toBe(false);
-    expect(s.getByTestId('week-ai-keep-plan-3:c0').props.value).toBe(true);
-    await act(async () => { fireEvent(s.getByTestId('week-ai-keep-plan-3:c1'), 'valueChange', false); });
-    expect(s.getByText('Apply 1 change')).toBeTruthy();
+    // Monday's c0 out must leave Thursday's c0 in.
+    const cross = (d: number, id: string) => within(s.getByTestId(`week-ai-day-${d}`)).getByTestId(`ai-keep-${id}`);
+    await act(async () => { fireEvent.press(cross(0, 'c0')); });
+    expect([cross(0, 'c0'), cross(3, 'c0')].map((c) => c.props.accessibilityLabel)).toEqual(['Use change: Lift c0', 'Take out this change: Lift c0']);
+    expect(s.getByTestId('roman-words').props.children).toBe('That change is out. Two are left.');
+    await act(async () => { fireEvent.press(cross(3, 'c1')); });
+    expect([s.getByText('Apply 1 change'), mockApi.patch.mock.calls.length]).toEqual([expect.anything(), 0]);
     await press(s, 'week-ai-apply');
     expect(mockApi.patch).toHaveBeenCalledWith('/ai/gateway/drafts/draft-0', { decision: 'rejected' });
     expect(mockApi.patch).toHaveBeenCalledWith('/ai/gateway/drafts/draft-3', { decision: 'approved', accepted_change_ids: ['c0'] });
     expect(mockApi.patch).toHaveBeenCalledTimes(2);
-    expect(onApplied).toHaveBeenCalledWith(1, 1);
-    expect(onClose).toHaveBeenCalled();
+    expect(onApplied).toHaveBeenCalledWith(0);
+    expect(s.getByTestId('roman-words').props.children).toBe('Applied 1 change across 1 day in week 1.');
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
-  it.each(['progress', 'deload'] as const)('%s: the head says that Roman is an AI, also while a day is asked for', async (action) => {
+  it('what Roman is stands under the two choices, and the face says it while a day is asked for', async () => {
     mockApi.post.mockReturnValue(new Promise(() => undefined));
-    const s = await render(<WeekAiSheet action={action} week={2} days={[day(0, 'Push')]} status={status('on')} onClose={jest.fn()} onApplied={jest.fn()} />);
-    expect([s.getByRole('header').props.children, s.getByTestId('week-ai-who').props.children]).toEqual([expect.stringMatching(/^Week 3: /), 'Roman, AI assistant']);
+    const s = await render(<RomanWeek days={[day(0, 'Push')]} status={status('on')} />);
+    expect([s.getByTestId('roman-disclosure').props.children, mockApi.post.mock.calls.length]).toEqual([ROMAN_DISCLOSURE_LINES, 0]);
+    await press(s, 'week-ai-deload');
+    expect([s.getByRole('image').props.accessibilityLabel, s.getByTestId('roman-words').props.children, !!s.getByText('Each day can take a minute.')]).toEqual(['Roman, AI assistant', 'Fewer sets this week.', true]);
   });
 
-  it('paused: stays open with the paused copy and asks nothing', async () => {
-    const s = await render(<WeekAiSheet action="deload" week={1} days={[day(0, 'Push')]} status={status('paused')} onClose={jest.fn()} onApplied={jest.fn()} />);
+  it('paused: the strip says so, offers no choice and asks nothing', async () => {
+    const s = await render(<RomanWeek days={[day(0, 'Push')]} status={status('paused')} />);
     expect(s.getByTestId('week-ai-blocked')).toHaveTextContent('Ask Roman is paused for maintenance. Your workouts are unchanged.');
-    expect(mockApi.post).not.toHaveBeenCalled();
+    expect([s.queryByTestId('week-ai-progress'), mockApi.post.mock.calls.length]).toEqual([null, 0]);
   });
 
-  it('out of credits on the first day stops the run with the specific copy', async () => {
+  it('out of credits on the first day stops the run with the specific copy, and offers no second try', async () => {
     mockApi.post.mockRejectedValueOnce(httpError(403, { code: 'COACH_AI_BUDGET_EXHAUSTED' }));
-    const s = await render(<WeekAiSheet action="progress" week={0} days={[day(0, 'Push'), day(2, 'Legs')]} status={status('on')} onClose={jest.fn()} onApplied={jest.fn()} />);
-    await waitFor(() => expect(s.getByTestId('week-ai-error')).toHaveTextContent(/AI credits for this month are used up/));
+    const s = await render(<RomanWeek days={[day(0, 'Push'), day(2, 'Legs')]} status={status('on')} />);
+    await press(s, 'week-ai-progress');
+    await waitFor(() => expect(s.getByTestId('week-ai-blocked')).toHaveTextContent(/AI credits for this month are used up/));
     expect(mockApi.post).toHaveBeenCalledTimes(1);
-    expect(s.queryByTestId('week-ai-apply')).toBeNull();
+    expect([s.queryByTestId('week-ai-apply'), s.queryByTestId('week-ai-progress')]).toEqual([null, null]);
+  });
+
+  it('no day has a change: each says why, its draft is turned down, and the coach can ask again', async () => {
+    mockApi.post.mockResolvedValueOnce({ data: proposal(0, []) }).mockRejectedValueOnce(httpError(422));
+    const s = await render(<RomanWeek days={[day(0, 'Push'), day(2, 'Legs')]} status={status('on')} />);
+    await press(s, 'week-ai-progress');
+    await waitFor(() => expect(s.getByTestId('week-ai-error')).toHaveTextContent('No changes for this week.'));
+    expect(s.getByTestId('week-ai-day-0')).toHaveTextContent('Day 0 progressed.');
+    expect(s.getByTestId('week-ai-day-2')).toHaveTextContent(/^No safe change found/);
+    expect([mockApi.patch.mock.calls, !!s.getByTestId('week-ai-progress')]).toEqual([[['/ai/gateway/drafts/draft-0', { decision: 'rejected' }]], true]);
   });
 });
 

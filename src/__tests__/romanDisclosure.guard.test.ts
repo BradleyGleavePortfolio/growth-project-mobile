@@ -37,6 +37,7 @@ const DOORS: Record<string, Door> = {
   'components/copilot/CopilotComposer.tsx': { doors: 1, lines: 2 },
   'screens/coach/home-v11/CoachHomeV11.tsx': { doors: 3, lines: 3 },
   'components/coach/ai-builder/RomanStrip.tsx': { doors: 0, lines: 3 }, // the closed field and the open one
+  'components/coach/ai-entry/RomanWeekStrip.tsx': { doors: 0, lines: 1 },
   'screens/coach/SettingsScreen.tsx': { doors: 1, lines: 1 }, // the row's second small line
   [CHAT]: { doors: 0, lines: 1 },
   // the line stands where they lead, or where what they hold is drawn
@@ -60,7 +61,7 @@ const DOORS: Record<string, Door> = {
   'screens/coach/home-v11/DraftSheets.tsx': { doors: 3, why: DRAFT },
   'screens/coach/home-v11/PlanEnded.tsx': { doors: 2, why: DRAFT },
   'screens/coach/lookup/ClientLookupScreen.tsx': { doors: 1, why: DRAFT },
-  'screens/coach/programs/ProgramEditorScreen.tsx': { doors: 1, why: `${DRAFT}; its sheet says "Roman, AI assistant"` },
+  'screens/coach/programs/ProgramEditorScreen.tsx': { doors: 1, lineIn: 'components/coach/ai-entry/RomanWeekStrip.tsx' }, // ROMAN-WEEK: under the two choices
   'screens/coach/PendingAiDraftsScreen.tsx': { doors: 1, why: 'a sentence that says where to ask, nothing to tap' },
 };
 
