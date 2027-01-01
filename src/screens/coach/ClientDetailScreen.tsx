@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { coachApi } from '../../services/api';
+import { useBackToHome } from '../../navigation/backToHome';
 
 import type { IoniconName } from '../../types/common';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -56,6 +57,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
  * lands in a file that is gone and changes nothing on B's. Test: clientFileSafetyCard157.test.tsx.
  */
 export default function ClientDetailScreen(props: Props) {
+  useBackToHome(props);
   return <ClientFile key={props.route.params.clientId} {...props} />;
 }
 

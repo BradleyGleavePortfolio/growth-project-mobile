@@ -637,7 +637,7 @@ export default function ProgramEditorScreen({
         {/* The second child, so that it can stay at the top: React Native counts the children that are there. */}
         {romanHere ? (
           <View ref={stripRef} style={styles.strips} onLayout={(e) => showStrip(e.nativeEvent.layout.height)}>
-            <RomanWeekStrip w={roman} />
+            <RomanWeekStrip w={roman} clients={data.assigned_count} />
           </View>
         ) : null}
 
