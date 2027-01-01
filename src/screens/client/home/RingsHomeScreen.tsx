@@ -127,11 +127,10 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const physician = usePhysicianOk(workout);
   const { ask: askPhysician } = physician;
   const waits = physician.waits && workout.starts;
-  // MSG-TIME-M: once a message of the coach waits, the ask for alerts stands first on the page and says why. It stays there
-  // when the message is read, so that it does not jump under a finger; answered once, it never comes again.
-  const [coachWrites, setCoachWrites] = useState(false);
-  const hearUnread = useCallback((count: number) => { if (count > 0) setCoachWrites(true); }, []);
-  const [asksAlerts, setAsksAlerts] = useState(false);
+  // MSG-TIME-M: with a coach the ask for alerts stands first on the page until it is answered, message or not: the coach's first
+  // one may go out minutes after the sign-up, when the app is closed already.
+  const [askShown, setAskShown] = useState(false);
+  const asksAlerts = coached && askShown;
   // Until the health answers are known a button that starts a workout is in outline too, without the line: same place, same size.
   // And any button while the ask stands over it: one green button at a time.
   const quiet = waits || asksAlerts || (workout.starts && !physician.known);
@@ -203,7 +202,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
         }
       >
         <HomeMasthead testID="home-masthead">
-          <View style={styles.top}><HomeHeaderActions layout="rings" ground={green} onUnreadMessages={hearUnread} /></View>
+          <View style={styles.top}><HomeHeaderActions layout="rings" ground={green} /></View>
           {day.error ? (
             <View testID="home-day-data-error-card" style={[styles.error, { backgroundColor: sc.bgSurface }]}>
               <QuietError layout="inline" message={day.error} onRetry={() => void refresh()} retrying={day.retrying} testID="home-day-data-error" />
@@ -229,7 +228,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
         <View style={styles.page} testID="home-page"><StyleCPaper scrolls style={styles.paper}>
           {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
-          {coachWrites ? <PushPermissionCard presentation="home" coachWrites onShown={setAsksAlerts} style={styles.alerts} /> : null}
+          {coached ? <PushPermissionCard presentation="home" onShown={setAskShown} style={styles.alerts} /> : null}
           {currentUser ? <TourTip id="home" page={pageArea} style={{ marginTop: 24 }} /> : null}
           {buttonFirst ? null : romanLine}
           <View style={coached ? styles.cta : styles.ctaFirst}>
@@ -255,7 +254,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>
             <PendingInviteBanner />
-            {coachWrites ? null : <PushPermissionCard presentation="section" />}
+            {coached ? null : <PushPermissionCard presentation="section" />}
             <FinishJoining />
             <CoachIntroductionBanner />
             <FullMacrosIntroCard carbsG={day.carbsTarget} fatG={day.fatTarget} />

@@ -14,7 +14,8 @@
  * and registers its token through the same path. Same per-user key, so it
  * shows once per account.
  *
- * MSG-TIME-M: while a message of the coach waits, the client's Home shows it first on the page, and it says so (`coachWrites`).
+ * MSG-TIME-M: for a client with a coach the rings Home shows it first on the page, from the first open after the sign-up: the coach's
+ * first message may go out minutes later, when the app is closed already.
  */
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -34,7 +35,7 @@ export const pushPrimerDismissedKey = (userId: string) => `push_primer_dismissed
 export type PushPermissionAudience = 'client' | 'coach';
 
 const BODY_COPY: Record<PushPermissionAudience, string> = {
-  client: 'Turn on notifications so you see messages and plan updates from your coach.',
+  client: 'Turn on notifications so you see it when your coach writes.',
   // HUNT-05-124 B-H05-1: name only alerts the server sends to coaches today
   // (client messages and bookings); there is no new-client alert yet.
   coach: 'Turn on notifications so you see client messages and bookings as they arrive.',
@@ -43,15 +44,12 @@ const BODY_COPY: Record<PushPermissionAudience, string> = {
 export default function PushPermissionCard({
   audience = 'client',
   presentation = 'card',
-  coachWrites = false,
   onShown,
   style,
 }: {
   audience?: PushPermissionAudience;
   /** 'section' = Home's hairline look (DES-K2-128); 'home' = the coach Home's Style A white card (HOME3 A); others keep the card. */
   presentation?: 'card' | 'section' | 'home';
-  /** A message of the coach is waiting. */
-  coachWrites?: boolean;
   /** Hears whether the card is on the page. */
   onShown?: (shown: boolean) => void;
   /** 'home': the room around the card. */
@@ -77,6 +75,7 @@ export default function PushPermissionCard({
           return;
         }
         const perm = await Notifications.getPermissionsAsync();
+        // Not by 'undetermined': a Samsung (Android 13 and later) that was never asked says 'denied' and that it can be asked.
         if (mounted && perm.status !== 'granted' && perm.canAskAgain !== false) setVisible(true);
       } catch {
         // stay hidden
@@ -108,9 +107,7 @@ export default function PushPermissionCard({
     }
   };
 
-  const body = coachWrites
-    ? 'Your coach is writing to you. Turn on notifications so you see it.'
-    : audience === 'client' && !user?.coach_id
+  const body = audience === 'client' && !user?.coach_id
     ? 'Turn on notifications for reminders you set in the app.'
     : BODY_COPY[audience];
 

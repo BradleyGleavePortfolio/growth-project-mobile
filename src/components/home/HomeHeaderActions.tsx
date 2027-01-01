@@ -63,8 +63,7 @@ export function LockedRomanAvatar({ size = 28, onGreen }: { size?: number; /** T
   );
 }
 
-export default function HomeHeaderActions({ layout = 'classic', ground, onUnreadMessages }: { layout?: 'classic' | 'rings'; /** 'rings': the green it stands on. */ ground?: string;
-  /** Hears how many messages of the coach are unread, as often as the number changes. */ onUnreadMessages?: (count: number) => void } = {}) {
+export default function HomeHeaderActions({ layout = 'classic', ground }: { layout?: 'classic' | 'rings'; /** 'rings': the green it stands on. */ ground?: string } = {}) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -107,7 +106,6 @@ export default function HomeHeaderActions({ layout = 'classic', ground, onUnread
       .catch((error: unknown) => logger.warn('homeHeader.unread-messages', { error: String(error) }));
   }, [coachId]);
   useFocusEffect(refreshUnreadMessages);
-  useEffect(() => onUnreadMessages?.(unreadMessages), [onUnreadMessages, unreadMessages]);
   // FR-880: a block or unblock reads the count again at once (a blocked pair counts 0), not on the next 30 s tick.
   const blocked = useBlockedUsersStore((st) => st.blocked);
   const seenBlocked = useRef(blocked);
