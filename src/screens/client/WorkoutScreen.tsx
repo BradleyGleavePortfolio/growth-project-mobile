@@ -64,6 +64,8 @@ import { LINE_PAGES } from './active-workout/line/lineSwitch';
 import { TrainDay, TrainHead, type StartParams } from './train/TrainToday';
 import { dayPlan } from '../../utils/workout/nextAssignment';
 import { firstTry, useStartWait } from './train/useWorkoutStart';
+import { usePhysicianOk } from '../../hooks/usePhysicianOk';
+import { isMissedThisWeek } from '../../utils/workout/missedDay';
 import TrainMessageCoach from './train/TrainMessageCoach';
 import { OwnLead, OwnLines, OwnQuiet, OwnToday } from './own/TrainOwn';
 import { ownWords } from './own/ownWords';
@@ -443,6 +445,8 @@ export default function WorkoutScreen() {
   const today = getTodayString();
   const queryClient = useContext(QueryClientContext);
   const startWait = useStartWait();
+  const physician = usePhysicianOk();
+  const { ask: askPhysician } = physician;
   const refetchAssignmentsRef = useRef(assignmentsQuery.refetch);
   refetchAssignmentsRef.current = assignmentsQuery.refetch;
   const refreshAssignments = useCallback(async () => {
@@ -599,9 +603,10 @@ export default function WorkoutScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    void askPhysician();
     await Promise.all([loadData(), refreshAssignments()]);
     setRefreshing(false);
-  }, [loadData, refreshAssignments]);
+  }, [loadData, refreshAssignments, askPhysician]);
 
   const formatDuration = (minutes: number): string => {
     if (!minutes) return '0 min';
@@ -695,6 +700,9 @@ export default function WorkoutScreen() {
   const { lead: featured, next, done } = dayPlan(trainV2 ? assignmentRows : [], today);
   // TRAIN-DONE: a day that is done, or has none of its own, is no place for a large button; nor is one with a workout.
   const dayStands = !!featured || !!next || done.length > 0;
+  // LAST-MENDS-1: the physician's line stands at the day's button, or, where the day has none, at the own workout.
+  const dayStarts = !!featured && !isMissedThisWeek(featured, today);
+  const ways = dayStarts ? ownWays : { ...ownWays, physician };
   const trainState = assignmentsQuery.isLoading ? 'loading' : assignmentsQuery.isError && !assignmentRows.length ? 'failed' : 'ready';
   const reading = firstTry(assignmentsQuery);
   // LINE-START-M: Start opens the page before the workout with the workout shown here, and that page reads it again itself; one
@@ -783,7 +791,7 @@ export default function WorkoutScreen() {
       contentStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.accent} colors={[sc.accent]} />}
     >
-        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} own={ownDays} reading={reading} wait={startWait} userId={currentUser?.id}
+        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} own={ownDays} reading={reading} wait={startWait} userId={currentUser?.id} physician={physician}
           // Twelve points under the green top, which leaves 24 itself.
           tip={<TourTip id="train" page={pageArea} style={{ marginHorizontal: layout.gutter, marginTop: trainV2 ? -12 : 12, marginBottom: 20 }} />}>
           {header}
@@ -792,7 +800,7 @@ export default function WorkoutScreen() {
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
         {trainV2 ? (
-          <TrainDay workout={featured} rows={assignmentRows} saved={historyRows} onOpen={openAssigned} reading={reading && !LINE_PAGES} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
+          <TrainDay workout={featured} rows={assignmentRows} saved={historyRows} onOpen={openAssigned} reading={reading && !LINE_PAGES} wait={startWait} physician={physician} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
             coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={refreshAssignments} today={today} />
         ) : null}
 
@@ -831,7 +839,7 @@ export default function WorkoutScreen() {
             load worked; otherwise it is one hairline row beside the coach rows. */}
         {quickLeads ? (
           <View style={styles.hero}>
-            <OwnLead {...ownWays} />
+            <OwnLead {...ways} />
             {/* WORKOUT-STATES-M (C2_first, R3): a coached client with no workout from the coach yet; the link shows only
                 while the coaching chat is known open. */}
             {trainV2 && !coachless && currentUser?.coach_id && trainState === 'ready' && assignmentRows.length === 0 ? (
@@ -847,7 +855,7 @@ export default function WorkoutScreen() {
             {showAllCoachRow ? (
               <QuietRow title="Workout plans" meta={plansLine} label="Workout plans" onPress={openPlans} testID="workout-all-coach-workouts" styles={styles} iconColor={sc.textMuted} />
             ) : null}
-            {quickLeads ? null : <OwnQuiet {...ownWays} />}
+            {quickLeads ? null : <OwnQuiet {...ways} />}
           </View>
         ) : null}
 

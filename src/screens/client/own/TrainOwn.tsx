@@ -6,6 +6,8 @@ import React from 'react';
 import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
+import { PhysicianStart } from '../../../components/workout/PhysicianStart';
+import type { PhysicianOk } from '../../../hooks/usePhysicianOk';
 import { usePreferences } from '../../../hooks/usePreferences';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
@@ -15,7 +17,11 @@ import type { OpenOwn } from '../../../utils/own/ownSteps';
 import { byExercise, saidOf, type SavedOwn } from '../../../utils/own/ownWorkout';
 import { ownWords as w } from './ownWords';
 
-export interface OwnWays { open: OpenOwn | null; onStart: () => void; onWrite: () => void }
+export interface OwnWays {
+  open: OpenOwn | null; onStart: () => void; onWrite: () => void;
+  /** None while the coach's workout over it starts with the physician's line: once on a page is enough. */
+  physician?: PhysicianOk;
+}
 const since = ({ w: own }: OpenOwn) => (own.from === null ? w.notFinished : w.openSince(hourText(own.from)));
 
 /** A row under the day: what was done, with its tick, or the way back into what is open. */
@@ -35,7 +41,7 @@ function Row({ title, line, icon, onPress, testID }: { title: string; line: stri
   );
 }
 
-export function OwnLead({ open, onStart, onWrite }: OwnWays): React.ReactElement {
+export function OwnLead({ open, onStart, onWrite, physician }: OwnWays): React.ReactElement {
   const sc = useTheme().semanticColors;
   if (open) {
     return (
@@ -47,7 +53,9 @@ export function OwnLead({ open, onStart, onWrite }: OwnWays): React.ReactElement
   }
   return (
     <>
-      <PrimaryButton wrap label={w.start} onPress={onStart} testID="own-start" />
+      <PhysicianStart physician={physician} on="own">
+        {(quiet) => <PrimaryButton wrap label={w.start} onPress={onStart} tone={quiet ? 'outline' : 'forest'} testID="own-start" />}
+      </PhysicianStart>
       <HapticPressable
         intent="light" onPress={onWrite} accessibilityRole="button" accessibilityLabel={w.write} testID="own-write"
         style={({ pressed }: { pressed: boolean }) => [styles.write, { borderColor: sc.textMuted }, pressed && styles.pressed]}
@@ -59,13 +67,19 @@ export function OwnLead({ open, onStart, onWrite }: OwnWays): React.ReactElement
 }
 
 /** Under the coach's workout: one row, a way at each end of it; large letters put them under each other. */
-export function OwnQuiet({ open, onStart, onWrite }: OwnWays): React.ReactElement {
+export function OwnQuiet({ open, onStart, onWrite, physician }: OwnWays): React.ReactElement {
   const sc = useTheme().semanticColors;
   if (open) return <Row title={w.goOn} line={since(open)} icon="time-outline" onPress={onStart} testID="own-go-on" />;
   return (
-    <View style={[styles.quiet, { borderBottomColor: sc.border }]}>
-      <QuietTextButton label={w.start} onPress={onStart} size="small" underline testID="own-start" style={styles.way} />
-      <QuietTextButton label={w.write} onPress={onWrite} size="small" underline testID="own-write" style={styles.way} />
+    <View style={physician?.waits && styles.waits}>
+      <PhysicianStart physician={physician} on="own">
+        {() => (
+          <View style={[styles.quiet, { borderBottomColor: sc.border }]}>
+            <QuietTextButton label={w.start} onPress={onStart} size="small" underline testID="own-start" style={styles.way} />
+            <QuietTextButton label={w.write} onPress={onWrite} size="small" underline testID="own-write" style={styles.way} />
+          </View>
+        )}
+      </PhysicianStart>
     </View>
   );
 }
@@ -103,6 +117,7 @@ const styles = StyleSheet.create({
   note: { marginTop: 8 },
   fill: { flex: 1 },
   way: { maxWidth: '100%' },
+  waits: { paddingTop: 20 },
   today: { marginHorizontal: layout.gutter, marginBottom: 24 },
   row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: -StyleSheet.hairlineWidth },
   center: { textAlign: 'center' },

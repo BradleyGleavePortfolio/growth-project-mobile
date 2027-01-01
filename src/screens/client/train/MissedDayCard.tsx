@@ -16,6 +16,8 @@ import Svg, { Circle } from 'react-native-svg';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { QueryClientContext } from '@tanstack/react-query';
 import { workoutBuilderApi, type MyAssignmentDayChange } from '../../../api/workoutBuilderApi';
+import { PhysicianStart } from '../../../components/workout/PhysicianStart';
+import type { PhysicianOk } from '../../../hooks/usePhysicianOk';
 import type { WorkoutStackParamList } from '../../../navigation/ClientNavigator';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, shadows, typography } from '../../../theme/tokens';
@@ -52,8 +54,8 @@ const withSaves = (rows: ReadonlyArray<TrainWorkout>, kept: ReadonlyArray<Kept>)
   return !k ? r : k.to ? { ...r, scheduled_for: k.to } : { ...r, skipped_at: k.at };
 });
 
-export function MissedDayCard({ rows, today, reading, wait, userId }: {
-  rows: ReadonlyArray<TrainWorkout>; today: string; reading?: boolean; wait?: StartWait; userId?: string;
+export function MissedDayCard({ rows, today, reading, wait, userId, physician }: {
+  rows: ReadonlyArray<TrainWorkout>; today: string; reading?: boolean; wait?: StartWait; userId?: string; physician?: PhysicianOk;
 }) {
   const sc = useTheme().semanticColors;
   const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();
@@ -75,7 +77,7 @@ export function MissedDayCard({ rows, today, reading, wait, userId }: {
     });
   }, [rows, kept]);
   const week = withSaves(rows, kept);
-  const { workout: missed, plan, loading, waiting, off, start } = useWorkoutStart(missedDayThisWeek(week, today), {
+  const { workout: missed, plan, loading, waiting, off, resume, start } = useWorkoutStart(missedDayThisWeek(week, today), {
     rows: week, reading, wait, userId, open: (params: StartParams) => navigation.navigate('ActiveWorkout', params),
   });
   if (!missed || !plan) return null;
@@ -123,12 +125,19 @@ export function MissedDayCard({ rows, today, reading, wait, userId }: {
       </View>
       <Text accessibilityRole="header" style={[typography.h3, s.title, { color: sc.textPrimary }]}>{c.title}</Text>
       <Text style={[typography.body, { color: sc.textPrimary }]}>{c.body}</Text>
-      <View style={s.actions}>
-        {moveTo ? (
-          <Action label={c.move(weekday(moveTo))} onPress={() => void write({ scheduled_for: moveTo })} disabled={busy || waiting} testID="missed-move" />
-        ) : null}
-        <Action label={c.log(weekday(day))} onPress={log} disabled={busy || loading || waiting || off} waiting={waiting} testID="missed-log" />
-        <Action label={c.leave} quiet onPress={() => void write({ skip: true })} disabled={busy || waiting} testID="missed-leave" />
+      <View style={s.ways}>
+        {/* "Log it" opens the workout; the buttons of this card are in outline always. */}
+        <PhysicianStart physician={physician} starts={!resume} on="missed">
+          {() => (
+            <View style={s.actions}>
+              {moveTo ? (
+                <Action label={c.move(weekday(moveTo))} onPress={() => void write({ scheduled_for: moveTo })} disabled={busy || waiting} testID="missed-move" />
+              ) : null}
+              <Action label={c.log(weekday(day))} onPress={log} disabled={busy || loading || waiting || off} waiting={waiting} testID="missed-log" />
+              <Action label={c.leave} quiet onPress={() => void write({ skip: true })} disabled={busy || waiting} testID="missed-leave" />
+            </View>
+          )}
+        </PhysicianStart>
       </View>
       {problem?.id === missed.id ? (
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typography.bodySmall, s.problem, { color: sc.textPrimary }]} testID="missed-problem">
@@ -161,7 +170,8 @@ const s = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   title: { marginTop: 10, marginBottom: 4 },
   // Side by side while the labels fit; a label that does not fit takes the next line (C2_missed at 130%).
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
+  ways: { marginTop: 16 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   button: {
     minHeight: layout.touchMin, borderWidth: 1.5, borderRadius: radius.button, paddingHorizontal: 14, paddingVertical: 8,
     alignItems: 'center', justifyContent: 'center',
