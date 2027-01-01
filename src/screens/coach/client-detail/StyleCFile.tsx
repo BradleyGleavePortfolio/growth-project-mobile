@@ -33,6 +33,8 @@ export function FileHead({ name, onBack, onMore, onDay, week, drawKey, rounded, 
   const light = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
   const lastDone = week ? week.segments.lastIndexOf('done') : -1;
+  // The ring says how many are done; beside it stands only what it does not say: a missed day, what is to go.
+  const weekLines = week ? [week.missed != null ? weekHeadline(week) : null, toGoLine(week)].filter((line) => line !== null) : [];
   return (
     <View style={[s.head, rounded && s.rounded, { backgroundColor: sc.surface.masthead }]} testID="file-masthead">
       <View style={s.bar}>
@@ -59,8 +61,7 @@ export function FileHead({ name, onBack, onMore, onDay, week, drawKey, rounded, 
             </SegmentedRing>
             <View style={s.weekWords}>
               <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted]}>This week · Workouts</Text>
-              <Text maxFontSizeMultiplier={CAP} style={[typography.h1, light]}>{weekHeadline(week)}</Text>
-              {toGoLine(week) ? <Text maxFontSizeMultiplier={CAP} style={[typography.body, muted]}>{toGoLine(week)}</Text> : null}
+              {weekLines.map((line, i) => <Text key={line} maxFontSizeMultiplier={CAP} style={i === 0 ? [typography.h1, light] : [typography.body, muted]}>{line}</Text>)}
             </View>
           </View>
           <View style={[s.strip, onDay && s.stripOfDoors]}>

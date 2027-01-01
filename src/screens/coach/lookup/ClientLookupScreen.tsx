@@ -73,8 +73,6 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const { width, height, fontScale, scale } = useWindowDimensions();
   const me = useCurrentUser();
   const coachId = me?.id;
-  // S-REACH, as on today's list: head coaches and the owner read the risk board; it answers 403 to other roles, so no pill.
-  const canSeeRiskBoard = me?.role === 'coach' || me?.role === 'owner';
   const { clients, isLoading, loadError, filterStatus, loadClients, setFilterStatus } = useCoachStore();
   const [query, setQuery] = useState('');
   const [chip, setChip] = useState<LookupFilter | 'ended' | null>(null);
@@ -372,12 +370,6 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
             <View style={s.titleRow}>
               <Text style={s.title} maxFontSizeMultiplier={2.3} accessibilityRole="header">Clients</Text>
               <View style={s.titleActions}>
-                {canSeeRiskBoard ? (
-                  <HapticPressable intent="light" style={s.riskPill} onPress={() => navigation.navigate('RiskBoard')} accessibilityRole="button" accessibilityLabel="Clients at risk" accessibilityHint="Opens the clients who may need a check-in, sorted by risk" testID="lookup-risk">
-                    <Ionicons name="pulse-outline" size={16} color={sem.textOnAccent} />
-                    <Text style={[s.inviteText, s.riskText]}>At risk</Text>
-                  </HapticPressable>
-                ) : null}
                 <HapticPressable intent="light" style={s.invite} onPress={() => navigation.navigate('InviteCodes')} accessibilityRole="button" accessibilityLabel="Invite" testID="lookup-invite">
                   <Ionicons name="person-add-outline" size={16} color={colors.primary} />
                   <Text style={s.inviteText}>Invite</Text>
@@ -649,8 +641,6 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     titleActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, maxWidth: '100%' },
     invite: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, paddingHorizontal: spacing.md, borderRadius: radius.chip, backgroundColor: sem.textOnAccent },
     inviteText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', color: colors.primary },
-    riskPill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, paddingHorizontal: spacing.md, borderRadius: radius.chip, borderWidth: 1, borderColor: sem.data.frameOnDark },
-    riskText: { color: sem.textOnAccent },
     // The count and, at the right under the pills, Broadcasts, as far below them (8) as they are apart. Like the title's
     // row, the button wraps under the count when large text leaves no room beside it.
     countRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
