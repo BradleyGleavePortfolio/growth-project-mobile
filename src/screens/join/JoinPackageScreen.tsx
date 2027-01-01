@@ -11,10 +11,11 @@
  * screen re-reads it first; a `granted` answer is a finished join.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { oneToOneCoachingLabel } from '../../config/purchaseSurfaces';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { usePaymentSheetAppearance } from '../../components/purchase/usePaymentSheetAppearance';
 import PlanTermsBlock from '../../components/purchase/PlanTermsBlock';
 import PurchaseFeedback, { styleCSuccess } from '../../components/purchase/PurchaseFeedback';
@@ -178,9 +179,14 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
     else purchase.askNewTerms(sellable, now);
   };
 
+  // The pay button is pinned, so under long words its question would open out of sight: the page goes to it, as far as it must.
+  const area = useRef<ScrollView>(null);
+  const reduced = useReducedMotion();
+  const asks = purchase.state.priceChange !== null;
+
   const phase = purchase.state.phase;
   const paidFor = phase === 'success' || phase === 'confirm_slow' || phase === 'confirmed_pending';
-  const hidePay = !sellable || paidFor || purchase.state.priceChange !== null;
+  const hidePay = !sellable || paidFor || asks;
   // No switch mid-payment, after it, while the resume re-read is in flight, or while an unclear card
   // result waits for "Check again" (CODE-PACKAGES-FOLLOWUP, LO C1): never a second package by mistake.
   const locked =
@@ -233,7 +239,7 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
   );
 
   return (
-    <Screen inModal edges={MODAL_EDGES} footer={footer} testID="join-package">
+    <Screen inModal edges={MODAL_EDGES} footer={footer} scrollRef={area} testID="join-package">
       <QuietOverline>{oneToOneCoachingLabel(join.coach.first_name)}</QuietOverline>
       {paid ? (
         <>
@@ -280,7 +286,13 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
             </View>
           ) : null}
           {choices.length >= 2 ? null : terms}
-          <PurchaseFeedback purchase={purchase} onContinue={leave} onOpenPlan={leave} moment={successShown ? moment : undefined} />
+          <View
+            style={asks ? styles.gap : undefined}
+            onLayout={(e) => { if (asks) area.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: !reduced }); }}
+            testID="join-package-question"
+          >
+            <PurchaseFeedback purchase={purchase} onContinue={leave} onOpenPlan={leave} moment={successShown ? moment : undefined} />
+          </View>
         </>
       ) : (
         <>
