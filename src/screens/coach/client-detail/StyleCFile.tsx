@@ -192,7 +192,7 @@ export function ThisWeekBody({ first, read, profile, onOpen, onCall, onRetry }: 
   if (read.kind === 'loading') return <FilePlaceholders first={first} />;
   if (read.kind === 'error') return <FileNotice first={first} onRetry={onRetry} />;
   const cards: WeekCard[] = [
-    ...(read.callPage ? [{ key: 'call', title: 'Before the call', line: 'Your notes, macros, movements and weight on one page', onPress: onCall }] : []),
+    ...(read.callPage ? [{ key: 'call', title: 'Before the call', line: 'Your notes, macros and movements', onPress: onCall }] : []),
     { key: 'workouts', title: 'Workouts', line: workoutsLine(read.week), onPress: () => onOpen('workouts') },
     { key: 'food', title: 'Food', line: foodLine(read.food, resolveCoachTargets(read.target, profile)?.calories ?? null), onPress: () => onOpen('logs') },
     { key: 'checkins', title: 'Check-ins', line: checkInLine(read.checkIns), onPress: () => onOpen('timeline') },

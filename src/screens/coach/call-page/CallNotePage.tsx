@@ -67,8 +67,8 @@ export default function CallNotePage({ clientId, who, note, onClose }: { clientI
         <TextInput accessibilityLabel={title} value={body} maxLength={NOTE_MAX} multiline autoFocus={!note} selectionColor={sc.accent} onChangeText={setBody} testID="call-note-box"
           style={[typography.body, s.box, { color: sc.textPrimary, backgroundColor: sc.bgSurface, borderColor: sc.accent, maxHeight: Math.max(BOX, height * 0.36) }]} />
         {body.length >= NOTE_MAX ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, s.under, { color: sc.textMuted }]}>A note holds 2,000 letters.</Text> : null}
-        <View style={s.under}>
-          <StyleCSwitchRow label="Agreed on the call" detail="Stands on the page as agreed last time" on={agreed} onChange={setAgreed} />
+        <View style={s.agreed}>
+          <StyleCSwitchRow label="Agreed on the call" detail="Shown under Agreed last time" on={agreed} onChange={setAgreed} />
         </View>
         {note ? <TextLink label="Delete note" underline={false} onPress={ask} testID="call-note-delete" /> : null}
       </Screen>
@@ -86,4 +86,5 @@ const s = StyleSheet.create({
   title: { fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', letterSpacing: -0.2 },
   box: { minHeight: BOX, borderWidth: 1, borderRadius: radius.card, marginHorizontal: layout.gutter, marginTop: spacing.sm, paddingHorizontal: 18, paddingVertical: 16, textAlignVertical: 'top' },
   under: { marginHorizontal: layout.gutter },
+  agreed: { marginHorizontal: layout.gutter - 16 }, // the row brings 16 of its own
 });

@@ -115,7 +115,7 @@ describe('the page', () => {
     numbers = { shares: { workouts: true, food: true, weight: false, check_ins: false }, weight: null, check_in: null, targets: null, movements: { planned: 6, done: 2, partly: 1, days_not_known: 1 } };
     let p = await open();
     expect(p.words('call-macros')).toEqual(['Macros, Dec 25 to 31', 'Average of the 5 days logged, of 7. No targets set', 'Protein', '148 g', 'Carbs', '212 g', 'Fat', '74 g', 'Calories', '2,106']);
-    expect(p.words('call-movements').slice(1)).toEqual(['2 of 6 done', '33%', '1 more in part. 1 finished workout could not be held against the plan and is not counted.']);
+    expect(p.words('call-movements').slice(1)).toEqual(['2 of 6 done', '33%', '1 more partly done. 1 finished workout could not be held against the plan and is not counted.']);
     expect([p.words('call-weight')[1], p.words('call-check-in')[1]]).toEqual(['Jordan does not share weigh-ins.', 'Jordan does not share check-ins.']);
     await cleanup();
     numbers = { shares: { workouts: false, food: false, weight: true, check_ins: true }, food: null, movements: null };
@@ -169,6 +169,7 @@ describe('a note', () => {
     await fireEvent.changeText(p.view.getByTestId('call-note-box'), 'Box at 12 inches.');
     await fireEvent(p.view.getByLabelText('Agreed on the call'), 'valueChange', true);
     await p.press('call-note-done');
+    expect(p.words('call-agreed').pop()).toBe('Dec 30');
     expect(http.put.mock.calls).toEqual([['/coach/clients/c1/notes/n1', { body: 'Box at 12 inches.', agreed: true, written_at: KNEE.written_at }]]);
     expect(p.words('call-agreed').slice(1)).toEqual(['Box at 12 inches.', 'Dec 30']);
     expect(p.view.getByText('All 3 notes')).toBeTruthy();
@@ -221,9 +222,9 @@ describe('without a signal', () => {
     expect(notes).toHaveLength(3);
   });
 
-  it('a server that does not have the address yet loses no note; the next account on this phone sees none', async () => {
+  it.each([[404, 'Cannot PUT /coach/clients/c1/notes/x'], [403, 'Not now'], [500, 'Internal server error']])('an answer %i "%s" loses no note; the next account on this phone sees none', async (status, words) => {
     const p = await open();
-    refuse = refusal(404, 'Cannot PUT /coach/clients/c1/notes/x');
+    refuse = refusal(status, words);
     await p.write('Kept.');
     expect((await kept()).map((n) => n.body)).toEqual(['Kept.']);
     await cleanup();

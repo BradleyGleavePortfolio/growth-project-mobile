@@ -8,8 +8,10 @@ import { num } from '../meals/mealUi';
 /** YYYY-MM-DD as that calendar day, wherever the phone is. */
 const onPhone = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
 const YEAR = 300 * 86_400_000;
+/** What never breaks in two at the end of a line. */
+const whole = (words: string) => words.replace(/ /g, '\u00A0');
 /** "Dec 31", with its year once that was long ago. */
-export const dayWords = (at: Date, now: Date) => `${dated(at)}${+now - +at > YEAR ? `, ${at.getFullYear()}` : ''}`;
+export const dayWords = (at: Date, now: Date) => whole(`${dated(at)}${+now - +at > YEAR ? `, ${at.getFullYear()}` : ''}`);
 const day = (iso: string, now: Date) => dayWords(onPhone(iso), now);
 
 /** "Dec 25 to 31", "Dec 28 to Jan 3". */
@@ -51,7 +53,7 @@ export function movementsTold({ shares, movements: m }: CallPage, who: string): 
   if (!shares.workouts || !m) return { says: `${who} does not share workouts.` };
   const left = m.days_not_known ? [`${m.days_not_known === 1 ? '1 finished workout' : `${m.days_not_known} finished workouts`} could not be held against the plan and ${m.days_not_known === 1 ? 'is' : 'are'} not counted.`] : [];
   if (!m.planned) return left.length ? { under: left } : { says: 'Nothing planned on these seven days.' };
-  return { big: `${m.done} of ${m.planned} done`, ...share(m.done, m.planned), under: [...(m.partly ? [`${m.partly} more in part.`] : []), ...left] };
+  return { big: `${m.done} of ${m.planned} done`, ...share(m.done, m.planned), under: [...(m.partly ? [`${m.partly} more partly done.`] : []), ...left] };
 }
 
 export function weightTold({ shares, weight }: CallPage, who: string, now: Date): Told {
@@ -60,7 +62,7 @@ export function weightTold({ shares, weight }: CallPage, who: string, now: Date)
   const { latest, before } = weight;
   const tenths = before ? Math.round(latest.weight_lbs * 10) - Math.round(before.weight_lbs * 10) : 0;
   const change = !before ? 'The first weigh-in.' : tenths === 0 ? `The same as on ${day(before.date, now)}.`
-    : `${formatWeight(Math.abs(tenths) / 10)} lb ${tenths < 0 ? 'less' : 'more'} than on ${day(before.date, now)}.`;
+    : `${whole(`${formatWeight(Math.abs(tenths) / 10)} lb`)} ${tenths < 0 ? 'less' : 'more'} than on ${day(before.date, now)}.`;
   return { big: `${formatWeight(latest.weight_lbs)} lb`, under: [`${day(latest.date, now)}. ${change}`] };
 }
 

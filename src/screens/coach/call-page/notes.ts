@@ -3,7 +3,7 @@
  * - Save writes the note down first (AsyncStorage, this account's own key, wiped at sign-out) and it stands on the page over every read
  *   that began before the server took it. An older answer never takes it away.
  * - The note's id is made here, once, and the server keeps one note for one id: sent twice, it is one note.
- * - No answer, no signal or a busy server: it waits and goes out again when the app starts, comes back or finds its connection
+ * - No signal, no answer or an answer that settles nothing: it waits and goes out again when the app starts, comes back or finds its connection
  *   (hooks/useClientNotesSync.ts). Only the last wish for a note is sent, one note at a time, in the order they were written.
  * - The server refuses it, because the client is no longer this coach's: it goes, for the coach may not see it any more.
  */
@@ -11,9 +11,8 @@ import { useMemo, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { callPageApi, type CallNote, type CallPage } from '../../../api/callPageApi';
 import { readUserCacheSync } from '../../../lib/userCache';
-import { isRetryLater } from '../../../offline/sync/retryLater';
 import { queryClient } from '../../../services/queryClient';
-import { errorMessage } from '../../../types/common';
+import { errorMessage, errorStatus } from '../../../types/common';
 import { authEvents } from '../../../utils/authEvents';
 import { logger } from '../../../utils/logger';
 
@@ -83,8 +82,8 @@ function wish(clientId: string, note: CallNote, fresh: boolean, gone?: true): vo
 export const saveNote = (clientId: string, note: CallNote, fresh: boolean): void => wish(clientId, note, fresh);
 export const deleteNote = (clientId: string, note: CallNote): void => wish(clientId, note, false, true);
 
-/** A 404 in the server's own words; a server without the address has others, and the note waits for the one that has it. */
-const refused = (err: unknown) => !isRetryLater(err) && !/^Cannot /.test(errorMessage(err));
+/** The client or the note is not this coach's any more. Anything else waits: a server without the address answers 404 in words of its own, and a closed account can open again. */
+const refused = (err: unknown) => [400, 404].includes(errorStatus(err) ?? 0) && !/^Cannot /.test(errorMessage(err));
 
 /** Sends what waits, until nothing does or no answer comes. One run at a time; what is written meanwhile goes with it. */
 export function sendNotes(): Promise<void> {

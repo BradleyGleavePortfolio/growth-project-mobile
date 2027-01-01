@@ -283,8 +283,8 @@ function BeforeTheCall({ read, file, onOpen, onCall }: { read: ThisWeekRead; fil
           </View>
         ))}
         {call ? (
-          <View style={[s.week, rows.length > 0 && [s.line, { borderTopColor: sc.border }]]} testID="session-call-page">
-            <Text style={[typography.body, s.semibold, { color: sc.accentText }]}>Your notes and the numbers</Text>
+          <View style={[s.week, s.door, rows.length > 0 && [s.line, { borderTopColor: sc.border }]]} testID="session-call-page">
+            <Text style={[typography.body, mealStyles.fill, s.semibold, { color: sc.accentText }]}>Your notes and the numbers</Text>
             <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />
           </View>
         ) : null}
@@ -304,6 +304,7 @@ const s = StyleSheet.create({
   line: { borderTopWidth: StyleSheet.hairlineWidth },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingVertical: spacing.sm },
   week: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, minHeight: layout.touchMin, paddingVertical: spacing.sm },
+  door: { flexWrap: 'nowrap' },
   ghost: { height: 12, borderRadius: 6, marginTop: spacing.lg, opacity: 0.5 },
   semibold: { fontFamily: voiceFaces.semibold, fontWeight: '600' },
   gold: { color: gold[800] },

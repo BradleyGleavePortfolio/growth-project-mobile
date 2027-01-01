@@ -63,8 +63,8 @@ function Page({ clientId, clientName }: Params) {
   const notes = notesNow(page?.notes ?? NONE, changes);
   const rows = all && every.data ? withChanges(every.data.pages.flatMap((p) => p.notes), everyChange) : notes.latest;
 
-  const noteRow = (note: CallNote, i: number) => {
-    const under = [dayWords(new Date(note.written_at), now), all && note.agreed && 'agreed', waits(changes, note.id) && 'on this phone, not sent yet'].filter(Boolean).join(', ');
+  const noteRow = (note: CallNote, i: number, list?: unknown) => {
+    const under = [dayWords(new Date(note.written_at), now), list && note.agreed && 'agreed', waits(changes, note.id) && 'on this phone, not sent yet'].filter(Boolean).join(', ');
     return (
       <Pressable key={note.id} accessibilityRole="button" accessibilityLabel={`${note.body}. ${under}`} accessibilityHint="Opens the note" onPress={() => setOpen(note)}
         style={({ pressed }) => [s.note, i > 0 && [s.line, { borderTopColor: sc.border }], pressed && mealStyles.pressed]} testID={`call-note-${note.id}`}>
@@ -76,9 +76,9 @@ function Page({ clientId, clientName }: Params) {
   const ownNotes = (
     <Part title="Your notes" beside="Only you see these" testID="call-notes">
       {rows.length ? <View>{rows.map(noteRow)}</View> : <Quiet>{notes.total ? 'None but what was agreed.' : 'No notes yet.'}</Quiet>}
-      {!all && notes.total > rows.length + (notes.agreed ? 1 : 0) ? <TextLink label={`All ${notes.total} notes`} tone="accent" underline={false} align="start" onPress={() => setAll(true)} testID="call-all-notes" /> : null}
+      {!all && notes.total > rows.length + (notes.agreed ? 1 : 0) ? <TextLink label={`All ${notes.total} notes`} tone="accent" underline={false} align="start" style={s.more} onPress={() => setAll(true)} testID="call-all-notes" /> : null}
       {all && every.isError ? <QuietError layout="inline" message="The other notes did not load." onRetry={() => void every.refetch()} /> : null}
-      {all && every.hasNextPage ? <TextLink label="Older notes" tone="accent" underline={false} align="start" loading={every.isFetchingNextPage} onPress={() => void every.fetchNextPage()} /> : null}
+      {all && every.hasNextPage ? <TextLink label="Older notes" tone="accent" underline={false} align="start" style={s.more} loading={every.isFetchingNextPage} onPress={() => void every.fetchNextPage()} /> : null}
     </Part>
   );
   const top = (
@@ -178,6 +178,7 @@ const s = StyleSheet.create({
   eyebrow: { ...typography.eyebrow, letterSpacing: 1, lineHeight: 16, fontFamily: voiceFaces.semibold, fontWeight: '600' },
   note: { gap: 2, paddingVertical: spacing.sm },
   line: { borderTopWidth: StyleSheet.hairlineWidth },
+  more: { marginLeft: -4 }, // its words stand under the others
   number: { gap: 6 },
   words: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
   label: { minWidth: 84 },
