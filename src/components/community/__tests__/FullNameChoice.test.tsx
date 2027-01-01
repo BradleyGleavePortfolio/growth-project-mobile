@@ -25,7 +25,7 @@ jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id:
 import { FullNameAsk, FullNameRow, FULL_NAME_COPY } from '../FullNameChoice';
 import { communityKeys } from '../../../hooks/useCommunity';
 import { queryClient } from '../../../services/queryClient';
-import { allAnswered } from '../../../testSupport/answers';
+import { allAnswered, drawn } from '../../../testSupport/answers';
 
 type Choice = { on: boolean; asked: boolean; first_name: string; full_name: string; mark: string };
 const NAMES = { first_name: 'Margaret', full_name: 'Margaret Ellison' };
@@ -78,6 +78,7 @@ describe('the row on Community home', () => {
     mockPut.mockReturnValueOnce(wait.p);
     await act(async () => { fireEvent.press(r.getByTestId('full-name-row-press')); });
     await act(async () => { fireEvent(r.getByTestId('full-name-switch'), 'valueChange', false); });
+    await drawn(qc);
     expect(mockPut.mock.calls).toEqual([['/community/me/full-name', { show: true, mark: 'coach-1' }, SOON]]);
     expect(r.getByTestId('full-name-switch').props.value).toBe(true);
     expect(r.getByTestId('full-name-row-now')).toHaveTextContent('Other clients see “Margaret”.');
@@ -211,6 +212,7 @@ describe('a slow line', () => {
     mockPut.mockReturnValueOnce(wait.p);
     await tapShow(r);
     await act(async () => { press(r); });
+    await drawn(qc);
     expect(asks(r)).toBe(false);
     expect(r.getByTestId('full-name-switch').props.value).toBe(true);
     await act(async () => { wait.fail(refused(500)); });

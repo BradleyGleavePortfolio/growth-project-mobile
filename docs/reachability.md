@@ -95,17 +95,6 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `Notifications` | New client | Day 1 onboarding | GoalsScreen | `PATCH /notifications/preferences` on backend main<br>`PATCH /users/me/preferences` on backend main<br>`PUT /profile` on backend main |  | Works, reachable |
 | `CheckInTime` | New client | Day 1 onboarding | NotificationsScreen | `PATCH /notifications/preferences` on backend main<br>`PATCH /users/me/preferences` on backend main<br>`PUT /profile` on backend main |  | Works, reachable |
 | `Ready` | New client | Day 1 onboarding | CheckInTimeScreen | `PATCH /notifications/preferences` on backend main<br>`PATCH /users/me/preferences` on backend main<br>`PUT /profile` on backend main |  | Works, reachable |
-| `Step1` | None (legacy) | Legacy onboarding | none found | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step2` | None (legacy) | Legacy onboarding | OnboardingStep1 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step3` | None (legacy) | Legacy onboarding | OnboardingStep2 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step4` | None (legacy) | Legacy onboarding | OnboardingStep3 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step5` | None (legacy) | Legacy onboarding | OnboardingStep4 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step6` | None (legacy) | Legacy onboarding | OnboardingStep5 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step7` | None (legacy) | Legacy onboarding | OnboardingStep6 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step8` | None (legacy) | Legacy onboarding | OnboardingStep7 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step9` | None (legacy) | Legacy onboarding | OnboardingStep8 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Step10` | None (legacy) | Legacy onboarding | OnboardingStep9 | none (local or static) |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
-| `Results` | None (legacy) | Legacy onboarding | OnboardingStep10 | `PUT /profile` on backend main |  | Legacy flow, not mounted by RootNavigator: unreachable by design |
 
 ## Client (with a coach, and coachless)
 
@@ -117,7 +106,7 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `FoodDay` | Client | Food tab (first page) | Tab bar, `openFood` | `GET /foods/search` live (401)<br>`GET /log/daily` live (401)<br>`GET /me/macros/current` live (401)<br>`GET /nutrition/water` live (401)<br>+5 more, none missing |  | Works, reachable |
 | `MoreTab` | Client | Client tabs | Tab bar | none (local or static) |  | Works, reachable |
 | `CommunityTab` | Client | Client tabs | Tab bar (flag on) | `GET /community/challenges/:p/comments` live (401)<br>`GET /community/challenges/:p/leaderboard` live (401)<br>`GET /community/challenges/:p` live (401)<br>`GET /community/classroom/:p` live (401)<br>+35 more, none missing | `communityTab` | Flag `communityTab`: ON in clinic profile, OFF elsewhere. Gate confirmed. Owned by #314 |
-| `HomeMain` | Client | Home tab | Home tab root | `GET /insights/holistic` live (401)<br>`GET /log/daily` live (401)<br>`GET /notifications/preferences` live (401)<br>`GET /notifications/unread-count` live (401)<br>+10 more, none missing |  | Works, reachable |
+| `HomeMain` | Client | Home tab | Home tab root | `GET /log/daily` live (401)<br>`GET /notifications/preferences` live (401)<br>`GET /notifications/unread-count` live (401)<br>+10 more, none missing |  | Works, reachable |
 | `Habits` | Client | Home tab, More tab | More > Habits and check-in; push tap | `GET /check-ins` live (401)<br>`GET /community/feed` live (401)<br>`GET /habits/logs` live (401)<br>`GET /habits` live (401)<br>+21 more, none missing |  | Wired in this PR (push tap only before) |
 | `Notifications` | Client | Home tab | GoalsScreen | `GET /check-ins` live (401)<br>`GET /community/feed` live (401)<br>`GET /habits/logs` live (401)<br>`GET /habits` live (401)<br>+21 more, none missing |  | Works, reachable |
 | `Messages` | Client | Home tab | TutorialHomeSlot, HomeHeaderActions, MembershipScreen +3; push tap | `GET /messages/coach-review` live (401)<br>`GET /messages` live (401)<br>`GET /profile` live (401)<br>`GET /users/blocks` live (401)<br>+5 more, none missing |  | Works, reachable |
@@ -126,7 +115,7 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `WorkoutMain` | Client | Workout tab | Workout tab root | `GET /assignments/:p` live (401)<br>`GET /assignments/me` live (401)<br>`GET /routines` live (401)<br>`GET /workout-plans/:p/assignments` live (401)<br>+10 more, none missing |  | Works, reachable |
 | `ActiveWorkout` | Client | Workout tab | WorkoutAssignmentDetailScreen, WorkoutScreen, _completionLogging +1 | `GET /assignments/:p` live (401)<br>`GET /assignments/me` live (401)<br>`GET /check-ins` live (401)<br>`GET /community/feed` live (401)<br>+32 more, none missing |  | Works, reachable |
 | `RoutineBuilder` | Client | Workout tab | WorkoutScreen | `GET /check-ins` live (401)<br>`GET /community/feed` live (401)<br>`GET /habits/logs` live (401)<br>`GET /habits` live (401)<br>+21 more, none missing |  | Works, reachable |
-| `CoachGuidelines` | Client | Workout tab | none; LearnScreen with `learnHub` on | none (local or static) | `learnHub` | No door in the store build (STORE-ROWS-M): no page lets a coach write guidelines |
+| `CoachGuidelines` | Client | Workout tab | none; LearnScreen with `learnHub` on | none (local or static) | `learnHub` | Not registered while `learnHub` is off (HIDDEN-OUT-M): no page lets a coach write guidelines |
 | `ExerciseLibrary` | Client | Workout tab, More tab | Workout header > library icon; More > Exercise library | `GET /exercise-catalog/:p` live (401)<br>`GET /exercise-catalog` live (401) |  | Wired in this PR (was unreachable) |
 | `ExerciseDetail` | Client | Workout tab, More tab | ExerciseLibraryScreen, ActiveWorkoutScreen | `GET /exercise-catalog/:p` live (401)<br>`GET /exercise-catalog` live (401) |  | Works, reachable |
 | `MoreIndex` | Client | More tab | More tab root | none (local or static) |  | Works, reachable |
@@ -147,7 +136,6 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `TrustCenter` | Client | More tab | SettingsScreen | `GET /v1/me/data-export/status` live (401)<br>`POST /v1/me/data-export/request` on backend main |  | Works, reachable |
 | `DeleteAccount` | Client | More tab | RomanAiConsentScreen, SettingsScreen | `GET /log/daily` live (401)<br>`GET /me/delete-account/status` live (401)<br>`GET /nutrition/water` live (401)<br>`GET /profile` live (401)<br>+11 more, none missing |  | Works, reachable |
 | `RomanAiConsent` | Client | More tab | SettingsScreen | `GET /me/ai-consent` live (401)<br>`DELETE /me/ai-consent/roman` on backend main<br>`POST /me/ai-consent/roman` on backend main |  | Works, reachable |
-| `Preferences` | Client | More tab | SettingsScreen | `GET /users/me/preferences` live (401)<br>`PATCH /users/me/preferences` on backend main |  | Works, reachable |
 | `AIGuide` | Client | More tab | More > Guidance | `GET /ai/structured-context` live (401)<br>`POST /ai/chat` on backend main |  | Works. Consent refusal copy landed with #326 (merged on main) |
 | `Membership` | Client | More tab | MoreScreen; push tap | `GET /ai/structured-context` live (401)<br>`GET /users/me/founding-number` live (401) |  | Works, reachable |
 | `Timeline` | Client | More tab | More > Timeline; push tap | `GET /me/timeline` live (401) |  | Wired in this PR (push tap only before) |
@@ -155,7 +143,6 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `LeaderboardSettings` | Client | More tab | none (from Leaderboard) | `GET /me/leaderboard` live (401)<br>`POST /me/leaderboard/opt-in` on backend main |  | Follows Leaderboard decision |
 | `Bloodwork` | Client | More tab | none | none (local or static) | `bloodwork` | Hidden in this PR: registered only behind `bloodwork` (OFF). Personal training only, no lab surfaces |
 | `Copilot` | Client | More tab | none | none (local or static) | `clientPathCopilot` | Flag OFF everywhere, no entry while off: gate confirmed |
-| `PrivateCommunityHub` | Client | More tab | none | none (local or static) | `privateCommunityHub` | Flag OFF everywhere, no entry while off: gate confirmed |
 | `RomanChat` | Client | More tab | More row, Settings row (flag on only) | `GET /roman/sessions/:p/messages` live (401)<br>`DELETE /roman/sessions/:p` on backend main<br>`POST /roman/sessions` on backend main | `romanChat` | Flag OFF everywhere: gate confirmed. Roman chat surfaces owned by #331 |
 | `ShareCard` | Client | More tab | ProgressScreen | none (local or static) |  | Works, reachable |
 | `NotificationPreferences` | Client | More tab | SettingsScreen; push tap | `PATCH /notifications/preferences` on backend main |  | Works, reachable |
@@ -165,22 +152,19 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `ClientWorkoutViewer` | Client | More tab | Workout tab > assignments (cross-tab navigate) | `GET /assignments/:p` live (401)<br>`GET /assignments/me` live (401)<br>`GET /workout-plans/:p/assignments` live (401)<br>`GET /workout-plans/:p` live (401)<br>+7 more, none missing |  | Works, reachable |
 | `WorkoutAssignmentDetail` | Client | More tab | ClientWorkoutViewerScreen, dropRow | `GET /assignments/:p` live (401)<br>`GET /assignments/me` live (401)<br>`GET /workout-plans/:p/assignments` live (401)<br>`GET /workout-plans/:p` live (401)<br>+7 more, none missing |  | Works, reachable |
 | `ClientBookingRequest` | Client | More tab | none | `GET /scheduling/coaches/:p/availability` live (401)<br>`GET /scheduling/coaches/:p/session-types` live (401)<br>`GET /scheduling/providers` live (401)<br>`GET /scheduling/sessions/:p` live (401)<br>+12 more, none missing |  | Owned by #325 (calendar): entry lands there; not edited here |
-| `ClientUpcomingSessions` | Client | More tab | none | `GET /scheduling/coaches/:p/availability` live (401)<br>`GET /scheduling/coaches/:p/session-types` live (401)<br>`GET /scheduling/providers` live (401)<br>`GET /scheduling/sessions/:p` live (401)<br>+12 more, none missing |  | Owned by #325 (calendar): entry lands there; not edited here |
 | `DataExport` | Client | More tab | Settings > Export | `GET /v1/me/data-export/status` live (401)<br>`POST /v1/me/data-export/request` on backend main |  | Works. Owned by #327 (export); not edited here |
 | `ClientPackages` | Client | More tab | Membership; checkout return; package prompt | `GET /v1/checkout/entitlement` live (401)<br>`GET /v1/checkout/purchases/:p/drops` live (401)<br>`GET /v1/checkout/sessions/:p/confirm` live (401)<br>`POST /v1/checkout/billing-portal` on backend main<br>+1 more, none missing |  | Works. Owned by #322/#334; not edited here |
-| `CheckoutReturn` | Client | More tab | BrandedCheckoutWebViewScreen; deep link | `GET /v1/checkout/entitlement` live (401)<br>`GET /v1/checkout/purchases/:p/drops` live (401)<br>`GET /v1/checkout/sessions/:p/confirm` live (401)<br>`POST /v1/checkout/billing-portal` on backend main<br>+1 more, none missing |  | Works, reachable |
+| `CheckoutReturn` | Client | More tab | deep link | `GET /v1/checkout/entitlement` live (401)<br>`GET /v1/checkout/purchases/:p/drops` live (401)<br>`GET /v1/checkout/sessions/:p/confirm` live (401)<br>`POST /v1/checkout/billing-portal` on backend main<br>+1 more, none missing |  | Works, reachable |
 | `Deliverables` | Client | More tab | ClientPackagesScreen, PurchaseUnpackScreen; push tap | `GET /v1/checkout/entitlement` live (401)<br>`GET /v1/checkout/purchases/:p/drops` live (401)<br>`GET /v1/checkout/sessions/:p/confirm` live (401)<br>`POST /v1/checkout/billing-portal` on backend main<br>+1 more, none missing |  | Works, reachable |
 | `PurchaseUnpack` | Client | More tab | CheckoutReturnScreen, PurchaseUnpackScreen | `GET /v1/checkout/entitlement` live (401)<br>`GET /v1/checkout/purchases/:p/drops` live (401)<br>`GET /v1/checkout/sessions/:p/confirm` live (401)<br>`POST /v1/checkout/billing-portal` on backend main<br>+1 more, none missing |  | Works, reachable |
-| `BrandedCheckoutWebView` | Client | More tab | ClientPackagesScreen, PackageCheckoutScreen | none (local or static) |  | Works, reachable |
 | `ContactView` | Client | More tab | MessagesScreen, ClientMessagesScreen | `GET /users/blocks` live (401)<br>`DELETE /users/:p/block` on backend main<br>`POST /messages/report` on backend main<br>`POST /messages` on backend main<br>+1 more, none missing |  | Works, reachable |
 | `BlockedUsers` | Client | More tab | SettingsScreen | `GET /users/blocks` live (401)<br>`DELETE /users/:p/block` on backend main<br>`POST /messages/report` on backend main<br>`POST /messages` on backend main<br>+1 more, none missing |  | Works, reachable |
-| `Connections` | Client | More tab | MoreScreen, WearablesShell, SleepRecoveryScreen +2 | none (local or static) |  | Works, reachable |
+| `Connections` | Client | More tab | MoreScreen, WearablesShell, SleepRecoveryScreen +2 | none (local or static) |  | Works, reachable. Lists Apple Health, Health Connect and Samsung Health and no other source, whatever the server names (HIDDEN-OUT-M) |
 | `Health` | Client | More tab | MoreScreen | `GET /v1/wearables/insights/client` live (401)<br>`GET /v1/wearables/insights/coach` live (401)<br>`POST /v1/wearables/insights/approve` on backend main |  | Works, reachable |
 | `WearableMetricDetail` | Client | More tab | HealthFitnessScreen | none (local or static) |  | Works, reachable |
 | `PackageCheckout` | Client | More tab | Package join link (deep link) | `GET /v1/packages/public/join/:p` live (handler 404)<br>`POST /v1/checkout/sessions` on backend main |  | Works: deep link only by design |
 | `CommunityTab` | Client | Community tab | Community tab root | `GET /community/challenges/:p/comments` live (401)<br>`GET /community/challenges/:p/leaderboard` live (401)<br>`GET /community/challenges/:p` live (401)<br>`GET /community/cohorts` live (401)<br>+19 more, none missing |  | Flag `communityTab` (see tab). Owned by #314 |
 | `CommunitySafety` | Client | Community tab | CommunityTabScreen (Safety) | Same as the More tab row (not probed in this map) |  | Added on main by #314 after this map was built. Works behind `communityTab`. Owned by #314 |
-| `CommunityToday` | Client | Community tab | none found | `GET /community/cohorts` live (401)<br>`GET /community/me` live (401)<br>`GET /community/posts/:p/comments` live (401)<br>`GET /community/posts/:p` live (401)<br>+10 more, none missing |  | Owned by #314 (community IA): record only |
 | `CommunitySpace` | Client | Community tab | CommunityTodayScreen | `GET /community/cohorts` live (401)<br>`GET /community/me` live (401)<br>`GET /community/posts/:p/comments` live (401)<br>`GET /community/posts/:p` live (401)<br>+10 more, none missing |  | Works behind `communityTab`. Owned by #314 |
 | `CommunityThread` | Client | Community tab | CommunitySpaceScreen, CommunityTodayScreen, CommunityFindScreen; deep link | `GET /community/cohorts` live (401)<br>`GET /community/me` live (401)<br>`GET /community/posts/:p/comments` live (401)<br>`GET /community/posts/:p` live (401)<br>+10 more, none missing |  | Works behind `communityTab`. Owned by #314 |
 | `CommunityEventDetail` | Client | Community tab | Community screens (flag on) | `GET /community/cohorts` live (401)<br>`GET /community/events/:p` live (401)<br>`GET /community/me` live (401)<br>`GET /community/posts/:p/comments` live (401)<br>+17 more, none missing | `communityEvents` | Flag `communityEvents` OFF: gate confirmed |
@@ -217,9 +201,7 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `ClientMessages` | Coach, sub-coach | Clients tab | MessagesScreen, ClientDetailScreen, ClientInsightScreen | `GET /coach/clients/:p/messages` live (401)<br>`GET /users/blocks` live (401)<br>`DELETE /users/:p/block` on backend main<br>`POST /coach/clients/:p/messages/read` on backend main<br>+4 more, none missing |  | Works, reachable |
 | `InviteCodes` | Coach, sub-coach | Clients tab | MessagesScreen, CoachHomeScreen, ClientsListScreen +2 | `GET /coach/invite-codes` live (401)<br>`DELETE /coach/invite-codes/:p` on backend main<br>`POST /coach/invite-codes` on backend main |  | Works, reachable |
 | `RiskBoard` | Coach, sub-coach | Clients tab | Clients header > At risk (coach, owner) | `GET /coach/clients/risk-board` live (401) |  | Wired in this PR (only entry was the retired Dashboard) |
-| `ClientRiskDetail` | Coach, sub-coach | Clients tab | Risk board row | `GET /coach/clients/risk-board` live (401)<br>`POST /coach/clients/:p/nudges` on backend main |  | Reachable through RiskBoard (this PR) |
 | `BloodworkReviewQueue` | Coach, sub-coach | Clients tab | none | none (local or static) | `bloodwork` | Hidden in this PR: registered only behind `bloodwork` (OFF) |
-| `Dashboard` | Coach, sub-coach | Clients tab | none (legacy CoachHomeScreen) | `GET /coach/ai/budget` live (401)<br>`GET /coach/alerts` live (401)<br>`GET /coach/clients/risk-board` live (401)<br>`GET /coach/clients` live (401)<br>+9 more, none missing |  | Retired landing, kept so old navigate calls resolve. Unreachable by design |
 | `CoachMacrosReview` | Coach, sub-coach | Clients tab | ClientDetailScreen | `GET /coach/clients/:p/macros/current` live (401)<br>`GET /coach/clients/:p/macros` live (401)<br>`GET /me/macros/current` live (401)<br>`DELETE /coach/macros/:p` on backend main<br>+2 more, none missing |  | Works, reachable |
 | `ClientConsultation` | Coach, sub-coach | Clients tab | Client detail > Summary > Consultation | `GET /coach/clients/:p/consultation` live (401)<br>`GET /coach/clients` live (401)<br>`GET /log/daily` live (401)<br>`GET /nutrition/water` live (401)<br>+8 more, none missing |  | New in this PR: consultation answers (backend #607) |
 | `CoachWorkoutBuilder` | Coach, sub-coach | Clients tab | SettingsScreen, ClientDetailScreen | `GET /assignments/:p` live (401)<br>`GET /assignments/me` live (401)<br>`GET /exercises/:p` live (401)<br>`GET /exercises/search` live (401)<br>+11 more, none missing |  | Works, reachable |
@@ -236,16 +218,13 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `InviteCodeRedeemers` | Coach, sub-coach | Clients tab | InviteCodesScreen | `GET /coach/invite-codes/:p/redeemers` live (401) |  | Works, reachable |
 | `ContactView` | Coach, sub-coach | Clients tab | MessagesScreen, ClientMessagesScreen | `GET /users/blocks` live (401)<br>`DELETE /users/:p/block` on backend main<br>`POST /messages/report` on backend main<br>`POST /messages` on backend main<br>+1 more, none missing |  | Works, reachable |
 | `SettingsHome` | Coach, sub-coach | Settings tab | Settings tab root | `GET /coach/clients` live (401)<br>`GET /log/daily` live (401)<br>`GET /me/delete-account/status` live (401)<br>`GET /notifications/preferences` live (401)<br>+12 more, none missing |  | Works, reachable |
-| `Billing` | Coach, sub-coach | Settings tab | Settings; Stripe setup banner | `GET /coach/billing/status` live (401)<br>`GET /v1/coach/me/billing` live (401)<br>`POST /coach/billing/portal-session` on backend main |  | Works. Owned by #329/#332 (coach money); not edited here |
 | `TrustCenter` | Coach, sub-coach | Settings tab | SettingsScreen | `GET /v1/me/data-export/status` live (401)<br>`POST /v1/me/data-export/request` on backend main |  | Works, reachable |
 | `CoachBrief` | Coach, sub-coach | Settings tab | none reachable (only the retired Dashboard) | none (local or static) | `coachBrief` | Fake: reads a local stub, not GET /coach/brief/today (live). Flag ON in clinic but unreachable. Keep unreachable; follow-up |
-| `AdminControlRoom` | Coach, sub-coach | Settings tab | none | none (local or static) | `adminControlRoom` | Flag `adminControlRoom` (dev builds only): gate confirmed |
 | `RomanChat` | Coach, sub-coach | Settings tab | Settings row (flag on only) | `GET /roman/sessions/:p/messages` live (401)<br>`DELETE /roman/sessions/:p` on backend main<br>`POST /roman/sessions` on backend main | `romanChat` | Flag OFF everywhere: gate confirmed. Owned by #331 |
 | `SupportInbox` | Coach, sub-coach | Settings tab | MessagesScreen, SettingsScreen, LoginScreen +2 | none (local or static) |  | Works, reachable |
-| `BothPillars` | Coach, sub-coach | Settings tab | SettingsScreen | `GET /coach/cross-pillar/analytics` live (401)<br>`GET /coach/cross-pillar/clients/:p` live (401)<br>`GET /coach/cross-pillar/clients` live (401)<br>`GET /coach/cross-pillar/search` live (401)<br>+2 more, none missing |  | Works, reachable |
 | `DeleteAccount` | Coach, sub-coach | Settings tab | RomanAiConsentScreen, SettingsScreen | `GET /coach/clients` live (401)<br>`GET /log/daily` live (401)<br>`GET /me/delete-account/status` live (401)<br>`GET /nutrition/water` live (401)<br>+12 more, none missing |  | Works, reachable |
 | `DataExport` | Coach, sub-coach | Settings tab | SettingsScreen | `GET /v1/me/data-export/status` live (401)<br>`POST /v1/me/data-export/request` on backend main |  | Works, reachable |
-| `ImportData` | Coach, sub-coach | Settings tab | Settings (flag on and `IMPORT_FROM_OTHER_APPS_READY`) | none (local or static) | `extensionImport`, `IMPORT_FROM_OTHER_APPS_READY` (constant) | No door while the constant is false (STORE-ROWS-M): the page only says it comes in the next update |
+| `ImportData` | Coach, sub-coach | Settings tab | Settings (flag on and `IMPORT_FROM_OTHER_APPS_READY`) | none (local or static) | `extensionImport`, `IMPORT_FROM_OTHER_APPS_READY` (constant) | Not registered while the constant is false (HIDDEN-OUT-M): the page only says it comes in the next update |
 | `CoachBusinessMetrics` | Coach, sub-coach | Settings tab | CoachTeamProfileScreen, SettingsScreen | `GET /coach/connect/metrics` live (401)<br>`GET /coach/connect/packages` live (401)<br>`GET /coach/connect/payouts` live (401)<br>`GET /coach/connect/status` live (401)<br>+1 more, none missing |  | Works, reachable |
 | `CoachTeamProfile` | Coach, sub-coach | Settings tab | SettingsScreen | `GET /coach/team/members` live (401)<br>`GET /coach/team` live (401)<br>`PUT /coach/team` on backend main |  | Works, reachable |
 | `CoachConnect` | Coach, sub-coach | Settings tab | SettingsScreen | `GET /v1/connect/accounts/me` live (401)<br>`POST /v1/connect/accounts/create` on backend main<br>`POST /v1/connect/accounts/dashboard-link` on backend main<br>`POST /v1/connect/accounts/onboarding-link` on backend main |  | Works, reachable |
@@ -265,7 +244,6 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `CoachCommunityPostDetail` | Coach | Coach community tab | CoachCommunityModerationScreen | `DELETE /community/coach/cohorts/:p/members/:p` NOT on backend main<br>`GET /community/coach/cohorts` MISSING on prod (404)<br>`GET /community/coach/cohorts/:p` MISSING on prod (404)<br>`GET /community/coach/dashboard` MISSING on prod (404)<br>+13 more, none missing |  | Behind `coachCommunity` (OFF); backend coach community reads missing on prod. Keep OFF |
 | `CoachCommunityModeration` | Coach | Coach community tab | CoachSpacesHomeScreen | `DELETE /community/coach/cohorts/:p/members/:p` NOT on backend main<br>`GET /community/coach/cohorts` MISSING on prod (404)<br>`GET /community/coach/cohorts/:p` MISSING on prod (404)<br>`GET /community/coach/dashboard` MISSING on prod (404)<br>+13 more, none missing |  | Behind `coachCommunity` (OFF); backend coach community reads missing on prod. Keep OFF |
 | `CoachCommunityEvents` | Coach | Coach community tab | CoachSpacesHomeScreen; push tap | `GET /community/cohorts` live (401)<br>`GET /community/events/:p` live (401)<br>`GET /community/me` live (401)<br>`GET /community/posts/:p/comments` live (401)<br>+17 more, none missing | `communityEvents` | Behind `coachCommunity` (OFF); backend coach community reads missing on prod. Keep OFF |
-| `CoachCommunityWearablePrompts` | Coach | Coach community tab | none | `GET /community/cohorts` live (401)<br>`GET /community/me` live (401)<br>`GET /community/posts/:p/comments` live (401)<br>`GET /community/posts/:p` live (401)<br>+15 more, none missing |  | Orphan route. Owned by #317 (wearables): record only |
 
 ## Coachless client
 
@@ -281,6 +259,35 @@ Sub-coaches use the coach navigator. Differences: the Team tab is hidden
 clients the sub-coach has an open assignment with; anyone else gets the same
 "no answers on file" state the backend's uniform 404 implies.
 
+## Left the build (HIDDEN-OUT-M)
+
+Apple (App Review Guidelines 2.5.19) and Google Play allow no hidden or dormant
+feature in a store version. No row, link or notice opened these pages, so their
+routes and imports are gone, and with them the code from every build
+(`src/testSupport/storeBuild.ts` walks it, `src/__tests__/hiddenOut.test.ts`
+holds it). The files stay in `src` until they are deleted.
+
+| Route | What it was |
+|---|---|
+| `Step1` to `Step10`, `Results` | The first onboarding; every new client gets the consultation |
+| `BothPillars` | The second product's roster and insights; its row in Settings showed only when the server called a coach's practice "both" |
+| `Dashboard` | The old coach Home |
+| `Billing` | The old coach subscription page; only the old coach Home opened it |
+| `AdminControlRoom`, `PrivateCommunityHub` | Two unfinished pages behind flags that are off |
+| `ClientRiskDetail` | Risk board rows open the client's file |
+| `Preferences`, `ClientUpcomingSessions` | Settings and the Calendar tab took their place |
+| `BrandedCheckoutWebView` | Checkout opens in the browser; the file stays in the build for the AI credit checkout, which uses its helpers |
+| `CommunityToday` | The page is a part of the Community tab, which draws it itself |
+| `CoachCommunityWearablePrompts` | A second route to `ClientWearablePrompts` |
+
+A notice or a saved route that names one of them opens Notifications, or the
+first page of its tab.
+
+The insight on the client's Home that set workouts against the finance product
+(a tile, or Roman's sentence on the rings Home) left the build too: only an
+answer of the server could wake it. Git keeps the second product as it was on
+the branch `keep/both-pillars`.
+
 ## Open items for other lanes (recorded, not edited here)
 
 | Route(s) | Owner | What it needs |
@@ -289,8 +296,7 @@ clients the sub-coach has an open assignment with; anyone else gets the same
 | `CommunityStack`, coach community screens | coach community lane | `/community/coach/*` and `/community/moderation/*` are missing on production. Keep `coachCommunity` OFF until the backend ships them. |
 | `CoachBrief` | follow-up | Reads a local stub (`fetchCoachBrief` in `services/wave11Adapters.ts`) instead of the live `GET /coach/brief/today`. Its only entry is the retired Dashboard, so nobody reaches it today even with the clinic flag on. Wire it to the live route before adding an entry. |
 | `Leaderboard`, `LeaderboardSettings` | owner | Backend works (opt-in, roster-scoped). No entry. Recommended default: keep unwired for the launch (peer ranking among launch clients). |
-| `ClientBookingRequest`, `ClientUpcomingSessions` | #325 | No entry yet; the calendar PR adds it. |
-| `CommunityToday`, `CommunityChallenges`, `CommunityClassroom`, `CommunityFind` | #314 (merged) | Still no direct entry on main after #314 merged; the community IA follow-up owns the tab structure. |
-| `CoachCommunityWearablePrompts` | #317 | Orphan route; the wearables PR owns it. |
+| `ClientBookingRequest` | #325 | No entry yet; the calendar PR adds it. |
+| `CommunityChallenges`, `CommunityClassroom`, `CommunityFind` | #314 (merged) | Still no direct entry on main after #314 merged; the community IA follow-up owns the tab structure. |
 | `invitesApi.singleInvite` | cleanup | Targets `POST /coach/invite-codes/single`, which is not on backend main. No caller; delete in a cleanup PR. |
 | `OnboardingNavigator` (Step1 to Step10, Results) | cleanup | Legacy flow; RootNavigator never mounts it. Delete in a cleanup PR. |

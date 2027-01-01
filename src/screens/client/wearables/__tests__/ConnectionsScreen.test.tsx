@@ -60,11 +60,6 @@ jest.mock('../../../../hooks/useWearableConnections', () => ({
   }),
 }));
 
-// B-WEARLIST-125: the server-listed cloud trackers (empty = older server / 404).
-const mockCloud = jest.fn((): ReadonlySet<string> => new Set<string>());
-jest.mock('../../../../hooks/useConnectableCloudProviders', () => ({
-  useConnectableCloudProviders: () => mockCloud(),
-}));
 const mockReportUnexpected = jest.fn();
 jest.mock('../../../../lib/consultation/report', () => ({
   reportUnexpected: (...args: unknown[]) => mockReportUnexpected(...args),
@@ -73,11 +68,7 @@ let mockCoachless = false;
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => mockCoachless }));
 
 import ConnectionsScreen, { buildRows } from '../ConnectionsScreen';
-import {
-  claimReturnTicket,
-  configFor,
-  type WearableProvider,
-} from '../../../../api/wearablesConnectionsApi';
+import { configFor } from '../../../../api/wearablesConnectionsApi';
 import { disconnectConfirmCopy } from '../disconnectCopy';
 import { emptyImportMessage } from '../onDeviceCopy';
 import { OnDeviceSessionChangedError } from '../../../../services/health/sessionFence';
@@ -127,9 +118,7 @@ beforeEach(() => {
 });
 
 describe('ConnectionsScreen — list + badges', () => {
-  // AUDIT-11-125: only what this phone can connect is offered. The cloud
-  // services are not switched on for launch; their Connect only ever said
-  // "isn't switched on yet".
+  // AUDIT-11-125: only what this phone can connect is offered.
   it('on an iPhone with nothing connected, offers Apple Health only', async () => {
     mockUseWearableConnections.mockReturnValue(queryResult({ data: [] }));
     await render(<ConnectionsScreen />);
@@ -143,32 +132,32 @@ describe('ConnectionsScreen — list + badges', () => {
   it('shows the Connected badge + relative sync time for a connected provider', async () => {
     const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     mockUseWearableConnections.mockReturnValue(
-      queryResult({ data: [connection('OURA', 'connected', tenMinAgo)] }),
+      queryResult({ data: [connection('APPLE_HEALTHKIT', 'connected', tenMinAgo)] }),
     );
     await render(<ConnectionsScreen />);
     expect(screen.getByText('Connected')).toBeTruthy();
     // REDO-DEVICES-133: the sync time reads as a sentence.
     expect(screen.getByText('Last synced 10m ago')).toBeTruthy();
     // A connected provider's primary action is Disconnect.
-    expect(screen.getByLabelText('Disconnect Oura')).toBeTruthy();
+    expect(screen.getByLabelText('Disconnect Apple Health')).toBeTruthy();
   });
 
   it('shows the Expired badge + Reconnect action for an expired provider', async () => {
     mockUseWearableConnections.mockReturnValue(
-      queryResult({ data: [connection('WHOOP', 'expired')] }),
+      queryResult({ data: [connection('APPLE_HEALTHKIT', 'expired')] }),
     );
     await render(<ConnectionsScreen />);
     expect(screen.getByText('Expired')).toBeTruthy();
-    expect(screen.getByLabelText('Reconnect WHOOP')).toBeTruthy();
+    expect(screen.getByLabelText('Reconnect Apple Health')).toBeTruthy();
   });
 
   it('shows the Error badge + Reconnect action for an errored provider', async () => {
     mockUseWearableConnections.mockReturnValue(
-      queryResult({ data: [connection('GARMIN', 'error')] }),
+      queryResult({ data: [connection('APPLE_HEALTHKIT', 'error')] }),
     );
     await render(<ConnectionsScreen />);
     expect(screen.getByText('Error')).toBeTruthy();
-    expect(screen.getByLabelText('Reconnect Garmin')).toBeTruthy();
+    expect(screen.getByLabelText('Reconnect Apple Health')).toBeTruthy();
   });
 
   it('shows the Not connected badge + Connect action for an unconnected provider', async () => {
@@ -192,15 +181,15 @@ describe('ConnectionsScreen — interactions', () => {
   // Opus C-317-4 / owner ruling 2026-10-02: Disconnect asks first.
   it('C-317-4: tapping Disconnect asks first and disconnects nothing yet', async () => {
     mockUseWearableConnections.mockReturnValue(
-      queryResult({ data: [connection('OURA', 'connected')] }),
+      queryResult({ data: [connection('APPLE_HEALTHKIT', 'connected')] }),
     );
     await render(<ConnectionsScreen />);
-    await fireEvent.press(screen.getByLabelText('Disconnect Oura'));
+    await fireEvent.press(screen.getByLabelText('Disconnect Apple Health'));
     expect(mockDisconnectMutate).not.toHaveBeenCalled();
-    expect(screen.getByText('Disconnect Oura?')).toBeTruthy();
+    expect(screen.getByText('Disconnect Apple Health?')).toBeTruthy();
     expect(
       screen.getByText(
-        'TGP Fitness stops receiving new Oura data, and your coach stops seeing new Oura data. Data already shared stays with your coach. You can connect Oura again at any time.',
+        'TGP Fitness stops bringing in new Apple Health data from this phone, and your coach stops seeing new Apple Health data. Data already shared stays with your coach. You can connect Apple Health again at any time.',
       ),
     ).toBeTruthy();
   });
@@ -209,13 +198,13 @@ describe('ConnectionsScreen — interactions', () => {
   it('a client with no coach: the sheet gets the coachless copy and Disconnect names no coach', async () => {
     mockCoachless = true;
     try {
-      mockUseWearableConnections.mockReturnValue(queryResult({ data: [connection('OURA', 'connected')] }));
+      mockUseWearableConnections.mockReturnValue(queryResult({ data: [connection('APPLE_HEALTHKIT', 'connected')] }));
       await render(<ConnectionsScreen />);
       expect(sheetProps.coachless).toBe(true);
-      await fireEvent.press(screen.getByLabelText('Disconnect Oura'));
+      await fireEvent.press(screen.getByLabelText('Disconnect Apple Health'));
       expect(
         screen.getByText(
-          'TGP Fitness stops receiving new Oura data. Data already brought in stays in your account. You can connect Oura again at any time.',
+          'TGP Fitness stops bringing in new Apple Health data from this phone. Data already brought in stays in your account. You can connect Apple Health again at any time.',
         ),
       ).toBeTruthy();
     } finally {
@@ -237,7 +226,7 @@ describe('ConnectionsScreen — disconnect confirm (C-317-4)', () => {
     });
   };
 
-  async function openConfirm(provider = 'OURA', label = 'Disconnect Oura') {
+  async function openConfirm(provider = 'APPLE_HEALTHKIT', label = 'Disconnect Apple Health') {
     mockUseWearableConnections.mockReturnValue(
       queryResult({ data: [connection(provider, 'connected')] }),
     );
@@ -249,7 +238,7 @@ describe('ConnectionsScreen — disconnect confirm (C-317-4)', () => {
     await openConfirm();
     await fireEvent.press(screen.getByTestId('disconnect-cancel'));
     expect(mockDisconnectMutate).not.toHaveBeenCalled();
-    expect(screen.queryByText('Disconnect Oura?')).toBeNull();
+    expect(screen.queryByText('Disconnect Apple Health?')).toBeNull();
   });
 
   it('Cancel is the first (default) action', async () => {
@@ -265,9 +254,9 @@ describe('ConnectionsScreen — disconnect confirm (C-317-4)', () => {
       opts.onSuccess(),
     );
     await openConfirm();
-    await fireEvent.press(screen.getByLabelText('Disconnect Oura now'));
-    expect(mockDisconnectMutate).toHaveBeenCalledWith('OURA', expect.any(Object));
-    expect(screen.queryByText('Disconnect Oura?')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Disconnect Apple Health now'));
+    expect(mockDisconnectMutate).toHaveBeenCalledWith('APPLE_HEALTHKIT', expect.any(Object));
+    expect(screen.queryByText('Disconnect Apple Health?')).toBeNull();
   });
 
   it('names this phone for Apple Health', async () => {
@@ -279,18 +268,18 @@ describe('ConnectionsScreen — disconnect confirm (C-317-4)', () => {
   });
 
   it.each([
-    [null, /TGP Fitness couldn't be reached, so Oura is still connected/, true],
-    [429, /Too many tries in a short time, so Oura is still connected/, true],
-    [401, /Your session has ended, so Oura is still connected/, false],
+    [null, /TGP Fitness couldn't be reached, so Apple Health is still connected/, true],
+    [429, /Too many tries in a short time, so Apple Health is still connected/, true],
+    [401, /Your session has ended, so Apple Health is still connected/, false],
     [403, /client account only, so nothing changed/, false],
   ])('a %p failure keeps the dialog open with its own copy', async (status, re, canRetry) => {
     mockDisconnectMutate.mockImplementation((_p: string, opts: { onError: (e: unknown) => void }) =>
       opts.onError(axiosErr(status)),
     );
     await openConfirm();
-    await fireEvent.press(screen.getByLabelText('Disconnect Oura now'));
+    await fireEvent.press(screen.getByLabelText('Disconnect Apple Health now'));
     expect(screen.getByText(re)).toBeTruthy();
-    expect(screen.getByText('Disconnect Oura?')).toBeTruthy();
+    expect(screen.getByText('Disconnect Apple Health?')).toBeTruthy();
     expect(screen.queryByTestId('disconnect-confirm') != null).toBe(canRetry);
     expect(mockReportUnexpected).not.toHaveBeenCalled();
   });
@@ -301,12 +290,12 @@ describe('ConnectionsScreen — disconnect confirm (C-317-4)', () => {
       opts.onError(axiosErr(404)),
     );
     mockUseWearableConnections.mockReturnValue(
-      queryResult({ data: [connection('OURA', 'connected')], refetch }),
+      queryResult({ data: [connection('APPLE_HEALTHKIT', 'connected')], refetch }),
     );
     await render(<ConnectionsScreen />);
-    await fireEvent.press(screen.getByLabelText('Disconnect Oura'));
-    await fireEvent.press(screen.getByLabelText('Disconnect Oura now'));
-    expect(screen.queryByText('Disconnect Oura?')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Disconnect Apple Health'));
+    await fireEvent.press(screen.getByLabelText('Disconnect Apple Health now'));
+    expect(screen.queryByText('Disconnect Apple Health?')).toBeNull();
     expect(refetch).toHaveBeenCalled();
   });
 
@@ -315,7 +304,7 @@ describe('ConnectionsScreen — disconnect confirm (C-317-4)', () => {
       opts.onError(axiosErr(500, { code: 'internal_error' })),
     );
     await openConfirm();
-    await fireEvent.press(screen.getByLabelText('Disconnect Oura now'));
+    await fireEvent.press(screen.getByLabelText('Disconnect Apple Health now'));
     expect(screen.getByText(/Reference req12345\./)).toBeTruthy();
     expect(screen.getByText(/support@thegrowthproject.site/)).toBeTruthy();
     expect(screen.queryByText(/problem on our side/)).toBeNull();
@@ -331,8 +320,8 @@ describe('ConnectionsScreen — disconnect confirm (C-317-4)', () => {
       opts.onError(new OnDeviceSessionChangedError()),
     );
     await openConfirm();
-    await fireEvent.press(screen.getByLabelText('Disconnect Oura now'));
-    expect(screen.queryByText('Disconnect Oura?')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Disconnect Apple Health now'));
+    expect(screen.queryByText('Disconnect Apple Health?')).toBeNull();
     expect(screen.queryByText(/still connected/)).toBeNull();
     expect(mockReportUnexpected).not.toHaveBeenCalled();
   });
@@ -460,7 +449,7 @@ describe('ConnectionsScreen — Samsung Health row (B-364-1)', () => {
 });
 
 // AUDIT-11-125: Connect is offered only for what this phone can connect; a
-// provider the person already has a connection for stays listed to manage.
+// known source the person already has a connection for stays listed to manage.
 describe('ConnectionsScreen — sources offered on this phone (AUDIT-11-125)', () => {
   type Conns = Parameters<typeof buildRows>[0];
   const names = (rows: ReturnType<typeof buildRows>) => rows.map((r) => r.provider).sort();
@@ -473,104 +462,50 @@ describe('ConnectionsScreen — sources offered on this phone (AUDIT-11-125)', (
     expect(names(buildRows([], null, 'APPLE_HEALTHKIT'))).toEqual(['APPLE_HEALTHKIT']);
   });
 
-  it('keeps a provider with an existing connection, and drops one that is disconnected', () => {
-    const conns = [
-      connection('OURA', 'connected'),
-      connection('GARMIN', 'expired'),
-      connection('STRAVA', 'disconnected'),
-      connection('HEALTH_CONNECT', 'connected'),
-    ] as Conns;
-    expect(names(buildRows(conns, null, 'APPLE_HEALTHKIT'))).toEqual([
-      'APPLE_HEALTHKIT',
-      'GARMIN',
-      'HEALTH_CONNECT',
-      'OURA',
-      'SAMSUNG_HEALTH',
-    ]);
+  it('keeps a source with an existing connection, and drops one that is disconnected', () => {
+    const here = (status: string) => names(buildRows([connection('HEALTH_CONNECT', status)] as Conns, null, 'APPLE_HEALTHKIT'));
+    expect(here('connected')).toEqual(['APPLE_HEALTHKIT', 'HEALTH_CONNECT', 'SAMSUNG_HEALTH']);
+    expect(here('disconnected')).toEqual(['APPLE_HEALTHKIT']);
   });
 });
 
-// B-WEARLIST-125: a cloud tracker appears the moment the server lists it as
-// connectable; with no list (older server, 404, error) nothing changes.
-describe('ConnectionsScreen — server-listed cloud trackers (B-WEARLIST-125)', () => {
-  afterEach(() => {
-    mockCloud.mockReturnValue(new Set<string>());
-  });
+// HIDDEN-OUT-M (App Review Guidelines 2.5.19): the page lists the sources this app knows, whatever the server names. A
+// tracker the app was not reviewed with never becomes a row, and its return link opens the page and nothing else.
+describe('ConnectionsScreen — a tracker only the server knows', () => {
+  const API = '../../../../services/api';
+  const answers = (over: Record<string, unknown>) => jest.spyOn(jest.requireActual(API).default, 'get').mockImplementation((async (url: string) => ({
+    data: over[url] ?? [],
+  })) as never);
+  const rows = () => screen.queryAllByTestId(/^connection-row-/).map((r) => r.props.testID);
+  const settle = () => act(async () => { for (let i = 0; i < 4; i += 1) await new Promise((done) => { setImmediate(done); }); });
+  afterEach(() => jest.restoreAllMocks());
 
-  it('shows a listed tracker with its benefit and a working Connect', async () => {
-    mockCloud.mockReturnValue(new Set(['OURA']));
-    mockUseWearableConnections.mockReturnValue(queryResult({ data: [] }));
+  it('a server that offers Oura and a new tracker adds no row, and is not asked for the offer', async () => {
+    const get = answers({ '/v1/wearables/connections/providers': { providers: ['OURA', 'GARMIN', 'NEW_TRACKER'] } });
+    mockUseWearableConnections.mockReturnValue(queryResult({ data: [connection('HEALTH_CONNECT', 'connected')] }));
     await render(<ConnectionsScreen />);
-    expect(screen.getByText('Oura')).toBeTruthy();
-    expect(screen.getByText('Sleep, readiness and heart rate from your Oura ring')).toBeTruthy();
-    expect(screen.queryByText('WHOOP')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Connect Oura'));
-    expect(sheetProps.visible).toBe(true);
-    expect(sheetProps.provider).toBe('OURA');
+    await settle();
+    expect(rows()).toEqual(['connection-row-HEALTH_CONNECT', 'connection-row-SAMSUNG_HEALTH', 'connection-row-APPLE_HEALTHKIT']);
+    expect(get.mock.calls.filter(([url]) => /providers/.test(String(url)))).toEqual([]);
   });
 
-  it('shows no cloud tracker when the server lists none', async () => {
+  it('a connection of another tracker is no row either: the three known ones only', () => {
+    const conns = ['OURA', 'GARMIN', 'APPLE_HEALTHKIT', 'HEALTH_CONNECT'].map((p) => connection(p, 'connected')) as Parameters<typeof buildRows>[0];
+    expect(buildRows(conns, null, 'HEALTH_CONNECT').map((r) => r.provider).sort()).toEqual(['APPLE_HEALTHKIT', 'HEALTH_CONNECT', 'SAMSUNG_HEALTH']);
+  });
+
+  it.each(['OURA', 'APPLE_HEALTHKIT', 'NOPE'])('an old return link of %s opens Connected devices, with no sheet over it', async (provider) => {
     mockUseWearableConnections.mockReturnValue(queryResult({ data: [] }));
-    await render(<ConnectionsScreen />);
-    for (const name of ['Oura', 'WHOOP', 'Garmin', 'Polar', 'Withings']) {
-      expect(screen.queryByText(name)).toBeNull();
-    }
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-  });
-
-  it('buildRows adds only the listed cloud providers', () => {
-    const names = buildRows([], null, 'APPLE_HEALTHKIT', new Set<WearableProvider>(['OURA', 'POLAR']))
-      .map((r) => r.provider)
-      .sort();
-    expect(names).toEqual(['APPLE_HEALTHKIT', 'OURA', 'POLAR']);
-  });
-});
-
-// A6 (AUTHB-05): Android can hand a cloud tracker's return link to the app
-// (also after a restart); Connections opens that tracker's sheet to finish it.
-describe('ConnectionsScreen — a cloud tracker return link (A6)', () => {
-  async function openWith(params: Record<string, string>) {
-    const setParams = jest.fn();
     // isFocused and addListener: the masthead's status-bar band reads the focus (HEALTH-C-M).
-    const nav = { canGoBack: () => false, setParams, isFocused: () => true, addListener: () => () => undefined } as unknown as React.ContextType<
-      typeof NavigationContext
-    >;
+    const nav = { canGoBack: () => false, setParams: jest.fn(), isFocused: () => true, addListener: () => () => undefined } as unknown as React.ContextType<typeof NavigationContext>;
     await render(
       <NavigationContext.Provider value={nav}>
-        <NavigationRouteContext.Provider value={{ key: 'connections', name: 'Connections', params }}>
+        <NavigationRouteContext.Provider value={{ key: 'connections', name: 'Connections', params: { status: 'ok', provider, ticket: 'tk-old' } }}>
           <ConnectionsScreen />
         </NavigationRouteContext.Provider>
       </NavigationContext.Provider>,
     );
-    return setParams;
-  }
-
-  beforeEach(() => mockUseWearableConnections.mockReturnValue(queryResult({ data: [] })));
-
-  it("opens that tracker's sheet with the ticket and clears the link from the route", async () => {
-    const setParams = await openWith({ status: 'ok', provider: 'OURA', ticket: 'tk-screen' });
-    expect(sheetProps.visible).toBe(true);
-    expect(sheetProps.provider).toBe('OURA');
-    expect(sheetProps.returnTicket).toBe('tk-screen');
-    expect(setParams).toHaveBeenCalledWith({
-      ticket: undefined,
-      provider: undefined,
-      status: undefined,
-    });
-
-    await act(async () => (sheetProps.onClose as () => void)());
-    expect(sheetProps.visible).toBe(false);
-    expect(sheetProps.returnTicket).toBeNull();
-  });
-
-  it.each([
-    ['a ticket the sign-in window already took', 'OURA', 'tk-claimed'],
-    ['an on-device source', 'APPLE_HEALTHKIT', 'tk-device'],
-    ['an unknown tracker', 'NOPE', 'tk-unknown'],
-  ])('opens nothing for %s', async (_label, provider, ticket) => {
-    claimReturnTicket('tk-claimed');
-    await openWith({ status: 'ok', provider, ticket });
-    expect(sheetProps.visible).toBe(false);
-    expect(sheetProps.returnTicket).toBeNull();
+    expect(screen.getByText('Connected devices')).toBeTruthy();
+    expect([sheetProps.visible, sheetProps.provider]).toEqual([false, null]);
   });
 });
