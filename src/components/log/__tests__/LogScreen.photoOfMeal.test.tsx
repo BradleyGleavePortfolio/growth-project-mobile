@@ -105,7 +105,7 @@ describe('Android, until a photo there can be read without its place', () => {
     expect(screen.queryByText(/photo/i, { includeHiddenElements: true })).toBeNull();
     await fireEvent.press(screen.getByTestId('food-day-first-search'));
     await stands();
-    expect(within(screen.getByTestId('food-tools')).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Quick add, enter a food manually']);
+    expect(within(screen.getByTestId('food-tools')).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Enter manually']);
     expect(screen.queryByText(/photo/i, { includeHiddenElements: true })).toBeNull();
     expect(menu).not.toHaveBeenCalled();
   });
