@@ -6,8 +6,8 @@
  * POST /coach/broadcasts/preview; sending is POST /coach/broadcasts with an
  * Idempotency-Key, so a retried tap never sends twice.
  *
- * Each client gets the message in their own coach thread, `{first_name}`
- * replaced with their first name.
+ * Each client gets the message in their own coach thread, with their first
+ * name for the mark the coach typed (messageWords.ts, as in a package).
  *
  * SEVERAL-PICK-M: opened with `ids` it goes to these clients, picked by hand on the client list: the row "To" stands in
  * the place of the audience, who does not get it is said by name, and after sending the client list says so. Opened from
@@ -24,6 +24,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import { Screen } from '../../../ui/layout/Screen';
 import { Masthead, mealStyles as ms } from '../meals/mealUi';
+import { NAME, wordsToKeep } from '../payments/contents/messageWords';
 import { PickedLeftOut, PickedTo } from '../several/PickedTo';
 import { doneLine, useQuietInk } from '../several/several';
 import { usePickedLook } from '../several/usePickedLook';
@@ -69,6 +70,8 @@ export function composerProblem(input: {
   const text = input.body.trim();
   if (text.length === 0) return 'Write the message first.';
   if (text.length > BODY_MAX) return `Shorten the message to ${BODY_MAX} characters or fewer.`;
+  const { wrong } = wordsToKeep(text, BODY_MAX);
+  if (wrong) return wrong;
   if (!audienceReady(input.audience)) return `Pick at least one ${input.audience.kind} for the audience.`;
   if (input.later) {
     if (!input.sendAt) return 'Pick a date and time to send it.';
@@ -101,7 +104,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
 
   const recurrence = recurrenceFor(repeat);
   const { send, isPending, sent } = useBroadcastSend(
-    { body: body.trim(), segment, timezone: deviceTimeZone(), send_at: later && sendAt ? sendAt.toISOString() : null, recurrence },
+    { body: wordsToKeep(body, BODY_MAX).kept, segment, timezone: deviceTimeZone(), send_at: later && sendAt ? sendAt.toISOString() : null, recurrence },
     (err) => setFormError(broadcastErrorMessage(err, repeat.kind === 'none' && !later ? 'sent' : 'scheduled')),
   );
 
@@ -299,7 +302,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
           testID="composer-body"
         />
         <Text style={[typography.bodySmall, muted]}>
-          {body.length} of {BODY_MAX}. Type {'{first_name}'} to greet each client by first name.
+          {body.length} of {BODY_MAX}. Type {NAME} to greet each client by first name.
         </Text>
       </View>
 
