@@ -578,7 +578,7 @@ const switchStyles = StyleSheet.create({
   segment: {
     flex: 1, minHeight: layout.touchMin, minWidth: layout.touchMin, borderRadius: radius.input,
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center',
-    columnGap: 6, paddingVertical: 6, paddingHorizontal: 4,
+    columnGap: 5, paddingVertical: 6, paddingHorizontal: 2,
   },
   label: { fontFamily: typography.body.fontFamily, fontSize: 15, lineHeight: 19, letterSpacing: 0, textAlign: 'center' },
   labelOn: { fontFamily: 'Inter_600SemiBold', fontWeight: '600' },
