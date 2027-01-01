@@ -614,7 +614,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   // FOOD-FIRST: the first days' search, a box as wide as the page (corner 16, 1 pt forest), and the links under it.
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, marginTop: 12, paddingHorizontal: 18, paddingVertical: 8,
     borderWidth: 1, borderColor: palette.forest, borderRadius: radius.card },
-  underSearch: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, marginTop: 4, marginBottom: 4 },
+  underSearch: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, marginTop: 4, marginBottom: 8 },
   searchText: { ...typography.body, fontSize: 17, color: sc.textMuted },
   water: { marginTop: 8 },
   quiet: { marginTop: 20, gap: 6 },
