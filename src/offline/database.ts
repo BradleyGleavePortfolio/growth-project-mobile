@@ -105,6 +105,11 @@ async function bootstrap(db: SQLite.SQLiteDatabase): Promise<void> {
   for (const column of ['payload', 'client_key', 'assignment_json', 'refusal', 'correct_after_post']) {
     if (!(await tableHasColumn(db, 'workout_logs', column))) {
       await db.execAsync(`ALTER TABLE workout_logs ADD COLUMN ${column} TEXT;`);
+      // UPDATE-OVER-12: an older version knew this in its memory only, and the update closed it. What it left waiting may be
+      // changed since a send without an answer, so its newest body follows the POST once as an update.
+      if (column === 'correct_after_post') {
+        await db.execAsync(`UPDATE workout_logs SET correct_after_post = '1' WHERE sync_status = 'pending' AND server_id IS NULL AND payload IS NOT NULL;`);
+      }
     }
   }
   await db.execAsync(
