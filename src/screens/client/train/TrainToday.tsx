@@ -5,7 +5,7 @@
  *     the coach set this week) and the DayMark strip, Monday first. The tab's own header sits on it.
  *   - `TrainDay`, in the ctx#88 section 8.A order (#TRAIN-START-TOP: Train to the workout is one tap): the
  *     overline, today's workout name, Start workout, the coach's note on the scheme's cream card (the first coach note in its rows),
- *     the details line, then its lettered blocks (rows next to each other in one superset share a letter).
+ *     the rows for a run (RUN-LOG-M), the details line, then its lettered blocks (rows next to each other in one superset share a letter).
  * A coachless client keeps every logging route and reads "Your plan" with no coach voice (NOLOCK-R).
  * Reads only GET /assignments/me, the signed-in client's own rows; no write. TRAIN-TAB-2 (agent 160) reads three more of
  * its fields (backend main, C1V2-C1): the coach's day note (`client_note`) leads the note card; a changed row reads
@@ -224,9 +224,11 @@ export function TrainHead({ on, reading, wait, userId, tip, children, ...rest }:
  * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
  * or later), so the day shows nothing rather than the same workout twice.
  */
-export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state, coachless, coachId, userId, onStart, onRetry, today }: {
+export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state, coachless, coachId, userId, onStart, onRetry, today, runs = null }: {
   workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
+  /** RUN-LOG-M: the rows for a run, as drawn: under Start and the coach's note, over the exercises; without a workout at the end. */
+  runs?: React.ReactNode;
 }) {
   const { workout, plan, names, nameOf: known, loading: namesLoading, waiting, off, resume, start } = useWorkoutStart(
     featured && isMissedThisWeek(featured, today) ? null : featured,
@@ -250,42 +252,51 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
 
   if (state === 'loading') {
     return (
-      <View style={s.body} testID="train-day-loading" accessible accessibilityLabel={c.loading}>
-        <View style={[s.line, s.overSkel, { backgroundColor: sc.border }]} />
-        <View style={[s.line, s.titleSkel, { backgroundColor: sc.border }]} />
-        <View style={s.startWrap}><PrimaryButton label={c.start} disabled onPress={() => undefined} testID="train-start" /></View>
-        <View style={[s.cardSkel, { backgroundColor: sc.border }]} />
-        {[0, 1, 2].map((i) => <View key={i} style={[s.rowSkel, { borderTopColor: sc.border }]}><View style={[s.line, { width: '50%', backgroundColor: sc.border }]} /></View>)}
-      </View>
+      <>
+        <View style={s.body} testID="train-day-loading" accessible accessibilityLabel={c.loading}>
+          <View style={[s.line, s.overSkel, { backgroundColor: sc.border }]} />
+          <View style={[s.line, s.titleSkel, { backgroundColor: sc.border }]} />
+          <View style={s.startWrap}><PrimaryButton label={c.start} disabled onPress={() => undefined} testID="train-start" /></View>
+          <View style={[s.cardSkel, { backgroundColor: sc.border }]} />
+          {[0, 1, 2].map((i) => <View key={i} style={[s.rowSkel, { borderTopColor: sc.border }]}><View style={[s.line, { width: '50%', backgroundColor: sc.border }]} /></View>)}
+        </View>
+        {runs}
+      </>
     );
   }
   if (state === 'failed') {
     return (
-      <View style={s.body} testID="train-day-failed" accessibilityRole="alert">
-        <Text style={[typography.body, ink]}>{c.failed}</Text>
-        <QuietTextButton label={c.retry} onPress={() => void retry()} disabled={retrying} testID="train-retry" />
-      </View>
+      <>
+        <View style={s.body} testID="train-day-failed" accessibilityRole="alert">
+          <Text style={[typography.body, ink]}>{c.failed}</Text>
+          <QuietTextButton label={c.retry} onPress={() => void retry()} disabled={retrying} testID="train-retry" />
+        </View>
+        {runs}
+      </>
     );
   }
   if (!workout || !plan) {
-    if (hasAny) return null;
+    if (hasAny) return <>{runs}</>;
     const first = c.firstPlan(coachName);
     return (
-      <View style={s.body} testID="train-day-empty">
-        {coachless || !coachId ? null : (
-          <View style={[s.card, schemeCard]} testID="train-first-card" accessible accessibilityLabel={first}>
-            {coachName ? (
-              <View style={[s.avatar, { backgroundColor: sc.surface.masthead }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                <Text maxFontSizeMultiplier={1.15} style={[typography.h3, { color: sc.textOnAccent }]}>{coachName.charAt(0).toUpperCase()}</Text>
-              </View>
-            ) : null}
-            <View style={s.flex}><Text style={[s.note, italic && s.italic, ink]}>{first}</Text></View>
-          </View>
-        )}
-        {coachless ? <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{c.yourPlan}</Text> : null}
-        <Text accessibilityRole="header" style={[typography.h1, ink]}>{c.nothing}</Text>
-        {coachless ? null : <Text style={[typography.body, ink, s.lede]}>{c.whenPlan(coachName ?? c.yourCoach)}</Text>}
-      </View>
+      <>
+        <View style={s.body} testID="train-day-empty">
+          {coachless || !coachId ? null : (
+            <View style={[s.card, schemeCard]} testID="train-first-card" accessible accessibilityLabel={first}>
+              {coachName ? (
+                <View style={[s.avatar, { backgroundColor: sc.surface.masthead }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                  <Text maxFontSizeMultiplier={1.15} style={[typography.h3, { color: sc.textOnAccent }]}>{coachName.charAt(0).toUpperCase()}</Text>
+                </View>
+              ) : null}
+              <View style={s.flex}><Text style={[s.note, italic && s.italic, ink]}>{first}</Text></View>
+            </View>
+          )}
+          {coachless ? <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{c.yourPlan}</Text> : null}
+          <Text accessibilityRole="header" style={[typography.h1, ink]}>{c.nothing}</Text>
+          {coachless ? null : <Text style={[typography.body, ink, s.lede]}>{c.whenPlan(coachName ?? c.yourCoach)}</Text>}
+        </View>
+        {runs}
+      </>
     );
   }
 
@@ -316,6 +327,7 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
         <Text style={[typography.h4, ink, s.lead]} testID="train-adjusted-lead">{c.adjustedToday(by)}</Text>
       ) : null}
       {note ? <CoachNoteCard note={note} author={coach(writer)} /> : null}
+      {runs ? <View style={s.runs}>{runs}</View> : null}
       <Text style={[typography.bodySmall, muted, s.tabular, s.meta]} testID="train-details">{`${c.exercises(plan.exercises.length)}${minutes}`}</Text>
       {blocksOf(plan.exercises).map((b) => {
         const changed = blockChange(b, changes, by, known);
@@ -361,6 +373,8 @@ const s = StyleSheet.create({
   over: { marginBottom: 8 },
   lede: { marginTop: 8 },
   startWrap: { marginTop: 16, marginBottom: 20 },
+  /** The rows bring their own gutter and their own air over them. */
+  runs: { marginHorizontal: -layout.gutter, marginTop: -16 },
   meta: { marginBottom: 12 },
   lead: { marginBottom: 12 },
   since: { marginBottom: 16 },

@@ -23,7 +23,7 @@ import { lineColors } from '../active-workout/line/lineRules';
 import { RunAsk } from './RunAsk';
 import { RunSaved, type Sent } from './RunSaved';
 import { runWords as w } from './runWords';
-import { useRunComments } from './useRuns';
+import { useRunComment } from './useRuns';
 
 /** An answer that takes longer is a weak signal: the page says that the run is kept here. */
 const SLOW_MS = 4000;
@@ -48,7 +48,7 @@ export default function RunLogScreen(): React.ReactElement {
   const busy = useRef(false);
   const here = useRef(true);
   useEffect(() => () => { here.current = false; }, []);
-  const comment = useRunComments(saved ? [saved] : [], !coachless)(saved);
+  const comment = useRunComment(saved, !coachless);
 
   // A clock that runs, or answers the app was closed over, are there again.
   useEffect(() => {
