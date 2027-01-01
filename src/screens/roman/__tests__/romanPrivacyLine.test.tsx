@@ -8,6 +8,7 @@ import { AccessibilityInfo, DeviceEventEmitter, StyleSheet } from 'react-native'
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { featureFlagsKeys } from '../../../hooks/useFeatureFlags';
+import { allAnswered } from '../../../testSupport/answers';
 import RomanChatScreen from '../RomanChatScreen';
 import type { UseRomanChatResult } from '../useRomanChat';
 
@@ -44,7 +45,7 @@ async function open(more: object = {}, surface: 'client' | 'coach' = 'client', f
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity, staleTime: Infinity } } });
   qc.setQueryData(featureFlagsKeys.all, { flags, evaluated_at: '2027-01-01T00:00:00.000Z' });
   const view = await render(<QueryClientProvider client={qc}><RomanChatScreen surface={surface} /></QueryClientProvider>);
-  await act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
+  await allAnswered(qc);
   return view;
 }
 
