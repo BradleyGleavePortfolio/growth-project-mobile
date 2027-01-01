@@ -63,6 +63,10 @@ const FRAME_SCREENS: Record<string, string> = {
   '04-food': '../screens/client/LogScreen',
   '05-messages': '../screens/client/MessagesScreen',
   '06-coach-overview': '../screens/coach/command-center/CommandCenterScreen',
+  '07-shopping': '../screens/client/ShopTabs',
+  '08-recipe': '../screens/client/RecipeDetailScreen',
+  '09-book': '../screens/coach/session/CoachBookScreen',
+  '10-program': './ProgramsStackNavigator', // its own pages are real too
 };
 // The coach navigator renders inside this host (it lays its overlay over every coach tab), so it is real too. So is the
 // Clients tab's first page: it mounts with the app behind the coach frame (lazy: false) and makes its own reads.
@@ -232,4 +236,19 @@ describe('App Store frames in screenshot mode', () => {
     expect(coach).toContain('Calendar 1 Messages');
     expect(numbersIn(coach, /Earnings \u00B7 this month \$([\d,]+)/)).toEqual([2850]);
   }, 60000);
+
+  it('07-shopping stands on the planned week and has food bought and food to get', async () => {
+    const list = await wordsOf('07-shopping');
+    const [left] = numbersIn(list, /Shopping (\d+)/);
+    expect(left).toBeGreaterThan(5);
+    expect(list).toMatch(/From \d+ days of your plan/);
+    expect(list).toContain('Salmon, sweet potato, asparagus on');
+  }, 60000);
+
+  // The owner's word for the store pictures: no company in them. 01 names the phone's own health app, each store its own.
+  it('names no company on the new pages', async () => {
+    for (const slug of ['07-shopping', '08-recipe', '09-book', '10-program']) {
+      expect(await wordsOf(slug)).not.toMatch(/Apple|Google|Samsung|Stripe|Chipotle|Subway|Zoom|Instagram/i);
+    }
+  }, 180000);
 });

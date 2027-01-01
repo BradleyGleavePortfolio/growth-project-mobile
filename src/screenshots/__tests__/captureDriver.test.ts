@@ -28,7 +28,7 @@ module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: asy
   // page ('dropped'), came back cut in half ('half'), or is there while a second image is still on its way ('second late').
   const face = (state) => ({ complete: state !== 'late', naturalWidth: state === 'late' ? 0 : 96, currentSrc: 'face-' + state });
   const images = () => {
-    if (['03-workout', '04-food', '05-messages'].includes(slug)) return [];
+    if (['03-workout', '04-food', '05-messages', '07-shopping', '08-recipe', '09-book'].includes(slug)) return [];
     if (slug !== FAKE_IMAGE_ON) return [face('whole')];
     return { late: [face('late')], dropped: [], half: [face('half')], 'second late': [face('whole'), face('late')] }[FAKE_IMAGE];
   };
@@ -50,7 +50,7 @@ module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: asy
   const page = {
     on: (event, fn) => { seen[event] = fn; },
     addInitScript: async (fn) => { vm.runInContext('(' + fn + ')()', box); },
-    goto: async (url) => { slug = url.split('/screenshot/')[1]; start = clock()[0]; log({ step: 'goto', options, clock: clock() }); },
+    goto: async (url) => { slug = url.split('/screenshot/')[1].split('?')[0]; start = clock()[0]; log({ step: 'goto', url, options, clock: clock() }); },
     getByTestId: (id) => locator([id]), getByText: (text) => locator([text]), locator: (css) => locator([css]), url: () => 'fake:' + slug,
     evaluate: async (fn, arg) => {
       const result = await vm.runInContext('(' + fn + ')(' + JSON.stringify(arg) + ')', box);
@@ -76,7 +76,8 @@ module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: asy
 } }) } };
 `;
 
-interface Step { slug: string; step: string; ms?: number; texts?: string[]; file?: string; clock: number[]; options: { timezoneId?: string; locale?: string } }
+interface Step { slug: string; step: string; ms?: number; texts?: string[]; file?: string; clock: number[]; url?: string;
+  options: { timezoneId?: string; locale?: string; viewport?: object; deviceScaleFactor?: number } }
 
 let dir: string;
 beforeAll(() => {
@@ -119,6 +120,13 @@ describe('the store capture driver', () => {
     }
   });
 
+  // Google Play takes no picture over 2.3 times as high as wide, and asks for 9:16; its phones have a health app of their own.
+  it('draws each size as a phone of its own, and tells the page which store the picture is for', () => {
+    const { frames } = capture();
+    const seen = frames.filter(([goto]) => goto.slug === '01-home').map(([{ options, url }]) => [options.viewport, options.deviceScaleFactor, url?.split('/screenshot/')[1]]);
+    expect(seen).toEqual([[{ width: 440, height: 956 }, 3, '01-home'], [{ width: 402, height: 874 }, 3, '01-home'], [{ width: 432, height: 768 }, 2.5, '01-home?store=google']]);
+  });
+
   it('lets a fade end before the picture: settles, moves the page\'s clock on 900 ms, waits for it to draw', () => {
     const { frames } = capture({ SCREENSHOT_SETTLE_MS: '1500' });
     expect(frames).toHaveLength(FRAMES);
@@ -142,7 +150,7 @@ describe('the store capture driver', () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('06-coach-overview 1320x2868: Timeout waiting for win this week');
     const pictures = frames.map((steps) => steps[steps.length - 1].file);
-    expect(pictures.filter((f) => f?.includes('FAILED'))).toEqual(['06-coach-overview-FAILED.png', '06-coach-overview-FAILED.png']);
+    expect(pictures.filter((f) => f?.includes('FAILED'))).toEqual(SCREENSHOT_SIZES.map(() => '06-coach-overview-FAILED.png'));
     expect(pictures).not.toContain('06-coach-overview.png');
   });
 
@@ -160,13 +168,13 @@ describe('the store capture driver', () => {
     expect(frames.map(([goto]) => goto.options.locale)).toEqual(Array(FRAMES).fill('en-US'));
   });
 
-  /** Both pictures of the page failed, with `why` as the reason, and those of the other five were taken. */
+  /** Every size of the page failed, with `why` as the reason, and no picture of it was taken. */
   function expectNoPicture({ run, frames }: ReturnType<typeof capture>, slug: string, why: string) {
     expect(run.status).toBe(1);
     for (const { width, height } of SCREENSHOT_SIZES) expect(run.stderr).toContain(`${slug} ${width}x${height}: ${why}`);
     const pictures = frames.map((steps) => steps[steps.length - 1].file);
     expect(pictures).not.toContain(`${slug}.png`);
-    expect(pictures.filter((f) => f?.includes('FAILED'))).toEqual([`${slug}-FAILED.png`, `${slug}-FAILED.png`]);
+    expect(pictures.filter((f) => f?.includes('FAILED'))).toEqual(SCREENSHOT_SIZES.map(() => `${slug}-FAILED.png`));
   }
 
   // Roman's face, four seconds late, was missing from seven pictures of eight, and the run was green (LS C2).
@@ -265,6 +273,10 @@ describe('the store capture driver', () => {
     '04-food': ['930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 of 100 oz', "Sam's plan for today"],
     '05-messages': ['Sam Carter'],
     '06-coach-overview': ['win this week', '1 new message', 'REACH-OUTS', '2,850', 'Needs you, 1', '100%', 'Plan ended last 7 days'],
+    '07-shopping': ['days of your plan', 'chicken breast'],
+    '08-recipe': ['635', 'Salmon fillets', 'Add to shopping list'],
+    '09-book': ['Riley Hartwell', 'Weekly call', 'Book Mon, May 11'],
+    '10-program': ['Ask Roman', 'Assign to clients'],
   };
   it('waits for the main texts of the pages before their pictures', () => {
     const { frames } = capture();

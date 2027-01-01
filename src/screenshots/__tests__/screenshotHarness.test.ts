@@ -56,7 +56,7 @@ describe('screenshot targets', () => {
     // grep its source instead so the test stays JS-only and fast.
     for (const t of SCREENSHOT_TARGETS) {
       const src = fs.readFileSync(
-        path.resolve(__dirname, '../../navigation', t.audience === 'coach' ? 'CoachNavigator.tsx' : 'ClientNavigator.tsx'), 'utf8',
+        path.resolve(__dirname, '../../navigation', t.tab === 'Templates' ? 'ProgramsStackNavigator.tsx' : t.audience === 'coach' ? 'CoachNavigator.tsx' : 'ClientNavigator.tsx'), 'utf8',
       );
       const re = new RegExp(`name=["']${t.route}["']`);
       expect(src).toMatch(re);
@@ -66,13 +66,17 @@ describe('screenshot targets', () => {
     }
   });
 
-  it('has the six listing frames, both exact sizes, and the approved captions only as data', () => {
+  it('has the ten listing frames (all that Apple takes), the sizes of both stores, and the captions only as data', () => {
     expect(SCREENSHOT_TARGETS.map((t) => t.route)).toEqual(
-      ['HomeMain', 'RomanChat', 'ActiveWorkout', 'FoodDay', 'Messages', 'CommandCenter'],
+      ['HomeMain', 'RomanChat', 'ActiveWorkout', 'FoodDay', 'Messages', 'CommandCenter', 'GroceryList', 'RecipeDetail', 'CoachBook', 'ProgramEditor'],
     );
-    expect(SCREENSHOT_SIZES).toEqual([{ width: 1320, height: 2868 }, { width: 1206, height: 2622 }]);
-    expect(SCREENSHOT_CAPTIONS.map((c) => c.id)).toEqual([1, 3, 5, 7, 9, 11]);
+    expect(SCREENSHOT_SIZES.map(({ store, width, height }) => [store, width, height])).toEqual(
+      [['apple', 1320, 2868], ['apple', 1206, 2622], ['google', 1080, 1920]]);
+    // The page is drawn at a whole number of points, as on a phone.
+    for (const { width, height, scale } of SCREENSHOT_SIZES) expect([width / scale, height / scale].every(Number.isInteger)).toBe(true);
     expect(SCREENSHOT_CAPTIONS.map((c) => c.slug)).toEqual(SCREENSHOT_TARGETS.map((t) => t.slug));
+    // The first six are the owner's choice (#162-3); the other four wait for it.
+    expect(SCREENSHOT_CAPTIONS.map((c) => c.id)).toEqual([1, 3, 5, 7, 9, 11, null, null, null, null]);
     expect(SCREENSHOT_CAPTIONS.every((c) => !('b' in c))).toBe(true);
     expect(screenshotState(SCREENSHOT_TARGETS[2], { exercises: '[]' }).routes[0]).toEqual({
       name: 'WorkoutTab', state: { routes: [{ name: 'ActiveWorkout', params: { exercises: '[]' } }] },
