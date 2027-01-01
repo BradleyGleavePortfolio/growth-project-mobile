@@ -2,8 +2,8 @@
  * What the pages of an own workout stand in (OWN-WORKOUT-M; made for the run log, which waits): a top row, one short question,
  * the answers at the foot where the thumb is. Colors and measures are those of the "Line by line" pages.
  */
-import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import HapticPressable from '../../../components/HapticPressable';
 import { radius } from '../../../theme/tokens';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
@@ -12,7 +12,7 @@ import { useScreenAreaKeyboardOffset } from '../../../ui/layout/ScreenArea';
 import { MastheadBand } from '../workouts/workoutStyleC';
 import { BigButton, TopIcon, type LineButton } from '../active-workout/line/LinePage';
 import { inter, serif } from '../active-workout/line/LineRows';
-import { GUTTER, TOP_ROW, ems, fitTitle, foot, leftEdge, lineColors, linesOf } from '../active-workout/line/lineRules';
+import { GUTTER, TOP_ROW, fitTitle, foot, lineColors, linesOf } from '../active-workout/line/lineRules';
 
 export const c = lineColors.light;
 /** Letters grow with the phone's text to half as much again; the largest ones are given by the room. */
@@ -93,43 +93,6 @@ export function Quiet({ words, onPress, testID }: { words: string; onPress: () =
     </Pressable>
   );
 }
-/** Under the foot of the figures the phone keeps this much of their size free, and over them this much. */
-const AIR = { top: 0.29, bottom: 0.287, line: 1.211 };
-/**
- * One large number over its green line, its unit beside it, in the phone's own number keys. It is as large as drawn (150)
- * where the page has the room, and smaller where the keyboard or large letters leave less.
- */
-export function BigNumber({ value, onChange, onSubmit, unit, whole, label, room }: {
-  value: string; onChange: (text: string) => void; onSubmit: () => void; unit: string; whole: boolean; label: string; room?: number;
-}): React.ReactElement {
-  const { col, grow } = useRunSizes();
-  const field = useRef<TextInput>(null);
-  // Told to come into use, never autoFocus: an iPhone selects the old number only then (LitNumbers).
-  useLayoutEffect(() => { field.current?.focus(); }, [whole]);
-  const unitSize = Math.round(Math.min(41 * grow, (col * 0.45) / ems(unit, 'upright')));
-  const wide = Math.max(ems(value || '00', 'figures', -0.02), 0.6);
-  const size = Math.floor(Math.max(56, Math.min(150, (col - 26 - unitSize * ems(unit, 'upright')) / wide, room === undefined ? 150 : (room - 24) / 0.82)));
-  const high = Math.ceil(AIR.line * size);
-  const letters: TextStyle = {
-    fontFamily: 'CormorantGaramond_500Medium', fontSize: size, lineHeight: high, letterSpacing: -0.02 * size, color: c.ink, fontVariant: ['lining-nums', 'tabular-nums'],
-  };
-  const lined = size * 0.11; // from the foot of the figures to the green line
-  return (
-    <View style={[styles.number, { marginTop: 14 - AIR.top * size, marginBottom: 14 }]}>
-      <View style={{ minWidth: value ? undefined : Math.min(190, col * 0.5), height: high - AIR.bottom * size + lined, paddingLeft: 2 }}>
-        <Text allowFontScaling={false} numberOfLines={1} style={[letters, styles.unseen]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{value || ' '}</Text>
-        <TextInput
-          ref={field} value={value} onChangeText={onChange} onSubmitEditing={onSubmit} submitBehavior="submit" keyboardType={whole ? 'number-pad' : 'decimal-pad'} returnKeyType="next"
-          selectTextOnFocus selectionColor={Platform.OS === 'android' ? c.mark : c.fill} cursorColor={c.fill} underlineColorAndroid="transparent" maxLength={7}
-          allowFontScaling={false} accessibilityLabel={label} testID="run-number"
-          style={[letters, styles.field, { left: value ? leftEdge(value[0], size) + 2 : 0, height: high }]}
-        />
-        <View style={styles.mark} />
-      </View>
-      <Text allowFontScaling={false} numberOfLines={1} style={[serif(unitSize, c.ink, AIR.line), { marginBottom: lined - AIR.bottom * unitSize }]}>{unit}</Text>
-    </View>
-  );
-}
 
 /** Heights of what stands over and under the number, and what is left for it. */
 export function useRoom(): { room?: number; page: (height: number) => void; part: (name: string) => { onLayout: (e: LayoutChangeEvent) => void } } {
@@ -155,8 +118,4 @@ export const styles = StyleSheet.create({
   question: { marginTop: 6 },
   chip: { alignSelf: 'flex-start', minHeight: 48, borderRadius: radius.chip, borderWidth: 1, borderColor: c.edge, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   quiet: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
-  number: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
-  unseen: { opacity: 0 },
-  field: { position: 'absolute', top: 0, right: -GUTTER / 2, padding: 0, margin: 0 },
-  mark: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: c.mark },
 });
