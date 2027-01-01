@@ -303,6 +303,7 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/ActiveWorkoutScreen.tsx': [['started_at: sessionStartTimeRef.current.toISOString()', 'the start instant sent to the server, not a day read']],
   'src/offline/models/WorkoutLog.ts': [['loggedAt: new Date(row.logged_at)', 'the queued row keeps its logged instant']],
   'src/offline/sync/sync-engine.ts': [
+    ['started_at: answer.started_at ?? input.started_at ?? a.started_at', 'the instant it was begun, written into the kept rows; no day is read'],
     ['completed_at: answer.completed_at ?? at', 'the instants of the finish, as the server or the stored row has them, written into the kept rows; no day is read'],
     ['at: new Date(row.logged_at).toISOString()', 'the instant the finished workout was stored on this phone; no day is read'],
   ],

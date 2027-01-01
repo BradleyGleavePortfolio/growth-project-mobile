@@ -906,11 +906,15 @@ const finished = <T extends ClientWorkoutAssignment>(a: T, { input, at, minutes 
  * forgetAssignment, useWorkoutBuilder).
  */
 function keepFinish(finish: Finish, answer?: Partial<ClientWorkoutAssignment>): void {
-  const cache = queryClient.getQueryCache();
-  const list = cache.find<ClientWorkoutAssignmentWithPlan[]>({ queryKey: LIST });
-  if (Array.isArray(list?.state.data)) list.setState({ data: list.state.data.map((a) => (a.id === finish.assignmentId ? finished(a, finish, answer) : a)) });
-  const one = cache.find<ClientWorkoutAssignmentWithPlan>({ queryKey: ['assignments', finish.assignmentId] });
-  if (one?.state.data) one.setState({ data: finished(one.state.data, finish, answer) });
+  try {
+    const cache = queryClient.getQueryCache();
+    const list = cache.find<ClientWorkoutAssignmentWithPlan[]>({ queryKey: LIST });
+    if (Array.isArray(list?.state.data)) list.setState({ data: list.state.data.map((a) => (a.id === finish.assignmentId ? finished(a, finish, answer) : a)) });
+    const one = cache.find<ClientWorkoutAssignmentWithPlan>({ queryKey: ['assignments', finish.assignmentId] });
+    if (one?.state.data) one.setState({ data: finished(one.state.data, finish, answer) });
+  } catch {
+    // What is kept to be shown never stands in the way of storing or sending a workout.
+  }
 }
 
 /** The finishes of the signed-in client that the server has not answered. One it refused counts unless the logger has that workout open again. */
@@ -934,6 +938,16 @@ async function listFinishes(): Promise<Finish[]> {
   });
 }
 
+/** The list as it is kept to be shown; none when it cannot be read. */
+function keptList(): ClientWorkoutAssignmentWithPlan[] {
+  try {
+    const list = queryClient.getQueryData<ClientWorkoutAssignmentWithPlan[]>(LIST);
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
 /** How long a read of the coach's workouts waits for this phone's own database: without it the server's word stands alone. */
 const FINISHES_MS = 2000;
 
@@ -943,15 +957,18 @@ const FINISHES_MS = 2000;
  */
 export async function readWithFinishes<T>(read: () => Promise<T>, lay: (answer: T, row: <A extends ClientWorkoutAssignment>(a: A) => A) => T): Promise<T> {
   const look = () => withStartupTimeout(listFinishes(), 'finished workouts', FINISHES_MS).catch(() => null);
-  const before = await look();
-  before?.forEach((finish) => keepFinish(finish)); // without a signal no answer comes: what is kept says it by itself
-  const answer = await read();
+  const keepAll = async () => {
+    const found = await look();
+    found?.forEach((finish) => keepFinish(finish)); // without a signal no answer comes: what is kept says it by itself
+    return found;
+  };
+  const [before, answer] = await Promise.all([keepAll(), read()]);
   const finishes = [...(before ?? []), ...((before && (await look())) ?? [])];
-  const kept = queryClient.getQueryData<ClientWorkoutAssignmentWithPlan[]>(LIST);
+  const kept = keptList();
   return lay(answer, (a) => {
     const here = finishes.find((f) => f.assignmentId === a.id);
     if (here && !a.completed_at) return finished(a, here);
-    const minutes = here?.minutes ?? (Array.isArray(kept) ? kept.find((k) => k.id === a.id)?.done_minutes : null);
+    const minutes = here?.minutes ?? kept.find((k) => k.id === a.id)?.done_minutes;
     return a.completed_at && minutes ? { ...a, done_minutes: minutes } : a;
   });
 }
