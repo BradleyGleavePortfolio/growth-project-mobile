@@ -3,13 +3,13 @@
  * food of the planned week, the chosen recipes and what the client typed, with this phone's own ticks and "Take off" over it. A
  * server that has no such list yet answers 404: then `list` is null, and the pages work with the two lists of before.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { listsApi } from '../../../services/api';
 import { getTodayString } from '../../../utils/date';
 import { given, recipeRead } from '../../../lib/recipeRead';
 import { groceryOf, type PageRecipe } from '../recipePage';
-import { beginRead, fetchOneList, finishTakeOff, GROCERY_KEY, ONE_LIST_KEY, sendAll, takeOff, useTakenOff, useWishes, wishOf } from './changes';
+import { beginRead, fetchOneList, finishTakeOff, GROCERY_KEY, nameWaits, ONE_LIST_KEY, sameName, sendAll, takeOff, useTakenOff, useWishes, wishOf } from './changes';
 import type { ListItem } from './lines';
 
 /** A meal of the plan on one day; `off`: its food was taken off the list, the plan stays. */
@@ -36,13 +36,16 @@ export const oneListRead = () => ({
   queryFn: async ({ client }: { client: QueryClient }): Promise<OneList | null> => {
     const began = await beginRead(client, client.getQueryData<OneList | null>(ONE_LIST_KEY)?.began);
     try {
-      return { ...((await listsApi.getOneList(getTodayString())).data as Omit<OneList, 'began'>), began };
+      const { data } = (await listsApi.getOneList(getTodayString())) as { data: Partial<OneList> | undefined };
+      const { date = '', meals, recipes, items } = data ?? {};
+      return meals && recipes && items ? { date, meals, recipes, items, began } : null;
     } catch (err) {
       if (statusOf(err) === 404) return null;
       throw err;
     }
   },
-  staleTime: 60 * 1000,
+  // A server without the one list is asked again after a while, not with every page.
+  staleTime: (query: { state: { data?: OneList | null } }) => (query.state.data === null ? 10 : 1) * 60 * 1000,
 });
 
 /** The list with every wish of this phone in it. */
@@ -60,14 +63,31 @@ export function withWishes(client: QueryClient, list: OneList): OneList {
 }
 
 /** `list`: undefined while nobody knows yet, null on a server that has none. */
+let here = false;
+/** Whether this server has the one list, as the Food day last saw it: for a page that reads nothing itself (the meal plan). */
+export const oneListHere = (): boolean => here;
+
 export function useOneList(): { list: OneList | null | undefined; query: UseQueryResult<OneList | null> } {
   const client = useQueryClient();
   const query = useQuery(oneListRead());
   const wishes = useWishes();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- withWishes reads the wishes that `wishes` counts
   const list = useMemo(() => query.data && withWishes(client, query.data), [client, query.data, wishes]);
+  useEffect(() => { if (list !== undefined) here = list !== null; }, [list]);
   return { list, query };
 }
+
+/** What the client types. The server counts an open row of the same name up: so a name that stands there for a recipe, or that this phone
+ *  has ticked or taken off and the server still has as open, goes beside it. */
+export async function addTyped(client: QueryClient, name: string): Promise<void> {
+  const there = client.getQueryData<OneList | null>(ONE_LIST_KEY);
+  const shown = there && new Set(withWishes(client, there).items.map(({ id }) => id));
+  const beside = nameWaits(client, name) || there?.items.some((item) => !item.meal_id && !item.is_checked && sameName(item.name, name) && (item.recipe_id || !shown?.has(item.id)));
+  await (beside ? listsApi.bulkAdd('grocery', [{ name, quantity: 1 }]) : listsApi.addItem('grocery', { name, quantity: 1 }));
+}
+
+/** The words that name the list, where the one list is known: "grocery list" is then "shopping list". */
+export const shopWords = (words: string, one: boolean): string => (one ? words.replace(/grocery/g, 'shopping').replace(/Grocery/g, 'Shopping') : words);
 
 /** One recipe and the list, and the two ways to change that. It is on the one list while all of its food is still to get: with some
  *  of it bought, or taken off, it can be put on again. */

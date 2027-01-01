@@ -32,6 +32,8 @@ interface Held { words: string; ids: string[]; one: boolean; timer: ReturnType<t
 interface Phone {
   owner: string | undefined; changes: Map<string, Change>; flying: Map<string, Promise<void>>; taps: Map<string, number>; ready: Promise<void>; writes: Promise<void>; step: number;
   held?: Held; sending: Promise<void>; next?: Promise<void>;
+  /** What most kitchens have and this client has to buy (shopPage.ts CUPBOARD). This phone alone knows it. */
+  needed: ReadonlySet<string>;
 }
 
 let phones = new WeakMap<QueryClient, Phone>();
@@ -47,12 +49,14 @@ function phoneOf(client: QueryClient): Phone {
   const known = phones.get(client);
   const owner = ownerNow();
   if (known && known.owner === owner) return known;
-  const phone: Phone = { owner, changes: new Map(), flying: new Map(), taps: new Map(), ready: Promise.resolve(), writes: Promise.resolve(), sending: Promise.resolve(),
+  const phone: Phone = { owner, changes: new Map(), flying: new Map(), taps: new Map(), ready: Promise.resolve(), writes: Promise.resolve(), sending: Promise.resolve(), needed: new Set(),
     step: Date.now() }; // later than any step a list kept from an earlier start was read at
   phones.set(client, phone);
   if (owner) phone.ready = bringBack(phone, owner);
   return phone;
 }
+
+const neededKey = (owner: string) => `${GROCERY_CHANGES_KEY_PREFIX}${owner}_needed`;
 
 async function bringBack(phone: Phone, owner: string): Promise<void> {
   try {
@@ -62,6 +66,7 @@ async function bringBack(phone: Phone, owner: string): Promise<void> {
       phone.changes.set(id, { ...(typeof checked === 'boolean' ? { checked } : null), ...(remove ? { remove: true } : null),
         ...(one.length > 0 ? { one: true, ...(typeof one[0] === 'boolean' ? { off: one[0] } : null) } : null), late: true });
     }
+    phone.needed = new Set([...(JSON.parse((await AsyncStorage.getItem(neededKey(owner))) ?? '[]') as string[]), ...phone.needed]);
     tell();
   } catch (err) {
     logger.warn('GroceryChanges', 'the kept ticks could not be read', err);
@@ -264,6 +269,18 @@ export function finishTakeOff(client: QueryClient): void {
 }
 /** What Undo can still bring back. */
 export const useTakenOff = (client: QueryClient): { words: string; ids: string[] } | undefined => useSyncExternalStore(listen, () => phoneOf(client).held, () => phoneOf(client).held);
+
+/** The client needs this food of the cupboard, or has it after all. */
+export function need(client: QueryClient, key: string, on: boolean): void {
+  const phone = phoneOf(client);
+  const { owner } = phone;
+  phone.needed = new Set([...phone.needed].filter((known) => known !== key).concat(on ? [key] : []));
+  tell();
+  if (!owner) return;
+  phone.writes = phone.writes.then(() => phone.ready).then(() => (ownerNow() === owner ? AsyncStorage.setItem(neededKey(owner), JSON.stringify([...phone.needed])) : undefined))
+    .catch((err) => logger.warn('GroceryChanges', 'a food that is needed could not be kept', err));
+}
+export const useNeeded = (client: QueryClient): ReadonlySet<string> => useSyncExternalStore(listen, () => phoneOf(client).needed, () => phoneOf(client).needed);
 
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 /** True while a tick or a removal of a row with this name is not on the server: a single add would join the row there and go with it. */
