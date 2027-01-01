@@ -13,7 +13,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useMyCoaches } from '../../../hooks/useCalendar';
 import { usePreferences } from '../../../hooks/usePreferences';
 import type { WorkoutStackParamList } from '../../../navigation/ClientNavigator';
-import { deleteQueuedWorkout, queueWorkout, sendQueuedWorkout } from '../../../offline';
+import { deleteQueuedWorkout, keepWorkout, sendQueuedWorkout } from '../../../offline';
 import { keepOwnDraft, loadOwnDraft } from '../../../storage/ownDraft';
 import { logger } from '../../../utils/logger';
 import { addFar, addLong, addRound, beginOwn, fixed, fixedRun, hasWork, onDayOf, openOwn, take, type Asked, type OpenOwn, type OwnPage } from '../../../utils/own/ownSteps';
@@ -58,14 +58,14 @@ export default function OwnWorkoutScreen(): React.ReactElement {
   }, [open, userId]);
 
   const keep = (next: OpenOwn | null) => { keepOwnDraft(userId, next).catch((err: unknown) => logger.warn('OwnWorkout', 'the workout was not kept', err)); };
-  // One after the other, and of several that wait only the newest: a slow answer never holds the page.
+  // One after the other. Each is on the phone before it is sent, also while an earlier one waits for its answer.
   const newest = useRef<OwnWorkout | null>(null);
   const line = useRef<Promise<boolean>>(Promise.resolve(true));
   const send = async (own: OwnWorkout): Promise<boolean> => {
     if (newest.current !== own) return true;
     try {
       const payload = ownPayload(own, system);
-      await queueWorkout({ clientKey: own.key, payload, userId, serverId: own.id, sessionName: String(payload.workout_name), durationMinutes: own.min });
+      await keepWorkout({ clientKey: own.key, payload, userId, serverId: own.id, sessionName: String(payload.workout_name), durationMinutes: own.min });
     } catch (err) {
       logger.error('OwnWorkout', 'the workout was not kept', err);
       Alert.alert(...w.notKept);
@@ -170,9 +170,13 @@ export default function OwnWorkoutScreen(): React.ReactElement {
   const hardware = useRef(back);
   useEffect(() => { hardware.current = back; });
   useEffect(() => {
-    const heard = BackHandler.addEventListener('hardwareBackPress', () => { hardware.current(); return true; });
+    const heard = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!navigation.isFocused()) return false; // another page is in front: the coach's message, say
+      hardware.current();
+      return true;
+    });
     return () => heard.remove();
-  }, []);
+  }, [navigation]);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: lineColors.light.page }} testID="own-loading" />;
   const props: OwnPageProps = {
