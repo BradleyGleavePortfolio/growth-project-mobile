@@ -197,6 +197,19 @@ it('nobody taps Stop: after half an hour without a way it stands paused at its l
   expect(run.get()).toMatchObject({ state: 'running', rested: false, seconds: (stands?.seconds ?? 0) + 100, gap: null });
 });
 
+it('the same inside a house, where a good point comes only every five minutes: it comes to rest too, and the phone stops measuring', async () => {
+  const { p, run } = await started();
+  await goes(p, 0, 1680);
+  front('background');
+  for (let s = 1680; s < 1680 + 9 * 3600; s += 15) {
+    now(s + 15);
+    if (p.on) await p.hand([at(s + 5, 5040 + (s % 11), 0, s % 300 === 0 ? 25 : 45)]);
+  }
+  expect([p.on, run.get()?.state, run.get()?.rested]).toEqual([false, 'paused', true]);
+  expect(Math.abs((run.get()?.seconds ?? 0) - 1680)).toBeLessThan(120);
+  expect(run.get()?.gap).toBeNull();
+});
+
 it('a run that never went anywhere keeps its clock: it may be a treadmill after all; with the app away the phone measures no more', async () => {
   const { p, run } = await started();
   const table = (from: number, to: number) => { now(to); return p.hand(Array.from({ length: to - from }, (_, i) => at(from + i, 0))); };
