@@ -69,7 +69,7 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
         <Ionicons name="chevron-back" size={20} color={sc.accentText} />
         <Text style={styles.backToSearchText}>Back to search</Text>
       </HapticPressable>
-      <Text style={styles.title} accessibilityRole="header">{carbsFatOptional ? 'Quick add' : 'Food details'}</Text>
+      <Text style={styles.title} accessibilityRole="header">{carbsFatOptional ? 'Enter manually' : 'Food details'}</Text>
       <Text style={styles.portionHelp}>{carbsFatOptional ? 'For the whole portion you ate.' : 'Enter nutrition for the whole portion below, not per serving.'}</Text>
 
       <Text style={styles.label}>Food name</Text>
