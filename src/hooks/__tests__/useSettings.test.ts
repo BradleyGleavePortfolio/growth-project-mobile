@@ -8,11 +8,11 @@ jest.mock('../../services/api', () => ({
   profileApi: { get: (...args: unknown[]) => mockGetProfile(...args) },
 }));
 
-// The profile seed runs at most once per app session, so these run in order:
-// signed out, then both answers already on the phone, then the seed itself. The cases after it begin with a sign-out.
+// The profile seed runs at most once per app session: each case begins with a sign-out.
 describe('useSettings', () => {
   beforeEach(async () => {
     mockGetProfile.mockReset();
+    resetSettingsAtSignOut();
     await AsyncStorage.clear();
     await clearUserCache();
   });

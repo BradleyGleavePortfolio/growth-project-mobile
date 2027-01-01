@@ -75,7 +75,9 @@ it('one person: three switches turned at once are all kept, on a phone with no s
     await signsOut();
     const { updateSetting } = (await opens(saved)).result.current;
     await answers(() => { updateSetting('weeklySummary', false); updateSetting('dailyCheckin', false); updateSetting('hapticsEnabled', false); });
-    expect(await onPhone()).toEqual({ ...(saved ?? DEFAULT_SETTINGS), weeklySummary: false, dailyCheckin: false, hapticsEnabled: false });
+    // On a phone with no settings yet, meals and water have no answer and none is kept (useSettings.test.ts).
+    const before = saved ?? { ...DEFAULT_SETTINGS, mealsPerDay: undefined, waterGoalOz: undefined };
+    expect(await onPhone()).toEqual({ ...before, weeklySummary: false, dailyCheckin: false, hapticsEnabled: false });
     expect(setHapticsEnabled).toHaveBeenLastCalledWith(false);
   }
 });

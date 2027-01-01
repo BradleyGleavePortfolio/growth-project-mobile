@@ -37,6 +37,14 @@ export const DEFAULT_SETTINGS: ClientSettings = {
 const listeners = new Set<(s: ClientSettings) => void>();
 // The newest settings of the person signed in. A change builds on these, never on the copy its page held at the tap.
 let newest: ClientSettings | null = null;
+// Which of these two hold an answer, not the default. Only an answer is kept on the phone, so a later one is still taken.
+const ANSWERS = ['waterGoalOz', 'mealsPerDay'] as const;
+const known = new Set<keyof ClientSettings>();
+const keep = (s: ClientSettings) => {
+  const kept: Partial<ClientSettings> = { ...s };
+  ANSWERS.forEach((key) => { if (!known.has(key)) delete kept[key]; });
+  return AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(kept));
+};
 
 // Settings > Water goal and Meals per day also save to the profile (water_goal_oz,
 // meals_per_day), and the consultation writes the meals there. A phone without one
@@ -57,15 +65,14 @@ async function seedFromProfile(epoch: number): Promise<ClientSettings | null> {
   const saved: Partial<ClientSettings> = stored ? JSON.parse(stored) : {};
   // What is saved on this phone, also in the meantime, wins.
   const found: Partial<ClientSettings> = {};
-  if (answered(goal) && typeof saved.waterGoalOz !== 'number') found.waterGoalOz = Math.round(goal);
+  if (answered(goal) && !known.has('waterGoalOz')) found.waterGoalOz = Math.round(goal);
   // Settings' stepper runs from 2 to 6.
-  if (answered(meals) && typeof saved.mealsPerDay !== 'number') found.mealsPerDay = Math.min(6, Math.max(2, Math.round(meals)));
+  if (answered(meals) && !known.has('mealsPerDay')) found.mealsPerDay = Math.min(6, Math.max(2, Math.round(meals)));
   if (!Object.keys(found).length || epoch !== seedEpoch) return null;
-  const known = { ...saved, ...found };
-  const next: ClientSettings = { ...DEFAULT_SETTINGS, ...known };
-  newest ??= next;
-  // A default of these two is not kept as if it were an answer: the client may answer later (JSON leaves out undefined).
-  await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...next, waterGoalOz: known.waterGoalOz, mealsPerDay: known.mealsPerDay }));
+  const next: ClientSettings = { ...(newest ?? { ...DEFAULT_SETTINGS, ...saved }), ...found };
+  newest = next;
+  ANSWERS.forEach((key) => { if (key in found) known.add(key); });
+  await keep(next);
   return next;
 }
 
@@ -77,6 +84,7 @@ export function resetSettingsAtSignOut(): void {
   seedEpoch += 1;
   profileSeed = null;
   newest = null;
+  known.clear();
   setHapticsEnabled(DEFAULT_SETTINGS.hapticsEnabled);
 }
 
@@ -99,10 +107,11 @@ export function useSettings() {
       const stored = await AsyncStorage.getItem(SETTINGS_KEY);
       if (openedIn !== seedEpoch) return;
       const saved: Partial<ClientSettings> | null = stored ? JSON.parse(stored) : null;
-      const hasBoth = typeof saved?.waterGoalOz === 'number' && typeof saved.mealsPerDay === 'number';
+      ANSWERS.forEach((key) => { if (typeof saved?.[key] === 'number') known.add(key); });
+      const hasBoth = ANSWERS.every((key) => known.has(key));
       if (saved) {
         const parsed: ClientSettings = { ...DEFAULT_SETTINGS, ...saved };
-        if (hasBoth) newest ??= parsed;
+        newest ??= parsed;
         setSettings(parsed);
         // Sync haptics service with persisted preference on load
         setHapticsEnabled(parsed.hapticsEnabled);
@@ -128,13 +137,14 @@ export function useSettings() {
     newest = updated;
     setSettings(updated);
     listeners.forEach((notify) => notify(updated));
-    await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
+    await keep(updated);
   }, [openedIn]);
 
   const updateSetting = useCallback(
     <K extends keyof ClientSettings>(key: K, value: ClientSettings[K]) => {
       if (openedIn !== seedEpoch) return;
       const updated = { ...(newest ?? settings), [key]: value };
+      known.add(key);
       saveSettings(updated);
       // Keep HapticService in sync whenever hapticsEnabled is toggled
       if (key === 'hapticsEnabled') {
