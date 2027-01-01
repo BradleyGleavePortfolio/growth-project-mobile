@@ -175,7 +175,13 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
 
   // With rows the terms sit in the picked row's card, right after its radio and outside it, so screen readers
   // reach them (FIX-1087-1, LO C2 = LS C2); with no list or a list of one, where they were.
-  const terms = sellable && !hidePay ? <PlanTermsBlock pkg={sellable} /> : null;
+  // REFUND-WORDS-M: over them the coach's own words about the plan, whole, a refund rule with them.
+  const terms = sellable && !hidePay ? (
+    <>
+      {pkg.description?.trim() ? <Lede size="small" style={styles.gap} testID="join-package-words">{pkg.description}</Lede> : null}
+      <PlanTermsBlock pkg={sellable} />
+    </>
+  ) : null;
 
   // LS-914R2 B2: the success actions take the pinned footer (C5).
   const successShown = styleCSuccess(purchase);

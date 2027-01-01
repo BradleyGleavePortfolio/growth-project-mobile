@@ -14,6 +14,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+jest.mock('../active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: require('../wearables/recoveryTestColors').testColors,
     semanticColors: require('../../../theme/tokens').lightTokens }),

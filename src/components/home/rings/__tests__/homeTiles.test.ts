@@ -1,19 +1,17 @@
-import { checkInTile, habitsTile, plannedToday, proteinTile, stepsTile, waterTile, weightTile } from '../homeTiles';
+import { carbsTile, checkInTile, habitsTile, plannedToday, stepsTile, waterTile, weightTile } from '../homeTiles';
 import type { WeightLog } from '../../../../types';
 
 const log = (date: string, weight: number): WeightLog =>
   ({ id: date, userId: 'u1', coachId: '', date, weight, unit: 'lbs', notes: '', createdAt: date });
 
-describe('proteinTile', () => {
-  it('shows grams against the target with carbs and fat; simple mode drops carbs and fat', () => {
-    expect(proteinTile({ ready: true, protein: 73.4, carbs: 100, fat: 38, target: 150, simple: false }))
-      .toEqual({ value: '73 g', small: 'of 150', sub: 'Carbs 100 g\nFat 38 g', progress: 73 / 150 });
-    expect(proteinTile({ ready: true, protein: 73, target: 150, simple: true }).sub).toBe('');
+describe('carbsTile', () => {
+  it('shows grams against the target, with the fat against its own under it', () => {
+    expect(carbsTile({ ready: true, carbs: 131.6, fat: 23.2, target: 230, fatTarget: 70 })).toEqual({ value: '132 g', small: 'of 230', sub: 'Fat 23 g of 70', progress: 132 / 230 });
+    expect(carbsTile({ ready: true, carbs: 260, fat: 23, target: 230 })).toMatchObject({ value: '260 g', sub: 'Fat 23 g', progress: 1 });
   });
   it('dashes while the day is pending and draws no bar without a target', () => {
-    expect(proteinTile({ ready: false, protein: 73, target: 150, simple: false }))
-      .toEqual({ value: '—', small: 'of 150', sub: '', progress: null });
-    expect(proteinTile({ ready: true, protein: 20, simple: true })).toEqual({ value: '20 g', small: '', sub: '', progress: null });
+    expect(carbsTile({ ready: false, carbs: 132, target: 230 })).toEqual({ value: '\u2014', small: 'of 230', sub: '', progress: null });
+    expect(carbsTile({ ready: true, carbs: 20 })).toEqual({ value: '20 g', small: '', sub: 'Fat 0 g', progress: null });
   });
 });
 
@@ -26,15 +24,22 @@ describe('waterTile', () => {
 });
 
 describe('weightTile', () => {
-  it('shows the latest weigh-in and says Down only when the 30 days went down', () => {
-    const down = weightTile([log('2026-10-12', 168.4), log('2026-09-14', 169.6)], false);
-    expect(down).toMatchObject({ value: '168.4', small: 'lb', sub: 'Down 1.2 lb in 30 days', points: [169.6, 168.4] });
-    expect(weightTile([log('2026-09-14', 168), log('2026-10-12', 169)], false).sub).toBe('');
-    expect(weightTile([log('2026-10-12', 168.4)], true)).toMatchObject({ value: '76.4', small: 'kg', sub: '', points: [] });
+  const today = '2026-10-13';
+  it('shows the newest weigh-in and says Down only when the trend of the 30 days went down', () => {
+    const down = weightTile([log('2026-09-14', 180.4), log('2026-10-12', 168.4)], 'lb', today);
+    expect(down).toMatchObject({ value: '168.4', small: 'lb', sub: 'Down 1.2 lb in 30 days' });
+    expect(down.points).toHaveLength(30); // its line has each of the 30 days, as the chart of Progress
+    expect(down.points.slice(-3).map((lbs) => lbs.toFixed(1))).toEqual(['180.4', '179.2', '179.2']);
+    expect(weightTile([log('2026-09-14', 168), log('2026-10-12', 169)], 'lb', today).sub).toBe('');
+    expect(weightTile([log('2026-10-12', 168.4)], 'kg', today)).toMatchObject({ value: '76.4', small: 'kg', sub: '', points: [] });
   });
-  it('dashes with no weigh-ins or a failed read', () => {
-    expect(weightTile([], false).value).toBe('—');
-    expect(weightTile(null, false).value).toBe('—');
+  it('says the number alone while half the line is still asked for', () => {
+    expect(weightTile([log('2026-09-14', 180.4), log('2026-10-12', 168.4)], 'lb', today, false)).toMatchObject({ value: '168.4', sub: '', points: [] });
+  });
+  it('says what a tap does with no weigh-ins, and dashes while a read is pending or failed', () => {
+    expect(weightTile([], 'lb', today)).toEqual({ value: 'Log weight', small: '', sub: '', progress: null, points: [] });
+    expect(weightTile([], 'lb', today, false).value).toBe('—'); // a scale may still answer
+    expect(weightTile(null, 'lb', today).value).toBe('—');
   });
 });
 
@@ -47,8 +52,12 @@ describe('habitsTile', () => {
     expect(habitsTile(habits, [], wed).sub).toBe('Water, Steps and Stretch open.');
     expect(habitsTile(habits, [{ habit_id: 'c', completed: false }], wed).value).toBe('0');
   });
-  it('dashes with no habits, none planned today, or a read that has not answered', () => {
-    expect(habitsTile([], [], wed).value).toBe('—');
+  it('says what a tap does with no habits at all', () => {
+    expect(habitsTile([], [], wed)).toEqual({ value: 'Start with one', small: '', sub: '', progress: null });
+  });
+  it('dashes with none planned today, or a read that has not answered', () => {
+    expect(habitsTile(undefined, [], wed).value).toBe('—');
+    expect(habitsTile([], undefined, wed).value).toBe('—');
     expect(habitsTile(habits, undefined, wed).value).toBe('—');
     expect(habitsTile([{ id: 'a', name: 'Run', schedule_kind: 'days', schedule_days: [1, 5] }], [], wed).value).toBe('—');
   });
@@ -84,8 +93,9 @@ describe('checkInTile', () => {
     expect(checkInTile({ mood: 4, energy: 3, sleep_hours: 7.5 })).toMatchObject({ value: 'Good', sub: 'Energy normal, slept 7.5\u00a0h' }); // the h never wraps alone
     expect(checkInTile({ mood: 5, sleep_hours: '6.25' }).sub).toBe('Slept 6.3\u00a0h');
   });
-  it('dashes with no check-in today', () => {
-    expect(checkInTile(null).value).toBe('—');
+  it('says what a tap does with no check-in today, and dashes until the read has answered', () => {
+    expect(checkInTile(null)).toEqual({ value: 'Check in', small: '', sub: '', progress: null });
+    expect(checkInTile(undefined).value).toBe('—');
   });
   // CHECKIN-FINISH-M: a check-in holds only what the client chose, so each mix of answers is one the tile meets.
   it.each<[string, Parameters<typeof checkInTile>[0], string, string]>([

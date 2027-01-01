@@ -88,7 +88,7 @@ describe('what stands there', () => {
     const v = await open(plan([program()]));
     expect(mockGet.mock.calls.map(([url]) => url)).toEqual(['/coach/clients/client-a/planned-workouts']);
     const all = v.getAllByText(/[\s\S]/).map((t) => say(t as never));
-    expect(all.slice(0, 8)).toEqual(['THIS WEEK', '0 shared workouts this week', HEAD, ...BASE, 'Build a program for Maya with AI']);
+    expect(all.slice(0, 8)).toEqual(['THIS WEEK', '0 shared workouts this week', HEAD, ...BASE, 'Build a program for Maya with Roman']);
     expect(v.getByRole('header', { name: HEAD })).toBeTruthy();
     expect(within(v.getByTestId('client-plan-now')).getAllByRole('button')).toHaveLength(1); // no Edit yet, and the row is none
   });
@@ -403,4 +403,22 @@ it.each([320, 375, 390].flatMap((width) => [1, 1.3, 2].flatMap((scale) => [['sho
     const [from, next] = ['From a former coach', 'Workout 1'].map((word) => texts.find(({ part }) => say(part as never) === word)!);
     expect([from.y + from.height <= buttons[0].y, buttons[0].y + buttons[0].height <= next.y]).toEqual([true, true]);
     if (fontScale < 2) expect(buttons[0].width * 2 + 8).toBeLessThanOrEqual(width - 48);
+  });
+
+// PLAN-DAY-DOORS-M: the second button is there.
+it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].flatMap((scale) => [['short', 'Push'], ['long', LONG]].map(([kind, name]) => [width, scale, kind, name] as const))))(
+  'on a phone %s wide with text at %s and a %s name Edit stands before Remove on one line, both whole, and each does its own', async (width, fontScale, _kind, name) => {
+    const edit = jest.fn();
+    const v = await open(plan([program({ name, missed: 2, from: 'former_coach' })], [single(1, { name })]), { on: { onEdit: edit } });
+    const placed = onPhone(v.container.children as unknown as Part[], { width, height: 844, fontScale });
+    for (const t of placed.filter(({ part }) => part.type === 'Text')) expect([t.x >= 24, t.x + t.width <= width - 23.5]).toEqual([true, true]);
+    const [edits, removes] = [`Edit ${name}`, 'Remove'].map((label) => placed.filter(({ part }) => part.props.accessibilityLabel === label));
+    expect([edits.length, removes.length]).toEqual([2, 2]);
+    for (const [i, e] of edits.entries()) {
+      const r = removes[i];
+      expect([e.height > 43.9, e.width > 43.9, Math.abs(e.y - r.y) < 0.5, Math.round(r.x - e.x - e.width), Math.round(r.x + r.width), e.x >= 24]).toEqual([true, true, true, 8, width - 24, true]);
+    }
+    await tap(v, `Edit ${name}`);
+    await tap(v, `Edit ${name}`, 1);
+    expect([edit.mock.calls, ask.mock.calls.length]).toEqual([[[{ programId: 'copy-1', day: '2027-01-25' }], [{ day: '2026-12-24', workoutId: 'day-1' }]], 0]);
   });

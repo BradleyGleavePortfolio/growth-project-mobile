@@ -12,6 +12,7 @@ import {
   Text,
   View,
   type GestureResponderEvent,
+  type PressableProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -26,6 +27,8 @@ export interface PrimaryButtonProps {
   onPress: (e?: GestureResponderEvent) => void;
   disabled?: boolean;
   loading?: boolean; // spinner, presses ignored, label kept for screen readers
+  /** On its way, with the label still in sight: screen readers hear it is busy. Pass `disabled` too. */
+  busy?: boolean;
   haptic?: boolean; // light impact on press (default true)
   accessibilityHint?: string;
   /** What a screen reader says when it must be fuller than the visible label (default = label). */
@@ -36,8 +39,10 @@ export interface PrimaryButtonProps {
   awaitable?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
-  /** 'cream': cream fill and forest label, only on a full-forest screen (C7 Style B Welcome). */
-  tone?: 'forest' | 'cream';
+  /** 'cream': cream fill and forest label, only on a full-forest screen (C7 Style B Welcome).
+   *  'outline': the same button with a forest edge and words and no fill, where it is there to press but is not what the
+   *  page asks for now. */
+  tone?: 'forest' | 'cream' | 'outline';
   /** A button that opens a section: screen readers hear whether it is open. */
   expanded?: boolean;
   /** Still looks and reads disabled, but a press runs this (no haptic) to show what the button waits for. */
@@ -51,6 +56,7 @@ export function PrimaryButton({
   onPress,
   disabled = false,
   loading = false,
+  busy = loading,
   haptic = true,
   accessibilityHint,
   accessibilityLabel,
@@ -66,7 +72,8 @@ export function PrimaryButton({
   const { semanticColors: sc } = useTheme();
   const inert = disabled || loading;
   const cream = tone === 'cream' && !disabled;
-  const labelColor = disabled ? sc.textOnDisabled : cream ? sc.surface.forestBand : sc.textOnAccent;
+  const outline = tone === 'outline' && !disabled;
+  const labelColor = disabled ? sc.textOnDisabled : outline ? sc.accentText : cream ? sc.surface.forestBand : sc.textOnAccent;
   const waiting = disabled && !loading && onDisabledPress !== undefined;
   const labelled = (text: React.ReactElement) => (icon ? (
     <View style={styles.iconRow}>
@@ -92,9 +99,12 @@ export function PrimaryButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inert, busy: loading, ...(expanded === undefined ? null : { expanded }) }}
+      accessibilityState={{ disabled: inert, busy, ...(expanded === undefined ? null : { expanded }) }}
       testID={testID}
-      style={[wrap ? [styles.primary, styles.primaryWrap] : styles.primary, { backgroundColor: disabled ? sc.disabledBg : cream ? sc.textOnAccent : sc.accent }, style]}
+      style={[wrap ? [styles.primary, styles.primaryWrap] : styles.primary, {
+        backgroundColor: disabled ? sc.disabledBg : outline ? 'transparent' : cream ? sc.textOnAccent : sc.accent,
+        ...(tone === 'outline' ? { borderWidth: 1, borderColor: disabled ? sc.disabledBg : sc.accent } : null),
+      }, style]}
     >
       {({ pressed }) => (
         <>
@@ -124,10 +134,12 @@ export interface TextLinkProps {
   underline?: boolean;
   align?: 'center' | 'start' | 'end';
   role?: 'button' | 'link'; // "link" when it opens a web page
+  hitSlop?: PressableProps['hitSlop']; // how far past itself it takes the finger (default: 8 pt on every side)
   labelStyle?: StyleProp<TextStyle>; // e.g. centred when a long label takes a second line
   disabled?: boolean;
   loading?: boolean; // spinner, presses ignored, label kept for screen readers
   accessibilityHint?: string;
+  accessibilityLabel?: string; // the label by default; start with its words where more is said
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -146,6 +158,8 @@ export function TextLink({
   disabled = false,
   loading = false,
   accessibilityHint,
+  accessibilityLabel = label,
+  hitSlop = 8,
   testID,
   style,
   labelStyle,
@@ -157,7 +171,7 @@ export function TextLink({
       <Pressable
         disabled
         accessibilityRole={role}
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled: true, busy: true }}
         testID={testID}
         style={[styles.link, { alignSelf: ALIGN[align] }, style]}
@@ -171,10 +185,10 @@ export function TextLink({
       onPress={disabled ? undefined : onPress}
       disabled={disabled}
       accessibilityRole={role}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
-      hitSlop={8}
+      hitSlop={hitSlop}
       testID={testID}
       style={({ pressed }) => [styles.link, { alignSelf: ALIGN[align] }, pressed && !disabled && styles.linkPressed, style]}
     >

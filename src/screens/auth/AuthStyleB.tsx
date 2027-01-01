@@ -5,7 +5,7 @@
  * button on screen. Presentation only: every handler stays in its screen.
  */
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -32,7 +32,8 @@ export function GoogleMark({ testID }: { testID: string }): React.ReactElement {
 /** Where the client is on the sign-up path (C7 Style B step bars and pill; LS-E4R2 B3). */
 export interface SignupStep { n: number; of: number }
 
-export function RoundBack({ onBack, label = 'Back', testID, step }: { onBack: () => void; label?: string; testID?: string; step?: SignupStep }) {
+/** `pill`: "Step n of m" stands in this row too, after the bars (SIGN-UP-CHOICE-M), and not over the page's title. */
+export function RoundBack({ onBack, label = 'Back', testID, step, pill = false }: { onBack: () => void; label?: string; testID?: string; step?: SignupStep; pill?: boolean }) {
   const { semanticColors: sc = lightTokens } = useTheme();
   return (
     <View style={[s.topBar, step && s.topRow]} testID={testID}>
@@ -46,6 +47,7 @@ export function RoundBack({ onBack, label = 'Back', testID, step }: { onBack: ()
         <Ionicons name="chevron-back" size={22} color={sc.textPrimary} />
       </Pressable>
       {step ? <Bars step={step} /> : null}
+      {step && pill ? <StepPill step={step} style={s.pillInRow} /> : null}
     </View>
   );
 }
@@ -67,12 +69,13 @@ export function StepBars({ step }: { step: SignupStep }) {
   return <View style={[s.topBar, s.topRow, s.barsAlone]}><Bars step={step} /></View>;
 }
 
-/** "Step n of m" under the bars; the count is the client's own path (role, account, inbox; no role step from a link). */
-export function StepPill({ step }: { step: SignupStep }) {
+/** "Step n of m" under the bars; the count is the client's own path (role, account, inbox; no role step from a link). `of`: what
+ *  the steps are of, before a count of its own begins ("Account, step 3 of 4"). */
+export function StepPill({ step, of, style }: { step: SignupStep; of?: string; style?: StyleProp<ViewStyle> }) {
   const { semanticColors: sc = lightTokens } = useTheme();
   return (
-    <View style={[s.pill, { backgroundColor: sc === darkTokens ? sc.bgSurface : colors.cream }]} testID="signup-step-pill">
-      <Text style={[s.pillText, { color: sc.textPrimary }]}>{`Step ${step.n} of ${step.of}`}</Text>
+    <View style={[s.pill, { backgroundColor: sc === darkTokens ? sc.bgSurface : colors.cream }, style]} testID="signup-step-pill">
+      <Text style={[s.pillText, { color: sc.textPrimary }]}>{`${of ? `${of}, step` : 'Step'} ${step.n} of ${step.of}`}</Text>
     </View>
   );
 }
@@ -170,6 +173,7 @@ const s = StyleSheet.create({
   bars: { flex: 1, flexDirection: 'row', gap: 4, paddingRight: 8 },
   bar: { flex: 1, height: 4, borderRadius: radius.chip },
   pill: { alignSelf: 'flex-start', borderRadius: radius.chip, paddingHorizontal: 12, paddingVertical: 6, marginBottom: 12 },
+  pillInRow: { alignSelf: 'center', flexShrink: 1, marginBottom: 0, marginRight: 8 },
   pillText: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold', fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },

@@ -113,6 +113,26 @@ it.each(['full', 'simple'] as const)('keeps %s macro targets, explanation toggle
   await fireEvent.press(r.getByTestId('consult-macro-next')); expect(action).toHaveBeenCalledTimes(1);
 });
 
+it('names the method in words, not as the server writes it (FIRST-WEEK-M)', async () => {
+  const r = await render(<MacroRevealScreen result={{ ...RESULT, macros: { ...RESULT.macros, method: 'mifflin_st_jeor' } }} answers={fullAnswers()} ctx={ctx} held={false} onNext={jest.fn()} />);
+  await fireEvent.press(r.getByTestId('macro-why'));
+  expect(r.getByText('Method: Mifflin-St Jeor.')).toBeTruthy();
+});
+
+it('says each reason of the plan once, and none about a coach to a client who has none (FIRST-WEEK-M)', async () => {
+  const why = ['Your extra-care answers call for a measured starting point.', 'We have kept the first month to two supported sessions a week.', 'Your coach will review your answers and adapt the movements with you.'];
+  const page = async (coachless: boolean) => {
+    const r = await render(<PlanRevealScreen result={{ ...RESULT, program: { ...RESULT.program, why } }} answers={fullAnswers()} ctx={{ ...ctx, coachless }} now={NOW} onBack={jest.fn()} onFinish={jest.fn()} />);
+    expect(r.getByLabelText(`Roman says: ${why[0]}`)).toBeTruthy();
+    await fireEvent.press(r.getByTestId('plan-why'));
+    const said = [r.queryAllByText(why[0]).length, r.queryAllByText(why[1]).length, r.queryAllByText(why[2]).length];
+    await r.unmount();
+    return said;
+  };
+  expect(await page(false)).toEqual([1, 1, 1]);
+  expect(await page(true)).toEqual([1, 1, 0]);
+});
+
 it('keeps plan back, explanation, screening guidance and finish', async () => {
   const action = jest.fn();
   const r = await render(<PlanRevealScreen result={RESULT} answers={fullAnswers({ P1: 'yes' })} ctx={ctx} now={NOW} onBack={action} onFinish={action} />);

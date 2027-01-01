@@ -32,10 +32,13 @@ static Set edge(void (*set)(YGNodeRef, YGEdge, float), YGEdge e) { return [=](YG
 static const std::map<std::string, Set> NUMBERS = {
   {"width", YGNodeStyleSetWidth}, {"height", YGNodeStyleSetHeight},
   {"minWidth", YGNodeStyleSetMinWidth}, {"minHeight", YGNodeStyleSetMinHeight},
-  {"top", edge(YGNodeStyleSetPosition, YGEdgeTop)}, {"right", edge(YGNodeStyleSetPosition, YGEdgeRight)},
+  {"top", edge(YGNodeStyleSetPosition, YGEdgeTop)}, {"right", edge(YGNodeStyleSetPosition, YGEdgeRight)}, {"bottom", edge(YGNodeStyleSetPosition, YGEdgeBottom)}, {"left", edge(YGNodeStyleSetPosition, YGEdgeLeft)},
+  {"top%", edge(YGNodeStyleSetPositionPercent, YGEdgeTop)},
+  {"width%", YGNodeStyleSetWidthPercent},
   {"maxWidth", YGNodeStyleSetMaxWidth}, {"maxHeight", YGNodeStyleSetMaxHeight},
-  {"flex", YGNodeStyleSetFlex}, {"flexGrow", YGNodeStyleSetFlexGrow}, {"flexShrink", YGNodeStyleSetFlexShrink},
+  {"flex", YGNodeStyleSetFlex}, {"flexGrow", YGNodeStyleSetFlexGrow}, {"flexShrink", YGNodeStyleSetFlexShrink}, {"flexBasis", YGNodeStyleSetFlexBasis},
   {"gap", [](YGNodeRef n, float v) { YGNodeStyleSetGap(n, YGGutterAll, v); }},
+  {"columnGap", [](YGNodeRef n, float v) { YGNodeStyleSetGap(n, YGGutterColumn, v); }}, {"rowGap", [](YGNodeRef n, float v) { YGNodeStyleSetGap(n, YGGutterRow, v); }},
   {"margin", edge(YGNodeStyleSetMargin, YGEdgeAll)}, {"marginHorizontal", edge(YGNodeStyleSetMargin, YGEdgeHorizontal)}, {"marginVertical", edge(YGNodeStyleSetMargin, YGEdgeVertical)},
   {"marginTop", edge(YGNodeStyleSetMargin, YGEdgeTop)}, {"marginBottom", edge(YGNodeStyleSetMargin, YGEdgeBottom)}, {"marginLeft", edge(YGNodeStyleSetMargin, YGEdgeLeft)}, {"marginRight", edge(YGNodeStyleSetMargin, YGEdgeRight)},
   {"padding", edge(YGNodeStyleSetPadding, YGEdgeAll)}, {"paddingHorizontal", edge(YGNodeStyleSetPadding, YGEdgeHorizontal)}, {"paddingVertical", edge(YGNodeStyleSetPadding, YGEdgeVertical)},
@@ -46,6 +49,7 @@ static const std::map<std::string, std::function<void(YGNodeRef)>> WORDS = {
   {"flexDirection:row", [](YGNodeRef n) { YGNodeStyleSetFlexDirection(n, YGFlexDirectionRow); }},
   {"flexDirection:column", [](YGNodeRef n) { YGNodeStyleSetFlexDirection(n, YGFlexDirectionColumn); }},
   {"alignItems:center", [](YGNodeRef n) { YGNodeStyleSetAlignItems(n, YGAlignCenter); }},
+  {"alignItems:stretch", [](YGNodeRef n) { YGNodeStyleSetAlignItems(n, YGAlignStretch); }},
   {"alignItems:flex-start", [](YGNodeRef n) { YGNodeStyleSetAlignItems(n, YGAlignFlexStart); }},
   {"alignItems:flex-end", [](YGNodeRef n) { YGNodeStyleSetAlignItems(n, YGAlignFlexEnd); }},
   {"alignSelf:center", [](YGNodeRef n) { YGNodeStyleSetAlignSelf(n, YGAlignCenter); }},
@@ -53,6 +57,9 @@ static const std::map<std::string, std::function<void(YGNodeRef)>> WORDS = {
   {"alignSelf:stretch", [](YGNodeRef n) { YGNodeStyleSetAlignSelf(n, YGAlignStretch); }},
   {"justifyContent:center", [](YGNodeRef n) { YGNodeStyleSetJustifyContent(n, YGJustifyCenter); }},
   {"justifyContent:space-between", [](YGNodeRef n) { YGNodeStyleSetJustifyContent(n, YGJustifySpaceBetween); }},
+  {"justifyContent:flex-end", [](YGNodeRef n) { YGNodeStyleSetJustifyContent(n, YGJustifyFlexEnd); }},
+  {"alignContent:center", [](YGNodeRef n) { YGNodeStyleSetAlignContent(n, YGAlignCenter); }},
+  {"flexWrap:wrap", [](YGNodeRef n) { YGNodeStyleSetFlexWrap(n, YGWrapWrap); }},
   {"overflow:hidden", [](YGNodeRef n) { YGNodeStyleSetOverflow(n, YGOverflowHidden); }},
   {"overflow:scroll", [](YGNodeRef n) { YGNodeStyleSetOverflow(n, YGOverflowScroll); }},
   {"position:absolute", [](YGNodeRef n) { YGNodeStyleSetPositionType(n, YGPositionTypeAbsolute); }},
@@ -95,7 +102,9 @@ int main() {
         for (float& w : t->wide) in >> w;
         YGNodeSetContext(node, t);
         YGNodeSetMeasureFunc(node, wrapped);
-      } else if (NUMBERS.count(name)) {
+      } else if (value.back() == '%' && NUMBERS.count(name + "%")) {
+        NUMBERS.at(name + "%")(node, std::stof(value));
+      } else if (value.back() != '%' && NUMBERS.count(name)) {
         NUMBERS.at(name)(node, std::stof(value));
       } else if (WORDS.count(name + ":" + value)) {
         WORDS.at(name + ":" + value)(node);
@@ -114,8 +123,8 @@ int main() {
 }
 `;
 
-/** Paint and type: nothing here moves a box. A Text's own size comes from its words. */
-const PAINT = /^(color|backgroundColor|border\w*(Color|Radius)|opacity|font\w+|lineHeight|letterSpacing|text(Align|Decoration\w+)|resizeMode|tintColor)$/;
+/** Paint and type: nothing here moves a box (a transform moves only its picture). A Text's own size comes from its words. */
+const PAINT = /^(color|backgroundColor|border\w*(Color|Radius|Style)|opacity|font\w+|lineHeight|letterSpacing|text(Align|Decoration\w+|Transform)|resizeMode|tintColor|transform)$/;
 /** What react-native's own ScrollView stands on (ScrollView.js, baseVertical); its content is one box inside it. */
 const SCROLL = { flexGrow: 1, flexShrink: 1, flexDirection: 'column', overflow: 'scroll' };
 
@@ -171,7 +180,8 @@ export function phoneLayout(root: Part, textSize: number, advance?: Record<strin
     const style = { ...(scrolls ? SCROLL : null), ...more, ...(StyleSheet.flatten(part.props.style as object) as object) } as Record<string, string | number | undefined>;
     const line = Object.entries(style).filter(([name, value]) => value !== undefined && !PAINT.test(name)).map(([name, value]) => `${name} ${value}`);
     const at = parts.push({ part, parent }) - 1;
-    const words = part.children.some((c) => typeof c === 'string') ? drawnText(part) : ''; // a Text inside a Text (a link) is more of its words
+    const said = part.children.some((c) => typeof c === 'string') ? drawnText(part) : ''; // a Text inside a Text (a link) is more of its words
+    const words = style.textTransform === 'uppercase' ? said.toUpperCase() : said;
     if (words && style.fontSize !== undefined) {
       const grown = Math.min(textSize, (part.props.maxFontSizeMultiplier as number | undefined) ?? Infinity);
       const letterWide = (letter: string) => (advance ? advance[letter] : fromFontFile(String(style.fontFamily))(letter));

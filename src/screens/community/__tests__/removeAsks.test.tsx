@@ -1,4 +1,4 @@
-/** SHEET-AFTER-SHEET-M: "Remove from cohort" and a space's "Remove" always bring their question, through React Native's own Modal. */
+/** SHEET-AFTER-SHEET-M: a space's "Remove" always brings its question, through React Native's own Modal. */
 import React from 'react';
 import { render, type RenderResult } from '@testing-library/react-native';
 import { as, freshPhone, later, phone, say } from '../../../testSupport/phoneWindows';
@@ -17,26 +17,24 @@ const mockRemove = jest.fn((_id: string, _answer: Answer) => undefined);
 jest.mock('../../../hooks/useCoachCommunity', () => ({
   ...jest.requireActual('../../../hooks/useCoachCommunity'),
   useCoachCohortDetail: () => ({ data: { cohort: { name: 'Spring', member_count: 2, visibility: 'clients' }, members: mockMembers } }),
-  useInviteMember: () => ({}), useRemoveMember: () => ({ mutate: mockRemove }), useCoachEmptyStatePayload: () => ({ status: 'loading' }),
+  useRemoveMember: () => ({ mutate: mockRemove }),
 }));
 
-import CohortPage from '../CoachCommunityCohortDetailScreen';
 import AccessPage from '../CoachSpaceAccessScreen';
 
 const person = (id: string, name: string) => ({ id: `m-${id}`, user_id: id, name, role: 'client', email: null });
 const PAGES = [
-  { page: 'a cohort', Page: CohortPage, menu: 'coach-community-member-menu-', sheet: 'coach-community-member-menu-sheet', remove: 'coach-community-member-menu-remove', dismiss: 'coach-community-member-menu-dismiss', question: 'coach-community-cohort-detail-remove-confirm' },
-  { page: 'who has access', Page: AccessPage, menu: 'space-access-options-', sheet: 'space-access-menu', remove: 'space-access-remove', dismiss: 'space-access-menu-dismiss', question: 'space-access-remove-confirm' },
+  { page: 'who has access', Page: AccessPage, menu: 'space-access-options-', sheet: 'space-access-menu', remove: 'space-access-remove', dismiss: 'space-access-menu-dismiss', question: 'space-access-remove-confirm', then: 'They can no longer open it.' },
 ];
 /** A tap, also on a window that an iPhone still draws while it leaves. */
 const tap = (view: RenderResult, id: string) => say(() => (view.getByTestId(id, { includeHiddenElements: true }).props.onClick as (e: object) => void)({ stopPropagation: () => undefined }));
 const seen = () => phone.up?.props.testID ?? 'the page';
 beforeEach(() => { freshPhone(); mockMembers = [person('a', 'Ana'), person('b', 'Ben')]; mockRemove.mockClear(); });
 
-describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question }) => {
+describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question, then }) => {
   const openMenu = async (view: RenderResult, id: string) => { await tap(view, menu + id); await later(600); expect(seen()).toBe(sheet); };
   const open = async () => { const view = await render(<Page />); await openMenu(view, 'a'); return view; };
-  const asks = (view: RenderResult, name: string) => { expect(seen()).toBe(question); expect(view.getByText(`Remove ${name} from Spring? They lose access to this cohort.`)).toBeTruthy(); };
+  const asks = (view: RenderResult, name: string) => { expect(seen()).toBe(question); expect(view.getByText(`Remove ${name} from Spring? ${then}`)).toBeTruthy(); };
   const cancel = async (view: RenderResult) => { await tap(view, `${question}-cancel`); await later(600); expect(seen()).toBe('the page'); };
 
   it.each(['ios', 'android', 'web'])('%s: Remove, then the question with the name, every time; the menu of one dismissed, then that of another: the second name; Cancel removes nobody', async (os) => {

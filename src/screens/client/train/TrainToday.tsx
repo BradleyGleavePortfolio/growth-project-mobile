@@ -203,15 +203,16 @@ export function TrainMasthead({ rows, today, state, children }: {
 
 /**
  * The tab's header alone with the flag off; on the masthead with it on (so no status-bar change when off), and under it,
- * once the week is read, the missed-day card (MISSED-DAY-CARD-M).
+ * once the week is read, the missed-day card (MISSED-DAY-CARD-M). `tip`, Roman's card, opens in view: right under the header.
  */
-export function TrainHead({ on, reading, wait, userId, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
-  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; userId?: string;
+export function TrainHead({ on, reading, wait, userId, tip, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
+  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; userId?: string; tip?: React.ReactNode;
 }) {
-  if (!on) return <>{children}<RefusedWorkoutCard assignments={rest.rows} /></>;
+  if (!on) return <>{children}<RefusedWorkoutCard assignments={rest.rows} />{tip}</>;
   return (
     <>
       <TrainMasthead {...rest}>{children}</TrainMasthead>
+      {tip}
       {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} reading={reading} wait={wait} userId={userId} /> : null}
     </>
   );

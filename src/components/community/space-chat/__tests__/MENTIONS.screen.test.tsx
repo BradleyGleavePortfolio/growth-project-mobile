@@ -30,6 +30,7 @@ jest.mock('../../../../hooks/useNetworkStatus', () => ({
 // The coach's cohort row; `visibility` is what GET /community/cohorts sends (absent: an older server).
 const mockSpace: { visibility?: string } = {};
 jest.mock('../../../../hooks/useCommunity', () => ({
+  useCommunityMe: () => ({}),
   useCommunityCohorts: () => ({
     data: { cohorts: [{ id: 'space-a', workspace_id: 'ws', name: 'Morning crew', member_count: 3, my_role: 'coach', kind: 'chat', ...mockSpace }] },
     isLoading: false, isError: false,

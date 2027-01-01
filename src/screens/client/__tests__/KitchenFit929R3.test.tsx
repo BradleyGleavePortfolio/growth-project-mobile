@@ -44,6 +44,18 @@ describe.each([11, 12, 20])('the progress strip with %i items', (total) => {
     const shrunk = Math.min(width, (MASTHEAD_AT_320 - gap * (n - 1)) / n);
     expect(shrunk).toBeGreaterThanOrEqual(12);
   });
+
+  // GROCERY-PAGE-M: the words stand beside the strip, as drawn (page 38). A row wraps by the strip's basis, not by its dashes.
+  it('leaves room for "56 to get." beside it on a 360 phone, also with text at 130 percent, and is no longer than its dashes', async () => {
+    await render(<StyleCDashes total={total} done={0} label={`${total} to get.`} />);
+    const row = screen.root!.children.find((node) => typeof node !== 'string' && node.props.accessibilityElementsHidden === true);
+    if (!row || typeof row === 'string') throw new Error('No dash strip rendered');
+    const { flexBasis, flexGrow, maxWidth } = flat(row.props.style);
+    const n = Math.min(total, 12);
+    const words = 95; // measured in a browser: 94.2 at 130 percent
+    expect(Number(flexBasis) + 12 + words).toBeLessThanOrEqual(360 - 2 * layout.gutter);
+    expect({ flexGrow, maxWidth }).toEqual({ flexGrow: 1, maxWidth: 22 * n + 5 * (n - 1) });
+  });
 });
 
 it('Recipes groups a four-digit kcal as the app does elsewhere', async () => {

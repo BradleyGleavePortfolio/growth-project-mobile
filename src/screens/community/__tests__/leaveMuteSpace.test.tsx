@@ -8,6 +8,7 @@ import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { authEvents } from '../../../utils/authEvents';
+import { clearUserCache, setUserCache } from '../../../lib/userCache';
 
 const mockDisk = new Map<string, string>();
 jest.mock('../../../storage/mmkv', () => ({
@@ -17,6 +18,12 @@ jest.mock('../../../storage/mmkv', () => ({
     set: async (k: string, v: string) => { mockDisk.set(k, v); },
     delete: async (k: string) => { mockDisk.delete(k); },
     getAllKeys: async () => [...mockDisk.keys()],
+  },
+  prefsStorage: {
+    getString: () => undefined,
+    getStringAsync: async (k: string) => mockDisk.get(k),
+    set: async (k: string, v: string) => { mockDisk.set(k, v); },
+    delete: async (k: string) => { mockDisk.delete(k); },
   },
 }));
 jest.mock('../../../theme/useTheme', () => {
@@ -69,10 +76,12 @@ jest.mock('../../../hooks/useCommunity', () => {
   };
 });
 jest.mock('../../../components/community/SafetyMenu', () => {
-  const { Text } = jest.requireActual('react-native');
-  return (p: { testID: string; authorUserId: string; onBlocked?: (id: string) => void }) => (
-    <Text testID={p.testID} accessibilityLabel="Report or block" onPress={() => p.onBlocked?.(p.authorUserId)}>menu</Text>
-  );
+  // CHAT-LOOK-M: no ••• of its own; the page runs the Block a hold or a screen reader chose through its handle.
+  const { forwardRef, useImperativeHandle } = jest.requireActual('react');
+  return forwardRef((p: { authorUserId: string; onBlocked?: (id: string) => void }, ref: unknown) => {
+    useImperativeHandle(ref, () => ({ open: () => true, block: () => { p.onBlocked?.(p.authorUserId); return true; } }));
+    return null;
+  });
 });
 // The realtime channel stands in: the ping handler useCommunityBadge subscribes is kept for L11 to call.
 const mockPing: { current: ((p?: { event: string }) => void) | null } = { current: null };
@@ -335,6 +344,21 @@ describe('LEAVE-MUTE-M leave, Undo and Join again', () => {
     expect(r.getByTestId('space-chat-bell')).toBeTruthy();
   });
 
+  it.each([
+    ['the coach', 'coach', 'coach', 'This space is no longer available. Go back and refresh.'],
+    ['a client', 'client', 'student', GONE_LINE],
+  ])('Mute all in a space that is gone: %s reads that role\'s sentence (#CABO-E6)', async (_n, inSpace, role, line) => {
+    mockRole = inSpace;
+    await setUserCache({ id: 'me-1', email: 'me-1', role });
+    const r = await open();
+    mockApi.put.mockImplementationOnce(async () => { throw fail(404, 'community.cohort.not_found'); });
+    const menu = within(await openMenu(r));
+    await waitFor(() => expect(menu.getByLabelText('Mute low priority').props.accessibilityState).toEqual(expect.objectContaining({ checked: true })));
+    await fireEvent.press(menu.getByLabelText('Mute all'));
+    expect(within(await r.findByTestId('space-toast')).getByText(line)).toBeTruthy();
+    await clearUserCache();
+  });
+
   it('L7: a left space opened from the tree: its rows, the band with LM-14 and Join again where the box was, no box and no bell; Join again posts once and the box comes back after the answer', async () => {
     mockLeft.set('c-chat', '2026-11-27T16:00:00.000Z');
     const r = await open();
@@ -402,9 +426,9 @@ describe('LEAVE-MUTE-M "{name} left" (D2d op 2)', () => {
     await act(async () => { await client.invalidateQueries(); });
     await r.findByText('body m4', HIDDEN);
     expect(r.getByText('Riley Park left')).toBeTruthy();
-    // A block of Riley (the row's menu): her rows and her line go at once, before any read.
+    // A block of Riley (the row's own Block): her rows and her line go at once, before any read.
     mockApi.get.mockImplementation(() => new Promise(() => undefined));
-    await fireEvent.press(r.getByTestId('space-chat-menu-m2'));
+    await fireEvent(r.getByLabelText(/body m2$/), 'accessibilityAction', { nativeEvent: { actionName: 'block' } });
     await waitFor(() => expect(r.queryByText('Riley Park left')).toBeNull());
     expect(r.queryByText('body m2', HIDDEN)).toBeNull();
     expect(r.getByText('Jo Lane left')).toBeTruthy();

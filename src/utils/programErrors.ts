@@ -90,6 +90,14 @@ const KNOWN: Record<string, { message: string; reload?: boolean }> = {
   copy_day_empty: {
     message: "The day you picked has no workout to copy. Pick a filled day.",
   },
+  // COPY-WEEK-M: the server's own sentences.
+  copy_week_target: { message: "Pick at least one other week to copy into." },
+  copy_week_empty: { message: "This week has no workouts to copy.", reload: true },
+  copy_week_nothing: { message: "Every day is filled already, so nothing was copied.", reload: true },
+  copy_undo_gone: {
+    message: "The program was changed after the copy, so it cannot be undone in one step.",
+    reload: true,
+  },
   program_in_package_needs_a_day: {
     message:
       "A package delivers this program, so it must keep at least one workout. Add another day before clearing this one, or remove the program from the package.",
@@ -123,7 +131,7 @@ const KNOWN: Record<string, { message: string; reload?: boolean }> = {
       "This regime is archived. Restore it before adding it to a package.",
   },
   invalid_start_date: {
-    message: "Enter the start date as YYYY-MM-DD, for example 2026-10-05.",
+    message: "Enter the start date as month, day, year, for example 10/05/2026.",
   },
   program_already_assigned: {
     message:
@@ -345,12 +353,16 @@ export function describeProgramFailure(
   };
 }
 
-/** Per-client bulk-assign outcome copy (server message wins when present). */
+/** The server's codes for a client who is not on the coach's list: gone, archived, left or moved. */
+export const OFF_THE_LIST = ["client_not_found", "not_your_client"];
+
+/** Per-client bulk-assign outcome copy. Of who is off the list the server's own sentence, as on the page for several. */
 export function bulkResultCopy(
   code: string | undefined,
   serverMessage: string | undefined,
 ): string {
-  if (code && KNOWN[code]) return KNOWN[code].message;
+  if (code && KNOWN[code] && !(serverMessage && OFF_THE_LIST.includes(code)))
+    return KNOWN[code].message;
   if (serverMessage) return serverMessage;
   return "Not assigned. Retry this client; contact support if it fails again.";
 }

@@ -15,6 +15,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { RECIPES_CAN_BE_WRITTEN, RECIPES_READY } from '../../config/recipesAvailability';
 
 const SRC = path.resolve(__dirname, '..', '..');
 const ROOT = path.resolve(SRC, '..');
@@ -180,14 +181,11 @@ describe('the retired Shopping list screen stays cut (SHOPPING-CUT-M, owner 203-
     expect(fs.existsSync(path.join(SRC, 'screens', 'client', 'ShoppingListScreen.tsx'))).toBe(false);
   });
 
-  it('G4 (control): the same walk finds GroceryList registered once and opened from More and the Prep guide', () => {
+  it('G4 (control): the same walk finds GroceryList registered once, in Food, and every page that opens it; You is none (GROCERY-FOOD-M)', () => {
     const nav = code.find((f) => f.file === path.join('navigation', 'ClientNavigator.tsx'));
-    expect(nav?.text.match(REGISTERS('GroceryList')) ?? []).toHaveLength(1);
-    const openers = code.filter((f) => OPENS('GroceryList').test(f.text)).map((f) => f.file);
-    expect(openers).toEqual(expect.arrayContaining([
-      path.join('screens', 'client', 'MoreScreen.tsx'),
-      path.join('screens', 'client', 'PrepGuideScreen.tsx'),
-    ]));
+    expect(nav?.text.match(/<\w+\.Screen name="GroceryList"/g)).toEqual(['<FoodStackNav.Screen name="GroceryList"']);
+    const openers = code.filter((f) => OPENS('GroceryList').test(f.text)).map((f) => path.basename(f.file)).sort();
+    expect(openers).toEqual(['KitchenMenu.tsx', 'KitchenScreen.tsx', 'PlanMealScreen.tsx', 'PrepGuideScreen.tsx', 'RecipeDetailScreen.tsx']);
   });
 });
 
@@ -198,13 +196,17 @@ describe('no door to a page that is empty for everybody (STORE-ROWS-M, #203-E221
     .map(({ file }) => path.relative(path.join(SRC, 'screens'), file)).sort();
 
   it.each([
-    ['Recipes', [path.join('client', 'MoreScreen.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
-    ['PrepGuide', [path.join('client', 'MoreScreen.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
+    ['Recipes', [path.join('client', 'kitchen', 'KitchenMenu.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
+    ['PrepGuide', [path.join('client', 'kitchen', 'KitchenMenu.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
     ['CoachGuidelines', [path.join('client', 'learn', 'LearnScreen.tsx')], null], // Learn itself waits for learnHub
     ['ImportData', [path.join('coach', 'SettingsScreen.tsx')], 'IMPORT_FROM_OTHER_APPS_READY'],
   ])('%s: only these files hold a door, and each asks whether the page is ready', (route, files, ready) => {
     expect(openers(route)).toEqual(files);
     for (const file of ready ? files : []) expect(read('screens', file).split(ready as string).length).toBeGreaterThan(2); // import and use
     expect(CLIENT_NAV.includes(`name="${route}"`) || COACH_NAV.includes(`name="${route}"`)).toBe(true); // the route stays
+  });
+  it('RECIPES-ON-M: the client has the library to open, a coach has no recipe to link yet', () => {
+    expect([RECIPES_READY, RECIPES_CAN_BE_WRITTEN]).toEqual([true, false]);
+    expect(read('screens', path.join('coach', 'CoachMealTemplatesScreen.tsx'))).not.toContain('RECIPES_READY');
   });
 });

@@ -16,6 +16,7 @@ import MessagesScreen from '../screens/coach/MessagesScreen';
 import SettingsScreen from '../screens/coach/SettingsScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
+import ClientPlanScreen, { type ClientPlanParamList } from '../screens/coach/client-plan/ClientPlanScreen';
 import ProgramsStackNavigator from './ProgramsStackNavigator';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
@@ -48,6 +49,7 @@ import { featureFlags } from '../config/featureFlags';
 // bottom-tab ONLY when `featureFlags.coachCommunity` is true; when the flag is
 // OFF the tab does not render and none of the six routes register.
 import CoachCommunityNavigator from './CoachCommunityNavigator';
+import { chatHidesTabBar } from './chatTabBar';
 // AUDIT-10-125 B-1: the community report queue is reachable from the coach
 // Messages header (CommunityReportsEntry) even while the coach Community tab
 // is off, so member reports always have a moderator screen (Apple 1.2).
@@ -78,6 +80,7 @@ import CoachInvitesScreen from '../screens/coach/CoachInvitesScreen';
 // Concierge Phase 1 — scheduling coach surfaces.
 import CoachAvailabilityEditorScreen from '../screens/coach/CoachAvailabilityEditorScreen';
 import CoachBookingInboxScreen from '../screens/coach/CoachBookingInboxScreen';
+import CoachSessionScreen from '../screens/coach/session/CoachSessionScreen';
 // S-SCHED — appointment types manager + time off, next to Availability.
 import CoachAppointmentTypesScreen from '../screens/coach/CoachAppointmentTypesScreen';
 import CoachTimeOffScreen from '../screens/coach/CoachTimeOffScreen';
@@ -90,6 +93,15 @@ import CoachBroadcastsScreen from '../screens/coach/broadcasts/CoachBroadcastsSc
 // M-FEATURED-123 — owner-only featured coach editor (Settings > Owner).
 import FeaturedCoachEditorScreen from '../screens/coach/featured/FeaturedCoachEditorScreen';
 import BroadcastComposerScreen from '../screens/coach/broadcasts/BroadcastComposerScreen';
+import SelectClientsScreen from '../screens/coach/several/SelectClientsScreen';
+import AskCheckInScreen from '../screens/coach/several/AskCheckInScreen';
+import GiveWorkoutScreen from '../screens/coach/several/GiveWorkoutScreen';
+import SeveralChooseScreen from '../screens/coach/several/SeveralChooseScreen';
+import SeveralGivenScreen from '../screens/coach/several/SeveralGivenScreen';
+import ProgramAssignScreen from '../screens/coach/programs/ProgramAssignScreen';
+import MealPlanAssignScreen from '../screens/coach/meals/MealPlanAssignScreen';
+import SeveralActionsScreen from '../screens/coach/several/SeveralActionsScreen';
+import type { LookupFilter } from '../utils/coach/clientLookup';
 // Coach AI v1 — generate/edit/approve workout and insight drafts per client.
 import AIWorkoutDraftScreen from '../screens/coach/AIWorkoutDraftScreen';
 import ClientInsightScreen from '../screens/coach/ClientInsightScreen';
@@ -136,7 +148,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
-import { chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
+import { chatOpensSpaces, CoachUnread, onMessagesTap, onUnreadWanted } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
@@ -202,9 +214,20 @@ type CoachSetupParams = { section: 'get_paid' | 'invite' } | undefined;
 
 export type ClientsStackParamList = {
   /** view 'needs' (lookup flag on): the Needs you list at any roster size, for the coach Home's Needs you tile. */
-  ClientsList: { view?: 'needs' } | undefined;
+  ClientsList: { view?: 'needs'; /** One quiet line after something was done for several clients. */ said?: string } | undefined;
+  /** SEVERAL-PICK-M: `from` is the list's filter and words, `ids` who is picked at the start, `change` the picking laid over a message. */
+  SelectClients: { from?: { filter: LookupFilter | 'ended' | null; query: string }; ids?: string[]; change?: boolean };
+  SeveralActions: { ids: string[] };
+  AskCheckIn: { ids: string[] };
+  /** SEVERAL-GIVE-M: which program or day plan, then the page that gives it (the Programs tab's own, for these clients), then who got it. */
+  SeveralChoose: { kind: 'program' | 'workout' | 'meal'; ids: string[] };
+  ProgramAssign: { programId: string; clientIds?: string[] };
+  MealPlanAssign: { planId: string; clientIds?: string[] };
+  GiveWorkout: { planId: string; name: string; clientIds: string[] };
+  SeveralGiven: { run: number };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
   ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
+  ClientPlan: ClientPlanParamList['ClientPlan'];
   /**
    * S14 round 3: the coach-only wearable coaching prompts for one client,
    * opened from the client's Health tab. Registered only behind
@@ -245,6 +268,8 @@ export type ClientsStackParamList = {
   /** Concierge Phase 1 — scheduling coach surfaces. */
   CoachAvailabilityEditor:  { coachId: string };
   CoachBookingInbox:        undefined;
+  /** COACH-SESSION-C-M: one booked session. */
+  CoachSession:             { sessionId: string };
   /** S-SCHED — appointment types (create / edit / archive) and time off. */
   CoachAppointmentTypes:    { coachId?: string } | undefined;
   /** COACH-BOOK-M: a coach books a session. `startAt`: a day alone, "2027-01-13", or a whole moment as toISOString writes it. */
@@ -254,7 +279,8 @@ export type ClientsStackParamList = {
   CoachBookingOptions:      { rule?: BookingOptionKey } | undefined;
   /** M-BCAST-123 — coach broadcasts list and composer (server flag FEATURE_COACH_BROADCASTS). */
   CoachBroadcasts:          undefined;
-  CoachBroadcastComposer:   undefined;
+  /** `ids`: to these clients, picked by hand; without, the composer of Broadcasts. */
+  CoachBroadcastComposer:   { ids: string[] } | undefined;
   /** AUDIT-10-125 B-1 — community report queue and the reported post. */
   CoachCommunityModeration: undefined;
   CoachCommunityPostDetail: { postId: string; flagged?: boolean };
@@ -355,7 +381,7 @@ export type TeamStackParamList = {
 /** COACHTABS — the Calendar tab: the booking inbox, Hours and rules, and today's four booking settings screens. */
 export type CalendarStackParamList = Pick<
   ClientsStackParamList,
-  'CoachBookingInbox' | 'CoachBook' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
+  'CoachBookingInbox' | 'CoachSession' | 'CoachBook' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
 > & { CoachHours: undefined };
 
 const Tab = createBottomTabNavigator<CoachTabParamList>();
@@ -432,6 +458,7 @@ function ClientsStackNavigator() {
     >
       <ClientsStack.Screen name="ClientsList"       component={ClientsListScreen} />
       <ClientsStack.Screen name="ClientDetail"      component={ClientDetailScreen} />
+      <ClientsStack.Screen name="ClientPlan"        component={ClientPlanScreen} />
       {featureFlags.communityWearablePrompts ? (
         <ClientsStack.Screen
           name="ClientWearablePrompts"
@@ -494,6 +521,7 @@ function ClientsStackNavigator() {
         name="CoachBookingInbox"
         component={CoachBookingInboxScreen}
       />
+      <ClientsStack.Screen name="CoachSession" component={CoachSessionScreen} getId={({ params }) => params?.sessionId} />
       {/* COACH-BOOK-M: draws its own green top with Back. */}
       <ClientsStack.Screen name="CoachBook" component={CoachBookScreen} />
       {/* COACH-BOOK-M: "Add one" on that page leads here; it stands under the phone's bar, as in the tab Calendar. */}
@@ -524,12 +552,21 @@ function ClientsStackNavigator() {
         options={{ ...forestBar, headerShown: true, title: 'Broadcasts', headerBackTitle: 'Back' }}
         layout={forestBarLayout}
       />
+      <ClientsStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
+      {/* SEVERAL-PICK-M: pick several clients, then one thing for all of them. Each draws its own green top. */}
+      <ClientsStack.Screen name="SelectClients" component={SelectClientsScreen} />
+      <ClientsStack.Screen name="SeveralActions" component={SeveralActionsScreen} />
+      <ClientsStack.Screen name="AskCheckIn" component={AskCheckInScreen} />
+      <ClientsStack.Screen name="SeveralChoose" component={SeveralChooseScreen} />
       <ClientsStack.Screen
-        name="CoachBroadcastComposer"
-        component={BroadcastComposerScreen}
-        options={{ ...forestBar, headerShown: true, title: 'New broadcast', headerBackTitle: 'Back' }}
+        name="ProgramAssign"
+        component={ProgramAssignScreen}
+        options={{ ...forestBar, headerShown: true, title: 'Assign program', headerBackTitle: 'Back' }}
         layout={forestBarLayout}
       />
+      <ClientsStack.Screen name="MealPlanAssign" component={MealPlanAssignScreen} />
+      <ClientsStack.Screen name="GiveWorkout" component={GiveWorkoutScreen} />
+      <ClientsStack.Screen name="SeveralGiven" component={SeveralGivenScreen} />
       {/* AUDIT-10-125 B-1 — opened from CommunityReportsEntry (coach Messages header). */}
       <ClientsStack.Screen
         name="CoachCommunityModeration"
@@ -543,14 +580,17 @@ function ClientsStackNavigator() {
         options={{ ...forestBar, headerShown: true, title: 'Reported post', headerBackTitle: 'Back' }}
         layout={forestBarLayout}
       />
-      {/* Coach AI v1 — companion routes for the per-client generate/edit/approve flow. */}
+      {/* Coach AI v1 — companion routes for the per-client generate/edit/approve flow. One page per draft (getId): the
+          answer to an ask opens over a draft that is open and never takes its place, with what was typed there. */}
       <ClientsStack.Screen
         name="AIWorkoutDraft"
         component={AIWorkoutDraftScreen}
+        getId={({ params }) => params?.draftId}
       />
       <ClientsStack.Screen
         name="ClientInsight"
         component={ClientInsightScreen}
+        getId={({ params }) => params?.draftId}
       />
       {/* Stream 2 — pending AI execution drafts inbox. */}
       <ClientsStack.Screen
@@ -752,6 +792,8 @@ function CalendarStackNavigator() {
           ),
         })}
       />
+      {/* COACH-SESSION-C-M: the page brings its own green top, so no bar and no band; each session has a page of its own. */}
+      <CalendarStack.Screen name="CoachSession" component={CoachSessionScreen} getId={({ params }) => params?.sessionId} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
       {/* COACH-BOOK-M: draws its own green top, and the strip behind the clock with it. */}
       <CalendarStack.Screen name="CoachBook" component={CoachBookScreen} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
       <CalendarStack.Screen name="CoachHours" component={CoachHoursScreen} />
@@ -778,7 +820,7 @@ function MessagesStackNavigator() {
       <MessagesStack.Screen name="ContactView" component={ContactView} />
       <MessagesStack.Screen name="CoachSetup" component={CoachSetupScreen} />
       <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} layout={forestBarLayout} />
-      <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} options={header('New broadcast')} layout={forestBarLayout} />
+      <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
       <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachCommunityPostDetail" component={CoachCommunityPostDetailScreen} options={header('Reported post')} layout={forestBarLayout} />
     </MessagesStack.Navigator>
@@ -846,11 +888,14 @@ export function useCoachUnreadPolling(): number | undefined {
   coachId.current = useCurrentUser()?.id;
   useEffect(() => {
     let mounted = true;
+    let [turn, shown, wanted] = [0, 0, 0]; // reads sent, the newest one answered, the last call from outside (ms)
     const refresh = async () => {
+      const mine = ++turn;
       try {
         const asked = coachId.current;
         const res = await coachApi.getUnreadCounts();
-        if (!mounted) return;
+        if (!mounted || mine < shown) return; // a slow older answer never takes a newer one's place
+        shown = mine;
         rememberUnreadCounts(asked ?? coachId.current, res);
         setTotal(Number(res.data?.total ?? 0));
       } catch (err) {
@@ -860,12 +905,20 @@ export function useCoachUnreadPolling(): number | undefined {
       }
     };
     refresh();
+    // The spaces home came to the front or was pulled (readUnreadAgain); two within a second are one read.
+    const again = () => {
+      if (Math.abs(Date.now() - wanted) < 1000) return;
+      wanted = Date.now();
+      refresh();
+    };
+    onUnreadWanted.add(again);
     const id = setInterval(refresh, 30000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
     return () => {
       mounted = false;
+      onUnreadWanted.delete(again);
       clearInterval(id);
       sub.remove();
     };
@@ -966,14 +1019,14 @@ export default function CoachNavigator() {
             {children}
           </FitText>
         ),
-        tabBarStyle: {
+        tabBarStyle: [{
           backgroundColor: sc.bgPrimary,
           borderTopColor: sc.border,
           borderTopWidth: StyleSheet.hairlineWidth,
           paddingBottom: 4 + insets.bottom,
           paddingTop: 4,
           height: 60 + insets.bottom,
-        },
+        }, chatHidesTabBar(route, navigation) && { display: 'none' }], // COACH-CHAT-BOX-M: a client's chat is the whole screen
       })}
       screenListeners={({ navigation, route }) => ({
         tabPress: () => {
@@ -1100,7 +1153,7 @@ export default function CoachNavigator() {
         />
       )}
       {/* Community v1-6 — coach community tab. Registered ONLY when the
-          feature flag is true; when OFF the tab is absent and none of the six
+          feature flag is true; when OFF the tab is absent and none of the
           CoachCommunity routes register (the flag-OFF deep-link test asserts
           this). The coach lands on the existing home as today. */}
       {featureFlags.coachCommunity && (
@@ -1115,7 +1168,12 @@ export default function CoachNavigator() {
             ),
             // FIN-871R6 (m#879 Opus B2 / Sol B879-2): the space chat is full screen (GOAL 05b), as on the member side;
             // the bar steps aside so the composer sits at the bottom edge (EntryTabBar reads the open route's style).
-            ...(getFocusedRouteNameFromRoute(route) === 'CommunitySpaceChat' ? { tabBarStyle: { display: 'none' as const } } : {}),
+            // COACH-EDIT-LAYOUT-M (#ALM-E202): and in a thread and on the forms; Home, Direct messages, Inbox and Events keep it.
+            ...([
+              'CommunitySpaceChat', 'CommunitySpaceThread', 'CoachAnnounce', 'CoachCommunityNewSpace', 'CoachCommunityEditLayout',
+              'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch',
+              'CoachChallengeEdit',
+            ].includes(getFocusedRouteNameFromRoute(route) ?? '') ? { tabBarStyle: { display: 'none' as const } } : {}),
           })}
         />
       )}

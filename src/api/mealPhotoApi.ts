@@ -4,6 +4,7 @@
 // never logged or sent anywhere else.
 import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
 import api from '../services/api';
+import type { FoodPhoto } from '../types';
 
 /** Backend IMAGE_MAX_BYTES (community-image-store.ts:35) and AttachMealPhotoDto's sides of 1 to 10000 (meal-photo.dto.ts). */
 export const MEAL_PHOTO_MAX_BYTES = 10_485_760;
@@ -36,7 +37,7 @@ export const mealPhotoApi = {
     return { key: data.key, expiresAt: Date.parse(data.expires_at) };
   },
 
-  /** PUT /log/food/:id/photo with the key and the photo's real pixel size (LS-1237R1 N2). */
+  /** PUT /log/food/:id/photo with the key and the photo's real pixel size (LS-1237R1 N2). It answers with the photo and a link to it. */
   attach: (entryId: string, photo: { key: string; width: number; height: number }) =>
-    api.put(`/log/food/${encodeURIComponent(entryId)}/photo`, photo),
+    api.put<{ entry_id: string; photo?: FoodPhoto | null } | undefined>(`/log/food/${encodeURIComponent(entryId)}/photo`, photo),
 };

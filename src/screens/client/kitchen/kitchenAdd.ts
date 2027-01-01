@@ -5,7 +5,10 @@
  * go. The caller checks the connection first (R7: no queue) and sends one at a time; this reads the answer only.
  */
 import { savedFoodsApi } from '../../../api/savedFoodsApi';
+import { sessionGeneration } from '../../../services/sessionFence';
 import type { MealType } from '../../../types';
+import { answeredRows, countAnswered } from '../../../utils/log/answeredFood';
+import { mealPhotoAfterSave } from '../../../utils/log/mealPhoto';
 import { isSaveKeyKept, withSaveKey } from '../../../utils/log/saveKey';
 import { MEAL_SECTIONS } from '../../../utils/log/types';
 import { addIntent, failureOf } from './kitchen';
@@ -18,9 +21,14 @@ import { addIntent, failureOf } from './kitchen';
 export type AddOutcome = 'added' | 'empty' | 'food-not-found' | 'meal-gone' | 'lost' | 'refused';
 
 export async function addSavedMeal(mealId: string, date: string, meal: MealType): Promise<AddOutcome> {
+  const session = sessionGeneration();
   try {
     const res = await withSaveKey(addIntent(mealId, date, meal), (key) => savedFoodsApi.log(mealId, { date, meal_type: meal }, key));
-    return Array.isArray(res.data) && res.data.length > 0 ? 'added' : 'empty';
+    if (!Array.isArray(res.data) || res.data.length === 0) return 'empty';
+    if (sessionGeneration() === session) countAnswered(answeredRows(res.data, date));
+    // FOOD-PHOTO-M: from the Add sheet, the meal's first food takes the photo the sheet keeps, as every other food does.
+    mealPhotoAfterSave({ date, meal_type: meal }, (res.data[0] as { id?: string } | null)?.id ?? null);
+    return 'added';
   } catch (err) {
     const { status, message } = failureOf(err);
     if (status === 404) return /saved meal/i.test(message) ? 'meal-gone' : 'food-not-found';

@@ -81,7 +81,7 @@ afterEach(() => { jest.restoreAllMocks(); });
 
 it('the days are held against the day of the client, which the week knows', async () => {
   mockPlan.mockResolvedValue(plan([], [{ id: 'd', name: 'Push day', from: 'you', planned_on: '2026-12-24' }]));
-  expect(words(await open())).toEqual(["On Maya's plan now", 'Push day', 'Was planned for Thursday, December 24', 'Remove']);
+  expect(words(await open())).toEqual(["On Maya's plan now", 'Push day', 'Was planned for Thursday, December 24', 'Edit', 'Remove']);
   expect(mockPlan.mock.calls).toEqual([['/coach/clients/client-a/planned-workouts']]);
 });
 
@@ -91,7 +91,7 @@ it.each<[string, unknown, number]>([
   if (answer) mockWeek.mockResolvedValue(answer); else mockWeek.mockRejectedValue(new Error('Network Error'));
   const v = await open();
   expect([mockPlan.mock.calls.length, v.queryAllByTestId('client-plan-now').length]).toEqual([asked, asked]);
-  expect(v.getByText('Build a program for Maya with AI')).toBeTruthy();
+  expect(v.getByText('Build a program for Maya with Roman')).toBeTruthy();
 });
 
 it('after a removal the week at the top of the file is read again and drawn', async () => {
@@ -130,7 +130,7 @@ it('SMALL-TRUTHS-5-M: the program is given again in Programs and the coach comes
   await settle(() => ref.navigate('ClientMessages', { clientId: 'client-a', clientName: 'Maya Lopez' }));
   mockPlan.mockResolvedValue(plan([{ ...program, id: 'copy-9', first_on: '2026-12-28', last_on: '2027-02-21', done: 0, left: 16 }]));
   await settle(() => ref.goBack());
-  expect(words(v)).toEqual(["On Maya's plan now", 'Strength Base', 'Dec 28 to Feb 21', '0 of 16 workouts done, 16 left', 'Remove']);
+  expect(words(v)).toEqual(["On Maya's plan now", 'Strength Base', 'Dec 28 to Feb 21', '0 of 16 workouts done, 16 left', 'Edit', 'Remove']);
 });
 
 it('the file of another client opens while a removal runs: nothing of the first one stands there', async () => {
@@ -142,6 +142,6 @@ it('the file of another client opens while a removal runs: nothing of the first 
   await settle(() => ref.navigate({ name: 'ClientDetail', params: { clientId: 'client-b', clientName: 'Noah Kim' }, merge: false } as never));
   await workouts(v);
   await settle(() => done({ data: { removed: 11, kept: 5 } }));
-  expect(words(v)).toEqual(["On Noah's plan now", 'Hypertrophy', 'Dec 1 to Jan 25', '5 of 16 workouts done, 11 left', 'Remove']);
+  expect(words(v)).toEqual(["On Noah's plan now", 'Hypertrophy', 'Dec 1 to Jan 25', '5 of 16 workouts done, 11 left', 'Edit', 'Remove']);
   expect(v.queryByText(/Maya|Strength Base/)).toBeNull();
 });

@@ -1,32 +1,62 @@
 /**
  * homeTiles — the numbers inside the Home tiles (UI-1 rings and tiles). Pure, so
  * every rule is unit tested: real data only, "—" while a read is pending, failed
- * or empty (today's Home placeholder), and Steps says "Connect" without Health.
+ * or empty (today's Home placeholder), and Sleep and Steps say "Connect" without
+ * Health: only once the client's connections list none connected.
  */
 import { formatCount, formatHm } from './homeRings';
 import { clockOf } from '../../../utils/log/foodTimeline';
+import { weightPeriod, weightTrend } from '../../progress/weightTrend';
 import { ENERGY_LABELS, MOOD_LABELS } from '../../../screens/client/habits/constants';
+import * as P from '../../../screens/client/progress/progressV2';
 import type { WeightLog } from '../../../types';
 
 /** value: serif number; small: muted text after it; sub: muted foot lines; progress: bar (null = no bar). */
 export interface TileView { value: string; small: string; sub: string; progress: number | null }
 
 const DASH: TileView = { value: '—', small: '', sub: '', progress: null };
+/** FIRST-WEEK-M: a read that answered with nothing. The tile says what a tap does; a dash is only for "not known". */
+export const TILE_PROMPT = { weight: 'Log weight', habits: 'Start with one', checkIn: 'Check in' } as const;
 const ML_PER_OZ = 29.5735;
-const KG_PER_LB = 0.45359237;
 const one = (n: number): string => String(Math.round(n * 10) / 10);
 const frac = (n: number, of: number): number => (of > 0 ? Math.max(0, Math.min(1, n / of)) : 0);
 
-export function proteinTile(i: {
-  ready: boolean; protein?: number; carbs?: number; fat?: number; target?: number; simple: boolean;
-}): TileView {
+/** Carbs against the target, with the fat under it (RINGS-TODAY-M; Protein has its ring). The lighter start (simple macro mode) has no such tile. */
+export function carbsTile(i: { ready: boolean; carbs?: number; fat?: number; target?: number; fatTarget?: number }): TileView {
   const target = i.target && i.target > 0 ? Math.round(i.target) : 0;
   const small = target ? `of ${formatCount(target)}` : '';
   if (!i.ready) return { ...DASH, small };
-  const protein = Math.max(0, Math.round(i.protein ?? 0));
-  // The lighter start (simple macro mode) shows calories and protein only.
-  const sub = i.simple ? '' : `Carbs ${Math.round(i.carbs ?? 0)} g\nFat ${Math.round(i.fat ?? 0)} g`;
-  return { value: `${protein} g`, small, sub, progress: target ? frac(protein, target) : null };
+  const carbs = Math.max(0, Math.round(i.carbs ?? 0));
+  const fatOf = i.fatTarget && i.fatTarget > 0 ? ` of ${formatCount(i.fatTarget)}` : '';
+  return { value: `${carbs} g`, small, sub: `Fat ${Math.max(0, Math.round(i.fat ?? 0))} g${fatOf}`, progress: target ? frac(carbs, target) : null };
+}
+
+/** 'unknown': a read is still pending or failed, so the tile shows "—", never "Connect". */
+export type SleepSource = 'health' | 'checkin' | 'none' | 'unknown';
+export type ReadState = 'pending' | 'failed' | 'ok';
+
+/** Last night: the recovery with the sleep under it, else the hours, from Health or from today's check-in. */
+export function sleepTile(input: {
+  recovery: number | null;
+  asleepMin: number | null;
+  checkInHours: number | null | undefined;
+  reads: { health: ReadState; checkIn: ReadState };
+  /** noHealthSource: the one state that may say "Connect" (and opens Connections). */
+  noSource: boolean;
+}): TileView & { source: SleepSource } {
+  if (input.recovery !== null) {
+    const sub = input.asleepMin !== null ? `${formatHm(input.asleepMin)} asleep` : '';
+    return { value: `${Math.round(input.recovery)}%`, small: 'recovered', sub, progress: null, source: 'health' };
+  }
+  const asleep = (hours: number, source: SleepSource) => ({ value: `${one(hours)} h`, small: 'asleep', sub: '', progress: null, source });
+  if (input.asleepMin !== null) return asleep(input.asleepMin / 60, 'health');
+  if (input.reads.health === 'pending') return { ...DASH, source: 'unknown' };
+  // Health answered with no sleep, or failed: the check-in's verified hours still count.
+  const hours = typeof input.checkInHours === 'number' && input.checkInHours > 0 ? input.checkInHours : null;
+  if (hours !== null) return asleep(hours, 'checkin');
+  // A connected client with nothing for last night keeps the dash, never "Connect".
+  if (input.reads.health !== 'ok' || input.reads.checkIn !== 'ok' || !input.noSource) return { ...DASH, source: 'unknown' };
+  return { ...DASH, value: 'Connect', source: 'none' };
 }
 
 /** Water against the Food log's goal (Settings, starter goal by default), in the client's units. */
@@ -38,17 +68,23 @@ export function waterTile(i: { ready: boolean; oz: number; goalOz: number; metri
   return { value, small: goal, sub: '', progress: null };
 }
 
-export function weightTile(rows: WeightLog[] | null, metric: boolean): TileView & { points: number[] } {
-  const logs = (rows ?? []).filter((r) => Number.isFinite(r.weight) && r.weight > 0)
-    .sort((a, b) => (a.date === b.date ? a.createdAt.localeCompare(b.createdAt) : a.date.localeCompare(b.date)));
-  if (logs.length === 0) return { ...DASH, points: [] };
-  const unit = metric ? 'kg' : 'lb';
-  const points = logs.map((l) => (metric ? l.weight * KG_PER_LB : l.weight));
-  const latest = points[points.length - 1] as number;
-  const change = latest - (points[0] as number);
-  // The mockup's line says "Down"; a gain or no change shows the number and trend only.
-  const sub = logs.length > 1 && Math.round(change * 10) < 0 ? `Down ${one(-change)} ${unit} in 30 days` : '';
-  return { value: one(latest), small: unit, sub, progress: null, points: points.length > 1 ? points : [] };
+/**
+ * The newest weigh-in of the client's one line of weights (progress/oneWeight.ts, oldest first), with the words and the line of its trend
+ * over 30 days: number, words and line are those of Progress over Month (ONE-NEWEST-WEIGHT-M). Not `whole` yet: the number alone,
+ * and with no number a dash: a scale may still answer (FIRST-WEEK-M).
+ */
+export function weightTile(line: WeightLog[] | null, unit: P.WeightUnit, today: string, whole = true): TileView & { points: number[] } {
+  const newest = line?.at(-1);
+  if (!line || !newest) return { ...DASH, ...(line && whole ? { value: TILE_PROMPT.weight } : null), points: [] };
+  const days = whole ? weightPeriod(weightTrend(P.samplesOf(line), P.dayX(today)), '30D') : [];
+  // Two weigh-ins make a trend, and one of them is of these 30 days: nobody's month is drawn without a weigh-in in it.
+  const drawn = (days.at(-1)?.count ?? 0) > 1 && days.some((d) => d.weight !== undefined);
+  const change = drawn ? P.trendSentence(line, '30D', unit, today) : null;
+  return {
+    value: P.one(P.toUnit(newest.weight, unit)), small: unit, progress: null, points: drawn ? days.map((d) => d.y) : [],
+    // The mockup's line says "Down"; a gain or no change shows the number and trend only.
+    sub: change?.startsWith('Down') ? change.replace(/\.$/, '') : '',
+  };
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -94,6 +130,7 @@ export function habitsTile(
   today: string,
 ): TileView {
   if (!rows || !logs) return DASH;
+  if (rows.length === 0) return { ...DASH, value: TILE_PROMPT.habits };
   const doneIds = new Set(logs.filter((l) => l.completed).map((l) => l.habit_id));
   // A habit ticked today stays in today's ring even on a day it was not planned.
   const habits = rows.filter((h) => doneIds.has(h.id) || plannedToday(h, today));
@@ -104,10 +141,11 @@ export function habitsTile(
   return { value: String(done.length), small: `of ${habits.length}`, sub, progress: null };
 }
 
-/** Today's check-in: the mood, or "Done" (the Calendar's word) for one without it, over the energy and the sleep it holds. */
+/** Today's check-in: the mood, or "Done" (the Calendar's word) for one without it, over the energy and the sleep it holds.
+ *  undefined: not read; null: there is none today. */
 export function checkInTile(checkIn: unknown): TileView {
   const c = (checkIn ?? null) as { mood?: number | null; energy?: number | null; sleep_hours?: number | string | null } | null;
-  if (!c) return DASH;
+  if (!c) return checkIn === null ? { ...DASH, value: TILE_PROMPT.checkIn } : DASH;
   const mood = typeof c.mood === 'number' ? MOOD_LABELS[c.mood] : undefined;
   const energy = typeof c.energy === 'number' ? ENERGY_LABELS[c.energy] : undefined;
   const slept = Number(c.sleep_hours);

@@ -1,22 +1,23 @@
 /**
  * LOGGER-WEEK-ONE-M: one weight is typed once. The weight of a set that is done goes to the later sets of the same exercise
- * that hold none, and each keeps the set it came from (`carriedFrom`): a correction there moves on to it, and last time's
- * numbers take its place when they arrive late. The mark is saved with the workout, so it is there after Resume too.
- * A number the client typed, a done set and the coach's own 0 carry no mark and are never changed. Reps are never copied.
+ * that hold none, and each keeps the set it came from (`carriedFrom`): a correction there moves on to it. The mark is saved
+ * with the workout, so it is there after Resume too. A number the client typed, a done set and the coach's own 0 carry no mark
+ * and are never changed. Reps are never copied.
+ * LINE-WEIGHT-CARRY-M: a number that stands there does not change by itself: last time's numbers, whenever they are read, are
+ * offered where nothing stands yet, and leave a carried weight alone.
  */
 import type { SessionExercise, SessionSet } from './types';
 
-const carried = (s: SessionSet) => s.carriedFrom !== undefined;
 const ownNumber = ({ carriedFrom: _from, ...s }: SessionSet): SessionSet => s;
 
-/** Set `from` is done: the sets that take its weight are later, not done, at 0, not the coach's 0, with no set last time at their place. */
+/** Set `from` is done: the sets that take its weight are later, not done, at 0 that nobody meant, with no set last time at their place. */
 export function carryWeight(exercise: SessionExercise, from: number, last: SessionSet[]): SessionExercise {
   const weight = exercise.sets[from]?.weight ?? 0;
   if (!(weight > 0)) return exercise;
   return {
     ...exercise,
     sets: exercise.sets.map((s, i) => (
-      i > from && !s.completed && s.weight <= 0 && !s.prescribedZero && !last[i] ? { ...s, weight, carriedFrom: from } : s
+      i > from && !s.completed && s.weight <= 0 && !s.prescribedZero && !s.typed0?.includes('weight') && !last[i] ? { ...s, weight, carriedFrom: from } : s
     )),
   };
 }
@@ -32,12 +33,6 @@ export function enterWeight(exercise: SessionExercise, at: number, weight: numbe
 /** Set `at` is done with the number it carries: its own from now on, a correction elsewhere leaves it alone. */
 export function ownWeight(exercise: SessionExercise, at: number): SessionExercise {
   return { ...exercise, sets: exercise.sets.map((s, i) => (i === at ? ownNumber(s) : s)) };
-}
-
-/** Last time's numbers are read after the tick: they stand where a carried weight stood. */
-export function lastTimeFirst(exercise: SessionExercise, last: SessionSet[]): SessionExercise {
-  if (!exercise.sets.some((s, i) => carried(s) && last[i])) return exercise;
-  return { ...exercise, sets: exercise.sets.map((s, i) => (carried(s) && last[i] ? { ...ownNumber(s), weight: 0 } : s)) };
 }
 
 /** Set `at` goes, and no number changes: a set that carries its weight keeps it as its own, and the other marks move up with their set. */

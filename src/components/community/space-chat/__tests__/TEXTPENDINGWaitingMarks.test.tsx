@@ -140,9 +140,10 @@ describe('W: the viewer\'s own text waiting offline draws the voice card\'s two 
     const speaking = all(row(r, 'l-1')).filter((n) => /Waiting to send/.test(String(n.props.accessibilityLabel ?? '')));
     expect(speaking).toHaveLength(1);
     expect(speaking[0]).toBe(who);
-    // Nothing fades (FR-871 Sol B4); the ••• stays; the text is drawn under the head as before.
+    // Nothing fades (FR-871 Sol B4); the text is drawn under the head as before. CHAT-LOOK-M (the owner, 12-27, no dots on
+    // a message): its Delete is the row's hold, and the row's action for a screen reader.
     for (const n of [m.circle, m.glyph as El, m.strike as El]) unfaded(n);
-    expect(r.getByTestId('space-chat-local-menu-l-1').props.accessibilityLabel).toBe('Delete this message');
+    expect(who.props.accessibilityActions).toEqual([{ name: 'delete', label: 'Delete this message' }]);
     expect(r.getByText('Hi', H)).toBeTruthy();
     await r.unmount();
   });
@@ -151,16 +152,17 @@ describe('W: the viewer\'s own text waiting offline draws the voice card\'s two 
 
 describe('U: every other row is drawn as before (no circle, no struck wifi and no clock in its head)', () => {
   const t = spaceTime(AT);
+  const drawn = t.replace(/ (am|pm)$/, ''); // CHAT-LOOK-M (GOAL 9): drawn "10:00", spoken whole
   const SERVER = { id: 'm-1', name: 'Ana', isCoach: false, createdAt: AT, authorId: 'u-ana', viewerUserId: 'u-1', offline: true };
   it.each([
     ['U1 own text waiting, online (next to go)', { ...TEXT, offline: false }, 'Mia', 'Mia, Sending…. Hi', 'Sending…'],
     ['U2 own text on its way', { ...TEXT, state: 'sending' }, 'Mia', 'Mia, Sending…. Hi', 'Sending…'],
     ['U3 own text not sent', { ...TEXT, state: 'failed' }, 'Mia', 'Mia, Not sent. Hi', 'Not sent'],
     ['U3 own text refused for its words', { ...TEXT, state: 'failed', rejected: true }, 'Mia', 'Mia, Not sent. Hi', 'Not sent'],
-    ['U4 own text the server took, the list not caught up', { ...TEXT, state: 'sent' }, 'Mia', `Mia, ${t}. Hi`, t],
-    ['U7 a server text row, offline', { ...SERVER, body: 'Hello' }, 'Ana', `Ana, ${t}. Hello`, t],
-    ['U7 a server photo row, offline', { ...SERVER, body: 'Done', image: { url: 'https://signed.example/p.jpg', width: 800, height: 600 } }, 'Ana', `Ana, ${t}. Photo. Done`, t],
-    ['U8 a removed row', { ...SERVER, body: 'Hello', removed: { who: 'other', text: 'Message removed' } }, 'Ana', `Ana, ${t}. Message removed`, t],
+    ['U4 own text the server took, the list not caught up', { ...TEXT, state: 'sent' }, 'Mia', `Mia, ${t}. Hi`, drawn],
+    ['U7 a server text row, offline', { ...SERVER, body: 'Hello' }, 'Ana', `Ana, ${t}. Hello`, drawn],
+    ['U7 a server photo row, offline', { ...SERVER, body: 'Done', image: { url: 'https://signed.example/p.jpg', width: 800, height: 600 } }, 'Ana', `Ana, ${t}. Photo. Done`, drawn],
+    ['U8 a removed row', { ...SERVER, body: 'Hello', removed: { who: 'other', text: 'Message removed' } }, 'Ana', `Ana, ${t}. Message removed`, drawn],
   ] as const)('%s', async (_c, props0, name, label, word) => {
     const props = props0 as SpaceChatRowProps;
     const r = await mount(props);
@@ -172,14 +174,13 @@ describe('U: every other row is drawn as before (no circle, no struck wifi and n
     expect(who.props.accessibilityLabel).toBe(label);
     expect(r.getByText(word, H).parent).toBe(who);
     if (props.id === 'l-1' && (props.state === 'sending' || props.state === 'sent' || !props.offline)) {
-      expect(r.getByTestId('space-chat-local-busy-l-1')).toBeTruthy();
-      expect(r.queryByTestId('space-chat-local-menu-l-1')).toBeNull();
+      expect(who.props.accessibilityActions).toBeUndefined();
     }
     if (props.state === 'failed') {
       if (props.rejected) expect(r.queryByTestId('space-chat-retry-l-1')).toBeNull();
       else expect(r.getByTestId('space-chat-retry-l-1')).toBeTruthy();
       expect(r.getByTestId('space-chat-discard-l-1')).toBeTruthy();
-      expect(r.getByTestId('space-chat-local-menu-l-1').props.accessibilityLabel).toBe('Delete this message');
+      expect(who.props.accessibilityActions).toEqual([{ name: 'delete', label: 'Delete this message' }]);
     }
     await r.unmount();
   });
@@ -284,22 +285,22 @@ describe('M: the moves of one row (each render shows one look, never both or nei
     expect(seen).toEqual([
       { marks: true, words: [], clocks: 0, label: 'Mia, Waiting to send. Hi' },
       { marks: false, words: ['Sending…'], clocks: 0, label: 'Mia, Sending…. Hi' },
-      { marks: false, words: [t], clocks: 0, label: `Mia, ${t}. Hi` },
+      { marks: false, words: [t.replace(/ (am|pm)$/, '')], clocks: 0, label: `Mia, ${t}. Hi` },
       { marks: true, words: [], clocks: 0, label: 'Mia, Waiting to send. Hi' },
     ]);
     await r.unmount();
   });
 
-  it('M2 Delete on W1: the ••• asks first, then the row leaves the phone (as today)', async () => {
+  it('M2 Delete on W1: a press and hold asks first, then the row leaves the phone (as today)', async () => {
     const onDiscard = jest.fn();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const r = await mount({ ...TEXT, onDiscard });
-    const before = { marks: !!r.queryByTestId('space-chat-waiting-circle-l-1', H), menu: r.getByTestId('space-chat-local-menu-l-1').props.accessibilityLabel };
-    await fireEvent.press(r.getByTestId('space-chat-local-menu-l-1'));
+    const before = { marks: !!r.queryByTestId('space-chat-waiting-circle-l-1', H), actions: whoOf(r, 'Mia').props.accessibilityActions };
+    await fireEvent(r.getByTestId('space-chat-row-l-1', H), 'longPress');
     const asked = { title: alert.mock.calls[0]?.[0], discarded: onDiscard.mock.calls.length };
     (alert.mock.calls[0][2] as { text: string; onPress?: () => void }[]).find((b) => b.text === 'Delete')?.onPress?.();
     expect([before, asked, onDiscard.mock.calls.length]).toEqual([
-      { marks: true, menu: 'Delete this message' }, { title: 'Delete this message?', discarded: 0 }, 1,
+      { marks: true, actions: [{ name: 'delete', label: 'Delete this message' }] }, { title: 'Delete this message?', discarded: 0 }, 1,
     ]);
     alert.mockRestore();
     await r.unmount();

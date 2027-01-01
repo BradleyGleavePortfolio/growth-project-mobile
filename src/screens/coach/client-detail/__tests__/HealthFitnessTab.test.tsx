@@ -6,7 +6,9 @@
  * a real client's data. These tests pin the explicit branch:
  *   • isError   → neutral "Couldn't load insights" copy, NEVER the all-clear,
  *   • isLoading → a skeleton, not the all-clear,
- *   • success+empty → the genuine "no notable shifts" copy.
+ *   • samples without a shift → the genuine "no notable shifts" copy,
+ *   • no samples at all → neither that line nor Roman's card (HEALTH-EMPTY):
+ *     the page's own "No health data from this client yet" says it.
  */
 
 import React from 'react';
@@ -30,7 +32,10 @@ jest.mock('../../../../hooks/useWearableInsight', () => ({
 // its own data) and render WearableCard's children inline.
 jest.mock('../../../client/wearables/HealthFitnessScreen', () => ({
   __esModule: true,
-  default: () => null,
+  default: () => {
+    const { Text } = require('react-native');
+    return <Text>The client page</Text>;
+  },
 }));
 jest.mock('../../../client/wearables/components/WearableCard', () => {
   const { View } = require('react-native');
@@ -48,6 +53,13 @@ import { HealthFitnessTab } from '../HealthFitnessTab';
 // the coach `styles`/`colors` props only need the keys the tab reads.
 const styles = { sectionTitle: {} } as never;
 const colors = { surface: '#fff', border: '#eee' } as never;
+
+const STEADY = {
+  series: [{ metric: 'STEPS', unit: 'count', provider_used: 'APPLE_HEALTHKIT', sample_count: 2, samples: [
+    { start_at: '2026-05-01T08:00:00Z', end_at: '2026-05-01T09:00:00Z', value: 5000, provider: 'APPLE_HEALTHKIT' },
+    { start_at: '2026-05-02T08:00:00Z', end_at: '2026-05-02T09:00:00Z', value: 5000, provider: 'APPLE_HEALTHKIT' },
+  ] }],
+};
 
 async function renderTab() {
   return await render(
@@ -81,14 +93,25 @@ describe('HealthFitnessTab coach anomaly band', () => {
     expect(queryByText(/No notable shifts/i)).toBeNull();
   });
 
-  it('renders the genuine no-shifts copy only on a successful empty result', async () => {
-    mockUseWearableSamples.mockReturnValue({
-      data: { series: [] },
-      isError: false,
-      isLoading: false,
-    });
-    const { getByText } = await renderTab();
+  it('renders the genuine no-shifts copy, and Roman\'s card, for a client with samples', async () => {
+    mockUseWearableSamples.mockReturnValue({ data: STEADY, isError: false, isLoading: false });
+    const { getByText, getByTestId } = await renderTab();
     expect(getByText(/No notable shifts/i)).toBeTruthy();
+    expect(getByTestId('coach-insight-loading')).toBeTruthy();
+  });
+
+  it('HEALTH-EMPTY: a client without any health data gets no all-clear and no card of Roman', async () => {
+    mockUseWearableSamples.mockReturnValue({ data: undefined, isError: false, isLoading: true });
+    const view = await renderTab();
+    expect(view.queryByTestId('coach-insight-loading')).toBeNull(); // Roman is not asked before the samples are known
+    mockUseWearableSamples.mockReturnValue({
+      data: { series: [{ metric: 'STEPS', sample_count: 0, samples: [] }] }, isError: false, isLoading: false,
+    });
+    await view.rerender(<HealthFitnessTab clientId="client_1" colors={colors} styles={styles} />);
+    expect(view.queryByText(/No notable shifts/i)).toBeNull();
+    expect(view.queryByText('Coach insights')).toBeNull();
+    expect(view.queryByTestId('coach-insight-loading')).toBeNull();
+    expect(view.getByText('The client page')).toBeTruthy();
   });
 });
 

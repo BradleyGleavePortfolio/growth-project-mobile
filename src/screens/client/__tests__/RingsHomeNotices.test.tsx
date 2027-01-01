@@ -40,10 +40,10 @@ const mockUser = { id: 'u1', coach_id: 'c1', profile: { workout_days_per_week: 3
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../hooks/useApi', () => ({
   useTodayCheckIn: () => mockRead(mockRefetch.checkIn),
-  useWeightHistory: () => mockRead(mockRefetch.weight),
   useHabits: () => mockRead(mockRefetch.habits),
   useHabitLogs: () => mockRead(mockRefetch.habitLogs),
 }));
+jest.mock('../progress/weightReads', () => ({ useOneWeightAtHome: () => ({ line: null, whole: true, askTyped: jest.fn(), again: mockRefetch.weight }) }));
 jest.mock('../../../hooks/useWearableSamples', () => ({
   useWearableSamples: (args: { bucket: string }) => mockRead(args.bucket === 'HEALTH_FITNESS' ? mockRefetch.fitness : mockRefetch.sleep),
 }));
@@ -94,7 +94,7 @@ const props: RingsHomeScreenProps = {
     ready: true, error: null, retrying: false, calories: 1030, calorieTarget: 1850, carbsTarget: 200, fatTarget: 60,
     protein: 73, carbs: 100, fat: 38, proteinTarget: 150, simple: false, waterOz: 48,
   },
-  workout: { history: [], assignments: [], exists: true, label: 'Start Full Body A', hint: '', onContinue: jest.fn(), hasCoachPlan: true },
+  workout: { history: [], assignments: [], active: null, unsent: [], kept: null, exists: true, label: 'Start Full Body A', hint: '', onContinue: jest.fn(), hasCoachPlan: true, starts: true },
   refreshing: false,
   onRefresh,
 };

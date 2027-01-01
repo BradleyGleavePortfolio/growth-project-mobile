@@ -108,6 +108,10 @@ export const COACH_INTENT_CODE_MESSAGES: Readonly<
     SESSION_NOT_ACTIVE: 'This session has not started yet. You can mark it missed once the start time has passed.',
     SESSION_STATE_CHANGED: 'This session was already closed or cancelled. Refresh the inbox to see where it stands now.',
   },
+  // COACH-SESSION-C-M: said in the sheet, which reads the session again by itself.
+  cancel: {
+    SESSION_MOVED: 'Your client moved this session to a new time a moment ago. Check the new time, then cancel if you still want to.',
+  },
   // COACH-SESSION-MOVE-M: said in the open row, which reads the session again by itself.
   move: {
     SESSION_IN_PAST: 'Pick a time at least 5 minutes from now.',

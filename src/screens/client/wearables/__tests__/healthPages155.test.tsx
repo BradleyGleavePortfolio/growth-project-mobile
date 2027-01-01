@@ -5,6 +5,7 @@
  * offline, error) and the coach line.
  */
 import React from 'react';
+import { Text } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { dehydrate, hydrate, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -31,6 +32,7 @@ jest.mock('../components/useReduceMotion', () => ({ useReduceMotion: () => true 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 
 import HealthFitnessTab, { savedAt } from '../HealthFitnessTab';
+import { featureFlags } from '../../../../config/featureFlags';
 import type { GetSamplesParams } from '../../../../api/wearablesSamplesApi';
 
 const { wearableSamplesQueryKey } = jest.requireActual('../../../../hooks/useWearableSamples') as typeof import('../../../../hooks/useWearableSamples');
@@ -110,6 +112,17 @@ it('board 8: no device yet says No sample yet, never zero, and offers Connect Ap
   expect(mockNavigate).toHaveBeenLastCalledWith('Connections', undefined);
 });
 
+it.each([
+  ['no sample', [], 0],
+  ['a sample', [series('STEPS', [[0, 1200]])], 1],
+])('HEALTH-EMPTY: Roman\'s card on the page of a client with %s', async (_name, samples, cards) => {
+  mockSamples = (p) => ok(p.bucket === 'SLEEP_RECOVERY' ? [] : samples);
+  mockConnections = [];
+  await render(<QueryClientProvider client={newClient()}><HealthFitnessTab aiPanelSlot={<Text>AI panel fixture</Text>} /></QueryClientProvider>);
+  expect(screen.queryAllByText('Connect Apple Health')).toHaveLength(1 - cards);
+  expect(screen.queryAllByText('AI panel fixture')).toHaveLength(cards);
+});
+
 it('board 9: missing days are dashed slots with a No data key; a coached client gets the coach line', async () => {
   mockSamples = (p) => ok(p.bucket === 'SLEEP_RECOVERY' ? [] : [series('STEPS', [[0, 1200], [2, 7000], [5, 6100]])]);
   mockUser = { coach_id: 'coach-1' };
@@ -180,7 +193,13 @@ it('offline in a later hour restores the newest own Fitness and heart data with 
     expect(screen.getByText('55 bpm')).toBeTruthy();
     expect(screen.getByText(`You're offline. Showing your last synced data from ${savedAt(saved)}.`)).toBeTruthy();
     expect(screen.queryByTestId('health-fitness-error')).toBeNull();
-    expect(client.getQueryCache().findAll().filter((q) => q.state.fetchStatus === 'paused')).toHaveLength(2);
+    // Each read that waits for the signal, once. ONE-WEIGHT-M: the card Body draws the one line of weights, which is made of two
+    // reads of its own (oneWeight.ts): the weigh-ins typed in TGP and, over more than these 30 days, the weights of every device.
+    const waits = client.getQueryCache().findAll().filter((q) => q.state.fetchStatus === 'paused').map(({ queryKey: [kind, , read] }) => {
+      const { bucket, metric } = read as Record<string, string | undefined>;
+      return kind === 'weight' ? 'typed weigh-ins' : read === 'weights' ? 'device weights' : `${bucket} ${metric ?? 'all'}`;
+    });
+    expect(waits.sort()).toEqual(['HEALTH_FITNESS all', 'SLEEP_RECOVERY RESTING_HEART_RATE_BPM', ...(featureFlags.clientProgressV2 ? ['device weights', 'typed weigh-ins'] : [])]);
     await view.unmount();
   } finally {
     client.clear();

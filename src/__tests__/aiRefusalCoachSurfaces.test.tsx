@@ -10,7 +10,7 @@
  * don't have access". 503 ai_egress_blocked -> support path + reference.
  */
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AxiosResponse } from 'axios';
@@ -64,6 +64,7 @@ import CoachAiSection from '../components/coach/CoachAiSection';
 import { AskAiActionSheet } from '../components/coach/ai-execution/AskAiActionSheet';
 import { WearableInsightPanel } from '../screens/coach/client-detail/WearableInsightPanel';
 import AiTriageCard from '../components/community/AiTriageCard';
+import { onPhone, type Part } from '../testSupport/phoneScreen';
 
 const mockedGet = api.get as jest.Mock;
 const mockedPost = api.post as jest.Mock;
@@ -111,6 +112,29 @@ describe('CoachAiSection — R2b refusals', () => {
     const matches = r.getAllByLabelText('Generate weekly insight');
     await fireEvent.press(matches[matches.length - 1]);
   }
+
+  it("its head is Roman's: the face, \"Roman\" and \"AI assistant\" under it (owner: ask Roman, never ask AI)", async () => {
+    const r = await openInsightForm();
+    const head = within(r.getByTestId('coach-ai-head'));
+    expect(head.getByTestId('roman-face', { includeHiddenElements: true })).toBeTruthy();
+    expect([head.getByRole('header').props.children, !!head.getByText('AI assistant'), r.queryByText('Coach AI')]).toEqual(['Roman', true, null]);
+  });
+
+  it.each([[320, 1, true], [320, 2, false], [360, 1.3, true], [360, 2, false], [412, 1, true]])('%d wide, text times %d: "Offline" takes no room of the names; beside them while there is room, else under them', async (width, fontScale, beside) => {
+    mockedGet.mockResolvedValue(ok({ ready: false, reason: 'missing_key' }));
+    const r = await render(<NavigationContainer><CoachAiSection clientId="c1" clientName="Jane Doe" /></NavigationContainer>);
+    await r.findByText('Offline');
+    let page = [r.toJSON()].flat()[0] as unknown as Part;
+    const holds = (part: Part): boolean => part.props.testID === 'coach-ai-head' || (part.children ?? []).some((c) => typeof c !== 'string' && holds(c));
+    while (!page.children!.some((c) => typeof c !== 'string' && c.props.testID === 'coach-ai-head')) page = page.children!.find((c): c is Part => typeof c !== 'string' && holds(c))!;
+    const room = width - 48; // the gutters
+    const all = onPhone([page], { width: room, height: 500, fontScale });
+    const text = (words: string) => all.find(({ part }) => part.type === 'Text' && part.children?.[0] === words)!;
+    const [name, who, badge] = ['Roman', 'AI assistant', 'Offline'].map(text);
+    // One line each: neither name is turned or cut.
+    expect([name, who].map((t, i) => Math.round(t.height / ([24, 18][i] * fontScale)))).toEqual([1, 1]);
+    expect([badge.x + badge.width <= room + 0.5, badge.y < who.y + who.height]).toEqual([true, beside]);
+  });
 
   it('403 ai_consent_required: specific coach notice, Try again re-sends, no raw server string', async () => {
     mockedPost.mockRejectedValueOnce(consentError());

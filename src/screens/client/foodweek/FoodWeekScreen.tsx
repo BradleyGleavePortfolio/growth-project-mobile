@@ -21,6 +21,7 @@ import { logApi } from '../../../services/api';
 import { mealTemplatesApi } from '../../../api/mealTemplatesApi';
 import { useCurrentMacrosForSelf } from '../../../hooks/useMacros';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { foodDayOf, usePhoneFoods } from '../../../hooks/useFoodDay';
 import { featureFlags } from '../../../config/featureFlags';
 import HapticPressable from '../../../components/HapticPressable';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
@@ -28,6 +29,7 @@ import { QuietError, loadFailureMessage } from '../../../ui/states/QuietStates';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { gold, layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { getTodayString } from '../../../utils/date';
+import { dayLogQuery } from '../../../utils/log/dayLog';
 import { mast } from '../mealplan/planStyleC';
 import { weekDates } from '../progress/weekReview';
 import {
@@ -76,12 +78,9 @@ function FoodWeekPage({ coached }: { coached: boolean }) {
     meta: { persist: false },
   });
   // R6: each day's log and plans under the keys and shapes the Food day and the meal plan already read them by
-  // (useApi.ts useTodayLog, FoodDayView.tsx plan read); mapped after the read, never in the queryFn.
-  const daily = useQueries({ queries: range.days.map((day) => ({
-    queryKey: ['food', 'log', day],
-    queryFn: async () => (await logApi.getDaily(day)).data as unknown,
-    enabled: withDots,
-  })) });
+  // (dayLogQuery, FoodDayView.tsx plan read); mapped after the read, never in the queryFn.
+  const daily = useQueries({ queries: range.days.map((day) => ({ ...dayLogQuery(day), enabled: withDots })) });
+  const phone = usePhoneFoods();
   const plans = useQueries({ queries: range.days.map((day) => ({
     queryKey: ['meal-plan', 'today', day],
     queryFn: () => mealTemplatesApi.todayForClient(day).then((r) => r.data),
@@ -113,8 +112,8 @@ function FoodWeekPage({ coached }: { coached: boolean }) {
   // C1 (operator ruling): a re-read that fails keeps the last good answer; S8 and S9 only for a read with no answer.
   const totals = weekly.data !== undefined ? weeklyTotals(weekly.data, range.days) : null;
   const average = totals ? weekAverage(totals, range.days, today) : null;
-  const dots: Array<PlanDots | null> = range.days.map((day, i) => (withDots && daily[i].data !== undefined && plans[i].data !== undefined
-    ? planDots(plans[i].data, daily[i].data, day) : null));
+  const dots: Array<PlanDots | null> = range.days.map((day, i) => (withDots
+    ? planDots(plans[i].data, daily[i].data && typeof daily[i].data === 'object' ? foodDayOf(day, daily[i].data, phone).foodLogs : null) : null));
   const goldAt = range.current && totals?.[6] ? 6 : -1;
   const anyEntry = !!totals?.some(Boolean);
   const legend = legendLine(kcalTarget, goldAt === 6);
@@ -243,7 +242,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   rule: { height: 1, alignSelf: 'stretch', backgroundColor: mast.rule, marginTop: spacing.md },
   bone: { borderRadius: radius.button, backgroundColor: sc.data.frameOnDark, opacity: 0.55 },
   boneLine: { height: 16, width: '85%', marginTop: 14 },
-  // The paper (radius 24) starts 4 pt under the rule (C_day, C_week); Sunlit sand (owner 203-E86).
+  // The paper (radius 24) starts 4 pt under the rule (C_day, C_week); the page colour.
   paper: { flexGrow: 1, marginTop: -radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 20, paddingBottom: spacing['3xl'],
     backgroundColor: sc.bgPrimary, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   paperBone: { borderRadius: radius.button, backgroundColor: sc.data.trackLight },

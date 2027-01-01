@@ -20,10 +20,9 @@
  *     alone also passes when the harness breaks.
  *
  * Space chat: when communitySpaceChat lands in featureFlags (m#945), SPACE_CHAT_SHIPPED turns A2 to A5, N3 and N3c
- * into plain opens rows to CommunitySpaceChat with their own ids, moves C5 (a coach's cohort row) to CommunitySpaceChat
- * {cohortId}, and turns F1 (a SpaceTree space row) from a gap into a plain opens row to CommunitySpaceChat {cohortId},
- * as m#945 draws them, with no one editing this file. Until then A2 is the voice note, C5 opens the coach's cohort
- * screen, and A3 to A5, N3, N3c and F1 are gaps. F1 is a gap because its destination drops the id it is sent: the
+ * into plain opens rows to CommunitySpaceChat with their own ids, and turns F1 (a SpaceTree space row) from a gap into a
+ * plain opens row to CommunitySpaceChat {cohortId}, as m#945 draws them, with no one editing this file. Until then A2 is
+ * the voice note, and A3 to A5, N3, N3c and F1 are gaps. F1 is a gap because its destination drops the id it is sent: the
  * cohort screen CommunitySpace reads no route params, so every space row lands on the Hall feed (LO-956R1 B1). F16
  * (the Today cohort card) sends the same and stays a gap in both cases until its own fix: m#945 does not change
  * CommunityTodayScreen.
@@ -164,9 +163,6 @@ import {
 } from '../services/pushTapRouter';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
 import CoachCommunityModerationScreen from '../screens/community/CoachCommunityModerationScreen';
-import CoachCommunityHomeScreen from '../screens/community/CoachCommunityHomeScreen';
-import CoachCommunityCohortsScreen from '../screens/community/CoachCommunityCohortsScreen';
-import CoachCommunityCohortDetailScreen from '../screens/community/CoachCommunityCohortDetailScreen';
 import CoachCommunityEventsScreen from '../screens/community/CoachCommunityEventsScreen';
 import MessagesScreen from '../screens/coach/MessagesScreen';
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
@@ -261,6 +257,11 @@ const flagged = (id: string, target_type: string, target_id: string, content: st
   can_act: true,
   ...extra,
 });
+/** COACH-REPORTS-M (k06): a report stands closed; what it says and its decisions are drawn once it is opened. */
+const openReport = (id: string) => (view: Awaited<ReturnType<typeof render>>): void => {
+  if (!view.queryByTestId(`coach-community-flagged-hide-${id}`)) fireEvent.press(view.getByTestId(`coach-community-flagged-open-${id}`));
+  expect(view.getByTestId(`coach-community-flagged-hide-${id}`)).toBeTruthy();
+};
 
 // ─── The row table ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -390,6 +391,7 @@ const ROWS: Row[] = [
       '/community/moderation/flagged': { items: [flagged(uuid(200), 'post', uuid(300), 'first post'), flagged(uuid(201), 'post', uuid(301), 'a reported post')] },
     },
     screen: () => <CoachCommunityModerationScreen />,
+    beforeTap: openReport(uuid(201)),
     tap: { testID: `coach-community-flagged-content-${uuid(201)}` },
     expected: opens('CoachCommunityPostDetail', { postId: uuid(301), flagged: true }),
   },
@@ -406,6 +408,7 @@ const ROWS: Row[] = [
     id: 'B2p', title: 'flagged captionless photo', role: 'coach', host: COACH_COMMUNITY_HOST,
     http: { ...EMPTY_STATES, '/community/moderation/flagged': { items: [flagged(uuid(205), 'message', uuid(305), '', { image: { url: 'https://img.example/p.jpg', width: 600, height: 800, expires_at: '2026-11-09T18:00:00.000Z' } })] } },
     screen: () => <CoachCommunityModerationScreen />,
+    beforeTap: openReport(uuid(205)),
     tap: { testID: `coach-community-flagged-row-${uuid(205)}` },
     expected: { kind: 'inPlace', reason: 'a reported photo is drawn whole with the decisions beside it, so the row names nothing it does not show', drawn: (ctx) => {
       expect(ctx.view.getByTestId(`coach-community-flagged-photo-${uuid(205)}`)).toBeTruthy();
@@ -423,10 +426,11 @@ function moderationInPlace(id: string, title: string, target: string, item: { id
     host: COACH_COMMUNITY_HOST,
     http: { ...EMPTY_STATES, '/community/moderation/flagged': { items: [item] } },
     screen: () => <CoachCommunityModerationScreen />,
+    beforeTap: openReport(item.id),
     tap: { testID: `coach-community-flagged-content-${item.id}` },
     expected: {
       kind: 'inPlace',
-      reason: `a reported ${target} is drawn whole beside the decisions: the content, photo or player and Hide, Warn, Ban, Dismiss, so the row names nothing it does not show`,
+      reason: `a reported ${target}, once opened, is drawn whole over its decisions: the content, photo or player, then Hide, Warn, Ban, Dismiss, so the row names nothing it does not show`,
       drawn: (ctx) => {
         expect(ctx.view.getByTestId(`coach-community-flagged-row-${item.id}`)).toBeTruthy();
         expect(ctx.view.getByTestId(`coach-community-flagged-hide-${item.id}`)).toBeTruthy();
@@ -461,49 +465,7 @@ const ME = (role: 'client' | 'coach') => ({
   unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
   flags: { community_api: true, community_dm: true, community_realtime: true, community_push: true, community_telemetry: true },
 });
-const DASHBOARD_HTTP = {
-  ...EMPTY_STATES,
-  '/community/cohorts': COHORTS,
-  '/community/me/coach-inbox': inboxPage(inboxPost(uuid(101))),
-  '/community/moderation/flagged': { items: [flagged(uuid(200), 'post', uuid(300), 'a post')] },
-};
-const coachHomeCard = (id: string, title: string, testID: string, route: string): Row => ({
-  id, title, role: 'coach', host: COACH_COMMUNITY_HOST, http: DASHBOARD_HTTP,
-  screen: () => <CoachCommunityHomeScreen />, tap: { testID }, expected: opens(route),
-});
 ROWS.push(
-  coachHomeCard('C1', 'Home inbox card', 'coach-community-home-inbox-card', 'CoachCommunityInbox'),
-  coachHomeCard('C2', 'Home moderation card', 'coach-community-home-moderation-card', 'CoachCommunityModeration'),
-  coachHomeCard('C3', 'Home cohorts card', 'coach-community-home-cohorts-card', 'CoachCommunityCohorts'),
-  coachHomeCard('C4', 'Home events card', 'coach-community-home-events-card', 'CoachCommunityEvents'),
-  {
-    id: 'C5', title: 'cohort row', role: 'coach', host: COACH_COMMUNITY_HOST,
-    http: { ...EMPTY_STATES, '/community/cohorts': COHORTS },
-    screen: () => <CoachCommunityCohortsScreen />,
-    tap: { testID: `coach-community-cohort-row-${COHORT_2}` },
-    expected: SPACE_CHAT_SHIPPED
-      ? opens('CommunitySpaceChat', { cohortId: COHORT_2 })
-      : opens('CoachCommunityCohortDetail', { cohortId: COHORT_2, cohortName: 'Summer block' }),
-  },
-  {
-    id: 'C6', title: 'cohort member row opens its menu', role: 'coach', host: COACH_COMMUNITY_HOST,
-    before: () => { mockRouteParams = { cohortId: COHORT, cohortName: 'Spring block' }; },
-    http: {
-      ...EMPTY_STATES,
-      // community-cohort-members.dto.ts:60-81 (GET /community/cohorts/:id/members) and community-cohort.dto.ts:41-64.
-      [`/community/cohorts/${COHORT}/members`]: {
-        members: [
-          { id: uuid(40), user_id: CLIENT, display_name: 'Dana Cruz', role: 'student', status: 'active', email: 'dana@example.com', joined_at: CREATED },
-          { id: uuid(41), user_id: CLIENT_2, display_name: 'Sam Lee', role: 'student', status: 'active', email: 'sam@example.com', joined_at: CREATED },
-        ],
-        next_cursor: null,
-      },
-      [`/community/cohorts/${COHORT}`]: { ...cohortRow(COHORT, 'Spring block'), created_at: CREATED },
-    },
-    screen: () => <CoachCommunityCohortDetailScreen />,
-    tap: { testID: `coach-community-member-menu-${CLIENT_2}` },
-    expected: { kind: 'sheet', testID: 'coach-community-member-menu-sheet', shows: 'Sam Lee' },
-  },
   {
     id: 'C7', title: 'event row opens its manage sheet', role: 'coach', host: COACH_COMMUNITY_HOST,
     http: {
@@ -758,6 +720,10 @@ ROWS.push(
   homeRow('F2', 'SpaceTree coach row', 'coach', opens('Messages')),
   homeRow('F3', 'SpaceTree Leaderboard row', 'leaderboard', opens('Leaderboard')),
   homeRow('F4', 'SpaceTree Classroom row', 'classroom', opens('CommunityClassroom')),
+  // CLIENT-COMMUNITY-HOME-M: the way to every direct message, and the challenge a client can see.
+  homeRow('F22', 'SpaceTree All messages row', 'all-messages', opens('CommunityDmList')),
+  { ...homeRow('F23', 'SpaceTree Challenges row', 'challenges', opens('CommunityChallenges')),
+    http: { ...HOME_HTTP, [`/community/workspaces/${WS}/challenges`]: { challenges: [challengeRow(uuid(90))], next_cursor: null } } },
   // LOCKED-SECTIONS-M: a locked row opens a card in place (no read, no navigate); its way-in button is the row that
   // navigates. The stubs are the b#1282 CONTRACT shape: a top-level `locked` list beside `cohorts`.
   lockedWayRow('F20', 'SpaceTree locked row, package way in', uuid(310), { kind: 'package', packages: [{ id: uuid(311), name: 'Strength plan' }] },
@@ -1465,7 +1431,7 @@ describe('completeness guards', () => {
     const kinds = [...union.matchAll(/kind: '(\w+)'/g)].map((m) => m[1]);
     // Every quoted name in each name: union, wherever it sits (a repeated capture group keeps only its last match).
     const routeNames = [...union.matchAll(/name: ([^;}]+)/g)].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((q) => q[1]));
-    const targetRow: Record<string, string> = { space: 'F1', coach: 'F2', packages: 'F20', Leaderboard: 'F3', CommunityClassroom: 'F4' };
+    const targetRow: Record<string, string> = { space: 'F1', coach: 'F2', packages: 'F20', Leaderboard: 'F3', CommunityClassroom: 'F4', CommunityDmList: 'F22', CommunityChallenges: 'F23' };
     notInTable([...kinds.filter((k) => k !== 'route'), ...routeNames].filter((k) => !(k in targetRow) || !rowIds.has(targetRow[k])));
   });
 
@@ -1473,7 +1439,7 @@ describe('completeness guards', () => {
     const OUTSIDE: Record<string, string> = {
       'screens/community/CommunityThreadScreen.tsx': 'the comments under one post (rows inside one conversation)',
       'screens/community/CommunityDmThreadScreen.tsx': 'the bubbles of one DM thread (rows inside one conversation)',
-      'screens/community/CommunityChallengeDetailScreen.tsx': 'one challenge\'s comments and leaderboard (rows inside one conversation)',
+      'components/community/challenges/ChallengeNotes.tsx': 'the notes under one challenge (rows inside one conversation)',
       // m#945: present once the space chat lands.
       'screens/community/CommunitySpaceChatScreen.tsx': 'the messages of one space chat (rows inside one conversation)',
       'components/community/space-chat/SpaceMentionList.tsx': 'the people of one space to name in the box; a pick opens no screen',
@@ -1482,8 +1448,6 @@ describe('completeness guards', () => {
     const SURFACES: Record<string, string[]> = {
       'screens/community/CoachCommunityInboxScreen.tsx': ['A1', 'A2', 'A3', 'A4', 'A5'],
       'screens/community/CoachCommunityModerationScreen.tsx': ['B1', 'B2', 'B2p', 'B3', 'B4'],
-      'screens/community/CoachCommunityCohortsScreen.tsx': ['C5'],
-      'screens/community/CoachCommunityCohortDetailScreen.tsx': ['C6'],
       'screens/community/CoachCommunityEventsScreen.tsx': ['C7'],
       'screens/community/CoachActivityTab.tsx': ['K1', 'K2', 'K3'],
       'screens/community/CommunitySpaceScreen.tsx': ['F5', 'F6', 'F7', 'W4'],

@@ -104,6 +104,18 @@ describe('PrimaryButton', () => {
     expect(mockImpact).toHaveBeenCalledWith('light');
   });
 
+  it("in outline it is not the page's filled button: green edge and words, as tall, and it presses the same; disabled looks as every other", async () => {
+    const onPress = jest.fn();
+    const r = await render(<PrimaryButton label="Start Session A" tone="outline" onPress={onPress} testID="b" />);
+    const look = () => flat(r.getByTestId('b'));
+    expect(look()).toMatchObject({ backgroundColor: 'transparent', borderWidth: 1, borderColor: lightTokens.accent, minHeight: 54 });
+    expect(flat(r.getByText('Start Session A')).color).toBe(lightTokens.accentText);
+    await fireEvent.press(r.getByTestId('b'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    await r.rerender(<PrimaryButton label="Start Session A" tone="outline" onPress={onPress} testID="b" disabled />);
+    expect([look().backgroundColor, look().borderColor]).toEqual([lightTokens.disabledBg, lightTokens.disabledBg]);
+  });
+
   it('a label beside an icon gives way to the row, so long words wrap and are not cut; without an icon it is as before', async () => {
     const r = await render(<><PrimaryButton wrap icon="refresh" label="Refresh open times" onPress={jest.fn()} /><PrimaryButton label="Done" onPress={jest.fn()} /></>);
     expect(flat(r.getByText('Refresh open times')).flexShrink).toBe(1);

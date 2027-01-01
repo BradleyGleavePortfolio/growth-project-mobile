@@ -33,6 +33,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isSealedCacheValue, openCacheValue, sealCacheValue } from './queryCacheCrypto';
 import { CLOSED_CODES, COACHING_BLOCKED, isClosedRefusal } from '../components/messaging/closedRefusal';
 import { registerBlockSyncClient } from '../lib/blockSync';
+import { keepWeights } from '../lib/weightKeys';
 import { logger } from '../utils/logger';
 import { withStartupTimeout } from '../lib/startupTimebox';
 import { captureErrorWithoutPii } from './sentry';
@@ -80,6 +81,9 @@ export const queryClient = new QueryClient({
     },
   },
 });
+// RECIPES-READY-M: what was read once can be read again for a day without a signal, as long as the phone's own file is kept: a recipe,
+// and the pages it is opened from. Also for a copy that comes back from the file and that no page has asked for yet.
+for (const queryKey of [['recipe'], ['recipes'], ['prep-guide'], ['meal-plan', 'today']]) queryClient.setQueryDefaults(queryKey, { gcTime: 24 * 60 * 60 * 1000 });
 registerBlockSyncClient(queryClient); // FX-872: blocking and unblocking update this cache (src/lib/blockSync.ts)
 
 /**
@@ -242,6 +246,22 @@ export function persistableError(error: unknown): unknown {
 }
 
 /**
+ * FOOD-PHOTO-M: a day of food (['food', 'log', day]) and the days before it
+ * (['food', 'usual-day', day]) without the photos: their links run out in
+ * minutes and are not kept on the phone. The next read brings them again.
+ */
+function withoutFoodPhotos(key: readonly unknown[], data: unknown): unknown {
+  if (key[0] !== 'food') return data;
+  const bare = (day: unknown) => {
+    const entries = (day as { entries?: unknown } | null)?.entries;
+    return Array.isArray(entries)
+      ? { ...(day as object), entries: entries.map((food: object | null) => (food ? { ...food, photo: undefined } : food)) }
+      : day;
+  };
+  return Array.isArray(data) ? data.map(bare) : bare(data);
+}
+
+/**
  * The persister's serialize: the dehydrated client as JSON, with the error
  * and failure reason of every saved query (and of a paused
  * mutation) cut down by persistableError. Of the queries that
@@ -257,6 +277,7 @@ export function serializePersistedClient(client: PersistedClient): string {
         ...query,
         state: {
           ...query.state,
+          data: withoutFoodPhotos(query.queryKey, query.state.data),
           error: persistableError(query.state.error),
           fetchFailureReason: persistableError(query.state.fetchFailureReason),
         },
@@ -353,6 +374,7 @@ export function createIdentityPersistence(
   options: { client?: QueryClient } = {},
 ): IdentityPersistence {
   const client = options.client ?? queryClient;
+  keepWeights(client, QUERY_CACHE_MAX_AGE);
   const key = persisterKeyForUser(userId);
   let retired = false;
   let drainTimedOut = false;

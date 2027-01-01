@@ -2,13 +2,14 @@
  * NEEDS-YOU-M (agent 197; GOAL planning/MOCKUP3/NEEDS-YOU-R2, list variant B, owner #197-E5): one rule for the coach
  * Home's Needs you card and the Needs you list, so the card's numbers are the list's.
  *
- * Attention: Safety (the three Roman safety alerts, pinned first), Alerts (every other open alert), Gone quiet (Nudge)
+ * Attention: Safety (Roman's and the community's safety alerts, pinned first), Alerts (every other open alert), Gone quiet (Nudge)
  * and New this week (Say hello). Routine: check-ins to review and messages to answer, then who was read and not answered
  * (NEEDS-ANSWER-M), the longest wait first. Each open alert is one item;
  * each client is one item in the group of their most urgent reason, so a client with an alert and a message counts
  * once in each area. Workout-change approvals are not here: they are tiles in Roman's drafts, counted there once.
  */
-import { isSafetyAlert, type ActionQueueItem } from '../../services/commandCenterApi';
+import { isPinnedAlert, type ActionQueueItem } from '../../services/commandCenterApi';
+import { dateText } from '../date';
 import type { LookupReason, UnreadByClient } from './clientLookup';
 import type { RosterClient } from './clientRoster';
 import { notAnswered, type WaitingByClient } from './clientLookup';
@@ -42,9 +43,9 @@ const RED_RISK_TYPES: readonly string[] = ['risk_red_transition', 'high_churn_ri
 /** Open alerts only: safety, then red risk, then other alerts; server order within each priority. */
 export function openAlerts(items: ReadonlyArray<ActionQueueItem> | null | undefined): ActionQueueItem[] {
   const open = (items ?? []).filter((i) => i.dismissed_at === null);
-  const ordinary = open.filter((i) => !isSafetyAlert(i));
+  const ordinary = open.filter((i) => !isPinnedAlert(i));
   return [
-    ...open.filter(isSafetyAlert),
+    ...open.filter(isPinnedAlert),
     ...ordinary.filter((i) => RED_RISK_TYPES.includes(i.alert_type)),
     ...ordinary.filter((i) => !RED_RISK_TYPES.includes(i.alert_type)),
   ];
@@ -64,8 +65,8 @@ export function needsYouAreas(
   waiting: WaitingByClient = {},
 ): NeedsAreas {
   const all = openAlerts(alerts);
-  const safety = all.filter(isSafetyAlert);
-  const others = all.filter((i) => !isSafetyAlert(i));
+  const safety = all.filter(isPinnedAlert);
+  const others = all.filter((i) => !isPinnedAlert(i));
   const quiet: NeedsClientRow[] = [];
   const fresh: NeedsClientRow[] = [];
   const routine: NeedsClientRow[] = [];
@@ -113,11 +114,9 @@ export function needsLead(a: NeedsAreas): NeedsLead | null {
   return row ? { kind: 'client', row } : null;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-/** An alert's time (GOAL N1): "Today, 7:10 am", "Yesterday", "Wed 21 Oct". Empty for a bad date. */
+/** An alert's time (GOAL N1): "Today, 7:10 am", "Yesterday", "Wed, Oct 21". Empty for a bad date. */
 export function alertWhen(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '';
@@ -127,7 +126,7 @@ export function alertWhen(iso: string, now: Date = new Date()): string {
     return `Today, ${h % 12 === 0 ? 12 : h % 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
   }
   if (days === 1) return 'Yesterday';
-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return dateText(d, 'shortDay');
 }
 
 /** A safety alert's time (GOAL N1 "Sent 2 h ago"): minutes, then hours, then the day. */

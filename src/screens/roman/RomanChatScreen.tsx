@@ -13,9 +13,16 @@
  * identity spec (cited there per string).
  *
  * Typed states (brief §3): loading skeleton, "Roman unavailable" (404 flag-off
- * — calm, no retry loop), offline, generic error, send-failure (message stays
- * in the composer for retry), rate-limited (calm backoff copy), and the daily
- * AI cap pop-up (AiDailyCapModal, owner words + local reset time).
+ * — calm, no retry loop), offline, generic error, send-failure (the words come
+ * back into the empty composer, else Roman's card keeps them), rate-limited
+ * (calm backoff copy), and the daily AI cap pop-up (AiDailyCapModal, owner
+ * words + local reset time).
+ *
+ * ROMAN-CHAT-CLEAR-M (owner #DYN-E90, point 3): the box is empty the moment
+ * Send is tapped and open while Roman thinks; the quick-start chips show only
+ * while the chat has no message of the client. No message is lost on the way:
+ * its words, send-once key and quote wait beside the box (lib/chatDrafts) until
+ * its answer ends the send, also after Back or a closed app.
  *
  * Emotional target (DESIGN_INTELLIGENCE §5.1): the user leaves feeling attended
  * to and in capable hands. Primary path (Hick's Law §4.4): a single composer +
@@ -34,7 +41,7 @@
  */
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavigationContext } from '@react-navigation/native';
-import { useChatDraft } from '../../lib/chatDrafts';
+import { chatSignIn, useChatDraft, type ChatDraft, type FailedSend } from '../../lib/chatDrafts';
 import * as Clipboard from 'expo-clipboard';
 import { generateIdempotencyKey } from '../../utils/idempotency';
 import {
@@ -48,7 +55,8 @@ import {
   View,
   type ListRenderItemInfo,
 } from 'react-native';
-import { Headline, Overline, Screen, ScreenTopBar } from '../../ui';
+import { Screen } from '../../ui';
+import RomanRoomHead from './RomanRoomHead';
 import RomanQuickStarts from '../../components/roman/RomanQuickStarts';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import RomanGreeting from '../../components/roman/RomanGreeting';
@@ -69,6 +77,7 @@ import {
   ROMAN_LOADING_OLDER,
   ROMAN_REPLY_ANNOUNCE_PREFIX,
   ROMAN_HELD_NOT_SENT,
+  ROMAN_HELD_NOT_SENT_KEPT,
   ROMAN_HELD_NO_ANSWER,
   ROMAN_HELD_NOT_READY,
   ROMAN_AI_ON_ASK_AGAIN,
@@ -85,9 +94,10 @@ import type { ReportReason } from '../../api/messagesApi';
 import MessageActionSheet from '../../components/messaging/MessageActionSheet';
 import ReportMessageSheet from '../../components/messaging/ReportMessageSheet';
 import ReplyComposer from '../../components/messaging/ReplyComposer';
-import { isLocalRomanId, romanQuoteExcerpt, splitRomanQuote, withRomanQuote } from '../../components/roman/romanReply';
+import {
+  behindPlace, isInChat, isLocalRomanId, placeInChat, quotedReply, romanQuoteExcerpt, splitRomanQuote, typedWords, withRomanQuote,
+} from '../../components/roman/romanReply';
 import { spacing, typography } from '../../theme/tokens';
-import RomanConversationsButton from '../../components/roman/RomanConversationsButton';
 import JoinCoachState, { ROMAN_LOCK_BODY, ROMAN_LOCK_TITLE, useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 import { useTheme } from '../../theme/useTheme';
 import { featureFlags } from '../../config/featureFlags';
@@ -184,11 +194,18 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
     clearSendError,
   } = useRomanChat(surface);
   // CHAT-DISCARD (owner 10-21): half-typed text stays with this chat on the device (src/lib/chatDrafts.ts).
-  const [draft, setDraft, { keyFor, keepFailed, keptSend, keepAside, dropFailed }] = useChatDraft('roman');
+  const [draft, setDraft, {
+    keyFor, keepFailed, keptSend, aside, setAside, dropAside, backToBox, whenRead, dropFailed,
+  }] = useChatDraft('roman');
   // Shown after AI help is allowed for a message the server already stored.
   const [askAgainHint, setAskAgainHint] = useState(false);
-  // The quick-start chip last sent (forest outline, prototype 70).
-  const [pickedChip, setPickedChip] = useState<string | null>(null);
+  // ROMAN-CHAT-CLEAR-M: the key of the send that is out, the words last sent from this room (`typed`: as they stood in
+  // the box), and the last message the server stored without an answer (its words stand in the chat; the card's Send
+  // again uses them). `spent`: the server is done with that send, so Send again is a new message, without the quote the
+  // stored one carries.
+  const outKey = useRef<string | null>(null);
+  const lastSent = useRef({ words: '', typed: '' });
+  const stored = useRef<{ key: string; spent: boolean } | null>(null);
   // OS "Reduce Motion" preference. When ON, the auto-scroll to the newest turn
   // is instant rather than animated, matching the reduced-motion parity the
   // typing indicator already honours (R3 P2-1). Defaults to motion-on so a
@@ -231,7 +248,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       return;
     }
     if (withRomanQuote(q.excerpt, draft).trim() !== kept.text) return;
-    setReplyTarget({ id: q.id, role: 'assistant', content: q.excerpt, interrupted: false, createdAt: '' });
+    setReplyTarget(quotedReply(q));
   }, [chat, sessionId, draft, replyTarget, surface, keptSend, keepFailed, setReplyTarget]);
   // LS-988R1 C1: the strip this room shows now (none once the room has closed), for a send that ends later.
   const stripNow = useRef(replyTarget);
@@ -246,6 +263,60 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
     const kept = keptSend();
     if (kept?.quote && kept.quote.id !== unless) keepFailed(kept.text, kept.key);
   }, [keptSend, keepFailed]);
+
+  // ROMAN-CHAT-CLEAR-M: the words of a send that did not go through (`sent`, beside the box under `key`) go back into an
+  // empty box. Beside other words, or another reply picked meanwhile, nothing is replaced: Roman's card keeps them. A
+  // quote belongs to the chat it was picked in (KT-13): in another chat the words go on without it. True: in the box.
+  const sessionNow = useRef(sessionId);
+  sessionNow.current = sessionId;
+  const bringBack = useCallback((key: string, sent: FailedSend, typed: string, keep: boolean) => {
+    const { quote } = sent;
+    const here = !quote || quote.session === sessionNow.current;
+    const left: FailedSend = here ? { ...sent, held: true } : { text: sent.text, key: sent.key, held: true };
+    if (!dropAside(key, left)) {
+      if (!roomOpen.current) return false; // a Roman opened since has settled it
+      setAside(left);
+    }
+    if (roomOpen.current && !stripNow.current && backToBox(left.key, typed, keep)) return true;
+    if (!here) {
+      const bare = typed.trim();
+      if (lastSent.current.words === sent.text) lastSent.current = { words: bare, typed: bare }; // the card's Send again sends these
+      dropAside(left.key, { text: bare, key: generateIdempotencyKey(), held: true });
+    }
+    return false;
+  }, [dropAside, setAside, backToBox]);
+
+  // ROMAN-CHAT-CLEAR-M: on opening, a send that had no answer when the room closed (Back, a restart, a closed app). The
+  // chat shows it: its kept copy goes. Not there: its words are back in the empty box under the same key (the effect
+  // above brings its quote), or, beside other words, on Roman's card.
+  const onOpened = useRef<(kept: ChatDraft) => void>(() => undefined);
+  onOpened.current = (kept) => {
+    const box = kept.failed;
+    if (box && isInChat(messages, box, sessionId) && kept.text.trim() === typedWords(box).trim()) {
+      setDraft('');
+      setReplyTarget((r) => (r?.id === box.quote?.id ? null : r));
+    }
+    (kept.aside ?? []).filter((f) => f.key !== outKey.current).forEach((f) => {
+      if (isInChat(messages, f, sessionId)) {
+        dropAside(f.key);
+        return;
+      }
+      if (stored.current?.key === f.key) stored.current = null; // its chat was erased: the words are all there is of it
+      bringBack(f.key, f, typedWords(f), true);
+    });
+  };
+  useEffect(() => {
+    if (phase !== 'ready' || !sessionId) return undefined;
+    let here = true;
+    void whenRead().then((kept) => { if (here && kept) onOpened.current(kept); });
+    return () => { here = false; };
+  }, [phase, sessionId, whenRead]);
+  // A send held on the card that the chat shows after all (only its answer was lost) went through: the card goes. Not
+  // the card of a message the chat showed before its last try: that try was for Roman's answer.
+  useEffect(() => {
+    if (phase !== 'ready' || sending) return;
+    aside.forEach((f) => { if (f.held && f.key !== stored.current?.key && isInChat(messages, f, sessionId)) dropAside(f.key); });
+  }, [phase, sending, messages, aside, dropAside, sessionId]);
 
   const listRef = useRef<FlatList<RomanMessage>>(null);
   // Last assistant message id we announced to assistive tech, so a re-render
@@ -304,46 +375,72 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
 
   // Announce a freshly arrived Roman reply for screen-reader users, deduped by
   // message id so the same reply is announced at most once (U4).
+  // ROMAN-NOTICE-M: when it is a crisis reply and the keyboard is up, the keyboard closes, so that all its buttons are in
+  // sight; the words in the box stay. Once, on arrival: the reply is the newest turn, and the one before was the person's
+  // own (a later read may give the same reply another id). What an opened chat holds has not just arrived.
+  const awaited = useRef(false);
   useEffect(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const m = messages[i];
       if (m.role !== 'assistant') continue;
       if (m.id !== lastAnnouncedId.current) {
         lastAnnouncedId.current = m.id;
+        if (m.safetyActions && awaited.current && i === messages.length - 1 && Keyboard.isVisible()) {
+          followLatest.current = true; // the list grows as the keyboard goes
+          Keyboard.dismiss();
+        }
         AccessibilityInfo.announceForAccessibility(
           `${ROMAN_REPLY_ANNOUNCE_PREFIX}${m.content}`,
         );
       }
       break;
     }
-  }, [messages]);
+    awaited.current = phase === 'ready' && messages[messages.length - 1]?.role === 'user';
+  }, [messages, phase]);
 
   const isEmpty = messages.length === 0;
+  // ROMAN-CHAT-CLEAR-M: the kept words of the send that failed. Neither beside the box nor in it (a Roman closed since
+  // had sent them after all): nothing is left to say of that send, and Send again must not send what is typed now.
+  const ofLast = sendError ? aside.find((f) => f.text === lastSent.current.words) : undefined;
+  const gone = !ofLast && lastSent.current.words !== '' && draft.trim() !== lastSent.current.typed;
+  const failure = gone ? null : sendError;
   // R2b: a consent / egress refusal gets its own notice with a working action
   // (Allow AI help, or Contact support with the reference), never the
   // generic send-failed row.
-  const refusal = sendError?.kind === 'aiRefused' ? (sendError.refusal ?? null) : null;
+  const refusal = failure?.kind === 'aiRefused' ? (failure.refusal ?? null) : null;
   // COACH-AI-CONSENT: coach_consent_required is CAC-5 in this notice; the room and draft stay (onRefusalRetry).
   const refusalAudience = surface === 'coach' ? 'coach' : 'client';
   // Daily AI cap: the pop-up carries the copy, so no inline error row. The
   // draft (or the stored turn) stays; the composer is never blocked, so a
   // crisis message, which the server never caps, still goes through.
-  const dailyCap = sendError?.kind === 'dailyCap' ? (sendError.dailyCap ?? null) : null;
+  const dailyCap = failure?.kind === 'dailyCap' ? (failure.dailyCap ?? null) : null;
+  // ROMAN-CHAT-CLEAR-M: the words Send again sends when the box does not hold them: those of the send that just failed or
+  // had no answer, else the last ones that did not go through.
+  const waits = failure
+    ? ofLast
+    : sending
+      ? undefined
+      : askAgainHint
+        ? aside.find((f) => f.key === stored.current?.key)
+        : aside.filter((f) => f.held).pop();
+  // The card also stands for words an earlier send left beside the box, once no newer line is there.
   const sendErrorCopy =
-    sendError == null || dailyCap
+    failure == null
+      ? (waits?.held ? ROMAN_HELD_NOT_SENT_KEPT : null)
+      : dailyCap
       ? null
       : refusal
         ? (() => {
             const c = aiRefusalCopy(refusal, refusalAudience, 'roman');
             return `${c.title}. ${c.body}`;
           })()
-        : sendError.kind === 'poolEmpty'
+        : failure.kind === 'poolEmpty'
           ? romanPoolEmpty(refusalAudience)
-          : sendError.kind === 'rateLimited'
-            ? romanRateLimited(sendError.retryAfterSeconds)
-            : sendError.turnStored
-              ? (sendError.replyPending ? ROMAN_HELD_NOT_READY : ROMAN_HELD_NO_ANSWER)
-              : ROMAN_HELD_NOT_SENT;
+          : failure.kind === 'rateLimited'
+            ? romanRateLimited(failure.retryAfterSeconds)
+            : failure.turnStored
+              ? (failure.replyPending ? ROMAN_HELD_NOT_READY : ROMAN_HELD_NO_ANSWER)
+              : waits?.held ? ROMAN_HELD_NOT_SENT_KEPT : ROMAN_HELD_NOT_SENT;
 
   // Announce a send failure (and its remedy) to assistive tech the moment it
   // appears. The optimistic user turn was rolled back in useRomanChat, so the
@@ -362,113 +459,133 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
     }
   }, [sendErrorCopy]);
 
+  /** Sends the box's words, a chip's prompt, or (`how` a kept send) exactly the words Roman's card keeps. */
   const sendText = useCallback(
-    async (text: string, fromChip: boolean) => {
+    async (text: string, how: 'typed' | 'chip' | FailedSend) => {
+      // One request at a time: a second tap before the button rests sends nothing and moves nothing.
+      if (outKey.current || text.trim() === '') return;
       setAskAgainHint(false);
+      const again = typeof how === 'object' ? how : undefined;
       // A typed reply carries its quote; a chip never does (chips hide while replying).
-      const quoted = !fromChip && replyTarget ? replyTarget : null;
+      const quoted = how === 'typed' ? replyTarget : null;
       // SEND-ONCE-PHONE (b#1228): the draft's send-once key; Send again with the same words after a failure that
       // keeps it (lib/sendOnce.ts) replays it, so the server answers from what the first send stored.
       // LO-963R1 N7: the key belongs to the exact words sent, quote included (m#953, lib/sendOnce.ts).
-      const body = quoted ? withRomanQuote(quoted.content, text) : text;
-      const words = body.trim();
+      const words = (again ? again.text : quoted ? withRomanQuote(quoted.content, text) : text).trim();
       const held = keyFor(words);
       const key = held ?? generateIdempotencyKey();
       // QUOTE-KEY-REOPEN-M: the quote as it went in these words travels with their key.
       const excerpt = quoted && sessionId && words !== text.trim() ? splitRomanQuote(words)?.quote : undefined;
-      const quote = quoted && sessionId && excerpt ? { id: quoted.id, excerpt, session: sessionId } : undefined;
-      // The key goes with these words before the request (LS-953R2 B1): a Back, a reopen or a restart before this
-      // send ends finds it and sends it again. Only the answer that ends this send drops it (below).
-      if (!held && words !== '') {
-        if (fromChip) keepAside(words, key);
-        else keepFailed(words, key, quote);
+      const quote = again ? again.quote : quoted && sessionId && excerpt ? { id: quoted.id, excerpt, session: sessionId } : undefined;
+      // The server has this message already, and this try is for its answer. (`spent`: it is a new message.)
+      const has = stored.current?.key === key && !stored.current.spent ? stored.current : null;
+      // Its place in the chat is the one of its first try, while the chat shows that; a new message has a place of its own.
+      const before = stored.current?.key === key && !has ? undefined : [again, keptSend(), ...aside].find((f) => f?.text === words);
+      const place = behindPlace(messages, before, sessionId) ? before?.place : sessionId ? placeInChat(messages, words, sessionId) : undefined;
+      const asked: FailedSend = { text: words, key, ...(quote ? { quote } : {}), ...(place ? { place } : {}) };
+      // The chat shows a stored message without an answer: going on with other words lets its kept copy go.
+      if (stored.current && stored.current.key !== key) dropAside(stored.current.key);
+      stored.current = null;
+      lastSent.current = { words, typed: text.trim() };
+      outKey.current = key;
+      // ROMAN-CHAT-CLEAR-M: the words, their key and quote move beside the box in the write that empties it, before the
+      // request (LS-953R2 B1): a Back, a reopen or a restart before this send ends finds them. Only its end takes them.
+      setAside(asked, how === 'typed' ? text : undefined);
+      if (quoted) {
+        stripNow.current = null;
+        setReplyTarget((r) => (r?.id === quoted.id ? null : r));
       }
+      const signedIn = chatSignIn();
       let kept = false;
-      const outcome = await send(body, { key, keep: () => { kept = true; } });
-      // Clear the composer ONLY when the turn actually persisted; on a send
-      // failure the draft is preserved so the user can retry without retyping
-      // (brief §3 / F5 RomanSendOutcome). A chip never clears a typed draft;
-      // a chip that fails leaves its prompt in the composer to send again,
-      // but only when the composer is empty: it never replaces a typed draft.
-      let inBox = !fromChip;
-      if (fromChip) {
-        if (outcome === 'send-failed') {
-          // setDraft runs this at once (lib/chatDrafts), so `inBox` says whether the prompt went into the box.
-          setDraft((d) => {
-            if (d.trim() !== '') return d;
-            inBox = true;
-            return text;
-          });
+      const outcome = await send(words, { key, keep: () => { kept = true; } });
+      outKey.current = null;
+      if (chatSignIn() !== signedIn) return; // a sign-out wiped them: nothing of it is kept again
+      // A Roman opened during the wait has the words back in its box (above): there they stay, with their key as it is now.
+      const inBox = keptSend()?.key === key;
+      if (outcome === 'sent') {
+        dropAside(key);
+        if (inBox) {
+          setDraft((d) => (d.trim() === text.trim() ? '' : d));
+          dropFailed(words);
+          setReplyTarget((r) => (r && r.id === quote?.id ? null : r));
         }
-      } else if (outcome === 'sent' || outcome === 'stored-no-reply') {
-        // Only the words that went: another open Roman may hold the next ones by now (BACK-TO-ORIGIN-M-2).
-        if (outcome === 'sent') setDraft((d) => (d.trim() === text.trim() ? '' : d));
-        // The quote goes once: a turn the server stored (answered or not) carries it,
-        // so only the reply that went drops it; a failed send keeps both. While a stored turn's key is kept, the quote
-        // stays too, so Send again rebuilds the same words.
-        if (quoted && (outcome === 'sent' || !kept)) setReplyTarget((r) => (r?.id === quoted.id ? null : r));
-      }
-      if (outcome === 'noop') {
-        if (!held && keyFor(words) === key) dropFailed(words); // nothing was sent under the new key
         return;
       }
-      // The key stays with these words while Send again may replay it, otherwise it goes. A chip whose prompt did not
-      // go into the box (another draft is there) keeps its key aside, so tapping it again replays it (LS-953 B2).
-      if (outcome !== 'sent' && kept) {
-        if (inBox) {
-          if (fromChip) dropFailed(words); // the chip's words are in the box now: its key moves from aside to the box
-          // LS-988R1 C1: a quote removed while this send was out (Cancel reply, another reply, here or in a reopened
-          // room) stays removed: it is filed again only while the kept send still carries it or this room's strip is it.
-          const still = keptSend();
-          const shown = roomOpen.current && stripNow.current?.id === quote?.id;
-          const carried = (still?.key === key && still.quote?.id === quote?.id) || shown;
-          keepFailed(words, key, quote && carried ? quote : undefined);
-        } else keepAside(words, key);
-      } else if (keyFor(words) === key) {
-        dropFailed(words);
+      // The key stays while Send again may replay it; one the server will not take again is replaced.
+      const keep = outcome === 'noop' ? held !== undefined : kept;
+      if (inBox) {
+        if (!keep) dropFailed(words);
+        return;
       }
+      const next: FailedSend = keep ? asked : { ...asked, key: generateIdempotencyKey() };
+      if (outcome === 'stored-no-reply') {
+        // The message stands in the chat and the box stays as it is.
+        if (!roomOpen.current) {
+          if (!keep) dropAside(key);
+          return;
+        }
+        if (!dropAside(key, next)) setAside(next);
+        stored.current = { key: next.key, spent: !keep };
+        return;
+      }
+      if (outcome === 'noop' && how === 'chip') {
+        if (!keep) dropAside(key);
+        return;
+      }
+      // It did not go through (or nothing was sent): the words are back, with the strip of the reply they answered.
+      if (has && chatNow.current === chat) stored.current = { key: next.key, spent: !keep }; // the chat still shows it
+      const strip = quoted ?? (quote ? quotedReply(quote) : null);
+      if (bringBack(key, next, text, keep) && strip && chatNow.current === chat) setReplyTarget(strip);
     },
-    [send, replyTarget, sessionId, setDraft, keyFor, keepFailed, keptSend, keepAside, dropFailed],
+    [
+      send, replyTarget, sessionId, chat, messages, aside, setDraft, keyFor, keptSend, setAside, dropAside, bringBack,
+      dropFailed, setReplyTarget,
+    ],
   );
 
   const onSend = useCallback(async () => {
-    await sendText(draft, false);
+    await sendText(draft, 'typed');
   }, [draft, sendText]);
 
-  const onPickChip = useCallback(
-    (prompt: string) => {
-      setPickedChip(prompt);
-      void sendText(prompt, true);
-    },
-    [sendText],
-  );
+  const onPickChip = useCallback((prompt: string) => { void sendText(prompt, 'chip'); }, [sendText]);
 
   const onChangeDraft = useCallback(
     (text: string) => {
       setDraft(text);
-      // A stale send-error must not linger while the user edits the draft (U2).
-      if (sendError != null) clearSendError();
+      // A stale send-error must not linger while the user edits the draft (U2); a card that keeps other words stays.
+      if (sendError != null && !ofLast) clearSendError();
     },
-    [sendError, clearSendError],
+    [sendError, ofLast, setDraft, clearSendError],
   );
 
-  // Re-send the current draft from the visible retry affordance (U2).
+  // Send again (U2): the words Roman's card keeps, else the draft.
   const onRetrySend = useCallback(() => {
-    void onSend();
-  }, [onSend]);
+    if (!waits) {
+      void onSend();
+      return;
+    }
+    const typed = typedWords(waits);
+    const spent = waits.key === stored.current?.key && stored.current.spent;
+    void sendText(typed, spent ? { text: typed, key: waits.key } : waits);
+  }, [waits, sendText, onSend]);
 
   // After a grant (or the coach's Try again) for a refusal that came in the
   // stream, the server already stored the message: never append it again on
   // its own. Re-read state is already shown; tell the person how to ask again
-  // (Sol B-326-3). A refusal before the turn was stored re-sends as before.
+  // (Sol B-326-3): the words are in the box again for that, or the card has
+  // Send again beside other words. A refusal before the turn was stored
+  // re-sends as before.
   const onRefusalRetry = useCallback(() => {
     if (sendError?.turnStored) {
       clearSendError();
       setAskAgainHint(true);
+      if (waits && !replyTarget && backToBox(waits.key, typedWords(waits), true) && waits.quote) {
+        setReplyTarget(quotedReply(waits.quote));
+      }
       return;
     }
     onRetrySend();
-  }, [sendError, clearSendError, onRetrySend]);
+  }, [sendError, waits, replyTarget, clearSendError, backToBox, setReplyTarget, onRetrySend]);
 
   // ROMAN-HOLD-M: hold one of Roman's replies for the people's chat menu. Client room only:
   // the coach's own Roman room is unchanged (a coach-visible change is the owner's call).
@@ -534,38 +651,33 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   // the end of the conversation (the list's footer, or under the greeting on an empty thread), so it scrolls with the
   // turns. Today's triggers bring it into view: the send's end (sending -> false, above) and the list's content size.
   const held =
-    sendErrorCopy != null && !refusal ? (
+    sendErrorCopy != null && !refusal && !(askAgainHint && failure == null) ? (
       <RomanHeldCard
         testID="roman-send-error"
         accessibilityRole="alert"
         accessibilityLiveRegion="assertive"
         line={sendErrorCopy}
         pending={sendErrorCopy === ROMAN_HELD_NOT_READY}
-        onSendAgain={sendError?.kind !== 'rateLimited' && sendError?.kind !== 'poolEmpty' ? onRetrySend : undefined}
+        onSendAgain={waits?.held || (failure?.kind !== 'rateLimited' && failure?.kind !== 'poolEmpty') ? onRetrySend : undefined}
         sending={sending}
       />
-    ) : askAgainHint && sendError == null ? (
-      <RomanHeldCard testID="roman-ask-again" accessibilityLiveRegion="polite" line={ROMAN_AI_ON_ASK_AGAIN} />
+    ) : askAgainHint && failure == null ? (
+      <RomanHeldCard
+        testID="roman-ask-again"
+        accessibilityLiveRegion="polite"
+        line={ROMAN_AI_ON_ASK_AGAIN}
+        onSendAgain={waits ? onRetrySend : undefined}
+      />
     ) : null;
   // CREDITBUILD: the approved buy links under the coach's used-up line (flag off), unchanged, now under the card.
   const buyLinks =
-    featureFlags.coachAiCredits && surface === 'coach' && sendError?.kind === 'poolEmpty' ? (
+    featureFlags.coachAiCredits && surface === 'coach' && failure?.kind === 'poolEmpty' ? (
       <CreditPoolEmptyLinks inset={spacing.xl + 28 + spacing.sm} />
     ) : null;
 
-  const header = (
-    <View style={[styles.header, { borderBottomColor: sc.border }]}>
-      <ScreenTopBar
-        onBack={navigation ? () => navigation.goBack() : undefined}
-        trailing={<RomanConversationsButton />}
-        testID="roman-chat"
-      />
-      <View style={styles.titleBlock}>
-        <Headline level="h1">Roman</Headline>
-        <Overline testID="roman-chat-overline">{romanRoomOverline(surface, !coachless)}</Overline>
-      </View>
-    </View>
-  );
+  // The head keeps out of the way of a crisis reply's buttons until Roman says something else; the person may write on.
+  const urgent = !!messages.filter((m) => m.role === 'assistant').pop()?.safetyActions;
+  const header = <RomanRoomHead onBack={navigation ? () => navigation.goBack() : undefined} overline={romanRoomOverline(surface, !coachless)} urgent={urgent} />;
 
   if (phase === 'requiresCoach' || sendError?.kind === 'requiresCoach') {
     return <RomanCoachLock />;
@@ -606,12 +718,13 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
               setReplyTarget(null);
             }}
           />
-        ) : surface === 'client' ? (
-          <RomanQuickStarts onPick={onPickChip} selected={pickedChip} disabled={sending} />
+        ) : surface === 'client' && !sending && !messages.some((m) => m.role === 'user') ? (
+          <RomanQuickStarts onPick={onPickChip} />
         ) : null
       }
       footer={surface === 'client' ? ROMAN_ROOM_FOOTER : null}
-      maxLines={held ? 2 : undefined}
+      // Two lines while the card shows (ROMAN-RETRY-B-M), whole again once other words are typed under it.
+      maxLines={held && !(waits && draft !== '') ? 2 : undefined}
       testID="roman-composer"
     />
   );
@@ -641,6 +754,8 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
           <ScrollView
             ref={emptyScrollRef}
             style={styles.flex}
+            // The keyboard is up when the first message did not go through: the first tap on Send again is a tap on it.
+            keyboardShouldPersistTaps="handled"
             onContentSizeChange={() => emptyScrollRef.current?.scrollToEnd({ animated: !reduceMotion })}
             testID="roman-empty-scroll"
           >
@@ -760,15 +875,6 @@ const styles = StyleSheet.create({
   body: {
     paddingHorizontal: 0,
     paddingBottom: 0,
-  },
-  header: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  titleBlock: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
-    gap: spacing.xs,
   },
   listContent: {
     paddingBottom: spacing.lg,

@@ -19,7 +19,7 @@ import React from 'react';
 import { act, render, fireEvent } from '@testing-library/react-native';
 
 const SEMANTIC_COLORS = {
-  bgPrimary: '#F7EED9',
+  bgPrimary: '#FFFDF8',
   bgSurface: '#FFFDF8',
   textPrimary: '#1A1A18',
   textMuted: '#78736E',

@@ -15,6 +15,11 @@ import { enqueue } from '../../../services/foodLogQueue';
 import { BOWL, food, many, planDay, planSlot } from '../../../testSupport/planFoods';
 import { addDays, getTodayString } from '../../../utils/date';
 
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const mockToday = getTodayString();
 const mockStore: Record<string, any> = {
   hasLoadedDay: true, dailyTotals: { calories: 0, protein: 0, carbs: 0, fat: 0 }, waterOz: 0, isLoading: false, loadError: null, setSelectedDate: jest.fn(),
@@ -145,7 +150,7 @@ it('point 2: the door stands under a meal eaten, the next one and a later one, n
   expect(screen.getByTestId('food-day-recipe-s-d')).toHaveTextContent('Recipe and grocery list');
   expect(screen.queryByTestId('food-day-foods-s-d')).toBeNull();
   await fireEvent.press(screen.getByTestId('food-day-foods-s-l'));
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'PlanMeal', params: { date: mockToday, slotId: 's-l' }, initial: false });
+  expect(mockNavigate).toHaveBeenCalledWith('PlanMeal', { date: mockToday, slotId: 's-l' });
 });
 
 /** Point 4: what one tap on the whole meal sends, the same with and without foods. */
@@ -325,14 +330,14 @@ it('points 1 and 2: the day page shows every food of every meal and one door eac
 });
 
 describe('point 3: the meal\'s page', () => {
-  it('foods and a recipe: "YOUR PORTION" first, then the recipe as today, whose lines go to the grocery list', async () => {
+  it('foods and a recipe: the allergens first (RECIPE-PAGE-M), "YOUR PORTION" next, then the recipe, whose lines go to the grocery list', async () => {
     await page(PlanMealScreen, planSlot(BOWL, { recipe: 'r1' }));
     const mine = within(await screen.findByTestId('plan-meal-portion'));
     for (const words of ['YOUR PORTION', 'Avocado', '70 g']) expect(mine.getByText(words)).toBeTruthy();
     await screen.findByTestId('plan-meal-method');
     const order = JSON.stringify(screen.toJSON());
-    expect(['plan-meal-portion', 'plan-meal-ingredients', 'plan-meal-allergens', 'plan-meal-method'].map((id) => order.indexOf(`"${id}"`))).toEqual(
-      ['plan-meal-portion', 'plan-meal-ingredients', 'plan-meal-allergens', 'plan-meal-method'].map((id) => order.indexOf(`"${id}"`)).sort((a, b) => a - b));
+    expect(['plan-meal-allergens', 'plan-meal-portion', 'plan-meal-ingredients', 'plan-meal-method'].map((id) => order.indexOf(`"${id}"`))).toEqual(
+      ['plan-meal-allergens', 'plan-meal-portion', 'plan-meal-ingredients', 'plan-meal-method'].map((id) => order.indexOf(`"${id}"`)).sort((a, b) => a - b));
     expect(within(screen.getByTestId('plan-meal-ingredients')).queryByText('Avocado')).toBeNull();
     await fireEvent.press(screen.getByText('Add ingredients to grocery list'));
     expect(listsApi.bulkAdd).toHaveBeenCalledWith('grocery', ['600 g chicken', '300 g rice'].map((name) => ({ name, source_recipe_id: 'r1' })));

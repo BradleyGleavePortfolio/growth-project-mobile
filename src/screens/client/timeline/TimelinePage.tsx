@@ -18,6 +18,7 @@ import { Skeleton } from '../../../ui/skeletons/Skeleton';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { MastheadBand } from '../workouts/workoutStyleC';
+import { removalsFirst } from '../progress/removalFirst';
 
 export const TIMELINE_COPY = {
   title: 'Timeline',
@@ -100,6 +101,7 @@ export default function TimelinePage() {
   const load = useCallback(async (refreshing = false) => {
     setFeed((f) => ({ ...f, refreshing, status: f.events.length || refreshing ? f.status : 'loading' }));
     try {
+      await removalsFirst(); // of Progress behind this page
       const r = await fetchTimeline(PAGE);
       if (live.current) setFeed({ ...START, events: r.events, next: r.nextCursor, status: 'ready' });
     } catch (err) {

@@ -5,7 +5,7 @@
  *   - { mode: 'dm', recipientId }         → open/seed a DM and send the first line
  *
  * Posts use useCreatePost (optimistic insert + rollback); DMs use useSendDm.
- * The shared deep bar, white fields on the sand and one forest Post/Send action
+ * The shared deep bar, outlined white fields on the page and one forest Post/Send action
  * in a white foot, with the post confirmation right over it (Style C, S2_k07).
  * Counts mirror real DTO limits; factual post confirmation returns within 300ms.
  * Length caps, post/DM mutations and moderation draft preservation are unchanged.

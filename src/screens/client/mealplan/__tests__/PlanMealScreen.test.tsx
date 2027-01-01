@@ -111,6 +111,24 @@ describe('case 7: S7 to S9, the page with a recipe', () => {
     expect(screen.queryByText(/Roman/)).toBeNull();
   });
 
+  it("RECIPE-PAGE-M 10: a linked recipe of the app stands as a coach's does, with its own allergen line; its ingredients stay whole lines", async () => {
+    serve();
+    mockRecipe.mockResolvedValue({ data: { ...recipe, library_key: 'tgp/traybake', allergens: ['fish', 'dairy'], allergens_may_contain: ['dairy'],
+      ingredient_lines: recipe.ingredients.map((name) => ({ name, amount: null, quantity: null, unit: '' })) } });
+    await show();
+    expect(await screen.findByText(/^Contains fish\. May contain dairy\. Check the ingredients/)).toBeTruthy();
+    for (const line of recipe.ingredients) expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.getByText('Ate it as planned')).toBeTruthy();
+  });
+
+  it.each([[true, 'The author lists no peanuts, tree nuts, dairy, eggs, fish, shellfish, soy, sesame or gluten.'], [false, 'Allergens not declared.']])(
+    'RECIPES-READY-M: a linked recipe that names none of the nine, its list whole: %s', async (allergens_declared, words) => {
+      serve();
+      mockRecipe.mockResolvedValue({ data: { ...recipe, allergens: [], allergens_declared } });
+      await show();
+      expect(await screen.findByText(`${words} Check the ingredients below before you cook.`)).toBeTruthy();
+    });
+
   it('S8: once the meal is eaten its status line takes the button\'s place; the grocery link stays', async () => {
     serve();
     mockDaily.mockResolvedValue({ data: { entries: [{ id: 'e1', meal_type: 'dinner', plan_slot_id: 's-din', quantity_multiplier: 1,

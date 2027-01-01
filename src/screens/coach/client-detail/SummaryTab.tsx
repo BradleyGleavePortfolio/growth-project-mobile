@@ -1,14 +1,15 @@
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import CoachAiSection from '../../../components/coach/CoachAiSection';
+import RomanFace from '../../../components/roman/RomanFace';
 import { consultationQueryKey, loadClientConsultation } from '../../../api/coachConsultationApi';
 import { MAYBE_OLD, UNREAD, foodLimitsOf, limitsInFile, ownWords, saysSomethingElse } from '../../../utils/coach/foodLimits';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { ClientProfile, WeightLog } from '../../../types';
 import type { FileAnswer } from './useClientDetailData';
-import type { ClientDetailStyles } from './styles';
+import { LARGE_TEXT, type ClientDetailStyles } from './styles';
 import { MacroCard } from './MacroCard';
 import { ProfileRow } from './ProfileRow';
 import { ConsultationSummaryCard } from './ConsultationSummaryCard';
@@ -99,6 +100,8 @@ export function SummaryTab({
   colors: ThemeColors;
   styles: ClientDetailStyles;
 }) {
+  const large = useWindowDimensions().fontScale > LARGE_TEXT;
+  const pill = [styles.actionPill, large && styles.wholeRow];
   const currentTarget = useCurrentMacrosForClient(clientId);
   const targets = !currentTarget.isLoading && !currentTarget.isError
     ? resolveCoachTargets(currentTarget.data, profile)
@@ -112,7 +115,7 @@ export function SummaryTab({
     <>
       {/* Calorie Ring Card */}
       <View style={styles.calorieCard}>
-        <View style={styles.calorieMain}>
+        <View style={[styles.calorieMain, large && [styles.wraps, { justifyContent: 'center' }]]}>
           <Text style={styles.calorieValue}>{Math.round(totals.calories)}</Text>
           <Text style={styles.calorieTarget}>/ {calTarget || '—'} kcal</Text>
         </View>
@@ -132,7 +135,7 @@ export function SummaryTab({
       </View>
 
       {/* Macro Cards */}
-      <View style={styles.macroGrid}>
+      <View style={[styles.macroGrid, large && { flexWrap: 'wrap' }]}>
         <MacroCard label="Protein" value={totals.protein} target={targets?.protein ?? undefined} unit="g" color={colors.protein} />
         <MacroCard label="Carbs" value={totals.carbs} target={targets?.carbs ?? undefined} unit="g" color={colors.carbs} />
         <MacroCard label="Fat" value={totals.fat} target={targets?.fat ?? undefined} unit="g" color={colors.fat} />
@@ -158,7 +161,7 @@ export function SummaryTab({
       <Text style={styles.sectionTitle}>Actions</Text>
       <View style={styles.actionsRow}>
         <TouchableOpacity
-          style={styles.actionPill}
+          style={pill}
           onPress={onOpenMessages}
           accessibilityRole="button"
           accessibilityLabel="Open messages"
@@ -168,7 +171,7 @@ export function SummaryTab({
         </TouchableOpacity>
         {onOpenNudge ? (
           <TouchableOpacity
-            style={styles.actionPill}
+            style={pill}
             onPress={onOpenNudge}
             accessibilityRole="button"
             accessibilityLabel="Send nudge notification"
@@ -178,7 +181,7 @@ export function SummaryTab({
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity
-          style={styles.actionPill}
+          style={pill}
           onPress={onOpenMacrosReview}
           accessibilityRole="button"
           accessibilityLabel="Review client macros"
@@ -187,7 +190,7 @@ export function SummaryTab({
           <Text style={styles.actionPillText}>Macros</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.actionPill}
+          style={pill}
           onPress={onOpenWorkoutBuilder}
           accessibilityRole="button"
           accessibilityLabel="Open client workouts"
@@ -195,19 +198,19 @@ export function SummaryTab({
           <Ionicons name="barbell-outline" size={18} color={colors.primary} />
           <Text style={styles.actionPillText}>Workouts</Text>
         </TouchableOpacity>
-        {onOpenPayments ? <PaymentsPill onPress={onOpenPayments} colors={colors} styles={styles} /> : null}
+        {onOpenPayments ? <PaymentsPill onPress={onOpenPayments} colors={colors} styles={styles} style={pill} /> : null}
         {/* Stream 2 — opens the Ask-AI sheet. Shown only when a caller wires
             it; ClientDetailScreen does not (see the note there). */}
         {onOpenAskAi ? (
           <TouchableOpacity
-            style={styles.actionPill}
+            style={pill}
             onPress={onOpenAskAi}
             accessibilityRole="button"
-            accessibilityLabel="Ask AI to draft a check-in nudge"
+            accessibilityLabel="Ask Roman to draft a check-in nudge"
             testID="summary-tab-ask-ai-pill"
           >
-            <Ionicons name="sparkles-outline" size={18} color={colors.primary} />
-            <Text style={styles.actionPillText}>Ask AI</Text>
+            <RomanFace size={20} />
+            <Text style={styles.actionPillText}>Ask Roman</Text>
           </TouchableOpacity>
         ) : null}
         {/* Last: it comes in when the server has answered, and moves nothing. */}
@@ -243,13 +246,13 @@ export function SummaryTab({
  * handles money (every payments route answers 403 sub_coach_billing_blocked).
  * Mounted only while coach_payment_actions is on, so the roster read runs then.
  */
-function PaymentsPill({ onPress, colors, styles }: { onPress: () => void; colors: ThemeColors; styles: ClientDetailStyles }) {
+function PaymentsPill({ onPress, colors, styles, style }: { onPress: () => void; colors: ThemeColors; styles: ClientDetailStyles; style: StyleProp<ViewStyle> }) {
   const team = useCoachTeamStatus();
   const headCoachHandlesMoney = useHeadCoachHandlesMoney();
   if (team.role === 'sub_coach' || headCoachHandlesMoney) return null;
   return (
     <TouchableOpacity
-      style={styles.actionPill}
+      style={style}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Open payments, refunds and billing"

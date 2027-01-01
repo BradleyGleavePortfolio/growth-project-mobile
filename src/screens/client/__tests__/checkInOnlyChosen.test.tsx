@@ -12,7 +12,7 @@ const mockList = jest.fn();
 const mockSave = jest.fn();
 jest.mock('../../../services/api', () => ({
   habitsApi: { getAll: jest.fn(async () => ({ data: [] })), getLogs: jest.fn(async () => ({ data: [] })), logHabit: jest.fn(), create: jest.fn(), delete: jest.fn() },
-  checkInsApi: { list: (...a: unknown[]) => mockList(...a), save: (...a: unknown[]) => mockSave(...a) },
+  checkInsApi: { list: (...a: unknown[]) => mockList(...a), save: (...a: unknown[]) => mockSave(...a), ask: async () => ({ data: { ask: null } }) },
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, status: 'active', checking: false, confirmedActive: true, refreshEntitlement: jest.fn(), openPlans: jest.fn() }),
@@ -30,6 +30,7 @@ jest.mock('@expo/vector-icons', () => {
 });
 
 import { clearUserCache, setUserCache } from '../../../lib/userCache';
+import { drawn } from '../../../testSupport/answers';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { ENERGY_LABELS, MOOD_LABELS } from '../habits/constants';
 import HabitsScreen from '../HabitsScreen';
@@ -78,7 +79,12 @@ beforeEach(() => {
 });
 afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 
-const page = () => <QueryClientProvider client={client}><HabitsScreen initialTab="checkin" /></QueryClientProvider>;
+/** The page and what holds its open side: the route in the app, a state here. */
+function Sides() {
+  const [side, setSide] = React.useState<'habits' | 'checkin'>('checkin');
+  return <HabitsScreen initialTab={side} onTab={setSide} />;
+}
+const page = () => <QueryClientProvider client={client}><Sides /></QueryClientProvider>;
 async function open() {
   const view = await render(page());
   await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
@@ -110,12 +116,13 @@ const shown = (view: View_) => {
 };
 const NOTHING = { mood: '', energy: '', hours: '\u2014', spoken: 'No hours yet', line: '' };
 /** The page reads today's row again, as at a pull to refresh, and is drawn with it. */
-const wait = () => act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); await new Promise((r) => setTimeout(r, 5)); });
+const wait = async () => { await act(() => client.invalidateQueries({ queryKey: ['check-ins'] })); await drawn(client); };
 
 /** The phone comes back to the app on another day, as after a night or in another time zone: the clock is there already, the app is told that it is in front. */
 async function on(view: View_, day: string) {
   mockDay = day;
-  await act(async () => { [...front].forEach((say) => say('active')); await new Promise((r) => setTimeout(r, 20)); });
+  await act(async () => { [...front].forEach((say) => say('active')); });
+  await drawn(client);
   await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
 }
 const FULL = { mood: 4, energy: 3, sleep_hours: 7, notes: 'A good day' };
@@ -421,7 +428,7 @@ describe('what is not saved yet stays', () => {
     await tap(view, 'Great');
     await save(view);
     await waitFor(() => expect(posted).toHaveLength(1));
-    await act(async () => { old(); await new Promise((r) => setTimeout(r, 20)); });
+    old(); await drawn(client);
     expect(shown(view).mood).toBe('Great');
     expect(client.getQueryData<Row>(['check-ins', 'day', WED])?.mood).toBe(5);
   });
@@ -435,7 +442,7 @@ describe('what is not saved yet stays', () => {
     await save(view);
     await waitFor(() => expect(posted).toHaveLength(1));
     await tap(view, 'Bad'); // back to what was saved before
-    await act(async () => { answer(); await new Promise((r) => setTimeout(r, 20)); });
+    answer(); await drawn(client);
     expect(shown(view).mood).toBe('Bad');
     await saved(view, 2);
     expect(rows[WED].mood).toBe(2);
@@ -476,7 +483,7 @@ describe('a save that fails is said once, wherever the client is by then', () =>
     await write(view, 'Keep me');
     await save(view);
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-    return { view, fail: () => act(async () => { refuse(new Error('No connection')); await new Promise((r) => setTimeout(r, 20)); }) };
+    return { view, fail: async () => { refuse(new Error('No connection')); await drawn(client); } };
   }
   afterEach(() => clearUserCache());
 
@@ -562,7 +569,7 @@ describe('the day changes while the page is open', () => {
     await save(view);
     await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ date: WED, mood: 4, notes: 'Long day' }));
     await on(view, THU);
-    await act(async () => { refuse(new Error('No connection')); await new Promise((r) => setTimeout(r, 20)); });
+    refuse(new Error('No connection')); await drawn(client);
     expect(Alert.alert).toHaveBeenCalledTimes(1);
     expect(shown(view)).toEqual({ ...NOTHING, mood: 'Good', line: 'Long day' });
     expect(button(view)).toBe('Save check-in');
@@ -579,7 +586,7 @@ describe('the day changes while the page is open', () => {
     await save(view);
     await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ date: WED, mood: 4 })));
     await on(view, THU);
-    await act(async () => { answer(); await new Promise((r) => setTimeout(r, 20)); });
+    answer(); await drawn(client);
     expect(view.getByText('Last check-in Wed, Oct 14')).toBeTruthy();
   });
 
@@ -617,7 +624,7 @@ describe('the day changes while the page is open', () => {
       const view = await open();
       await on(view, THU);
       await save(view);
-      await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+      await drawn(client);
       expect({ posted, says: view.queryByText('Check-in saved') !== null, line: shown(view).line }).toEqual({ posted: [], says: false, line: '' });
     });
   });
@@ -653,7 +660,7 @@ describe('the day changes while the page is open', () => {
     mockList.mockRejectedValue(new Error('No connection'));
     await on(view, THU);
     await waitFor(() => expect(client.getQueryState(['check-ins', 'day', THU])?.status).toBe('error'));
-    await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); // and the page has heard of it
+    await drawn(client); // and the page has heard of it
     expect(shown(view)).toEqual({ ...NOTHING, line: 'Cannot sleep' });
     await saved(view);
     expect(posted).toEqual([{ date: THU, notes: 'Cannot sleep' }]);
@@ -731,7 +738,7 @@ it('two taps on Save are one check-in', async () => {
   const view = await open();
   await write(view, 'Once');
   await save(view);
-  await act(async () => { await new Promise((r) => setTimeout(r, 10)); }); // a finger is ten times slower
+  await drawn(client); // the page has drawn the first tap before the second one comes, as it has with a finger
   await save(view);
   await act(async () => answer());
   await waitFor(() => expect(button(view)).toBe('Update check-in'));

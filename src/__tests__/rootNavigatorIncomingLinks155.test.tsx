@@ -26,7 +26,7 @@ jest.mock('../services/api', () => ({
   authApi: { me: async () => ({ data: mockUser }) },
 }));
 jest.mock('../utils/authEvents', () => ({
-  authEvents: { onAuthChange: (fn: () => void) => { mockAuthListeners.push(fn); return () => {}; } },
+  authEvents: { onAuthChange: (fn: () => void) => { mockAuthListeners.push(fn); return () => {}; }, on: () => () => {} },
 }));
 jest.mock('react-native/Libraries/Linking/Linking', () => ({
   __esModule: true,

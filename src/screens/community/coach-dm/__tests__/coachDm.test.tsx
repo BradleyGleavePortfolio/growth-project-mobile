@@ -5,7 +5,7 @@
  * The real coach Community stack (CoachCommunityNavigator) is mounted in a tab navigator that holds SettingsStack, as
  * CoachNavigator does, so Back, New message's replace and BAM-2a's Settings link run on real stack state. Only the HTTP
  * edge (services/api get/post and coachApi.getClients), the theme, icons, the device store, the signed-in person, the
- * one-time terms gate, the dashboard hook of today's home and the six other Community screens are stubbed. Fixtures copy
+ * one-time terms gate and the other Community screens are stubbed. Fixtures copy
  * the server's answers key for key (backend lines cited at main 1462408a and b#1243 e760b3e0). Names are fictional.
  */
 import React from 'react';
@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockGetClients = jest.fn();
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('../../../../services/api', () => ({
   __esModule: true,
   default: {
@@ -75,17 +76,7 @@ jest.mock('../../../../components/community/CommunityTermsGate', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
-// Today's home reads its own dashboard; its three cards are not under test, only the one Direct messages row beside them.
-jest.mock('../../../../hooks/useCoachCommunity', () => ({
-  ...jest.requireActual('../../../../hooks/useCoachCommunity'),
-  useCoachDashboard: () => ({
-    data: { unread_inbox_count: 2, active_cohort_count: 1, flagged_today_count: 0 },
-    isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(),
-  }),
-  useCoachEmptyStatePayload: () => ({ status: 'loading', retry: jest.fn() }),
-}));
-for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityCohortsScreen', 'CoachCommunityCohortDetailScreen',
-  'CoachCommunityPostDetailScreen', 'CoachCommunityModerationScreen', 'CoachCommunityEventsScreen',
+for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityPostDetailScreen', 'CoachCommunityModerationScreen', 'CoachCommunityEventsScreen',
   'CommunityWearablePromptsScreen', 'CommunityVoiceNoteDetail']) {
   jest.doMock(`../../${name}`, () => ({ __esModule: true, default: function Screen() { return null; }, InboxNoticeCard: () => null }));
 }
@@ -113,6 +104,11 @@ const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12
 const LIST_URL = `/community/workspaces/${WS}/dms`;
 const msgsUrl = (other: string) => `/community/workspaces/${WS}/dms/${other}/messages`;
 const HOUR = 3_600_000;
+// One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
+// Only the date is played, and it goes on; every timer is real.
+jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+  'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
+  'requestAnimationFrame', 'cancelAnimationFrame'] });
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
 /** GET /community/me for a workspace coach: their own workspace, no membership (community.service.ts:110-183). */
@@ -224,63 +220,56 @@ beforeEach(async () => {
 afterEach(() => jest.restoreAllMocks());
 
 // ─── 1, 14. The entry row ────────────────────────────────────────────────────────────────────────────────────────────
-describe('1. the Direct messages row on today\'s coach Community home', () => {
-  it('both switches on: one row, and one tap opens the list', async () => {
+/** Behind the community's name on the coach's Home (COACH-COMMUNITY-HOME-M, goal picture coach_8_menu). */
+const openMenu = async (view: Awaited<ReturnType<typeof mount>>) => {
+  await waitFor(() => expect(view.getByTestId('coach-home-name')).toBeTruthy());
+  await act(async () => { fireEvent.press(view.getByTestId('coach-home-name')); });
+  await waitFor(() => expect(view.getByTestId('coach-home-menu')).toBeTruthy());
+};
+describe('1. Direct messages behind the community\'s name (owner #DYN-E97: "things get cramped with unnecessary text")', () => {
+  it('both switches on: no row on the page; one behind the name, its name alone, and one tap opens the list', async () => {
     serve(base());
     const view = await mount();
-    await waitFor(() => expect(view.getAllByTestId('coach-dm-entry')).toHaveLength(1));
-    expect(view.getByText('Direct messages')).toBeTruthy();
+    await openMenu(view);
+    expect(view.queryByTestId('coach-dm-entry')).toBeNull();
+    expect(view.getAllByText('Direct messages')).toHaveLength(1);
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(view.queryByText(/conversation/)).toBeNull();
+    expect(view.getByTestId('coach-home-menu-dms').props.accessibilityLabel).toBe('Direct messages');
     const routesBefore = ref.getRootState().routes.find((r) => r.name === 'CommunityStack')?.state?.routes?.length ?? 1;
-    await act(async () => { fireEvent.press(view.getByTestId('coach-dm-entry')); });
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-menu-dms')); });
     await waitFor(() => expect(current()?.name).toBe('CoachCommunityDmList'));
     expect(ref.getRootState().routes.find((r) => r.name === 'CommunityStack')?.state?.routes).toHaveLength(routesBefore + 1);
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith(LIST_URL, { params: { limit: '100' } }));
   });
 
   it('communityDm off: no row, and the coach link resolves to nothing', async () => {
     mockFlags.communityDm = false;
     serve(base());
     const view = await mount();
-    await waitFor(() => expect(view.getByText('Unread in your inbox')).toBeTruthy());
-    expect(view.queryByTestId('coach-dm-entry')).toBeNull();
+    await openMenu(view);
+    expect(view.getByText('Inbox')).toBeTruthy();
+    expect(view.queryByTestId('coach-home-menu-dms')).toBeNull();
     expect(resolveAppLink(`community/dm/${JORDAN}`, 'coach')).toBeNull();
   });
 
-  it('14. coachTabsV2 off: the row still opens the list from the Community tab\'s home', async () => {
+  it('14. coachTabsV2 off: it opens the list from the Community tab\'s home too', async () => {
     mockFlags.coachTabsV2 = false;
     serve(base());
     const view = await mount();
-    await waitFor(() => expect(view.getByTestId('coach-dm-entry')).toBeTruthy());
-    await act(async () => { fireEvent.press(view.getByTestId('coach-dm-entry')); });
+    await openMenu(view);
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-menu-dms')); });
     await waitFor(() => expect(current()?.name).toBe('CoachCommunityDmList'));
   });
-});
 
-// ─── 2. The row's count ──────────────────────────────────────────────────────────────────────────────────────────────
-describe('2. "{n} conversations" only on a whole read', () => {
-  const countOf = async (answers: Record<string, Answer>) => {
-    serve(answers);
+  it('both spaces switches off: the same one Home (COACH-OLD-PAGES-M), and it opens the list from behind the name', async () => {
+    mockFlags.communityHomeV2 = false;
+    mockFlags.communitySpaceChat = false;
+    serve(base());
     const view = await mount();
-    await waitFor(() => expect(view.getByTestId('coach-dm-entry')).toBeTruthy());
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-    return view;
-  };
-  it('a short page (3 of the 100 asked) shows "3 conversations"; the list asks ?limit=100', async () => {
-    const view = await countOf(base());
-    await waitFor(() => expect(within(view.getByTestId('coach-dm-entry')).getByText('3 conversations')).toBeTruthy());
-    expect(mockGet).toHaveBeenCalledWith(LIST_URL, { params: { limit: '100' } });
-  });
-  it('a full page (100 rows) shows no count', async () => {
-    const full = Array.from({ length: 100 }, (_, i) => thread(uuid(600 + i), ago(i * HOUR)));
-    const view = await countOf(base({ [LIST_URL]: { threads: full } }));
-    expect(within(view.getByTestId('coach-dm-entry')).queryByText(/conversation/)).toBeNull();
-  });
-  it.each([
-    ['DMs off (403 community.dm.disabled)', { [LIST_URL]: DISABLED }],
-    ['a failed read', { [LIST_URL]: OFFLINE }],
-    ['the server switch off (flags.community_dm false)', { '/community/me': ME(false) }],
-  ])('%s: no count', async (_label, extra) => {
-    const view = await countOf(base(extra as Record<string, Answer>));
-    expect(within(view.getByTestId('coach-dm-entry')).queryByText(/conversation/)).toBeNull();
+    await openMenu(view);
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-menu-dms')); });
+    await waitFor(() => expect(current()?.name).toBe('CoachCommunityDmList'));
   });
 });
 
@@ -683,8 +672,8 @@ describe('KT-2: a blocked client leaks through no coach DM list, count or compos
     await act(async () => { blockPlaced(RILEY, { displayName: 'Riley Park', role: 'client' }); });
     await waitFor(() => expect(view.queryByTestId(`coach-dm-row-${RILEY}`)).toBeNull());
     expect(view.getByTestId(`coach-dm-row-${JORDAN}`)).toBeTruthy();
-    await act(async () => { fireEvent.press(view.getByTestId('coach-dm-list-header-back')); }); // the home's count, from the same list
-    await waitFor(() => expect(within(view.getByTestId('coach-dm-entry')).getByText('2 conversations')).toBeTruthy());
+    // The home draws no count of conversations any more (COACH-COMMUNITY-HOME-M): the list alone is counted.
+    expect(view.getAllByTestId(/^coach-dm-row-/)).toHaveLength(2);
   });
   it('KT-2: my block made elsewhere closes the open thread at once: no box, no words', async () => {
     serve(base({ [msgsUrl(JORDAN)]: { messages: CONVERSATION } }));

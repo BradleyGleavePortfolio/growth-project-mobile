@@ -50,6 +50,7 @@ import type {
 import { describeProgramFailure } from "../../../utils/programErrors";
 import { featureFlags } from "../../../config/featureFlags";
 import { useAiEntryStatus } from "../../../components/coach/ai-entry/useAiEntryStatus";
+import RomanFace from "../../../components/roman/RomanFace";
 import { mast, useCoachItalic } from "../../client/workouts/workoutStyleC";
 import {
   CardsLoading,
@@ -139,20 +140,20 @@ export default function ProgramsLibraryScreen() {
     aiEntry.visible && featureFlags.mwbAutosave ? (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="New workout with AI"
-        accessibilityHint="Saves a new workout and opens Ask AI to build it"
+        accessibilityLabel="New workout with Roman"
+        accessibilityHint="Saves a new workout and opens Ask Roman to build it"
         onPress={() => navigation.navigate("CoachWorkoutBuilder", { openAi: true })}
         style={({ pressed }) => [styles.aiRow, { borderBottomColor: sc.border }, pressed && styles.pressed]}
       >
-        <Ionicons name="sparkles-outline" size={20} color={sc.accentText} />
-        <Text style={[styles.aiLabel, { color: sc.textPrimary }]}>New workout with AI</Text>
+        <RomanFace size={24} />
+        <Text style={[styles.aiLabel, { color: sc.textPrimary }]}>New workout with Roman</Text>
         <Ionicons name="chevron-forward" size={18} color={sc.textPrimary} />
       </Pressable>
     ) : null;
 
   const header = (
     <View style={styles.header}>
-      {/* iOS overscroll above the green stays green, never a sand strip. */}
+      {/* iOS overscroll above the green stays green, never a strip of the page. */}
       <View
         style={styles.overscroll}
         pointerEvents="none"
