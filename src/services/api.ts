@@ -1254,6 +1254,10 @@ export const listsApi = {
     api.patch(`/lists/items/${id}`, data),
   deleteItem: (id: string) => api.delete(`/lists/items/${id}`),
   clearChecked: (type: 'grocery' | 'shopping') => api.post(`/lists/${type}/clear-checked`),
+  // SHOP-V1-M: the one list, for the phone's own day. A server without it answers 404.
+  getOneList: (date: string) => api.get('/me/shopping-list', { params: { date } }),
+  changeOneList: (data: { ids: string[]; is_checked?: boolean; off?: boolean }) => api.patch<{ changed: number }>('/me/shopping-list', data),
+  putRecipeOnOneList: (id: string) => api.put<{ added: number }>(`/me/shopping-list/recipes/${id}`),
 };
 
 // F14 — Prep Guide

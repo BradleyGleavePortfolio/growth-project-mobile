@@ -48,6 +48,7 @@ import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
 import { hasParts } from '../../utils/log/mealFoods';
 import { countsInDay } from '../../utils/log/queuedDay';
+import { useOneList } from '../../screens/client/grocery/oneList';
 import { changeNote, firstName, mealDoor, updatedSlotIds } from '../../screens/client/mealplan/planMeal';
 import { firstNameOrNull } from '../../utils/userName';
 
@@ -154,6 +155,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const nowMin = isToday ? p.nowMin ?? clock : null;
   const top = insets.top + layout.statusBarGap;
 
+  const { list: oneList } = useOneList();
   const plan = useQuery({
     queryKey: ['meal-plan', 'today', p.selectedDate],
     queryFn: () => mealTemplatesApi.todayForClient(p.selectedDate).then((r) => r.data),
@@ -306,7 +308,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   // The next meal has foods to leave out: its card then has three links, so they are a little smaller.
   const twoLinks = !!(isPlan && p.onPartOf && next && hasParts(next.foods));
   const door = (x: DaySlot, inCard = false) => {
-    const words = isPlan && p.onOpenPlanMeal ? mealDoor(recipeOf.get(x.key), x.foods) : null;
+    const words = isPlan && p.onOpenPlanMeal ? mealDoor(recipeOf.get(x.key), x.foods, !!oneList) : null;
     return words ? (
       <View key={`door-${x.key}`} style={inCard ? undefined : s.linkRow}>
         {inCard ? null : <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>}

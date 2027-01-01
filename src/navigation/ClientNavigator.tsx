@@ -34,10 +34,9 @@ import HousePackageScreen from '../screens/client/HousePackageScreen';
 import type { HousePackage, RenewalCoach } from '../lib/planRenewal';
 import HabitsScreen from '../screens/client/HabitsScreen';
 import LogScreen from '../screens/client/LogScreen';
-import RecipesScreen from '../screens/client/RecipesScreen';
 import RecipeDetailScreen from '../screens/client/RecipeDetailScreen';
 import PlanMealScreen from '../screens/client/mealplan/PlanMealScreen';
-import GroceryListScreen from '../screens/client/GroceryListScreen';
+import ShopTabs from '../screens/client/ShopTabs';
 import PrepGuideScreen from '../screens/client/PrepGuideScreen';
 import ProgressScreen from '../screens/client/ProgressScreen';
 import FastingScreen from '../screens/client/FastingScreen';
@@ -665,11 +664,11 @@ function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
       </FoodStackNav.Screen>
       {/* A swipe from the edge would drop a meal half built; the page's own Back goes one step back. */}
       <FoodStackNav.Screen name="BuiltMeal" options={{ gestureEnabled: false }}>{() => <ProtectedBuiltMealScreen onSaved={() => onDay1Saved?.('first_meal')} />}</FoodStackNav.Screen>
-      <FoodStackNav.Screen name="Recipes" component={RecipesScreen} />
+      <FoodStackNav.Screen name="Recipes" component={ShopTabs} />
       <FoodStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
       <FoodStackNav.Screen name="PrepGuide" component={PrepGuideScreen} />
       <FoodStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
-      <FoodStackNav.Screen name="GroceryList" component={GroceryListScreen} />
+      <FoodStackNav.Screen name="GroceryList" component={ShopTabs} />
       {/* You holds these three too, behind its own rows. */}
       <FoodStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <FoodStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />
