@@ -1,7 +1,7 @@
 /** BOWL-PAGES: the sentences of the restaurant builder. Pure; names, numbers and the "nothing here" words come from the menu. */
 import type { Amount, BuiltMeal, Menu, MenuGroup, MenuStart, MenuStep } from '../../../lib/builtMeal/types';
 import {
-  allIn, amountOf, factorOf, firstMissing, inSentence, isBare, leftInLimit, mealWords, missingIn, movesOn, offeredParts, partTotal, pickOf, picksOf, portionWords, startWords, stepsOf, stepTotal,
+  allIn, amountOf, factorOf, firstMissing, inSentence, isBare, leftInLimit, mealWords, missingIn, movesOn, offeredParts, partTotal, pickOf, picksOf, portionWords, stepsOf, stepTotal,
 } from '../../../lib/builtMeal/rules';
 
 export const AMOUNT: Record<Amount, string> = { half: 'Half', normal: 'Normal', double: 'Double' };
@@ -71,13 +71,13 @@ function whatToDo(menu: Menu, meal: BuiltMeal, step: MenuStep, next: string): st
   return EACH;
 }
 
-/** A step on the look at the whole meal: what was picked, in few words, and the list under it when there are many. */
-export function stepWords(menu: Menu, meal: BuiltMeal, step: MenuStep): { said: string; list: string } {
+/** A step on the look at the whole meal: what was picked, in few words (after `before`, "Footlong, Italian"), and the list under it when there are many. */
+export function stepWords(menu: Menu, meal: BuiltMeal, step: MenuStep, before = ''): { said: string; list: string } {
   const named = (key: string): string => `${amountOf(menu, meal, key) === 'normal' ? '' : `${amountOf(menu, meal, key)} `}${inSentence(menu.parts[key])}`;
   const mineOf = (g: MenuGroup): string[] => g.parts.filter((p) => pickOf(meal, p.part)).map((p) => p.part);
   const mine = step.groups.flatMap(mineOf);
-  if (mine.length === 0) return { said: missingIn(meal, step) ? 'Nothing yet' : step.comes_with ?? step.none ?? 'Nothing yet', list: '' };
-  if (mine.length <= 2) return { said: upper(mine.map(named).join(', ')), list: '' };
+  if (mine.length === 0) return { said: missingIn(meal, step) ? (before ? `${before}, nothing yet` : 'Nothing yet') : step.comes_with ?? step.none ?? 'Nothing yet', list: '' };
+  if (mine.length <= 2) return { said: upper([...(before ? [before] : []), ...mine.map(named)].join(', ')), list: '' };
   const [first, ...rest] = step.groups;
   const out = first.all ? offeredParts(menu, meal, first).filter((p) => !pickOf(meal, p.part)) : [];
   const said = first.all && allIn(menu, meal, first) ? [first.all, ...rest.flatMap(mineOf).map(named)].join(', ')
@@ -87,7 +87,7 @@ export function stepWords(menu: Menu, meal: BuiltMeal, step: MenuStep): { said: 
 
 /** The parts of a step the chain gives no number for. */
 export const numberless = (menu: Menu, meal: BuiltMeal, step: MenuStep): string[] =>
-  step.groups.flatMap((g) => picksOf(meal, g)).filter((p) => menu.parts[p.part].kcal === undefined).map((p) => menu.parts[p.part].name);
+  step.groups.flatMap((g) => picksOf(meal, g)).filter((p) => menu.parts[p.part].kcal === undefined).map((p) => inSentence(menu.parts[p.part]));
 
 /** What each of two that share one portion is. */
 export function shareWords(menu: Menu, meal: BuiltMeal, group: MenuGroup): string {
