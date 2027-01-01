@@ -45,7 +45,7 @@ export type CalendarWeekData = {
   sessions: CoachingSession[];
   workouts: ClientWorkoutAssignmentWithPlan[];
   checkIns: CheckIn[];
-  /** Workouts the client logged (Quick Workout, own routines, coach plans). */
+  /** Workouts the client logged (own workouts, own routines, coach plans). */
   logs?: ApiWorkoutSession[];
   /**
    * Saved workouts are complete only for days after this one (the oldest row

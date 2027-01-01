@@ -173,7 +173,7 @@ export function NumberPage({ o, past, onBack, onNumber, onFinish, onRemove, onWe
           <>
             <Name text={x} />
             {what === 'n' && cur?.lb ? <View style={local.with}><Text allowFontScaling={false} style={serif(Math.round(25 * grow))}>{`${w.with}\u00a0`}</Text><Link words={`${cur.lb}\u00a0lb`} spoken={`${cur.lb} pounds. Change`} large={Math.round(25 * grow)} onPress={onWeight} testID="own-weight" /></View>
-              : what === 'n' && takesWeight(x) ? <Link words={w.addWeight} onPress={onWeight} testID="own-weight" /> : null}
+              : (what === 'n' || (what === 'fixN' && own.rounds[i]?.lb === null)) && takesWeight(x) ? <Link words={w.addWeight} onPress={onWeight} testID="own-weight" /> : null}
             <Text allowFontScaling={false} testID="own-question" style={[serif(Math.round(29 * grow), c.ink, 1.2), local.ask]}>{question}</Text>
           </>
         )}

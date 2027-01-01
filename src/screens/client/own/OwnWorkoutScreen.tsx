@@ -183,7 +183,7 @@ export default function OwnWorkoutScreen(): React.ReactElement {
     onOnlyTime: () => ask('min', 'pick', { only: true }),
     onDays: () => to('day', { dayBack: o.page }),
     onDay: (day) => go(onDayOf(o, day)),
-    onWeight: () => ask('lb', o.ask?.back ?? 'pick', { again: true }),
+    onWeight: () => ask(o.ask?.what === 'fixN' ? 'fixLb' : 'lb', o.ask?.back ?? 'pick', o.ask?.what === 'fixN' ? { i: o.ask.i } : { again: true }),
     onHold: (what) => {
       if (what === 'stop') go(addRound(o, Math.max(1, Math.round((Date.now() - (o.holdFrom ?? Date.now())) / 1000)), Date.now()));
       else go({ ...o, page: 'hold', holdFrom: what === 'start' ? Date.now() : null });

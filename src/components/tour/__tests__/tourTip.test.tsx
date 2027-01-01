@@ -88,9 +88,9 @@ describe('the words', () => {
   });
 
   it.each<[TipId, string, string, string | null]>([
-    ['train', "This is Train. Sam's workouts appear here, one day at a time. Quick workout works any time.",
-      "This is Train. Your coach's workouts appear here, one day at a time. Quick workout works any time.",
-      'This is Train. Quick workout works any time. Your own routines live here too.'],
+    ['train', "This is Train. Sam's workouts appear here, one day at a time. Start your own workout any time.",
+      "This is Train. Your coach's workouts appear here, one day at a time. Start your own workout any time.",
+      'This is Train. Start your own workout any time. Your own routines live here too.'],
     ['food', 'This is Food. Meals Sam plans for you appear here, ready to log. You can also search for any food.',
       'This is Food. Meals your coach plans for you appear here, ready to log. You can also search for any food.',
       'This is Food. Search for a food, or enter it by hand.'],

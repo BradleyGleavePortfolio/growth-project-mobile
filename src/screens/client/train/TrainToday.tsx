@@ -227,7 +227,7 @@ export function TrainHead({ on, reading, wait, userId, tip, children, ...rest }:
 
 /**
  * Under the masthead: today's workout, Start workout, the coach's note, the details, the blocks. With no workout ever set, a
- * calm empty line (the tab's Quick workout stays the one forest action below it); with every workout done, nothing.
+ * calm empty line (the tab's own workout stays the one forest action below it); with every workout done, nothing.
  * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
  * or later), so the day shows nothing rather than the same workout twice.
  */

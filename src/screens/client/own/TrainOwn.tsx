@@ -3,11 +3,11 @@
  * the coach's stays first and whole. One that is open stands in their place: there is never a second beside it.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import HapticPressable from '../../../components/HapticPressable';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
-import { PrimaryButton } from '../../../ui';
+import { PrimaryButton, QuietTextButton } from '../../../ui';
 import { hourText } from '../../../utils/run/runLog';
 import type { OpenOwn } from '../../../utils/own/ownSteps';
 import { byExercise, ownName, saidOf, type SavedOwn } from '../../../utils/own/ownWorkout';
@@ -44,12 +44,12 @@ export function OwnLead({ open, onStart, onWrite }: OwnWays): React.ReactElement
 export function OwnQuiet({ open, onStart, onWrite }: OwnWays): React.ReactElement {
   const sc = useTheme().semanticColors;
   if (open) return <RunRow title={w.goOn} line={since(open)} icon="time-outline" onPress={onStart} testID="own-go-on" />;
-  const way = (words: string, onPress: () => void, testID: string) => (
-    <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={({ pressed }) => [styles.way, pressed && styles.pressed]}>
-      <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{words}</Text>
-    </Pressable>
+  return (
+    <View style={[styles.quiet, { borderBottomColor: sc.border }]}>
+      <QuietTextButton label={w.start} onPress={onStart} size="small" underline testID="own-start" />
+      <QuietTextButton label={w.write} onPress={onWrite} size="small" underline testID="own-write" />
+    </View>
   );
-  return <View style={[styles.quiet, { borderBottomColor: sc.border }]}>{way(w.start, onStart, 'own-start')}{way(w.write, onWrite, 'own-write')}</View>;
 }
 
 /** The own workouts of today, each with its tick. */
@@ -73,6 +73,5 @@ const styles = StyleSheet.create({
   note: { marginTop: 8 },
   center: { textAlign: 'center' },
   pressed: { opacity: 0.6 },
-  quiet: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  way: { minHeight: 56, justifyContent: 'center' },
+  quiet: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, minHeight: 56, alignItems: 'center', marginHorizontal: -4, borderBottomWidth: StyleSheet.hairlineWidth },
 });
