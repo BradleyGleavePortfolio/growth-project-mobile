@@ -34,7 +34,7 @@ export const liveWords = {
   why: ({ noun }: RunKind, unit: RunUnit) => `To count your ${longUnit(unit)}, TGP needs to know where you are while you\u00a0${noun}.`,
   notKept: (coach: string | null) => `The way you take is not kept.${coach ? ` ${coach} sees how far and how long, never where.` : ''}`,
   asksNext: 'Your phone asks you next. Then the clock starts.', asksNow: 'Your phone asks you next. The clock goes on.',
-  finding: 'Finding you', found: 'Here we go',
+  finding: 'Finding you', found: 'Found you',
   soon: (unit: RunUnit) => `Your ${longUnit(unit)} start in a moment.`,
   looking: 'Still looking. If you are inside, go outside. The clock is right.',
   paused: 'Paused.', nothing: 'Nothing is counted.',
