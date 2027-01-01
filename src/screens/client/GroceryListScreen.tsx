@@ -551,7 +551,7 @@ const makeStyles = (colors: Pick<ThemeColors, 'background' | 'surface' | 'primar
   itemMeta: { fontFamily: typography.body.fontFamily, fontSize: 15, letterSpacing: 0, color: colors.textMuted, fontVariant: ['tabular-nums'], textAlign: 'right', flexShrink: 0, marginLeft: 'auto' },
   // Where it comes from, on a line of its own under the name (and under an amount that did not fit beside it).
   itemNameOver: { paddingBottom: 2 },
-  itemMetaOver: { paddingTop: 8 },
+  itemMetaOver: { alignSelf: 'flex-end', lineHeight: 20, paddingBottom: 4 },
   itemFrom: { ...typography.bodySmall, fontSize: 13, lineHeight: 17, color: colors.textMuted, flexBasis: '100%', paddingBottom: 10 },
   // ctx#457 .rm: the 44 pt box ends at the gutter with the cross at its right edge, so the amount ends 50 pt in.
   deleteBtn: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
@@ -578,7 +578,7 @@ const switchStyles = StyleSheet.create({
   segment: {
     flex: 1, minHeight: layout.touchMin, minWidth: layout.touchMin, borderRadius: radius.input,
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center',
-    columnGap: 6, paddingVertical: 6, paddingHorizontal: 8,
+    columnGap: 6, paddingVertical: 6, paddingHorizontal: 4,
   },
   label: { fontFamily: typography.body.fontFamily, fontSize: 15, lineHeight: 19, letterSpacing: 0, textAlign: 'center' },
   labelOn: { fontFamily: 'Inter_600SemiBold', fontWeight: '600' },

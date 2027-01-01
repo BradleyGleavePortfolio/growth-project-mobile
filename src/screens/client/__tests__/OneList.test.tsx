@@ -13,6 +13,8 @@ import { authEvents } from '../../../utils/authEvents';
 import PrepGuideScreen from '../PrepGuideScreen';
 import ShopTabs from '../ShopTabs';
 import { FoodDayMenu } from '../kitchen/KitchenMenu';
+import { mealDoor } from '../mealplan/planMeal';
+import { oneListHere } from '../grocery/oneList';
 import type { OneList, PlannedMeal, ShopItem } from '../grocery/oneList';
 
 const mockNav = { goBack: jest.fn(), navigate: jest.fn(), isFocused: () => true, addListener: () => () => undefined };
@@ -258,5 +260,7 @@ describe('the two tabs, and a server without the list', () => {
     await allAnswered(client);
     await fireEvent.press(within(screen.getByTestId('food-day-menu')).getByLabelText(label));
     expect(mockNav.navigate).toHaveBeenCalledWith('GroceryList');
+    // The meal plan page after it: its link names the grocery list only where the page behind it still adds to one.
+    expect([mealDoor('r1', [], oneListHere()), mealDoor(null, [{}], oneListHere())]).toEqual(has ? ['Recipe', 'Foods'] : ['Recipe and grocery list', 'Foods and grocery list']);
   });
 });

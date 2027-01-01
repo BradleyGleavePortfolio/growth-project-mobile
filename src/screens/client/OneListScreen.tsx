@@ -172,7 +172,7 @@ export default function OneListScreen({ list, read, tabs, shown, onRecipes }: {
                         </View>
                       </Pressable>
                     </View>
-                    {sources && !bought ? <From sources={sources} onTakeOff={onTakeOff} s={s} /> : null}
+                    {sources && lines.length > 0 && !bought ? <From sources={sources} onTakeOff={onTakeOff} s={s} /> : null}
                     {wait ? <Text style={rows.waitLine}>Your changes are saved on this phone and sync when you reconnect.</Text> : null}
                     {bought ? (
                       <View style={s.block}>

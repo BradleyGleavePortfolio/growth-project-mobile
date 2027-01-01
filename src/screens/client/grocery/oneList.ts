@@ -3,7 +3,7 @@
  * food of the planned week, the chosen recipes and what the client typed, with this phone's own ticks and "Take off" over it. A
  * server that has no such list yet answers 404: then `list` is null, and the pages work with the two lists of before.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { listsApi } from '../../../services/api';
 import { getTodayString } from '../../../utils/date';
@@ -63,12 +63,17 @@ export function withWishes(client: QueryClient, list: OneList): OneList {
 }
 
 /** `list`: undefined while nobody knows yet, null on a server that has none. */
+let here = false;
+/** Whether this server has the one list, as the Food day last saw it: for a page that reads nothing itself (the meal plan). */
+export const oneListHere = (): boolean => here;
+
 export function useOneList(): { list: OneList | null | undefined; query: UseQueryResult<OneList | null> } {
   const client = useQueryClient();
   const query = useQuery(oneListRead());
   const wishes = useWishes();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- withWishes reads the wishes that `wishes` counts
   const list = useMemo(() => query.data && withWishes(client, query.data), [client, query.data, wishes]);
+  useEffect(() => { if (list !== undefined) here = list !== null; }, [list]);
   return { list, query };
 }
 
