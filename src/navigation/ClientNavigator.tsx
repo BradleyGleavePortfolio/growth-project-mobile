@@ -663,7 +663,8 @@ function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
           if (navigation.isFocused()) onDay1Saved?.('first_meal');
         }} editEntry={route.params?.editEntry} onEditEntry={() => navigation.setParams({ editEntry: undefined })} />}
       </FoodStackNav.Screen>
-      <FoodStackNav.Screen name="BuiltMeal">{() => <ProtectedBuiltMealScreen onSaved={() => onDay1Saved?.('first_meal')} />}</FoodStackNav.Screen>
+      {/* A swipe from the edge would drop a meal half built; the page's own Back goes one step back. */}
+      <FoodStackNav.Screen name="BuiltMeal" options={{ gestureEnabled: false }}>{() => <ProtectedBuiltMealScreen onSaved={() => onDay1Saved?.('first_meal')} />}</FoodStackNav.Screen>
       <FoodStackNav.Screen name="Recipes" component={RecipesScreen} />
       <FoodStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
       <FoodStackNav.Screen name="PrepGuide" component={PrepGuideScreen} />

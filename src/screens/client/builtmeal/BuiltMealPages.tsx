@@ -1,94 +1,199 @@
 /**
- * BOWL-PHONE: the props of the builder's pages, and a plain page that works, until BOWL-PAGES brings the drawn ones
- * (growth-project-mobile, branch alm/bowl-pages-m). It saves nothing and reads nothing: everything comes in by props.
+ * BOWL-PAGES: the restaurant builder's pages: one screen for every chain, fed by its menu. A step at a time in the order of the
+ * counter, the running total always in sight, and at the end the look at the whole meal. It saves nothing and reads nothing: the
+ * day, the usual and the saving come from the screen around it (BuiltMealScreen).
  */
-import React, { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-import HapticPressable from '../../../components/HapticPressable';
-import {
-  allIn, canLog, firstMissing, mealWords, missingIn, movesOn, newMeal, offeredParts, pickOf, setAll, startOf, stepsOf, tapPart, totalOf, whyNot,
-} from '../../../lib/builtMeal/rules';
-import type { BuiltMeal, Menu } from '../../../lib/builtMeal/types';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useStatusBarBand } from '../../../components/StatusBarBand';
+import { canLog, changeStart, firstMissing, isBare, missingIn, movesOn, pickOf, startOf, startTotal, stepsOf, stepTotal, tapPart, totalOf } from '../../../lib/builtMeal/rules';
+import type { BuiltMeal, Menu, MenuStep } from '../../../lib/builtMeal/types';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { layout, typography } from '../../../theme/tokens';
-import { PrimaryButton, Screen, TextLink } from '../../../ui';
-import { StyleCMasthead, StyleCMastText, StyleCPaper, useStyleCScreen } from '../../../ui/layout/StyleCPage';
+import { layout, radius } from '../../../theme/tokens';
+import { PrimaryButton, TextLink } from '../../../ui';
+import { Foot, Head, HUGE, LARGE, Total, type, type Stop } from './frame';
+import { AmountSheet, PartRows, StartRows, Trays } from './steps';
+import WholeMeal, { type Day } from './WholeMeal';
+import { leadWords, lower, num, onward, startHasKcal, waitsFor } from './words';
 
 export interface BuiltMealPagesProps {
   menu: Menu;
   /** Given: opens on the look at the whole meal. None: the first step. */
   meal?: BuiltMeal;
-  /** What is left = target - eaten - this meal. null: no target, or a day that was not read. */
-  day: { today: boolean; target: { kcal: number; protein_g: number }; eaten: { kcal: number; protein_g: number }; meals: { label: string; kcal: number }[] } | null;
-  /** "Lunch", for "Log to lunch". */
+  /** What is left = target - eaten - this meal. Null: nothing is said about it. */
+  day: Day | null;
   mealLabel: string;
-  /** A line of the day is rewritten; its old numbers are already out of `eaten`. */
+  /** A line of the day is rewritten; its old numbers are already out of `day.eaten`. */
   changing?: boolean;
-  /** The client's usual at this chain. */
   usual?: { kcal: number } | null;
   saving: boolean;
-  /** One line over the button. */
   problem?: string | null;
   onLog: (meal: BuiltMeal, makeUsual: boolean) => void;
-  /** Only while changing: "Move or delete". */
   onMoveOrDelete?: () => void;
   onClose: () => void;
 }
 
-export default function BuiltMealPages({ menu, meal: given, mealLabel, saving, problem, onLog, onMoveOrDelete, onClose }: BuiltMealPagesProps) {
-  const page = useStyleCScreen();
-  const { semanticColors: sc } = useTheme();
-  const [meal, setMeal] = useState<BuiltMeal | undefined>(given);
-  const steps = meal ? stepsOf(menu, meal) : [];
-  const [at, setAt] = useState(given ? steps.length : -1);
-  const step = at >= 0 ? steps[at] : undefined;
-  const total = meal ? totalOf(menu, meal) : null;
-  const line = [typography.body, { color: sc.textPrimary }];
+const WHOLE = 'whole';
 
-  const choose = (part: string) => {
-    if (!meal || !step) return;
-    const next = tapPart(menu, meal, part);
-    setMeal(next);
-    if (next !== meal && movesOn(step) && !missingIn(next, step)) setAt(at + 1);
+export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, changing, usual, saving, problem, onLog, onMoveOrDelete, onClose }: BuiltMealPagesProps) {
+  const sc = useTheme().semanticColors;
+  useStatusBarBand(sc.surface.forestBand);
+  const { width, height, fontScale } = useWindowDimensions();
+  const scale = fontScale || 1;
+  const first = menu.start.key;
+  const [meal, set] = useState<BuiltMeal>(opened ?? { start: '', picks: [] });
+  // The pages behind this one, the newest last.
+  const [trail, setTrail] = useState<string[]>([opened ? WHOLE : first]);
+  const [sheet, setSheet] = useState<string | null>(null);
+  const [makeUsual, setMakeUsual] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const room = useRef(0);
+
+  const here = trail[trail.length - 1];
+  const start = startOf(menu, meal);
+  const steps = stepsOf(menu, start ? meal : { start: menu.start.choices[0].key });
+  const at = steps.findIndex((s) => s.key === here);
+  const step: MenuStep | undefined = steps[at];
+  const noun = start?.noun ?? menu.start.choices[0].noun;
+  const nameOf = (key: string): string => steps.find((s) => s.key === key)?.title ?? `Your ${noun}`;
+
+  const total = totalOf(menu, meal);
+  const left = day ? Math.round(day.target.kcal - day.eaten.kcal - total.kcal) : null;
+  const today = day?.today ?? true;
+
+  const turn = (next: string[]) => { setSheet(null); setTrail(next); scroll.current?.scrollTo({ y: 0, animated: false }); };
+  const go = (key: string) => turn([...trail.filter((k) => k !== key || k === WHOLE), key]);
+  /** On from a step: to the next one, or straight back to the whole meal when that is where this step was opened from. */
+  const onFrom = (key: string, with_: BuiltMeal) => {
+    const all = stepsOf(menu, with_);
+    const missing = firstMissing(menu, with_)?.key;
+    const next = trail.includes(WHOLE) ? missing ?? WHOLE : all[all.findIndex((s) => s.key === key) + 1]?.key ?? missing ?? WHOLE;
+    turn(next === WHOLE && trail.includes(WHOLE) ? trail.slice(0, trail.indexOf(WHOLE) + 1) : [...trail.filter((k) => k !== next && (k === first || k === WHOLE || all.some((s) => s.key === k))), next]);
   };
-  const row = (key: string, name: string, kcal: number | undefined, on: boolean, tap: () => void, off = false) => (
-    <HapticPressable key={key} intent="light" onPress={tap} disabled={off} style={s.row} accessibilityRole="button" accessibilityState={{ selected: on, disabled: off }}
-      accessibilityLabel={`${name}, ${Math.round(kcal ?? 0)} kcal`}>
-      <Text style={line}>{`${on ? '\u2713 ' : ''}${name}`}</Text>
-      <Text style={line}>{Math.round(kcal ?? 0)}</Text>
-    </HapticPressable>
+  const nextOf = (key: string): string => {
+    const missing = start && firstMissing(menu, meal)?.key;
+    return trail.includes(WHOLE) ? missing && missing !== key ? missing : WHOLE : steps[steps.findIndex((s) => s.key === key) + 1]?.key ?? WHOLE;
+  };
+  const back = () => { if (sheet) setSheet(null); else if (trail.length > 1) turn(trail.slice(0, -1)); else onClose(); };
+  const latest = useRef(back);
+  latest.current = back;
+  useEffect(() => { const sub = BackHandler.addEventListener('hardwareBackPress', () => { latest.current(); return true; }); return () => sub.remove(); }, []);
+
+  const title = here === WHOLE ? `Your ${noun}` : step?.title ?? menu.start.title;
+  const spoken = useRef(here);
+  useEffect(() => { if (spoken.current !== here) { spoken.current = here; AccessibilityInfo.announceForAccessibility(title); } }, [here, title]);
+
+  const pickStart = (key: string) => {
+    const same = meal.start === key;
+    const next = same ? meal : changeStart(menu, meal, key);
+    set(next);
+    // Tacos stay for "How many did you have?".
+    if (!startOf(menu, next)?.count || (same && trail.includes(WHOLE))) onFrom(first, next);
+  };
+  const pickRow = (part: string) => {
+    const next = pickOf(meal, part) ? meal : tapPart(menu, meal, part);
+    set(next);
+    if (step && movesOn(step)) onFrom(step.key, next);
+  };
+
+  // ─── The counter ────────────────────────────────────────────────────────
+  const whole = trail.includes(WHOLE);
+  const reached = whole ? steps.length : Math.max(at, ...trail.map((k) => steps.findIndex((s) => s.key === k)));
+  const blocked = start ? steps.findIndex((s) => missingIn(meal, s)) : 0;
+  const stops: Stop[] = [
+    { key: first, label: menu.start.short, open: true, state: here === first ? 'now' : start ? 'done' : 'ahead' },
+    ...steps.map((s, i): Stop => ({ key: s.key, label: s.short, open: !!start && (blocked < 0 || i <= blocked),
+      state: here === s.key ? 'now' : start && !isBare(meal, s) ? 'done' : start && i < reached && !missingIn(meal, s) ? 'skipped' : 'ahead' })),
+  ];
+
+  // ─── What is on the page ────────────────────────────────────────────────
+  const common = { menu, meal, set, scale, width };
+  const lead: [string, string] = step ? leadWords(menu, meal, step, nameOf(nextOf(step.key)))
+    : start?.count ? ['How many did you have?', ''] : [`One tap, then on to ${lower(steps[0].title)}.`, ''];
+  const numbers = here === WHOLE ? { ...total } : undefined;
+  const head = <Head menu={menu} meal={meal} title={title} lead={lead} total={numbers} stops={stops} scale={scale} width={width} onBack={back} onGo={go} />;
+  // Where the head would take most of a low page, it scrolls along.
+  const along = scale >= HUGE || height < 620 || (here === WHOLE && scale >= LARGE);
+  const page = here === WHOLE ? (
+    <WholeMeal menu={menu} meal={meal} was={opened} day={day} scale={scale} onOpen={go}
+      usual={usual && start && canLog(menu, meal) ? { kcal: usual.kcal, on: makeUsual, onToggle: () => setMakeUsual(!makeUsual) } : undefined} />
+  ) : step ? (
+    <>
+      <SoFar menu={menu} meal={meal} steps={steps.slice(0, at)} shown={steps.length > 3 && scale < LARGE} />
+      {step.layout === 'rows' ? <PartRows {...common} step={step} onPick={pickRow} /> : <Trays {...common} step={step} onAmount={setSheet} />}
+    </>
+  ) : <StartRows {...common} onPick={pickStart} onShown={(bottom) => { if (!along) scroll.current?.scrollTo({ y: Math.max(0, bottom + 36 - room.current), animated: false }); }} />;
+  const body = (
+    <View style={[s.paper, { backgroundColor: sc.bgPrimary }]}>
+      {scale >= LARGE && here !== WHOLE ? <Text style={[type.meta, s.lead, { color: sc.textMuted }]}>{lead.filter(Boolean).join('\n')}</Text> : null}
+      {page}
+    </View>
   );
-  const last = !!meal && at >= steps.length;
+  // ─── The foot ───────────────────────────────────────────────────────────
+  const ready = canLog(menu, meal);
+  const stays = here !== WHOLE && (step ? !movesOn(step) || !missingIn(meal, step) : !!start);
+  const next = step ? nextOf(step.key) : nextOf(first);
+  const foot = here === WHOLE ? (
+    <Foot>
+      {problem ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[type.meta, s.problem, { color: sc.textPrimary }]}>{problem}</Text> : null}
+      {ready ? <PrimaryButton label={changing ? 'Save changes' : `Log to ${lower(mealLabel)}`} wrap loading={saving} onPress={() => onLog(meal, makeUsual)} testID="built-log" />
+        : <PrimaryButton label={waitsFor(menu, meal)} wrap onPress={() => go(start ? firstMissing(menu, meal)?.key ?? steps[0].key : first)} testID="built-first" />}
+      {changing && onMoveOrDelete ? <TextLink label="Move or delete" tone="muted" underline disabled={saving} onPress={onMoveOrDelete} testID="built-move-delete" /> : null}
+    </Foot>
+  ) : sheet ? <Total total={total} left={left} today={today} scale={scale} width={width} on={{ label: 'Done', onPress: () => setSheet(null), testID: 'built-done' }} />
+    : <Total total={total} left={left} today={today} scale={scale} width={width} onWhole={() => go(WHOLE)}
+      on={stays ? { label: onward(meal, step, next === WHOLE ? `See your ${noun}` : nameOf(next)), arrow: true, disabled: !!step && !!missingIn(meal, step), onPress: () => onFrom(step?.key ?? first, meal) } : undefined} />;
+
   return (
-    <Screen style={page.style} contentStyle={page.contentStyle} testID="built-meal">
-      <StyleCMasthead title={step?.title ?? (last && meal ? startOf(menu, meal)?.line : menu.start.title)} compact
-        onBack={() => (at < 0 || (given && last) ? onClose() : setAt(at - 1))}>
-        {total ? <StyleCMastText>{`${total.kcal} kcal, ${total.protein_g} g protein`}</StyleCMastText> : null}
-      </StyleCMasthead>
-      <StyleCPaper>
-        {at < 0 ? menu.start.choices.map((c) => row(c.key, c.name, c.kcal, meal?.start === c.key, () => { setMeal(newMeal(menu, c.key)); setAt(0); })) : null}
-        {step && meal ? step.groups.filter((g) => g.all).map((g) =>
-          row(g.key, g.all ?? '', undefined, allIn(menu, meal, g), () => setMeal(setAll(menu, meal, g, !allIn(menu, meal, g))))) : null}
-        {step && meal ? step.groups.flatMap((g) => offeredParts(menu, meal, g)).map(({ part }) =>
-          row(part, menu.parts[part].name, menu.parts[part].kcal, !!pickOf(meal, part), () => choose(part), !pickOf(meal, part) && !!whyNot(menu, meal, part))) : null}
-        {last && meal ? <Text style={line}>{mealWords(menu, meal)}</Text> : null}
-        {problem ? <Text style={line} accessibilityLiveRegion="polite">{problem}</Text> : null}
-        {step && meal ? (
-          <PrimaryButton label={steps[at + 1]?.title ?? 'See your meal'} disabled={!!missingIn(meal, step)} onPress={() => setAt(at + 1)} testID="built-next" />
-        ) : null}
-        {last && meal ? (
-          <>
-            <PrimaryButton label={`Log to ${mealLabel.toLowerCase()}`} loading={saving} disabled={!canLog(menu, meal) || !!firstMissing(menu, meal)}
-              onPress={() => onLog(meal, false)} testID="built-log" />
-            {onMoveOrDelete ? <TextLink label="Move or delete" tone="accent" onPress={onMoveOrDelete} /> : null}
-            {given ? <TextLink label="Change" tone="accent" onPress={() => setAt(-1)} /> : null}
-          </>
-        ) : null}
-      </StyleCPaper>
-    </Screen>
+    <View style={[s.screen, { backgroundColor: sc.surface.forestBand }]} testID="built-meal">
+      <View style={s.grow}>
+        <View style={s.grow} accessibilityElementsHidden={!!sheet} importantForAccessibility={sheet ? 'no-hide-descendants' : 'auto'}>
+          {along ? null : head}
+          <ScrollView key={along ? 'along' : 'under'} ref={scroll} onLayout={(e) => { room.current = e.nativeEvent.layout.height; }} style={[s.grow, !along && [s.sheetTop, { backgroundColor: sc.bgPrimary }]]} contentContainerStyle={s.fill} showsVerticalScrollIndicator={false} testID="built-scroll">
+            {along ? head : null}
+            <View style={along ? [s.sheetTop, s.fill, { backgroundColor: sc.bgPrimary }] : undefined}>{body}</View>
+          </ScrollView>
+        </View>
+        {sheet && pickOf(meal, sheet) ? <AmountSheet {...common} part={sheet} onClose={() => setSheet(null)} /> : null}
+      </View>
+      {foot}
+    </View>
+  );
+}
+
+/** With many steps: what each one before added. */
+function SoFar({ menu, meal, steps, shown }: { menu: Menu; meal: BuiltMeal; steps: MenuStep[]; shown: boolean }) {
+  const sc = useTheme().semanticColors;
+  const start = startOf(menu, meal);
+  const full = [
+    ...(start && startHasKcal(menu, start) ? [{ key: start.key, kcal: startTotal(menu, meal).kcal, name: menu.start.short }] : []),
+    ...steps.filter((x) => !isBare(meal, x)).map((x) => {
+      const mine = x.groups.flatMap((g) => g.parts).filter((p) => pickOf(meal, p.part));
+      const name = mine.length === 1 ? menu.parts[mine[0].part].name : x.short;
+      return { key: x.key, kcal: stepTotal(menu, meal, x).kcal, name: name.length > 10 ? x.short : name };
+    }),
+  ];
+  if (!shown || full.length < 2) return null;
+  return (
+    <View style={[s.soFar, { borderColor: sc.border }]} testID="built-each">
+      {full.map((x, i) => (
+        <View key={x.key} accessible style={[s.each, i > 0 && { borderLeftWidth: 1, borderLeftColor: sc.border }]}>
+          <Text style={[type.kcal, { color: sc.textPrimary }]}>{num(x.kcal)}<Text style={[type.small, { color: sc.textMuted }]}>{full.length < 4 ? ' kcal' : ''}</Text></Text>
+          <Text numberOfLines={1} style={[type.small, { color: sc.textMuted }]}>{x.name}</Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  row: { minHeight: layout.touchMin, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  screen: { flex: 1 },
+  grow: { flex: 1 },
+  fill: { flexGrow: 1 },
+  sheetTop: { marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  paper: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingTop: 20, paddingBottom: 24, borderRadius: radius.sheet },
+  lead: { marginBottom: 12 },
+  problem: { marginBottom: 10 },
+  soFar: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.card, paddingVertical: 9, marginBottom: 16 },
+  each: { flexGrow: 1, flexShrink: 1, alignItems: 'center', paddingHorizontal: 6 },
 });

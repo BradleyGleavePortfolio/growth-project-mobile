@@ -198,7 +198,8 @@ it('a tap on the line in the day opens its parts; the change rewrites that line'
   first.usual = false;
   await openApp();
   await tap(() => screen.getByLabelText(/Chipotle bowl/));
-  await waitFor(() => expect(screen.getByText('Supergreens, chicken')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText('Supergreens')).toBeTruthy());
+  expect(screen.getByText('Chicken')).toBeTruthy();
   expect(open).toHaveBeenCalledWith(first.food_item_id);
   await tap(() => screen.getByTestId('built-log'));
   await waitFor(() => expect(change).toHaveBeenCalledWith('e1', { chain: 'chipotle', version: 'v1', start: 'supergreens', picks: [{ part: 'chicken', amount: 'normal' }] }));
