@@ -327,8 +327,8 @@ describe('HomeHeaderActions', () => {
     });
   });
 
-  // C3B-S2: with Style B and Roman chat on, every message entry opens the Messages list (HomeStack MessagesInbox).
-  it('Style B on: the coach entry and the Roman avatar both open the Messages list, labels unchanged', async () => {
+  // CHAT-OPEN (owner 01-01, idea 7): one tap. The list with the coach and Roman in between is gone.
+  it('Style B on: the coach entry opens the chat with the coach, the Roman avatar opens Roman, labels unchanged', async () => {
     mockStyleB.mockReturnValue(true);
     mockRomanChat.mockReturnValue(true);
     mockUser.mockReturnValue({ id: 'u1', coach_id: 'c1' });
@@ -337,25 +337,25 @@ describe('HomeHeaderActions', () => {
     );
     const view = await render(<HomeHeaderActions />);
     await fireEvent.press(await view.findByLabelText('Message Bradley, 2 unread'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('MessagesInbox');
+    expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
     await fireEvent.press(view.getByLabelText('Chat with Roman'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('MessagesInbox');
+    expect(mockNavigate).toHaveBeenLastCalledWith('RomanChat');
     await fireEvent.press(view.getByTestId('home-notification-bell'));
     expect(mockNavigate).toHaveBeenLastCalledWith('NotificationCenter');
     expect(mockNavigate).toHaveBeenCalledTimes(3);
   });
 
-  it('Style B on, no coach: Ask Roman opens the Messages list (its no-coach state)', async () => {
+  it('Style B on, no coach: Ask Roman opens Roman's own page (locked there, with Join a coach)', async () => {
     mockStyleB.mockReturnValue(true);
     mockRomanChat.mockReturnValue(true);
     mockUser.mockReturnValue({ id: 'u1', coach_id: null });
     const view = await render(<HomeHeaderActions />);
     expect(view.getByText('Ask Roman')).toBeTruthy();
     await fireEvent.press(view.getByLabelText('Chat with Roman'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('MessagesInbox');
+    expect(mockNavigate).toHaveBeenLastCalledWith('RomanChat');
   });
 
-  it('Style B on but Roman chat off: no list of one, the coach entry still opens the thread', async () => {
+  it('Style B on but Roman chat off: the coach entry opens the thread', async () => {
     mockStyleB.mockReturnValue(true);
     mockUser.mockReturnValue({ id: 'u1', coach_id: 'c1' });
     mockGet.mockRejectedValue(new Error('404'));
