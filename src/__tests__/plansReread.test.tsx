@@ -651,6 +651,30 @@ describe.each(SURFACES)('on $name', ({ open, buy, retry }) => {
     isOn(ui);
   });
 
+  // REFUND-WORDS-2-M: the coach's words (a refund rule with them) are part of what the client says yes to, as the price is.
+  it('w1 no network, then a tap, and the coach changed the words meanwhile: the new words stand there, and a yes comes first', async () => {
+    const says = (description: string) => {
+      onSale = [{ ...RAW_PACKAGE, description }];
+      onLink = { ...PUBLIC_PACKAGE, description };
+    };
+    says('Workouts and meals. A full refund in the first 30 days.');
+    const ui = await ready();
+    cardStep();
+    down = 'all';
+    await toFront();
+    down = '';
+    says('Workouts and meals. A full refund in the first 7 days.');
+    await fireEvent.press(buy(ui));
+    await settle();
+    expect(intents()).toHaveLength(0);
+    expect(ui.getByText(PACKAGE_PAYMENT_COPY.termsReview)).toBeTruthy();
+    expect(ui.getByText(/first 7 days/)).toBeTruthy();
+    expect(ui.queryByText(/first 30 days/)).toBeNull();
+    await yes(ui);
+    expect(intents()).toHaveLength(1);
+    expect(mockPresent).toHaveBeenCalledTimes(1);
+  });
+
   it('m1 the price moves again while the app asks: the yes was to the old one, so it asks again', async () => {
     const ui = await asked();
     costs(39900);
@@ -1345,6 +1369,7 @@ describe('sameTerms: the price, how often it is charged and the length of the tr
     ['the part paid once', { oneTimeCents: 9900 }, false],
     ['the length of the trial', { trialDays: 7 }, false],
     ['the amount due today', { quote: { ...quote, dueTodayCents: 4900 } }, false],
+    ["the coach's words", { words: 'A full refund in the first 7 days.' }, false],
   ])('%s', (_name, change, same) => {
     expect(sameTerms({ ...was, ...change }, was)).toBe(same);
     expect(sameTerms(was, { ...was, ...change })).toBe(same);
