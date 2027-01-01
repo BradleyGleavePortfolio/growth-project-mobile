@@ -15,9 +15,10 @@ import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { prepGuideApi, listsApi } from '../../services/api';
-import { typedWords } from './grocery/amounts';
+import { readRow, typedWords } from './grocery/amounts';
 import { ONE_LIST_KEY } from './grocery/changes';
-import { shopWords, useOneList } from './grocery/oneList';
+import { oneListRead, shopWords, useOneList, type OneList } from './grocery/oneList';
+import { nameKey } from './grocery/shopGroups';
 import { groceryItems } from './mealplan/planMeal';
 
 import FadeInView from '../../components/FadeInView';
@@ -59,6 +60,9 @@ interface PrepGuideData {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** The server sends the newest saved recipes, six at most, and not how many there are: these words hold for whoever saved more. */
 const lastSaved = (n: number) => (n === 1 ? 'The last recipe you saved.' : `The last ${n} recipes you saved.`);
+
+/** How many foods these names are: one line of the list for each. */
+const foodsIn = (names: string[]) => new Set(names.map(nameKey)).size;
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 function formatWeekLabel(weekStart: string): string {
@@ -127,25 +131,30 @@ export default function PrepGuideScreen() {
     // adds one food up itself. A recipe that cannot be read: this page's sums go, as before.
     mutationFn: async (guide: PrepGuideData) => {
       if (one) {
+        const stood = new Set(queryClient.getQueryData<OneList | null>(ONE_LIST_KEY)?.items.map(({ id }) => id));
         const puts = await Promise.allSettled(guide.recipes.map(({ id }) => listsApi.putRecipeOnOneList(id)));
         const counts = puts.flatMap((put) => (put.status === 'fulfilled' ? [put.value.data.added] : []));
         if (counts.length === 0) throw new Error('no recipe went on the list');
-        return counts.reduce((sum, n) => sum + n, 0);
+        // The server counts lines; the list, read again, has one line for each food (REFINE-3-4).
+        const now = await queryClient.fetchQuery({ ...oneListRead(), staleTime: 0 }).catch(() => null);
+        if (now) return foodsIn(now.items.filter(({ id, recipe_id: of }) => guide.recipes.some((recipe) => recipe.id === of) && !stood.has(id)).map(({ name }) => name));
+        void queryClient.invalidateQueries({ queryKey: ONE_LIST_KEY });
+        return Math.min(counts.reduce((sum, n) => sum + n, 0), guide.aggregated_ingredients.length);
       }
       const answers = await Promise.all(guide.recipes.map(({ id }) => queryClient.fetchQuery(recipeRead<PageRecipe>(id)))).catch(() => []);
       const lines = answers.every(given) ? answers.flatMap((answer) => groceryItems(given(answer) ?? null, null)) : [];
-      await listsApi.bulkAdd('grocery', lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => {
+      const rows = lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => {
         const [quantity, unit, words] = [Math.round(i.quantity * 10) / 10, i.unit || undefined, amountOf(i)];
         // Where the list would say another amount than this page ("0.3 cup" for 1/4 cup, none for one egg), the words go.
         return (typedWords(quantity, unit) ?? '') === words ? { name: i.name, quantity, unit } : { name: i.name, unit: words || undefined };
-      }));
-      return guide.aggregated_ingredients.length;
+      });
+      await listsApi.bulkAdd('grocery', rows);
+      return foodsIn(rows.map((row) => readRow({ ...row, quantity: row.quantity ?? 1 }).name));
     },
     onSuccess: (added) => {
       void HapticService.success();
       // Invalidate grocery list so it's fresh when user navigates to it
       void queryClient.invalidateQueries({ queryKey: ['lists', 'grocery'] });
-      if (one) void queryClient.invalidateQueries({ queryKey: ONE_LIST_KEY });
       setAdded(added);
     },
     onError: () =>
