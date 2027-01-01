@@ -334,7 +334,7 @@ describe('the builder row: Count by Reps | Seconds', () => {
     const view = await render(<Screen />);
     await openRow(view, 1);
     expect(view.getByTestId('row-1-count-seconds').props.accessibilityState).toMatchObject({ selected: true });
-    expect(view.getAllByLabelText('Seconds')).toHaveLength(1); // the plank count field
+    expect(view.getAllByLabelText('Seconds, 1 minute')).toHaveLength(1); // the plank count field
     await openRow(view, 0);
     expect(view.getByTestId('row-0-count-reps').props.accessibilityState).toMatchObject({ selected: true });
     expect(view.getAllByText('Count by')).toHaveLength(1);
@@ -434,10 +434,19 @@ describe('LS-928 B5: the row reads as K3 C_row: a sage stepper card', () => {
     const view = await render(<Screen />);
     await openRow(view, 1);
     const plank = within(view.getByTestId('row-1-steppers'));
-    // The plank counts in seconds and moves 5 at a time; rest moves 15.
-    expect(plank.getByLabelText('Seconds').props.value).toBe('60');
+    // REFINE-REST: a time reads in minutes from one minute up, and moves 30 seconds there, 5 under it; rest moves 15.
+    expect(plank.getByLabelText('Seconds, 1 minute')).toHaveTextContent('1 min');
     await fireEvent.press(plank.getByLabelText('Increase seconds'));
-    expect(plank.getByLabelText('Seconds').props.value).toBe('65');
+    expect(plank.getByLabelText('Seconds, 1 minute 30 seconds')).toHaveTextContent('1 min 30 sec');
+    await fireEvent.press(plank.getByLabelText('Decrease seconds'));
+    await fireEvent.press(plank.getByLabelText('Decrease seconds'));
+    expect(plank.getByLabelText('Seconds').props.value).toBe('55');
+    // Typed past a minute the box stays until it is left; what is kept is seconds.
+    await fireEvent(plank.getByLabelText('Seconds'), 'focus');
+    await fireEvent.changeText(plank.getByLabelText('Seconds'), '1200');
+    expect(plank.getByLabelText('Seconds').props.value).toBe('1200');
+    await fireEvent(plank.getByLabelText('Seconds'), 'blur');
+    expect(plank.getByLabelText('Seconds, 20 minutes')).toHaveTextContent('20 min');
     await fireEvent.press(plank.getByLabelText('Decrease rest'));
     expect(onPage(view, 'Rest (s)')).toHaveTextContent('0:15');
     await openRow(view, 0);

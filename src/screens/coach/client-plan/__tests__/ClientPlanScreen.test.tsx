@@ -116,7 +116,7 @@ describe('the day', () => {
     await settled('Full body A');
     const block = (letter: string) => within(screen.getByTestId(`plan-block-${letter}`));
     expect(block('A').getByLabelText('Back squat, 3 sets of 10, 185 pounds, rest 2 minutes. Pause one second')).toHaveTextContent('Back squat3 \u00d7 10 \u00b7 185 lb \u00b7 rest 2:00Pause one second.');
-    expect(block('B').getByLabelText('Plank, 3 sets of 60 seconds, no rest')).toHaveTextContent('Plank3 \u00d7 60 sec \u00b7 no rest');
+    expect(block('B').getByLabelText('Plank, 3 sets of 1 minute, no rest')).toHaveTextContent('Plank3 \u00d7 1 min \u00b7 no rest');
     expect(block('C').getByLabelText('Pull-up + Push-up, Superset, 4 rounds')).toHaveTextContent('Pull-up + Push-upSuperset \u00b7 4 rounds');
     expect(block('C').getByLabelText('Pull-up, 3 sets of 8, rest 1 minute')).toHaveTextContent('Pull-up3 \u00d7 8 \u00b7 rest 1:00');
     expect(block('C').getByLabelText('Push-up, 4 sets of 10, rest 2 minutes. Changed, was 3 sets of 10')).toHaveTextContent('Push-up4 \u00d7 10 \u00b7 rest 2:00Changed for Jordan \u00b7 was 3 \u00d7 10');
