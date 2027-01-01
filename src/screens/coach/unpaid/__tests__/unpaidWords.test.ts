@@ -15,7 +15,7 @@ describe('point 6: two free packages', () => {
   it('both names, joined with "and", and all plans, not both', () => {
     const { what, remove, keep } = words().pageWords(two);
     expect([what, remove.line, keep.title]).toEqual([
-      'Unpaid since December 18. On December 28 the plan closed for Riley by itself. Getting started and Food basics are still open.',
+      'Unpaid since December 18. On December 28 the plan closed for Riley Hart by itself. Getting started and Food basics are still open.',
       'Ends all plans. No card is charged later.', 'Keep them on the Getting started and Food basics plan?',
     ]);
     expect(words().sheetWords(two).lines[1]).toBe('Getting started and Food basics end today and cannot be given to Riley again.');

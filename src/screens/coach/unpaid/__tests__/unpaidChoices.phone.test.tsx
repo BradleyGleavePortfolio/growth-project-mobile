@@ -105,7 +105,7 @@ describe.each(SIZES)('%s', (_, phone, text) => {
     // The app's button turns once. A first name of 23 letters needs more there on the smallest phone with large text; it stands whole in the title above.
     const long = client_name.startsWith('Max') && text > 1 ? 'cut: Remove Maximiliana-Alexandrina' : null;
     expect(wrong(all, phone.width).filter((w) => w !== long)).toEqual([]);
-    expect(all.some(({ part }) => part.type === 'Text' && said(part) === `Remove ${client_name.split(' ')[0]}?`)).toBe(true);
+    expect(all.some(({ part }) => part.type === 'Text' && said(part) === `Remove ${client_name}?`)).toBe(true);
     expect(sheet.y).toBeGreaterThanOrEqual(phone.top + 44);
     expect([button.y > sheet.y, back.y >= end(button), end(back) <= phone.height - phone.bottom, Math.round(end(sheet))]).toEqual([true, true, true, phone.height]);
     const lines = all.slice(all.indexOf(sheet)).find(({ part }) => /ScrollView$/.test(part.type))!;

@@ -183,7 +183,7 @@ describe('the page', () => {
     await openFromHome();
     expect(words('unpaid-client-riley')).toEqual([
       "Riley's plan is unpaid", 'Strength Coaching, $79',
-      'Unpaid since December 18. On December 28 the plan closed for Riley by itself. Getting started is still open.',
+      'Unpaid since December 18. On December 28 the plan closed for Riley Hart by itself. Getting started is still open.',
       'Remove them from the active client roster?', 'Ends both plans. No card is charged later.',
       'Keep them on the Getting started plan?', 'Ends this alert. If Riley pays later, Strength Coaching opens again.',
       'Everything Riley logged stays, whichever you choose.',
@@ -256,7 +256,7 @@ describe('the choice', () => {
     await openFromHome();
     await openSheet();
     expect(words('unpaid-sheet')).toEqual([
-      'Remove Riley?', 'Riley leaves your active client roster and moves to Archived.', 'Getting started ends today and cannot be given to Riley again.',
+      'Remove Riley Hart?', 'Riley leaves your active client roster and moves to Archived.', 'Getting started ends today and cannot be given to Riley again.',
       'Strength Coaching ends today. No card is charged for it later.', 'Everything Riley logged stays.', 'Remove Riley', 'Go back',
     ]);
     const { accessibilityViewIsModal, onAccessibilityEscape } = view.getByTestId('unpaid-sheet').props;

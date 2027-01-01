@@ -12,6 +12,9 @@ const joined = (names: readonly string[]) => (names.length < 2 ? names.join('') 
 /** One client without a name is "This client" at the start of a sentence and "this client" in it. */
 const Who = (u: UnpaidItem) => firstNameOrNull(u.clientName) ?? 'This client';
 const who = (u: UnpaidItem) => firstNameOrNull(u.clientName) ?? 'this client';
+/** Said in full where the coach decides: one client waiting opens without the list, and two clients may
+ *  share one first name. In the sentence, not the title: a second line of the title pushes Keep off a small phone. */
+const fullName = (u: UnpaidItem) => nameOrNull(u.clientName);
 /** "both" is two: with a second free package it is all of them. */
 const both = (u: UnpaidItem) => (u.freeNames.length > 1 ? 'all' : 'both');
 const planLine = (u: UnpaidItem) => [u.planName, formatPlainAmount(u.amountCents, u.currency)].filter(Boolean).join(', ');
@@ -26,7 +29,7 @@ export const cardWords = (waiting: readonly UnpaidItem[]) => ({
 export const LIST = { title: 'Unpaid plans', intro: `${NEXT}, one client at a time.` };
 export const countLine = (n: number) => `${n} ${n === 1 ? 'client' : 'clients'}`;
 export const rowWords = (u: UnpaidItem) => ({
-  title: nameOrNull(u.clientName) ?? 'This client',
+  title: fullName(u) ?? 'This client',
   lines: [planLine(u), u.removing ? 'Being removed' : `Unpaid since ${formatPlainDay(u.unpaidSince)}`],
 });
 
@@ -34,7 +37,7 @@ export const rowWords = (u: UnpaidItem) => ({
 export const pageWords = (u: UnpaidItem) => ({
   title: `${Who(u)}'s plan is unpaid`,
   plan: planLine(u),
-  what: `Unpaid since ${formatPlainDay(u.unpaidSince)}. On ${formatPlainDay(u.closedSince)} the plan closed for ${who(u)} by itself. ${joined(u.freeNames)} ${u.freeNames.length > 1 ? 'are' : 'is'} still open.`,
+  what: `Unpaid since ${formatPlainDay(u.unpaidSince)}. On ${formatPlainDay(u.closedSince)} the plan closed for ${fullName(u) ?? 'this client'} by itself. ${joined(u.freeNames)} ${u.freeNames.length > 1 ? 'are' : 'is'} still open.`,
   remove: {
     title: 'Remove them from the active client roster?',
     line: `Ends ${u.planEnded ? `${joined(u.freeNames)} too` : `${both(u)} plans`}. No card is charged later.`,
@@ -48,7 +51,7 @@ export const pageWords = (u: UnpaidItem) => ({
 
 /** W9: the question before Remove. */
 export const sheetWords = (u: UnpaidItem) => ({
-  title: `Remove ${who(u)}?`,
+  title: `Remove ${fullName(u) ?? 'this client'}?`,
   lines: [
     `${Who(u)} leaves your active client roster and moves to Archived.`,
     `${joined(u.freeNames)} ${u.freeNames.length > 1 ? 'end' : 'ends'} today and cannot be given to ${who(u)} again.`,
