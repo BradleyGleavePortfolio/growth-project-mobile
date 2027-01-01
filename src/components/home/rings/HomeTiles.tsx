@@ -36,7 +36,7 @@ import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, 
 import { useLatestFast } from './useLatestFast';
 
 export interface HomeTilesProps {
-  day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; simple: boolean; waterOz: number };
+  day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; simple: boolean; waterOz: number; /** The day was read without its water. */ waterUnread?: boolean };
   /** Last night, read on Home (Health and today's check-in). */
   sleep: ReturnType<typeof sleepTile>;
   /** Today's check-in; null with none today, undefined until it is read. */
@@ -90,7 +90,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
 
   const metric = settings.unit === 'kg';
   const carbs = carbsTile({ ready: day.ready, carbs: day.carbs, fat: day.fat, target: day.carbsTarget, fatTarget: day.fatTarget });
-  const water = waterTile({ ready: day.ready && loaded, oz: day.waterOz, goalOz: settings.waterGoalOz, metric });
+  const water = waterTile({ ready: day.ready && !day.waterUnread && loaded, oz: day.waterOz, goalOz: settings.waterGoalOz, metric });
   // OFFLINE-WATER-WEIGHT-M (G2): a weigh-in this phone sent is read back.
   const sentWeighIns = useSentWeighInKeys();
   useEffect(() => {

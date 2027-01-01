@@ -133,22 +133,25 @@ describe('buildUsualDay', () => {
     expect(nextSlot(day)).toBe(b);
   });
 
-  it('counts only the foods logged for a usual meal, and lists every other food as an extra (FOODLINK)', () => {
+  // LAST-MENDS-2 (the walk, CLIENT 2): the rule of #694, where only "Repeat" and "Something else" filled a meal, is over.
+  it('fills a meal with whatever is logged to it, and never counts a food twice', () => {
     const past = [{ date: '2026-10-08', entries: oats }, { date: '2026-10-07', entries: oats }];
-    const day = buildUsualDay(past, [
-      log('1', 'breakfast', 'Rolled oats', { foodItemId: 'oats', fillsUsualMeal: true }), log('2', 'breakfast', 'Coffee with milk'), log('3', 'dinner', 'Pizza'),
+    const day = buildUsualDay(past, [log('1', 'breakfast', 'Egg'), log('2', 'lunch', 'Chipotle bowl'), log('3', 'dinner', 'Pizza'), log('4', 'dinner', 'Salad')]);
+    expect(day.slots.map((x) => [x.label, x.name, x.status, x.logs.map((l) => l.id)])).toEqual([
+      ['Breakfast', 'Egg', null, ['1']], ['Lunch', 'Chipotle bowl', null, ['2']], ['Dinner', 'Pizza and Salad', '2 foods', ['3', '4']],
     ]);
-    expect(day.slots.map((x) => [x.mealType, x.status, x.logs.map((l) => l.id)])).toEqual([['breakfast', null, ['1']]]);
-    expect(day.extras.map((l) => l.id)).toEqual(['2', '3']);
-    expect(nextSlot(day)).toBeNull();
-    // The usual food itself, logged through Extras "Add" (no mark), is an extra and leaves the usual breakfast open.
-    const open = buildUsualDay(past, [log('2', 'breakfast', 'Coffee with milk'), log('5', 'breakfast', 'Rolled oats', { foodItemId: 'oats' })]);
-    expect([open.slots[0].logs, open.extras.map((l) => l.id), nextSlot(open)?.mealType]).toEqual([[], ['2', '5'], 'breakfast']);
-    // A food logged through Something else for it stands in; marked but moved to another meal, it is an extra.
-    const swapped = buildUsualDay(past, [log('2', 'breakfast', 'Coffee with milk'), log('4', 'breakfast', 'Toast', { fillsUsualMeal: true })]);
-    expect([swapped.slots[0].name, swapped.extras.map((l) => l.id), nextSlot(swapped)]).toEqual(['Toast', ['2'], null]);
-    const moved = buildUsualDay(past, [log('4', 'lunch', 'Toast', { fillsUsualMeal: true })]);
-    expect([moved.slots[0].logs, moved.extras.map((l) => l.id)]).toEqual([[], ['4']]);
+    expect([day.extras, nextSlot(day)]).toEqual([[], null]);
+    // The usual breakfast is still there to repeat beside the egg; not once the meal holds a food of it. A lunch has no usual.
+    expect(day.slots.map((x) => x.usual?.meal.date)).toEqual(['2026-10-08', undefined, undefined]);
+    const repeated = buildUsualDay(past, [log('1', 'breakfast', 'Egg'), log('5', 'breakfast', 'Rolled oats', { foodItemId: 'oats' })]);
+    expect([repeated.slots[0].logs.map((l) => l.id), repeated.slots[0].usual]).toEqual([['1', '5'], undefined]);
+  });
+
+  it('leaves the meal a food was moved away from open, and a snack with no usual snack an extra', () => {
+    const past = [{ date: '2026-10-08', entries: oats }, { date: '2026-10-07', entries: oats }];
+    const day = buildUsualDay(past, [log('4', 'lunch', 'Toast', { fillsUsualMeal: true }), log('6', 'snack', 'Apple')]);
+    expect([day.slots.map((x) => [x.mealType, x.logs.length]), nextSlot(day)?.mealType]).toEqual([[['breakfast', 0], ['lunch', 1]], 'breakfast']);
+    expect(day.extras.map((l) => l.id)).toEqual(['6']);
     expect(buildUsualDay(past.slice(0, 1), [log('3', 'dinner', 'Pizza')])).toEqual({ kind: 'usual', slots: [], extras: [] });
   });
 });
