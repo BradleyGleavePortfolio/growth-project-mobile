@@ -214,6 +214,14 @@ it('a well phone waits for no limit: the pages are there within two seconds, and
   expect([mockDrawn, (captureError as jest.Mock).mock.calls, (captureErrorWithoutPii as jest.Mock).mock.calls]).toEqual([['Bea'], [], []]);
 });
 
+it('SPEED-13: the app starts under the opening mark, so its first reads do not wait for the mark to go', async () => {
+  const r = await render(<App />);
+  await wait(500);
+  expect([r.queryByText('TGP Fitness') !== null, mockDrawn]).toEqual([true, ['nothing kept']]);
+  await wait(1500);
+  expect([r.queryByText('TGP Fitness'), mockDrawn]).toEqual([null, ['nothing kept']]); // the same page, drawn once
+});
+
 it.each(FOUR)('%s: the answer comes one second after the limit, and the open page stays as it is', async (step) => {
   await anOldFile();
   const limit = { fonts: 4000, database: 8000, channels: 8000, removal: 1000 }[step];
