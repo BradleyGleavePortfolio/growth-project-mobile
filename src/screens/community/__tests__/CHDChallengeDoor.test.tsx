@@ -256,6 +256,14 @@ describe('the whole way', () => {
     expect(label(view, 'coach-challenge-card')).toContain('Ended Oct 15');
   });
 
+  it('a name of 160 letters in the largest text: the sheet stays on the phone and its words scroll', async () => {
+    server.rows = [challenge(RUNNING, { title: 'Move with me '.repeat(12) })];
+    const view = await open('CoachChallenge', { challengeId: RUNNING });
+    await press(view, 'coach-challenge-end');
+    expect(require('react-native').StyleSheet.flatten(view.getByTestId('coach-challenge-end-sheet').props.style).maxHeight).toBe('90%');
+    expect(view.getByTestId('coach-challenge-end-scroll')).toBeTruthy();
+  });
+
   it('one that has not begun can be changed and removed, not ended', async () => {
     server.rows = [challenge(RUNNING, { starts_at: at(11, 1), ends_at: at(12, 1), title: '12 sessions in November', joined_count: 0, finished_count: 0 })];
     const view = await open('CoachChallenge', { challengeId: RUNNING });
