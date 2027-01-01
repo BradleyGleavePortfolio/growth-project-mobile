@@ -13,6 +13,7 @@ import { generateIdempotencyKey } from "../../../utils/idempotency";
 import { useReducedMotion } from "../../../hooks/useReducedMotion";
 import { colors as palette, layout, radius, spacing, typography, voiceFaces } from "../../../theme/tokens";
 import { footerBottomPadding, useScreenInsets } from "../../../ui";
+import { WEEK_WORDS } from "../../../components/coach/ai-builder/aiBuilderCopy";
 import { PrimaryButton, TextLink } from "../../../ui/buttons/PrimaryButton";
 import { SegmentedRing } from "../../../ui/charts/StyleCMarks";
 import { HapticService } from "../../../ui/haptics/haptics.service";
@@ -249,7 +250,7 @@ export default function CopyWeekSheet({
                   ) : null}
                 </View>
                 <Text style={[typography.bodySmall, styles.over, { color: sc.textPrimary }]}>
-                  Clients already on this program keep their own copies. Change theirs from each client.
+                  {WEEK_WORDS.ownCopies}
                 </Text>
               </>
             )}

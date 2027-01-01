@@ -277,6 +277,13 @@ describe('communityChallengesApi — drift rejection', () => {
     await expect(communityChallengesApi.updateProgress(CID, 30000)).resolves.toMatchObject({ progress_value: 25000 });
   });
 
+  it('LAST-MENDS-8: a log sends the total alone, and only a correction says so', async () => {
+    api.put.mockResolvedValue({ data: { participation: validParticipation() } });
+    await communityChallengesApi.updateProgress(CID, 30000);
+    await communityChallengesApi.updateProgress(CID, 2.5, true);
+    expect(api.put.mock.calls.slice(-2).map(([, body]) => body)).toEqual([{ progress_value: 30000 }, { progress_value: 2.5, correct: true }]);
+  });
+
   it('comments stay strict: an UNKNOWN extra field on one is refused', async () => {
     const comment = { id: CID, challenge_id: CID, author_user_id: UID, body: 'nice', created_at: ISO, surprise_field: 'nope' };
     api.get.mockResolvedValueOnce({ data: { comments: [comment], next_cursor: null } });

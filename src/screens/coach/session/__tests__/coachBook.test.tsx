@@ -553,6 +553,14 @@ describe('7: one press, one booking', () => {
     expect([p.there('coach-booked'), presses()[0].id === presses()[1].id]).toEqual([true, true]);
   });
 
+  it('a time that looks chosen is chosen: with the row Time open the button names it and books it', async () => {
+    const p = await mount({ clientId: 'jordan' });
+    await p.press('book-time');
+    expect([p.opened(), p.view.getByTestId(`time-${iso('18 9:00')}`).props.accessibilityState.checked, p.button()]).toEqual([['time'], true, BOOK]);
+    await p.press('book-press');
+    expect([presses().length, p.there('coach-booked')]).toEqual([1, true]);
+  });
+
   it('while the coach is picking a time the button books nothing: wheels that wait for Done are never passed over', async () => {
     const p = await mount({ clientId: 'jordan' });
     await p.press('book-time');
@@ -725,12 +733,12 @@ describe('round 1: each sentence is true, and each door has a way back', () => {
     expect([timed.rows()[2].startsWith('Time, Mon, Jan 18, 9:00 AM'), timed.opened(), pressState(timed).busy]).toEqual([true, ['kind'], false]);
   });
 
-  it('5, 6: the button turns while the first look runs, but not under a row Time that stands open; a later look leaves it still', async () => {
+  it('5, 6: the button turns while the first look runs, also under a row Time that stands open with a time chosen; a later look leaves it still', async () => {
     const answer = slowly();
     const p = await mount({ clientId: 'jordan' });
     expect([pressState(p), p.there('book-press-spinner'), p.has('Jordan will be told.')]).toEqual([{ busy: true, disabled: true }, true, false]);
     await p.press('book-time');
-    expect([p.button(), pressState(p).busy]).toEqual(['(Pick a time)', false]);
+    expect([p.button(), pressState(p).busy]).toEqual([`(${BOOK})`, true]);
     await p.press('book-time');
     expect(pressState(p).busy).toBe(true);
     const [waiting, green] = [fill(p), (await answer(), fill(p))]; // it waits in its own green, as every waiting button of the app

@@ -30,6 +30,12 @@ describe('point 6: two free packages', () => {
   });
 });
 
+it.each([
+  [['Starter plan'], 'Starter plan'], [['Meal Plan'], 'Meal Plan'], [['Food basics', 'Starter plan'], 'Food basics and Starter plan'], [['Starter plan', 'Food basics'], 'Starter plan and Food basics plan'],
+])('LAST-MENDS 3: %s is never "plan plan"', (freeNames, says) => {
+  expect(words().pageWords({ ...RILEY, freeNames }).keep.title).toBe(`Keep them on the ${says}?`);
+});
+
 describe('point 7: amounts and days', () => {
   it.each([
     [7900, 'usd', '$79'], [7950, 'usd', '$79.50'], [125000, 'usd', '$1,250'], [125005, 'USD', '$1,250.05'], [100, 'usd', '$1'], [0, 'usd', '$0'], [null, 'usd', null],

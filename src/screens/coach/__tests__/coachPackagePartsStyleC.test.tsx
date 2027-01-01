@@ -261,7 +261,7 @@ describe('the page', () => {
       const all = onPhone([page(view)], size);
       for (const [id, when] of [['a', 'Right away'], ['b', dayOf(day, 'numeric')]]) {
         const own = inside(at(all, `content-row-${id}`).part, all);
-        const [kind, dot, time] = [/^Workout plan/, /·/, new RegExp(`${when}$`)].map((w) => own.find((a) => a.part.type === 'Text' && w.test(said(a.part)))!);
+        const [kind, dot, time] = [/^Saved workout/, /·/, new RegExp(`${when}$`)].map((w) => own.find((a) => a.part.type === 'Text' && w.test(said(a.part)))!);
         const say = (what: string) => wrong.push(`${fontScale * 100} percent, ${when}: ${what}`);
         // What lies outside a box that cuts is not seen.
         const seen = own.filter((b) => style(b.part).overflow === 'hidden' && parts([b.part]).includes(dot.part)).every((b) => right(dot) > b.x + 0.5 && dot.x < right(b) - 0.5);
@@ -306,7 +306,7 @@ describe('every state: nothing cream, one word for a client, nothing called a pu
   const SHOWN: [string, () => Promise<RenderResult>][] = [
     ...STATES.map(([state, set]) => [`the page ${state}`, async () => { set(); return open(); }] as [string, () => Promise<RenderResult>]),
     ['the page when nobody knows why it did not load', async () => { answers[AT] = () => Promise.reject({}); return open(); }],
-    ...['Workout program', 'Meal plan', 'PDF', 'Message', 'Check-in'].map((kind) => [`Add content, ${kind}`, () => add(kind)] as [string, () => Promise<RenderResult>]),
+    ...['Program', 'Meal plan', 'PDF', 'Message', 'Check-in'].map((kind) => [`Add content, ${kind}`, () => add(kind)] as [string, () => Promise<RenderResult>]),
     ...['On a day', 'On a date'].map((time) => [`Add content, ${time}`, async () => { const view = await add(); await timing(view, time); return view; }] as [string, () => Promise<RenderResult>]),
     ['Edit content', async () => { const view = await open(); await fireEvent.press(view.getByTestId('content-row-edit-r1')); return view; }],
     ['the question', ask],
@@ -366,7 +366,7 @@ describe('the form', () => {
     const view = await open();
     await fireEvent.press(view.getByTestId('content-row-edit-r1'));
     expect(view.getByRole('header', { name: 'Edit content' })).toBeTruthy();
-    expect(view.getByLabelText('Workout program').props.accessibilityState).toEqual({ selected: true, disabled: true });
+    expect(view.getByLabelText('Program').props.accessibilityState).toEqual({ selected: true, disabled: true });
     expect(view.getByLabelText('PDF').props.accessibilityState).toEqual({ selected: false, disabled: true });
   });
 
