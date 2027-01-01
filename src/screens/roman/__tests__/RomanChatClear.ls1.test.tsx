@@ -99,7 +99,6 @@ const {
   ROMAN_HELD_NO_ANSWER,
   ROMAN_HELD_NOT_READY,
   ROMAN_QUICK_STARTS,
-  ROMAN_ROOM_FOOTER,
 } = require("../../../components/roman/romanVoice");
 const { withRomanQuote } = require("../../../components/roman/romanReply");
 
