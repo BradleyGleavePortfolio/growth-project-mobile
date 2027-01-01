@@ -1,5 +1,9 @@
 # Coach Risk Board — PTM Phase 1E
 
+> **Not in the app (LEFT-OVERS).** The button "At risk" on Clients and the page `RiskBoardScreen.tsx` are gone: Needs you names
+> who is quiet and who turned red, and Reach-outs on the coach Home lists the most urgent with the reason. The server's routes
+> stay. What follows describes the page as it was, and `ClientRiskDetailScreen.tsx`, which no row opens.
+
 The coach risk board is the first surface where PTM (Predictive Transformation Model) scores leave the backend. It lists every client on a coach's roster sorted by churn risk so a coach can intervene before a client drops off. The owner gets a platform-wide view with the raw numeric score; coaches see the traffic-light bucket (red / amber / green) only — the raw float is redacted server-side before the response is sent.
 
 ---

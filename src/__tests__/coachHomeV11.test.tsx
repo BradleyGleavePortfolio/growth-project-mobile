@@ -662,6 +662,9 @@ describe('NEW-CLIENTS: who is stuck in the first seven days', () => {
     expect(label(v, 'new-row-n1')).toBe('Jordan New, No workout done yet, day 5. Done: Signed up, Program, First meal. Not yet: First workout');
     expect(label(v, 'new-row-n2')).toBe('Avery New, No workout done yet, day 3. Done: Signed up, Program. Not yet: First workout'); // the meal is not known: left out
     expect(list.queryByText('Priya New')).toBeNull();
+    await press(v, 'new-row-n1');
+    expect(mockNavigate).toHaveBeenLastCalledWith('ClientsStack', { screen: 'ClientDetail', params: { clientId: 'n1', clientName: 'Jordan New', from: 'home' }, initial: false });
+    mockNavigate.mockClear();
     await press(v, 'new-message-n1');
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate.mock.calls[0]).toEqual(['Messages', expect.objectContaining({ screen: 'ClientMessages', params: expect.objectContaining({
@@ -674,7 +677,7 @@ describe('NEW-CLIENTS: who is stuck in the first seven days', () => {
     const v = await open('New clients, 1 stuck. Ravi New, No program yet, day 2');
     expect([v.queryByTestId('new-message-n1'), label(v, 'new-give-n1'), !!v.getByText('Give program')]).toEqual([null, 'Give Ravi New a program', true]);
     await press(v, 'new-give-n1');
-    expect(mockNavigate.mock.calls).toEqual([['ClientsStack', { screen: 'SeveralChoose', params: { kind: 'program', ids: ['n1'] }, initial: false }]]);
+    expect(mockNavigate.mock.calls).toEqual([['ClientsStack', { screen: 'SeveralChoose', params: { kind: 'program', ids: ['n1'], from: 'home' }, initial: false }]]);
     expect(mockPost).not.toHaveBeenCalled();
   });
   it('the others are one quiet line; a tap shows them with day and marks, without a reason or a message', async () => {

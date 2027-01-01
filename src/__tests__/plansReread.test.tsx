@@ -199,7 +199,7 @@ const SURFACES: Surface[] = [
       <PackageCheckoutScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() } as never}
         route={{ params: { shareToken: 'abc-123_DEF' } } as never} />,
     ),
-    buy: (ui) => ui.getByLabelText(/^(Continue to payment|Current plan)$/) as never,
+    buy: (ui) => ui.getByLabelText(/^(Continue to payment|Add this free plan|Current plan)$/) as never,
     retry: (ui) => ui.queryByTestId('share-reread-retry'),
   },
   {

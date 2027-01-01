@@ -91,7 +91,7 @@ export const homeLine = (r: PlanEndedRow) => joinLine(homeParts(r));
 /** RN3-26 (P1) and RN3-27 (P1-0), for a screen reader. */
 export function homeLabel(p: PlanEndedPage): string {
   const first = p.items[0];
-  if (!first || p.total === 0) return `${planEndedTitle(0)}. Clients whose plan ended show here, newest first.`;
+  if (!first) return planEndedTitle(p.total);
   const more = p.total - 1;
   return `${planEndedTitle(p.total)}. ${first.name}, plan ended ${ended(first.days_since)}${more > 0 ? `, and ${more} more` : ''}`;
 }

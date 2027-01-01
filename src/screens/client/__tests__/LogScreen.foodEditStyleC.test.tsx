@@ -127,6 +127,15 @@ describe('Edit a logged food (C_portion)', () => {
       fontVariant: ['lining-nums'] });
   });
 
+  it('LAST-MENDS-3: another unit is the same food, and a serving says its grams', async () => {
+    await openEdit('Almonds');
+    expect(screen.getByText('1 serving = 28 g')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Edit unit g'));
+    expect(screen.getByLabelText('Edit quantity').props.value).toBe('28');
+    await fireEvent.press(screen.getByTestId('log-edit-save'));
+    expect(logApi.updateEntry).toHaveBeenCalledWith('almonds', { quantity_multiplier: 0.28, original_quantity: 28, original_unit: 'g', meal_type: 'lunch' });
+  });
+
   it('has one forest button, and Cancel and Delete entry as underlined forest links under it', async () => {
     await openEdit('Almonds');
     expect(flat(screen.getByTestId('log-edit-save'))).toMatchObject({ backgroundColor: sc.accent, borderRadius: radius.button, minHeight: 54 });

@@ -73,6 +73,8 @@ export interface RingsHomeScreenProps {
   };
   refreshing: boolean;
   onRefresh: () => Promise<void>;
+  /** "Try again" under the day's message: the day read again, or the glass that was not saved added again. */
+  onTryAgain: () => Promise<void>;
 }
 
 const readState = (q: { isSuccess: boolean; isError: boolean }): ReadState => (q.isSuccess ? 'ok' : q.isError ? 'failed' : 'pending');
@@ -112,7 +114,7 @@ export function RingsHomeWaiting() {
   );
 }
 
-export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }: RingsHomeScreenProps) {
+export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, onTryAgain }: RingsHomeScreenProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -145,9 +147,9 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const { refetch: refetchSleep } = sleepRead;
   const { refetch: refetchCheckIn } = checkIn;
   const { refetch: refetchConnections } = connections;
-  const refresh = useCallback(async () => {
-    await Promise.all([onRefresh(), askPhysician(), refetchSleep(), refetchCheckIn(), refetchConnections()]);
-  }, [onRefresh, askPhysician, refetchSleep, refetchCheckIn, refetchConnections]);
+  const refresh = useCallback(async (again = false) => {
+    await Promise.all([again ? onTryAgain() : onRefresh(), askPhysician(), refetchSleep(), refetchCheckIn(), refetchConnections()]);
+  }, [onRefresh, onTryAgain, askPhysician, refetchSleep, refetchCheckIn, refetchConnections]);
 
   // Refresh on open: Home's reads again on each refocus and return to the foreground; Health on this phone
   // on first open and on each return to the app, so last night reaches the Sleep tile without opening Health.
@@ -164,9 +166,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const buttonFirst = coached && height - top - bottom < 280 + 270 * fontScale + (waits ? 40 : 0);
   const romanLine = coached ? <HomeRomanLine /> : null;
 
-  const dayRead = day.ready && !day.error;
-  const calories = foodDial({ ready: dayRead, eaten: day.calories, target: day.calorieTarget });
-  const protein = proteinDial({ ready: dayRead, eaten: day.protein, target: day.proteinTarget });
+  const calories = foodDial({ ready: day.ready, eaten: day.calories, target: day.calorieTarget });
+  const protein = proteinDial({ ready: day.ready, eaten: day.protein, target: day.proteinTarget });
   const movements = movementsDial({ ...workout, today });
   // #RINGS-CONNECT: Connections only when the client's connections list none connected and Health has no
   // number for last night; every other state opens Recovery (HomeTiles). Both sit in the Home stack, so Back lands on Home.
@@ -190,14 +191,14 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl testID="home-refresh-control" refreshing={refreshing} onRefresh={refresh} tintColor={sc.textOnAccent} colors={[sc.accent]} />
+          <RefreshControl testID="home-refresh-control" refreshing={refreshing} onRefresh={() => refresh()} tintColor={sc.textOnAccent} colors={[sc.accent]} />
         }
       >
         <HomeMasthead testID="home-masthead">
           <View style={styles.top}><HomeHeaderActions layout="rings" ground={green} /></View>
           {day.error ? (
             <View testID="home-day-data-error-card" style={[styles.error, { backgroundColor: sc.bgSurface }]}>
-              <QuietError layout="inline" message={day.error} onRetry={() => void refresh()} retrying={day.retrying} testID="home-day-data-error" />
+              <QuietError layout="inline" message={day.error} onRetry={() => void refresh(true)} retrying={day.retrying} testID="home-day-data-error" />
             </View>
           ) : null}
           <Text testID="home-date" style={[typography.eyebrow, styles.date, { color: sc.textOnMastheadMuted }]}>{homeDateLine(new Date())}</Text>
@@ -239,7 +240,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
             )}
           </View>
           {buttonFirst ? romanLine : null}
-          <HomeTiles day={{ ...day, ready: dayRead }} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
+          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
           <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>

@@ -275,9 +275,9 @@ const logsBreakfast: [string, () => Promise<void>][] = [
     await fireEvent.press(await screen.findByText('Rolled oats'));
     await fireEvent.press(await screen.findByTestId('quantity-log-food'));
   }],
-  ['"Something else", Quick add', async () => {
+  ['"Something else", Enter manually', async () => {
     await fireEvent.press(await screen.findByTestId('food-day-something-else'));
-    await fireEvent.press(await screen.findByText('Quick add'));
+    await fireEvent.press(await screen.findByText('Enter manually'));
     await fireEvent.changeText(screen.getByPlaceholderText('Food name'), 'Toast');
     for (const input of screen.getAllByPlaceholderText('0')) await fireEvent.changeText(input, '5');
     await fireEvent.press(screen.getByTestId('manual-log-food'));

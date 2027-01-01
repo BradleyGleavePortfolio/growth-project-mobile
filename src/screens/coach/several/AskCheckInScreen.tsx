@@ -15,11 +15,12 @@ import { Screen } from '../../../ui/layout/Screen';
 import { BODY_MAX, deviceTimeZone, segmentFor } from '../broadcasts/broadcastFormat';
 import { useBroadcastSend } from '../broadcasts/useBroadcastSend';
 import { Masthead } from '../meals/mealUi';
+import { NAME, wordsToKeep } from '../payments/contents/messageWords';
 import { PickedLeftOut, PickedTo } from './PickedTo';
 import { clientsWord, doneLine, useQuietInk } from './several';
 import { usePickedLook } from './usePickedLook';
 
-const FIRST_WORDS = 'How was your week, {first_name}? It takes a minute.';
+const FIRST_WORDS = `How was your week, ${NAME}? It takes a minute.`;
 
 export default function AskCheckInScreen({ navigation, route }: NativeStackScreenProps<ClientsStackParamList, 'AskCheckIn'>) {
   const { colors, semanticColors: sc } = useTheme();
@@ -29,9 +30,10 @@ export default function AskCheckInScreen({ navigation, route }: NativeStackScree
   const [error, setError] = useState<string | null>(null);
   const segment = useMemo(() => segmentFor({ kind: 'client', values: ids }), [ids]);
   const { preview, count, looking, lookAgain, page } = usePickedLook(segment, ids);
+  const { kept, wrong } = wordsToKeep(body, BODY_MAX);
   const asked = useRef<number>(undefined); // the number of the question
   const { send, isPending, sent } = useBroadcastSend(
-    { body: body.trim(), segment, timezone: deviceTimeZone(), send_at: null, recurrence: null, card: { type: 'check_in' } },
+    { body: kept, segment, timezone: deviceTimeZone(), send_at: null, recurrence: null, card: { type: 'check_in' } },
     (err) => setError(broadcastErrorMessage(err, 'sent')),
   );
   usePreventRemove(body !== FIRST_WORDS && body.length > 0 && !sent, ({ data }) => {
@@ -46,6 +48,7 @@ export default function AskCheckInScreen({ navigation, route }: NativeStackScree
   const ask = (n?: number) => `Ask ${n ? clientsWord(n) : 'the selected clients'}`;
   const onAsk = async () => {
     if (body.trim().length === 0) return setError('Write the message first.');
+    if (wrong) return setError(wrong);
     setError(null);
     const now = await lookAgain();
     if (!now || !navigation.isFocused()) return undefined;

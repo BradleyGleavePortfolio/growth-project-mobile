@@ -341,6 +341,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
     </View>
   ) : null);
 
+  const repeatWords = (x: DaySlot) => (x.usual ? `Repeat ${dayWord(x.usual.meal.date, yesterday)}'s ${x.mealType}` : '');
   const slotRow = (x: DaySlot, min: number | null) => {
     const isDone = x.logs.length > 0;
     const waiting = x.logs.filter((l) => l.offline === 'waiting');
@@ -370,6 +371,17 @@ export default function FoodDayView(p: FoodDayViewProps) {
         </HapticPressable>
         {photoRow(s, photoOf(x.logs), x.label, drawn)}
         {door(x)}
+        {/* LAST-MENDS-2: other foods filled this meal; the usual one is still one tap away, where the meal stands. */}
+        {isDone && x.usual ? (
+          <View style={s.linkRow}>
+            <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>
+            <HapticPressable intent="light" disableAnimation disabled={p.saving} onPress={() => p.onRepeat(x)} accessibilityRole="button"
+              accessibilityLabel={repeatWords(x)} accessibilityState={{ disabled: p.saving }} testID={`food-day-repeat-${x.key}`}
+              containerStyle={[s.linkStart, s.linkWraps]} style={[s.link, s.linkStart]}>
+              <Text style={s.linkText}>{repeatWords(x)}</Text>
+            </HapticPressable>
+          </View>
+        ) : null}
         {expanded ? foodRows(s, x.logs, p.onEditFood) : null}
       </View>
     );
@@ -386,7 +398,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
         <View style={s.card} testID="food-day-card">
           {x.usual ? <Text style={s.cardText}>{loggedOn(x.usual.days, yesterday)}</Text> : <PlanFoods meal={x.name} foods={x.foods} few={5} />}
           {!x.usual && x.label === 'Pre-workout' && workoutLine ? <Text style={s.cardMeta}>{workoutLine}</Text> : null}
-          <PrimaryButton label={x.usual ? `Repeat ${dayWord(x.usual.meal.date, yesterday)}'s ${x.mealType}` : 'Ate it as planned'} loading={p.saving}
+          <PrimaryButton label={x.usual ? repeatWords(x) : 'Ate it as planned'} loading={p.saving}
             haptic={false} wrap style={s.cardPrimary} testID="food-day-primary" onPress={() => (x.usual ? p.onRepeat(x) : p.onLogPlanned(x))} />
           <View style={twoLinks ? s.links : undefined}>
             {twoLinks ? (
@@ -615,6 +627,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   // pill (.c-tag: Inter 600 10/1.4, tracked 1, ink on gold, radius 999, padding 1 7, 6 after the label).
   linkRow: { flexDirection: 'row', paddingLeft: gutter, marginTop: -12 },
   linkStart: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  linkWraps: { flexShrink: 1, minWidth: 0 },
   photoLine: { flexDirection: 'row', paddingLeft: gutter, marginTop: -4, paddingBottom: 12 },
   headRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   pill: { borderRadius: radius.chip, backgroundColor: gold[300], paddingHorizontal: 7, paddingVertical: 1 },

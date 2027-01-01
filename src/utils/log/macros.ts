@@ -96,6 +96,47 @@ export function quantityMultiplier(
   return qty;
 }
 
+type Weighed = Pick<SearchResult, 'nutrient_basis' | 'serving_size' | 'serving_size_grams' | 'label_serving'>;
+const WEIGHT_IN_WORDS = /(\d+(?:\.\d+)?)\s*g(?:rams?)?\b/i;
+
+/**
+ * LAST-MENDS-3: what one serving weighs, or null where nobody knows. Per 100 g the server sends 100 for a portion without a
+ * weight (labelServing.ts), so 100 is a weight only where the label or the words say it, or where the food has no portion of its own.
+ */
+export function servingGrams(food: Weighed | null | undefined): number | null {
+  const grams = food?.serving_size_grams;
+  const known = typeof grams === 'number' && grams > 0 ? grams : null;
+  if (!food || food.nutrient_basis === 'PER_SERVING' || food.label_serving) return known;
+  if (grams != null && grams !== 100) return known;
+  const words = food.serving_size?.trim();
+  return !words || Number(WEIGHT_IN_WORDS.exec(words)?.[1]) === 100 ? 100 : null;
+}
+
+const shownGrams = (grams: number) => (grams < 10 ? Math.round(grams * 10) / 10 : Math.round(grams));
+
+/** "1 serving = 1 scoop, 30 g": the serving in its own words, and its grams where they are known and not in the words. */
+export function servingLine(food: Weighed | null | undefined): string | null {
+  const words = food?.serving_size?.trim();
+  const grams = servingGrams(food);
+  const weight = grams != null && !(words && WEIGHT_IN_WORDS.test(words)) ? `${shownGrams(grams)} g` : '';
+  const said = [words, weight].filter(Boolean).join(', ');
+  return said && `1 serving = ${said}`;
+}
+
+/**
+ * LAST-MENDS-3: the same amount of a food in another unit (120 g of a breast of 172 g is 0.7 servings), or null where the weight
+ * of a serving is not known. `multiplierOf` is the rule the page counts with.
+ */
+export function amountIn(
+  food: Weighed | null | undefined, quantity: number, from: string, to: string, multiplierOf: (quantity: number, unit: string) => number,
+): number | null {
+  const servings = from === 'serving' || to === 'serving';
+  if (servings && food?.nutrient_basis !== 'PER_SERVING' && servingGrams(food) == null) return null;
+  const amount = multiplierOf(quantity, from) / multiplierOf(1, to);
+  if (!Number.isFinite(amount)) return null;
+  return (to === 'g' ? shownGrams(amount) : Math.round(amount * 100) / 100) || null;
+}
+
 export interface MacroBundle {
   calories: number;
   protein: number;

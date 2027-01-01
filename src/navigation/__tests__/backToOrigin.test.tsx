@@ -131,7 +131,6 @@ const { useBlockedUsersStore } = require('../../store/blockedUsersStore');
 const { getTodayString } = require('../../utils/date');
 const { opensOpenScreen } = require('../../components/ForegroundNotificationBanner') as typeof import('../../components/ForegroundNotificationBanner');
 const { CalendarWeekPage } = real<{ CalendarWeekPage: React.ComponentType<Record<string, unknown>> }>('../../screens/client/calendar/CalendarWeekScreen');
-const Inbox = real<{ default: React.ComponentType<Record<string, unknown>> }>('../../screens/client/MessagesInboxScreen').default;
 const You = real<{ default: React.ComponentType }>('../../screens/client/YouScreen').default;
 const Learn = real<{ default: React.ComponentType }>('../../screens/client/learn/LearnScreen').default;
 const Guidelines = real<{ default: React.ComponentType }>('../../screens/client/learn/LearnGuidelinesScreen').default;
@@ -153,7 +152,6 @@ const parts: Record<string, React.ComponentType> = {
   roman: () => <HomeRomanLine />,
   top: () => <HomeHeaderActions />,
   topRings: () => <HomeHeaderActions layout="rings" />,
-  inbox: function InboxPart() { return <Inbox navigation={React.useContext(NavigationContext)} />; },
   planCard: () => <PlanExplanationCard />,
   trainMessage: () => <TrainMessageCoach coachId="k1" />,
   refused: () => <RefusedWorkoutCard />,
@@ -214,9 +212,8 @@ const TAPS: Tap[] = [
   ['Home, Fasting', 'Home', 'HomeMain', 'HomeScreen', 'tiles', 'home-tile-fasting', 'Fast'],
   ['Home, Start fast', 'Home', 'HomeMain', 'HomeScreen', 'tiles', 'home-tile-fasting-start', 'Fast'],
   ['Home, Ask Roman', 'Home', 'HomeMain', 'HomeScreen', 'roman', 'home-ask-roman', 'RomanChat'],
-  ['Home, Roman in the top row (no Messages list)', 'Home', 'HomeMain', 'HomeScreen', 'top', 'home-roman-chat', 'RomanChat', { flags: { c3StyleB: false } }],
-  ['the Messages list, Roman', 'Home', 'MessagesInbox', 'MessagesInboxScreen', 'inbox', 'inbox-roman', 'RomanChat'],
-  ['the Messages list, your chats with Roman', 'Home', 'MessagesInbox', 'MessagesInboxScreen', 'inbox', 'inbox-privacy', 'RomanConversations'],
+  ['Home, Message Sam', 'Home', 'HomeMain', 'HomeScreen', 'top', 'home-message-coach', 'Messages'],
+  ['Home, Roman in the top row', 'Home', 'HomeMain', 'HomeScreen', 'top', 'home-roman-chat', 'RomanChat'],
   ['Train, the plan card, next workout', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'planCard', 'plan-next-day', 'WorkoutAssignmentDetail', { params: DETAIL }],
   ['Train, the plan card, your workouts', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'planCard', 'plan-next-day', 'ClientWorkoutViewer', { plans: [] }],
   ['Train, Message Sam', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'trainMessage', 'train-message-coach', 'Messages'],
@@ -272,12 +269,11 @@ describe('what has no row on You any more, and what has to keep one', () => {
 
   it.each<[string, string | null, string, string, string]>([
     ['with a coach, Ask Roman on Home', 'k1', 'roman', 'home-ask-roman', 'RomanChat'],
-    ['with no coach, Roman locked on Home', null, 'topRings', 'home-roman-locked-header', 'MessagesInbox'],
+    ['with no coach, Roman locked on Home', null, 'topRings', 'home-roman-locked-header', 'RomanChat'],
   ])('Roman, %s: You has no row, and one tap on Home leads to him', async (_who, coach, draws, press, opens) => {
     mockUser.coach_id = coach;
     mockBody.YouScreen = parts.you;
     mockBody.HomeScreen = parts[draws];
-    mockBody.MessagesInboxScreen = parts.inbox;
     const view = await start();
     await go('MoreTab');
     await view.findByTestId('you-row-Community');
@@ -285,7 +281,6 @@ describe('what has no row on You any more, and what has to keep one', () => {
     await fireEvent.press(view.getByLabelText('Home'));
     await fireEvent.press(await view.findByTestId(press));
     await waitFor(() => expect([tab(), front().name]).toEqual(['Home', opens]));
-    expect(view.queryByTestId('inbox-roman-lock-title') !== null).toBe(coach === null); // the list says what Roman opens with
   });
 
   it("Community: its row opens the team's wins, which the Community tab does not hold, so the row stays", async () => {
@@ -450,7 +445,6 @@ describe('the name in the chat opens the page with Block over the chat, and Back
   beforeEach(() => {
     mockBody.MessagesScreen = Chat;
     mockBody.ContactView = Contact;
-    mockBody.MessagesInboxScreen = parts.inbox;
     jest.spyOn(jest.requireMock('../../services/api').messagesApi, 'list').mockResolvedValue({ data: [], headers: {} });
   });
   afterEach(() => jest.restoreAllMocks());
@@ -472,11 +466,11 @@ describe('the name in the chat opens the page with Block over the chat, and Back
     await through(view, at, [first]);
   });
 
-  it('from the Messages list', async () => {
+  it('from "Message Sam" on Home', async () => {
+    mockBody.HomeScreen = parts.top;
     const view = await start();
-    await go('Home', { screen: 'MessagesInbox', initial: false });
-    await fireEvent.press(await view.findByTestId('inbox-coach'));
-    await through(view, 'Home', ['HomeMain', 'MessagesInbox']);
+    await fireEvent.press(await view.findByTestId('home-message-coach'));
+    await through(view, 'Home', ['HomeMain']);
   });
 
   it('from a push, while Train was in front', async () => {

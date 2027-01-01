@@ -135,7 +135,7 @@ const daysField = (view: RenderResult) => view.getByTestId('content-attach-relat
 const cursor = (view: RenderResult, start: number, end = start) => fireEvent(box(view), 'selectionChange', { nativeEvent: { selection: { start, end } } });
 const turn = (h: number, m = 0) => act(async () => { mockPickers.time.onValueChange!({}, new Date(2001, 0, 1, h, m)); });
 const pickDate = async (view: RenderResult, to: Date) => { await tap(view, 'content-attach-day'); await act(async () => { mockPickers.date.onChange!({ type: 'set' }, to); }); };
-const picked = (view: RenderResult) => ['Workout program', 'Workout plan', 'Meal plan', 'PDF', 'Video', 'Message', 'Check-in'].filter((name) => view.queryAllByRole('button', { name })[0]?.props.accessibilityState?.selected);
+const picked = (view: RenderResult) => ['Program', 'Saved workout', 'Meal plan', 'PDF', 'Video', 'Message', 'Check-in'].filter((name) => view.queryAllByRole('button', { name })[0]?.props.accessibilityState?.selected);
 const time = (view: RenderResult) => ['Right away', 'On a day', 'On a date', 'On completion'].filter((name) => view.queryByRole('button', { name })?.props.accessibilityState?.selected);
 const reads = (view: RenderResult) => { const all = view.queryByTestId('content-attach-reads'); return all ? said(all as unknown as Part) : null; };
 const message = (over: Row): Row => ({ asset_type: 'auto_message', asset_id: 'message', display_title: null, ...over });
@@ -176,7 +176,7 @@ describe('the list of the package', () => {
   it('2: the second line says the kind, the day and the hour', async () => {
     rows = [text('a', 'One'), piece('b', { asset_type: 'workout_program', ...day(1) }), text('c', 'Two', day(3, { at: '09:00' })), checkIn('d', 'Three', day(7, { at: '05:00' })), text('e', 'Four', date(JAN4, { at: '18:30' }))];
     const view = await open();
-    const lines = { a: ['Message', 'Right away'], b: ['Workout program', 'Day 1'], c: ['Message', 'Day 3 at 9 AM'], d: ['Check-in', 'Day 7 at 5 AM'], e: ['Message', 'Monday, January 4, 2027 at 6:30 PM'] };
+    const lines = { a: ['Message', 'Right away'], b: ['Program', 'Day 1'], c: ['Message', 'Day 3 at 9 AM'], d: ['Check-in', 'Day 7 at 5 AM'], e: ['Message', 'Monday, January 4, 2027 at 6:30 PM'] };
     for (const [id, line] of Object.entries(lines)) for (const words of line) expect(within(view.getByTestId(`content-row-${id}`)).getByText(words)).toBeTruthy();
   });
 
@@ -212,7 +212,7 @@ describe('the list of the package', () => {
 describe('the form: the words', () => {
   it('6: the kinds; Video is not offered (it waits for the first update), PDF is', async () => {
     const view = await add();
-    for (const name of ['Workout program', 'Workout plan', 'Meal plan', 'PDF', 'Message', 'Check-in']) expect(kind(view, name).props.accessibilityState).toEqual({ selected: name === 'Workout program', disabled: false });
+    for (const name of ['Program', 'Saved workout', 'Meal plan', 'PDF', 'Message', 'Check-in']) expect(kind(view, name).props.accessibilityState).toEqual({ selected: name === 'Program', disabled: false });
     expect(view.queryByLabelText('Video')).toBeNull();
   });
 
@@ -233,7 +233,7 @@ describe('the form: the words', () => {
     rows = [text('a', 'Hello'), checkIn('b', WEEK), piece('c')];
     const view = await edit(id);
     expect(picked(view)).toEqual([name]);
-    for (const other of ['Workout program', 'PDF', 'Message', 'Check-in']) expect(kind(view, other).props.accessibilityState.disabled).toBe(true);
+    for (const other of ['Program', 'PDF', 'Message', 'Check-in']) expect(kind(view, other).props.accessibilityState.disabled).toBe(true);
   });
 
   it.each([['Message', 'message', 2], ['Check-in', 'check_in', 6]])('7: a %s has no title and one box called Message; it goes out as %s', async (name, asset_id, offset_days) => {
@@ -422,7 +422,7 @@ describe('the form: when', () => {
   });
 
   it('15: Day N is saved as N - 1 and opened as N, for a workout too; no hour goes out with it', async () => {
-    const view = await add('Workout plan');
+    const view = await add('Saved workout');
     await fireEvent.press(await view.findByLabelText('Leg day, 3 exercises'));
     await tap(view, 'content-attach-cadence-disclosure');
     await press(view, 'On a day');
@@ -433,7 +433,7 @@ describe('the form: when', () => {
       expect(sent().at(-1)).toMatchObject({ cadence_kind: 'relative_to_purchase', cadence_payload: { offset_days } });
       expect(Object.keys(sent().at(-1)!.cadence_payload as Row)).toEqual(['offset_days']);
       await tap(view, 'content-add-button');
-      await tapKind(view, 'Workout plan');
+      await tapKind(view, 'Saved workout');
       await fireEvent.press(await view.findByLabelText('Leg day, 3 exercises'));
       await tap(view, 'content-attach-cadence-disclosure');
       await press(view, 'On a day');
@@ -639,13 +639,13 @@ describe('the paper plane', () => {
 });
 
 describe('attacks', () => {
-  const NAMES = ['Workout program', 'Workout plan', 'Meal plan', 'PDF', 'Message', 'Check-in'];
-  const FIRST: Record<string, string> = { 'Workout program': 'Strength, 24 workouts', 'Workout plan': 'Leg day, 3 exercises', 'Meal plan': 'Training day, 1 meal', PDF: 'House rules, PDF' };
+  const NAMES = ['Program', 'Saved workout', 'Meal plan', 'PDF', 'Message', 'Check-in'];
+  const FIRST: Record<string, string> = { Program: 'Strength, 24 workouts', 'Saved workout': 'Leg day, 3 exercises', 'Meal plan': 'Training day, 1 meal', PDF: 'House rules, PDF' };
   const isText = (name: string) => name === 'Message' || name === 'Check-in';
   it.each(NAMES.flatMap((from) => NAMES.filter((to) => to !== from).map((to) => [from, to])))('a: %s changed to %s: nothing of the one goes out with the other, and no typed word is lost', async (from, to) => {
     const view = await add();
     const fill = async (name: string, mark: string) => {
-      if (name !== 'Workout program' || mark === 'to') await tapKind(view, name);
+      if (name !== 'Program' || mark === 'to') await tapKind(view, name);
       if (isText(name)) return;
       await fireEvent.press(await view.findByLabelText(FIRST[name]));
     };
@@ -762,14 +762,14 @@ describe('attacks', () => {
 describe('the lists of the form', () => {
   it('a coach whose saved workouts have no exercise yet reads so', async () => {
     known['/v1/coach/programs/saved-workouts'] = () => ({ items: [{ id: 'w1', name: 'Empty', exercise_count: 0 }], next_cursor: null });
-    const view = await add('Workout plan');
+    const view = await add('Saved workout');
     expect(await view.findByText('No saved workouts with exercises yet. Build one in Programs, Saved workouts.')).toBeTruthy();
     known['/v1/coach/programs/saved-workouts'] = () => ({ items: [{ id: 'w1', name: 'Leg day', exercise_count: 3 }], next_cursor: null });
   });
 
   it('a list of saved workouts that could not be read says workouts, not programs', async () => {
     answers['get /v1/coach/programs/saved-workouts'] = async () => { throw refused(500); };
-    const view = await add('Workout plan');
+    const view = await add('Saved workout');
     expect(await view.findByText(/^Could not load your workouts/)).toBeTruthy();
   });
 

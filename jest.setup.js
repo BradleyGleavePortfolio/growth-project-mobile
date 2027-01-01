@@ -264,3 +264,6 @@ jest.mock('react-native-health-connect', () => ({
   openHealthConnectSettings: jest.fn(),
   requestPermission: jest.fn(async (perms) => perms),
 }));
+
+// The installed version, as the pages that name it show it (utils/appVersion.ts); jest-expo answers "mock".
+jest.mock('expo-application', () => ({ ...jest.requireActual('expo-application'), nativeApplicationVersion: '1.0.0' }));

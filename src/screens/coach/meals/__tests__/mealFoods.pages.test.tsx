@@ -308,7 +308,7 @@ describe('4: the food page', () => {
     await press(screen.getByText('Frequent'));
     expect(listed()).toEqual(['White rice', 'Chicken breast', 'Broccoli', 'Avocado']); // in two meals before in one
     expect(mockDb.asked).toHaveLength(before);
-    expect([!!screen.queryByTestId('foods-done'), !!screen.queryByText('Quick add'), !!screen.queryByText('Not found? Quick add it')]).toEqual([false, true, false]);
+    expect([!!screen.queryByTestId('foods-done'), !!screen.queryByText('Enter manually'), !!screen.queryByText('Not found? Enter manually')]).toEqual([false, true, false]);
   });
 
   it('4: a new meal without a name has no line under the title', async () => {
@@ -358,7 +358,7 @@ describe('4: the food page', () => {
     await find('rice');
     expect(listed()).toEqual(['White rice', 'Wild rice', 'Protein bar']);
     expect(screen.getByText(/^Contains information from Open Food Facts/)).toBeTruthy();
-    expect(screen.getByText('Not found? Quick add it')).toBeTruthy();
+    expect(screen.getByText('Not found? Enter manually')).toBeTruthy();
     mockDb.search = async () => ({ data: { results: [], suggestions: [AVOCADO] } });
     await find('avokado');
     expect([!!screen.queryByText('Did you mean'), listed()]).toEqual([true, ['Avocado']]);
@@ -626,7 +626,7 @@ it('9: beside a recipe the foods decide the numbers; taking the link off changes
   expect([bodies()[0].recipe_id, 'calories_kcal' in bodies()[0], 'items' in bodies()[0], mockDb.meals[1].calories_kcal]).toEqual(['r1', false, false, 620]);
 });
 
-const QUICK = 'Quick add, enter a food manually';
+const QUICK = 'Enter manually';
 /** The boxes of the client's own form: its number boxes stand in the order calories, protein, carbs, fat. */
 const numbersOfForm = () => screen.getAllByPlaceholderText('0');
 const fill = async (name: string | null, numbers: string[], portion?: [string, string]) => {
@@ -642,7 +642,7 @@ const alerts = () => jest.mocked(Alert.alert).mock.calls;
 const answer = async (label: string) => { const button = (alerts().at(-1)?.[2] as AlertButton[]).find((b) => b.text === label); expect(button).toBeDefined(); await act(async () => { button?.onPress?.(); }); await wait(); };
 
 describe('10: an own food', () => {
-  it('10: Quick add opens the form with one button; the food goes into the meal as one serving of the portion typed, and none is made on the server', async () => {
+  it('10: Enter manually opens the form with one button; the food goes into the meal as one serving of the portion typed, and none is made on the server', async () => {
     await open({ mealId: 'typed' });
     await openFoods();
     await add('avocado', '70', 'g');
@@ -663,11 +663,11 @@ describe('10: an own food', () => {
     expect(listed()).toContain('Protein pancakes'); // from now on one of the coach's own
   });
 
-  it('10: "Not found? Quick add it" takes the typed words as the name; Back to search has them still', async () => {
+  it('10: "Not found? Enter manually" takes the typed words as the name; Back to search has them still', async () => {
     await open({ mealId: 'typed' });
     await openFoods();
     await find('grandma pancakes');
-    await press(screen.getByText('Not found? Quick add it'));
+    await press(screen.getByText('Not found? Enter manually'));
     expect(screen.getByPlaceholderText('Food name').props.value).toBe('grandma pancakes');
     await press(screen.getByText('Back to search'));
     expect([search().props.value, !!screen.queryByText('Food details')]).toEqual(['grandma pancakes', false]);
@@ -723,7 +723,7 @@ describe('10: an own food', () => {
   });
 
   it.each([['Back to search', async () => press(screen.getByText('Back to search'))], ['the Back arrow', back], ["an iPhone's swipe", swipe], ["Android's Back", androidsBack]])(
-    '10: %s in a half-typed form, then Quick add again: what was typed stands there still, as in the form of the client', async (_, leave) => {
+    '10: %s in a half-typed form, then Enter manually again: what was typed stands there still, as in the form of the client', async (_, leave) => {
       const typedIn = () => [screen.getByPlaceholderText('Food name').props.value, ...numbersOfForm().map((b) => b.props.value), screen.getByPlaceholderText('1').props.value, screen.getByPlaceholderText('serving').props.value];
       await open({ mealId: 'typed' });
       await openFoods();
@@ -735,7 +735,7 @@ describe('10: an own food', () => {
       // The words of a search that found nothing are the name now; the numbers stay.
       await leave();
       await find('grandma pancakes');
-      await press(screen.getByText('Not found? Quick add it'));
+      await press(screen.getByText('Not found? Enter manually'));
       expect(typedIn()).toEqual(['grandma pancakes', '280', '30', '40', '', '2', 'pieces']);
       await fill(null, ['280', '30', '40', '5']);
       await addQuick();
@@ -766,11 +766,11 @@ describe('10: an own food', () => {
     mockDb.meals = [meal('m', 'Many', [0, 0, 0, 0], Array.from({ length: 19 }, () => line(PLAIN, 10, 'g')))];
     await open({ mealId: 'm' });
     await openFoods();
-    expect(screen.getByText('Quick add')).toBeTruthy();
+    expect(screen.getByText('Enter manually')).toBeTruthy();
     await add('avocado');
-    expect(screen.queryByText('Quick add')).toBeNull();
+    expect(screen.queryByText('Enter manually')).toBeNull();
     await find('zzz');
-    expect(screen.queryByText(/Quick add/)).toBeNull();
+    expect(screen.queryByText(/Enter manually/)).toBeNull();
   });
 });
 
@@ -803,7 +803,7 @@ describe('11: swap for another food', () => {
     expect('items' in bodies()[0]).toBe(false);
   });
 
-  it('11: of two of one food only the tapped one goes, also with 20 foods; Quick add can take its place too', async () => {
+  it('11: of two of one food only the tapped one goes, also with 20 foods; Enter manually can take its place too', async () => {
     mockDb.meals = [meal('m', 'Many', [0, 0, 0, 0], Array.from({ length: 20 }, () => line(PLAIN, 10, 'g')))];
     await open({ mealId: 'm' });
     await swap(4);

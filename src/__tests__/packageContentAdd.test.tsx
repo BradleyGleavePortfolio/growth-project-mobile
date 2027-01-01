@@ -159,8 +159,8 @@ describe('what a coach can add', () => {
   });
 
   it.each([
-    ['Workout program', 'Program 0, 4 workouts', piece('workout_program', 'prog-0', 'Program 0')],
-    ['Workout plan', 'Workout 0, 3 exercises', piece('workout_plan', 'w-0', 'Workout 0')],
+    ['Program', 'Program 0, 4 workouts', piece('workout_program', 'prog-0', 'Program 0')],
+    ['Saved workout', 'Workout 0, 3 exercises', piece('workout_plan', 'w-0', 'Workout 0')],
     ['PDF', 'The pdf, PDF', piece('pdf', 'pdf-1', 'The pdf')],
   ])('%s: the same words go out as before, right away and on a day', async (kind, pick, body) => {
     const page = await openAdd(kind);
@@ -177,7 +177,7 @@ describe('what a coach can add', () => {
 
   it('no kind asks for an ID, and saving with nothing chosen says what to do', async () => {
     const page = await openAdd();
-    for (const kind of ['Workout program', 'Workout plan', 'Meal plan', 'PDF', 'Message', 'Check-in']) {
+    for (const kind of ['Program', 'Saved workout', 'Meal plan', 'PDF', 'Message', 'Check-in']) {
       await tap(page, kind);
       expect(page.queryByText(/asset|\bID\b/i)).toBeNull();
       expect(page.queryByPlaceholderText(/asset|\bID\b/i)).toBeNull();
@@ -191,8 +191,8 @@ describe('what a coach can add', () => {
   it('with programs switched off, programs and saved workouts are not offered', async () => {
     mockFlags.mwbPrograms = false;
     const page = await openAdd();
-    expect(page.queryByLabelText('Workout program')).toBeNull();
-    expect(page.queryByLabelText('Workout plan')).toBeNull();
+    expect(page.queryByLabelText('Program')).toBeNull();
+    expect(page.queryByLabelText('Saved workout')).toBeNull();
     expect(chosen(page, 'Meal plan')).toBe(true);
     await tap(page, 'Day 1, 2 meals');
     await save(page);
@@ -200,7 +200,7 @@ describe('what a coach can add', () => {
   });
 
   it('saved workouts and programs past the first page are there, and the reading ends after ten pages', async () => {
-    const page = await openAdd('Workout plan');
+    const page = await openAdd('Saved workout');
     await tap(page, 'Workout 9, 3 exercises');
     expect(page.queryByLabelText('Workout 10, 3 exercises')).toBeNull();
     expect(mockGet.mock.calls.filter(([url]) => url === WORKOUTS)).toHaveLength(10);
@@ -213,7 +213,7 @@ describe('what a coach can add', () => {
   it('a saved workout without an exercise is left out; one exercise is enough', async () => {
     const workouts = (...counts: number[]) => async () => ({ data: { items: counts.map((exercise_count) => ({ id: `w-${exercise_count}`, name: `With ${exercise_count}`, exercise_count })), next_cursor: null } });
     answers[WORKOUTS] = workouts(0, 1);
-    const page = await openAdd('Workout plan');
+    const page = await openAdd('Saved workout');
     await tap(page, 'With 1, 1 exercise');
     expect(page.queryByLabelText(/^With 0/)).toBeNull();
     await save(page);
@@ -221,7 +221,7 @@ describe('what a coach can add', () => {
     // Only empty ones: the sentence for none.
     answers[WORKOUTS] = workouts(0);
     await fireEvent.press(page.getByTestId('content-add-button'));
-    await tap(page, 'Workout plan');
+    await tap(page, 'Saved workout');
     expect(await page.findByText('No saved workouts with exercises yet. Build one in Programs, Saved workouts.')).toBeTruthy();
     expect(page.queryByLabelText(/^With /)).toBeNull();
   });
@@ -242,7 +242,7 @@ describe('changing the kind', () => {
     expect(page.getByTestId('content-attach-title').props.value).toBe('');
     await save(page);
     expect(page.getByText('Pick what to add first.')).toBeTruthy();
-    await tap(page, 'Workout program');
+    await tap(page, 'Program');
     await page.findByLabelText('Program 0, 4 workouts');
     expect(chosen(page, 'Program 0, 4 workouts')).toBe(false);
     await save(page);
@@ -286,7 +286,7 @@ describe('changing the kind', () => {
     await fireEvent.changeText(page.getByTestId('content-attach-message'), 'Half a');
     await fireEvent.press(page.getByLabelText('Cancel'));
     await fireEvent.press(page.getByTestId('content-add-button'));
-    expect(chosen(page, 'Workout program')).toBe(true);
+    expect(chosen(page, 'Program')).toBe(true);
     await tap(page, 'Message');
     expect(page.getByTestId('content-attach-message').props.value).toBe('');
   });
@@ -693,12 +693,12 @@ describe('a list that is read again', () => {
   it.each([['the form open', false], ['the form closed and opened again', true]])('%s: a workout saved while the list is on its way for the first time is there, and the older answer that comes last changes nothing', async (_how, closed) => {
     const older = until();
     answers[WORKOUTS] = async () => { await older.gate; return workouts(); };
-    const page = await openAdd('Workout plan');
+    const page = await openAdd('Saved workout');
     expect(page.getByLabelText('Loading your library')).toBeTruthy();
     if (closed) await fireEvent.press(page.getByLabelText('Cancel'));
     answers[WORKOUTS] = async () => workouts(PULL_DAY);
     await act(async () => { refreshSavedWorkouts(client); }); // what every save of a workout does
-    if (closed) { await fireEvent.press(page.getByTestId('content-add-button')); await tap(page, 'Workout plan'); }
+    if (closed) { await fireEvent.press(page.getByTestId('content-add-button')); await tap(page, 'Saved workout'); }
     expect(page.queryByText(NONE)).toBeNull();
     await act(async () => { older.open(); });
     expect(await page.findByLabelText('Pull day, 1 exercise')).toBeTruthy();
@@ -706,8 +706,8 @@ describe('a list that is read again', () => {
   });
 
   it.each([
-    ['Workout program', PROGRAMS, 'Program 0, 4 workouts', /^Could not load your programs/],
-    ['Workout plan', WORKOUTS, 'Workout 0, 3 exercises', /^Could not load your workouts/],
+    ['Program', PROGRAMS, 'Program 0, 4 workouts', /^Could not load your programs/],
+    ['Saved workout', WORKOUTS, 'Workout 0, 3 exercises', /^Could not load your workouts/],
     ['Meal plan', PLANS, 'Day 1, 2 meals', /^Could not load your day plans/],
   ])('%s: a list that could not be read again keeps its rows and says so under them; Try again reads it once more', async (kind, url, known, sentence) => {
     const page = await openAdd(kind);
