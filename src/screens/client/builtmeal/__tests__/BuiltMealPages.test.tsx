@@ -155,6 +155,51 @@ it('the bowl that is the usual says so, with no switch; a change to it offers th
   expect(screen.getByTestId('built-usual').props.accessibilityState).toMatchObject({ checked: false });
 });
 
+describe('the switch of the usual, on a server that takes "off" too', () => {
+  const bowl = meal('supergreens', 'chicken', 'cheese');
+  const usual = { kcal: 640, meal: bowl };
+  const isOn = () => screen.getByTestId('built-usual').props.accessibilityState.checked;
+  const said = () => screen.getByTestId('built-usual').props.accessibilityLabel;
+  const logged = async () => { await press('built-log'); return onLog.mock.calls[onLog.mock.calls.length - 1][1]; };
+
+  it('the meal is the usual: on, and it can be turned off', async () => {
+    await open(chipotle, { meal: bowl, changing: true, usual, choice: { first: false } });
+    expect([said(), isOn()]).toEqual(['Your usual at Chipotle', true]);
+    expect(await logged()).toBe(true);
+    await press('built-usual');
+    expect([said(), isOn(), await logged()]).toEqual(['Your usual at Chipotle', false, false]);
+  });
+
+  it('another meal: off with the calories beside it; a tap for one meal is not a tap for the other', async () => {
+    await open(chipotle, { meal: bowl, changing: true, usual, choice: { first: false } });
+    await press('built-line-protein', 'built-part-steak', 'built-next');
+    expect([said(), isOn()]).toEqual([expect.stringMatching(/^Make this your usual\. .* than your usual of 640\.$/), false]);
+    expect(await logged()).toBe(false);
+    await press('built-usual');
+    expect(await logged()).toBe(true);
+    await press('built-usual', 'built-line-protein', 'built-part-steak', 'built-next');
+    // The usual again, as it was opened: turning the other meal off took nothing from it.
+    expect([said(), isOn(), await logged()]).toEqual(['Your usual at Chipotle', true, true]);
+  });
+
+  it('the first meal at a place: on, without a line to compare; where there is no usual by choice: off', async () => {
+    await open(chipotle, { meal: bowl, usual: null, choice: { first: true } });
+    expect([said(), isOn(), await logged()]).toEqual(['Make this your usual', true, true]);
+    await press('built-usual');
+    expect([isOn(), await logged()]).toEqual([false, false]);
+    await screen.unmount();
+    await open(chipotle, { meal: bowl, changing: true, usual: null, choice: { first: false } });
+    expect([said(), isOn(), await logged()]).toEqual(['Make this your usual', false, false]);
+  });
+
+  it('the server of today: the first meal has no switch, and nothing is said of the usual', async () => {
+    await open(chipotle, { meal: bowl, usual: null });
+    expect(screen.queryByTestId('built-usual')).toBeNull();
+    expect(words()).not.toMatch(/your usual/i);
+    expect(await logged()).toBeUndefined();
+  });
+});
+
 it('another start asks for what it needs before the meal can be logged', async () => {
   await open(subway, { meal: meal('wrap', 'turkey') });
   await press('built-line-length', 'built-start-footlong');
