@@ -125,7 +125,7 @@ it('REFINE-2-6: the page of one client is white cards with a hairline, as Before
     expect([key, styles[key]]).toEqual([key, expect.objectContaining({ backgroundColor: colors.background, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border })]);
   }
   expect(styles.calorieCard.marginTop).toBeGreaterThan(0); // not under the green top
-  expect(styles.logItem.backgroundColor).toBeUndefined(); // a meal stands in the card of its day: no card in a card
+  expect(styles.logItem).not.toHaveProperty('backgroundColor'); // a meal stands in the card of its day: no card in a card
   expect(styles.actionPill).toMatchObject({ backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary, borderRadius: radius.button });
   for (const key of ['actionPillText', 'macroCardLabel', 'progressStatLabel', 'logMeal'] as const) expect(styles[key]).not.toHaveProperty('textTransform');
   expect(styles.caloriePctFill.backgroundColor).toBe(moss);
