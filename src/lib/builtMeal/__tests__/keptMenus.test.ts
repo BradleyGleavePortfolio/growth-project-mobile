@@ -86,6 +86,15 @@ it('the usual meals come with the menus, and stay when they are not answered', a
   expect((await readKeptMenus('me')).usuals).toEqual([mine]);
 });
 
+it('the chains without a usual by choice come from a server that takes "off", and stay when it does not answer', async () => {
+  expect((await refreshMenus('me')).no_usual).toBeUndefined();
+  usuals.mockImplementation(() => answer({ usuals: [], no_usual: ['chipotle'] }));
+  expect((await refreshMenus('me')).no_usual).toEqual(['chipotle']);
+  usuals.mockImplementation(() => refused());
+  expect((await refreshMenus('me')).no_usual).toEqual(['chipotle']);
+  expect((await readKeptMenus('me')).no_usual).toEqual(['chipotle']);
+});
+
 it('each member has a key of their own, wiped at sign-out, and an answer that comes after it is not written', async () => {
   expect(SIGN_OUT_PREFIXES).toContain(KEPT_MENUS_KEY_PREFIX);
   owner.mockReturnValue(null);

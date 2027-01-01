@@ -101,6 +101,7 @@ const props: RingsHomeScreenProps = {
   workout: { history: [], assignments: [], active: null, unsent: [], kept: null, exists: true, label: 'Start Full Body A', hint: '', onContinue: jest.fn(), hasCoachPlan: true, starts: true },
   refreshing: false,
   onRefresh,
+  onTryAgain: jest.fn(async () => undefined),
 };
 const focus = (on: boolean) => act(() => { mockFocused = on; mockVisits.forEach((bump) => bump()); });
 const foreground = () => act(() => { appState.forEach((h) => h('background')); appState.forEach((h) => h('active')); });

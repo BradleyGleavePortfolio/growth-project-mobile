@@ -21,6 +21,7 @@ import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { initialsOf, type LookupAction } from '../../../utils/coach/clientLookup';
 import { joinedLine, matchesRosterSearch, rosterDisplayName, type RosterClient } from '../../../utils/coach/clientRoster';
 import { alertWhen, sentAgo, type NeedsAreas, type NeedsClientRow } from '../../../utils/coach/needsYou';
+import { NUDGED_TODAY } from '../../../store/nudgedTodayStore';
 import { safetyCardLine } from '../client-detail/SafetyAlertCard';
 import { EYEBROW, SEMI, styleA } from '../home-v11/HomeParts';
 
@@ -34,6 +35,8 @@ export interface NeedsYouListProps {
   areas: NeedsAreas;
   /** Routine as it is drawn: `areas.routine` and, in their places, the clients marked Done (`done`), which it does not count. */
   routine?: NeedsClientRow[];
+  /** Whom the coach nudged today: their row says so. */
+  nudged?: ReadonlySet<string>;
   /** The active roster's size, for the subtitle. */
   rosterCount: number;
   /** The roster or the alerts are still on their way (verified alerts still show above it, LS-934 B2). */
@@ -146,13 +149,14 @@ export default function NeedsYouList(p: NeedsYouListProps) {
     const joined = tone === 'routine' ? null : joinedLine(r.client); // GOAL N1: Gone quiet and New this week (NY-16, LO-934 B3)
     const when = since ? alertWhen(since, now) : null;
     const text = r.done ? 'No answer needed.' : r.reason.text;
+    const nudged = p.nudged?.has(r.client.id) ? NUDGED_TODAY : null;
     return (
       <View key={r.client.id} style={[s.row, k > 0 && s.rowLine]}>
         {/* HapticPressable's own wrapper takes no flex, so each side gets a View; under 170 pt the action wraps below. */}
         <View style={[s.grow, s.rowMainWrap]}>
           <HapticPressable
             intent="light" style={s.rowMain} onPress={() => p.onOpenClient(r.client)} accessibilityRole="button"
-            accessibilityLabel={[name, when, text, r.also].filter(Boolean).join(', ')} testID={`needs-row-${r.client.id}`}
+            accessibilityLabel={[name, when, text, r.also, nudged].filter(Boolean).join(', ')} testID={`needs-row-${r.client.id}`}
           >
             {avatar(r.client.id, initialsOf(r.client))}
             <View style={s.mid}>
@@ -160,6 +164,7 @@ export default function NeedsYouList(p: NeedsYouListProps) {
               {joined || when ? <Text style={s.when}>{joined || when}</Text> : null}
               {dotLine(text, tone, since ? 5 : 3)}
               {r.also ? <View style={s.tag}><Text style={s.tagText}>{r.also}</Text></View> : null}
+              {nudged ? <View style={s.sent}><Ionicons name="checkmark" size={14} color={palette.forest} /><Text style={s.sentText}>{nudged}</Text></View> : null}
             </View>
           </HapticPressable>
         </View>
@@ -340,6 +345,8 @@ const s = StyleSheet.create({
   line: { ...typography.bodySmall, color: styleA.ink, flexShrink: 1 },
   tag: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip, borderWidth: 1, borderColor: styleA.cardLine, backgroundColor: '#EEF1EC' },
   tagText: { ...typography.caption, fontFamily: SEMI, fontSize: 12, lineHeight: 16, letterSpacing: 0, color: styleA.grey },
+  sent: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
+  sentText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', color: palette.forest, flexShrink: 1 },
   act: { minHeight: 48, minWidth: ACTION, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: radius.button, borderWidth: 1.5, borderColor: forestPop.deep },
   actText: { ...typography.bodyMd, fontFamily: SEMI, fontSize: 15, color: forestPop.deep },
   half: { ...typography.body, color: styleA.grey, marginTop: 20 },

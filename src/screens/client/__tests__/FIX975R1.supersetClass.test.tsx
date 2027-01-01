@@ -117,7 +117,7 @@ it.each([
   for (const ex of assignmentPrescription(mockAssignment).exercises) {
     const inner = within(view.getByTestId(`assignment-row-${ex.order}`));
     expect(inner.getByText(names[ex.exercise_external_id])).toBeTruthy();
-    expect(inner.getByText(new RegExp(`^${ex.sets} sets ×`))).toBeTruthy();
+    expect(inner.getByText(new RegExp(`^${ex.sets} ${ex.sets === 1 ? 'set' : 'sets'} ×`))).toBeTruthy();
     expect(inner.queryByText(/rest/)).toBeNull(); // LOGGER-SUPERSET-M: said once, over the rows
   }
   expect(chipsOf(view.toJSON())).toHaveLength(1);

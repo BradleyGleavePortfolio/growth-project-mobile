@@ -13,7 +13,7 @@ import { forgetSaveKeys } from '../saveKey';
 jest.spyOn(userCache, 'readUserCacheSync').mockReturnValue({ id: 'me' } as never);
 const menu: Menu = { ...jest.requireActual('../../../lib/builtMeal/__tests__/fixtures/chipotle.json'), version: 'v1' };
 const meal: BuiltMeal = { start: 'supergreens', picks: [{ part: 'chicken', amount: 'normal' }, { part: 'steak', amount: 'normal' }] };
-const save = (more = {}) => ({ menu, meal, date: '2027-01-04', mealType: 'lunch' as const, makeUsual: false, ...more });
+const save = (more = {}) => ({ menu, meal, date: '2027-01-04', mealType: 'lunch' as const, ...more });
 const log = jest.spyOn(builtMealApi, 'log');
 const change = jest.spyOn(builtMealApi, 'change');
 const create = jest.spyOn(foodApi, 'create');
@@ -58,8 +58,20 @@ it('the same meal a second time, after an answer, is a second line', async () =>
 
 it('a change sends the picks to its line, and no day, meal or key', async () => {
   change.mockResolvedValue({ data: {} } as never);
-  await changeBuiltMeal('e1', { menu, meal: { start: 'soft-tacos', count: 3, picks: [] }, makeUsual: false });
+  await changeBuiltMeal('e1', { menu, meal: { start: 'soft-tacos', count: 3, picks: [] } });
   expect(change.mock.calls).toEqual([['e1', { chain: 'chipotle', version: 'v1', start: 'soft-tacos', count: 3, picks: [] }]]);
+});
+
+it('"off" is said as it stands, online, without a signal and on a change; where nothing was asked nothing is said', async () => {
+  await saveBuiltMeal(save({ makeUsual: false }), true);
+  await saveBuiltMeal(save({ makeUsual: false }), false);
+  await flush();
+  expect(log.mock.calls.map(([body]) => body.usual)).toEqual([false, false]);
+  change.mockResolvedValue({ data: {} } as never);
+  await changeBuiltMeal('e1', { menu, meal, makeUsual: false });
+  expect(change.mock.calls[0][1]).toMatchObject({ usual: false });
+  await saveBuiltMeal(save(), true);
+  expect(log.mock.calls[2][0]).not.toHaveProperty('usual');
 });
 
 it('the usual is logged as the food it is, and a part by itself as a food with its own numbers', () => {

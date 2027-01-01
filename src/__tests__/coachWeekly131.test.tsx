@@ -175,7 +175,7 @@ it('Workouts uses lb while keeping the existing build action and set details', a
 });
 
 it('food review shows readable eat dates and meal labels without changing recorded details', async () => {
-  const view = await render(<FoodLogReviewSection clientId="client-test" colors={testColors} styles={styles} />);
+  const view = await render(<FoodLogReviewSection clientId="client-test" today="2026-10-07" colors={testColors} styles={styles} />);
   await view.findByText('Test lunch');
   expect(view.getByText('Wednesday, October 7')).toBeTruthy();
   expect(view.getByText('Lunch')).toBeTruthy();
@@ -187,19 +187,72 @@ it('food review shows readable eat dates and meal labels without changing record
   expect(view.queryByText('lunch')).toBeNull();
 });
 
-it('food review retains feedback, refresh and all three period filters', async () => {
+it('food review retains feedback and all three period filters', async () => {
   const messages = jest.fn();
   const view = await render(<FoodLogReviewSection
-    clientId="client-test" colors={testColors} styles={styles}
+    clientId="client-test" today="2026-10-07" colors={testColors} styles={styles}
     onOpenMessages={messages}
   />);
   await view.findByText('Test lunch');
   await fireEvent.press(view.getByText('Send feedback'));
-  await fireEvent.press(view.getByText('Refresh'));
   expect(messages).toHaveBeenCalledTimes(1);
-  expect(mockRefetch).toHaveBeenCalledTimes(1);
   for (const days of [14, 30, 7]) {
     await fireEvent.press(view.getByText(`${days}d`));
     expect(api.get).toHaveBeenLastCalledWith(`/coach/clients/client-test/timeline?days=${days}`);
   }
+});
+
+it('a week without food says "No food logged", not 0; a week with a meal keeps its numbers, also at 0 kcal', async () => {
+  const weighed = { id: 'weight-2', date: '2026-09-30', weight_lbs: 181 };
+  const water = { ...meals[0], id: 'meal-4', date: '2026-09-23', food_item: { name: 'Water', calories: 0, protein_g: 0 } };
+  (api.get as jest.Mock).mockResolvedValue({ data: { ...timelineData, meals: [...meals, water], weights: [...timelineData.weights, weighed] } });
+  const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
+  await act(async () => { await result.current.loadWeeklySummaries(30); });
+  const weeks = result.current.weekSummaries;
+  expect(weeks.map((w) => w.weekStart)).toEqual(['2026-10-05', '2026-09-28', '2026-09-21']);
+  const says = async (one: WeekSummary) => {
+    const view = await render(<WeeklySummaryTab summaries={[one]} days={30} expandedWeeks={new Set([one.weekStart])} onToggleWeek={jest.fn()} />);
+    const all = ['No food logged', '0 kcal', '0g', 'kcal eaten'].map((w) => view.queryAllByText(w).length);
+    await view.unmount();
+    return all;
+  };
+  expect(await says(weeks[1])).toEqual([2, 0, 0, 0]);
+  expect(await says(weeks[2])).toEqual([0, 1, 2, 1]);
+});
+
+it.each<[string, () => object]>([
+  ['food is logged every day, but the server sends the newest 100 foods only', () => ({
+    meals: Array.from({ length: 100 }, (_, i) => ({ ...meals[0], id: `m${i}`, date: `2026-10-0${7 - Math.floor(i / 20)}` })),
+    consent: { food_macros: true },
+  })],
+  ['the client does not share food', () => ({ meals: [], consent: { food_macros: false } })],
+])('a week whose food was not read never says "No food logged": %s', async (_case, answer) => {
+  const weighed = { id: 'weight-2', date: '2026-09-23', weight_lbs: 181 };
+  const first = answer();
+  (api.get as jest.Mock).mockImplementation(async (url: string) => ({ data: url.includes('mealsCursor')
+    ? { ...timelineData, meals: [{ ...meals[0], id: 'old', date: '2026-09-23' }], consent: { food_macros: true } }
+    : { ...timelineData, weights: [weighed], ...first } }));
+  const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
+  await act(async () => { await result.current.loadWeeklySummaries(30); });
+  const old = result.current.weekSummaries.find((w) => w.weekStart === '2026-09-21') as WeekSummary;
+  const view = await render(<WeeklySummaryTab summaries={[old]} days={30} expandedWeeks={new Set([old.weekStart])} onToggleWeek={jest.fn()} />);
+  expect(view.queryByText('No food logged')).toBeNull();
+  const shared = (first as { consent: { food_macros: boolean } }).consent.food_macros;
+  expect(view.queryAllByText(shared ? '300 kcal' : '0 kcal')).toHaveLength(shared ? 1 : 0);
+  expect(view.queryAllByText('—')).toHaveLength(shared ? 1 : 5); // the volume, then food: two boxes and two lines
+});
+
+it('a long read of 90 days that answers late does not take the place of the 7 days chosen after it', async () => {
+  let answerLate = (_: object) => {};
+  (api.get as jest.Mock).mockImplementation((url: string) => (url.includes('days=90')
+    ? new Promise((resolve) => { answerLate = resolve; })
+    : Promise.resolve({ data: timelineData })));
+  const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
+  await act(async () => {
+    const late = result.current.loadWeeklySummaries(90);
+    await result.current.loadWeeklySummaries(7);
+    answerLate({ data: { ...timelineData, weights: [{ id: 'weight-3', date: '2026-08-05', weight_lbs: 190 }] } });
+    await late;
+  });
+  expect(result.current.weekSummaries.map((w) => w.weekStart)).toEqual(['2026-10-05']);
 });

@@ -12,6 +12,8 @@
  *   - Progress is MONOTONIC and framed only as growth: the bar never shrinks and
  *     there is no "behind"/"failed"/"you're losing" state (§3.4, no public
  *     failure). Reaching the goal is a positive closure celebration (§5.1 Step 6).
+ *   - LAST-MENDS-8: a total typed wrong (25 for 2.5) is the one exception. Where the server takes it
+ *     (`can_correct_total`) a lower total is sent as a correction; that, and a total that jumps, is asked about once.
  *   - Reduced motion: the fill animation collapses to an instant set when the OS
  *     "Reduce Motion" setting is on.
  *
@@ -52,8 +54,9 @@ export interface ChallengeProgressSheetProps {
    * outcome (whether the goal is now complete) so the sheet can stage the
    * completion peak; REJECTS when the write fails so the sheet surfaces a calm
    * error and keeps the user's draft rather than silently swallowing it.
+   * `correct`: the saved total was wrong and goes down.
    */
-  onSubmit: (progressValue: number) => Promise<{ completed: boolean }>;
+  onSubmit: (progressValue: number, correct?: true) => Promise<{ completed: boolean }>;
   onClose: () => void;
   /** Submission in flight — disables the primary action and shows progress copy. */
   submitting?: boolean;
@@ -64,6 +67,12 @@ export interface ChallengeProgressSheetProps {
 function fractionFor(value: number, target: number | null): number | null {
   if (target === null || target <= 0) return null;
   return Math.min(Math.max(value / target, 0), 1);
+}
+
+/** A total that looks like a slip: more than three times the last one or the goal; the first one, above the goal. */
+function jumps(value: number, last: number, target: number | null): boolean {
+  const goal = target !== null && target > 0 ? target : Infinity;
+  return last > 0 ? value > 3 * last || value > 3 * goal : value > goal;
 }
 
 export default function ChallengeProgressSheet({
@@ -85,6 +94,9 @@ export default function ChallengeProgressSheet({
   const [submitError, setSubmitError] = useState<string | null>(null);
   // The challenge is over or has not begun: its sentence and Done stand in place of the field, for a try more cannot help.
   const [closedWords, setClosedWords] = useState<string | null>(null);
+  // LAST-MENDS-8: "Change your total from 25 to 2.5 miles?" in place of the field, and the total the person said yes to.
+  const [asking, setAsking] = useState(false);
+  const agreed = useRef<number | null>(null);
   // Completion PEAK: after a server-confirmed goal completion the sheet stays
   // open in this state (fill at 100%, success haptic, closure copy + Done).
   const [celebrating, setCelebrating] = useState(false);
@@ -98,6 +110,8 @@ export default function ChallengeProgressSheet({
       setDraft(String(current));
       setSubmitError(null);
       setClosedWords(null);
+      setAsking(false);
+      agreed.current = null;
       setCelebrating(false);
     }
   }, [visible, current]);
@@ -119,12 +133,14 @@ export default function ChallengeProgressSheet({
 
   const draftValue = Number(draft);
   const draftValid = draft.trim() !== '' && Number.isFinite(draftValue) && draftValue >= 0;
-  // Monotonic: a log can only hold or raise the visible number.
-  const nextValue = draftValid ? Math.max(draftValue, current) : current;
+  const canCorrect = challenge.can_correct_total === true;
+  const lowers = canCorrect && draftValid && draftValue < current;
+  // Monotonic: a log can only hold or raise the visible number; only a correction lowers it.
+  const nextValue = !draftValid ? current : lowers ? draftValue : Math.max(draftValue, current);
   // When the typed number is BELOW the saved total we silently keep the higher
   // saved value (monotonic). We explain that inline as reassurance, NOT as an
   // error (no red, no shame) — §3.4.
-  const isClampedDown = draftValid && current > 0 && draftValue < current;
+  const isClampedDown = draftValid && !canCorrect && current > 0 && draftValue < current;
   const nextFraction = fractionFor(nextValue, target);
   const willComplete =
     target !== null && target > 0 && nextValue >= target && current < target;
@@ -198,10 +214,14 @@ export default function ChallengeProgressSheet({
 
   const handleSubmit = useCallback(async () => {
     if (!draftValid || submitting || submittingRef.current) return;
+    if ((lowers || jumps(nextValue, current, target)) && agreed.current !== nextValue) {
+      setAsking(true);
+      return;
+    }
     submittingRef.current = true;
     setSubmitError(null);
     try {
-      const result = await onSubmit(nextValue);
+      const result = await (lowers ? onSubmit(nextValue, true) : onSubmit(nextValue));
       if (result.completed) {
         // Stay open for the closure peak; the user dismisses with Done.
         setCelebrating(true);
@@ -223,7 +243,13 @@ export default function ChallengeProgressSheet({
     } finally {
       submittingRef.current = false;
     }
-  }, [draftValid, submitting, onSubmit, nextValue, onClose, current]);
+  }, [draftValid, submitting, onSubmit, nextValue, lowers, target, onClose, current]);
+
+  const sayYes = () => {
+    agreed.current = nextValue;
+    setAsking(false);
+    void handleSubmit();
+  };
 
   const widthInterpolation = fill.interpolate({
     inputRange: [0, 1],
@@ -320,7 +346,7 @@ export default function ChallengeProgressSheet({
             {percentLabel ? `  ·  ${percentLabel}` : ''}
           </Text>
 
-          {willComplete && !celebrating ? (
+          {willComplete && !celebrating && !asking ? (
             <View style={styles.completeRow} testID={`${testID ?? 'challenge-progress'}-complete`}>
               <Ionicons
                 name="checkmark-circle-outline"
@@ -352,7 +378,7 @@ export default function ChallengeProgressSheet({
                 </Text>
               </View>
               <Text style={[styles.celebrateBody, { color: semanticColors.textMuted }]}>
-                Nicely done. Your total is locked in.
+                {canCorrect ? 'Nicely done.' : 'Nicely done. Your total is locked in.'}
               </Text>
               {done}
             </View>
@@ -367,6 +393,37 @@ export default function ChallengeProgressSheet({
                 {closedWords}
               </Text>
               {done}
+            </>
+          ) : asking ? (
+            <>
+              <Text
+                style={[styles.closedWords, { color: semanticColors.textPrimary }]}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                testID={`${testID ?? 'challenge-progress'}-ask`}
+              >
+                {`Change your total from ${current} to ${nextValue}${unit ? ` ${unit}` : ''}?`}
+              </Text>
+              <HapticPressable
+                intent="success"
+                onPress={sayYes}
+                accessibilityRole="button"
+                accessibilityLabel="Save"
+                testID={`${testID ?? 'challenge-progress'}-ask-yes`}
+                style={[styles.cta, { backgroundColor: semanticColors.accent }]}
+              >
+                <Text style={[styles.ctaLabel, { color: semanticColors.textOnAccent }]}>Save</Text>
+              </HapticPressable>
+              <HapticPressable
+                intent="light"
+                onPress={() => setAsking(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                testID={`${testID ?? 'challenge-progress'}-ask-back`}
+                style={styles.back}
+              >
+                <Text style={[styles.ctaLabel, { color: semanticColors.textPrimary }]}>Go back</Text>
+              </HapticPressable>
             </>
           ) : (
           <>
@@ -399,7 +456,7 @@ export default function ChallengeProgressSheet({
             style={[styles.helperText, { color: semanticColors.textMuted }]}
             testID={`${testID ?? 'challenge-progress'}-monotonic-help`}
           >
-            Enter your total so far. Totals only move up.
+            {canCorrect ? 'Enter your total so far.' : 'Enter your total so far. Totals only move up.'}
           </Text>
           {isClampedDown ? (
             <Text
@@ -531,5 +588,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  back: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   ctaLabel: { fontSize: 15, fontWeight: '600' },
 });

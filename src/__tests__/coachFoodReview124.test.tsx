@@ -42,7 +42,7 @@ function meal(id: string, date = '2026-10-05') {
   };
 }
 
-const reviewProps = { clientId: 'client-a', todayLogs: [], colors, styles };
+const reviewProps = { clientId: 'client-a', today: '2026-10-05', colors, styles };
 const summaryProps = {
   clientId: 'client-a', clientName: 'Client', profile: null, answer: 'read' as const, weightLogs: [],
   totals: { calories: 1100, protein: 80, carbs: 100, fat: 30 },
@@ -95,21 +95,18 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     expect(api.get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=7&mealsCursor=b-2');
     expect(screen.getAllByText('Food b-1')).toHaveLength(1);
     expect(screen.getAllByText('Food b-2')).toHaveLength(1);
-    expect(screen.getByText('3 days with logs · 103 food entries')).toBeTruthy();
     // Day totals equal what the client logged: 97, 5 and 1 entries of 100 kcal.
-    expect(screen.getByText('9700 kcal')).toBeTruthy();
+    expect(screen.getByText('9,700 kcal')).toBeTruthy();
     expect(screen.getByText('500 kcal')).toBeTruthy();
     expect(screen.queryByText('700 kcal')).toBeNull();
-    expect(screen.getByText('Average per logged day: 3433 kcal · P: 343g')).toBeTruthy();
+    expect(screen.getByText('Logged 3 of 7 days. Average 3,433 kcal and 343 g protein.')).toBeTruthy();
   });
 
   it('shows macro totals and averages only over recorded days', async () => {
     respondWithPages([[meal('one'), meal('two', '2026-10-04')]]);
     await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('2 days with logs · 2 food entries')).toBeTruthy());
-    expect(screen.getByText('Average per logged day: 33 kcal · P: 3g')).toBeTruthy();
-    expect(screen.getAllByText('P: 3g · C: 7g · F: 2g')).toHaveLength(2);
-    expect(screen.getByText(/Days without logs are not counted as zero intake/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Logged 2 of 7 days. Average 33 kcal and 3 g protein.')).toBeTruthy());
+    expect(screen.getAllByText('3 g protein, 7 g carbs, 2 g fat')).toHaveLength(2);
   });
 
   it('shows the selected eat date, original portion and client notes', async () => {
@@ -118,15 +115,25 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     });
     await render(<FoodLogReviewSection {...reviewProps} />);
     await waitFor(() => expect(screen.getByText('Monday, October 5')).toBeTruthy());
-    expect(screen.getByText(/33.3 g/)).toBeTruthy();
+    expect(screen.getByText('33.3 g · 3.3 g protein, 6.7 g carbs, 1.7 g fat')).toBeTruthy();
     expect(screen.getByText('Client note: Before training')).toBeTruthy();
+  });
+
+  it('names the goal in whole words, and counts the last seven days of the client, not the eighth the server sends with them', async () => {
+    respondWithPages([['05', '04', '03', '02', '01'].map((d) => meal(`oct-${d}`, `2026-10-${d}`)).concat(
+      meal('sep-30', '2026-09-30'), meal('sep-29', '2026-09-29'), meal('sep-28', '2026-09-28'))]);
+    await render(<FoodLogReviewSection {...reviewProps} />);
+    await waitFor(() => expect(screen.getByText('Goal: 2,200 kcal and 160 g protein a day')).toBeTruthy());
+    expect(screen.getByText(/^Logged 7 of 7 days\./)).toBeTruthy();
+    expect(screen.getByText('Food sep-29')).toBeTruthy();
+    expect(screen.queryByText('Food sep-28')).toBeNull();
   });
 
   it('labels current-target comparisons and does not clamp over-target intake to 100%', async () => {
     macroQuery.mockReturnValue({ data: { ...target, calories_kcal: 20 }, isLoading: false, isError: false, refetch: jest.fn() });
     respondWithPages([[meal('one')]]);
     await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('167% of current daily calorie target')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('167% of the goal')).toBeTruthy());
   });
 
   it('offers the existing message action and no retired meal-plan action', async () => {
@@ -142,7 +149,6 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
   // that are not the shared pills or chips walked in clientFileLayout152.
   it.each([
     ['Send feedback', 'ready'],
-    ['Refresh', 'ready'],
     ['Retry', 'error'],
     ['Retry target', 'target-error'],
   ] as const)('44 pt: %s is a full-size target that still does its job', async (name, state) => {
@@ -163,8 +169,8 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     const reads = (api.get as jest.Mock).mock.calls.length;
     await fireEvent.press(button);
     if (name === 'Send feedback') expect(onOpenMessages).toHaveBeenCalledTimes(1);
-    if (name === 'Refresh' || name === 'Retry target') expect(refetch).toHaveBeenCalledTimes(1);
-    if (name === 'Refresh' || name === 'Retry') {
+    if (name === 'Retry target') expect(refetch).toHaveBeenCalledTimes(1);
+    if (name === 'Retry') {
       expect((api.get as jest.Mock).mock.calls.length).toBeGreaterThan(reads);
       await waitFor(() => expect(screen.getByText('Food one')).toBeTruthy());
     }
@@ -212,8 +218,8 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     respondWithPages([[meal('one')]]);
     await render(<FoodLogReviewSection {...reviewProps} />);
     await waitFor(() => expect(screen.getByText('Food one')).toBeTruthy());
-    expect(screen.getByText('Target unavailable. Tap Refresh to retry.')).toBeTruthy();
-    expect(screen.queryByText(/% of current daily calorie target/)).toBeNull();
+    expect(screen.getByText('Target unavailable. Pull down to try again.')).toBeTruthy();
+    expect(screen.queryByText(/% of the goal/)).toBeNull();
   });
 
   it('B2: sums unrounded portions before rounding the daily total', async () => {

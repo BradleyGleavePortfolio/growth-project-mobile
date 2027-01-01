@@ -15,6 +15,8 @@ const who = (u: UnpaidItem) => firstNameOrNull(u.clientName) ?? 'this client';
 /** Said in full where the coach decides: one client waiting opens without the list, and two clients may
  *  share one first name. In the sentence, not the title: a second line of the title pushes Keep off a small phone. */
 const fullName = (u: UnpaidItem) => nameOrNull(u.clientName);
+/** "Starter plan" ends in the word already: never "Starter plan plan". */
+const onPlan = (names: string) => (/plans?\s*$/i.test(names) ? names : `${names} plan`);
 /** "both" is two: with a second free package it is all of them. */
 const both = (u: UnpaidItem) => (u.freeNames.length > 1 ? 'all' : 'both');
 const planLine = (u: UnpaidItem) => [u.planName, formatPlainAmount(u.amountCents, u.currency)].filter(Boolean).join(', ');
@@ -43,7 +45,7 @@ export const pageWords = (u: UnpaidItem) => ({
     line: `Ends ${u.planEnded ? `${joined(u.freeNames)} too` : `${both(u)} plans`}. No card is charged later.`,
   },
   keep: {
-    title: `Keep them on the ${joined(u.freeNames)} plan?`,
+    title: `Keep them on the ${onPlan(joined(u.freeNames))}?`,
     line: `Ends this alert. ${u.planEnded ? buyAgain(u) : `If ${who(u)} pays later, ${u.planName} opens again.`}`,
   },
   stays: `Everything ${who(u)} logged stays, whichever you choose.`,

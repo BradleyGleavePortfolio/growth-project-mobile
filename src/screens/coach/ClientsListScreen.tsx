@@ -202,12 +202,6 @@ function ClientsRosterList({ navigation }: Props) {
   // the path exists from both the empty roster and the populated
   // roster.
   const goToInviteCodes = () => navigation.navigate('InviteCodes');
-  // S-REACH: the risk board (GET /coach/clients/risk-board, nightly PTM
-  // scores) had its only entry on the retired Dashboard screen. Head coaches
-  // and the owner read it; the route answers 403 to every other role, so the
-  // pill is not shown to them (no dead end).
-  const canSeeRiskBoard = currentUser?.role === 'coach' || currentUser?.role === 'owner';
-  const goToRiskBoard = () => navigation.navigate('RiskBoard');
   // COACHTABS (owner 10-15: "team is a switch to flip under clients in v1.1"):
   // with the six tabs Team is not a tab; a Team Mode head coach opens it here.
   const teamEntry = useContext(CoachTeamEntryContext);
@@ -232,20 +226,6 @@ function ClientsRosterList({ navigation }: Props) {
           <View style={styles.titleBlock}>
             <Overline style={styles.title} accessibilityRole="header">Clients</Overline>
           </View>
-          {canSeeRiskBoard ? (
-            <HapticPressable
-              intent="light"
-              onPress={goToRiskBoard}
-              style={[styles.invitePill, styles.riskPill]}
-              accessibilityRole="button"
-              accessibilityLabel="Clients at risk"
-              accessibilityHint="Opens the clients who may need a check-in, sorted by risk"
-              testID="clients-risk-pill"
-            >
-              <Ionicons name="pulse-outline" size={16} color={colors.primary} />
-              <Text style={[styles.invitePillText, styles.riskPillText]}>At risk</Text>
-            </HapticPressable>
-          ) : null}
           <HapticPressable
             intent="light"
             onPress={goToInviteCodes}
@@ -256,7 +236,7 @@ function ClientsRosterList({ navigation }: Props) {
             testID="clients-invite-pill"
           >
             <Ionicons name="person-add-outline" size={16} color={quietInvite ? colors.primary : colors.textOnPrimary} />
-            <Text style={[styles.invitePillText, quietInvite && styles.riskPillText]}>Invite</Text>
+            <Text style={[styles.invitePillText, quietInvite && styles.secondaryInviteText]}>Invite</Text>
           </HapticPressable>
         </View>
         <View style={styles.heroRow}>
@@ -487,11 +467,7 @@ const makeStyles = (colors: ThemeColors) =>
     borderRadius: radius.button,
     backgroundColor: colors.primary,
   },
-  riskPill: {
-    marginRight: 8,
-    backgroundColor: colors.background,
-  },
-  riskPillText: {
+  secondaryInviteText: {
     color: colors.primary,
   },
   secondaryInvite: {

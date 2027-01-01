@@ -1,7 +1,8 @@
 /**
  * PACKAGE-DAYS-M: the client's first name in a message or a check-in of a package. A coach reads {first name}, the server
  * keeps {first_name}, the client reads the name. The rules are those of the server, src/packages/message-words.ts, one for
- * one: what is refused there is refused here first, and the preview reads as the sent message will.
+ * one: what is refused there is refused here first, and the preview reads as the sent message will. A broadcast and a check-in
+ * asked of several have the same mark and the same rules, with room of their own (`max`).
  */
 
 /** What a coach sees for the name, and what is saved for it; both have the same length. */
@@ -26,13 +27,13 @@ function keepOneWay(text: string, other: (typed: string, word: string) => string
 }
 
 /** What is saved for the words a coach typed, or why they cannot be: `wrong` is the sentence for the coach. */
-export function wordsToKeep(typed: string): { kept: string; wrong: string | null } {
+export function wordsToKeep(typed: string, max = MESSAGE_MAX): { kept: string; wrong: string | null } {
   let wrong: string | null = null;
   const kept = keepOneWay(typed.trim(), (as, word) => {
     wrong ??= `${word} cannot be filled in. Write ${NAME} for the client's name, or take the brackets out.`;
     return as;
   });
-  const over = kept.length - MESSAGE_MAX;
+  const over = kept.length - max;
   if (!wrong && over > 0) wrong = `Too long by ${over} ${over === 1 ? 'character' : 'characters'}. Shorten the message.`;
   return { kept, wrong };
 }

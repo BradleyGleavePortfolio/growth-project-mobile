@@ -7,7 +7,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FoodDayGate } from '../FoodDayView';
-import DayTools from '../day/DayTools';
 import WaterRow from '../day/WaterRow';
 import { buildPhoneLayout, phoneLayout, removePhoneLayout, type Part } from '../../../testSupport/phoneLayout';
 import { layout } from '../../../theme/tokens';
@@ -128,35 +127,19 @@ it.each([[412, 1], [360, 1], [393, 1.3]])('%s wide at %sx text: the tile stands 
   expect(name.width).toBeGreaterThanOrEqual(120);
 });
 
-it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: one tool is as wide as the page, two share it equally with 8 between them', async (width, fontScale) => {
+it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: the search box is as wide as the page, the two links stand side by side under it, 44 tall', async (width, fontScale) => {
   mockWindow = { ...mockWindow, width, fontScale };
-  await show('first');
-  const wide = () => {
-    const tools = screen.getByTestId('food-day-first-tools');
-    const frames = framesOf(tools);
-    return within(tools).getAllByRole('button').map((b) => frames.get(b)!);
-  };
-  expect(wide().map((f) => [f.x, f.width])).toEqual([[0, roomOf()]]);
-  await screen.unmount();
   await show('first', { onPhotoOfMeal: jest.fn() });
-  const [photo, manual] = wide();
-  expect(photo.width).toBeCloseTo((roomOf() - 8) / 2, 0);
-  expect(manual.width).toBeCloseTo(photo.width, 0);
-  expect(manual.x - photo.width).toBeCloseTo(8, 0);
-  expect(photo.height).toBe(manual.height);
-  expect(photo.height).toBeGreaterThanOrEqual(72);
-});
-
-it.each([[412, 1], [360, 1.3]])('%s wide at %sx text: the glyphs of a row stand at one height, also where the words of one take a second line', async (width, fontScale) => {
-  mockWindow = { ...mockWindow, width, fontScale };
-  await render(<DayTools testID="tools" tools={[{ label: 'Photo of a meal', glyph: 'camera', onPress: jest.fn() }, { label: 'Quick add', glyph: 'bolt', onPress: jest.fn() }]} />);
-  const tools = screen.getByTestId('tools');
+  const page = framesOf(screen.getByTestId('food-day-page'));
+  expect(page.get(screen.getByTestId('food-day-first-search'))!.width).toBe(roomOf());
+  const tools = screen.getByTestId('food-day-first-tools');
   const frames = framesOf(tools);
-  const parts = within(tools).getAllByRole('button').map((b) => (b as unknown as Part).children.map((c) => frames.get(c as Part)!));
-  const [photo, quick] = parts.map(([, words]) => words.height);
-  expect(photo > quick).toBe(fontScale > 1);
-  // 1 of border and 10.5 of room over them, to the pixel.
-  for (const [glyph] of parts) expect(Math.abs(glyph.y - 11.5)).toBeLessThan(1 / 6 + 0.01);
+  const [manual, photo] = within(tools).getAllByRole('button').map((b) => frames.get(b)!);
+  expect(manual.x).toBe(0);
+  expect(photo.x).toBeGreaterThanOrEqual(manual.width + 16);
+  expect(photo.x + photo.width).toBeLessThanOrEqual(roomOf());
+  expect(photo.y).toBe(manual.y);
+  expect(Math.min(manual.height, photo.height)).toBeGreaterThanOrEqual(44);
 });
 
 /** FOOD-DAY-ONE-M (LS C3 of growth-project-mobile#1313): at the largest text of an iPhone the second amount ran past the edge. */

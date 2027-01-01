@@ -35,6 +35,7 @@ import {
   ParamListBase,
 } from '@react-navigation/native';
 import { useMyWorkoutAssignment } from '../../hooks/useWorkoutBuilder';
+import { usePhysicianOk } from '../../hooks/usePhysicianOk';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useMyCoaches } from '../../hooks/useCalendar';
@@ -46,7 +47,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { prettifyExerciseName } from '../../utils/workout/buildActiveWorkout';
 import { noteForClient } from '../../utils/coach/exerciseNote';
 import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/workout/changeLine';
-import { countWord } from '../../utils/workout/exerciseUnit';
+import { setsLine } from '../../utils/workout/exerciseUnit';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { assignmentDay, dayInWords } from '../../utils/workout/workoutDay';
 import { CoachNoteCard } from './train/CoachNoteCard';
@@ -73,6 +74,7 @@ export default function WorkoutAssignmentDetailScreen() {
   const read = useMyWorkoutAssignment(assignmentId);
   const { data, isLoading, isError, refetch, dataUpdatedAt } = read;
   const userId = useCurrentUser()?.id;
+  const physician = usePhysicianOk();
   const coachless = useCoachlessClient();
   const coaches = useMyCoaches(!coachless && !!userId).data;
   useRefreshOnOpen(() => { void refetch({ cancelRefetch: false }); });
@@ -190,7 +192,7 @@ export default function WorkoutAssignmentDetailScreen() {
       <LineStartWithClip
         key={workout.id} plan={plan} nameOf={nameFor} knownName={known} note={note} author={coach(changes.noteBy)}
         by={by} since={changedSince ? clientStartedLine(by) : null} takenOut={takenOut}
-        resume={resume} early={early} loading={namesLoading} waiting={waiting} onStart={() => { start(); }}
+        resume={resume} early={early} loading={namesLoading} waiting={waiting} onStart={() => { start(); }} physician={physician}
         onBack={back} refreshControl={pull} tour={{ pointsHere, backAlone }}
       />
     );
@@ -279,7 +281,7 @@ export default function WorkoutAssignmentDetailScreen() {
                       {nameFor(ex.exercise_external_id)}
                     </Text>
                     <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
-                      {ex.sets} sets × {ex.reps_or_duration_seconds} {countWord(ex)}
+                      {setsLine(ex)}
                       {ex.weight_lbs ? ` · ${ex.weight_lbs} lb` : ''}
                       {(ex.rest_seconds && !superset) || restChanged ? ` · ${restWords(ex.rest_seconds)}` : ''}
                     </Text>

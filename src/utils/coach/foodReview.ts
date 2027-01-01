@@ -46,8 +46,8 @@ export function foodEntryTotals(entry: RecordedFoodEntry): NutritionTotals {
   return {
     calories: food.calories * q,
     protein: food.protein_g * q,
-    carbs: food.carbs_g * q,
-    fat: food.fat_g * q,
+    carbs: (food.carbs_g ?? 0) * q,
+    fat: (food.fat_g ?? 0) * q,
   };
 }
 

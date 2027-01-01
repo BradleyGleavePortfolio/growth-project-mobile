@@ -27,8 +27,10 @@ import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-font
 import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import type { AssignmentExercise, ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
+import { PhysicianStart } from '../../../components/workout/PhysicianStart';
 import RefusedWorkoutCard from '../../../components/workout/RefusedWorkoutCard';
 import { useMyCoaches } from '../../../hooks/useCalendar';
+import type { PhysicianOk } from '../../../hooks/usePhysicianOk';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, schemeCard, typography } from '../../../theme/tokens';
 import { PrimaryButton, QuietTextButton, useScreenInsets } from '../../../ui';
@@ -240,15 +242,15 @@ export function TrainMasthead({ rows, today, state, own = [], children }: {
  * The tab's header alone with the flag off; on the masthead with it on (so no status-bar change when off), and under it,
  * once the week is read, the missed-day card (MISSED-DAY-CARD-M). `tip`, Roman's card, opens in view: right under the header.
  */
-export function TrainHead({ on, reading, wait, userId, tip, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
-  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; userId?: string; tip?: React.ReactNode;
+export function TrainHead({ on, reading, wait, userId, physician, tip, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
+  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; userId?: string; physician?: PhysicianOk; tip?: React.ReactNode;
 }) {
   if (!on) return <>{children}<RefusedWorkoutCard assignments={rest.rows} />{tip}</>;
   return (
     <>
       <TrainMasthead {...rest}>{children}</TrainMasthead>
       {tip}
-      {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} reading={reading} wait={wait} userId={userId} /> : null}
+      {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} reading={reading} wait={wait} userId={userId} physician={physician} /> : null}
     </>
   );
 }
@@ -260,8 +262,8 @@ export function TrainHead({ on, reading, wait, userId, tip, children, ...rest }:
  * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
  * or later), so the day shows nothing rather than the same workout twice.
  */
-export function TrainDay({ workout: featured, rows, saved = [], reading, wait, hasAny, state, coachless, coachId, userId, onStart, onOpen, onRetry, today }: {
-  workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; hasAny: boolean; state: TrainState; coachless: boolean;
+export function TrainDay({ workout: featured, rows, saved = [], reading, wait, physician, hasAny, state, coachless, coachId, userId, onStart, onOpen, onRetry, today }: {
+  workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; physician?: PhysicianOk; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
   /** The client's saved workouts, and the page of one workout of the coach's. */
   saved?: ReadonlyArray<SavedWorkout>; onOpen?: (assignmentId: string) => void;
@@ -387,11 +389,15 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, h
       <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{before.length ? c.second(before.length) : dayTitle(workout, today)}</Text>
       <Text accessibilityRole="header" style={[typography.h1, ink]}>{drawnPlanName(plan.name, 'train')}</Text>
       <View style={s.startWrap}>
-        <PrimaryButton
-          label={namesLoading ? c.names : resume ? c.resume : c.start} onPress={() => { if (start()) void HapticService.mediumImpact(); }}
-          loading={namesLoading || waiting} disabled={off} haptic={false}
-          accessibilityHint={`Opens ${drawnPlanName(plan.name, 'train')} as a live workout`} testID="train-start"
-        />
+        <PhysicianStart physician={physician} starts={!resume} on="train">
+          {(quiet) => (
+            <PrimaryButton
+              label={namesLoading ? c.names : resume ? c.resume : c.start} onPress={() => { if (start()) void HapticService.mediumImpact(); }}
+              loading={namesLoading || waiting} disabled={off} haptic={false} tone={quiet ? 'outline' : 'forest'}
+              accessibilityHint={`Opens ${drawnPlanName(plan.name, 'train')} as a live workout`} testID="train-start"
+            />
+          )}
+        </PhysicianStart>
       </View>
       {changedSince ? <Text style={[typography.bodySmall, ink, s.since]} testID="train-changed-since">{clientStartedLine(by)}</Text> : null}
       {dayOf(workout) === today && (changes.marks.size > 0 || changes.removed.length > 0) ? (

@@ -29,7 +29,7 @@ const wait = (visible) => ({ extendedWaitUntil: { visible, timeout: 60000 } });
 const see = (...words) => wait(`[\\s\\S]*(${words.map(plain).join('|')})[\\s\\S]*`);
 const toEnd = { repeat: { times: 5, commands: [{ swipe: { start: '50%,70%', end: '50%,25%', duration: 250 } }] } };
 
-/** The six pages of the stand-in: a picture of the top; then every word that must be there, the end of the page, a picture. */
+/** The ten pages of the stand-in: a picture of the top; then every word that must be there, the end of the page, a picture. */
 const pagesOf = (audience) => screens.exports.SCREENSHOT_TARGETS.filter((t) => t.audience === audience).map((t) => {
   const words = [[t.readyText, t.readyTextSwitchOn].filter(Boolean), ...(t.alsoReadyText ?? []).map((w) => [w])];
   // On a small phone some of them are below the glass: scrolled to, down and then up again, for the list is not in the
@@ -125,7 +125,7 @@ const COACH = [
   ] },
   { name: 'coach-client', open: '06-coach-overview', steps: [
     step('clients', 'ClientsList', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY))),
-    step('client-file', 'ClientDetail', whole(RILEY), whole('Full profile'), seeId('file-this-week')),
+    step('client-file', 'ClientDetail', whole(RILEY), whole("Open Riley's page"), seeId('file-this-week')),
     step('client-food', 'ClientDetail', to('file-card-food', FILE), tap('file-card-food'), to({ text: 'Oats with berries.*' }, FILE)),
   ] },
   { name: 'coach-messages', open: '06-coach-overview', steps: [

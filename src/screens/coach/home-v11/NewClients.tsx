@@ -16,6 +16,7 @@ import { useScreenInsets } from '../../../ui';
 import { QuietError } from '../../../ui/states/QuietStates';
 import { FitText } from '../../../ui/text/FitText';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { FROM_HOME } from '../../../navigation/backToHome';
 import { openInboxChat } from '../../../navigation/coachInbox';
 import { initialsOf } from '../../../utils/coach/clientLookup';
 import { rosterDisplayName } from '../../../utils/coach/clientRoster';
@@ -111,12 +112,12 @@ export function NewClientsList({ data, refreshing, failed, onReload, onClose, no
 
   const openFile = (r: NewClient) => {
     void HapticService.softImpact();
-    navigation.navigate('ClientsStack', { screen: 'ClientDetail', params: { clientId: r.client.id, clientName: rosterDisplayName(r.client) }, initial: false });
+    navigation.navigate('ClientsStack', { screen: 'ClientDetail', params: { clientId: r.client.id, clientName: rosterDisplayName(r.client), ...FROM_HOME }, initial: false });
   };
   const act = ({ client, week }: NewClient) => {
     const name = rosterDisplayName(client);
     void HapticService.softImpact();
-    if (week.stuck === 'plan') navigation.navigate('ClientsStack', { screen: 'SeveralChoose', params: { kind: 'program', ids: [client.id] }, initial: false });
+    if (week.stuck === 'plan') navigation.navigate('ClientsStack', { screen: 'SeveralChoose', params: { kind: 'program', ids: [client.id], ...FROM_HOME }, initial: false });
     else if (week.stuck) openInboxChat(navigation, client.id, name, readyMessage(client, week.stuck));
   };
   const stuckCard = (r: NewClient) => {

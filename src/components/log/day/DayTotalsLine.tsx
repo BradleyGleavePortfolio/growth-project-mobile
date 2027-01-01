@@ -7,6 +7,7 @@ import React from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import type { MacroDisplayMode } from '../../../macros/macroDisplay';
 import { layout } from '../../../theme/tokens';
+import { notKnownLine, type NotKnown } from '../../../utils/log/notKnown';
 import type { Styles } from '../FoodDayView';
 import { n } from './dayRows';
 
@@ -15,6 +16,8 @@ export interface DayTotals {
   fat: number;
   targets: { carbs: number; fat: number } | null;
   mode: MacroDisplayMode;
+  /** QUICK-ADD: the foods these two leave out. */
+  notKnown?: NotKnown | null;
 }
 
 const amount = (label: string, eaten: number, target = 0) => `${label} ${n(eaten)}${target > 0 ? ` of ${n(target)}` : ''} g.`;
@@ -29,7 +32,7 @@ export default function DayTotalsLine({ s, totals, onAdd }: { s: Styles; totals?
   // Too long for one line, it breaks between the two amounts (at large text wherever it must). "Add" stands beside it while
   // the longer amount has its room there, else under it. A least width and no base width: the phone gives the only part of a
   // row that grows and shrinks a base of nothing, and a browser its whole text, and then they break the row differently.
-  const line = both?.map((x) => (fontScale > 1.3 ? x : x.replace(/ /g, '\u00A0'))).join(' ');
+  const line = both && [...both.map((x) => (fontScale > 1.3 ? x : x.replace(/ /g, '\u00A0'))), notKnownLine(totals?.notKnown) ?? []].flat().join(' ');
   const room = Math.min(Math.max(0, ...(both ?? []).map((x) => x.length)) * LETTER * fontScale, width - 2 * layout.gutter - s.endLine.marginLeft);
   return (
     <View style={s.end} testID="food-day-end">

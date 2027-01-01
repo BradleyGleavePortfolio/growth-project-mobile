@@ -6,26 +6,29 @@
 // in serving_description and serving_size_grams) is an Open Food Facts row the server marks label_serving: true.
 // Names, codes and numbers are made up.
 // Cases: c1 W1, c3 W4, c4 W3, c7 W7 (red at base); c8 U1, c9 U2, c10 U3, c14 (green at base). MEAL-CLOCK: a bottle or a
-// bar with no mark no longer reads by 100 g (c15 of FOOD-SEARCH-M-R held it there).
+// bar with no mark no longer reads by 100 g (c15 of FOOD-SEARCH-M-R held it there). FOOD-FIRST: nor does any other row with a
+// portion of its own; c8 holds that every row says the portion its page opens on.
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import FoodSearchView from '../FoodSearchView';
 import { mapFoodItem, mapLogEntryToFood, type RawFoodItem } from '../../../utils/log/mapFoodItem';
 import { browseCopyKey, keepBrowseCopy, readBrowseCopy } from '../../../utils/log/browseCache';
+import { firstPortion } from '../../../utils/log/firstPortion';
+import { calcMacros } from '../../../utils/log/macros';
 import { mergeWithLoggedMatches } from '../../../utils/log/quickLog';
 import type { SearchResult } from '../../../utils/log/types';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../FoodImage', () => ({ __esModule: true, default: () => null }));
 
-const NOT_FOUND = 'Not found? Quick add it';
+const NOT_FOUND = 'Not found? Enter manually';
 const CREDIT = 'Contains information from Open Food Facts, made available under the Open Database License (ODbL).';
 
 // The same shake three ways: per 100 g it is 44 kcal and 8.8 g protein; one 340 ml bottle is 150 kcal and 29.9 g.
 const shake = { name: 'Protein shake, chocolate', brand_or_restaurant: 'Fairlife', calories: 44, protein_g: 8.8, carbs_g: 1.8,
   fat_g: 1.3, nutrient_basis: 'PER_100G' as const };
-// The label words and grams with no mark: the server marks no USDA, catalog or stored row, nor one that failed its check.
+// The label words and grams with no mark: the server marks only an Open Food Facts row and a row of the brand list.
 const unmarkedRaw: RawFoodItem = { ...shake, id: 'off_0000000034001', serving_description: '1 bottle (340 ml)', serving_size_grams: 340 };
 // The server's label row: the same fields and its mark (cast: the mark is typed by the fix, FOOD-SEARCH-M-R).
 const marked = (raw: RawFoodItem) => ({ ...raw, label_serving: true }) as RawFoodItem;
@@ -35,6 +38,8 @@ const offRaw: RawFoodItem = { id: 'off_0000000012345', name: 'Oat crunch bar', b
   protein_g: 9, carbs_g: 62, fat_g: 14, serving_description: '100g', serving_size_grams: 100, nutrient_basis: 'PER_100G' };
 const catalogRaw: RawFoodItem = { id: '6f1c2a90-0000-4000-8000-00000000b4a1', name: 'Banana', calories: 89, protein_g: 1.1,
   carbs_g: 23, fat_g: 0.3, serving_description: '1 medium (118 g)', serving_size_grams: 118, nutrient_basis: 'PER_100G' };
+const oatmealRaw: RawFoodItem = { id: '6f1c2a90-0000-4000-8000-00000000b4a2', name: 'Oatmeal, cooked with water', calories: 71, protein_g: 2.5,
+  carbs_g: 12, fat_g: 1.5, serving_description: '1 cup', serving_size_grams: 234, nutrient_basis: 'PER_100G' };
 const barRaw = marked({ id: 'off_0000000060002', name: 'Peanut protein bar', brand_or_restaurant: 'Madeup Mills', calories: 410,
   protein_g: 9, carbs_g: 40, fat_g: 16, serving_description: '1 bar (60 g)', serving_size_grams: 60, nutrient_basis: 'PER_100G' });
 const canRaw = marked({ id: 'off_0000000033003', name: 'Sparkling orange', brand_or_restaurant: 'Madeup Fizz', calories: 19,
@@ -105,11 +110,11 @@ describe('c1 W1: a label row shows its label serving and that serving\'s numbers
   });
 });
 
-describe('the way from typed words into Quick add (class: the footer, Did you mean, no results)', () => {
+describe('the way from typed words into Enter manually (class: the footer, Did you mean, no results)', () => {
   it.each<[string, Partial<React.ComponentProps<typeof FoodSearchView>>]>([
     ['c3 W4: under answered results', { searchResults: [label] }],
     ['c3 W4: under Did you mean', { didYouMean: [label] }],
-  ])('%s: one "Not found? Quick add it" under the rows, passing the typed words', async (_name, over) => {
+  ])('%s: one "Not found? Enter manually" under the rows, passing the typed words', async (_name, over) => {
     await view({ searchQuery: 'fairlife zero', ...over });
     expect(screen.getAllByText(NOT_FOUND)).toHaveLength(1);
     expect(screen.queryByText('Enter manually')).toBeNull();
@@ -119,7 +124,7 @@ describe('the way from typed words into Quick add (class: the footer, Did you me
     expect(namesPassed()).toEqual(['fairlife zero']);
   });
 
-  it('c4 W3: no results and no error: "No results found" over one "Not found? Quick add it", no hint, no Try again', async () => {
+  it('c4 W3: no results and no error: "No results found" over one "Not found? Enter manually", no hint, no Try again', async () => {
     await view({ searchQuery: 'zzqx bar' });
     expect(screen.getByText('No results found')).toBeTruthy();
     expect(screen.getAllByText(NOT_FOUND)).toHaveLength(1);
@@ -141,7 +146,7 @@ describe('the way from typed words into Quick add (class: the footer, Did you me
     expect(screen.getByText('Enter manually')).toBeTruthy();
     if (over.searchResults.length === 0) {
       expect(screen.getByText('Search unavailable')).toBeTruthy();
-      expect(screen.getByText('Check the connection and retry, or enter food details manually below.')).toBeTruthy();
+      expect(screen.getByText('Check the connection and retry, or tap Enter manually below.')).toBeTruthy();
       expect(screen.getByText('Try again')).toBeTruthy();
     }
     await fireEvent.press(screen.getByText('Enter manually'));
@@ -150,19 +155,24 @@ describe('the way from typed words into Quick add (class: the footer, Did you me
   });
 });
 
-describe('c8 U1: rows as the server at e7bc67f1 sends them read as at base', () => {
+// FOOD-FIRST: the tap opens the page on one serving of these fields, so the row says that serving, not 100 g beside it.
+describe('c8 U1: rows as the server at e7bc67f1 sends them say the portion their page opens on', () => {
   it.each([
     ['an Open Food Facts row (\'100g\', 100)', offRaw, 'Madeup Mills, 100 g, 9 g protein', '410', 'Oat crunch bar'],
-    ['a catalog row (118 g serving)', catalogRaw, '100 g, 1 g protein', '89', 'Banana'],
+    ['a catalog row (118 g serving)', catalogRaw, '1 medium (118 g), 1 g protein', '105', 'Banana'],
+    ['a government food of 71 kcal in 100 g whose page says 166 for one cup', oatmealRaw, '1 cup, 6 g protein', '166', 'Oatmeal, cooked with water'],
   ])('%s: the line, kcal and spoken label', async (_name, raw, line, kcal, name) => {
     await view({ searchQuery: 'x1', searchResults: [mapFoodItem(raw)] });
     const row = screen.getByLabelText(`${name}, ${line}, ${kcal} kcal`);
     expect(within(row).getByText(line)).toBeTruthy();
     expect(within(row).getByText(kcal)).toBeTruthy();
+    const food = mapFoodItem(raw);
+    const { quantity, unit } = firstPortion(food, null, null);
+    expect(String(calcMacros(food, quantity, unit).calories)).toBe(kcal);
   });
 });
 
-describe('MEAL-CLOCK: a drink or a bar whose serving is known shows one of it, marked or not, with the numbers its tap logs', () => {
+describe('MEAL-CLOCK and FOOD-FIRST: a row whose serving is known shows one of it, marked or not, with the numbers its tap logs', () => {
   const unmarked = mapFoodItem(unmarkedRaw);
   it.each<[string, Partial<React.ComponentProps<typeof FoodSearchView>>]>([
     ['search results', { searchQuery: 'fairlife', searchResults: [unmarked] }],
@@ -180,7 +190,7 @@ describe('MEAL-CLOCK: a drink or a bar whose serving is known shows one of it, m
     ['a USDA bar all in capitals', { ...usdaRaw, serving_description: '1 BAR', serving_size_grams: 60 }, 'Fairlife, 1 bar, 5 g protein, 26 kcal'],
     // USDA with no weight for its bottle: the server then sends 100, so how much one holds is not known.
     ['a bottle nobody weighed', { ...usdaRaw, serving_size_grams: 100 }, 'Fairlife, 100 g, 9 g protein, 44 kcal'],
-    ['a powder by the scoop, as before', { ...usdaRaw, serving_description: '1 scoop', serving_size_grams: 30 }, 'Fairlife, 100 g, 9 g protein, 44 kcal'],
+    ['a powder by the scoop', { ...usdaRaw, serving_description: '1 scoop', serving_size_grams: 30 }, 'Fairlife, 1 scoop, 3 g protein, 13 kcal'],
   ])('%s', async (_name, raw, spoken) => {
     await view({ searchQuery: 'fairlife', searchResults: [mapFoodItem(raw)] });
     expect(screen.getByLabelText(`Protein shake, chocolate, ${spoken}`)).toBeTruthy();
