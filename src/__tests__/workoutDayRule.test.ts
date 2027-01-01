@@ -302,7 +302,11 @@ function parsesAStoredDate(file: string, source: string): boolean {
 const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/ActiveWorkoutScreen.tsx': [['started_at: sessionStartTimeRef.current.toISOString()', 'the start instant sent to the server, not a day read']],
   'src/offline/models/WorkoutLog.ts': [['loggedAt: new Date(row.logged_at)', 'the queued row keeps its logged instant']],
-  'src/offline/sync/sync-engine.ts': [['completed_at: answer.completed_at ?? new Date().toISOString()', 'the instant of the finish, as the server answered it, written into the kept list; no day is read']],
+  'src/offline/sync/sync-engine.ts': [
+    ['completed_at: answer.completed_at ?? at', 'the instants of the finish, as the server or the stored row has them, written into the kept rows; no day is read'],
+    ['at: new Date(row.logged_at).toISOString()', 'the instant the finished workout was stored on this phone; no day is read'],
+  ],
+  'src/utils/workout/nextAssignment.ts': [["a.started_at ?? a.completed_at ?? ''", 'the instant a done workout was begun; its day is read by instantDay (dayPlan)']],
   'src/components/coach/ai-entry/ClientCopyBar.tsx': [['scheduled_for: getTodayString()', "the save of the coach's local today (listed above)"]],
   'src/screens/coach/several/GiveWorkoutScreen.tsx': [['scheduled_for: day }', 'the save of the picked calendar day, sent as "YYYY-MM-DD" (listed above)']],
   'src/screens/client/train/MissedDayCard.tsx': [

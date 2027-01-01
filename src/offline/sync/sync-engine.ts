@@ -45,6 +45,8 @@ import { generateId } from '../../utils/date';
 import { workoutDay } from '../../utils/workout/workoutDay';
 import type { WorkoutRowLike } from '../../utils/workout/workoutDoneToday';
 import { readUserCache, readUserCacheSync } from '../../lib/userCache';
+import { withStartupTimeout } from '../../lib/startupTimebox';
+import { loadActiveWorkoutSession } from '../../storage/activeWorkoutSession';
 import { isHeld, isRetryLater, retryAfterMs } from './retryLater';
 import { readRefusal, refusalOf, type WorkoutRefusal } from './refusal';
 import { createWorkoutOnce, updateWorkoutOnce } from './workoutSaveKey';
@@ -241,6 +243,8 @@ export async function queueWorkout(
     const assignmentJson = input.assignment ? JSON.stringify(input.assignment) : null;
     const queued = await queueOnce(db, input, clientKey, userId, payloadJson, assignmentJson);
     keepHold = !queued.alreadySynced;
+    // TRAIN-DONE: it is safe on this phone, so the coach's day is done on it from now on, with or without a signal.
+    if (input.assignment) keepFinish({ ...input.assignment, minutes: input.durationMinutes, at: new Date().toISOString() });
     return queued;
   } finally {
     // An update to a workout the server holds is not held: the caller does not POST it.
@@ -571,6 +575,8 @@ export async function removeRefusedWorkout(id: string, userId: string): Promise<
     `DELETE FROM workout_logs WHERE id = ? AND user_id = ? AND sync_status = 'dead_letter'`,
     [id, userId],
   );
+  // The coach's day is open again (readWithFinishes).
+  queryClient.invalidateQueries({ queryKey: ['assignments'] }).catch(() => undefined);
 }
 
 /**
@@ -850,7 +856,7 @@ async function sendAssignmentCompletion(
 ): Promise<boolean> {
   const db = await getDatabase();
   let parsed: QueuedAssignmentCompletion | null = null;
-  let finished: Partial<ClientWorkoutAssignment> | null = null;
+  let answered: Partial<ClientWorkoutAssignment> | null = null;
   try {
     parsed = JSON.parse(assignmentJson) as QueuedAssignmentCompletion;
   } catch {
@@ -860,7 +866,7 @@ async function sendAssignmentCompletion(
     if (!(await isSignedIn(owner))) return false;
     try {
       const answer = await workoutBuilderApi.completeMyAssignment(parsed.assignmentId, parsed.input);
-      finished = { ...answer?.data };
+      answered = { ...answer?.data };
     } catch (err: unknown) {
       if (classifyPushError(err) === 'transient') return false;
       logRefusal('assignment completion refused', err);
@@ -871,7 +877,7 @@ async function sendAssignmentCompletion(
     [rowId],
   );
   try {
-    if (parsed && finished) keepFinish(parsed, finished);
+    if (parsed && answered) keepFinish({ ...parsed, at: new Date().toISOString() }, answered);
   } catch {
     // The kept list is no part of the sending: the finish is on the server.
   }
@@ -881,18 +887,72 @@ async function sendAssignmentCompletion(
   return true;
 }
 
+/** A finish of the coach's day, as this phone knows it. `at`: when it was finished here; `minutes`: of the saved workout. */
+type Finish = QueuedAssignmentCompletion & { at: string; minutes?: number | null };
+const LIST = ['assignments', 'me'];
+
+/** The coach's day with its finish: what the server answered, else what this phone is sending. */
+const finished = <T extends ClientWorkoutAssignment>(a: T, { input, at, minutes }: Finish, answer: Partial<ClientWorkoutAssignment> = {}): T => ({
+  ...a,
+  started_at: answer.started_at ?? input.started_at ?? a.started_at, completed_at: answer.completed_at ?? at,
+  post_rpe: answer.post_rpe ?? input.post_rpe ?? a.post_rpe, completion_payload: answer.completion_payload ?? input.completion_payload,
+  ...(minutes ? { done_minutes: minutes } : null),
+});
+
 /**
- * RINGS-TODAY-M: the server has the finish, so the list of assignments kept on this phone says so too. It is asked for
- * again right after, but the signal can be gone by then, and the app closed before the next good read. Its rows alone
- * change, so the list stays as old as it is (as forgetAssignment, useWorkoutBuilder).
+ * RINGS-TODAY-M, TRAIN-DONE: what this phone keeps of the coach's workouts, the list and the workout's own page, has the finish
+ * as soon as it is stored here, and again with the server's answer. It is asked for again right after, but the signal can be
+ * gone, and the app closed before the next good read. Its rows alone change, so the list stays as old as it is (as
+ * forgetAssignment, useWorkoutBuilder).
  */
-function keepFinish({ assignmentId, input }: QueuedAssignmentCompletion, answer: Partial<ClientWorkoutAssignment>): void {
-  const list = queryClient.getQueryCache().find<ClientWorkoutAssignmentWithPlan[]>({ queryKey: ['assignments', 'me'] });
-  if (!Array.isArray(list?.state.data)) return;
-  list.setState({
-    data: list.state.data.map((a) => (a.id !== assignmentId ? a : {
-      ...a, completed_at: answer.completed_at ?? new Date().toISOString(), completion_payload: answer.completion_payload ?? input.completion_payload,
-    })),
+function keepFinish(finish: Finish, answer?: Partial<ClientWorkoutAssignment>): void {
+  const cache = queryClient.getQueryCache();
+  const list = cache.find<ClientWorkoutAssignmentWithPlan[]>({ queryKey: LIST });
+  if (Array.isArray(list?.state.data)) list.setState({ data: list.state.data.map((a) => (a.id === finish.assignmentId ? finished(a, finish, answer) : a)) });
+  const one = cache.find<ClientWorkoutAssignmentWithPlan>({ queryKey: ['assignments', finish.assignmentId] });
+  if (one?.state.data) one.setState({ data: finished(one.state.data, finish, answer) });
+}
+
+/** The finishes of the signed-in client that the server has not answered. One it refused counts unless the logger has that workout open again. */
+async function listFinishes(): Promise<Finish[]> {
+  const userId = await currentUserIdForPush();
+  if (!userId) return [];
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{ assignment_json: string; duration_minutes: number | null; logged_at: number; sync_status: string; client_key: string | null }>(
+    `SELECT assignment_json, duration_minutes, logged_at, sync_status, client_key FROM workout_logs
+      WHERE assignment_json IS NOT NULL AND user_id = ? AND sync_status IN ('pending', 'synced', 'dead_letter')`,
+    [userId],
+  );
+  const open = rows.some((row) => row.sync_status === 'dead_letter') ? (await loadActiveWorkoutSession(userId))?.session.startedAtMs : undefined;
+  return rows.flatMap((row) => {
+    if (row.sync_status === 'dead_letter' && open && row.client_key?.endsWith(`:${open}`)) return [];
+    try {
+      return [{ ...(JSON.parse(row.assignment_json) as QueuedAssignmentCompletion), minutes: row.duration_minutes, at: new Date(row.logged_at).toISOString() }];
+    } catch {
+      return []; // a row nobody can read is never sent either
+    }
+  });
+}
+
+/** How long a read of the coach's workouts waits for this phone's own database: without it the server's word stands alone. */
+const FINISHES_MS = 2000;
+
+/**
+ * TRAIN-DONE: a read of the coach's workouts from the server, with this phone's finishes laid over the rows it still calls
+ * open. Both looks count: one that was sent while the server answered is in the first alone, one finished meanwhile in the second.
+ */
+export async function readWithFinishes<T>(read: () => Promise<T>, lay: (answer: T, row: <A extends ClientWorkoutAssignment>(a: A) => A) => T): Promise<T> {
+  const look = () => withStartupTimeout(listFinishes(), 'finished workouts', FINISHES_MS).catch(() => null);
+  const before = await look();
+  before?.forEach((finish) => keepFinish(finish)); // without a signal no answer comes: what is kept says it by itself
+  const answer = await read();
+  const finishes = [...(before ?? []), ...((before && (await look())) ?? [])];
+  const kept = queryClient.getQueryData<ClientWorkoutAssignmentWithPlan[]>(LIST);
+  return lay(answer, (a) => {
+    const here = finishes.find((f) => f.assignmentId === a.id);
+    if (here && !a.completed_at) return finished(a, here);
+    const minutes = here?.minutes ?? (Array.isArray(kept) ? kept.find((k) => k.id === a.id)?.done_minutes : null);
+    return a.completed_at && minutes ? { ...a, done_minutes: minutes } : a;
   });
 }
 

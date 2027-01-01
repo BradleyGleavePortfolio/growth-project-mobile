@@ -43,7 +43,7 @@ const train = (rows: TrainWorkout[], more: Partial<React.ComponentProps<typeof T
 );
 type Node = { props?: { testID?: string }; children?: Array<Node | string> | null };
 const words = (n: Node | Node[] | string | null | undefined): string[] => (typeof n === 'string' ? [n] : Array.isArray(n) ? n.flatMap(words) : (n?.children ?? []).flatMap(words));
-const lines = (view: { toJSON: () => unknown }) => words(view.toJSON() as Node);
+const lines = (view: { toJSON: () => unknown }) => words(view.toJSON() as Node).filter((w) => /\w/.test(w)); // without the icons
 beforeEach(() => { onStart.mockClear(); onOpen.mockClear(); });
 
 it("today's workout is done: its name, what was done, and tomorrow's as a quiet row; no Start workout", async () => {
