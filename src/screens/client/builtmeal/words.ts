@@ -28,9 +28,13 @@ export function kcalOf(menu: Menu, meal: BuiltMeal, key: string): string {
   const { kcal } = partTotal(menu, meal, key);
   return `${swaps(menu, meal, key) ? signed(kcal) : num(kcal)} kcal`;
 }
-/** The calories of a step on the look at the whole meal. */
-export const stepKcal = (menu: Menu, meal: BuiltMeal, step: MenuStep): string =>
-  (step.comes_with ? signed(stepTotal(menu, meal, step).kcal) : num(stepTotal(menu, meal, step).kcal));
+/** The calories of a step; null where the chain gives none for what is in it. */
+export function stepKcal(menu: Menu, meal: BuiltMeal, step: MenuStep): string | null {
+  const mine = step.groups.flatMap((g) => picksOf(meal, g));
+  if (mine.length > 0 && mine.every((p) => menu.parts[p.part].kcal === undefined)) return null;
+  const { kcal } = stepTotal(menu, meal, step);
+  return step.comes_with ? signed(kcal) : num(kcal);
+}
 
 /** "4 oz": what is in the meal, or what a tap would put in. */
 export const portionOf = (menu: Menu, meal: BuiltMeal, key: string): string => portionWords(menu.parts[key].portion, factorOf(menu, meal, key));

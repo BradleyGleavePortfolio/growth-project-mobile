@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
-import { canLog, changeStart, firstMissing, isBare, missingIn, movesOn, pickOf, startOf, startTotal, stepsOf, stepTotal, tapPart, totalOf } from '../../../lib/builtMeal/rules';
+import { canLog, changeStart, firstMissing, isBare, missingIn, movesOn, pickOf, startOf, startTotal, stepsOf, tapPart, totalOf } from '../../../lib/builtMeal/rules';
 import type { BuiltMeal, Menu, MenuStep } from '../../../lib/builtMeal/types';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius } from '../../../theme/tokens';
@@ -14,7 +14,7 @@ import { PrimaryButton, TextLink } from '../../../ui';
 import { Foot, Head, HUGE, LARGE, Total, type, type Stop } from './frame';
 import { AmountSheet, PartRows, StartRows, Trays } from './steps';
 import WholeMeal, { type Day } from './WholeMeal';
-import { leadWords, lower, num, onward, startHasKcal, waitsFor } from './words';
+import { leadWords, lower, num, onward, startHasKcal, stepKcal, waitsFor } from './words';
 
 export interface BuiltMealPagesProps {
   menu: Menu;
@@ -108,7 +108,7 @@ export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, cha
 
   // ─── What is on the page ────────────────────────────────────────────────
   const common = { menu, meal, set, scale, width };
-  const lead: [string, string] = step ? leadWords(menu, meal, step, nameOf(nextOf(step.key)))
+  const lead: [string, string] | undefined = here === WHOLE ? (start ? undefined : ['Nothing is in it yet.', `Start with the ${lower(menu.start.short)}.`]) : step ? leadWords(menu, meal, step, nameOf(nextOf(step.key)))
     : start?.count ? ['How many did you have?', ''] : [`One tap, then on to ${lower(steps[0].title)}.`, ''];
   const numbers = here === WHOLE ? { ...total } : undefined;
   const head = <Head menu={menu} meal={meal} title={title} lead={lead} total={numbers} stops={stops} scale={scale} width={width} onBack={back} onGo={go} />;
@@ -125,7 +125,7 @@ export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, cha
   ) : <StartRows {...common} onPick={pickStart} onShown={(bottom) => { if (!along) scroll.current?.scrollTo({ y: Math.max(0, bottom + 36 - room.current), animated: false }); }} />;
   const body = (
     <View style={[s.paper, { backgroundColor: sc.bgPrimary }]}>
-      {scale >= LARGE && here !== WHOLE ? <Text style={[type.meta, s.lead, { color: sc.textMuted }]}>{lead.filter(Boolean).join('\n')}</Text> : null}
+      {scale >= LARGE && here !== WHOLE && lead ? <Text style={[type.meta, s.lead, { color: sc.textMuted }]}>{lead.filter(Boolean).join('\n')}</Text> : null}
       {page}
     </View>
   );
@@ -166,11 +166,11 @@ function SoFar({ menu, meal, steps, shown }: { menu: Menu; meal: BuiltMeal; step
   const sc = useTheme().semanticColors;
   const start = startOf(menu, meal);
   const full = [
-    ...(start && startHasKcal(menu, start) ? [{ key: start.key, kcal: startTotal(menu, meal).kcal, name: menu.start.short }] : []),
+    ...(start && startHasKcal(menu, start) ? [{ key: start.key, kcal: num(startTotal(menu, meal).kcal), name: menu.start.short }] : []),
     ...steps.filter((x) => !isBare(meal, x)).map((x) => {
       const mine = x.groups.flatMap((g) => g.parts).filter((p) => pickOf(meal, p.part));
       const name = mine.length === 1 ? menu.parts[mine[0].part].name : x.short;
-      return { key: x.key, kcal: stepTotal(menu, meal, x).kcal, name: name.length > 10 ? x.short : name };
+      return { key: x.key, kcal: stepKcal(menu, meal, x) ?? '', name: name.length > 10 ? x.short : name };
     }),
   ];
   if (!shown || full.length < 2) return null;
@@ -178,7 +178,7 @@ function SoFar({ menu, meal, steps, shown }: { menu: Menu; meal: BuiltMeal; step
     <View style={[s.soFar, { borderColor: sc.border }]} testID="built-each">
       {full.map((x, i) => (
         <View key={x.key} accessible style={[s.each, i > 0 && { borderLeftWidth: 1, borderLeftColor: sc.border }]}>
-          <Text style={[type.kcal, { color: sc.textPrimary }]}>{num(x.kcal)}<Text style={[type.small, { color: sc.textMuted }]}>{full.length < 4 ? ' kcal' : ''}</Text></Text>
+          <Text style={[type.kcal, { color: sc.textPrimary }]}>{x.kcal || 'no number'}<Text style={[type.small, { color: sc.textMuted }]}>{x.kcal && full.length < 4 ? ' kcal' : ''}</Text></Text>
           <Text numberOfLines={1} style={[type.small, { color: sc.textMuted }]}>{x.name}</Text>
         </View>
       ))}

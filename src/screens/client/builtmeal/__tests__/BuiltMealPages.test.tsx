@@ -159,6 +159,7 @@ it('another start asks for what it needs before the meal can be logged', async (
 it('with nothing in it the page says so and leads to the first step', async () => {
   await open(chipotle, { meal: { start: '', picks: [] } });
   expect(screen.getAllByText('Nothing yet')).toHaveLength(4);
+  expect(words()).toContain('Nothing is in it yet.\nStart with the base.');
   expect(screen.queryByTestId('built-log')).toBeNull();
   await press(/^Pick your base$/);
   expect(screen.getByTestId('built-start-supergreens')).toBeTruthy();
@@ -187,6 +188,7 @@ it('a part without a number is named and not counted', async () => {
   await open(menu, { meal: meal('bowl', 'chicken', 'mole') });
   expect(screen.getByText('Chipotle gives no number for house mole. It is not in the total.')).toBeTruthy();
   expect(words()).toContain('180| kcal');
+  expect(words('built-line-toppings')).not.toContain('0');
   await press('built-line-toppings');
   expect(screen.getByLabelText('House mole, no number')).toBeTruthy();
 });
