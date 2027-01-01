@@ -21,8 +21,8 @@ const CAP = 1.3;
 export const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /**
- * The masthead above the tabs: Back, More, the name ("Archived client" under it when archived) and, when known,
- * the week. `onMore` is absent while the archive status is unknown (never a dead button); `drawKey` draws the
+ * The masthead above the tabs: Back, More, the name ("Archived client" under it when archived) and, on This week when
+ * known, the week. `onMore` is absent while the archive status is unknown (never a dead button); `drawKey` draws the
  * ring once per client per week; `rounded`: no tabs below (loading, error), so the masthead rounds its own bottom.
  * `onDay` (PLAN-DAY-DOORS-M): each day of the strip is a button that opens it; absent, the strip only shows the week.
  */
