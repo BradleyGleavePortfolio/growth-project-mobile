@@ -87,6 +87,7 @@ let mockBlur: (() => void) | undefined;
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNav,
   useFocusEffect: (run: () => (() => void) | undefined) => { const R = jest.requireActual("react"); R.useEffect(() => { mockBlur = run(); return mockBlur; }, [run]); },
+  usePreventRemove: jest.fn(),
 }));
 
 import ProgramEditorScreen from "../ProgramEditorScreen";

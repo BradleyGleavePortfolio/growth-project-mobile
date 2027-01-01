@@ -27,8 +27,10 @@ import type { AiBuilderController } from './useAiBuilder';
 const COMES = { damping: 18, stiffness: 220, mass: 1, useNativeDriver: true } as const;
 const minutesWord = (m: number) => `${m} min`;
 
+/** What the rows need of Roman's answer: of the builder's one workout, or of one day of a week (ROMAN-WEEK). */
+export type DraftShown = Pick<AiBuilderController, 'proposal' | 'phase' | 'shown' | 'full' | 'kept' | 'isIn' | 'toggle'>;
 interface Props {
-  ai: AiBuilderController;
+  ai: DraftShown;
   draft: PlacedDraft;
   names: FoundNames;
   plan: { name: string; type: string; minutes: number | null }; // the coach's own, to say what a new one takes the place of
