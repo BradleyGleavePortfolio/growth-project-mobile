@@ -143,10 +143,10 @@ describe('A-01 analytics exclusion', () => {
     // The audit's probe: a screening yes with a private note on P4.
     const a = answersBeforeSafety();
     Object.assign(a, { P1: 'no', P2: 'no', P3: 'no', P4: 'yes', P4_note: 'Private health note' });
-    await seedLocal(a, 'P4');
+    await seedLocal(a, 'P');
     const r = await renderFlow(api);
-    await waitFor(() => r.getByTestId('consult-screen-P4'));
-    expect(r.getByTestId('consult-option-yes')).toBeTruthy();
+    await waitFor(() => r.getByTestId('consult-screen-P'));
+    expect(r.getByTestId('consult-detail-text-P4')).toBeTruthy();
     await expectNothingCaptured(r);
 
     await seedLocal(answersBeforeSafety(), 'B3');
