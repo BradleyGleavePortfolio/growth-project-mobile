@@ -270,16 +270,16 @@ it('builds the usual day for a client with no coach, ready to repeat', async () 
   await show({ coached: false, foodLogs: [logs[0]], eaten: { calories: 390, protein: 20 } });
   expect(await screen.findByText('Your usual day')).toBeTruthy();
   expect(screen.getByText('Built from the meals you logged this week. 1,250 kcal target.')).toBeTruthy();
-  // No usual breakfast, so the oats logged today are an extra, not a meal of the usual day.
-  expect(screen.queryAllByTestId(/^food-day-slot-/).filter((x) => x.props.accessibilityRole === 'button')).toHaveLength(0);
-  expect(screen.getByText('Logged to breakfast')).toBeTruthy();
+  // LAST-MENDS-2: no usual breakfast, and the oats logged today are the breakfast, with nothing to repeat.
+  expect(screen.getByLabelText('8:00 am. Breakfast. Overnight oats. 390 kcal')).toBeTruthy();
+  expect(screen.queryByTestId('food-day-repeat-breakfast')).toBeNull();
   expect(screen.getByText('UP NEXT, YOUR USUAL SNACK')).toBeTruthy();
   expect(screen.getByText('Apple, medium and Peanut butter')).toBeTruthy();
   expect(screen.getByText(`Logged yesterday and on ${weekday(addDays(today, -4))}`)).toBeTruthy();
   expect(screen.getByText('Your usual: Turkey chili and Cheddar')).toBeTruthy();
   expect(screen.getByText(`Logged on ${weekday(addDays(today, -2))} and on ${weekday(addDays(today, -5))}`)).toBeTruthy();
   expect(screen.queryByText('Lentil soup')).toBeNull();
-  expect(screen.getByText('EXTRAS')).toBeTruthy();
+  expect(screen.queryByText('EXTRAS')).toBeNull();
   expect(screen.queryByTestId('food-day-projection')).toBeNull();
   expect(mockGet.mock.calls.filter(([u]) => String(u).startsWith('/me/meal-plan'))).toHaveLength(0);
 
@@ -303,7 +303,8 @@ it('builds the usual day for a client with no coach, ready to repeat', async () 
   expect(mockMessageCoach).toHaveBeenCalledTimes(1);
 });
 
-it('keeps an extra out of a usual day with four meals open, and lets Something else fill the meal up next', async () => {
+// LAST-MENDS-2 (the walk, CLIENT 2), on purpose against #694: the egg added to breakfast is breakfast.
+it('takes the meal a food was added to out of Up next, and keeps its usual one tap away where the meal stands', async () => {
   const four = [entry('breakfast', 'eggs', 'Eggs', 140, 2, 'large'), entry('lunch', 'soup', 'Lentil soup', 300, 1, 'bowl'), ...snack, ...dinner];
   mockDaily.mockImplementation(async (date: string) => ({ data: { entries: [addDays(today, -1), addDays(today, -3)].includes(date) ? four : [] } }));
   const coffee = log('9', 'breakfast', 'Coffee with milk', 30);
@@ -311,26 +312,27 @@ it('keeps an extra out of a usual day with four meals open, and lets Something e
   await fireEvent.press(await screen.findByTestId('food-day-add'));
   expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch');
   await view.update({ coached: false, foodLogs: [coffee], eaten: { calories: 30, protein: 20 } });
-  expect(screen.getByText('UP NEXT, YOUR USUAL BREAKFAST')).toBeTruthy();
-  expect(screen.getByText('Logged to breakfast')).toBeTruthy();
+  expect(await screen.findByText('UP NEXT, YOUR USUAL LUNCH')).toBeTruthy();
+  expect(screen.queryByText('EXTRAS')).toBeNull();
+  expect(screen.getByLabelText('8:00 am. Breakfast. Coffee with milk. 30 kcal')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText("Repeat yesterday's breakfast"));
+  expect(props.onRepeat).toHaveBeenLastCalledWith(expect.objectContaining({ mealType: 'breakfast',
+    usual: expect.objectContaining({ meal: expect.objectContaining({ entries: [expect.objectContaining({ foodItemId: 'eggs' })] }) }) }));
   await fireEvent.press(screen.getByTestId('food-day-something-else'));
-  expect(props.onSomethingElse).toHaveBeenLastCalledWith('breakfast', { fillsUsualMeal: true });
+  expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch', { fillsUsualMeal: true });
   const toast = { ...log('10', 'breakfast', 'Toast', 200), fillsUsualMeal: true };
   await view.update({ coached: false, foodLogs: [coffee, toast], eaten: { calories: 230, protein: 40 } });
   expect(await screen.findByText('UP NEXT, YOUR USUAL LUNCH')).toBeTruthy();
-  expect(screen.getByLabelText(/^8:00 am\. Breakfast\. Toast\./)).toBeTruthy();
-  expect(screen.getByText('Toast')).toBeTruthy();
-  expect(screen.queryByText('1 food')).toBeNull();
-  expect(screen.getByText('Logged to breakfast')).toBeTruthy();
+  expect(screen.getByLabelText('8:00 am. Breakfast. Coffee with milk and Toast. 2 foods. 230 kcal')).toBeTruthy();
   await view.unmount();
 
-  // FOODLINK: a fresh QueryClient and the server rows alone (relaunch, sign-in again) give the same day, and the
-  // usual food itself logged through Extras "Add" (no mark) stays an extra (Sol B2 at 5d30f37f).
+  // FOODLINK: a fresh QueryClient and the server rows alone (relaunch, sign-in again) give the same day, and with the
+  // usual food in it, however it was logged, the usual breakfast is not offered again.
   const eggs = log('11', 'breakfast', 'Eggs', 140);
   await show({ coached: false, foodLogs: [toast, eggs], eaten: { calories: 340, protein: 40 } });
   expect(await screen.findByText('UP NEXT, YOUR USUAL LUNCH')).toBeTruthy();
-  expect(screen.getByLabelText(/^8:00 am\. Breakfast\. Toast\./)).toBeTruthy();
-  expect(screen.getByLabelText('Eggs, logged to breakfast, 140 kcal')).toBeTruthy();
+  expect(screen.getByLabelText('8:00 am. Breakfast. Toast and Eggs. 2 foods. 340 kcal')).toBeTruthy();
+  expect(screen.queryByLabelText("Repeat yesterday's breakfast")).toBeNull();
 });
 
 // UI-3b (owner 10-19, option 1): a coached client with no plan for the day gets the same usual day as a client with no coach.
