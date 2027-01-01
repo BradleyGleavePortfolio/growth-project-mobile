@@ -366,7 +366,7 @@ export default function FoodSearchView({
             </View>
           ) : showEmpty ? (
             <View style={styles.emptyStateContainer}>
-              <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>
+              {underSearch && !searchError ? null : <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>}
               {searchError ? (
                 <>
                   {quickAddIt ? <Text style={styles.emptyStateSubtitle}>Check the connection and retry, or enter food details manually below.</Text> : null}
