@@ -1,0 +1,11 @@
+src/__tests__/clientFileSafetyCard157.test.tsx
+src/__tests__/coachHomeV11.test.tsx
+src/components/coach/ai-entry/__tests__/weekAiLost.test.tsx
+src/screens/coach/broadcasts/__tests__/broadcasts.test.tsx
+src/screens/coach/several/__tests__/severalGive.test.tsx
+src/screens/coach/several/__tests__/severalWalk.test.tsx
+src/screens/coach/unpaid/__tests__/unpaidWords.test.ts
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/screens/coach/programs/__tests__/copyWeekPage.test.tsx
+src/screens/coach/unpaid/__tests__/unpaidChoices.test.tsx
+src/screens/coach/__tests__/packageDays.test.tsx
