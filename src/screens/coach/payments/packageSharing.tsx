@@ -17,6 +17,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius } from '../../../theme/tokens';
 import { formatCurrencyCents } from '../../../utils/currency';
 import { mediumTap } from '../../../utils/haptics';
+import { isFreePackage } from '../../../utils/packagePrice';
 import { buildPackageShareUrl, isValidPackageShareToken } from '../../../utils/packageShare';
 import PackageCodePage from './PackageCodePage';
 
@@ -24,10 +25,10 @@ import PackageCodePage from './PackageCodePage';
 export const isShareable = (pkg: CoachPackage) => isLivePackage(pkg) && pkg.currency === 'usd';
 
 const UNIT: Record<string, string> = { weekly: 'wk', monthly: 'mo', quarterly: 'qtr' };
-/** A price in the words of the card: "$180.00" and " / mo", or nothing after it when it is paid once. */
+/** A price in the words of the card: "$180.00" and " / mo", or nothing after it when it is paid once; "Free" for a free one. */
 export function priceWords(pkg: CoachPackage): { price: string; per: string } {
   const per = pkg.billingInterval === 'one_time' ? '' : ` / ${pkg.intervalCount > 1 ? `${pkg.intervalCount} ` : ''}${UNIT[pkg.billingInterval] ?? 'yr'}`;
-  return { price: formatCurrencyCents(pkg.priceCents, pkg.currency), per };
+  return { price: isFreePackage(pkg) ? 'Free' : formatCurrencyCents(pkg.priceCents, pkg.currency), per };
 }
 
 /**

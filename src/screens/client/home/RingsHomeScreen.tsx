@@ -26,10 +26,11 @@ import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { useWearableConnections } from '../../../hooks/useWearableConnections';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { usePhysicianOk } from '../../../hooks/usePhysicianOk';
+import { PhysicianStart } from '../../../components/workout/PhysicianStart';
 import { useDeviceHealthOnOpen } from '../../../hooks/useDeviceHealthOnOpen';
 import { bucketDateLocal } from '../../../utils/date';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
-import { PrimaryButton, TextLink } from '../../../ui';
+import { PrimaryButton } from '../../../ui';
 import { useScreenInsets } from '../../../ui/layout/Screen';
 import { StyleCMasthead, StyleCPaper } from '../../../ui/layout/StyleCPage';
 import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
@@ -54,8 +55,6 @@ import CoachIntroductionBanner from '../../../components/home/CoachIntroductionB
 import FullMacrosIntroCard from '../../../components/home/FullMacrosIntroCard';
 import TutorialTarget from '../../../components/tutorial/TutorialTarget';
 import { featureFlags } from '../../../config/featureFlags';
-import { REVEAL_COPY } from '../../../lib/consultation/copy';
-import { fillCopy } from '../../../lib/consultation/engine';
 import { currentGate } from '../../../tutorial/tutorialMachine';
 import { emitTutorialSignal } from '../../../tutorial/tutorialEvents';
 import { useTutorialStore } from '../../../tutorial/tutorialStore';
@@ -74,13 +73,9 @@ export interface RingsHomeScreenProps {
   };
   refreshing: boolean;
   onRefresh: () => Promise<void>;
+  /** "Try again" under the day's message: the day read again, or the glass that was not saved added again. */
+  onTryAgain: () => Promise<void>;
 }
-
-/** The plan page's own line, without its second sentence on the coach. */
-const PHYSICIAN_LINE = fillCopy(REVEAL_COPY.physicianStart, { coachless: true });
-
-/** The finger's reach past "I have the OK": nothing on the upper side, where the day's button ends 3 pt above it. */
-const PHYSICIAN_OK_REACH = { top: 0, bottom: 8, left: 8, right: 8 };
 
 const readState = (q: { isSuccess: boolean; isError: boolean }): ReadState => (q.isSuccess ? 'ok' : q.isError ? 'failed' : 'pending');
 
@@ -119,7 +114,7 @@ export function RingsHomeWaiting() {
   );
 }
 
-export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }: RingsHomeScreenProps) {
+export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, onTryAgain }: RingsHomeScreenProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -135,9 +130,6 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const asksAlerts = coached && askShown;
   // One thing at a time: Roman's tip waits until the ask is answered, or known not to come.
   const [askDue, setAskDue] = useState(true);
-  // Until the health answers are known a button that starts a workout is in outline too, without the line: same place, same size.
-  // And any button while the ask stands over it: one green button at a time.
-  const quiet = waits || asksAlerts || (workout.starts && !physician.known);
   // TOUR-STEP5-M: the tour's targets step points at the Calories dial here (the older Home has its targets card).
   const tourTargets = useTutorialStore((s) =>
     featureFlags.clientTutorial && s.tutorial.status === 'active' && currentGate(s.tutorial)?.target === 'macro-card');
@@ -155,9 +147,9 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const { refetch: refetchSleep } = sleepRead;
   const { refetch: refetchCheckIn } = checkIn;
   const { refetch: refetchConnections } = connections;
-  const refresh = useCallback(async () => {
-    await Promise.all([onRefresh(), askPhysician(), refetchSleep(), refetchCheckIn(), refetchConnections()]);
-  }, [onRefresh, askPhysician, refetchSleep, refetchCheckIn, refetchConnections]);
+  const refresh = useCallback(async (again = false) => {
+    await Promise.all([again ? onTryAgain() : onRefresh(), askPhysician(), refetchSleep(), refetchCheckIn(), refetchConnections()]);
+  }, [onRefresh, onTryAgain, askPhysician, refetchSleep, refetchCheckIn, refetchConnections]);
 
   // Refresh on open: Home's reads again on each refocus and return to the foreground; Health on this phone
   // on first open and on each return to the app, so last night reaches the Sleep tile without opening Health.
@@ -174,9 +166,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const buttonFirst = coached && height - top - bottom < 280 + 270 * fontScale + (waits ? 40 : 0);
   const romanLine = coached ? <HomeRomanLine /> : null;
 
-  const dayRead = day.ready && !day.error;
-  const calories = foodDial({ ready: dayRead, eaten: day.calories, target: day.calorieTarget });
-  const protein = proteinDial({ ready: dayRead, eaten: day.protein, target: day.proteinTarget });
+  const calories = foodDial({ ready: day.ready, eaten: day.calories, target: day.calorieTarget });
+  const protein = proteinDial({ ready: day.ready, eaten: day.protein, target: day.proteinTarget });
   const movements = movementsDial({ ...workout, today });
   // #RINGS-CONNECT: Connections only when the client's connections list none connected and Health has no
   // number for last night; every other state opens Recovery (HomeTiles). Both sit in the Home stack, so Back lands on Home.
@@ -200,14 +191,14 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl testID="home-refresh-control" refreshing={refreshing} onRefresh={refresh} tintColor={sc.textOnAccent} colors={[sc.accent]} />
+          <RefreshControl testID="home-refresh-control" refreshing={refreshing} onRefresh={() => refresh()} tintColor={sc.textOnAccent} colors={[sc.accent]} />
         }
       >
         <HomeMasthead testID="home-masthead">
           <View style={styles.top}><HomeHeaderActions layout="rings" ground={green} /></View>
           {day.error ? (
             <View testID="home-day-data-error-card" style={[styles.error, { backgroundColor: sc.bgSurface }]}>
-              <QuietError layout="inline" message={day.error} onRetry={() => void refresh()} retrying={day.retrying} testID="home-day-data-error" />
+              <QuietError layout="inline" message={day.error} onRetry={() => void refresh(true)} retrying={day.retrying} testID="home-day-data-error" />
             </View>
           ) : null}
           <Text testID="home-date" style={[typography.eyebrow, styles.date, { color: sc.textOnMastheadMuted }]}>{homeDateLine(new Date())}</Text>
@@ -237,21 +228,19 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
             {workout.exists === 'loading' ? (
               <QuietLoading label="Loading" rows={1} testID="cta-skeleton" />
             ) : workout.exists ? (
-              <>
-                {/* It grows as far as the words of the button under it, so that the button stays over the tab bar at the largest letters. */}
-                {waits ? <Text testID="home-physician-line" maxFontSizeMultiplier={1.6} style={[styles.physicianLine, { color: sc.textPrimary }]}>{PHYSICIAN_LINE}</Text> : null}
-                <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} wrap={workout.wraps} tone={quiet ? 'outline' : 'forest'} testID="home-continue-cta" />
-                {waits ? (
-                  <TextLink label="I have the OK" tone="accent" labelStyle={styles.physicianOk} onPress={physician.haveIt} hitSlop={PHYSICIAN_OK_REACH} style={styles.physicianLink} testID="home-physician-ok" />
-                ) : null}
-              </>
+              <PhysicianStart physician={physician} starts={workout.starts} on="home">
+                {/* In outline too while the ask for alerts stands over it: one green button at a time. */}
+                {(quiet) => (
+                  <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} wrap={workout.wraps} tone={quiet || asksAlerts ? 'outline' : 'forest'} testID="home-continue-cta" />
+                )}
+              </PhysicianStart>
             ) : (
               // With no workout yet, food logging is the primary action (as on today's Home).
               <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} tone={asksAlerts ? 'outline' : 'forest'} testID="home-explore-cta" />
             )}
           </View>
           {buttonFirst ? romanLine : null}
-          <HomeTiles day={{ ...day, ready: dayRead }} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
+          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
           <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>
@@ -282,10 +271,6 @@ const styles = StyleSheet.create({
   caloriesSpot: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '33%' }, // the Calories dial's own box (HomeDial)
   cta: { marginTop: 20 },
   ctaFirst: { marginTop: 24 }, // the first thing on the page
-  physicianLine: { ...typography.body, lineHeight: 24, textAlign: 'center', marginBottom: 14 },
-  // 14 pt from the button to the words and the tiles where they stand without it: the 44 pt the finger has reach past the words.
-  physicianLink: { marginTop: 3, marginBottom: -11 },
-  physicianOk: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center' },
   pay: { marginTop: 24, marginBottom: 0, paddingTop: 0, paddingBottom: 0, borderTopWidth: 0 }, // the page's own top edge stands for its rule; the Roman line or the button below brings its own gap
   alerts: { marginTop: 24 },
   notices: { marginTop: layout.sectionGap },

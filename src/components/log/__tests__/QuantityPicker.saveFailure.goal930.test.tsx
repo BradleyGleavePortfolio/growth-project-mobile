@@ -28,7 +28,7 @@ function Sheet(p: { failure?: Failure; onConfirm?: () => void; onAddAnother?: ()
   return (
     <QuantityPickerContent selectedFood={chicken} quantityInput={qty} selectedUnit="g" mealLabel="Lunch"
       onQuantityChange={setQty} onUnitChange={jest.fn()} onCancel={jest.fn()} onConfirm={p.onConfirm ?? jest.fn()}
-      onAddAnother={p.onAddAnother} dayLeft={{ kcal: 640, protein: 63 }}
+      onAddAnother={p.onAddAnother} day={{ target: { calories: 640, protein: 63 }, eaten: { calories: 0, protein: 0 } }}
       confirmLabel={p.failure ? 'Try again' : undefined} {...extra} />
   );
 }

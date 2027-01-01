@@ -38,6 +38,8 @@ interface ClientStore {
   hasLoadedDay: boolean;
   isLoading: boolean;
   loadError: string | null;
+  /** The exact ounces of the glass that loadError says was not saved (its words round them). */
+  unsavedWaterOz: number | null;
   // OFFLINE-FOOD-M: the server's own read of the day on screen, and the foods on this phone. With
   // featureFlags.offlineFoodInDay on, foodLogs and dailyTotals are the two joined (utils/log/queuedDay).
   // `unread`: no read of this day reached the server yet (offline); only the phone's foods show.
@@ -74,6 +76,8 @@ interface ClientStore {
   }) => Promise<void>;
   // OFFLINE-WATER-WEIGHT-M: `online` is the call site's network state (food's send decision); false queues the glass.
   logWater: (userId: string, coachId: string, amount: number, online?: boolean) => Promise<void>;
+  /** LAST-MENDS-2: "Try again" under "... of water was not saved": that glass once more, with the key it kept, so it is stored once. */
+  addWaterAgain: (userId: string, online?: boolean) => Promise<void>;
   removeWaterEntry: (entryId: string) => Promise<void>;
   // Drops an entry from the day on screen and takes its nutrition off the
   // day's totals straight away, before the server confirms the delete.
@@ -100,6 +104,7 @@ const initialClientState = {
   hasLoadedDay: false,
   isLoading: false,
   loadError: null as string | null,
+  unsavedWaterOz: null as number | null,
   serverDay: null as ClientStore['serverDay'],
   queuedFoods: [] as PendingFoodLog[],
   sentFoods: [] as SentFoodLog[],
@@ -535,7 +540,7 @@ export const useClientStore = create<ClientStore>((set, get) => ({
           enqueueWaterWeight(userId, { kind: 'water', log: { date, amount_ml: amountMl } }, key));
       } catch (err) {
         logger.error('ClientStore', 'logWater queue failed', err);
-        if (ours()) set({ loadError: waterNotSaved(amountOz) });
+        if (ours()) set({ loadError: waterNotSaved(amountOz), unsavedWaterOz: amountOz });
         return;
       }
       const lists = await readWaterWeight().catch(() => null);
@@ -577,8 +582,16 @@ export const useClientStore = create<ClientStore>((set, get) => ({
       set((state) => ({
         waterOz: Math.max(0, state.waterOz - amountOz),
         loadError: waterNotSaved(amountOz),
+        unsavedWaterOz: amountOz,
       }));
     }
+  },
+
+  addWaterAgain: async (userId, online = true) => {
+    const { loadError, unsavedWaterOz: oz } = get();
+    if (oz === null || !isWaterNotSaved(loadError)) return;
+    set({ unsavedWaterOz: null }); // taken at the tap: a second tap adds nothing
+    await get().logWater(userId, '', oz, online);
   },
 
   removeWaterEntry: async (entryId: string) => {

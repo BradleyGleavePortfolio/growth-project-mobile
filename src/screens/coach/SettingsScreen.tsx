@@ -54,6 +54,7 @@ import { HELP_UNAVAILABLE_COPY, deletionErrorCopy } from '../settings/deletionEr
 import { Screen } from '../../ui';
 import { StyleCGroup, StyleCRow, StyleCSection, StyleCYouBar, StyleCYouBody, styleCRow, styleCYouContent } from '../../ui/layout/StyleCYouPage';
 import { colors, typography } from '../../theme/tokens';
+import { appVersionLine } from '../../utils/appVersion';
 
 /**
  * COACH-SETTINGS-131: GET /coach/clients is paged (20 rows unless `take` is
@@ -485,7 +486,7 @@ export default function SettingsScreen() {
 
         <StyleCGroup>
           <View style={[styleCRow.row, s.about]}>
-            <Text style={s.version}>TGP Fitness v1.0.0</Text>
+            <Text style={s.version}>{appVersionLine()}</Text>
             <Text style={s.edition}>Coach edition</Text>
           </View>
         </StyleCGroup>
