@@ -1,0 +1,4 @@
+src/__tests__/plansReread.test.tsx
+src/screens/join/__tests__/JoinPackageScreen.changedWords.test.tsx
+src/screens/client/active-workout/line/__tests__/lineRules.test.ts
+src/screens/client/active-workout/line/__tests__/lineFrame.phone.test.tsx
