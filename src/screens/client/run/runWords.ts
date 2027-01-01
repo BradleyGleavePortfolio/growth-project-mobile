@@ -33,7 +33,7 @@ export const runWords = {
 export const liveWords = {
   why: ({ noun }: RunKind, unit: RunUnit) => `To count your ${longUnit(unit)}, TGP needs to know where you are while you\u00a0${noun}.`,
   notKept: (coach: string | null) => `The way you take is not kept.${coach ? ` ${coach} sees how far and how long, never where.` : ''}`,
-  inUse: 'TGP uses your location until you tap Stop, also with the screen off or another app open.',
+  inUse: 'TGP uses your location until you tap Stop, also with the screen off.',
   asksNext: 'Your phone asks you next. Then the clock starts.', asksNow: 'Your phone asks you next. The clock goes on.',
   finding: 'Finding you', found: 'Found you',
   soon: (unit: RunUnit) => `Your ${longUnit(unit)} start in a moment.`,
@@ -51,7 +51,7 @@ export const liveWords = {
   },
   tellLater: 'You can tell how far at the end.', treadmill: 'The treadmill shows how far. You can tell it at the end.', turnOn: 'Turn it on',
   notDone: 'Not done? Go on', notDonePaused: 'Not done? Go back', treadmillFar: 'How far does the treadmill say?', thenSaved: 'Then it is saved.',
-  rowPaused: 'paused',
+  rowPaused: 'paused', rowStopped: 'not saved yet',
 };
 
 /** One part of the sentence over a question, and the question it answers. */

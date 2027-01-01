@@ -384,7 +384,7 @@ describe('a run that starts now', () => {
     await open();
     await go();
     expect(says('run-why-words')).toBe('To count your miles, TGP needs to know where you are while you\u00a0run.');
-    expect(screen.getByText('TGP uses your location until you tap Stop, also with the screen off or another app open.')).toBeTruthy();
+    expect(screen.getByText('TGP uses your location until you tap Stop, also with the screen off.')).toBeTruthy();
     expect(screen.getByText('The way you take is not kept. Your coach Sam sees how far and how long, never where.')).toBeTruthy();
     // One button and no other way out on the page, as Apple asks for before the phone's own question.
     expect(screen.getAllByRole('button').map((one) => one.props.accessibilityLabel)).toEqual(['Next']);
@@ -451,7 +451,7 @@ describe('a run that starts now', () => {
     jest.setSystemTime(began + 1_680_000 + 7_200_000);
     await goBack();
     expect(engine.get()).toMatchObject({ state: 'stopped', seconds: 1680 });
-    expect((await screen.findByTestId('train-run-clock')).props.accessibilityLabel).toMatch(/^Outdoor run\. 2\.9\d miles, 28:00$/);
+    expect((await screen.findByTestId('train-run-clock')).props.accessibilityLabel).toMatch(/^Outdoor run\. 2\.9\d miles, 28:00, not saved yet$/);
     await tap('train-run-clock');
     expect([question(), on]).toEqual(['How did it feel?', false]);
   });

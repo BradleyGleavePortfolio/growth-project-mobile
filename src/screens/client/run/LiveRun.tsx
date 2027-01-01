@@ -118,7 +118,7 @@ function WhyPage({ kind, unit, coach, running, onNext }: { kind: RunKind; unit: 
   const name = coach && coach !== atStart(YOUR_COACH) ? `${atStart(YOUR_COACH)} ${coach}` : coach;
   return (
     <RunFrame testID="run-why" button={{ label: w.next, onPress: onNext }} under={<Text allowFontScaling={false} style={[soft, styles.under]}>{running ? l.asksNow : l.asksNext}</Text>}>
-      <Text allowFontScaling={false} accessibilityRole="header" testID="run-why-words" style={[serif(Math.round((low ? 34 : 39) * grow), c.ink, 1.18), { marginTop: low ? 2 : 54 }]}>{l.why(kind, unit)}</Text>
+      <Text allowFontScaling={false} accessibilityRole="header" testID="run-why-words" style={[serif(Math.round((low ? 27 : 39) * grow), c.ink, 1.18), { marginTop: low ? 2 : 54 }]}>{l.why(kind, unit)}</Text>
       <Text allowFontScaling={false} style={[soft, { marginTop: low ? 12 : 20 }]}>{l.inUse}</Text>
       <Text allowFontScaling={false} style={[soft, { marginTop: low ? 8 : 14 }]}>{l.notKept(name)}</Text>
     </RunFrame>
@@ -215,13 +215,13 @@ export function liveLine(run: Run, system: UnitSystem): string {
   const far = shownFar(run, unit);
   const stopped = run.state === 'stopped';
   const face = run.clock && !stopped ? clockFace(clockSeconds(run.clock)) : clockFace(run.seconds);
-  return [far ? (stopped ? farText(toMeters(Number(far), unit), unit) : `${far} ${unitWord(unit, Number(far))}`) : '', face, run.state === 'paused' ? l.rowPaused : ''].filter(Boolean).join(', ');
+  return [far ? (stopped ? farText(toMeters(Number(far), unit), unit) : `${far} ${unitWord(unit, Number(far))}`) : '', face, run.state === 'paused' ? l.rowPaused : stopped ? l.rowStopped : ''].filter(Boolean).join(', ');
 }
 
 const styles = StyleSheet.create({
   air: { flex: 1, minHeight: 16 },
   text: { fontFamily: 'Inter_400Regular' },
-  under: { marginBottom: 14, lineHeight: 24 },
+  under: { marginTop: 10, marginBottom: 14, lineHeight: 24 },
   bold: { fontFamily: 'Inter_500Medium', color: c.ink },
   next: { marginTop: 8 },
   chip: { marginTop: 10 },
