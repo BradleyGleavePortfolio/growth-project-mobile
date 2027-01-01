@@ -1,0 +1,16 @@
+src/screens/client/__tests__/YouScreen.c9s1.test.tsx
+src/screens/client/__tests__/YouScreen.clientName.test.tsx
+src/screens/client/__tests__/YouScreen.coachCard.clientName.test.tsx
+src/screens/client/copilot/__tests__/copilotYouEntry.test.tsx
+src/screens/client/copilot/__tests__/copilotYouPlanPlace.test.tsx
+src/screens/client/learn/__tests__/learnDoor.test.tsx
+src/__tests__/romanDisclosure.guard.test.ts
+src/navigation/__tests__/backToOrigin.test.tsx
+src/__tests__/greenTopsBand.test.tsx
+src/components/__tests__/signOutButton.test.tsx
+src/navigation/__tests__/inAppTapStack.test.tsx
+src/navigation/__tests__/learnOffDoors.test.tsx
+src/navigation/__tests__/reachabilityGates.test.ts
+src/navigation/__tests__/tourTips.nav.test.tsx
+src/screens/client/__tests__/profileTilesLayout.test.tsx
+src/screens/client/__tests__/volumeExactLayout.test.tsx
