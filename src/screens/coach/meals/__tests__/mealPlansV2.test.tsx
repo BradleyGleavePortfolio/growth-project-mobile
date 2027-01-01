@@ -137,6 +137,8 @@ it('is off by default, and off Programs has no Meal plans', async () => {
 it('Meal plans shows kcal, note, meals, protein and clients on each plan; Meals opens the editor', async () => {
   const s = await mount(<ProgramsLibraryScreen />);
   await fireEvent.press(s.getByTestId('programs-tab-plans'));
+  // COACH-BUILDS: the title the Workouts half has, held on a narrow phone as there.
+  expect(s.getByRole('header', { name: 'Programs' }).props.maxFontSizeMultiplier).toBe(1.7);
   expect(haptic('selection')).toHaveBeenCalledTimes(1);
   expect(await s.findByLabelText('Training day, 1,100 kcal, 2 clients')).toBeTruthy();
   expect(s.getByLabelText('Rest day, 220 kcal, 1 client')).toBeTruthy();
@@ -148,12 +150,16 @@ it('Meal plans shows kcal, note, meals, protein and clients on each plan; Meals 
   await fireEvent.press(s.getByTestId('plan-new'));
   expect(mockNav.navigate).toHaveBeenLastCalledWith('DayPlanBuilder');
   await fireEvent.press(s.getByTestId('programs-tab-meals'));
-  await fireEvent.press(await s.findByLabelText('Overnight oats, 420 kcal · P 24 · C 62 · F 9'));
+  // The words, to read and to hear; a number never stands on another line than its word.
+  const oats = await s.findByLabelText('Overnight oats, 420 kcal · 24 g protein, 62 g carbs, 9 g fat');
+  expect(s.getByText('420\u00a0kcal · 24\u00a0g\u00a0protein, 62\u00a0g\u00a0carbs, 9\u00a0g\u00a0fat', { normalizer: (t) => t })).toBeTruthy();
+  await fireEvent.press(oats);
   expect(mockNav.navigate).toHaveBeenLastCalledWith('MealEditor', { mealId: 'm1' });
   await fireEvent.press(s.getByTestId('meal-new'));
   expect(mockNav.navigate).toHaveBeenLastCalledWith('MealEditor');
   await fireEvent.press(s.getByTestId('programs-tab-workouts'));
-  expect(s.queryByText('Your meal plans')).toBeNull();
+  expect(s.getByRole('header', { name: 'Programs' })).toBeTruthy();
+  expect(s.queryByTestId('meal-new')).toBeNull();
 });
 
 it('the editor holds backend limits, says when a save fails, then creates the meal', async () => {
