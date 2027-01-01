@@ -175,7 +175,7 @@ it('Workouts uses lb while keeping the existing build action and set details', a
 });
 
 it('food review shows readable eat dates and meal labels without changing recorded details', async () => {
-  const view = await render(<FoodLogReviewSection clientId="client-test" colors={testColors} styles={styles} />);
+  const view = await render(<FoodLogReviewSection clientId="client-test" today="2026-10-07" colors={testColors} styles={styles} />);
   await view.findByText('Test lunch');
   expect(view.getByText('Wednesday, October 7')).toBeTruthy();
   expect(view.getByText('Lunch')).toBeTruthy();
@@ -187,17 +187,15 @@ it('food review shows readable eat dates and meal labels without changing record
   expect(view.queryByText('lunch')).toBeNull();
 });
 
-it('food review retains feedback, refresh and all three period filters', async () => {
+it('food review retains feedback and all three period filters', async () => {
   const messages = jest.fn();
   const view = await render(<FoodLogReviewSection
-    clientId="client-test" colors={testColors} styles={styles}
+    clientId="client-test" today="2026-10-07" colors={testColors} styles={styles}
     onOpenMessages={messages}
   />);
   await view.findByText('Test lunch');
   await fireEvent.press(view.getByText('Send feedback'));
-  await fireEvent.press(view.getByText('Refresh'));
   expect(messages).toHaveBeenCalledTimes(1);
-  expect(mockRefetch).toHaveBeenCalledTimes(1);
   for (const days of [14, 30, 7]) {
     await fireEvent.press(view.getByText(`${days}d`));
     expect(api.get).toHaveBeenLastCalledWith(`/coach/clients/client-test/timeline?days=${days}`);

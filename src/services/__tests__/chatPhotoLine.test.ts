@@ -547,6 +547,64 @@ describe('the sign-out question with no signal', () => {
   });
 });
 
+describe('LS, the join: own workout beside the line', () => {
+  const own = JSON.stringify({ page: 'do', w: { key: `${A}:1`, rounds: [{ name: 'Pull Up', reps: 8 }] } });
+  it('with a signal the photos go in the one try, once; only the workout is named, and a no keeps it', async () => {
+    mockPhone.saved.set(`own_workout:${A}`, own);
+    mockServer.says.link = [{ status: 503 }];
+    await write(2);
+    await wait();
+    const auth = require('../authActions') as typeof import('../authActions');
+    const said = auth.prepareSignOutConfirm(A);
+    await wait(4000);
+    await expect(said).resolves.toBe('1 workout has not synced yet and will be removed from this phone.');
+    expect([onServer(), mockPhone.saved.get(`own_workout:${A}`), kept()]).toEqual([[['form check', 2]], own, 0]);
+  });
+  it('a no, then a signal: everything that was named still goes, once, and the workout is still there', async () => {
+    mockPhone.saved.set(`own_workout:${A}`, own);
+    mockServer.always = { link: { status: 503 }, send: { status: 503 } };
+    await write(3);
+    await wait();
+    const auth = require('../authActions') as typeof import('../authActions');
+    const said = auth.prepareSignOutConfirm(A);
+    await wait(4000);
+    await expect(said).resolves.toBe('1 workout, 1 message and 3 photos have not synced yet and will be removed from this phone.');
+    mockServer.always = {};
+    void line.drainOutbox(A, true);
+    await wait(MIN);
+    expect([onServer(), mockPhone.saved.get(`own_workout:${A}`)]).toEqual([[['form check', 3]], own]);
+  });
+  it('a workout begun while the try runs is named too; the box of the name page names the same', async () => {
+    mockServer.always = { link: 'hold' };
+    await write(1, '');
+    await wait();
+    const auth = require('../authActions') as typeof import('../authActions');
+    const said = auth.prepareSignOutConfirm(A);
+    await wait(1000);
+    mockPhone.saved.set(`own_workout:${A}`, own);
+    await wait(4000);
+    const named = '1 workout and 1 photo have not synced yet and will be removed from this phone.';
+    await expect(said).resolves.toBe(named);
+    const quick = auth.prepareSignOutConfirmOnPhone('nothing');
+    await wait(1000);
+    await expect(quick).resolves.toBe(named);
+  });
+  it.each(['{broken', 'null', '[]', '{"page":"do","w":{}}', JSON.stringify({ page: 'pick', w: { rounds: [] } }), JSON.stringify({ page: 'end', saved: true, w: { rounds: [{}] } })])('a draft with nothing to lose (%s) hides no photo, and goes too', async (draft) => {
+    mockPhone.saved.set(`own_workout:${A}`, draft);
+    mockServer.always = { link: { status: 503 } };
+    await write(1, '');
+    await wait();
+    const auth = require('../authActions') as typeof import('../authActions');
+    const said = auth.prepareSignOutConfirm(A);
+    await wait(4000);
+    await expect(said).resolves.toBe('1 photo has not synced yet and will be removed from this phone.');
+    const out = auth.signOut(A);
+    await wait(20_000);
+    await out;
+    expect([mockPhone.saved.has(`own_workout:${A}`), mockPhone.saved.has(LINE), kept()]).toEqual([false, false, 0]);
+  });
+});
+
 describe('nothing stays behind', () => {
   it('a full phone, and a sign-out while a photo is being kept: a plain error, no file, and no path in the words', async () => {
     mockPhone.full = true;
