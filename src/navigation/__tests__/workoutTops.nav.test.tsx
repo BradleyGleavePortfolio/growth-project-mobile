@@ -50,7 +50,7 @@ jest.mock('../../services/api', () => ({
     defaults: { baseURL: 'http://test.local/api' }, put: (...a: unknown[]) => mockPut(...a),
     get: (url: string) => (url.startsWith('/exercise-catalog/') ? mockExercise() : Promise.reject(new Error('offline'))),
   },
-  workoutApi: { getAll: async () => ({ data: [] }) }, coachApi: { getMyGuidelines: () => mockGuidelines() },
+  workoutApi: { getAll: async () => ({ data: [] }), update: (id: string, b: unknown) => mockPut(`/workouts/${id}`, b) }, coachApi: { getMyGuidelines: () => mockGuidelines() },
 }));
 jest.mock('../../offline', () => ({
   queueWorkout: jest.fn(), settleQueuedWorkout: jest.fn(async () => undefined), releaseQueuedWorkout: jest.fn(async () => undefined),

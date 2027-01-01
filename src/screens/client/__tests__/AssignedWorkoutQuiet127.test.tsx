@@ -33,7 +33,10 @@ jest.mock('../../../hooks/useExerciseNames', () => ({
   useExerciseNames: () => ({ names: { bench: 'Bench press' }, loading: false }),
 }));
 jest.mock('@tanstack/react-query', () => ({ QueryClient: jest.requireActual('@tanstack/react-query').QueryClient, MutationCache: jest.requireActual('@tanstack/react-query').MutationCache, useQueryClient: () => ({ invalidateQueries: mockInvalidate }) }));
-jest.mock('../../../services/api', () => ({ __esModule: true, default: { put: (...args: unknown[]) => mockPut(...args) } }));
+jest.mock('../../../services/api', () => ({
+  __esModule: true, default: { put: (...args: unknown[]) => mockPut(...args) },
+  workoutApi: { update: (id: string, b: unknown) => mockPut(`/workouts/${id}`, b) },
+}));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: require('../wearables/recoveryTestColors').testColors,
     semanticColors: require('../../../theme/tokens')[mockDark ? 'darkTokens' : 'lightTokens'] }),
