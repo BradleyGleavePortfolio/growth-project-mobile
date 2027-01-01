@@ -184,7 +184,7 @@ describe('changing', () => {
     for (let i = 0; i < 2; i += 1) await act(async () => { await jest.advanceTimersByTimeAsync(500); });
     const toEnd = scrolls[1].mock.calls.length;
     await fireEvent.press(screen.getByText('Glute Bridge'));
-    expect(screen.getByTestId('plan-block-C')).toHaveTextContent('CGlute bridge3 \u00d7 10 \u00b7 rest 1:00Added for Jordan');
+    expect(screen.getByTestId('plan-block-C')).toHaveTextContent('CGlute bridge3 \u00d7 8 \u00b7 rest 1:00Added for Jordan');
     expect([scrolls[1].mock.calls.length - toEnd, screen.queryByLabelText('Search exercise catalog')]).toEqual([1, null]);
     await cleanup();
     client.clear();

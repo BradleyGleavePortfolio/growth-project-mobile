@@ -20,7 +20,7 @@ beforeEach(() => { begin(library); buzz = jest.spyOn(HapticService, 'heavyImpact
 afterEach(end);
 
 /** The number of seconds that stands on the page, and what its line says to a screen reader. */
-const seconds = () => screen.queryByText(/^\d+$/)?.props.children as string | undefined;
+const seconds = () => screen.queryByText(/^[\d:]+$/)?.props.children as string | undefined;
 const spoken = () => screen.getByTestId('line-numbers').props.accessibilityLabel as string;
 const timer = () => screen.getByTestId('line-numbers').props.accessibilityRole as string;
 /** The button fills only when the time is up. */
@@ -107,7 +107,7 @@ describe('the phone counts', () => {
     await wait(800_000); // longer than the ten quiet minutes the workout itself keeps the screen on
     expect([on(), off()]).toEqual([1, 0]);
     await wait(100_000);
-    expect([on(), off(), seconds()]).toEqual([1, 1, '0']);
+    expect([on(), off(), seconds()]).toEqual([1, 1, '0:00']);
   });
 
   it('what stands behind the dots does not stop it', async () => {
