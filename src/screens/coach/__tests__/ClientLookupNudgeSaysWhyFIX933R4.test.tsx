@@ -101,7 +101,6 @@ const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockI
 const OPEN = { data: { total: 0, by_client: {}, closed_client_ids: [] } };
 const CLOSED = { data: { total: 0, by_client: {}, closed_client_ids: ['c1'] } };
 const ME_BLOCK = { id: 'c1', displayName: 'Jordan Reyes', role: 'client', blockedAt: '2026-11-06T00:00:00.000Z' };
-const TITLE = 'Check in';
 const BODY = 'How are you doing?';
 const THEM_LINE = blockedYouLine('Jordan Reyes');
 const refusal = (status: number, data: Record<string, unknown>) =>
@@ -159,8 +158,8 @@ async function mount(many: boolean, list = many ? [jordan, ...others] : [jordan]
   await act(async () => undefined);
   return view;
 }
-async function write(view: View, title = TITLE, body = BODY) {
-  await fireEvent.changeText(view.getByLabelText('Nudge title'), title);
+async function write(view: View, body = BODY) {
+  await fireEvent.press(view.getByLabelText('Write your own'));
   await fireEvent.changeText(view.getByLabelText('Nudge message'), body);
 }
 /** The lookup reads its lists again (a focus after the first), as on coming back to it. */
@@ -201,7 +200,7 @@ function deferred() {
 /** The form says why: the line where its words and Send were; Cancel stays. */
 function expectSaysWhy(view: View, line: string) {
   expect(view.queryByLabelText('Nudge message')).toBeNull();
-  expect(view.queryByLabelText('Nudge title')).toBeNull();
+  expect(view.queryByLabelText('Write your own')).toBeNull();
   expect(view.queryByText('Send')).toBeNull();
   expect(view.getByTestId('lookup-nudge-closed').props.accessibilityLabel).toBe(line);
   expect(view.getByText(line)).toBeTruthy(); // one line on screen, the form's
@@ -214,8 +213,7 @@ function expectPeekSaysWhy(view: View, line: string) {
   expect(view.queryByTestId('peek-nudge')).toBeNull();
   expect(view.getByText(line)).toBeTruthy();
 }
-function expectEditor(view: View, title = TITLE, body = BODY) {
-  expect(view.getByLabelText('Nudge title').props.value).toBe(title);
+function expectEditor(view: View, body = BODY) {
   expect(view.getByLabelText('Nudge message').props.value).toBe(body);
   expect(view.getByText('Send')).toBeTruthy();
   expect(view.queryByTestId('lookup-nudge-closed')).toBeNull();
@@ -357,7 +355,8 @@ describe.each(Object.keys(ENTRIES))('%s', (entry) => {
     await first.resolve({});
     expect(view.queryByLabelText('Nudge message')).toBeNull();
     expect(await tap(view)).toBe(true);
-    expectEditor(view, '', '');
+    expect(view.queryByLabelText('Nudge message')).toBeNull(); // the sentences, no words left over
+    expect(view.getByTestId('nudge-sentence-0').props.accessibilityState).toEqual({ checked: true });
   });
 });
 
@@ -371,14 +370,14 @@ describe('a send\'s answer acts only on the form it was sent from (Needs you: Jo
     await pressHeld(view.getByText('Send'));
     await fireEvent.press(view.getByLabelText('Cancel'));
     expect(await tap(view, 'c2')).toBe(true);
-    await write(view, 'Casey', 'Your plan is ready.');
+    await write(view, 'Your plan is ready.');
     return { view, first };
   }
 
   it('Jordan\'s refusal leaves Casey\'s form open with her words and Send; Jordan is remembered as closed', async () => {
     const { view, first } = await jordanInFlightThenCasey();
     await first.reject(CLOSED_ANSWERS['403 messaging.blocked']);
-    expectEditor(view, 'Casey', 'Your plan is ready.');
+    expectEditor(view, 'Your plan is ready.');
     expect(closedRefusals.has('c1')).toBe(true);
     expect(closedRefusals.has('c2')).toBe(false);
   });
@@ -386,13 +385,13 @@ describe('a send\'s answer acts only on the form it was sent from (Needs you: Jo
   it('Jordan\'s sent nudge leaves Casey\'s form open with her words and Send', async () => {
     const { view, first } = await jordanInFlightThenCasey();
     await first.resolve({});
-    expectEditor(view, 'Casey', 'Your plan is ready.');
+    expectEditor(view, 'Your plan is ready.');
   });
 
   it('Jordan\'s plain failure puts no error on Casey\'s form', async () => {
     const { view, first } = await jordanInFlightThenCasey();
     await first.reject(OTHER_REFUSALS.offline);
-    expectEditor(view, 'Casey', 'Your plan is ready.');
+    expectEditor(view, 'Your plan is ready.');
     expect(view.queryByText(errorMessage(OTHER_REFUSALS.offline, 'Failed to send nudge.'))).toBeNull();
   });
 });
