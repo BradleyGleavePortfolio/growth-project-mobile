@@ -16,7 +16,7 @@ export type LiveState =
   | 'paused'
   /** No good point for a while: the distance stands still, the clock goes on. */
   | 'lost'
-  /** Stop was tapped: the numbers are those of that moment. Behind it the run goes on until `end()` or `resume()`. */
+  /** Stop was tapped: the numbers are those of that moment and nothing is measured any more. */
   | 'stopped';
 
 /** 'no': not allowed. 'rough': allowed without the exact place. 'off': location is off for the whole phone. 'missing': this app or phone cannot do it. */
@@ -42,6 +42,8 @@ export interface LiveRun {
   lastGoodAt: number | null;
   gap: Gap | null;
   refusal: Refusal | null;
+  /** 'paused' by itself: half an hour without a way. The clock stands where the way ended. */
+  rested: boolean;
   /** The instant (ms) this state began. */
   since: number;
 }
@@ -52,7 +54,7 @@ export interface LiveRunActions {
   /** "Next" in 'asking', "Turn it on" in 'refused': the phone's question, or its settings when it will not ask again. */
   askPhone(): Promise<void>;
   pause(): void;
-  /** From 'paused': on again. From 'stopped': Stop is taken back, with all that came since; a pause stays a pause. */
+  /** From 'paused': on again. From 'stopped': Stop is taken back and the phone measures again; the way meanwhile is joined when it was short, else told as missing; a pause stays a pause. */
   resume(): void;
   stop(): void;
   /** At any time. Clock and distance go on. */

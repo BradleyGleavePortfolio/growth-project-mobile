@@ -8,7 +8,7 @@ import { AppState } from 'react-native';
 import { logger } from '../../logger';
 import { clockSeconds, goesOn, paused, type RunAnswers, type RunClock } from '../runAnswers';
 import { runKind } from '../runLog';
-import { QUIET_MS, add, begin, sumOf, until, type Count, type Point, type Sum } from './count';
+import { JOINED_MS, QUIET_MS, add, begin, sumOf, until, type Count, type Point, type Sum } from './count';
 import { fastestOf, isMeasured } from './measured';
 import type { Leave, Phone } from './phoneTypes';
 import type { LiveRun, LiveRunEngine, LiveState, Refusal } from './types';
@@ -16,8 +16,13 @@ import type { LiveRun, LiveRunEngine, LiveState, Refusal } from './types';
 /** Swept at sign-out (services/authActions.ts). */
 export const LIVE_RUN_PREFIX = 'live_run:';
 export const LIVE_RUN_KEY = `${LIVE_RUN_PREFIX}now`;
-/** Nobody answers after Stop, or the pause never ends: so long the phone goes on measuring. */
+/** The pause never ends: so long the phone goes on measuring. */
 const REST_MS = 10 * 60_000;
+/** Nobody taps Stop: so long without a way, or without one good point, and the run comes to rest. */
+const IDLE_MS = 30 * 60_000;
+/** Less than this in two minutes is no way: a phone that lies still gains a few meters now and then. */
+const WAY_M = 40;
+const WAY_MS = 120_000;
 /** Half a mile. Before it a pace jumps. */
 const PACE_FROM = 804;
 
@@ -26,15 +31,30 @@ interface Run {
   kind: string;
   clock: RunClock | null;
   count: Count;
-  /** The sum as it was at Stop, while the run goes on behind it. */
-  atStop: Count | null;
   leave: Leave;
   /** The phone is measuring, as far as we asked it to. */
   on: boolean;
   /** Points are awaited since; a silence counts from here. */
   awaited: number;
+  way: Way;
+  /** It paused itself, as nobody went anywhere. */
+  rested: boolean;
 }
-interface Saved { userId: string; kind: string; clock: RunClock; sum: Sum; atStop: Sum | null }
+/** `made`: somebody went on, up to `at`. `grew`: the last meters came then. What has come since `looked` is the sum less `meters`. */
+interface Way { made: boolean; at: number; grew: number; looked: number; meters: number }
+interface Saved { userId: string; kind: string; clock: RunClock; sum: Sum; rested?: boolean }
+
+const wayFrom = (at: number, { meters }: Sum, made = false): Way => ({ made, at, grew: at, looked: at, meters });
+/** The way after one more point. A silence that is told begins it anew: nobody knows what was in it. */
+function wayOn(way: Way, before: Sum, sum: Sum): Way {
+  const at = sum.lastGoodAt ?? way.at;
+  if (sum.missing > before.missing) return wayFrom(at, sum, way.made);
+  const grew = sum.meters > before.meters ? at : way.grew;
+  if (at - way.looked < WAY_MS) return { ...way, grew };
+  return { ...(sum.meters - way.meters >= WAY_M ? { made: true, at: grew } : { made: way.made, at: way.at }), grew, looked: at, meters: sum.meters };
+}
+/** The phone sees well and nobody has gone anywhere for long. */
+const still = ({ count, way }: Run): boolean => (count.lastGoodAt ?? 0) - way.at > IDLE_MS;
 
 const nounOf = (kind: string): string => runKind(kind)?.noun ?? 'run';
 
@@ -42,6 +62,8 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
   let run: Run | null = null;
   let owner: string | null = null;
   let watching = false;
+  /** No page is in front: who looks at one is never told that the phone gave up. */
+  let away = true;
   let shown: LiveRun | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   const listeners = new Set<() => void>();
@@ -59,7 +81,7 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
   function view(r: Run, now: number): LiveRun {
     const state = stateOf(r, now);
     const rests = r.clock?.pausedAt ?? r.clock?.stoppedAt;
-    const count = r.atStop ?? r.count;
+    const { count } = r;
     // A silence that will be told in any case is told while it lasts; any other may still end well.
     const sure = rests ?? (count.why === 'closed' || count.why === 'unmeasured' ? now : count.from);
     const sum = until(count, sure);
@@ -68,7 +90,7 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
     const gap = meters !== null && sum.gap && sum.missing * 1000 >= QUIET_MS ? { seconds: Math.round(sum.missing), why: sum.gap } : null;
     const refusal: Refusal | null = isMeasured(r.kind) && r.leave !== 'yes' && r.leave !== 'ask' ? r.leave : null;
     const pace = meters !== null && meters >= PACE_FROM && !gap && !refusal && state !== 'lost' ? seconds / meters : null;
-    return { state, kind: r.kind, clock: r.clock, seconds, meters, pace, lastGoodAt: sum.lastGoodAt, gap, refusal, since: shown?.state === state ? shown.since : now };
+    return { state, kind: r.kind, clock: r.clock, seconds, meters, pace, lastGoodAt: sum.lastGoodAt, gap, refusal, rested: r.rested, since: shown?.state === state ? shown.since : now };
   }
   function show(now = Date.now()): void {
     const next = run && view(run, now);
@@ -77,7 +99,7 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
       shown = next;
       listeners.forEach((one) => one());
     }
-    const ticks = listeners.size > 0 && !!run?.clock && !run.clock.stoppedAt && !run.clock.pausedAt;
+    const ticks = listeners.size > 0 && !!run?.clock && (run.on || (!run.clock.stoppedAt && !run.clock.pausedAt));
     if (ticks && !timer) timer = setInterval(() => { void rest(); show(); }, 1000);
     if (!ticks && timer) { clearInterval(timer); timer = null; }
   }
@@ -87,9 +109,9 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
   function keep(): Promise<void> {
     writing = writing.then(async () => {
       if (!run) return AsyncStorage.removeItem(LIVE_RUN_KEY);
-      const { userId, kind, clock, count, atStop } = run;
+      const { userId, kind, clock, count, rested } = run;
       if (!clock) return undefined;
-      const saved: Saved = { userId, kind, clock, sum: sumOf(count), atStop: atStop && sumOf(atStop) };
+      const saved: Saved = { userId, kind, clock, sum: sumOf(count), rested };
       return AsyncStorage.setItem(LIVE_RUN_KEY, JSON.stringify(saved));
     }).catch(() => logger.warn('liveRun', 'the sum was not kept'));
     return writing;
@@ -111,25 +133,33 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
     reading ??= read().then((saved) => {
       if (!saved || run) return;
       const back = (sum: Sum): Count => begin(sum.from, sum.why === 'unmeasured' || sum.lastGoodAt === null ? sum.why : 'closed', sum);
-      run = { userId: saved.userId, kind: saved.kind, clock: saved.clock, count: back(saved.sum), atStop: saved.atStop && back(saved.atStop), leave: 'yes', on: true, awaited: Date.now() };
+      run = { userId: saved.userId, kind: saved.kind, clock: saved.clock, count: back(saved.sum), leave: 'yes', on: true, awaited: Date.now(), way: wayFrom(Date.now(), saved.sum), rested: !!saved.rested };
     }).finally(() => { reading = null; });
     return reading;
   }
 
   // ---- The phone on and off ----
+  /** One after the other: a Stop and a Go on right after it reach the phone in that order. */
+  let turning: Promise<unknown> = Promise.resolve();
+  function turn<T>(job: () => Promise<T>): Promise<T> {
+    const next = turning.then(job);
+    turning = next;
+    return next;
+  }
+  const wanted = (r: Run): boolean => isMeasured(r.kind) && r.leave === 'yes' && !resting(r);
   /** Measures when it should and does not: after a start, a yes, another kind, and when the app is in front again. */
   async function measure(): Promise<void> {
     const r = run;
     if (!r?.clock) return;
-    const wanted = isMeasured(r.kind) && r.leave === 'yes' && !resting(r);
-    if (!wanted) {
+    if (!wanted(r)) {
       await off(r);
     } else if (!r.on || !(await phone.isOn())) {
       r.on = true;
       r.awaited = Date.now();
-      const began = await phone.begin(nounOf(r.kind));
+      r.way = wayFrom(r.awaited, r.count);
+      const began = await turn(() => phone.begin(nounOf(r.kind)));
       if (run !== r) { if (!run) await phone.end(); return; }
-      if (!began) { r.leave = 'missing'; r.on = false; r.count = unmeasured(r.count); }
+      if (!began) { r.leave = 'missing'; r.on = false; r.count = unmeasured(r.count); } else if (!wanted(r)) await off(r);
     }
     await changed();
   }
@@ -137,15 +167,22 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
   async function off(r: Run): Promise<void> {
     if (!r.on) return;
     r.on = false;
-    r.count = unmeasured(r.count);
-    await phone.end();
+    // After Stop the last place stays in memory: a Stop that is taken back at once is joined to it.
+    if (!r.clock?.stoppedAt) r.count = unmeasured(r.count);
+    await turn(() => phone.end());
   }
-  const resting = ({ clock }: Run, now = Date.now()): boolean => {
-    const since = Math.min(clock?.stoppedAt ?? Infinity, clock?.pausedAt ?? Infinity);
-    return now - since > REST_MS;
-  };
+  /** "Only while you record": after Stop the location is off at once; in a pause, or with nobody there, after a while. */
+  const resting = (r: Run, now = Date.now()): boolean =>
+    !!r.clock?.stoppedAt || now - (r.clock?.pausedAt ?? Infinity) > REST_MS || (away && (still(r) || now - Math.max(r.count.lastGoodAt ?? 0, r.awaited) > IDLE_MS));
   async function rest(): Promise<void> {
-    if (run?.on && resting(run)) await measure();
+    const r = run;
+    if (!r?.on || !r.clock) return;
+    // The run ended where its way did. Without a way at all, or without a good point, nobody knows, and the clock goes on.
+    if (!r.clock.pausedAt && !r.clock.stoppedAt && r.way.made && still(r)) {
+      r.clock = paused(r.clock, r.way.at);
+      r.rested = true;
+    }
+    if (resting(r)) await measure();
   }
 
   async function onPoints(points: Point[]): Promise<void> {
@@ -154,12 +191,15 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
     // A run that was ended while the app was away: the phone is told once more.
     if (!r) return phone.end();
     const fastest = fastestOf(r.kind);
-    if (!r.clock || !r.on || fastest === null) return undefined;
-    const { pausedAt, stoppedAt } = r.clock;
+    // The phone was told to stop and goes on: it is told once more. What it saw before Stop still counts.
+    if (!r.on) await turn(() => phone.end());
+    if (run !== r || !r.clock || fastest === null || (!r.on && !r.clock.stoppedAt)) return undefined;
+    const last = Math.min(r.clock.pausedAt ?? Infinity, r.clock.stoppedAt ?? Infinity);
     for (const p of [...points].sort((a, b) => a.at - b.at)) {
-      if (pausedAt && p.at > pausedAt) continue;
-      if (r.atStop && stoppedAt && p.at <= stoppedAt) r.atStop = add(r.atStop, p, fastest);
-      r.count = add(r.count, p, fastest);
+      if (p.at > last) continue;
+      const before = r.count;
+      r.count = add(before, p, fastest);
+      r.way = wayOn(r.way, before, r.count);
     }
     await rest();
     return changed();
@@ -184,6 +224,7 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
   /** The app is in front: a yes or a no may have been given in the settings, and the system may have ended the measuring. */
   async function inFront(): Promise<void> {
     if (!run?.clock || !isMeasured(run.kind) || run.leave === 'ask') return show();
+    if (!run.on) run.awaited = Date.now();
     const leave = await phone.look();
     return allowed(leave === 'ask' ? 'no' : leave);
   }
@@ -198,7 +239,7 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
   }
   async function start(kind: string): Promise<void> {
     if (!owner || run?.clock) return;
-    const r: Run = { userId: owner, kind, clock: null, count: begin(0, 'finding'), atStop: null, leave: 'ask', on: false, awaited: 0 };
+    const r: Run = { userId: owner, kind, clock: null, count: begin(0, 'finding'), leave: 'ask', on: false, awaited: 0, way: wayFrom(0, begin(0, 'finding')), rested: false };
     run = r;
     const leave = isMeasured(kind) ? await phone.look() : 'yes';
     if (run === r) await allowed(leave);
@@ -214,8 +255,9 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
       return () => { listeners.delete(listener); show(); };
     },
     async open(userId) {
-      if (!watching) AppState.addEventListener('change', (state) => { if (state === 'active') void inFront(); });
+      if (!watching) AppState.addEventListener('change', (state) => { away = state === 'background'; if (state === 'active') void inFront(); });
       watching = true;
+      away = false;
       if (!run) await takeUp();
       if (run && run.userId !== userId) await end();
       owner = userId;
@@ -241,12 +283,15 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
       const { clock } = run;
       if (clock.stoppedAt) {
         run.clock = { ...clock, stoppedAt: undefined };
-        run.atStop = null;
+        // Nobody measured meanwhile: a short while is joined by a straight line, a longer one is told.
+        if (!clock.pausedAt && run.count.last && Date.now() - run.count.from > JOINED_MS) run.count = unmeasured(run.count);
       } else if (clock.pausedAt) {
         const now = Date.now();
         run.clock = goesOn(clock, now);
         run.count = begin(now, run.on ? 'signal' : 'unmeasured', until(run.count, clock.pausedAt));
         run.awaited = now;
+        run.way = wayFrom(now, run.count);
+        run.rested = false;
       }
       show();
       void measure();
@@ -254,8 +299,8 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
     stop() {
       if (!run?.clock || run.clock.stoppedAt) return;
       run.clock = { ...run.clock, stoppedAt: Date.now() };
-      run.atStop = run.count;
       void changed();
+      void measure();
     },
     async changeKind(kind) {
       if (!run || run.kind === kind) return;

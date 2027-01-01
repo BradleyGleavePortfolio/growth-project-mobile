@@ -18,6 +18,8 @@ import { Answer, BigNumber, Chip, MoreRow, PauseStop, Question, Quiet, RunFrame,
 import { liveWords as l, runWords as w, saidSoFar } from './runWords';
 
 const c = lineColors.light;
+/** A question's size on a low phone. */
+const LOW = 40;
 /** The server keeps no longer one; the whole day is long enough for a hike. */
 const MOST_MINUTES = 1440;
 const MOST_METERS = 1_000_000;
@@ -82,7 +84,7 @@ export function RunAsk(props: RunAskProps): React.ReactElement {
   return (
     <RunFrame testID={`run-${step}`} {...top}>
       {head}
-      <Question text={step === 'when' ? w.when : w.felt} />
+      <Question text={step === 'when' ? w.when : w.felt} short={LOW} />
       {live ? <Text allowFontScaling={false} style={inter(small, c.soft)}>{l.thenSaved}</Text> : null}
       <View style={local.air} />
       {pills.map(({ id, ...pill }) => <Answer key={id} testID={`run-answer-${id}`} {...pill} />)}
@@ -115,7 +117,7 @@ export function KindPage({ last, more, now, line, system, onMore, onKind, onUnit
   );
   return (
     <RunFrame testID="run-kind" {...top}>
-      <Question text={w.which} style={more || now || low ? undefined : local.which} />
+      <Question text={w.which} short={LOW} style={more || now || low ? undefined : local.which} />
       {line ? <Text allowFontScaling={false} style={[inter(small, c.soft), local.day]}>{line}</Text> : null}
       <View style={local.air} />
       {rows.map((kind, i) => row(kind, !more && i === 0 && first ? w.lastTime(facts) : ''))}
@@ -157,7 +159,7 @@ function NumberPage({ step, answers, system, last = [], change, live, onAnswer, 
   const again = long ? undefined : last.find((one) => one.kind === kind && one.meters)?.meters;
   return (
     <RunFrame testID={`run-${step}`} {...top} button={given ? { label: change ? w.ok : w.next, onPress: next } : undefined} onRoom={page}>
-      <View {...part('head')}>{treadmill && low ? null : head}<Question text={long ? w.long : treadmill ? l.treadmillFar : w.far} short={treadmill ? 31 : undefined} /></View>
+      <View {...part('head')}>{treadmill && low ? null : head}<Question text={long ? w.long : treadmill ? l.treadmillFar : w.far} short={treadmill ? 31 : LOW} /></View>
       <BigNumber
         value={text} onChange={type} onSubmit={next} whole={places === 0} room={room} label={long ? w.long : w.far}
         unit={long ? 'min' : unitWord(unit, n || undefined)}
@@ -198,7 +200,7 @@ function HourPage({ answers, at, onAt, onHour, head, top }: {
     return (
       <RunFrame testID="run-days" {...top}>
         {head}
-        <Question text={w.whichDay} />
+        <Question text={w.whichDay} short={LOW} />
         <View style={local.air} />
         {[1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, -n)).map((day) => (
           <HapticPressable key={day} intent="light" onPress={() => onAt(day)} accessibilityRole="button" testID={`run-day-${day}`} style={({ pressed }: { pressed: boolean }) => [local.kind, local.low, pressed && frame.pressed]}>
@@ -213,7 +215,7 @@ function HourPage({ answers, at, onAt, onHour, head, top }: {
     return (
       <RunFrame testID="run-day-hours" {...top}>
         {head}
-        <Question text={w.hour} />
+        <Question text={w.hour} short={LOW} />
         <Text allowFontScaling={false} style={[inter(small, c.soft), local.day]}>{capital(dayText(at, now))}</Text>
         {halfHoursOf(at, now, answers.seconds).map(({ part, hours }) => (
           <View key={part}><Text allowFontScaling={false} style={[inter(small, c.soft), local.partOfDay]}>{part}</Text>{grid(hours)}</View>
@@ -227,7 +229,7 @@ function HourPage({ answers, at, onAt, onHour, head, top }: {
   return (
     <RunFrame testID="run-hour" {...top}>
       {head}
-      <Question text={w.hour} />
+      <Question text={w.hour} short={LOW} />
       <View style={local.air} />
       {grid(newest)}
       <View style={local.moreRows}>

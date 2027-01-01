@@ -1,4 +1,4 @@
-// COACH-INSETS-A-134 (agent 134, B13 B28 B39 B16 B29): the coach drafts, inbox, thread, risk board, client
+// COACH-INSETS-A-134 (agent 134, B13 B28 B39 B16 B29): the coach drafts, inbox, thread, client
 // detail and team screens take their top from the shared Screen primitive (react-native-safe-area-context
 // insets + 12), never a fixed 56/60, and their corners from the rounded radius tokens (owner 17:07 "nice
 // rounded corners, luxurious, not rectangles"), never a literal.
@@ -18,9 +18,6 @@ jest.mock('@react-navigation/native', () => ({
   usePreventRemove: jest.fn(),
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach' }) }));
-jest.mock('../../../services/ptmApi', () => ({
-  ptmApi: { getMyRiskBoard: jest.fn(async () => ({ data: { items: [], next_cursor: null } })), getRiskBoard: jest.fn() },
-}));
 jest.mock('../../../api/subCoachApi', () => ({ subCoachApi: { listSubCoaches: jest.fn(async () => ({ data: [] })) } }));
 jest.mock('../../../api/coachAi', () => ({
   __esModule: true,
@@ -33,7 +30,6 @@ jest.mock('../../../api/coachAi', () => ({
 }));
 jest.mock('../../../components/coach/ai-builder/useAiBuilder', () => ({ fireAiHaptic: jest.fn() }));
 
-import RiskBoardScreen from '../RiskBoardScreen';
 import AIWorkoutDraftScreen from '../AIWorkoutDraftScreen';
 import ClientReassignModal from '../ClientReassignModal';
 
@@ -49,12 +45,6 @@ const mount = (el: React.ReactElement, d: Device) =>
 const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, number>;
 
 describe.each(DEVICES)('coach screens on $name', (d) => {
-  it('Risk board sits insets.top + 12 under the status bar, title 12 lower like the Clients tab', async () => {
-    const v = await mount(<RiskBoardScreen />, d);
-    expect(flat(await v.findByTestId('risk-board')).paddingTop).toBe(d.insets.top + layout.statusBarGap);
-    expect(v.getByText('Risk Board')).toBeTruthy();
-  });
-
   it('AI workout draft sits insets.top + 12 under the status bar with Back still first', async () => {
     const v = await mount(<AIWorkoutDraftScreen />, d);
     expect(flat(await v.findByTestId('ai-workout-draft')).paddingTop).toBe(d.insets.top + layout.statusBarGap);
@@ -76,7 +66,7 @@ describe.each(DEVICES)('coach screens on $name', (d) => {
 const DIR = path.resolve(__dirname, '..');
 const FILES = [
   'AIWorkoutDraftScreen.tsx', 'CoachInboxV2.tsx', 'ClientMessagesScreen.tsx', 'MessagesScreen.tsx',
-  'ClientInsightScreen.tsx', 'RiskBoardScreen.tsx', 'client-detail/styles.ts', 'ClientReassignModal.tsx',
+  'ClientInsightScreen.tsx', 'client-detail/styles.ts', 'ClientReassignModal.tsx',
   'SubCoachDetailScreen.tsx', 'CoachTeamProfileScreen.tsx',
 ];
 const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');

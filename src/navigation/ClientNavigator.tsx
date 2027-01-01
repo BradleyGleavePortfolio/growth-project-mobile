@@ -59,6 +59,8 @@ import { summaryHidesTabBar } from './workoutSummaryTabBar';
 import WorkoutHistoryEditScreen from '../screens/client/WorkoutHistoryEditScreen';
 import RunLogScreen from '../screens/client/run/RunLogScreen';
 import type { SavedRun } from '../utils/run/runLog';
+import OwnWorkoutScreen from '../screens/client/own/OwnWorkoutScreen';
+import type { Past, SavedOwn } from '../utils/own/ownWorkout';
 import RoutineBuilderScreen from '../screens/client/RoutineBuilderScreen';
 // Mux video + exercise library v1 (feat/video-library-v1-mobile).
 // Library lists from /exercise-catalog; Detail mints a signed Mux HLS URL.
@@ -66,7 +68,6 @@ import ExerciseLibraryScreen from '../screens/client/ExerciseLibraryScreen';
 import ExerciseDetailScreen from '../screens/client/ExerciseDetailScreen';
 import NotificationsScreen from '../screens/client/NotificationsScreen';
 import MessagesScreen from '../screens/client/MessagesScreen';
-import MessagesInboxScreen from '../screens/client/MessagesInboxScreen';
 import LearnScreen from '../screens/client/learn/LearnScreen';
 import LearnLessonScreen from '../screens/client/learn/LearnLessonScreen';
 import LearnGuidelinesScreen from '../screens/client/learn/LearnGuidelinesScreen';
@@ -110,6 +111,10 @@ import PackageCheckoutScreen from '../screens/client/PackageCheckoutScreen';
 import ClientDailyMealPlanScreen from '../screens/client/ClientDailyMealPlanScreen';
 import FoodWeekScreen from '../screens/client/foodweek/FoodWeekScreen';
 import KitchenScreen from '../screens/client/kitchen/KitchenScreen';
+import BuiltMealScreen from '../screens/client/builtmeal/BuiltMealScreen';
+import type { BuiltMeal } from '../lib/builtMeal/types';
+import type { MealType } from '../types';
+import type { PlanLink } from '../utils/log/planLink';
 import ClientWorkoutViewerScreen from '../screens/client/ClientWorkoutViewerScreen';
 import YourWeeksScreen from '../screens/client/workouts/YourWeeksScreen';
 import WorkoutAssignmentDetailScreen from '../screens/client/WorkoutAssignmentDetailScreen';
@@ -190,12 +195,14 @@ const ProtectedWorkoutScreen = withProtectedScreen(WorkoutScreen, OWN);
 const ProtectedActiveWorkoutScreen = withProtectedScreen(ActiveWorkoutScreen, OWN);
 const ProtectedWorkoutHistoryEditScreen = withProtectedScreen(WorkoutHistoryEditScreen, OWN);
 const ProtectedRunLogScreen = withProtectedScreen(RunLogScreen, OWN);
+const ProtectedOwnWorkoutScreen = withProtectedScreen(OwnWorkoutScreen, OWN);
 const ProtectedClientWorkoutViewerScreen = withProtectedScreen(ClientWorkoutViewerScreen, OWN);
 const ProtectedYourWeeksScreen = withProtectedScreen(YourWeeksScreen, OWN);
 const ProtectedWorkoutAssignmentDetailScreen = withProtectedScreen(WorkoutAssignmentDetailScreen, OWN);
 const ProtectedClientDailyMealPlanScreen = withProtectedScreen(ClientDailyMealPlanScreen, OWN);
 const ProtectedFoodWeekScreen = withProtectedScreen(FoodWeekScreen, OWN);
 const ProtectedKitchenScreen = withProtectedScreen(KitchenScreen, OWN);
+const ProtectedBuiltMealScreen = withProtectedScreen(BuiltMealScreen, OWN);
 const ProtectedFastingScreen = withProtectedScreen(FastingScreen, OWN);
 const ProtectedLogScreen = withProtectedScreen(LogScreen, OWN);
 const ProtectedClientMacrosScreen = withProtectedScreen(ClientMacrosScreen, OWN);
@@ -246,8 +253,6 @@ export type HomeStackParamList = {
   NotificationPreferences: undefined;
   /** Coach contact card opened from the client Messages thread header. */
   ContactView: MoreStackParamList['ContactView'];
-  /** C3B-S2: the Messages list (coach and Roman), opened from Home while Style B is on. */
-  MessagesInbox: undefined;
   /** #HEALTH-PAGES: the same Health page (and its two inner routes), opened from the rings Home. */
   Health: MoreStackParamList['Health'];
   WearableMetricDetail: MoreStackParamList['WearableMetricDetail'];
@@ -287,6 +292,8 @@ export type WorkoutStackParamList = {
   WorkoutHistoryEdit: { workout: string };
   /** RUN-LOG-M: a run asked question by question. `last`: the newest of each kind; `open`: a saved one, on its page. */
   RunLog: { last?: SavedRun[]; open?: SavedRun; start?: boolean } | undefined;
+  /** OWN-WORKOUT-M. `live`: it goes on now, else it is written down later; `open`: a saved one, on its page. */
+  OwnWorkout: { live: boolean; past?: Past[]; open?: SavedOwn };
   RoutineBuilder: { routineId?: string } | undefined;
   CoachGuidelines: undefined;
   /**
@@ -466,7 +473,12 @@ function backOnlyHeader(title = '', onMasthead: boolean | string = false) {
 const PLAN_BAND = lightTokens.surface.forestBand;
 
 /** RECIPES-FOOD-M (owner #CABO-E34): Food's own stack over the Food day. What is opened from Food stays there: the tab stays lit, Back leads to the day. */
-export type FoodStackParamList = { FoodDay: undefined }
+export type FoodStackParamList = {
+  /** `editEntry`: a line of the day whose sheet opens once (BOWL-PHONE: "Move or delete" in the restaurant builder). */
+  FoodDay: { editEntry?: string } | undefined;
+  /** BOWL-PHONE: the restaurant builder: a new meal for a day, `meal` to start from, or `entry`, a line of the day, to change. */
+  BuiltMeal: { chain: string; date: string; mealType: MealType; link?: PlanLink; meal?: BuiltMeal; entry?: { id: string; foodItemId: string } };
+}
   & Pick<MoreStackParamList, 'Kitchen' | 'Recipes' | 'RecipeDetail' | 'PrepGuide' | 'GroceryList' | 'PlanMeal' | 'FoodWeek' | 'ClientDailyMealPlan'>;
 
 const Tab           = createBottomTabNavigator<ClientTabParamList>();
@@ -563,7 +575,6 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <HomeStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage(onDay1Saved)}</HomeStackNav.Screen>
       <HomeStackNav.Screen name="Notifications"         component={NotificationsScreen} />
       <HomeStackNav.Screen name="Messages"              component={MessagesScreen} />
-      <HomeStackNav.Screen name="MessagesInbox"         component={MessagesInboxScreen} />
       {/* The Messages header opens the coach contact card (Mute, Block User). */}
       <HomeStackNav.Screen name="ContactView"           component={ContactView} />
       {/* Phase 9 — Notification center screens */}
@@ -615,6 +626,8 @@ function WorkoutStackNavigator() {
       <WorkoutStackNav.Screen name="WorkoutHistoryEdit" component={ProtectedWorkoutHistoryEditScreen} />
       {/* The phone's own back asks first while the clock runs, as in the workout. */}
       <WorkoutStackNav.Screen name="RunLog" component={ProtectedRunLogScreen} options={{ gestureEnabled: false }} />
+      {/* The phone's own back asks first while one is open, as in the workout. */}
+      <WorkoutStackNav.Screen name="OwnWorkout" component={ProtectedOwnWorkoutScreen} options={{ gestureEnabled: false }} />
       <WorkoutStackNav.Screen name="RoutineBuilder"  component={ProtectedRoutineBuilderScreen} />
       {featureFlags.learnHub && <WorkoutStackNav.Screen name="CoachGuidelines" component={LearnGuidelinesScreen} />}
       {/* Mux video + exercise library v1. */}
@@ -644,10 +657,12 @@ function FoodStackNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps) {
       }}
     >
       <FoodStackNav.Screen name="FoodDay" options={{ title: 'Food' }}>
-        {({ navigation }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
+        {({ navigation, route }) => <ProtectedLogScreen suspended={day1NoteVisible} onSaved={() => {
           if (navigation.isFocused()) onDay1Saved?.('first_meal');
-        }} />}
+        }} editEntry={route.params?.editEntry} onEditEntry={() => navigation.setParams({ editEntry: undefined })} />}
       </FoodStackNav.Screen>
+      {/* A swipe from the edge would drop a meal half built; the page's own Back goes one step back. */}
+      <FoodStackNav.Screen name="BuiltMeal" options={{ gestureEnabled: false }}>{() => <ProtectedBuiltMealScreen onSaved={() => onDay1Saved?.('first_meal')} />}</FoodStackNav.Screen>
       <FoodStackNav.Screen name="Recipes" component={ShopTabs} />
       <FoodStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
       <FoodStackNav.Screen name="PrepGuide" component={PrepGuideScreen} />
@@ -917,13 +932,15 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       />
       <Tab.Screen
         name="Log"
-        options={{
+        options={({ route }) => ({
           tabBarAccessibilityLabel: 'Log food',
           title: 'Food',
           tabBarIcon: ({ color }) => (
             <Ionicons name="restaurant-outline" size={24} color={color} />
           ),
-        }}
+          // BOWL-PHONE: the builder is the whole screen, its button at the foot, as drawn.
+          ...(getFocusedRouteNameFromRoute(route) === 'BuiltMeal' ? { tabBarStyle: { display: 'none' as const } } : {}),
+        })}
       >
         {() => <FoodStackNavigator onDay1Saved={onDay1Saved} day1NoteVisible={day1NoteVisible} />}
       </Tab.Screen>

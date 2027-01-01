@@ -118,7 +118,7 @@ describe('LS-933R4 B1 immediate closed-refusal feedback', () => {
     await waitFor(() => expect(view.queryByTestId(many ? 'lookup-az-c1' : 'lookup-row-c1')).toBeTruthy());
     await act(async () => undefined);
     await tap(view);
-    await fireEvent.changeText(view.getByLabelText('Nudge title'), 'Check in');
+    await fireEvent.press(view.getByLabelText('Write your own'));
     await fireEvent.changeText(view.getByLabelText('Nudge message'), 'How are you doing?');
     await fireEvent.press(view.getByText('Send'));
     await waitFor(() => expect(view.queryByLabelText('Nudge message')).toBeNull());

@@ -90,6 +90,12 @@ function withSource(item: RawFoodItem): Pick<SearchResult, 'from_open_food_facts
   return theirs ? { from_open_food_facts: true } : {};
 }
 
+// BOWL-PHONE: a meal built at a counter carries the tags `built` and built:<chain>; the day opens it in the builder.
+function withChain(item: RawFoodItem): Pick<SearchResult, 'built_at'> {
+  const tag = Array.isArray(item.tags) ? item.tags.find((t) => typeof t === 'string' && /^built:./.test(t)) : undefined;
+  return tag ? { built_at: tag.slice('built:'.length) } : {};
+}
+
 // FOOD-PAGES-WEEK-ONE-M: only a count that can be logged; anything else is left out.
 function withTypedServings({ typed_servings: count }: RawFoodItem): Pick<SearchResult, 'typed_servings'> {
   return typeof count === 'number' && Number.isFinite(count) && count > 0 ? { typed_servings: count } : {};
@@ -125,6 +131,7 @@ export const mapFoodItem = (item: RawFoodItem): SearchResult => {
     food_category: item.food_category ?? item.category,
     ...withGroup(item),
     ...withSource(item),
+    ...withChain(item),
     ...withTypedServings(item),
   };
 };

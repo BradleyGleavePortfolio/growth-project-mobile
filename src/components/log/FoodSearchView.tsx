@@ -36,6 +36,8 @@ const TAB_WORDS: Record<BrowseTab, string> = { recent: 'Recent', frequent: 'Freq
 interface Props {
   /** What the sheet puts over the tools, first in the block that scrolls with the foods. */
   over?: React.ReactNode;
+  /** BOWL-PHONE: what stands right under the search box, whatever the search itself answers. */
+  underSearch?: React.ReactNode;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onClearSearch: () => void;
@@ -84,11 +86,11 @@ interface Props {
 const shownNumber = (value: number) => Number.isFinite(value) ? String(Math.round(value)) : '—';
 
 // STYLEC-916 (C2 C_add): one portion and protein line, and the calories of that same portion.
-// A food from the log shows the portion logged last time; any other food shows its nutrition basis.
+// A food from the log shows the portion logged last time; any other food the portion its page opens on.
 export function foodRowFacts(item: SearchResult): { line: string; kcal: string } {
   let portion = item.nutrient_basis === 'PER_SERVING' ? (item.serving_size || '1 serving') : '100 g';
   let { calories, protein } = item;
-  // FOOD-SEARCH-M: a label serving the server sent shows as its default pick logs it (one serving, labelServing.ts).
+  // FOOD-SEARCH-M, FOOD-FIRST: a serving of its own shows as its default pick logs it (one serving, labelServing.ts).
   const label = labelServingFacts(item);
   if (label) ({ portion, calories, protein } = label);
   if (item.last_quantity && item.last_quantity > 0 && item.last_unit) {
@@ -121,7 +123,7 @@ function FoodThumb({ item }: { item: SearchResult }) {
   return <FoodImage name={item.name || '?'} size={48} drawn drawing={drawingFor(item.name, item.food_group)} />;
 }
 
-function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void }) {
+export function FoodRow({ item, onPress, art }: { item: SearchResult; onPress: () => void; /** Its own drawing, in the photo's place. */ art?: React.ReactNode }) {
   const styles = makeStyles(useTheme().semanticColors);
   const facts = foodRowFacts(item);
   return (
@@ -132,7 +134,7 @@ function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void })
       accessibilityRole="button"
       accessibilityLabel={`${item.name}, ${facts.line}, ${facts.kcal} kcal`}
     >
-      <FoodThumb item={item} />
+      {art ?? <FoodThumb item={item} />}
       <View style={styles.searchResultLeft}>
         <Text style={styles.searchResultName}>{item.name}</Text>
         <Text style={styles.searchResultMacros}>{facts.line}</Text>
@@ -144,6 +146,7 @@ function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void })
 
 export default function FoodSearchView({
   over,
+  underSearch,
   searchQuery,
   onSearchChange,
   onClearSearch,
@@ -256,6 +259,7 @@ export default function FoodSearchView({
           </HapticPressable>
         )}
       </View>
+      {underSearch}
       {planMeal ? <Text style={styles.footnote} testID="food-search-footnote">{planMeal.footnote}</Text> : null}
       {corrected ? <Text style={styles.footnote} testID="food-search-corrected">Showing results for "{corrected}"</Text> : null}
 
@@ -362,7 +366,7 @@ export default function FoodSearchView({
             </View>
           ) : showEmpty ? (
             <View style={styles.emptyStateContainer}>
-              <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>
+              {underSearch && !searchError ? null : <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>}
               {searchError ? (
                 <>
                   {quickAddIt ? <Text style={styles.emptyStateSubtitle}>Check the connection and retry, or enter food details manually below.</Text> : null}

@@ -36,7 +36,7 @@ function holder(node: Json | (Json | string)[] | string | null, testID: string):
 }
 const H = { includeHiddenElements: true } as const;
 const colors = {} as ThemeColors;
-const props = { clientId: 'client-a', colors, styles: makeStyles(colors) };
+const props = { clientId: 'client-a', today: '2026-12-02', colors, styles: makeStyles(colors) };
 const get = api.get as jest.Mock;
 const flat = (style: unknown) => (StyleSheet.flatten(style as object) ?? {}) as { aspectRatio?: number };
 const OLD = 'https://signed.example/meal-1.jpg?sig=old';
@@ -85,7 +85,7 @@ describe('COACH-MEAL-PHOTO-M: the meal photo on the coach\'s food review', () =>
     const kids = card.children!.filter((c): c is Json => typeof c !== 'string');
     const photoAt = kids.findIndex((k) => k.props.testID === 'coach-meal-photo-m1');
     expect(kids[photoAt - 1].children).toEqual(['Food m1']);
-    expect(String(kids[photoAt + 1].children?.join(''))).toMatch(/^P: /);
+    expect(String(kids[photoAt + 1].children?.join(''))).toMatch(/^30 g protein, /);
   });
 
   it('a link the server could not sign draws the space\'s empty frame', async () => {

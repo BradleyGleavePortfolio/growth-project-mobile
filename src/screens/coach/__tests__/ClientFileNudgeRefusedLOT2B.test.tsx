@@ -51,12 +51,9 @@ jest.mock('../client-detail/FoodLogReviewSection', () => ({ FoodLogReviewSection
 jest.mock('../client-detail/ProgressTab', () => ({ ProgressTab: () => null }));
 jest.mock('../client-detail/HealthFitnessTab', () => ({ HealthFitnessTab: () => null }));
 jest.mock('../client-detail/SleepRecoveryTab', () => ({ SleepRecoveryTab: () => null }));
-jest.mock('../client-detail/NudgeModal', () => ({ NudgeModal: ({ visible, onSend, nudgeError, setNudgeTitle, setNudgeBody }: {
-  visible: boolean; onSend: () => void; nudgeError: string; setNudgeTitle: (s: string) => void; setNudgeBody: (s: string) => void;
-}) => {
+jest.mock('../client-detail/NudgeModal', () => ({ NudgeModal: ({ visible, onSend, nudgeError }: { visible: boolean; onSend: () => void; nudgeError: string }) => {
   const R = jest.requireActual('react');
   const RN = jest.requireActual('react-native');
-  R.useEffect(() => { if (visible) { setNudgeTitle('Checking in'); setNudgeBody('How was the week?'); } }, [visible]);
   return visible ? R.createElement(RN.View, null,
     R.createElement(RN.Text, null, 'nudge-modal-open'),
     R.createElement(RN.Pressable, { testID: 'nudge-send-ngm', onPress: onSend }),

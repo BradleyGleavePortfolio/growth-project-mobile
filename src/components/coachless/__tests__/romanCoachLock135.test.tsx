@@ -87,6 +87,8 @@ jest.mock('../../../api/clientPaymentsApi', () => ({
   clientPaymentsApi: { getEntitlement: () => mockGetEntitlement(), getPackages: jest.fn() },
 }));
 jest.mock('../../../services/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn() } }));
+// The line under Roman's greeting asks it; what it says stands in romanPrivacyLine.test.
+jest.mock('../../../hooks/useCoachChatClosed', () => ({ useCoachChatClosed: () => ({ known: false, closed: false }) }));
 
 import RomanChatScreen from '../../../screens/roman/RomanChatScreen';
 import AIGuideScreen from '../../../screens/client/AIGuideScreen';
