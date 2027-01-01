@@ -86,49 +86,8 @@ jest.mock('../lib/userCache', () => ({
   readUserCache: jest.fn(async () => mockUser),
 }));
 
-type Row = {
-  id: string; user_id: string; payload: string; client_key: string;
-  assignment_json: string | null; sync_status: string; server_id: string | null;
-};
-let mockRows: Row[] = [];
-const mockDb = {
-  runAsync: jest.fn(async (sql: string, args: unknown[]) => {
-    if (sql.includes('INSERT INTO workout_logs')) {
-      mockRows.push({
-        id: String(args[0]), user_id: String(args[4]), payload: String(args[5]),
-        client_key: String(args[6]), assignment_json: args[7] as string | null,
-        sync_status: 'pending', server_id: null,
-      });
-      return { changes: 1 };
-    }
-    if (sql.includes('assignment_json = NULL')) {
-      const row = sql.includes('WHERE client_key')
-        ? mockRows.find((r) => r.client_key === args[1])
-        : mockRows.find((r) => r.id === args[0]);
-      if (row) Object.assign(row, {
-        ...(sql.includes('WHERE client_key') ? { server_id: args[0], sync_status: 'synced' } : {}),
-        assignment_json: null,
-      });
-      return { changes: row ? 1 : 0 };
-    }
-    if (sql.includes("SET sync_status = 'synced'")) {
-      const row = mockRows.find((r) => r.id === args[1]);
-      if (row) Object.assign(row, { server_id: args[0], sync_status: 'synced' });
-      return { changes: row ? 1 : 0 };
-    }
-    throw new Error(`Unmodelled SQL in fixture: ${sql}`);
-  }),
-  getAllAsync: jest.fn(async (sql: string, args: unknown[]) => mockRows.filter((r) =>
-    r.user_id === args[0] && (sql.includes('assignment_json IS NOT NULL')
-      ? r.sync_status === 'synced' && r.assignment_json !== null
-      : r.sync_status === 'pending'))),
-  getFirstAsync: jest.fn(async (_sql: string, args: unknown[]) =>
-    mockRows.find((r) => r.client_key === args[0]) ?? null),
-};
-jest.mock('../offline/database', () => ({
-  getDatabase: jest.fn(async () => mockDb),
-  getDatabaseIfInitialised: jest.fn(async () => mockDb),
-}));
+const mockDb = (jest.requireActual('../offline/__fixtures__/phoneDatabase') as typeof import('../offline/__fixtures__/phoneDatabase')).keptPhone();
+jest.mock('expo-sqlite', () => ({ openDatabaseAsync: () => mockDb.openDatabaseAsync() }));
 jest.mock('../offline', () => ({
   ...jest.requireActual('../offline/sync/sync-engine'),
   triggerSync: jest.fn(async () => undefined),
@@ -142,7 +101,7 @@ import { createWorkoutOnce, workoutSaveKeyConfig } from '../offline/sync/workout
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockRows = [];
+  mockDb.clear();
   mockPost.mockResolvedValue({ data: { id: 'saved-log' } });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
@@ -177,8 +136,8 @@ it('WK-1-M R1: the Finish save and the queued retry after a lost answer send the
   const view = await render(<ActiveWorkoutScreen />);
   await finish(view);
   await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
-  expect(mockRows).toHaveLength(1);
-  const key = mockRows[0].client_key;
+  expect(mockDb.rows).toHaveLength(1);
+  const key = mockDb.rows[0].client_key;
   expect(key).toMatch(/^client-ls-workout:\d+$/);
   // The screen's own POST carried the queue key...
   expect(mockCreate.mock.calls[0][1]).toBe(key);
@@ -186,7 +145,7 @@ it('WK-1-M R1: the Finish save and the queued retry after a lost answer send the
   await act(async () => { await pushQueuedWorkouts(); });
   expect(mockPost).toHaveBeenCalledTimes(1);
   expect(mockPost.mock.calls[0][1]).toEqual({ headers: { 'Idempotency-Key': key } });
-  expect(mockPost.mock.calls[0][0]).toEqual(JSON.parse(mockRows[0].payload));
+  expect(mockPost.mock.calls[0][0]).toEqual(JSON.parse(String(mockDb.rows[0].payload)));
   await view.unmount();
 });
 
