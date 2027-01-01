@@ -1154,7 +1154,7 @@ export default function CoachNavigator() {
             ...([
               'CommunitySpaceChat', 'CommunitySpaceThread', 'CoachAnnounce', 'CoachCommunityNewSpace', 'CoachCommunityEditLayout',
               'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch',
-              'CoachChallengeEdit',
+              'CoachChallengeEdit', 'CoachChallenge',
             ].includes(getFocusedRouteNameFromRoute(route) ?? '') ? { tabBarStyle: { display: 'none' as const } } : {}),
           })}
         />

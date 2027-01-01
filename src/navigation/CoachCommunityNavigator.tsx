@@ -36,6 +36,7 @@ import CoachSpacesHomeScreen from '../screens/community/CoachSpacesHomeScreen';
 import CoachNewSpaceScreen from '../screens/community/CoachNewSpaceScreen';
 import CoachEditLayoutScreen from '../screens/community/CoachEditLayoutScreen';
 import CoachChallengeEditScreen from '../screens/community/CoachChallengeEditScreen';
+import CoachChallengeScreen from '../screens/community/CoachChallengeScreen';
 import CoachSpaceAccessScreen from '../screens/community/CoachSpaceAccessScreen';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
 import CoachSpaceSettingsScreen from '../screens/community/CoachSpaceSettingsScreen';
@@ -61,6 +62,7 @@ const K2_ROUTES: ReadonlySet<string> = new Set([
   'CoachCommunityInbox',
   'CoachCommunityCohortDetail',
   'CoachSpacePosting',
+  'CoachChallenge',
 ]);
 
 /** The pages under this stack's own bar in forest (forestBar): the strip behind the clock is the same green. */
@@ -161,9 +163,13 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
       ) : null}
       {/* COACH-EDIT-LAYOUT-M: Edit layout (l1); the menu behind the community's name opens it. */}
       <CoachCommunityStack.Screen name="CoachCommunityEditLayout" component={CoachEditLayoutScreen} options={{ headerShown: false }} />
-      {/* COACH-CHALLENGE-START-M, part 1: start and change a challenge. No door yet: its row in the menu comes with part 2. */}
+      {/* Start and change a challenge (COACH-CHALLENGE-START-M), and one that stands (CHALLENGE-DOOR). The doors are the row
+          behind the community's name and the Home's third tab. */}
       {featureFlags.communityChallenges ? (
         <CoachCommunityStack.Screen name="CoachChallengeEdit" component={CoachChallengeEditScreen} options={{ headerShown: false }} />
+      ) : null}
+      {featureFlags.communityChallenges ? (
+        <CoachCommunityStack.Screen name="CoachChallenge" component={CoachChallengeScreen} options={{ headerShown: false }} />
       ) : null}
       {/* VOICE-INBOX: a voice row in the inbox opens its note here. FR-865R4 (Sol R3 B7): the page draws its own deep
           Studio bar with Back (frame 05b), so the stack draws none over it. */}

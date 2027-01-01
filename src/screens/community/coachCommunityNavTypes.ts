@@ -62,6 +62,8 @@ export type CoachCommunityStackParamList = {
    * communityChallenges only.
    */
   CoachChallengeEdit: { challengeId?: string } | undefined;
+  /** CHALLENGE-DOOR: one challenge as its coach sees it. Registered with communityChallenges only. */
+  CoachChallenge: { challengeId: string };
   /** COACH-SPACE-ACCESS-M: Who has access (k04) for one space. */
   CoachSpaceAccess: { cohortId: string; cohortName?: string };
 };

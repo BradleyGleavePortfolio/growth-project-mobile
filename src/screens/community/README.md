@@ -231,7 +231,7 @@ The coach stack's first page is `CoachSpacesHomeScreen.tsx`, whatever `community
 `communitySpaceChat` say (COACH-OLD-PAGES-M; the page of before the spaces and its list of cohorts are gone), built to the goal pictures coach_1_home, coach_2_first_day,
 coach_3_activity and coach_8_menu (COACH-COMMUNITY-HOME-M, #DYN-E88, #ALM-E202). A deep
 masthead holds the community's letter, its name and a small chevron, one button; Search; and
-the two halves, Home and Activity (`HomeActivitySwitch`). The name is whole at every text size
+the two halves, Home and Activity, with Challenges as a third while there is one (`HomeActivitySwitch`). The name is whole at every text size
 (one line from 28 down to 22, then more lines, never dots); while nobody has chosen one
 (`named` false on the workspace answer, or the word "Community" from an older server) it is
 "{Coach}'s community".
@@ -378,16 +378,30 @@ Tests: `CSLLayers.test.tsx`, `D10CNewSpace.test.tsx`, `CSAMChangeVisibility.test
 ## Start and change a challenge (COACH-CHALLENGE-START-M, part 1)
 
 `CoachChallengeEditScreen.tsx` ("coach starts challenge - style B", pages B2, B3 and B7; route `CoachChallengeEdit { challengeId? }`,
-registered with the S v2 Home while `communityChallenges` is on) starts a challenge, and with an id changes that one. Nothing
-leads to it yet: the row in the menu behind the community's name comes with part 2. Its parts and the arithmetic of goal, days
+registered with the S v2 Home while `communityChallenges` is on) starts a challenge, and with an id changes that one. Its doors
+are in the next part. Its parts and the arithmetic of goal, days
 and name are in `components/community/coach/ChallengeFormParts.tsx`. Five ready tiles fill in goal and unit; the name writes
 itself until the coach types one, and the ready sentence stands only while it is 12 sessions. A challenge runs from 0:00 of
 its first day to 0:00 after its last, of the coach's phone. The month is this one while 14 days of it are left, else the next.
 It opens on the space Everyone (the default space where all can post); a public space has no board, so no Leaderboard row.
-Start sends once (`lib/sendOnce`), then the space's chat stands in the form's place. Change reads the challenge anew first,
+Start sends once (`lib/sendOnce`), then the challenge's own page stands in the form's place. The server keeps no key for a
+start, so Try again after a lost answer looks in the list first and opens the challenge that stands. Change reads the challenge anew first,
 keeps what that read said as its start, and sends only what is different. The unit can change only while the server says that
 nobody has joined (`joined_count` 0): a server that does not say it leaves the unit as it is. Once it has begun, only the last
 day moves. Wire: `coachChallengesApi.ts`, `useCoachChallenges.ts`. Tests: `CCSChallengeForm.test.tsx`.
+
+## The coach's challenges: the door, the tab, one challenge, its end (CHALLENGE-DOOR)
+
+Pages B1, B5, B6 and B8 of the same style. The door is "Start a challenge" in the sheet behind the community's name, after
+Events. It stands only where a challenge can be started (`challengesPlace`): `communityChallenges` on, a space that is no
+section, and a server with `POST /challenges/:id/end` and the counts. No answer names that server, so the spaces'
+`notify_mode`, which came with the same release, stands for it; before it nothing is asked and nothing shows.
+`CoachChallengesTab.tsx` is the Home's third tab while the community has a challenge: the newest large, the others small, the
+finished ones in rows, a plus. `CoachChallengeScreen.tsx` (route `CoachChallenge { challengeId }`) is one of them: joined and
+reached the goal, Change, End, the board of those who agreed to be shown (without the people the coach blocks), Open the
+chat. End asks first and everyone keeps their result; "Started by mistake? Remove it" asks once more and takes it away for
+everyone. One that has not begun can only be removed, a finished one has no buttons. A count the server did not send is left
+out, never a nought. Tests: `CHDChallengeDoor.test.tsx`.
 
 ## Public on TGP, the coach's half (COACH-PUBLIC-SPACE-M)
 

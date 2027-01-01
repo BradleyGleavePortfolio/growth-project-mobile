@@ -1,6 +1,7 @@
 /**
  * CoachHomeSheets (COACH-COMMUNITY-HOME-M; goal picture coach_8_menu, #ALM-E202): the sheet the coach's Community Home slides
- * up from the bottom. Two use it: a tap on the community's name (Inbox, Direct messages, Events, Reports, Edit layout) and a
+ * up from the bottom. Two use it: a tap on the community's name (Inbox, Direct messages, Events, Start a challenge, Reports,
+ * Edit layout) and a
  * press and hold on a space (its settings, who has access, a public one's invite). A row is an icon, a name and at most one
  * number. Community name (COACH-COMMUNITY-NAME-M) stands first behind the name and has the name of today at its right.
  *
@@ -23,16 +24,18 @@ const MENU = [
   { key: 'inbox', icon: 'mail', words: 'Inbox', to: 'CoachCommunityInbox' },
   { key: 'dms', icon: 'chat', words: 'Direct messages', to: 'CoachCommunityDmList' },
   { key: 'events', icon: 'calendar', words: 'Events', to: 'CoachCommunityEvents' },
+  { key: 'challenge', icon: 'trophy', words: 'Start a challenge', to: 'CoachChallengeEdit' },
   // Apple 1.2: Reports always stands here, also while none waits.
   { key: 'reports', icon: 'flag', words: 'Reports', to: 'CoachCommunityModeration' },
   { key: 'layout', icon: 'layers', words: 'Edit layout', to: 'CoachCommunityEditLayout' },
 ] as const;
 
 /** The rows whose page this phone has (a switch can leave one out), with the numbers that wait. `name`: what the community is
- * called, only for the coach who can change it; its row opens a sheet of its own (no `to`). */
-export const homeMenu = (pages: readonly string[], waiting: { inbox: number; reports: number }, name?: string): (SheetRow & { to?: string })[] => [
+ * called, only for the coach who can change it; its row opens a sheet of its own (no `to`). `starts`: a challenge can be
+ * started here (challengesPlace). */
+export const homeMenu = (pages: readonly string[], waiting: { inbox: number; reports: number }, name?: string, starts = false): (SheetRow & { to?: string })[] => [
   ...(name === undefined ? [] : [{ key: 'name', icon: 'edit', words: 'Community name', value: name } as const]),
-  ...MENU.filter((m) => pages.includes(m.to)).map((m) => ({ ...m, count: m.key === 'inbox' || m.key === 'reports' ? waiting[m.key] : 0 })),
+  ...MENU.filter((m) => pages.includes(m.to) && (m.key !== 'challenge' || starts)).map((m) => ({ ...m, count: m.key === 'inbox' || m.key === 'reports' ? waiting[m.key] : 0 })),
 ];
 
 export function CoachHomeSheet<T, R extends SheetRow>({ id, sheet, title, rows, onPick }: {
