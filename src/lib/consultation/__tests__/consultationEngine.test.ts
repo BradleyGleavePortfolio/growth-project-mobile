@@ -2,7 +2,7 @@
  * Consultation engine: conditions, validation, navigation order, chapter
  * progress, resume and the save payload. Pure functions, no rendering.
  */
-import { SCREENS, screenById } from '../definitions';
+import { QUESTIONS, SCREENS, screenById } from '../definitions';
 import {
   ageOn,
   answersForSave,
@@ -55,12 +55,12 @@ const def = (id: string) => {
 describe('definitions', () => {
   it('lists every contract screen in order, as data', () => {
     expect(SCREENS.map((s) => s.id)).toEqual([
-      'W1', 'P0', 'G1', 'G2', 'B1', 'B2', 'B3', 'B4', 'L1', 'L2', 'T1', 'T2', 'T3', 'T4',
-      'S1', 'S2', 'S3', 'S3b', 'N1', 'N2', 'N3', 'N4', 'N5',
-      'P', 'P8', 'C1',
+      'W1', 'P0', 'G1', 'B2', 'B3', 'B4', 'L', 'T', 'T3', 'S', 'W', 'N', 'P', 'P8', 'C1',
     ]);
-    expect(def('P').parts?.map((s) => s.id)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']);
-    for (const s of SCREENS) {
+    expect(SCREENS.flatMap((s) => (s.parts ? [[s.id, ...s.parts.map((p) => p.id)].join(' ')] : []))).toEqual([
+      'L L1 B1', 'T T1 N4', 'S S1 S2', 'W S3 S3b', 'N N1 N2', 'P P1 P2 P3 P4 P5 P6 P7',
+    ]);
+    for (const s of [...SCREENS, ...QUESTIONS]) {
       expect(typeof s.chapter).toBe('number');
       expect(s.template).toBeTruthy();
       expect(s.question.length).toBeGreaterThan(0);
@@ -73,7 +73,7 @@ describe('definitions', () => {
 
   it('copy follows Quiet Luxury: no exclamation marks, no emoji, no em dashes', () => {
     const strings: string[] = [];
-    for (const s of SCREENS) {
+    for (const s of [...SCREENS, ...QUESTIONS]) {
       strings.push(s.question, s.roman ?? '', s.why ?? '', s.sub ?? '', s.cta ?? '');
       for (const o of s.options ?? []) strings.push(o.label, o.sub ?? '');
       for (const o of s.detail?.chipsOptions ?? []) strings.push(o.label);
@@ -203,11 +203,8 @@ describe('conditions', () => {
   });
 
   it('navigation skips hidden screens in both directions', () => {
-    const gym = fullAnswers({ S3: 'gym' });
-    expect(nextScreenId('S3', gym)).toBe('N1');
-    expect(previousScreenId('N1', gym)).toBe('S3');
-    const home = fullAnswers();
-    expect(nextScreenId('S3', home)).toBe('S3b');
+    expect(previousScreenId('C1', fullAnswers())).toBe('P');
+    expect(previousScreenId('C1', fullAnswers({ P3: 'yes' }))).toBe('P8');
     expect(nextScreenId('P', fullAnswers())).toBe('C1');
     expect(nextScreenId('P', fullAnswers({ P3: 'yes' }))).toBe('P8');
     expect(nextScreenId('P8', fullAnswers({ P3: 'yes' }))).toBe('C1');
@@ -374,15 +371,13 @@ describe('validation', () => {
 
   it('the full sample answer set is complete', () => {
     expect(requiredComplete(fullAnswers(), NOW)).toBe(true);
-    expect(firstIncompleteScreenId(fullAnswers({ L1: undefined }), NOW)).toBe('L1');
+    expect(firstIncompleteScreenId(fullAnswers({ L1: undefined }), NOW)).toBe('L');
   });
 });
 
 describe('chapter progress', () => {
   it('reports position within the chapter from visible screens', () => {
-    expect(chapterProgress('B3', fullAnswers())).toEqual({ chapter: 2, position: 3, count: 4, totalChapters: 8 });
-    expect(chapterProgress('S3', fullAnswers()).count).toBe(4);
-    expect(chapterProgress('S3', fullAnswers({ S3: 'gym' })).count).toBe(3);
+    expect(chapterProgress('B3', fullAnswers())).toEqual({ chapter: 2, position: 2, count: 3, totalChapters: 8 });
     expect(chapterProgress('P', fullAnswers()).count).toBe(1); // P1-P7 on one page (START-SHORT)
     expect(chapterProgress('P', fullAnswers({ P1: 'yes' })).count).toBe(2); // + P8
   });
@@ -394,10 +389,10 @@ describe('chapter progress', () => {
 
   it('marks chapter ends as save points', () => {
     const a = fullAnswers();
-    expect(endsChapter('G2', a)).toBe(true);
-    expect(endsChapter('G1', a)).toBe(false);
-    expect(endsChapter('S3b', a)).toBe(true);
-    expect(endsChapter('S3', fullAnswers({ S3: 'gym' }))).toBe(true);
+    expect(endsChapter('B4', a)).toBe(true);
+    expect(endsChapter('B3', a)).toBe(false);
+    expect(endsChapter('P', a)).toBe(true);
+    expect(endsChapter('P', fullAnswers({ P1: 'yes' }))).toBe(false);
     expect(endsChapter('C1', a)).toBe(true);
   });
 });
@@ -410,19 +405,18 @@ describe('resume', () => {
   it('returns to the saved screen when it is still visible', () => {
     expect(resumeScreenId('P0', answersBeforeSafety(), NOW)).toBe('P0');
     expect(resumeScreenId('P', answersBeforeSafety(), NOW)).toBe('P');
-    expect(resumeScreenId('N3', answersBeforeSafety(), NOW)).toBe('N3');
+    expect(resumeScreenId('S', answersBeforeSafety(), NOW)).toBe('S');
   });
 
   it('returns to an earlier gap before the saved screen', () => {
     const a = answersBeforeSafety();
     delete a.L1;
-    expect(resumeScreenId('N3', a, NOW)).toBe('L1');
+    expect(resumeScreenId('N', a, NOW)).toBe('L');
   });
 
   it('falls back to the first gap when the saved screen is now hidden', () => {
     const a = answersBeforeSafety();
-    a.S3 = 'gym';
-    expect(resumeScreenId('S3b', a, NOW)).toBe('P');
+    expect(resumeScreenId('P8', a, NOW)).toBe('P');
   });
 
   it('resumes at the summary when everything is answered', () => {
