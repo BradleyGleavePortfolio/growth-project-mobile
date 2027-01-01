@@ -1,0 +1,7 @@
+src/screens/coach/call-page/__tests__/callPage.test.tsx
+src/screens/coach/session/__tests__/coachSession.test.tsx
+src/screens/coach/session/__tests__/coachSessionOnPhone.test.tsx
+src/__tests__/clientFileStyleC150.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/truthfulCopy.guard.test.ts
