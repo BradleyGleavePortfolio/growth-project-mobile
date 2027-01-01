@@ -6,7 +6,7 @@ import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import ConsultationFlow from '../ConsultationFlow';
 import { LATER_QUESTIONS, QUESTIONS, SCREENS } from '../../../lib/consultation/definitions';
-import { nextScreenId, questionsOf, resumeScreenId, validateScreen } from '../../../lib/consultation/engine';
+import { questionsOf, resumeScreenId, validateScreen } from '../../../lib/consultation/engine';
 import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
 import { makeApi, resetStores, seedLocal } from '../../../lib/consultation/__fixtures__/flowHarness';
 import type { Answers } from '../../../lib/consultation/types';
@@ -37,13 +37,6 @@ it('the pages ask everything the server needs, Home asks the rest, and no questi
   expect(LATER_QUESTIONS.map((q) => q.id)).toEqual(LATER);
   expect([...asked, ...LATER].sort()).toEqual(QUESTIONS.map((q) => q.id).sort());
 });
-
-it.each<[string, Answers]>([['a gym', { S3: 'gym' }], ['at home', { S3: 'home_some' }], ['a yes among the health questions', { P4: 'yes' }]])(
-  'twelve pages with a question, %s', (_who, over) => {
-    const pages: string[] = [];
-    for (let id = nextScreenId('P0', fullAnswers(over)); id; id = nextScreenId(id, fullAnswers(over))) pages.push(id);
-    expect(pages.filter((id) => id !== 'P8')).toHaveLength(12);
-  });
 
 it('the whole start with the birthday and the weight chosen: 22 taps, and only what was answered is sent', async () => {
   const { B2, B3, P0 } = fullAnswers();

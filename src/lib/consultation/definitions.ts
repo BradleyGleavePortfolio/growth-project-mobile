@@ -164,7 +164,6 @@ const ALL: readonly ScreenDef[] = [
     chapter: 2,
     template: 'dob',
     eyebrow: chapterEyebrow(2),
-    roman: 'A few measurements, so your numbers are yours and not an average.',
     question: 'When were you born?',
     why: 'Energy needs change with age.',
     cta: 'Continue',
