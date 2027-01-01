@@ -900,22 +900,17 @@ describe("B-332-1 a period switch never relabels another period's money", () => 
     expect(queryByTestId("money-net-amount")).toBeNull();
   });
 
-  // The day is the test's own, and the last days and the first day of a year are in it: on January 1 Today and Year to date begin at the same moment.
-  // Only the date is set, every timer stays real.
-  describe.each([
+  // The day is the test's own; on January 1 Today and Year to date begin at the same moment. Only the date is set, every timer stays real.
+  afterEach(() => jest.useRealTimers());
+  it.each([
     ["October 2", new Date(2026, 9, 2, 15, 0)],
     ["January 1", new Date(2027, 0, 1, 15, 0)],
     ["January 31", new Date(2027, 0, 31, 15, 0)],
     ["December 31", new Date(2027, 11, 31, 15, 0)],
-  ])("on %s", (_day, now) => {
-  beforeEach(() => {
+  ])("out of order answers: only the period on screen is shown, on %s", async (_day, now) => {
     jest.useFakeTimers({ now, advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
       'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime',
       'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] });
-  });
-  afterEach(() => jest.useRealTimers());
-
-  it("out of order answers: only the period on screen is shown", async () => {
     routeGets();
     const base = mockGet.getMockImplementation()!;
     const { findByTestId, getByTestId } = await render(<MoneyScreen />);
@@ -961,7 +956,6 @@ describe("B-332-1 a period switch never relabels another period's money", () => 
       });
     });
     expect(getByTestId("money-net-amount").props.children).toBe("$1,200.00");
-  });
   });
 
   it("a failed refresh of the same period keeps the numbers, says when they are from and offers retry", async () => {
