@@ -45,6 +45,7 @@ export default function PushPermissionCard({
   audience = 'client',
   presentation = 'card',
   onShown,
+  onDue,
   style,
 }: {
   audience?: PushPermissionAudience;
@@ -52,13 +53,15 @@ export default function PushPermissionCard({
   presentation?: 'card' | 'section' | 'home';
   /** Hears whether the card is on the page. */
   onShown?: (shown: boolean) => void;
+  /** Hears whether the ask is still open: true as well while the phone has not said yet, and while Roman's three pages go first. */
+  onDue?: (due: boolean) => void;
   /** 'home': the room around the card. */
   style?: StyleProp<ViewStyle>;
 } = {}) {
   const { semanticColors: sc, colorScheme } = useTheme();
   const user = useCurrentUser();
   const userId = user?.id ?? null;
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState<boolean | null>(Platform.OS === 'web' ? false : null); // null: not known yet
   const [busy, setBusy] = useState(false);
   // TOUR-STORIES-M: not while Roman's three pages are due, nor while a client's account has not said so yet: it would come and
   // go. Of a coach the store knows nobody. The check runs again after them.
@@ -76,9 +79,9 @@ export default function PushPermissionCard({
         }
         const perm = await Notifications.getPermissionsAsync();
         // Not by 'undetermined': a Samsung (Android 13 and later) that was never asked says 'denied' and that it can be asked.
-        if (mounted && perm.status !== 'granted' && perm.canAskAgain !== false) setVisible(true);
+        if (mounted) setVisible(perm.status !== 'granted' && perm.canAskAgain !== false);
       } catch {
-        // stay hidden
+        if (mounted) setVisible(false);
       }
     })();
     return () => {
@@ -86,8 +89,9 @@ export default function PushPermissionCard({
     };
   }, [userId, tourBusy]);
 
-  const shown = useNoticeSlot('push', visible && !!userId && !tourBusy); // one notice at a time on the rings Home
+  const shown = useNoticeSlot('push', visible === true && !!userId && !tourBusy); // one notice at a time on the rings Home
   useEffect(() => onShown?.(shown), [onShown, shown]);
+  useEffect(() => onDue?.(visible !== false), [onDue, visible]);
   if (!shown || !userId) return null;
 
   const dismiss = async () => {

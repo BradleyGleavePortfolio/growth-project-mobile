@@ -131,6 +131,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   // one may go out minutes after the sign-up, when the app is closed already.
   const [askShown, setAskShown] = useState(false);
   const asksAlerts = coached && askShown;
+  // One thing at a time: Roman's tip waits until the ask is answered, or known not to come.
+  const [askDue, setAskDue] = useState(true);
   // Until the health answers are known a button that starts a workout is in outline too, without the line: same place, same size.
   // And any button while the ask stands over it: one green button at a time.
   const quiet = waits || asksAlerts || (workout.starts && !physician.known);
@@ -228,8 +230,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
         <View style={styles.page} testID="home-page"><StyleCPaper scrolls style={styles.paper}>
           {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
-          {coached ? <PushPermissionCard presentation="home" onShown={setAskShown} style={styles.alerts} /> : null}
-          {currentUser ? <TourTip id="home" page={pageArea} style={{ marginTop: 24 }} /> : null}
+          {coached ? <PushPermissionCard presentation="home" onShown={setAskShown} onDue={setAskDue} style={styles.alerts} /> : null}
+          {currentUser ? <TourTip id="home" page={pageArea} waits={coached && askDue} style={{ marginTop: 24 }} /> : null}
           {buttonFirst ? null : romanLine}
           <View style={coached ? styles.cta : styles.ctaFirst}>
             {workout.exists === 'loading' ? (
