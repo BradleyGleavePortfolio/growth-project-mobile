@@ -100,18 +100,16 @@ describe('UI-4 peek sheet', () => {
     const maya = client();
     await mount(maya);
     const taps: Array<[string, unknown]> = [
-      ['peek-review', { screen: 'ClientDetail', tab: 'timeline' }],
+      ['peek-slice-checkins', { screen: 'ClientDetail', tab: 'timeline' }],
       ['peek-message', { screen: 'chat' }], // the lookup opens it through openInboxChat
-      ['peek-chip-Food log', { screen: 'ClientDetail', tab: 'logs' }],
-      ['peek-chip-Workouts', { screen: 'ClientDetail', tab: 'workouts' }],
+      ['peek-slice-food', { screen: 'ClientDetail', tab: 'logs' }],
+      ['peek-slice-workouts', { screen: 'ClientDetail', tab: 'workouts' }],
       ['peek-chip-Full profile', { screen: 'ClientDetail' }],
     ];
     for (const [id, target] of taps) {
       await fireEvent.press(screen.getByTestId(id));
       expect(onOpen).toHaveBeenLastCalledWith(maya, target);
     }
-    // Meal plan stands once it has a page (owner #203-E222): no pill opens nothing.
-    expect(screen.queryByTestId('peek-chip-Meal plan')).toBeNull();
     await fireEvent.press(screen.getByTestId('peek-nudge'));
     expect(onNudge).toHaveBeenCalledWith(maya);
     await fireEvent.press(screen.getByTestId('peek-close'));
@@ -149,7 +147,7 @@ describe('UI-4 peek sheet', () => {
     expect(onOpen).toHaveBeenLastCalledWith(maya, { screen: 'ClientPayments' });
   });
 
-  it('a client who logged nothing: every slice says so, no status line and no Review', async () => {
+  it('a client who logged nothing: every slice says so, no status line', async () => {
     mockSummary.mockResolvedValue(summary(true));
     mockCheckIns.mockResolvedValue({ data: [] });
     mockWeek.mockResolvedValue(week(0));
@@ -157,7 +155,6 @@ describe('UI-4 peek sheet', () => {
     expect(screen.getAllByText('Nothing logged yet')).toHaveLength(3);
     expect(screen.getByText('Nothing planned this week')).toBeTruthy(); // Workouts reads the file's words (FIX739-W1)
     expect(screen.queryByText(/waiting for you/)).toBeNull();
-    expect(screen.queryByTestId('peek-review')).toBeNull();
   });
 
   it('slices with nothing in them read "Nothing logged yet", never empty', async () => {
@@ -228,11 +225,11 @@ describe('UI-4 peek sheet', () => {
     }
   });
 
-  it("every chip is a 44 pt touch target around the mockup's 36 pt pill", async () => {
+  it('every row and button is a 44 pt touch target', async () => {
     mockFlags = { coach_payment_actions: true };
     await mount();
-    for (const label of ['Food log', 'Workouts', 'Payments', 'Full profile']) {
-      expect(StyleSheet.flatten(screen.getByTestId(`peek-chip-${label}`).props.style).minHeight).toBeGreaterThanOrEqual(44);
+    for (const id of ['slice-checkins', 'slice-food', 'slice-workouts', 'slice-weighins', 'chip-Full profile', 'chip-Payments']) {
+      expect(StyleSheet.flatten(screen.getByTestId(`peek-${id}`).props.style).minHeight).toBeGreaterThanOrEqual(44);
     }
   });
 

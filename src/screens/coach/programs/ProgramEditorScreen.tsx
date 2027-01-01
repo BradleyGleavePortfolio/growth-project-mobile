@@ -630,14 +630,16 @@ export default function ProgramEditorScreen({
               // The other days of a week are rest days; with more workouts than planned there is no "of".
               `${data.filled_days > planned ? data.filled_days : `${data.filled_days} of ${planned}`} days filled`,
               `${plural(data.assigned_count, "client", "clients")} assigned`,
-              `in ${plural(data.package_count, "package", "packages")}`,
-            ].join(DOT)}
+              data.package_count > 0 ? `in ${plural(data.package_count, "package", "packages")}` : null,
+            ]
+              .filter(Boolean)
+              .join(DOT)}
           </TopLine>
         </ProgramTop>
         {/* The second child, so that it can stay at the top: React Native counts the children that are there. */}
         {romanHere ? (
           <View ref={stripRef} style={styles.strips} onLayout={(e) => showStrip(e.nativeEvent.layout.height)}>
-            <RomanWeekStrip w={roman} />
+            <RomanWeekStrip w={roman} clients={data.assigned_count} />
           </View>
         ) : null}
 

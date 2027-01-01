@@ -125,7 +125,7 @@ const COACH = [
   ] },
   { name: 'coach-client', open: '06-coach-overview', steps: [
     step('clients', 'ClientsList', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY))),
-    step('client-file', 'ClientDetail', whole(RILEY), whole('Full profile'), seeId('file-this-week')),
+    step('client-file', 'ClientDetail', whole(RILEY), whole("Open Riley's page"), seeId('file-this-week')),
     step('client-food', 'ClientDetail', to('file-card-food', FILE), tap('file-card-food'), to({ text: 'Oats with berries.*' }, FILE)),
   ] },
   { name: 'coach-messages', open: '06-coach-overview', steps: [

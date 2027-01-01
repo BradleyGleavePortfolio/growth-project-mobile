@@ -51,7 +51,6 @@ import SafetyMenu from '../components/community/SafetyMenu';
 import JoinCoachState from '../components/coachless/JoinCoachState';
 import { ReportMessageSheet } from '../components/messaging/ReportMessageSheet';
 import ClientPathCopilotScreen from '../screens/client/ClientPathCopilotScreen';
-import MessagesInboxScreen from '../screens/client/MessagesInboxScreen';
 import CommunitySafetyScreen from '../screens/community/CommunitySafetyScreen';
 import { communitySafetyApi, COMMUNITY_GUIDELINES } from '../api/communitySafetyApi';
 import { clearUserCache, setUserCache } from '../lib/userCache';
@@ -83,7 +82,6 @@ const PLACES: [place: string, wide: number, open: () => Promise<Part>, box?: Rec
   ['Your path without a coach', 342, async () => (await draw(<ClientPathCopilotScreen />)).getByTestId('copilot-coach-lock-crisis')],
   ['Community safety', 324, async () => (await draw(<CommunitySafetyScreen />)).findByText(GUIDE)],
   ['Roman without a coach', 342, async () => (await draw(<JoinCoachState title="Roman" body="Words" roman />)).getByTestId('join-coach-state-crisis'), EDGE],
-  ['Messages without a coach', 306, async () => (await draw(<MessagesInboxScreen navigation={{ navigate: noop } as never} />)).getByTestId('inbox-crisis'), EDGE],
   ['the community report sheet', 350, async () => {
     const v = await draw(<SafetyMenu targetType="post" targetId="p-1" authorUserId="other-1" authorName="Sam" viewerUserId="me-1" testID="sm" />);
     await press(v.getByTestId('sm'));

@@ -13,7 +13,7 @@ import { layout, radius } from '../../../theme/tokens';
 import { PrimaryButton, TextLink } from '../../../ui';
 import { Foot, Head, HUGE, LARGE, Total, type, type Stop } from './frame';
 import { AmountSheet, PartRows, StartRows, Trays } from './steps';
-import WholeMeal, { type Day } from './WholeMeal';
+import WholeMeal, { leftWith, type Day } from './WholeMeal';
 import { leadWords, lower, num, onward, startHasKcal, stepKcal, waitsFor } from './words';
 
 export interface BuiltMealPagesProps {
@@ -66,7 +66,7 @@ export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, cha
   const onUsual = choice || (usual && !same) ? () => setTapped({ same, on: !isUsual }) : undefined;
 
   const total = totalOf(menu, meal);
-  const left = day ? Math.round(day.target.kcal - day.eaten.kcal - total.kcal) : null;
+  const left = day ? leftWith(day, total).left : null;
   const today = day?.today ?? true;
 
   const turn = (next: string[]) => { setSheet(null); setTrail(next); scroll.current?.scrollTo({ y: 0, animated: false }); };

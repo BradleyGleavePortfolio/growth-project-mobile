@@ -524,7 +524,7 @@ describe('11, 12: the check-in', () => {
   it('11: a message now, with the card and without a note, to the picked who get it', async () => {
     blocked = ['c2'];
     await start();
-    expect(screen.getByTestId('ask-body').props.value).toBe('How was your week, {first_name}? It takes a minute.');
+    expect(screen.getByTestId('ask-body').props.value).toBe('How was your week, {first name}? It takes a minute.');
     expect(screen.getByText('They answer with mood, energy, sleep and a line for you.')).toBeTruthy();
     expect(screen.getByText('Ben does not get it: messages between you are closed.')).toBeTruthy();
     expect(words('ask-send')).toBe('Ask 3 clients');
@@ -557,6 +557,9 @@ describe('11, 12: the check-in', () => {
     await fireEvent.changeText(screen.getByTestId('ask-body'), '  ');
     await press('ask-send');
     expect(screen.getByTestId('ask-error').props.children).toBe('Write the message first.');
+    await fireEvent.changeText(screen.getByTestId('ask-body'), 'How was {week}?');
+    await press('ask-send');
+    expect(screen.getByTestId('ask-error').props.children).toMatch(/^\{week\} cannot be filled in\./);
     await cleanup();
     blocked = ['c13', 'c2', 'c1', 'c15'];
     await start(/^Ask the selected clients$/);

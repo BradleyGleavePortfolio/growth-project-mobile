@@ -52,6 +52,13 @@ it("builds the owner's bowl in eight taps, with the total and what is left in si
   expect(onLog.mock.calls[0][1]).toBeUndefined();
 });
 
+it('LAST-MENDS-3: the protein left is what the day says after the bowl is logged', async () => {
+  // Half a gram in the day: every page rounds the sum, not what is left of it.
+  await open(chipotle, { meal: meal('supergreens', 'chicken:half', 'steak:half'), day: { ...day!, eaten: { kcal: 380, protein_g: 22.5 } } });
+  const { protein_g } = totalOf(chipotle, meal('supergreens', 'chicken:half', 'steak:half'));
+  expect(words('built-day')).toContain(`${140 - Math.round(22.5 + protein_g)} g protein left`);
+});
+
 it('says how far above the target a meal is, and nothing about the day when it is not known', async () => {
   const big = meal('burrito', 'chicken:double', 'white-rice', 'black-beans', 'cheese', 'queso-blanco', 'guacamole');
   const { rerender } = await open(chipotle, { meal: big, day: { ...day!, eaten: { kcal: 600, protein_g: 150 }, meals: [{ label: 'Breakfast', kcal: 600 }] } });

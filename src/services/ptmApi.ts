@@ -1,18 +1,13 @@
 // PTM (Predictive Tracking Model) — typed mobile client.
 //
 // Wraps GET /admin/ptm/risk-board, GET /admin/ptm/clients/:id,
-// GET /admin/ptm/outcomes, POST /admin/ptm/clients/:id/outcomes,
-// and (Phase 1E coach scope) GET /coach/clients/risk-board.
+// GET /admin/ptm/outcomes and POST /admin/ptm/clients/:id/outcomes.
+// The coach's Risk Board page and its read left the app (LEFT-OVERS).
 //
 // Phase 1E doctrine:
 //   - The OWNER endpoints under /admin/ptm/* are reachable by an OWNER
 //     token only (CoachGuard's OWNER bypass does not extend to /admin).
-//   - The coach endpoint /coach/clients/risk-board returns the same
-//     envelope shape as /admin/ptm/risk-board EXCEPT `risk_score` and
-//     `success_score` are returned as `null` — a coach is authorised to
-//     act on the bucket, never the raw model output. The screen renders
-//     the bucket via RiskDot regardless of source; only the OWNER branch
-//     surfaces the numeric percentage.
+//   - A coach is authorised to act on the bucket, never the raw model output.
 //   - Students NEVER see PTM scores. The screens that consume this client
 //     are role-gated, but the engine basis (`heuristic_v1` / `weighted_v2`)
 //     is not surfaced anywhere — only the score and the per-factor labels.
@@ -156,22 +151,6 @@ export const ptmApi = {
   getRiskBoard: async (query: RiskBoardQuery = {}): Promise<{ data: RiskBoardResponse }> => {
     const res = await api.get<BackendRiskBoardEnvelope>(
       `${BASE}/risk-board${qs({
-        bucket: query.bucket,
-        cursor: query.cursor,
-        limit: query.limit,
-      })}`,
-    );
-    return { data: normalizeRiskBoard(res.data) };
-  },
-  /**
-   * Coach-scoped risk board (Phase 1E). Mirrors the OWNER endpoint
-   * but reads only the calling coach's roster and redacts the raw
-   * `risk_score` / `success_score`. Use this in any role !== 'owner'
-   * branch.
-   */
-  getMyRiskBoard: async (query: RiskBoardQuery = {}): Promise<{ data: RiskBoardResponse }> => {
-    const res = await api.get<BackendRiskBoardEnvelope>(
-      `/coach/clients/risk-board${qs({
         bucket: query.bucket,
         cursor: query.cursor,
         limit: query.limit,

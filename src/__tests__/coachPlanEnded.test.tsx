@@ -154,24 +154,17 @@ describe('plan ended on the coach Home', () => {
     await press(v, 'plan-ended-back');
     await waitFor(() => expect(v.queryByTestId('plan-ended-list')).toBeNull());
   });
-  it('shows P1-0, not a button, when nobody ended', async () => {
+  it.each([['a Home with clients', 30], ['a Home with no clients yet', 0]])('LEFT-OVERS: nobody ended, so %s has no row and no word of it', async (_, clients) => {
     churned = () => Promise.resolve({ data: page([]) });
+    rosterSize = clients;
     const v = await renderHome();
-    expect(v.queryByTestId('home-plan-ended')).toBeNull();
-    expect(v.getByTestId('home-plan-ended-none').props.accessibilityLabel).toBe('Plan ended last 7 days, 0. Clients whose plan ended show here, newest first.');
-    expect(v.getByTestId('home-plan-ended-none').props.accessibilityRole).toBeUndefined();
-  });
-  it('draws no P1-0 on a Home with no clients yet', async () => {
-    churned = () => Promise.resolve({ data: page([]) });
-    rosterSize = 0;
-    const v = await renderHome();
-    expect(v.getByTestId('home-hero-zero')).toBeTruthy();
-    expect([v.queryByTestId('home-plan-ended'), v.queryByTestId('home-plan-ended-none')]).toEqual([null, null]);
+    expect(churnReads()).toBe(1); // the answer is in, and it is nobody
+    expect([v.queryAllByTestId(/^home-plan-ended/).length, v.queryAllByText(/^Plan ended/).length, v.queryAllByLabelText(/^Plan ended/).length]).toEqual([0, 0, 0]); // counts: a red line names what is wrong
   });
   it.each([['off on this server (404)', http404], ['not loaded', () => Promise.reject(new Error('Network Error'))]])('shows nothing when the list is %s', async (_, answer) => {
     churned = answer;
     const v = await renderHome();
-    expect([v.queryByTestId('home-plan-ended'), v.queryByTestId('home-plan-ended-none')]).toEqual([null, null]);
+    expect(v.queryByTestId('home-plan-ended')).toBeNull();
   });
   it('keeps the rows and says so quietly when a re-read fails', async () => {
     const v = await renderHome();
@@ -396,7 +389,7 @@ describe('plan ended: a cold start reads the block list before any row shows (LO
     const spy = jest.spyOn(prefsStorage, 'getStringAsync').mockImplementation((k: string) => (k === KEY ? new Promise((r) => { done = r; }) : read(k)));
     try {
       const v = await renderHome();
-      expect([v.queryByTestId('home-plan-ended'), v.queryByTestId('home-plan-ended-none')]).toEqual([null, null]);
+      expect(v.queryByTestId('home-plan-ended')).toBeNull();
       await act(async () => { done(JSON.stringify([MAYA])); });
       await waitFor(() => expect(v.getByTestId('home-plan-ended')).toBeTruthy());
       await expectNoMaya(v);
@@ -546,9 +539,5 @@ describe('plan ended: RENEWAL3 Style A values, one class (FX5-859, LO B2/B3, LS 
     // a reach-out's sheet (not Roman's look) keeps main's sheet: 52 and 48 tall, 17 and 16 type, 4 apart, 16 down
     const r = await render(<HomeSheet list={null} ask={reachOutAsk({ user_id: 'u9', display_name: 'Ana Ruiz', top_factor: 'No check-in for 9 days' } as never)} onCloseList={() => {}} onCloseAsk={() => {}} onSent={() => {}} />);
     expect([st(r.getByTestId('home-draft-ask')).minHeight, st(r.getByText('Ask Roman')).fontSize, st(r.getByTestId('home-draft-close')).minHeight, pick(r.getByTestId('home-draft-actions'), ['gap', 'marginTop'])]).toEqual([52, 17, 48, [4, 16]]);
-    // P1-0 (r3.py:69 `.wbrow.q`): the tile ground, the deep line's edge, a quiet title
-    churned = () => Promise.resolve({ data: page([]) });
-    const z = await renderHome();
-    expect([pick(z.getByTestId('home-plan-ended-none'), ['backgroundColor', 'borderLeftColor', 'paddingVertical']), st(z.getByText('Plan ended last 7 days, 0')).color]).toEqual([['#26402F', '#4A6553', 10], forestPop.onDeepMuted]);
   });
 });
