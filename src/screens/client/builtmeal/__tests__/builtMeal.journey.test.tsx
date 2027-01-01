@@ -79,7 +79,6 @@ async function openApp() {
   await waitFor(() => expect(mockStyleC ? screen.getByTestId('food-day-first-lunch') : screen.getAllByText('Add food')[1]).toBeTruthy());
 }
 const addToLunch = () => tap(() => (mockStyleC ? screen.getByTestId('food-day-first-lunch') : screen.getAllByText('Add food')[1]));
-afterAll(() => new Promise((done) => { setTimeout(done, 50); }));
 const typed = async (words: string) => {
   const box = await screen.findByPlaceholderText('Search foods...');
   await act(async () => { fireEvent.changeText(box, words); });
