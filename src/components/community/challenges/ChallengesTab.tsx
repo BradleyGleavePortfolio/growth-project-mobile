@@ -20,11 +20,10 @@ import { useToday } from '../../../hooks/useToday';
 import { getLeaderboard } from '../../../services/leaderboardApi';
 import type { CommunityNav } from '../../../screens/community/communityNavTypes';
 import { forestPop as fp } from '../../../theme/tokens';
-import { dateText } from '../../../utils/date';
 import HapticPressable from '../../HapticPressable';
 import ChallengeProgressSheet from '../ChallengeProgressSheet';
 import { CommunityWait } from '../CommunityStates';
-import { ChallengeButton, ChallengeProgress, Glyph, Overline, TITLE, challengeCard, daysLeftWords, logWords, phaseOf, weekWords } from './ChallengeParts';
+import { ChallengeButton, ChallengeProgress, Glyph, Overline, TITLE, challengeCard, daysLeftWords, firstDayWords, logWords, phaseOf, takesLog, weekWords } from './ChallengeParts';
 
 /** Those the tab may speak of, the best first: what runs, the first to end; else the next to start; else the last that ran. */
 function candidates(list: readonly CommunityChallenge[], now: number): CommunityChallenge[] {
@@ -73,15 +72,17 @@ export default function ChallengesTab({ challenges, onRead, saved }: {
   const navigation = useNavigation<CommunityNav>();
   const now = Date.now();
   useToday(); // drawn again when the day turns
-  const { rows, asking, askAgain } = useMyChallenges(candidates(challenges, now));
+  const writes = useChallengeWrites();
+  // A join that was refused is said on the card of its own challenge, which stands there until the list is read again.
+  const refused = challenges.find((c) => c.id === writes.problem?.id);
+  const { rows, asking, askAgain } = useMyChallenges(refused ? [refused] : candidates(challenges, now));
   const lead = rows.find((r) => r.mine) ?? rows[0];
   const cohorts = useCommunityCohorts();
   const coachId = useCurrentUser()?.coach_id ?? null;
   const sharing = useSharesScore(coachId);
-  const writes = useChallengeWrites();
   const [sheet, setSheet] = useState<(MyChallenge & { open: boolean }) | null>(null);
   const [pulled, setPulled] = useState(false);
-  const read = () => Promise.all([onRead(), askAgain()]);
+  const read = () => { writes.forget(); return Promise.all([onRead(), askAgain()]); };
   useRefreshOnOpen(() => { void read(); if (coachId) void sharing.refetch(); });
 
   const drawn = useRef(false); // a page that stands never goes back to waiting, so it keeps its place
@@ -91,7 +92,7 @@ export default function ChallengesTab({ challenges, onRead, saved }: {
   drawn.current = true;
   const { challenge: c, mine } = lead;
   const phase = phaseOf(c, now);
-  const when = phase === 'over' ? 'Finished' : phase === 'soon' && c.starts_at ? `Starts ${dateText(Date.parse(c.starts_at), 'short')}` : c.ends_at ? daysLeftWords(c.ends_at, now) : null;
+  const when = phase === 'over' ? 'Finished' : phase === 'soon' && c.starts_at ? `Starts ${firstDayWords(c.starts_at)}` : c.ends_at ? daysLeftWords(c.ends_at, now) : null;
   const space = cohorts.data?.cohorts.find((row) => row.id === c.cohort_id);
   const name = c.cohort_id === null ? null : space?.name ?? c.space?.name ?? null;
   const week = space ? weekWords(space.starts_at, space.ends_at, now) : null;
@@ -120,15 +121,15 @@ export default function ChallengesTab({ challenges, onRead, saved }: {
           <Text style={s.title}>{c.title}</Text>
         </HapticPressable>
         {mine ? <ChallengeProgress value={mine.progress_value} target={c.target_value} unit={c.unit} /> : null}
-        {mine && phase === 'running' ? (
+        {mine && takesLog(c, now) ? (
           <ChallengeButton plus label={logWords(c.unit)} onPress={() => setSheet({ ...lead, open: true })} testID="community-challenge-log" />
         ) : null}
         {mine === null && phase !== 'over' ? (
-          <>
-            <Text style={s.join}>{`Join to log your ${c.unit ?? 'progress'}. Your progress stays private unless you share it.`}</Text>
-            {writes.problem ? <Text style={s.problem} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="community-challenge-problem">{writes.problem}</Text> : null}
-            <ChallengeButton label="Join this challenge" busy={writes.joining} onPress={() => writes.join(c.id)} testID="community-challenge-join" />
-          </>
+          <Text style={s.join}>{`Join to log your ${c.unit ?? 'progress'}. Your progress stays private unless you share it.`}</Text>
+        ) : null}
+        {refused && writes.problem ? <Text style={s.problem} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="community-challenge-problem">{writes.problem.words}</Text> : null}
+        {mine === null && phase !== 'over' ? (
+          <ChallengeButton label="Join this challenge" busy={writes.joining} onPress={() => writes.join(c.id)} testID="community-challenge-join" />
         ) : null}
       </View>
       <View style={[challengeCard, s.rows]}>

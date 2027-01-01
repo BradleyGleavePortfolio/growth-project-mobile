@@ -13,7 +13,7 @@
  * Accessible from MoreScreen; no new tab added (avoids 5-tab crowding).
  * Phase 7C: LeaderboardScreen + LeaderboardSettingsScreen added to MoreStack.
  * Bloodwork: BloodworkEntryScreen added to MoreStack (flag OFF by default).
- * Wave 11: ClientPathCopilotScreen + PrivateCommunityHubScreen added to MoreStack.
+ * Wave 11: ClientPathCopilotScreen added to MoreStack.
  * Phase 11 Track 9: SupportInboxScreen added to MoreStack (Crisp support inbox).
  * Sessions: SessionsUpcoming, SessionRequest, SessionPrepare added to MoreStack.
  * Phase 9: Bell icon in HomeStack header routes to NotificationCenter.
@@ -59,7 +59,6 @@ import { chatHidesTabBar } from './chatTabBar';
 import { summaryHidesTabBar } from './workoutSummaryTabBar';
 import WorkoutHistoryEditScreen from '../screens/client/WorkoutHistoryEditScreen';
 import RoutineBuilderScreen from '../screens/client/RoutineBuilderScreen';
-import CoachGuidelinesScreen from '../screens/client/CoachGuidelinesScreen';
 // Mux video + exercise library v1 (feat/video-library-v1-mobile).
 // Library lists from /exercise-catalog; Detail mints a signed Mux HLS URL.
 import ExerciseLibraryScreen from '../screens/client/ExerciseLibraryScreen';
@@ -79,7 +78,6 @@ import CommunitySafetyScreen from '../screens/community/CommunitySafetyScreen';
 import MoreScreen from '../screens/client/MoreScreen';
 import YouScreen from '../screens/client/YouScreen';
 import TrustCenterScreen from '../screens/TrustCenterScreen';
-import PreferencesScreen from '../screens/client/PreferencesScreen';
 import MembershipScreen from '../screens/client/MembershipScreen';
 // Phase 7B — Transformation Timeline
 import TimelineScreen from '../screens/client/TimelineScreen';
@@ -93,7 +91,6 @@ import BloodworkEntryScreen from '../screens/client/BloodworkEntryScreen';
 // only mount when the matching feature flag is explicitly true so the stub
 // "Coming soon" surfaces never reach production).
 import ClientPathCopilotScreen from '../screens/client/ClientPathCopilotScreen';
-import PrivateCommunityHubScreen from '../screens/client/PrivateCommunityHubScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import { featureFlags } from '../config/featureFlags';
 import { HapticService } from '../ui/haptics/haptics.service';
@@ -107,8 +104,6 @@ import NotificationCategoryPreferencesScreen from '../screens/settings/Notificat
 import SupportInboxScreen from '../screens/support/SupportInboxScreen';
 // Sprint B-2 — client surfaces from PR #130 wired here.
 import ClientMacrosScreen from '../screens/client/ClientMacrosScreen';
-// Concierge Phase 1 — scheduling client surfaces.
-import ClientUpcomingSessionsScreen from '../screens/client/ClientUpcomingSessionsScreen';
 // Payments — checkout surface for a coach's package share link.
 import PackageCheckoutScreen from '../screens/client/PackageCheckoutScreen';
 import ClientDailyMealPlanScreen from '../screens/client/ClientDailyMealPlanScreen';
@@ -137,9 +132,6 @@ import DeliverablesScreen from '../screens/client/DeliverablesScreen';
 // Reachable only from CheckoutReturnScreen on a successful confirm; the
 // Deliverables screen above remains the persistent surface.
 import PurchaseUnpackScreen from '../screens/client/PurchaseUnpackScreen';
-import BrandedCheckoutWebViewScreen, {
-  type BrandedCheckoutWebViewParams,
-} from '../screens/client/BrandedCheckoutWebViewScreen';
 // iMessage-grade DM rebuild — Apple App Review 1.2 compliance: ContactView for
 // the "tap the contact" surface, BlockedUsersScreen for Settings undo. Both
 // are reachable from the Messages thread and from the Settings hub.
@@ -222,7 +214,6 @@ const ProtectedCommunityScreen = withProtectedScreen(withCommunityTerms(Communit
 // ClientEntitlementGuard; only voice-upload is paid and still 402s into the
 // paywall). It is also the one action the iOS coach-managed gate offers, so
 // gating it here would trap an unentitled client in a loop.
-const ProtectedClientUpcomingSessionsScreen = withProtectedScreen(ClientUpcomingSessionsScreen);
 // Scheduling endpoints sit behind ClientEntitlementGuard server-side, so the
 // Calendar screens take the same client-side gate as the booking screens.
 const ProtectedCalendarHomeScreen = withProtectedScreen(CalendarHomeScreen);
@@ -312,7 +303,7 @@ export type WorkoutStackParamList = {
 // Phase 7B: Timeline added.
 // Phase 7C: Leaderboard + LeaderboardSettings added.
 // Bloodwork: BloodworkEntry added (flag OFF by default).
-// Wave 11: Copilot + PrivateCommunityHub added (flag-gated).
+// Wave 11: Copilot added (flag-gated).
 export type MoreStackParamList = {
   MoreIndex:   undefined;
   Recipes:     undefined;
@@ -347,7 +338,6 @@ export type MoreStackParamList = {
   /** Your conversations with Roman: list, open, delete (backend #635). Not behind the Roman chat flag. */
   RomanConversations: undefined;
   RomanConversation: RomanConversationParams;
-  Preferences: undefined;
   Membership:  undefined;
   /** Phase 7B — Transformation Timeline */
   Timeline:    undefined;
@@ -358,7 +348,6 @@ export type MoreStackParamList = {
   Bloodwork:   undefined;
   /** Wave 11 — gated routes; screens render a preview-only empty state when flag is OFF. */
   Copilot:           undefined;
-  PrivateCommunityHub: undefined;
   /** Roman P1 chat — client surface. Registered ONLY behind featureFlags.romanChat (default OFF). */
   RomanChat:         undefined;
   /** Phase 11 — Share Card. Entry point: milestone/streak detection adds a Share button. */
@@ -382,8 +371,6 @@ export type MoreStackParamList = {
   /** REFINE-987R3: the program a week at a time, from Your workouts' Full program. */
   YourWeeks: undefined;
   WorkoutAssignmentDetail: { assignmentId: string };
-  /** Concierge Phase 1 — scheduling client surfaces. */
-  ClientUpcomingSessions:  undefined;
   /** Phase 10 — GDPR Article 20 data portability */
   DataExport: undefined;
   /** Payments — client-facing packages list (backend PR #215). */
@@ -413,11 +400,6 @@ export type MoreStackParamList = {
    *   session_id: present when outcome === 'success' (Stripe template token).
    */
   CheckoutReturn: { outcome?: 'success' | 'cancel'; session_id?: string };
-  /**
-   * Payments — branded in-app Stripe Checkout webview. See screen docstring
-   * (basis for 1:1 packages: Guideline 3.1.3(d); the webview is not an exemption).
-   */
-  BrandedCheckoutWebView: BrandedCheckoutWebViewParams;
   /** BACK-TO-ORIGIN-M: the chat with the coach, over You. */
   Messages: HomeStackParamList['Messages'];
   /** BACK-TO-ORIGIN-M-2: Habits and check-in and the exercise library, opened by their rows in You. */
@@ -631,7 +613,7 @@ function WorkoutStackNavigator() {
       <WorkoutStackNav.Screen name="ActiveWorkout"   component={ProtectedActiveWorkoutScreen} options={{ gestureEnabled: false }} />
       <WorkoutStackNav.Screen name="WorkoutHistoryEdit" component={ProtectedWorkoutHistoryEditScreen} />
       <WorkoutStackNav.Screen name="RoutineBuilder"  component={ProtectedRoutineBuilderScreen} />
-      <WorkoutStackNav.Screen name="CoachGuidelines" component={featureFlags.learnHub ? LearnGuidelinesScreen : CoachGuidelinesScreen} />
+      {featureFlags.learnHub && <WorkoutStackNav.Screen name="CoachGuidelines" component={LearnGuidelinesScreen} />}
       {/* Mux video + exercise library v1. */}
       <WorkoutStackNav.Screen name="ExerciseLibrary" component={ExerciseLibraryScreen} options={LIBRARY_BAR} />
       <WorkoutStackNav.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={EXERCISE_BAR} />
@@ -697,7 +679,7 @@ function MovedToFood({ navigation, route }: NativeStackScreenProps<MoreStackPara
 // Phase 7B: Timeline screen registered here.
 // Phase 7C: Leaderboard screens registered here.
 // Bloodwork: BloodworkEntry screen registered here.
-// Wave 11: Copilot + CommunityHub registered here (flags default OFF in prod).
+// Wave 11: Copilot registered here.
 function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
   return (
     <MoreStackNav.Navigator
@@ -750,7 +732,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="DeleteAccount" component={DeleteAccountScreen} />
       <MoreStackNav.Screen name="RomanAiConsent" component={RomanAiConsentScreen} />
       <MoreStackNav.Screen name="CoachSharing" component={CoachSharingScreen} />
-      <MoreStackNav.Screen name="Preferences"  component={PreferencesScreen} />
       <MoreStackNav.Screen name="Membership"   component={MembershipScreen} />
       {/* Phase 7C — Peer Leaderboard (opt-in) */}
       <MoreStackNav.Screen name="Leaderboard"          component={LeaderboardScreen} />
@@ -766,9 +747,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
           they ever do mount). */}
       {featureFlags.clientPathCopilot && (
         <MoreStackNav.Screen name="Copilot"           component={ClientPathCopilotScreen} />
-      )}
-      {featureFlags.privateCommunityHub && (
-        <MoreStackNav.Screen name="PrivateCommunityHub" component={PrivateCommunityHubScreen} />
       )}
       {/* Phase 11 — Notification category preferences (push taxonomy). */}
       <MoreStackNav.Screen name="NotificationPreferences" component={NotificationCategoryPreferencesScreen} />
@@ -791,13 +769,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="ClientWorkoutViewer" component={ProtectedClientWorkoutViewerScreen} />
       <MoreStackNav.Screen name="YourWeeks" component={ProtectedYourWeeksScreen} />
       <MoreStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
-      {/* Concierge Phase 1 — scheduling client surfaces. The old
-          ClientBookingRequest route (no entry point, superseded by the
-          Calendar tab's booking) was removed in S-SCHED-4. */}
-      <MoreStackNav.Screen
-        name="ClientUpcomingSessions"
-        component={ProtectedClientUpcomingSessionsScreen}
-      />
       {/* Phase 10 — GDPR Article 20 data portability */}
       <MoreStackNav.Screen name="DataExport" component={DataExportScreen} />
       {/* Payments — client-facing packages list + Stripe Checkout return
@@ -812,12 +783,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       {/* PR-15B — post-checkout unpack moment. Reachable from
           CheckoutReturnScreen on a successful confirm. */}
       <MoreStackNav.Screen name="PurchaseUnpack"  component={PurchaseUnpackScreen} />
-      {/* Branded in-app webview checkout (1:1 packages, Guideline 3.1.3(d); see screen docstring). */}
-      <MoreStackNav.Screen
-        name="BrandedCheckoutWebView"
-        component={BrandedCheckoutWebViewScreen}
-        options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }}
-      />
       {/* iMessage-grade DM — Apple App Review 1.2 compliance surfaces. */}
       <MoreStackNav.Screen name="Messages" component={MessagesScreen} />
       <MoreStackNav.Screen name="ContactView" component={ContactView} />

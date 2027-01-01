@@ -471,6 +471,21 @@ it('the row exposes list structure for assistive tech', async () => {
 });
 
 describe('B-331-1: two chats on the same local day are told apart', () => {
+  // The year is written only for a chat of another year, so the day is the test's own: October 2, 2026. Only the date is set, every timer stays real.
+  beforeAll(() => {
+    jest.useFakeTimers({ now: new Date(2026, 9, 2, 12, 0), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
+      'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime',
+      'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] });
+  });
+  afterAll(() => jest.useRealTimers());
+
+  it('in the new year a chat of last year says its year, one of this year does not', () => {
+    const chatOf = (d: Date) => chat('cy', d.toISOString());
+    const newYear = new Date(2027, 0, 1, 9, 0);
+    expect(chatDateLabel(chatOf(new Date(2026, 11, 31, 15, 0)), newYear)).toBe('Thursday, December 31, 2026 at 3:00 PM');
+    expect(chatDateLabel(chatOf(new Date(2027, 0, 1, 8, 0)), newYear)).toBe('Friday, January 1 at 8:00 AM');
+  });
+
   it('rows, accessibility labels and the permanent-delete confirm name the start time', async () => {
     // Two backend sessions (one per UTC day) can start on one local date, for
     // example 3 PM and 6 PM on a Pacific Thursday. Built in the runner's local
