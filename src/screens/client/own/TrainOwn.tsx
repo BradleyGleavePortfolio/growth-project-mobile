@@ -64,8 +64,8 @@ export function OwnQuiet({ open, onStart, onWrite }: OwnWays): React.ReactElemen
   if (open) return <Row title={w.goOn} line={since(open)} icon="time-outline" onPress={onStart} testID="own-go-on" />;
   return (
     <View style={[styles.quiet, { borderBottomColor: sc.border }]}>
-      <QuietTextButton label={w.start} onPress={onStart} size="small" underline testID="own-start" />
-      <QuietTextButton label={w.write} onPress={onWrite} size="small" underline testID="own-write" />
+      <QuietTextButton label={w.start} onPress={onStart} size="small" underline testID="own-start" style={styles.way} />
+      <QuietTextButton label={w.write} onPress={onWrite} size="small" underline testID="own-write" style={styles.way} />
     </View>
   );
 }
@@ -102,6 +102,7 @@ const styles = StyleSheet.create({
   write: { minHeight: 54, borderRadius: radius.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: layout.gutter, marginTop: 12 },
   note: { marginTop: 8 },
   fill: { flex: 1 },
+  way: { maxWidth: '100%' },
   today: { marginHorizontal: layout.gutter, marginBottom: 24 },
   row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: -StyleSheet.hairlineWidth },
   center: { textAlign: 'center' },
