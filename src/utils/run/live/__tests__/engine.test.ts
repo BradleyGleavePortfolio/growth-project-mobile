@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import type { Point } from '../count';
 import { LIVE_RUN_KEY, createLiveRun, liveAnswers } from '../engine';
 import type { Leave, Phone } from '../phoneTypes';
-import { T0, at, straight } from '../__fixtures__/ways';
+import { T0, at, straight, trembling } from '../__fixtures__/ways';
 
 const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 let front: (state: string) => void;
@@ -109,35 +109,134 @@ it('no signal is told after half a minute, and its minutes when it is back', asy
   unsubscribe();
 });
 
-it('Stop holds the two numbers; taken back, all that came since is there; a pause stays a pause', async () => {
+it('Stop: the phone stops measuring at once, both numbers stand, and what was on its way still counts', async () => {
   const { p, run } = await started();
-  await goes(p, 0, 300);
+  const unsubscribe = run.subscribe(() => undefined);
+  await goes(p, 0, 290);
+  now(300);
   run.stop();
-  const held = run.get();
-  await goes(p, 301, 480);
-  expect(run.get()).toMatchObject({ state: 'stopped', seconds: 300, meters: held?.meters });
-  run.resume();
-  expect(run.get()).toMatchObject({ state: 'running', seconds: 480, gap: null });
-  expect(run.get()?.meters).toBeGreaterThan(1400);
-  run.pause();
-  run.stop();
-  now(600);
-  run.resume();
-  expect(run.get()).toMatchObject({ state: 'paused', seconds: 480 });
+  await settle();
+  expect(p.on).toBe(false);
+  const held = run.get()?.meters ?? 0;
+  await goes(p, 291, 360);
+  expect(run.get()).toMatchObject({ state: 'stopped', seconds: 300, gap: null });
+  expect(run.get()?.meters).toBeGreaterThan(held);
+  expect(run.get()?.meters).toBeLessThan(901);
+  const stands = run.get();
+  await jest.advanceTimersByTimeAsync(2 * 3_600_000);
+  expect([p.on, run.get()]).toEqual([false, stands]);
+  unsubscribe();
 });
 
-it('ten minutes without an answer after Stop: the phone measures no more; what is missing then is told', async () => {
+it('Go on after Stop: measured again; up to two minutes are joined, a longer time is told as missing', async () => {
   const { p, run } = await started();
   await goes(p, 0, 300);
   run.stop();
-  await goes(p, 301, 910);
-  expect(p.on).toBe(false);
-  now(960);
+  await settle();
+  now(360);
   run.resume();
   await settle();
   expect(p.on).toBe(true);
-  await goes(p, 970, 1000);
-  expect(run.get()).toMatchObject({ state: 'running', gap: { why: 'unmeasured', seconds: 60 } });
+  await goes(p, 365, 480);
+  expect(run.get()).toMatchObject({ state: 'running', seconds: 480, gap: null });
+  expect(run.get()?.meters).toBeGreaterThan(1400);
+  run.stop();
+  await settle();
+  now(900);
+  run.resume();
+  await settle();
+  await goes(p, 905, 960);
+  expect(run.get()).toMatchObject({ state: 'running', seconds: 960, gap: { why: 'unmeasured', seconds: 425 } });
+  expect(run.get()?.meters).toBeLessThan(1620);
+});
+
+it('Stop and Go on at once: what the phone is told comes to it in that order', async () => {
+  const { p, run } = await started();
+  (p.end as jest.Mock).mockImplementation(async () => { await new Promise((done) => setTimeout(done, 50)); p.on = false; });
+  await goes(p, 0, 60);
+  run.stop();
+  run.resume();
+  await jest.advanceTimersByTimeAsync(200);
+  expect(p.on).toBe(true);
+});
+
+it('a pause stays a pause when Stop is taken back', async () => {
+  const { p, run } = await started();
+  await goes(p, 0, 300);
+  run.pause();
+  run.stop();
+  now(480);
+  run.resume();
+  expect(run.get()).toMatchObject({ state: 'paused', seconds: 300 });
+  run.resume();
+  await settle();
+  await goes(p, 481, 600);
+  expect(run.get()).toMatchObject({ state: 'running', seconds: 420, gap: null });
+});
+
+it('nobody taps Stop: after half an hour without a way it stands paused at its last step, says so, and measures no more', async () => {
+  const { p, run } = await started();
+  await goes(p, 0, 1680);
+  const far = run.get()?.meters ?? 0;
+  const home = (from: number, to: number) => { now(to); return p.hand(trembling(Array.from({ length: to - from }, (_, i) => at(from + i, 5040, 0, 20)), 8)); };
+  await home(1681, 3300);
+  expect(run.get()).toMatchObject({ state: 'running', rested: false, seconds: 3300 });
+  await home(3301, 3700);
+  const stands = run.get();
+  expect([stands?.state, stands?.rested, p.on]).toEqual(['paused', true, false]);
+  expect(Math.abs((stands?.seconds ?? 0) - 1680)).toBeLessThan(120);
+  expect((stands?.meters ?? 0) - far).toBeLessThan(60);
+  // Closed and opened again the next morning, it says the same.
+  now(40_000);
+  const again = createLiveRun(phoneOf());
+  await again.open('ann');
+  expect(again.get()).toMatchObject({ state: 'paused', rested: true, seconds: stands?.seconds });
+  run.resume();
+  await settle();
+  await goes(p, 40_001, 40_100);
+  expect(run.get()).toMatchObject({ state: 'running', rested: false, seconds: (stands?.seconds ?? 0) + 100, gap: null });
+});
+
+it('a slow walk and one with rests go on', async () => {
+  const { p, run } = await started('yes', 'Hiking');
+  await goes(p, 0, 1200);
+  for (let i = 1; i <= 4; i++) {
+    const from = i * 1200;
+    now(from + 1200);
+    await p.hand([...straight(300, 0.5, from + 1, 3600 + i * 150), ...Array.from({ length: 890 }, (_, k) => at(from + 302 + k, 3750 + i * 150))]);
+  }
+  expect(run.get()).toMatchObject({ state: 'running', rested: false, seconds: 6000 });
+  expect(p.on).toBe(true);
+});
+
+it('half an hour without a signal while the app is away: the phone stops looking, the clock goes on, and in front it looks again', async () => {
+  const { p, run } = await started();
+  await goes(p, 0, 300);
+  front('background');
+  now(2000);
+  await p.hand([at(2000, 0, 0, 90)]);
+  expect(p.on).toBe(true);
+  now(2200);
+  await p.hand([at(2200, 0, 0, 90)]);
+  expect(p.on).toBe(false);
+  now(3000);
+  front('active');
+  await settle();
+  expect(p.on).toBe(true);
+  await goes(p, 3001, 3060);
+  expect(run.get()).toMatchObject({ state: 'running', seconds: 3060, gap: { why: 'unmeasured', seconds: 2701 } });
+});
+
+it('a run that was closed for long is no run that stands still', async () => {
+  const first = await started();
+  await goes(first.p, 0, 300);
+  const p = phoneOf();
+  const run = createLiveRun(p);
+  now(305);
+  await run.open('ann');
+  await goes(p, 306, 400);
+  await goes(p, 3000, 3030);
+  expect(run.get()).toMatchObject({ state: 'running', rested: false });
 });
 
 it('an app that was closed goes on with the saved sum and says how long it was closed', async () => {
@@ -177,7 +276,7 @@ it('no place is ever written to the phone', async () => {
   await goes(p, 301, 310);
   expect(set.mock.calls.length).toBeGreaterThan(2);
   const words = new Set(set.mock.calls.flatMap(([, text]) => text.match(/[a-zA-Z]\w*(?=":)/g) ?? []));
-  expect([...words].sort()).toEqual(['atStop', 'clock', 'from', 'gap', 'kind', 'lastGoodAt', 'meters', 'missing', 'pausedMs', 'startedAt', 'stoppedAt', 'sum', 'userId', 'why']);
+  expect([...words].sort()).toEqual(['clock', 'from', 'gap', 'kind', 'lastGoodAt', 'meters', 'missing', 'pausedMs', 'rested', 'startedAt', 'stoppedAt', 'sum', 'userId', 'why']);
   expect(JSON.stringify(run.get())).not.toMatch(/itude/);
 });
 
