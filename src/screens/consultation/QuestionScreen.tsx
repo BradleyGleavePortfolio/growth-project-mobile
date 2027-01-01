@@ -80,7 +80,7 @@ export interface QuestionScreenProps {
   onNext: (patch?: Answers, aiChoice?: boolean | null) => void;
   onBack: (() => void) | null;
   onFinishLater: (() => void) | null;
-  /** AGEGATE16 age step (FIXAGE R4): its ways out, under B2 and on its stop screen. */
+  /** AGEGATE16 age step (FIXAGE R4): its ways out, under B2, on its stop screen and at the foot of the first page. */
   escape?: (stopped: boolean) => React.ReactNode;
   /** Prototype 42: Roman's welcome-back line replaces the chapter line on the first screen after a resume. */
   romanOverride?: string | null;
@@ -364,6 +364,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
               <Text style={[s.body, tiles && s.grey]}>{f(screen.sub)}</Text>
               {tiles ? <Pill icon="time-outline" text={screen.timeLeft ?? ''} /> : <Text style={[s.mutedSmall, { marginTop: 20 }]}>{screen.timeLeft}</Text>}
             </FadeIn>
+            {props.escape?.(false)}
           </View>
         </Frame>
       );

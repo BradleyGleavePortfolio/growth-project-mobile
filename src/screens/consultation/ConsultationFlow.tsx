@@ -113,6 +113,7 @@ import { logger } from '../../utils/logger';
 import { shortReference, supportReferenceOf } from '../../utils/correlation';
 import { reportUnexpected, UnexpectedFailure } from '../../lib/consultation/report';
 import { reportMacroDisplay } from '../../macros/macroDisplayStore';
+import { AccountAndSupport } from './AccountAndSupport';
 import QuestionScreen from './QuestionScreen';
 import { AnalyticsExcluded, palette, STEP_MS } from './components';
 import {
@@ -1302,7 +1303,8 @@ export default function ConsultationFlow({
         onFinishLater={screen.chapter === 0 ? null : onFinishLater}
         romanOverride={welcomeBackId === screen.id ? welcomeBackLine(screen.chapter) : null}
         consent={{ error: consentError, aiAllowed: aiShown, aiReady, aiUnconfirmed, aiUnknown, aiMemory, aiCrisis, aiHealth, coachSharing, oneBoxOnly }}
-        escape={(stopped) => (stopped ? <EscapeRow {...exits} /> : null)}
+        // SIGN-OUT: the first page has no Finish later and no Back; whoever is here by mistake finds the way out on it.
+        escape={(stopped) => (stopped ? <EscapeRow {...exits} /> : screen.id === 'W1' ? <AccountAndSupport {...exits} /> : null)}
       />
     );
   }

@@ -30,6 +30,7 @@ import { setCoachHapticsEnabled } from '../../ui/haptics/haptics.service';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { errorMessage, errorStatus } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
+import { SignOutButton } from '../../components/SignOutButton';
 // FACE+VOICE contract: the Roman concierge entry row is a Roman-voiced coach
 // surface, so it must carry Roman's actual face — never a disembodied sparkles
 // glyph. Canonical avatar lives in the roman/ lane (D-013).
@@ -469,7 +470,6 @@ export default function SettingsScreen() {
           onOpenDataExport={handleOpenDataExport}
           onOpenDeleteAccount={() => navigation.navigate('DeleteAccount')}
           onCancelDeletion={handleCancelDeletion}
-          onSignOut={handleSignOut}
         />
 
         <StyleCSection title="Support">
@@ -480,6 +480,8 @@ export default function SettingsScreen() {
               hint="Opens the help center in your browser" role="link" end="open-outline" onPress={() => void handleOpenHelp()} />
           </StyleCGroup>
         </StyleCSection>
+
+        <SignOutButton onPress={handleSignOut} />
 
         <StyleCGroup>
           <View style={[styleCRow.row, s.about]}>
