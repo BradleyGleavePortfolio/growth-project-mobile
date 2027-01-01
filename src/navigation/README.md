@@ -159,6 +159,7 @@ There are no navigation-level jest tests; the structure is exercised end-to-end 
 
 ## Release notes
 
+- The client's six tabs are not equally wide (ROMAN-CHAT): Calendar has 1.1 and Community 1.35 parts, You 0.9, the others 1 (`TAB_SHARE` in `ClientNavigator.tsx`), so "Community" stands clear of the edge at the size of the other words. `clientTabLabels.test.tsx`.
 - The 4-tab bar (Home / Train / Log / Profile) was consolidated from an earlier 9-tab layout. The old screen names are preserved inside the `MoreStack` so any external `navigate()` calls (analytics, push payloads) keep working.
 - The `MoreStack` registers `AIGuide` and `Membership` (sale-readiness, #67). Both are static targets of `MoreScreen` rows; neither is a deep-link target and neither requires backend changes (`Membership` reads only `usersApi.getFoundingNumber` and `aiApi.getStructuredContext`).
 - LEARN-A (flag `learnHub`): the `MoreStack` adds `Learn` (`LearnScreen`), `LearnLesson` (`{ id: string }`, the lesson view; Next replaces it so Back returns to Learn) and `CoachGuidelines` (Read all on Learn). With the flag off none of the three exists there: a push or a link that names one opens Notifications or nothing, and a saved route opens You (`learnOffDoors.test.tsx`). With it on, `CoachGuidelines` in both the `WorkoutStack` (Train header) and the `MoreStack` renders `LearnGuidelinesScreen`.
