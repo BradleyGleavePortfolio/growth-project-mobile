@@ -106,7 +106,7 @@ it('Own number: what stood there is in the box, 1 to 1440 is saved, anything els
   for (const wrong of ['', '0', '1441', '4.5']) {
     await fireEvent.changeText(own(page)!, wrong);
     await save(page);
-    expect(page.getByText('Pick 1 to 1440 minutes.')).toBeTruthy();
+    expect(page.getByText('Pick from 1 minute to 24 hours.')).toBeTruthy();
   }
   expect(mockPost).not.toHaveBeenCalled();
   await fireEvent.changeText(own(page)!, '150');

@@ -333,7 +333,7 @@ export default function ContentAttachForm({
     if (when.kind === 'after_join') {
       const { min, max } = afterMinutes ?? { min: 1, max: 1440 };
       const after = /^\d+$/.test(when.minutes.trim()) ? Number(when.minutes) : 0;
-      return { payload: after >= min && after <= max ? { ...saved, after_minutes: after } : null, wrong: `Pick ${min} to ${max} minutes.` };
+      return { payload: after >= min && after <= max ? { ...saved, after_minutes: after } : null, wrong: `Pick from ${howLong(min)} to ${howLong(max)}.` };
     }
     if (when.kind === 'relative_to_purchase') {
       const day = /^\d+$/.test(when.day.trim()) ? Number(when.day) : 0;
