@@ -131,17 +131,17 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
       )}
 
       <View style={{ marginTop: 14 }}>
-        <SleepStagesCard stages={stages} colors={colors} />
+        <SleepStagesCard stages={stages} colors={colors} emptyText="No sleep stages in the last 7 days" />
       </View>
 
       {/* HRV trend with this client's average beside it. */}
       <View style={{ marginTop: 14 }}>
-        <HrvTrendCard trend={hrvTrend} latestMs={hrvLatest} colors={colors} />
+        <HrvTrendCard trend={hrvTrend} latestMs={hrvLatest} colors={colors} emptyText="No readings in the last 7 days" />
         <CohortComparison trend={hrvTrend} colors={colors} />
       </View>
 
       <View style={{ marginTop: 14 }}>
-        <SleepConsistencyCard consistency={consistency} colors={colors} />
+        <SleepConsistencyCard consistency={consistency} colors={colors} emptyText="No sleep times in the last 7 days" />
       </View>
     </View>
   );

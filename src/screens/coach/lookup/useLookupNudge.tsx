@@ -35,6 +35,7 @@ export function useLookupNudge(
   pairOf: (c: RosterClient) => PeekPair,
   onRefused: (id: string) => void,
   overPeek: boolean,
+  onSent: (id: string) => void = () => undefined, // the server took it: the client's row says so
 ) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [client, setClient] = useState<RosterClient | null>(null);
@@ -75,6 +76,7 @@ export function useLookupNudge(
       void HapticService.success();
       if (draftFor.current === to.id) { setTitle(''); setBody(''); } // sent: these words are gone, another client's stay
       if (shown.current === to.id) close();
+      onSent(to.id);
     } catch (err) {
       // Remembered (the peek's and the chat's gates read it), warned and announced; the form it was sent from says why.
       if (gate.close(err)) {

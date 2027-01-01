@@ -333,6 +333,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
             weekStart: monday,
             weekEnd: sunday,
             weekLabel: formatWeekLabel(monday, sunday),
+            foodLogged: false,
             totalCalories: 0,
             totalProtein: 0,
             totalWeightMoved: 0,
@@ -350,6 +351,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
           if (!dateStr) continue;
           const week = ensureWeek(dateStr);
           const quantity = meal.quantity_multiplier ?? 1;
+          week.foodLogged = true;
           week.totalCalories += (meal.food_item?.calories || 0) * quantity;
           week.totalProtein += (meal.food_item?.protein_g || 0) * quantity;
         }
