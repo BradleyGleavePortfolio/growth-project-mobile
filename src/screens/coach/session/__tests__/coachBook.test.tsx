@@ -733,12 +733,12 @@ describe('round 1: each sentence is true, and each door has a way back', () => {
     expect([timed.rows()[2].startsWith('Time, Mon, Jan 18, 9:00 AM'), timed.opened(), pressState(timed).busy]).toEqual([true, ['kind'], false]);
   });
 
-  it('5, 6: the button turns while the first look runs, but not under a row Time that stands open; a later look leaves it still', async () => {
+  it('5, 6: the button turns while the first look runs, also under a row Time that stands open with a time chosen; a later look leaves it still', async () => {
     const answer = slowly();
     const p = await mount({ clientId: 'jordan' });
     expect([pressState(p), p.there('book-press-spinner'), p.has('Jordan will be told.')]).toEqual([{ busy: true, disabled: true }, true, false]);
     await p.press('book-time');
-    expect([p.button(), pressState(p).busy]).toEqual(['(Pick a time)', false]);
+    expect([p.button(), pressState(p).busy]).toEqual([`(${BOOK})`, true]);
     await p.press('book-time');
     expect(pressState(p).busy).toBe(true);
     const [waiting, green] = [fill(p), (await answer(), fill(p))]; // it waits in its own green, as every waiting button of the app

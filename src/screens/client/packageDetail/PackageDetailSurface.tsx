@@ -30,7 +30,9 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useTheme } from '../../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
+import { planTerms, purchasableFromPublicPackage } from '../../../lib/planTerms';
 import { formatCurrencyCents } from '../../../utils/currency';
+import { isFreePackage } from '../../../utils/packagePrice';
 import type { PackageBillingInterval } from '../../../api/packagesApi';
 import { QuietOverline } from '../../../ui';
 import { CLIENT_PLAN_COPY, CoachNote, PlanIncluded, PlanMasthead } from './ClientPlanPresentation';
@@ -115,14 +117,18 @@ export default function PackageDetailSurface({
   // AA on both modes (see tokens.ts / scopedTokenGate).
   const isDisabled = paying || payOff || currentPlan || isPreview;
   const onAccentColor = isDisabled ? semanticColors.textOnDisabled : semanticColors.textOnAccent;
+  // A free package is no payment: the words of the plan's terms, no lock, no amount (LAST-MENDS-7).
+  const sold = isFreePackage(pkg) ? purchasableFromPublicPackage(pkg) : null;
+  const free = sold && planTerms(sold);
   const payLabel =
     (!isPreview && currentPlan && 'Current plan') ||
     (!isPreview && payLabelOverride) ||
+    free?.cta ||
     (pkg.trialDays ? 'Start free trial' : `Pay ${formatCurrencyCents(pkg.priceCents, pkg.currency)}`);
 
   // FR-1TO1 (LS B2): C5 Style C, the same masthead, coach note and included list as the in-app plan
   // page (ClientPlanPresentation), so the buyer page and the coach's preview match the GOAL.
-  const price = formatCurrencyCents(pkg.priceCents, pkg.currency);
+  const price = free ? free.price : formatCurrencyCents(pkg.priceCents, pkg.currency);
   return (
     <ScrollView style={{ backgroundColor: semanticColors.bgPrimary }} contentContainerStyle={styles.content}>
       <View style={[styles.mast, { backgroundColor: semanticColors.surface.masthead }]}>
@@ -146,7 +152,8 @@ export default function PackageDetailSurface({
       <View style={styles.priceCard}>
         <QuietOverline style={styles.featuresTitle} accessibilityRole="header">{CLIENT_PLAN_COPY.billing}</QuietOverline>
         <Text style={styles.priceValue} testID="package-detail-price">{price}</Text>
-        <Text style={styles.priceMeta}>{intervalCopy(pkg)}</Text>
+        {/* A buyer reads the line of a free plan in the terms right under this (purchaseSlot). */}
+        {!free ? <Text style={styles.priceMeta}>{intervalCopy(pkg)}</Text> : isPreview ? <Text style={styles.priceMeta}>{free.firstCharge}</Text> : null}
         {pkg.trialDays ? (
           <Text style={styles.trialMeta}>Includes a {pkg.trialDays}-day free trial.</Text>
         ) : null}
@@ -162,13 +169,13 @@ export default function PackageDetailSurface({
         disabled={isDisabled}
         accessibilityRole="button"
         accessibilityState={{ disabled: isDisabled }}
-        accessibilityLabel={isPreview ? 'Checkout disabled in preview' : currentPlan ? 'Current plan' : 'Continue to payment'}
+        accessibilityLabel={isPreview ? 'Checkout disabled in preview' : currentPlan ? 'Current plan' : free ? payLabel : 'Continue to payment'}
       >
         {paying ? (
           <ActivityIndicator color={onAccentColor} />
         ) : (
           <>
-            {currentPlan ? null : <Ionicons name="lock-closed-outline" size={16} color={onAccentColor} />}
+            {currentPlan || free ? null : <Ionicons name="lock-closed-outline" size={16} color={onAccentColor} />}
             <Text style={[styles.payBtnText, isDisabled && styles.payBtnTextDisabled]}>{payLabel}</Text>
           </>
         )}
@@ -180,7 +187,7 @@ export default function PackageDetailSurface({
           This is how buyers see your package. Share the link from the package
           screen to let clients purchase.
         </Text>
-      ) : (
+      ) : free ? null : (
         <Text style={styles.fineprint}>
           Payment is processed securely by Stripe. Card details never touch this
           app or TGP Fitness servers.
