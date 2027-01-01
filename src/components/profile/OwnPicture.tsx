@@ -152,7 +152,7 @@ const s = StyleSheet.create({
   over: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   words: { marginTop: 4 },
-  acts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, minHeight: layout.touchMin },
+  acts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 24, minHeight: layout.touchMin },
   act: { minHeight: layout.touchMin, justifyContent: 'center' },
   actText: { ...typography.bodyMd, textDecorationLine: 'underline' },
   wait: { marginTop: 0 },
