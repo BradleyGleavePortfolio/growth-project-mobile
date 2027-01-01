@@ -384,7 +384,10 @@ describe('a run that starts now', () => {
     await open();
     await go();
     expect(says('run-why-words')).toBe('To count your miles, TGP needs to know where you are while you\u00a0run.');
+    expect(screen.getByText('TGP uses your location until you tap Stop, also with the screen off or another app open.')).toBeTruthy();
     expect(screen.getByText('The way you take is not kept. Your coach Sam sees how far and how long, never where.')).toBeTruthy();
+    // One button and no other way out on the page, as Apple asks for before the phone's own question.
+    expect(screen.getAllByRole('button').map((one) => one.props.accessibilityLabel)).toEqual(['Next']);
     await next();
     expect([says('run-finding'), says('run-clock-face'), words('run-say')]).toEqual(['Finding you', '0:00', 'Your miles start in a moment.']);
     await after(768);
@@ -402,22 +405,66 @@ describe('a run that starts now', () => {
     expect(JSON.stringify(sent)).not.toMatch(/latitude|longitude|coords/i);
   });
 
-  it('Stop by mistake: the run went on behind the question; a pause stays a pause', async () => {
+  it('Stop by mistake: Go on joins a short while and tells a longer one; a pause stays a pause', async () => {
     live.world.phone = 'yes';
     await open();
     await go();
     await after(780);
     await tap('run-stop');
-    await after(180);
+    await after(60);
     expect(screen.getByText('Not done? Go on')).toBeTruthy();
-    await goBack();
-    expect([says('run-clock-face'), words('run-say')]).toEqual(['16:00', 'You are back. TGP went on counting.']);
+    await tap('run-go-on');
+    expect([says('run-clock-face'), words('run-say')]).toEqual(['14:00', 'You are back. The clock went on.']);
+    await after(30);
+    expect(words('run-say')).toMatch(/ a mile so far$/);
+    await tap('run-stop');
+    await after(300);
+    await tap('run-go-on');
+    await after(30);
+    expect([says('run-clock-face'), words('run-say')]).toEqual(['20:00', 'Not measured for 5 min. Those miles are missing.']);
     await tap('run-pause');
     expect(words('run-say')).toBe('Paused. Nothing is counted.');
     await after(60);
     await tap('run-stop');
     await tap('run-go-on');
-    expect([says('run-clock-face'), words('run-say')]).toEqual(['16:00', 'Paused. Nothing is counted.']);
+    expect([says('run-clock-face'), words('run-say')]).toEqual(['20:00', 'Paused. Nothing is counted.']);
+  });
+
+  it('two hours after Stop the phone\'s own Back leaves the page; on Train the run stands with its 28 minutes, and a tap leads back to its question', async () => {
+    const { createLiveRun } = jest.requireActual('../../../../utils/run/live/engine');
+    const { straight, T0 } = jest.requireActual('../../../../utils/run/live/__fixtures__/ways');
+    let hand: (points: unknown[]) => Promise<void> = async () => undefined;
+    let on = false;
+    const engine = createLiveRun({
+      listen: (take: typeof hand) => { hand = take; }, look: async () => 'yes', ask: async () => 'yes', openSettings: async () => undefined,
+      begin: async () => (on = true), end: async () => { on = false; }, isOn: async () => on,
+    });
+    mockLive.now = { engine };
+    await open();
+    await go();
+    await screen.findByTestId('run-finding');
+    const began = Date.now();
+    jest.setSystemTime(began + 1_680_000);
+    await act(async () => { await hand(straight(1680, 2.8).map((p: { at: number }) => ({ ...p, at: p.at - T0 + began }))); });
+    await tap('run-stop');
+    expect(engine.get()).toMatchObject({ state: 'stopped', seconds: 1680 });
+    jest.setSystemTime(began + 1_680_000 + 7_200_000);
+    await goBack();
+    expect(engine.get()).toMatchObject({ state: 'stopped', seconds: 1680 });
+    expect((await screen.findByTestId('train-run-clock')).props.accessibilityLabel).toMatch(/^Outdoor run\. 2\.9\d miles, 28:00$/);
+    await tap('train-run-clock');
+    expect([question(), on]).toEqual(['How did it feel?', false]);
+  });
+
+  it('half an hour in one place: it stands paused by itself and says why', async () => {
+    live.world.phone = 'yes';
+    await open();
+    await go();
+    await after(600);
+    await act(async () => { live.rest(); });
+    expect(words('run-say')).toBe('Paused. You stayed in one place for 30 min. The time since then is not counted.');
+    await tap('run-pause');
+    expect(words('run-say')).toBe('9:20 a mile so far');
   });
 
   it('no signal: the miles stand still; the gap is told, says no pace, and goes when the miles are corrected', async () => {

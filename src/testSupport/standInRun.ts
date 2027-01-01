@@ -21,7 +21,7 @@ export function standInRun() {
 
   const measures = () => !!run && isMeasured(run.kind) && world.phone === 'yes';
   function step() {
-    if (!run?.clock) return;
+    if (!run?.clock || frozen) return;
     const now = Date.now();
     let dt = run.clock.pausedAt ? 0 : Math.max(0, (now - last) / 1000);
     last = now;
@@ -51,7 +51,7 @@ export function standInRun() {
   }
   const tell = () => { step(); listeners.forEach((one) => one()); };
   const begin = (kind: string, clock: LiveRun['clock'], state: LiveRun['state']) => {
-    run = { state, kind, clock, seconds: 0, meters: null, pace: null, lastGoodAt: null, gap: null, refusal: null, since: Date.now() };
+    run = { state, kind, clock, seconds: 0, meters: null, pace: null, lastGoodAt: null, gap: null, refusal: null, rested: false, since: Date.now() };
     [found, find, last, gapSeconds, lostFor, frozen] = [false, 0, Date.now(), 0, 0, null];
   };
   const clockNow = () => ({ startedAt: Date.now(), pausedMs: 0 });
@@ -77,9 +77,15 @@ export function standInRun() {
     },
     pause() { step(); if (run?.clock) run = { ...run, clock: paused(run.clock) }; tell(); },
     resume() {
-      step();
-      if (frozen) frozen = null;
-      else if (run?.clock) run = { ...run, clock: goesOn(run.clock) };
+      if (frozen) {
+        // As the counting part does: nothing was measured behind the question; up to two minutes are joined, a longer time is missing.
+        const silent = (Date.now() - last) / 1000;
+        if (run?.clock && !run.clock.pausedAt && silent > 120) { gapSeconds += silent; why = 'unmeasured'; last = Date.now(); }
+        frozen = null;
+      } else {
+        step();
+        if (run?.clock) run = { ...run, clock: goesOn(run.clock), rested: false };
+      }
       tell();
     },
     stop() { step(); if (run) frozen = { ...run, state: 'stopped', since: Date.now() }; tell(); },
@@ -95,6 +101,8 @@ export function standInRun() {
   };
   return {
     engine, world, tell,
+    /** Half an hour in one place: it paused itself. */
+    rest() { step(); if (run?.clock) run = { ...run, clock: paused(run.clock), rested: true }; tell(); },
     /** The phone closes the app for so long: the clock goes on, nothing is measured. */
     close(seconds: number) { step(); last += seconds * 1000; gapSeconds += seconds; why = 'closed'; },
   };
