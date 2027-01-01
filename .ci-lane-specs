@@ -1,0 +1,3 @@
+src/utils/run/live/__tests__/phone.test.ts
+src/screens/client/own/__tests__/ownWorkout.screen.test.tsx
+src/screens/client/run/__tests__/runLog.screen.test.tsx
