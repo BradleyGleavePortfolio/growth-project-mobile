@@ -180,3 +180,84 @@ it('the health answers did not load: in outline without the line, asked for agai
   await act(async () => { await jest.advanceTimersByTimeAsync(5_100); });
   expect(asks()).toEqual([1, 1]);
 });
+
+// PHYSICIAN-OFFLINE: a workout starts without a signal too. The phone keeps the last known answer, waits or does not wait, and nothing else.
+describe('started anew without a signal', () => {
+  const offline = () => mockState.mockRejectedValue(new Error('offline'));
+  /** The app is closed and opened again. */
+  const startAnew = async (...pages: React.ReactElement[]) => { await cleanup(); await open(...(pages.length ? pages : [<WorkoutScreen key="train" />])); };
+  const waited = async () => { await train(TODAY); expect(asks()).toEqual([1, 1]); };
+  afterEach(() => { mockUser.id = 'client-a'; jest.restoreAllMocks(); });
+
+  it('a client who waits reads the same line on Train and on the page before the workout; no health answer is on the phone', async () => {
+    await waited();
+    expect([...secure]).toEqual([['physician_last', 'waits:client-a']]);
+    offline();
+    mockParams = { assignmentId: 'wed' };
+    await startAnew(<WorkoutScreen />, <WorkoutAssignmentDetailScreen />);
+    expect(screen.getByTestId('train-physician-line')).toBeTruthy();
+    expect(screen.getByTestId('line-physician-line')).toBeTruthy();
+    expect(asks()).toEqual([2, 2]);
+    expect(fill('train-start')).toBe('transparent');
+    expect(outlined()).toBe(true);
+  });
+
+  it('a client who need not wait has the full green button', async () => {
+    mockState.mockResolvedValue(NO);
+    await train(TODAY);
+    offline();
+    await startAnew();
+    expect(asks()).toEqual([0, 0]);
+    expect(fill('train-start')).toBe(lightTokens.accent);
+  });
+
+  it('the server is asked on, and its other answer takes the line away for good', async () => {
+    await waited();
+    offline();
+    await startAnew();
+    expect(asks()).toEqual([1, 1]);
+    mockState.mockResolvedValue(NO);
+    await act(async () => { await jest.advanceTimersByTimeAsync(5_100); });
+    expect(asks()).toEqual([0, 0]);
+    offline();
+    await startAnew();
+    expect(asks()).toEqual([0, 0]);
+    expect(fill('train-start')).toBe(lightTokens.accent);
+  });
+
+  it('"I have the OK" said without a signal takes it away, also when the phone cannot keep the OK, and a late answer does not bring it back', async () => {
+    await waited();
+    let late: (state: unknown) => void = () => undefined;
+    mockState.mockReturnValue(new Promise((done) => { late = done; }));
+    await startAnew();
+    jest.spyOn(SecureStore, 'setItemAsync').mockRejectedValue(new Error('full'));
+    await press('train-physician-ok');
+    jest.restoreAllMocks();
+    await act(async () => { late(YES); });
+    await settle();
+    expect(asks()).toEqual([0, 0]);
+    expect([...secure]).toEqual([]);
+  });
+
+  it('another account on the same phone never sees it', async () => {
+    await waited();
+    offline();
+    mockUser.id = 'client-b';
+    await startAnew();
+    expect(asks()).toEqual([0, 0]);
+    expect(fill('train-start')).toBe('transparent'); // nothing is known of this client: as before
+  });
+
+  it('a store that cannot be read does not stop the page: without a signal as before, with one the line stands', async () => {
+    await waited();
+    offline();
+    jest.spyOn(SecureStore, 'getItemAsync').mockRejectedValue(new Error('unreadable'));
+    jest.spyOn(SecureStore, 'setItemAsync').mockRejectedValue(new Error('unreadable'));
+    await startAnew();
+    expect(asks()).toEqual([0, 0]);
+    expect(fill('train-start')).toBe('transparent');
+    mockState.mockResolvedValue(YES);
+    await act(async () => { await jest.advanceTimersByTimeAsync(5_100); });
+    expect(asks()).toEqual([1, 1]);
+  });
+});
