@@ -4,7 +4,7 @@
  * phone it is a column at the left of the plan. Everything it says is also announced once; the rows as they come in are not.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   AI_BUILDER_INJURY_AREAS, AI_BUILDER_INSTRUCTION_MAX, AI_BUILDER_QUICK_ACTIONS, type AiBuilderInjuryArea, type AiBuilderQuickAction,
@@ -23,10 +23,30 @@ import type { AiBuilderController } from './useAiBuilder';
 
 // Metro bundles an image only through a static require (as MessagesInboxScreen does).
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const GRAY_FACE = require('../../../../assets/roman/neutral-grey.png') as ImageSourcePropType;
+export const GRAY_FACE = require('../../../../assets/roman/neutral-grey.png') as ImageSourcePropType;
 /** Under this width Roman says it in fewer words, beside a smaller face; from the other one on the page has two columns. */
-const NARROW = 380;
+export const NARROW = 380;
 export const WIDE = 600;
+
+/** The word at the right of the strip: Stop, Undo, Try again. */
+export const stripSay = (testID: string, label: string, onPress: () => void, isOff = false, spoken = label) => (
+  <HapticPressable intent="light" testID={testID} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: isOff }} disabled={isOff} onPress={onPress} style={s.say}>
+    <Text style={[s.sayWord, isOff && s.dim]}>{label}</Text>
+  </HapticPressable>
+);
+/** One of the strip's buttons. `filled`: the cream one; `sends`: it is off only until the answer is there; `room`: what it takes of its row. */
+export const stripButton = (testID: string, label: string, onPress: () => void, { off = false, filled = false, sends = false, spoken = label, room }: { off?: boolean; filled?: boolean; sends?: boolean; spoken?: string; room?: StyleProp<ViewStyle> } = {}) => (
+  <HapticPressable key={testID} testID={testID} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: off, busy: sends && filled }} disabled={off} onPress={onPress}
+    containerStyle={room} style={[s.button, filled ? s.yes : s.no, filled && off && !sends && s.yesOff]}>
+    <Text style={[s.buttonWord, filled && s.yesWord, filled && off && !sends && s.offWord]}>{label}</Text>
+  </HapticPressable>
+);
+/** One small bar for each part of Roman's answer. Drawn only: the words say it. */
+export const stripBars = (parts: { key: string; isIn: boolean }[]) => (
+  <View testID="roman-bars" style={[s.bars, parts.length > 10 && s.many]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    {parts.map((p) => <View key={p.key} style={[s.bar, p.isIn && s.barIn]} />)}
+  </View>
+);
 
 /** What the coach asks for. The words stay through a no, an error and a closed field; they go once the changes are in the plan. */
 export function useWish(ai: AiBuilderController) {
@@ -94,21 +114,12 @@ export default function RomanStrip({ ai, wish, blank, prompt, hint, busy, off, o
     <View testID={state === 'thinking' ? 'ai-builder-thinking' : undefined} style={!wide && s.grow}>
       <Text testID={failed ? 'ai-builder-error' : gray ? 'ai-builder-blocked' : 'roman-words'} accessibilityRole={failed ? 'alert' : undefined} style={[s.words, wide && s.wideWords, italic]}>{words}</Text>
       {state === 'thinking' ? <Text style={s.small}>{DRAFT_WORDS.minute}</Text> : null}
-      {comes && (wide || !narrow) ? (
-        <View testID="roman-bars" style={[s.bars, counted.length > 10 && s.many]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {counted.map((c, i) => <View key={c.change_id} style={[s.bar, i < here && s.barIn]} />)}
-        </View>
-      ) : null}
+      {comes && (wide || !narrow) ? stripBars(counted.map((c, i) => ({ key: c.change_id, isIn: i < here }))) : null}
     </View>
   ) : null;
-  const say = (testID: string, label: string, onPress: () => void, isOff = false, spoken = label) => (
-    <HapticPressable intent="light" testID={testID} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: isOff }} disabled={isOff} onPress={onPress} style={s.say}>
-      <Text style={[s.sayWord, isOff && s.dim]}>{label}</Text>
-    </HapticPressable>
-  );
-  const at = state === 'thinking' ? say('ai-builder-stop', 'Stop', () => void ai.discard())
-    : state === 'done' && done?.undo ? say('ai-toast-undo', 'Undo', onUndo, undoOff, "Undo Roman's change")
-      : state === 'blocked' && ai.statusError ? say('ai-builder-retry', ai.checking ? 'Checking' : 'Try again', ai.retryStatus, ai.checking) : null;
+  const at = state === 'thinking' ? stripSay('ai-builder-stop', 'Stop', () => void ai.discard())
+    : state === 'done' && done?.undo ? stripSay('ai-toast-undo', 'Undo', onUndo, undoOff, "Undo Roman's change")
+      : state === 'blocked' && ai.statusError ? stripSay('ai-builder-retry', ai.checking ? 'Checking' : 'Try again', ai.retryStatus, ai.checking) : null;
 
   const works = phase !== 'idle';
   const field = state === 'asking' ? <OpenField wish={wish} prompt={prompt} narrow={narrow} /> : (
@@ -120,18 +131,13 @@ export default function RomanStrip({ ai, wish, blank, prompt, hint, busy, off, o
   const chips = state === 'asking' && !blank ? <Chips send={wish.send} /> : null;
   const n = ai.acceptedIds.length;
   const sends = phase === 'applying';
-  const button = (testID: string, label: string, onPress: () => void, isOff: boolean, filled: boolean, spoken = label) => (
-    <HapticPressable testID={testID} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: isOff, busy: sends && filled }} disabled={isOff} onPress={onPress}
-      containerStyle={filled && !wide && s.grow} style={[s.button, filled ? s.yes : s.no, filled && isOff && !sends && s.yesOff]}>
-      <Text style={[s.buttonWord, filled && s.yesWord, filled && isOff && !sends && s.offWord]}>{label}</Text>
-    </HapticPressable>
-  );
+  const yes = { filled: true, sends, room: !wide && s.grow } as const;
   const buttons = state !== 'draft' || comes ? null : p?.changes.length ? (
     <View style={[s.buttons, wide && s.wideButtons]}>
-      {button('ai-builder-discard', 'Discard', () => void ai.discard(), sends, false, 'Discard all suggestions')}
-      {button('ai-builder-apply', sends ? 'Applying' : applyLabel(n), () => void ai.apply(), sends || !n, true, applyLabel(n))}
+      {stripButton('ai-builder-discard', 'Discard', () => void ai.discard(), { off: sends, spoken: 'Discard all suggestions' })}
+      {stripButton('ai-builder-apply', sends ? 'Applying' : applyLabel(n), () => void ai.apply(), { ...yes, off: sends || !n, spoken: applyLabel(n) })}
     </View>
-  ) : <View style={[s.buttons, wide && s.wideButtons]}>{button('ai-builder-discard', 'Done', () => void ai.discard(), sends, true)}</View>;
+  ) : <View style={[s.buttons, wide && s.wideButtons]}>{stripButton('ai-builder-discard', 'Done', () => void ai.discard(), { ...yes, off: sends })}</View>;
 
   const who = (
     <View accessible accessibilityRole="image" accessibilityLabel="Roman, AI assistant">
@@ -163,7 +169,7 @@ export default function RomanStrip({ ai, wish, blank, prompt, hint, busy, off, o
 }
 
 /** Straight under the strip, over the rows: the card that turns Roman on (CAC-5), and what a client's health screening asks of the coach. */
-export function UnderRoman({ ai, wish }: { ai: AiBuilderController; wish: Wish }) {
+export function UnderRoman({ ai, wish }: { ai: { romanOff: boolean; proposal: { screening_flag: boolean } | null }; wish: Pick<Wish, 'again'> }) {
   const { semanticColors: sc } = useTheme();
   return (
     <>
@@ -251,3 +257,4 @@ const s = StyleSheet.create({
   wideButtons: { flexDirection: 'column-reverse', marginTop: 0 },
   wideField: { borderRadius: 20 },
 });
+export { s as stripStyles };

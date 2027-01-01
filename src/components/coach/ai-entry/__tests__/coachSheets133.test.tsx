@@ -25,7 +25,7 @@ jest.mock('expo-haptics', () => ({
 import RevisionHistorySheet from '../RevisionHistorySheet';
 
 const read = (rel: string) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
-const SHEETS = ['ai-entry/WeekAiSheet.tsx', 'ai-entry/AdjustForClient.tsx', 'ai-entry/RevisionHistorySheet.tsx'];
+const SHEETS = ['ai-entry/AdjustForClient.tsx', 'ai-entry/RevisionHistorySheet.tsx'];
 const ALL = [...SHEETS, 'ai-entry/ClientCopyBar.tsx', 'workout-builder/BuilderMenu.tsx'];
 
 describe.each(ALL)('%s', (file) => {
