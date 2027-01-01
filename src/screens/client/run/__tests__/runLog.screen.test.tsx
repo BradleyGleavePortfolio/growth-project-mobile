@@ -383,7 +383,7 @@ describe('a run that starts now', () => {
   it('says why before the phone asks, looks for the first point in words and never 0.00, then counts; Stop, one answer, saved', async () => {
     await open();
     await go();
-    expect(says('run-why-words')).toBe('To count your miles, TGP needs to know where you are while you run.');
+    expect(says('run-why-words')).toBe('To count your miles, TGP needs to know where you are while you\u00a0run.');
     expect(screen.getByText('The way you take is not kept. Your coach Sam sees how far and how long, never where.')).toBeTruthy();
     await next();
     expect([says('run-finding'), says('run-clock-face'), words('run-say')]).toEqual(['Finding you', '0:00', 'Your miles start in a moment.']);

@@ -31,7 +31,7 @@ export const runWords = {
 
 /** LIVE-RUN-PAGES: the words while a run is measured. What is said in bold stands first or last, as drawn. */
 export const liveWords = {
-  why: ({ noun }: RunKind, unit: RunUnit) => `To count your ${longUnit(unit)}, TGP needs to know where you are while you ${noun}.`,
+  why: ({ noun }: RunKind, unit: RunUnit) => `To count your ${longUnit(unit)}, TGP needs to know where you are while you\u00a0${noun}.`,
   notKept: (coach: string | null) => `The way you take is not kept.${coach ? ` ${coach} sees how far and how long, never where.` : ''}`,
   asksNext: 'Your phone asks you next. Then the clock starts.', asksNow: 'Your phone asks you next. The clock goes on.',
   finding: 'Finding you', found: 'Here we go',
