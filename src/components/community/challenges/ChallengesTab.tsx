@@ -1,8 +1,9 @@
 /**
  * CHALLENGES-TAB-M (owner 10-17: "lets have Home, Activity, then Challenges as a third tab - that opens up to the UI pages
  * from style B"; #ALM-E202, the goal picture client_7_challenges): the third tab of the client's community, "7 of 12, 14 days
- * left". One challenge stands here, the joined one that runs and ends first; with none joined, the one to join. All of them
- * are behind "All challenges", and beside it the Leaderboard.
+ * left". On top stands the joined one that runs and ends first; with none joined, the one to join. Under it every other one
+ * that runs, so that one the coach starts beside it is seen here (LAST-MENDS-7). All of them are behind "All challenges", and
+ * beside it the Leaderboard.
  *
  * On top is the week of the challenge's space, once the server says when that space starts and ends; else its name, and
  * "Challenges" for a challenge of the whole community. No lesson and no Classroom here before v1.1.
@@ -62,6 +63,47 @@ function Row({ glyph, name, chip, onPress, testID }: { glyph: 'flag' | 'bars'; n
   );
 }
 
+/** One challenge: what it is, how far the client is, and the one thing to do with it. */
+function Card({ row, id, now, problem, joining, onOpen, onLog, onJoin }: {
+  row: MyChallenge;
+  /** What its test ids end in: nothing for the one on top. */
+  id: string;
+  now: number;
+  problem: string | null;
+  joining: boolean;
+  onOpen: () => void;
+  onLog: () => void;
+  onJoin: () => void;
+}): React.ReactElement {
+  const { challenge: c, mine } = row;
+  const phase = phaseOf(c, now);
+  const when = phase === 'over' ? 'Finished' : phase === 'soon' && c.starts_at ? `Starts ${firstDayWords(c.starts_at)}` : c.ends_at ? daysLeftWords(c.ends_at, now) : null;
+  const open = mine === null && phase !== 'over';
+  return (
+    <View style={[challengeCard, s.card, id !== '' && s.next]} testID={`community-challenge-card${id}`}>
+      <HapticPressable
+        intent="light"
+        onPress={onOpen}
+        accessibilityRole="button"
+        accessibilityLabel={['Challenge', c.title, when].filter(Boolean).join(', ')}
+        style={s.open}
+        testID={`community-challenge-open${id}`}
+      >
+        <View style={s.top}>
+          <Overline style={s.grow}>{when ? `Challenge · ${when}` : 'Challenge'}</Overline>
+          <Glyph name="right" size={18} color={fp.n700} weight={2} />
+        </View>
+        <Text style={s.title}>{c.title}</Text>
+      </HapticPressable>
+      {mine ? <ChallengeProgress value={mine.progress_value} target={c.target_value} unit={c.unit} /> : null}
+      {mine && takesLog(c, now) ? <ChallengeButton plus label={logWords(c.unit)} onPress={onLog} testID={`community-challenge-log${id}`} /> : null}
+      {open ? <Text style={s.join}>{`Join to log your ${c.unit ?? 'progress'}. Your progress stays private unless you share it.`}</Text> : null}
+      {problem ? <Text style={s.problem} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={`community-challenge-problem${id}`}>{problem}</Text> : null}
+      {open ? <ChallengeButton label="Join this challenge" busy={joining} onPress={onJoin} testID={`community-challenge-join${id}`} /> : null}
+    </View>
+  );
+}
+
 export default function ChallengesTab({ challenges, onRead, saved }: {
   challenges: readonly CommunityChallenge[];
   /** Reads the list again; one read when Community Home asks for it at the same moment. */
@@ -75,11 +117,13 @@ export default function ChallengesTab({ challenges, onRead, saved }: {
   const writes = useChallengeWrites();
   // A join that was refused is said on the card of its own challenge, which stands there until the list is read again.
   const refused = challenges.find((c) => c.id === writes.problem?.id);
-  const { rows, asking, askAgain } = useMyChallenges(refused ? [refused] : candidates(challenges, now));
+  const best = candidates(challenges, now);
+  const { rows, asking, askAgain } = useMyChallenges(refused && !best.includes(refused) ? [refused, ...best] : best);
   const lead = rows.find((r) => r.mine) ?? rows[0];
   const cohorts = useCommunityCohorts();
   const coachId = useCurrentUser()?.coach_id ?? null;
   const sharing = useSharesScore(coachId);
+  const [asked, setAsked] = useState<string | null>(null); // the one Join was tapped on
   const [sheet, setSheet] = useState<(MyChallenge & { open: boolean }) | null>(null);
   const [pulled, setPulled] = useState(false);
   const read = () => { writes.forget(); return Promise.all([onRead(), askAgain()]); };
@@ -90,9 +134,8 @@ export default function ChallengesTab({ challenges, onRead, saved }: {
     return <View style={s.page}><CommunityWait label="Loading challenges" testID="community-challenges-asking" /></View>;
   }
   drawn.current = true;
-  const { challenge: c, mine } = lead;
-  const phase = phaseOf(c, now);
-  const when = phase === 'over' ? 'Finished' : phase === 'soon' && c.starts_at ? `Starts ${firstDayWords(c.starts_at)}` : c.ends_at ? daysLeftWords(c.ends_at, now) : null;
+  const c = lead.challenge;
+  const cards = [lead, ...rows.filter((r) => r !== lead && (r.challenge === refused || phaseOf(r.challenge, now) === 'running'))];
   const space = cohorts.data?.cohorts.find((row) => row.id === c.cohort_id);
   const name = c.cohort_id === null ? null : space?.name ?? c.space?.name ?? null;
   const week = space ? weekWords(space.starts_at, space.ends_at, now) : null;
@@ -105,33 +148,22 @@ export default function ChallengesTab({ challenges, onRead, saved }: {
       {saved ? <Text style={s.saved} accessibilityLiveRegion="polite" testID="community-challenges-saved">{saved}</Text> : null}
       {week && name ? <Overline style={s.space}>{name}</Overline> : null}
       <Text accessibilityRole="header" style={s.head}>{week ?? name ?? 'Challenges'}</Text>
-      <View style={[challengeCard, s.card]} testID="community-challenge-card">
-        <HapticPressable
-          intent="light"
-          onPress={() => navigation.navigate('CommunityChallengeDetail', { challengeId: c.id })}
-          accessibilityRole="button"
-          accessibilityLabel={['Challenge', c.title, when].filter(Boolean).join(', ')}
-          style={s.open}
-          testID="community-challenge-open"
-        >
-          <View style={s.top}>
-            <Overline style={s.grow}>{when ? `Challenge · ${when}` : 'Challenge'}</Overline>
-            <Glyph name="right" size={18} color={fp.n700} weight={2} />
-          </View>
-          <Text style={s.title}>{c.title}</Text>
-        </HapticPressable>
-        {mine ? <ChallengeProgress value={mine.progress_value} target={c.target_value} unit={c.unit} /> : null}
-        {mine && takesLog(c, now) ? (
-          <ChallengeButton plus label={logWords(c.unit)} onPress={() => setSheet({ ...lead, open: true })} testID="community-challenge-log" />
-        ) : null}
-        {mine === null && phase !== 'over' ? (
-          <Text style={s.join}>{`Join to log your ${c.unit ?? 'progress'}. Your progress stays private unless you share it.`}</Text>
-        ) : null}
-        {refused && writes.problem ? <Text style={s.problem} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="community-challenge-problem">{writes.problem.words}</Text> : null}
-        {mine === null && phase !== 'over' ? (
-          <ChallengeButton label="Join this challenge" busy={writes.joining} onPress={() => writes.join(c.id)} testID="community-challenge-join" />
-        ) : null}
-      </View>
+      {cards.map((row) => {
+        const { id } = row.challenge;
+        return (
+          <Card
+            key={id}
+            row={row}
+            id={row === lead ? '' : `-${id}`}
+            now={now}
+            problem={row.challenge === refused ? writes.problem?.words ?? null : null}
+            joining={writes.joining && asked === id}
+            onOpen={() => navigation.navigate('CommunityChallengeDetail', { challengeId: id })}
+            onLog={() => setSheet({ ...row, open: true })}
+            onJoin={() => { if (!writes.joining) setAsked(id); writes.join(id); }}
+          />
+        );
+      })}
       <View style={[challengeCard, s.rows]}>
         <Row glyph="flag" name="All challenges" onPress={() => navigation.navigate('CommunityChallenges')} testID="community-challenges-all" />
         {coachId ? (
@@ -147,7 +179,7 @@ export default function ChallengesTab({ challenges, onRead, saved }: {
           visible={sheet.open}
           challenge={sheet.challenge}
           participation={sheet.mine ?? null}
-          onSubmit={(value) => writes.log(sheet.challenge.id, value)}
+          onSubmit={(value, correct) => writes.log(sheet.challenge.id, value, correct)}
           onClose={() => setSheet({ ...sheet, open: false })}
           submitting={writes.logging}
           testID="community-challenge-progress"
@@ -164,6 +196,7 @@ const s = StyleSheet.create({
   head: { ...TITLE, fontSize: 36, lineHeight: 43, marginBottom: 18 },
   // The drawn 20 and 16 count from the card's edge; its line of 1 stands inside them.
   card: { paddingVertical: 19, paddingHorizontal: 15 },
+  next: { marginTop: 16 },
   open: { minHeight: 44 },
   top: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },

@@ -20,6 +20,10 @@ export const PACKAGE_FREE_ONE_TIME_MESSAGE =
 export const PACKAGE_RECURRING_PRICE_HELPER =
   "Recurring packages start at $19.99.";
 
+/** Free, by that rule: $0 and paid once. */
+export const isFreePackage = (pkg: { priceCents: number; billingInterval: PackageBillingInterval }): boolean =>
+  pkg.priceCents === 0 && pkg.billingInterval === "one_time";
+
 /** The helper line under the price field for this billing option. */
 export function packagePriceHelper(
   billingInterval: PackageBillingInterval,

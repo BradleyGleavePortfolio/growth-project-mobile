@@ -8,6 +8,8 @@ import React, { useCallback, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import TutorialTarget from '../../../../components/tutorial/TutorialTarget';
+import { PhysicianStart } from '../../../../components/workout/PhysicianStart';
+import type { PhysicianOk } from '../../../../hooks/usePhysicianOk';
 import type { AssignmentPrescription } from '../../../../utils/workout/assignmentPrescription';
 import { isTimedRow } from '../../../../utils/workout/exerciseUnit';
 import { shortPlanName } from '../../../../utils/workout/planDisplayName';
@@ -30,13 +32,15 @@ export interface LineStartProps extends Omit<LineStartListProps, 'onClose'>, Pic
   loading: boolean;
   waiting: boolean;
   onStart: () => void;
+  /** Whether the client waits for the physician's OK: the line stands at the button, unless the workout is under way. */
+  physician?: PhysicianOk;
   /** The tour points at the first exercise; on a short phone its card leaves no room for the title. */
   tour: { pointsHere: boolean; backAlone: boolean };
   /** The clip of the first exercise. None: the words close up. */
   clip?: Pick<LineDraw, 'shape' | 'sidesMayGo' | 'draw'> | null;
 }
 
-export function LineStart({ plan, nameOf, note, author, resume, early, loading, waiting, onStart, onBack, refreshControl, tour, clip, ...list }: LineStartProps): React.ReactElement {
+export function LineStart({ plan, nameOf, note, author, resume, early, loading, waiting, onStart, physician, onBack, refreshControl, tour, clip, ...list }: LineStartProps): React.ReactElement {
   const [listOpen, setListOpen] = useState(false);
   const openList = () => setListOpen(true);
   // Android's Back closes the list before it leaves the page.
@@ -67,6 +71,7 @@ export function LineStart({ plan, nameOf, note, author, resume, early, loading, 
       page="start" dark top="back" onBack={onBack} onTop={openList} refreshControl={refreshControl} testID="line-start"
       groups={[tour.backAlone ? [] : title, day, move]}
       button={{ label: loading ? lineWords.names : resume ? lineWords.resume : early ? lineWords.startEarly : lineWords.start, busy: loading || waiting, onPress: onStart }}
+      wrapButton={(draw) => <PhysicianStart physician={physician} starts={!resume} dark on="line">{(quiet) => draw(quiet ? 'outline' : 'full')}</PhysicianStart>}
       // The light of the tour stands on the clip and its line. Only then: it lies over them, and a clip may be tapped.
       over={tour.pointsHere ? (rows) => {
         const lit = rows.filter((row) => row.piece?.kind === 'clip' || row.piece?.kind === 'line');

@@ -117,16 +117,34 @@ export interface DayLeft {
   eatenProtein: number;
 }
 
-/** The masthead's line: what is left of the target, or how far above it. No target, no line. */
-export function dayLeft(
-  targets: { calories: number; protein: number } | null | undefined,
-  eaten: { calories: number; protein: number },
-): DayLeft | null {
+/** The calories and protein of a target, a day or a plate. */
+export interface Fuel { calories: number; protein: number }
+
+/** One of a food's numbers before its row of the day was rounded, where the food still says it. */
+const unrounded = (log: FoodLog, of: keyof Fuel): number => {
+  const raw = (log.foodItem?.[of] ?? NaN) * (log.quantityMultiplier ?? NaN);
+  return Math.round(raw) === Math.round(log[of]) ? raw : log[of];
+};
+/**
+ * LAST-MENDS-3: what these foods add up to before any rounding, as the server adds them; with the day's `totals`, only where it
+ * comes to the total the page shows. A plate is added to this, never to numbers that were rounded one by one.
+ */
+export function eatenOf(logs: readonly FoodLog[], totals?: Fuel): Fuel {
+  const sum = (of: keyof Fuel) => {
+    const raw = logs.reduce((t, l) => t + unrounded(l, of), 0);
+    return !totals || Math.round(raw) === Math.round(totals[of]) ? raw : totals[of];
+  };
+  return { calories: sum('calories'), protein: sum('protein') };
+}
+
+/** The masthead's line: what is left of the target, or how far above it. No target, no line. Every part is added first and rounded
+ *  once, so the page before a food is logged and the page after it say the same. */
+export function dayLeft(targets: Fuel | null | undefined, ...parts: Fuel[]): DayLeft | null {
   if (!targets || !(targets.calories > 0)) return null;
   const target = Math.round(targets.calories);
   const targetProtein = Math.round(targets.protein || 0);
-  const kcal = Math.round(eaten.calories);
-  const eatenProtein = Math.round(eaten.protein);
+  const kcal = Math.round(parts.reduce((t, x) => t + x.calories, 0));
+  const eatenProtein = Math.round(parts.reduce((t, x) => t + x.protein, 0));
   const over = kcal > target;
   return { over, kcal: over ? kcal - target : target - kcal, protein: Math.max(0, targetProtein - eatenProtein), target, targetProtein, eatenProtein };
 }

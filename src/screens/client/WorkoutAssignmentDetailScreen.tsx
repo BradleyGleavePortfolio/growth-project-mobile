@@ -35,6 +35,7 @@ import {
   ParamListBase,
 } from '@react-navigation/native';
 import { useMyWorkoutAssignment } from '../../hooks/useWorkoutBuilder';
+import { usePhysicianOk } from '../../hooks/usePhysicianOk';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useMyCoaches } from '../../hooks/useCalendar';
@@ -73,6 +74,7 @@ export default function WorkoutAssignmentDetailScreen() {
   const read = useMyWorkoutAssignment(assignmentId);
   const { data, isLoading, isError, refetch, dataUpdatedAt } = read;
   const userId = useCurrentUser()?.id;
+  const physician = usePhysicianOk();
   const coachless = useCoachlessClient();
   const coaches = useMyCoaches(!coachless && !!userId).data;
   useRefreshOnOpen(() => { void refetch({ cancelRefetch: false }); });
@@ -190,7 +192,7 @@ export default function WorkoutAssignmentDetailScreen() {
       <LineStartWithClip
         key={workout.id} plan={plan} nameOf={nameFor} knownName={known} note={note} author={coach(changes.noteBy)}
         by={by} since={changedSince ? clientStartedLine(by) : null} takenOut={takenOut}
-        resume={resume} early={early} loading={namesLoading} waiting={waiting} onStart={() => { start(); }}
+        resume={resume} early={early} loading={namesLoading} waiting={waiting} onStart={() => { start(); }} physician={physician}
         onBack={back} refreshControl={pull} tour={{ pointsHere, backAlone }}
       />
     );

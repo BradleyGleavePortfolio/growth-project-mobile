@@ -122,7 +122,7 @@ describe.each(SIZES)('the second part, %i by %i (edges %i and %i), text %f', (..
     await show(Foods, { mealName: 'Chicken rice bowl', foods: FOUR() }, FOUR(), size);
     await fireEvent.press(screen.getAllByLabelText(/ kcal$/)[0]);
     await fireEvent.press(screen.getByTestId('quantity-log-food'));
-    await fireEvent.press(screen.getByLabelText('Quick add, enter a food manually'));
+    await fireEvent.press(screen.getByLabelText('Enter manually'));
     const all = laid(size, floor);
     const form = all.find((p) => /ScrollView/.test(p.part.type))!;
     expect([id(all, 'foods-done'), form.height > floor * 0.55, form.y < 150]).toEqual([undefined, true, true]);
@@ -132,7 +132,7 @@ describe.each(SIZES)('the second part, %i by %i (edges %i and %i), text %f', (..
   it('10: with the keyboard up a box of the form can be brought into sight whole', async () => {
     const Foods = require('../MealFoodsScreen').default;
     await show(Foods, { mealName: 'Chicken rice bowl', foods: FOUR() }, FOUR(), size);
-    await fireEvent.press(screen.getByLabelText('Quick add, enter a food manually'));
+    await fireEvent.press(screen.getByLabelText('Enter manually'));
     const form = laid(size, height - (width === 390 ? 336 : 260)).find((p) => /ScrollView/.test(p.part.type))!;
     expect(form.height).toBeGreaterThan(72 * fontScale); // the tile of a number
   });
@@ -149,7 +149,7 @@ describe.each(SIZES)('the second part, %i by %i (edges %i and %i), text %f', (..
     const done = id(all, 'foods-done');
     expect([box.y >= size[2], ends(box) <= Math.min(over, id(all, 'foods-page-footer').y) + 0.5, !done || ends(done) <= over]).toEqual([true, true, true]);
     await fireEvent.changeText(screen.getByPlaceholderText('Search foods...'), 'co');
-    expect(screen.getByText(/^(Enter manually|Not found\? Quick add it)$/)).toBeTruthy(); // a food that is not found can be typed in at every size
+    expect(screen.getByText(/^(Enter manually|Not found\? Enter manually)$/)).toBeTruthy(); // a food that is not found can be typed in at every size
     await keyboard('keyboardWillHide', false);
     expect(screen.getByTestId('foods-done')).toBeTruthy();
   });

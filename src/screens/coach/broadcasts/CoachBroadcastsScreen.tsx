@@ -25,6 +25,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import { useScreenInsets } from '../../../ui/layout/Screen';
 import { Masthead } from '../meals/mealUi';
+import { wordsToShow } from '../payments/contents/messageWords';
 import { useQuietInk } from '../several/several';
 import {
   STATUS_LABELS,
@@ -197,7 +198,7 @@ export default function CoachBroadcastsScreen() {
               <Text style={[typography.caption, muted]}>{describeAudience(item.segment)}</Text>
             </View>
             <Text style={[typography.body, { color: colors.textPrimary, marginTop: spacing.xs }]} numberOfLines={3}>
-              {item.body}
+              {wordsToShow(item.body)}
             </Text>
             <Text style={[typography.bodySmall, muted, { marginTop: spacing.xs }]} testID={`broadcast-timing-${item.id}`}>
               {describeTiming(item)}

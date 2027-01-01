@@ -6,6 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useDailyMealPlans } from '../../../hooks/useMealTemplates';
 import { useProgramList, useSavedWorkouts } from '../../../hooks/usePrograms';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
+import { useBackToHome } from '../../../navigation/backToHome';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, typography } from '../../../theme/tokens';
@@ -25,6 +26,7 @@ const SEARCH_FROM = 8;
 
 export default function SeveralChooseScreen(props: Props) {
   const { kind } = props.route.params;
+  useBackToHome(props);
   return kind === 'program' ? <Programs {...props} /> : kind === 'workout' ? <Workouts {...props} /> : <DayPlans {...props} />;
 }
 

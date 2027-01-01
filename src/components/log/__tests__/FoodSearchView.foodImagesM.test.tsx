@@ -165,7 +165,7 @@ describe('g. R2: the stock photo stays ahead of the drawing (green at both)', ()
 });
 
 describe('h. no group and no photo: the bowl, as at main (green at both)', () => {
-  it('a custom food (Quick add, Enter manually): no category tag, no photo', async () => {
+  it('a custom food (Enter manually, Enter manually): no category tag, no photo', async () => {
     await view({ searchQuery: 'shake', searchResults: [viaMapper(CUSTOM)] });
     expect(isBowl('My protein shake')).toBe(true);
     expect(imagesIn(row('My protein shake'))).toHaveLength(0);
