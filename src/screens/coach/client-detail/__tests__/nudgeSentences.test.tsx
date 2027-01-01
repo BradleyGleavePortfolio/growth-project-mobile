@@ -1,6 +1,6 @@
 /**
  * A nudge in two taps: the form opens with a sentence picked, Send sends that one. Every sentence fits any client, the
- * first only one who was not here today; the coach can change it or write another; the title is the coach's own first
+ * first only one with nothing logged for three days; the coach can change it or write another; the title is the coach's own first
  * name from the account. On the client lists (useLookupNudge) and on the client's page (ClientDetailScreen).
  */
 import React from 'react';
@@ -8,9 +8,10 @@ import { Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 const mockSend = jest.fn();
+let mockSummary: object = {};
 jest.mock('../../../../services/api', () => ({ coachApi: {
   sendNudge: (...a: unknown[]) => mockSend(...a),
-  getClientSummary: async () => ({ data: { client_name: 'Marcus Webb', profile: {}, today: {}, consent: {} } }),
+  getClientSummary: async () => ({ data: { client_name: 'Marcus Webb', profile: {}, today: {}, consent: {}, ...mockSummary } }),
   getClientTimeline: async () => ({ data: { meals: [], checkIns: [], weights: [] } }),
   getClientWeek: async () => ({ data: { week_start: '2027-01-04', today: '2027-01-05', assignments: [] } }),
   getClients: async () => ({ data: [{ id: 'c1', name: 'Marcus Webb', role: 'student', archived_at: null }] }),
@@ -57,6 +58,8 @@ const marcus = (lastActiveOn: string | null | undefined, extra: object = {}) => 
   ...(lastActiveOn === undefined ? {} : { activity: { lastActiveOn, checkInsToReview: null } }), ...extra,
 }) as unknown as RosterClient;
 
+const week = (workout: boolean) => ({ day: 3, signedUp: true, plan: workout, workout, meal: true, stuck: null, messagedOn: null });
+
 /** The form on a list, as Needs you, the search rows and the quick look open it. */
 function List({ client }: { client: RosterClient }) {
   const nudge = useLookupNudge(colors, () => 'open', () => undefined, false);
@@ -76,6 +79,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: new Date(2027, 0, 5, 10, 0), doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
   mockSend.mockReset().mockResolvedValue({});
   mockCoach = { id: 'coach-1', name: 'Sam Carter', email: 'sam@example.org' };
+  mockSummary = {};
   useCoachStore.getState().reset();
 });
 afterEach(() => jest.useRealTimers());
@@ -117,12 +121,19 @@ describe.each([['on a list', onList], ['on the client\'s page', onPage]] as cons
   });
 
   it.each([
-    ['logged today', marcus('2027-01-05')],
-    ['never logged and joined today', marcus(null, { createdAt: new Date(2027, 0, 5, 8).toISOString() })],
-    ['a day the server does not say', marcus(undefined)],
-  ])('%s: "I have not seen you here in a while" is not offered', async (_case, client) => {
+    ['logged three days ago', marcus('2027-01-02'), [AWAY, WORKOUT, WAY]],
+    ['logged two days ago', marcus('2027-01-03'), [WORKOUT, WAY]],
+    ['logged yesterday', marcus('2027-01-04'), [WORKOUT, WAY]],
+    ['logged today', marcus('2027-01-05'), [WORKOUT, WAY]],
+    ['nothing logged yet: no day is known', marcus(null), [WORKOUT, WAY]],
+    ['a day the server does not say', marcus(undefined), [WORKOUT, WAY]],
+    ['the list was read yesterday: they may have logged since', marcus('2026-12-24', { readOn: '2027-01-04' }), [WORKOUT, WAY]],
+    ['trained today: no "Ready for a short workout today?"', marcus('2027-01-05', { activity: { lastActiveOn: '2027-01-05', lastWorkoutOn: '2027-01-05', checkInsToReview: null } }), [WAY]],
+    ['in the first week, with no workout done (no program yet, or the physician is asked first)', marcus('2027-01-05', { firstWeek: week(false) }), [WAY]],
+    ['in the first week, and has trained', marcus('2027-01-04', { firstWeek: week(true) }), [WORKOUT, WAY]],
+  ])('%s', async (_case, client, sentences) => {
     await open(client);
-    expect([offered(), picked()]).toEqual([[WORKOUT, WAY], [WORKOUT]]);
+    expect([offered(), picked()]).toEqual([sentences, [sentences[0]]]);
   });
 });
 
@@ -132,4 +143,20 @@ it('no name, no name in the words: a client saved as an address, a coach without
   expect(offered()[0]).toBe('I have not seen you here in a while. How are you?');
   await fireEvent.press(screen.getByLabelText('Send nudge'));
   expect(mockSend).toHaveBeenCalledWith('c1', { title: 'From your coach', body: 'I have not seen you here in a while. How are you?' });
+});
+
+it.each([
+  ['a workout of today', { recent_workouts: [{ id: 'w', workout_name: 'Session A', date: '2027-01-05', created_at: '2027-01-05T08:00:00', exercises: [] }] }, [WAY], 'Logged today'],
+  ['a weigh-in of yesterday', { weight_logs: [{ id: 'k', weight_lbs: 180, date: '2027-01-04' }] }, [WORKOUT, WAY], 'Logged yesterday'],
+  ['a food of today', { today: { entries: [{ id: 'f', food_item: { name: 'Oats' } }] } }, [WORKOUT, WAY], 'Logged today'],
+])("the client's page has read %s since the list: it counts", async (_what, summary, sentences, line) => {
+  mockSummary = summary;
+  await onPage(marcus('2026-12-24'));
+  expect(offered()).toEqual(sentences);
+  expect(screen.getByText(line)).toBeTruthy();
+});
+
+it('each row of the list knows the day it was read', async () => {
+  await useCoachStore.getState().loadClients('coach-1');
+  expect(useCoachStore.getState().clients[0].readOn).toBe('2027-01-05');
 });
