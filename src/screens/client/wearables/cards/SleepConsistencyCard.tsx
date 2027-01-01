@@ -15,13 +15,15 @@ export interface SleepConsistencyCardProps {
   consistency: ConsistencyView;
   colors: ThemeColors;
   revealDelay?: number;
+  /** What stands here without a night, for a coach who looks at a client. */
+  emptyText?: string;
 }
 
-export function SleepConsistencyCard({ consistency, colors, revealDelay = 0 }: SleepConsistencyCardProps) {
+export function SleepConsistencyCard({ consistency, colors, revealDelay = 0, emptyText }: SleepConsistencyCardProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const c = useSrStyleC();
   const copy = consistency.nights === 0 || consistency.bedtimeSpreadMin === null
-    ? 'Sleep times appear once your tracker syncs a night'
+    ? emptyText ?? 'Sleep times appear once your tracker syncs a night'
     : `Bedtimes span ${formatMinutes(consistency.bedtimeSpreadMin)}`;
 
   return (
