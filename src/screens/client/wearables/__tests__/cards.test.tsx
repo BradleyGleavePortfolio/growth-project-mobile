@@ -46,14 +46,13 @@ describe('RecoveryRingHero', () => {
     const { getByTestId, queryByTestId } = await render(<RecoveryRingHero score={null} night={{ asleepMin: 432, before: null }} colors={testColors} />);
     expect(getByTestId('recovery-ring-hero')).toHaveTextContent('7 h 12 masleep last night');
     expect(queryByTestId('recovery-percent')).toBeNull();
-    expect(getByTestId('sleep-ring-fill').props.stroke).toBe(colors.forest);
+    expect(getByTestId('sleep-ring-fill').props.stroke).toEqual({ type: 0, payload: parseInt(`ff${colors.forest.slice(1)}`, 16) });
   });
 
   it.each([[240, 0.5], [480, 1], [600, 1]])('%i minutes fill %f of the ring: it is full at 8 hours', async (asleepMin, share) => {
     const { getByTestId } = await render(<RecoveryRingHero score={null} night={{ asleepMin, before: null }} colors={testColors} />);
-    const fill = getByTestId('sleep-ring-fill').props;
-    const round = Number(String(fill.strokeDasharray).split(' ')[0]);
-    await waitFor(() => expect(getByTestId('sleep-ring-fill').props.strokeDashoffset).toBeCloseTo(round * (1 - share), 3));
+    const round = 2 * Math.PI * ((220 - 15) / 2);
+    await waitFor(() => expect(getByTestId('sleep-ring-fill').props.strokeDashoffset ?? 0).toBeCloseTo(round * (1 - share), 3));
   });
 
   it('without last night says what is missing and since when, on an empty ring', async () => {
