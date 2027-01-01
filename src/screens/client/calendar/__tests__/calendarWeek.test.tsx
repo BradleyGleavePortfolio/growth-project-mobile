@@ -295,25 +295,13 @@ it('a coach saved as an address, in the same zone: no "With" line, as with no na
 });
 
 // SMALL-TRUTHS-3-M, 2: open since Sunday 18 October 2026, 22:00, and in front again on Monday morning.
-it("the coach's name in the middle of the fade, which brings \"Book a session\": the page still comes out whole", async () => {
-  jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
-  try {
-    const r = await page({ coaches: [] });
-    const ink = () => {
-      for (let n = r.getByTestId(`week-agenda-${today}`) as unknown as { props: { style?: never }; parent: unknown } | null; n; n = n.parent as typeof n) {
-        const opacity = (StyleSheet.flatten(n.props.style) as { opacity?: number } | undefined)?.opacity;
-        if (opacity !== undefined) return opacity;
-      }
-      return undefined;
-    };
-    await act(async () => { jest.advanceTimersByTime(60); });
-    await r.rerender(<CalendarWeekPage data={base} onRefresh={refresh} onSession={openSession} onBook={book} />);
-    expect(r.getByTestId('week-book')).toBeTruthy();
-    await act(async () => { jest.advanceTimersByTime(1000); });
-    expect(ink()).toBe(1);
-  } finally {
-    jest.useRealTimers();
-  }
+// LAST-MENDS-4: a page mounted anew halfway through its fade stayed half faded in a browser (its views leave the running value at once).
+it("the coach's name brings \"Book a session\" under the page that stands there: the page is not mounted anew", async () => {
+  const r = await page({ coaches: [] });
+  const agenda = r.getByTestId(`week-agenda-${today}`);
+  await r.rerender(<CalendarWeekPage data={base} onRefresh={refresh} onSession={openSession} onBook={book} />);
+  expect(r.getByTestId('week-book')).toBeTruthy();
+  expect(r.getByTestId(`week-agenda-${today}`) === agenda).toBe(true);
 });
 
 it('left open over night: the new day, its week and Today are there before any read answers', async () => {

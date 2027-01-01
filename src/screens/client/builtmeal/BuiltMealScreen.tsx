@@ -133,7 +133,7 @@ export default function BuiltMealScreen({ onSaved }: { onSaved?: () => void }) {
       day={day}
       mealLabel={label}
       changing={!!entry}
-      usual={usual ? { kcal: usual.kcal } : null}
+      usual={usual ?? null}
       saving={saving}
       problem={problem ?? gone}
       onLog={(built, makeUsual) => void save(built, makeUsual)}

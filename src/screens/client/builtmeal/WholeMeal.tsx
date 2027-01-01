@@ -18,7 +18,8 @@ const ART = 58;
 
 export default function WholeMeal({ menu, meal, was, day, usual, scale, onOpen }: {
   menu: Menu; meal: BuiltMeal; /** The meal this page was opened with: what is different now is marked. */ was?: BuiltMeal; day: Day | null; scale: number; onOpen: (key: string) => void;
-  usual?: { kcal: number; on: boolean; onToggle: () => void };
+  /** `same`: this meal is the usual already. */
+  usual?: { kcal: number; same: boolean; on: boolean; onToggle: () => void };
 }) {
   const sc = useTheme().semanticColors;
   const [ink, muted] = [{ color: sc.textPrimary }, { color: sc.textMuted }];
@@ -64,7 +65,9 @@ export default function WholeMeal({ menu, meal, was, day, usual, scale, onOpen }
         return line(step.key, step.short, asItComes ? <StartDrawing menu={menu} start={meal.start} size={ART} /> : art(keys, step.groups.length === 1 && !!step.groups[0].shared), said, start && !(asItComes && step.comes_with) ? stepKcal(menu, meal, step) : null,
           { list, notes, changed: !!was && (asPicked(was, step) !== asPicked(meal, step) || (joined && i === 0 && was.start !== meal.start)) });
       })}
-      {usual ? (
+      {usual?.same ? (
+        <View style={[s.usual, { borderColor: sc.border }]} testID="built-is-usual"><Text style={[type.label, s.grow, ink]}>{`Your usual at ${menu.name}`}</Text></View>
+      ) : usual ? (
         <HapticPressable onPress={usual.onToggle} disableAnimation accessibilityRole="switch" accessibilityState={{ checked: usual.on }} accessibilityLabel={`Make this your usual. ${usualWords(kcal, usual.kcal)}`} style={[s.usual, { borderColor: sc.border }]} testID="built-usual">
           <View style={s.grow}><Text style={[type.label, ink]}>Make this your usual</Text><Text style={[type.small, muted]}>{usualWords(kcal, usual.kcal)}</Text></View>
           <Toggle on={usual.on} />

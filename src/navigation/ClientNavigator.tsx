@@ -864,14 +864,14 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
         // (58.5 pt) where text cannot shrink (web). The label reaches back over
         // that padding so it gets the whole tab; it still shrinks on phones.
         tabBarLabel: ({ focused, color, children }) => (
-          <FitText
-            room={(w) => (w * tabShare(route.name)) / TAB_SHARES}
-            maxFontSizeMultiplier={1.3}
-            style={[
-              focused ? typography.tabLabelActive : typography.tabLabel,
-              { color, marginHorizontal: -TAB_BUTTON_PADDING, textAlign: 'center' },
-            ]}
-          >{children}</FitText>
+          // The box reaches over the padding, not the text: one line is never wider than the box it stands in (LAST-MENDS-4).
+          <View style={{ marginHorizontal: -TAB_BUTTON_PADDING }}>
+            <FitText
+              room={(w) => (w * tabShare(route.name)) / TAB_SHARES}
+              maxFontSizeMultiplier={1.3}
+              style={[focused ? typography.tabLabelActive : typography.tabLabel, { color, textAlign: 'center' }]}
+            >{children}</FitText>
+          </View>
         ),
         tabBarItemStyle: { paddingHorizontal: 0, flex: tabShare(route.name) },
         // LS-1106 B1: on an iPhone the bar stays, behind the keyboard. A bar that steps aside makes the page grow after React

@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
-import { canLog, changeStart, firstMissing, isBare, missingIn, movesOn, pickOf, startOf, startTotal, stepsOf, tapPart, totalOf } from '../../../lib/builtMeal/rules';
+import { canLog, changeStart, firstMissing, isBare, missingIn, movesOn, pickOf, sameMeal, startOf, startTotal, stepsOf, tapPart, totalOf } from '../../../lib/builtMeal/rules';
 import type { BuiltMeal, Menu, MenuStep } from '../../../lib/builtMeal/types';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius } from '../../../theme/tokens';
@@ -25,7 +25,7 @@ export interface BuiltMealPagesProps {
   mealLabel: string;
   /** A line of the day is rewritten; its old numbers are already out of `day.eaten`. */
   changing?: boolean;
-  usual?: { kcal: number } | null;
+  usual?: { kcal: number; meal: BuiltMeal } | null;
   saving: boolean;
   problem?: string | null;
   onLog: (meal: BuiltMeal, makeUsual: boolean) => void;
@@ -116,7 +116,7 @@ export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, cha
   const along = scale >= HUGE || height < 620 || (here === WHOLE && scale >= LARGE);
   const page = here === WHOLE ? (
     <WholeMeal menu={menu} meal={meal} was={opened} day={day} scale={scale} onOpen={go}
-      usual={usual && start && canLog(menu, meal) ? { kcal: usual.kcal, on: makeUsual, onToggle: () => setMakeUsual(!makeUsual) } : undefined} />
+      usual={usual && start && canLog(menu, meal) ? { kcal: usual.kcal, same: sameMeal(menu, meal, usual.meal), on: makeUsual, onToggle: () => setMakeUsual(!makeUsual) } : undefined} />
   ) : step ? (
     <>
       <SoFar menu={menu} meal={meal} steps={steps.slice(0, at)} shown={steps.length > 3 && scale < LARGE} />
