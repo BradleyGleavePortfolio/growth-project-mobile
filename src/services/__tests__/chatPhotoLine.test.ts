@@ -521,6 +521,30 @@ describe('the sign-out question with no signal', () => {
     await expect(said).resolves.toBe(`${named} not synced yet and will be removed from this phone.`);
     expect([mockServer.out, items().length]).toEqual([['link'], 1]);
   });
+  it.each([
+    ['nothing', 0, [0, ''], null],
+    ['an own workout alone', 1, [0, ''], '1 workout has'],
+    ['an own workout and a photo', 1, [1, ''], '1 workout and 1 photo have'],
+    ['an own workout and a text', 1, [0, 'form check'], '1 workout and 1 message have'],
+    ['two workouts, a text and three photos', 2, [3, 'form check'], '2 workouts, 1 message and 3 photos have'],
+  ] as Array<[string, number, [number, string], string | null]>)('beside a workout that is not saved: %s; all of it stays until the yes, and then all of it goes', async (_what, workouts, [n, words], named) => {
+    const own = { page: 'do', w: { key: `${A}:1`, rounds: [{ name: 'Pull Up', reps: 8 }] } };
+    const workoutKeys = [`own_workout:${A}`, `active_workout_session:${A}`].slice(0, workouts);
+    workoutKeys.forEach((key) => mockPhone.saved.set(key, JSON.stringify(own)));
+    mockServer.always = { link: { status: 503 }, send: { status: 503 } };
+    if (n > 0) await write(n, words); else if (words) text(words);
+    await wait();
+    const auth = require('../authActions') as typeof import('../authActions');
+    const said = auth.prepareSignOutConfirm(A);
+    await wait(4000);
+    await expect(said).resolves.toBe(named ? `${named} not synced yet and will be removed from this phone.` : 'Are you sure you want to sign out?');
+    const here = () => [workoutKeys.filter((key) => mockPhone.saved.has(key)).length, mockPhone.saved.has(LINE), kept()];
+    expect(here()).toEqual([workouts, n > 0 || words !== '', n]);
+    const out = auth.signOut(A);
+    await wait(20_000);
+    await out;
+    expect(here()).toEqual([0, false, 0]);
+  });
 });
 
 describe('nothing stays behind', () => {
