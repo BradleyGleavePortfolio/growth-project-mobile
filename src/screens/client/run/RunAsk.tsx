@@ -42,7 +42,7 @@ export interface RunAskProps {
   onFinish?: () => void;
   onMore?: () => void;
   onUnits?: (system: UnitSystem) => void;
-  /** After Stop of a run that was measured: back takes the Stop back, and the last answer saves. */
+  /** After Stop of a run that was measured: the words at the top take the Stop back, the phone's own Back leaves (`onLeave`), and the last answer saves. */
   live?: { paused: boolean; goOn: () => void };
 }
 
@@ -57,7 +57,7 @@ export function RunAsk(props: RunAskProps): React.ReactElement {
   const back = at ? () => open(at === 'more' || at === 'days' || at === instantDay(Date.now()) ? null : 'days') : live ? live.goOn : step === 'clock' && onLeave ? undefined : onBack;
 
   const goBack = useRef(onLeave);
-  useEffect(() => { goBack.current = back ?? onLeave; });
+  useEffect(() => { goBack.current = live ? onLeave : back ?? onLeave; });
   useEffect(() => {
     const heard = BackHandler.addEventListener('hardwareBackPress', () => { goBack.current?.(); return !!goBack.current; });
     return () => heard.remove();

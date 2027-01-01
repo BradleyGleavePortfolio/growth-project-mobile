@@ -88,12 +88,12 @@ export function LiveRun({ userId, last = [], system, coach, onUnits, onSave, onC
     );
   }
   const unit = unitFor(kind, system);
-  if (asks) return <WhyPage kind={kind} unit={unit} coach={coach} running={!!run.clock} onNext={() => void askPhone()} onBack={back} />;
+  if (asks) return <WhyPage kind={kind} unit={unit} coach={coach} running={!!run.clock} onNext={() => void askPhone()} />;
   if (stopped) {
     const answers = { ...liveAnswers(run, unit), ...said };
     return (
       <RunAsk
-        answers={answers} step={nextStep(answers) ?? 'felt'} system={system} last={last} onUnits={onUnits} onStep={() => undefined}
+        answers={answers} step={nextStep(answers) ?? 'felt'} system={system} last={last} onUnits={onUnits} onStep={() => undefined} onLeave={onClose}
         live={{ paused: !!run.clock?.pausedAt, goOn: () => { setSaid({}); setBackAt(run.clock?.pausedAt ? 0 : Date.now()); resume(); } }}
         onAnswer={(patch) => {
           setSaid({ ...said, ...patch });
@@ -111,15 +111,16 @@ export function LiveRun({ userId, last = [], system, coach, onUnits, onSave, onC
   );
 }
 
-/** One plain sentence before the phone asks. */
-function WhyPage({ kind, unit, coach, running, onNext, onBack }: { kind: RunKind; unit: RunUnit; coach: string | null; running: boolean; onNext: () => void; onBack: () => void }) {
+/** In plain words what for, before the phone asks. One button and no other way out, as Apple asks for; Samsung's own Back still leaves. */
+function WhyPage({ kind, unit, coach, running, onNext }: { kind: RunKind; unit: RunUnit; coach: string | null; running: boolean; onNext: () => void }) {
   const { grow, label, low } = useRunSizes();
   const soft = [inter(label, c.soft), styles.text];
   const name = coach && coach !== atStart(YOUR_COACH) ? `${atStart(YOUR_COACH)} ${coach}` : coach;
   return (
-    <RunFrame testID="run-why" onBack={onBack} button={{ label: w.next, onPress: onNext }} under={<Text allowFontScaling={false} style={[soft, styles.under]}>{running ? l.asksNow : l.asksNext}</Text>}>
+    <RunFrame testID="run-why" button={{ label: w.next, onPress: onNext }} under={<Text allowFontScaling={false} style={[soft, styles.under]}>{running ? l.asksNow : l.asksNext}</Text>}>
       <Text allowFontScaling={false} accessibilityRole="header" testID="run-why-words" style={[serif(Math.round((low ? 34 : 39) * grow), c.ink, 1.18), { marginTop: low ? 2 : 54 }]}>{l.why(kind, unit)}</Text>
-      <Text allowFontScaling={false} style={[soft, { marginTop: low ? 12 : 20 }]}>{l.notKept(name)}</Text>
+      <Text allowFontScaling={false} style={[soft, { marginTop: low ? 12 : 20 }]}>{l.inUse}</Text>
+      <Text allowFontScaling={false} style={[soft, { marginTop: low ? 8 : 14 }]}>{l.notKept(name)}</Text>
     </RunFrame>
   );
 }
@@ -135,7 +136,7 @@ function sayOf(run: Run, kind: RunKind, unit: RunUnit, far: string | null, isBac
           : { text: /treadmill/i.test(kind.exercise) ? l.treadmill : l.tellLater };
     return [plain, ...(run.refusal ? [{ text: `${l.refused[run.refusal]} ${l.tellLater}` }] : [])];
   }
-  if (halted) return [{ bold: l.paused, text: far ? l.nothing : undefined }];
+  if (halted) return [{ bold: l.paused, text: run.rested ? l.rested : far ? l.nothing : undefined }];
   if (run.refusal) return [{ text: l.refused[run.refusal] }];
   if (run.state === 'finding') return [{ text: Date.now() - run.since >= LATE_MS ? l.looking : l.soon(unit) }];
   if (run.state === 'lost') return [{ bold: l.lost, text: l.standStill(unit) }];
