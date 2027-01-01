@@ -113,6 +113,15 @@ it('changed on another phone while the question stood there: the answer is not s
   expect([mockSave.mock.calls, asked()]).toEqual([[], []]);
 });
 
+it('two fast taps on one answer leave the next question standing', async () => {
+  await home();
+  await press('later-skip');
+  const pill = screen.getByTestId('consult-chip-7_8');
+  await act(async () => { pill.props.onClick({}); pill.props.onClick({}); });
+  await settle();
+  expect([asked(), mockSave.mock.calls.length]).toEqual([['T2'], 1]);
+});
+
 it('a save that failed says so, keeps the answer and takes it again', async () => {
   await home();
   await press('later-skip');
