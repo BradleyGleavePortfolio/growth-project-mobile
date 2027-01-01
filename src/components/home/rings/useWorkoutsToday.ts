@@ -140,6 +140,8 @@ export interface WorkoutOffer {
   active: PersistedActiveWorkoutSession | null;
   /** The coach's workout to start. */
   next: { id: string; name: string } | null;
+  /** HOME-NEXT-STEP: no workout is left today: the next one to come, or null. Missing while one is left, or while nobody knows. */
+  after?: { id: string; name: string; day: string } | null;
   hasCoachPlan: boolean;
 }
 
@@ -154,11 +156,13 @@ export function workoutOffer({ history, assignments, active, unsent, settled }: 
   const name = open && drawnPlanName(assignmentPlanName(open)?.trim(), 'home');
   // CLIENT-FRESH-READ-M: opened with nothing entered, and the coach changed its exercises since: nothing to resume.
   const saved = active && isInProgress(active, assignments) ? active : null;
+  const left = !assignments || !!saved || (!!open && (!done || assignmentDay(open) === today));
   return {
     // Only two good lists with nothing on them say that there is no workout; a failed read keeps workouts reachable.
     exists: !settled ? 'loading' : !history || !assignments || history.length > 0 || finished.length > 0 || !!open || !!next || !!saved,
     active: saved,
     next: open && name && (!done || assignmentDay(open) === today) ? { id: open.id, name } : null,
+    after: left ? undefined : next && { id: next.id, name: drawnPlanName(assignmentPlanName(next)?.trim() || 'Workout', 'home'), day: assignmentDay(next) },
     hasCoachPlan: !!assignments?.some((a) => !!a.workout_plan),
   };
 }
