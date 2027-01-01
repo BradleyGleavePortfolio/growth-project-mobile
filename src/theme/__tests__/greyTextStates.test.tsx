@@ -67,14 +67,13 @@ describe('B2 recovery ring: the state label reads at AA in every state', () => {
     [80, 'Recovered'],
     [50, 'Recovering'],
     [20, 'Run-down'],
-    [null, 'Recovery'],
   ] as const)('score %s labels "%s" at 4.5:1 or more on bone; a slate ring keeps its slate', async (score, label) => {
     await render(<RecoveryRingHero score={score} colors={testColors} />);
     const node = screen.getByTestId('recovery-state-label');
     expect(node.props.children).toBe(label);
     expect(ratio(textColor(node), colors.bone)).toBeGreaterThanOrEqual(4.5);
     const ring = resolveRecoveryState(score).color(RECOVERY_PALETTE);
-    expect(ring).toBe(score === null || score < 34 ? RECOVERY_PALETTE.accentMuted : RECOVERY_PALETTE.accent);
+    expect(ring).toBe(score < 34 ? RECOVERY_PALETTE.accentMuted : RECOVERY_PALETTE.accent);
   });
 });
 

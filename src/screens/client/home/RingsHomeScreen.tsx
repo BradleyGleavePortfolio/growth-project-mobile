@@ -36,7 +36,7 @@ import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
 import CoachlessHomeSlot from '../../../components/coachless/CoachlessHomeSlot';
 import HomeDial, { DIAL_SIZE, TRACK_ALPHA } from '../../../components/home/rings/HomeDial';
 import { SkeletonList } from '../../../ui/skeletons/Skeleton';
-import { foodDial, lastNightSleep, noHealthSource, proteinDial, type DialView } from '../../../components/home/rings/homeRings';
+import { foodDial, lastNightSleep, noHealthSource, proteinDial, sleepWeek, type DialView } from '../../../components/home/rings/homeRings';
 import { sleepTile, type ReadState } from '../../../components/home/rings/homeTiles';
 import { movementsDial } from '../../../components/home/rings/movements';
 import type { WorkoutOffer, WorkoutsToday } from '../../../components/home/rings/useWorkoutsToday';
@@ -137,10 +137,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const now = new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = bucketDateLocal(now, timeZone);
-  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
-  const range = { from: new Date(y, m - 1, d - 7).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
   const sleepRead = useWearableSamples(
-    { bucket: 'SLEEP_RECOVERY', from: range.from, to: range.to, granularity: 'day', preferredOnly: true },
+    { bucket: 'SLEEP_RECOVERY', ...sleepWeek(now, timeZone), granularity: 'day', preferredOnly: true },
     { enabled: !!currentUser },
   );
   const checkIn = useTodayCheckIn(today, !!currentUser);
