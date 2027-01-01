@@ -220,9 +220,9 @@ export const featureFlags = {
    *  at most two suggested actions, list rows for busy kinds). Needs coachBrief
    *  too. Off in every profile; off shows today's brief screen unchanged. */
   coachBriefGate: readFlag('EXPO_PUBLIC_FF_COACH_BRIEF_GATE', false),
-  /** Admin Control Room — governance view, gated to admin role. */
+  /** Admin Control Room. No route reads it since HIDDEN-OUT-M; it goes with the page's file. */
   adminControlRoom: readFlag('EXPO_PUBLIC_FF_ADMIN_CONTROL_ROOM', isDev),
-  /** Private community hub — rooms, cohorts, announcements, coach-led threads. */
+  /** Private community hub. No route reads it since HIDDEN-OUT-M; it goes with the page's file. */
   privateCommunityHub: readFlag('EXPO_PUBLIC_FF_PRIVATE_COMMUNITY_HUB', isDev),
   /** Voice notes in community chat: hold the mic to record, rows play them back. ON in v1 on iPhone and Android
    *  (#203-E181, SWITCH-ON-M under #ALM-E116), free for every member. The server's own switch is the off switch:

@@ -15,11 +15,9 @@
  * never registers, so there is zero event UI and no reachable event surface —
  * even though the coach Community tab itself may be on.
  *
- * v3-4 WEARABLE PROMPTS containment: the CoachCommunityWearablePrompts route
- * (the COACH-ONLY wearable coaching prompts surface) is registered ONLY when
- * `featureFlags.communityWearablePrompts` is true. With that flag OFF the route
- * never registers, so the coach-only surface is unreachable by deep link. The
- * screen self-renders its header, so it is mounted with `headerShown: false`.
+ * v3-4 WEARABLE PROMPTS: the page has one route, ClientWearablePrompts in the
+ * Clients tab, opened from a client's file. The second route here had no way in
+ * and left with HIDDEN-OUT-M.
  */
 import React from 'react';
 import { View } from 'react-native';
@@ -44,7 +42,6 @@ import CommunitySpaceChatScreen from '../screens/community/CommunitySpaceChatScr
 import CoachCommunityPostDetailScreen from '../screens/community/CoachCommunityPostDetailScreen';
 import CoachCommunityModerationScreen from '../screens/community/CoachCommunityModerationScreen';
 import CoachCommunityEventsScreen from '../screens/community/CoachCommunityEventsScreen';
-import CommunityWearablePromptsScreen from '../screens/community/CommunityWearablePromptsScreen';
 import CommunityVoiceNoteDetail from '../screens/community/CommunityVoiceNoteDetail';
 import CoachDmListScreen from '../screens/community/coach-dm/CoachDmListScreen';
 import CoachDmThreadScreen from '../screens/community/coach-dm/CoachDmThreadScreen';
@@ -152,13 +149,6 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
           options={{ ...forestBar, title: 'Events' }}
         />
       )}
-      {featureFlags.communityWearablePrompts ? (
-        <CoachCommunityStack.Screen
-          name="CoachCommunityWearablePrompts"
-          component={CommunityWearablePromptsScreen}
-          options={{ headerShown: false }}
-        />
-      ) : null}
       {/* COACH-EDIT-LAYOUT-M: Edit layout (l1); the menu behind the community's name opens it. */}
       <CoachCommunityStack.Screen name="CoachCommunityEditLayout" component={CoachEditLayoutScreen} options={{ headerShown: false }} />
       {/* COACH-CHALLENGE-START-M, part 1: start and change a challenge. No door yet: its row in the menu comes with part 2. */}
