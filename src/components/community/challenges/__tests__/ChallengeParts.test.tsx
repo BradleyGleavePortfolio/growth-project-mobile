@@ -136,6 +136,13 @@ describe('the number and its pieces', () => {
     await more.rerender(<ChallengeProgress value={400} target={300} unit="minutes" />);
     expect(bar().width).toBe('100%');
   });
+  it('at nought the bar is empty, also on a deep card, whose filled part has a line of its own', async () => {
+    await render(<ChallengeProgress deep people value={0} target={24} unit="joined" />);
+    expect(screen.getByText('of 24 joined')).toBeTruthy();
+    expect(bar().borderWidth).toBeUndefined();
+    await screen.rerender(<ChallengeProgress deep people value={18} target={24} unit="joined" />);
+    expect(bar()).toMatchObject({ width: '75%', borderWidth: 1 });
+  });
   it('without a goal there is a number and no bar', async () => {
     await render(<ChallengeProgress value={1200} target={null} unit="steps" />);
     expect(screen.getByLabelText('1,200 steps')).toBeTruthy();
