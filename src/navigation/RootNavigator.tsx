@@ -14,11 +14,6 @@ import AuthNavigator from './AuthNavigator';
 import ClientNavigator from './ClientNavigator';
 import CoachNavigator from './CoachNavigator';
 import CoachWizardNavigator from './CoachWizardNavigator';
-// OnboardingNavigator (legacy 10-step) is intentionally imported but not
-// mounted — kept so the legacy screens stay in the build for reference
-// implementation and future rollback. See the file header for context.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import OnboardingNavigator from './OnboardingNavigator';
 // B14 (CONSULT-ALL-M-133): the lean flow is no longer mounted; every new
 // client gets the consultation. LEAN-CUT-133 deletes the lean files.
 import ConsultationOnboardingNavigator from './ConsultationOnboardingNavigator';

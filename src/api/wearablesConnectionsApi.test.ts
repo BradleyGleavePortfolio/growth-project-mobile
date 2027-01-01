@@ -56,8 +56,8 @@ function validConnection(
   return {
     id: 'conn-1',
     user_id: 'user-1',
-    provider: 'OURA',
-    external_account_id: 'oura-acct-9',
+    provider: 'HEALTH_CONNECT',
+    external_account_id: 'acct-9',
     access_token_expires_at: '2026-06-01T00:00:00.000Z',
     scopes: ['daily', 'heartrate'],
     webhook_subscription_id: 'sub-1',
@@ -82,7 +82,7 @@ describe('wearablesConnectionsApi.list', () => {
     expect(api.get).toHaveBeenCalledTimes(1);
     expect(api.get).toHaveBeenCalledWith('/v1/wearables/connections');
     expect(res).toHaveLength(1);
-    expect(res[0].provider).toBe('OURA');
+    expect(res[0].provider).toBe('HEALTH_CONNECT');
     expect(res[0].status).toBe('connected');
     expect(res[0].scopes).toEqual(['daily', 'heartrate']);
     expect(res[0].last_synced_at).toBe('2026-05-31T09:00:00.000Z');
@@ -104,10 +104,14 @@ describe('wearablesConnectionsApi.list', () => {
     await expect(wearablesConnectionsApi.list()).rejects.toThrow();
   });
 
-  it('throws (Zod) when provider is not a known enum value', async () => {
-    api.get.mockResolvedValueOnce({
-      data: [validConnection({ provider: 'NOT_A_PROVIDER' as never })],
-    });
+  it('HIDDEN-OUT-M: leaves out a tracker this app does not show, known by name or not, and keeps the three', async () => {
+    const all = ['OURA', 'APPLE_HEALTHKIT', 'NEW_TRACKER', 'HEALTH_CONNECT', 'GARMIN', 'SAMSUNG_HEALTH'];
+    api.get.mockResolvedValueOnce({ data: all.map((provider) => validConnection({ provider: provider as never })) });
+    expect((await wearablesConnectionsApi.list()).map((c) => c.provider)).toEqual(['APPLE_HEALTHKIT', 'HEALTH_CONNECT', 'SAMSUNG_HEALTH']);
+  });
+
+  it('throws (Zod) when a row names no provider at all', async () => {
+    api.get.mockResolvedValueOnce({ data: [validConnection({ provider: undefined as never })] });
     await expect(wearablesConnectionsApi.list()).rejects.toThrow();
   });
 
