@@ -33,7 +33,8 @@ import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
 import { PHYSICIAN_OK_KEY } from '../storage/physicianOk';
-import { OWN_DRAFT_PREFIX } from '../storage/ownDraft';
+import { OWN_DRAFT_PREFIX, loadOwnDraft } from '../storage/ownDraft';
+import { hasWork } from '../utils/own/ownSteps';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
 import { stopOnDeviceHealthWork } from './health/sessionFence';
 import { LEGACY_DRAFT_PREFIX, purgeConsultationDraft } from '../lib/consultation/storage';
@@ -383,13 +384,14 @@ const WORKOUT_REMOVE_MS = 3000;
 
 /** `queued` is null when the workout database gave no answer within `countMs` or failed; 0 for `countMs` does not ask it. */
 async function readUnsynced(userId: string, countMs: number) {
-  const [[queued, open, foods, messages, waterWeight], others] = await Promise.all([
+  const [[queued, open, own, foods, messages, waterWeight], others] = await Promise.all([
     Promise.all([
       // No answer is not "none": the box says so, and the rest below is still named, and sent first.
       countMs > 0
         ? withStartupTimeout(countQueuedWorkouts(userId, { includeParked: true }), 'unsent workouts', countMs).catch(() => null)
         : null,
       AsyncStorage.getItem(activeWorkoutSessionKey(userId)),
+      loadOwnDraft(userId),
       foodQueueLength({ includeParked: true }),
       outboxLength(userId),
       // OFFLINE-WATER-WEIGHT-M (M4): the same queue's glasses and weigh-ins, named as such (never as foods).
@@ -398,7 +400,7 @@ async function readUnsynced(userId: string, countMs: number) {
     // FIX-942: the space texts and voice notes (services/signOutQueues); one that cannot be read counts none.
     Promise.all(signOutQueues().map(async (q) => ({ q, n: await q.count(userId).catch(() => 0) }))),
   ]);
-  return { queued, open: open ? 1 : 0, foods, messages, water: waterWeight.water, weighIns: waterWeight.weighIns, others };
+  return { queued, open: (open ? 1 : 0) + (hasWork(own) ? 1 : 0), foods, messages, water: waterWeight.water, weighIns: waterWeight.weighIns, others };
 }
 
 const toUnsyncedLogs = (left: Awaited<ReturnType<typeof readUnsynced>>): UnsyncedLogs => ({
