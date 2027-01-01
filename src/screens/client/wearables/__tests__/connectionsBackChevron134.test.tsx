@@ -24,9 +24,6 @@ jest.mock('../../../../hooks/useWearableConnections', () => ({
   useLocalOnDeviceAuthorization: () => ({ data: undefined }),
   useDisconnectProvider: () => ({ mutate: jest.fn(), isPending: false, variables: undefined }),
 }));
-jest.mock('../../../../hooks/useConnectableCloudProviders', () => ({
-  useConnectableCloudProviders: () => new Set<string>(),
-}));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => false }));
 
 import ConnectionsScreen from '../ConnectionsScreen';
@@ -37,8 +34,8 @@ const DEVICES = [
   { name: 'iPhone 390x844', frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, bottom: 34, left: 0, right: 0 } },
 ] as const;
 
-const oura = {
-  id: 'c-OURA', user_id: 'u1', provider: 'OURA', external_account_id: null, access_token_expires_at: null,
+const inUse = {
+  id: 'c-HC', user_id: 'u1', provider: 'HEALTH_CONNECT', external_account_id: null, access_token_expires_at: null,
   scopes: [], webhook_subscription_id: null, channel_expires_at: null, status: 'connected', last_error: null,
   last_synced_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(), backfilled_until: null, disconnected_at: null,
   created_at: '2026-05-01T00:00:00.000Z', updated_at: '2026-05-31T09:00:00.000Z',
@@ -61,14 +58,14 @@ describe.each(DEVICES)('Connected devices back chevron at $name', ({ frame, inse
   beforeEach(() => goBack.mockClear());
 
   it('shows Back above the title, under the same Screen top, and goes back', async () => {
-    mockConnections.mockReturnValue(result({ data: [oura] }));
+    mockConnections.mockReturnValue(result({ data: [inUse] }));
     await mount(true);
     expect(StyleSheet.flatten(screen.getByTestId('connections').props.style).paddingTop).toBe(insets.top + layout.statusBarGap);
     await fireEvent.press(screen.getByTestId('connections-top-back'));
     expect(goBack).toHaveBeenCalledTimes(1);
     // Rows keep their one action each; Back is the only addition.
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).sort()).toEqual([
-      'Back', 'Connect Apple Health', 'Disconnect Oura',
+      'Back', 'Connect Apple Health', 'Disconnect Health Connect', 'Disconnect Samsung Health',
     ]);
   });
 
@@ -87,7 +84,7 @@ describe.each(DEVICES)('Connected devices back chevron at $name', ({ frame, inse
   });
 
   it('shows no Back outside a stack, and the status dot is round (radius.chip)', async () => {
-    mockConnections.mockReturnValue(result({ data: [oura] }));
+    mockConnections.mockReturnValue(result({ data: [inUse] }));
     await mount(false);
     expect(screen.queryByTestId('connections-top-back')).toBeNull();
     const dots: Array<number | string | undefined> = [];
@@ -100,6 +97,6 @@ describe.each(DEVICES)('Connected devices back chevron at $name', ({ frame, inse
       walk(node.children);
     };
     walk(screen.toJSON());
-    expect(dots).toEqual([radius.chip]);
+    expect(dots).toEqual([radius.chip, radius.chip]); // Health Connect and, through it, Samsung Health
   });
 });

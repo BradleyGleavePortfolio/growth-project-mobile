@@ -1,5 +1,7 @@
 # Admin Control Room
 
+**Not in the app (HIDDEN-OUT-M):** the route is gone, so no build holds this page.
+
 ## Purpose
 
 The Admin Control Room is a governance screen for platform administrators. It shows aggregate KPIs (active coaches, active clients, pending signoffs, flagged items, disputed items) and a severity-tagged alert list. The AI surfaces patterns and recommendations — never autonomous decisions. Every action (dismiss alert, escalate dispute, suspend coach) must flow through an explicit admin approval step, which is not yet built in this scaffold.

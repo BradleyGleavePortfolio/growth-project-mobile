@@ -377,17 +377,20 @@ it('the water chip adds 8 oz with a success haptic, and an error haptic when it 
   await waitFor(() => expect(HapticService.error).toHaveBeenCalledTimes(1));
 });
 
-it("coached: Roman's line is the existing insight sentence, Ask Roman opens Roman, no header avatar", async () => {
-  mockInsights.mockReturnValue({ data: { status: 'ok', insights: [{ text: 'Your protein held steady this week.' }] } });
+// HIDDEN-OUT-M: the sentence set workouts against the finance product, and only the server could wake it.
+it("coached: Roman's line is Ask Roman, whatever insight the server has, and there is no header avatar", async () => {
+  mockInsights.mockReturnValue({ data: { status: 'ok', insights: [{ text: 'Your savings rate rose.' }] } });
   await render(<HomeScreen />);
-  expect(await screen.findByText('Your protein held steady this week.')).toBeTruthy();
-  expect(screen.queryByTestId('home-roman-avatar')).toBeNull();
-  await fireEvent.press(screen.getByText('Ask Roman'));
+  await fireEvent.press(await screen.findByText('Ask Roman'));
   expect(mockNavigate).toHaveBeenCalledWith('RomanChat');
+  expect(screen.queryByText('Your savings rate rose.')).toBeNull();
+  expect(mockInsights).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('home-roman-avatar')).toBeNull();
 });
 
-it("coached with Roman chat off and no sentence: no Roman's line", async () => {
+it("coached with Roman chat off: no Roman's line, whatever insight the server has", async () => {
   mockRomanChat = false;
+  mockInsights.mockReturnValue({ data: { status: 'ok', insights: [{ text: 'Your savings rate rose.' }] } });
   await render(<HomeScreen />);
   await screen.findByLabelText('Start Full Body A');
   expect(screen.queryByTestId('home-roman-line')).toBeNull();
@@ -540,17 +543,14 @@ describe('the forest top of Style C', () => {
     expect(flat(lock.children[0]).color).toBe(green);
   });
 
-  it("Ask Roman starts under Roman's words, with a 44 pt touch area", async () => {
-    mockInsights.mockReturnValue({ data: { status: 'ok', insights: [{ text: 'Your protein held steady this week.' }] } });
+  it('Ask Roman starts at the edge of its column, with a 44 pt touch area', async () => {
     await render(<HomeScreen />);
-    await screen.findByText('Your protein held steady this week.');
-    const link = flat(screen.getByTestId('home-ask-roman'));
+    const link = flat(await screen.findByTestId('home-ask-roman'));
     expect(Number(link.marginLeft) + Number(link.paddingHorizontal)).toBe(0);
     expect(link.minHeight).toBe(44);
   });
 
-  it.each([['', "alone"], ['Your protein held steady this week.', "under Roman's sentence"]])('what Roman is stands right under Ask Roman (%s), and is heard with it, before the tap, once (ROMAN-NOTICE-M)', async (text) => {
-    mockInsights.mockReturnValue({ data: { status: 'ok', insights: [{ text }] } });
+  it('what Roman is stands right under Ask Roman, and is heard with it, before the tap, once (ROMAN-NOTICE-M)', async () => {
     const page = await render(<HomeScreen />);
     const told = within(await screen.findByTestId('home-roman-line')).getByText(ROMAN_DISCLOSURE_LINES);
     expect(flat(told)).toMatchObject({ fontSize: 13, lineHeight: 18, color: lightTokens.textMuted });
