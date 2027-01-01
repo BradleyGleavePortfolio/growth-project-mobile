@@ -29,7 +29,16 @@ const ANSWERS: Answers = {
 };
 const DAY = 24 * 60 * 60 * 1000;
 let answers: Answers;
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+/** All that the page asked of the played server and of the phone's storage is answered and drawn, also what it asked because of an answer. No time is counted. */
+const asks = [mockState, mockProfile, mockSave, jest.spyOn(AsyncStorage, 'getItem'), jest.spyOn(AsyncStorage, 'setItem')];
+const settle = async () => {
+  const sent = (): unknown[] => asks.flatMap((ask) => ask.mock.results.map((one) => one.value));
+  for (let answered = -1; answered !== sent().length;) {
+    const out = sent();
+    answered = out.length;
+    await act(async () => { await Promise.allSettled(out); });
+  }
+};
 const home = async ({ row = SIGNED_UP, daysAgo = 1 }: { row?: object; daysAgo?: number } = {}) => {
   mockState.mockImplementation(async () => ({ answers, completed: true, completed_at: new Date(Date.now() - daysAgo * DAY).toISOString(), consent_recorded: true }));
   mockProfile.mockResolvedValue({ data: row });
