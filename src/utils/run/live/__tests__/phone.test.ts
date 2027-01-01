@@ -14,8 +14,8 @@ const mockLocation = {
 };
 const mockTasks = { defineTask: jest.fn() };
 jest.mock('expo', () => ({ requireOptionalNativeModule: () => (mockParts.here ? {} : null) }));
-jest.mock('expo-location', () => mockLocation, { virtual: true });
-jest.mock('expo-task-manager', () => mockTasks, { virtual: true });
+jest.mock('expo-location', () => mockLocation);
+jest.mock('expo-task-manager', () => mockTasks);
 
 const YES = { granted: true, status: 'granted', canAskAgain: true };
 const NO = { granted: false, status: 'denied', canAskAgain: false };
