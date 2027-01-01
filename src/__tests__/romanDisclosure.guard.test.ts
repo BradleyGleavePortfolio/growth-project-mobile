@@ -1,6 +1,6 @@
 /**
  * ROMAN-NOTICE-M (owner 12-30): "Roman is an AI, not a human. Replies are artificially generated." stands at every door to
- * Roman and under the title of the chat. Every product file under src is read with the TypeScript parser. What it finds is a
+ * Roman; in the chat itself ROMAN-CHAT's one line (<RomanChatLine />, 01-01) stands under the box instead. Every product file under src is read with the TypeScript parser. What it finds is a
  * place that opens the chat ('RomanChat', or 'AIGuide', the older name a notification brings), draws the chat page or talks to
  * Roman through its hook (<RomanChatScreen />, useRomanChat, whatever the page is called), draws the box in which Roman is
  * asked, or says "Ask Roman". Each file with such doors stands in DOORS with how many it has and where its line is. One more
@@ -12,10 +12,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import ts from 'typescript';
-import { ROMAN_DISCLOSURE } from '../components/roman/romanVoice';
+import { ROMAN_CHAT_LINE, ROMAN_DISCLOSURE } from '../components/roman/romanVoice';
 
 const SRC = path.resolve(__dirname, '..');
-const CHAT = 'screens/roman/RomanRoomHead.tsx'; // the head of the chat, in every state of it
+const CHAT = 'screens/roman/RomanChatScreen.tsx'; // the chat page: the line is at the foot of every state of it
 type Door = { doors: number } & ({ lines: number } | { lineIn: string } | { why: string });
 
 const DRAFT = 'a coach asks for one draft, reads it and sends it, there is no talk with Roman: no line (operator, 12-30)';
@@ -38,11 +38,13 @@ const DOORS: Record<string, Door> = {
   'screens/coach/home-v11/CoachHomeV11.tsx': { doors: 3, lines: 3 },
   'components/coach/ai-builder/RomanStrip.tsx': { doors: 0, lines: 3 }, // the closed field and the open one
   'screens/coach/SettingsScreen.tsx': { doors: 1, lines: 1 }, // the row's second small line
-  [CHAT]: { doors: 0, lines: 1 },
+  [CHAT]: { doors: 1, lines: 2 }, // its own hook; the page without a box, twice. With a box the line is under it:
+  'components/roman/RomanComposer.tsx': { doors: 1, lines: 2 },
+  'components/roman/RomanConsentGate.tsx': { doors: 0, lines: 1 }, // the coach's switch is being read
+  'components/coachless/JoinCoachState.tsx': { doors: 0, lines: 2 }, // the chat closed, for the client and for the coach
+  'screens/client/ClientPathCopilotScreen.tsx': { doors: 0, lines: 2 }, // a saved answer, the page closed
   // the line stands where they lead, or where what they hold is drawn
   'components/roman/romanVoice.ts': { doors: 2, lineIn: CHAT },
-  'components/roman/RomanComposer.tsx': { doors: 1, lineIn: CHAT },
-  'screens/roman/RomanChatScreen.tsx': { doors: 1, lineIn: CHAT }, // the chat page itself, by its hook
   'navigation/ClientNavigator.tsx': { doors: 1, lineIn: CHAT }, // the page, drawn for its routes
   'navigation/CoachNavigator.tsx': { doors: 1, lineIn: CHAT },
   'services/pushTapRouter.ts': { doors: 1, lineIn: CHAT },
@@ -77,7 +79,7 @@ function productFiles(dir: string): string[] {
 const BOX = /^(?:ROMAN_COMPOSER_PLACEHOLDER|ROMAN_MORE_ITEM)$/;
 const ROUTE = /^(?:RomanChat|AIGuide)$/;
 const TALK = /^(?:useRomanChat|RomanChatScreen)$/;
-const LINE = /^(?:RomanDisclosure|ROMAN_DISCLOSURE|ROMAN_DISCLOSURE_LINES)$/;
+const LINE = /^(?:RomanDisclosure|ROMAN_DISCLOSURE|ROMAN_DISCLOSURE_LINES|RomanChatLine|ROMAN_CHAT_LINE)$/;
 
 function seenIn(file: string, text: string): Seen {
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -101,11 +103,11 @@ describe('what Roman is stands at every door to Roman', () => {
   const seen = Object.fromEntries(
     productFiles(SRC).map((f) => [path.relative(SRC, f).split(path.sep).join('/'), seenIn(f, fs.readFileSync(f, 'utf8'))] as const).filter(([, s]) => s.doors || s.lines),
   );
-  const own = 'components/roman/RomanDisclosure.tsx';
+  const own = ['components/roman/RomanDisclosure.tsx', 'components/roman/RomanChatLine.tsx'];
 
   it('each file has the doors and the lines that DOORS says: one more way into the chat, box or "Ask Roman" needs its line first', () => {
-    const { [own]: _line, ...files } = seen;
-    const said = Object.entries(DOORS).map(([file, d]) => [file, { doors: d.doors, lines: 'lines' in d ? d.lines : file === 'components/roman/romanVoice.ts' ? 3 : 0 }]);
+    const files = Object.fromEntries(Object.entries(seen).filter(([file]) => !own.includes(file)));
+    const said = Object.entries(DOORS).map(([file, d]) => [file, { doors: d.doors, lines: 'lines' in d ? d.lines : file === 'components/roman/romanVoice.ts' ? 4 : 0 }]);
     expect(files).toEqual(Object.fromEntries(said));
   });
 
@@ -120,7 +122,7 @@ describe('what Roman is stands at every door to Roman', () => {
     expect(DRAFTS.map(([place, file, says]) => [place, fs.readFileSync(path.join(SRC, file), 'utf8').includes(says), seen[file]?.lines ?? 0])).toEqual(DRAFTS.map(([place]) => [place, true, 0]));
   });
 
-  it('every route of the chat draws the chat page, and the page draws its head: a notification, a link or one more route ends under the line', () => {
+  it('every route of the chat draws the chat page, and every state of the page ends in the line: a notification, a link or one more route leads to it', () => {
     const read = (file: string) => fs.readFileSync(path.join(SRC, file), 'utf8');
     const [client, coach] = ['navigation/ClientNavigator.tsx', 'navigation/CoachNavigator.tsx'].map(read);
     const routes = [...`${client}${coach}`.matchAll(/name="RomanChat">\s*\{([^}]*)\}/g)].map((m) => m[1]);
@@ -128,13 +130,14 @@ describe('what Roman is stands at every door to Roman', () => {
     expect(`${client}${coach}`.match(/name="RomanChat"/g)).toHaveLength(routes.length);
     expect(client).toContain('const romanChatPage = () => <RomanChatScreen surface="client" />;');
     const page = read('screens/roman/RomanChatScreen.tsx');
-    expect(page.match(/<Screen\b/g)).toHaveLength(page.match(/<Screen\b[^>]*?header=\{header\}/g)!.length);
-    expect(page.match(/const header = <RomanRoomHead /g)).toHaveLength(1);
+    expect(page.match(/<Screen\b/g)).toHaveLength(page.match(/<Screen\b[^>]*?header=\{header\}\s+footer=\{(?:composer|<RomanChatLine \/>)\}/g)!.length);
+    expect(page.match(/<RomanComposer\b/g)).toHaveLength(1);
   });
 
   it('the words are written once, so no door says them in another way', () => {
     expect(ROMAN_DISCLOSURE).toBe('Roman is an AI, not a human. Replies are artificially generated.');
-    const written = productFiles(SRC).filter((f) => /not a human|artificially generated/i.test(fs.readFileSync(f, 'utf8')));
+    expect(ROMAN_CHAT_LINE).toBe('Roman is AI-generated, not human. Not medical advice.');
+    const written = productFiles(SRC).filter((f) => /not a human|AI-generated, not human|artificially generated/i.test(fs.readFileSync(f, 'utf8')));
     expect(written.map((f) => path.relative(SRC, f))).toEqual([path.join('components', 'roman', 'romanVoice.ts')]);
   });
 
