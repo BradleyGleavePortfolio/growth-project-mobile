@@ -1,4 +1,4 @@
-# backend-main 65112df88db12526d3dc75bda44b53f088867713
+# backend-main 649baf4b62badee30982fc7105110d31ac475f0c
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
