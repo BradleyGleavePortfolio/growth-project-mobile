@@ -203,7 +203,7 @@ describe('not joined', () => {
 });
 
 describe('the server says it has ended', () => {
-  it('Join: one sentence on its own card, which says Finished and has no button; back on the page the next one stands there', async () => {
+  it('Join: one sentence on its own card, which says Finished and has no button; the next one stands under it, and alone once the page is opened again', async () => {
     const ended = challenge({ id: 'first', title: 'First', ends_at: '2026-10-20T04:00:00Z', my_participation: null });
     const next = challenge({ id: 'next', title: 'Next', ends_at: '2026-10-28T04:00:00Z', my_participation: null });
     answers(ended, next);
@@ -214,17 +214,18 @@ describe('the server says it has ended', () => {
     await openTab();
     await fireEvent.press(await screen.findByTestId('community-challenge-join'));
     expect(await screen.findByText('Challenge · Finished')).toBeTruthy();
-    expect(screen.getByText('First')).toBeTruthy();
+    expect(screen.getAllByText(/^(First|Next)$/).map((n) => n.props.children)).toEqual(['First', 'Next']);
     expect(screen.getByTestId('community-challenge-problem')).toHaveTextContent('This challenge has ended.');
     expect(screen.queryByTestId('community-challenge-join')).toBeNull();
     await act(async () => { mockFocus?.(); });
-    expect(await screen.findByText('Next')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('First')).toBeNull());
+    expect(screen.getByText('Next')).toBeTruthy();
     expect(screen.queryByTestId('community-challenge-problem')).toBeNull();
   });
 });
 
 describe('which one, and what stands under it', () => {
-  it('takes the joined one that runs and ends first; the others are behind "All challenges"', async () => {
+  it('every one that runs, the joined one that ends first on top; what is over is behind "All challenges"', async () => {
     answers(
       challenge({ id: 'later', title: 'Later', ends_at: '2026-11-20T00:00:00Z', my_participation: mine(1) }),
       challenge({ id: 'open', title: 'Open', ends_at: '2026-10-20T00:00:00Z', my_participation: null }),
@@ -233,10 +234,23 @@ describe('which one, and what stands under it', () => {
     );
     await openTab();
     await card();
-    expect(screen.getByText('First')).toBeTruthy();
-    for (const other of ['Later', 'Open', 'Over']) expect(screen.queryByText(other)).toBeNull();
+    expect(screen.getAllByText(/^(First|Open|Later|Over)$/).map((n) => n.props.children)).toEqual(['First', 'Open', 'Later']);
+    expect(screen.queryByText('Over')).toBeNull();
+    await fireEvent.press(screen.getByTestId('community-challenge-open-later'));
+    expect(mockNavigate).toHaveBeenCalledWith('CommunityChallengeDetail', { challengeId: 'later' });
     await fireEvent.press(screen.getByTestId('community-challenges-all'));
     expect(mockNavigate).toHaveBeenCalledWith('CommunityChallenges');
+  });
+  it('one the coach starts beside the one that runs: it stands there with its own Join, which joins that one', async () => {
+    const runs = challenge({ my_participation: mine(7) });
+    const started = challenge({ id: 'new', title: 'Walk 20 miles', unit: 'miles', target_value: 20, ends_at: '2026-10-24T00:00:00Z', my_participation: null });
+    answers(started, runs);
+    api.join.mockImplementation(() => new Promise(() => undefined));
+    await openTab();
+    await card();
+    expect([screen.getByLabelText('7 of 12 sessions'), screen.getByText('Walk 20 miles')]).toHaveLength(2);
+    await fireEvent.press(screen.getByTestId('community-challenge-join-new'));
+    await waitFor(() => expect(api.join).toHaveBeenCalledWith('new'));
   });
   it('one that has not started says when, and there is nothing to log yet', async () => {
     answers(challenge({ starts_at: '2026-11-01T04:00:00Z', ends_at: '2026-12-01T05:00:00Z', my_participation: mine(0) }));
