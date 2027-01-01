@@ -89,10 +89,14 @@ export default function LaterQuestion({ later, onNotNow }: { later: Later; onNot
   const [state, setState] = useState<'open' | 'saving' | 'failed'>('open');
   const many = !question.single;
   const value = answers[question.id];
+  const busy = useRef(false); // at once, not with the next drawing: a second fast tap would save twice and pass over the next question
   const save = async (next: AnswerValue) => {
-    if (state === 'saving') return;
+    if (busy.current) return;
+    busy.current = true;
     setState('saving');
-    setState((await later.save(next)) ? 'open' : 'failed');
+    const saved = await later.save(next);
+    busy.current = false;
+    setState(saved ? 'open' : 'failed');
   };
   const action = (label: string, onPress: () => void, color: string, off = false) => (
     <Pressable onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} testID={`later-${label.toLowerCase().replace(' ', '-')}`}
