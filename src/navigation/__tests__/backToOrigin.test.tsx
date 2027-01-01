@@ -28,7 +28,7 @@ jest.mock('../../config/featureFlags', () => ({ featureFlags: mockFlags }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, size }: { name: string; size?: number }) =>
   require('react').createElement(require('react-native').Text, { testID: name, style: { width: size, height: size } }, name) }));
-const mockUser = { id: 'c1', role: 'student', coach_id: 'k1', name: 'Jordan Lee', profile: {} };
+const mockUser: { coach_id: string | null; [k: string]: unknown } = { id: 'c1', role: 'student', coach_id: 'k1', name: 'Jordan Lee', profile: {} };
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../lib/userCache', () => ({ ...jest.requireActual('../../lib/userCache'), readUserCacheSync: () => null }));
 jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () => {} }));
@@ -151,6 +151,7 @@ const parts: Record<string, React.ComponentType> = {
     checkIn={null} refreshing={false} noSource={false} />,
   roman: () => <HomeRomanLine />,
   top: () => <HomeHeaderActions />,
+  topRings: () => <HomeHeaderActions layout="rings" />,
   planCard: () => <PlanExplanationCard />,
   trainMessage: () => <TrainMessageCoach coachId="k1" />,
   refused: () => <RefusedWorkoutCard />,
@@ -259,6 +260,40 @@ describe.each([['You was never opened', false], ['You holds another page', true]
     await back();
     expect([tab(), front().name, barShows(view)]).toEqual([from, page, page !== 'CommunitySpaceChat']);
     expect(stack(from)).toEqual(before);
+  });
+});
+
+/** YOU-HEADINGS: a row may leave You only if its page is still found elsewhere, and that is tapped here, not read. */
+describe('what has no row on You any more, and what has to keep one', () => {
+  afterEach(() => { mockUser.coach_id = 'k1'; });
+
+  it.each<[string, string | null, string, string, string]>([
+    ['with a coach, Ask Roman on Home', 'k1', 'roman', 'home-ask-roman', 'RomanChat'],
+    ['with no coach, Roman locked on Home', null, 'topRings', 'home-roman-locked-header', 'RomanChat'],
+  ])('Roman, %s: You has no row, and one tap on Home leads to him', async (_who, coach, draws, press, opens) => {
+    mockUser.coach_id = coach;
+    mockBody.YouScreen = parts.you;
+    mockBody.HomeScreen = parts[draws];
+    const view = await start();
+    await go('MoreTab');
+    await view.findByTestId('you-row-Community');
+    expect(view.queryByTestId('you-row-RomanChat')).toBeNull();
+    await fireEvent.press(view.getByLabelText('Home'));
+    await fireEvent.press(await view.findByTestId(press));
+    await waitFor(() => expect([tab(), front().name]).toEqual(['Home', opens]));
+  });
+
+  it("Community: its row opens the team's wins, which the Community tab does not hold, so the row stays", async () => {
+    mockBody.YouScreen = parts.you;
+    const view = await start();
+    await fireEvent.press(view.getByLabelText('Community'));
+    await waitFor(() => expect(tab()).toBe('CommunityTab'));
+    expect(view.getByTestId('page-CommunityHomeScreen')).toBeTruthy();
+    expect(root().routes[root().index].state?.routeNames).not.toContain('Community');
+    await fireEvent.press(view.getByLabelText('You'));
+    await fireEvent.press(await view.findByTestId('you-row-Community'));
+    await waitFor(() => expect([tab(), front().name]).toEqual(['MoreTab', 'Community']));
+    expect(view.getByTestId('page-CommunityScreen')).toBeTruthy();
   });
 });
 

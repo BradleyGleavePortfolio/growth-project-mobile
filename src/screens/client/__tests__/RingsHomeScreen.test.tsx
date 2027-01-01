@@ -313,7 +313,7 @@ it('coachless: Roman locked in the header opens his lock screen, not a chat; Joi
   mockAssignments.mockResolvedValue([]);
   mockHistory.mockResolvedValue({ data: [OWN] });
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Open Train')).toBeTruthy();
+  expect(await screen.findByLabelText('Log lunch')).toBeTruthy(); // noon, and no workout is left (HOME-NEXT-STEP)
   expect(screen.getByLabelText('Roman. Opens with a coach')).toBeTruthy();
   expect(screen.getByText('coachless-slot-join')).toBeTruthy();
   expect(screen.getByLabelText('Movements, 2 done. Opens Train')).toBeTruthy();
@@ -331,7 +331,7 @@ it('coachless with Roman chat off: no Roman at all, the same as a coached client
   mockAssignments.mockResolvedValue([]);
   mockHistory.mockResolvedValue({ data: [OWN] });
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Open Train')).toBeTruthy();
+  expect(await screen.findByLabelText('Log lunch')).toBeTruthy(); // noon, and no workout is left (HOME-NEXT-STEP)
   expect(screen.queryByLabelText('Roman. Opens with a coach')).toBeNull();
   expect(screen.queryByText('Opens with a coach')).toBeNull();
   expect(screen.queryByTestId('home-roman-locked')).toBeNull();
