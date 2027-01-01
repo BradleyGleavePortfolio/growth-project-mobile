@@ -493,7 +493,6 @@ it('holding a habit she added asks, then deletes it, and never ticks it; her coa
   await held(v, 'h1');
   expect(v.getByTestId('habits-ring-tile-h1').props.accessibilityActions).toBeUndefined();
   expect(alert).not.toHaveBeenCalled();
-  mockLog.mockClear();
   await held(v, 'h3');
   expect(alert).toHaveBeenCalledTimes(1);
   expect(alert.mock.calls[0].slice(0, 2)).toEqual(['Delete habit', 'Remove Stretch 10 minutes? Its history stays.']);

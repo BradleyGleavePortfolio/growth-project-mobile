@@ -27,6 +27,8 @@ export const RING_COPY = {
   checkIn: 'Check-in', // HB-S-004
   today: 'Today', // HB-S-223
   tap: 'Tap a habit when it is done.', // HB-S-033
+  hold: 'Hold it to delete.', // today's line of the older list (HabitsScreen)
+  deleteHabit: 'Delete habit', // the title of today's dialog (HabitsScreen)
   addHabit: 'Add habit', // HB-S-002
   askCoach: (coach: string) => `Ask ${coach} about habits`, // SMALL-TRUTHS-M
   noHabitsYet: 'No habits yet', // HB-S-142 + HB-S-250
