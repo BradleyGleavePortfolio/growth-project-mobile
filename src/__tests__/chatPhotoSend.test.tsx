@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActionSheetIOS, Alert, DeviceEventEmitter, Keyboard, PanResponder, StyleSheet } from 'react-native';
+import { ActionSheetIOS, Alert, AppState, DeviceEventEmitter, Keyboard, PanResponder, StyleSheet } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 
 type Shot = { w: number; h: number; bad?: boolean };
@@ -123,7 +123,7 @@ jest.mock('@react-navigation/native', () => ({
 
 import MessagesScreen from '../screens/client/MessagesScreen';
 import { featureFlags } from '../config/featureFlags';
-import { colors, lightTokens } from '../theme/tokens';
+import { forestPop, lightTokens } from '../theme/tokens';
 import { useMessageOutboxDrain } from '../hooks/useMessageOutbox';
 import { hydrateOutbox, releaseOutbox } from '../services/messageOutbox';
 import { queryClient } from '../services/queryClient';
@@ -197,7 +197,7 @@ afterEach(async () => {
 describe('the plus', () => {
   it.each<[string, () => void, boolean]>([
     ['an iPhone, the store look, newer messaging, an open chat', () => undefined, true], ['the older look', () => { jest.replaceProperty(featureFlags, 'c3StyleB', false); }, false],
-    ['older messaging', () => { mockFlags.messaging_core_v2 = false; }, false], ['Android', () => as('android'), false], ['a closed chat', () => { mockServer.closed = true; }, false], ['no answer yet', () => { mockServer.off = true; }, false],
+    ['older messaging', () => { mockFlags.messaging_core_v2 = false; }, false], ['a Samsung', () => as('android'), true], ['a closed chat', () => { mockServer.closed = true; }, false], ['no answer yet', () => { mockServer.off = true; }, false],
   ])('%s', async (_name, make, there) => {
     make();
     await open();
@@ -285,6 +285,23 @@ describe('picking', () => {
     expect(mockPhone.asked[2]).toMatchObject({ allowsMultipleSelection: false, selectionLimit: 1 });
   });
 
+  // On Android the library is a window of the phone over the app, which is in the back meanwhile.
+  it('a Samsung: the app is in the back while the library is open; two photos and the words go as one message, a JPEG written anew each, and no original is left', async () => {
+    as('android');
+    const heard = jest.spyOn(AppState, 'addEventListener');
+    const goTo = (state: string) => heard.mock.calls.forEach(([, fn]) => fn(state as never));
+    await open();
+    choose(['a.heic', 3000, 4000], ['b.png', 1080, 2340]);
+    const assets = mockPhone.library;
+    mockPhone.library = async () => { goTo('background'); await new Promise<void>((go) => { setTimeout(go, 200); }); goTo('active'); return assets(); };
+    await add();
+    await type('Before and after');
+    await send();
+    await later(100);
+    expect(mockPhone.saved).toEqual([{ width: 1200, height: 1600, compress: 0.75, format: 'jpeg' }, { width: 738, height: 1600, compress: 0.75, format: 'jpeg' }]);
+    expect([mockServer.sent.map((m) => [m.body, (m.photos as object[]).length]), left(), said()]).toEqual([[['Before and after', 2]], 0, []]);
+  });
+
   it('three is the most, also when the library hands over more than it was asked for: the first ones stay, the files of the others go, and one message carries three', async () => {
     await open();
     await pick(1);
@@ -332,7 +349,7 @@ describe('the tray', () => {
   it('Send is forest with a photo alone, and off while a picture is still being made; an x takes one out with its file', async () => {
     await open();
     const look = () => [canSend(), StyleSheet.flatten(u.getByLabelText('Send message').props.style).backgroundColor];
-    expect(look()).toEqual([false, lightTokens.disabledBg]);
+    expect(look()).toEqual([false, forestPop.sage]);
     let hand: () => void = () => undefined;
     choose(['1.heic', 900, 900], ['2.heic', 900, 900], ['3.heic', 900, 900]);
     const assets = await mockPhone.library();
@@ -643,15 +660,15 @@ describe("in the phone's own engine", () => {
     await type('Is this deep enough? It felt fine until the last two.');
     const { at } = laid({ width, height: 844 }, text);
     const [plus, field, go] = [at('Add photos'), at('Message text'), at('Send message')];
-    expect([plus.width, plus.height, go.width, go.height, plus.x, go.x + go.width]).toEqual([44, 44, 44, 44, 16, width - 16]);
-    expect([Math.round(field.x), Math.round(field.width)]).toEqual([70, width - 140]);
+    expect([plus.width, plus.height, go.width, go.height, plus.x, go.x + go.width]).toEqual([44, 44, 44, 44, 16, width - 10]);
+    expect([Math.round(field.x), Math.round(field.width)]).toEqual([68, width - 130]);
     const pictures = [1, 2, 3].map((i) => [at(`photo-tray-${i - 1}`), at(`Remove photo ${i}`)]);
     pictures.forEach(([p, x], i) => {
       expect([p.width, p.height, x.width, x.height, p.x]).toEqual([72, 72, 44, 44, 16 + i * 84]);
       expect(p.y + p.height).toBeLessThanOrEqual(field.y);
       expect(x.x + x.width).toBeLessThanOrEqual(width);
     });
-    expect(colors.cream).toBe(StyleSheet.flatten(plus.part.props.style as object as { backgroundColor: string }).backgroundColor);
+    expect(StyleSheet.flatten(plus.part.props.style as object as { backgroundColor: string }).backgroundColor).toBe(forestPop.sage);
   });
 
   it.each([[390, 844, 336, 1], [375, 667, 260, 1], [320, 568, 253, 2]])('%i by %i, keyboard %i, text %f: tray, box and Send end above the keyboard, and some of the chat is in sight', async (width, height, keys, text) => {
