@@ -341,7 +341,7 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
     await fireEvent(screen.getByTestId('food-search-sheet'), 'requestClose');
     expect(screen.queryByLabelText('Food quantity')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Clear food search'));
-    await fireEvent.press(screen.getByText('Enter manually'));
+    await fireEvent.press(within(screen.getByTestId('food-tools')).getByText('Enter manually'));
     for (const input of screen.getAllByPlaceholderText('0')) await fireEvent.changeText(input, '0');
     await fireEvent.press(screen.getByText('Log food'));
     expect(alert).toHaveBeenCalledWith('Missing info', 'Enter at least a food name and calories.');
@@ -361,7 +361,7 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
       food_item_id: 'manual', date: mockDate, meal_type: 'breakfast', original_quantity: 2, original_unit: 'g',
     }));
     await fireEvent.press(await mealRow('lunch'));
-    await fireEvent.press(screen.getByText('Enter manually'));
+    await fireEvent.press(within(screen.getByTestId('food-tools')).getByText('Enter manually'));
     await fireEvent.press(screen.getByText('Back to search'));
     await fireEvent.press(screen.getByRole('button', { name: 'Close food search' }));
     expect(onSaved).toHaveBeenCalledTimes(1);
