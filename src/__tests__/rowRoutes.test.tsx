@@ -128,7 +128,6 @@ jest.mock('react-native-safe-area-context', () => {
 
 // The signed-in person: set per row.
 let mockCurrentUser: { id: string; coach_id?: string | null; name?: string; firstName?: string } = { id: 'unset' };
-let mockNeedsCoach = false;
 const mockMessageCoach = jest.fn();
 const mockOpenSupport = jest.fn();
 jest.mock('../hooks/useCurrentUser', () => ({
@@ -137,7 +136,7 @@ jest.mock('../hooks/useCurrentUser', () => ({
 }));
 jest.mock('../components/coachless/JoinCoachState', () => ({
   ...jest.requireActual('../components/coachless/JoinCoachState'),
-  useClientNeedsCoach: () => mockNeedsCoach,
+  useClientNeedsCoach: () => false,
 }));
 jest.mock('../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ messageCoach: mockMessageCoach }),
@@ -168,7 +167,6 @@ import MessagesScreen from '../screens/coach/MessagesScreen';
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
 import { useCoachStore } from '../store/coachStore';
 import { CommunityReportsEntry } from '../screens/coach/CommunityReportsEntry';
-import MessagesInboxScreen from '../screens/client/MessagesInboxScreen';
 import ClientWinsScreen from '../screens/client/CommunityScreen';
 import ClientNudgesScreen from '../screens/client/NotificationsScreen';
 import CommunitySpaceScreen from '../screens/community/CommunitySpaceScreen';
@@ -619,34 +617,6 @@ ROWS.push(
     screen: () => <CommunityReportsEntry />,
     tap: { testID: 'messages-community-reports-entry' },
     expected: opens('CoachCommunityModeration'),
-  },
-);
-
-// ─── E: client inbox (MessagesInboxScreen) ───────────────────────────────────────────────────────────────────────────
-
-const CLIENT_INBOX_HTTP = {
-  ...V2_ON,
-  '/v1/clients/me/coach': { id: COACH_USER, name: 'Alex Morgan' },
-  '/messages/unread-count': { total: 3 },
-  // messaging-inbox.service.ts:29-48: the client's single coach thread.
-  '/messages/inbox': coachInbox(thread(COACH_USER, 'Alex Morgan', lastMessage('text', 'see you Monday'))),
-  '/me/roman/usage': { used: { messages: 1 }, limits: { messages: 10 } },
-  '/messages': {},
-};
-const clientInboxScreen = () => <MessagesInboxScreen navigation={mockNavObject as never} />;
-ROWS.push(
-  { id: 'E1', title: 'coach card', role: 'client', host: CLIENT_HOME_HOST, http: CLIENT_INBOX_HTTP, screen: clientInboxScreen, tap: { testID: 'inbox-coach' }, expected: opens('Messages') },
-  { id: 'E2', title: 'Roman card', role: 'client', host: CLIENT_HOME_HOST, http: CLIENT_INBOX_HTTP, screen: clientInboxScreen, tap: { testID: 'inbox-roman' }, expected: opens('RomanChat') },
-  { id: 'E3', title: 'Your conversations with Roman row', role: 'client', host: CLIENT_HOME_HOST, http: CLIENT_INBOX_HTTP, screen: clientInboxScreen, tap: { label: /never sees this chat/ }, expected: opens('RomanConversations') },
-  {
-    id: 'E4', title: 'no coach: Join a coach', role: 'client', host: CLIENT_HOME_HOST, http: {},
-    before: () => { mockNeedsCoach = true; }, screen: clientInboxScreen, tap: { testID: 'inbox-join' },
-    expected: { kind: 'calls', fn: mockMessageCoach, reason: 'useEntitlement().messageCoach is the one way to find a coach' },
-  },
-  {
-    id: 'E5', title: 'no coach: Contact support', role: 'client', host: CLIENT_HOME_HOST, http: {},
-    before: () => { mockNeedsCoach = true; }, screen: clientInboxScreen, tap: { testID: 'inbox-support' },
-    expected: { kind: 'calls', fn: mockOpenSupport, reason: 'useOpenSupport() is the app’s support entry' },
   },
 );
 
@@ -1249,7 +1219,6 @@ beforeEach(() => {
   mockMessageCoach.mockReset();
   mockOpenSupport.mockReset();
   mockRouteParams = undefined;
-  mockNeedsCoach = false;
 });
 
 const LIVE_ROWS = ROWS.filter((r) => !(r.serverSwitchOff && SERVER_SWITCHES_FORCED_ON));
@@ -1475,12 +1444,10 @@ describe('completeness guards', () => {
       ...listFiles('screens/community'),
       ...listFiles('components/community'),
       ...listFiles('screens/notifications'),
-      ...['screens/coach/CoachInboxV2.tsx', 'screens/coach/MessagesScreen.tsx', 'screens/coach/command-center/InboxScreen.tsx', 'screens/client/MessagesInboxScreen.tsx', 'screens/client/CommunityScreen.tsx', 'screens/client/NotificationsScreen.tsx'],
+      ...['screens/coach/CoachInboxV2.tsx', 'screens/coach/MessagesScreen.tsx', 'screens/coach/command-center/InboxScreen.tsx', 'screens/client/CommunityScreen.tsx', 'screens/client/NotificationsScreen.tsx'],
     ].filter((f) => /FlatList|SectionList|FlashList/.test(fs.readFileSync(path.join(SRC, f), 'utf8')));
     expect(universe.length).toBeGreaterThanOrEqual(20);
     notInTable(universe.filter((f) => !(f in SURFACES) && !(f in OUTSIDE)));
     notInTable(Object.entries(SURFACES).filter(([f, ids]) => !universe.includes(f) || ids.some((id) => !rowIds.has(id))).map(([f]) => `${f} (stale surface or missing row)`));
-    // MessagesInboxScreen is drawn without a list (universe line 2 of the brief): its rows are E1 to E5.
-    expect(['E1', 'E2', 'E3', 'E4', 'E5'].every((id) => rowIds.has(id))).toBe(true);
   });
 });

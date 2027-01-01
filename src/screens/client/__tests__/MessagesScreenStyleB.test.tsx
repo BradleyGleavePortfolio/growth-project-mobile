@@ -541,7 +541,6 @@ describe('Style B motion and reach', () => {
     timing.mockRestore();
   });
 
-  // C3B-S2: Home's entry reads the flag to open the client Messages list (HomeHeaderActions.test).
   it("the coach's chat draws the shared bubbles too (COACH-CHAT-C-M); no other coach page reads c3StyleB or the Style B parts", () => {
     const src = path.resolve(__dirname, '../../..');
     const hits: string[] = [];

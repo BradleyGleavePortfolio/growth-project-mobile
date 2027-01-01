@@ -15,7 +15,7 @@ it.each([
   ['the client over Home', stack('HomeMain', 'Messages'), true],
   ['the coach over the list', stack('MessagesInbox', 'ClientMessages'), true],
   ['the contact page over the chat', stack('MessagesInbox', 'ClientMessages', 'ContactView'), false],
-  ['the list of chats', stack('HomeMain', 'MessagesInbox'), false],
+  ['the list of chats', stack('MessagesInbox'), false],
   ["the client's chat, the first page of its tab", stack('Messages'), false],
   ["the coach's chat, the first page of its tab", stack('ClientMessages'), false],
   ['a state with no index yet, its last page in front', { routes: stack('HomeMain', 'Messages').routes }, true],

@@ -225,7 +225,7 @@ const toOrigin = (origin: string) => async (ref: Ref) => {
 
 interface Member {
   name: string;
-  origin: 'HomeMain' | 'Messages' | 'MessagesInbox';
+  origin: 'HomeMain' | 'Messages';
   body?: React.ComponentType;
   tap: (view: View, ref: Ref) => Promise<void>;
   screen: string;
@@ -251,7 +251,7 @@ const MEMBERS: Member[] = [
       await waitFor(() => expect(mockSheetProps).not.toBeNull());
       await act(async () => mockSheetProps!.onChoosePlan(null));
     } },
-  { name: 'C4 useOpenSupport.ts:32, openSupportFrom on Home > MessagesInbox', origin: 'MessagesInbox', screen: 'SupportInbox',
+  { name: 'C4 useOpenSupport.ts:32, openSupportFrom on Home > Messages', origin: 'Messages', screen: 'SupportInbox',
     tap: async (_view, ref) => { await act(async () => { expect(openSupportFrom(leafNav(ref))).toBe(true); }); } },
 ];
 

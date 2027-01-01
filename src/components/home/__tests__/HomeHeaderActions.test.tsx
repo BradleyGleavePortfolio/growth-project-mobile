@@ -345,7 +345,7 @@ describe('HomeHeaderActions', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(3);
   });
 
-  it('Style B on, no coach: Ask Roman opens Roman's own page (locked there, with Join a coach)', async () => {
+  it('Style B on, no coach: Ask Roman opens the page of Roman (locked there, with Join a coach)', async () => {
     mockStyleB.mockReturnValue(true);
     mockRomanChat.mockReturnValue(true);
     mockUser.mockReturnValue({ id: 'u1', coach_id: null });
