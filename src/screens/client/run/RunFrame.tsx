@@ -33,10 +33,10 @@ export interface FrameProps {
 export function RunFrame({ onBack, onCross, onMore, word, bar, button, under, children, onRoom, testID }: FrameProps): React.ReactElement {
   const insets = useScreenInsets();
   const { col, scale, label } = useRunSizes();
-  const offset = useScreenAreaKeyboardOffset();
+  const keyboardOffset = useScreenAreaKeyboardOffset();
   return (
     <View style={[styles.fill, { backgroundColor: c.page }]} testID={testID}>
-      <KeyboardAvoidingView style={[styles.fill, { paddingTop: insets.top }]} keyboardVerticalOffset={offset}>
+      <KeyboardAvoidingView style={[styles.fill, { paddingTop: insets.top }]} keyboardVerticalOffset={keyboardOffset}>
         {onBack || onCross || onMore || word ? (
           <View style={styles.top}>
             {onBack ? <TopIcon name="back" onPress={onBack} color={c.soft} /> : null}
