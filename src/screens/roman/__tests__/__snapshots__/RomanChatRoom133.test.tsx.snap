@@ -36,6 +36,7 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
         [
           {
             "borderBottomWidth": 0.5,
+            "paddingBottom": 8,
           },
           {
             "borderBottomColor": "#DCD5CC",
@@ -101,6 +102,75 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
           }
           testID="roman-chat-back"
         />
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "flex": 1,
+            }
+          }
+        >
+          <View
+            accessibilityLabel="Roman, AI, not a human"
+            accessibilityRole="header"
+            accessible={true}
+            style={
+              {
+                "alignItems": "baseline",
+                "alignSelf": "stretch",
+                "columnGap": 8,
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+              }
+            }
+            testID="roman-chat-name"
+          >
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={1.4}
+              style={
+                [
+                  {
+                    "fontFamily": "CormorantGaramond_400Regular",
+                    "fontSize": 24,
+                    "fontWeight": "400",
+                    "letterSpacing": 0.5,
+                    "lineHeight": 30,
+                  },
+                  {
+                    "color": "#1A1A18",
+                    "textAlign": "left",
+                  },
+                  {
+                    "fontSize": 26,
+                    "lineHeight": 33,
+                  },
+                ]
+              }
+            >
+              Roman
+            </Text>
+            <Text
+              style={
+                [
+                  {
+                    "fontFamily": "Inter_400Regular",
+                    "fontSize": 12,
+                    "fontWeight": "400",
+                    "letterSpacing": 0,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#6B675F",
+                  },
+                ]
+              }
+              testID="roman-chat-note"
+            >
+              AI, not a human
+            </Text>
+          </View>
+        </View>
         <View
           style={
             {
@@ -170,82 +240,6 @@ exports[`QA evidence: the room at 360x800 and 390x844 360x800 launch state 1`] =
           </View>
         </View>
       </View>
-      <View
-        style={
-          {
-            "gap": 4,
-            "paddingBottom": 16,
-            "paddingHorizontal": 24,
-            "paddingTop": 8,
-          }
-        }
-      >
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={1.4}
-          style={
-            [
-              {
-                "fontFamily": "CormorantGaramond_400Regular",
-                "fontSize": 32,
-                "fontWeight": "400",
-                "letterSpacing": 0.6,
-                "lineHeight": 40,
-              },
-              {
-                "color": "#1A1A18",
-                "textAlign": "left",
-              },
-              undefined,
-            ]
-          }
-        >
-          Roman
-        </Text>
-        <Text
-          style={
-            [
-              {
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 6,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#6B675F",
-              },
-              undefined,
-            ]
-          }
-          testID="roman-chat-overline"
-        >
-          AI assistant · Working with your coach
-        </Text>
-        <Text
-          style={
-            [
-              {
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 13,
-                "fontWeight": "400",
-                "letterSpacing": 0,
-                "lineHeight": 18,
-              },
-              {
-                "color": "#6B675F",
-              },
-              undefined,
-            ]
-          }
-          testID="roman-disclosure"
-        >
-          Roman is an AI, not a human.
-Replies are artificially generated.
-        </Text>
-      </View>
     </View>
     <View
       style={
@@ -278,51 +272,59 @@ Replies are artificially generated.
           }
         }
       >
-        <View
+        <RCTScrollView
+          alwaysBounceVertical={false}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={[Function]}
+          onLayout={[Function]}
           style={
             {
               "flex": 1,
             }
           }
+          testID="roman-empty-scroll"
         >
-          <View
-            style={
-              {
-                "alignItems": "flex-start",
-                "flexDirection": "row",
-                "gap": 12,
-                "paddingHorizontal": 24,
-                "paddingTop": 24,
-              }
-            }
-            testID="roman-empty-greeting"
-          >
+          <View>
             <View
-              accessibilityLabel="Roman"
-              testID="roman-greeting-avatar"
-            />
-            <Text
-              accessibilityRole="text"
+              onLayout={[Function]}
               style={
-                [
-                  {
-                    "flex": 1,
-                    "fontFamily": "CormorantGaramond_400Regular",
-                    "fontSize": 19,
-                    "letterSpacing": 0.2,
-                    "lineHeight": 28,
-                    "paddingTop": 4,
-                  },
-                  {
-                    "color": "#1A1A18",
-                  },
-                ]
+                {
+                  "alignItems": "flex-start",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "paddingHorizontal": 24,
+                  "paddingTop": 24,
+                }
               }
+              testID="roman-empty-greeting"
             >
-              Good morning, Maya. I can explain your targets, your plan and today's food, using your own numbers.
-            </Text>
+              <View
+                accessibilityLabel="Roman"
+                testID="roman-greeting-avatar"
+              />
+              <Text
+                accessibilityRole="text"
+                style={
+                  [
+                    {
+                      "flex": 1,
+                      "fontFamily": "CormorantGaramond_400Regular",
+                      "fontSize": 19,
+                      "letterSpacing": 0.2,
+                      "lineHeight": 28,
+                      "paddingTop": 4,
+                    },
+                    {
+                      "color": "#1A1A18",
+                    },
+                  ]
+                }
+              >
+                Good morning, Maya. I can explain your targets, your plan and today's food, using your own numbers.
+              </Text>
+            </View>
           </View>
-        </View>
+        </RCTScrollView>
       </View>
     </View>
     <View
@@ -797,26 +799,6 @@ Replies are artificially generated.
             testID="roman-composer-send"
           />
         </View>
-        <Text
-          style={
-            [
-              {
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 13,
-                "fontWeight": "400",
-                "letterSpacing": 0,
-                "lineHeight": 18,
-                "textAlign": "center",
-              },
-              {
-                "color": "#6B675F",
-              },
-            ]
-          }
-          testID="roman-composer-footer"
-        >
-          Workout and food guidance only. Not medical advice.
-        </Text>
       </View>
     </View>
   </View>
@@ -859,6 +841,7 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
         [
           {
             "borderBottomWidth": 0.5,
+            "paddingBottom": 8,
           },
           {
             "borderBottomColor": "#DCD5CC",
@@ -924,6 +907,75 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
           }
           testID="roman-chat-back"
         />
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "flex": 1,
+            }
+          }
+        >
+          <View
+            accessibilityLabel="Roman, AI, not a human"
+            accessibilityRole="header"
+            accessible={true}
+            style={
+              {
+                "alignItems": "baseline",
+                "alignSelf": "stretch",
+                "columnGap": 8,
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+              }
+            }
+            testID="roman-chat-name"
+          >
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={1.4}
+              style={
+                [
+                  {
+                    "fontFamily": "CormorantGaramond_400Regular",
+                    "fontSize": 24,
+                    "fontWeight": "400",
+                    "letterSpacing": 0.5,
+                    "lineHeight": 30,
+                  },
+                  {
+                    "color": "#1A1A18",
+                    "textAlign": "left",
+                  },
+                  {
+                    "fontSize": 26,
+                    "lineHeight": 33,
+                  },
+                ]
+              }
+            >
+              Roman
+            </Text>
+            <Text
+              style={
+                [
+                  {
+                    "fontFamily": "Inter_400Regular",
+                    "fontSize": 12,
+                    "fontWeight": "400",
+                    "letterSpacing": 0,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#6B675F",
+                  },
+                ]
+              }
+              testID="roman-chat-note"
+            >
+              AI, not a human
+            </Text>
+          </View>
+        </View>
         <View
           style={
             {
@@ -993,82 +1045,6 @@ exports[`QA evidence: the room at 360x800 and 390x844 390x844 launch state 1`] =
           </View>
         </View>
       </View>
-      <View
-        style={
-          {
-            "gap": 4,
-            "paddingBottom": 16,
-            "paddingHorizontal": 24,
-            "paddingTop": 8,
-          }
-        }
-      >
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={1.4}
-          style={
-            [
-              {
-                "fontFamily": "CormorantGaramond_400Regular",
-                "fontSize": 32,
-                "fontWeight": "400",
-                "letterSpacing": 0.6,
-                "lineHeight": 40,
-              },
-              {
-                "color": "#1A1A18",
-                "textAlign": "left",
-              },
-              undefined,
-            ]
-          }
-        >
-          Roman
-        </Text>
-        <Text
-          style={
-            [
-              {
-                "fontFamily": "Inter_500Medium",
-                "fontSize": 11,
-                "fontWeight": "500",
-                "letterSpacing": 1.98,
-                "lineHeight": 13,
-                "marginBottom": 6,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#6B675F",
-              },
-              undefined,
-            ]
-          }
-          testID="roman-chat-overline"
-        >
-          AI assistant · Working with your coach
-        </Text>
-        <Text
-          style={
-            [
-              {
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 13,
-                "fontWeight": "400",
-                "letterSpacing": 0,
-                "lineHeight": 18,
-              },
-              {
-                "color": "#6B675F",
-              },
-              undefined,
-            ]
-          }
-          testID="roman-disclosure"
-        >
-          Roman is an AI, not a human.
-Replies are artificially generated.
-        </Text>
-      </View>
     </View>
     <View
       style={
@@ -1101,51 +1077,59 @@ Replies are artificially generated.
           }
         }
       >
-        <View
+        <RCTScrollView
+          alwaysBounceVertical={false}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={[Function]}
+          onLayout={[Function]}
           style={
             {
               "flex": 1,
             }
           }
+          testID="roman-empty-scroll"
         >
-          <View
-            style={
-              {
-                "alignItems": "flex-start",
-                "flexDirection": "row",
-                "gap": 12,
-                "paddingHorizontal": 24,
-                "paddingTop": 24,
-              }
-            }
-            testID="roman-empty-greeting"
-          >
+          <View>
             <View
-              accessibilityLabel="Roman"
-              testID="roman-greeting-avatar"
-            />
-            <Text
-              accessibilityRole="text"
+              onLayout={[Function]}
               style={
-                [
-                  {
-                    "flex": 1,
-                    "fontFamily": "CormorantGaramond_400Regular",
-                    "fontSize": 19,
-                    "letterSpacing": 0.2,
-                    "lineHeight": 28,
-                    "paddingTop": 4,
-                  },
-                  {
-                    "color": "#1A1A18",
-                  },
-                ]
+                {
+                  "alignItems": "flex-start",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "paddingHorizontal": 24,
+                  "paddingTop": 24,
+                }
               }
+              testID="roman-empty-greeting"
             >
-              Good morning, Maya. I can explain your targets, your plan and today's food, using your own numbers.
-            </Text>
+              <View
+                accessibilityLabel="Roman"
+                testID="roman-greeting-avatar"
+              />
+              <Text
+                accessibilityRole="text"
+                style={
+                  [
+                    {
+                      "flex": 1,
+                      "fontFamily": "CormorantGaramond_400Regular",
+                      "fontSize": 19,
+                      "letterSpacing": 0.2,
+                      "lineHeight": 28,
+                      "paddingTop": 4,
+                    },
+                    {
+                      "color": "#1A1A18",
+                    },
+                  ]
+                }
+              >
+                Good morning, Maya. I can explain your targets, your plan and today's food, using your own numbers.
+              </Text>
+            </View>
           </View>
-        </View>
+        </RCTScrollView>
       </View>
     </View>
     <View
@@ -1620,26 +1604,6 @@ Replies are artificially generated.
             testID="roman-composer-send"
           />
         </View>
-        <Text
-          style={
-            [
-              {
-                "fontFamily": "Inter_400Regular",
-                "fontSize": 13,
-                "fontWeight": "400",
-                "letterSpacing": 0,
-                "lineHeight": 18,
-                "textAlign": "center",
-              },
-              {
-                "color": "#6B675F",
-              },
-            ]
-          }
-          testID="roman-composer-footer"
-        >
-          Workout and food guidance only. Not medical advice.
-        </Text>
       </View>
     </View>
   </View>
