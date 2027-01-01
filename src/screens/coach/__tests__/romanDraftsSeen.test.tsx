@@ -262,6 +262,8 @@ describe('what was approved, and for whom', () => {
     });
     await scrollTo(400);
     expect(strip()).toBeTruthy();
+    // LO-1458 B1: a tap on the line must not reach the Approve of the card that is hidden under it.
+    expect(strip()?.props.pointerEvents ?? 'auto').toBe('auto');
     expect(view.queryAllByText('Sent to Omar')).toHaveLength(1);
     await scrollTo(0);
     expect(strip()).toBeNull();
