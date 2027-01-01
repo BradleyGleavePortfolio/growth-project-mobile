@@ -8,7 +8,6 @@
  */
 import { dayWord } from './clientLookup';
 import { rosterDisplayName, type RosterClient } from './clientRoster';
-import { bucketDateLocal } from '../date';
 
 export const STUCK_AT = ['sign_up', 'plan', 'workout', 'meal'] as const;
 export type StuckAt = (typeof STUCK_AT)[number];
@@ -42,12 +41,10 @@ export function firstWeekFromWire(raw: unknown): FirstWeek | null {
 export interface NewClient { client: RosterClient; week: FirstWeek }
 export interface NewClients { stuck: NewClient[]; quiet: NewClient[]; total: number }
 
-/** The longest wait first; who was written to today stands after who was not, but a missing program still waits for the coach. A blocked client gets no messaging, so is not here. */
-export function newClients(roster: readonly RosterClient[], blockedIds: ReadonlySet<string>, now: Date = new Date()): NewClients {
-  const today = bucketDateLocal(now);
+/** The longest here first. A blocked client gets no messaging, so is not here. */
+export function newClients(roster: readonly RosterClient[], blockedIds: ReadonlySet<string>): NewClients {
   const rows = roster.flatMap((client) => (client.firstWeek && client.status !== 'archived' && !blockedIds.has(client.id) ? [{ client, week: client.firstWeek }] : []));
-  const written = (r: NewClient) => (r.week.stuck && r.week.stuck !== 'plan' && r.week.messagedOn === today ? 1 : 0);
-  rows.sort((a, b) => written(a) - written(b) || b.week.day - a.week.day || rosterDisplayName(a.client).localeCompare(rosterDisplayName(b.client)));
+  rows.sort((a, b) => b.week.day - a.week.day || rosterDisplayName(a.client).localeCompare(rosterDisplayName(b.client)));
   const stuck = rows.filter((r) => r.week.stuck);
   return { stuck, quiet: rows.filter((r) => !r.week.stuck), total: rows.length };
 }

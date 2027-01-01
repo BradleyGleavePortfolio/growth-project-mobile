@@ -201,7 +201,7 @@ export function useCoachHomeV11(sources: CoachHomeSources = coachHomeSources, re
   const { waiting } = useWaiting(coachId, waits, blockedSet);
   const { needs, steady } = useMemo(() => needsAndSteady(clients, unread, now, blockedSet, waiting), [clients, unread, now, blockedSet, waiting]);
   const areas = useMemo(() => needsYouAreas(needs, unread, alerts, blockedSet, waiting), [needs, unread, alerts, blockedSet, waiting]);
-  const fresh = useMemo(() => newClients(clients, blockedSet, now), [clients, blockedSet, now]);
+  const fresh = useMemo(() => newClients(clients, blockedSet), [clients, blockedSet]);
   const pathOn = pathCopilot && !!sources.pathChangeDrafts;
   // The query keeps its last good answer when a refetch fails, so the button stays while that answer stands. Roman's
   // card is 'ok' only once every read it counts has answered: a failed one is 'error', one on its way 'loading'.
