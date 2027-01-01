@@ -22,7 +22,7 @@ afterEach(() => jest.useRealTimers());
 
 it('what the first picture does not need waits while four requests are on their way; the day and the workouts do not', async () => {
   const { sent, open, ask } = server();
-  ['/a', '/b', '/c', '/d'].forEach((u) => void ask(get(u)));
+  ['/a', '/b', '/c', '/d'].forEach((u) => void ask(get(u)).catch(() => undefined)); // one of them fails below
   const later = ask(get(LATER));
   void ask(get('/assignments/me'));
   await settle();

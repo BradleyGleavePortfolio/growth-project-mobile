@@ -10,6 +10,7 @@ import {
   createNavigationContainerRef,
 } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { prefsStorage } from '../storage/mmkv';
 import AuthNavigator from './AuthNavigator';
 import ClientNavigator from './ClientNavigator';
 import CoachNavigator from './CoachNavigator';
@@ -823,6 +824,15 @@ export default function RootNavigator() {
             role: 'coach',
           });
         }
+        // SPEED-13: the server has called this account's setup done on this phone: in at once. The round trip below could only say
+        // so again, and with a weak signal Home stood still for it at every start. Sign-out removes the mark (services/authActions).
+        // A coach with no name here goes the long way, where the name is asked for.
+        const setupMark = typeof user.id === 'string' && user.id ? `coach.onboarding.is_complete:${user.id}` : null;
+        const readMark = async () => (setupMark ? prefsStorage.getStringAsync(setupMark) : undefined);
+        if (!askName && (await withStartupTimeout(readMark(), 'coach setup mark', COACH_DRAFT_READ_MS).catch(() => undefined)) === 'true') {
+          setAuthState('coach');
+          return;
+        }
         // Check coach onboarding wizard gate.
         // Backend contract: 404 means the wizard row has not been initialised
         // yet, and the mobile client is expected to POST /coach/onboarding/start
@@ -844,6 +854,7 @@ export default function RootNavigator() {
             setAuthState('coach_wizard');
             return;
           }
+          if (onboardingRes.data.is_complete === true && setupMark && held()) void prefsStorage.set(setupMark, 'true').catch(() => undefined);
           if ((await serverName) === 'nameless') {
             setAuthState('name_ask');
             return;
