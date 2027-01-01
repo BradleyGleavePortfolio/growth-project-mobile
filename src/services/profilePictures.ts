@@ -145,9 +145,13 @@ async function askNow(): Promise<void> {
   ids.forEach((id) => queue.delete(id));
   if (queue.size) timer = setTimeout(() => { void askNow(); }, 0);
   if (!ids.length || !ask) return;
+  const asked = Date.now();
   try {
     const links = await ask(ids);
-    if (mine === life) await Promise.all(ids.map((id) => put(id, links[id] ?? null)));
+    if (mine === life) {
+      // Not over what was learned since (this account's new picture, a block).
+      await Promise.all(ids.filter((id) => (people.get(id)?.at ?? 0) < asked).map((id) => put(id, links[id] ?? null)));
+    }
   } catch {
     // No answer: what is there stands, and the next page asks again.
   }

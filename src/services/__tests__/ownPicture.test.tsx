@@ -1,0 +1,191 @@
+/**
+ * PROFILE-PICTURE-M: the own picture, from the mark to the server and back. Pretended: the phone's library and files, the
+ * server (in the contract's shapes) and who is signed in. The page, the store and the words are the real ones.
+ */
+import React from 'react';
+import { Alert, Text, View } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AxiosError, AxiosHeaders } from 'axios';
+
+const LINK = 'https://store.example.org/object/sign/pictures/face1.jpg?token=one';
+const own = (picture: { url: string | null } | null, show = false) => ({ picture, expires_at: '2027-01-02T10:00:00Z', show_in_community: show, can_add: true });
+const mockServer = {
+  get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn(), patch: jest.fn(),
+};
+const mockPhone = { files: new Set<string>(), uploaded: [] as string[], size: 90_000 };
+let mockMe: { id: string } | null = { id: 'me' };
+jest.mock('../api', () => ({ __esModule: true, get default() { return mockServer; } }));
+jest.mock('../../lib/userCache', () => ({ readUserCacheSync: () => mockMe }));
+const mockPick = jest.fn();
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: (o: unknown) => mockPick(o) }), { virtual: true });
+const mockSteps: string[] = [];
+jest.mock('expo-image-manipulator', () => {
+  const ref = (width: number, height: number) => ({ width, height, release: () => undefined, saveAsync: async () => { mockPhone.files.add('file:///tmp/anew.jpg'); return { uri: 'file:///tmp/anew.jpg' }; } });
+  return {
+    SaveFormat: { JPEG: 'jpeg' },
+    ImageManipulator: { manipulate: () => { let size = [3000, 2000]; const work = {
+      renderAsync: async () => ref(size[0], size[1]), release: () => undefined,
+      crop: (c: { width: number; height: number }) => { mockSteps.push('crop'); size = [c.width, c.height]; return work; },
+      resize: (r: { width?: number; height?: number }) => { mockSteps.push('resize'); const side = (r.width ?? r.height)!; size = [side, side]; return work; },
+    }; return work; } },
+  };
+}, { virtual: true });
+jest.mock('expo-file-system/legacy', () => ({
+  cacheDirectory: 'file:///app/Caches/', documentDirectory: 'file:///app/Documents/',
+  FileSystemUploadType: { BINARY_CONTENT: 0 },
+  makeDirectoryAsync: async () => undefined, readDirectoryAsync: async () => [],
+  readAsStringAsync: async () => { throw new Error('none'); }, writeAsStringAsync: async () => undefined,
+  getInfoAsync: async (f: string) => ({ exists: mockPhone.files.has(f), size: mockPhone.size }),
+  downloadAsync: async (_l: string, to: string) => { mockPhone.files.add(to); return { status: 200 }; },
+  uploadAsync: async (_l: string, f: string) => { mockPhone.uploaded.push(f); return { status: 200 }; },
+  moveAsync: async ({ from, to }: { from: string; to: string }) => { mockPhone.files.delete(from); mockPhone.files.add(to); },
+  deleteAsync: async (f: string) => { mockPhone.files.delete(f); },
+}));
+
+import { OwnMark, OwnPictureSwitch, OwnPictureWords } from '../../components/profile/OwnPicture';
+import { authEvents } from '../../utils/authEvents';
+import { clearPictures, openPictures } from '../profilePictures';
+import { PICTURE_WORDS } from '../ownPicture';
+
+const fails = (status: number, code?: string) => new AxiosError('no', code, undefined, undefined, status ? { status, data: { code }, statusText: '', headers: {}, config: { headers: new AxiosHeaders() } } : undefined);
+const settle = () => act(async () => { for (let i = 0; i < 20; i += 1) await new Promise((r) => { setTimeout(r, 0); }); });
+const Page = ({ who = 'client' as 'client' | 'coach' }) => (
+  <>
+    <OwnMark id="me" name="Ana Reyes" tile={{ width: 64, height: 64 }}><View><Text>A</Text></View></OwnMark>
+    <OwnPictureWords who={who} />
+    {who === 'client' ? <OwnPictureSwitch /> : null}
+  </>
+);
+const open = async (who?: 'client' | 'coach') => {
+  openPictures('me', async () => ({ me: LINK }));
+  const view = await render(<Page who={who} />);
+  await settle();
+  return view;
+};
+
+beforeEach(async () => {
+  authEvents.emit('logout');
+  await clearPictures();
+  mockMe = { id: 'me' };
+  mockSteps.length = 0;
+  Object.assign(mockPhone, { files: new Set(['file:///picked.heic']), uploaded: [] });
+  Object.values(mockServer).forEach((m) => m.mockReset());
+  mockPick.mockReset().mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///picked.heic' }] });
+  mockServer.get.mockResolvedValue({ data: own(null) });
+  mockServer.post.mockResolvedValue({ data: { upload_url: 'https://store.example.org/up', key: 'k1', expires_at: '' } });
+  mockServer.put.mockResolvedValue({ data: own({ url: LINK }) });
+});
+
+it('an older server: the initials as they were, no door, and nothing is asked for', async () => {
+  await render(<Page />);
+  await settle();
+  expect(screen.getByText('A')).toBeTruthy();
+  expect(screen.queryByText('Add a picture')).toBeNull();
+  expect(mockServer.get).not.toHaveBeenCalled();
+});
+
+it('adds a picture: a square written anew, uploaded, checked, then it stands with Change, Remove and the switch off', async () => {
+  let answer = (_: unknown) => {};
+  mockServer.put.mockReturnValue(new Promise((r) => { answer = r; }));
+  await open();
+  expect(screen.queryByText('Show it in the community')).toBeNull();
+  expect(screen.getByText('Only your coaches see it.')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Add a picture'));
+  await settle();
+  expect(mockPick).toHaveBeenCalledWith(expect.objectContaining({ allowsEditing: true, aspect: [1, 1], exif: false }));
+  expect(screen.getByText('Checking your picture')).toBeTruthy();
+  expect(mockSteps).toEqual(['crop', 'resize']);
+  expect(mockPhone.uploaded).toEqual(['file:///tmp/anew.jpg']); // never the phone's own file, which may hold a place
+  expect(mockServer.post).toHaveBeenCalledWith('/me/profile-picture/upload-url', { mime: 'image/jpeg', size_bytes: 90_000 });
+  expect(mockServer.put).toHaveBeenCalledWith('/me/profile-picture', { key: 'k1' }, expect.anything());
+  answer({ data: own({ url: LINK }) });
+  await settle();
+  expect(screen.getByText('Change')).toBeTruthy();
+  expect(screen.getByText('Remove')).toBeTruthy();
+  expect(screen.queryByText('A')).toBeNull();
+  expect(screen.getByRole('switch').props.accessibilityState ?? { checked: screen.getByRole('switch').props.value }).toMatchObject({ checked: false });
+  expect(mockPhone.files.has('file:///tmp/anew.jpg')).toBe(false);
+  expect(mockPhone.files.has('file:///picked.heic')).toBe(false);
+});
+
+it.each([
+  ['the check said no', 422, 'PHOTO_NOT_ALLOWED', PICTURE_WORDS.refused],
+  ['the check did not answer', 503, 'PHOTO_CHECK_UNAVAILABLE', PICTURE_WORDS.noAnswer],
+  ['not a picture it takes', 422, 'profile.picture.not_jpeg', PICTURE_WORDS.unusable],
+  ['a key that is used', 422, 'profile.picture.key_used', PICTURE_WORDS.notSaved],
+])('%s: says so, and the one before stays', async (_what, status, code, words) => {
+  mockServer.get.mockResolvedValue({ data: own({ url: LINK }) });
+  mockServer.put.mockRejectedValue(fails(status, code));
+  await open();
+  await fireEvent.press(screen.getByText('Change'));
+  await settle();
+  expect(screen.getByTestId('own-picture-trouble')).toHaveTextContent(words);
+  expect(screen.queryByText('A')).toBeNull();
+  expect(mockServer.put).toHaveBeenCalledTimes(1);
+});
+
+it('a lost answer asks once more with the same key', async () => {
+  mockServer.put.mockRejectedValueOnce(fails(0)).mockResolvedValue({ data: own({ url: LINK }) });
+  await open();
+  await fireEvent.press(screen.getByText('Add a picture'));
+  await settle();
+  expect(mockServer.put.mock.calls.map((c) => c[1])).toEqual([{ key: 'k1' }, { key: 'k1' }]);
+  expect(screen.getByText('Change')).toBeTruthy();
+});
+
+it('a picture not chosen changes nothing', async () => {
+  mockPick.mockResolvedValue({ canceled: true, assets: null });
+  await open();
+  await fireEvent.press(screen.getByText('Add a picture'));
+  await settle();
+  expect(mockServer.post).not.toHaveBeenCalled();
+  expect(screen.getByText('Add a picture')).toBeTruthy();
+});
+
+it('the switch goes back when it was not saved', async () => {
+  mockServer.get.mockResolvedValue({ data: own({ url: LINK }) });
+  mockServer.patch.mockResolvedValueOnce({ data: own({ url: LINK }, true) }).mockRejectedValueOnce(fails(500));
+  await open();
+  await fireEvent(screen.getByRole('switch'), 'valueChange', true);
+  await settle();
+  expect(mockServer.patch).toHaveBeenCalledWith('/me/profile-picture', { show_in_community: true });
+  expect(screen.getByText('Your coaches and your community see it.')).toBeTruthy();
+  await fireEvent(screen.getByRole('switch'), 'valueChange', false);
+  await settle();
+  expect(screen.getByText('Your coaches and your community see it.')).toBeTruthy();
+});
+
+it('removes it after one question', async () => {
+  mockServer.get.mockResolvedValue({ data: own({ url: LINK }) });
+  mockServer.delete.mockResolvedValue({ data: own(null) });
+  const asked = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await open();
+  await fireEvent.press(screen.getByText('Remove'));
+  expect(mockServer.delete).not.toHaveBeenCalled();
+  await act(async () => { asked.mock.calls[0][2]!.find((b) => b.style === 'destructive')!.onPress!(); });
+  await settle();
+  expect(screen.getByText('Add a picture')).toBeTruthy();
+  expect(screen.getByText('A')).toBeTruthy();
+});
+
+it('a coach is told who sees it and has no switch', async () => {
+  mockServer.get.mockResolvedValue({ data: own({ url: LINK }) });
+  await open('coach');
+  expect(screen.getByText('Your clients see it, and so does anyone who opens your invite link.')).toBeTruthy();
+  expect(screen.queryByRole('switch')).toBeNull();
+});
+
+it('a sign-out while it is on its way saves nothing', async () => {
+  let linkComes = (_: unknown) => {};
+  mockServer.post.mockReturnValue(new Promise((r) => { linkComes = r; }));
+  await open();
+  await fireEvent.press(screen.getByText('Add a picture'));
+  await settle();
+  mockMe = null;
+  await act(async () => { authEvents.emit('logout'); });
+  linkComes({ data: { upload_url: 'https://store.example.org/up', key: 'k1' } });
+  await settle();
+  expect(mockPhone.uploaded).toEqual([]);
+  expect(mockServer.put).not.toHaveBeenCalled();
+  expect(mockPhone.files.has('file:///tmp/anew.jpg')).toBe(false);
+});

@@ -18,7 +18,7 @@ export function CoachMasthead({ user }: { user: (NamedPerson & { id?: string }) 
   return (
     <StyleCYouMasthead title="Settings">
       <View testID="settings-header" style={s.who}>
-        <OwnMark id={user?.id} name={name} tile={[s.round, { backgroundColor: sc.surface.forestBand }]}>
+        <OwnMark id={user?.id} name={name ?? ''} tile={[s.round, { backgroundColor: sc.surface.forestBand }]}>
           {initials ? (
             <View style={[s.round, { backgroundColor: sc.surface.forestBand }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Text maxFontSizeMultiplier={1.3} style={[typography.h3, { color: sc.textOnAccent }]}>{initials}</Text>

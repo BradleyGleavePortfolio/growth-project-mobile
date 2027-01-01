@@ -6,10 +6,12 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { act, render, screen, fireEvent } from '@testing-library/react-native';
 
-const mockPhone = { files: new Set<string>(), asked: [] as string[], status: 200, signal: true, hold: undefined as Promise<void> | undefined };
+const mockPhone = { files: new Set<string>(), index: '', asked: [] as string[], status: 200, signal: true, hold: undefined as Promise<void> | undefined };
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///app/Caches/',
   makeDirectoryAsync: async () => undefined,
+  readAsStringAsync: async (f: string) => { if (!mockPhone.files.has(f)) throw new Error('none'); return mockPhone.index; },
+  writeAsStringAsync: async (f: string, text: string) => { mockPhone.files.add(f); mockPhone.index = text; },
   readDirectoryAsync: async (d: string) => [...mockPhone.files].filter((f) => f.startsWith(d)).map((f) => f.slice(d.length)),
   downloadAsync: async (link: string, to: string) => {
     mockPhone.asked.push(link);
@@ -23,7 +25,7 @@ jest.mock('expo-file-system/legacy', () => ({
 }));
 
 import MonogramBadge from '../../components/community/coach/MonogramBadge';
-import { clearPictures, pictureName } from '../profilePictures';
+import { askAgain, clearPictures, keptFor, openPictures, pictureName } from '../profilePictures';
 
 const link = (key: string, sign: string) => `https://store.example.org/object/sign/pictures/${key}.jpg?token=${sign}`;
 const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await new Promise((r) => { setTimeout(r, 0); }); });
@@ -35,7 +37,7 @@ const Face = ({ url }: { url?: string | null }) => (
 
 beforeEach(async () => {
   await clearPictures();
-  Object.assign(mockPhone, { files: new Set(), asked: [], status: 200, signal: true, hold: undefined });
+  Object.assign(mockPhone, { files: new Set(), index: '', asked: [], status: 200, signal: true, hold: undefined });
 });
 
 it('draws the initials until the picture is on the phone, then the picture in their shape', async () => {
@@ -114,4 +116,81 @@ it('sign-out erases every picture, one still on its way too', async () => {
 
 it('two people never share a file', () => {
   expect(pictureName(link('x/a1', 's'))).not.toBe(pictureName(link('y/a1', 's')));
+});
+
+describe('by person', () => {
+  const ask = jest.fn<Promise<Record<string, string>>, [string[]]>();
+  const Page = ({ ids }: { ids: string[] }) => <>{ids.map((id) => <MonogramBadge key={id} personId={id} name={id} testID={id}><Text>{`initials ${id}`}</Text></MonogramBadge>)}</>;
+  const shown = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true })?.props.source.uri as string | undefined;
+  /** The app was closed and is opened again: the folder stays, what was in memory does not. */
+  const again = async () => { const { files, index } = mockPhone; const kept = new Set(files); await clearPictures(); Object.assign(mockPhone, { files: kept, index }); };
+  beforeEach(() => { ask.mockReset().mockResolvedValue({ ana: link('a1', 'one') }); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it('asks once for a whole list; who is not in the answer keeps the initials', async () => {
+    openPictures('coach-1', ask);
+    await render(<Page ids={['ana', 'ben', 'ana2']} />);
+    await act(async () => { await new Promise((r) => { setTimeout(r, 80); }); });
+    await settle();
+    expect(ask.mock.calls).toEqual([[['ana', 'ben', 'ana2']]]);
+    expect(shown('ana')).toMatch(/a1\.jpg$/);
+    expect(screen.getByText('initials ben')).toBeTruthy();
+  });
+
+  it('asks an older server for nothing', async () => {
+    await render(<Page ids={['ana']} />);
+    await act(async () => { await new Promise((r) => { setTimeout(r, 80); }); });
+    expect(ask).not.toHaveBeenCalled();
+    expect(screen.getByText('initials ana')).toBeTruthy();
+  });
+
+  it('forgets the picture, and its file, when the person is no longer in the answer; no answer forgets nothing', async () => {
+    openPictures('coach-1', ask);
+    await render(<Page ids={['ana']} />);
+    const wait = async () => { await act(async () => { await new Promise((r) => { setTimeout(r, 80); }); }); await settle(); };
+    await wait();
+    ask.mockRejectedValue(new Error('offline'));
+    await act(async () => askAgain([], true));
+    await wait();
+    expect(shown('ana')).toBeTruthy();
+    ask.mockResolvedValue({});
+    await act(async () => askAgain([], true));
+    await wait();
+    expect(ask).toHaveBeenCalledTimes(3);
+    expect(screen.getByText('initials ana')).toBeTruthy();
+    expect([...mockPhone.files].filter((f) => f.endsWith('.jpg'))).toEqual([]);
+  });
+
+  it('a person who is blocked loses the picture at once', async () => {
+    openPictures('coach-1', ask);
+    await render(<Page ids={['ana']} />);
+    await act(async () => { await new Promise((r) => { setTimeout(r, 80); }); });
+    await settle();
+    await act(async () => askAgain(['ana']));
+    expect(screen.getByText('initials ana')).toBeTruthy();
+  });
+
+  it('opens with the kept pictures and no signal, for the same account only', async () => {
+    openPictures('coach-1', ask);
+    const view = await render(<Page ids={['ana']} />);
+    await act(async () => { await new Promise((r) => { setTimeout(r, 80); }); });
+    await settle();
+    await view.unmount();
+    expect(mockPhone.index).not.toContain('token');
+    await again();
+    mockPhone.signal = false;
+    ask.mockRejectedValue(new Error('offline'));
+    expect(await keptFor('coach-2')).toBe(false);
+    expect(await keptFor('coach-1')).toBe(true);
+    openPictures('coach-1', ask);
+    const next = await render(<Page ids={['ana']} />);
+    await settle();
+    expect(shown('ana')).toMatch(/a1\.jpg$/);
+    await next.unmount();
+    await again();
+    openPictures('coach-2', ask);
+    await render(<Page ids={['ana']} />);
+    await settle();
+    expect(screen.getByText('initials ana')).toBeTruthy();
+  });
 });
