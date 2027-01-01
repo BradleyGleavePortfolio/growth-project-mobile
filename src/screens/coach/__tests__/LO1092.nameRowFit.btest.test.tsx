@@ -26,7 +26,6 @@ jest.mock('../../../services/api', () => ({
   default: { post: jest.fn(), get: jest.fn(), delete: jest.fn() },
   profileApi: { get: jest.fn(async () => ({ data: {} })) },
   coachApi: { getClients: jest.fn(async () => ({ data: [] })) },
-  practiceTypeApi: { get: jest.fn(async () => ({ data: { practice_type: null } })) },
   notificationsApi: {
     getPreferences: jest.fn(async () => ({ data: {} })),
     updatePreferences: jest.fn(async () => ({ data: {} })),
@@ -72,7 +71,7 @@ jest.mock('../settings/BillingSection', () => ({ BillingSection: () => null }));
 jest.mock('../settings/DangerZone', () => ({ DangerZone: () => null }));
 
 import CoachSettings from '../SettingsScreen';
-import { practiceTypeApi } from '../../../services/api';
+import { coachApi } from '../../../services/api';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 
 const Stack = createNativeStackNavigator();
@@ -84,7 +83,7 @@ async function mount() {
       </Stack.Navigator>
     </NavigationContainer>,
   );
-  await waitFor(() => expect(practiceTypeApi.get).toHaveBeenCalled());
+  await waitFor(() => expect(coachApi.getClients).toHaveBeenCalled());
   return view;
 }
 

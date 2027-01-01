@@ -30,7 +30,6 @@ import { colors } from '../theme/tokens';
 import { featureFlags } from '../config/featureFlags';
 import CommunityTabScreen from '../screens/community/CommunityTabScreen';
 import CommunityHomeScreen from '../screens/community/CommunityHomeScreen';
-import CommunityTodayScreen from '../screens/community/CommunityTodayScreen';
 import CommunitySpaceScreen from '../screens/community/CommunitySpaceScreen';
 import CommunitySpaceChatScreen from '../screens/community/CommunitySpaceChatScreen';
 import CommunityThreadScreen from '../screens/community/CommunityThreadScreen';
@@ -93,7 +92,6 @@ function CommunityNavigatorStack(): React.ReactElement {
       <CommunityStack.Screen name="CommunityTab" component={featureFlags.communityHomeV2 || featureFlags.communitySpaceChat ? CommunityHomeScreen : CommunityTabScreen} options={{ title: 'Community' }} />
       {/* PUBLIC-SPACE-JOIN-M: a public space link's preview (one per link, getId), full screen (ClientNavigator). */}
       <CommunityStack.Screen name="PublicSpacePreview" component={PublicSpacePreviewScreen} getId={({ params }) => params?.token} />
-      <CommunityStack.Screen name="CommunityToday" component={CommunityTodayScreen} />
       <CommunityStack.Screen name="CommunitySpace" component={CommunitySpaceScreen} />
       {featureFlags.communitySpaceChat ? <CommunityStack.Screen name="CommunitySpaceChat" component={CommunitySpaceChatScreen} /> : null}
       <CommunityStack.Screen name="CommunityThread" component={CommunityThreadScreen} />

@@ -30,6 +30,7 @@ const mockPost = jest.fn();
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../config/featureFlags', () => ({ featureFlags: mockFlags }));
+jest.mock('../../config/importAvailability', () => ({ IMPORT_FROM_OTHER_APPS_READY: true })); // the import page is registered only then
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../hooks/useCoachRoleType', () => ({ useCoachTeamStatus: () => ({ role: 'head_coach', hasSubCoaches: false }) }));
 jest.mock('../../lib/analytics', () => ({ track: jest.fn() }));
