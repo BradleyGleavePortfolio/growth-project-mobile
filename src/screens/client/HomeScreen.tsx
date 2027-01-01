@@ -63,6 +63,9 @@ import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import CoachErrorState from '../../components/community/coach/CoachErrorState';
 import { featureFlags } from '../../config/featureFlags';
 import { countsInDay } from '../../utils/log/queuedDay';
+import { mealToLog } from '../../utils/log/foodTimeline';
+import { dayInWords } from '../../utils/workout/workoutDay';
+import { TRAIN_COPY } from './train/TrainToday';
 // UI-1 rings and tiles layout, behind featureFlags.clientHomeRings (on in the store build).
 import RingsHomeScreen, { RingsHomeWaiting } from './home/RingsHomeScreen';
 import { useWorkoutsToday, workoutOffer, type WorkoutOffer } from '../../components/home/rings/useWorkoutsToday';
@@ -236,8 +239,17 @@ export default function HomeScreen() {
   };
   const dateLine = homeDateLine(today); // B34: "Thursday, 8 October", locale order
   const progressLine = buildProgressLine(mealsLogged, workoutDone, pendingPlanName, !!activeWorkout);
-  const workoutLabel = offer.active ? 'Resume workout' : offer.next ? `Start ${offer.next.name}` : 'Open Train';
-  const workoutHint = offer.active ? 'Opens your saved workout' : offer.next ? 'Opens the assigned workout' : 'Opens Train';
+  // HOME-NEXT-STEP: with no workout left today the button names the next meal to log, by the clock of the Add sheet, and after the
+  // last one the next workout, in Train's words. It waits for the day's foods, so it never names a meal that is logged already.
+  const free = offer.after !== undefined;
+  const meal = free
+    ? mealToLog(today.getHours() * 60 + today.getMinutes(), new Set(selectedDate === day ? foodLogs.filter(countsInDay).map((f) => f.mealType) : []))
+    : null;
+  const ahead = meal ? null : offer.after;
+  const workoutLabel = offer.active ? 'Resume workout' : offer.next ? `Start ${offer.next.name}` : meal ? `Log ${meal}`
+    : ahead ? TRAIN_COPY.next(dayInWords(ahead.day, day), ahead.name) : 'Open Train';
+  const workoutHint = offer.active ? 'Opens your saved workout' : offer.next || ahead ? 'Opens the assigned workout' : meal ? 'Opens Food' : 'Opens Train';
+  const exists = offer.exists === 'loading' || (free && !dayReady && !loadError) ? 'loading' : !!(meal || ahead) || offer.exists;
 
   // The Food Log uses approximate ml because day reads round to ounces.
   const waterValue = !dayReady || !settingsLoaded || loadError ? '—' : settings.unit === 'kg'
@@ -353,8 +365,10 @@ export default function HomeScreen() {
           resume: true,
         },
       });
-    } else if (offer.next) {
-      navigation.navigate('WorkoutAssignmentDetail', { assignmentId: offer.next.id });
+    } else if (offer.next || ahead) {
+      navigation.navigate('WorkoutAssignmentDetail', { assignmentId: (offer.next ?? ahead)?.id });
+    } else if (meal) {
+      openFood(navigation, meal);
     } else {
       openTrain(navigation);
     }
@@ -374,7 +388,7 @@ export default function HomeScreen() {
         day={{ ready: dayReady, error: loadError, retrying: isLoading || refreshing, calories: dailyTotals?.calories, calorieTarget,
           protein: dailyTotals?.protein, carbs: dailyTotals?.carbs, fat: dailyTotals?.fat, proteinTarget, carbsTarget, fatTarget,
           simple: macroMode === 'simple', waterOz }}
-        workout={{ ...trained, exists: offer.exists, hasCoachPlan: offer.hasCoachPlan, starts: !offer.active && !!offer.next, label: workoutLabel, hint: workoutHint, onContinue }}
+        workout={{ ...trained, exists, hasCoachPlan: offer.hasCoachPlan, starts: !offer.active && !!offer.next, wraps: !!ahead, label: workoutLabel, hint: workoutHint, onContinue }}
         refreshing={refreshing}
         onRefresh={onRefresh}
       />
