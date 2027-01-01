@@ -1,0 +1,9 @@
+src/screens/coach/unpaid/__tests__/unpaidChoices.test.tsx
+src/screens/coach/unpaid/__tests__/unpaidChoices.phone.test.tsx
+src/__tests__/coachHomeV11.test.tsx
+src/__tests__/coachHomeCards134.test.tsx
+src/__tests__/coachHomeStyleACards.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/screens/coach/__tests__/coachTabsV2Entries.test.tsx
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
+src/utils/coach/__tests__/newClients.test.ts
