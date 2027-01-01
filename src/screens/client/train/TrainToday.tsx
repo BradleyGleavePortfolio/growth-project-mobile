@@ -387,11 +387,11 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, h
         />
       </View>
       {changedSince ? <Text style={[typography.bodySmall, ink, s.since]} testID="train-changed-since">{clientStartedLine(by)}</Text> : null}
+      {runs ? <View style={s.runs}>{runs}</View> : null}
       {dayOf(workout) === today && (changes.marks.size > 0 || changes.removed.length > 0) ? (
         <Text style={[typography.h4, ink, s.lead]} testID="train-adjusted-lead">{c.adjustedToday(by)}</Text>
       ) : null}
       {note ? <CoachNoteCard note={note} author={coach(writer)} /> : null}
-      {runs ? <View style={s.runs}>{runs}</View> : null}
       <Text style={[typography.bodySmall, muted, s.tabular, s.meta]} testID="train-details">{`${c.exercises(plan.exercises.length)}${minutes}`}</Text>
       {blocksOf(plan.exercises).map((b) => {
         const changed = blockChange(b, changes, by, known);

@@ -163,19 +163,19 @@ function RunningPage({ run, kind, unit, isBack, onKind, onLeave, onTurnOn, onPau
   const still = halted || run.state === 'lost' || !!run.refusal;
   const small = Math.round(18 * grow);
   const clock = (low ? 60 : 76) * Math.min(grow, 1.3);
-  const unitHigh = Math.ceil(unitSize * 1.1) + (low ? 8 : 14);
+  const unitHigh = Math.ceil(unitSize * 1.1) + (low ? 8 : 22);
   return (
     <RunFrame testID="run-live" kind={{ word: kind.word, onPress: onKind }} onCross={onLeave}>
-      <View style={{ marginTop: low ? 10 : 56 }}>
+      <View style={{ marginTop: low ? 6 : 46 }}>
         {alone || far ? <Figures text={figures} size={size} color={still && !(alone && !halted) ? c.pale : c.ink} testID={alone ? 'run-clock-face' : 'run-far'} label={far && !alone ? `${far} ${unitWord(unit, Number(far))}` : undefined} /> : null}
         {alone ? null : far ? (
-          <Text allowFontScaling={false} importantForAccessibility="no" accessibilityElementsHidden style={[serif(unitSize, c.ink, 1.1), { marginTop: low ? 8 : 14 }]} testID="run-unit">{unitWord(unit, Number(far))}</Text>
+          <Text allowFontScaling={false} importantForAccessibility="no" accessibilityElementsHidden style={[serif(unitSize, c.ink, 1.1), { marginTop: low ? 8 : 22 }]} testID="run-unit">{unitWord(unit, Number(far))}</Text>
         ) : (
           <View style={[styles.words, { height: Math.ceil(size * FIGURE) + unitHigh }]}>
-            <Text allowFontScaling={false} numberOfLines={1} testID="run-finding" style={serif(Math.floor(Math.min(62 * grow, col * 0.205)), c.ink, 1.1)}>{run.state === 'finding' || halted ? l.finding : l.found}</Text>
+            <Text allowFontScaling={false} numberOfLines={1} testID="run-finding" style={serif(Math.floor(Math.min(62 * grow, col * 0.205)), c.ink, 1.3)}>{run.state === 'finding' || halted ? l.finding : l.found}</Text>
           </View>
         )}
-        {alone ? null : <View style={{ marginTop: low ? 12 : 28 }}><Figures text={face} size={clock} color={c.ink} testID="run-clock-face" /></View>}
+        {alone ? null : <View style={{ marginTop: low ? 12 : 38 }}><Figures text={face} size={clock} color={c.ink} testID="run-clock-face" /></View>}
         <View style={{ marginTop: low ? 12 : 22 }} accessibilityLiveRegion="polite" testID="run-say">
           {sayOf(run, kind, unit, far, isBack).map(({ bold, text, boldLast }, i) => (
             <Text key={i} allowFontScaling={false} style={[inter(small, c.soft), styles.text, { lineHeight: Math.round(small * 1.4) }, i ? styles.next : undefined]}>
@@ -191,18 +191,19 @@ function RunningPage({ run, kind, unit, isBack, onKind, onLeave, onTurnOn, onPau
   );
 }
 
-/** Of a line of these figures the phone keeps 0.29 free over them and 0.287 under them: only the figures take room here. */
-const FIGURE = 0.634;
+/** Of a line of these figures the phone keeps 0.29 free over them and 0.287 under them: only the figures take room on the page. */
+const [OVER, UNDER, LINE] = [0.29, 0.287, 1.211];
+const FIGURE = LINE - OVER - UNDER;
 function Figures({ text, size, color, testID, label }: { text: string; size: number; color: string; testID: string; label?: string }) {
   return (
-    <View style={{ height: Math.ceil(size * FIGURE) }}>
-      <Text
-        allowFontScaling={false} numberOfLines={1} testID={testID} accessibilityLabel={label} accessibilityRole={label ? 'text' : 'timer'}
-        style={[styles.figures, { fontSize: size, lineHeight: Math.ceil(size * 1.211), letterSpacing: -0.02 * size, color, marginTop: -0.29 * size, marginLeft: leftEdge(text[0], size) }]}
-      >
-        {text}
-      </Text>
-    </View>
+    <Text
+      allowFontScaling={false} numberOfLines={1} testID={testID} accessibilityLabel={label} accessibilityRole={label ? 'text' : 'timer'}
+      style={[styles.figures, {
+        fontSize: size, lineHeight: Math.ceil(size * LINE), letterSpacing: -0.02 * size, color, marginTop: -OVER * size, marginBottom: -UNDER * size, marginLeft: leftEdge(text[0], size),
+      }]}
+    >
+      {text}
+    </Text>
   );
 }
 
