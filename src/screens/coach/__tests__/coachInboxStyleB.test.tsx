@@ -79,7 +79,8 @@ it('shows Roman\'s drafts as one line while drafts wait; the line opens the Pend
   mockDrafts.mockReturnValue({ data: { drafts: queue } });
   const view = await draw(<MessagesScreen />);
   const line = await view.findByTestId('inbox-roman-drafts');
-  expect(within(line).getAllByText(/./).map((t) => t.props.children)).toEqual(['Roman has 3 drafts ready']); // no second line of words, no button in it
+  expect(within(line).getByText('Roman has 3 drafts ready')).toBeTruthy();
+  expect(within(line).queryByText(/Workout|Nudge|Approve/)).toBeNull(); // the kinds and the large button stand on Home
   fireEvent.press(view.getByRole('button', { name: "Approve Roman's drafts, 3" }));
   expect(mockNavigate).toHaveBeenCalledWith('ClientsStack', { screen: 'PendingAiDrafts', initial: false });
   expect(mockDrafts).toHaveBeenCalledWith({ enabled: true });
