@@ -7,6 +7,7 @@ import { libraryExerciseId, routineExerciseId } from './exerciseId';
 import { toServerMuscleGroup } from './muscleGroup';
 import { instantDay, workoutDay } from './workoutDay';
 import { unitField } from './exerciseUnit';
+import { readRun, readRunExercise } from '../run/runLog';
 import { isEmptied, notDoneReader, plannedDayOf, replacedReader, serverNotDone, setsOf } from './notDone';
 import { supersetsIn } from '../../screens/client/active-workout/supersetRounds';
 import type { RoutineExercise, SessionExercise } from '../../screens/client/active-workout/types';
@@ -174,6 +175,9 @@ export type CoachSessionRow = {
   /** Which exercise the client did in place of which of the coach's. */
   swapped?: unknown;
   exercises?: CoachSessionExercise[];
+  /** RUN-LOG-M: the instant it began (b#1541), and this coach's own line under it. */
+  started_at?: string | null;
+  comments?: Array<{ body?: string | null }> | null;
 };
 
 type OrderedWorkout = { id?: unknown; date?: unknown; created_at?: unknown };
@@ -251,6 +255,9 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
       notes: typeof s.notes === 'string' ? s.notes.trim() : '',
       durationMinutes: minutes,
       ...clientSaid(s, plannedDays),
+      // RUN-LOG-M: a run the client added is read as one sentence, not as a set.
+      run: readRun(s),
+      comment: textOf(s.comments?.[0]?.body).trim(),
       notDone: rows && rows.map((r) => {
         const ex = emptied.find((e) => e.plan_order === r.planOrder);
         return ex ? { ...r, name: r.name ?? ex.exercise_name ?? ex.name, note: textOf(ex.notes).trim() } : r;
@@ -282,6 +289,7 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
           // TIMED-SETS-M: a set the coach asked in seconds reads sec (b#1219).
           ...(ex.asked_unit === 'seconds' ? { unit: 'seconds' as const } : {}),
           ...(askedSets ? { askedSets } : {}),
+          ...(readRunExercise(ex) ? { run: true } : {}),
           ...(inPlaceOf ? { inPlaceOf } : {}),
         };
       })),

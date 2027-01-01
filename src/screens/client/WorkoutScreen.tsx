@@ -65,7 +65,7 @@ import { firstTry, useStartWait } from './train/useWorkoutStart';
 import TrainMessageCoach from './train/TrainMessageCoach';
 // RUN-LOG-M: a run is asked question by question, and is read here with its numbers.
 import { usePreferences } from '../../hooks/usePreferences';
-import { readRun, runSentence, type SavedRun } from '../../utils/run/runLog';
+import { readRun, readRunExercise, runSentence, type SavedRun } from '../../utils/run/runLog';
 import { RunningClock, TrainRuns } from './run/TrainRuns';
 import { lastOfEachKind, useRunComments, useRuns } from './run/useRuns';
 // §2.8 Workout complete — Roman speaks beside his face (the card co-locates
@@ -969,7 +969,7 @@ export default function WorkoutScreen() {
               {(run ? [] : session.exercises || []).map((ex, i) => (
                 <View key={i} style={styles.historyExercise}>
                   <Text style={styles.exerciseName}>{ex.exercise_name}</Text>
-                  <Text style={styles.exerciseSets}>{formatLoggedSets(ex)}</Text>
+                  {readRunExercise(ex) ? null : <Text style={styles.exerciseSets}>{formatLoggedSets(ex)}</Text>}
                   {ex.notes ? <Text style={styles.historyMeta}>{ex.notes}</Text> : null}
                 </View>
               ))}

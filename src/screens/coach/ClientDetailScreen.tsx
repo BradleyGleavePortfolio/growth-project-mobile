@@ -16,6 +16,7 @@ import { coachApi } from '../../services/api';
 import type { IoniconName } from '../../types/common';
 import { useTheme } from '../../theme/ThemeProvider';
 import { errorMessage } from '../../types/common';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { SkeletonProfileHeader, SkeletonWorkoutRow, SkeletonStatTile } from '../../ui/skeletons';
 
 import { makeStyles } from './client-detail/styles';
@@ -458,8 +459,8 @@ function ClientFile({ navigation, route }: Props) {
       </ScrollView>
       </>) : null}
 
-      <ScrollView
-        ref={page}
+      <AndroidKeyboardSpace><ScrollView
+        ref={page} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
         contentContainerStyle={styleC ? { paddingBottom: 24 } : styles.scrollContent}
         stickyHeaderIndices={styleC ? [1] : undefined}
         showsVerticalScrollIndicator={false}
@@ -539,6 +540,7 @@ function ClientFile({ navigation, route }: Props) {
         {activeTab === 'workouts' && (
           <WorkoutsTab
             workoutSessions={workoutSessions}
+            clientId={clientId} onSent={() => void readAgain()}
             clientName={clientName}
             onOpenClientCopy={(planId) => navigation.navigate('CoachWorkoutBuilder', { planId, openAi: true, clientId, clientName })}
             onBuildWithAi={() => {
@@ -636,7 +638,7 @@ function ClientFile({ navigation, route }: Props) {
           <SleepRecoveryTab clientId={clientId} colors={colors} styles={styles} />
         )}
         </View>
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
       {styleC ? message : null}
 
       <NudgeModal

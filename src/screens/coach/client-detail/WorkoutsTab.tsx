@@ -18,9 +18,12 @@ import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustF
 import { spacing, typography } from '../../../theme/tokens';
 import { LINE_PAGES } from '../../client/active-workout/line/lineSwitch';
 import { lineWords } from '../../client/active-workout/line/lineWords';
+import { CoachRunCard } from './CoachRunCard';
 
 export function WorkoutsTab({
   workoutSessions,
+  clientId,
+  onSent,
   clientName,
   onBuildWithAi,
   onOpenClientCopy,
@@ -28,6 +31,9 @@ export function WorkoutsTab({
   styles,
 }: {
   workoutSessions: WorkoutSession[];
+  /** RUN-LOG-M: whose file it is, for the line under a run; `onSent` reads the file again after it. */
+  clientId?: string;
+  onSent?: () => void;
   /** AIB-6: "Build a program with AI" opens the existing per-client generator (AIWorkoutDraft review). */
   clientName?: string;
   onBuildWithAi?: () => void;
@@ -111,6 +117,13 @@ export function WorkoutsTab({
         </View>
       ) : (
         workoutSessions.map((session) => {
+          if (session.run) {
+            return (
+              <View key={session.id} testID={`coach-session-${session.id}`} style={[rule, { paddingVertical: spacing.xl }]}>
+                <CoachRunCard run={session.run} comment={session.comment} clientId={clientId} first={clientName?.trim().split(/\s+/)[0]} look={{ heading, body, meta }} onSent={onSent} />
+              </View>
+            );
+          }
           const exList = parseExercises(session.exercises);
           const totalSets = exList.reduce((s, e) => s + e.sets.length, 0);
           const completedSets = exList.reduce((s, e) => s + e.sets.filter((st) => st.completed).length, 0);
@@ -171,10 +184,10 @@ export function WorkoutsTab({
               {exList.map((e, i) => (
                 <View key={`${e.exerciseId}-${i}`} style={{ marginTop: i === 0 ? 0 : 8 }} testID={`coach-session-${session.id}-exercise-${i}`}>
                   <NameOf {...e.inPlaceOf}>
-                    {(old) => <DoneRow name={e.exerciseName} old={old} sets={formatCoachSessionSets(e.sets, e.unit, e.askedSets)} look={body} color={sc.textPrimary} />}
+                    {(old) => <DoneRow name={e.exerciseName} old={old} sets={e.run ? e.notes ?? '' : formatCoachSessionSets(e.sets, e.unit, e.askedSets)} look={body} color={sc.textPrimary} />}
                   </NameOf>
                   {typeof e.rpe === 'number' ? <Text style={meta}>{`RPE ${e.rpe}`}</Text> : null}
-                  {e.notes ? (
+                  {e.notes && !e.run ? (
                     <Text style={body}>Client note: {e.notes}</Text>
                   ) : null}
                 </View>

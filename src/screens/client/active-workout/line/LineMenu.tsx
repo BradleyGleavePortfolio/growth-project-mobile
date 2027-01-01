@@ -61,7 +61,7 @@ export function LineMenu({ engine, at, block, onList, onSets, onNotes, onPick, o
       <Row words={lineWords.howTo} testID="line-how" onPress={() => { onClose(); engine.howTo(i); }} />
       {swappedAway ? null : <Row words={lineWords.swap} testID="line-swap" onPress={() => { onClose(); engine.swap(i, chipOf(exercise), onSwapped); }} />}
       {done.length ? <Row words={only ? lineNowWords.changeSet(roundOf(exercise, only.set) + 1) : lineNowWords.changeSets} testID="line-change-set" onPress={() => (only ? onPick(only) : onSets())} /> : null}
-      {swappedAway ? null : <Row words={lineWords.addSet} testID="line-add-set" onPress={addSet} />}
+      {swappedAway || exercise.run ? null : <Row words={lineWords.addSet} testID="line-add-set" onPress={addSet} />}
       {sets.length > 1 ? (
         <Row words={lineWords.removeSet(roundOf(exercise, set) + 1)} testID="line-remove-set" onPress={() => engine.removeSet(i, set, () => { onRemoved(at); onClose(); })} />
       ) : null}

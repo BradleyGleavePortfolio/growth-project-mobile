@@ -103,6 +103,7 @@ import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
 import { assignedWork, countedSets } from './active-workout/assignedWork';
+import { withRuns } from './active-workout/runExercise';
 import { addExercise, byRow, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
@@ -368,7 +369,7 @@ export default function ActiveWorkoutScreen() {
   // Pulled out so the restore effect can fall back to it cleanly when
   // no stored session is found.
   const defaultSessionExercises = useMemo<SessionExercise[]>(
-    () => routineSessionExercises(exercisesJson),
+    () => withRuns(routineSessionExercises(exercisesJson)),
     [exercisesJson],
   );
 
@@ -401,7 +402,7 @@ export default function ActiveWorkoutScreen() {
         // The same workout opened from the card for a day takes that day; else it keeps the day it was saved with.
         return { ...saved, logDay: (isSameWorkout(saved, asked) && asked.logDay) || savedDay || undefined };
       });
-      setSessionExercises(session.sessionExercises);
+      setSessionExercises(withRuns(session.sessionExercises));
       setWorkoutNotes(session.workoutNotes ?? '');
       setEffort(typeof session.effort === 'number' ? session.effort : null);
       setCoachNote(typeof session.coachNote === 'string' ? session.coachNote : '');
@@ -422,7 +423,7 @@ export default function ActiveWorkoutScreen() {
     openedRef.current += 1;
     askedForRef.current = workout.assignmentId;
     setOwn(workout);
-    setSessionExercises(routineSessionExercises(workout.exercisesJson));
+    setSessionExercises(withRuns(routineSessionExercises(workout.exercisesJson)));
     setEffort(null);
     setCoachNote('');
     recomputeElapsed();
@@ -1636,6 +1637,7 @@ export default function ActiveWorkoutScreen() {
       notes: workoutNotes, setNotes: setWorkoutNotes, needsWeight: (at) => needsWeight(sessionExercises[at]),
       enter: updateSet, toggle: toggleSetComplete, addSet, removeSet, remove: removeExercise, skip: skipExercise, move: moveInSession,
       swap: requestSwap, add: () => { void openAddExercise(); }, setNote: changeNotes,
+      setRun: (at, run) => change((prev) => prev.map((e, i) => (i === at ? { ...e, run } : e))),
       setRest: (at, restSec) => changeRest(blocks.find((block) => block.includes(at)) ?? [at], restSec),
       howTo: (at) => openExerciseDetail(sessionExercises[at]),
       finish: () => finishWorkout(), send: () => sendFromSummary(false), again: () => sendFromSummary(true),

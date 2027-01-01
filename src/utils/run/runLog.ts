@@ -196,14 +196,14 @@ export function readWords(notes: string | null | undefined): Numbers & { beganAt
 
 export interface LoggedRunExercise {
   exercise_name?: string | null; notes?: string | null; rpe?: number | null; sets_completed?: number | null;
-  reps_per_set?: readonly number[] | null; weight_per_set?: readonly number[] | null; plan_order?: number | null; asked_unit?: string | null;
+  reps_per_set?: readonly number[] | null; weight_per_set?: readonly number[] | null; plan_assignment_id?: string | null; asked_unit?: string | null;
   duration_seconds?: number | null; distance_meters?: number | null;
 }
-/** A logged exercise that is a run: of a kind with a way and a time, and nothing of it was counted. Null: an exercise as all others. */
+/** A logged exercise that is a run of the client's own: nothing of it was counted. Null: an exercise as all others. */
 export function readRunExercise(e: LoggedRunExercise) {
   const k = runKind(e.exercise_name);
   const counted = [...(e.reps_per_set ?? []), ...(e.weight_per_set ?? [])].some((n) => n > 0);
-  if (!k || counted || e.asked_unit) return null;
+  if (!k || counted || e.asked_unit || e.plan_assignment_id) return null;
   const said = readWords(e.notes);
   return { kind: k, seconds: e.duration_seconds ?? said.seconds, meters: e.distance_meters ?? said.meters, felt: e.rpe ?? null, beganAt: said.beganAt, note: said.note };
 }
@@ -220,7 +220,7 @@ export function readRun(row: LoggedRunRow): SavedRun | null {
   const began = Number.isNaN(told) ? atHour(day, e.beganAt) : told;
   return {
     kind: e.kind, day, began, seconds: e.seconds, meters: e.meters, felt: e.felt, words: (row.notes ?? '').trim(), id: row.id ?? null, key: null,
-    beganAt: e.beganAt ?? (began === null ? null : hourText(began)), writtenAt: writtenAt(told, e.beganAt, row.created_at),
+    beganAt: e.beganAt ?? (began === null ? null : hourText(began)), writtenAt: writtenAt(day, told, e.beganAt, row.created_at),
   };
 }
 /** "6:30 pm" of a day as an instant of this phone. */
@@ -229,14 +229,18 @@ function atHour(day: string, hour: string | null): number | null {
   const start = dayStart(day);
   return h && start ? new Date(start.getFullYear(), start.getMonth(), start.getDate(), (Number(h) % 12) + (half === 'pm' ? 12 : 0), Number(m)).getTime() : null;
 }
-/** When it was stored, on the clock of the one who ran: the instant it began and the hour it stood on that clock tell the offset. */
-function writtenAt(began: number, beganAt: string | null, created: string | null | undefined): string | null {
+/**
+ * When it was stored, on the clock of the one who ran: the instant it began and the hour it stood on that clock tell the
+ * offset. On another day than the run it names that day.
+ */
+function writtenAt(day: string, began: number, beganAt: string | null, created: string | null | undefined): string | null {
   const stored = created ? Date.parse(created) : NaN;
   if (Number.isNaN(began) || Number.isNaN(stored)) return null;
   const [, h, m, half] = /^(\d+):(\d+) ([ap]m)$/.exec(beganAt ?? '') ?? [];
-  if (!h) return hourText(stored);
+  if (!h) return null;
   const local = (Number(h) % 12) * 60 + (half === 'pm' ? 720 : 0) + Number(m);
   const utc = Math.floor(began / 60_000) % 1440;
   const offset = ((local - utc + 2160) % 1440) - 720;
-  return hourText(stored, offset);
+  const on = new Date(stored + offset * 60_000).toISOString().slice(0, 10);
+  return `${on === day ? '' : `${dayText(on)} `}${hourText(stored, offset)}`;
 }
