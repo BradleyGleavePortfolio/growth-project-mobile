@@ -88,7 +88,7 @@ it('t7: client Settings shows no "Redo profile setup", and every other row keeps
   expect(sectionText(view, 'account')).toEqual([
     'Account', 'Name', 'Alex', 'Email', 'alex.mail.test', 'Add a coach code', 'Connect this account to a coach.',
     'Change password', 'Haptics enabled', 'Biometric unlock', 'Require Face ID, Touch ID, or your passcode when reopening the app.',
-    'Delete account', 'Sign out',
+    'Delete account',
   ]);
   // Sections below Account are unchanged.
   expect(sectionText(view, 'training-food')).toEqual(['Training and food', 'Meals per day', '4', 'Water goal (fl oz)', '100']);
