@@ -12,6 +12,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import api from '../../services/api';
 import { signOut } from '../../services/authActions';
+import { allAnswered } from '../../testSupport/answers';
 import { onPhone, type Part, type Placed } from '../../testSupport/phoneScreen';
 import CoachSettings from '../../screens/coach/SettingsScreen';
 import ProfileScreen from '../../screens/client/ProfileScreen';
@@ -45,13 +46,14 @@ const PAGES: [string, string, () => React.ReactElement, string | null][] = [
   ['Profile', 'student', () => <ProfileScreen />, null],
 ];
 const realWindow = Dimensions.get('window');
-const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((done) => { setTimeout(done, 0); }); });
+const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((done) => { setImmediate(done); }); });
 async function open(page: () => React.ReactElement, [width, height, top, bottom]: number[] = [412, 915, 24, 24], fontScale = 1) {
   const phone = { width, height, scale: 2, fontScale };
   Dimensions.set({ window: phone, screen: phone });
   const insets = { top, bottom, left: 0, right: 0 };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   await render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+    <QueryClientProvider client={client}>
       <SafeAreaProvider initialMetrics={{ insets, frame: { x: 0, y: 0, width, height } }}>
         <View style={{ height }}>
           <View style={{ flex: 1 }}>{page()}</View>
@@ -62,6 +64,7 @@ async function open(page: () => React.ReactElement, [width, height, top, bottom]
     </QueryClientProvider>,
   );
   await settle();
+  await allAnswered(client);
   return () => onPhone([screen.toJSON() as unknown as Part].flat(), { width, height, fontScale, insets });
 }
 const said = (part: Part | string): string => (typeof part === 'string' ? part : (part.children ?? []).map(said).join(''));
