@@ -137,7 +137,7 @@ export const makeStyles = (colors: ThemeColors) =>
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     borderRadius: radius.button,
     borderWidth: 1,
     borderColor: colors.primary,

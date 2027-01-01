@@ -158,7 +158,7 @@ export function SummaryTab({
       <ConsultationSummaryCard clientId={clientId} clientName={clientName} colors={colors} />
 
       {/* Coach → Client actions */}
-      <Text style={styles.sectionTitle}>Actions</Text>
+      <Text style={[styles.sectionTitle, { marginTop: 20 }]}>Actions</Text>
       <View style={styles.actionsRow}>
         {onOpenNudge ? (
           <TouchableOpacity
