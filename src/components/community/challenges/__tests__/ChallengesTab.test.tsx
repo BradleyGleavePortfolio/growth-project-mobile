@@ -134,6 +134,17 @@ describe('joined: "7 of 12, 14 days left"', () => {
     expect(api.updateProgress).toHaveBeenCalledTimes(1);
     expect(api.updateProgress).toHaveBeenCalledWith('ch-1', 8);
   });
+  it('LAST-MENDS-8: a wrong total goes down where the server takes it, and the number follows at once', async () => {
+    answers(challenge({ my_participation: mine(25), can_correct_total: true }));
+    api.updateProgress.mockImplementation(async () => { answers(challenge({ my_participation: mine(3), can_correct_total: true })); return mine(3); });
+    await openTab();
+    await fireEvent.press(await screen.findByTestId('community-challenge-log'));
+    await fireEvent.changeText(screen.getByTestId('community-challenge-progress-input'), '3');
+    await fireEvent.press(screen.getByTestId('community-challenge-progress-submit'));
+    await fireEvent.press(screen.getByTestId('community-challenge-progress-ask-yes'));
+    expect(await screen.findByLabelText('3 of 12 sessions')).toBeTruthy();
+    expect(api.updateProgress.mock.calls).toEqual([['ch-1', 3, true]]);
+  });
   it('the box lets no words out: with letters in it there is nothing to save', async () => {
     answers(challenge({ my_participation: mine(7) }));
     await openTab();
