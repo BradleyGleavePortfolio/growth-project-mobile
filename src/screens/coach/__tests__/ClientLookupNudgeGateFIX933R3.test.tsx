@@ -125,7 +125,7 @@ describe.each(Object.keys(ENTRIES))('%s', (entry) => {
     const view = await mount(many, pair);
     await tap(view);
     await act(async () => undefined);
-    expect(view.queryByLabelText('Nudge message')).toBeNull();
+    expect(view.queryByLabelText('Write your own')).toBeNull();
     expect(mockSend).not.toHaveBeenCalled();
     if (pair === 'client blocked the coach') expect(view.getByText('Jordan Reyes has blocked you')).toBeTruthy(); // the peek says why
   });
@@ -133,7 +133,7 @@ describe.each(Object.keys(ENTRIES))('%s', (entry) => {
     mockSend.mockRejectedValue(BLOCKED);
     const view = await mount(many, 'open');
     expect(await tap(view)).toBe(true);
-    await fireEvent.changeText(view.getByLabelText('Nudge title'), 'Check in');
+    await fireEvent.press(view.getByLabelText('Write your own'));
     await fireEvent.changeText(view.getByLabelText('Nudge message'), 'How are you doing?');
     await fireEvent.press(view.getByText('Send'));
     await waitFor(() => expect(view.queryByLabelText('Nudge message')).toBeNull());
@@ -143,6 +143,7 @@ describe.each(Object.keys(ENTRIES))('%s', (entry) => {
     await tap(view); // the same entry again, after the peek is closed and reopened
     await act(async () => undefined);
     expect(view.queryByLabelText('Nudge message')).toBeNull();
+    expect(view.queryByLabelText('Write your own')).toBeNull();
     expect(view.queryByTestId('peek-nudge')).toBeNull();
     expect(view.getByText('Jordan Reyes has blocked you')).toBeTruthy();
     expect(mockSend).toHaveBeenCalledTimes(1);
@@ -151,7 +152,7 @@ describe.each(Object.keys(ENTRIES))('%s', (entry) => {
     mockSend.mockRejectedValue(new Error('offline'));
     const view = await mount(many, 'open');
     expect(await tap(view)).toBe(true);
-    await fireEvent.changeText(view.getByLabelText('Nudge title'), 'Check in');
+    await fireEvent.press(view.getByLabelText('Write your own'));
     await fireEvent.changeText(view.getByLabelText('Nudge message'), 'How are you doing?');
     await fireEvent.press(view.getByText('Send'));
     await waitFor(() => expect(view.getByText('offline')).toBeTruthy());
