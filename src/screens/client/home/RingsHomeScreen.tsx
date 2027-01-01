@@ -69,6 +69,8 @@ export interface RingsHomeScreenProps {
     label: string; hint: string; onContinue: () => void;
     /** The button starts a workout: not one under way, and not only a way to Train. */
     starts: boolean;
+    /** The words may take a second line (HOME-NEXT-STEP: a day and a workout's name). */
+    wraps?: boolean;
   };
   refreshing: boolean;
   onRefresh: () => Promise<void>;
@@ -238,7 +240,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               <>
                 {/* It grows as far as the words of the button under it, so that the button stays over the tab bar at the largest letters. */}
                 {waits ? <Text testID="home-physician-line" maxFontSizeMultiplier={1.6} style={[styles.physicianLine, { color: sc.textPrimary }]}>{PHYSICIAN_LINE}</Text> : null}
-                <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} tone={quiet ? 'outline' : 'forest'} testID="home-continue-cta" />
+                <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} wrap={workout.wraps} tone={quiet ? 'outline' : 'forest'} testID="home-continue-cta" />
                 {waits ? (
                   <TextLink label="I have the OK" tone="accent" labelStyle={styles.physicianOk} onPress={physician.haveIt} hitSlop={PHYSICIAN_OK_REACH} style={styles.physicianLink} testID="home-physician-ok" />
                 ) : null}
