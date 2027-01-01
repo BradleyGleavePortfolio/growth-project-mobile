@@ -98,9 +98,10 @@ export const Lined = ({ children, thick = 2 }: { children: React.ReactNode; thic
   <View style={[styles.lined, { borderBottomWidth: thick }]}>{children}</View>
 );
 
-export function Question({ text, style }: { text: string; style?: TextStyle }): React.ReactElement {
-  const { col, grow } = useRunSizes();
-  const large = Math.round(46 * grow);
+/** `short`: its size where the phone is low (under 700 points). */
+export function Question({ text, style, short = 40 }: { text: string; style?: TextStyle; short?: number }): React.ReactElement {
+  const { col, grow, low } = useRunSizes();
+  const large = Math.round((low ? short : 46) * grow);
   const one = [large, Math.round(large * 0.87)].find((size) => linesOf(text, 'upright', size, col) < 2);
   const size = fitTitle(text, one ?? Math.round(large * 0.87), col);
   return <Text allowFontScaling={false} accessibilityRole="header" testID="run-question" style={[serif(size), styles.question, style]}>{text}</Text>;

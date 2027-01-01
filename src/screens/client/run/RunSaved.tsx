@@ -20,7 +20,7 @@ export function RunSaved({ run, sent, coach, comment, system, onChange, onDone }
   system: UnitSystem; onChange: (step: Step) => void;
   /** With the client's own words, if they were changed. */ onDone: (words?: string) => void;
 }): React.ReactElement {
-  const { grow, label, small } = useRunSizes();
+  const { grow, label, small, low } = useRunSizes();
   const [words, setWords] = useState(run.words);
   const done = () => onDone(words.trim() === run.words ? undefined : words.trim());
   const back = useRef(done);
@@ -33,8 +33,8 @@ export function RunSaved({ run, sent, coach, comment, system, onChange, onDone }
   const pace = run.missing ? '' : paceText(run.kind, run.seconds, run.meters, unit);
   const correct = run.missing && run.meters ? w.missing(unit, longText(run.missing), farText(run.meters, unit)) : run.meters || run.seconds ? w.correct : '';
   const began = run.beganAt ?? (run.began === null ? null : hourText(run.began));
-  const lit: TextStyle = { ...serif(Math.round(62 * Math.min(grow, 1.25)), c.ink, 1.13), fontFamily: 'CormorantGaramond_600SemiBold' };
-  const line = serif(Math.round(29 * grow), c.ink, 1.2);
+  const lit: TextStyle = { ...serif(Math.round(low ? 50 * Math.min(grow, 1.15) : 62 * Math.min(grow, 1.25)), c.ink, 1.13), fontFamily: 'CormorantGaramond_600SemiBold' };
+  const line = serif(Math.round((low ? 25 : 29) * grow), c.ink, 1.2);
   const part = (step: Step, text: string, style: TextStyle, thick = 2) => (
     <Pressable key={step} onPress={() => onChange(step)} accessibilityRole="button" accessibilityLabel={`Change ${text}`} testID={`run-saved-${step}`} style={({ pressed }) => [styles.part, pressed && frame.pressed]}>
       <Lined thick={thick}><Text allowFontScaling={false} style={style}>{text}</Text></Lined>
@@ -55,7 +55,7 @@ export function RunSaved({ run, sent, coach, comment, system, onChange, onDone }
         <Ionicons name="checkmark" size={22} color={c.fill} />
         <Text allowFontScaling={false} style={inter(label)}>{w.saved}</Text>
       </View>
-      <Question text={run.kind.word} />
+      <Question text={run.kind.word} short={38} />
       {run.meters ? part('far', farText(run.meters, unit), lit, 3) : null}
       {run.seconds ? part('long', longText(run.seconds), lit, 3) : null}
       {pace ? <Text allowFontScaling={false} style={[inter(small + 1, c.soft), styles.pace]}>{pace}</Text> : null}

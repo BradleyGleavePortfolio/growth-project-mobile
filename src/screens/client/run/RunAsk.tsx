@@ -98,16 +98,16 @@ export function KindPage({ last, more, now, line, system, onMore, onKind, onUnit
   last: readonly SavedRun[]; more: boolean; system: UnitSystem; onMore: () => void; onKind: (kind: RunKind) => void; onUnits?: (system: UnitSystem) => void; top: Top;
   /** The kind of the run that goes on, and a line under the question. */ now?: RunKind; line?: string;
 }) {
-  const { grow, small } = useRunSizes();
+  const { grow, small, low } = useRunSizes();
   const [first] = last;
   const rows = more ? MORE_KINDS : [...(now && !RUN_KINDS.includes(now) ? [now] : []), ...(first ? [first.kind] : []), ...RUN_KINDS.filter((one) => one !== first?.kind)];
-  const size = Math.round((more ? 27 : 32) * grow);
+  const size = Math.round((more ? 27 : low ? 29 : 32) * grow);
   const facts = first ? [numbersText(first, unitFor(first.kind, system)), capital(dayText(first.day))].filter(Boolean).join(', ') : '';
   const row = (kind: RunKind | null, under = '') => (
     <HapticPressable
       key={kind?.exercise ?? 'other'} intent="light" onPress={() => (kind ? onKind(kind) : onMore())} accessibilityRole="button"
       accessibilityLabel={[kind?.word ?? w.other, under].filter(Boolean).join('. ')} accessibilityState={{ selected: !!now && kind === now }} testID={`run-kind-${kind?.exercise ?? 'other'}`}
-      style={({ pressed }: { pressed: boolean }) => [local.kind, more && local.low, (under || (now && kind === now)) && [local.last, frame.on], pressed && frame.pressed]}
+      style={({ pressed }: { pressed: boolean }) => [local.kind, more && local.low, low && local.short, (under || (now && kind === now)) && [local.last, frame.on], pressed && frame.pressed]}
     >
       <Text allowFontScaling={false} style={serif(size)}>{kind?.word ?? w.other}</Text>
       {under ? <Text allowFontScaling={false} style={inter(small, c.soft)}>{under}</Text> : null}
@@ -115,7 +115,7 @@ export function KindPage({ last, more, now, line, system, onMore, onKind, onUnit
   );
   return (
     <RunFrame testID="run-kind" {...top}>
-      <Question text={w.which} style={more || now ? undefined : local.which} />
+      <Question text={w.which} style={more || now || low ? undefined : local.which} />
       {line ? <Text allowFontScaling={false} style={[inter(small, c.soft), local.day]}>{line}</Text> : null}
       <View style={local.air} />
       {rows.map((kind, i) => row(kind, !more && i === 0 && first ? w.lastTime(facts) : ''))}
@@ -130,9 +130,10 @@ export function KindPage({ last, more, now, line, system, onMore, onKind, onUnit
 }
 
 function NumberPage({ step, answers, system, last = [], change, live, onAnswer, onUnits, kind, head, top }: RunAskProps & { kind: RunKind; head: React.ReactNode; top: Top }) {
-  const { small } = useRunSizes();
-  const { room, page, part } = useRoom();
+  const { small, low } = useRunSizes();
   const long = step === 'long';
+  const treadmill = !!live && !long && /treadmill/i.test(kind.exercise);
+  const { room, page, part } = useRoom();
   const unit = unitFor(kind, system);
   const other = system === 'metric' ? 'imperial' : 'metric';
   const places = long ? 0 : placesOf(unit);
@@ -156,7 +157,7 @@ function NumberPage({ step, answers, system, last = [], change, live, onAnswer, 
   const again = long ? undefined : last.find((one) => one.kind === kind && one.meters)?.meters;
   return (
     <RunFrame testID={`run-${step}`} {...top} button={given ? { label: change ? w.ok : w.next, onPress: next } : undefined} onRoom={page}>
-      <View {...part('head')}>{head}<Question text={long ? w.long : live && /treadmill/i.test(kind.exercise) ? l.treadmillFar : w.far} /></View>
+      <View {...part('head')}>{treadmill && low ? null : head}<Question text={long ? w.long : treadmill ? l.treadmillFar : w.far} short={treadmill ? 31 : undefined} /></View>
       <BigNumber
         value={text} onChange={type} onSubmit={next} whole={places === 0} room={room} label={long ? w.long : w.far}
         unit={long ? 'min' : unitWord(unit, n || undefined)}
@@ -276,6 +277,7 @@ const local = StyleSheet.create({
   which: { marginTop: 60 },
   kind: { minHeight: 66, justifyContent: 'center' },
   low: { minHeight: 56 },
+  short: { minHeight: 50 },
   last: { marginHorizontal: -14, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 },
   units: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
