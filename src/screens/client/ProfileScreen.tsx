@@ -18,6 +18,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
+import { SignOutButton } from '../../components/SignOutButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -35,7 +36,7 @@ import MilestoneCabinet from '../../components/community/MilestoneCabinet';
 import { track } from '../../lib/analytics';
 import { useEffect } from 'react';
 import { colors as palette, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
-import { Screen, TextLink } from '../../ui';
+import { Screen } from '../../ui';
 import { StyleCMastText } from '../../ui/layout/StyleCPage';
 import {
   StyleCGroup, StyleCSection, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCCard, styleCRow, styleCYouContent, useRowRoom,
@@ -299,8 +300,7 @@ export default function ProfileScreen() {
 
       <MilestoneCabinet isFoundingMember={foundingData?.isFoundingMember ?? false} />
 
-      <TextLink label="Sign out" tone="ink" underline={false} style={styles.signOut}
-        onPress={() => { void handleSignOut(); }} />
+      <SignOutButton onPress={() => { void handleSignOut(); }} />
       </StyleCYouBody>
     </Screen>
   );
@@ -411,8 +411,5 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   valueBeside: {
     maxWidth: '55%',
     textAlign: 'right',
-  },
-  signOut: {
-    marginTop: 8,
   },
 });

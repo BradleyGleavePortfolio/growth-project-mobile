@@ -1,13 +1,12 @@
 import React from 'react';
 import type { AccountStatus } from '../../../services/api';
 import { colors, semantic } from '../../../theme/tokens';
-import { TextLink } from '../../../ui';
 import { StyleCGroup, StyleCRow, StyleCSection } from '../../../ui/layout/StyleCYouPage';
 import { SettingsRow } from './SettingsRow';
 
-/** Privacy and data: trust, the data export, the three states of the account's deletion, and the quiet Sign out under them. */
+/** Privacy and data: trust, the data export and the three states of the account's deletion. Sign out stands alone at the foot of the page. */
 export function DangerZone({
-  accountStatus, accountStatusLoading, deletionBusy, permanentDate, onOpenTrustCenter, onOpenDataExport, onOpenDeleteAccount, onCancelDeletion, onSignOut,
+  accountStatus, accountStatusLoading, deletionBusy, permanentDate, onOpenTrustCenter, onOpenDataExport, onOpenDeleteAccount, onCancelDeletion,
 }: {
   accountStatus: AccountStatus | null;
   accountStatusLoading: boolean;
@@ -17,7 +16,6 @@ export function DangerZone({
   onOpenDataExport: () => void;
   onOpenDeleteAccount: () => void;
   onCancelDeletion: () => void;
-  onSignOut: () => void;
 }) {
   return (
     <StyleCSection title="Privacy and data">
@@ -36,7 +34,6 @@ export function DangerZone({
             hint="Opens the account deletion screen with a 14-day grace period" disabled={deletionBusy} onPress={onOpenDeleteAccount} />
         )}
       </StyleCGroup>
-      <TextLink label="Sign out" tone="ink" underline={false} align="start" onPress={onSignOut} />
     </StyleCSection>
   );
 }
