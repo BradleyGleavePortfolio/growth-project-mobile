@@ -8,22 +8,23 @@ import { T0, at, straight } from '../__fixtures__/ways';
 
 const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 let front: (state: string) => void;
-function phoneOf(leave: Leave = 'yes') {
-  const p = {
-    leave, afterAsking: 'yes' as Leave, on: false, hand: async (_: Point[]) => undefined as void,
-    listen: (take: (points: Point[]) => Promise<void>) => { p.hand = take; },
+interface StandIn extends Phone { leave: Leave; afterAsking: Leave; on: boolean; hand(points: Point[]): Promise<void> }
+function phoneOf(leave: Leave = 'yes'): StandIn {
+  const p: StandIn = {
+    leave, afterAsking: 'yes', on: false, hand: async () => undefined,
+    listen: (take) => { p.hand = take; },
     look: jest.fn(async () => p.leave),
     ask: jest.fn(async () => (p.leave = p.afterAsking)),
     openSettings: jest.fn(async () => undefined),
-    begin: jest.fn(async (_noun: string) => (p.on = true)),
+    begin: jest.fn(async () => (p.on = true)),
     end: jest.fn(async () => { p.on = false; }),
     isOn: async () => p.on,
   };
-  return p satisfies Phone;
+  return p;
 }
 const now = (s: number) => jest.setSystemTime(T0 + s * 1000);
 /** A run at 3 meters a second from `from` to `to`, handed over as it goes. */
-async function goes(p: ReturnType<typeof phoneOf>, from: number, to: number, x0 = from * 3) {
+async function goes(p: StandIn, from: number, to: number, x0 = from * 3) {
   now(to);
   await p.hand(straight(to - from, 3, from, x0));
 }
