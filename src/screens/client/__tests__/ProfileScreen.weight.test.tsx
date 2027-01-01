@@ -26,6 +26,7 @@ jest.mock('../../../hooks/useIdentity', () => ({ useFoundingNumber: () => ({ dat
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../components/community/MilestoneCabinet', () => () => null);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+import { allAnswered } from '../../../testSupport/answers';
 import ProfileScreen from '../ProfileScreen';
 
 const WEIGH_INS = [
@@ -35,7 +36,7 @@ const WEIGH_INS = [
 const open = async () => {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const page = await render(<QueryClientProvider client={cache}><ProfileScreen /></QueryClientProvider>);
-  return { page, weight: () => page.getByLabelText(/^Current weight: /).props.accessibilityLabel as string };
+  return { page, cache, weight: () => page.getByLabelText(/^Current weight: /).props.accessibilityLabel as string };
 };
 beforeEach(() => {
   mockHistory.mockReset().mockResolvedValue({ data: WEIGH_INS });
@@ -60,8 +61,8 @@ it.each([
   ['the read failed', () => mockHistory.mockRejectedValue(new Error('offline'))],
 ])('keeps the number of the profile when %s, never a dash', async (_when, set) => {
   set();
-  const { weight } = await open();
-  await waitFor(() => expect(mockHistory).toHaveBeenCalled());
-  await new Promise((r) => setTimeout(r, 20));
+  const { weight, cache } = await open();
+  await allAnswered(cache);
+  expect(mockHistory).toHaveBeenCalled();
   expect(weight()).toBe('Current weight: 172 lbs. Tap to edit.');
 });

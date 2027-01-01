@@ -569,7 +569,7 @@ const ringStyles = StyleSheet.create({
 /** The phone's clock as the app draws it ("2:00 pm", foodTimeline's clockOf). */
 function clockAt(ms: number): string {
   const d = new Date(ms);
-  return clockOf(d.getHours() * 60 + d.getMinutes());
+  return clockOf(d.getHours() * 60 + d.getMinutes()).replace(' ', '\u00a0'); // never "10:00" on one line and "am" on the next
 }
 const weekdayOf = (at: string | number) => new Date(at).toLocaleDateString('en-US', { weekday: 'long' });
 /** C8's short date: "Tue, Oct 13". */
