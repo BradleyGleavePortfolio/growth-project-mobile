@@ -17,7 +17,7 @@ import type { SearchResult } from '../../utils/log/types';
 import MealDrawing, { PartDrawing } from './MealDrawing';
 
 const whole = (v: number) => Math.round(v).toLocaleString('en-US');
-/** The bowl beside the words: at larger letters the words have the whole width. */
+/** The bowl beside the words, and two buttons side by side: at larger letters the words have the whole width. */
 const ART = 204;
 const ART_ROOM = 140;
 
@@ -92,10 +92,10 @@ export default function ChainDoor({ door, left, saving, textSize, onBuild, onLog
         ))}
         <View style={s.foot}>
           {after ? <Text style={[s.small, ink]} testID="chain-usual-leaves">{after}</Text> : null}
-          <View style={textSize > 1.3 ? s.under : s.pair}>
-            <PrimaryButton label="Log it" loading={saving} onPress={() => onLogUsual(usual)} style={textSize <= 1.3 && s.first} testID="chain-usual-log"
+          <View style={drawn ? s.pair : s.under}>
+            <PrimaryButton label="Log it" loading={saving} onPress={() => onLogUsual(usual)} style={drawn && s.first} testID="chain-usual-log"
               accessibilityLabel={`Log it: your usual at ${usual.chain_name}, ${whole(usual.kcal)} kcal`} />
-            <PrimaryButton label="Change" tone="outline" disabled={saving} onPress={() => onBuild(menu, usual.meal)} style={textSize <= 1.3 && s.second}
+            <PrimaryButton label="Change" tone="outline" disabled={saving} onPress={() => onBuild(menu, usual.meal)} style={drawn && s.second}
               testID="chain-usual-change" accessibilityLabel={`Change your usual at ${usual.chain_name}`} />
           </View>
           <TextLink label="Build a new meal" tone="accent" disabled={saving} onPress={() => onBuild(menu)} testID="chain-build-new" style={s.link} />
