@@ -219,3 +219,40 @@ it('a week without food says "No food logged", not 0; a week with a meal keeps i
   expect(await says(weeks[1])).toEqual([2, 0, 0, 0]);
   expect(await says(weeks[2])).toEqual([0, 1, 2, 1]);
 });
+
+it.each<[string, () => object]>([
+  ['food is logged every day, but the server sends the newest 100 foods only', () => ({
+    meals: Array.from({ length: 100 }, (_, i) => ({ ...meals[0], id: `m${i}`, date: `2026-10-0${7 - Math.floor(i / 20)}` })),
+    consent: { food_macros: true },
+  })],
+  ['the client does not share food', () => ({ meals: [], consent: { food_macros: false } })],
+])('a week whose food was not read never says "No food logged": %s', async (_case, answer) => {
+  const weighed = { id: 'weight-2', date: '2026-09-23', weight_lbs: 181 };
+  const first = answer();
+  (api.get as jest.Mock).mockImplementation(async (url: string) => ({ data: url.includes('mealsCursor')
+    ? { ...timelineData, meals: [{ ...meals[0], id: 'old', date: '2026-09-23' }], consent: { food_macros: true } }
+    : { ...timelineData, weights: [weighed], ...first } }));
+  const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
+  await act(async () => { await result.current.loadWeeklySummaries(30); });
+  const old = result.current.weekSummaries.find((w) => w.weekStart === '2026-09-21') as WeekSummary;
+  const view = await render(<WeeklySummaryTab summaries={[old]} days={30} expandedWeeks={new Set([old.weekStart])} onToggleWeek={jest.fn()} />);
+  expect(view.queryByText('No food logged')).toBeNull();
+  const shared = (first as { consent: { food_macros: boolean } }).consent.food_macros;
+  expect(view.queryAllByText(shared ? '300 kcal' : '0 kcal')).toHaveLength(shared ? 1 : 0);
+  expect(view.queryAllByText('—')).toHaveLength(shared ? 1 : 5); // the volume, then food: two boxes and two lines
+});
+
+it('a long read of 90 days that answers late does not take the place of the 7 days chosen after it', async () => {
+  let answerLate = (_: object) => {};
+  (api.get as jest.Mock).mockImplementation((url: string) => (url.includes('days=90')
+    ? new Promise((resolve) => { answerLate = resolve; })
+    : Promise.resolve({ data: timelineData })));
+  const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
+  await act(async () => {
+    const late = result.current.loadWeeklySummaries(90);
+    await result.current.loadWeeklySummaries(7);
+    answerLate({ data: { ...timelineData, weights: [{ id: 'weight-3', date: '2026-08-05', weight_lbs: 190 }] } });
+    await late;
+  });
+  expect(result.current.weekSummaries.map((w) => w.weekStart)).toEqual(['2026-10-05']);
+});

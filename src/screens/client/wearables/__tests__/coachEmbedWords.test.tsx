@@ -7,9 +7,10 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate:
 jest.mock('../components/useReduceMotion', () => ({ useReduceMotion: () => true }));
 jest.mock('../../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 // Only active energy came in, so the four cards under the bars are empty.
+let mockHeartRead = true;
 jest.mock('../../../../hooks/useWearableSamples', () => ({
   useWearableSamples: ({ bucket }: { bucket: string }) => ({
-    data: {
+    data: bucket === 'SLEEP_RECOVERY' && !mockHeartRead ? undefined : {
       bucket, window: { from: '2026-09-01T00:00:00.000Z', to: '2026-10-01T00:00:00.000Z' }, freshness: [],
       series: bucket === 'SLEEP_RECOVERY' ? [] : [{ metric: 'ACTIVE_ENERGY_KCAL', unit: 'kcal', provider_used: 'APPLE_HEALTHKIT', sample_count: 1,
         samples: [{ start_at: '2026-09-20T00:00:00.000Z', end_at: '2026-09-20T00:00:00.000Z', value: 210, provider: 'APPLE_HEALTHKIT' }] }],
@@ -26,6 +27,16 @@ it('the coach reads what has not come in from the client, and no "your"', async 
     expect(screen.getByText(`No ${what} from a health app in the last 30 days`)).toBeTruthy();
   }
   expect(screen.queryByText(/\byour?\b/i)).toBeNull();
+});
+
+it('no resting heart rate is not said before its own read has answered', async () => {
+  mockHeartRead = false;
+  await render(<HealthFitnessScreen clientId="client-fixture" />);
+  mockHeartRead = true;
+  expect(screen.queryByText(/No resting heart rate/)).toBeNull();
+  expect(screen.getByText('—')).toBeTruthy();
+  expect(screen.queryByText(/\byour?\b/i)).toBeNull();
+  expect(screen.getByText('No workouts from a health app in the last 30 days')).toBeTruthy();
 });
 
 it('the client reads the own words as before', async () => {
