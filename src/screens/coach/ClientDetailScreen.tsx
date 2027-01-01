@@ -32,6 +32,7 @@ import { HealthFitnessTab } from './client-detail/HealthFitnessTab';
 import { NudgeModal } from './client-detail/NudgeModal';
 import { nudgeFirst, nudgeSentences, nudgeTitle, useNudgeWords } from './client-detail/nudgeWords';
 import { useNudgeGate } from './client-detail/useNudgeGate';
+import { markNudged } from '../../store/nudgedTodayStore';
 import { ConversationClosedLine } from '../../components/messaging/ConversationClosed';
 import { useClientDetailData } from './client-detail/useClientDetailData';
 // PR-HK-3b — coach Sleep & Recovery tab content.
@@ -237,6 +238,7 @@ function ClientFile({ navigation, route }: Props) {
       nudgeWords.sent();
       setNudgeSuccess(true);
       setShowNudgeModal(false);
+      void markNudged(currentUser?.id, clientId); // the coach's lists say "Nudged today"
       // Toast-like transient banner — auto-hide.
       setTimeout(() => setNudgeSuccess(false), 2500);
     } catch (err) {
@@ -508,6 +510,8 @@ function ClientFile({ navigation, route }: Props) {
           reloadKey={planReloadKey}
           colors={colors}
         />
+        {/* Every other tab starts with a card, a ring or buttons that have no space of their own over them. */}
+        {styleC && activeTab !== 'week' ? <View style={{ height: 16 }} testID="file-tab-space" /> : null}
         {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={setActiveTab} onCall={() => navigation.navigate('CallPage', { clientId, clientName })} onRetry={thisWeek.retry} />}
         {activeTab === 'summary' && (
           <SummaryTab
