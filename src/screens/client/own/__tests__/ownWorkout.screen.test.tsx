@@ -106,9 +106,9 @@ const Train = () => (
     <Stack.Screen name="OwnWorkout" component={OwnWorkoutScreen} />
   </Stack.Navigator>
 );
-let nav = createNavigationContainerRef();
+let nav = createNavigationContainerRef<Record<string, undefined>>();
 async function open() {
-  nav = createNavigationContainerRef();
+  nav = createNavigationContainerRef<Record<string, undefined>>();
   network();
   await setUserCache({ id: MAYA, email: 'maya@example.com', role: 'student', name: 'Maya Lopez', ...(coached ? { coach_id: 'coach-1' } : {}) } as never);
   authEvents.emit('login');
@@ -348,7 +348,7 @@ it("the phone's Back belongs to the page in front: to the coach's message, not t
   await tap('own-start');
   await pick('Pull Up');
   await number('8');
-  await act(async () => { (nav as unknown as { navigate: (to: string) => void }).navigate('Chat'); });
+  await act(async () => { nav.navigate('Chat'); });
   await goBack();
   expect(Alert.alert).not.toHaveBeenCalled();
   expect(nav.getCurrentRoute()?.name).not.toBe('Chat');
