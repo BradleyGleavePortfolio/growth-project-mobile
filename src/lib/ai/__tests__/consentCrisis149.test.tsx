@@ -276,11 +276,11 @@ const ROWS: { row: string; check: (on: boolean) => void | Promise<void> }[] = [
       expect(
         filesWith(/ROMAN_SAFETY_EXCEPTION|AI_CONSENT_SAFETY_EXCEPTION|romanPrivacyText\(|AI_CONSENT_PARAGRAPH\b|ROMAN_CHATS_COPY\.intro|trustRomanLine\(|consentScreenCopy\(/),
       ).toEqual([
+        'components/roman/RomanPrivacyLine.tsx',
         'lib/consultation/aiConsent.ts',
         'lib/consultation/copy.ts',
         'lib/romanCrisisSentence.ts',
         'screens/TrustCenterScreen.tsx',
-        'screens/client/MessagesInboxScreen.tsx',
         'screens/settings/RomanAiConsentScreen.tsx',
         'screens/settings/RomanConversationsScreen.tsx',
         'screens/trustCenterSharing.ts',

@@ -47,7 +47,6 @@ const mockDay = {
 };
 jest.mock('../../../config/featureFlags', () => {
   // A getter in the object literal would be read once by the spread helper; define it after.
-  // Pins EXPO_PUBLIC_FF_C3_STYLE_B off: this file opens Roman from Home (HomeHeaderActions.tsx:138 sends Style B to the Messages list).
   const flags = { ...jest.requireActual('../../../config/featureFlags').featureFlags, clientHomeRings: true, c3StyleB: false };
   Object.defineProperty(flags, 'romanChat', { get: () => mockRomanChat });
   return { featureFlags: flags };

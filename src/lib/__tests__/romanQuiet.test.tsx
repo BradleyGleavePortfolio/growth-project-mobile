@@ -59,7 +59,8 @@ jest.mock('../../api/featureFlagsApi', () => ({ featureFlagsApi: { getFeatureFla
 const TrustCenterScreen = require('../../screens/TrustCenterScreen').default;
 const RomanConversationsScreen = require('../../screens/settings/RomanConversationsScreen').default;
 const RomanAiConsentScreen = require('../../screens/settings/RomanAiConsentScreen').default;
-const MessagesInboxScreen = require('../../screens/client/MessagesInboxScreen').default;
+const RomanPrivacyLine = require('../../components/roman/RomanPrivacyLine').default;
+const { NavigationContext } = require('@react-navigation/native');
 
 const EXCEPTION =
   'One exception: if Roman sends you an urgent medical safety reply or an eating-disorder safety reply, your coach sees the message that prompted it, so they can check in with you.';
@@ -99,13 +100,16 @@ const chats: Mount = async (wrapper, user) => {
   await waitFor(() => expect(screen.getByTestId('roman-chats-empty')).toBeTruthy());
   return () => String(screen.getByTestId('roman-chats-intro').props.children);
 };
-const messages: Mount = async (wrapper) => {
-  const screen = await render(<MessagesInboxScreen navigation={nav} />, { wrapper });
-  await waitFor(() => expect(screen.getByTestId('inbox-privacy')).toBeTruthy());
+const line = () => <NavigationContext.Provider value={nav}><RomanPrivacyLine /></NavigationContext.Provider>;
+const romanChat: Mount = async (wrapper) => {
+  const screen = await render(line(), { wrapper });
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 20)); }); // the coach's name is read
   return () => {
-    const line = String(screen.getByTestId('inbox-privacy').props.accessibilityLabel);
-    expect(screen.getByText(line)).toBeTruthy(); // what is spoken is what is drawn
-    return line;
+    const button = screen.queryByTestId('roman-privacy');
+    if (!button) return null;
+    const says = String(button.props.accessibilityLabel);
+    expect(screen.getByText(says)).toBeTruthy(); // what is spoken is what is drawn
+    return says;
   };
 };
 /** Settings > Roman and AI for a client whose live agreement is `version` with `text`. */
@@ -142,9 +146,9 @@ const PLACES: Place[] = [
   ['Trust Center, Who can see your data', trust, say(`${TRUST}.`, EXCEPTION, TOLD), say(`${TRUST}.`, EXCEPTION), TRUST, null],
   ['Your conversations with Roman', chats, say(KEPT, NEVER, EXCEPTION, TOLD, GONE), say(KEPT, NEVER, EXCEPTION, GONE), say(KEPT, NEVER, GONE), say(KEPT, GONE)],
   [
-    'Messages', messages,
+    "Roman's chat, before the first question", romanChat,
     'Maya never sees this chat, with one safety exception.', 'Maya never sees this chat, with one safety exception.',
-    'Maya never sees this chat.', 'Your conversations with Roman',
+    'Maya never sees this chat.', null,
   ],
   [
     'Settings > Roman and AI, v4', agreement('client-ai-v4', copy.AI_CONSENT_PARAGRAPH_PRE57C),
@@ -259,7 +263,7 @@ describe('point 2: after an answer', () => {
     await waitFor(() => expect(read()).toBe(gone));
   });
 
-  it('2: on Messages a name with a full stop in it stays whole', () => {
+  it("2: in Roman's chat a name with a full stop in it stays whole", () => {
     const line = 'J. never sees this chat.';
     const said = (['crisis', 'on', 'off', 'unknown'] as const).map((alert) => romanPrivacyText(line, alert));
     expect(said).toEqual(['J. never sees this chat, with one safety exception.', 'J. never sees this chat, with one safety exception.', line, '']);
@@ -285,12 +289,10 @@ describe('point 4: nothing changes for an account without a coach', () => {
     expect(intro()).toBe(say(KEPT, GONE));
   });
 
-  it.each(STATES)('4: %s, Messages and Settings > Roman and AI tell a client with no coach nothing about one', async (_state, first) => {
+  it.each(STATES)("4: %s, Roman's chat and Settings > Roman and AI tell a client with no coach nothing about one", async (_state, first) => {
     await setUserCache(SOLO);
     mockGetFlags.mockImplementation(first);
-    const inbox = await render(<MessagesInboxScreen navigation={nav} />, { wrapper });
-    await waitFor(() => expect(inbox.getByText('Your conversations with Roman')).toBeTruthy());
-    expect(inbox.queryByText(/never sees/)).toBeNull();
+    expect((await romanChat(wrapper, SOLO))()).toBeNull();
     const ai = await render(<RomanAiConsentScreen navigation={nav} sessionUserId={() => SOLO.id} />, { wrapper });
     expect(ai.getByTestId('roman-ai-no-access')).toBeTruthy();
     expect(ai.queryByTestId('roman-ai-paragraph')).toBeNull();
@@ -309,7 +311,7 @@ const filesWith = (words: RegExp) =>
     .sort();
 
 describe('point 3: the exception stands in one place', () => {
-  it('3: the exception, the crisis sentence and the words on Messages stand in src/lib/romanCrisisSentence.ts alone', () => {
+  it("3: the exception, the crisis sentence and the words in Roman's chat stand in src/lib/romanCrisisSentence.ts alone", () => {
     const one = ['lib/romanCrisisSentence.ts'];
     expect(filesWith(/sees the message that prompted it/)).toEqual(one);
     expect(filesWith(/your coach is told that it happened/)).toEqual(one);
