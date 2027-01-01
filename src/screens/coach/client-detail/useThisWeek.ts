@@ -11,7 +11,7 @@ import { checkInWeek, foodWeek, needsNextMealPage, workoutWeek, type ClientWeek,
 export type ThisWeekRead =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ok'; week: WorkoutWeek; today: string; mayEditPlan: boolean; mayEditDays: boolean; /** What the client shares: where false, the numbers here are none, not zero. */ shares: { workouts: boolean; food: boolean }; food: { logged: number; average: number | null }; target: MacroTarget | null; checkIns: { count: number; toReview: number } };
+  | { kind: 'ok'; week: WorkoutWeek; today: string; mayEditPlan: boolean; mayEditDays: boolean; callPage: boolean; /** What the client shares: where false, the numbers here are none, not zero. */ shares: { workouts: boolean; food: boolean }; food: { logged: number; average: number | null }; target: MacroTarget | null; checkIns: { count: number; toReview: number } };
 
 /** `on`: the Style C file is showing. `active`: This week is the open tab. */
 export function useThisWeek(clientId: string, on: boolean, active: boolean) {
@@ -38,7 +38,7 @@ export function useThisWeek(clientId: string, on: boolean, active: boolean) {
       }
       if (mine !== seq.current) return;
       setRead({
-        kind: 'ok', week: workoutWeek(week, true), today: week.today, mayEditPlan: week.can_edit_days !== false, mayEditDays: week.can_edit_days === true, target,
+        kind: 'ok', week: workoutWeek(week, true), today: week.today, mayEditPlan: week.can_edit_days !== false, mayEditDays: week.can_edit_days === true, callPage: week.call_page === true, target,
         shares: { workouts: week.shared !== false, food: first.consent?.food_macros !== false },
         food: foodWeek(meals, week.today), checkIns: checkInWeek(first.checkIns ?? [], week.week_start),
       });
