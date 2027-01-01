@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import { AccessibilityInfo, DeviceEventEmitter, Dimensions } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { reached, type Drawn } from '../../../testSupport/voiceOver';
@@ -169,6 +169,13 @@ describe.each(['client', 'coach'] as const)('the %s chat', (who) => {
     }
     expect(bad).toEqual([]);
   });
+});
+
+it('the name is one heading, and no heading stands inside it: a web page refuses an h1 in an h1', async () => {
+  mockState = { phase: 'ready', messages: ANSWER, send: jest.fn(async () => 'sent' as const) };
+  const { getByTestId } = await render(<RomanChatScreen surface="client" />);
+  const name = getByTestId('roman-chat-name');
+  expect([name.props.accessibilityRole, within(name).queryAllByRole('header', { includeHiddenElements: true }).filter((e) => e !== name).length]).toEqual(['header', 0]);
 });
 
 it('the greeting is whole while there is room for it, then its first words, and whole again when the keyboard goes', async () => {
