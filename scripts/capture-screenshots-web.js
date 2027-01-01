@@ -68,7 +68,7 @@ const TROUBLE = /did not load|could(?:n.t| not)|unavailable|try again|finish set
       for (const target of SCREENSHOT_TARGETS) {
         // UTC, where the page's clock below reads 5:00 pm, and US English, so every machine takes the same pictures.
         const context = await browser.newContext({ ...devices['iPhone 13 Pro Max'], timezoneId: 'UTC', locale: 'en-US',
-          viewport: { width: size.width / 3, height: size.height / 3 }, deviceScaleFactor: 3 });
+          viewport: { width: size.width / size.scale, height: size.height / size.scale }, deviceScaleFactor: size.scale });
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', (error) => { errors.push(error.message); console.error(error.message); });
@@ -87,7 +87,7 @@ const TROUBLE = /did not load|could(?:n.t| not)|unavailable|try again|finish set
         const dir = path.join(out, `${size.width}x${size.height}`);
         fs.mkdirSync(dir, { recursive: true });
         try {
-          await page.goto(`${url}/screenshot/${target.slug}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
+          await page.goto(`${url}/screenshot/${target.slug}${size.store === 'google' ? '?store=google' : ''}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
           await page.getByTestId(`screenshot-${target.slug}`).waitFor({ timeout: 180000 });
           let ready = page.getByText(target.readyText, { exact: false });
           if (target.readyTextSwitchOn) ready = ready.or(page.getByText(target.readyTextSwitchOn, { exact: false }));

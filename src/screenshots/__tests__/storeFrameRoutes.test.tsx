@@ -240,7 +240,8 @@ describe('App Store frames in screenshot mode', () => {
   it('07-shopping stands on the planned week and has food bought and food to get', async () => {
     const list = await wordsOf('07-shopping');
     const [left] = numbersIn(list, /Shopping (\d+)/);
-    expect(left).toBeGreaterThan(5);
+    expect(left).toBe(5);
+    expect(list).toMatch(/Checked \( ?5/);
     expect(list).toMatch(/From \d+ days of your plan/);
     expect(list).toContain('Salmon, sweet potato, asparagus on');
   }, 60000);

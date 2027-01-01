@@ -79,8 +79,10 @@ describe('screenshot targets', () => {
     expect(SCREENSHOT_CAPTIONS.map((c) => c.id)).toEqual([1, 3, 5, 7, 9, 11, null, null, null, null]);
     expect(SCREENSHOT_CAPTIONS.every((c) => !('b' in c))).toBe(true);
     expect(screenshotState(SCREENSHOT_TARGETS[2], { exercises: '[]' }).routes[0]).toEqual({
-      name: 'WorkoutTab', state: { routes: [{ name: 'ActiveWorkout', params: { exercises: '[]' } }] },
+      name: 'WorkoutTab', state: { index: 0, routes: [{ name: 'ActiveWorkout', params: { exercises: '[]' } }] },
     });
+    // The program stands over the list it was opened from, so the page has its way back.
+    expect(screenshotState(SCREENSHOT_TARGETS[9]).routes[0]).toEqual({ name: 'Templates', state: { index: 1, routes: [{ name: 'ProgramsLibrary' }, { name: 'ProgramEditor' }] } });
   });
 });
 
