@@ -1,9 +1,10 @@
 /** RUN-LOG-M: the runs Train shows: those of the server, those this phone keeps until there is a signal, and a clock that runs. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { useQueries } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { exerciseHistoryApi } from '../../../api/exerciseHistoryApi';
-import { listUnsentWorkouts, workoutSyncEvents, type UnsentWorkout } from '../../../offline';
+import { workoutSyncEvents } from '../../../offline';
+import { listUnsentWorkouts, type UnsentWorkout } from '../../../offline/unsentWorkouts';
 import { loadRunDraft } from '../../../storage/runDraft';
 import { logger } from '../../../utils/logger';
 import { YOUR_COACH, atStart, firstNameOrNull } from '../../../utils/userName';
@@ -43,15 +44,9 @@ export function useRuns(rows: readonly LoggedRunRow[], userId: string | undefine
 }
 
 /** What the coach wrote back to a run, read where the app reads it already: in the history of its exercise. */
-export function useRunComments(runs: readonly SavedRun[], on: boolean): (run: SavedRun | null) => { coach: string; body: string } | null {
-  const names = [...new Set(runs.filter((run) => run.id).map((run) => run.kind.exercise))];
-  const found = useQueries({
-    queries: names.map((name) => ({
-      queryKey: ['workouts', 'exercise-history', name], queryFn: () => exerciseHistoryApi.get(name), enabled: on, staleTime: 60_000, retry: false,
-    })),
-  });
-  return (run) => {
-    const said = run?.id ? found.flatMap(({ data }) => data?.sessions ?? []).find((one) => one.workout_id === run.id)?.coach_comments?.[0] : undefined;
-    return said?.body ? { coach: firstNameOrNull(said.coach_name) ?? atStart(YOUR_COACH), body: said.body } : null;
-  };
+export function useRunComment(run: SavedRun | null, on: boolean): { coach: string; body: string } | null {
+  const name = run?.kind.exercise ?? '';
+  const { data } = useQuery({ queryKey: ['workouts', 'exercise-history', name], queryFn: () => exerciseHistoryApi.get(name), enabled: on && !!run?.id, staleTime: 60_000, retry: false });
+  const said = run?.id ? data?.sessions?.find((one) => one.workout_id === run.id)?.coach_comments?.[0] : undefined;
+  return said?.body ? { coach: firstNameOrNull(said.coach_name) ?? atStart(YOUR_COACH), body: said.body } : null;
 }

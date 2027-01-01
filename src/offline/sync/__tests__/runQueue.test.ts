@@ -13,7 +13,8 @@ jest.mock('../../../services/api', () => ({
 
 import { RUN_KINDS, runPayload } from '../../../utils/run/runLog';
 import { __resetDatabaseForTests } from '../../database';
-import { listUnsentWorkouts, queueWorkout, sendQueuedWorkout } from '../..';
+import { queueWorkout, sendQueuedWorkout } from '../..';
+import { listUnsentWorkouts } from '../../unsentWorkouts';
 
 const began = new Date(2027, 0, 1, 18, 30).getTime();
 const body = (meters = 4988.97) => runPayload({ kind: RUN_KINDS[0], day: '2027-01-01', began, seconds: 1680, meters, felt: 6, words: '' }, 'imperial');

@@ -1,13 +1,15 @@
 /** RUN-LOG-M: Train's rows for runs: the clock that runs, the runs of today with their numbers, and the way to log one. */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
+import { usePreferences } from '../../../hooks/usePreferences';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, typography } from '../../../theme/tokens';
-import { hourText, numbersText, runKind, unitFor, type SavedRun, type UnitSystem } from '../../../utils/run/runLog';
+import { hourText, numbersText, runKind, runSentence, unitFor, type SavedRun } from '../../../utils/run/runLog';
 import type { RunAnswers } from '../../../utils/run/runAnswers';
 import { runWords as w } from './runWords';
+import { useRunComment } from './useRuns';
 
 type Row = { title: string; line?: string; comment?: string; icon: 'chevron-forward' | 'checkmark' | 'time-outline'; onPress: () => void; testID: string };
 function RunRow({ title, line, comment, icon, onPress, testID }: Row) {
@@ -37,20 +39,28 @@ export function RunningClock({ clock, onOpen }: { clock: RunAnswers | null; onOp
     </View>
   );
 }
-export function TrainRuns({ runs, system, commentOf, onLog, onOpen }: {
-  runs: readonly SavedRun[]; system: UnitSystem; commentOf: (run: SavedRun) => { coach: string; body: string } | null; onLog: () => void; onOpen: (run: SavedRun) => void;
-}): React.ReactElement {
+/** A run on Train. Its units and the coach's line are asked for here, so a day without a run asks for neither. */
+function LoggedRun({ run, coached, onPress, testID }: { run: SavedRun; coached: boolean; onPress: () => void; testID: string }) {
+  const system = usePreferences().prefs.units;
+  const said = useRunComment(run, coached);
+  return <RunRow title={run.kind.word} line={numbersText(run, unitFor(run.kind, system))} comment={said ? `${said.coach}: ${said.body}` : undefined} icon="checkmark" onPress={onPress} testID={testID} />;
+}
+/** The same of a run among the workouts before it: one sentence, and what the coach wrote back. */
+export function RunLines({ run, coached, style }: { run: SavedRun; coached: boolean; style: StyleProp<TextStyle> }): React.ReactElement {
+  const system = usePreferences().prefs.units;
+  const said = useRunComment(run, coached);
+  const sentence = runSentence(run, system);
+  return (
+    <>
+      {sentence ? <Text style={style}>{sentence}</Text> : null}
+      {said ? <Text style={style}>{`${said.coach}: ${said.body}`}</Text> : null}
+    </>
+  );
+}
+export function TrainRuns({ runs, coached, onLog, onOpen }: { runs: readonly SavedRun[]; coached: boolean; onLog: () => void; onOpen: (run: SavedRun) => void }): React.ReactElement {
   return (
     <View style={styles.rows} testID="train-runs">
-      {runs.map((run, i) => {
-        const said = commentOf(run);
-        return (
-          <RunRow
-            key={run.id ?? run.key ?? i} title={run.kind.word} line={numbersText(run, unitFor(run.kind, system))} comment={said ? `${said.coach}: ${said.body}` : undefined}
-            icon="checkmark" onPress={() => onOpen(run)} testID={`train-run-${i}`}
-          />
-        );
-      })}
+      {runs.map((run, i) => <LoggedRun key={run.id ?? run.key ?? i} run={run} coached={coached} onPress={() => onOpen(run)} testID={`train-run-${i}`} />)}
       <RunRow title={w.log} icon="chevron-forward" onPress={onLog} testID="train-log-run" />
     </View>
   );

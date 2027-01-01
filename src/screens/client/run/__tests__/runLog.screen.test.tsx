@@ -184,6 +184,9 @@ describe('a run that is over', () => {
     const row = await screen.findByTestId('train-run-0');
     expect(row.props.accessibilityLabel).toBe('Outdoor run. 3.1 miles, 28 min');
     expect(screen.getByTestId('train-start')).toBeTruthy();
+    // As drawn: under Start, in sight without a scroll, and over the list of exercises.
+    const order = screen.getAllByTestId(/^(train-start|train-run-0|train-log-run|train-details)$/).map((one) => one.props.testID as string);
+    expect(order).toEqual(['train-start', 'train-run-0', 'train-log-run', 'train-details']);
     expect(screen.getByText('3.1 miles in 28 min, 9:02 a mile')).toBeTruthy(); // in Recent workouts, and no sets
     expect(screen.queryByText('1 set')).toBeNull();
   });
