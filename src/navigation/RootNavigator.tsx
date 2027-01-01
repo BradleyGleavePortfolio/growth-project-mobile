@@ -484,6 +484,7 @@ export default function RootNavigator() {
   // NAME-ASK-2-M: after the name question that bootstrap runs behind the question's own page, not `loading`.
   // SIGNED-IN-STAYS-IN-M: after a sign-in it runs in `unauthenticated`, behind the waiting view (enteringApp).
   const clientPastAgeCheck = useRef(false);
+  const appJustOpened = useRef(true); // SPEED-13: until the first start has run
   useEffect(
     () =>
       onAgeConfirmationRequired(() => {
@@ -742,6 +743,8 @@ export default function RootNavigator() {
   }, []);
 
   const bootstrapAuth = async () => {
+    const firstStart = appJustOpened.current;
+    appJustOpened.current = false;
     // START-HANG-134 (B35): latest bootstrap wins. A run overtaken by a newer
     // one (an auth event during a cold start, or Try again) commits nothing,
     // so a slow earlier run can never overwrite the newer outcome.
@@ -824,12 +827,12 @@ export default function RootNavigator() {
             role: 'coach',
           });
         }
-        // SPEED-13: the server has called this account's setup done on this phone: in at once. The round trip below could only say
-        // so again, and with a weak signal Home stood still for it at every start. Sign-out removes the mark (services/authActions).
-        // A coach with no name here goes the long way, where the name is asked for.
+        // SPEED-13: the server has called this account's setup done on this phone: in at once when the app opens. The round trip
+        // below could only say so again, and with a weak signal Home stood still for it at every opening. Every later start (a sign-in,
+        // the app in front again) still asks, and so does one for a coach with no name here. Sign-out removes the mark (authActions).
         const setupMark = typeof user.id === 'string' && user.id ? `coach.onboarding.is_complete:${user.id}` : null;
         const readMark = async () => (setupMark ? prefsStorage.getStringAsync(setupMark) : undefined);
-        if (!askName && (await withStartupTimeout(readMark(), 'coach setup mark', COACH_DRAFT_READ_MS).catch(() => undefined)) === 'true') {
+        if (firstStart && !askName && (await withStartupTimeout(readMark(), 'coach setup mark', COACH_DRAFT_READ_MS).catch(() => undefined)) === 'true') {
           setAuthState('coach');
           return;
         }
@@ -850,11 +853,12 @@ export default function RootNavigator() {
             api.get<{ is_complete: boolean }>('/coach/onboarding'),
             'coach setup',
           );
-          if (onboardingRes.data.is_complete === false) {
+          const done = onboardingRes.data.is_complete;
+          if (setupMark && held()) void (done === true ? prefsStorage.set(setupMark, 'true') : prefsStorage.delete(setupMark)).catch(() => undefined);
+          if (done === false) {
             setAuthState('coach_wizard');
             return;
           }
-          if (onboardingRes.data.is_complete === true && setupMark && held()) void prefsStorage.set(setupMark, 'true').catch(() => undefined);
           if ((await serverName) === 'nameless') {
             setAuthState('name_ask');
             return;

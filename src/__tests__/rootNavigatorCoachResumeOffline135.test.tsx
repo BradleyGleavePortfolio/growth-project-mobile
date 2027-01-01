@@ -92,6 +92,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import RootNavigator, { COACH_DRAFT_READ_MS } from '../navigation/RootNavigator';
 import { queryClient } from '../services/queryClient';
+import { authEvents } from '../utils/authEvents';
 import { STARTUP_CEILING_MS, STARTUP_STEP_TIMEOUT_MS } from '../lib/startupTimebox';
 
 const NEVER = () => new Promise<never>(() => undefined);
@@ -272,6 +273,22 @@ describe('SPEED-13: a coach whose setup the server has called done on this phone
     await advance(100);
     expect(routed(r)).toEqual({ coach: true, wizard: false });
     expect(mockApiGet.mock.calls.filter(([path]) => path === '/coach/onboarding')).toEqual([]);
+  });
+
+  it('a later start still asks, and an answer that takes it back takes the mark away', async () => {
+    await signInCoach(null);
+    const mark = `prefs:coach.onboarding.is_complete:${COACH.id}`;
+    await AsyncStorage.setItem(mark, 'true');
+    mockApiGet.mockResolvedValue({ data: { is_complete: false } });
+    const heard: (() => void)[] = [];
+    jest.spyOn(authEvents, 'onAuthChange').mockImplementation((again) => { heard.push(again as () => void); return () => undefined; });
+    const r = await mount();
+    await advance(100);
+    expect(routed(r)).toEqual({ coach: true, wizard: false });
+    await act(async () => heard.forEach((again) => again()));
+    await advance(500);
+    expect(routed(r)).toEqual({ coach: false, wizard: true });
+    expect(await AsyncStorage.getItem(mark)).toBeNull();
   });
 
   it('the mark is this account’s: another coach on the same phone is asked about', async () => {

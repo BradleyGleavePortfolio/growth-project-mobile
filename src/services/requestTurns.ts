@@ -49,7 +49,7 @@ export function askedTogether<T>(read: () => Promise<T>): () => Promise<T> {
   return () => {
     if (!now) {
       now = read();
-      setTimeout(() => { now = null; }, 0);
+      void Promise.resolve().then(() => { now = null; });
     }
     return now;
   };
