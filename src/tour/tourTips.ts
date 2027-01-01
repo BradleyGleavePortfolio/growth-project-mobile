@@ -18,8 +18,8 @@ type Tip = (who: TipReader) => string | null;
 
 export const tourTips = {
   train: ({ coached, coachFirst }) => (coached
-    ? `This is Train. ${atStart(coachFirst)}'s workouts appear here, one day at a time. Quick workout works any time.`
-    : 'This is Train. Quick workout works any time. Your own routines live here too.'),
+    ? `This is Train. ${atStart(coachFirst)}'s workouts appear here, one day at a time. Your own workout works any time.`
+    : 'This is Train. Your own workout works any time. Your own routines live here too.'),
   food: ({ coached, coachFirst }) => (coached
     ? `This is Food. Meals ${coachFirst} plans for you appear here, ready to log. You can also search for any food.`
     : 'This is Food. Search for a food, or enter it by hand.'),

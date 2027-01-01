@@ -30,6 +30,8 @@ const SERIF = 'CormorantGaramond_500Medium';
 const LIT = 'CormorantGaramond_600SemiBold';
 /** Android cuts a text off at its box: this much of the air that `trim` takes away stays in it, as padding. */
 const BOX = 1.211;
+/** Between the button and the second one. */
+const SECOND = 12;
 /** Two taps on the button closer than this are one, also when the page changed under the finger: Send stands where the last Done stood. */
 const ONE_TAP_MS = 500;
 let tappedAt = 0;
@@ -43,6 +45,8 @@ export interface LineDraw extends LinePiece {
   spoken?: string;
   /** A large number that counts: what it says now, in the place and the size of `text`. */
   shown?: string;
+  /** A large number that nobody knows yet: its place stays empty, only the unit is drawn. */
+  blank?: boolean;
   /** Draws the piece itself (a clip, chips, numbers to tap), or puts something round what the frame drew (`drawn`). */
   draw?: (row: LineRow<LineDraw>, colors: LineColors, drawn: React.ReactElement | null) => React.ReactNode;
 }
@@ -67,6 +71,12 @@ export interface LinePageProps {
   /** barParts of the workout. */
   bar?: readonly number[];
   button?: LineButton;
+  /** A second way on, in outline under the button (FREE-WORKOUT). */
+  second?: LineButton;
+  /** "Finish" beside the dots: a workout that nothing plans ends when the client says so. */
+  onFinish?: () => void;
+  /** Takes the place of the middle that scrolls: a long list that scrolls by itself. */
+  body?: React.ReactNode;
   /** From top to bottom: lines that belong together are one group. */
   groups?: ReadonlyArray<ReadonlyArray<LineDraw>>;
   /** The keyboard is up for a field of this page: the button stands 12 over it. */
@@ -155,7 +165,7 @@ function Bar({ parts, colors, room }: { parts: readonly number[]; colors: LineCo
   );
 }
 
-function BigButton({ label, look = 'full', onPress, busy = false, off = false, spoken, colors, col, scale }: LineButton & { colors: LineColors; col: number; scale: number }) {
+function BigButton({ label, look = 'full', onPress, busy = false, off = false, spoken, colors, col, scale, testID = 'line-button' }: LineButton & { colors: LineColors; col: number; scale: number; testID?: string }) {
   const size = fitButton(label, sizes(col + 2 * GUTTER, 0, scale).button, col);
   const outline = look === 'outline';
   const still = useReducedMotion();
@@ -178,7 +188,7 @@ function BigButton({ label, look = 'full', onPress, busy = false, off = false, s
       accessibilityRole="button"
       accessibilityLabel={spoken ?? label}
       accessibilityState={{ disabled: inert, busy }}
-      testID="line-button"
+      testID={testID}
       style={(state) => [styles.button, pressed(state)]}
     >
       {look === 'full' ? null : <View testID="line-edge" style={[styles.filled, styles.edge, { borderColor: colors.edge }]} />}
@@ -207,13 +217,13 @@ function Figure({ row, unitSize, color }: { row: LineRow<LineDraw>; unitSize: nu
   const at = (s: number): TextStyle => ({ fontSize: s, lineHeight: serifLine(s), marginTop: 0.6435 * size - base(s), color });
   return (
     <View style={[styles.figure, { height }]}>
-      <Text allowFontScaling={false} numberOfLines={1} style={[styles.figureText, at(size), { marginLeft: left, letterSpacing: -0.02 * size, fontVariant: ['lining-nums', 'tabular-nums'] }]}>{figure}</Text>
+      <Text allowFontScaling={false} numberOfLines={1} style={[styles.figureText, at(size), { marginLeft: left, letterSpacing: -0.02 * size, fontVariant: ['lining-nums', 'tabular-nums'] }, row.piece?.blank && styles.unseen]}>{figure}</Text>
       {unit ? <Text allowFontScaling={false} numberOfLines={1} style={[styles.figureText, at(unitSize), { marginLeft: 12 - 0.02 * size, letterSpacing: -0.012 * unitSize }]}>{unit}</Text> : null}
     </View>
   );
 }
 
-export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, groups, typing = false, over, refreshControl, children, testID }: LinePageProps): React.ReactElement {
+export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, second, onFinish, body, groups, typing = false, over, refreshControl, children, testID }: LinePageProps): React.ReactElement {
   const { width: W, height: H, fontScale } = useWindowDimensions();
   const scale = fontScale || 1;
   const insets = useScreenInsets();
@@ -223,7 +233,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
   const under = foot(insets.bottom, typing);
   // How high the middle is: worked out for the first picture, then as the phone laid it out (the band without a signal, the keyboard).
   const [laid, setLaid] = useState<number | null>(null);
-  const room = laid ?? H - insets.top - TOP_ROW - (button ? BUTTON + under : 0);
+  const room = laid ?? H - insets.top - TOP_ROW - (button ? BUTTON + under : 0) - (second ? BUTTON + SECOND : 0);
   // A coach's note that was cut: a tap opens it, a second one closes it. Another note begins closed.
   const [opened, setOpened] = useState<string | null>(null);
   const italic = StyleSheet.flatten(useCoachItalic('CormorantGaramond_500Medium_Italic')) ?? null;
@@ -293,9 +303,14 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
       <KeyboardAvoidingView style={[styles.fill, { paddingTop: insets.top }]} keyboardVerticalOffset={keyboardOffset}>
         <View style={styles.top} testID="line-top">
           {top === 'back' ? <TopIcon name="back" onPress={onBack} color={colors.soft} /> : bar ? <Bar parts={bar} colors={colors} room={s.col - TOP_ROW - 8} /> : null}
+          {onFinish ? (
+            <Pressable onPress={onFinish} accessibilityRole="button" accessibilityLabel={lineWords.finish} testID="line-finish-top" style={(state) => [styles.finish, pressed(state)]}>
+              <Text allowFontScaling={false} style={{ fontFamily: 'Inter_600SemiBold', fontSize: s.label, lineHeight: interLine(s.label), color: colors.ink }}>{lineWords.finishTop}</Text>
+            </Pressable>
+          ) : null}
           <TopIcon name={top === 'cross' ? 'cross' : 'dots'} onPress={onTop} color={colors.soft} right />
         </View>
-        <View style={styles.middle}>
+        {body ? <View style={styles.middle}>{body}</View> : <View style={styles.middle}>
           <ScrollView
             ref={scroll}
             style={styles.fill}
@@ -312,8 +327,13 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
             {over ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{over(rows, colors)}</View> : null}
           </ScrollView>
           {more ? <LinearGradient testID="line-fade" pointerEvents="none" colors={[`${colors.page}00`, colors.page]} style={styles.fade} /> : null}
-        </View>
-        {button ? <View style={[styles.foot, { paddingBottom: under }]}><BigButton {...button} colors={colors} col={s.col} scale={scale} /></View> : null}
+        </View>}
+        {button ? (
+          <View style={[styles.foot, { paddingBottom: under }]}>
+            <BigButton {...button} colors={colors} col={s.col} scale={scale} />
+            {second ? <View style={styles.second}><BigButton {...second} look="outline" testID="line-second" colors={colors} col={s.col} scale={scale} /></View> : null}
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     </View>
   );
@@ -326,6 +346,7 @@ const styles = StyleSheet.create({
   words: { alignSelf: 'flex-start' },
   link: { textDecorationLine: 'underline' },
   top: { height: TOP_ROW, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: GUTTER },
+  finish: { height: TOP_ROW, justifyContent: 'center', paddingLeft: 8 },
   icon: { width: TOP_ROW, height: TOP_ROW, justifyContent: 'center' },
   iconRight: { alignItems: 'flex-end', marginLeft: 'auto' },
   bar: { flex: 1, flexDirection: 'row' },
@@ -339,6 +360,8 @@ const styles = StyleSheet.create({
   figureText: { fontFamily: SERIF },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FADE },
   foot: { paddingHorizontal: GUTTER },
+  second: { marginTop: SECOND },
+  unseen: { opacity: 0 },
   button: { height: BUTTON, paddingHorizontal: 20, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   filled: { ...StyleSheet.absoluteFill },
   edge: { borderWidth: 1, borderRadius: radius.chip },

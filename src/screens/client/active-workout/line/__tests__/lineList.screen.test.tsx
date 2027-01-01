@@ -1,6 +1,6 @@
 /**
  * LINE-MENU-M: all exercises of the workout, on the real workout screen: how far each is, the way to any of them, the sets of a
- * done one, their order, one more, and the list of a workout with nothing in it.
+ * done one, their order, and one more.
  */
 import * as library from '@testing-library/react-native';
 import { screen, within } from '@testing-library/react-native';
@@ -202,14 +202,4 @@ it('one more: it stands at the end of the list, which stays open', async () => {
   await tap('line-button');
   await choose('Bench Dip');
   expect([page(), entries()]).toEqual(['list', ['Calf Raise. 3 sets, 50 lb', 'Bench Dip. 3 sets, 10 times']]);
-});
-
-it('a Quick Workout with nothing in it: what to do, and the way to do it', async () => {
-  world.catalog = [{ id: 'dip', name: 'Bench Dip', muscle: 'triceps', equipment: '' }];
-  await open([], true);
-  expect([page(), button(), entries()]).toEqual(['list', 'Add exercise', []]);
-  says('No exercises yet. Add the first one below.');
-  await tap('line-button');
-  await choose('Bench Dip');
-  expect(page()).toBe('now');
 });

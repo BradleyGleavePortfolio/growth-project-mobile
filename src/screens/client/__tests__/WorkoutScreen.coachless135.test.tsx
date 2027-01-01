@@ -70,7 +70,7 @@ const COACHED: CurrentUser = { ...SOLO, coach_id: 'coach-1' };
 
 async function mount() {
   const view = await render(<WorkoutScreen />);
-  await waitFor(() => expect(view.getByText('Quick workout')).toBeTruthy());
+  await waitFor(() => expect(view.getByText('Your own workout')).toBeTruthy());
   return view;
 }
 
@@ -84,14 +84,14 @@ beforeEach(() => {
 });
 
 describe('Train header: no Coach guidelines icon, with a coach or without (B22/B29, STORE-ROWS-M)', () => {
-  it('a client with no coach sees no Coach guidelines button; Exercise library and Quick workout stay', async () => {
+  it('a client with no coach sees no Coach guidelines button; Exercise library and Your own workout stay', async () => {
     const view = await mount();
     expect(view.queryByLabelText('Coach guidelines')).toBeNull();
     expect(view.queryByTestId('workout-coach-guidelines')).toBeNull();
     await fireEvent.press(view.getByLabelText('Exercise library'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ExerciseLibrary');
-    await fireEvent.press(view.getByLabelText('Quick workout'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' });
+    await fireEvent.press(view.getByLabelText('Your own workout'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', { routineName: 'Your own workout', exercises: '[]' });
     expect(mockNavigate).not.toHaveBeenCalledWith('CoachGuidelines');
   });
 

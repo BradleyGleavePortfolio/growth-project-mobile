@@ -93,6 +93,7 @@ import { ExerciseCard, type ExerciseCardProps } from './active-workout/ExerciseC
 import { SupersetCard } from './active-workout/SupersetCard';
 import { ExercisePicker } from './active-workout/ExercisePicker';
 import { LineWorkout } from './active-workout/line/LineWorkout';
+import { freeName, givenName, routineFrom } from './active-workout/line/freeWorkout';
 import type { LineEngine } from './active-workout/line/lineModel';
 import { LINE_PAGES } from './active-workout/line/lineSwitch';
 import { lineWords } from './active-workout/line/lineWords';
@@ -103,7 +104,7 @@ import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
 import { assignedWork, countedSets } from './active-workout/assignedWork';
-import { addExercise, byRow, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
+import { addExercise, byRow, completedExercisePayload, freeSessionExercise, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
@@ -173,6 +174,8 @@ export default function ActiveWorkoutScreen() {
   const [own, setOwn] = useState<OpenedWorkout>(() => openedWorkout(route.params));
   const askedForRef = useRef(route.params.assignmentId); // the workout whose Start opened this; a saved one taken up instead renames the params
   const { routineName, exercisesJson, assignmentId, logDay } = own;
+  // FREE-WORKOUT: nobody planned it. It begins with no exercise, grows set by set, and ends when the client says so.
+  const free = LINE_PAGES && !assignmentId && exercisesJson === '[]';
   // Set by the Workouts tab "Resume workout" card: adopt the saved session
   // without asking again.
   const resumeRequested = (route.params as { resume?: boolean }).resume === true;
@@ -763,7 +766,8 @@ export default function ActiveWorkoutScreen() {
       // the round, a rest that still runs is over.
       const rest = sessionExercises[exIdx].restSec ?? 0;
       // LINE-FRAME-M: after the last set of the workout there is nothing to rest for: the last page opens.
-      if (LINE_PAGES && !nextSet(sessionExercisesRef.current)) openSummary();
+      // A free one goes on for as long as the client wants: a rest, and the two ways on.
+      if (LINE_PAGES && !free && !nextSet(sessionExercisesRef.current)) openSummary();
       else if (closesRound(sessionExercisesRef.current, exIdx, setIdx)) startRest(rest, exIdx);
       else endRest();
     } else {
@@ -784,7 +788,7 @@ export default function ActiveWorkoutScreen() {
         ...updated[exIdx],
         sets: [...updated[exIdx].sets, {
           // After a hold that was stopped early: the seconds it was started with, not the ones that were held.
-          reps: (lastSet?.completed && lastSet.startedWith) || lastSet?.reps || 10,
+          reps: (lastSet?.completed && lastSet.startedWith) || lastSet?.reps || (free ? 0 : 10),
           weight: lastSet?.weight || 0,
           completed: false,
           // Another set of a coach's bodyweight exercise stays at the coach's 0.
@@ -895,13 +899,13 @@ export default function ActiveWorkoutScreen() {
   const addExerciseToSession = (exercise: Exercise) => {
     setSessionExercises((prev) => swapIndex === null
       ? addExercise(prev, exercise, defaultSessionExercises)
-      : swapExercise(prev, swapIndex, exercise, defaultSessionExercises));
+      : swapExercise(prev, swapIndex, exercise, defaultSessionExercises, free));
     setShowAddModal(false);
     setSwapIndex(null);
     // Behind the sets that were done with the old one, else in its place; by the id it has there, as one the coach planned keeps the plan's.
     if (swapIndex !== null) {
       const at = swapIndex + Number(sessionExercises[swapIndex].sets.some((s) => s.completed));
-      swappedRef.current?.(at, swapExercise(sessionExercises, swapIndex, exercise, defaultSessionExercises)[at].exerciseId);
+      swappedRef.current?.(at, swapExercise(sessionExercises, swapIndex, exercise, defaultSessionExercises, free)[at].exerciseId);
     }
   };
 
@@ -1028,13 +1032,15 @@ export default function ActiveWorkoutScreen() {
           // The exact POST /workouts body. Queued on the phone first (one row
           // for the whole workout) and sent as-is, now or by the background
           // sync once there is signal.
+          const saveDay = workoutSaveDay(sessionStartMsRef.current, logDay);
+          const savedName = free ? freeName(routineName, sessionExercises, saveDay) : routineName;
           const workoutPayload = {
             // The server keeps a calendar date (@db.Date): the client's own
             // local day the workout began, so finishing after midnight keeps
             // the start day (the shared rule in utils/workout/workoutDay); or
             // the missed day she logs it for (MISSED-DAY-LOG-M).
-            date: workoutSaveDay(sessionStartMsRef.current, logDay),
-            workout_name: routineName || 'Workout',
+            date: saveDay,
+            workout_name: savedName || 'Workout',
             workout_type: 'strength',
             duration_minutes: durationMinutes,
             notes: workoutNotes,
@@ -1060,7 +1066,7 @@ export default function ActiveWorkoutScreen() {
               clientKey: queueKey,
               payload: workoutPayload,
               userId: userId || null,
-              sessionName: routineName,
+              sessionName: savedName,
               durationMinutes,
               assignment: assignmentId
                 ? {
@@ -1342,7 +1348,7 @@ export default function ActiveWorkoutScreen() {
                 }
                 // LINE-DONE-M: on the "Line by line" pages Done leads back to the last page once every set is done; with
                 // sets left it marks the next one, and the way back is Finish workout behind the dots.
-                const button = !LINE_PAGES ? 'Finish' : nextSet(sessionExercises) ? lineWords.finish : lineWords.done;
+                const button = !LINE_PAGES || free ? 'Finish' : nextSet(sessionExercises) ? lineWords.finish : lineWords.done;
                 Alert.alert(
                   'Workout not saved yet',
                   `${reason.replace(/\.?$/, '.')} The sets stay on this screen. Check the connection, then tap ${button} again.`,
@@ -1623,11 +1629,23 @@ export default function ActiveWorkoutScreen() {
   if (LINE_PAGES) {
     // The coach's sets that were taken out count here too, as in what Finish saves.
     const { done: completedSets, sets: totalSets } = countedSets(assignedWork(sessionExercises, defaultSessionExercises));
+    const nameOfFree = freeName(routineName, sessionExercises, workoutSaveDay(sessionStartMsRef.current, logDay));
     const engine: LineEngine = {
       // As today's page (summaryFirst): without a coach nothing speaks of one. The day is still marked done.
       assignmentId: romanLocked ? undefined : assignmentId, past: !!logDay,
+      free: free ? {
+        add: (picked, at) => setSessionExercises((prev) => [...prev.slice(0, at), ...picked.map(freeSessionExercise), ...prev.slice(at)]),
+        given: givenName(routineName), name: nameOfFree, rename: (name) => setOwn((was) => ({ ...was, routineName: name })),
+        saveRoutine: () => workoutApi.createRoutine(routineFrom(nameOfFree, sessionExercises)).then(() => {
+          queryClient?.invalidateQueries({ queryKey: ['routines'] }).catch(() => undefined);
+          return true;
+        }, (error: unknown) => {
+          logger.warn('workout.free.save-routine', { error: normalizeError(error) });
+          return false;
+        }),
+      } : undefined,
       ready: hydrated, name: routineName, exercises: sessionExercises, blocks, history, historyState, bodyWeight,
-      totals: { done: completedSets, sets: totalSets }, clock: formatTime(timer), minutes: summaryMinutes ?? Math.round(timer / 60),
+      totals: { done: completedSets, sets: free ? completedSets : totalSets }, clock: formatTime(timer), minutes: summaryMinutes ?? Math.round(timer / 60),
       rest: { on: restActive, seconds: restSeconds, total: restTotalRef.current, add: addRest, end: endRest },
       finished: {
         open: summaryOpen, status: notSent ? 'notSent' : saving || sentByPhone ? 'sending' : 'open', records: summary.records,

@@ -81,6 +81,9 @@ export function moveExercise(exercises: SessionExercise[], index: number, direct
   return blocks.flat().map((i) => exercises[beside === undefined ? i : i === index ? beside : i === beside ? index : i]);
 }
 
+/** FREE-WORKOUT: in a workout that nothing plans an exercise begins with one set, and nobody made a number up for it. */
+export const freeSessionExercise = (exercise: Exercise): SessionExercise => ({ ...newSessionExercise(exercise), sets: [{ weight: 0, reps: 0, completed: false }] });
+
 export function newSessionExercise(exercise: Exercise): SessionExercise {
   return {
     exerciseId: exercise.id,
@@ -161,8 +164,12 @@ export function addExercise(exercises: SessionExercise[], exercise: Exercise, op
  * A swap affects unlogged work only; logged sets retain their real exercise identity. In a superset every set keeps its
  * round, so the new exercise goes on where the old one stopped; with nothing left to do it takes all its rounds again.
  */
-export function swapExercise(list: SessionExercise[], index: number, replacement: Exercise, opened: readonly SessionExercise[] = []) {
+export function swapExercise(list: SessionExercise[], index: number, replacement: Exercise, opened: readonly SessionExercise[] = [], free = false) {
   const original = list[index];
+  if (free) {
+    const done = original.sets.filter((s) => s.completed);
+    return [...list.slice(0, index), ...(done.length ? [{ ...original, sets: done }] : []), freeSessionExercise(replacement), ...list.slice(index + 1)];
+  }
   const exercises = forEachOther(list, original, replacement, opened);
   const superset = original.superset === undefined ? null : { superset: original.superset, ownRestSec: original.ownRestSec };
   const sets = superset ? original.sets.map((s, i) => ({ ...s, round: roundOf(original, i) })) : original.sets;

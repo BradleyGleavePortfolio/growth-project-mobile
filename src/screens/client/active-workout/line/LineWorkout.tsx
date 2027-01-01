@@ -2,6 +2,8 @@
  * LINE-FRAME-M: which of the "Line by line" pages stands in front of a workout. The last page when it was opened (its last
  * set was done, or "Finish workout" was tapped); the rest while one runs; two exercises back to back when the set stands in
  * a superset; else the one set to do. What stands behind the dots lies over all of them. Everything else is the engine's.
+ * FREE-WORKOUT: with nothing planned it begins with "Add an exercise", after each Done the client says what comes next, and only
+ * "Finish" opens the last page.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -11,7 +13,9 @@ import { YOUR_COACH, firstNameOrNull } from '../../../../utils/userName';
 import { previousSets } from '../sessionQuality';
 import { nextSet } from '../supersetRounds';
 import { useClipSlot } from './clipSlot';
+import { LineAdd } from './LineAdd';
 import { LineDone } from './LineDone';
+import { LineFreeDone } from './LineFreeDone';
 import { LineList } from './LineList';
 import { LineMenu } from './LineMenu';
 import { LineNotes } from './LineNotes';
@@ -19,7 +23,7 @@ import { LineNow, type LineSetProps } from './LineNow';
 import { LinePair } from './LinePair';
 import { LineRest } from './LineRest';
 import { useBack } from './LineRows';
-import { lastDone, nextAt, pairAt, type Cursor, type LineEngine } from './lineModel';
+import { doneOf, lastDone, nextAt, pairAt, type Cursor, type LineEngine } from './lineModel';
 import { lineColors } from './lineRules';
 import type { Zeros } from './LitNumbers';
 import { useHold } from './useHold';
@@ -38,15 +42,16 @@ interface Picked extends Cursor {
   under?: Picked | null;
 }
 
-export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElement {
-  const { exercises, ready, rest, finished } = engine;
+export function LineWorkout({ engine: given }: { engine: LineEngine }): React.ReactElement {
+  const { exercises, ready, rest, finished, free } = given;
+  const engine: LineEngine = free ? { ...given, add: () => setBehind('add') } : given;
   const coach = useCoachName(engine.assignmentId);
   const [picked, setPicked] = useState<Picked | null>(null);
   const still = (one: Picked | null = null) => (one && exercises[one.exercise]?.exerciseId === one.id ? one : null);
   const cursor = still(picked);
   const under = still(cursor?.under);
   // What stands behind the dots, one page at a time: a cross or Back leads to the workout. `notes`: of an exercise, or of all (null).
-  const [behind, setBehind] = useState<'menu' | 'list' | 'sets' | { notes: number | null } | null>(null);
+  const [behind, setBehind] = useState<'menu' | 'list' | 'sets' | 'add' | { notes: number | null } | null>(null);
   const pick = (at: Cursor | null) => {
     // A set that was just added or taken out does not stand there: it is neither done nor to do.
     const done = ({ exercise, set }: Cursor) => exercises[exercise].sets[set]?.completed;
@@ -54,7 +59,9 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     setPicked(at && { ...at, id: exercises[at.exercise].exerciseId, under: done(at) ? before : null });
     setBehind(null);
   };
-  const at = nextAt(exercises, cursor);
+  // Free: after a set that is done the client chooses, so that set stands there until then.
+  const justDone = free && !(cursor && exercises[cursor.exercise].sets[cursor.set]) ? lastDone(exercises) : null;
+  const at = justDone ?? nextAt(exercises, cursor);
   // The same exercise can stand in a workout twice: a hold is of one of them.
   const placeOf = ({ exercise, set }: Cursor) => {
     const { exerciseId } = exercises[exercise];
@@ -75,17 +82,17 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   };
   // One clip for the page in front, asked for once here: on Rest `at` is what comes next, so a set and its rest keep the same one,
   // and behind the dots none plays unseen.
-  const clip: LineSetProps['clip'] = useClipSlot(ready && at && !finished.open && !behind ? exercises[at.exercise] : null);
+  const clip: LineSetProps['clip'] = useClipSlot(ready && at && !finished.open && !behind && !justDone ? exercises[at.exercise] : null);
 
   // Nothing is left to do, and something was done: the last page opens. So it does when the last open exercise is skipped or
   // removed, and for a workout that comes back whole but was never sent. Once: Back from there is Back.
   const toDo = useRef(true);
   useLayoutEffect(() => {
-    if (!ready || !exercises.length) return;
+    if (!ready || !exercises.length || free) return;
     const had = toDo.current;
     toDo.current = !!nextSet(exercises);
     if (had && !toDo.current && lastDone(exercises) && !finished.open) engine.finish();
-  }, [ready, exercises, finished.open, engine]);
+  }, [ready, exercises, finished.open, engine, free]);
   // The last page is over what was picked: Back from it is the set done last.
   useEffect(() => { if (finished.open) { setPicked(null); setBehind(null); } }, [finished.open]);
 
@@ -93,11 +100,24 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   useBack(!finished.open && (behind !== null || cursor !== null), engine, () => { if (behind) setBehind(null); else setPicked(under); });
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: lineColors.light.page }} testID="line-waiting" />;
-  if (finished.open) return <LineDone engine={engine} coach={coach} />;
+  if (finished.open) return free && finished.status !== 'notSent' ? <LineFreeDone engine={engine} free={free} /> : <LineDone engine={engine} coach={coach} />;
   const close = () => setBehind(null);
-  if (behind === 'list' || !at) return <LineList engine={engine} zeros={zeros} onPick={pick} onClose={behind ? close : engine.leave} />;
+  if (free && (behind === 'add' || !at)) {
+    // What comes in is done now: it stands behind the exercise in front, and opens.
+    const to = at ? at.exercise + 1 : exercises.length;
+    return <LineAdd engine={engine} onClose={at ? close : engine.leave} onAdd={(those) => { rest.end(); free.add(those, to); setPicked({ exercise: to, set: 0, id: those[0].id }); close(); }} />;
+  }
+  const oneMore = (exercise: number) => {
+    const { exerciseId, sets } = exercises[exercise];
+    const open = sets.findIndex((s) => !s.completed);
+    rest.end();
+    if (open < 0) engine.addSet(exercise);
+    setPicked({ exercise, set: open < 0 ? sets.length : open, id: exerciseId });
+    close();
+  };
+  if (behind === 'list' || !at) return <LineList engine={engine} zeros={zeros} onPick={pick} onClose={behind ? close : engine.leave} onOneMore={free && oneMore} />;
   const block = engine.blocks.find((one) => one.includes(at.exercise)) ?? [at.exercise];
-  if (behind === 'sets') return <LineList engine={engine} zeros={zeros} only={block} onPick={pick} onClose={close} />;
+  if (behind === 'sets') return <LineList engine={engine} zeros={zeros} only={block} onPick={pick} onClose={close} onOneMore={free && oneMore} />;
   if (behind === 'menu') {
     return (
       <LineMenu
@@ -109,6 +129,12 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   }
   if (behind) return <LineNotes engine={engine} of={behind.notes} onClose={close} />;
   const onMore = () => setBehind('menu');
+  if (justDone) {
+    // The next one that waits, from here on and then from the top; with none left, another one is added.
+    const waits = exercises.map((_, i) => (justDone.exercise + 1 + i) % exercises.length).find((i) => !doneOf(exercises[i]) && exercises[i].sets.length);
+    const next = () => { if (waits === undefined) engine.add(); else { rest.end(); pick({ exercise: waits, set: 0 }); } };
+    return <LineRest engine={engine} at={justDone} last={justDone} onPick={pick} onMore={onMore} zeros={zeros} ways={{ more: () => oneMore(justDone.exercise), next }} />;
+  }
   if (rest.on && !cursor) return <LineRest engine={engine} at={at} last={lastDone(exercises)} onPick={pick} onMore={onMore} zeros={zeros} clip={clip} />;
   // Done: the set is marked, unless it was only opened again to look or to change it, and the workout goes on. What is saved
   // is what the set holds, so a blank takes last time's number, which the page shows in its place (as SetLogger does).
@@ -118,10 +144,11 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
     const last = previousSets(engine.history, exerciseName, unit)[at.set];
     if (completed) {
       setPicked(under);
-      if (!under && !nextSet(exercises)) engine.finish();
+      if (!under && !free && !nextSet(exercises)) engine.finish();
       return;
     }
     pick(null);
+    if (free) { engine.toggle(at.exercise, at.set); return; }
     if (last && weight <= 0 && !prescribedZero && !typed.includes('weight')) engine.enter(at.exercise, at.set, 'weight', last.weight);
     if (last && reps <= 0 && !typed.includes('reps')) engine.enter(at.exercise, at.set, 'reps', last.reps);
     engine.toggle(at.exercise, at.set);

@@ -21,12 +21,14 @@ import { lineWords, numbersLine, numbersSpoken } from './lineWords';
 export type NumberField = 'weight' | 'reps';
 const FIELDS: readonly NumberField[] = ['weight', 'reps'];
 /** One number: the figure that stands over the green line, and its unit. */
-interface Part { field: NumberField; figure: string; unit: string }
+interface Part { field: NumberField; figure: string; unit: string; empty?: boolean }
 
 /** One field lets go before the next is in use: the numbers close only when none is after this time. */
 const LET_GO_MS = 100;
 /** A rest ends by itself: a tap aimed at its page in that moment must not land on "Done" here (LinePage counts taps alone). */
 const JUST_OPENED_MS = 500;
+/** The room a number takes that nobody knows yet: nothing is drawn in it but the green line. */
+const NOBODY = '00';
 /** Room for the cursor behind the last figure: a phone moves the text of a field that is a hair too narrow. */
 const CURSOR = 4;
 /** The room between the letters of the lit numbers (SPEC). */
@@ -49,16 +51,20 @@ export function useJustOpened(of?: unknown): () => boolean {
 /**
  * What a set shows, last time's set at its place, and whether its weight has to be asked for. A weight that nobody knows is
  * not shown as 0 lb: the count stands alone. `zero`: the fields in which the client typed a 0 of their own; it is a number,
- * no blank for last time's to fill.
+ * no blank for last time's to fill. `empty`: in a free workout last time's numbers are a hint and no number of the set, so the
+ * fields without one stay empty and ask.
  */
-export function numbersAt({ exercises, history, bodyWeight, needsWeight }: LineEngine, { exercise, set }: Cursor, zero: readonly NumberField[] = []): { numbers: SetNumbers; last?: SessionSet; asks: boolean } {
+export function numbersAt({ exercises, history, bodyWeight, needsWeight, free }: LineEngine, { exercise, set }: Cursor, zero: readonly NumberField[] = []): { numbers: SetNumbers; last?: SessionSet; asks: boolean; empty: readonly NumberField[] } {
   const { exerciseId, exerciseName, unit, sets } = exercises[exercise];
   const timed = unit === 'seconds';
   const last = previousSets(history, exerciseName, unit)[set];
   const own = zero.includes('weight') ? { ...sets[set], prescribedZero: true } : sets[set];
-  const numbers = numbersOf(own, last && zero.includes('reps') ? { ...last, reps: 0 } : last, bodyWeight[exerciseId], timed);
+  const ghost = free ? undefined : last;
+  const numbers = numbersOf(own, ghost && zero.includes('reps') ? { ...ghost, reps: 0 } : ghost, bodyWeight[exerciseId], timed);
   const known = numbers.weight > 0 || !!own.prescribedZero || own.completed;
-  return { numbers: { ...numbers, bw: numbers.bw || !known }, last, asks: asksWeight(own, last, needsWeight(exercise), timed) };
+  const asks = asksWeight(own, ghost, needsWeight(exercise), timed);
+  const empty = free && !own.completed ? FIELDS.filter((one) => (one === 'weight' ? asks : numbers.reps <= 0 && !zero.includes('reps'))) : [];
+  return { numbers: { ...numbers, bw: numbers.bw || (!known && !empty.includes('weight')) }, last, asks, empty };
 }
 
 /** "35 lb, 10 times" in its parts; body weight has a count alone. */
@@ -90,7 +96,7 @@ function OneLine({ row, parts, spoken, onOpen, counts = false, field }: {
     const inner = (
       <>
         <View>
-          <Text allowFontScaling={false} numberOfLines={1} style={[letters, field && styles.unseen, counts && styles.even]} {...(field && HIDDEN)}>{part.figure}</Text>
+          <Text allowFontScaling={false} numberOfLines={1} style={[letters, (field || part.empty) && styles.unseen, counts && styles.even]} {...(field && HIDDEN)}>{part.figure}</Text>
           {counts ? null : <Mark left={0.02 * size} right={0.02 * size} height={3} />}
           {field?.(part, letters)}
         </View>
@@ -137,7 +143,7 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
   const change = (next: (was: Typing) => Partial<Typing>) => setState((was) => ({ ...current(was), ...next(current(was)) }));
   const { here, open, asked, text, blank } = current(state);
   const zero = zeros.of(at);
-  const { numbers, last, asks } = numbersAt(engine, at, zero);
+  const { numbers, last, asks, empty } = numbersAt(engine, at, zero);
 
   const justOpened = useJustOpened();
   // "Last time ..." comes up where "Not done" stood: the second of two quick taps there is not meant for it.
@@ -179,18 +185,21 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
   /** The client's own text while it is typed; before that the number the set had when the field was opened. */
   const inField = (field: NumberField): string => text[field] ?? (has(field) && !blank.includes(field) ? String(numbers[field]) : '');
   /** What an empty field says is what "Done" saves: last time's number while the set is not done, else 0. */
-  const inPlace = (field: NumberField): string => String(numbers[field]);
+  const inPlace = (field: NumberField): string => (empty.includes(field) ? '' : String(numbers[field]));
 
   const left = hold?.left ?? null;
   const counts = left !== null;
-  const spoken = counts ? numbersSpoken({ ...numbers, reps: left }) : lineNowWords.change(numbersSpoken(numbers));
-  const words = numbersLine(counts ? { ...numbers, reps: hold!.total } : numbers);
+  const spoken = counts ? numbersSpoken({ ...numbers, reps: left })
+    : lineNowWords.change(empty.includes('reps') ? lineWords.none : numbersSpoken(empty.length ? { ...numbers, bw: true } : numbers));
+  const now = partsOf(numbersLine(counts ? { ...numbers, reps: hold!.total } : numbers))
+    .map((part) => (empty.includes(part.field) ? { ...part, figure: NOBODY, empty: true } : part));
+  const words = now.map(({ figure, unit }) => `${figure}\u00a0${unit}`).join(', ');
   /** What a number says now; its place and its size are those of the seconds the hold began with. */
   const shown = ({ field, figure }: Part) => (counts && field === 'reps' ? String(left) : figure);
   const pieces: LineDraw[] = [];
   if (open) {
     // Both, whatever the set shows: a load can be added to body weight.
-    const parts = partsOf(numbersLine({ ...numbers, weight: 1, bw: false })).map((part) => ({ ...part, figure: inField(part.field) || inPlace(part.field) }));
+    const parts = partsOf(numbersLine({ ...numbers, weight: 1, bw: false })).map((part) => ({ ...part, figure: inField(part.field) || inPlace(part.field) || NOBODY }));
     const number = roundOf(exercise, at.set) + 1;
     const field = ({ field: name }: Part, { lineHeight, paddingVertical: _none, marginTop, marginBottom: _foot, ...letters }: TextStyle) => (
       <>
@@ -220,10 +229,10 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
       draw: (row) => <OneLine row={row} parts={parts} spoken={spoken} onOpen={openField} field={field} />,
     });
   } else if (!large) {
-    pieces.push({ kind: 'lead', text: words, draw: (row) => <OneLine row={row} parts={partsOf(words).map((part) => ({ ...part, figure: shown(part) }))} spoken={spoken} onOpen={openField} counts={counts} /> });
+    pieces.push({ kind: 'lead', text: words, draw: (row) => <OneLine row={row} parts={now.map((part) => ({ ...part, figure: shown(part) }))} spoken={spoken} onOpen={openField} counts={counts} /> });
   } else {
-    pieces.push(...partsOf(words).map(({ field, figure, unit }, i): LineDraw => ({
-      kind: 'figure', text: `${figure}\u00a0${unit}`, shown: counts && field === 'reps' ? `${left}\u00a0${unit}` : undefined,
+    pieces.push(...now.map(({ field, figure, unit, empty: blankOne }, i): LineDraw => ({
+      kind: 'figure', blank: blankOne, text: `${figure}\u00a0${unit}`, shown: counts && field === 'reps' ? `${left}\u00a0${unit}` : undefined,
       draw: ({ size = 0, height }, _colors, drawn) => (counts ? <View {...(i ? HIDDEN : timer(spoken))} testID={i ? undefined : 'line-numbers'} style={styles.large}>{drawn}</View> : (
         <Pressable
           onPress={() => openField(field)}
@@ -238,7 +247,7 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
     })));
   }
   if (last && !set.completed) {
-    const { names, ...said } = lastTimeWords(last, numbers);
+    const { names, ...said } = lastTimeWords(last, numbers, !!engine.free);
     const take = () => {
       if (justCame()) return;
       void HapticService.softImpact();
@@ -252,8 +261,11 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
   }
   const press = (act: () => void) => () => { if (!justOpened()) { Keyboard.dismiss(); act(); } };
   let button: LineButton = { label: lineWords.done, onPress: press(() => onDone(zero)) };
+  if (empty.includes('reps')) {
+    // Free: the button asks for what is missing, the weight before the count, and is "Done" when there is a number to save.
+    button = open === 'reps' ? { ...button, off: true } : { label: open ? lineWords.next : lineWords.log, onPress: () => openField(asks && !asked ? 'weight' : 'reps') };
   // A weight that nobody knows is asked for once; the next tap is Done.
-  if (asks && !asked) button = { label: lineWords.addWeight, onPress: () => openField('weight') };
+  } else if (asks && !asked) button = { label: lineWords.addWeight, onPress: () => openField('weight') };
   else if (hold && counts) {
     // Full or stopped early: the set keeps the seconds that were held, and no blank for last time's to fill.
     const held = () => {

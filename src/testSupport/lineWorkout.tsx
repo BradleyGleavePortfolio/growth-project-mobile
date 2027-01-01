@@ -13,7 +13,7 @@ import type { PersistedActiveWorkoutSession } from '../storage/activeWorkoutSess
 import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout';
 
 jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: true }));
-const mockWorld: { clip: LineDraw | null; history: unknown[]; saved: unknown; params: Record<string, unknown>; catalog: unknown[]; needsCoach: boolean } = { clip: null, history: [], saved: null, params: {}, catalog: [], needsCoach: false };
+const mockWorld: { clip: LineDraw | null; history: unknown[]; saved: unknown; params: Record<string, unknown>; catalog: unknown[]; needsCoach: boolean; server: null | ((body: unknown, answer: { onSuccess: (data: unknown) => void; onError: (error: unknown) => void }) => void); routine: jest.Mock } = { clip: null, history: [], saved: null, params: {}, catalog: [], needsCoach: false, server: null, routine: jest.fn() };
 /** The clip of the exercise in front, handed to the page as LineWorkout will. A declaration: the app is loaded before this file's constants. */
 function mockWithClip(page: string) {
   const real = jest.requireActual(`../screens/client/active-workout/line/${page}`) as Record<string, React.ComponentType<object>>;
@@ -47,7 +47,7 @@ jest.mock('../storage/activeWorkoutSession', () => ({
 }));
 jest.mock('../components/share/ShareSheet', () => ({ __esModule: true, default: () => null, ShareLink: () => null }));
 jest.mock('../db/workoutDb', () => ({ getAllExercises: jest.fn(async () => mockWorld.catalog) }));
-jest.mock('../hooks/useApi', () => ({ useCreateWorkout: () => ({ isPending: false, mutate: jest.fn() }) }));
+jest.mock('../hooks/useApi', () => ({ useCreateWorkout: () => ({ isPending: false, mutate: (...sent: Parameters<NonNullable<typeof mockWorld.server>>) => mockWorld.server?.(...sent) }) }));
 jest.mock('../api/workoutBuilderApi', () => ({
   workoutBuilderApi: { completeMyAssignment: jest.fn(async () => ({})), listMyAssignments: jest.fn(async () => [{ id: 'asg-line', assigned_by_coach_id: 'coach-sam' }]) },
 }));
@@ -64,7 +64,7 @@ jest.mock('../services/api', () => ({
   default: { get: (url: string) => (String(url).endsWith('/my-coaches')
     ? Promise.resolve({ data: [{ coach_id: 'coach-sam', name: 'Sam Rivers' }] })
     : Promise.reject(Object.assign(new Error('HTTP 404'), { response: { status: 404 } }))) },
-  workoutApi: { getAll: jest.fn(async () => ({ data: mockWorld.history })) },
+  workoutApi: { getAll: jest.fn(async () => ({ data: mockWorld.history })), createRoutine: (body: unknown) => mockWorld.routine(body) },
 }));
 jest.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: jest.fn(async () => undefined), deactivateKeepAwake: jest.fn(async () => undefined) }));
 const mockAlert = jest.fn(async (..._alert: unknown[]) => 'rest-alert');
@@ -98,7 +98,7 @@ let app: Array<(state: AppStateStatus) => void> = [];
 export function begin(library: Library): void {
   lib = library;
   jest.clearAllMocks();
-  Object.assign(mockWorld, { clip: CLIP, history: [], saved: null, params: {}, catalog: [], needsCoach: false });
+  Object.assign(mockWorld, { clip: CLIP, history: [], saved: null, params: {}, catalog: [], needsCoach: false, server: null, routine: jest.fn(async () => ({ data: { id: 'routine' } })) });
   app = [];
   day += 86_400_000;
   const window = { width: 393, height: 852, scale: 3, fontScale: 1 };
@@ -118,13 +118,13 @@ export async function end(): Promise<void> {
   jest.useRealTimers();
 }
 
-/** `own`: a workout of the client's own, or a Quick Workout; no coach assigned it. */
+/** `own`: a workout of the client's own; no coach assigned it. With no rows it is a free one (FREE-WORKOUT). */
 export async function open(rows: LineRow[], own = false): Promise<void> {
   const exercises = buildActiveWorkoutExercises({ exercises: rows.map((r, i) => ({
     exercise_external_id: r.id, order: i + 1, sets: r.sets ?? 2, reps_or_duration_seconds: r.reps ?? 10, unit: r.unit, weight_lbs: r.weight ?? null,
     rest_seconds: r.rest ?? 0, superset_group_id: r.superset ?? null, notes: r.note ?? null,
   })) as never }).map((e, i) => ({ ...e, exerciseName: rows[i].name, ...(rows[i].unit ? { unit: rows[i].unit } : {}), ...(own ? { planOrder: undefined } : {}) }));
-  mockWorld.params = { routineName: 'Session A', assignmentId: own ? undefined : 'asg-line', exercises: JSON.stringify(exercises) };
+  mockWorld.params = { routineName: own && !rows.length ? 'Your own workout' : 'Session A', assignmentId: own ? undefined : 'asg-line', exercises: JSON.stringify(exercises) };
   await lib.render(<QueryClientProvider client={qc}><ActiveWorkoutScreen /></QueryClientProvider>);
   await lib.waitFor(() => expect(lib.screen.queryByTestId('line-waiting')).toBeNull());
   await wait(20);
@@ -142,7 +142,7 @@ export const move = (state: AppStateStatus) => lib.act(async () => { [...app].fo
 export const away = (ms: number) => { jest.setSystemTime(Date.now() + ms); };
 
 export const button = () => lib.screen.getByTestId('line-button').props.accessibilityLabel as string;
-export const page = () => ['now', 'pair', 'rest', 'done', 'menu', 'list', 'sets', 'notes'].filter((name) => lib.screen.queryByTestId(`line-${name}`)).join();
+export const page = () => ['now', 'pair', 'rest', 'done', 'menu', 'list', 'sets', 'notes', 'add-page', 'free-done'].filter((name) => lib.screen.queryByTestId(`line-${name}`)).join();
 /** Answers the question that was asked last. */
 export const answer = (text: string) => lib.act(async () => {
   const [, , buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1) as [string, string, Array<{ text: string; onPress?: () => void }>];
