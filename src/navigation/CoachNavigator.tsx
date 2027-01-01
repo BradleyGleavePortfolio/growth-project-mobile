@@ -525,12 +525,7 @@ function ClientsStackNavigator() {
         layout={forestBarLayout}
       />
       {/* M-BCAST-123 - broadcasts; the button (Messages list, Clients) shows only when the server offers them. */}
-      <ClientsStack.Screen
-        name="CoachBroadcasts"
-        component={CoachBroadcastsScreen}
-        options={{ ...forestBar, headerShown: true, title: 'Broadcasts', headerBackTitle: 'Back' }}
-        layout={forestBarLayout}
-      />
+      <ClientsStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} />
       <ClientsStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
       {/* SEVERAL-PICK-M: pick several clients, then one thing for all of them. Each draws its own green top. */}
       <ClientsStack.Screen name="SelectClients" component={SelectClientsScreen} />
@@ -790,7 +785,7 @@ function MessagesStackNavigator() {
       <MessagesStack.Screen name="ClientMessages" component={ClientMessagesScreen} />
       <MessagesStack.Screen name="ContactView" component={ContactView} />
       <MessagesStack.Screen name="CoachSetup" component={CoachSetupScreen} />
-      <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} layout={forestBarLayout} />
+      <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} />
       <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
       <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachCommunityPostDetail" component={CoachCommunityPostDetailScreen} options={header('Reported post')} layout={forestBarLayout} />
