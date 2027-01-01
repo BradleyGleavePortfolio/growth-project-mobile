@@ -67,6 +67,8 @@ const FADE = { duration: 200, create: FOLD.create, delete: FOLD.delete };
 
 /** Between the words and the rows. */
 const ROWS_GAP = 18;
+/** How much of the light at the foot stays when words scroll over it: BONE on it is 4.5:1 or more. */
+const LIGHT_UNDER_WORDS = 0.2;
 /** True when words and rows, each at its full height, are higher than the room they share (a hair is rounding). */
 export const needsOneScroll = (room: number, words: number, rows: number): boolean =>
   room > 0 && words > 0 && rows > 0 && words + ROWS_GAP + rows > room + 1;
@@ -143,6 +145,7 @@ export default function CoachBriefLightScreen() {
   const greetingRef = useRef<Text>(null);
   const t = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
+  const light = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     mounted.current = true;
@@ -251,6 +254,10 @@ export default function CoachBriefLightScreen() {
     if (page.current.at > 0) pageRef.current?.scrollTo({ y: 0, animated: false });
   }, [contentKey, one]);
 
+  useEffect(() => {
+    Animated.timing(light, { toValue: one ? LIGHT_UNDER_WORDS : 1, duration: still ? 150 : 300, useNativeDriver: true }).start();
+  }, [one, still, light]);
+
   const close = useCallback(
     (target?: BriefTarget) => {
       if (navigation.canGoBack()) navigation.goBack();
@@ -354,7 +361,7 @@ export default function CoachBriefLightScreen() {
       testID="brief-light"
     >
       {focused ? <StatusBar barStyle="light-content" /> : null}
-      <BriefField lit={t.interpolate({ inputRange: [0, 300], outputRange: [0, 1], extrapolate: 'clamp' })} still={still} />
+      <BriefField lit={Animated.multiply(t.interpolate({ inputRange: [0, 300], outputRange: [0, 1], extrapolate: 'clamp' }), light)} still={still} />
       <Animated.ScrollView
         ref={pageRef}
         style={[styles.fill, { opacity: fade }]}

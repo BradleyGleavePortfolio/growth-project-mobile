@@ -4,7 +4,7 @@
  * once and announced once after a wait, and the reveal never lets a hidden row take a tap or upsets the native driver.
  */
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Animated } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { CoachBrief, CoachBriefActionItem } from '../../../../api/coachBriefApi';
 
@@ -359,6 +359,20 @@ describe('CoachBriefLightScreen: one scroll when words and rows do not fit toget
     expect(s.queryByTestId('brief-fold-messages')).toBeNull();
     expect(scrolls()).toEqual([true, false, false]);
     expect(s.getByTestId('brief-row-out')).toBeTruthy();
+  });
+
+  it('words that scroll over the light at the foot can be read: the light goes down with the one scroll, else it stays', async () => {
+    // No phone here to move it: the last thing asked of the light, which alone goes to 0.2.
+    const timing = jest.spyOn(Animated, 'timing');
+    const asked = () => timing.mock.calls.filter(([, how]) => how.toValue === 0.2).map(([value]) => value);
+    const fits = await show(300);
+    expect(asked()).toEqual([]);
+    await fits.s.unmount();
+    const small = await show(700);
+    expect(asked()).toHaveLength(1);
+    await small.measure(300);
+    expect(timing.mock.calls.filter(([value]) => value === asked()[0]).map(([, how]) => how.toValue)).toEqual([1, 0.2, 1]);
+    timing.mockRestore();
   });
 
   it('it fits: the page itself never scrolls, a group that opens scrolls in the rows as before', async () => {
