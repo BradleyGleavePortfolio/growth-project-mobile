@@ -32,7 +32,7 @@ const MENU = [
 
 /** The rows whose page this phone has (a switch can leave one out), with the numbers that wait. `name`: what the community is
  * called, only for the coach who can change it; its row opens a sheet of its own (no `to`). `starts`: a challenge can be
- * started here (challengesPlace). */
+ * started here (useChallengesPlace). */
 export const homeMenu = (pages: readonly string[], waiting: { inbox: number; reports: number }, name?: string, starts = false): (SheetRow & { to?: string })[] => [
   ...(name === undefined ? [] : [{ key: 'name', icon: 'edit', words: 'Community name', value: name } as const]),
   ...MENU.filter((m) => pages.includes(m.to) && (m.key !== 'challenge' || starts)).map((m) => ({ ...m, count: m.key === 'inbox' || m.key === 'reports' ? waiting[m.key] : 0 })),

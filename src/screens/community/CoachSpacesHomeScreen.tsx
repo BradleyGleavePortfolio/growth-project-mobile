@@ -8,7 +8,7 @@
  * Search (CoachSearchButton); under them Home, Activity and, while the community has a challenge, Challenges
  * (HomeActivitySwitch). No Back: the page is the first of its tab.
  *
- * Challenges (CHALLENGE-DOOR): the row and the tab stand only where a challenge can be started (challengesPlace). Who starts
+ * Challenges (CHALLENGE-DOOR): the row and the tab stand only where a challenge can be started (useChallengesPlace). Who starts
  * one comes back to the tab, where it stands then.
  *
  * Home is one plain list, on the coach's first day too: Client messages, the door to the client chats, while the Messages
@@ -59,7 +59,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
 import CoachChallengesTab from './CoachChallengesTab';
-import { challengesPlace, useCoachChallengeList } from '../../hooks/useCoachChallenges';
+import { useChallengesPlace, useCoachChallengeList } from '../../hooks/useCoachChallenges';
 import type { CoachCohort, CoachInboxPage } from '../../api/coachCommunityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp, layout, typography } from '../../theme/tokens';
@@ -155,7 +155,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const fresh = useFreshIds(cohorts.data);
 
   // Home first on every open and on every tap on Messages, from the top (the page stays mounted under its tab; #ALM-E146).
-  const place = challengesPlace(cohorts.data);
+  const place = useChallengesPlace(cohorts.data);
   const { challenges, readAgain: readChallenges } = useCoachChallengeList(place);
   const [asked, setTab] = useState<HomeTab>('home');
   const tab = asked === 'challenges' && challenges.length === 0 ? 'home' : asked;

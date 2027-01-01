@@ -28,13 +28,18 @@ export function useCoachChallenge(id: string | undefined) {
   return q;
 }
 
+/** The server's switch for challenges is off. Known only from a refused write, and only until the app is opened anew. */
+const SWITCHED_OFF = ['challenges-switched-off'] as const;
+
 /**
  * Where the coach can start a challenge, and see those that stand: null while the app's switch is off, without a space of a
  * kind that has a chat, and on a server from before CHALLENGE-LIFE-BE, which cannot end one or count who joined. No answer
  * says that by name; the spaces' `notify_mode` came with the same release (CHALLENGE-LIST-BE), so it stands for it.
+ * Null too once the server refused a start because its own switch is off: no read says that before (SWITCHED_OFF).
  */
-export function challengesPlace(spaces: readonly CoachCohort[] | undefined): string | null {
-  const space = featureFlags.communityChallenges ? spaces?.find((c) => c.kind !== 'section' && typeof c.workspace_id === 'string' && 'notify_mode' in c) : undefined;
+export function useChallengesPlace(spaces: readonly CoachCohort[] | undefined): string | null {
+  const off = useQuery({ queryKey: SWITCHED_OFF, queryFn: () => false, enabled: false, staleTime: Infinity, gcTime: Infinity, meta: { persist: false } }).data;
+  const space = featureFlags.communityChallenges && !off ? spaces?.find((c) => c.kind !== 'section' && typeof c.workspace_id === 'string' && 'notify_mode' in c) : undefined;
   return space ? String(space.workspace_id) : null;
 }
 
@@ -74,10 +79,14 @@ function useReadChallengesAgain() {
 }
 
 export function useStartChallenge() {
+  const qc = useQueryClient();
   return useMutation({
     /** `again`: this very challenge was sent before and no answer came, so the phone looks whether it stands. Answers its id. */
     mutationFn: async ({ workspaceId, body, key, again }: { workspaceId: string; body: StartFields; key: string; again: boolean }) =>
       (again ? await coachChallengesApi.standing(workspaceId, body) : null) ?? coachChallengesApi.start(workspaceId, body, key),
+    onError: (err) => {
+      if ((err as { response?: { data?: { error?: unknown } } }).response?.data?.error === 'community.disabled') qc.setQueryData(SWITCHED_OFF, true);
+    },
     onSettled: useReadChallengesAgain(),
   });
 }

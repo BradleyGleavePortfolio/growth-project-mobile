@@ -393,9 +393,10 @@ day moves. Wire: `coachChallengesApi.ts`, `useCoachChallenges.ts`. Tests: `CCSCh
 ## The coach's challenges: the door, the tab, one challenge, its end (CHALLENGE-DOOR)
 
 Pages B1, B5, B6 and B8 of the same style. The door is "Start a challenge" in the sheet behind the community's name, after
-Events. It stands only where a challenge can be started (`challengesPlace`): `communityChallenges` on, a space that is no
+Events. It stands only where a challenge can be started (`useChallengesPlace`): `communityChallenges` on, a space that is no
 section, and a server with `POST /challenges/:id/end` and the counts. No answer names that server, so the spaces'
-`notify_mode`, which came with the same release, stands for it; before it nothing is asked and nothing shows.
+`notify_mode`, which came with the same release, stands for it; before it nothing is asked and nothing shows. No read says that the server's own switch for challenges is off
+either: the first start it refuses for that (503 `community.disabled`) shuts the door until the app is opened anew.
 `CoachChallengesTab.tsx` is the Home's third tab while the community has a challenge: the newest large, the others small, the
 finished ones in rows, a plus. `CoachChallengeScreen.tsx` (route `CoachChallenge { challengeId }`) is one of them: joined and
 reached the goal, Change, End, the board of those who agreed to be shown (without the people the coach blocks), Open the
