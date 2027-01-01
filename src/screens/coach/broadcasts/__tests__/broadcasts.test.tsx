@@ -5,7 +5,7 @@
  * the Messages entry hidden while the server flag is off.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -224,6 +224,22 @@ describe('CoachBroadcastsScreen', () => {
     expect(http.post).not.toHaveBeenCalled();
     confirmAlert('Cancel broadcast');
     await waitFor(() => expect(http.post).toHaveBeenCalledWith('/coach/broadcasts/one-off/cancel'));
+  });
+
+  it('wears the top, the green button and the round choices of New message, and its own Back', async () => {
+    const T = jest.requireActual('../../../../theme/tokens');
+    const look = (node: { props: Record<string, unknown> }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
+    http.get.mockResolvedValue({ data: { items, next_cursor: 'older' } });
+    const r = await renderQ(<CoachBroadcastsScreen />);
+    await waitFor(() => expect(r.getByTestId('broadcast-row-one-off')).toBeTruthy());
+    expect(look(r.getByRole('header', { name: 'Broadcasts' }))).toMatchObject({ fontFamily: T.typography.display.fontFamily, color: T.lightTokens.textOnAccent });
+    await fireEvent.press(r.getByRole('button', { name: 'Back' }));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(look(r.getByTestId('broadcasts-new'))).toMatchObject({ backgroundColor: T.lightTokens.accent, borderRadius: T.radius.button });
+    expect(look(r.getByTestId('broadcasts-tab-scheduled'))).toMatchObject({ backgroundColor: T.lightTokens.accent, borderRadius: T.radius.chip });
+    expect(look(r.getByTestId('broadcasts-tab-sent')).backgroundColor).not.toBe(T.lightTokens.accent);
+    expect(r.getByText('Recurring 1')).toBeTruthy();
+    for (const id of ['broadcast-cancel-one-off', 'broadcasts-older']) expect(look(r.getByTestId(id)).borderRadius).toBeGreaterThanOrEqual(T.radius.button);
   });
 
   it('opens the composer from New broadcast', async () => {
