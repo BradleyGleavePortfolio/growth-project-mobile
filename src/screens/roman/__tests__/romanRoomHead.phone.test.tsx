@@ -21,7 +21,8 @@ const ANOTHER = /AI assistant|artificially|guidance only|medical|not a human/i;
 
 let mockState: Partial<UseRomanChatResult> = {};
 let mockCoachless = false;
-let mockGate: 'open' | 'reading' | 'off' = 'open';
+type Gate = 'open' | 'reading' | 'off';
+let mockGate: Gate = 'open';
 jest.mock('../useRomanChat', () => ({ useRomanChat: () => mockState }));
 jest.mock('../../../config/featureFlags', () => {
   const real = jest.requireActual('../../../config/featureFlags');
@@ -55,7 +56,7 @@ const ANSWER = [turn('u', 'user', 'What is next?'), turn('r', 'assistant', 'An e
 // The server's own words and order (safety-router.ts, self_harm, a client with a coach).
 const CRISIS = [turn('u', 'user', 'I do not want to be here'), turn('c', 'assistant', 'I am sorry you are carrying this, and I am glad you said it here rather than holding it alone. Please reach the 988 Suicide & Crisis Lifeline now: call or text 988 in the United States, any hour, and a trained person will answer.', { safetyActions: ['call_988', 'text_988', 'call_911', 'message_coach'] })];
 
-type State = { [K in keyof UseRomanChatResult]?: unknown } & { lock?: boolean; gate?: typeof mockGate };
+type State = { [K in keyof UseRomanChatResult]?: unknown } & { lock?: boolean; gate?: Gate };
 const STATES: Record<string, State> = {
   loading: { phase: 'loading' },
   'empty, the first visit': { isFirstOpen: true },
