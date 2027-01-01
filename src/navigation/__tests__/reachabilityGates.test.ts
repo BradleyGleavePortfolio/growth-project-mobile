@@ -185,7 +185,7 @@ describe('the retired Shopping list screen stays cut (SHOPPING-CUT-M, owner 203-
     const nav = code.find((f) => f.file === path.join('navigation', 'ClientNavigator.tsx'));
     expect(nav?.text.match(/<\w+\.Screen name="GroceryList"/g)).toEqual(['<FoodStackNav.Screen name="GroceryList"']);
     const openers = code.filter((f) => OPENS('GroceryList').test(f.text)).map((f) => path.basename(f.file)).sort();
-    expect(openers).toEqual(['KitchenMenu.tsx', 'KitchenScreen.tsx', 'PlanMealScreen.tsx', 'PrepGuideScreen.tsx', 'RecipeDetailScreen.tsx']);
+    expect(openers).toEqual(['KitchenMenu.tsx', 'KitchenScreen.tsx', 'PlanMealScreen.tsx', 'PrepGuideScreen.tsx', 'ToBuyButton.tsx']);
   });
 });
 
