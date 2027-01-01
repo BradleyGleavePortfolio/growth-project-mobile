@@ -285,9 +285,9 @@ describe('S3, not stored', () => {
   it('on an empty thread (the first send never stored) draws the card under the greeting, scrolled into view', async () => {
     const scrolled = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
     const r = await openRoom('client');
-    // With no card the empty room is main's: the greeting in a plain view, nothing to scroll.
+    // With no card: the greeting alone, in the scroll the card comes into (ROMAN-CHAT).
     expect(r.getByTestId('roman-empty-greeting')).toBeTruthy();
-    expect(r.queryByTestId('roman-empty-scroll')).toBeNull();
+    expect(r.getByTestId('roman-empty-scroll')).toBeTruthy();
     wire = [NO_ANSWER];
     await typeAndSend(r, WORDS);
     await waitFor(() => expect(r.queryByTestId('roman-send-error')).toBeTruthy());

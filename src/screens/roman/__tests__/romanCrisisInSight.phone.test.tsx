@@ -10,8 +10,8 @@ import { act, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import RomanConversationsButton from '../../../components/roman/RomanConversationsButton';
-import { ROMAN_DISCLOSURE_LINES, romanRoomOverline } from '../../../components/roman/romanVoice';
-import { spacing } from '../../../theme/tokens';
+import { ROMAN_CHAT_LINE } from '../../../components/roman/romanVoice';
+import { spacing, typography } from '../../../theme/tokens';
 import { Headline, Overline, Screen, ScreenTopBar } from '../../../ui';
 import RomanChatScreen from '../RomanChatScreen';
 import type { UseRomanChatResult } from '../useRomanChat';
@@ -62,7 +62,7 @@ const HeadBefore = () => (
         <ScreenTopBar onBack={jest.fn()} trailing={<RomanConversationsButton />} testID="roman-chat" />
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.xs }}>
           <Headline level="h1">Roman</Headline>
-          <Overline>{romanRoomOverline(mockCoach ? 'coach' : 'client', true)}</Overline>
+          <Overline>{mockCoach ? 'AI assistant · For your practice' : 'AI assistant · Working with your coach'}</Overline>
         </View>
       </View>
     )}
@@ -136,9 +136,9 @@ it('the title stays in the bar while the person writes on after a crisis reply, 
   const over = async (...more: ReturnType<typeof said>[]) => {
     mockState = chat(...more);
     await r.rerender(page());
-    expect(r.getByText(ROMAN_DISCLOSURE_LINES)).toBeTruthy();
+    expect(r.getByText(ROMAN_CHAT_LINE)).toBeTruthy();
     expect(r.getAllByText('Roman')).toHaveLength(1);
-    return r.queryByTestId('roman-chat-overline') ? 'whole head' : 'in the bar';
+    return StyleSheet.flatten(r.getByText('Roman').props.style).fontSize === typography.h1.fontSize ? 'whole head' : 'in the bar';
   };
   expect(await over()).toBe('in the bar');
   const on = said('u2', 'user', 'I called them');
