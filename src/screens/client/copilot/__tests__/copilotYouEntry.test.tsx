@@ -65,42 +65,38 @@ test('every switch on: Your path on You is the leaf new row with the forest tile
   expect(flat(screen.getByText('Ask why your plan is set the way it is'))).toMatchObject({ fontSize: 13.5, color: '#5A5A56', marginTop: 2 });
   expect(screen.getAllByTestId('you-row-new-icon')).toHaveLength(1);
   expect(rowEl.props.accessibilityHint).toBe('Opens Your path');
-  // Owner #180-2 op 1 (GOAL 01): You's first row, alone in Your plan above Account; Roman and the plan rows lead Support.
+  // Owner #180-2 op 1 (GOAL 01): You's first row, at the head of Your plan, with the plan's own rows under it (YOU-HEADINGS).
   const rows = screen.getAllByTestId(/^you-row-/).filter((r) => r.props.accessibilityRole === 'button').map((r) => String(r.props.accessibilityLabel).split(',')[0]);
-  expect(rows.slice(0, 2)).toEqual(['Your path', 'Your plans']);
-  const at = rows.indexOf('Roman');
-  expect(rows.slice(at, at + 2)).toEqual(['Roman', 'Meal plan']);
+  expect(rows.slice(0, 2)).toEqual(['Your path', 'Meal plan']);
   await fireEvent.press(rowEl);
   expect(mockNavigate.mock.calls[0][0]).toBe('Copilot');
 });
 
-test('with the Copilot switch off, You has no Your path row and Roman still leads Support', async () => {
+test('with the Copilot switch off, You has no Your path row and Meal plan leads Your plan', async () => {
   Object.assign(mockFlags, { youTabV2: true, romanChat: true });
   await draw();
   expect(screen.queryByTestId('you-row-Copilot')).toBeNull();
   expect(screen.queryByTestId('you-row-new-icon')).toBeNull();
-  expect(screen.queryByText('Your plan')).toBeNull();
   const rows = screen.getAllByTestId(/^you-row-/).filter((r) => r.props.accessibilityRole === 'button').map((r) => String(r.props.accessibilityLabel).split(',')[0]);
-  const at = rows.indexOf('Roman');
-  expect(rows.slice(at, at + 2)).toEqual(['Roman', 'Meal plan']);
+  expect(rows[0]).toBe('Meal plan');
 });
 
 // Owner #180-2 op 1 keeps the row for a client with no coach (GOAL frame 12: Copilot shows Roman's lock there).
-test('no coach, every switch on: Join a coach, then Your plan led by Your path, then Account', async () => {
+test('no coach, every switch on: Join a coach, then Your plan led by Your path, then Your progress', async () => {
   mockCoachless = true;
   Object.assign(mockFlags, { youTabV2: true, clientPathCopilot: true, romanChat: true, clientTimelineV2: true, healthPages: true });
   await draw();
   expect(screen.getByTestId('you-join-coach')).toBeTruthy();
   const headers = screen.getAllByRole('header').map((h) => String(h.props.children));
   const join = headers.indexOf('Join a coach');
-  expect(headers.slice(join, join + 3)).toEqual(['Join a coach', 'Your plan', 'Account']);
+  expect(headers.slice(join, join + 3)).toEqual(['Join a coach', 'Your plan', 'Your progress']);
   await fireEvent.press(screen.getByTestId('you-row-Copilot'));
   expect(mockNavigate.mock.calls[0][0]).toBe('Copilot');
 });
 
 // B-878R3-1 closure: GOAL 01 puts the new entry in the first Your plan group,
-// not merely first inside a later Support group. Keep the rest of C9 intact.
-test('B-878R3-1: all-on Your path leads Your plan before Account, Settings and Support', async () => {
+// not merely first inside a later group. Keep the rest of C9 intact.
+test('B-878R3-1: all-on Your path leads Your plan before Your progress, Account and Settings', async () => {
   Object.assign(mockFlags, { youTabV2: true, clientPathCopilot: true, romanChat: true, clientTimelineV2: true, healthPages: true });
   const view = await draw();
   expect(screen.queryByText('Your plan')).not.toBeNull();
@@ -108,7 +104,7 @@ test('B-878R3-1: all-on Your path leads Your plan before Account, Settings and S
   const rendered = JSON.stringify(view.toJSON());
   const pathAt = rendered.indexOf('"Your path"');
   expect(pathAt).toBeGreaterThan(-1);
-  for (const laterGroup of ['Account', 'Settings', 'Support']) {
+  for (const laterGroup of ['Your progress', 'Account', 'Settings']) {
     const groupAt = rendered.indexOf(`"${laterGroup}"`);
     expect(groupAt).toBeGreaterThan(pathAt);
   }
