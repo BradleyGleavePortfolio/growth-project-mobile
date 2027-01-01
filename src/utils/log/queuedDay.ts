@@ -14,6 +14,7 @@ import type { FoodLog } from '../../types';
 import type { WaterEntry } from '../../services/api';
 import type { PendingFoodLog, PendingWaterWeightLog, QueuedFoodShown, SentWaterWeightLog } from '../../services/foodLogQueue';
 import type { SearchResult } from './types';
+import { notKnownOf } from './notKnown';
 
 export interface DayTotals {
   calories: number;
@@ -58,6 +59,7 @@ export function queuedFoodLog(item: PendingFoodLog, userId: string): FoodLog | n
     protein: times(shown.protein_g),
     carbs: times(shown.carbs_g),
     fat: times(shown.fat_g),
+    notKnown: notKnownOf(shown),
     quantity: hasOriginal ? (item.log.original_quantity as number) : m,
     unit: hasOriginal ? (item.log.original_unit as string) : 'serving',
     originalQuantity: hasOriginal ? item.log.original_quantity : undefined,

@@ -19,6 +19,7 @@ import { screenById } from '../../../lib/consultation/definitions';
 import { useCoachTeamStatus } from '../../../hooks/useCoachRoleType';
 import { useHeadCoachHandlesMoney } from '../../../lib/money/headCoachRole';
 import { resolveCoachTargets } from '../../../utils/coach/foodReview';
+import { notKnownLine, type NotKnown } from '../../../utils/log/notKnown';
 
 /**
  * The rows of "Profile", from the client's row as the server stores it (its prisma/schema.prisma, UserProfile), in the
@@ -72,7 +73,7 @@ export function SummaryTab({
   /** What the last read of the file brought: `none` is no answer, `old` an answer of before. */
   answer: FileAnswer;
   weightLogs: WeightLog[];
-  totals: { calories: number; protein: number; carbs: number; fat: number };
+  totals: { calories: number; protein: number; carbs: number; fat: number; notKnown?: NotKnown | null };
   clientId: string;
   clientName: string;
   nudgeSuccess: boolean;
@@ -107,6 +108,7 @@ export function SummaryTab({
     ? resolveCoachTargets(currentTarget.data, profile)
     : null;
   const calTarget = targets?.calories ?? 0;
+  const without = notKnownLine(totals.notKnown);
   const calPct = calTarget > 0 ? Math.round((totals.calories / calTarget) * 100) : 0;
   const limits = answer === 'none' ? UNREAD : foodLimitsOf(profile);
   const saysLimits = (other?: string) => `${limitsInFile(limits, clientName.split(' ')[0], other)}${answer === 'old' && limits.kind !== 'unread' ? `. ${MAYBE_OLD}` : ''}`;
@@ -140,6 +142,7 @@ export function SummaryTab({
         <MacroCard label="Carbs" value={totals.carbs} target={targets?.carbs ?? undefined} unit="g" color={colors.carbs} />
         <MacroCard label="Fat" value={totals.fat} target={targets?.fat ?? undefined} unit="g" color={colors.fat} />
       </View>
+      {without ? <Text style={[styles.caloriePctText, { marginTop: -10, marginBottom: 20 }]}>{without}</Text> : null}
 
       {/* Profile Info */}
       <Text style={styles.sectionTitle}>Profile</Text>

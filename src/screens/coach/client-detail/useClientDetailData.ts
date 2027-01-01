@@ -5,6 +5,7 @@ import { useCoachStore } from '../../../store/coachStore';
 import { errorMessage } from '../../../types/common';
 import { loadFailureMessage } from '../../../ui/states/QuietStates';
 import { bucketDateLocal, getTodayString } from '../../../utils/date';
+import { notKnownInEntries, type NotKnown } from '../../../utils/log/notKnown';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { ClientProfile, FoodLog, WeightLog } from '../../../types';
 import { answeredAsks } from '../../client/habits/checkInPayload';
@@ -36,7 +37,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
   const [profile, setProfile] = useState<(ClientProfile & { name?: string }) | null>(null);
   const [answer, setAnswer] = useState<FileAnswer>('none');
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
-  const [totals, setTotals] = useState({ calories: 0, protein: 0, carbs: 0, fat: 0 });
+  const [totals, setTotals] = useState<{ calories: number; protein: number; carbs: number; fat: number; notKnown?: NotKnown | null }>({ calories: 0, protein: 0, carbs: 0, fat: 0 });
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
   const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
@@ -110,7 +111,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       // Set food logs (map API response to expected shape)
       type Entry = {
         id: string;
-        food_item?: { name?: string; calories?: number; protein_g?: number; carbs_g?: number; fat_g?: number };
+        food_item?: { name?: string; calories?: number; protein_g?: number; carbs_g?: number | null; fat_g?: number | null };
         quantity_multiplier?: number;
         meal_type?: string;
       };
@@ -134,6 +135,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
         protein: data.today?.total_protein_g || 0,
         carbs: data.today?.total_carbs_g || 0,
         fat: data.today?.total_fat_g || 0,
+        notKnown: notKnownInEntries(data.today?.entries as Entry[] | undefined),
       });
 
       // Weight logs. The server orders them by day alone: in the order they were entered here, so of two weigh-ins on one
