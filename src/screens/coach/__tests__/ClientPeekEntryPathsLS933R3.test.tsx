@@ -95,7 +95,7 @@ it('one known client-side block has the same nudge guard on the peek and its adj
   // The exact same settled server answer must guard the entry immediately behind the sheet.
   await fireEvent.press(view.getByTestId('lookup-act-c1'));
   await act(async () => undefined);
-  expect(view.queryByLabelText('Nudge message')).toBeNull();
+  expect(view.queryByLabelText('Write your own')).toBeNull();
   expect(view.queryByText('Send to all clients')).toBeNull();
   expect(mockSend).not.toHaveBeenCalled();
 });
@@ -110,7 +110,7 @@ it('a failed unread read cannot be bypassed by closing the peek and using the ad
   await fireEvent.press(view.getByTestId('peek-close'));
   await fireEvent.press(view.getByTestId('lookup-act-c1'));
   await act(async () => undefined);
-  expect(view.queryByLabelText('Nudge message')).toBeNull();
+  expect(view.queryByLabelText('Write your own')).toBeNull();
 });
 
 it('a real peek nudge refused because the pair became blocked closes the editor and stays closed on return', async () => {
@@ -126,11 +126,11 @@ it('a real peek nudge refused because the pair became blocked closes the editor 
   await fireEvent.press(view.getByTestId('lookup-row-c1'));
   await waitFor(() => expect(view.getByTestId('peek-nudge')).toBeTruthy());
   await fireEvent.press(view.getByTestId('peek-nudge'));
-  await fireEvent.changeText(view.getByLabelText('Nudge title'), 'Check in');
+  await fireEvent.press(view.getByLabelText('Write your own'));
   await fireEvent.changeText(view.getByLabelText('Nudge message'), 'How are you doing?');
   await fireEvent.press(view.getByText('Send'));
   await waitFor(() => expect(mockSend).toHaveBeenCalledWith('c1', {
-    title: 'Check in', body: 'How are you doing?',
+    title: 'From your coach', body: 'How are you doing?',
   }));
   await act(async () => undefined);
   const editorStillVisible = view.queryByLabelText('Nudge message') != null;
@@ -149,7 +149,7 @@ it('an explicitly open pair still sends one nudge successfully', async () => {
   await fireEvent.press(view.getByTestId('lookup-row-c1'));
   await waitFor(() => expect(view.getByTestId('peek-nudge')).toBeTruthy());
   await fireEvent.press(view.getByTestId('peek-nudge'));
-  await fireEvent.changeText(view.getByLabelText('Nudge title'), 'Check in');
+  await fireEvent.press(view.getByLabelText('Write your own'));
   await fireEvent.changeText(view.getByLabelText('Nudge message'), 'How are you doing?');
   await fireEvent.press(view.getByText('Send'));
   await waitFor(() => expect(view.queryByLabelText('Nudge message')).toBeNull());
@@ -166,7 +166,7 @@ it('an ordinary connection failure preserves the draft without fabricating a blo
   await fireEvent.press(view.getByTestId('lookup-row-c1'));
   await waitFor(() => expect(view.getByTestId('peek-nudge')).toBeTruthy());
   await fireEvent.press(view.getByTestId('peek-nudge'));
-  await fireEvent.changeText(view.getByLabelText('Nudge title'), 'Check in');
+  await fireEvent.press(view.getByLabelText('Write your own'));
   await fireEvent.changeText(view.getByLabelText('Nudge message'), 'How are you doing?');
   await fireEvent.press(view.getByText('Send'));
   await waitFor(() => expect(view.getByText('offline')).toBeTruthy());
@@ -181,8 +181,8 @@ it('a session refusal that closes the live peek also removes the already-open nu
   await fireEvent.press(view.getByTestId('lookup-row-c1'));
   await waitFor(() => expect(view.getByTestId('peek-nudge')).toBeTruthy());
   await fireEvent.press(view.getByTestId('peek-nudge'));
-  expect(view.getByLabelText('Nudge message')).toBeTruthy();
+  expect(view.getByLabelText('Write your own')).toBeTruthy();
   await act(async () => { closedRefusals.add('c1'); });
   await waitFor(() => expect(view.queryByTestId('peek-nudge')).toBeNull());
-  expect(view.queryByLabelText('Nudge message')).toBeNull();
+  expect(view.queryByLabelText('Write your own')).toBeNull();
 });
