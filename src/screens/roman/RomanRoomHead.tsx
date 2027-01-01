@@ -1,53 +1,37 @@
 /**
- * The head of Roman's chat: the bar with Back, the title, the overline and what Roman is (ROMAN-NOTICE-M), which stands
- * there for as long as the chat is open. Where the glass has too little room for the letters (the smallest phones with
- * large text, most phones at 200 percent) the title stands in the bar and the overline goes, so that the chat can be read
- * and the box one writes in stays whole; and while one types there, what Roman is goes too, until the keyboard is down.
- * Under a crisis reply (`urgent`) the title stands in the bar on every phone, so that what Roman is costs the buttons of that
- * reply no room: `romanCrisisInSight.phone.test.tsx` holds them against the head as it was before.
+ * The head of Roman's chat (ROMAN-CHAT, the owner's pick, 01-01): one row with Back, "Roman", small beside it what he is
+ * (`ROMAN_NAME_NOTE`), and the past conversations. Those words are the one notice in the chat, where five stood. The head
+ * stays in every state of the chat, for the client and the coach, over what rolls and with the keyboard up, so they can be
+ * read at the start and at any moment after: never a state without them, never a second notice beside them
+ * (`__tests__/romanRoomHead.phone.test.tsx`). A screen reader hears them with the name, before the chat and the box. Where
+ * the letters are too large for one row the words stand under the name; nothing cuts them.
  */
-import React, { useEffect, useState } from 'react';
-import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Headline, Overline, ScreenTopBar } from '../../ui';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Headline, ScreenTopBar } from '../../ui';
 import RomanConversationsButton from '../../components/roman/RomanConversationsButton';
-import RomanDisclosure from '../../components/roman/RomanDisclosure';
-import { spacing } from '../../theme/tokens';
+import { ROMAN_NAME_NOTE } from '../../components/roman/romanVoice';
+import { spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
-/** Under this many points, counted in letters of normal size, the whole head would leave no line of the chat to read; */
-const TO_READ = 440;
-/** and under this many over the keyboard it would push the box away. */
-const TO_TYPE = 350;
-
-export default function RomanRoomHead({ onBack, overline, urgent = false }: { onBack?: () => void; overline: string; urgent?: boolean }): React.ReactElement {
+export default function RomanRoomHead({ onBack }: { onBack?: () => void }): React.ReactElement {
   const { semanticColors: sc } = useTheme();
-  const { height, fontScale } = useWindowDimensions();
-  const [keyboard, setKeyboard] = useState(() => (Keyboard.isVisible() ? Keyboard.metrics()?.height ?? 0 : 0));
-  useEffect(() => {
-    // An iPhone says it before the keyboard moves and after; Android says only the second.
-    const subs = [
-      ...(['keyboardWillShow', 'keyboardDidShow'] as const).map((name) => Keyboard.addListener(name, (e) => setKeyboard(e?.endCoordinates?.height ?? 0))),
-      ...(['keyboardWillHide', 'keyboardDidHide'] as const).map((name) => Keyboard.addListener(name, () => setKeyboard(0))),
-    ];
-    return () => subs.forEach((sub) => sub.remove());
-  }, []);
-  const small = (height - keyboard) / fontScale < (keyboard ? TO_TYPE : TO_READ);
-  const inBar = small || urgent;
+  const name = (
+    <View style={styles.name} accessible accessibilityRole="header" accessibilityLabel={`Roman, ${ROMAN_NAME_NOTE}`} testID="roman-chat-name">
+      <Headline level="h2" style={styles.roman}>Roman</Headline>
+      <Text style={[styles.note, { color: sc.textMuted }]} testID="roman-chat-note">{ROMAN_NAME_NOTE}</Text>
+    </View>
+  );
   return (
     <View style={[styles.header, { borderBottomColor: sc.border }]}>
-      <ScreenTopBar title={inBar ? <Headline level="h3">Roman</Headline> : undefined} onBack={onBack} trailing={<RomanConversationsButton />} testID="roman-chat" />
-      {small && keyboard > 0 ? null : (
-        <View style={styles.titleBlock}>
-          {inBar ? null : <Headline level="h1">Roman</Headline>}
-          {inBar ? null : <Overline testID="roman-chat-overline">{overline}</Overline>}
-          <RomanDisclosure />
-        </View>
-      )}
+      <ScreenTopBar title={name} onBack={onBack} trailing={<RomanConversationsButton />} testID="roman-chat" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { borderBottomWidth: StyleSheet.hairlineWidth },
-  titleBlock: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.xs },
+  header: { paddingBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  name: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
+  roman: { fontSize: 26, lineHeight: 33 },
+  note: { ...typography.bodySmall, fontSize: 12, lineHeight: 16 },
 });

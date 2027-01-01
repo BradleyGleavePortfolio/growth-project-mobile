@@ -8,7 +8,7 @@
 //
 // Contract alignment (PR17_EXPANSION_PLAN §2.1 / §3.1, frozen in
 // PR17_M1_BRIEF):
-//   • GET    v1/coach/packages/:id/contents                       → { contents }
+//   • GET    v1/coach/packages/:id/contents                       → { contents, after_minutes? }
 //   • POST   v1/coach/packages/:id/contents                       (attach)  + Idempotency-Key
 //   • PUT    v1/coach/packages/:id/contents/reorder               → { contents }
 //   • PATCH  v1/coach/packages/:id/contents/:contentId            (patch)   + Idempotency-Key
@@ -74,6 +74,15 @@ export interface PackageContent {
   created_at: string;
   updated_at: string;
   removed_at: string | null;
+}
+
+/**
+ * MSG-TIME-M: a server that can send a message some minutes after the client joined says from how many to how many, beside the
+ * pieces of GET …/contents. One that cannot says nothing, and then the choice is not offered.
+ */
+export interface MinutesRange {
+  min: number;
+  max: number;
 }
 
 // Attach body — mirrors the backend CreateContentSchema (discriminated on
@@ -147,7 +156,7 @@ const base = (packageId: string) =>
 
 export const coachPackageContentsApi = {
   list: (packageId: string) =>
-    api.get<{ contents: PackageContent[] }>(base(packageId)),
+    api.get<{ contents: PackageContent[]; after_minutes?: MinutesRange }>(base(packageId)),
 
   attach: (packageId: string, body: AttachContentBody, key?: string) =>
     api.post<PackageContent>(base(packageId), body, idemHeaders(key)),
