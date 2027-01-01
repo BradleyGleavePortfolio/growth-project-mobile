@@ -9,7 +9,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { listsApi, prepGuideApi } from '../../../services/api';
 import { allAnswered } from '../../../testSupport/answers';
+import { signOutQueues } from '../../../services/signOutQueues';
 import { authEvents } from '../../../utils/authEvents';
+import '../../../hooks/useGroceryChangesSync';
 import PrepGuideScreen from '../PrepGuideScreen';
 import ShopTabs from '../ShopTabs';
 import { FoodDayMenu } from '../kitchen/KitchenMenu';
@@ -261,6 +263,7 @@ describe('the two tabs, and a server without the list', () => {
     await fireEvent.press(within(screen.getByTestId('food-day-menu')).getByLabelText(label));
     expect(mockNav.navigate).toHaveBeenCalledWith('GroceryList');
     // The meal plan page after it: its link names the grocery list only where the page behind it still adds to one.
+    expect(signOutQueues().map(({ words }) => words?.[1])).toContain(has ? 'shopping list changes' : 'grocery list changes');
     expect([mealDoor('r1', [], oneListHere()), mealDoor(null, [{}], oneListHere())]).toEqual(has ? ['Recipe', 'Foods'] : ['Recipe and grocery list', 'Foods and grocery list']);
   });
 });
