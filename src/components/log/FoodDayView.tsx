@@ -377,7 +377,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
             <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>
             <HapticPressable intent="light" disableAnimation disabled={p.saving} onPress={() => p.onRepeat(x)} accessibilityRole="button"
               accessibilityLabel={repeatWords(x)} accessibilityState={{ disabled: p.saving }} testID={`food-day-repeat-${x.key}`}
-              containerStyle={s.linkStart} style={[s.link, s.linkStart]}>
+              containerStyle={[s.linkStart, s.linkWraps]} style={[s.link, s.linkStart]}>
               <Text style={s.linkText}>{repeatWords(x)}</Text>
             </HapticPressable>
           </View>
@@ -627,6 +627,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   // pill (.c-tag: Inter 600 10/1.4, tracked 1, ink on gold, radius 999, padding 1 7, 6 after the label).
   linkRow: { flexDirection: 'row', paddingLeft: gutter, marginTop: -12 },
   linkStart: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  linkWraps: { flexShrink: 1, minWidth: 0 },
   photoLine: { flexDirection: 'row', paddingLeft: gutter, marginTop: -4, paddingBottom: 12 },
   headRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   pill: { borderRadius: radius.chip, backgroundColor: gold[300], paddingHorizontal: 7, paddingVertical: 1 },

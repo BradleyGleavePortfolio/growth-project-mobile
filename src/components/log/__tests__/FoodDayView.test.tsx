@@ -2,7 +2,7 @@
 // arrives somewhere real; the classic Food log stays when the flag is off or a read fails; a week with no usual
 // meal is the first day (C_first).
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FoodDayGate } from '../FoodDayView';
@@ -315,6 +315,9 @@ it('takes the meal a food was added to out of Up next, and keeps its usual one t
   expect(await screen.findByText('UP NEXT, YOUR USUAL LUNCH')).toBeTruthy();
   expect(screen.queryByText('EXTRAS')).toBeNull();
   expect(screen.getByLabelText('8:00 am. Breakfast. Coffee with milk. 30 kcal')).toBeTruthy();
+  // At 360 with large letters the words take a second line, never past the edge: the link's box gives way to the row.
+  const box = screen.getByTestId('food-day-repeat-breakfast').parent;
+  expect(StyleSheet.flatten(box?.props.style)).toMatchObject({ flexShrink: 1 });
   await fireEvent.press(screen.getByLabelText("Repeat yesterday's breakfast"));
   expect(props.onRepeat).toHaveBeenLastCalledWith(expect.objectContaining({ mealType: 'breakfast',
     usual: expect.objectContaining({ meal: expect.objectContaining({ entries: [expect.objectContaining({ foodItemId: 'eggs' })] }) }) }));
