@@ -128,11 +128,11 @@ describe('reveals and states', () => {
   it('welcome back: a resume greets the client on the screen it lands on, then the chapter line returns (42)', async () => {
     const a = fullAnswers();
     for (const k of ['S1', 'S2', 'S3', 'S3b', 'N1', 'N2', 'N3', 'N4', 'N5', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'C1']) delete a[k];
-    await seedLocal(a, 'S1');
+    await seedLocal(a, 'S');
     const r = await render(
       <ConsultationFlow userId="u1" firstName="Maya" api={makeApi()} onFinished={jest.fn()} now={() => NOW} autoAdvanceMs={0} prepMinMs={0} />,
     );
-    await waitFor(() => r.getByTestId('consult-screen-S1'));
+    await waitFor(() => r.getByTestId('consult-screen-S'));
     expect(r.getByText('Welcome back, Maya. You were telling me about your schedule.')).toBeTruthy();
     expect(r.queryByText('Now the practical part: when and where.')).toBeNull();
     expect(fillCopy(welcomeBackLine(5) as string, {})).toBe('Welcome back. You were telling me about your schedule.');

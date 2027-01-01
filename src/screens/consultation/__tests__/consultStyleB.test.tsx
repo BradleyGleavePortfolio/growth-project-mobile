@@ -109,7 +109,7 @@ describe('the frame of every question (B_goal, B_screening)', () => {
   it('the seven screening questions stand in one cream card; what is left of the time stays', async () => {
     const { r } = await renderQ('P');
     expect(flat(r.getByTestId('consult-screening-list')).backgroundColor).toBe(colors.cream);
-    expect(r.getByText('About 2 minutes left')).toBeTruthy();
+    expect(r.getByText('About 1 minute left')).toBeTruthy();
     expect(r.getByText('Pause')).toBeTruthy();
   });
 });
@@ -182,7 +182,7 @@ describe('the questions', () => {
   it('W1: the greeting, Roman on forest, how long it takes in a pill (B_consult)', async () => {
     const { r, onNext } = await renderQ('W1');
     expect(ground(r.getByTestId('roman-line-text'))).toBe(FOREST);
-    expect(ground(r.getByText('About 30 short questions.'))).toBe(colors.cream);
+    expect(ground(r.getByText('12 short pages.'))).toBe(colors.cream);
     await fireEvent.press(r.getByTestId('consult-continue'));
     expect(onNext).toHaveBeenCalledTimes(1);
   });

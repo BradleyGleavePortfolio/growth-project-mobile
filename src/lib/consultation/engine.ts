@@ -5,7 +5,7 @@
  * (conditions, validation, navigation order, chapter progress, resume) is
  * unit-tested directly in `__tests__/consultationEngine.test.ts`.
  */
-import { COACHLESS_COPY, SCREENS, SCREENING_KEYS, TOTAL_CHAPTERS } from './definitions';
+import { COACHLESS_COPY, QUESTIONS, SCREENS, SCREENING_KEYS, TOTAL_CHAPTERS } from './definitions';
 import {
   CONSULT_CONSENT_COACH_FREE_COPY_VERSION,
   CONSULT_CONSENT_COACH_FREE_CRISIS_COPY_VERSION,
@@ -372,7 +372,8 @@ export function resumeScreenId(
 ): string {
   const vis = visibleScreens(answers);
   const firstGap = firstIncompleteScreenId(answers, now);
-  const savedIdx = savedScreenId ? vis.findIndex((s) => s.id === savedScreenId) : -1;
+  // A start left in an older version may name a question that now stands on a page with others (START-SHORT).
+  const savedIdx = savedScreenId ? vis.findIndex((s) => s.id === savedScreenId || s.parts?.some((p) => p.id === savedScreenId)) : -1;
   if (savedScreenId === 'SUM') return firstGap ?? 'SUM';
   if (savedIdx < 0) {
     // Nothing answered yet: start at the welcome.
@@ -400,7 +401,7 @@ export function resumeScreenId(
  */
 export function answersForSave(answers: Answers): Answers {
   const out: Answers = {};
-  for (const s of SCREENS.flatMap(questionsOf)) {
+  for (const s of QUESTIONS) {
     const visible = isVisible(s, answers);
     const key = answerKeyOf(s);
     if (visible) {
