@@ -56,7 +56,7 @@ import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import TourTip from '../../components/tour/TourTip';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
-import { bucketDateLocal } from '../../utils/date';
+import { getTodayString } from '../../utils/date';
 import { useToday } from '../../hooks/useToday';
 import { formatVolume } from '../../utils/weekUtils';
 import { LINE_PAGES } from './active-workout/line/lineSwitch';
@@ -429,7 +429,8 @@ export default function WorkoutScreen() {
   // Called here, before any early return (Rules of Hooks).
   const assignmentsQuery = useMyWorkoutAssignments();
   // TRAIN-DONE: the day turns at the client's own midnight, also while the tab is open.
-  const today = bucketDateLocal(useToday(featureFlags.clientTrainV2));
+  useToday(featureFlags.clientTrainV2);
+  const today = getTodayString();
   const queryClient = useContext(QueryClientContext);
   const startWait = useStartWait();
   const refetchAssignmentsRef = useRef(assignmentsQuery.refetch);
