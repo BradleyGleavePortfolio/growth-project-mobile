@@ -288,7 +288,11 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
   }, [clientId]);
 
   // ── Weekly Summary ────────────────────────────────────────────────────────────
+  const weeklyRead = useRef(0);
   const loadWeeklySummaries = useCallback(async (selectedDays: 7 | 30 | 90) => {
+    const read = ++weeklyRead.current;
+    // A long read that other days, or the way out of the file, have overtaken changes nothing.
+    const overtaken = () => read !== weeklyRead.current || shownClient.current !== clientId;
     setWeeklyLoading(true);
     setWeeklyError(null);
     try {
@@ -298,7 +302,21 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
 
       if (data.error) throw new Error('Weekly summary unavailable');
 
-      const { meals, workouts, weights } = data;
+      const { workouts, weights } = data;
+      const foodShared = data.consent?.food_macros !== false;
+      // One answer holds the newest 100 foods: read on to the last one, or an older week would stand there as one without food.
+      type Meal = { id: string; date?: string; logged_at?: string; quantity_multiplier?: number; food_item?: { calories?: number; protein_g?: number } };
+      const meals = new Map<string, Meal>();
+      let page: Meal[] = data.meals ?? [];
+      for (;;) {
+        const before = meals.size;
+        for (const meal of page) meals.set(meal.id, meal);
+        if (page.length < 100 || meals.size === before) break;
+        const next = await coachApi.getClientTimeline(clientId, selectedDays, page[page.length - 1].id);
+        if (overtaken()) return;
+        if (next.data.error) throw new Error('Weekly summary unavailable');
+        page = next.data.meals ?? [];
+      }
 
       // Helper: get Monday of the week for a given date string
       const getMondayOf = (dateStr: string): string => {
@@ -334,6 +352,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
             weekEnd: sunday,
             weekLabel: formatWeekLabel(monday, sunday),
             foodLogged: false,
+            foodShared,
             totalCalories: 0,
             totalProtein: 0,
             totalWeightMoved: 0,
@@ -345,16 +364,14 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       };
 
       // Aggregate food logs
-      if (Array.isArray(meals)) {
-        for (const meal of meals) {
-          const dateStr = (meal.date || meal.logged_at || '').slice(0, 10);
-          if (!dateStr) continue;
-          const week = ensureWeek(dateStr);
-          const quantity = meal.quantity_multiplier ?? 1;
-          week.foodLogged = true;
-          week.totalCalories += (meal.food_item?.calories || 0) * quantity;
-          week.totalProtein += (meal.food_item?.protein_g || 0) * quantity;
-        }
+      for (const meal of meals.values()) {
+        const dateStr = (meal.date || meal.logged_at || '').slice(0, 10);
+        if (!dateStr) continue;
+        const week = ensureWeek(dateStr);
+        const quantity = meal.quantity_multiplier ?? 1;
+        week.foodLogged = true;
+        week.totalCalories += (meal.food_item?.calories || 0) * quantity;
+        week.totalProtein += (meal.food_item?.protein_g || 0) * quantity;
       }
 
       // Aggregate workout sessions
@@ -396,12 +413,13 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
         (a, b) => new Date(b.weekStart).getTime() - new Date(a.weekStart).getTime()
       );
 
-      setWeekSummaries(sorted);
+      if (!overtaken()) setWeekSummaries(sorted);
     } catch (err) {
+      if (overtaken()) return;
       console.error('ClientDetailScreen: loadWeeklySummaries failed', err);
       setWeeklyError(loadFailureMessage(err, 'Weekly summary'));
     } finally {
-      setWeeklyLoading(false);
+      if (!overtaken()) setWeeklyLoading(false);
     }
   }, [clientId]);
 

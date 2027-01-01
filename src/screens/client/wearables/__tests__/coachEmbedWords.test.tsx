@@ -34,7 +34,7 @@ it('no resting heart rate is not said before its own read has answered', async (
   await render(<HealthFitnessScreen clientId="client-fixture" />);
   mockHeartRead = true;
   expect(screen.queryByText(/No resting heart rate/)).toBeNull();
-  expect(screen.getByText('—')).toBeTruthy();
+  expect(screen.getAllByText('—')).toHaveLength(3); // steps and exercise minutes in the bars, and the Heart card
   expect(screen.queryByText(/\byour?\b/i)).toBeNull();
   expect(screen.getByText('No workouts from a health app in the last 30 days')).toBeTruthy();
 });

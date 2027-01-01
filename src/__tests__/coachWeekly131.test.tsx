@@ -213,7 +213,7 @@ it('a week without food says "No food logged", not 0; a week with a meal keeps i
   const says = async (one: WeekSummary) => {
     const view = await render(<WeeklySummaryTab summaries={[one]} days={30} expandedWeeks={new Set([one.weekStart])} onToggleWeek={jest.fn()} />);
     const all = ['No food logged', '0 kcal', '0g', 'kcal eaten'].map((w) => view.queryAllByText(w).length);
-    view.unmount();
+    await view.unmount();
     return all;
   };
   expect(await says(weeks[1])).toEqual([2, 0, 0, 0]);

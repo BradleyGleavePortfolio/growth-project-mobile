@@ -116,6 +116,8 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
   const hrvTrend = trendFor(data, 'HRV_MS');
   const hrvLatest = latestValue(data, 'HRV_MS');
   const consistency = sleepConsistency(data);
+  // Until the read has answered nobody knows what came in: a dash, as in the two windows of Sleep consistency.
+  const none = (what: string) => (data ? `No ${what} in the last 7 days` : '—');
 
   return (
     <View testID="coach-recovery-tab">
@@ -131,17 +133,17 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
       )}
 
       <View style={{ marginTop: 14 }}>
-        <SleepStagesCard stages={stages} colors={colors} emptyText="No sleep stages in the last 7 days" />
+        <SleepStagesCard stages={stages} colors={colors} emptyText={none('sleep stages')} />
       </View>
 
       {/* HRV trend with this client's average beside it. */}
       <View style={{ marginTop: 14 }}>
-        <HrvTrendCard trend={hrvTrend} latestMs={hrvLatest} colors={colors} emptyText="No readings in the last 7 days" />
+        <HrvTrendCard trend={hrvTrend} latestMs={hrvLatest} colors={colors} emptyText={none('readings')} />
         <CohortComparison trend={hrvTrend} colors={colors} />
       </View>
 
       <View style={{ marginTop: 14 }}>
-        <SleepConsistencyCard consistency={consistency} colors={colors} emptyText="No sleep times in the last 7 days" />
+        <SleepConsistencyCard consistency={consistency} colors={colors} emptyText={none('sleep times')} />
       </View>
     </View>
   );

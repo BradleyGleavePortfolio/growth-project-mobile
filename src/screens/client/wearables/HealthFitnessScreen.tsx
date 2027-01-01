@@ -245,7 +245,8 @@ export default function HealthFitnessScreen({
         }
         tone={tone}
         onPress={isCoachEmbed ? undefined : () => goToMetricDetail('RESTING_HEART_RATE_BPM')}
-        emptyText={noneOf('resting heart rate')}
+        // Its own read may still be out, or have failed: then nobody knows, and a dash stands there.
+        emptyText={isCoachEmbed && !rhrQuery.data ? '—' : noneOf('resting heart rate')}
       />
       <WorkoutsCard
         workoutSeries={findSeries(data, 'WORKOUT_DURATION_MIN')}

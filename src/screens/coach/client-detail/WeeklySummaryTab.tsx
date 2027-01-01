@@ -42,7 +42,8 @@ export function WeeklySummaryTab({
       <Text style={wsStyles.header}>Week-by-Week Summary — Last {days} Days</Text>
       {summaries.map((week) => {
         const isExpanded = expandedWeeks.has(week.weekStart);
-        const noFood = week.foodLogged === false;
+        const notShared = week.foodShared === false;
+        const noFood = week.foodLogged === false && !notShared;
         return (
           <TouchableOpacity
             key={week.weekStart}
@@ -85,11 +86,11 @@ export function WeeklySummaryTab({
               ) : (
                 <>
                   <View style={wsStyles.statBox}>
-                    <Text style={wsStyles.statValue}>{Math.round(week.totalCalories).toLocaleString()}</Text>
+                    <Text style={wsStyles.statValue}>{notShared ? '—' : Math.round(week.totalCalories).toLocaleString()}</Text>
                     <Text style={wsStyles.statLabel}>kcal eaten</Text>
                   </View>
                   <View style={[wsStyles.statBox, wsStyles.statBoxMiddle]}>
-                    <Text style={[wsStyles.statValue, { color: colors.protein }]}>{Math.round(week.totalProtein)}g</Text>
+                    <Text style={[wsStyles.statValue, { color: colors.protein }]}>{notShared ? '—' : `${Math.round(week.totalProtein)}g`}</Text>
                     <Text style={wsStyles.statLabel}>protein</Text>
                   </View>
                 </>
@@ -109,13 +110,13 @@ export function WeeklySummaryTab({
                 <View style={wsStyles.detailRow}>
                   <Ionicons name="restaurant-outline" size={14} color={colors.warning} />
                   <Text style={wsStyles.detailLabel}>Total Calories</Text>
-                  <Text style={wsStyles.detailValue}>{noFood ? NO_FOOD : `${Math.round(week.totalCalories).toLocaleString()} kcal`}</Text>
+                  <Text style={wsStyles.detailValue}>{noFood ? NO_FOOD : notShared ? '—' : `${Math.round(week.totalCalories).toLocaleString()} kcal`}</Text>
                 </View>
                 {noFood ? null : (
                   <View style={wsStyles.detailRow}>
                     <Ionicons name="nutrition-outline" size={14} color={colors.protein} />
                     <Text style={wsStyles.detailLabel}>Total Protein</Text>
-                    <Text style={wsStyles.detailValue}>{Math.round(week.totalProtein)}g</Text>
+                    <Text style={wsStyles.detailValue}>{notShared ? '—' : `${Math.round(week.totalProtein)}g`}</Text>
                   </View>
                 )}
                 <View style={wsStyles.detailRow}>
