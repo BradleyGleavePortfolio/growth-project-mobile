@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { builtMealApi, foodApi, logApi } from '../../../../services/api';
 import { useClientStore } from '../../../../store/clientStore';
 import { addDays, getTodayString } from '../../../../utils/date';
+import { authEvents } from '../../../../utils/authEvents';
 import type { BuiltMealPagesProps } from '../BuiltMealPages';
 import BuiltMealScreen from '../BuiltMealScreen';
 
@@ -50,6 +51,18 @@ it('a line that is changed is not counted beside itself, and a part that left th
     day: { eaten: { kcal: 380, protein_g: 20 }, meals: [{ label: 'Breakfast', kcal: 380 }] } });
   await act(async () => props().onMoveOrDelete?.());
   expect(mockNavigation.popTo).toHaveBeenCalledWith('FoodDay', { editEntry: 'bowl' });
+});
+
+it('the switch of the usual: on for the first meal only, off after it was turned off, none on the server of today', async () => {
+  const kept = JSON.parse((await AsyncStorage.getItem('chain_menus_me')) ?? '{}');
+  await show({});
+  expect(props().choice).toBeNull();
+  for (const [no_usual, params, first] of [[[], {}, true], [['subway'], {}, true], [['chipotle'], {}, false], [[], { entry: { id: 'bowl', foodItemId: 'f1' } }, false]] as const) {
+    await act(async () => { authEvents.emit('logout'); });
+    await AsyncStorage.setItem('chain_menus_me', JSON.stringify({ ...kept, no_usual }));
+    await show(params);
+    expect(props().choice).toEqual({ first });
+  }
 });
 
 it('LAST-MENDS-3: the foods of the day count as the server adds them, not each one rounded', async () => {
