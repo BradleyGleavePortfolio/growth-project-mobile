@@ -26,16 +26,19 @@ export interface BuiltMealPagesProps {
   /** A line of the day is rewritten; its old numbers are already out of `day.eaten`. */
   changing?: boolean;
   usual?: { kcal: number; meal: BuiltMeal } | null;
+  /** The server takes "off" too, so the switch always stands there. `first`: with no usual yet it stands on. Null: only "on" can be stored. */
+  choice?: { first: boolean } | null;
   saving: boolean;
   problem?: string | null;
-  onLog: (meal: BuiltMeal, makeUsual: boolean) => void;
+  /** `makeUsual`: what the switch says; none when nothing is to be stored of it. */
+  onLog: (meal: BuiltMeal, makeUsual?: boolean) => void;
   onMoveOrDelete?: () => void;
   onClose: () => void;
 }
 
 const WHOLE = 'whole';
 
-export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, changing, usual, saving, problem, onLog, onMoveOrDelete, onClose }: BuiltMealPagesProps) {
+export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, changing, usual, choice, saving, problem, onLog, onMoveOrDelete, onClose }: BuiltMealPagesProps) {
   const sc = useTheme().semanticColors;
   useStatusBarBand(sc.surface.forestBand);
   const { width, height, fontScale } = useWindowDimensions();
@@ -45,7 +48,8 @@ export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, cha
   // The pages behind this one, the newest last.
   const [trail, setTrail] = useState<string[]>([opened ? WHOLE : first]);
   const [sheet, setSheet] = useState<string | null>(null);
-  const [makeUsual, setMakeUsual] = useState(false);
+  // What was tapped, for the usual itself or for another meal: turning one off says nothing about the other.
+  const [tapped, setTapped] = useState<{ same: boolean; on: boolean } | null>(null);
   const scroll = useRef<ScrollView>(null);
   const room = useRef(0);
 
@@ -56,6 +60,10 @@ export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, cha
   const step: MenuStep | undefined = steps[at];
   const noun = start?.noun ?? menu.start.choices[0].noun;
   const nameOf = (key: string): string => steps.find((s) => s.key === key)?.title ?? `Your ${noun}`;
+
+  const same = !!usual && sameMeal(menu, meal, usual.meal);
+  const isUsual = tapped?.same === same ? tapped.on : !!choice && (same || (!usual && choice.first));
+  const onUsual = choice || (usual && !same) ? () => setTapped({ same, on: !isUsual }) : undefined;
 
   const total = totalOf(menu, meal);
   const left = day ? Math.round(day.target.kcal - day.eaten.kcal - total.kcal) : null;
@@ -116,7 +124,7 @@ export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, cha
   const along = scale >= HUGE || height < 620 || (here === WHOLE && scale >= LARGE);
   const page = here === WHOLE ? (
     <WholeMeal menu={menu} meal={meal} was={opened} day={day} scale={scale} onOpen={go}
-      usual={usual && start && canLog(menu, meal) ? { kcal: usual.kcal, same: sameMeal(menu, meal, usual.meal), on: makeUsual, onToggle: () => setMakeUsual(!makeUsual) } : undefined} />
+      usual={(usual || choice) && start && canLog(menu, meal) ? { kcal: usual?.kcal, same, on: isUsual, onToggle: onUsual } : undefined} />
   ) : step ? (
     <>
       <SoFar menu={menu} meal={meal} steps={steps.slice(0, at)} shown={steps.length > 3 && scale < LARGE} />
@@ -136,7 +144,7 @@ export default function BuiltMealPages({ menu, meal: opened, day, mealLabel, cha
   const foot = here === WHOLE ? (
     <Foot>
       {problem ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[type.meta, s.problem, { color: sc.textPrimary }]}>{problem}</Text> : null}
-      {ready ? <PrimaryButton label={changing ? 'Save changes' : `Log to ${lower(mealLabel)}`} wrap loading={saving} onPress={() => onLog(meal, makeUsual)} testID="built-log" />
+      {ready ? <PrimaryButton label={changing ? 'Save changes' : `Log to ${lower(mealLabel)}`} wrap loading={saving} onPress={() => onLog(meal, choice || isUsual ? isUsual : undefined)} testID="built-log" />
         : <PrimaryButton label={`${waitsFor(menu, meal)} \u2192`} accessibilityLabel={waitsFor(menu, meal)} wrap onPress={() => go(start ? firstMissing(menu, meal)?.key ?? steps[0].key : first)} testID="built-first" />}
       {changing && onMoveOrDelete ? <TextLink label="Move or delete" tone="muted" underline disabled={saving} onPress={onMoveOrDelete} testID="built-move-delete" /> : null}
     </Foot>

@@ -54,12 +54,12 @@ it('a line that is changed is not counted beside itself, and a part that left th
 });
 
 it('the switch of the usual: on for the first meal only, off after it was turned off, none on the server of today', async () => {
-  const keep = (more: object) => AsyncStorage.mergeItem('chain_menus_me', JSON.stringify(more));
+  const kept = JSON.parse((await AsyncStorage.getItem('chain_menus_me')) ?? '{}');
   await show({});
   expect(props().choice).toBeNull();
   for (const [no_usual, params, first] of [[[], {}, true], [['subway'], {}, true], [['chipotle'], {}, false], [[], { entry: { id: 'bowl', foodItemId: 'f1' } }, false]] as const) {
     await act(async () => { authEvents.emit('logout'); });
-    await keep({ no_usual });
+    await AsyncStorage.setItem('chain_menus_me', JSON.stringify({ ...kept, no_usual }));
     await show(params);
     expect(props().choice).toEqual({ first });
   }

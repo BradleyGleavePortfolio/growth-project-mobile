@@ -49,7 +49,7 @@ it("builds the owner's bowl in eight taps, with the total and what is left in si
   expect(taps).toBe(8);
   const [built] = onLog.mock.calls[0];
   expect(totalOf(chipotle, built)).toMatchObject({ kcal: 910, protein_g: 46, carbs_g: 50, fat_g: 56 });
-  expect(onLog.mock.calls[0][1]).toBe(false);
+  expect(onLog.mock.calls[0][1]).toBeUndefined();
 });
 
 it('says how far above the target a meal is, and nothing about the day when it is not known', async () => {
