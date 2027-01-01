@@ -19,7 +19,7 @@ export default function RomanRoomHead({ onBack }: { onBack?: () => void }): Reac
   // The row is the heading, once: a Headline in it would be a second one inside the first, which a web page refuses.
   const name = (
     <View style={styles.name} accessible accessibilityRole="header" accessibilityLabel={`Roman, ${ROMAN_NAME_NOTE}`} testID="roman-chat-name">
-      <Text maxFontSizeMultiplier={1.4} style={[typography.h2, { color: sc.textPrimary }, styles.roman]}>Roman</Text>
+      <Text maxFontSizeMultiplier={1.4} style={[typography.h2, { color: sc.textPrimary, textAlign: 'left' }, styles.roman]}>Roman</Text>
       <Text style={[styles.note, { color: sc.textMuted }]} testID="roman-chat-note">{ROMAN_NAME_NOTE}</Text>
     </View>
   );
