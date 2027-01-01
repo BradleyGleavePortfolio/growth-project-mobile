@@ -420,6 +420,29 @@ describe('a run that starts now', () => {
     expect([says('run-clock-face'), words('run-say')]).toEqual(['16:00', 'Paused. Nothing is counted.']);
   });
 
+  it('LO: two hours after Stop the phone\'s own back leaves the page, and the 28 minutes stay', async () => {
+    const { createLiveRun } = jest.requireActual('../../../../utils/run/live/engine');
+    const { straight, T0 } = jest.requireActual('../../../../utils/run/live/__fixtures__/ways');
+    let hand: (points: unknown[]) => Promise<void> = async () => undefined;
+    let on = false;
+    const engine = createLiveRun({
+      listen: (take: typeof hand) => { hand = take; }, look: async () => 'yes', ask: async () => 'yes', openSettings: async () => undefined,
+      begin: async () => (on = true), end: async () => { on = false; }, isOn: async () => on,
+    });
+    mockLive.now = { engine };
+    await open();
+    await go();
+    await screen.findByTestId('run-finding');
+    const began = Date.now();
+    jest.setSystemTime(began + 1_680_000);
+    await act(async () => { await hand(straight(1680, 2.8).map((p: { at: number }) => ({ ...p, at: p.at - T0 + began }))); });
+    await tap('run-stop');
+    expect(engine.get()).toMatchObject({ state: 'stopped', seconds: 1680 });
+    jest.setSystemTime(began + 1_680_000 + 7_200_000);
+    await goBack();
+    expect(engine.get()).toMatchObject({ state: 'stopped', seconds: 1680 });
+  });
+
   it('no signal: the miles stand still; the gap is told, says no pace, and goes when the miles are corrected', async () => {
     live.world.phone = 'yes';
     await open();
