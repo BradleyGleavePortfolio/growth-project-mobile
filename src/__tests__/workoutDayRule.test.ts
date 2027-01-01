@@ -307,7 +307,7 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
     ['[prev.exercises, prev.notes, prev.date]) === JSON.stringify([next.exercises, next.notes, next.date])', 'two stored bodies of one workout are compared as they are; no day is read']],
   'src/utils/run/runLog.ts': [['date: run.day', "the save of the run's own day: the one it began on, or the one picked (runOf, by instantDay)"],
     ['started_at: run.began === null', 'the instant the run began, no day'], ['Date.parse(row.started_at)', 'the instant the run began, no day'],
-    ['writtenAt(told, e.beganAt, row.created_at)', 'the hour it was written down, no day']],
+    ['writtenAt(day, told, e.beganAt, row.created_at)', 'the hour it was written down, no day']],
   'src/components/coach/ai-entry/ClientCopyBar.tsx': [['scheduled_for: getTodayString()', "the save of the coach's local today (listed above)"]],
   'src/screens/coach/several/GiveWorkoutScreen.tsx': [['scheduled_for: day }', 'the save of the picked calendar day, sent as "YYYY-MM-DD" (listed above)']],
   'src/screens/client/train/MissedDayCard.tsx': [

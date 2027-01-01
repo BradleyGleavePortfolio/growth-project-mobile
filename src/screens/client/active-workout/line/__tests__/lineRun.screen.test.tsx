@@ -1,0 +1,80 @@
+/**
+ * RUN-LOG-M: a run inside a workout of one's own, on the real workout page: it is asked as a run, nobody asks for "times" of
+ * it; what the coach planned stays as the coach wrote it; a workout left open in an app before this asks the questions too.
+ */
+import * as library from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { SQUAT, begin, end, onThisPhone, open, page, reopen, tap, wait, world, writes } from '../../../../../testSupport/lineWorkout';
+import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } from '../../sessionQuality';
+
+const RUN = { id: 'seed:cardio-008', name: 'Outdoor Run', sets: 3 };
+const question = () => screen.getByTestId('run-question').props.children as string;
+const type = async (text: string) => { await fireEvent.changeText(screen.getByTestId('run-number'), text); };
+const sent = () => (writes.queued.mock.calls.at(-1)![0] as { payload: { exercises: unknown[] } }).payload.exercises;
+
+beforeEach(() => begin(library));
+afterEach(end);
+
+it('is asked as a run, comes back after the app was closed, and is saved with its numbers and no sets of ten', async () => {
+  await open([RUN, { ...SQUAT, sets: 1 }], true);
+  expect([page(), question()]).toEqual(['', 'When?']);
+  expect(screen.getAllByTestId(/^run-answer-/).map((one) => one.props.accessibilityLabel)).toEqual(['I am starting now', 'I just finished']);
+  await tap('run-answer-done');
+  await type('28');
+  await tap('line-button');
+  await reopen([RUN, { ...SQUAT, sets: 1 }], true);
+  expect(question()).toBe('How far?');
+  await type('3.1');
+  await tap('line-button');
+  await tap('run-answer-6');
+  expect(page()).toBe('now');
+  await tap('line-button');
+  await tap('line-button');
+  expect(sent()).toMatchObject([
+    { exercise_name: 'Outdoor Run', sets_completed: 1, reps_per_set: [], weight_per_set: [], rpe: 6, duration_seconds: 1680, distance_meters: 4988.97 },
+    { exercise_name: 'Goblet Squat', reps_per_set: [10] },
+  ]);
+});
+
+it('the clock runs in the workout too, and the dots stay', async () => {
+  await open([RUN], true);
+  await tap('run-answer-now');
+  await wait(60_000);
+  expect(screen.getByTestId('run-clock-face').props.children).toBe('1:00');
+  await tap('line-dots');
+  expect(page()).toBe('menu');
+  await tap('line-cross');
+  await tap('run-stop');
+  expect(question()).toBe('How far?');
+});
+
+it('a run of the coach\'s plan stays as the coach wrote it', async () => {
+  await open([RUN]);
+  expect(page()).toBe('now');
+  expect(screen.queryByTestId('run-question')).toBeNull();
+});
+
+it('a workout left open in an app before this, with "times" of a run, opens the questions', async () => {
+  const times = { weight: 0, reps: 10, completed: false };
+  world.saved = { isStale: false, session: {
+    version: 1, startedAtMs: Date.now() - 60_000, updatedAtMs: Date.now(), routineName: 'Quick Workout', exercisesJson: '[]', idempotencyKey: 'k', workoutNotes: '',
+    sessionExercises: [{ exerciseId: 'seed:cardio-008', exerciseName: 'Outdoor Run', muscleGroup: 'cardio', restSec: 60, sets: [times, times, times] }],
+  } };
+  await open([], true);
+  expect(question()).toBe('When?');
+  expect((await onThisPhone())[0].sets).toHaveLength(1);
+});
+
+it('a corrected workout keeps the run\'s numbers, also when its note goes; another number in the note is taken', () => {
+  const saved = (extra: object): LoggedWorkout => ({ id: 'w', workout_name: 'Mine', notes: '', duration_minutes: 50, exercises: [
+    { exercise_name: 'Outdoor Run', muscle_group: 'cardio', sets_completed: 1, reps_per_set: [], weight_per_set: [], notes: '3.1 miles, 28 min', ...extra } as never] });
+  const numbers = (workout: LoggedWorkout, notes: string) => {
+    const [e] = loggedWorkoutEditPayload(workout, loggedWorkoutExercises(workout).map((one) => ({ ...one, notes })), '').exercises;
+    return [e.duration_seconds, e.distance_meters, e.reps_per_set];
+  };
+  const exact = saved({ duration_seconds: 1693, distance_meters: 4990 });
+  expect(numbers(exact, '3.1 miles, 28 min')).toEqual([1693, 4990, []]);
+  expect(numbers(exact, '')).toEqual([1693, 4990, []]);
+  expect(numbers(exact, '3.1 miles, 30 min')).toEqual([1800, 4990, []]);
+  expect(numbers(saved({}), '3.1 miles, 28 min')).toEqual([1680, 4988.97, []]);
+});
