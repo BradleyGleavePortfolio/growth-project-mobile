@@ -58,7 +58,6 @@ import { Ionicons } from '@expo/vector-icons';
 
 import {
   AttachContentBody,
-  CadenceKind,
   CheckInAsks,
   ContentAssetType,
   MinutesRange,
