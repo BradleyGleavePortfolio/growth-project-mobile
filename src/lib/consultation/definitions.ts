@@ -66,7 +66,8 @@ const SCREENING_PARTS: readonly ScreenDef[] = SCREENING_KEYS.map((key, i) => ({
   },
 }));
 
-export const SCREENS: readonly ScreenDef[] = [
+/** Everything the consultation can ask or say, by chapter. SCREENS below puts it on pages. */
+const ALL: readonly ScreenDef[] = [
   // ── Chapter 0 · Welcome ────────────────────────────────────────────────
   {
     id: 'W1',
@@ -75,9 +76,9 @@ export const SCREENS: readonly ScreenDef[] = [
     eyebrow: 'Your consultation',
     question: '{greeting},\n{first}.',
     roman:
-      "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are about 30 short questions. You can pause at any point, and I'll keep your place.",
+      "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place.",
     sub: "You'll leave with your daily targets and a plan built around your week.",
-    timeLeft: 'About 30 short questions.',
+    timeLeft: '12 short pages.',
     cta: 'Begin my consultation',
   },
 
@@ -118,7 +119,7 @@ export const SCREENS: readonly ScreenDef[] = [
     chapter: 1,
     template: 'chips',
     eyebrow: chapterEyebrow(1),
-    question: 'And why does that matter to you?',
+    question: 'Why does your goal matter to you?',
     sub: 'Choose up to three.',
     why: 'Your reasons help Roman and {coach} keep you going on harder days.',
     options: [
@@ -148,7 +149,6 @@ export const SCREENS: readonly ScreenDef[] = [
     chapter: 2,
     template: 'rows',
     eyebrow: chapterEyebrow(2),
-    roman: 'A few measurements, so your numbers are yours and not an average.',
     question: 'For your energy estimate, which formula should I use?',
     why: 'Resting energy differs by sex. This only changes the math.',
     options: [
@@ -325,7 +325,7 @@ export const SCREENS: readonly ScreenDef[] = [
     chapter: 5,
     template: 'chips',
     eyebrow: chapterEyebrow(5),
-    timeLeft: 'About 3 minutes left',
+    timeLeft: 'About 2 minutes left',
     roman: 'Now the practical part: when and where.',
     question: 'Realistically, how many days a week can you train?',
     why: 'Your plan is built around the days you actually have.',
@@ -345,7 +345,7 @@ export const SCREENS: readonly ScreenDef[] = [
     chapter: 5,
     template: 'chips',
     eyebrow: chapterEyebrow(5),
-    timeLeft: 'About 3 minutes left',
+    timeLeft: 'About 2 minutes left',
     question: 'When do you prefer to train?',
     why: "So reminders arrive when they're useful.",
     options: [
@@ -363,7 +363,7 @@ export const SCREENS: readonly ScreenDef[] = [
     chapter: 5,
     template: 'rows',
     eyebrow: chapterEyebrow(5),
-    timeLeft: 'About 3 minutes left',
+    timeLeft: 'About 2 minutes left',
     question: 'Where will you train most often?',
     why: 'Every exercise in your plan will match what you have.',
     options: [
@@ -380,7 +380,7 @@ export const SCREENS: readonly ScreenDef[] = [
     chapter: 5,
     template: 'chips',
     eyebrow: chapterEyebrow(5),
-    timeLeft: 'About 3 minutes left',
+    timeLeft: 'About 2 minutes left',
     question: 'What do you have at home?',
     why: "I'll only use what's in your space.",
     options: [
@@ -517,7 +517,7 @@ export const SCREENS: readonly ScreenDef[] = [
     eyebrow: chapterEyebrow(7),
     question: 'Safety screening',
     why: 'Standard trainer screening. Every answer leads to a plan that fits you.',
-    timeLeft: 'About 2 minutes left',
+    timeLeft: 'About 1 minute left',
     pause: true,
     cta: 'Continue',
     parts: SCREENING_PARTS,
@@ -554,6 +554,36 @@ export const SCREENS: readonly ScreenDef[] = [
   },
 ];
 
+const ask = (id: string): ScreenDef => ALL.find((s) => s.id === id)!;
+/** Short questions that belong together on one page. The first gives the page its title, its words and its chapter. */
+function together(id: string, ...ids: string[]): ScreenDef {
+  const parts = ids.map(ask);
+  const { chapter, eyebrow, timeLeft, roman, question, why } = parts[0];
+  return { id, chapter, template: 'group', eyebrow, timeLeft, roman, question, longQuestion: true, why, cta: 'Continue', parts };
+}
+
+/** START-SHORT, 2: the pages before Home, twelve with a question. P8 follows only after a yes. */
+export const SCREENS: readonly ScreenDef[] = [
+  ask('W1'), ask('P0'),
+  ask('G1'),
+  ask('B2'), ask('B3'), ask('B4'),
+  together('L', 'L1', 'B1'),
+  together('T', 'T1', 'N4'), ask('T3'),
+  together('S', 'S1', 'S2'), together('W', 'S3', 'S3b'),
+  together('N', 'N1', 'N2'),
+  ask('P'), ask('P8'),
+  ask('C1'),
+];
+
+/**
+ * What neither the plan nor the daily targets read: Home asks these one at a time once the plan stands
+ * (components/home/LaterQuestion.tsx). One that is left has no answer, at the server either; nobody guesses one.
+ */
+export const LATER_QUESTIONS: readonly ScreenDef[] = ['G2', 'L2', 'T2', 'T4', 'N3', 'N5'].map(ask);
+
+/** Every question with an answer of its own, wherever it is asked. */
+export const QUESTIONS: readonly ScreenDef[] = ALL.flatMap((s) => s.parts ?? [s]);
+
 /**
  * Coachless copy (owner 15:29: a client without a coach can do everything a
  * coached client can, except direct coaching). Every consultation line that
@@ -565,8 +595,8 @@ export const SCREENS: readonly ScreenDef[] = [
  */
 export const COACHLESS_COPY: Readonly<Record<string, string>> = {
   // W1
-  "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are about 30 short questions. You can pause at any point, and I'll keep your place.":
-    "I'm Roman. Before anything is built for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are about 30 short questions. You can pause at any point, and I'll keep your place.",
+  "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place.":
+    "I'm Roman. Before anything is built for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place.",
   // G2, T2, T3, N5, P1-P7 notes
   'Your reasons help Roman and {coach} keep you going on harder days.': 'Your reasons help Roman keep you going on harder days.',
   '{Coach} can build around what you already like.': 'Your plan can build around what you already like.',
@@ -591,7 +621,7 @@ export const COACHLESS_COPY: Readonly<Record<string, string>> = {
     "Whenever you're ready, you can pick up exactly where you left off.",
 };
 
-/** A page, or one question of a page that asks several. */
+/** A page, or one question of a page that asks several, or one that Home asks later. */
 export function screenById(id: string): ScreenDef | undefined {
-  return SCREENS.find((s) => s.id === id) ?? SCREENS.flatMap((s) => s.parts ?? []).find((s) => s.id === id);
+  return SCREENS.find((s) => s.id === id) ?? QUESTIONS.find((s) => s.id === id);
 }
