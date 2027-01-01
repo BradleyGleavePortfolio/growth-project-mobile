@@ -1026,6 +1026,14 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   onFilled: { color: palette.onAccent },
   // LS-E4R2 B1: each P0 disclosure paragraph in a cream radius-16 card (C7 Style B).
   discloseCard: { backgroundColor: palette.tile, borderRadius: radius.card, padding: spacing.lg, marginBottom: spacing.md },
+  // START-SHORT: the seven screening questions in one cream card; a number gives way to a box, so no word moves.
+  screenCard: { backgroundColor: palette.tile, borderWidth: 1, borderColor: palette.border, borderRadius: radius.card, paddingHorizontal: spacing.md },
+  screenRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.md },
+  screenRowNext: { borderTopWidth: 1, borderTopColor: palette.border },
+  screenText: { flex: 1, lineHeight: 24, letterSpacing: 0 },
+  screenNumber: { ...typography.body, lineHeight: 24, width: 22, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: palette.accentText },
+  screenBox: { marginTop: 1, backgroundColor: palette.bg },
+  screenNote: { paddingLeft: 22 + spacing.md, paddingBottom: spacing.md },
   box: {
     width: 22,
     height: 22,
