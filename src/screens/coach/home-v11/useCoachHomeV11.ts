@@ -25,6 +25,7 @@ import { fetchOverviewWithHome, type CoachHomeDay, type OverviewRead } from './h
 import { needsYouReason, useCoachBlockList } from './blockList';
 import type { ActionQueueItem } from '../../../services/commandCenterApi';
 import { needsYouAreas, type NeedsAreas } from '../../../utils/coach/needsYou';
+import { newClients, type NewClients } from '../../../utils/coach/newClients';
 import { romanDraftsCount } from '../romanDraftsCount';
 
 export type MonthState = { kind: 'loading' | 'blocked' | 'error' } | { kind: 'ok'; summary: MoneySummary };
@@ -44,6 +45,8 @@ export interface CoachHomeData {
   needs: NeedsRow[];
   /** NEEDS-YOU-M: the Needs you card's areas, as the list groups them (needsYouAreas). */
   areas: NeedsAreas;
+  /** NEW-CLIENTS: the first seven days, from the same roster read; empty on a server that does not send them. */
+  fresh: NewClients;
   /** The open alerts read (every page of GET .../action-queue); a failed re-read keeps the last good rows and is 'error' (LS-934 B1). */
   alertsState: ReadState;
   /** The at-risk clients the Reach-outs ring counts, most urgent first (null: not read). */
@@ -198,6 +201,7 @@ export function useCoachHomeV11(sources: CoachHomeSources = coachHomeSources, re
   const { waiting } = useWaiting(coachId, waits, blockedSet);
   const { needs, steady } = useMemo(() => needsAndSteady(clients, unread, now, blockedSet, waiting), [clients, unread, now, blockedSet, waiting]);
   const areas = useMemo(() => needsYouAreas(needs, unread, alerts, blockedSet, waiting), [needs, unread, alerts, blockedSet, waiting]);
+  const fresh = useMemo(() => newClients(clients, blockedSet, now), [clients, blockedSet, now]);
   const pathOn = pathCopilot && !!sources.pathChangeDrafts;
   // The query keeps its last good answer when a refetch fails, so the button stays while that answer stands. Roman's
   // card is 'ok' only once every read it counts has answered: a failed one is 'error', one on its way 'loading'.
@@ -206,7 +210,7 @@ export function useCoachHomeV11(sources: CoachHomeSources = coachHomeSources, re
   const roman = romanDraftsCount(drafts.data?.drafts, queueState, pathOn ? { n: path.n, state: path.state } : null);
   const data: CoachHomeData = {
     overview: read?.overview ?? null, home: read?.home ?? null, overviewFailed, refreshing,
-    needs, areas, alertsState, reachOuts, steady, rosterState: rosterState === 'ok' && !blockList.known ? 'loading' : rosterState, ltv, month, payout, unreadNotifications,
+    needs, areas, fresh, alertsState, reachOuts, steady, rosterState: rosterState === 'ok' && !blockList.known ? 'loading' : rosterState, ltv, month, payout, unreadNotifications,
     draftsWaiting: roman.waiting, draftKinds: roman.kinds, draftsState: roman.state, draftsError: queueState === 'error' ? drafts.error : path.error, draftsRetrying: !!drafts.isFetching || path.busy, now,
   };
   return {
