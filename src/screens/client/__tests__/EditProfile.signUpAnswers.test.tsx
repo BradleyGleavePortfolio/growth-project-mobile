@@ -18,7 +18,7 @@ jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: { warning: jest.fn(), success: jest.fn(), error: jest.fn(), light: jest.fn(), medium: jest.fn() } }));
 
 import EditProfileScreen from '../EditProfileScreen';
-import { SCREENS } from '../../../lib/consultation/definitions';
+import { QUESTIONS } from '../../../lib/consultation/definitions';
 import { clearUserCache, readUserCache, setUserCache } from '../../../lib/userCache';
 import { allergensFromRestrictions as hidden } from '../../../lib/__fixtures__/serverAllergens';
 import { HOME_SETUP, NO_EQUIPMENT, SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
@@ -64,7 +64,7 @@ beforeEach(async () => {
 afterEach(() => alert.mockRestore());
 
 describe('shown', () => {
-  it.each((SCREENS.find((s) => s.id === 'N2')?.options ?? []).map((o) => o.value))('"%s" at sign-up is shown as picked, and nothing else', async (value) => {
+  it.each((QUESTIONS.find((s) => s.id === 'N2')?.options ?? []).map((o) => o.value))('"%s" at sign-up is shown as picked, and nothing else', async (value) => {
     await open(value === 'nothing' ? [] : [value]);
     expect(picked()).toEqual([SHOWN[value]]);
   });

@@ -1,8 +1,8 @@
 /**
  * @deprecated  Kept for reference. The active onboarding stack is
  *              `LeanOnboardingNavigator`. `RootNavigator` no longer
- *              mounts this navigator for any auth state; this file is
- *              imported only so the legacy tree compiles. The
+ *              imports or mounts this navigator (HIDDEN-OUT-M), so no
+ *              build holds it. The
  *              `OnboardingStep1..10` + `OnboardingResults` screens it
  *              registers carry the canonical `profileApi.update` wiring
  *              that `lib/finalizeLeanOnboarding.ts` was modeled on. Do

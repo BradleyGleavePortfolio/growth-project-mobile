@@ -314,6 +314,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/client/HouseCoachScreen.tsx', 4, 'hairline on a white card, step dot'],
   ['screens/client/HousePackageScreen.tsx', 1, 'hairline'],
   ['screens/client/LeaderboardSettingsScreen.tsx', 4, 'switch track, hairline on a white card, the own row as the board draws it (LEADERBOARD-SETTINGS-M: what others see), hairline on a white field'],
+  ['screens/client/OneListScreen.tsx', 1, 'the round plus of a food that may be at home, as drawn (SHOP-V1-M)'],
   ['screens/client/PrepGuideScreen.tsx', 2, 'remapped to the page colour: not a pale green on screen'],
   ['screens/client/WorkoutHistoryEditScreen.tsx', 4, 'hairline on a white field'],
   ['screens/client/YouScreen.tsx', 2, 'hairline on a white card'],
@@ -357,6 +358,9 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   // COACH-NEW-SPACE-M: New space's picked cards and boxes are sage as coach_5, coach_6, v3 and v4 draw them (#ALM-E202 "goal
   // pics approved"), in place of the cream card.
   ['screens/community/CoachChallengeEditScreen.tsx', 2, 'sheet grab, skeleton'],
+  // CHALLENGE-DOOR: as challenge_B6_one and B8_end draw them.
+  ['screens/community/CoachChallengeScreen.tsx', 3, 'letter tile on the board, skeleton, sheet grab'],
+  ['screens/community/CoachChallengesTab.tsx', 1, 'hairline between two rows'],
   ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab'],
   ['screens/community/CoachMoveSheet.tsx', 3, 'sheet grab, the one line on visibility as drawn (l3, order of 12-27), comment'],
   ['screens/community/CoachNewSpaceScreen.tsx', 7, 'hairline on a white field, comment, hairline on a white card (an unpicked kind, visibility or package card), the drawn picked card, icon tile, skeleton, the drawn total box'],

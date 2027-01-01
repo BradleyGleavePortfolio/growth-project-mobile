@@ -77,7 +77,6 @@ function routeFile(stack: 'HomeStackNav' | 'MoreStackNav', name: string): string
 const ROUTES: Array<{ caller: string; stack: 'HomeStackNav' | 'MoreStackNav'; callerRoute: string; route: string }> = [
   { caller: 'screens/client/YouScreen.tsx', stack: 'MoreStackNav', callerRoute: 'MoreIndex', route: 'NotificationSettings' },
   { caller: 'screens/client/SettingsScreen.tsx', stack: 'MoreStackNav', callerRoute: 'Settings', route: 'NotificationSettings' },
-  { caller: 'screens/client/PreferencesScreen.tsx', stack: 'MoreStackNav', callerRoute: 'Preferences', route: 'NotificationSettings' },
   { caller: 'screens/notifications/NotificationCenterScreen.tsx', stack: 'HomeStackNav', callerRoute: 'NotificationCenter', route: 'NotificationPreferences' },
 ];
 

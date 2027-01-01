@@ -140,6 +140,15 @@ describe('the words, from top to bottom', () => {
     expect(lines()).toEqual(words);
   });
 
+  // TRAIN-DONE: the workout of another day is never started by mistake.
+  it.each([
+    ['2026-11-26', 'Planned for tomorrow, Thursday, Nov 26'],
+    ['2026-11-29', 'Planned for Sunday, Nov 29'],
+  ])('a workout of a later day says which, and its button starts it early: %s', async (date, words) => {
+    await open(day(EIGHT, { scheduled_for: `${date}T00:00:00.000Z` }));
+    expect(lines()).toEqual(['Session A', words, '8 exercises, about 40 min', NOTE, 'Sam', 'Wall Slide, 6 times', 'Start early']);
+  });
+
   it('without a coach nothing speaks for one', async () => {
     mockCoachless = true;
     await open(day(EIGHT));

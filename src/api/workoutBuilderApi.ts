@@ -128,6 +128,8 @@ export interface ClientWorkoutAssignment {
   skipped_at?: string | null;
   /** C1V2-C1: the coach's note to her for the day; null or absent when none. */
   client_note?: string | null;
+  /** TRAIN-DONE, this phone's own and never the server's: the minutes of the saved workout that finished it. */
+  done_minutes?: number | null;
 }
 
 /**

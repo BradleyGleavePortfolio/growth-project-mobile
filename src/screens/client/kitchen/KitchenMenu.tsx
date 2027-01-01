@@ -1,6 +1,7 @@
 /**
  * The Kitchen's menu rows, and the small menu of them at the foot of the Food day (RECIPES-FOOD-M, owner #CABO-E34: "The recipes
- * should be under food"): Recipes with how many there are, the Grocery list (GROCERY-FOOD-M, #CABO-E38), then the Prep guide.
+ * should be under food"): Recipes with how many there are, the Grocery list (GROCERY-FOOD-M, #CABO-E38; "Shopping list" where the
+ * server has the one list), then the Prep guide.
  */
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { recipesApi } from '../../../services/api';
 import { RECIPES_READY } from '../../../config/recipesAvailability';
+import { shopWords, useOneList } from '../grocery/oneList';
 import type { CurrentUser } from '../../../hooks/useCurrentUser';
 import { dietOf, forDiet, type LibraryRecipe } from '../../../lib/recipeLibrary';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -55,10 +57,11 @@ export function FoodDayMenu({ navigation, profile }: { navigation: Navigation; p
   const { semanticColors: sc } = useTheme();
   const s = useMemo(() => menuStyles(sc), [sc]);
   const count = recipesOnAll(useQuery(recipesRead()).data, profile)?.length;
+  const { list } = useOneList();
   return (
     <View style={[s.card, FOOT]} testID="food-day-menu">
       {RECIPES_READY ? <MenuRow icon="restaurant-outline" label={WORDS.recipes} detail={count ? recipesDetail(count, 0, null) : null} onPress={() => navigation.navigate('Recipes')} first /> : null}
-      <MenuRow icon="cart-outline" label={WORDS.grocery} onPress={() => navigation.navigate('GroceryList')} first={!RECIPES_READY} />
+      <MenuRow icon="cart-outline" label={shopWords(WORDS.grocery, !!list)} onPress={() => navigation.navigate('GroceryList')} first={!RECIPES_READY} />
       {RECIPES_READY ? <MenuRow icon="clipboard-outline" label={WORDS.prep} onPress={() => navigation.navigate('PrepGuide')} /> : null}
     </View>
   );

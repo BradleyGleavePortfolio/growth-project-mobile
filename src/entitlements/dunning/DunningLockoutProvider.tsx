@@ -37,7 +37,7 @@ export const REACHABLE_WHILE_LOCKED: ReadonlySet<string> = new Set([
 export const OPEN_FOR_OWN_LOGGING: ReadonlySet<string> = new Set([
   'WorkoutTab', 'Log', 'FoodDay', 'PlanMeal', 'WorkoutMain', 'ActiveWorkout', 'WorkoutHistoryEdit', 'ClientWorkoutViewer',
   'WorkoutAssignmentDetail', 'ClientDailyMealPlan', 'Fast', 'ClientMacros', 'Habits', 'RoutineBuilder', 'YourWeeks',
-  'FoodWeek', 'Kitchen',
+  'FoodWeek', 'Kitchen', 'BuiltMeal',
 ]);
 
 /**
@@ -46,7 +46,7 @@ export const OPEN_FOR_OWN_LOGGING: ReadonlySet<string> = new Set([
  * /coach/my-guidelines) pass the lockout on the server, so the course and
  * Learn screens stay open behind the switch that shows them. With a switch
  * off its screens keep the lockout, exactly as before. The coach's guidelines
- * are Train's own page whatever the switches say, so no switch closes them.
+ * need no switch here: their page is registered only with learnHub.
  */
 export const OPEN_FOR_LEARN: ReadonlyArray<{ flag: 'learnCourses' | 'learnHub' | null; routes: ReadonlySet<string> }> = [
   { flag: 'learnCourses', routes: new Set(['Course', 'CourseWeek', 'CourseLesson', 'CourseComplete']) },

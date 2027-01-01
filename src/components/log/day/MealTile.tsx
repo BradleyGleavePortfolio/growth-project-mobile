@@ -6,6 +6,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import FoodImage from '../../FoodImage';
+import BuiltTile from '../../builtMeal/BuiltTile';
 import { drawingFor } from '../../../utils/log/foodDrawing';
 import type { FoodLog } from '../../../types';
 
@@ -18,10 +19,11 @@ export const tileFits = (words: number, textSize: number): boolean => words - TI
 
 export default function MealTile({ logs }: { logs: FoodLog[] }) {
   const food = logs.reduce((most, l) => (l.calories > most.calories ? l : most));
+  const plain = <FoodImage name="" size={TILE} drawn drawing={drawingFor(food.foodName, food.foodItem?.food_group)} drawingSize={36} />;
   return (
     <View style={s.place} pointerEvents="none" testID="food-day-tile">
       {/* No name goes with it: a name can bring a stock photo, and the day draws its foods. The client's own photo lies over it (MealPhoto). */}
-      <FoodImage name="" size={TILE} drawn drawing={drawingFor(food.foodName, food.foodItem?.food_group)} drawingSize={36} />
+      {food.foodItem?.built_at ? <BuiltTile food={food} size={TILE}>{plain}</BuiltTile> : plain}
     </View>
   );
 }

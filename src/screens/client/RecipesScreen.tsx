@@ -58,7 +58,8 @@ function LineButton({ words, link, after = '', onPress }: { words: string; link:
 }
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
-export default function RecipesScreen() {
+/** `tabs`: the switch to the shopping list (ShopTabs.tsx), where the server has one. */
+export default function RecipesScreen({ tabs }: { tabs?: React.ReactNode }) {
   const page = useStyleCScreen();
   const { semanticColors: colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -230,7 +231,7 @@ export default function RecipesScreen() {
 
   return (
     <Screen edges={['top']} scroll={false} {...page}>
-      <StyleCMasthead title="Recipes" onBack={() => navigation.goBack()} backLabel="Go back" />
+      <StyleCMasthead title="Recipes" onBack={() => navigation.goBack()} backLabel="Go back">{tabs}</StyleCMasthead>
       <StyleCPaper style={styles.bare}>
 
       {/* Search */}

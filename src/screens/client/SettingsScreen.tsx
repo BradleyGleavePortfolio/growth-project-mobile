@@ -24,13 +24,14 @@ import { cancelFastEndAlert } from '../../utils/fastingAlert';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { errorMessage } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
+import { SignOutButton } from '../../components/SignOutButton';
 import ClientTutorialSetting from './settings/ClientTutorialSetting';
 import { featureFlags } from '../../config/featureFlags';
 import { coachSharingCopy } from '../../components/coachSharing/coachSharingCopy';
 import { readCoachSharing } from '../../api/coachSharingApi';
 import { useFocusEffect, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { colors as palette, layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
-import { PrimaryButton, Screen, TextLink, useWindowInsets } from '../../ui';
+import { PrimaryButton, Screen, useWindowInsets } from '../../ui';
 import {
   StyleCGroup, StyleCInput, StyleCProblem, StyleCRow, StyleCRowIcon, StyleCSwitchRow, StyleCYouBar, StyleCYouBody, StyleCYouMasthead,
   styleCRow, styleCYouContent,
@@ -352,8 +353,6 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
               <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
             </HapticPressable>
           </StyleCGroup>
-          <TextLink label="Sign out" tone="ink" underline={false} align="start"
-            onPress={() => { void handleSignOut(); }} />
         </SettingsSection>
 
         <SettingsSection title="Training and food" id="training-food">
@@ -420,6 +419,8 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
             <ClientTutorialSetting />
           </StyleCGroup>
         </SettingsSection>
+
+        <SignOutButton onPress={() => { void handleSignOut(); }} />
 
         <SettingsSection title="About" id="about">
           <StyleCGroup>

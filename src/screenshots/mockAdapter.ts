@@ -21,6 +21,7 @@ import { isScreenshotMode } from './mode';
 import type { LtvMetrics } from '../components/command-center/CoachLtvDashboard';
 import type { CoachAIBudgetResponse } from '../api/types/coachAIBudget';
 import type { ApiHabitLog } from '../hooks/useApi';
+import type { OneList } from '../screens/client/grocery/oneList';
 import { getTodayString } from '../utils/date';
 import { exerciseByName, PICKER_ROWS } from '../utils/workout/exerciseSearch';
 import {
@@ -251,8 +252,15 @@ const ROUTES: Route[] = [
   { method: 'GET',  pattern: /^\/lessons$/,                 handler: () => [] },
   { method: 'GET',  pattern: /^\/lessons\/recommended$/,    handler: () => [] },
 
+  // No restaurant menus in the store pictures: the Food day and its search stay as they are.
+  { method: 'GET',  pattern: /^\/foods\/chains$/,           handler: () => ({ chains: [] }) },
+  { method: 'GET',  pattern: /^\/me\/foods\/built$/,        handler: () => ({ usuals: [] }) },
+
   // Lists / prep guide ───────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/lists\/(grocery|shopping)$/, handler: () => ({ items: [] }) },
+  // The one shopping list: no meal of the demo plan brings food, no recipe is chosen and nothing is typed.
+  { method: 'GET',  pattern: /^\/me\/shopping-list(\?|$)/,
+    handler: () => ({ date: getTodayString(), meals: [], recipes: [], items: [] } satisfies Omit<OneList, 'began'>) },
   { method: 'GET',  pattern: /^\/prep-guide/,               handler: () => ({ items: [] }) },
 
   // Check-ins ────────────────────────────────────────────────────────────────
