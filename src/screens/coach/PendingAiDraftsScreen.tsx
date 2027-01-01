@@ -370,7 +370,7 @@ function DraftWorkout({ draftId, planId, styles }: { draftId: string; planId: st
     return names[id] ?? (words && words !== 'Exercise' ? words : []);
   });
   const more = ids.length - named.length;
-  const line = named.length ? and([...named, ...(more ? [`${more} more`] : [])]) : ids.length ? `${ids.length} ${ids.length === 1 ? 'exercise' : 'exercises'}` : '';
+  const line = named.length ? and([...named, ...(more ? [`${more}\u00a0more`] : [])]) : ids.length ? `${ids.length} ${ids.length === 1 ? 'exercise' : 'exercises'}` : '';
   return (
     <Pressable
       onPress={() => navigation.navigate('CoachWorkoutBuilder', { planId })} accessibilityRole="button"
