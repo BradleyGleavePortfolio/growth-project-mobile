@@ -95,6 +95,9 @@ export interface FoodDayViewProps {
   onPartOf?: (slot: DaySlot) => void;
   /** PLAN-SWAPS-M (R7): opens a plan meal's own page ("Recipe and grocery list"); without it no link shows. */
   onOpenPlanMeal?: (slotId: string) => void;
+  /** HOME-NEXT-STEP: the meal Home's button asked for. Taken once (`onAsked`), when the day is there. */
+  askedMeal?: MealType;
+  onAsked?: () => void;
 }
 
 /**
@@ -237,6 +240,16 @@ export default function FoodDayView(p: FoodDayViewProps) {
   }
 
   const loading = !!p.dayLoading || (p.ready && ((p.coached && plan.isLoading) || (usualDay && past.isPending)));
+  // HOME-NEXT-STEP: Home's "Log lunch". A lunch of the plan or the usual day still to eat is the day's large card, with its own button;
+  // with none, the sheet opens on that meal.
+  const [asked, setAsked] = useState<{ meal: MealType; on: string } | null>(null);
+  const { askedMeal } = p;
+  useEffect(() => {
+    if (!askedMeal || loading) return;
+    if (p.ready && day?.slots.some((x) => x.mealType === askedMeal && x.logs.length === 0)) setAsked({ meal: askedMeal, on: p.selectedDate });
+    else p.onSomethingElse(askedMeal);
+    p.onAsked?.();
+  }, [askedMeal, loading]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each tap, on the day as it is then
   if (loading) return <DaySkeleton isToday={isToday} />;
   // The plan has no answer yet (react-query's isLoadingError: an error and no data): say so on the page and offer the retry. Not
   // while the day itself was not read: that page has one message, the day's.
@@ -281,14 +294,15 @@ export default function FoodDayView(p: FoodDayViewProps) {
   // C_first (coachless, or coached with no plan, and no usual meal yet), a day that did not load, a plan that did not.
   if (!day || !p.ready) {
     return (
-      <FirstDay s={s} masthead={masthead} leftLine={leftLine} isToday={isToday} failed={!p.ready} problem={p.problem} notice={planNotice} counted={counted} refused={refused}
+      <FirstDay s={s} masthead={masthead} leftLine={leftLine} isToday={isToday} failed={!p.ready} problem={p.problem} notice={planNotice} loggedBefore={!!past.data?.some((d) => d.entries.length > 0)} counted={counted} refused={refused}
         nowMin={nowMin} workout={workout} drawn={drawn} reduced={reduced} notes={p.notes} water={p.water} menu={p.menu} totals={p.totals} photoOf={photoOf}
         onSomethingElse={p.onSomethingElse} onEditFood={p.onEditFood} onPhotoOfMeal={p.onPhotoOfMeal} />
     );
   }
 
-  // Up next: the first meal still to eat in clock order (with no times, plan order, as nextSlot).
-  const next = items.reduce<DaySlot | null>((f, it) => f ?? (it.kind === 'slot' && it.slot.logs.length === 0 ? it.slot : null), null) ?? nextSlot(day);
+  // Up next: the meal Home's button asked for, else the first meal still to eat in clock order (with no times, plan order, as nextSlot).
+  const mine = asked?.on === p.selectedDate ? day.slots.find((x) => x.mealType === asked.meal && x.logs.length === 0) : undefined;
+  const next = mine ?? items.reduce<DaySlot | null>((f, it) => f ?? (it.kind === 'slot' && it.slot.logs.length === 0 ? it.slot : null), null) ?? nextSlot(day);
   const isPlan = day.kind === 'plan';
   const assigned = plans[0];
   const many = plans.length > 1;
@@ -611,9 +625,10 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   nowDot: { position: 'absolute', left: RAIL_MIDDLE - 4, top: '50%', marginTop: -3.25, width: 8, height: 8, borderRadius: 4, backgroundColor: gold[300] },
   nowRule: { flex: 1, height: 1.5, marginLeft: RAIL_MIDDLE - RAIL, backgroundColor: gold[300] },
   nowAdd: { minHeight: layout.touchMin, minWidth: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center', paddingLeft: 12 },
-  // C_first's search field, under its tools.
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, marginTop: 12, marginBottom: 20,
-    borderBottomWidth: 1.5, borderColor: sc.textPrimary },
+  // FOOD-FIRST: the first days' search, a box as wide as the page (corner 16, 1 pt forest), and the links under it.
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, marginTop: 12, paddingHorizontal: 18, paddingVertical: 8,
+    borderWidth: 1, borderColor: palette.forest, borderRadius: radius.card },
+  underSearch: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, marginTop: 4, marginBottom: 8 },
   searchText: { ...typography.body, fontSize: 17, color: sc.textMuted },
   water: { marginTop: 8 },
   quiet: { marginTop: 20, gap: 6 },

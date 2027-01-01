@@ -39,6 +39,12 @@ export function clockOf(min: number): string {
  */
 export const mealOfClock = (min: number): MealType => (min < 11 * 60 ? 'breakfast' : min < 16 * 60 ? 'lunch' : 'dinner');
 
+/** HOME-NEXT-STEP: the meal of the clock, or the next one after it, with nothing logged; null once they all have something. */
+export const mealToLog = (min: number, logged: ReadonlySet<MealType>): MealType | null => {
+  const meals: MealType[] = ['breakfast', 'lunch', 'dinner'];
+  return meals.slice(meals.indexOf(mealOfClock(min))).find((meal) => !logged.has(meal)) ?? null;
+};
+
 /**
  * A log row's local clock time, or null when the row has no readable createdAt. FOOD-DAY-ONE-M: a food written down on
  * another day than its own (yesterday's dinner, logged this morning) has no time either: the clock then is not that day's.

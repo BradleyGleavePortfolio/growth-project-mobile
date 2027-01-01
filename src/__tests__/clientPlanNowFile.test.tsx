@@ -94,14 +94,16 @@ it.each<[string, unknown, number]>([
   expect(v.getByText('Build a program for Maya with Roman')).toBeTruthy();
 });
 
-it('after a removal the week at the top of the file is read again and drawn', async () => {
+it('after a removal the week is read again, and This week draws it', async () => {
   const v = await open();
-  expect(v.getByText('0 of 1 done')).toBeTruthy();
+  expect(mockWeek).toHaveBeenCalledTimes(1);
   mockWeek.mockResolvedValue(week({ assignments: [{ day: '2026-12-25', completed_at: '2026-12-25T18:00:00.000Z' }] }));
   mockPlan.mockResolvedValue(plan([]));
   await remove(v);
-  expect(v.getByText('1 of 1 done')).toBeTruthy();
+  expect(mockWeek).toHaveBeenCalledTimes(2);
   expect(words(v)).toEqual(["On Maya's plan now", "Strength Base is off Maya's plan. 11 workouts were taken away, 5 finished ones stay.", 'Nothing planned right now.']);
+  await fireEvent.press(v.getByLabelText('This week'));
+  expect(within(v.getByTestId('file-week')).getByText('1 of 1 done')).toBeTruthy();
 });
 
 it('a pull, the way back from another page and the app coming back to the front read the plan again', async () => {
