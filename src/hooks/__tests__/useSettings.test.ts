@@ -80,4 +80,37 @@ describe('useSettings', () => {
     const next = await opens({ water_goal_oz: 80, meals_per_day: 3 }, first.kept); // the app is opened again
     expect(next.shown).toMatchObject({ mealsPerDay: 3, waterGoalOz: 80 });
   });
+
+  // LO B1: a changed switch says nothing about meals or water.
+  it('a switch turned before there is an answer does not keep the 4 and the 100 as answers', async () => {
+    resetSettingsAtSignOut();
+    await setUserCache({ id: 'client-1', email: 'client@example.test' });
+    mockGetProfile.mockResolvedValue({ data: { water_goal_oz: null, meals_per_day: null } });
+    const { result } = await renderHook(() => useSettings());
+    await waitFor(() => expect(mockGetProfile).toHaveBeenCalledTimes(1));
+    await act(async () => { result.current.updateSetting('fastingAlerts', false); });
+    const kept = JSON.parse((await AsyncStorage.getItem(PHONE))!);
+    expect(kept.fastingAlerts).toBe(false);
+    expect(kept).not.toHaveProperty('mealsPerDay');
+    expect(kept).not.toHaveProperty('waterGoalOz');
+    // A 4 that was chosen is an answer.
+    await act(async () => { result.current.updateSetting('mealsPerDay', 4); });
+    expect(JSON.parse((await AsyncStorage.getItem(PHONE))!).mealsPerDay).toBe(4);
+  });
+
+  it('a switch turned while the profile is being read: the answer is taken, and the next switch keeps both', async () => {
+    resetSettingsAtSignOut();
+    await setUserCache({ id: 'client-1', email: 'client@example.test' });
+    let answer: (v: unknown) => void = () => undefined;
+    mockGetProfile.mockReturnValue(new Promise((r) => { answer = r; }));
+    const { result } = await renderHook(() => useSettings());
+    await waitFor(() => expect(mockGetProfile).toHaveBeenCalledTimes(1));
+    await act(async () => { result.current.updateSetting('fastingAlerts', false); });
+    await act(async () => { answer({ data: { water_goal_oz: 80, meals_per_day: 3 } }); });
+    await waitFor(() => expect(result.current.settings.mealsPerDay).toBe(3));
+    await act(async () => { result.current.updateSetting('weeklySummary', false); });
+    const expected = { mealsPerDay: 3, waterGoalOz: 80, fastingAlerts: false, weeklySummary: false };
+    expect(result.current.settings).toMatchObject(expected);
+    expect(JSON.parse((await AsyncStorage.getItem(PHONE))!)).toMatchObject(expected);
+  });
 });
