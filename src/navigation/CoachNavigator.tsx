@@ -13,6 +13,7 @@ import { FitText } from '../ui/text/FitText';
 import ClientsListScreen from '../screens/coach/ClientsListScreen';
 import MessagesScreen from '../screens/coach/MessagesScreen';
 import SettingsScreen from '../screens/coach/SettingsScreen';
+import TwoStepSetupScreen from '../screens/coach/settings/TwoStepSetupScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
 import ClientPlanScreen, { type ClientPlanParamList } from '../screens/coach/client-plan/ClientPlanScreen';
@@ -312,6 +313,8 @@ export type SettingsStackParamList = {
   /** No page (HIDDEN-OUT-M): the old Home's banner still names it; the name goes when those two files are deleted. */
   Billing: undefined;
   TrustCenter: undefined;
+  /** TWO-STEP-M: turning two-step sign-in on. The key stays on the page and never in these params. */
+  TwoStepSetup: undefined;
   // Wave 11 — runtime scaffolding (flag-gated; safe to mount).
   CoachBrief: undefined;
   /** BRIEFA: the clients behind one brief row ("See weight logs"); behind coachBrief and coachBriefGate. */
@@ -617,6 +620,7 @@ function SettingsStackNavigator({ initialRouteName }: { initialRouteName?: keyof
       }}
     >
       <SettingsStack.Screen name="SettingsHome" component={SettingsScreen} />
+      <SettingsStack.Screen name="TwoStepSetup" component={TwoStepSetupScreen} />
       <SettingsStack.Screen name="TrustCenter"  component={TrustCenterScreen} />
       {/* Wave 11 — gated routes. Only registered when the matching feature
           flag is explicitly true, so stub/coming-soon surfaces never reach

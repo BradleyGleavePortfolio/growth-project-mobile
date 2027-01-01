@@ -51,6 +51,8 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { authStyleB, FieldCard, RoundBack, styleBFieldStyles } from './AuthStyleB';
 import { useAnswerInSight } from './useAnswerInSight';
+import { askSecondStep, isSecondStepLeft } from '../../services/secondStep/ask';
+import type { TokenPair } from '../../services/secondStep/provider';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ResetPassword'>;
 
@@ -87,6 +89,8 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
   const [done, setDone] = useState(false);
   const pageRef = useRef<ScrollView>(null);
   const answer = useAnswerInSight(pageRef, error ?? '');
+  // TWO-STEP-M: the link's session after the six digits; a second try does not ask again.
+  const passed = useRef<TokenPair | null>(null);
 
   // Without a token pair we cannot even attempt the update; surface
   // the failure straight away so the user can request a fresh link
@@ -120,12 +124,17 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
       const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
 
       const setSessionRes = await supabase.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken,
+        access_token: passed.current?.accessToken ?? accessToken,
+        refresh_token: passed.current?.refreshToken ?? refreshToken,
       });
       if (setSessionRes.error) {
         setError('This password reset link is invalid or has expired. Request a new one.');
         return;
+      }
+      // TWO-STEP-M: with the step on, the link alone sets no password.
+      if (!passed.current && setSessionRes.data.user?.factors?.some((f) => f.status === 'verified')) {
+        passed.current = await askSecondStep('password', { accessToken, refreshToken });
+        await supabase.auth.setSession({ access_token: passed.current.accessToken, refresh_token: passed.current.refreshToken });
       }
 
       const updateRes = await supabase.auth.updateUser({ password });
@@ -142,6 +151,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
       setDone(true);
       if (authStyleB()) void HapticService.success();
     } catch (err: unknown) {
+      if (isSecondStepLeft(err)) return;
       const msg = err instanceof Error ? err.message : 'Could not update password.';
       setError(msg);
     } finally {

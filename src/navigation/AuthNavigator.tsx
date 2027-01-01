@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useContext, useEffect } from 'react';
+import { NavigationContainerRefContext } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import WelcomeScreen from '../screens/auth/WelcomeScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
 import CreateAccountScreen from '../screens/auth/CreateAccountScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
+import SecondStepScreen from '../screens/auth/SecondStepScreen';
+import { secondStepOpensWith } from '../services/secondStep/ask';
 import RoleSelectionScreen from '../screens/auth/RoleSelectionScreen';
 import type { SignupRoleNoticeKind } from '../lib/signupRoleNotice';
 import AcceptInviteScreen from '../screens/auth/AcceptInviteScreen';
@@ -29,6 +32,9 @@ export type AuthStackParamList = {
   // present for the form to submit; missing tokens render an expired-link
   // empty state. See screens/auth/ResetPasswordScreen.tsx.
   ResetPassword: { access_token?: string; refresh_token?: string } | undefined;
+  // TWO-STEP-M: the six digits of a coach with two-step sign-in. No params: the sign-in it belongs to waits in
+  // services/secondStep/ask, and its tokens never stand in the navigation state.
+  SecondStep: undefined;
   // `inviteAttachError` is set when signup succeeded but the backend said
   // `invite_attached:false`; RoleSelection then shows the enter-code retry
   // state with friendly copy and the code prefilled.
@@ -66,6 +72,8 @@ export function PreSignInSupportInbox(props: React.ComponentProps<typeof Support
 }
 
 export default function AuthNavigator() {
+  const root = useContext(NavigationContainerRefContext);
+  useEffect(() => secondStepOpensWith(() => root?.navigate('SecondStep' as never)), [root]);
   return (
     <Stack.Navigator
       screenOptions={{
@@ -79,6 +87,7 @@ export default function AuthNavigator() {
       <Stack.Screen name="CreateAccount" component={CreateAccountScreen} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
       <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+      <Stack.Screen name="SecondStep" component={SecondStepScreen} />
       <Stack.Screen name="RoleSelection" component={RoleSelectionScreen} />
       <Stack.Screen name="AcceptInvite" component={AcceptInviteScreen} />
       <Stack.Screen name="AuthCallback" component={AuthCallbackScreen} />

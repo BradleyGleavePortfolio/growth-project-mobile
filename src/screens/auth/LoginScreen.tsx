@@ -21,6 +21,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { authStyleB, FieldCard, GoogleMark, OrLine, RoundBack, styleBFieldStyles } from './AuthStyleB';
 import { authApi } from '../../services/api';
 import { secureStorage } from '../../services/secureStorage';
+import { afterSecondStep, isSecondStepLeft } from '../../services/secondStep/ask';
 import { authEvents } from '../../utils/authEvents';
 import { track, identify } from '../../lib/analytics';
 import { AnalyticsEvents } from '../../analytics/events';
@@ -340,7 +341,8 @@ export default function LoginScreen({ navigation, route }: Props) {
 
     try {
       const response = await authApi.login({ email: typedEmail, password });
-      const { access_token, refresh_token, user } = response.data;
+      // TWO-STEP-M: the six digits first, where this account asks for them; nothing is stored before.
+      const { access_token, refresh_token, user } = await afterSecondStep(response.data);
 
       // Store JWT tokens in SecureStore (not AsyncStorage) for all subsequent API calls.
       // Security: SecureStore uses iOS Keychain / Android Keystore so tokens aren't
@@ -368,6 +370,7 @@ export default function LoginScreen({ navigation, route }: Props) {
         await enterAppOrFinishRoleSelection(user);
       });
     } catch (err) {
+      if (isSecondStepLeft(err)) return;
       // Status and backend message decide the copy; an unknown failure gets
       // a reference and Contact support (utils/authFailure).
       showFailure(describeSignInFailure(err), true);

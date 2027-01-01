@@ -20,6 +20,7 @@ import { Spacing } from '../../theme';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { authApi, InvitePreview } from '../../services/api';
 import { secureStorage } from '../../services/secureStorage';
+import { afterSecondStep, isSecondStepLeft } from '../../services/secondStep/ask';
 import { track } from '../../lib/analytics';
 import { AnalyticsEvents } from '../../analytics/events';
 import {
@@ -839,7 +840,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
     try {
       const loginRes = await authApi.login({ email, password });
-      const { access_token, refresh_token, user } = loginRes.data;
+      const { access_token, refresh_token, user } = await afterSecondStep(loginRes.data);
 
       await secureStorage.setItem('supabase_token', access_token);
       if (refresh_token) await secureStorage.setItem('supabase_refresh_token', refresh_token);
@@ -857,6 +858,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
             : undefined,
       });
     } catch (err) {
+      if (isSecondStepLeft(err)) return;
       // #306 r6 (Sol B-306-4): the shared mapper decides from the status,
       // the machine code and the message, never from a bare "email" in the
       // text ("Invalid email or password" is a wrong password).

@@ -27,7 +27,7 @@ import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 
 import { mediumTap, warningTap, successTap } from '../../utils/haptics';
 import { setCoachHapticsEnabled } from '../../ui/haptics/haptics.service';
-import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
+import { useIsFocused, useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { errorMessage, errorStatus } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
 import { SignOutButton } from '../../components/SignOutButton';
@@ -47,6 +47,8 @@ import { AICreditsRow } from './settings/AICreditsRow';
 import { CoachRomanSwitch } from './settings/CoachRomanSwitch';
 import { SettingsRow } from './settings/SettingsRow';
 import { CoachMasthead } from './settings/CoachMasthead';
+import { TwoStepRow } from './settings/TwoStepRow';
+import { useTwoStep } from '../../services/secondStep/useTwoStep';
 import { useCoachBio } from './settings/useCoachBio';
 import { BioSheet } from './settings/BioSheet';
 import { ChangePasswordSheet } from './settings/ChangePasswordSheet';
@@ -82,6 +84,8 @@ export default function SettingsScreen() {
   // The server keeps no bio for a sub-coach.
   const hasBio = currentUser?.role !== 'sub_coach';
   const bio = useCoachBio(userId, hasBio, navigation);
+
+  const twoStep = useTwoStep(useIsFocused());
 
   const loadSettings = useCallback(async () => {
     try {
@@ -328,7 +332,9 @@ export default function SettingsScreen() {
           bio={hasBio ? bio.saved : undefined}
           onOpenBio={bio.edit}
           onOpenPassword={() => setShowPasswordModal(true)}
-        />
+        >
+          {twoStep ? <TwoStepRow state={twoStep} onTurnOn={() => navigation.navigate('TwoStepSetup')} /> : null}
+        </ProfileSection>
 
         {/* M-FEATURED-123 — owner-only: the coachless banner, offer, code and Roman pitch. */}
         {currentUser?.role === 'owner' ? (

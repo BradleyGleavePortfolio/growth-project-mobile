@@ -85,6 +85,7 @@ import { logger } from '../utils/logger';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { queuedSendOwner, saveKeys } from './saveKeys';
 import { getTodayString } from '../utils/date';
+import { decodeBase64Url } from '../utils/authProviders';
 import { REQUEST_ID_HEADER, extractRequestId, newRequestId } from '../utils/correlation';
 import {
   dunningGenerationOf,
@@ -122,6 +123,11 @@ function isEntitlementEndpoint(url?: string): boolean {
  */
 const SIGN_IN_PATHS: readonly string[] = ['/auth/login', '/auth/google', '/auth/apple'];
 
+/** TWO-STEP-M: sent with each sign-in: this app can ask for the six digits. A header, since an old server refuses an unknown field. */
+export const SECOND_STEP_HEADER = 'X-Second-Step';
+/** The server's 401 for a session that has not passed the second step while it is on. A renewed token has not either. */
+export const SECOND_STEP_REQUIRED = 'SECOND_STEP_REQUIRED';
+
 // Security: API base URL is read from EXPO_PUBLIC_API_URL so staging/prod can
 // diverge without code changes. A dev-only fallback keeps local RN boots
 // working without a .env. See src/config/env.ts.
@@ -157,8 +163,9 @@ api.interceptors.request.use(async (config) => {
   // token await, so a payment-lockout 403 answered after a sign-out or an
   // account switch is dropped instead of locking the next account.
   stampDunningGeneration(config);
-  if (SIGN_IN_PATHS.includes(config.url ?? '')) (config as RetryableConfig).skipAuthRefresh = true;
-  const token = await readTokenForRequest(config as RetryableConfig);
+  const signIn = SIGN_IN_PATHS.includes(config.url ?? '');
+  if (signIn) (config as RetryableConfig).skipAuthRefresh = true;
+  const token = (config as RetryableConfig).ownToken ?? (await readTokenForRequest(config as RetryableConfig));
   // Mobile #331 Sol A-331-4: a request bound to an account (destructive
   // Roman chat deletes, and the reads that offer them) goes out only with a
   // credential of that same account and sign-in. This check runs after the
@@ -183,6 +190,7 @@ api.interceptors.request.use(async (config) => {
     const build = nativeBuildNumber();
     if (build !== null) config.headers['X-Client-Native-Build'] = String(build);
     config.headers['X-Client-Purchase-Policy'] = purchasePolicyHeader();
+    if (signIn) config.headers[SECOND_STEP_HEADER] = '1';
   }
   return config;
 });
@@ -254,6 +262,11 @@ type RetryableConfig = AxiosRequestConfig & {
   // a 5/min throttle, so these 401s go straight back to the caller. The
   // request interceptor sets it on every sign-in (SIGN_IN_PATHS).
   skipAuthRefresh?: boolean;
+  // TWO-STEP-M: the token of a sign-in that is not stored yet; sent in the
+  // place of the stored one. Goes with skipAuthRefresh.
+  ownToken?: string;
+  /** TWO-STEP-M: sent again once with the token that had passed the step meanwhile. */
+  _secondStepReplay?: boolean;
   // Mobile #331 Sol A-331-4: the account and sign-in this request belongs
   // to. Checked before every send (including a 401 replay); a 401 refreshes
   // only while that sign-in is still current.
@@ -376,6 +389,34 @@ async function performRefresh(startGeneration: number): Promise<string> {
   return data.session.access_token;
 }
 
+/**
+ * TWO-STEP-M: the pair of the same session after it passed the second step. Stored like a renewed one, under the
+ * fence: false, and nothing written, when the person signed out or somebody else signed in since `startGeneration`.
+ */
+export async function storePassedSession(pair: { accessToken: string; refreshToken: string }, startGeneration: number): Promise<boolean> {
+  await sessionWritesSettled();
+  const fence = holdSessionFence(startGeneration);
+  if (!fence) return false;
+  try {
+    await secureStorage.setItem('supabase_token', pair.accessToken, fence.pass);
+    await secureStorage.setItem('supabase_refresh_token', pair.refreshToken, fence.pass);
+  } finally {
+    fence.release();
+  }
+  refreshRealtimeAuth();
+  return true;
+}
+
+/** TWO-STEP-M: one sign-out for however many requests were refused with SECOND_STEP_REQUIRED at once. */
+let secondStepSignOut: Promise<void> | null = null;
+function signOutForSecondStep(): Promise<void> {
+  secondStepSignOut ??= handleRefreshFailure(sessionGeneration()).finally(() => {
+    secondStepSignOut = null;
+    loggedOutOnce = false;
+  });
+  return secondStepSignOut;
+}
+
 async function handleRefreshFailure(startGeneration: number): Promise<void> {
   // Fire exactly once per refresh-failure cascade. The flag is reset in the
   // refreshPromise.finally() chain so a subsequent successful login → 401
@@ -453,6 +494,59 @@ async function deletedByReceipt(accessToken: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// If a refresh is already in flight, await it. Otherwise start one. The
+// promise is shared across all concurrent 401s so N parallel requests
+// produce a single refresh call per cycle.
+function renewSession(): Promise<string> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      // The session this refresh belongs to (sessionFence generation),
+      // taken once no session-key write is landing.
+      await sessionWritesSettled();
+      const startGeneration = sessionGeneration();
+      try {
+        return await performRefresh(startGeneration);
+      } catch (err) {
+        // A refresh overtaken by a sign-out or sign-in is not a failed
+        // session: the new session must not be signed out for it.
+        if (isAccountChangedError(err)) throw err;
+        // SESSION-KEEP-130: no answer is not a refused sign-in. The session
+        // is kept; the next 401 renews again.
+        if (isNoAnswerRefreshFailure(err)) throw new RefreshNoAnswerError();
+        await handleRefreshFailure(startGeneration);
+        throw err;
+      }
+    })()
+      .finally(() => {
+        // Clear the promise so the next 401 burst can trigger a fresh
+        // refresh. Reset `loggedOutOnce` on the SAME chain so the guard's
+        // lifetime is bound to the refresh attempt, not a wall-clock timer.
+        refreshPromise = null;
+        loggedOutOnce = false;
+      });
+  }
+  return refreshPromise;
+}
+
+/** Time enough for a person to type six digits (TWO-STEP-M). */
+const LASTS_SECONDS = 300;
+/**
+ * TWO-STEP-M: the stored access token, renewed first when it ends within five minutes, for a call that goes straight to
+ * the sign-in provider. Null when nobody is signed in; rejects when the renewal got no answer or was refused.
+ */
+export async function lastingAccessToken(): Promise<string | null> {
+  const token = await secureStorage.getItem('supabase_token');
+  if (!token) return null;
+  let exp: unknown;
+  try {
+    exp = (JSON.parse(decodeBase64Url(token.split('.')[1] ?? '') ?? '') as { exp?: unknown }).exp;
+  } catch {
+    exp = undefined;
+  }
+  if (typeof exp !== 'number' || exp - Date.now() / 1000 > LASTS_SECONDS) return token;
+  return withStartupTimeout(renewSession(), 'session refresh', SESSION_REFRESH_WAIT_MS);
 }
 
 api.interceptors.response.use(
@@ -542,6 +636,19 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // TWO-STEP-M: read before a renewal begins. The session ends here, if it is still the one this request was sent in.
+    if ((error.response.data as { code?: unknown } | undefined)?.code === SECOND_STEP_REQUIRED) {
+      if (originalConfig._sessionGeneration !== sessionGeneration()) return Promise.reject(error);
+      // Sent just before this phone itself passed the step: the same session has its new token by now.
+      const now = await secureStorage.getItem('supabase_token');
+      if (now && !originalConfig._secondStepReplay && originalConfig.headers?.Authorization !== `Bearer ${now}`) {
+        originalConfig._secondStepReplay = true;
+        return api.request(originalConfig);
+      }
+      await signOutForSecondStep();
+      return Promise.reject(error);
+    }
+
     // Per-request retry cap. The first 401 has attempts=0; each successful
     // refresh + retry increments. After MAX_REFRESH_ATTEMPTS the request
     // rejects (and, because the latest refresh succeeded, no logout fires —
@@ -564,39 +671,8 @@ api.interceptors.response.use(
       return Promise.reject(binding ? new AccountChangedError(false) : error);
     }
 
-    // If a refresh is already in flight, await it. Otherwise start one. The
-    // promise is shared across all concurrent 401s so N parallel requests
-    // produce a single refresh call per cycle.
-    if (!refreshPromise) {
-      refreshPromise = (async () => {
-        // The session this refresh belongs to (sessionFence generation),
-        // taken once no session-key write is landing.
-        await sessionWritesSettled();
-        const startGeneration = sessionGeneration();
-        try {
-          return await performRefresh(startGeneration);
-        } catch (err) {
-          // A refresh overtaken by a sign-out or sign-in is not a failed
-          // session: the new session must not be signed out for it.
-          if (isAccountChangedError(err)) throw err;
-          // SESSION-KEEP-130: no answer is not a refused sign-in. The session
-          // is kept; the next 401 renews again.
-          if (isNoAnswerRefreshFailure(err)) throw new RefreshNoAnswerError();
-          await handleRefreshFailure(startGeneration);
-          throw err;
-        }
-      })()
-        .finally(() => {
-          // Clear the promise so the next 401 burst can trigger a fresh
-          // refresh. Reset `loggedOutOnce` on the SAME chain so the guard's
-          // lifetime is bound to the refresh attempt, not a wall-clock timer.
-          refreshPromise = null;
-          loggedOutOnce = false;
-        });
-    }
-
     try {
-      const newToken = await withStartupTimeout(refreshPromise, 'session refresh', SESSION_REFRESH_WAIT_MS);
+      const newToken = await withStartupTimeout(renewSession(), 'session refresh', SESSION_REFRESH_WAIT_MS);
       // The replay below goes through the request interceptor, which checks
       // the binding against the stored token again; stop here already when
       // the sign-in changed during the refresh.
@@ -709,6 +785,8 @@ export interface RegisterResponse {
   user?: unknown;
 }
 
+export interface SecondStepState { available: boolean; on: boolean }
+
 export const authApi = {
   // `intended_role` (signup role choice, C13) is sent only when the caller
   // passes it, which CreateAccount does only when the live signup policy
@@ -775,6 +853,13 @@ export const authApi = {
     api.post('/auth/select-role', { role, coach_code: coachCode }),
   me: () =>
     api.get('/auth/me'),
+  // TWO-STEP-M: who a sign-in belongs to that has passed the second step and is not stored yet.
+  meWith: (accessToken: string) =>
+    api.get('/auth/me', { ownToken: accessToken, skipAuthRefresh: true } as RetryableConfig),
+  // TWO-STEP-M: may this coach have the second step, and is it on. 404 on a server without it.
+  secondStep: () => api.get<SecondStepState>('/auth/second-step'),
+  // The server asks the provider itself and sets what it finds.
+  settleSecondStep: () => api.post<SecondStepState>('/auth/second-step'),
   forgotPassword: (email: string) =>
     api.post('/auth/forgot-password', { email }),
   // FW-ONB-128 B1: public, enumeration-safe; same answer for any address.

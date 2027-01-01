@@ -3,7 +3,7 @@ import { StyleCGroup, StyleCRow, StyleCSection } from '../../../ui/layout/StyleC
 import { SettingsRow } from './SettingsRow';
 
 /** Account: what is saved about the coach, the bio their clients read, and the password. */
-export function ProfileSection({ name, email, bio, onOpenBio, onOpenPassword }: {
+export function ProfileSection({ name, email, bio, onOpenBio, onOpenPassword, children }: {
   /** The coach's saved name (utils/userName fullNameFor): null when none, never an address. */
   name: string | null;
   email?: string;
@@ -11,6 +11,8 @@ export function ProfileSection({ name, email, bio, onOpenBio, onOpenPassword }: 
   bio?: string | null;
   onOpenBio: () => void;
   onOpenPassword: () => void;
+  /** The rows after these (TwoStepRow). */
+  children?: React.ReactNode;
 }) {
   return (
     <StyleCSection title="Account">
@@ -22,6 +24,7 @@ export function ProfileSection({ name, email, bio, onOpenBio, onOpenPassword }: 
             spoken={bio === null ? 'Bio, not loaded' : undefined} onPress={onOpenBio} />
         )}
         <StyleCRow icon="lock-closed-outline" label="Change password" onPress={onOpenPassword} />
+        {children}
       </StyleCGroup>
     </StyleCSection>
   );

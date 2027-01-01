@@ -31,6 +31,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { toAuthErrorDetail, type AuthErrorDetail } from './authErrorDetail';
 import api from '../services/api';
 import { secureStorage } from '../services/secureStorage';
+import { afterSecondStep, isSecondStepLeft } from '../services/secondStep/ask';
 import { presentJoinFrom } from '../lib/joinPackage';
 import { clearUserCache } from '../lib/userCache';
 import {
@@ -243,7 +244,7 @@ export async function signInWithApple(
       options.inviteCode ? undefined : options.intendedRole,
     );
     const { access_token, refresh_token, user, is_new_user, invite_attached, invite_attach_error } =
-      response.data ?? {};
+      (await afterSecondStep(response.data)) ?? {};
 
     if (access_token) {
       await secureStorage.setItem('supabase_token', access_token);
@@ -268,6 +269,8 @@ export async function signInWithApple(
       ...(typeof invite_attach_error === 'string' ? { invite_attach_error } : {}),
     };
   } catch (err) {
+    // TWO-STEP-M: the page that asks for the six digits was left, like Apple's own sheet.
+    if (isSecondStepLeft(err)) return { success: false, cancelled: true };
     const detail = toAuthErrorDetail(err);
     const providerEmail =
       (typeof credential.email === 'string' && credential.email ? credential.email : undefined) ??
