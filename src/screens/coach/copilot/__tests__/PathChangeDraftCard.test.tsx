@@ -143,7 +143,8 @@ test('AI help turned off since: the coach sees the notice and can still Decline;
 });
 
 // REFINE-2-3: at 200 percent the number the coach approves read "2,25" above "0 kcal", and the button "Appr...".
-test.each([1, 1.3, 2])('letters at %s: the tiles and the buttons stand beside each other at normal size, one under the other above it', async (fontScale) => {
+// At 110 percent "2,250 kcal" is wider than its tile on a phone 360 wide, so the limit is no higher.
+test.each([1, 1.1, 1.3, 2])('letters at %s: the tiles and the buttons stand beside each other at normal size, one under the other above it', async (fontScale) => {
   mockWindow.fontScale = fontScale;
   const large = fontScale > 1;
   const s = await render(card(kcal).ui);

@@ -10,8 +10,8 @@ import { ledger } from './ledger';
 /** Style A's change tiles on the client's card (.ba; Sol B-G2, Opus B-878R2-G2). */
 const BA = { now: '#F5F6F1', nextLine: '#D2E2B4' } as const;
 
-/** REFINE-2-3: from this letter size on, the two tiles stand one under the other, and the coach's Approve and Edit too. */
-export const CHANGE_STACKS_FROM = 1.15;
+/** REFINE-2-3: from this letter size on, the two tiles stand one under the other, and the coach's Approve and Edit too. At 110 percent a number no longer fits beside the other on a phone 360 wide. */
+export const CHANGE_STACKS_FROM = 1.1;
 export const useChangeStacks = (): boolean => useWindowDimensions().fontScale >= CHANGE_STACKS_FROM;
 /** How far a value grows: "7,000 kcal" then still stands on one line of a 320 pt phone. */
 const VALUE_GROWS = 2;
