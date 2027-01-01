@@ -4,7 +4,7 @@
  */
 import * as library from '@testing-library/react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { SQUAT, begin, end, onThisPhone, open, page, reopen, tap, wait, world, writes } from '../../../../../testSupport/lineWorkout';
+import { SQUAT, asked, begin, end, onThisPhone, open, page, reopen, tap, wait, world, writes } from '../../../../../testSupport/lineWorkout';
 import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } from '../../sessionQuality';
 
 const RUN = { id: 'seed:cardio-008', name: 'Outdoor Run', sets: 3 };
@@ -46,6 +46,49 @@ it('the clock runs in the workout too, and the dots stay', async () => {
   await tap('line-cross');
   await tap('run-stop');
   expect(question()).toBe('How far?');
+});
+
+describe('"Finish workout" from the dots', () => {
+  const finish = async () => { await tap('line-dots'); await tap('line-finish'); expect(page()).toBe('done'); };
+
+  it('keeps a run that has its numbers, when only the feeling is open', async () => {
+    await open([{ ...SQUAT, sets: 1 }, RUN], true);
+    await tap('line-button');
+    await tap('run-answer-done');
+    await type('28');
+    await tap('line-button');
+    await type('3.1');
+    await tap('line-button');
+    expect(question()).toBe('How did it feel?');
+    await finish();
+    expect(screen.getByText('2 sets')).toBeTruthy();
+    await tap('line-button');
+    expect(sent()).toMatchObject([{ exercise_name: 'Goblet Squat' }, { exercise_name: 'Outdoor Run', sets_completed: 1, duration_seconds: 1680, distance_meters: 4988.97 }]);
+    expect(sent()[1]).not.toHaveProperty('rpe');
+  });
+
+  it('stops a clock that runs: its time is the run\'s, also when the run is the whole workout', async () => {
+    await open([RUN], true);
+    await tap('run-answer-now');
+    await wait(28 * 60_000);
+    await finish();
+    await wait(5 * 60_000);
+    await tap('line-button');
+    expect(asked()).toEqual([]);
+    expect(sent()).toMatchObject([{ exercise_name: 'Outdoor Run', duration_seconds: expect.any(Number), distance_meters: null }]);
+    expect(Math.round((sent()[0] as { duration_seconds: number }).duration_seconds / 60)).toBe(28);
+  });
+
+  it('a run without a number is left out, as a set that was not done', async () => {
+    await open([{ ...SQUAT, sets: 1 }, RUN], true);
+    await tap('line-button');
+    await tap('run-answer-done');
+    await finish();
+    expect(screen.getByText('1 of 2 sets')).toBeTruthy();
+    await tap('line-button');
+    expect(sent()).toMatchObject([{ exercise_name: 'Goblet Squat' }]);
+    expect(sent()).toHaveLength(1);
+  });
 });
 
 it('a run of the coach\'s plan stays as the coach wrote it', async () => {

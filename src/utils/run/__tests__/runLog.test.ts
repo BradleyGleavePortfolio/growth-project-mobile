@@ -2,7 +2,7 @@
 import { formatLoggedSets } from '../../workout/workoutLogging';
 import {
   MORE_KINDS, RUN_KINDS, farText, halfHoursOf, hourText, lastHalfHours, longText, paceText, readRun, readRunExercise, readWords, runKind, runPayload, runSentence,
-  toMeters, unitFor, type Run,
+  toMeters, unitFor, type LoggedRunRow, type Run, type SavedRun,
 } from '../runLog';
 import { clockSeconds, goesOn, nextStep, paused, runOf, whenAnswer, withAnswer, type RunAnswers, type Step } from '../runAnswers';
 
@@ -83,6 +83,17 @@ describe('saved', () => {
     expect(readWords('3.1 miles, 28 min, began 6:30 pm. Windy, 2 miles uphill')).toEqual({ meters: toMeters(3.1, 'mi'), seconds: 1680, beganAt: '6:30 pm', note: 'Windy, 2 miles uphill' });
     expect(readWords('1,650 yards, 1 h 5 min')).toMatchObject({ meters: toMeters(1650, 'yd'), seconds: 3900, beganAt: null });
     expect(readWords('28 minutes of pain')).toEqual({ meters: null, seconds: null, beganAt: null, note: '28 minutes of pain' });
+  });
+  it('what was written to the run in a workout is its words: read, and sent again after one answer was changed', () => {
+    const note = 'Left knee hurt from mile 2.';
+    const row = (notes: string): LoggedRunRow => ({ id: 'w', date: '2027-01-01', notes, exercises: [{ ...(body.exercises as object[])[0], notes: `3.1 miles, 28 min, began 6:30 pm. ${note}` }] });
+    const again = (run: SavedRun) => readRun({ id: 'w', ...runPayload({ ...run, meters: 5000 }, 'imperial') } as LoggedRunRow);
+    expect(readRun(row(''))!.words).toBe(note);
+    expect(again(readRun(row(''))!)).toMatchObject({ meters: 5000, words: note });
+    expect(again(readRun(row('Short on time'))!)!.words).toBe(`Short on time\n${note}`);
+    // Longer than the server takes for a whole workout: none of it is cut, and nothing is refused.
+    const long = runPayload({ ...jan1, words: 'a'.repeat(1900) + 'b'.repeat(900) }, 'imperial') as { notes: string; exercises: Array<{ notes: string }> };
+    expect([long.notes.length, long.exercises[0].notes]).toEqual([2000, `3.1 miles, 28 min, began 6:30 pm. ${'b'.repeat(800)}`]);
   });
   it('the sentence of the coach', () => {
     expect(runSentence(jan1, 'imperial')).toBe('3.1 miles in 28 min, 9:02 a mile');

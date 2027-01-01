@@ -75,6 +75,11 @@ it('today\'s server tells the same from the words, and leaves out what it does n
   expect(card().getByText('Began 6:30 pm')).toBeTruthy();
 });
 
+it('what the client wrote to the run inside a workout stands on the card', async () => {
+  await openFile(run({ notes: '3.1 miles, 28 min, began 6:30 pm. Left knee hurt from mile 2.' }, { workout_name: 'Quick Workout', workout_type: 'strength' }));
+  expect(card().getByText('Client note: Left knee hurt from mile 2.')).toBeTruthy();
+});
+
 it('written down on a later day, the day is named', async () => {
   await openFile(run(NEW[0], { ...NEW[1], created_at: '2027-01-02T14:13:00.000Z' }));
   expect(card().getByText(/^Began 6:30 pm, written down .+ 9:13 am$/)).toBeTruthy();

@@ -15,7 +15,10 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: () => undefined,
 }));
 const mockPut = jest.fn();
-jest.mock('../services/api', () => ({ __esModule: true, default: { put: (...a: unknown[]) => mockPut(...a) } }));
+jest.mock('../services/api', () => ({
+  __esModule: true, default: { put: (...a: unknown[]) => mockPut(...a) },
+  workoutApi: { update: (id: string, b: unknown) => mockPut(`/workouts/${id}`, b) },
+}));
 jest.mock('../ui/haptics/haptics.service', () => ({
   HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), heavyImpact: jest.fn(), warning: jest.fn(), error: jest.fn(), success: jest.fn() },
 }));
@@ -250,5 +253,27 @@ it.each([[390, 844, 1], [320, 568, 1.3], [375, 667, 2]])('at %s by %s with text 
     expect(w.height).toBeLessThan(14 * fontScale * 1.6); // on one line
     expect(taps[i].height).toBeGreaterThanOrEqual(44);
     expect([w.x >= 24, w.x + w.width <= width - 24]).toEqual([true, true]);
+  });
+});
+
+describe('a saved workout with a run in it', () => {
+  const RUN = { exercise_name: 'Outdoor Run', muscle_group: 'cardio', sets_completed: 1, weight_per_set: [], reps_per_set: [], rpe: 6, notes: '3.1 miles, 28 min' } as Saved;
+  const NEW = ['duration_seconds', 'distance_meters'];
+  /** A server without b#1541 refuses each field it does not know by its name. */
+  const old = async (_url: string, b: { exercises: object[] }) => {
+    const message = b.exercises.flatMap((e, i) => NEW.filter((f) => f in e).map((f) => `exercises.${i}.property ${f} should not exist`));
+    if (message.length) throw Object.assign(new Error('400'), { isAxiosError: true, response: { status: 400, data: { statusCode: 400, message } } });
+    return { data: {} };
+  };
+
+  it('is corrected on a server that does not know the numbers of a run: they stay in its words', async () => {
+    mockPut.mockImplementation(old);
+    const view = await open(saved(BENCH, RUN));
+    await add(view);
+    const { exercises } = await sent(view) as unknown as { exercises: object[] };
+    expect(exercises[1]).toEqual({ exercise_name: 'Outdoor Run', muscle_group: 'cardio', sets_completed: 1, weight_per_set: [], reps_per_set: [], rpe: 6, notes: '3.1 miles, 28 min' });
+    expect(exercises[0]).toMatchObject({ sets_completed: 3, plan_assignment_id: 'asg-1', plan_order: 0 });
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 });
