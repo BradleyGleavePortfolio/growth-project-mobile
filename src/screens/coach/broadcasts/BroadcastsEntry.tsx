@@ -19,7 +19,7 @@ import { colors, gold, layout, radius, spacing, typography } from '../../../them
  * Clients tab mounts with the app, so one failed start-up read hid it for good.
  *
  * A soft gold pill (owner #ALM-E160), as high and as round as the Clients tab's Invite pill and with the same press.
- * `slim`: on Client messages three such buttons share one line inside the page's margins (INBOX-LOOK).
+ * `slim`, without the icon: on Client messages three such buttons share one line inside the page's margins (INBOX-LOOK).
  * Its words and icon are the ink token, not the theme's text colour, so they stay ink on the gold in every theme (9.09:1).
  */
 export function BroadcastsEntry({ refreshing = false, slim = false }: { refreshing?: boolean; slim?: boolean }) {
@@ -41,7 +41,7 @@ export function BroadcastsEntry({ refreshing = false, slim = false }: { refreshi
       style={[styles.button, slim && styles.slim]}
       testID="messages-broadcasts-entry"
     >
-      <Ionicons name="megaphone-outline" size={16} color={colors.ink} />
+      {slim ? null : <Ionicons name="megaphone-outline" size={16} color={colors.ink} />}
       <Text style={styles.words}>Broadcasts</Text>
     </HapticPressable>
   );

@@ -1,10 +1,8 @@
 import React from 'react';
 import { Pressable, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { featureFlags } from '../../config/featureFlags';
 import { inboxPill } from './inboxPill';
-import { colors } from '../../theme/tokens';
 import { HapticService } from '../../ui/haptics/haptics.service';
 
 /**
@@ -28,7 +26,6 @@ export function CommunityEntry() {
       style={inboxPill.button}
       testID="messages-community-entry"
     >
-      <Ionicons name="people-circle-outline" size={16} color={colors.forest} />
       <Text style={inboxPill.words}>Community</Text>
     </Pressable>
   );

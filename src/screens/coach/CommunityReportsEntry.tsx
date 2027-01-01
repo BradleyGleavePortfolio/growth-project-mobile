@@ -1,11 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useCoachFlagged } from '../../hooks/useCoachCommunity';
 import { openInboxScreen } from '../../navigation/coachInbox';
 import { inboxPill } from './inboxPill';
-import { colors, coachInboxB, typography } from '../../theme/tokens';
+import { coachInboxB, typography } from '../../theme/tokens';
 
 /**
  * "Reports" button in the coach Messages header (AUDIT-10-125 B-1, Apple 1.2).
@@ -38,7 +37,6 @@ export function CommunityReportsEntry() {
       style={inboxPill.button}
       testID="messages-community-reports-entry"
     >
-      <Ionicons name="flag-outline" size={16} color={colors.forest} />
       <Text style={inboxPill.words}>Reports</Text>
       {open > 0 ? (
         <View style={styles.count}>

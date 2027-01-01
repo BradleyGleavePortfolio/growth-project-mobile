@@ -42,5 +42,5 @@ const s = StyleSheet.create({
   topTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 8 },
   title: { ...typography.display, fontSize: 40, lineHeight: 50, color: lightTokens.textOnAccent },
   summary: { ...typography.bodySmall, marginTop: -6, color: lightTokens.textOnMastheadMuted },
-  entries: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  entries: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
 });

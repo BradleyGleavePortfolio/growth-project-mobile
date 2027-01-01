@@ -212,6 +212,6 @@ function LegacyCoachMessages({ tap }: { tap?: InboxTap }) {
 const styles = StyleSheet.create({
   // InboxTop owns the top: its green runs to the edge, as on Clients.
   bare: { paddingHorizontal: 0, paddingBottom: 0 },
-  listContent: { paddingHorizontal: layout.gutter, paddingTop: 10, paddingBottom: 100 },
+  listContent: { paddingHorizontal: layout.gutter, paddingTop: 8, paddingBottom: 100 },
   heroWrap: { marginBottom: 8 },
 });

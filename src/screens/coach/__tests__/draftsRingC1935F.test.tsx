@@ -116,7 +116,7 @@ describe('C1-935-FOLLOWUPS-M: Roman\'s ring on the coach drafts card is Roman\'s
     expect(style(rings[0])).toMatchObject({ borderWidth: 2, padding: 2, borderRadius: radius.chip });
     const portraits = all(rings[0]).filter(isPortrait);
     expect(portraits.map((p) => [style(p).width, style(p).height])).toEqual([[28, 28]]);
-    expect(texts(root)).toEqual(['Roman has 3 drafts ready']);
+    expect(texts(root).filter((w) => /[a-z]/i.test(w))).toEqual(['Roman has 3 drafts ready']); // the arrow is a glyph
     const btn = view.getByTestId('inbox-drafts-open');
     expect(StyleSheet.flatten(btn.props.style).backgroundColor).toBe(B.chip);
   });
