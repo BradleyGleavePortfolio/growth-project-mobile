@@ -1,7 +1,8 @@
 /**
- * ROMAN-CHAT, laid out by the phone's own engine (testSupport/phoneScreen.ts). One notice: a state of Roman's chat without
- * it, with another beside it, or with a part of it out of sight is red. And with the keyboard up nothing of the empty room
- * is cut: the greeting stood in a view that became shorter than it, and Roman's portrait hung out over the chips.
+ * ROMAN-CHAT, laid out by the phone's own engine (testSupport/phoneScreen.ts). One notice, the owner's pick (01-01): "AI, not
+ * a human" beside Roman's name. A state of Roman's chat without it, with another notice beside it, or with a part of it out
+ * of sight is red. And with the keyboard up nothing of the empty room is cut: the greeting stood in a view that became
+ * shorter than it, and Roman's portrait hung out over the chips.
  */
 import React from 'react';
 import { AccessibilityInfo, DeviceEventEmitter, Dimensions } from 'react-native';
@@ -12,9 +13,11 @@ import { reached, type Drawn } from '../../../testSupport/voiceOver';
 import RomanChatScreen from '../RomanChatScreen';
 import type { UseRomanChatResult } from '../useRomanChat';
 
-const LINE = 'Roman is AI-generated, not human. Not medical advice.';
+const NOTE = 'AI, not a human';
+/** The page closed has no head of the chat: one sentence, at its end. */
+const CLOSED = 'Roman is an AI, not a human.';
 /** The notices that stood in the chat until version 12, and any like them. */
-const ANOTHER = /AI assistant|artificially|guidance only|not a human/i;
+const ANOTHER = /AI assistant|artificially|guidance only|medical|not a human/i;
 
 let mockState: Partial<UseRomanChatResult> = {};
 let mockCoachless = false;
@@ -108,21 +111,31 @@ async function page([width, height, top, covers]: Phone, fontScale: number, surf
   return { room, at: (id: string) => find(all, id), texts: all.filter((p) => p.part.type === 'Text'), heard };
 }
 
-/** What is wrong with the one line on this page; nothing is right. */
-function wrong({ room, at, texts, heard }: Awaited<ReturnType<typeof page>>, [width]: Phone, letters: number): string[] {
-  const lines = texts.filter((p) => said(p.part) === LINE);
-  const line = lines[0];
-  if (lines.length !== 1) return [`the line stands ${lines.length} times`];
-  const box = at('roman-composer-field');
+/** What is wrong with the one notice on this page; nothing is right. */
+function wrong({ room, at, texts, heard }: Awaited<ReturnType<typeof page>>, [width, , top]: Phone, letters: number, closed: boolean): string[] {
+  const words = closed ? CLOSED : NOTE;
+  const notes = texts.filter((p) => said(p.part) === words);
+  const note = notes[0];
+  if (notes.length !== 1) return [`the words stand ${notes.length} times`];
+  const common = [
+    texts.some((p) => p !== note && ANOTHER.test(said(p.part))) && 'another notice beside them',
+    (note.x < 0 || note.x + note.width > width) && 'over the sides',
+    note.part.props.numberOfLines && 'cut after some lines',
+    (heard.length !== 1 || heard[0] !== (closed ? CLOSED : `Roman, ${NOTE}`)) && `heard: ${heard.join(' | ')}`,
+  ];
+  if (closed) {
+    // On the page without a coach the crisis line comes first: with large letters, and on a small phone, one rolls to the words.
+    return [...common, foot(note) > room && letters === 1 && width >= 375 && 'out of sight'].filter((w): w is string => !!w);
+  }
+  const [name, past] = [texts.find((p) => said(p.part) === 'Roman')!, at('roman-conversations-button')!];
   return [
-    texts.some((p) => ANOTHER.test(said(p.part))) && 'another notice beside it',
-    (line.x < 8 || line.x + line.width > width - 8) && 'over the sides',
-    // On the locked page the crisis line comes first: with large letters, and on the smallest phone, one rolls to the line.
-    (foot(line) > room || line.y < 0) && !(at('roman-coach-lock') && (letters > 1 || width < 360)) && `out of sight: ${line.y} to ${foot(line)} of ${room}`,
-    box && foot(box) > line.y && 'not under the box',
-    width >= 360 && letters === 1 && line.height !== 16 && `${line.height / 16} lines`,
-    line.part.props.numberOfLines && 'cut after some lines',
-    (heard.length !== 1 || !heard[0].includes(LINE)) && `heard ${heard.length} times`,
+    ...common,
+    (note.y < top || foot(note) > room) && 'out of sight',
+    note.x + note.width > past.x && 'under the button of the past conversations',
+    name.x + name.width > past.x && 'the name is under that button',
+    note.x < name.x + name.width && note.y < foot(name) - 0.5 && 'over the name',
+    width >= 360 && letters <= 1.3 && note.x < name.x + name.width && 'not beside the name',
+    letters === 1 && past.height < at('roman-chat')!.height && 'the head is more than one row',
   ].filter((w): w is string => !!w);
 }
 
@@ -130,15 +143,15 @@ describe.each(['client', 'coach'] as const)('the %s chat', (who) => {
   const states = Object.entries({ ...STATES, ...(who === 'coach' ? { 'the switch is being read': { gate: 'reading' }, 'Roman is off': { gate: 'off' } } as Record<string, State> : {}) })
     .filter(([, s]) => who === 'client' || !s.lock);
 
-  it.each(states)('%s: the one line stands whole at the foot, no other notice, heard once', async (_name, state) => {
+  it.each(states)('%s: the one notice stands whole, no other beside it, heard once', async (_name, state) => {
     const bad: string[] = [];
     for (const phone of PHONES) {
-      for (const letters of [1, 1.3, 2]) bad.push(...wrong(await page(phone, letters, who, state), phone, letters).map((w) => `${phone[0]}x${phone[1]} at ${letters}: ${w}`));
+      for (const letters of [1, 1.3, 2]) bad.push(...wrong(await page(phone, letters, who, state), phone, letters, !!state.lock || state.gate === 'off').map((w) => `${phone[0]}x${phone[1]} at ${letters}: ${w}`));
     }
     expect(bad).toEqual([]);
   });
 
-  it.each(states.filter(([, s]) => !s.phase && !s.lock && !s.gate))('%s, the keyboard up: the line, the box and the chips stand whole over it, and nothing of the page is cut or lies over another part', async (_name, state) => {
+  it.each(states.filter(([, s]) => !s.phase && !s.lock && !s.gate))('%s, the keyboard up: the head, the box and the chips stand whole over it, and nothing of the page is cut or lies over another part', async (_name, state) => {
     const bad: string[] = [];
     for (const phone of PHONES) {
       for (const letters of [1, 1.15, 1.3, 2]) {
@@ -146,7 +159,7 @@ describe.each(['client', 'coach'] as const)('the %s chat', (who) => {
         const [field, send, chips, scroll, greeting, face, under] = ['roman-composer-field', 'roman-composer-send', 'roman-quick-starts', 'roman-empty-scroll', 'roman-empty-greeting', 'roman-greeting-avatar', 'roman-chat-screen-footer'].map(p.at);
         const cut = (part: Placed | undefined, name: string) => part && foot(part) > under!.y + 0.01 && `${name} reaches ${Math.round(foot(part) - under!.y)} points under the page`;
         bad.push(...[
-          ...wrong(p, phone, letters),
+          ...wrong(p, phone, letters, false),
           foot(field!) > p.room && 'the box', foot(send!) > p.room && 'Send', field!.y < (chips ? foot(chips) : 0) && 'the chips and the box',
           chips && chips.height < 44 && 'the chips are cut', cut(greeting, 'the greeting'), cut(face, "Roman's portrait"),
           !state.messages && !scroll && 'the greeting cannot roll',
@@ -158,9 +171,10 @@ describe.each(['client', 'coach'] as const)('the %s chat', (who) => {
 });
 
 it('the greeting is whole while there is room for it, then its first words, and whole again when the keyboard goes', async () => {
+  const LOW: Phone = [360, 640, 24, 260];
   const WHOLE = /^Good (morning|afternoon|evening), Maya\. My name is Roman\. I can explain your targets, your plan and today's food, using your own numbers\.$/;
   const words = async (phone: Phone, letters: number, up: boolean) => (await page(phone, letters, 'client', { isFirstOpen: true }, up)).texts.map((p) => said(p.part)).find((w) => /^Good /.test(w));
   expect(await words([412, 915, 32, 320], 1, true)).toMatch(WHOLE);
-  expect(await words([360, 780, 32, 320], 1.3, true)).toMatch(/^Good (morning|afternoon|evening), Maya\.$/);
-  expect(await words([360, 780, 32, 320], 1.3, false)).toMatch(WHOLE);
+  expect(await words(LOW, 1.3, true)).toMatch(/^Good (morning|afternoon|evening), Maya\.$/);
+  expect(await words(LOW, 1.3, false)).toMatch(WHOLE);
 });

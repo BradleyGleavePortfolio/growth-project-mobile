@@ -5,4 +5,4 @@
 import { reached, type Drawn } from './voiceOver';
 
 export const heardOfRoman = (page: { container: unknown }): string[] =>
-  reached(page.container as Drawn).map((stop) => stop.says).filter((says) => /not (?:a )?human|artificially/i.test(says));
+  reached(page.container as Drawn).map((stop) => stop.says).filter((says) => /not a human|artificially/i.test(says));

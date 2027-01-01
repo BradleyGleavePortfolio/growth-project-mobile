@@ -1,7 +1,7 @@
 /**
  * ROMAN-NOTICE-M: somebody who does not come through a door of the app, but from a notification on the phone or a row of the
- * notification list, meets the line in the chat: it stands at the foot of every state of the chat, for the client and
- * the coach, and a screen reader hears it once (ROMAN-CHAT: with the box where there is one, else by itself). Real navigators, the real router of taps and the real chat page. No link of
+ * notification list, meets it in the chat: "AI, not a human" stands beside Roman's name in every state of the chat, for the
+ * client and the coach, and a screen reader hears it once, with the name, before the box (ROMAN-CHAT). Real navigators, the real router of taps and the real chat page. No link of
  * the app leads to Roman (src/__tests__/romanDisclosure.guard.test.ts counts every file that does).
  */
 import React from 'react';
@@ -10,7 +10,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, render, within } from '@testing-library/react-native';
-import { ROMAN_CHAT_LINE } from '../../../components/roman/romanVoice';
+import { ROMAN_NAME_NOTE } from '../../../components/roman/romanVoice';
 import { __resetPushTapRouterForTests, attachPushNavigator, routePushTap, setPushSession } from '../../../services/pushTapRouter';
 import { heardOfRoman } from '../../../testSupport/whatRomanIs';
 import { routeNotification } from '../../notifications/NotificationCenterScreen';
@@ -65,12 +65,12 @@ async function launch() {
 it.each([
   ['a notification on the phone', (): void => routePushTap('AIGuide', undefined, 'n-1')],
   ['a row of the notification list', (ref: Awaited<ReturnType<typeof launch>>['ref']): void => routeNotification({ actionScreen: 'AIGuide' } as never, ref as never)],
-])('from %s the chat opens with the line', async (_from, tap) => {
+])('from %s the chat opens with the words beside the name', async (_from, tap) => {
   const { ref, page } = await launch();
   expect(page.queryByTestId('roman-chat-screen')).toBeNull();
   await act(async () => { tap(ref); });
   expect(ref.getCurrentRoute()?.name).toBe('RomanChat');
-  expect(within(page.getByTestId('roman-chat-screen')).getByText(ROMAN_CHAT_LINE)).toBeTruthy();
+  expect(within(page.getByTestId('roman-chat-screen')).getByText(ROMAN_NAME_NOTE)).toBeTruthy();
 });
 
 const TURNS = [
@@ -80,11 +80,11 @@ const TURNS = [
 it.each((['client', 'coach'] as const).flatMap((surface) => ([
   ['loading', {}], ['offline', {}], ['unavailable', {}], ['error', {}], ['ready', {}], ['ready', { messages: TURNS }], ['ready', { messages: TURNS, sending: true }],
   ['ready', { messages: TURNS, sendError: { kind: 'generic', message: 'failed' } }],
-] as const).map(([phase, more]) => [surface, phase, more] as const)))('%s, %s %j: it stands out of what scrolls, and is heard once', async (surface, phase, more) => {
+] as const).map(([phase, more]) => [surface, phase, more] as const)))('%s, %s %j: they stand out of what scrolls, and are heard once', async (surface, phase, more) => {
   Object.assign(state, { phase }, more);
   const page = await render(<RomanChatScreen surface={surface} />);
-  expect(heardOfRoman(page)).toEqual([phase === 'ready' ? `Message Roman. ${ROMAN_CHAT_LINE}` : ROMAN_CHAT_LINE]);
-  expect(page.getAllByText(ROMAN_CHAT_LINE)).toHaveLength(1);
+  expect(heardOfRoman(page)).toEqual([`Roman, ${ROMAN_NAME_NOTE}`]);
+  expect(page.getAllByText(ROMAN_NAME_NOTE)).toHaveLength(1);
   const scrolls = page.queryByTestId('roman-message-list') ?? page.queryByTestId('roman-empty-scroll');
-  expect(scrolls ? within(scrolls).queryByTestId('roman-chat-line') : null).toBeNull();
+  expect(scrolls ? within(scrolls).queryByTestId('roman-chat-note') : null).toBeNull();
 });

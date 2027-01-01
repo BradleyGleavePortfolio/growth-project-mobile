@@ -12,7 +12,7 @@ import { COPILOT_PATHS } from '../../../../api/copilotApi';
 import { openOrResumeSession, sendMessage } from '../../../../api/romanApi';
 import ClientPathCopilotScreen from '../../ClientPathCopilotScreen';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
-import { ROMAN_CHAT_LINE } from '../../../../components/roman/romanVoice';
+import { ROMAN_IS_AI } from '../../../../components/roman/romanVoice';
 import { lightTokens } from '../../../../theme/tokens';
 import { SuggestionCard } from '../SuggestionCard';
 import { SuggestionStatusList } from '../SuggestionStatusList';
@@ -124,9 +124,9 @@ test('B-S2: a saved answer carries the room\'s one line, before and after Send',
   mockParams = { view: 'answer', item: { sessionId: 'sess-1', messageId: 'm2', question: 'Can I swap Thursday for Friday?', askedAt: '2026-10-15T09:00:00Z', outcome: null } };
   routeGet([{ id: 'm2', role: 'assistant', content: 'Friday works.', copilot: { sources: [], suggestion: SUGGESTED } }]);
   const s = await render(wrap(<ClientPathCopilotScreen />));
-  const foot = await s.findByTestId('roman-chat-line');
-  expect(foot.props.children).toBe(ROMAN_CHAT_LINE);
-  expect(flat(foot)).toMatchObject({ fontSize: 12, color: '#5A5A56', textAlign: 'center' });
+  const foot = await s.findByTestId('roman-disclosure');
+  expect(foot.props.children).toBe(ROMAN_IS_AI);
+  expect(flat(foot)).toMatchObject({ fontSize: 13, color: '#5A5A56', textAlign: 'center' });
   expect(s.getByTestId('copilot-send')).toBeTruthy();
 });
 
