@@ -140,8 +140,8 @@ function typedInvites(raw: string): TypedInvite[] {
 }
 
 /**
- * The lines that were not sent, one under the other, ready for the box. Nobody in `sent` comes back with them: an
- * address that stands again in a longer note, or beside another one in a cell of a file, is taken out.
+ * The lines that were not sent, one under the other, ready for the box. Nobody in `sent` comes back with them, also
+ * when the address stands a second time in a line with a mistake, or beside another one in a cell of a file.
  */
 function notSent(invites: TypedInvite[], sent: PastedInvite[], refused: ReadonlySet<string>): string {
   const gone = new Set(sent.map((r) => r.email));

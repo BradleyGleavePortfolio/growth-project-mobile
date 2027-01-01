@@ -152,7 +152,7 @@ it('Meal plans shows kcal, note, meals, protein and clients on each plan; Meals 
   await fireEvent.press(s.getByTestId('programs-tab-meals'));
   // The words, to read and to hear; a number never stands on another line than its word.
   const oats = await s.findByLabelText('Overnight oats, 420 kcal · 24 g protein, 62 g carbs, 9 g fat');
-  expect(s.getByText('420\u00a0kcal · 24\u00a0g\u00a0protein, 62\u00a0g\u00a0carbs, 9\u00a0g\u00a0fat', { normalizer: (t) => t })).toBeTruthy();
+  expect(s.getByText('420\u00a0kcal\u00a0· 24\u00a0g\u00a0protein, 62\u00a0g\u00a0carbs, 9\u00a0g\u00a0fat', { normalizer: (t) => t })).toBeTruthy();
   await fireEvent.press(oats);
   expect(mockNav.navigate).toHaveBeenLastCalledWith('MealEditor', { mealId: 'm1' });
   await fireEvent.press(s.getByTestId('meal-new'));
