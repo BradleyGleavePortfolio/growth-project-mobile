@@ -26,6 +26,9 @@
  * those of the day and the hour planWords.ts. CHECKIN-ASKS-M: what a check-in asks is picked on a page of its own
  * (CheckInAsksSheet.tsx) and goes along with every time.
  *
+ * MSG-TIME-M: a text may also go out some minutes after the client joined, with the usual numbers one tap away. Only while
+ * the server says that it can (`afterMinutes`).
+ *
  * This form is mode-agnostic: passing an existing `content` puts it in edit
  * mode (it seeds the fields and the parent routes submit → patch); omitting it
  * is attach mode (parent routes submit → attach). The parent owns the API
@@ -58,6 +61,7 @@ import {
   CadenceKind,
   CheckInAsks,
   ContentAssetType,
+  MinutesRange,
   PackageContent,
   PatchContentBody,
 } from '../../../../api/packageContentsApi';
@@ -77,7 +81,7 @@ import { firstNameFor, type NamedPerson } from '../../../../utils/userName';
 import { TextLink } from '../../../../ui/buttons/PrimaryButton';
 import { bringInSight, PhonePicker } from '../../../../ui/pickers/PhonePicker';
 import { MESSAGE_MAX, NAME, putName, wordsToKeep, wordsToRead, wordsToShow } from './messageWords';
-import { dayName, hourOf, isText, minutesOf, NINE, nineOn, quietLine, sentenceOf, TIMES } from './planWords';
+import { dayName, hourOf, howLong, isText, minutesAfter, minutesOf, NINE, nineOn, quietLine, sentenceOf, TIMES, type TimeKind } from './planWords';
 
 // ─── option tables (mirror the M1 ContentAssetType / CadenceKind unions) ──────
 
@@ -107,17 +111,23 @@ const LIST_LABEL = { workout_program: 'Program', workout_plan: 'Saved workout', 
 
 /** The timing as it stands in the form. `open`: the card of a piece that is no text. `own`: the coach has set it. */
 interface When {
-  kind: CadenceKind;
+  kind: TimeKind;
+  minutes: string; // after the join
+  typed: boolean; // the minutes are the coach's own number, in its box
   day: string;
   date: string; // ISO 8601; '' until a day is picked
   at: string;
   open: boolean;
   own: boolean;
 }
+/** The minutes that are one tap away. */
+const USUAL = [5, 15, 30, 60, 180];
 const FIRST_DAY: Record<string, string> = { message: '3', [CHECK_IN]: '7' };
 /** A new text starts on a day; any other piece goes out right away until the coach opens the card (progressive disclosure). */
 const startOf = (textId = ''): When => ({
   kind: textId ? 'relative_to_purchase' : 'immediate',
+  minutes: '15',
+  typed: false,
   day: FIRST_DAY[textId] ?? '',
   date: '',
   at: NINE,
@@ -127,8 +137,11 @@ const startOf = (textId = ''): When => ({
 function whenOf(content: PackageContent): When {
   const { offset_days: offset, release_at: date, at } = content.cadence_payload ?? {};
   const start = startOf(kindOf(content.asset_type, content.asset_id)?.id);
+  const after = minutesAfter(content);
   return {
-    kind: content.cadence_kind,
+    kind: after === null ? content.cadence_kind : 'after_join',
+    minutes: after === null ? start.minutes : String(after),
+    typed: after !== null && !USUAL.includes(after),
     day: typeof offset === 'number' ? String(offset + 1) : start.day,
     date: typeof date === 'string' ? date : '',
     at: typeof at === 'string' ? at : NINE,
@@ -167,6 +180,8 @@ export interface ContentAttachFormProps {
   content?: PackageContent | null;
   /** The piece right before this one (the last one when adding), if it goes out itself: "On completion" waits for it. */
   rowBefore?: PackageContent | null;
+  /** From how many minutes to how many a text can go out after the join; left out by a server that cannot do it. */
+  afterMinutes?: MinutesRange;
   saving?: boolean;
   onCancel: () => void;
   /**
@@ -185,6 +200,7 @@ export default function ContentAttachForm({
   visible,
   content,
   rowBefore,
+  afterMinutes,
   saving = false,
   onCancel,
   onSubmitAttach,
@@ -299,10 +315,11 @@ export default function ContentAttachForm({
 
   // Only a finished saved workout tells the server that a piece is done, and nothing in the app sends a milestone. A row
   // made earlier with such a time keeps it, marked, until the coach picks another.
-  const isSent = (kind: CadenceKind) =>
+  const isSent = (kind: TimeKind) =>
     kind !== 'on_milestone' && (kind !== 'on_completion' || rowBefore?.asset_type === 'workout_plan');
-  const ownKind = content?.cadence_kind;
-  const times = TIMES.filter((o) => isSent(o.value) || o.value === when.kind || o.value === ownKind);
+  const ownKind = content && whenOf(content).kind;
+  const isOffered = (kind: TimeKind) => isSent(kind) && (kind !== 'after_join' || (isMessage && Boolean(afterMinutes)));
+  const times = TIMES.filter((o) => isOffered(o.value) || o.value === when.kind || o.value === ownKind);
   const unsent = !isSent(when.kind);
   const hasHour = when.kind === 'relative_to_purchase' || when.kind === 'fixed_calendar';
 
@@ -311,8 +328,13 @@ export default function ContentAttachForm({
    * does not know was set by a newer app: it stays with the kind it was saved with.
    */
   const planned = (): { payload: Record<string, unknown> | null; wrong: string } => {
-    const saved = content?.cadence_kind === when.kind ? (content.cadence_payload ?? {}) : null;
+    const saved = ownKind === when.kind ? (content?.cadence_payload ?? {}) : null;
     const hour = isMessage ? { at: when.at } : null;
+    if (when.kind === 'after_join') {
+      const { min, max } = afterMinutes ?? { min: 1, max: 1440 };
+      const after = /^\d+$/.test(when.minutes.trim()) ? Number(when.minutes) : 0;
+      return { payload: after >= min && after <= max ? { ...saved, after_minutes: after } : null, wrong: `Pick ${min} to ${max} minutes.` };
+    }
     if (when.kind === 'relative_to_purchase') {
       const day = /^\d+$/.test(when.day.trim()) ? Number(when.day) : 0;
       return { payload: day >= 1 && day <= 366 ? { ...saved, offset_days: day - 1, ...hour } : null, wrong: 'Pick a day from 1 to 366.' };
@@ -325,7 +347,8 @@ export default function ContentAttachForm({
   const { payload: timing, wrong } = planned();
   const withAsks = ({ check_in: _saved, ...rest }: Record<string, unknown>) => (isCheckIn && asks ? { ...rest, check_in: asks } : rest);
   const payload = timing && withAsks(timing);
-  const says = payload && sentenceOf({ asset_type: assetType, cadence_kind: when.kind, cadence_payload: payload });
+  const cadence = when.kind === 'after_join' ? 'relative_to_purchase' : when.kind;
+  const says = payload && sentenceOf({ asset_type: assetType, cadence_kind: cadence, cadence_payload: payload });
 
   const handleSubmit = () => {
     const words = isMessage ? wordsToKeep(message) : null;
@@ -344,7 +367,7 @@ export default function ContentAttachForm({
     const body = {
       display_title: words ? null : title.text.trim() || null,
       display_caption: words ? words.kept : caption.trim() || null,
-      cadence_kind: when.kind,
+      cadence_kind: cadence,
       cadence_payload: payload,
     };
     if (isEdit) onSubmitPatch(body);
@@ -554,6 +577,38 @@ export default function ContentAttachForm({
                     <PickPill key={opt.value} label={opt.label} selected={when.kind === opt.value} onPress={() => plan({ kind: opt.value })} />
                   ))}
                 </View>
+
+                {when.kind === 'after_join' ? (
+                  <View style={sheet.group}>
+                    <Text style={sheet.label}>How long after?</Text>
+                    <View style={styles.pills}>
+                      {USUAL.map((n) => (
+                        <PickPill
+                          key={n}
+                          label={howLong(n)}
+                          selected={!when.typed && when.minutes === String(n)}
+                          onPress={() => plan({ minutes: String(n), typed: false })}
+                        />
+                      ))}
+                      <PickPill label="Own number" selected={when.typed} onPress={() => plan({ typed: true })} />
+                    </View>
+                    {when.typed ? (
+                      <View style={[styles.day, styles.minutes]}>
+                        <TextInput
+                          value={when.minutes}
+                          onChangeText={(minutes) => plan({ minutes })}
+                          style={[sheet.field, sheet.fieldText, { width: 34 + 44 * fontScale }]}
+                          keyboardType="number-pad"
+                          maxLength={4}
+                          selectTextOnFocus
+                          accessibilityLabel="Minutes"
+                          testID="content-attach-minutes"
+                        />
+                        <Text style={sheet.strong}>minutes</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
 
                 {when.kind === 'relative_to_purchase' ? (
                   <View style={styles.day}>
@@ -812,6 +867,7 @@ const styles = StyleSheet.create({
   messageLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginTop: -OVER_LABEL, marginBottom: -8 },
   link: { fontFamily: typography.micro.fontFamily, fontWeight: '600' },
   day: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  minutes: { marginTop: 4 },
   hourRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },
   hour: { flex: 1, textAlign: 'right' },
   asksRow: { minHeight: 52, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingVertical: 8 },
