@@ -555,7 +555,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   // FIX-931R2 (LS-931R2B B3): a refused food (shown, in no total) leaves the meal empty for Repeat.
   const lastMeal = mealIsEmpty ? lastMeals[activeMealType] ?? null : null;
   // BOWL-PHONE: "Your usual at ..." over it offers that very meal already.
-  const repeatMeal = door?.kind === 'usual' && lastMeal?.entries.length === 1 && lastMeal.entries[0].id === door.usual.food_item_id ? null : lastMeal;
+  const repeatMeal = door?.kind === 'usual' && lastMeal?.entries.length === 1 && lastMeal.entries[0].foodItemId === door.usual.food_item_id ? null : lastMeal;
   const repeatMealDay = repeatMeal
     ? selectedDate === getTodayString() && repeatMeal.date === addDays(selectedDate, -1)
       ? 'yesterday'

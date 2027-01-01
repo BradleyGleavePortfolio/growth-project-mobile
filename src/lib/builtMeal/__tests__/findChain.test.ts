@@ -1,4 +1,5 @@
 import { doorFor, findChain, singleParts } from '../findChain';
+import type { KeptMenus } from '../keptMenus';
 import type { ChainEntry, Menu, Usual } from '../types';
 
 const file = (key: string): Menu => ({ ...jest.requireActual(`./fixtures/${key}.json`), version: 'v1' });
@@ -50,7 +51,7 @@ describe('the chain in the letters typed', () => {
 
 describe('the door in the food search', () => {
   const kept = { chains, menus, usuals: [usualAt('chipotle', 'lunch', '2027-01-04'), usualAt('subway', 'lunch', '2027-01-06')] };
-  const kind = (k: Partial<typeof kept>, typed: string, meal = 'lunch', open = true) => {
+  const kind = (k: Partial<KeptMenus>, typed: string, meal = 'lunch', open = true) => {
     const door = doorFor({ ...kept, ...k }, typed, meal, open);
     return door && (door.kind === 'usual' ? `usual ${door.usual.chain}` : door.kind);
   };
@@ -67,7 +68,7 @@ describe('the door in the food search', () => {
     expect(kind({}, 'chipotle guacamole')).toBe('build');
     expect(kind({}, 'chipotle bowl')).toBe('usual chipotle');
     expect(kind({ usuals: [] }, 'chipotle')).toBe('build');
-    expect(kind({ menus: {} as never }, 'chipotle')).toBe('coming');
+    expect(kind({ menus: {} }, 'chipotle')).toBe('coming');
     expect(kind({}, 'corner grill')).toBe('numberless');
     expect(kind({}, 'salmon')).toBeNull();
   });
