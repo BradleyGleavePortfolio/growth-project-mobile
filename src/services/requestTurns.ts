@@ -14,8 +14,8 @@ export const LONGEST_WAIT_MS = 6000;
 /** Counts, small tiles and side pages. Not here: the day's food, the workouts, the plan, the roster, and who is blocked. */
 const LATER = new RegExp(`^/(${[
   'auth/signup-policy', 'notifications', 'messages/unread-count', 'habits', 'check-ins', 'fasting/history', 'weight/history',
-  'v1/wearables', 'v1/clients/me/coach', 'coaches/me/invite-link', 'v1/coach/(churned-clients|packages|money)',
-  'coach/(connect|team|broadcasts|command-center/ltv-metrics)',
+  'v1/wearables', 'coaches/me/invite-link', 'v1/coach/(churned-clients|packages|money)',
+  'coach/(connect|team|broadcasts)',
 ].join('|')})([/?]|$)`);
 
 export function inTurn(send: AxiosAdapter): AxiosAdapter {
