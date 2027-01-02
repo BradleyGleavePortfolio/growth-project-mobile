@@ -136,6 +136,19 @@ describe('the masthead', () => {
     expect(bar.at(-1)).toEqual({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink, headerLeft: undefined, headerRight: undefined });
   });
 
+  // REFINE-2-2: the library gives the right side of the bar the same inset as the left (16; 20 on a wide iPhone).
+  it.each<['ios' | 'android', number, number]>([['ios', 390, 24 - 16], ['ios', 430, 24 - 20], ['android', 412, 24 - 16]])(
+    'on %s at %i wide the two tabs end on the page margin, the same on both pages', async (os, width, marginRight) => {
+      Dimensions.set({ window: { width, height: 915, scale: 3, fontScale: 1 } });
+      Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+      const view = await open();
+      const tabs = () => styleOf(view.getByTestId('habits-bar-tabs'));
+      expect(tabs()).toEqual(expect.objectContaining({ flexDirection: 'row', marginRight }));
+      await fireEvent.press(view.getByTestId('habits-tab-habits'));
+      await waitFor(() => expect(view.getByTestId('habits-ring-tab-checkin')).toBeTruthy());
+      expect(tabs()).toEqual(expect.objectContaining({ flexDirection: 'row', marginRight }));
+    });
+
   it('goes to Habits and back from the bar', async () => {
     const view = await open();
     expect(view.getByTestId('habits-tab-checkin').props.accessibilityState).toEqual({ selected: true });

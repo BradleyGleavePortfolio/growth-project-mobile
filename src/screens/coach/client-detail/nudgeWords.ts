@@ -15,7 +15,7 @@ export const nudgeFirst = (c: RosterClient): string | null => (c.firstName?.trim
 
 /**
  * `client`: the row of the coach's list, whose day stands on the page as "Last logged". Each sentence only for whom it is true:
- * "in a while" from three days on with nothing logged, and never when no such day is known; the workout only for who has
+ * "in a while" from three days on with nothing logged and nothing written, and never when no such day is known; the workout only for who has
  * trained before, and not today: who never has, or is not known to have, may have no program or still wait for the physician's OK.
  */
 export function nudgeSentences(first: string | null, client: RosterClient | undefined, now: Date = new Date()): string[] {

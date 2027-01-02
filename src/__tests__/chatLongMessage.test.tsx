@@ -18,7 +18,7 @@ function Chat({ rows }: { rows: Row[] }) {
   const list = useRef<FlatList<Row>>(null);
   const { toNewest, keepPlace } = useNewestInView(list);
   page.own.current = toNewest;
-  return <FlatList testID="chat" ref={list} data={rows} initialNumToRender={50} keyExtractor={(r) => r.id} renderItem={({ item }) => <Text testID={item.id}>{item.id}</Text>} {...keepPlace} />;
+  return <FlatList testID="chat" ref={list} data={rows} keyExtractor={(r) => r.id} renderItem={({ item }) => <Text testID={item.id}>{item.id}</Text>} {...keepPlace} />;
 }
 
 const cellOf = (u: RenderResult, id: string) => {

@@ -6,7 +6,7 @@
 import type * as LineModule from '../messageOutbox';
 import type * as PhotosModule from '../chatPhotos';
 
-type Answer = 'ok' | 'silent' | 'lost' | 'hold' | 'unreadable' | { status: number; code?: string };
+type Answer = 'ok' | 'silent' | 'lost' | 'hold' | 'held, then lost' | 'unreadable' | { status: number; code?: string };
 type Kind = 'link' | 'put' | 'send';
 type Body = { client_message_id: string; body?: string; photos?: Array<{ key: string; width: number; height: number }>; size_bytes?: number };
 
@@ -33,7 +33,7 @@ async function mockPost(url: string, body: Body, config: { timeout: number }) {
   mockServer.posts.push({ url, body, config });
   const answer = mockServer.next(kind);
   if (answer === 'silent') await new Promise((_, no) => { setTimeout(() => no(mockFail()), config.timeout); });
-  if (answer === 'hold') await new Promise<void>((go) => { mockServer.hold.push(go); });
+  if (answer === 'hold' || answer === 'held, then lost') await new Promise<void>((go) => { mockServer.hold.push(go); });
   if (typeof answer === 'object') throw mockFail(answer.status, answer.code);
   if (kind === 'link') {
     if (answer === 'unreadable') return { data: { nothing: true } };
@@ -52,7 +52,7 @@ async function mockPost(url: string, body: Body, config: { timeout: number }) {
     row = { ...body, id: `srv-${mockServer.rows.length + 1}`, sender: mockPhone.uid };
     mockServer.rows.push(row);
   }
-  if (answer === 'lost') throw mockFail();
+  if (answer === 'lost' || answer === 'held, then lost') throw mockFail();
   const card = mockServer.shows && body.photos ? { card_type: 'photo', ref_id: null, snapshot: { photos: body.photos.map(({ width, height }, i) => ({ url: `https://read.example.org/${i}`, width, height })), expires_at: '2026-12-25T08:15:00.000Z', words: !!body.body } } : null;
   return { data: { id: row.id, coach_id: 'coach-1', client_id: row.sender, sender_id: row.sender, body: row.body ?? 'Photo', created_at: '2026-12-25T08:00:00.000Z', client_message_id: row.client_message_id, card } };
 }
@@ -213,8 +213,8 @@ describe('it goes, once and in turn', () => {
     expect('body' in mockServer.rows[0]).toBe(false);
   });
 
-  it('a slow server: the listeners hear which one is on its way, a second call sends nothing more, and it cannot be taken away', async () => {
-    mockServer.says.put = ['hold'];
+  it('a slow server: the listeners hear which one is on its way, a second call sends nothing more, and once the message itself is out it cannot be taken away', async () => {
+    mockServer.says.send = ['hold'];
     await write(1);
     await wait();
     const { key } = items()[0];
@@ -401,6 +401,57 @@ describe('the app in the back, or the phone locked', () => {
   });
 });
 
+describe('the send itself breaks while the app is in the back (CHAT-PHOTO-M, C1 of both reviews)', () => {
+  const card = { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' } as never;
+  const writes: Array<[string, () => unknown, unknown[]]> = [['photos', () => write(2), ['form check', 2]], ['a text', () => text('one'), ['one', 0]], ['a card', () => line.sendCardViaOutbox(A, card, 'card-1'), ['-', 0]]];
+  /** What was asked breaks: the answer that never comes, after its 30 s, or the one that is lost. */
+  const breaks = async () => { mockServer.hold.splice(0).forEach((go) => go()); await wait(30_000); };
+  const all = writes.flatMap(([what, put, row]) => (['silent', 'held, then lost'] as Answer[]).map((how) => [what, how, put, row] as const));
+
+  it.each(all)('%s (%s), still in the back: no failure, nothing is said, and on return it goes by itself, once, with the text after it', async (_what, how, put, row) => {
+    mockServer.says.send = [how, 'silent']; // the text's own call tries once more in the back
+    void put();
+    await wait();
+    text('after');
+    await wait();
+    goTo('background');
+    await breaks();
+    await breaks();
+    expect([line.sendingKey(A), items().map((i) => !!i.failed), events]).toEqual([null, [false, false], []]);
+    goTo('active');
+    await wait();
+    expect([onServer(), events.map((e) => e.type), items(), kept(), mockPhone.heard.size]).toEqual([[row, ['after', 0]], ['sent', 'sent'], [], 0, 0]);
+  });
+
+  it.each(all)('%s (%s), just after the return: the same, without a tap', async (_what, how, put, row) => {
+    mockServer.says.send = [how];
+    void put();
+    await wait();
+    text('after');
+    await wait();
+    goTo('background');
+    goTo('active');
+    await breaks();
+    expect([onServer(), events.map((e) => e.type), items()]).toEqual([[row, ['after', 0]], ['sent', 'sent'], []]);
+  });
+
+  it('only the try that was in the back is free: the next one, in front, waits for a tap as ever; so does an answer that says no', async () => {
+    mockServer.says.send = ['silent', 'silent'];
+    text('one');
+    await wait();
+    goTo('background');
+    goTo('active');
+    await breaks();
+    await breaks();
+    expect([items()[0].failed, events.map((e) => e.type), count('send')]).toEqual([true, ['stopped'], 2]);
+    goTo('background');
+    mockServer.says.send = [{ status: 503 }];
+    void line.drainOutbox(A, true);
+    await wait();
+    expect([items()[0].failed, events.map((e) => e.type)]).toEqual([true, ['stopped', 'stopped']]);
+  });
+});
+
 describe('another account, or none', () => {
   it.each([['link', 0], ['put', 0], ['put', 2], ['send', 0]] as Array<[Kind, number]>)('the account changes during the %s (%i before it): nothing more goes out, nothing is written, and the next person sends at once', async (kind, before) => {
     mockServer.says[kind] = [...Array<Answer>(before).fill('ok'), 'hold'];
@@ -435,7 +486,7 @@ describe('another account, or none', () => {
     expect([mockServer.out, mockPhone.saved.get(LINE), kept()]).toEqual([[], saved, 3]);
   });
 
-  it.each(['put', 'send'] as Kind[])('sign-out in the middle of the %s: counted as a text, one try of 4 s, then the line and the whole folder are gone', async (kind) => {
+  it.each(['put', 'send'] as Kind[])('sign-out in the middle of the %s: the words and the photos are named, one try of 4 s, then the line and the whole folder are gone', async (kind) => {
     mockServer.always = { [kind]: 'hold' };
     await write(3);
     await photos.keep(A, 'picked-0', 1, 1); // one more in the tray
@@ -444,7 +495,7 @@ describe('another account, or none', () => {
     const auth = require('../authActions') as typeof import('../authActions');
     const said = auth.prepareSignOutConfirm(A);
     await wait(4000);
-    await expect(said).resolves.toBe('1 message has not synced yet and will be removed from this phone.');
+    await expect(said).resolves.toBe('1 message and 3 photos have not synced yet and will be removed from this phone.');
     const out = auth.signOut(A);
     await wait(20_000);
     await out;
@@ -452,6 +503,47 @@ describe('another account, or none', () => {
     mockServer.hold.forEach((go) => go());
     await wait(MIN);
     expect([mockPhone.saved.has(LINE), kept(), mockPhone.dirs.has(`chat-photos/${A}/`), kept('client-B'), mockServer.out]).toEqual([false, 0, false, 1, []]);
+  });
+});
+
+describe('the sign-out question with no signal', () => {
+  it.each([
+    ['one photo without words', [1, ''], '1 photo has'],
+    ['three with words', [3, 'form check'], '1 message and 3 photos have'],
+  ] as Array<[string, [number, string], string]>)('%s: named as what they are, after one try', async (_what, [n, words], named) => {
+    mockServer.always = { link: { status: 503 } };
+    await write(n, words);
+    await wait();
+    mockServer.out = [];
+    const auth = require('../authActions') as typeof import('../authActions');
+    const said = auth.prepareSignOutConfirm(A);
+    await wait(4000);
+    await expect(said).resolves.toBe(`${named} not synced yet and will be removed from this phone.`);
+    expect([mockServer.out, items().length]).toEqual([['link'], 1]);
+  });
+  it.each([
+    ['nothing', 0, [0, ''], null],
+    ['an own workout alone', 1, [0, ''], '1 workout has'],
+    ['an own workout and a photo', 1, [1, ''], '1 workout and 1 photo have'],
+    ['an own workout and a text', 1, [0, 'form check'], '1 workout and 1 message have'],
+    ['two workouts, a text and three photos', 2, [3, 'form check'], '2 workouts, 1 message and 3 photos have'],
+  ] as Array<[string, number, [number, string], string | null]>)('beside a workout that is not saved: %s; all of it stays until the yes, and then all of it goes', async (_what, workouts, [n, words], named) => {
+    const own = { page: 'do', w: { key: `${A}:1`, rounds: [{ name: 'Pull Up', reps: 8 }] } };
+    const workoutKeys = [`own_workout:${A}`, `active_workout_session:${A}`].slice(0, workouts);
+    workoutKeys.forEach((key) => mockPhone.saved.set(key, JSON.stringify(own)));
+    mockServer.always = { link: { status: 503 }, send: { status: 503 } };
+    if (n > 0) await write(n, words); else if (words) text(words);
+    await wait();
+    const auth = require('../authActions') as typeof import('../authActions');
+    const said = auth.prepareSignOutConfirm(A);
+    await wait(4000);
+    await expect(said).resolves.toBe(named ? `${named} not synced yet and will be removed from this phone.` : 'Are you sure you want to sign out?');
+    const here = () => [workoutKeys.filter((key) => mockPhone.saved.has(key)).length, mockPhone.saved.has(LINE), kept()];
+    expect(here()).toEqual([workouts, n > 0 || words !== '', n]);
+    const out = auth.signOut(A);
+    await wait(20_000);
+    await out;
+    expect(here()).toEqual([0, false, 0]);
   });
 });
 
@@ -532,6 +624,77 @@ describe('nothing stays behind', () => {
     line.settleOutbox(A, ['from another phone', items()[0].key]);
     await wait();
     expect([onServer().length, items(), kept()]).toEqual([2, [], 0]);
+  });
+
+  it.each([['photos', () => write(2)], ['a text', async () => text('one')]] as Array<[string, () => Promise<unknown>]>)('the answer to %s was lost and a read of the chat finds it: the text behind it goes at once', async (_what, put) => {
+    mockServer.says.send = ['lost'];
+    await put();
+    text('after');
+    await wait();
+    expect([onServer().length, items().map((i) => !!i.failed)]).toEqual([1, [true, false]]);
+    line.settleOutbox(A, [items()[0].key]);
+    await wait();
+    expect([onServer()[1], items(), kept()]).toEqual([['after', 0], [], 0]);
+  });
+
+  it('a read of the chat that finds nothing sends nothing, and one that ends late, for the account before, leaves this line alone', async () => {
+    mockServer.says.send = [{ status: 500 }];
+    await write(2);
+    await wait();
+    line.settleOutbox(A, ['from another phone', null]);
+    line.settleOutbox('client-B', ['from another phone']);
+    await wait();
+    expect([items().map((i) => i.failed), kept(), count('send')]).toEqual([[true], 2, 1]);
+  });
+
+  it('the line is let go while its folder is still being read: no photo it names is taken for a left one', async () => {
+    signal(false);
+    await write(2);
+    await wait(MIN);
+    openApp();
+    const phone = jest.requireMock('expo-file-system/legacy') as { readDirectoryAsync: (d: string) => Promise<string[]> };
+    const read = phone.readDirectoryAsync;
+    let slow: () => void = () => undefined;
+    phone.readDirectoryAsync = async (d) => { await new Promise<void>((go) => { slow = go; }); return read(d); };
+    await line.hydrateOutbox(A);
+    line.releaseOutbox(); // a sign-out begins
+    slow();
+    await wait();
+    expect(kept()).toBe(2);
+    phone.readDirectoryAsync = read;
+    signal(true);
+    void line.drainOutbox(A); // and was called off
+    await wait();
+    expect([onServer(), kept()]).toEqual([[['form check', 2]], 0]);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['somebody stops it', async () => photos.stopUploads()], ['its 60 s are over', () => wait(MIN)],
+  ])('%s while its link is still asked for: not a byte goes out when the link comes, and the next try works', async (_why, stop) => {
+    const [photo] = await pick(1);
+    mockServer.says.link = ['hold'];
+    const ended = expect(photos.upload({ role: 'coach', clientId: 'c1' }, A, photo)).rejects.toMatchObject({ kind: 'network' });
+    await wait();
+    await stop();
+    mockServer.hold[0]();
+    await wait();
+    await ended;
+    expect([count('put'), mockPhone.heard.size]).toEqual([0, 0]);
+    await expect(photos.upload({ role: 'coach', clientId: 'c1' }, A, photo)).resolves.toMatchObject({ key: 'chat1/key-2' });
+    photos.letGo(A, [photo.name]);
+  });
+
+  it.each(['link', 'put'] as Kind[])('taken away while only its photos go up (%s): nobody gets it, its files go, and the next text goes at once', async (kind) => {
+    mockServer.says[kind] = ['hold'];
+    await write(2);
+    text('after');
+    await wait();
+    const { key } = items()[0];
+    expect([line.sendingKey(A), line.removeFromOutbox(A, key), line.removeFromOutbox(A, key), items().map((i) => i.body)]).toEqual([key, true, false, ['after']]);
+    if (kind === 'link') mockServer.hold[0](); // an upload that has begun is stopped: nothing waits for its end
+    await wait();
+    expect([onServer(), count('put'), mockPhone.cancelled]).toEqual([[['after', 0]], ...(kind === 'put' ? [1, 1] : [0, 0])]);
+    expect([events.map((e) => e.type), items(), kept(), line.sendingKey(A)]).toEqual([['sent'], [], 0, null]);
   });
 
   it('found on the server while its photos go up again: the upload ends there, nobody hears of a failure, and the next text goes', async () => {
