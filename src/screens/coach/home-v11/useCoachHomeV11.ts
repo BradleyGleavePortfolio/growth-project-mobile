@@ -24,7 +24,7 @@ import { coachHomeSources, type CoachHomeSources } from '../command-center/coach
 import { fetchOverviewWithHome, type CoachHomeDay, type OverviewRead } from './homeDay';
 import { needsYouReason, useCoachBlockList } from './blockList';
 import type { ActionQueueItem } from '../../../services/commandCenterApi';
-import { needsYouAreas, type NeedsAreas } from '../../../utils/coach/needsYou';
+import { needsYouAreas, openAlerts, type NeedsAreas } from '../../../utils/coach/needsYou';
 import { newClients, type NewClients } from '../../../utils/coach/newClients';
 import { romanDraftsCount } from '../romanDraftsCount';
 
@@ -74,11 +74,12 @@ const localDay = (d: Date) =>
 const NOBODY: ReadonlySet<string> = new Set();
 
 /** The Needs you list's rule (ClientLookupScreen, view 'needs': `needsYouReason`), so the tile and the list agree. */
-export function needsAndSteady(clients: RosterClient[], unread: UnreadByClient, now: Date, blockedIds: ReadonlySet<string> = NOBODY, waiting?: WaitingByClient) {
+export function needsAndSteady(clients: RosterClient[], unread: UnreadByClient, now: Date, blockedIds: ReadonlySet<string> = NOBODY, waiting?: WaitingByClient, alerts: ActionQueueItem[] | null = null) {
   const active = clients.filter((c) => c.status !== 'archived');
   const rows = sortRoster(active, 'recent').map((client) => ({ client, reason: needsYouReason(client, unread, blockedIds, now, waiting) }));
   const needs = rows.filter((r) => r.reason.action !== null);
-  const steadyRows = rows.filter((r) => r.reason.action === null);
+  const alerted = new Set(openAlerts(alerts).map((i) => i.client_id)); // they stand in Needs you, so they are not steady
+  const steadyRows = rows.filter((r) => r.reason.action === null && !alerted.has(r.client.id));
   const withDays = steadyRows.filter((r) => r.client.activity);
   const today = localDay(now);
   const loggedToday = withDays.length > 0
@@ -199,7 +200,7 @@ export function useCoachHomeV11(sources: CoachHomeSources = coachHomeSources, re
   const blockList = useCoachBlockList();
   const blockedSet = useMemo(() => new Set(blockList.blockedIds), [blockList.blockedIds]);
   const { waiting } = useWaiting(coachId, waits, blockedSet);
-  const { needs, steady } = useMemo(() => needsAndSteady(clients, unread, now, blockedSet, waiting), [clients, unread, now, blockedSet, waiting]);
+  const { needs, steady } = useMemo(() => needsAndSteady(clients, unread, now, blockedSet, waiting, alerts), [clients, unread, now, blockedSet, waiting, alerts]);
   const areas = useMemo(() => needsYouAreas(needs, unread, alerts, blockedSet, waiting), [needs, unread, alerts, blockedSet, waiting]);
   const fresh = useMemo(() => newClients(clients, blockedSet), [clients, blockedSet]);
   const pathOn = pathCopilot && !!sources.pathChangeDrafts;
