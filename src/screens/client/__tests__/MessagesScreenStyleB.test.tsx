@@ -15,7 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { gold, lightTokens } from '../../../theme/tokens';
-import { StyleBBubble, dayB, timeB } from '../../../components/messaging/StyleBThread';
+import { StyleBBubble, awayLine, awaySaid, dayB, timeB } from '../../../components/messaging/StyleBThread';
 import { featureFlags } from '../../../config/featureFlags';
 
 jest.mock('../../../config/featureFlags', () => {
@@ -156,6 +156,49 @@ const menu = async (u: Awaited<ReturnType<typeof render>>, target: RegExp, label
   await fireEvent(u.getByLabelText(target), 'longPress');
   await fireEvent.press(await waitFor(() => u.getByLabelText(label)));
 };
+
+/** UNSENT-STAYS: what was written for an earlier coach stays in the chat, and can be copied or deleted, not sent. */
+describe('a message for an earlier coach', () => {
+  const COACH_KEY = 'messages_thread_coach_client-1';
+  const waiting = (o: object) => ({ key: 'k-old', body: 'my knee hurts', replyToId: null, createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), to: { id: 'coach-1', name: 'Sam Rivera' }, ...o });
+  const open = async (o: object = {}) => {
+    await AsyncStorage.setItem(OUTBOX, JSON.stringify([waiting(o)]));
+    await AsyncStorage.setItem(COACH_KEY, JSON.stringify({ id: 'coach-1', name: 'Sam Rivera' }));
+    return render(<App />);
+  };
+
+  it('stands at its time as not sent, with that coach\'s name; a tap offers Copy and Delete and no Send again', async () => {
+    const u = await open();
+    const said = await u.findByLabelText('Not sent. This was for Sam Rivera. Tap to copy or delete');
+    expect(u.getAllByLabelText(/^(You\. )?Message: /).map((b) => b.props.accessibilityLabel.replace(/^You\. /, '').split('.')[0])).toEqual(['Message: my knee hurts', 'Message: from the coach', 'Message: answer']);
+    await fireEvent.press(said);
+    await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
+    expect(u.queryByLabelText('Send again')).toBeNull();
+    await fireEvent.press(u.getByLabelText('Copy'));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('my knee hurts');
+    await menu(u, /Message: my knee hurts/, 'Delete');
+    await waitFor(() => expect(u.queryByText('my knee hurts')).toBeNull());
+    expect(posts).toEqual([]);
+  });
+
+  it('without the newer messages on the server too, and with no name it says so plainly', async () => {
+    mockFlags.messaging_core_v2 = false;
+    const u = await open({ to: { id: 'coach-1' } });
+    await fireEvent.press(await u.findByText('Not sent. This was for your last coach. Tap to copy or delete'));
+    await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
+  });
+
+  it('the photos of one without words can only be deleted', async () => {
+    const u = await open({ body: '', photos: [{ name: 'a.jpg', width: 30, height: 40, size: 9 }] });
+    await fireEvent.press(await u.findByText('Not sent. This was for Sam Rivera. Tap to delete'));
+    await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
+    expect(u.queryByLabelText('Copy')).toBeNull();
+  });
+
+  it('a screen reader gets it in one breath, with a line break in the coach\'s name too', () => {
+    expect(awaySaid(awayLine('Sam\nRivera', true))).toBe('Not sent. This was for Sam Rivera. Tap to copy or delete');
+  });
+});
 
 describe('client MessagesScreen with c3StyleB ON', () => {
   // COACH-CHAT-WHITE-M: it pinned the coach's bubble as cream.
