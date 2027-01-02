@@ -160,6 +160,38 @@ describe('a nap is never last night (NAP-NIGHT)', () => {
     expect(asleep(watch, sleep('08 23:15', '09 06:50', { SLEEP_LIGHT_MIN: 455 }), nap)).toBe(440);
   });
 
+  const light = (minutes: number) => ({ SLEEP_LIGHT_MIN: minutes, SLEEP_AWAKE_MIN: 10 });
+
+  it('an hour with stages before the night does not hide a night without them (the watch charges, the phone writes on)', () => {
+    const charger = [sleep('08 21:30', '08 22:40', light(60)), sleep('08 23:15', '09 06:45')];
+    expect(asleep(...charger)).toBe(520);
+    expect(nightStages(week(...charger), zone)).toBeNull();
+  });
+
+  it('an hour with stages does not stand for the whole night beside it (the battery of the watch is empty)', () => {
+    expect(asleep(sleep('08 22:50', '08 23:50', light(45)), sleep('08 23:00', '09 06:45'))).toBe(465);
+  });
+
+  it.each([
+    ['second', sleep('08 23:00', '09 02:00', light(170)), sleep('09 03:00', '09 07:00')],
+    ['first', sleep('08 23:00', '09 02:00'), sleep('09 03:00', '09 07:00', light(230))],
+  ])('a night in two parts counts whole when the %s has no stages', (_which, first, second) => {
+    expect(asleep(first, second)).toBe(420);
+  });
+
+  it('a night of which only the time awake is known counts by its total, not as zero', () => {
+    expect(asleep(sleep('08 23:00', '09 06:30', { SLEEP_TOTAL_MIN: 425, SLEEP_AWAKE_MIN: 25 }))).toBe(425);
+  });
+
+  it('the stages stay when they tell most of the night', () => {
+    // The watch writes the night in two parts, the phone writes it as one.
+    const both = [sleep('08 23:00', '09 02:00', light(170)), sleep('09 03:15', '09 06:30', light(185)), sleep('08 23:00', '09 06:45')];
+    expect(asleep(...both)).toBe(355);
+    expect(nightStages(week(...both), zone)?.slices.map((s) => s.minutes)).toEqual([355, 20]);
+    // A short doze before it has none.
+    expect(asleep(sleep('08 21:30', '08 22:40'), sleep('08 22:50', '09 06:40', light(460)))).toBe(460);
+  });
+
   it('yesterday evening\'s nap is not the night before, while last night is not in yet', () => {
     const early = week(sleep('07 22:50', '08 06:40'), sleep('08 19:00', '08 20:00'));
     expect(sleepNight(early, now, zone)).toEqual({ asleepMin: null, before: { asleepMin: 470, day: '2026-10-08' } });

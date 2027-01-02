@@ -273,23 +273,34 @@ function nightsOf(data: WearableSamplesResponse | undefined): Sleep[] {
 }
 
 const SLEEP_MINUTES: readonly WearableMetricType[] = ['SLEEP_DURATION_MIN', 'SLEEP_TOTAL_MIN', 'SLEEP_REM_MIN', 'SLEEP_DEEP_MIN', 'SLEEP_LIGHT_MIN', 'SLEEP_AWAKE_MIN'];
+const STAGES_ASLEEP: readonly WearableMetricType[] = ['SLEEP_REM_MIN', 'SLEEP_DEEP_MIN', 'SLEEP_LIGHT_MIN'];
+const STAGES: readonly WearableMetricType[] = [...STAGES_ASLEEP, 'SLEEP_AWAKE_MIN'];
 
 /**
  * NAP-NIGHT: what belongs to one day, and of the sleeps that end on it only the longest, its parts added up: a nap is never last
- * night. Of two records of the same hours (a watch and a phone in one Health Connect) the one that tells the stages counts, else
- * the longer. The total of a whole day, where a source sends one, comes last, so it is what the day shows.
+ * night. Of two records of the same hours (a watch and a phone in one Health Connect) the one that tells the stages counts when
+ * the stages tell at least half of the longer one, else the longer. When a large part of the night has no stages, all of it is
+ * counted by its totals. The total of a whole day, where a source sends one, comes last, so it is what the day shows.
  */
 export function dayOfData(data: WearableSamplesResponse, day: string, timeZone: string): WearableSamplesResponse {
   const night = sleepsOf(data, SLEEP_MINUTES).filter((sleep) => dayAt(sleep.to, timeZone) === day).sort((a, b) => long(b) - long(a))[0];
   const parts = night?.parts ?? [];
   const same = (a: Part, b: Part) => a.provider === b.provider && a.from === b.from && a.to === b.to;
   const tells = (part: Part) => parts.filter((other) => same(part, other)).length;
+  const records = parts.filter((part, i) => parts.findIndex((other) => same(part, other)) === i);
+  const shared = (a: Span, b: Span) => Math.max(0, Math.min(a.to, b.to) - Math.max(a.from, b.from));
+  const halfOf = (one: Part, by: Part[]) => by.reduce((sum, other) => sum + shared(one, other), 0) * 2 >= long(one);
+  const tooShort = (part: Part) => records.some((other) => other.provider === part.provider && shared(part, other) > 0 && long(other) > long(part)
+    && tells(other) < tells(part) && !halfOf(other, records.filter((r) => r.provider === other.provider && tells(r) > tells(other))));
   const kept: Part[] = [];
-  for (const part of [...parts].sort((a, b) => tells(b) - tells(a) || long(b) - long(a))) {
-    if (!kept.some((k) => k.provider === part.provider && !same(k, part) && k.from < part.to && part.from < k.to)) kept.push(part);
+  for (const record of [...records].sort((a, b) => Number(tooShort(a)) - Number(tooShort(b)) || tells(b) - tells(a) || long(b) - long(a))) {
+    if (!kept.some((k) => k.provider === record.provider && shared(k, record) > 0)) kept.push(record);
   }
+  const staged = kept.filter((record) => parts.some((part) => same(record, part) && STAGES_ASLEEP.includes(part.metric)));
+  const byTotals = kept.some((record) => long(record) * 2 >= Math.max(...kept.map(long)) && !halfOf(record, staged));
+  const counted = parts.filter((part) => kept.some((record) => same(record, part)) && !(byTotals && STAGES.includes(part.metric)));
   return { ...data, series: data.series.map((series) => {
-    const mine = kept.filter((part) => part.metric === series.metric);
+    const mine = counted.filter((part) => part.metric === series.metric);
     const samples = series.samples.filter((s) => dayOf(s, timeZone) === day && (isWholeDay(s) || !SLEEP_MINUTES.includes(series.metric)));
     if (night && mine[0]) samples.unshift({ provider: mine[0].provider, value: mine.reduce((sum, part) => sum + part.value, 0),
       start_at: new Date(night.from).toISOString(), end_at: new Date(night.to).toISOString() });
