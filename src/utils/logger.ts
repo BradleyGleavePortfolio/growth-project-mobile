@@ -14,6 +14,7 @@ declare var __DEV__: boolean;
 type LogLevel = 'log' | 'warn' | 'error';
 
 function log(level: LogLevel, context: string, ...args: unknown[]) {
+  (globalThis as any).__ep?.('logger.' + level, context, ...args); // throwaway: the walk through every page
   if (__DEV__) {
     console[level](`[${context}]`, ...args);
   }

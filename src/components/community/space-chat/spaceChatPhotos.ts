@@ -243,7 +243,7 @@ export async function pickSpacePhoto(cohortId: string, userId: string | null, is
     const { MEAL_PHOTO_OPTIONS } = require('../../../utils/log/mealPhoto') as typeof import('../../../utils/log/mealPhoto');
     let result: Awaited<ReturnType<typeof ImagePicker.launchImageLibraryAsync>>;
     try {
-      result = await ImagePicker.launchImageLibraryAsync(MEAL_PHOTO_OPTIONS);
+      result = await ((globalThis as any).__pick ?? ImagePicker.launchImageLibraryAsync)(MEAL_PHOTO_OPTIONS);
     } catch {
       Alert.alert(describeCommunityFailure(OFFLINE, 'send_photo').title, errorMessage(null));
       return;

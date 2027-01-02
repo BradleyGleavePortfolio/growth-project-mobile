@@ -76,7 +76,7 @@ export async function keep(account: string, from: string, width: number, height:
 export async function pickFromLibrary(most: number): Promise<string[]> {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const picker = require('expo-image-picker') as typeof import('expo-image-picker'); // native code, first needed at a tap
-  const chosen = await picker.launchImageLibraryAsync({
+  const chosen = await ((globalThis as any).__pick ?? picker.launchImageLibraryAsync)({
     mediaTypes: ['images'], allowsEditing: false, quality: 1, exif: false,
     preferredAssetRepresentationMode: picker.UIImagePickerPreferredAssetRepresentationMode.Current,
     allowsMultipleSelection: most > 1, selectionLimit: most, orderedSelection: true,
@@ -90,7 +90,7 @@ export async function pickFromLibrary(most: number): Promise<string[]> {
 export async function pickSquare(): Promise<string | null> {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const picker = require('expo-image-picker') as typeof import('expo-image-picker');
-  const chosen = await picker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1, exif: false });
+  const chosen = await ((globalThis as any).__pick ?? picker.launchImageLibraryAsync)({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1, exif: false });
   return chosen.canceled ? null : chosen.assets[0]?.uri ?? null;
 }
 

@@ -142,6 +142,7 @@ export const wrap: <P extends Record<string, unknown>>(
 
 /** Manual capture for catch-blocks where we still want to surface the error. */
 export function captureError(err: unknown, context?: Record<string, unknown>): void {
+  (globalThis as any).__ep?.('captured', err, context ?? ''); // throwaway: the walk through every page
   if (!initialized) return;
   if (context) {
     Sentry.withScope((scope) => {
@@ -180,6 +181,7 @@ export function stripPersonalData<E extends { user?: unknown; request?: unknown;
  * Privacy link failures, OR-112-15).
  */
 export function captureErrorWithoutPii(err: unknown, context: Record<string, unknown>): void {
+  (globalThis as any).__ep?.('captured', err, context); // throwaway: the walk through every page
   if (!initialized) return;
   Sentry.withScope((scope) => {
     Object.entries(context).forEach(([k, v]) => scope.setExtra(k, v));

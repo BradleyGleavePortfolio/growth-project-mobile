@@ -161,7 +161,7 @@ export async function chooseMealPhoto(mealType: string, source: MealPhotoSource)
     try {
       result = source === 'camera'
         ? await ImagePicker.launchCameraAsync(MEAL_PHOTO_OPTIONS)
-        : await ImagePicker.launchImageLibraryAsync(MEAL_PHOTO_OPTIONS);
+        : await ((globalThis as any).__pick ?? ImagePicker.launchImageLibraryAsync)(MEAL_PHOTO_OPTIONS);
     } catch {
       notAdded('The request could not be completed. Try again in a moment.');
       return;
