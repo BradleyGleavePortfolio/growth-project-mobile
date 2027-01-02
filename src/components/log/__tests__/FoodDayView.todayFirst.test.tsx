@@ -127,3 +127,27 @@ it('the meal Home asked for waits for the week, then goes where it went before',
   expect(props.onAsked).toHaveBeenCalledTimes(1);
   expect(props.onSomethingElse).not.toHaveBeenCalled();
 });
+
+describe('the week in one answer', () => {
+  const days = (date: string) => Array.from({ length: 6 }, (_, i) => addDays(date, -(i + 1))).map((d) => ({ date: d, entries: [oats(d)] }));
+
+  it('a server that knows `days` is asked once, and its answer is the week', async () => {
+    mockDaily.mockImplementation(async (date: string) => ({ data: { entries: [oats(date)], before: days(date) } }));
+    await show();
+    expect(await screen.findByLabelText("Repeat yesterday's breakfast")).toBeTruthy();
+    expect(mockDaily.mock.calls).toEqual([[addDays(today, -1), 7]]);
+  });
+
+  it('a server that does not know it is asked for the other days one by one', async () => {
+    mockDaily.mockImplementation(async (date: string) => ({ data: { entries: date === addDays(today, -1) ? [] : [oats(date)] } }));
+    await show();
+    expect(await screen.findByText('Your usual day')).toBeTruthy();
+    expect(mockDaily.mock.calls.map(([date]) => date)).toEqual(Array.from({ length: 7 }, (_, i) => addDays(today, -(i + 1))));
+  });
+
+  it('a first day that fails does not keep the others away', async () => {
+    mockDaily.mockImplementation(async (date: string) => { if (date === addDays(today, -1)) throw new Error('timeout'); return { data: { entries: [oats(date)] } }; });
+    await show();
+    expect(await screen.findByText('Your usual day')).toBeTruthy();
+  });
+});
