@@ -59,6 +59,7 @@ import { useTutorialStore } from '../tutorial/tutorialStore';
 import { tourCopyKey, useTourStore } from '../tour/tourStore';
 import { deletionScheduledThisSession } from './deletionSchedule';
 import { releaseAgeHolds } from '../lib/ageGate';
+import { clearDisclaimerAcknowledgement } from '../lib/bloodworkDisclaimerHelper';
 import { withStartupTimeout } from '../lib/startupTimebox';
 import { NOTIF_CATEGORY_PREFS_KEY } from '../storage/notificationCategoryPrefs';
 import { resetSettingsAtSignOut, SETTINGS_KEY as CLIENT_SETTINGS_KEY } from '../hooks/useSettings';
@@ -196,6 +197,10 @@ const PER_USER_KEY_PREFIXES = [
   'client_notes_unsent_', // = screens/coach/call-page/notes CLIENT_NOTES_KEY_PREFIX
   // BOWL-PHONE: the restaurants' menus kept for the builder.
   'chain_menus_', // = lib/builtMeal/keptMenus KEPT_MENUS_KEY_PREFIX
+  // CUPBOARD-KEY-M: the voice notes this person reported; the store itself removes them only when the feed was read since the start.
+  'tgp.voiceReported.v1:', // = components/community/voiceReportedStore KEY_PREFIX
+  // CUPBOARD-KEY-M: the words typed on the page "AI guide", which older versions had (db/chatDb).
+  'gp_chat_',
 ];
 
 // Belt-and-braces wipe for the cacheStorage MMKV namespace. clearAllStorage()
@@ -301,11 +306,11 @@ export async function clearUserScopedKeys(): Promise<void> {
   await Promise.all(sweeps);
 }
 
-async function collectPrefixedKeys(): Promise<string[]> {
+async function collectPrefixedKeys(more: readonly string[] = []): Promise<string[]> {
   try {
     const allKeys = await AsyncStorage.getAllKeys();
     return allKeys.filter((k) => {
-      if (ASYNC_SIGN_OUT_PREFIXES.some((prefix) => k.startsWith(prefix))) {
+      if ([...ASYNC_SIGN_OUT_PREFIXES, ...more].some((prefix) => k.startsWith(prefix))) {
         return true;
       }
       // Also pick up cache-namespaced keys the shim writes; on MMKV native
@@ -549,6 +554,16 @@ function deletedAccountKeys(userId: string): string[] {
   ];
 }
 
+/**
+ * CUPBOARD-KEY-M: the same for the rest of them: a coach's setup answers that were not sent, the coach's settings, the macro view, the
+ * mark of an older setup, the zone that was sent, and by their start the finishes and credit notes already shown.
+ * services/__tests__/whatSignOutLeaves.test.ts holds the whole list of what is kept, and why.
+ */
+const moreDeletedAccountKeys = (userId: string): string[] => [
+  `coach_consult_v1:${userId}`, `gp_coach_settings_${userId}`, `tgp.macroDisplay.v1:${userId}`, `onboarding_standard_path:${userId}`, 'gp_synced_timezone',
+];
+const deletedAccountPrefixes = (userId: string): string[] => [`roman.p3.completion-consumed:${userId}:`, `tgp.coachCredits.moment.v1:${userId}:`];
+
 export async function signOut(userId?: string | null, opts: SignOutOptions = {}): Promise<void> {
   // S-WEAR-3 (Sol B-317-7): the first statement, before any await. Every
   // running Apple Health / Health Connect read for this person stops here:
@@ -651,11 +666,14 @@ async function signOutWhileHealthRetires(
     useTutorialStore.setState(useTutorialStore.getInitialState(), true);
     useTourStore.setState(useTourStore.getInitialState(), true);
   }
-  const prefixedKeys = await collectPrefixedKeys();
+  const prefixedKeys = await collectPrefixedKeys(accountLeaving && signingOutUserId ? deletedAccountPrefixes(signingOutUserId) : []);
   const perUserKeys = signingOutUserId
     ? [
         ...PER_USER_KEY_PREFIXES.map((p) => `${p}${signingOutUserId}`),
-        ...(accountLeaving ? deletedAccountKeys(signingOutUserId) : []),
+        `grocery_changes_${signingOutUserId}_needed`, // CUPBOARD-KEY-M: the foods of the cupboard to buy (screens/client/grocery/changes)
+        ...(accountLeaving ? [...deletedAccountKeys(signingOutUserId), ...moreDeletedAccountKeys(signingOutUserId)] : []),
+        // A "no" to Roman and AI that waits still goes out if a scheduled deletion is taken back (lib/consultation/aiConsent).
+        ...(opts.accountDeleted ? [`consultation_ai_withdraw_pending:${signingOutUserId}`] : []),
       ]
     : [];
 
@@ -703,6 +721,7 @@ async function signOutWhileHealthRetires(
       AsyncStorage.removeMany([...ASYNC_SIGN_OUT_KEYS, ...prefixedKeys, ...perUserKeys]),
       // CHAT-PHOTO-LINE-M: the photos of the messages removed here, and those still in a tray.
       signingOutUserId ? wipeChatPhotos(signingOutUserId) : undefined,
+      accountLeaving && signingOutUserId ? clearDisclaimerAcknowledgement(signingOutUserId) : undefined,
       // R15 (PR #161): route new user-scoped MMKV keys through proper storage
       // wrappers so native MMKV is actually cleared and the AsyncStorage-shim's
       // `prefs:` / `cache:` namespaces are honored.
