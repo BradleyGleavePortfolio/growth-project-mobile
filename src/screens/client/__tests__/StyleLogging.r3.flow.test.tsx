@@ -109,7 +109,7 @@ describe('G. the flow in the real navigator (owner #203-E80)', () => {
     await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer']));
     expect(view.getByText('Your workouts')).toBeTruthy();
     expect(view.getByRole('button', { name: 'Open workout Open this week' })).toBeTruthy();
-    expect(view.queryByRole('button', { name: 'Open workout Done earlier' })).toBeNull();
+    expect(view.getByRole('button', { name: 'Open workout Done earlier' })).toBeTruthy(); // every finished one (CLIENT-MENDS-M)
 
     await fireEvent.press(view.getByRole('button', { name: 'Full program' }));
     await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer', 'YourWeeks']));

@@ -4,8 +4,10 @@ import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/
 import { openFood } from '../../navigation/openFood';
 
 import FadeInView from '../../components/FadeInView';
+import { PHYSICIAN_LINE } from '../../components/workout/PhysicianStart';
 import { fastingApi } from '../../services/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { usePhysicianOk } from '../../hooks/usePhysicianOk';
 import { scheduleFastEndAlert } from '../../utils/fastingAlert';
 import { Screen } from '../../ui';
 import {
@@ -48,9 +50,15 @@ export default function WidgetsScreen() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [startingFast, setStartingFast] = useState(false);
   const currentUser = useCurrentUser();
+  // FAST-OK (#CABO-E86): no fast starts before the physician's OK; "I have the OK" and a fast that runs are on the Fasting page.
+  const { waits } = usePhysicianOk();
 
   const handleStartFast = useCallback(async () => {
     if (startingFast) return;
+    if (waits) {
+      navigation.navigate('Fast');
+      return;
+    }
     Alert.alert(
       'Start 16:8 fast',
       'Begin a 16-hour fast now? Your fasting timer will start immediately.',
@@ -81,7 +89,7 @@ export default function WidgetsScreen() {
         },
       ],
     );
-  }, [startingFast, navigation, currentUser]);
+  }, [startingFast, waits, navigation, currentUser]);
 
   const handlePress = useCallback(
     (id: QuickActionId) => {
@@ -104,7 +112,7 @@ export default function WidgetsScreen() {
           <StyleCSection title="Quick actions" heading={false}>
             <StyleCGroup>
               {QUICK_ACTIONS.map((action) => (
-                <StyleCRow key={action.id} icon={action.icon} label={action.title} detail={action.description}
+                <StyleCRow key={action.id} icon={action.icon} label={action.title} detail={action.id === 'start-fast' && waits ? PHYSICIAN_LINE : action.description}
                   onPress={() => handlePress(action.id)} busy={action.id === 'start-fast' && startingFast} />
               ))}
             </StyleCGroup>
