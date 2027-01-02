@@ -15,6 +15,8 @@
  *
  * LINE-START-M: with the "Line by line" pages on (LINE_PAGES), a workout that is open and loaded is LineStart, from the same
  * read and the same prescription. Every other state stays as it is here.
+ *
+ * CLIENT-MENDS-M: a finished workout shows what was done (utils/workout/finishedWork): the sets, and the client's own words.
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -34,6 +36,7 @@ import {
   NavigationProp,
   ParamListBase,
 } from '@react-navigation/native';
+import { useWorkouts } from '../../hooks/useApi';
 import { useMyWorkoutAssignment } from '../../hooks/useWorkoutBuilder';
 import { usePhysicianOk } from '../../hooks/usePhysicianOk';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
@@ -48,6 +51,7 @@ import { prettifyExerciseName } from '../../utils/workout/buildActiveWorkout';
 import { noteForClient } from '../../utils/coach/exerciseNote';
 import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/workout/changeLine';
 import { setsLine } from '../../utils/workout/exerciseUnit';
+import { finishedWork, type FinishedRow } from '../../utils/workout/finishedWork';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { assignmentDay, dayInWords } from '../../utils/workout/workoutDay';
 import { CoachNoteCard } from './train/CoachNoteCard';
@@ -64,6 +68,11 @@ type RouteParams = {
 };
 
 const statusOf = (err: unknown) => (err as { response?: { status?: number } } | null | undefined)?.response?.status;
+
+/** The saved workouts, read on the page of a finished one only; as many as Train reads. */
+function History({ children }: { children: (saved: unknown) => React.ReactElement }) {
+  return children(useWorkouts(50).data);
+}
 
 export default function WorkoutAssignmentDetailScreen() {
   const { semanticColors: sc } = useTheme();
@@ -131,6 +140,7 @@ export default function WorkoutAssignmentDetailScreen() {
       exerciseNames[externalId] || prettifyExerciseName(externalId) || 'Exercise',
     [exerciseNames],
   );
+  const nameOfRow = (ex: FinishedRow) => ex.name ?? nameFor(ex.exercise_external_id);
 
   // WORKOUT-C-M: the green top with Back in every state; a workout that does not load is no dead end.
   const back = () => navigation.goBack();
@@ -200,119 +210,128 @@ export default function WorkoutAssignmentDetailScreen() {
 
   // REDO-LIVE-133, restyled to C1 Style C v2 (STYLE-WORKOUTS-M, C2_today and C2_adjusted): overline, serif title,
   // lettered hairline rows, a coach-changed row on the scheme's cream card, and the one forest action pinned at the bottom.
-  return (
-    <Screen
-      edges={edges}
-      keyboardAware={false}
-      testID="assignment-detail"
-      header={<WorkoutBar onBack={back} foot={backAlone} />}
-      contentStyle={workoutContent(sc)}
-      refreshControl={pull}
-      footer={
-        isCompleted ? undefined : (
-          <PrimaryButton
-            label={namesLoading ? 'Loading exercise names' : actionLabel}
-            onPress={() => start()}
-            loading={namesLoading || waiting}
-            accessibilityHint={`Opens ${drawnPlanName(plan.name, 'card')} as a live workout`}
-            testID="assignment-start"
-          />
-        )
-      }
-    >
-      {backAlone ? null : (
-        <WorkoutMasthead
-          eyebrow={[formatPlanType(plan.type), dayTitle(workout, today)].filter(Boolean).join(' · ')}
-          title={drawnPlanName(plan.name, 'card')}
-          line={`${plan.durationMinutes ? `About ${plan.durationMinutes} min · ` : ''}${plan.exercises.length} exercise${plan.exercises.length === 1 ? '' : 's'}`}
-        >
-          {isCompleted ? (
-            <View style={styles.completed}>
-              <Ionicons name="checkmark-circle-outline" size={18} color={mast.chosen} />
-              <StyleCMastText kind="muted" style={styles.completedText}>
-                {`Completed${workout.post_rpe ? ` · ${lineWords.felt(workout.post_rpe)}` : ''}`}
-              </StyleCMastText>
-            </View>
-          ) : null}
-        </WorkoutMasthead>
-      )}
+  const page = (saved?: unknown) => {
+    const did = isCompleted ? finishedWork(workout, plan.exercises, saved) : null;
+    const real = !!did?.rows.length;
+    const size = real ? did.rows.length : plan.exercises.length;
+    const time = real ? did.minutes && `${did.minutes} min` : plan.durationMinutes && `About ${plan.durationMinutes} min`;
+    return (
+      <Screen
+        edges={edges}
+        keyboardAware={false}
+        testID="assignment-detail"
+        header={<WorkoutBar onBack={back} foot={backAlone} />}
+        contentStyle={workoutContent(sc)}
+        refreshControl={pull}
+        footer={
+          isCompleted ? undefined : (
+            <PrimaryButton
+              label={namesLoading ? 'Loading exercise names' : actionLabel}
+              onPress={() => start()}
+              loading={namesLoading || waiting}
+              accessibilityHint={`Opens ${drawnPlanName(plan.name, 'card')} as a live workout`}
+              testID="assignment-start"
+            />
+          )
+        }
+      >
+        {backAlone ? null : (
+          <WorkoutMasthead
+            eyebrow={[formatPlanType(plan.type), dayTitle(workout, today)].filter(Boolean).join(' · ')}
+            title={drawnPlanName(plan.name, 'card')}
+            line={`${time ? `${time} · ` : ''}${size} exercise${size === 1 ? '' : 's'}`}
+          >
+            {isCompleted ? (
+              <View style={styles.completed}>
+                <Ionicons name="checkmark-circle-outline" size={18} color={mast.chosen} />
+                <StyleCMastText kind="muted" style={styles.completedText}>
+                  {`Completed${workout.post_rpe ? ` · ${lineWords.felt(workout.post_rpe)}` : ''}`}
+                </StyleCMastText>
+              </View>
+            ) : null}
+            {did?.words.map((own) => <Text key={own} style={[typography.h3, italic, styles.own]}>{own}</Text>)}
+          </WorkoutMasthead>
+        )}
 
-      {changedSince ? (
-        <Text style={[typography.bodySmall, styles.above, { color: sc.textPrimary }]} testID="assignment-changed-since">{clientStartedLine(by)}</Text>
-      ) : null}
-      {note ? <View style={styles.above}><CoachNoteCard note={note} author={coach(changes.noteBy)} /></View> : null}
-      <View>
-        <Overline style={[sectionHead(sc), styles.listOverline]}>Exercises</Overline>
-        {blocks.map((block, i) => {
-          const superset = block.rows.length > 1;
-          // LOGGER-SUPERSET-M: a superset has one rest, after its rounds; the logger takes the longest one the coach wrote.
-          const supersetRest = superset ? longestRest(block.rows.map((ex) => ex.rest_seconds)) : null;
-          return (
-          // TOUR-133: the tour's first-exercise beat spotlights block A. It is measured once, when it is new, so it is new
-          // when what stands over it goes or comes back: the title, the day's note.
-          <TutorialTarget key={`${block.letter}${backAlone}${pointsHere}`} id={i === 0 ? 'first-exercise' : undefined}>
-          <View testID={`assignment-block-${block.letter}`} style={[styles.exerciseRow, { borderBottomColor: sc.border }]}>
-            {/* The block letter in the moss chip; decorative for screen readers, as the numeral was. */}
-            <View style={[styles.letter, { borderColor: sc.data.moss }]}>
-              <Text maxFontSizeMultiplier={1.15} style={[typography.h3, { color: sc.textPrimary }]} accessible={false} importantForAccessibility="no">
-                {block.letter}
-              </Text>
-            </View>
-            <View style={[styles.exerciseText, superset && styles.supersetText]}>
-              {superset ? (
-                <View style={styles.prescription}>
-                  <Text style={[typography.h4, { color: sc.textPrimary }]}>
-                    {block.rows.map((ex) => nameFor(ex.exercise_external_id)).join(' + ')}
-                  </Text>
-                  <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
-                    {TRAIN_COPY.superset} · {TRAIN_COPY.rounds(roundsOf(block.rows))}{supersetRest ? ` · ${restWords(supersetRest)}` : ''}
-                  </Text>
-                </View>
-              ) : null}
-              {block.rows.map((ex, rowIndex) => {
-                const changed = rowChange(ex, changes, by, known);
-                const restChanged = changes.marks.get(ex.order)?.was?.rest_seconds !== undefined;
-                return (
-                  <View key={`${ex.order}-${rowIndex}`} testID={`assignment-row-${ex.order}`}
-                    style={[styles.prescription,
-                      changed && [styles.changed, schemeCard]]}>
-                    <Text style={[superset ? typography.bodySmall : typography.h4,
-                      superset && styles.innerName, { color: sc.textPrimary }]}>
-                      {nameFor(ex.exercise_external_id)}
+        {changedSince ? (
+          <Text style={[typography.bodySmall, styles.above, { color: sc.textPrimary }]} testID="assignment-changed-since">{clientStartedLine(by)}</Text>
+        ) : null}
+        {note ? <View style={styles.above}><CoachNoteCard note={note} author={coach(changes.noteBy)} /></View> : null}
+        <View>
+          <Overline style={[sectionHead(sc), styles.listOverline]}>Exercises</Overline>
+          {(real ? blocksOf(did.rows) : blocks).map((block, i) => {
+            const superset = block.rows.length > 1;
+            // LOGGER-SUPERSET-M: a superset has one rest, after its rounds; the logger takes the longest one the coach wrote.
+            const supersetRest = superset ? longestRest(block.rows.map((ex) => ex.rest_seconds)) : null;
+            return (
+            // TOUR-133: the tour's first-exercise beat spotlights block A. It is measured once, when it is new, so it is new
+            // when what stands over it goes or comes back: the title, the day's note.
+            <TutorialTarget key={`${block.letter}${backAlone}${pointsHere}`} id={i === 0 ? 'first-exercise' : undefined}>
+            <View testID={`assignment-block-${block.letter}`} style={[styles.exerciseRow, { borderBottomColor: sc.border }]}>
+              {/* The block letter in the moss chip; decorative for screen readers, as the numeral was. */}
+              <View style={[styles.letter, { borderColor: sc.data.moss }]}>
+                <Text maxFontSizeMultiplier={1.15} style={[typography.h3, { color: sc.textPrimary }]} accessible={false} importantForAccessibility="no">
+                  {block.letter}
+                </Text>
+              </View>
+              <View style={[styles.exerciseText, superset && styles.supersetText]}>
+                {superset ? (
+                  <View style={styles.prescription}>
+                    <Text style={[typography.h4, { color: sc.textPrimary }]}>
+                      {block.rows.map(nameOfRow).join(' + ')}
                     </Text>
                     <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
-                      {setsLine(ex)}
-                      {ex.weight_lbs ? ` · ${ex.weight_lbs} lb` : ''}
-                      {(ex.rest_seconds && !superset) || restChanged ? ` · ${restWords(ex.rest_seconds)}` : ''}
+                      {TRAIN_COPY.superset} · {TRAIN_COPY.rounds(roundsOf(block.rows))}{supersetRest ? ` · ${restWords(supersetRest)}` : ''}
                     </Text>
-                    {changed ? (
-                      <Text
-                        style={[typography.bodySmall, styles.mark, !changed.shown.includes('-') && styles.tabular, { color: sc.accentText }]}
-                        accessibilityLabel={changed.spoken}
-                        testID={`assignment-adjusted-${ex.order}`}
-                      >
-                        {changed.shown}
-                      </Text>
-                    ) : null}
-                    {noteForClient(ex.notes) ? (
-                      <Text style={[typography.h3, italic, styles.note, { color: sc.textPrimary }]}>
-                        {noteForClient(ex.notes)}
-                      </Text>
-                    ) : null}
                   </View>
-                );
-              })}
+                ) : null}
+                {block.rows.map((ex: FinishedRow, rowIndex) => {
+                  const changed = rowChange(ex, changes, by, known);
+                  const restChanged = changes.marks.get(ex.order)?.was?.rest_seconds !== undefined;
+                  return (
+                    <View key={`${ex.order}-${rowIndex}`} testID={`assignment-row-${ex.order}`}
+                      style={[styles.prescription,
+                        changed && [styles.changed, schemeCard]]}>
+                      <Text style={[superset ? typography.bodySmall : typography.h4,
+                        superset && styles.innerName, { color: sc.textPrimary }]}>
+                        {nameOfRow(ex)}
+                      </Text>
+                      <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
+                        {real ? ex.did ?? lineWords.notDone : setsLine(ex)}
+                        {!real && ex.weight_lbs ? ` · ${ex.weight_lbs} lb` : ''}
+                        {!real && ((ex.rest_seconds && !superset) || restChanged) ? ` · ${restWords(ex.rest_seconds)}` : ''}
+                      </Text>
+                      {ex.said ? <Text style={[typography.bodySmall, { color: sc.textPrimary }]}>{ex.said}</Text> : null}
+                      {changed ? (
+                        <Text
+                          style={[typography.bodySmall, styles.mark, !changed.shown.includes('-') && styles.tabular, { color: sc.accentText }]}
+                          accessibilityLabel={changed.spoken}
+                          testID={`assignment-adjusted-${ex.order}`}
+                        >
+                          {changed.shown}
+                        </Text>
+                      ) : null}
+                      {noteForClient(ex.notes) ? (
+                        <Text style={[typography.h3, italic, styles.note, { color: sc.textPrimary }]}>
+                          {noteForClient(ex.notes)}
+                        </Text>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
             </View>
-          </View>
-          </TutorialTarget>
-          );
-        })}
-        {takenOut ? (
-          <Text style={[typography.bodySmall, styles.out, { color: sc.textPrimary }]} testID="assignment-taken-out">{takenOut}</Text>
-        ) : null}
-      </View>
-    </Screen>
-  );
+            </TutorialTarget>
+            );
+          })}
+          {takenOut ? (
+            <Text style={[typography.bodySmall, styles.out, { color: sc.textPrimary }]} testID="assignment-taken-out">{takenOut}</Text>
+          ) : null}
+        </View>
+      </Screen>
+    );
+  };
+  return isCompleted ? <History>{page}</History> : page();
 }
 
 /**
@@ -334,6 +353,8 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },
   completed: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
   completedText: { flexShrink: 1, marginTop: 0, fontVariant: ['tabular-nums'] },
+  // The client's own words, under how it felt.
+  own: { color: mast.ink, marginTop: spacing.sm },
   // "EXERCISES" is the eyebrow over the hairline above row A (C2_today rows 864-865); the rows follow the rule.
   listOverline: { marginBottom: 0 },
   // C2_today rows 866-1007: 12 pt above and below, chip and name top-aligned, 14 pt from chip to name.
