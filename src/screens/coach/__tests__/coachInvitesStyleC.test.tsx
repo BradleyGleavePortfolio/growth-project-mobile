@@ -417,12 +417,17 @@ describe('Invites', () => {
   });
 
   it('a row keeps its signs, names and testIDs; an accepted one has only the link', async () => {
-    mockInvites.listInvites.mockResolvedValue([invite(), invite({ id: 'i2', status: 'ACCEPTED' }), invite({ id: 'i3', clientEmail: '' })]);
+    mockInvites.listInvites.mockResolvedValue([invite(), invite({ id: 'i2', status: 'ACCEPTED' })]);
     const view = await show(invites());
     const signs = (id: string) => within(view.getByTestId(`invite-row-${id}`)).getAllByRole('button').map((b) => [b.props.testID, b.props.accessibilityLabel]);
     expect(signs('i1')).toEqual([['invite-resend-i1', 'Resend invite'], ['invite-copy-i1', 'Copy invite link'], ['invite-revoke-i1', 'Revoke invite']]);
     expect(signs('i2')).toEqual([['invite-copy-i2', 'Copy invite link']]);
-    expect(within(view.getByTestId('invite-row-i3')).getByText('(no email)')).toBeTruthy();
+  });
+
+  it('REAL-MENDS: a code that was never mailed is no emailed invite', async () => {
+    mockInvites.listInvites.mockResolvedValue([invite(), invite({ id: 'i3', clientEmail: '' })]);
+    const view = await show(invites());
+    expect(view.getAllByTestId(/^invite-row-/).map((r) => r.props.testID)).toEqual(['invite-row-i1']);
   });
 
   it('loading, failed and none stand under the top in a white card or as the drawn empty page', async () => {
