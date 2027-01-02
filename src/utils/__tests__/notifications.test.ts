@@ -94,3 +94,23 @@ describe('scheduleFastingAlert follows Settings > Fasting alerts', () => {
     await expect(scheduleFastingAlert(inAnHour())).resolves.toBe('fast-id-2');
   });
 });
+
+describe('a run that paused itself is told once, and nobody is asked for it (LIVE-RUN)', () => {
+  const { sendRunPausedNotification } = require('../notifications') as typeof import('../notifications');
+  beforeEach(() => jest.clearAllMocks());
+
+  it('says what stands still, why, and what to do', async () => {
+    await sendRunPausedNotification('hike');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith({
+      content: { title: 'Your hike is paused', body: 'You stayed in one place for 30 min. Open TGP to save it or go on.', sound: true, data: { type: 'run_paused' } },
+      trigger: null,
+    });
+  });
+
+  it('stays quiet on a phone that does not allow notices, and asks for nothing', async () => {
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: 'denied' });
+    await sendRunPausedNotification('run');
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+});

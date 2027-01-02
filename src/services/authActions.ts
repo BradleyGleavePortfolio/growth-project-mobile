@@ -34,7 +34,9 @@ import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
 import { PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, stopKeepingPhysicianAnswer } from '../storage/physicianOk';
-import { RUN_DRAFT_PREFIX } from '../storage/runDraft';
+import { RUN_DRAFT_PREFIX, loadRunDraft } from '../storage/runDraft';
+import { liveRun } from '../utils/run/live/liveRun';
+import { LIVE_RUN_KEY, LIVE_RUN_PREFIX } from '../utils/run/live/engine';
 import { OWN_DRAFT_PREFIX, loadOwnDraft } from '../storage/ownDraft';
 import { hasWork } from '../utils/own/ownSteps';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
@@ -139,6 +141,8 @@ const ASYNC_SIGN_OUT_PREFIXES = [
   'active_workout_session:',
   // RUN-LOG-M: the answers of a run that is not saved yet, its clock among them.
   RUN_DRAFT_PREFIX,
+  // LIVE-RUN: the sum of a run that is being measured.
+  LIVE_RUN_PREFIX,
   // OWN-WORKOUT-M: an own workout that is not saved yet.
   OWN_DRAFT_PREFIX,
   // Per-user deep-link landing for invite acceptance (R15). The deep-link
@@ -393,7 +397,7 @@ const WORKOUT_REMOVE_MS = 3000;
 
 /** `queued` is null when the workout database gave no answer within `countMs` or failed; 0 for `countMs` does not ask it. */
 async function readUnsynced(userId: string, countMs: number) {
-  const [[queued, open, own, foods, { messages, photos }, waterWeight], others] = await Promise.all([
+  const [[queued, open, own, run, answers, foods, { messages, photos }, waterWeight], others] = await Promise.all([
     Promise.all([
       // No answer is not "none": the box says so, and the rest below is still named, and sent first.
       countMs > 0
@@ -401,6 +405,9 @@ async function readUnsynced(userId: string, countMs: number) {
         : null,
       AsyncStorage.getItem(activeWorkoutSessionKey(userId)),
       loadOwnDraft(userId),
+      // A run that is measured or not saved yet, and the answers of one.
+      AsyncStorage.getItem(LIVE_RUN_KEY),
+      loadRunDraft(userId),
       foodQueueLength({ includeParked: true }),
       outboxLength(userId),
       // OFFLINE-WATER-WEIGHT-M (M4): the same queue's glasses and weigh-ins, named as such (never as foods).
@@ -409,7 +416,7 @@ async function readUnsynced(userId: string, countMs: number) {
     // FIX-942: the space texts and voice notes (services/signOutQueues); one that cannot be read counts none.
     Promise.all(signOutQueues().map(async (q) => ({ q, n: await q.count(userId).catch(() => 0) }))),
   ]);
-  return { queued, open: (open ? 1 : 0) + (hasWork(own) ? 1 : 0), foods, messages, photos, water: waterWeight.water, weighIns: waterWeight.weighIns, others };
+  return { queued, open: [open, hasWork(own), run, answers].filter(Boolean).length, foods, messages, photos, water: waterWeight.water, weighIns: waterWeight.weighIns, others };
 }
 
 const toUnsyncedLogs = (left: Awaited<ReturnType<typeof readUnsynced>>): UnsyncedLogs => ({
@@ -646,6 +653,8 @@ async function signOutWhileHealthRetires(
   // The messages outbox stops writing before its saved list is removed below,
   // so a send still in flight cannot put it back.
   releaseOutbox();
+  // LIVE-RUN: nobody signed in, nothing measured: the phone stops before the saved sum is removed.
+  await liveRun.end();
   // The same for the tour of an account that leaves for good: a late answer would write its copy back. The saved tour
   // goes first: Home is still on the screen, and to its host the other one emptied alone reads as "not skipped".
   if (accountLeaving) {
