@@ -39,6 +39,7 @@ const PLAN = {
 };
 let mockAssignment: typeof PLAN | undefined = PLAN;
 let mockAssignmentError = false;
+jest.mock('../hooks/useApi', () => ({ useWorkouts: () => ({ data: [] }) }));
 jest.mock('../hooks/useWorkoutBuilder', () => ({
   useMyWorkoutAssignment: () => ({
     data: mockAssignment, isLoading: false, isError: mockAssignmentError, refetch: jest.fn(), isRefetching: false,

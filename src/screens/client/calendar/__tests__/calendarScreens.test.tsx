@@ -327,7 +327,7 @@ describe('CalendarBookScreen', () => {
     await fireEvent.press(r.getByTestId('calendar-add-phone'));
     await waitFor(() => expect(addSessionToPhoneCalendar).toHaveBeenCalled());
     await fireEvent.press(r.getByTestId('calendar-book-finish'));
-    expect(n.navigate).toHaveBeenCalledWith('CalendarSession', { sessionId: 'sess-1' });
+    expect(n.popTo).toHaveBeenCalledWith('CalendarSession', { sessionId: 'sess-1' });
     expect(emitTutorialSignal).not.toHaveBeenCalled();
   });
 
