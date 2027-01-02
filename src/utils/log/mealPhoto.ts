@@ -12,6 +12,7 @@ import { AccessibilityInfo, Alert, Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { deleteAsync, getInfoAsync } from 'expo-file-system/legacy';
 import { mealPhotoApi, MEAL_PHOTO_MAX_BYTES, MEAL_PHOTO_MAX_SIDE, type MealPhotoLink } from '../../api/mealPhotoApi';
+import { readsPicked } from '../../services/pickedPhotos';
 import { useClientStore } from '../../store/clientStore';
 import { authEvents } from '../authEvents';
 import { dayForNewLog } from '../logDay';
@@ -55,6 +56,8 @@ let kept: Kept | null = null;
 let sheet = 0; // moves on at every drop: a pick that ends after it lets its photo go
 let account = 0; // moves on at sign-out and sign-in: an attach begun for the last account stops
 let busy = false;
+const attaching = new Set<string>(); // taken by a save: its file may have to go up again
+readsPicked(() => ({ picking: busy, files: [...attaching, ...(kept ? [kept.uri] : [])] }));
 
 /** FOOD-PHOTO-M: the one place the kept photo changes, so the row on the Add sheet always shows what is kept. */
 const told = new Set<() => void>();
@@ -218,6 +221,7 @@ export function mealPhotoAfterSave(log: { date: string; meal_type: string }, ent
 
 async function attach(photo: Kept, entryId: string, mine: number): Promise<void> {
   let renewed = false;
+  attaching.add(photo.uri);
   // Past the link's 600 s window, or refused as key_invalid: one new link and one new upload of the kept file.
   const renew = () => {
     renewed = true;
@@ -245,6 +249,7 @@ async function attach(photo: Kept, entryId: string, mine: number): Promise<void>
   } catch {
     if (account === mine) Alert.alert('Photo not saved', 'Your food was added, but its photo was not saved.');
   } finally {
+    attaching.delete(photo.uri);
     forget(photo.uri);
   }
 }

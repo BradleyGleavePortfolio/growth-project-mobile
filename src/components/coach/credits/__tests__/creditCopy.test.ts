@@ -52,7 +52,7 @@ describe('AI credit words', () => {
         label: 'If they run out',
         text: 'Roman and AI features pause for you and your clients until they renew. Everything else keeps working.',
       },
-      { key: 'add', label: 'Adding more', text: 'Tap Buy more credits on your Money page. Credit you buy and do not use carries over.' },
+      { key: 'add', label: 'Adding more', text: 'Tap Buy more AI credits on your Money page. Credit you buy and do not use carries over.' },
     ]);
   });
 

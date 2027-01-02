@@ -20,7 +20,8 @@ import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
 import { ChatPhotos, type PhotoGone } from './ChatPhotos';
 
-export type SendState = 'sent' | 'failed' | 'waiting';
+/** `sending`: a message with photos, which takes its time. */
+export type SendState = 'sent' | 'failed' | 'waiting' | 'sending';
 
 /** Style B time marks read "6:03 pm". */
 export function timeB(iso: string): string {
@@ -171,16 +172,18 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const lift = reduceMotion ? 0 : enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] });
-  const photosSaid = !photos ? '' : photos.items.length > 1 ? `${photos.items.length} photos.` : 'Photo.';
+  const by = isMe ? 'You. ' : ''; // the side and the colour tell it to the eye only
+  const photosSaid = !photos ? '' : by + (photos.items.length > 1 ? `${photos.items.length} photos.` : 'Photo.');
   const marks = `${message.edited ? ' Edited.' : ''}${message.pinned ? ' Pinned.' : ''} Long press for actions.`;
   const quoted = message.deleted ? undefined : message.parent?.body;
   const time = groupEnd ? timeB(message.created_at) : '';
   const meta = failed || waiting ? '' : `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${time}`.trim();
   const metaInside = !!meta && !photos && !card && !checkIn;
   const shape = isMe ? s.mine : s.theirs;
+  const edge = failed ? [s.edge, { borderColor: c.warmEdge }] : waiting ? [s.edge, s.dashed, { borderColor: c.muted }] : undefined;
 
   const pictures = photos ? (
-    <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} onLongPress={longPress} onGone={onPhotoGone} />
+    <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} edge={edge} onSendAgain={failed ? onRetry : undefined} onLongPress={longPress} onGone={onPhotoGone} />
   ) : null;
   const bubble = (
     <Pressable
@@ -189,8 +192,8 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
       delayLongPress={350}
       accessibilityRole="button"
       accessibilityLabel={message.deleted
-        ? 'Message deleted.'
-        : `${photosSaid && `${photosSaid} `}${card ? sharedCardLabel(card) : `Message: ${message.body}.`}${marks}`}
+        ? `${by}Message deleted.`
+        : `${photosSaid ? `${photosSaid} ` : by}${card ? sharedCardLabel(card) : `Message: ${message.body}.`}${marks}`}
       accessibilityHint="Long press for message actions."
       accessibilityValue={metaInside && time ? { text: time } : undefined} // the label says the rest
       style={({ pressed }) => [
@@ -198,8 +201,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         shape,
         filled ? { backgroundColor: c.mine } : !checkIn && s.edge,
         card && s.card,
-        failed && { borderColor: c.warmEdge },
-        waiting && [s.dashed, { borderColor: c.muted }],
+        edge,
         marked && !checkIn && romanMarkedBubble,
         pressed && s.pressed,
       ]}
@@ -237,7 +239,9 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         </View>
       )}
       </RomanDraftFrame>
-      {meta && !metaInside ? <Text style={[s.meta, { color: c.muted }]}>{meta}</Text> : null}
+      {(meta || state === 'sending') && !metaInside ? (
+        <Text style={[s.meta, { color: c.muted }]}>{state === 'sending' ? [meta, 'Sending…'].filter(Boolean).join(' · ') : meta}</Text>
+      ) : null}
       {waiting ? (
         <View style={s.status}>
           <Ionicons name="time-outline" size={14} color={c.muted} />

@@ -4,7 +4,8 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
+import { CormorantGaramond_400Regular_Italic } from '@expo-google-fonts/cormorant-garamond/400Regular_Italic';
+import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, schemeCard, typography } from '../../../theme/tokens';
 

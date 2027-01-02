@@ -467,6 +467,7 @@ export default function ContentAttachForm({
                 style={[sheet.field, sheet.fieldText]}
                 placeholderTextColor={sc.textMuted}
                 maxLength={120}
+                accessibilityLabel="Title (optional)"
                 testID="content-attach-title"
               />
             </View>

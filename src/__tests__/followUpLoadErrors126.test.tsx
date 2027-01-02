@@ -40,6 +40,7 @@ describe('FU-COPY-126 invite history', () => {
     expect(await ui.findByText('Invite code unavailable')).toBeTruthy();
     expect(ui.queryByText(/coming soon|isn't live yet/)).toBeNull();
     expect(ui.getByText('Who joined')).toBeTruthy();
+    expect(ui.getByText(/Go back to Invite codes and refresh the list\.$/)).toBeTruthy(); // the title of that page (REFINE-3-3)
   });
 
   it('history failures offer a safe retry and then show the empty state', async () => {

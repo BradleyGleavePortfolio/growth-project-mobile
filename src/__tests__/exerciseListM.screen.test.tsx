@@ -267,7 +267,7 @@ it('the plan page with no answer from the server shows the list\'s names and BW'
   await waitFor(() => expect(view.getByText('Chin Up')).toBeTruthy());
   expect(view.getByText('Barbell Bench Press')).toBeTruthy();
   expect(view.getByText('Exercise 3')).toBeTruthy();
-  expect(view.getAllByText(/BW prescribed$/)).toHaveLength(1);
+  expect(view.getAllByText(/ body weight$/)).toHaveLength(1);
   expect(view.getAllByText(/0 lb prescribed$/)).toHaveLength(2);
 });
 
@@ -304,7 +304,7 @@ describe('a plan whose rows hold words for ids, as the coach\'s builder writes t
     await again.restore();
     const atGym = await page(gym);
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
-    const seen = { names: namesOf(atGym), bw: atGym.queryAllByText(/BW prescribed$/).length };
+    const seen = { names: namesOf(atGym), bw: atGym.queryAllByText(/ body weight$/).length };
     await atGym.unmount();
     again.retire();
     gym.clear();
@@ -315,7 +315,7 @@ describe('a plan whose rows hold words for ids, as the coach\'s builder writes t
     mockPlans = [planOf(WORDS)];
     const view = await open(<ClientWorkoutViewerScreen />);
     expect(namesOf(view)).toEqual(['Back Squat', 'Push Up']);
-    expect(view.getAllByText(/BW prescribed$/)).toHaveLength(1);
+    expect(view.getAllByText(/ body weight$/)).toHaveLength(1);
   });
 
   it('starts as a workout with no signal: Push Up reads BW and saves under its name', async () => {

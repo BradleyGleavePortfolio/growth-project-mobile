@@ -24,6 +24,7 @@ import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useClientStore } from '../../../store/clientStore';
 import { getTodayString } from '../../../utils/date';
+import type { NotKnown } from '../../../utils/log/notKnown';
 import { PROVIDER_CONFIG } from '../../../api/wearablesConnectionsApi';
 import { STARTER_GOALS } from '../../../screens/client/wearables/starterGoals';
 import { seriesPoints } from '../../../screens/client/wearables/seriesSummary';
@@ -36,7 +37,7 @@ import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, 
 import { useLatestFast } from './useLatestFast';
 
 export interface HomeTilesProps {
-  day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; simple: boolean; waterOz: number; /** The day was read without its water. */ waterUnread?: boolean };
+  day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; notKnown?: NotKnown | null; simple: boolean; waterOz: number; /** The day was read without its water. */ waterUnread?: boolean };
   /** Last night, read on Home (Health and today's check-in). */
   sleep: ReturnType<typeof sleepTile>;
   /** Today's check-in; null with none today, undefined until it is read. */
@@ -44,11 +45,13 @@ export interface HomeTilesProps {
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
   noSource: boolean;
+  /** REFINE-3-4: whether a fast runs whose hours are not over yet, told on every change. */
+  onFasting?: (runs: boolean) => void;
 }
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, onFasting }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -89,7 +92,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   useRefreshOnOpen(() => refetchAll());
 
   const metric = settings.unit === 'kg';
-  const carbs = carbsTile({ ready: day.ready, carbs: day.carbs, fat: day.fat, target: day.carbsTarget, fatTarget: day.fatTarget });
+  const carbs = carbsTile({ ready: day.ready, carbs: day.carbs, fat: day.fat, target: day.carbsTarget, fatTarget: day.fatTarget, notKnown: day.notKnown });
   const water = waterTile({ ready: day.ready && !day.waterUnread && loaded, oz: day.waterOz, goalOz: settings.waterGoalOz, metric });
   // OFFLINE-WATER-WEIGHT-M (G2): a weigh-in this phone sent is read back.
   const sentWeighIns = useSentWeighInKeys();
@@ -117,6 +120,8 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   // The Fasting tile against the clock now; while it moves (a running fast, an open window) it redraws when it changes.
   const [clock, setClock] = useState(0);
   const fasting = fastingTile(fasts, Date.now());
+  const fastRuns = fasting.progress !== null && fasting.progress < 1; // only a running fast has a bar
+  useEffect(() => { onFasting?.(fastRuns); }, [onFasting, fastRuns]);
   useEffect(() => {
     if (fasting.next === null) return undefined;
     const t = setTimeout(() => setClock((n) => n + 1), fasting.next);

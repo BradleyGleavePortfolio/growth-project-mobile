@@ -6,16 +6,15 @@
  * wait times, Draft ready, safety rows) or new words are not here; they are listed in the PR split plan.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused, useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { coachInboxB as B, colors, radius } from '../../theme/tokens';
 import { usePendingAiDrafts } from '../../hooks/usePendingAiDrafts';
-import type { AiActionDraftRow } from '../../api/types/coachAiExecution';
 import { featureFlags } from '../../config/featureFlags';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import { usePathChangeDrafts } from './copilot/PathChangeDrafts';
-import { draftChips, readStateOf, romanDraftsCount, type DraftKindCount } from './romanDraftsCount';
+import { readStateOf, romanDraftsCount } from './romanDraftsCount';
 
 const SERIF = 'CormorantGaramond_400Regular';
 
@@ -26,56 +25,37 @@ export function initialsOf(name: string): string {
   return name.split(' ').filter(Boolean).map((n) => n[0]).join('').slice(0, 2).toUpperCase();
 }
 
-/** Stream 2 drafts by kind (the drafts screen's tiles), from the one count with no workout changes; kinds with none are left out. */
-export function draftKinds(rows: AiActionDraftRow[]): { total: number; kinds: DraftKindCount[] } {
-  const c = romanDraftsCount(rows, 'ok', null);
-  return { total: c.waiting, kinds: draftChips(c.kinds) };
-}
-
 /**
  * Roman's drafts the coach sees, counted as coach Home counts them (DRAFTS-COUNT-M): the drafts the queue shows (the one
  * visible-drafts rule in usePendingAiDrafts) and, with clientPathCopilot on, the workout changes of the drafts screen's
  * own Copilot read. A read with no answer yet counts nothing (OPERATOR RULINGS 15:1x: the partial number, as Home's).
  */
-export function useRomanDrafts(enabled: boolean): { total: number; kinds: DraftKindCount[] } {
+export function useRomanDrafts(enabled: boolean): { total: number } {
   const list = usePendingAiDrafts({ enabled });
   const path = usePathChangeDrafts(enabled);
   const c = romanDraftsCount(list.data?.drafts, readStateOf(list),
     featureFlags.clientPathCopilot ? { n: path.data?.length, state: readStateOf(path) } : null);
-  return { total: c.waiting, kinds: draftChips(c.kinds) };
+  return { total: c.waiting };
 }
 
-/** The drawn forest card: shown only while Roman's drafts wait; opens the Pending AI drafts screen. */
+/** Roman's drafts as one line over the clients (INBOX-LOOK): only while some wait; opens the Pending AI drafts screen. */
 export function RomanDraftsHero(): React.ReactElement | null {
   const isFocused = useIsFocused();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { total: n, kinds } = useRomanDrafts(isFocused);
-  // A narrow phone with large text (320 pt at 130%) keeps the portrait above, so the headline has the card's width.
-  const { width, fontScale } = useWindowDimensions();
-  const stacked = width / Math.max(fontScale, 1) < 260;
+  const { total: n } = useRomanDrafts(isFocused);
   if (n === 0) return null;
   return (
-    <View style={s.hero} testID="inbox-roman-drafts">
-      {/* LS-952 C1: the portrait sits beside the headline, as the drawing's portrait row does, so the card stays compact */}
-      <View style={[s.heroTop, stacked && s.heroTopStacked]}>
-        <View style={s.ring}><RomanAvatar crop="neutral" size={44} /></View>
-        <Text style={s.heroTitle} maxFontSizeMultiplier={1.3}>{`Roman has ${n} ${n === 1 ? 'draft' : 'drafts'} ready`}</Text>
-      </View>
-      <View style={s.heroChips}>
-        {kinds.map((k) => (
-          <View key={k.label} style={s.heroChip}>
-            <Text style={s.heroChipText}>{`${k.count} ${k.label}`}</Text>
-          </View>
-        ))}
-      </View>
+    <View testID="inbox-roman-drafts">
       <Pressable
         onPress={() => navigation.navigate('ClientsStack', { screen: 'PendingAiDrafts', initial: false })}
         accessibilityRole="button"
         accessibilityLabel={`Approve Roman's drafts, ${n}`}
         testID="inbox-drafts-open"
-        style={({ pressed }) => [s.heroBtn, pressed && s.pressed]}
+        style={({ pressed }) => [s.roman, pressed && s.pressed]}
       >
-        <Text style={s.heroBtnText} numberOfLines={2} maxFontSizeMultiplier={1.3}>{"Approve Roman's drafts\u00a0→"}</Text>
+        <View style={s.ring}><RomanAvatar crop="neutral" size={28} /></View>
+        <Text style={s.romanText}>{`Roman has ${n} ${n === 1 ? 'draft' : 'drafts'} ready`}</Text>
+        <Ionicons name="chevron-forward" size={18} color={B.deep} />
       </Pressable>
     </View>
   );
@@ -129,7 +109,7 @@ export function InboxTile(p: InboxTileProps): React.ReactElement {
   );
 }
 
-/** The drawn loading state: plain shapes, no words (Roman's card shape only for a coach who sees drafts). */
+/** The drawn loading state: plain shapes, no words (Roman's line only for a coach who sees drafts). */
 export function InboxSkeleton({ rows = 5, hero = false }: { rows?: number; hero?: boolean }): React.ReactElement {
   return (
     <View testID="inbox-loading" accessibilityLabel="Loading" accessible>
@@ -144,15 +124,11 @@ export function InboxSkeleton({ rows = 5, hero = false }: { rows?: number; hero?
 /** Shared page styles for the two inbox screens (each screen keeps its own search field: memberContentAccess EXEMPT rows). */
 export const inboxB = StyleSheet.create({
   page: { backgroundColor: B.page },
-  headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  headerEntries: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  title: { fontFamily: SERIF, fontSize: 34, lineHeight: 43, fontWeight: '400', color: B.ink },
-  summary: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 21, color: B.muted, marginTop: 2 },
-  filters: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, borderRadius: radius.chip, borderWidth: 1, borderColor: B.line, backgroundColor: B.chip },
-  chipOn: { backgroundColor: B.deep, borderColor: B.deep },
-  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600', color: B.body },
-  chipTextOn: { color: B.onDeep },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 }, // 44 pt targets (hitSlop) around 36 pt pills, as on Clients
+  chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: B.onDeepMuted },
+  chipOn: { backgroundColor: B.onDeep, borderColor: B.onDeep },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600', color: B.onDeep },
+  chipTextOn: { color: B.deep },
   errorCard: { backgroundColor: B.tile, borderRadius: radius.card, padding: 20, gap: 8 },
   errorTitle: { fontFamily: SERIF, fontSize: 24, lineHeight: 31, color: B.ink },
   errorBody: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 23, color: B.body },
@@ -168,19 +144,12 @@ export const inboxB = StyleSheet.create({
 
 const s = StyleSheet.create({
   pressed: { opacity: 0.85 },
-  hero: { backgroundColor: B.deep, borderRadius: radius.sheet, padding: 20, gap: 14 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  heroTopStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  roman: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingLeft: 8, paddingRight: 12, paddingVertical: 5, borderRadius: radius.card, borderWidth: 1, borderColor: B.line, backgroundColor: B.chip },
   ring: { flexShrink: 0, borderWidth: 2, borderColor: colors.romanAccent, borderRadius: radius.chip, padding: 2 },
-  heroTitle: { flexShrink: 1, fontFamily: SERIF, fontSize: 30, lineHeight: 38, fontWeight: '400', fontVariant: ['lining-nums'], color: B.onDeep },
-  heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  heroChip: { borderRadius: radius.chip, borderWidth: 1, borderColor: B.onDeepMuted, paddingHorizontal: 12, paddingVertical: 6 },
-  heroChipText: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 20, color: B.onDeep },
-  heroBtn: { minHeight: 52, borderRadius: radius.button, backgroundColor: B.onDeep, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
-  heroBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, lineHeight: 22, fontWeight: '600', color: B.deep, textAlign: 'center' },
+  romanText: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, fontWeight: '600', color: B.deep },
   tile: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: B.tile, borderRadius: radius.card, paddingVertical: 16, paddingHorizontal: 14, marginBottom: 10 },
   ghostTile: { height: 72, borderRadius: radius.card, backgroundColor: B.ghost, marginBottom: 10 },
-  ghostHero: { height: 200, borderRadius: radius.sheet, backgroundColor: B.ghostHero, marginBottom: 10 },
+  ghostHero: { height: 46, borderRadius: radius.card, backgroundColor: B.ghostHero, marginBottom: 10 },
   mono: { width: 36, height: 36, borderRadius: radius.chip, backgroundColor: B.deep, alignItems: 'center', justifyContent: 'center' },
   monoText: { fontFamily: SERIF, fontSize: 16, lineHeight: 20, color: B.onDeep },
   tileBody: { flex: 1, gap: 4 },

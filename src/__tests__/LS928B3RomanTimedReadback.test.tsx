@@ -94,9 +94,9 @@ it('retains the ordinary weighted-rep readback with the Roman flag on', async ()
 
 it('does not read a known 60-second timed set back as 60 reps', async () => {
   const view = await start('seconds', 60, 0);
-  await waitFor(() => expect(view.getByLabelText('Set 1 seconds')).toBeTruthy());
+  await waitFor(() => expect(view.getByLabelText(/^Set 1, .*1 minute\. Change the numbers$/)).toBeTruthy());
   await fireEvent.press(view.getByTestId('set-done-0-0'));
   await waitFor(() => expect(view.getByTestId('roman-voicelog-card')).toBeTruthy());
   expect(view.queryByText('0 pounds, 60 reps.')).toBeNull();
-  expect(view.getByText(/60 seconds/)).toBeTruthy();
+  expect(view.getByText(/1 minute/)).toBeTruthy();
 });

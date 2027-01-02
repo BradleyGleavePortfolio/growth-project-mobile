@@ -26,6 +26,7 @@ import { coachApi } from '../../../services/api';
 import { ROSTER_PAGE_SIZE, useCoachStore } from '../../../store/coachStore';
 import { rememberUnreadCounts } from '../../../store/closedClientsStore';
 import { NOT_READ, dropUnsent, markDone, nextInOrder, sendDone, undoDone, useWaiting } from '../../../store/doneMarksStore';
+import { NUDGED_TODAY, markNudged, useNudgedToday } from '../../../store/nudgedTodayStore';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors as palette, layout, radius, spacing, typography } from '../../../theme/tokens';
 import { Overline, useScreenInsets } from '../../../ui';
@@ -244,7 +245,8 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   // that pair, so this visit's list holds the pair closed until the next read (a stale 'open' must not reopen it).
   const onRefused = useCallback((id: string) => setClosedIds((p) => (p ? { coach: p.coach, ids: new Set(p.ids).add(id) } : p)), []);
   // FIX-933R4: a row's form that the pair closes under says why itself; over the peek, the peek's line says it.
-  const nudge = useLookupNudge(colors, pairOf, onRefused, peek != null);
+  const nudge = useLookupNudge(colors, pairOf, onRefused, peek != null, (id) => void markNudged(coachId, id));
+  const nudged = useNudgedToday(coachId);
   const endedPage = useMemo(
     () => (ended && ended.coach === coachId && blockList.known ? withoutBlocked(ended.page, blockList.blockedIds) : null),
     [ended, coachId, blockList.known, blockList.blockedIds],
@@ -310,8 +312,9 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   // From 15 up each row is its own white card; under 15 the rows share one, with a thin line over all but the first (`k` 0).
   // Large text on a narrow phone, or a very long surname: the buttons go under the name, at the right, so a name keeps its whole words.
   const buttonsUnder = (name: string) => 52 + Math.max(84, ...name.split(' ').map((w) => 9 * w.length)) * fontScale + (searchFirst ? 88 : 42 + 62 * fontScale) > width - 2 * layout.gutter - 26;
-  const clientRow = (c: RosterClient, r: LookupReason, trailing: React.ReactNode, messaged?: string | null, parts?: LineParts, k = 0) => {
+  const clientRow = (c: RosterClient, r: LookupReason, trailing: React.ReactNode, wrote?: string | null, parts?: LineParts, k = 0) => {
     const name = rosterDisplayName(c);
+    const messaged = nudged.has(c.id) ? NUDGED_TODAY : wrote;
     const under = !!trailing && buttonsUnder(name);
     return (
       <View key={c.id} style={[s.row, under && s.rowUnder, searchFirst ? s.rowCard : k > 0 && s.rowLine]}>
@@ -576,6 +579,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           areas={areasOf(waiting)}
           routine={routine}
           rosterCount={roster.length}
+          nudged={nudged}
           loading={archived || isLoading || !blockKnown || alerts.state === 'loading' || unreadState === 'loading'}
           error={loadError || (unreadState === 'error' ? 'Clients did not load. Check the connection and try again.' : null)}
           alertsFailed={alerts.state === 'error'}

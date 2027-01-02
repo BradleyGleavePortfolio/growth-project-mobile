@@ -8,7 +8,7 @@
  * These parts hold no words: every string comes from the screen, as on main.
  */
 import React from 'react';
-import { StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Rect } from 'react-native-svg';
 import { colors, gold, layout, lightTokens, radius, spacing, typography } from '../../../theme/tokens';
 import type { SlotLabel } from '../../../api/mealTemplatesApi';
@@ -35,9 +35,9 @@ let fontsHook: FontsHook | null = null;
 let italicFace: unknown = null;
 try {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const m = require('@expo-google-fonts/cormorant-garamond');
-  fontsHook = m.useFonts;
-  italicFace = m.CormorantGaramond_400Regular_Italic;
+  fontsHook = require('@expo-google-fonts/cormorant-garamond/useFonts').useFonts;
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  italicFace = require('@expo-google-fonts/cormorant-garamond/400Regular_Italic').CormorantGaramond_400Regular_Italic;
 } catch {
   fontsHook = null;
 }
@@ -162,8 +162,10 @@ export function MastProgress({ done, line, segTestID }: { done: boolean[]; line:
 
 /** One target tile on the masthead (K5 Style C): serif value over an Inter label. */
 export function MastTile({ value, label, testID }: { value: string; label: string; testID?: string }) {
+  // With large letters the tiles wrap, so that a number and its word stay whole.
+  const { fontScale } = useWindowDimensions();
   return (
-    <View style={s.tile} testID={testID} accessible>
+    <View style={[s.tile, fontScale > 1.3 && { minWidth: 76 * fontScale }]} testID={testID} accessible>
       <Text style={s.tileValue}>{value}</Text>
       <Text style={s.tileLabel}>{label}</Text>
     </View>

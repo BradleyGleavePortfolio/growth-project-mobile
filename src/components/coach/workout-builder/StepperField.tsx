@@ -23,7 +23,8 @@ export default function StepperField(props: {
   value: number;
   onChange: (n: number) => void;
   sc: SemanticTokens;
-  step: number;
+  /** How far one tap goes, or the number it leads to. */
+  step: number | ((value: number, dir: -1 | 1) => number);
   min?: number;
   editable?: boolean;
   /** BUILDER-SAVE-M: a save runs. Minus and plus are off, and look as they did. */
@@ -70,7 +71,7 @@ export default function StepperField(props: {
       accessibilityState={{ disabled: !enabled || held }}
       disabled={!enabled || held}
       onPress={() => {
-        stepped.current = clamp(value + dir * step);
+        stepped.current = clamp(typeof step === 'function' ? step(value, dir) : value + dir * step);
         setTyped(null);
         onChange(stepped.current);
       }}
@@ -80,6 +81,7 @@ export default function StepperField(props: {
     </HapticPressable>
   );
   const words = show?.(value);
+  const inUnits = /\d [a-z]/.test(words?.shown ?? ''); // "45 sec", not "2:00"
   const number = [typography.h4, stepperStyles.value, !!(big || words || weight) && stepperStyles.wide, !!big && { width: big, fontSize: 22, lineHeight: 28 }];
   const largest = big ? LARGEST_TEXT * (17 / 22) : LARGEST_TEXT;
   const text = draft ?? (weight && !value ? '' : String(value));
@@ -102,8 +104,8 @@ export default function StepperField(props: {
         {button(-1, canDown)}
         {words && !opened ? (
           <HapticPressable accessibilityRole="button" disabled={!editable} onPress={() => setOpened(true)} style={stepperStyles.words}>
-            <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={largest}
-              style={[number, { minHeight: 0, color: sc.textPrimary }]}>{words.shown}</Text>
+            <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={inUnits ? Math.min(largest, LARGEST_TIME) : largest}
+              style={[number, { minHeight: 0, color: sc.textPrimary }, inUnits && stepperStyles.time]}>{words.shown}</Text>
           </HapticPressable>
         ) : (
         <TextInput
@@ -141,6 +143,7 @@ export default function StepperField(props: {
 }
 
 const LARGEST_TEXT = 1.5; // "100" fits its box of 60 up to here, "187.5" and "2:00" the wide one
+const LARGEST_TIME = 1.3; // "45 sec" and "20 min" fit the wide one on one line up to here
 
 const stepperStyles = StyleSheet.create({
   // The minus-number-plus group moves under its label as one group when they
@@ -156,4 +159,5 @@ const stepperStyles = StyleSheet.create({
   // "187.5" and "2:00" need more room than four digits: they take the gaps beside them, so the buttons of all lines stay in line.
   wide: { width: 60 + 2 * spacing.sm, marginHorizontal: -spacing.sm, paddingHorizontal: 0 },
   words: { minHeight: 44, justifyContent: 'center' },
+  time: { fontSize: 17, lineHeight: 22 }, // "20 min" on one line, "1 min 30 sec" on two
 });

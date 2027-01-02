@@ -1,5 +1,5 @@
 /**
- * PK-2 (owner 2026-10-12): the AI pool on the Money page (bar + numbers) with "Buy more credits" right under it,
+ * PK-2 (owner 2026-10-12): the AI pool on the Money page (bar + numbers) with "Buy more AI credits" right under it,
  * two taps from Home. Real navigators, Home cards, Money card, Money page and budget query; network, Home checklist
  * and brief, and the purchase gate are stubbed. Unlisted routes answer 404 (each Money section fails on its own).
  */
@@ -139,21 +139,21 @@ beforeEach(() => {
 });
 afterEach(() => client?.clear());
 
-describe("PK-2 Money page: AI pool with Buy more credits", () => {
-  it("two taps from Home: Money card, then Buy more credits opens the credit packs", async () => {
+describe("PK-2 Money page: AI pool with Buy more AI credits", () => {
+  it("two taps from Home: Money card, then Buy more AI credits opens the credit packs", async () => {
     const r = await openMoneyFromHome();
     expect(mockGet).toHaveBeenCalledWith("/coach/ai/budget");
     expect(r.getByTestId("money-ai-pool-amount").props.children).toBe("$42 / $125");
-    expect(r.getByText(/^AI Usage:/)).toBeTruthy();
+    expect(r.getByText(/^AI credits:/)).toBeTruthy();
     expect(r.getByTestId("money-ai-pool-fill")).toHaveStyle({ width: "33.6%" });
-    expect(r.getByLabelText("AI Usage: $42 / $125").props.accessibilityValue).toEqual({
+    expect(r.getByLabelText("AI credits: $42 / $125 used").props.accessibilityValue).toEqual({
       min: 0,
       max: 100,
       now: 34,
     });
 
     await act(async () => {
-      fireEvent.press(r.getByText("Buy more credits")); // tap 2
+      fireEvent.press(r.getByText("Buy more AI credits")); // tap 2
     });
     expect(ref.getCurrentRoute()?.name).toBe("CreditPackCheckout");
     // PK-1 Option 1: no pack is preselected; the coach picks it there.
@@ -169,7 +169,7 @@ describe("PK-2 Money page: AI pool with Buy more credits", () => {
     const pool = within(r.getByTestId("money-ai-pool"));
     expect(pool.getByTestId("money-ai-pool-fill")).toBeTruthy();
     expect(r.queryByTestId("money-buy-credits")).toBeNull();
-    expect(pool.queryByText(/buy|credit|pack/i)).toBeNull();
+    expect(pool.queryByText(/buy|pack|checkout/i)).toBeNull();
   });
 
   it("before Stripe is set up the page keeps one filled button: buying is the quiet text action", async () => {
@@ -188,7 +188,7 @@ describe("PK-2 Money page: AI pool with Buy more credits", () => {
     expect(mockHaptics.mediumImpact).not.toHaveBeenCalled();
   });
 
-  it("a sub-coach whose head coach handles money keeps the pool and Buy more credits under the notice", async () => {
+  it("a sub-coach whose head coach handles money keeps the pool and Buy more AI credits under the notice", async () => {
     routes["/v1/coach/money/summary"] = httpError(403, { kind: "sub_coach_billing_blocked", message: "blocked" });
     const r = await mountApp();
     await r.findByText("Home tab");
@@ -196,7 +196,7 @@ describe("PK-2 Money page: AI pool with Buy more credits", () => {
     await r.findByTestId("money-head-coach");
     expect((await r.findByTestId("money-ai-pool-amount")).props.children).toBe("$42 / $125");
     await act(async () => {
-      fireEvent.press(r.getByText("Buy more credits"));
+      fireEvent.press(r.getByText("Buy more AI credits"));
     });
     expect(ref.getCurrentRoute()?.name).toBe("CreditPackCheckout");
   });

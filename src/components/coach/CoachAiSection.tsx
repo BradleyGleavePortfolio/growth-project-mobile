@@ -382,7 +382,7 @@ export default function CoachAiSection({
                   <View style={styles.inboxRowContent}>
                     <Text style={styles.inboxRowType}>{draftTypeLabel(draft.type)}</Text>
                     <Text style={styles.inboxRowMeta}>
-                      {new Date(draft.createdAt).toLocaleString()}
+                      {new Date(draft.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
                     </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
@@ -749,22 +749,25 @@ const makeStyles = (colors: ThemeColors) =>
       minHeight: layout.touchMin,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
-      paddingVertical: 14,
-      paddingHorizontal: 14,
-      backgroundColor: colors.primaryPale,
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 8,
+      // As the actions above it on Summary (client-detail/styles actionPill).
       borderRadius: radius.button,
+      borderWidth: 1,
+      borderColor: colors.primary,
     },
     ctaDisabled: {
-      backgroundColor: colors.surfaceElevated,
+      borderColor: colors.border,
       opacity: 0.6,
     },
     ctaText: {
-      flex: 1,
+      flexShrink: 1,
+      textAlign: 'center',
       fontFamily: 'Inter_500Medium',
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: '500',
-      letterSpacing: 0.4,
       color: colors.primary,
     },
     ctaTextDisabled: {

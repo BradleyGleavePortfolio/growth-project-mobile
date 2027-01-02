@@ -83,6 +83,8 @@ interface Props {
   manualFields: ManualFields;
   onManualFieldChange: (field: keyof ManualFields, value: string) => void;
   onManualLog: () => void;
+  /** QUICK-ADD: this server takes a food without its carbs and fat. */
+  carbsFatOptional?: boolean;
   saving?: boolean;
   portionPicker?: React.ReactNode;
   /**
@@ -259,6 +261,7 @@ export default function FoodSearchModal(props: Props) {
                       onFieldChange={onManualFieldChange}
                       onBack={onExitManualMode}
                       onSubmit={onManualLog}
+                      carbsFatOptional={props.carbsFatOptional}
                       saving={props.saving}
                     />
                   )}

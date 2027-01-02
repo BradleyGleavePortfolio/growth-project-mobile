@@ -23,7 +23,8 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
+import { CormorantGaramond_400Regular_Italic } from '@expo-google-fonts/cormorant-garamond/400Regular_Italic';
+import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
 import type { AssignmentExercise, ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
 import { PhysicianStart } from '../../../components/workout/PhysicianStart';
@@ -42,7 +43,7 @@ import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout'
 import { clientLine, clientRoundsLine, clientStartedLine, clientTakenOutLine, restWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import type { CoachChanges } from '../../../utils/workout/coachChanges';
 import { assignmentDay, dayInWords, dayStart } from '../../../utils/workout/workoutDay';
-import { isTimedRow } from '../../../utils/workout/exerciseUnit';
+import { isTimedRow, timeText } from '../../../utils/workout/exerciseUnit';
 import { isMissedThisWeek, weekStartOf } from '../../../utils/workout/missedDay';
 import { dayPlan } from '../../../utils/workout/nextAssignment';
 import { assignmentPlanName } from '../../../utils/workout/assignmentPrescription';
@@ -74,6 +75,7 @@ export const TRAIN_COPY = {
   resume: 'Resume workout', // today's
   names: 'Loading exercise names', // today's
   failed: 'This workout did not load.', // today's
+  noneRead: 'Could not load your workouts.', // the words of Your workouts (ListState)
   retry: 'Try again', // today's
   adjusted: 'Updated by your coach', // today's (WorkoutAssignmentDetail); kept for a change saved without its sets before
   adjustedToday: (coach: string | null) => `${coach ?? 'Your coach'} adjusted today's workout.`, // C1-S-36
@@ -153,9 +155,9 @@ export const roundsOf = (rows: ReadonlyArray<{ sets: number }>) => Math.max(...r
 const blockLine = (b: Block, { marks }: CoachChanges) => {
   const r = b.rows[0];
   if (b.rows.length > 1) return `${c.superset} · ${c.rounds(roundsOf(b.rows))}`;
-  // TIMED-SETS-M: a timed row reads "3 × 60 sec"; a reps row as before. A rest shows only where the coach changed it.
+  // TIMED-SETS-M: a timed row reads "1 × 20 min"; a reps row as before. A rest shows only where the coach changed it.
   const rest = marks.get(r.order)?.was?.rest_seconds !== undefined ? ` · ${restWords(r.rest_seconds)}` : '';
-  return `${r.sets} × ${r.reps_or_duration_seconds}${isTimedRow(r) ? ' sec' : ''}${r.weight_lbs ? ` · ${r.weight_lbs} lb` : ''}${rest}`;
+  return `${r.sets} × ${isTimedRow(r) ? timeText(r.reps_or_duration_seconds) : r.reps_or_duration_seconds}${r.weight_lbs ? ` · ${r.weight_lbs} lb` : ''}${rest}`;
 };
 
 /** The words on one changed exercise; a set count saved without the one before it keeps today's line. Null: not changed. */
@@ -261,9 +263,11 @@ export function TrainHead({ on, reading, wait, userId, physician, tip, children,
  * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
  * or later), so the day shows nothing rather than the same workout twice.
  */
-export function TrainDay({ workout: featured, rows, saved = [], reading, wait, physician, hasAny, state, coachless, coachId, userId, onStart, onOpen, onRetry, today }: {
+export function TrainDay({ workout: featured, rows, saved = [], reading, wait, physician, hasAny, state, noneRead = false, coachless, coachId, userId, onStart, onOpen, onRetry, today }: {
   workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; physician?: PhysicianOk; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
+  /** `failed`, and the rest of the tab was not read either: this is the one line of the page (NO-SIGNAL-WORKOUT). */
+  noneRead?: boolean;
   /** The client's saved workouts, and the page of one workout of the coach's. */
   saved?: ReadonlyArray<SavedWorkout>; onOpen?: (assignmentId: string) => void;
 }) {
@@ -302,7 +306,7 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
   if (state === 'failed') {
     return (
       <View style={s.body} testID="train-day-failed" accessibilityRole="alert">
-        <Text style={[typography.body, ink]}>{c.failed}</Text>
+        <Text style={[typography.body, ink]}>{noneRead ? c.noneRead : c.failed}</Text>
         <QuietTextButton label={c.retry} onPress={() => void retry()} disabled={retrying} testID="train-retry" />
       </View>
     );

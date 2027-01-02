@@ -147,14 +147,13 @@ describe('CHECKIN-DRAFT-M: the check-in card in Roman\'s drafts list', () => {
     expect(card.getByText('Check-in · Nov 3')).toBeTruthy();
   });
 
-  it('case 18: one Stream 2 draft and one bound draft read 2 on the headline, coach Home and the Messages card; the chips show only the Stream 2 kind', async () => {
+  it('case 18: one Stream 2 draft and one bound draft read 2 on the headline, coach Home and the Messages line; the kinds count only the Stream 2 one', async () => {
     mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7'), stream2('w-1', 'client-2')] });
     const view = await render(wrap(<><HomeProbe /><RomanDraftsHero /><PendingAiDraftsScreen /></>));
     await waitFor(() => expect(String(view.getByTestId('home-count').props.children)).toMatch(/^2\|ok\|/));
     const heroCard = within(await view.findByTestId('inbox-roman-drafts'));
     expect(heroCard.getByText('Roman has 2 drafts ready')).toBeTruthy();
-    expect(heroCard.getByText('1 Workout')).toBeTruthy();
-    expect(heroCard.queryByText(/Check-in/)).toBeNull();
+    expect(heroCard.queryByText(/Workout|Check-in/)).toBeNull(); // INBOX-LOOK: the line says the number only
     expect([...view.getAllByText('Roman has 2 drafts ready'), ...view.getAllByText('2 drafts to review')]).toHaveLength(2);
     expect(JSON.parse(String(view.getByTestId('home-count').props.children).split('|')[2])).toEqual({ workouts: 1, mealPlans: 0, nudges: 0, workoutChanges: 0 });
   });

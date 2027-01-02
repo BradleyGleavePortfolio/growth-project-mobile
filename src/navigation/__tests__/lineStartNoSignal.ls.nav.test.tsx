@@ -157,3 +157,15 @@ it('switch on: a workout the coach took off meanwhile offers no Start', async ()
   expect(await screen.findByTestId('assignment-gone')).toBeTruthy();
   expect(screen.queryByTestId('line-start')).toBeNull();
 });
+
+// NO-SIGNAL-WORKOUT: the other doors. The workout was never opened before, and the signal is gone.
+it.each([['no signal', noSignal], ['a weak signal, no answer yet', noAnswer]])('%s: a workout opened from Workout plans shows what Train shows, and starts', async (_what, net) => {
+  net();
+  await onTrain();
+  await tap('workout-all-coach-workouts');
+  await act(async () => { fireEvent.press(await screen.findByLabelText('Open workout Full body A')); });
+  expect(await screen.findByTestId('line-start')).toBeTruthy();
+  expect(screen.queryByText('This workout did not load.')).toBeNull();
+  await tap('line-button');
+  expect(await screen.findByTestId('line-now', {}, { timeout: 4000 })).toBeTruthy();
+}, 15000);

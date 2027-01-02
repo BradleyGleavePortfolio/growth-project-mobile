@@ -222,7 +222,7 @@ const ROWS: { row: string; check: (on: boolean) => void | Promise<void> }[] = [
       expect(clientPrivacyText(romanPrivacyText(intro, alert), false)).toBe(intro.replace('never sees them.', `never sees them. ${said}`));
       const line = trustRomanLine({ kind: 'unread' });
       expect(clientPrivacyText(romanPrivacyText(line, alert), false)).toBe(`${line}. ${said}`);
-      expect(source('screens/settings/RomanConversationsScreen.tsx')).toContain('{clientPrivacyText(romanPrivacyText(ROMAN_CHATS_COPY.intro, coachAlert))}');
+      expect(source('screens/settings/RomanConversationsScreen.tsx')).toContain('{clientPrivacyText(romanPrivacyText(ROMAN_CHATS_COPY.intro, coachAlert), signedInClientIsCoachless() || isCoachLikeRole(');
       expect(source('screens/TrustCenterScreen.tsx')).toContain('<BulletItem text={romanPrivacyText(trustRomanLine(coachView), coachAlert)} />');
     },
   },

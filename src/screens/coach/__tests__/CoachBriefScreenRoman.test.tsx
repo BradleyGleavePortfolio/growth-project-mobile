@@ -211,7 +211,7 @@ describe('actionTarget', () => {
       actionTarget({ type: 'weight_flag', client_id: 'c', client_name: 'A', detail: 'd', priority: 2 }),
     ).toEqual({
       tab: 'ClientsStack',
-      params: { screen: 'ClientDetail', params: { clientId: 'c', clientName: 'A' }, initial: false },
+      params: { screen: 'ClientDetail', params: { clientId: 'c', clientName: 'A', initialTab: 'progress' }, initial: false },
     });
     expect(actionTarget({ type: 'dunning_queue', detail: 'd', priority: 1 })).toEqual({
       tab: 'SettingsStack',

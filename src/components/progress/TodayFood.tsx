@@ -9,18 +9,20 @@ import { StyleSheet, Text, View } from 'react-native';
 import { QuietRow } from '../../ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { typography } from '../../theme/tokens';
+import { notKnownLine, type NotKnown } from '../../utils/log/notKnown';
 
 export interface TodayTotals {
   calories: number;
   protein: number;
   carbs: number;
   fat: number;
+  notKnown?: NotKnown | null;
 }
 
-export type TodayTargets = Partial<Record<keyof TodayTotals, number | null | undefined>>;
+export type TodayTargets = Partial<Record<Exclude<keyof TodayTotals, 'notKnown'>, number | null | undefined>>;
 export type TodayState = 'loading' | 'ready' | 'error';
 
-const ROWS: { key: keyof TodayTotals; label: string; unit: string }[] = [
+const ROWS: { key: keyof TodayTargets; label: string; unit: string }[] = [
   { key: 'calories', label: 'Calories', unit: 'kcal' },
   { key: 'protein', label: 'Protein', unit: 'g' },
   { key: 'carbs', label: 'Carbs', unit: 'g' },
@@ -48,6 +50,7 @@ export default function TodayFood({
       </Text>
     );
   }
+  const without = notKnownLine(totals.notKnown);
   const anyTarget = ROWS.some(({ key }) => (targets[key] ?? 0) > 0);
   const nothingYet = ROWS.every(({ key }) => totals[key] === 0);
   if (state === 'ready' && nothingYet && !anyTarget) {
@@ -72,6 +75,7 @@ export default function TodayFood({
           <QuietRow key={key} label={label} value={value} testID={`progress-today-${key}`} />
         );
       })}
+      {state === 'ready' && without ? <Text style={[styles.note, { color: sc.textMuted }]}>{without}</Text> : null}
     </View>
   );
 }

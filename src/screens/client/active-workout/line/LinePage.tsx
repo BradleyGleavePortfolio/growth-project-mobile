@@ -43,6 +43,8 @@ export interface LineDraw extends LinePiece {
   spoken?: string;
   /** A large number that counts: what it says now, in the place and the size of `text`. */
   shown?: string;
+  /** `shown` does not count yet. */
+  still?: boolean;
   /** Draws the piece itself (a clip, chips, numbers to tap), or puts something round what the frame drew (`drawn`). */
   draw?: (row: LineRow<LineDraw>, colors: LineColors, drawn: React.ReactElement | null) => React.ReactNode;
 }
@@ -202,7 +204,7 @@ export function BigButton({ label, look = 'full', onPress, busy = false, off = f
 function Figure({ row, unitSize, color }: { row: LineRow<LineDraw>; unitSize: number; color: string }) {
   const { size = 0, height } = row;
   // One that counts stands where a 0 does, from the first second to the last: none of its figures passes the margin.
-  const left = row.piece?.shown ? leftEdge('0', size) : row.left;
+  const left = row.piece?.shown && !row.piece.still ? leftEdge('0', size) : row.left;
   const [figure, unit] = figureOf(row.piece?.shown ?? row.text ?? '');
   // The foot of the letters stands .6435 of the figure's size under the top of its box.
   const base = (s: number) => (serifLine(s) - BOX * s) / 2 + 0.924 * s;

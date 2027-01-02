@@ -15,6 +15,7 @@
 
 import React from 'react';
 import { Alert, ScrollView } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
 import { render, fireEvent, waitFor, within } from '@testing-library/react-native';
 
 jest.mock('expo-clipboard', () => ({
@@ -270,6 +271,53 @@ describe('BulkInviteScreen — RTL', () => {
     await fireEvent.press(getByTestId('bulk-retry-failed'));
     expect(getByTestId('bulk-paste-input').props.value).toBe('b@ex.com, Bea, Mon, Wed');
     expect(getByTestId('bulk-message-input').props.value).toBe('Hi');
+  });
+
+  // COACH-BUILDS: an address with a mistake is not lost when the others go out.
+  describe('what could not be sent stays', () => {
+    const box = (view: Awaited<ReturnType<typeof render>>) => view.getByTestId('bulk-paste-input').props.value;
+    const sendAll = async (view: Awaited<ReturnType<typeof render>>, results: object[] = []) => {
+      mockBulkInvite.mockResolvedValueOnce({ results });
+      await fireEvent.press(view.getByTestId('bulk-submit'));
+      await waitFor(() => expect(view.getByTestId('bulk-results')).toBeTruthy());
+    };
+
+    it('the line is in the box as it was typed, marked as before, and nobody who was invited is', async () => {
+      const long = `dana.example.com, Dana ${'x'.repeat(130)}, Knee, then  hips`;
+      const view = await render(<BulkInviteScreen />);
+      await fireEvent.changeText(view.getByTestId('bulk-paste-input'), `a@ex.com, Alice\n${long}\n\nb@ex.com; c@ex;d@ex.com\na@ex.com, ${'y'.repeat(121)}`);
+      await sendAll(view);
+      expect(mockBulkInvite.mock.calls[0][0].map((r: { email: string }) => r.email)).toEqual(['a@ex.com', 'b@ex.com', 'd@ex.com']);
+      expect(box(view)).toBe(`${long}\nc@ex`);
+      expect([view.getAllByTestId('bulk-row-invalid').length, !!view.getByText('0 valid · 2 invalid')]).toEqual([2, true]);
+      await fireEvent.press(view.getByTestId('bulk-submit'));
+      expect(mockBulkInvite).toHaveBeenCalledTimes(1);
+    });
+
+    it('a row of a file stands in the box too, and a cell of two addresses does not bring back the one that was invited', async () => {
+      (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///list.csv', name: 'list.csv' }] });
+      const read = global.fetch;
+      global.fetch = (async () => ({ text: async () => 'email\na@ex.com\ndana.example.com\n"A@ex.com; b@ex.com"\n' })) as unknown as typeof fetch;
+      const view = await render(<BulkInviteScreen />);
+      await fireEvent.press(view.getByLabelText('Upload CSV'));
+      await fireEvent.press(view.getByTestId('bulk-csv-pick'));
+      await waitFor(() => expect(view.getByText('1 valid · 2 invalid')).toBeTruthy());
+      await sendAll(view);
+      expect(view.getByLabelText('Paste').props.accessibilityState).toMatchObject({ checked: true });
+      expect(box(view)).toBe('dana.example.com\nb@ex.com');
+      global.fetch = read;
+    });
+
+    it('Retry brings the failed rows back beside it, and a list without a mistake leaves the box empty', async () => {
+      const view = await render(<BulkInviteScreen />);
+      await fireEvent.changeText(view.getByTestId('bulk-paste-input'), 'a@ex.com, Alice\ndana.example.com');
+      await sendAll(view, [{ email: 'a@ex.com', status: 'failed', emailQueued: false, error: 'x' }]);
+      await fireEvent.press(view.getByTestId('bulk-retry-failed'));
+      expect(box(view)).toBe('a@ex.com, Alice\ndana.example.com');
+      await fireEvent.changeText(view.getByTestId('bulk-paste-input'), 'a@ex.com, Alice');
+      await sendAll(view);
+      expect(box(view)).toBe('');
+    });
   });
 
   it('over the cap of 100: the summary says so and Send stays off', async () => {

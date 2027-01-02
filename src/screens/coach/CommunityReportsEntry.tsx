@@ -1,11 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useCoachFlagged } from '../../hooks/useCoachCommunity';
 import { openInboxScreen } from '../../navigation/coachInbox';
-import { radius, spacing, typography } from '../../theme/tokens';
-import { useTheme } from '../../theme/ThemeProvider';
+import { inboxPill } from './inboxPill';
+import { coachInboxB, typography } from '../../theme/tokens';
 
 /**
  * "Reports" button in the coach Messages header (AUDIT-10-125 B-1, Apple 1.2).
@@ -21,7 +20,6 @@ import { useTheme } from '../../theme/ThemeProvider';
  * the probe is loading or failed, the same pattern as BroadcastsEntry.
  */
 export function CommunityReportsEntry() {
-  const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const flagged = useCoachFlagged();
   if (!Array.isArray(flagged.data)) return null;
@@ -36,15 +34,15 @@ export function CommunityReportsEntry() {
       onPress={() => openInboxScreen(navigation, 'CoachCommunityModeration')}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={[styles.button, { borderColor: open > 0 ? colors.error : colors.border }]}
+      style={inboxPill.button}
       testID="messages-community-reports-entry"
     >
-      <Ionicons name="flag-outline" size={16} color={open > 0 ? colors.error : colors.textPrimary} />
-      <Text style={[typography.bodySmall, { color: colors.textPrimary }]}>Reports</Text>
+      <Text style={inboxPill.words}>Reports</Text>
       {open > 0 ? (
-        <View style={[styles.count, { backgroundColor: colors.error }]}>
+        <View style={styles.count}>
           <Text
-            style={[typography.bodySmall, styles.countText, { color: colors.textOnPrimary }]}
+            style={[typography.bodySmall, styles.countText]}
+            maxFontSizeMultiplier={1.1}
             testID="messages-community-reports-count"
           >
             {open > 99 ? '99+' : String(open)}
@@ -56,15 +54,6 @@ export function CommunityReportsEntry() {
 }
 
 const styles = StyleSheet.create({
-  button: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    borderWidth: 1,
-    borderRadius: radius.button,
-    paddingHorizontal: spacing.md,
-  },
   count: {
     minWidth: 20,
     height: 20,
@@ -72,6 +61,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 5,
+    backgroundColor: coachInboxB.deep, // as the number in the bar
   },
-  countText: { fontWeight: '600' },
+  countText: { fontWeight: '600', lineHeight: 18, color: coachInboxB.onDeep },
 });

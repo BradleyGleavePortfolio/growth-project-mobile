@@ -13,7 +13,7 @@ import { nameKey } from './shopGroups';
 /** What most kitchens have: it is offered under the list and not counted, until the client says it is needed. */
 const CUPBOARD: ReadonlySet<string> = new Set(['salt', 'black pepper', 'olive oil', 'canola oil', 'all-purpose flour', 'sugar', 'baking powder', 'garlic powder', 'paprika', 'ground cinnamon'].map(nameKey));
 /** The name a food of the cupboard is kept under, null for every other food and for what a person typed. */
-export const cupboardKey = (line: GroceryLine): string | null => (!line.typed && CUPBOARD.has(nameKey(line.name)) ? nameKey(line.name) : null);
+export const cupboardKey = (line: Pick<GroceryLine, 'typed' | 'name'>): string | null => (!line.typed && CUPBOARD.has(nameKey(line.name)) ? nameKey(line.name) : null);
 
 /** `done`: bought. It stands crossed out in its place for a moment (`fresh`), and only then among the checked ones (`checked`). */
 export type ShopLine = GroceryLine & { done: boolean };

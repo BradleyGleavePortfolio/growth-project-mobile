@@ -77,6 +77,8 @@ export interface RingsHomeScreenProps {
   onRefresh: () => Promise<void>;
   /** "Try again" under the day's message: the day read again, or the glass that was not saved added again. */
   onTryAgain: () => Promise<void>;
+  /** From the Fasting tile: whether a fast runs (HomeTiles). */
+  onFasting?: HomeTilesProps['onFasting'];
 }
 
 const readState = (q: { isSuccess: boolean; isError: boolean }): ReadState => (q.isSuccess ? 'ok' : q.isError ? 'failed' : 'pending');
@@ -116,7 +118,7 @@ export function RingsHomeWaiting() {
   );
 }
 
-export default function RingsHomeScreen({ user, day, workout, refreshing, onRefresh, onTryAgain }: RingsHomeScreenProps) {
+export default function RingsHomeScreen({ user, day, workout, refreshing, onRefresh, onTryAgain, onFasting }: RingsHomeScreenProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -242,7 +244,7 @@ export default function RingsHomeScreen({ user, day, workout, refreshing, onRefr
             )}
           </View>
           {buttonFirst ? romanLine : null}
-          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
+          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} onFasting={onFasting} />
           <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>
