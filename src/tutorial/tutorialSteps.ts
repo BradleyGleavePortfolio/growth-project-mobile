@@ -17,9 +17,8 @@
  *             "Later" that leaves the step; `cta` adds a button that ends the
  *             gate too, for the new Home, which draws no targets card.
  *
- * Copy is Roman's butler voice (AI_BUTLER_ROMAN_IDENTITY_SPEC §1): short,
- * complete sentences, no contractions, no exclamation points, no emoji, no
- * em dashes, no hype. The coach and client names and every number come from
+ * Roman's manner: the one rule at the top of `src/lib/roman/copy.ts`; here also
+ * no em dashes. The coach and client names and every number come from
  * the onboarding complete payload or the live macro endpoint; nothing is
  * invented, and the closing line repeats only what this tour really did.
  * `tutorialCopy.test.ts` enforces the voice rules; `tutorialTruth.test.tsx`
@@ -212,8 +211,8 @@ function completeSub(c: CopyContext): string {
 /** The single push ask after the completion (prototype 61). */
 export function pushPrimingLine(c: CopyContext): string {
   return c.coachLinked
-    ? `Want a nudge when ${c.coachName} messages you, or when the day's workout is ready? I will only ask once.`
-    : "Want a nudge when the day's workout is ready? I will only ask once.";
+    ? `Shall I tell you when ${c.coachName} writes, or when the day's workout is ready? I will ask once.`
+    : "Shall I tell you when the day's workout is ready? I will ask once.";
 }
 
 export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [

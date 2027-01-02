@@ -19,8 +19,8 @@
  * no success-empty-state call-site. The grep gate
  * (`getCoachEmptyStateFallback\(`) therefore matches only this definition.
  *
- * Copy rules (ROMAN_VOICE_POLICY §4): no exclamation points, no emoji, no
- * "Oops/Whoops/Uh oh", one next step per message, optional `— Roman` sign-off
+ * Roman's manner: the one rule at the top of `src/lib/roman/copy.ts`. Here besides
+ * (ROMAN_VOICE_POLICY §4): no "Oops/Whoops/Uh oh", one next step per message, optional `— Roman` sign-off
  * on multi-line copy, never `— The TGP Team`. These strings mirror the backend
  * LEGACY map so a fallback render is indistinguishable in copy from the live
  * payload — only the analytics variant differs.

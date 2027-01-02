@@ -101,7 +101,7 @@ describe('what a press opens or says stands over the foot', () => {
     answersAt(520, 34);
     expect(went()).toEqual([]);
     await turn('wheel-goal', 'decrement')(r);
-    expect(r.getByTestId('goal-weight-note').props.children).toMatch(/^That's a long road/);
+    expect(r.getByTestId('goal-weight-note').props.children).toMatch(/^A long road, then/);
     expect(went()).toEqual([520 + 34 + EDGE - ROOM]);
   });
 

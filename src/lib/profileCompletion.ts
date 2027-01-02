@@ -114,7 +114,7 @@ export function equipmentForPlace(p: SavedProfile | null | undefined, place: str
 
 /**
  * PROFILE-NOTICE-M: an empty server restrictions list means "Nothing" only for a client who finished the sign-up
- * consultation. The server finishes it only once "Anything you can't or won't eat?" is answered (409
+ * consultation. The server finishes it only once "Is there any food you avoid?" is answered (409
  * consultation_incomplete), and only its answers fill the equipment list. An account that finished an older
  * sign-up, or left this one halfway, was never asked: its empty list stays unanswered.
  */

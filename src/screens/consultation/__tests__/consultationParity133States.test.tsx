@@ -46,7 +46,7 @@ describe('reveals and states', () => {
     const cta = r.getByTestId('consult-prepare');
     expect(cta.props.accessibilityLabel).toBe("Prepare when I'm back online");
     expect(cta.props.accessibilityState).toMatchObject({ disabled: true });
-    expect(r.getByText(/the moment you're connected\. Nothing you've told me is lost\./)).toBeTruthy();
+    expect(r.getByText(/once you are connected\. Nothing is lost\./)).toBeTruthy();
     // Back online: the normal action and line return.
     mockNet.isOnline = true;
     await r.rerender(<SummaryScreen answers={fullAnswers()} ctx={ctx} now={NOW} onEdit={noop} onBack={noop} onPrepare={noop} />);
@@ -82,7 +82,7 @@ describe('reveals and states', () => {
   it('server error is calm: Roman\'s face above the serif sentence (44)', async () => {
     const r = await render(<CompleteProblemScreen problem="network" onAction={noop} onBack={noop} />);
     expect(r.getByTestId('consult-problem-roman')).toBeTruthy();
-    expect(r.getByText("I couldn't reach the server.")).toBeTruthy();
+    expect(r.getByText('I cannot reach the server.')).toBeTruthy();
     expect(r.getByTestId('consult-problem-action').props.accessibilityLabel).toBe('Try again');
   });
 
@@ -122,7 +122,7 @@ describe('reveals and states', () => {
   it('paused for a coachless client says nothing about a coach', async () => {
     const r = await render(<PausedScreen ctx={coachless} onResume={noop} />);
     expect(r.queryByText(/coach/i)).toBeNull();
-    expect(r.getByText(/pick up exactly where you left off\.$/)).toBeTruthy();
+    expect(r.getByText(/pick up where you left off\.$/)).toBeTruthy();
   });
 
   it('welcome back: a resume greets the client on the screen it lands on, then the chapter line returns (42)', async () => {

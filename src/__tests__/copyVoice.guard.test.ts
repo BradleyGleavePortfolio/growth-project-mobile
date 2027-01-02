@@ -126,7 +126,44 @@ const ALLOWED: ReadonlyArray<{ file: string; includes: string; rule: Rule; why: 
 ];
 
 /** The same, for Roman's own manner: quips, words that are not Roman's, and sentences that may not change here. */
-const ROMAN_ALLOWED: typeof ALLOWED = [];
+const QUIP = 'A dry line (policy: one in eight, contractions allowed there and nowhere else).';
+const OWN_WORDS = "What the person answers or taps, in the person's own words, not Roman's.";
+const PLAIN = "A plain line of the page, without Roman's face or name.";
+const ROMAN_ALLOWED: typeof ALLOWED = [
+  { file: 'components/community/romanVoice.ts', includes: "It's quiet today, {firstName}", rule: 'contraction', why: QUIP },
+  { file: 'components/community/romanVoice.ts', includes: "This cohort hasn't said a word yet", rule: 'contraction', why: QUIP },
+  { file: 'lib/coachConsultation/flow.ts', includes: "I'd like help building them", rule: 'contraction', why: OWN_WORDS },
+  { file: 'lib/consultation/definitions.ts', includes: "I haven't followed a program", rule: 'contraction', why: OWN_WORDS },
+  { file: 'lib/consultation/definitions.ts', includes: "I've trained on and off", rule: 'contraction', why: OWN_WORDS },
+  { file: 'lib/consultation/copy.ts', includes: "Prepare when I'm back online", rule: 'contraction', why: OWN_WORDS },
+  { file: 'components/coachless/CoachCodeSheet.tsx', includes: "You're working with", rule: 'contraction', why: PLAIN },
+  { file: 'screens/coach/home-v11/DraftSheets.tsx', includes: 'You’re offline.', rule: 'contraction', why: PLAIN },
+  { file: 'screens/consultation/RevealScreens.tsx', includes: "If you're hungry, add vegetables", rule: 'contraction', why: PLAIN },
+  {
+    file: 'lib/consultation/copy.ts',
+    includes: "Here's what happens next",
+    rule: 'contraction',
+    why: 'The safety page (P8): its words are approved as they stand and manner never touches them.',
+  },
+  {
+    file: 'screens/consultation/RevealScreens.tsx',
+    includes: "I'll need the first box",
+    rule: 'contraction',
+    why: 'Names what the consent box covers; consent sentences are not restyled.',
+  },
+  ...(['contraction', 'address'] as const).map((rule) => ({
+    file: 'screens/coach/featured/featuredCoachCopy.ts',
+    includes: "Sir/Ma'am, just so you're aware",
+    rule,
+    why: "The owner's own pitch, word for word (10-01), which a coach may edit; asked with this change.",
+  })),
+  {
+    file: 'screens/coach/import-journey/ImportResultView.tsx',
+    includes: 'result.cancelled.',
+    rule: 'british_spelling',
+    why: 'Name of an entry in en.json, never shown; the words there are American.',
+  },
+];
 
 /** Call targets whose string arguments never reach a person. */
 const NON_UI_CALLEES = /^(console\.\w+|logger\.\w+|log\.\w+|Sentry\.\w+|captureError|captureErrorWithoutPii|addBreadcrumb|require|jest\.\w+|import)$/;

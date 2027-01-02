@@ -76,8 +76,8 @@ const ALL: readonly ScreenDef[] = [
     eyebrow: 'Your consultation',
     question: '{greeting},\n{first}.',
     roman:
-      "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place.",
-    sub: "You'll leave with your daily targets and a plan built around your week.",
+      'I am Roman. Before {coach} builds anything for you, I should like to know you properly, as a good trainer would at a first consultation. There are 12 short pages. Pause at any point, and I will keep your place.',
+    sub: 'You leave with your daily targets and a plan built around your week.',
     timeLeft: '12 short pages.',
     cta: 'Begin my consultation',
   },
@@ -102,7 +102,7 @@ const ALL: readonly ScreenDef[] = [
     chapter: 1,
     template: 'rows',
     eyebrow: chapterEyebrow(1),
-    roman: "Let's start with what you want, and why it matters.",
+    roman: 'First, if I may: what you want, and why.',
     question: 'What would you most like from training right now?',
     why: 'Your goal sets the direction of your daily calories.',
     options: [
@@ -347,7 +347,7 @@ const ALL: readonly ScreenDef[] = [
     eyebrow: chapterEyebrow(5),
     timeLeft: 'About 2 minutes left',
     question: 'When do you prefer to train?',
-    why: "So reminders arrive when they're useful.",
+    why: 'So reminders arrive in good time.',
     options: [
       { value: 'morning', label: 'Morning' },
       { value: 'midday', label: 'Midday' },
@@ -382,7 +382,7 @@ const ALL: readonly ScreenDef[] = [
     eyebrow: chapterEyebrow(5),
     timeLeft: 'About 2 minutes left',
     question: 'What do you have at home?',
-    why: "I'll only use what's in your space.",
+    why: 'I will use only what you have.',
     options: [
       { value: 'dumbbells', label: 'Dumbbells' },
       { value: 'kettlebells', label: 'Kettlebells' },
@@ -425,7 +425,7 @@ const ALL: readonly ScreenDef[] = [
     template: 'chips',
     eyebrow: chapterEyebrow(6),
     timeLeft: 'About 2 minutes left',
-    question: "Anything you can't or won't eat?",
+    question: 'Is there any food you avoid?',
     why: 'So your coach knows what you avoid.',
     options: [
       { value: 'nothing', label: 'Nothing' },
@@ -544,7 +544,7 @@ const ALL: readonly ScreenDef[] = [
     template: 'chips',
     eyebrow: chapterEyebrow(8),
     timeLeft: 'Under a minute left',
-    roman: "One small promise, and then I'll prepare everything.",
+    roman: 'One small promise, and I will prepare everything.',
     question: 'When will you do your first session?',
     dynamicOptions: 'firstSessionDays',
     defaultValue: 'tomorrow',
@@ -595,8 +595,8 @@ export const QUESTIONS: readonly ScreenDef[] = ALL.flatMap((s) => s.parts ?? [s]
  */
 export const COACHLESS_COPY: Readonly<Record<string, string>> = {
   // W1
-  "I'm Roman. Before {coach} builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place.":
-    "I'm Roman. Before anything is built for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place.",
+  'I am Roman. Before {coach} builds anything for you, I should like to know you properly, as a good trainer would at a first consultation. There are 12 short pages. Pause at any point, and I will keep your place.':
+    'I am Roman. Before anything is built for you, I should like to know you properly, as a good trainer would at a first consultation. There are 12 short pages. Pause at any point, and I will keep your place.',
   // G2, T2, T3, N5, P1-P7 notes
   'Your reasons help Roman and {coach} keep you going on harder days.': 'Your reasons help Roman keep you going on harder days.',
   '{Coach} can build around what you already like.': 'Your plan can build around what you already like.',
@@ -605,7 +605,7 @@ export const COACHLESS_COPY: Readonly<Record<string, string>> = {
   'So your coach knows what you avoid.': 'So what you avoid is noted from the start.',
   'Tell {coach} more (optional)': 'Add a note (optional)',
   // B4 soft note (QuestionScreen goalWeightNote)
-  "That's a long road. {Coach} will set milestones with you.": "That's a long road. Smaller milestones along the way will help.",
+  'A long road, then. {Coach} will set milestones with you.': 'A long road, then. Smaller milestones along the way will help.',
   // P8 (copy.ts P8_COPY)
   'Stop if you feel chest discomfort, unusual shortness of breath, dizziness or sharp pain. Rest, and tell {coach}.':
     'Stop if you feel chest discomfort, unusual shortness of breath, dizziness or sharp pain, and rest.',
@@ -617,8 +617,8 @@ export const COACHLESS_COPY: Readonly<Record<string, string>> = {
   'Your first day is already scheduled in Train. Does something feel off? Message {coach}. Your coach can adjust anything in this plan.':
     'Your first day is already scheduled in Train.',
   'Questions about your numbers? Message {coach} any time from Messages. Your coach can adjust these targets for you.': '',
-  "Whenever you're ready, you can pick up exactly where you left off. {Coach} will see your answers once you finish.":
-    "Whenever you're ready, you can pick up exactly where you left off.",
+  'When you are ready, pick up where you left off. {Coach} will see your answers once you finish.':
+    'When you are ready, pick up where you left off.',
 };
 
 /** A page, or one question of a page that asks several, or one that Home asks later. */

@@ -93,7 +93,7 @@ describe('templates', () => {
     await seed(fullAnswers({ B4: 230 }), 'B4');
     const r = await renderFlow();
     await waitFor(() => r.getByTestId('consult-screen-B4'));
-    expect(r.getByTestId('goal-weight-note').props.children).toMatch(/above your current weight/);
+    expect(r.getByTestId('goal-weight-note').props.children).toMatch(/above today's weight/);
     expect(r.getByTestId('consult-continue').props.accessibilityState).toMatchObject({ disabled: false });
   });
 

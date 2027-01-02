@@ -23,7 +23,7 @@ jest.mock('react-native-safe-area-context', () => {
 const mockGrant = jest.fn();
 jest.mock('../api/coachAiConsentApi', () => ({ coachAiConsentApi: { grant: () => mockGrant(), decline: jest.fn(async () => ({ kind: 'ok' })) } }));
 
-const CANNOT = "Roman can't write this right now. Nothing was sent.";
+const CANNOT = 'Roman cannot write this now. Nothing was sent.';
 const MAYBE = 'Roman may have sent this already. Tap Send to check. It never goes out twice.';
 const NOT_SENT = 'Not sent to Jordan. Try again.';
 const OFFLINE = 'You’re offline. Connect before sending.';
@@ -120,7 +120,7 @@ describe('asking Roman: the true reason', () => {
     expect(v.getByLabelText('Try again')).toBeTruthy();
     mockPost.mockRejectedValueOnce(server.brokeDown());
     await press(v, 'home-draft-ask');
-    expect(v.getByText("Roman couldn't write this. Nothing was sent. Try again in a moment.")).toBeTruthy();
+    expect(v.getByText('Roman could not write this. Nothing was sent. Try again shortly.')).toBeTruthy();
     await press(v, 'home-draft-ask');
     expect(v.getByTestId('home-draft-text')).toBeTruthy();
   });
