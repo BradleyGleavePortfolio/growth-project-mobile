@@ -196,7 +196,7 @@ export function respiration(data: WearableSamplesResponse | undefined): Respirat
 // ─── Sleep consistency (bedtime / wake-time window over 7d) ──────────────────
 
 export interface ConsistencyView {
-  /** Spread (minutes) between earliest and latest bedtime across the window. */
+  /** Spread (minutes) between earliest and latest bedtime across the window, from two nights on. */
   bedtimeSpreadMin: number | null;
   /** Spread (minutes) for wake time. */
   wakeSpreadMin: number | null;
@@ -217,13 +217,42 @@ export interface ConsistencyView {
  * spread is that arc — i.e. `period - largestGap` between adjacent times.
  */
 export function sleepConsistency(data: WearableSamplesResponse | undefined): ConsistencyView {
-  const onset = seriesFor(data, 'SLEEP_ONSET_ISO');
-  const wake = seriesFor(data, 'SLEEP_WAKE_ISO');
+  // The server sends every metric it knows, also one without a sample.
+  const onset = seriesFor(data, 'SLEEP_ONSET_ISO')?.samples.map((s) => s.value) ?? [];
+  const wake = seriesFor(data, 'SLEEP_WAKE_ISO')?.samples.map((s) => s.value) ?? [];
+  const nights = onset.length + wake.length > 0 ? [] : nightsOf(data);
+  const bedtimes = [...onset, ...nights.map((night) => minuteOfDay(night.from))];
   return {
-    bedtimeSpreadMin: circularSpread(onset?.samples.map((s) => s.value)),
-    wakeSpreadMin: circularSpread(wake?.samples.map((s) => s.value)),
-    nights: onset?.samples.length ?? 0,
+    bedtimeSpreadMin: circularSpread(bedtimes),
+    wakeSpreadMin: circularSpread([...wake, ...nights.map((night) => minuteOfDay(night.to))]),
+    nights: bedtimes.length,
   };
+}
+
+const HOUR_MS = 3_600_000;
+const minuteOfDay = (at: number) => { const time = new Date(at); return time.getHours() * 60 + time.getMinutes(); };
+
+/**
+ * SLEEP-TIMES: Apple Health and Health Connect send no onset and no wake time. There a night is its SLEEP_TOTAL_MIN, which
+ * begins when the person falls asleep and ends when they wake. Two parts less than two hours apart are one night, as in the
+ * Apple Health reader. A nap is under three hours, or less than eight hours awake from a longer sleep. The total of a whole
+ * day (midnight to midnight) holds no times.
+ */
+function nightsOf(data: WearableSamplesResponse | undefined): { from: number; to: number }[] {
+  const nights: { from: number; to: number }[] = [];
+  const parts = (seriesFor(data, 'SLEEP_TOTAL_MIN')?.samples ?? [])
+    .filter((s) => !(s.start_at.endsWith('T00:00:00.000Z') && s.end_at.endsWith('T23:59:59.999Z')))
+    .map((s) => ({ from: Date.parse(s.start_at), to: Date.parse(s.end_at) }))
+    .filter((part) => part.to > part.from)
+    .sort((a, b) => a.from - b.from);
+  for (const part of parts) {
+    const last = nights[nights.length - 1];
+    if (last && part.from - last.to < 2 * HOUR_MS) last.to = Math.max(last.to, part.to);
+    else nights.push(part);
+  }
+  const long = (night: { from: number; to: number }) => night.to - night.from;
+  return nights.filter((night) => long(night) >= 3 * HOUR_MS
+    && !nights.some((other) => long(other) > long(night) && Math.max(other.from - night.to, night.from - other.to) < 8 * HOUR_MS));
 }
 
 /**
@@ -233,13 +262,10 @@ export function sleepConsistency(data: WearableSamplesResponse | undefined): Con
  *
  *   - `[23*60+50, 0*60+10]` (23:50, 00:10) → 20, not 1420.
  *   - `[22*60, 0*60, 1*60]`  (22:00, 00:00, 01:00) → 180 (10pm → 1am).
- *   - single value → 0 (a single night has zero spread).
- *   - empty / undefined → null (no data).
+ *   - one value, or none → null (one night has no spread).
  */
-function circularSpread(values: number[] | undefined, period = 1440): number | null {
-  if (!values || values.length < 2) {
-    return values && values.length === 1 ? 0 : null;
-  }
+function circularSpread(values: number[], period = 1440): number | null {
+  if (values.length < 2) return null;
   const sorted = [...values].sort((a, b) => a - b);
   // The largest gap between adjacent times (including the wrap from the last
   // back to the first) is the empty arc; the spread is the rest of the clock.

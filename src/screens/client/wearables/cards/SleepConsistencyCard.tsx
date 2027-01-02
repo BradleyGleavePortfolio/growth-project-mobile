@@ -22,9 +22,10 @@ export interface SleepConsistencyCardProps {
 export function SleepConsistencyCard({ consistency, colors, revealDelay = 0, emptyText }: SleepConsistencyCardProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const c = useSrStyleC();
-  const copy = consistency.nights === 0 || consistency.bedtimeSpreadMin === null
+  // One night has no span: two dashes and the line with the number of nights say it all.
+  const copy = consistency.nights === 0
     ? emptyText ?? 'Sleep times appear once your tracker syncs a night'
-    : `Bedtimes span ${formatMinutes(consistency.bedtimeSpreadMin)}`;
+    : consistency.bedtimeSpreadMin === null ? null : `Bedtimes span ${formatMinutes(consistency.bedtimeSpreadMin)}`;
 
   return (
     <SrCard
@@ -34,9 +35,9 @@ export function SleepConsistencyCard({ consistency, colors, revealDelay = 0, emp
       revealDelay={revealDelay}
       testID="sleep-consistency-card"
     >
-      <Text style={[styles.copy, c?.copy]} testID="consistency-copy">
+      {copy ? <Text style={[styles.copy, c?.copy]} testID="consistency-copy">
         {copy}
-      </Text>
+      </Text> : null}
       <View style={[styles.statsRow, c?.stats]}>
         <View style={[styles.stat, c?.stat]}>
           <Text style={[styles.statLabel, c?.label]}>Bedtime window</Text>
