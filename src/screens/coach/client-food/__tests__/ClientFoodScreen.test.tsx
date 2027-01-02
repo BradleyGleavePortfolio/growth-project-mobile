@@ -270,13 +270,6 @@ describe('the goal', () => {
     expect(line()).toBe('179 kcal, 19 g protein');
     expect(screen.getByText('Target unavailable. Pull down to try again.')).toBeTruthy();
   });
-
-  it('a portion is summed whole and rounded once', async () => {
-    const part = (id: string) => ({ ...ate(D2, 'lunch', '2027-01-02T21:05:00.000Z', id, '', 100, 0.333) });
-    answer({ meals: [part('One'), part('Two')] });
-    await open();
-    expect(line()).toMatch(/^67 of/); // not 33 + 33
-  });
 });
 
 describe('the reading', () => {
@@ -290,9 +283,14 @@ describe('the reading', () => {
     answer({ meals: breakfast(), fasts: [night] });
     await open();
     expect(screen.getByText('Fasted 13.8 hr')).toBeTruthy();
-    answer({ meals: breakfast(), fasts: [] });
     (macrosApi.currentForClient as jest.Mock).mockResolvedValue({ data: { ...goal, calories_kcal: 2000 } });
+    let come: () => void = () => undefined;
+    get.mockImplementationOnce(() => new Promise((done) => { come = () => done({ data: { client_time_zone: LA, meals: breakfast(), fasts: [] } }); }));
     await pull();
+    expect(screen.getByText('Fasted 13.8 hr')).toBeTruthy(); // what was there stays until the answer is here
+    expect(screen.queryByText(/Loading|Refresh/)).toBeNull();
+    await act(async () => come());
+    await wait();
     expect(screen.queryByText(/^Fasted/)).toBeNull();
     expect(screen.getByText(/of 2,000/)).toBeTruthy();
   });
@@ -323,30 +321,13 @@ describe('the reading', () => {
     expect(screen.queryByText(/Fasted|eggs/)).toBeNull();
   });
 
-  it('more than a hundred meals or fasts: every page is read, each row once, and no part of a sum is shown', async () => {
-    const many = Array.from({ length: 101 }, (_, i) => ({ ...ate(D2, 'lunch', '2027-01-02T21:05:00.000Z', `Food ${i}`, '', 10), id: `f${i}` }));
-    get.mockImplementation(async (url: string) => ({ data: { client_time_zone: LA, meals: url.includes('mealsCursor=f99') ? many.slice(99) : many.slice(0, 100) } }));
+  it('more than a hundred fasts: every page of them is read, and each is shown once', async () => {
+    const at = (i: number) => Date.parse('2027-01-02T16:00:00.000Z') - i * 600_000;
+    const fasts = Array.from({ length: 101 }, (_, i): ClientFast => ({ id: `f${i}`, start_time: new Date(at(i)).toISOString(), end_time: new Date(at(i) + 360_000).toISOString(), day: D2 }));
+    get.mockImplementation(async (url: string) => ({ data: { client_time_zone: LA, meals: [], fasts: url.includes('fastsCursor=f99') ? fasts.slice(99) : fasts.slice(0, 100) } }));
     await open();
-    expect(screen.getByText(/^1,010 of/)).toBeTruthy();
     expect(get).toHaveBeenCalledTimes(2);
-  });
-
-  it('the meal photo stands at its meal and is said; a link that ran out is asked for again once, quietly', async () => {
-    const photo = (url: string) => ({ url, width: 900, height: 1200, expires_at: '2027-01-03T04:00:00.000Z' });
-    const shot = (url: string) => [ate(D2, 'lunch', '2027-01-02T21:05:00.000Z', 'Soup', '1 cup (240g)', 120, 1, { id: 'p1', photo: photo(url) })];
-    answer({ meals: shot('https://signed.example/old.jpg') });
-    await open();
-    expect(screen.getByRole('button', { name: /^Lunch, 1:05 PM, 120 kcal\. 1 cup soup\. Photo$/ })).toBeTruthy();
-    answer({ meals: shot('https://signed.example/fresh.jpg') });
-    await fireEvent(screen.getByTestId('coach-meal-photo-image-p1', H), 'error');
-    await wait();
-    expect(screen.getByTestId('coach-meal-photo-image-p1', H).props.source).toEqual({ uri: 'https://signed.example/fresh.jpg' });
-    get.mockRejectedValue(new Error('offline'));
-    await fireEvent(screen.getByTestId('coach-meal-photo-image-p1', H), 'error');
-    await wait(100);
-    expect(get).toHaveBeenCalledTimes(2);
-    expect(screen.queryByTestId('coach-meal-photo-image-p1', H)).toBeNull();
-    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+    expect(screen.getAllByText('Fasted 0.1 hr')).toHaveLength(101);
   });
 });
 

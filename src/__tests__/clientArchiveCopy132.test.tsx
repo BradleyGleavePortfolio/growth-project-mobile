@@ -50,7 +50,6 @@ jest.mock('../components/coach/ai-entry/AdjustForClient', () => ({
       title: 'Open client copy', onPress: () => onOpened('copied-plan-test'),
     }),
 }));
-jest.mock('../screens/coach/client-detail/FoodLogReviewSection', () => ({ FoodLogReviewSection: () => null }));
 jest.mock('../screens/coach/client-detail/ProgressTab', () => ({ ProgressTab: () => null }));
 jest.mock('../screens/coach/client-detail/HealthFitnessTab', () => ({ HealthFitnessTab: () => null }));
 jest.mock('../screens/coach/client-detail/SleepRecoveryTab', () => ({ SleepRecoveryTab: () => null }));

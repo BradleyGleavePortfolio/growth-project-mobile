@@ -233,7 +233,7 @@ it('flag on: the Calendar gear opens Hours and rules with Back to the inbox', as
 const SETTINGS = ['SettingsHome', 'SupportInbox', 'CreditPackCheckout', 'CoachBrief', 'CoachSetup', 'CoachPackagesList', 'CoachMoney'];
 const CLIENTS = [
   'CoachBook', 'CallPage',
-  'ClientsList', 'ClientDetail', 'ClientMessages', 'InviteCodes', 'CoachSafetyAlert', 'ClientConsultation',
+  'ClientsList', 'ClientDetail', 'ClientFood', 'ClientMessages', 'InviteCodes', 'CoachSafetyAlert', 'ClientConsultation',
   'NotificationCenter', 'NotificationPreferences', 'FeaturedCoachEditor', 'CoachWorkoutBuilder', 'CoachInvites', 'BulkInvite',
   'CoachCommunityModeration', 'CoachBroadcasts', 'CoachBookingInbox', 'CoachAvailabilityEditor', 'CoachBookingOptions',
   'CoachAppointmentTypes', 'CoachTimeOff', 'SelectClients', 'SeveralActions', 'AskCheckIn', 'CoachBroadcastComposer',
