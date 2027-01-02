@@ -496,10 +496,10 @@ export function PlanRevealScreen({
   const coach = nameOrNull(result.coach?.display_name) ?? ctx.coachName ?? null;
   const c2 = { ...ctx, coachName: coach };
   const screened = anyScreeningYes(answers);
-  const days = planWeekdays(p.key, p.days_per_week, firstSessionWeekday(answers.C1));
-  // WALK-MENDS-M: no first session is named while the line above asks for the physician's OK.
+  // WALK-MENDS-M: no first session is named, read or heard, while the line above asks for the physician's OK.
   const first = screened ? null : firstSessionLine(answers.C1, now);
-  const firstDay = screened ? null : firstSessionWeekday(answers.C1);
+  const firstDay = firstSessionWeekday(answers.C1);
+  const days = planWeekdays(p.key, p.days_per_week, firstDay);
   const length = sessionMinutesLine(minutes);
   // Each reason once: Roman says the first, "Why this plan" has the others. None speaks of a coach to a client who has none.
   const [why, ...more] = p.why.filter((one) => one && !(ctx.coachless && /\byour coach\b/i.test(one)));
@@ -525,7 +525,7 @@ export function PlanRevealScreen({
         <View
           style={{ flexDirection: 'row', justifyContent: 'space-between' }}
           accessible
-          accessibilityLabel={`Suggested training days: ${days.map((d) => DAY_NAMES[d]).join(', ')}${firstDay !== null ? `. First session: ${DAY_NAMES[firstDay]}` : ''}`}
+          accessibilityLabel={`Suggested training days: ${days.map((d) => DAY_NAMES[d]).join(', ')}${firstDay !== null && !screened ? `. First session: ${DAY_NAMES[firstDay]}` : ''}`}
           testID="plan-week-strip"
         >
           {DAY_LETTERS.map((l, i) => {

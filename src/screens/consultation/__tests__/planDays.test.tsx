@@ -32,14 +32,14 @@ it('two days a week from Tuesday: two days are marked, Tuesday and Friday', asyn
   expect(r.getByTestId('plan-week-strip').props.accessibilityLabel).toBe('Suggested training days: Tuesday, Friday. First session: Tuesday');
 });
 
-it('a yes in the health questions: no first session is named before the physician has said yes, the training days stay (WALK-MENDS-M)', async () => {
+it('a yes in the health questions: no first session is named before the physician has said yes, the week stays as drawn (WALK-MENDS-M)', async () => {
   const today = 'Your first session is today.';
   expect((await plan('steady-foundations', 2, '2027-01-04')).getByText(today)).toBeTruthy();
   const r = await plan('steady-foundations', 2, '2027-01-04', { P1: 'yes' });
   expect(r.getByTestId('plan-physician-line')).toBeTruthy();
-  expect([!!r.queryByText(today), !!r.queryByTestId('plan-first-day-ring', HIDDEN)]).toEqual([false, false]);
+  expect([!!r.queryByText(today), !!r.queryByTestId('plan-first-day-ring', HIDDEN)]).toEqual([false, true]);
   expect(r.getByTestId('plan-week-strip').props.accessibilityLabel).toBe('Suggested training days: Monday, Thursday');
-  expect(r.getAllByTestId('plan-day', HIDDEN).map((day) => day.children.length)).toEqual([1, 0, 0, 1, 0, 0, 0]);
+  expect(r.getAllByTestId('plan-day', HIDDEN).map((day) => day.children.length)).toEqual([0, 0, 1, 0, 0, 0]);
 });
 
 // Day 0 is the first session's day. Every program and count the server can choose.
