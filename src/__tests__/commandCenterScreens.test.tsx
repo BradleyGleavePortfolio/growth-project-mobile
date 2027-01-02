@@ -12,6 +12,7 @@
  */
 
 import React from 'react';
+import { Dimensions, StyleSheet } from 'react-native';
 import { render, waitFor, fireEvent, act } from '@testing-library/react-native';
 
 // ─── Mock the API before any imports resolve ──────────────────────────────────
@@ -65,6 +66,7 @@ import WinStreaksScreen from '../screens/coach/command-center/WinStreaksScreen';
 import InboxScreen from '../screens/coach/command-center/InboxScreen';
 import ActionQueueScreen from '../screens/coach/command-center/ActionQueueScreen';
 import KpiTile from '../components/command-center/KpiTile';
+import { lineWidth } from '../ui/text/FitText';
 import AlertRow from '../components/command-center/AlertRow';
 import MessagePreviewRow from '../components/command-center/MessagePreviewRow';
 
@@ -173,6 +175,19 @@ describe('KpiTile', () => {
       <KpiTile label="Active today" value={8} subtext="of 12 clients" testID="kpi" />,
     );
     expect(getByLabelText('Active today: 8. of 12 clients')).toBeTruthy();
+  });
+
+  // REFINE-2-4: a number that is cut is another number.
+  it.each([[360, 2], [360, 1.3], [320, 2], [412, 1]])('a long amount stands whole in the tile, %i wide with letters at %f', async (width, fontScale) => {
+    const before = Dimensions.get('window');
+    Dimensions.set({ window: { width, height: 640, scale: 3, fontScale } });
+    const { getByText, unmount } = await render(<KpiTile label="Monthly recurring" value="$123,456.00" />);
+    const style = StyleSheet.flatten(getByText('$123,456.00').props.style);
+    // Two tiles beside each other, 16 at the sides of the page, 8 between them, 12 inside.
+    expect(lineWidth([['$123,456.00', style]]) * fontScale).toBeLessThanOrEqual((width - 2 * 16 - 8) / 2 - 2 * 12);
+    if (fontScale === 1) expect(style).toMatchObject({ fontSize: 24, lineHeight: 30 });
+    await unmount();
+    Dimensions.set({ window: before });
   });
 });
 

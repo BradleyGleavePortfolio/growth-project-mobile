@@ -92,9 +92,9 @@ function sameForEveryOrder(list: CoachBriefActionItem[], teamMode: boolean): Bri
 }
 
 const KINDS = [
-  { type: 'message_unread', kind: 'messages', one: 'Reply to Sarah', many: 'See messages', screen: 'ClientMessages' },
-  { type: 'weight_flag', kind: 'weight', one: 'Review Maya\u2019s weight change', many: 'See weight logs', screen: 'ClientDetail' },
-  { type: 'checkin_missing', kind: 'checkins', one: 'Check on Tom', many: 'See check-ins', screen: 'ClientDetail' },
+  { type: 'message_unread', kind: 'messages', one: 'Reply to Sarah', many: 'See messages', screen: 'ClientMessages', tab: {} },
+  { type: 'weight_flag', kind: 'weight', one: 'Review Maya\u2019s weight change', many: 'See weight logs', screen: 'ClientDetail', tab: { initialTab: 'progress' } },
+  { type: 'checkin_missing', kind: 'checkins', one: 'Check on Tom', many: 'See check-ins', screen: 'ClientDetail', tab: { initialTab: 'timeline' } },
 ] as const;
 
 const MONEY = { kind: 'money', label: 'See payments', opens: 'screen', target: { tab: 'SettingsStack', params: { screen: 'CoachMoney', initial: false } } };
@@ -124,7 +124,7 @@ describe('selectBriefActions: messages x weight x check-ins', () => {
           opens: 'screen',
           target: {
             tab: 'ClientsStack',
-            params: { screen: spec.screen, params: { clientId: `${spec.type}-0`, clientName }, initial: false },
+            params: { screen: spec.screen, params: { clientId: `${spec.type}-0`, clientName, ...spec.tab }, initial: false },
           },
         });
       } else {
@@ -398,7 +398,7 @@ describe('selectBriefActions: folded rows (brief_context.checkins_to_review pres
   it('every new item type opens a real place', () => {
     expect(actionTarget(one('checkin_review', 'c1', 'Dev Haddad'))).toEqual({
       tab: 'ClientsStack',
-      params: { screen: 'ClientDetail', params: { clientId: 'c1', clientName: 'Dev Haddad' }, initial: false },
+      params: { screen: 'ClientDetail', params: { clientId: 'c1', clientName: 'Dev Haddad', initialTab: 'timeline' }, initial: false },
     });
     expect(actionTarget(one('client_joined', 'j1', 'Lena Park'))).toEqual(actionTarget(one('message_unread', 'j1', 'Lena Park')));
   });
