@@ -12,6 +12,8 @@ export interface CoachMealPhoto {
 export interface RecordedFoodEntry {
   id: string;
   date: string;
+  /** When it was saved; it puts the foods of one meal in order. */
+  logged_at?: string | null;
   meal_type: string;
   quantity_multiplier: number;
   original_quantity?: number | null;
