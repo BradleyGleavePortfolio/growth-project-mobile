@@ -44,6 +44,9 @@ import type { WorkoutOffer, WorkoutsToday } from '../../../components/home/rings
 import HomeRomanLine from '../../../components/home/rings/HomeRomanLine';
 import TourTip from '../../../components/tour/TourTip';
 import HomeTiles, { type HomeTilesProps } from '../../../components/home/rings/HomeTiles';
+import FirstWeek from '../../../components/home/firstWeek/FirstWeek';
+import { useFirstWeek } from '../../../components/home/firstWeek/useFirstWeek';
+import type { WeekNow } from '../../../components/home/firstWeek/firstWeek';
 import { HomeNoticeSlot } from '../../../components/home/HomeNoticeSlot';
 import { DunningBanner } from '../../../entitlements/dunning/DunningBanner';
 import PendingInviteBanner from '../../../components/PendingInviteBanner';
@@ -71,6 +74,8 @@ export interface RingsHomeScreenProps {
     /** The words may take a second line (HOME-NEXT-STEP: a day and a workout's name). */
     wraps?: boolean;
   };
+  /** FIRST-WEEK-HOME: what the first week asks of today's workout and meals. */
+  week?: Pick<WeekNow, 'workout' | 'meal'>;
   refreshing: boolean;
   onRefresh: () => Promise<void>;
   /** "Try again" under the day's message: the day read again, or the glass that was not saved added again. */
@@ -116,7 +121,7 @@ export function RingsHomeWaiting() {
   );
 }
 
-export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, onTryAgain, onFasting }: RingsHomeScreenProps) {
+export default function RingsHomeScreen({ day, workout, week: weekNow, refreshing, onRefresh, onTryAgain, onFasting }: RingsHomeScreenProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -145,6 +150,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
     { enabled: !!currentUser },
   );
   const checkIn = useTodayCheckIn(today, !!currentUser);
+  const week = useFirstWeek(currentUser?.id, today, workout.exists === 'loading' ? undefined : weekNow);
   const connections = useWearableConnections();
   const { refetch: refetchSleep } = sleepRead;
   const { refetch: refetchCheckIn } = checkIn;
@@ -162,10 +168,10 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
 
   // ROMAN-NOTICE-M: Roman's line says what Roman is, so it takes more room. Where the glass is too short for that at the phone's
   // letters (as laid out by the phone's own engine in RingsHomeScreen.test), the day's button comes first and stays whole.
-  // The physician line over the button takes its own room (FIRST-WEEK-M).
+  // The physician line over the button takes its own room (FIRST-WEEK-M), and so does the heading of the first week.
   const { height, fontScale } = useWindowDimensions();
   const { top, bottom } = useScreenInsets();
-  const buttonFirst = coached && height - top - bottom < 280 + 270 * fontScale + (waits ? 40 : 0);
+  const buttonFirst = coached && height - top - bottom < 280 + 270 * fontScale + (waits ? 40 : 0) + (week.day ? 90 * fontScale : 0);
   const romanLine = coached ? <HomeRomanLine /> : null;
 
   const calories = foodDial({ ready: day.ready, eaten: day.calories, target: day.calorieTarget });
@@ -226,7 +232,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
           {coached ? <PushPermissionCard presentation="home" onShown={setAskShown} onDue={setAskDue} style={styles.alerts} /> : null}
           {currentUser ? <TourTip id="home" page={pageArea} waits={coached && askDue} style={{ marginTop: 24 }} /> : null}
           {buttonFirst ? null : romanLine}
-          <View style={coached ? styles.cta : styles.ctaFirst}>
+          <View style={coached ? styles.cta : styles.ctaFirst}><FirstWeek week={week} quiet={waits} outline={asksAlerts}>
             {workout.exists === 'loading' ? (
               <QuietLoading label="Loading" rows={1} testID="cta-skeleton" />
             ) : workout.exists ? (
@@ -240,9 +246,9 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
               // With no workout yet, food logging is the primary action (as on today's Home).
               <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} tone={asksAlerts ? 'outline' : 'forest'} testID="home-explore-cta" />
             )}
-          </View>
+          </FirstWeek></View>
           {buttonFirst ? romanLine : null}
-          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} onFasting={onFasting} />
+          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} onFasting={onFasting} onMissing={week.onMissing} without={week.tile} />
           <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>

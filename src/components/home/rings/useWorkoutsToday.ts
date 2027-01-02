@@ -143,6 +143,8 @@ export interface WorkoutOffer {
   /** HOME-NEXT-STEP: no workout is left today: the next one to come, or null. Missing while one is left, or while nobody knows. */
   after?: { id: string; name: string; day: string } | null;
   hasCoachPlan: boolean;
+  /** A workout was done today. */
+  done?: boolean;
 }
 
 /**
@@ -164,5 +166,6 @@ export function workoutOffer({ history, assignments, active, unsent, settled }: 
     next: open && name && (!done || assignmentDay(open) === today) ? { id: open.id, name } : null,
     after: left ? undefined : next && { id: next.id, name: drawnPlanName(assignmentPlanName(next)?.trim() || 'Workout', 'home'), day: assignmentDay(next) },
     hasCoachPlan: !!assignments?.some((a) => !!a.workout_plan),
+    done,
   };
 }

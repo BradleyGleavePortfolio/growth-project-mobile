@@ -26,6 +26,7 @@ import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useClientStore } from '../../../store/clientStore';
 import { getTodayString } from '../../../utils/date';
 import type { NotKnown } from '../../../utils/log/notKnown';
+import type { Missing, WeekAsk } from '../firstWeek/firstWeek';
 import { PROVIDER_CONFIG } from '../../../api/wearablesConnectionsApi';
 import { STARTER_GOALS } from '../../../screens/client/wearables/starterGoals';
 import { seriesPoints } from '../../../screens/client/wearables/seriesSummary';
@@ -49,11 +50,14 @@ export interface HomeTilesProps {
   noSource: boolean;
   /** REFINE-3-4: whether a fast runs whose hours are not over yet, told on every change. */
   onFasting?: (runs: boolean) => void;
+  /** FIRST-WEEK-HOME: what the client has nothing of yet, told on every change, and the tile Home's button stands for now. */
+  onMissing?: (missing: Missing) => void;
+  without?: WeekAsk;
 }
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, onFasting }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, onFasting, onMissing, without }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -148,6 +152,11 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
   // LEFT-CLIENT (#CABO-E70): with neither of the two there, one tile asks for both, as both open the same page. With a number
   // for one of them the other asks alone.
   const askBoth = sleep.source === 'none' && steps.value === 'Connect';
+  const noWeight = body.value === TILE_PROMPT.weight || (line?.length ? false : undefined);
+  const noHabits = habits.data && habits.data.length === 0;
+  const noCheckIn = checkIn === undefined ? undefined : checkIn === null;
+  const noHealth = askBoth || (todaySteps || sleep.source === 'health' ? false : undefined);
+  useEffect(() => { onMissing?.({ weight: noWeight, checkin: noCheckIn, connect: noHealth, habits: noHabits }); }, [onMissing, noWeight, noCheckIn, noHealth, noHabits]);
   const tiles = [
     // The lighter start (simple macro mode) shows calories and protein only, in their rings.
     ...(day.simple ? [] : [<HomeTile key="carbs" label="Carbs" view={carbs} testID="home-tile-carbs" onPress={() => openFood(navigation)} />]),
@@ -189,7 +198,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
     ...(askBoth ? [] : [<HomeTile key="steps" label="Steps" view={steps} testID="home-tile-steps" prompt={steps.value === 'Connect'}
       onPress={() => (noSource && !todaySteps ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'fitness' }))} />]),
     <HomeTile key="checkin" label="Check-in" view={checkedIn} testID="home-tile-checkin" prompt={checkedIn.value === TILE_PROMPT.checkIn} onPress={() => navigation.navigate('Habits', { initialTab: 'checkin' })} />,
-  ];
+  ].filter((tile) => tile.key !== without);
   const pairs: React.ReactNode[][] = [];
   for (let i = 0; i < tiles.length; i += 2) pairs.push(tiles.slice(i, i + 2));
   return (
