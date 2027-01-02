@@ -119,13 +119,12 @@ export default function ProgramsLibraryScreen() {
   // word: when that fails, it stands as it was.
   const shown = tab === "saved" ? saved : programs;
   const quiet = useRef(false);
+  if (shown.isSuccess && !shown.isFetching) quiet.current = false;
   const readAgain = useRef(() => {});
   readAgain.current = () => {
     if (half !== "workouts" || !shown.data) return;
     quiet.current = shown.data.pages.some((p) => p.items.length > 0);
-    void shown.refetch({ cancelRefetch: false }).then((read) => {
-      if (!read.isError) quiet.current = false;
-    });
+    void shown.refetch({ cancelRefetch: false });
   };
   useRefreshOnOpen(() => readAgain.current());
   useEffect(() => readAgain.current(), [tab, half]);
