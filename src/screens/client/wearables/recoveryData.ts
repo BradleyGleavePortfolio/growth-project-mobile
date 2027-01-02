@@ -217,13 +217,14 @@ export interface ConsistencyView {
  * spread is that arc — i.e. `period - largestGap` between adjacent times.
  */
 export function sleepConsistency(data: WearableSamplesResponse | undefined): ConsistencyView {
-  const onset = seriesFor(data, 'SLEEP_ONSET_ISO');
-  const wake = seriesFor(data, 'SLEEP_WAKE_ISO');
-  const nights = onset || wake ? [] : nightsOf(data);
-  const bedtimes = onset?.samples.map((s) => s.value) ?? nights.map((night) => minuteOfDay(night.from));
+  // The server sends every metric it knows, also one without a sample.
+  const onset = seriesFor(data, 'SLEEP_ONSET_ISO')?.samples.map((s) => s.value) ?? [];
+  const wake = seriesFor(data, 'SLEEP_WAKE_ISO')?.samples.map((s) => s.value) ?? [];
+  const nights = onset.length + wake.length > 0 ? [] : nightsOf(data);
+  const bedtimes = [...onset, ...nights.map((night) => minuteOfDay(night.from))];
   return {
     bedtimeSpreadMin: circularSpread(bedtimes),
-    wakeSpreadMin: circularSpread(wake?.samples.map((s) => s.value) ?? nights.map((night) => minuteOfDay(night.to))),
+    wakeSpreadMin: circularSpread([...wake, ...nights.map((night) => minuteOfDay(night.to))]),
     nights: bedtimes.length,
   };
 }

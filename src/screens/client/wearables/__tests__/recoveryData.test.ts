@@ -255,11 +255,13 @@ describe('sleepConsistency', () => {
   });
 
   // Apple Health and Health Connect send no SLEEP_ONSET_ISO and no SLEEP_WAKE_ISO: a night is one SLEEP_TOTAL_MIN with its own two ends.
-  const asleep = (...nights: [from: string, to: string, value?: number][]) => resp([{
+  // The server sends those two all the same, without a sample.
+  const none = (metric: 'SLEEP_ONSET_ISO' | 'SLEEP_WAKE_ISO') => ({ metric, unit: 'min', provider_used: null, sample_count: 0, samples: [] });
+  const asleep = (...nights: [from: string, to: string][]) => resp([none('SLEEP_ONSET_ISO'), none('SLEEP_WAKE_ISO'), {
     metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: nights.length,
-    samples: nights.map(([from, to, value]) => ({
+    samples: nights.map(([from, to]) => ({
       start_at: `2026-05-${from}:00.000Z`, end_at: `2026-05-${to}:00.000Z`, provider: 'HEALTH_CONNECT' as const,
-      value: value ?? (Date.parse(`2026-05-${to}:00Z`) - Date.parse(`2026-05-${from}:00Z`)) / 60_000,
+      value: (Date.parse(`2026-05-${to}:00Z`) - Date.parse(`2026-05-${from}:00Z`)) / 60_000,
     })),
   }]);
 
