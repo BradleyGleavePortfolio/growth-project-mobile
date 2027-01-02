@@ -11,7 +11,7 @@ import { ActivityIndicator, Alert, Image, Keyboard, Modal, PanResponder, Pressab
 import { Ionicons } from '@expo/vector-icons';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { drop, letGo, makeSmall, MAX_PHOTOS, pickFromLibrary, uri, type ChatPhoto } from '../../services/chatPhotos';
+import { drop, letGo, makeSmall, MAX_PHOTOS, pickFromLibrary, TOO_SLOW, uri, type ChatPhoto } from '../../services/chatPhotos';
 import { clearPicked, readsPicked } from '../../services/pickedPhotos';
 import { colors, forestPop, layout, lightTokens, radius, spacing, typography, withAlpha } from '../../theme/tokens';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -67,7 +67,7 @@ async function addTo(key: string, account: string): Promise<void> {
     const files = await pickFromLibrary(free);
     change([], files.length);
     for (const [i, file] of files.entries()) {
-      const photo = await makeSmall(account, file).catch(() => undefined);
+      const photo = await makeSmall(account, file).catch((err) => { if (err === TOO_SLOW) throw err; return undefined; });
       if (!photo) trouble ||= photo === null ? "This photo can't be used. Take a new photo or choose another one." : 'Free up some space on the device if it is full, then try again.';
       change(photo ? [photo] : [], files.length - i - 1);
     }

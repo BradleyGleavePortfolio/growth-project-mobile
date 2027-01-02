@@ -63,6 +63,8 @@ function patchPackage(dir) {
 
 if (require.main === module) {
   patchPackage(path.dirname(require.resolve('expo-sqlite/package.json')));
+  // package.json's postinstall ends with this file, so the next patch starts here.
+  require('./patch-expo-image-manipulator-priority').patchPackage();
 }
 
 module.exports = { patchSource, patchPackage };

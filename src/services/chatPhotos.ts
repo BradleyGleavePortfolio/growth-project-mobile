@@ -32,6 +32,10 @@ const MAX_BYTES = 10_485_760;
 /** The server's limit for a side, in pixels (backend ChatPhotoDto). */
 const MAX_SIDE = 10_000;
 const UPLOAD_MS = 60_000;
+/** A little more than the longest seen on a busy iPhone with scripts/patch-expo-image-manipulator-priority.js (27 s, expo/expo#54734). */
+const WRITE_MS = 30_000;
+/** What writeAnew and makeSmall reject with when the phone's own step did not answer: an iPhone may hold such work back. */
+export const TOO_SLOW = new Error('picture not written in time');
 /** The server takes a key for ten minutes after its link; a photo that is up is not sent again within eight. */
 const KEY_KEPT_MS = 8 * 60_000;
 /** The code of an upload, or of the send after it, that broke because the app went to the back or the phone was locked: no failure. */
@@ -99,8 +103,27 @@ export async function pickSquare(): Promise<string | null> {
  * and an HEIC become a JPEG too. Never larger than it was. Null for a picture that cannot be read; rejects when the phone
  * is full. The picker's file goes in every case. One at a time: a photo of 48 megapixels takes 200 MB while it is open.
  * `square` (PROFILE-PICTURE-M): its middle, where a phone's own cropping did not make it a square.
+ * IPHONE-PHOTO: it ends by itself after WRITE_MS, with TOO_SLOW; what is written after that goes.
  */
-export async function writeAnew(from: string, longest: number, square = false): Promise<{ uri: string; width: number; height: number } | null> {
+export async function writeAnew(from: string, longest: number, square = false): Promise<Written | null> {
+  const written = write(from, longest, square);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooSlow = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(TOO_SLOW);
+      void erase(from);
+      void written.then((late) => late && erase(late.uri), () => undefined);
+    }, WRITE_MS);
+  });
+  try {
+    return await Promise.race([written, tooSlow]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+type Written = { uri: string; width: number; height: number };
+async function write(from: string, longest: number, square: boolean): Promise<Written | null> {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { ImageManipulator, SaveFormat } = require('expo-image-manipulator') as typeof import('expo-image-manipulator');
   const open: Array<{ release: () => void }> = [];
