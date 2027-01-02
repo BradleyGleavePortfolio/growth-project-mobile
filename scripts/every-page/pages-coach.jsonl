@@ -1,7 +1,7 @@
 {"n":1,"who":"coach","route":"CommandCenter","how":[]}
 {"n":2,"who":"coach","route":"CommandCenter","how":[["go","CommandCenter",{"tab":"action-queue"}]],"name":"action-queue"}
 {"n":3,"who":"coach","route":"CoachBrief","how":[["go","SettingsStack",{"screen":"CoachBrief","initial":false}]]}
-{"n":4,"who":"coach","route":"CoachBriefList","how":[["go","SettingsStack",{"screen":"CoachBriefList","params":{"kind":"messages","items":[]},"initial":false}]],"name":"brief-list"}
+{"n":4,"who":"coach","route":"CoachBriefList","how":[["go","SettingsStack",{"screen":"CoachBrief","initial":false}],["tap","See check-ins"]],"name":"brief-list"}
 {"n":5,"who":"coach","route":"NotificationCenter","how":[["go","ClientsStack",{"screen":"NotificationCenter","initial":false}]]}
 {"n":6,"who":"coach","route":"NotificationPreferences","how":[["go","ClientsStack",{"screen":"NotificationPreferences","initial":false}]]}
 {"n":7,"who":"coach","route":"PendingAiDrafts","how":[["go","ClientsStack",{"screen":"PendingAiDrafts","initial":false}]]}
@@ -116,12 +116,12 @@
 {"n":116,"who":"coach","route":"BulkInvite","how":[["go","ClientsStack",{"screen":"BulkInvite","initial":false}]]}
 {"n":117,"who":"coach","route":"CoachInvites","how":[["go","ClientsStack",{"screen":"CoachInvites","initial":false}]]}
 {"n":118,"who":"coach","route":"CoachCommunityModeration","how":[["go","ClientsStack",{"screen":"CoachCommunityModeration","initial":false}]],"name":"moderation-clients"}
-{"n":119,"who":"coach","route":"SettingsHome","how":[["tap","command-center-settings"]]}
+{"n":119,"who":"coach","route":"SettingsHome","how":[["tap","Settings"]]}
 {"n":120,"who":"coach","route":"CoachTeamProfile","how":[["go","SettingsStack",{"screen":"CoachTeamProfile","initial":false}]]}
 {"n":121,"who":"coach","route":"TrustCenter","how":[["go","SettingsStack",{"screen":"TrustCenter","initial":false}]]}
 {"n":122,"who":"coach","route":"DataExport","how":[["go","SettingsStack",{"screen":"DataExport","initial":false}]]}
 {"n":123,"who":"coach","route":"DeleteAccount","how":[["go","SettingsStack",{"screen":"DeleteAccount","initial":false}]]}
 {"n":124,"who":"coach","route":"BlockedUsers","how":[["go","SettingsStack",{"screen":"BlockedUsers","initial":false}]]}
 {"n":125,"who":"coach","route":"RomanConversations","how":[["go","SettingsStack",{"screen":"RomanConversations","initial":false}]]}
-{"n":126,"who":"coach","route":"RomanConversation","how":[["go","SettingsStack",{"screen":"RomanConversations","initial":false}],["tap","roman-conversation-open"]],"optional":true}
+{"n":126,"who":"coach","route":"RomanConversation","how":[["go","SettingsStack",{"screen":"RomanConversations","initial":false}],["tap","Open"]],"optional":true}
 {"n":127,"who":"coach","route":"SupportInbox","how":[["go","SettingsStack",{"screen":"SupportInbox","initial":false}]]}
