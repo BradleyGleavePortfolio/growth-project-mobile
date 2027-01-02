@@ -99,7 +99,7 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     expect(screen.getByText('9,700 kcal')).toBeTruthy();
     expect(screen.getByText('500 kcal')).toBeTruthy();
     expect(screen.queryByText('700 kcal')).toBeNull();
-    expect(screen.getByText('Logged 3 of 7 days. Average 3,433 kcal and 343 g protein.')).toBeTruthy();
+    expect(screen.getByText('Logged 3 of 7 days. Average 300 kcal and 30 g protein.')).toBeTruthy(); // 500 and 100: today is not over
   });
 
   it('shows macro totals and averages only over recorded days', async () => {
@@ -107,6 +107,23 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     await render(<FoodLogReviewSection {...reviewProps} />);
     await waitFor(() => expect(screen.getByText('Logged 2 of 7 days. Average 33 kcal and 3 g protein.')).toBeTruthy());
     expect(screen.getAllByText('3 g protein, 7 g carbs, 2 g fat')).toHaveLength(2);
+  });
+
+  // COACH-MENDS-M 1 (#FOODAVG): the same rule as This week and Before the call. Today counts as logged and never joins the average.
+  it('leaves today, still being logged, out of the average', async () => {
+    const whole = (id: string, date: string, calories: number, protein_g: number) => {
+      const row = meal(id, date);
+      return { ...row, quantity_multiplier: 1, food_item: { ...row.food_item, calories, protein_g } };
+    };
+    respondWithPages([[whole('today', '2026-10-05', 300, 12), whole('two', '2026-10-04', 2000, 150), whole('three', '2026-10-03', 1800, 130)]]);
+    await render(<FoodLogReviewSection {...reviewProps} />);
+    expect(await screen.findByText('Logged 3 of 7 days. Average 1,900 kcal and 140\u00A0g protein.')).toBeTruthy();
+  });
+
+  it('says no average while today is the only day with food', async () => {
+    respondWithPages([[meal('one')]]);
+    await render(<FoodLogReviewSection {...reviewProps} />);
+    expect(await screen.findByText('Logged 1 of 7 days.')).toBeTruthy();
   });
 
   it('shows the selected eat date, original portion and client notes', async () => {

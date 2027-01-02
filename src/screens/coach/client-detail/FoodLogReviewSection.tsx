@@ -20,6 +20,7 @@ import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { ClientProfile } from '../../../types';
 import type { ClientDetailStyles } from './styles';
 import { formatDate, getTodayString } from '../../../utils/date';
+import { finishedMean } from '../../../utils/log/finishedDays';
 import { spacing } from '../../../theme/tokens';
 import { kcalText, plusDays } from './thisWeek';
 import { carbsFatWords, notKnownInEntries, notKnownLine, notKnownOf } from '../../../utils/log/notKnown';
@@ -131,10 +132,14 @@ export function FoodLogReviewSection({
   }, [reloadKey, load, readGoal]);
 
   // The server's answer to 7 days reaches into an eighth; the page counts the days it names.
-  const from = plusDays(today ?? getTodayString(), 1 - days);
+  const last = today ?? getTodayString();
+  const from = plusDays(last, 1 - days);
   const counted = useMemo(() => meals.filter((m) => m.date.slice(0, 10) >= from), [meals, from]);
   const grouped = useMemo(() => groupRecordedMeals(counted), [counted]);
-  const windowTotals = useMemo(() => sumFoodEntries(counted), [counted]);
+  const averages = useMemo(() => {
+    const byDay = grouped.map(([day, rows]) => [day, sumFoodEntries(rows)] as const);
+    return { kcal: finishedMean(byDay, last, (t) => t.calories), protein: finishedMean(byDay, last, (t) => t.protein) };
+  }, [grouped, last]);
 
   return (
     <>
@@ -202,7 +207,8 @@ export function FoodLogReviewSection({
               <Text style={styles.logMacros}>No daily target available.</Text>
             )}
             <Text style={[styles.logMacros, { marginTop: 2 }]}>
-              {`Logged ${Math.min(grouped.length, days)} of ${days} days. Average ${kcalText(Math.round(windowTotals.calories / grouped.length))} kcal and ${Math.round(windowTotals.protein / grouped.length)}\u00A0g protein.`}
+              {`Logged ${Math.min(grouped.length, days)} of ${days} days.${
+                averages.kcal === null ? '' : ` Average ${kcalText(averages.kcal)} kcal and ${averages.protein}\u00A0g protein.`}`}
             </Text>
           </View>
           {grouped.map(([day, dayMeals]) => {
