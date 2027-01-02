@@ -25,7 +25,7 @@ export function ProgressTab({
   const newestFirst = [...ascending].reverse();
   return (
     <>
-      <Text style={styles.sectionTitle}>Weight (Last 30 Days)</Text>
+      <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Weight (Last 30 Days)</Text>
       {weightLogs.length > 0 ? (
         <>
           <View style={styles.progressStatsRow}>
@@ -46,15 +46,17 @@ export function ProgressTab({
               <Text style={styles.progressStatLabel}>Change</Text>
             </View>
           </View>
-          {newestFirst.map((log) => (
-            <View key={log.id} style={styles.logItem}>
-              <View style={styles.logHeader}>
-                <Text style={styles.logMeal}>{formatDate(log.date, 'short')}</Text>
-                <Text style={styles.logCalories}>{log.weight} {log.unit || 'lbs'}</Text>
+          <View style={styles.weighIns}>
+            {newestFirst.map((log, i) => (
+              <View key={log.id} style={[styles.weighIn, i > 0 && styles.weighInLine]}>
+                <View style={styles.weighInTop}>
+                  <Text style={styles.weighInDay}>{formatDate(log.date, 'short')}</Text>
+                  <Text style={styles.logCalories}>{log.weight} {log.unit || 'lbs'}</Text>
+                </View>
+                {log.notes ? <Text style={[styles.logMacros, { marginTop: 4 }]}>{log.notes}</Text> : null}
               </View>
-              {log.notes ? <Text style={styles.logMacros}>{log.notes}</Text> : null}
-            </View>
-          ))}
+            ))}
+          </View>
         </>
       ) : (
         <View style={styles.emptyCard}>
