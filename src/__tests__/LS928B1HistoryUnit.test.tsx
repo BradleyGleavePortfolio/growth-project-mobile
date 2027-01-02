@@ -34,6 +34,7 @@ jest.mock('../theme/ThemeProvider', () => ({
 jest.mock('../services/api', () => ({
   __esModule: true,
   default: { put: (...args: unknown[]) => mockPut(...args) },
+  workoutApi: { update: (id: string, b: unknown) => mockPut(`/workouts/${id}`, b) },
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 

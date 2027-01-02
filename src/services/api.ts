@@ -1061,6 +1061,11 @@ export const coachApi = {
     const qs = q.toString();
     return api.get(`/coach/clients/${clientId}/check-ins${qs ? `?${qs}` : ''}`);
   },
+  /** RUN-LOG-M: the coach's one line under a workout of the client; the client reads it there. */
+  putWorkoutComment: (clientId: string, workoutId: string, body: string) =>
+    api.put(`/coach/clients/${clientId}/workouts/${workoutId}/comment`, { body }),
+  deleteWorkoutComment: (clientId: string, workoutId: string) =>
+    api.delete(`/coach/clients/${clientId}/workouts/${workoutId}/comment`),
   // Coach marks one check-in reviewed (live on production; 404 when the
   // check-in is not attached to this coach).
   markCheckInReviewed: (clientId: string, checkInId: string) =>

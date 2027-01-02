@@ -103,6 +103,7 @@ import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { WorkoutBar } from './workouts/workoutStyleC';
 import { assignedWork, countedSets } from './active-workout/assignedWork';
+import { endRuns, withRuns } from './active-workout/runExercise';
 import { addExercise, byRow, completedExercisePayload, moveExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
@@ -368,7 +369,7 @@ export default function ActiveWorkoutScreen() {
   // Pulled out so the restore effect can fall back to it cleanly when
   // no stored session is found.
   const defaultSessionExercises = useMemo<SessionExercise[]>(
-    () => routineSessionExercises(exercisesJson),
+    () => withRuns(routineSessionExercises(exercisesJson)),
     [exercisesJson],
   );
 
@@ -401,7 +402,7 @@ export default function ActiveWorkoutScreen() {
         // The same workout opened from the card for a day takes that day; else it keeps the day it was saved with.
         return { ...saved, logDay: (isSameWorkout(saved, asked) && asked.logDay) || savedDay || undefined };
       });
-      setSessionExercises(session.sessionExercises);
+      setSessionExercises(withRuns(session.sessionExercises));
       setWorkoutNotes(session.workoutNotes ?? '');
       setEffort(typeof session.effort === 'number' ? session.effort : null);
       setCoachNote(typeof session.coachNote === 'string' ? session.coachNote : '');
@@ -422,7 +423,7 @@ export default function ActiveWorkoutScreen() {
     openedRef.current += 1;
     askedForRef.current = workout.assignmentId;
     setOwn(workout);
-    setSessionExercises(routineSessionExercises(workout.exercisesJson));
+    setSessionExercises(withRuns(routineSessionExercises(workout.exercisesJson)));
     setEffort(null);
     setCoachNote('');
     recomputeElapsed();
@@ -934,7 +935,11 @@ export default function ActiveWorkoutScreen() {
   };
   const finishWorkout = (confirmed = false, rating?: CoachRating) => {
     if (saving) return;
-    const completedSets = sessionExercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0);
+    // RUN-LOG-M: what is counted, shown and saved from here on: a run with a number is done, and its clock stops.
+    const now = Date.now();
+    const exercises = endRuns(sessionExercises, now);
+    if (exercises !== sessionExercises) change((list) => endRuns(list, now));
+    const completedSets = exercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0);
     if (completedSets === 0) {
       Alert.alert('No sets completed', 'Complete at least one set before finishing.');
       return;
@@ -945,7 +950,7 @@ export default function ActiveWorkoutScreen() {
       return;
     }
     const recordLines = summary.records.map((r) => `Recent best: ${r.name} · ${r.weight} lb`).join('\n');
-    const finishMessage = `${completedSets} sets completed · ${summary.exercises} exercises · ${summary.volume.toLocaleString()} lb volume${recordLines ? `\n${recordLines}\nCompared with the last 50 saved workouts.` : ''}${completedSets < sessionExercises.reduce((n, ex) => n + ex.sets.length, 0) ? '\nUnfinished sets will not be saved.' : ''}`;
+    const finishMessage = `${completedSets} sets completed · ${summary.exercises} exercises · ${summary.volume.toLocaleString()} lb volume${recordLines ? `\n${recordLines}\nCompared with the last 50 saved workouts.` : ''}${completedSets < exercises.reduce((n, ex) => n + ex.sets.length, 0) ? '\nUnfinished sets will not be saved.' : ''}`;
     const finishButtons: AlertButton[] = [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -985,7 +990,7 @@ export default function ActiveWorkoutScreen() {
           pendingPersistPayloadRef.current = null;
           if (timerRef.current) clearInterval(timerRef.current);
           const durationMinutes = rating && summaryMinutes != null ? summaryMinutes : Math.round(timer / 60);
-          const completedExercises = byRow(sessionExercises, defaultSessionExercises).filter((e) =>
+          const completedExercises = byRow(exercises, defaultSessionExercises).filter((e) =>
             e.sets.some((s) => s.completed),
           );
 
@@ -1043,7 +1048,7 @@ export default function ActiveWorkoutScreen() {
           };
           // Coach assignment completion: every exercise and set, also what was assigned and not done (LINE-MENU-M).
           const completionPayload = {
-            exercises: assignedWork(sessionExercises, defaultSessionExercises),
+            exercises: assignedWork(exercises, defaultSessionExercises),
           };
           if (assignmentId) {
             idempotencyKeyRef.current = assignmentIdempotencyKey(idempotencyKeyRef.current);
@@ -1448,7 +1453,7 @@ export default function ActiveWorkoutScreen() {
       void releaseEmptySession().then(leave);
       return;
     }
-    const unfinished = sessionExercises.reduce((n, ex) => n + ex.sets.length, 0) > logged;
+    const unfinished = endRuns(sessionExercises).some((ex) => ex.sets.some((s) => !s.completed));
     const soFar = `${logged} ${logged === 1 ? 'set' : 'sets'} logged so far.`;
     // LINE-FRAME-M: asked over the last page, "Finish and log" sends as its button does, and "Keep training" goes back to the sets.
     const overLast = LINE_PAGES && summaryOpen;
@@ -1636,6 +1641,7 @@ export default function ActiveWorkoutScreen() {
       notes: workoutNotes, setNotes: setWorkoutNotes, needsWeight: (at) => needsWeight(sessionExercises[at]),
       enter: updateSet, toggle: toggleSetComplete, addSet, removeSet, remove: removeExercise, skip: skipExercise, move: moveInSession,
       swap: requestSwap, add: () => { void openAddExercise(); }, setNote: changeNotes,
+      setRun: (at, run) => change((prev) => prev.map((e, i) => (i === at ? { ...e, run } : e))),
       setRest: (at, restSec) => changeRest(blocks.find((block) => block.includes(at)) ?? [at], restSec),
       howTo: (at) => openExerciseDetail(sessionExercises[at]),
       finish: () => finishWorkout(), send: () => sendFromSummary(false), again: () => sendFromSummary(true),

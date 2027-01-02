@@ -1,5 +1,6 @@
 import type { PickerExercise } from '../../../utils/workout/exerciseSearch';
 import type { ExerciseUnit } from '../../../utils/workout/exerciseUnit';
+import type { RunAnswers } from '../../../utils/run/runAnswers';
 
 export interface SessionExercise {
   exerciseId: string;
@@ -33,6 +34,8 @@ export interface SessionExercise {
   swappedAway?: true;
   /** LINE-MENU-M: the client skipped it, until it is brought back. Kept with the workout on the phone, never sent: what was not done says it. */
   skipped?: true;
+  /** RUN-LOG-M: a run, walk, ride, row or swim of the client's own: its answers so far. Its one set is done with the last of them. */
+  run?: RunAnswers;
 }
 
 export interface SessionSet {

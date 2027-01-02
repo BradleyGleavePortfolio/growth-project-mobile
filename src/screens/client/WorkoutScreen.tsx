@@ -68,7 +68,7 @@ import { usePhysicianOk } from '../../hooks/usePhysicianOk';
 import { isMissedThisWeek } from '../../utils/workout/missedDay';
 import TrainMessageCoach from './train/TrainMessageCoach';
 // RUN-LOG-M: a run is asked question by question, and is read here with its numbers.
-import { readRun, type SavedRun } from '../../utils/run/runLog';
+import { readRun, readRunExercise, type SavedRun } from '../../utils/run/runLog';
 import { RunLines, RunningClock, TrainRuns } from './run/TrainRuns';
 import { lastOfEachKind, useRuns } from './run/useRuns';
 import { OwnLead, OwnLines, OwnQuiet, OwnToday } from './own/TrainOwn';
@@ -958,6 +958,7 @@ export default function WorkoutScreen() {
           historyRows.map((session, index) => {
             const mine = own.find((one) => one.id === session.id);
             const run = mine ? null : readRun(session);
+            const note = run ? run.words : !mine && session.workout_name && session.notes;
             return (
             <View key={session.id} style={[styles.historyCard, index > 0 && styles.rowDivider]}>
               <View style={styles.historyHeader}>
@@ -999,14 +1000,14 @@ export default function WorkoutScreen() {
               {(mine || run ? [] : session.exercises || []).map((ex, i) => (
                 <View key={i} style={styles.historyExercise}>
                   <Text style={styles.exerciseName}>{ex.exercise_name}</Text>
-                  <Text style={styles.exerciseSets}>{formatLoggedSets(ex)}</Text>
+                  {readRunExercise(ex) ? null : <Text style={styles.exerciseSets}>{formatLoggedSets(ex)}</Text>}
                   {ex.notes ? <Text style={styles.historyMeta}>{ex.notes}</Text> : null}
                 </View>
               ))}
               {/* FU-WORKLOG2-126: the note written at Finish was only visible
                   inside Edit. */}
-              {!mine && session.workout_name && session.notes ? (
-                <Text style={styles.historyMeta} testID={`workout-note-${session.id}`}>Note: {session.notes}</Text>
+              {note ? (
+                <Text style={styles.historyMeta} testID={`workout-note-${session.id}`}>Note: {note}</Text>
               ) : null}
             </View>
             );

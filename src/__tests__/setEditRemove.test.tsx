@@ -40,7 +40,7 @@ jest.mock('../services/api', () => ({
     get: jest.fn(async () => ({ data: { equipment: 'barbell' } })),
     put: (...a: unknown[]) => mockPut(...a),
   },
-  workoutApi: { getAll: jest.fn(async () => ({ data: [] })) },
+  workoutApi: { getAll: jest.fn(async () => ({ data: [] })), update: (id: string, b: unknown) => mockPut(`/workouts/${id}`, b) },
 }));
 const mockGetAllExercises = jest.fn();
 jest.mock('../db/workoutDb', () => ({ getAllExercises: (...a: unknown[]) => mockGetAllExercises(...a) }));

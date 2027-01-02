@@ -36,7 +36,7 @@ export function createWorkoutOnce(
   return withoutPlanRowsOn400(body, send);
 }
 
-/** PUT /workouts/:id for a queued edit, with the same one resend. */
+/** PUT /workouts/:id for a queued edit and for Edit workout, with the same one resend. */
 export function updateWorkoutOnce(id: string, body: Record<string, unknown>) {
   return withoutPlanRowsOn400(body, (b) => workoutApi.update(id, b));
 }

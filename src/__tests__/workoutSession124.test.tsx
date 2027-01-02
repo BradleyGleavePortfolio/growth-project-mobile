@@ -34,7 +34,10 @@ jest.mock('../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: jest.requireActual('../theme/tokens').lightTokens,
     semanticColors: jest.requireActual('../theme/tokens').lightTokens }),
 }));
-jest.mock('../services/api', () => ({ __esModule: true, default: { put: jest.fn() } }));
+jest.mock('../services/api', () => {
+  const put = jest.fn();
+  return { __esModule: true, default: { put }, workoutApi: { update: (id: string, b: unknown) => put(`/workouts/${id}`, b) } };
+});
 jest.mock('../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { getById: jest.fn() } }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 

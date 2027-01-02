@@ -6,7 +6,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { WorkoutStackParamList } from '../../navigation/ClientNavigator';
 import { useTheme } from '../../theme/ThemeProvider';
 import HapticPressable from '../../components/HapticPressable';
-import api from '../../services/api';
 import { makeStyles as makeActiveStyles } from './active-workout/styles';
 import { layout, radius, schemeCard, schemeCardOutline, spacing, typography } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
@@ -18,8 +17,10 @@ import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } 
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { canSendAgain, refusalLines, refusalOf } from '../../offline/sync/refusal';
+import { updateWorkoutOnce } from '../../offline/sync/workoutSaveKey';
 import { REFUSAL_COPY } from '../../components/workout/refusalCopy';
 import { mast, MastheadBand } from './workouts/workoutStyleC';
+import { readRunExercise } from '../../utils/run/runLog';
 
 /** The server takes no more sets of one exercise (backend workout.dto.ts). */
 const MOST_SETS = 100;
@@ -79,6 +80,8 @@ export default function WorkoutHistoryEditScreen() {
   }), [sc]);
   const workout = useMemo(() => JSON.parse(route.params.workout) as LoggedWorkout, [route.params.workout]);
   const [exercises, setExercises] = useState(() => loggedWorkoutExercises(workout));
+  // RUN-LOG-M: a run has no sets to correct; its numbers stand in its note ("3.1 miles, 28 min").
+  const isRun = (exIdx: number) => !!readRunExercise(workout.exercises[exIdx]);
   const [notes, setNotes] = useState(workout.notes ?? '');
   const [saving, setSaving] = useState(false);
   const changed = useRef(false);
@@ -128,7 +131,7 @@ export default function WorkoutHistoryEditScreen() {
     sending.current = true;
     setSaving(true);
     try {
-      await api.put(`/workouts/${encodeURIComponent(workout.id)}`, loggedWorkoutEditPayload(workout, exercises, notes));
+      await updateWorkoutOnce(workout.id, loggedWorkoutEditPayload(workout, exercises, notes));
       void qc.invalidateQueries({ queryKey: ['workouts'] });
       changed.current = false;
       navigation.goBack();
@@ -162,16 +165,16 @@ export default function WorkoutHistoryEditScreen() {
       <Text style={[styles.previousSetText, { marginHorizontal: 20, marginBottom: 12 }]}>Correct saved sets, weights, reps and notes.</Text>
       {exercises.map((exercise, exIdx) => <View key={exIdx} style={styles.exerciseCard}>
         <Text style={own.cardTitle}>{exercise.exerciseName}</Text>
-        {exercise.sets.length === 0 ? <Text style={[styles.previousSetText, { marginTop: 12 }]}>No sets left</Text> : <View style={[styles.setHeaderRow, { marginTop: 12 }]}>
+        {isRun(exIdx) ? null : exercise.sets.length === 0 ? <Text style={[styles.previousSetText, { marginTop: 12 }]}>No sets left</Text> : <View style={[styles.setHeaderRow, { marginTop: 12 }]}>
           <Text style={[styles.setHeaderText, { width: 36 }]}>Set</Text>
           <Text style={[styles.setHeaderText, { flex: 1 }]}>Weight (lb)</Text>
           {/* LS-928 B1: a saved timed exercise is edited in seconds (K3-S-41). */}
           <Text style={[styles.setHeaderText, { flex: 1 }]}>{isTimedRow(exercise) ? 'Time (s)' : 'Reps'}</Text>
         </View>}
-        {exercise.sets.map((set, setIdx) => <SetLogger key={`${cuts[exIdx] ?? 0}-${setIdx}`} set={set} exIdx={exIdx} setIdx={setIdx} onUpdate={updateSet} onToggleComplete={() => undefined} colors={colors} styles={styles} hideCompletion editable={!saving} timed={isTimedRow(exercise)}
+        {(isRun(exIdx) ? [] : exercise.sets).map((set, setIdx) => <SetLogger key={`${cuts[exIdx] ?? 0}-${setIdx}`} set={set} exIdx={exIdx} setIdx={setIdx} onUpdate={updateSet} onToggleComplete={() => undefined} colors={colors} styles={styles} hideCompletion editable={!saving} timed={isTimedRow(exercise)}
           // The one set left in the workout has no remove: Train's "Delete this workout" removes a whole workout.
           onRemove={totalSets > 1 ? removeSet : undefined} exerciseName={exercise.exerciseName} />)}
-        {exercise.sets.length < MOST_SETS ? <HapticPressable intent="medium" style={[styles.addSetBtn, saving && own.off]} disabled={saving} onPress={() => addSet(exIdx)}
+        {exercise.sets.length < MOST_SETS && !isRun(exIdx) ? <HapticPressable intent="medium" style={[styles.addSetBtn, saving && own.off]} disabled={saving} onPress={() => addSet(exIdx)}
           accessibilityRole="button" accessibilityState={{ disabled: saving }} accessibilityLabel={`Add set to ${exercise.exerciseName}`}>
           <Ionicons name="add-outline" size={20} color={sc.textPrimary} />
           <Text style={styles.addSetText}>Add set</Text>
