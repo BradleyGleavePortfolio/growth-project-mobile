@@ -96,7 +96,7 @@ jest.mock('../storage/mmkv', () => {
 const mockInbox = { thread_id: 't', kind: 'coach_client', coach_id: 'coach-9', client_id: 'client-1', last_message: null, counterpart: { user_id: 'coach-9', display_name: 'Coach Nine' }, unread_count: 0, muted: false, muted_until: null, pinned: false, blocked_by_me: false, last_activity_at: null };
 jest.mock('../services/api', () => ({
   __esModule: true,
-  default: { get: async (url: string) => ({ data: { items: url === '/messages/inbox' ? [mockInbox] : [], next_cursor: null, total_unread: 0 } }), post: (u: string, b: Record<string, unknown>) => mockPost(u, b), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+  default: { get: async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { id: 'coach-9', name: 'Coach Nine' } : { items: url === '/messages/inbox' ? [mockInbox] : [], next_cursor: null, total_unread: 0 } }), post: (u: string, b: Record<string, unknown>) => mockPost(u, b), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
   messagesApi: { coachReview: async () => ({ data: {} }), markRead: async () => ({ data: {} }), list: async ({ before }: { before?: string }) => {
     if (mockServer.off) throw mockNoAnswer();
     if (mockServer.alone) throw Object.assign(mockNoAnswer(), { response: { status: 409, data: { code: 'NO_COACH_ASSIGNED' } } });
@@ -448,7 +448,7 @@ describe('sent', () => {
     expect([texts(), !!u.getByText('Waiting to send')]).toEqual([[], true]);
     await press('Not sent. Tap to send again');
     expect([!!u.getByText(/Sending…/), !!u.queryByLabelText('Not sent. Tap to send again')]).toEqual([true, false]);
-    await fireEvent.press(u.getByLabelText(/^Message: after/));
+    await fireEvent.press(u.getByLabelText(/^You\. Message: after/));
     await act(async () => mockServer.held[0]());
     await later(100);
     expect([texts(), mockServer.rows.length, kept()]).toEqual([['-', 'after'], 3, 2]);
@@ -570,13 +570,13 @@ describe('it does not go', () => {
     await pick(2);
     mockServer.says.link = ['hold', 'lost'];
     await send();
-    const row = /^2 photos\. Long press/;
+    const row = /^You\. 2 photos\. Long press/;
     expect(await options(row)).toEqual(['Send again', 'Cancel']);
     await act(async () => mockServer.held[0]());
     await later(100);
     await type('after');
     await send();
-    expect(await options(/^Message: after/)).toEqual(['Send again', 'Copy', 'Cancel']);
+    expect(await options(/^You\. Message: after/)).toEqual(['Send again', 'Copy', 'Cancel']);
     const menu = await hold(row);
     expect(menu.options).toEqual(['Send again', 'Delete', 'Cancel']);
     await menu.choose('Delete');
@@ -586,7 +586,7 @@ describe('it does not go', () => {
     await pick(1);
     await type('words');
     await send();
-    expect(await options(/^Photo\. Message: words/)).toEqual(['Send again', 'Copy', 'Delete', 'Cancel']);
+    expect(await options(/^You\. Photo\. Message: words/)).toEqual(['Send again', 'Copy', 'Delete', 'Cancel']);
   });
 
   it.each<[Kind, boolean]>([['link', true], ['put', true], ['send', false]])('Delete from a menu that was opened while it waited, tapped when the signal is back and it is on its way (%s): taken out while only its photos go up (%s), else it goes and the row says so', async (kind, away) => {
@@ -596,7 +596,7 @@ describe('it does not go', () => {
     await send();
     await type('after');
     await send();
-    const menu = await hold(/^2 photos\. Long press/);
+    const menu = await hold(/^You\. 2 photos\. Long press/);
     mockServer.says[kind] = ['hold'];
     await signal(true);
     await menu.choose('Delete');

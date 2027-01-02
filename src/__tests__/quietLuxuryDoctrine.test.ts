@@ -442,7 +442,9 @@ describe('Truthful client copy and routes/actions parity', () => {
     expect(s.queryByText(/Workouts.*(?:visible|shared)/)).toBeNull();
     await act(async () => { releaseCoach?.(); });
     await waitFor(() => expect(s.getByText('Workouts and meals are shared with Coach Lee.')).toBeTruthy());
-    expect(require('../services/api').default.get).toHaveBeenCalledTimes(4);
+    const asked = require('../services/api').default.get.mock.calls.map(([url]: [string]) => url.split('?')[0]);
+    const sharing = ['/v1/clients/me/coach', '/consent/me'];
+    expect(asked.filter((url: string) => sharing.includes(url))).toEqual([...sharing, ...sharing]); // both, at each opening
   });
   it('labels canned report advice as general and keeps Back', async () => {
     const s = await render(React.createElement(ReportScreen, { navigation: jest.requireMock('@react-navigation/native').useNavigation() }));

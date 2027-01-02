@@ -6,6 +6,7 @@ import {
   FlatList,
   ActivityIndicator,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, gold, layout, radius, typography } from '../../theme/tokens';
@@ -176,6 +177,7 @@ export default function FoodSearchView({
 }: Props) {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
+  const largeLetters = useWindowDimensions().fontScale > 1.3;
   const browseList = recentTab === 'recent' ? recentFoods : frequentFoods;
   const showList = searchQuery.length >= 2 ? searchResults : browseList;
   const showEmpty =
@@ -238,6 +240,7 @@ export default function FoodSearchView({
           ref={searchBox}
           style={styles.searchInput}
           placeholder="Search foods..."
+          accessibilityLabel="Search foods"
           placeholderTextColor={sc.textMuted}
           value={searchQuery}
           onChangeText={onSearchChange}
@@ -276,8 +279,8 @@ export default function FoodSearchView({
       )}
 
       {searchQuery.length < 2 && repeatMeal && repeatMeal.entries.length > 0 && onRepeatMeal ? (
-        <View style={styles.repeatCard}>
-          <View style={styles.repeatText}>
+        <View style={[styles.repeatCard, largeLetters && styles.repeatCardLarge]}>
+          <View style={largeLetters ? null : styles.repeatText}>
             <Text style={styles.repeatTitle}>{repeatMealTitle}</Text>
             <Text style={styles.repeatSubtitle} numberOfLines={2}>
               {repeatMeal.entries.map((e) => e.name).join(', ')} · {Math.round(repeatMeal.calories)} kcal
@@ -409,6 +412,7 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     backgroundColor: sc.bgSurface,
     gap: 12,
   },
+  repeatCardLarge: { flexDirection: 'column', alignItems: 'stretch' }, // the button goes under its text
   repeatText: { flex: 1 },
   repeatTitle: { ...typography.h3, color: sc.textPrimary },
   repeatSubtitle: { fontSize: 13, lineHeight: 19, color: colors.graphite, marginTop: 2, fontVariant: ['tabular-nums'] },

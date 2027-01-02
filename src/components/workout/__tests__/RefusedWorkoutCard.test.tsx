@@ -155,7 +155,7 @@ describe('the card, every refused state', () => {
     expect(view.queryByTestId('refused-sheet')).toBeNull();
   });
 
-  it('C3: a timed exercise reads "3 × 60 sec" in the sheet, as the Train tab writes it; reps rows as before', async () => {
+  it('C3: a timed exercise reads "3 × 1 min" in the sheet, as the Train tab writes it; reps rows as before', async () => {
     const timedBody = {
       date: '2026-10-10', workout_name: 'Core A', workout_type: 'strength', duration_minutes: 20, notes: '',
       exercises: [
@@ -172,14 +172,14 @@ describe('the card, every refused state', () => {
       { id: 'other', exercises: [row(0, 'reps')] },
       { id: 'as1', snapshot_source: true, exercises: [row(0, 'seconds'), row(1, 'reps'), row(2, 'seconds')] },
     ] as never;
-    expect(refusedView(timedBody, assignments).rows.map((r) => r.line)).toEqual(['3 × 60 sec', '3 × 10', '2 × 40 sec · 50 lb', '2 × 8']);
+    expect(refusedView(timedBody, assignments).rows.map((r) => r.line)).toEqual(['3 × 1 min', '3 × 10', '2 × 40 sec · 50 lb', '2 × 8']);
     // Not loaded yet (the tab's first read): reps, as before.
     expect(refusedView(timedBody).rows.map((r) => r.line)).toEqual(['3 × 60', '3 × 10', '2 × 40 · 50 lb', '2 × 8']);
     mockList.mockResolvedValue([{ id: 't', body: timedBody, refusal: invalid().refusal }]);
     const view = await render(<RefusedWorkoutCard assignments={assignments} />);
     await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
     await act(async () => { fireEvent.press(view.getByTestId('refused-card-open')); });
-    expect(view.getByText('3 × 60 sec')).toBeTruthy();
+    expect(view.getByText('3 × 1 min')).toBeTruthy();
     expect(view.getByText('3 × 10')).toBeTruthy();
   });
 

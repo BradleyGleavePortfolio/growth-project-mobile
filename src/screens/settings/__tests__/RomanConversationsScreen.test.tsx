@@ -14,6 +14,7 @@ import { compareChats, useRomanChats } from '../useRomanChats';
 import { failureView, ROMAN_CHATS_COPY, chatDateLabel, chatIdentity, type RomanChatsOp } from '../romanChatsCopy';
 import { romanChatsEvents } from '../romanChatsEvents';
 import { authEvents } from '../../../utils/authEvents';
+import { clearUserCache, setUserCache } from '../../../lib/userCache';
 import { authEpoch, type AccountBinding } from '../../../services/accountBinding';
 import { captureError } from '../../../services/sentry';
 import { __erasesInFlightForTests } from '../romanEraseTracker';
@@ -133,6 +134,16 @@ describe('list', () => {
       expect(screen.getByTestId('roman-chats-intro').props.numberOfLines).toBeUndefined();
     },
   );
+
+  it.each(['coach', 'owner'])('REFINE-3-3: a %s, also one with a coach of their own on file, reads no "Your coach never sees them"', async (role) => {
+    await setUserCache({ id: 'user-a', email: 'coach@example.test', role, coach_id: 'coach-1' });
+    const screen = await renderScreen(makeApi());
+    await screen.findByTestId('roman-chat-row-ca1');
+    await waitFor(() => expect(screen.getByTestId('roman-chats-intro').props.children).toBe(
+      'Your conversations with Roman are kept until you delete them or your account. Deleting a conversation removes it for good.',
+    ));
+    await clearUserCache();
+  });
 
   it('uses calm hairline rows and keeps Back reachable', async () => {
     const screen = await renderScreen(makeApi());

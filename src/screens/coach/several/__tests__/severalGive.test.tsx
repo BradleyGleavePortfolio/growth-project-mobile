@@ -277,7 +277,7 @@ describe('3: a program', () => {
     await fireEvent.press(screen.getByLabelText('Assign to 1 client'));
     await settle();
     expect(pages().at(-1)).toBe('ProgramAssign');
-    expect(screen.getByText('1 assigned')).toBeTruthy();
+    expect(screen.getAllByText('1 assigned')).toHaveLength(2); // the heading and the foot
   });
 
   it.each([['not_your_client', 'This person is not on your client list, so the program was not assigned.'], ['client_not_found', 'This client account no longer exists.']])('GIVE-REASON-M 5: opened from Programs, %s reads the sentence of the server', async (code, message) => {

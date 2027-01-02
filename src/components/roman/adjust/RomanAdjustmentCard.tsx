@@ -72,6 +72,8 @@ type Pending =
 type Mode = 'idle' | 'editing' | 'reasons' | 'countdown' | 'sending';
 
 const PCT_CHOICES = [10, 15, 20, 25, 30] as const;
+/** A choice is 36 high: with this it is 44 to touch. */
+const TOUCH = { top: 4, bottom: 4 } as const;
 
 export default function RomanAdjustmentCard({ proposal, onSettled, onChanged, deps, testID = 'roman-adjust-card' }: RomanAdjustmentCardProps) {
   const d = useMemo(() => ({ ...DEFAULT_DEPS, ...deps }), [deps]);
@@ -239,7 +241,8 @@ export default function RomanAdjustmentCard({ proposal, onSettled, onChanged, de
                   setEditSets({});
                 }}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: editPct === p && Object.keys(editSets).length === 0 }}
+                accessibilityState={{ checked: editPct === p && Object.keys(editSets).length === 0 }}
+                hitSlop={TOUCH}
                 style={[styles.choice, editPct === p && Object.keys(editSets).length === 0 ? styles.choiceOn : null]}
                 testID={`${testID}-pct-${p}`}
               >
@@ -291,7 +294,7 @@ export default function RomanAdjustmentCard({ proposal, onSettled, onChanged, de
           <Text style={styles.panelTitle}>Why dismiss it?</Text>
           <View style={styles.chips}>
             {DISMISS_REASONS.map((r) => (
-              <Pressable key={r.value} onPress={() => startCountdown({ kind: 'dismiss', reason: r.value })} accessibilityRole="button" style={styles.choice} testID={`${testID}-reason-${r.value}`}>
+              <Pressable key={r.value} onPress={() => startCountdown({ kind: 'dismiss', reason: r.value })} accessibilityRole="button" hitSlop={TOUCH} style={styles.choice} testID={`${testID}-reason-${r.value}`}>
                 <Text style={styles.choiceText}>{r.label}</Text>
               </Pressable>
             ))}

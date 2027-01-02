@@ -182,8 +182,8 @@ describe('from the Calendar to a booked session', () => {
     await waitFor(() => road.page().getByTestId('calendar-book-done'));
     expect(road.front().stack).toEqual(['CalendarHome', 'CalendarBook']);
     await fireEvent.press(road.page().getByTestId('calendar-book-finish'));
-    expect(road.front().stack).toEqual(['CalendarHome', 'CalendarBook', 'CalendarSession']);
-    await road.back();
+    // CLIENT-MENDS-M: the session stands in place of the page that said Booked; Back never leads to that page again.
+    expect(road.front().stack).toEqual(['CalendarHome', 'CalendarSession']);
     await road.back();
     expect(road.front().stack).toEqual(['CalendarHome']);
   });

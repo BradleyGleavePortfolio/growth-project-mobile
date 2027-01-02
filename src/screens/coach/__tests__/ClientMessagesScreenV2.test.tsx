@@ -156,6 +156,20 @@ describe('ClientMessagesScreen with messaging_core_v2 ON', () => {
     await waitFor(() => expect(postMock).toHaveBeenCalledWith(`${BASE}/read`, { up_to_message_id: 'm4' }, expect.anything()));
   });
 
+  it('REAL-MENDS: the number on Messages is asked for after the server has taken the chat as read, never before', async () => {
+    const { onUnreadWanted } = require('../../../navigation/coachInbox');
+    const asked = jest.fn();
+    onUnreadWanted.add(asked);
+    let taken: (v: unknown) => void = () => undefined;
+    postMock.mockImplementationOnce(() => new Promise((r) => { taken = r; }));
+    await render(<ClientMessagesScreen />);
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(`${BASE}/read`, { up_to_message_id: 'm3' }, expect.anything()));
+    expect(asked).not.toHaveBeenCalled();
+    await act(async () => taken({ data: {} }));
+    expect(asked.mock.calls).toEqual([[true]]);
+    onUnreadWanted.delete(asked);
+  });
+
   it('sides from sender_id: client message offers report, own message edit and delete; tombstone, Edited, read-up-to', async () => {
     const { findByLabelText, getByLabelText, queryByLabelText, getByText } = await render(<ClientMessagesScreen />);
     expect(getByText('Message deleted')).toBeTruthy();

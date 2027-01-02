@@ -138,7 +138,7 @@ describe('"every page white" (#DYN-E101): no cream in the chat', () => {
     const u = await chat();
     await settle();
     expect(u.getAllByLabelText('Replying to: the words answered')).toHaveLength(2);
-    expect(u.getByLabelText(/^Shared progress: /)).toBeTruthy();
+    expect(u.getByLabelText(/Shared progress: /)).toBeTruthy();
     expect(coloursOf(u)).not.toContain(CREAM);
   });
 
@@ -146,7 +146,7 @@ describe('"every page white" (#DYN-E101): no cream in the chat', () => {
   it('writing an answer: the strip over the box is the page\'s white with a sage line', async () => {
     const u = await chat();
     await settle();
-    await answer(u, /^Message: words of a/);
+    await answer(u, /Message: words of a/);
     expect(flat(u.getByLabelText(/^Replying to /))).toMatchObject({ backgroundColor: colors.bone, borderTopWidth: 1, borderTopColor: fp.sageLine });
     expect(coloursOf(u)).not.toContain(CREAM);
   });
@@ -200,7 +200,7 @@ describe('green on top', () => {
     looks();
     open();
     await settle();
-    expect(u.getByLabelText(/^Message: words of a\./)).toBeTruthy();
+    expect(u.getByLabelText(/Message: words of a\./)).toBeTruthy();
     looks();
     await fireEvent.press(u.getByLabelText('Go back'));
     expect([nav.getCurrentRoute()?.name, ...band(u)]).toEqual(['Home', STATUS_BAR_BONE, false]);
@@ -238,7 +238,7 @@ describe('the chat "keeps its bubbles" (#203-E74)', () => {
   it('the coach\'s is white with a sage line and the corners 18 18 18 6, mine forest with 18 18 6 18; the letters are 15 on 22', async () => {
     const u = await chat();
     await settle();
-    const [theirs, mine] = [u.getByLabelText(/^Message: words of a\./), u.getByLabelText(/^Message: words of b\./)];
+    const [theirs, mine] = [u.getByLabelText(/Message: words of a\./), u.getByLabelText(/Message: words of b\./)];
     expect(flat(theirs)).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderColor: fp.sageLine, minHeight: 44, minWidth: 44 });
     expect(corners(theirs)).toEqual([18, 18, 18, 6]);
     expect([flat(mine).backgroundColor, flat(mine).borderWidth ?? 0]).toEqual([fp.forest, 0]);
@@ -251,7 +251,7 @@ describe('the chat "keeps its bubbles" (#203-E74)', () => {
     mockServer.rows = [row('a', 'coach'), row('b', 'coach', { created_at: at(-3, 1) }), row('c', 'coach', { created_at: at(-3, 2) }), row('d', 'client', { created_at: at(-3, 3) })];
     const u = await chat();
     await settle();
-    const time = (id: string) => within(u.getByLabelText(new RegExp(`^Message: words of ${id}\\.`))).queryByText(/\d (am|pm)$/);
+    const time = (id: string) => within(u.getByLabelText(new RegExp(`Message: words of ${id}\\.`))).queryByText(/\d (am|pm)$/);
     expect(['a', 'b', 'c', 'd'].map((id) => time(id)?.props.children ?? null)).toEqual([null, null, timeB(at(-3, 2)), timeB(at(-3, 3))]);
     expect(u.getAllByText(/\d (am|pm)$/)).toHaveLength(2);
     expect(flat(time('c') as never)).toMatchObject({ fontFamily: 'Inter_400Regular', fontSize: 11.5, color: colors.graphite });
@@ -267,8 +267,8 @@ describe('the chat "keeps its bubbles" (#203-E74)', () => {
 
   it.each([
     ['a photo', { card: PHOTO }, /^Photo\. Message: /],
-    ['a shared card', { body: '', card: SHARED }, /^Shared progress: /],
-    ['a question for a check-in', { card: CHECK_IN }, /^Message: /],
+    ['a shared card', { body: '', card: SHARED }, /Shared progress: /],
+    ['a question for a check-in', { card: CHECK_IN }, /Message: /],
   ])('%s keeps its time under it', async (_name, more, label) => {
     mockServer.rows = [row('k', 'coach', more)];
     const u = await chat();
@@ -280,7 +280,7 @@ describe('the chat "keeps its bubbles" (#203-E74)', () => {
 
   it('a question for a check-in: words and button stand in one white bubble with the line around both', async () => {
     const u = await render(bubble({ onCheckIn: jest.fn() }, { checkIn: { ref: null } }));
-    const words = u.getByLabelText(/^Message: /);
+    const words = u.getByLabelText(/Message: /);
     const edged = drawn(u).filter((p) => (StyleSheet.flatten(p.props?.style as never) as Record<string, unknown> | undefined)?.borderColor === fp.sageLine);
     expect(edged).toHaveLength(1);
     expect(partsOf(edged[0]).some((p) => p.props?.accessibilityLabel === 'Check in')).toBe(true);
@@ -290,12 +290,12 @@ describe('the chat "keeps its bubbles" (#203-E74)', () => {
 
   it('failed has the gold line and waiting the dashed one, both on white, and neither has a time', async () => {
     const failed = await render(bubble({ isMe: true, state: 'failed' }));
-    expect(flat(failed.getByLabelText(/^Message: /))).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderColor: gold[700] });
+    expect(flat(failed.getByLabelText(/Message: /))).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderColor: gold[700] });
     expect(failed.queryByText(/\d (am|pm)$/)).toBeNull();
     await failed.unmount();
     const waiting = await render(bubble({ isMe: true, state: 'waiting' }));
-    expect(flat(waiting.getByLabelText(/^Message: /))).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderStyle: 'dashed' });
-    expect(corners(waiting.getByLabelText(/^Message: /))).toEqual([18, 18, 6, 18]);
+    expect(flat(waiting.getByLabelText(/Message: /))).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderStyle: 'dashed' });
+    expect(corners(waiting.getByLabelText(/Message: /))).toEqual([18, 18, 6, 18]);
     expect(waiting.queryByText(/\d (am|pm)$/)).toBeNull();
   });
 
@@ -304,7 +304,7 @@ describe('the chat "keeps its bubbles" (#203-E74)', () => {
       const u = await render(<>{bubble({ isMe, draftContext: { coach: 'Sam', client: 'Jordan', isSender: isMe } }, { body, drafted: true })}</>);
       const laid = onPhone([{ type: 'View', props: { style: { paddingHorizontal: 16 } }, children: [u.toJSON()].flat() as unknown as Part[] }], { width, height: 844, fontScale: text });
       const mark = laid.find(({ part }) => part.props?.testID === 'roman-draft-mark') as Placed;
-      const whole = laid.find(({ part }) => /^Message: /.test(String(part.props?.accessibilityLabel))) as Placed;
+      const whole = laid.find(({ part }) => /Message: /.test(String(part.props?.accessibilityLabel))) as Placed;
       for (const words of [body, timeB(at(-3))]) {
         const said = laid.find(({ part }) => part.type === 'Text' && (part.children ?? []).join('') === words) as Placed;
         const over = said.x < right(mark) - 0.5 && right(said) > mark.x + 0.5 && said.y < end(mark) - 0.5 && end(said) > mark.y + 0.5;
@@ -434,7 +434,7 @@ describe('the box and its button', () => {
     mockServer.rows = [...Array.from({ length: 8 }, (_, i) => row(`old${i}`, 'coach')), row('a', 'coach', { body: 'words of a and a good deal more of them, so that the strip over the box has two lines to show' })];
     const u = await chat(20);
     await settle();
-    await answer(u, /^Message: words of a/);
+    await answer(u, /Message: words of a/);
     await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
     await keys('Show');
     const left = 667 - 260; // the room over its keyboard

@@ -10,7 +10,9 @@ const mockAccount = { id: 'client-A' };
 const mockSend = jest.fn();
 jest.mock('../../api/messagingV2Api', () => ({ ...jest.requireActual('../../api/messagingV2Api'), messagingV2Api: { sendMessage: (...a: unknown[]) => mockSend(...a) } }));
 jest.mock('../../lib/userCache', () => ({ readUserCacheSync: () => mockAccount, readUserCache: async () => mockAccount, clearUserCache: async () => undefined, patchUserCache: async () => undefined }));
-jest.mock('../api', () => ({ usersApi: { updatePushToken: jest.fn(async () => ({ data: {} })) }, profileApi: { get: jest.fn() } }));
+/** Who the coach is now: asked before each send (UNSENT-STAYS). */
+const mockCoach = { data: { id: 'coach-1', name: 'Sam Rivera', avatar_url: null } };
+jest.mock('../api', () => ({ __esModule: true, default: { get: async () => mockCoach }, usersApi: { updatePushToken: jest.fn(async () => ({ data: {} })) }, profileApi: { get: jest.fn() } }));
 jest.mock('../sentry', () => ({ setSentryUser: jest.fn() }));
 jest.mock('../../lib/analytics', () => ({ reset: jest.fn(), track: jest.fn() }));
 jest.mock('../../offline/sync/sync-engine', () => ({ deleteWorkoutLogsForUser: jest.fn(async () => 0), countQueuedWorkouts: jest.fn(async () => 0), pushQueuedWorkouts: jest.fn(async () => undefined) }));

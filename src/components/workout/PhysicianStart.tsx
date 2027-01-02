@@ -2,6 +2,7 @@
  * LAST-MENDS-1: what stands at every button that starts a workout while the client waits for the physician's OK (hooks/usePhysicianOk.ts).
  * One look on Home, on Train and on the page before a workout: the plan page's line over the button, the button in outline and
  * "I have the OK" under it. Nothing is locked. Until the health answers are known the button is in outline without the words.
+ * FAST-OK (#CABO-E86): the Fasting page has the same line, and there the button waits too: no fast starts before the OK.
  */
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -13,7 +14,7 @@ import { typography } from '../../theme/tokens';
 import { TextLink } from '../../ui';
 
 /** The plan page's own line, without its second sentence on the coach. */
-const LINE = fillCopy(REVEAL_COPY.physicianStart, { coachless: true });
+export const PHYSICIAN_LINE = fillCopy(REVEAL_COPY.physicianStart, { coachless: true });
 /** The finger's reach past "I have the OK": nothing on the upper side, where the button ends 3 pt above it. */
 const REACH = { top: 0, bottom: 8, left: 8, right: 8 };
 
@@ -37,7 +38,7 @@ export function PhysicianStart({ physician, starts = true, dark = false, left = 
   return (
     <>
       {/* It grows as far as the words of the button under it, so that the button stays over the tab bar at the largest letters. */}
-      {waits ? <Text testID={`${on}-physician-line`} maxFontSizeMultiplier={1.6} style={[styles.line, left && styles.left, { color: dark ? sc.textOnAccent : sc.textPrimary }]}>{LINE}</Text> : null}
+      {waits ? <Text testID={`${on}-physician-line`} maxFontSizeMultiplier={1.6} style={[styles.line, left && styles.left, { color: dark ? sc.textOnAccent : sc.textPrimary }]}>{PHYSICIAN_LINE}</Text> : null}
       {children(waits || (!!asked && !asked.known))}
       {waits ? (
         <TextLink label="I have the OK" tone={dark ? 'onForest' : 'accent'} labelStyle={[styles.ok, left && styles.left]} align={left ? 'start' : 'center'} onPress={asked!.haveIt} hitSlop={REACH} style={[styles.link, left && styles.edge]} testID={`${on}-physician-ok`} />

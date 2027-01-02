@@ -147,6 +147,8 @@ export interface MessageActionInput {
   createdAt: string;
   /** Unsent, and it can be taken out of the line (a message with photos). */
   removable?: boolean;
+  /** Unsent for good: it was written for an earlier coach (UNSENT-STAYS). */
+  stays?: boolean;
   now?: number;
 }
 
@@ -164,7 +166,7 @@ const OPT: Record<string, ActionMenuOption> = {
 
 export function messageActionOptions(m: MessageActionInput): ActionMenuOption[] {
   // An unsent message can only be sent again (same key: never a duplicate), copied (a card has no text) or taken out.
-  if (m.pending) return [OPT.retry, ...(m.hasText ? [OPT.copy] : []), ...(m.removable ? [OPT.remove] : [])];
+  if (m.pending) return [...(m.stays ? [] : [OPT.retry]), ...(m.hasText ? [OPT.copy] : []), ...(m.removable ? [OPT.remove] : [])];
   if (m.deleted) return m.isMine ? [] : [OPT.report];
   const own = m.isMine && withinEditWindow(m.createdAt, m.now);
   const keys = ['reply', m.hasText && 'copy', own && m.hasText && 'edit', m.pinned ? 'unpin' : 'pin', own && 'delete', !m.isMine && 'report'];

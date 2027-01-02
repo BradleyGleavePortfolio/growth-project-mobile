@@ -51,7 +51,7 @@ export function SleepConsistencyCard({ consistency, colors, revealDelay = 0, emp
           </Text>
         </View>
       </View>
-      <Text style={[styles.footnote, c?.note]}>Across the last {consistency.nights} night{consistency.nights === 1 ? '' : 's'}</Text>
+      {consistency.nights > 0 ? <Text style={[styles.footnote, c?.note]}>Across the last {consistency.nights} night{consistency.nights === 1 ? '' : 's'}</Text> : null}
     </SrCard>
   );
 }

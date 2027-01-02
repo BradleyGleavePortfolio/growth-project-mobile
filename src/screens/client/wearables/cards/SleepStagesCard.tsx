@@ -13,7 +13,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
 import { SrCard, useSrStyleC } from './SrCard';
 import { RECOVERY_PALETTE } from '../recoveryTheme';
-import { STAGE_COLORS } from '../wearablesTheme';
+import { AWAKE_EDGE, STAGE_COLORS } from '../wearablesTheme';
 import { formatMinutes, type SleepStagesView } from '../recoveryData';
 
 export interface SleepStagesCardProps {
@@ -49,17 +49,17 @@ export function SleepStagesCard({ stages, colors, revealDelay = 0, emptyText }: 
               <View
                 key={slice.key}
                 testID={`sleep-stage-${slice.key}`}
-                style={{
-                  flex: Math.max(slice.fraction, 0.001),
-                  backgroundColor: STAGE_COLORS[slice.key],
-                }}
+                style={[
+                  { flex: Math.max(slice.fraction, 0.001), backgroundColor: STAGE_COLORS[slice.key] },
+                  slice.key === 'awake' && [styles.hollow, styles.barEnd, stages.slices.length === 1 && styles.barStart],
+                ]}
               />
             ))}
           </View>
           <View style={styles.legend}>
             {stages.slices.map((slice) => (
               <View key={slice.key} style={styles.legendItem}>
-                <View testID={`sleep-stage-dot-${slice.key}`} style={[styles.dot, { backgroundColor: STAGE_COLORS[slice.key] }]} />
+                <View testID={`sleep-stage-dot-${slice.key}`} style={[styles.dot, { backgroundColor: STAGE_COLORS[slice.key] }, slice.key === 'awake' && styles.hollow]} />
                 <Text style={[styles.legendLabel, c?.legend]}>{slice.label}</Text>
                 <Text style={[styles.legendValue, c?.note]}>{formatMinutes(slice.minutes)}</Text>
               </View>
@@ -88,6 +88,10 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: 7,
       overflow: 'hidden',
     },
+    hollow: { borderWidth: 1.5, borderColor: AWAKE_EDGE },
+    // Awake is the last in the bar: its edge follows the round end, and the other end too when it stands alone.
+    barEnd: { borderTopRightRadius: 7, borderBottomRightRadius: 7 },
+    barStart: { borderTopLeftRadius: 7, borderBottomLeftRadius: 7 },
     legend: { marginTop: 14, gap: 8 },
     legendItem: { flexDirection: 'row', alignItems: 'center' },
     dot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },

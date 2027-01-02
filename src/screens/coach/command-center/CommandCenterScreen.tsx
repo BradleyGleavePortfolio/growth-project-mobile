@@ -89,6 +89,8 @@ export default function CommandCenterScreen({
   // stack (`initial: false` keeps the Clients list under it for Back); a thread
   // opens through openInboxChat (CHATS-MESSAGES).
   const navigation = useNavigation<BottomTabNavigationProp<CoachTabParamList>>();
+  // The views over the Home (Streaks, At risk, Actions) are no pages of their own: the Home tab on the bar leads back.
+  React.useEffect(() => navigation.addListener?.('tabPress', () => setActiveTab('overview')), [navigation]);
   const { semanticColors: sc } = useTheme();
   const selectClient =
     onSelectClient ??

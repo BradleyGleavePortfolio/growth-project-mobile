@@ -585,18 +585,18 @@ describe("MoneyScreen", () => {
     Dimensions.set({ window: before });
   });
 
-  it("PK-2a: Buy more credits is one tap from the Money root and opens the credit pack checkout", async () => {
+  it("PK-2a: Buy more AI credits is one tap from the Money root and opens the credit pack checkout", async () => {
     routeGets();
     mockPacksHidden = false;
     const { findByTestId, getByText } = await render(<MoneyScreen />);
     const row = await findByTestId("money-buy-credits");
     expect(row.props.accessibilityLabel).toBe("Buy more AI credits");
-    getByText("Buy more credits");
+    getByText("Buy more AI credits");
     await fireEvent.press(row);
     expect(mockNavigate).toHaveBeenCalledWith("CreditPackCheckout", undefined);
   });
 
-  it("PK-2a: no Buy more credits row where the build may not sell credit packs", async () => {
+  it("PK-2a: no Buy more AI credits row where the build may not sell credit packs", async () => {
     routeGets();
     mockPacksHidden = true;
     const { findByTestId, queryByTestId } = await render(<MoneyScreen />);

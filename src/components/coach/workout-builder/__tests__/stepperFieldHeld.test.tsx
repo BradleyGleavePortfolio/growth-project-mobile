@@ -5,7 +5,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import StepperField from '../StepperField';
 import { lightTokens } from '../../../../theme/tokens';
 
-type Line = Omit<ComponentProps<typeof StepperField>, 'sc' | 'onChange'>;
+type Line = Omit<ComponentProps<typeof StepperField>, 'sc' | 'onChange' | 'step'> & { step: number };
 /** Each line, then what is typed into its box and the number of it. The rest of the client's day has no box. */
 const LINES: [string, Line, [string, string, number] | null][] = [
   ['a count of the builder', { label: 'Sets', spoken: 'sets', value: 3, step: 1, min: 1 }, ['Sets', '12', 12]],
