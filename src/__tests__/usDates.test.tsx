@@ -96,7 +96,7 @@ describe(`on a phone in ${ZONE}`, () => {
     const at = new Date(day).toISOString();
     const view = await render(<ActivityBars data={{ series: [{
       metric: 'STEPS', unit: 'count', provider_used: 'OURA', sample_count: 1,
-      samples: [{ provider: 'OURA', value: 4000, start_at: at, end_at: at }],
+      samples: [{ provider: 'OURA', value: 4000, start_at: at, end_at: new Date(day + 86_399_999).toISOString() }],
     }] } as never} />);
     expect(view.getByText('Wed, Oct 14')).toBeTruthy();
   });

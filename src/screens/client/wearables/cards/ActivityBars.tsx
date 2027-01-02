@@ -4,7 +4,7 @@ import type { SamplesResponse } from '../../../../api/wearablesSamplesApi';
 import { useTheme } from '../../../../theme/useTheme';
 import QuietBar from '../../../../ui/progress/QuietBar';
 import { dateText } from '../../../../utils/date';
-import { seriesPoints } from '../seriesSummary';
+import { dayTotals } from '../seriesSummary';
 import { STARTER_GOALS, type ActivityTargets } from '../starterGoals';
 
 const METRICS = [
@@ -25,16 +25,15 @@ export default function ActivityBars({ data, targets, isLoading = false }: Props
   return (
     <View style={styles.wrap}>
       {METRICS.map(({ metric, label, unit }) => {
-        const points = seriesPoints(data?.series.find((s) => s.metric === metric));
-        const latest = points[points.length - 1];
+        const latest = dayTotals(data?.series.find((s) => s.metric === metric)).pop();
         const supplied = targets?.[metric];
         const hasTarget = supplied != null && Number.isFinite(supplied) && supplied > 0;
         const target = hasTarget ? supplied : STARTER_GOALS[metric];
-        const value = latest ? `${Math.round(latest.y).toLocaleString('en-US')} ${unit}` : '—';
-        const date = isLoading ? 'Loading samples' : latest ? dateText(latest.x, 'shortDay', 'UTC') : 'No sample yet';
+        const value = latest ? `${Math.round(latest.total).toLocaleString('en-US')} ${unit}` : '—';
+        const date = isLoading ? 'Loading samples' : latest ? dateText(latest.date, 'shortDay') : 'No sample yet';
         return (
           <View key={metric} style={styles.metric}>
-            <QuietBar label={label} value={value} current={latest?.y ?? 0} target={target} />
+            <QuietBar label={label} value={value} current={latest?.total ?? 0} target={target} />
             <View style={styles.meta}>
               <Text style={[styles.detail, { color: sc.textMuted }]}>{date}</Text>
               <Text style={[styles.detail, { color: sc.textMuted }]}>

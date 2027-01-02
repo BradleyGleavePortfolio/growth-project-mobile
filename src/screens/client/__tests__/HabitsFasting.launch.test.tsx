@@ -34,6 +34,7 @@ jest.mock('../../../services/api', () => ({
   },
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: false, haveIt: jest.fn(), ask: jest.fn(async () => undefined) }) }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({
     entitlementActive: true, status: 'active', confirmedActive: true, refreshEntitlement: jest.fn(),
