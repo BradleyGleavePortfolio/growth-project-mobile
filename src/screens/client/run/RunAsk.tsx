@@ -119,7 +119,7 @@ export function KindPage({ last, more, now, line, system, onMore, onKind, onUnit
     <RunFrame testID="run-kind" {...top}>
       <Question text={w.which} short={LOW} style={more || now || low ? undefined : local.which} />
       {line ? <Text allowFontScaling={false} style={[inter(small, c.soft), local.day]}>{line}</Text> : null}
-      <View style={local.air} />
+      <View style={[local.air, low && local.little]} />
       {rows.map((kind, i) => row(kind, !more && i === 0 && first ? w.lastTime(facts) : ''))}
       {more ? null : row(null)}
       {onUnits && !more ? (
@@ -276,10 +276,12 @@ function ClockPage({ answers, onAnswer, onLeave, onMore, onBack }: RunAskProps) 
 
 const local = StyleSheet.create({
   air: { flex: 1, minHeight: 20 },
+  /** Low: the last answer and the two units stay whole on one page. */
+  little: { minHeight: 6 },
   which: { marginTop: 60 },
   kind: { minHeight: 66, justifyContent: 'center' },
   low: { minHeight: 56 },
-  short: { minHeight: 50 },
+  short: { minHeight: 48 },
   last: { marginHorizontal: -14, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 },
   units: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
