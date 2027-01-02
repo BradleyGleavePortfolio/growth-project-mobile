@@ -12,14 +12,14 @@
  * erases the chat the turns came from, they go (useCopilotAsk) and so does a question put back in the composer.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, useNavigation, useRoute, type ParamListBase, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { forestPop, layout, pathTint, radius } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
+import { startPulse } from '../../ui/skeletons/pulse';
 import EmptyState from '../../components/EmptyState';
 import { AI_REFUSAL_ACTIONS } from '../../components/ai/AiRefusalNotice';
 import CopilotComposer from '../../components/copilot/CopilotComposer';
@@ -120,7 +120,7 @@ function LedgerLoading({ label, rows, testID }: { label: string; rows: number; t
   // The Skeleton's Reduce Motion rule on the ledger's palette: a gentle 0.7 to 1 pulse over 1.5 s once the probe says
   // motion is fine (or the probe fails), a steady 0.7 when Reduce Motion is on.
   const [still, setStill] = useState<boolean | null>(null);
-  const pulse = useSharedValue(0.7);
+  const fade = useRef(new Animated.Value(0.7)).current;
   useEffect(() => {
     let live = true;
     // Only a plain "no" from the probe starts the pulse; a probe that throws keeps motion on, as the Skeleton does.
@@ -129,15 +129,15 @@ function LedgerLoading({ label, rows, testID }: { label: string; rows: number; t
     return () => { live = false; sub?.remove(); };
   }, []);
   useEffect(() => {
-    if (still === null) return;
-    pulse.value = still ? 0.7 : withRepeat(withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.sin) }), -1, true);
-  }, [pulse, still]);
-  const fade = useAnimatedStyle(() => ({ opacity: pulse.value }));
+    if (still === null) return undefined;
+    if (still) { fade.setValue(0.7); return undefined; }
+    return startPulse(fade);
+  }, [fade, still]);
   return (
     <View accessible accessibilityLabel={label} testID={testID}
       style={[s.card, { backgroundColor: ledger.card, borderColor: ledger.line }]}>
       {Array.from({ length: rows }, (_, i) => (
-        <Animated.View key={i} style={[s.bones, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: ledger.line }, fade]}
+        <Animated.View key={i} style={[s.bones, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: ledger.line }, { opacity: fade }]}
           testID={`${testID}-row`}>
           <View style={[s.bone, s.boneLong, { backgroundColor: ledger.line }]} testID={`${testID}-bar`} />
           <View style={[s.bone, s.boneShort, { backgroundColor: ledger.line }]} testID={`${testID}-bar`} />

@@ -11,8 +11,10 @@ wait time and eliminating layout shift.
 
 ## Architecture
 
-All skeletons are built on `react-native-reanimated` (bundled with Expo SDK 51).
-No additional npm dependency is introduced.
+All skeletons pulse with React Native's own `Animated` on the native driver
+(`src/ui/skeletons/pulse.ts` says why not with `react-native-reanimated`: on Android
+its endless pulse could take the whole app down to an empty page when the loaded
+content replaced the placeholder). No additional npm dependency is introduced.
 
 ### Pulse animation
 

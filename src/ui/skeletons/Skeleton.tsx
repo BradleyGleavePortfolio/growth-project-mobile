@@ -2,8 +2,8 @@
  * Skeleton — primitive animated placeholder block.
  *
  * Pulses opacity between a lighter and slightly darker variant of the
- * theme `bone` token over 1 500 ms using `react-native-reanimated` directly.
- * No third-party skeleton library is required.
+ * theme `bone` token, 1 500 ms each way, on the native driver (pulse.ts says
+ * why not through Reanimated). No third-party skeleton library is required.
  *
  * Props:
  *   width        — numeric px or DimensionValue (e.g. '100%')
@@ -20,17 +20,11 @@
  *   <SkeletonScreen />        — full-screen centered list placeholder
  */
 
-import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, DimensionValue, StyleSheet, View } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withRepeat,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, DimensionValue, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { logger } from '../../utils/logger';
+import { startPulse } from './pulse';
 
 export interface SkeletonProps {
   width: DimensionValue;
@@ -54,7 +48,7 @@ export function Skeleton({ width, height, borderRadius = 2, testID }: SkeletonPr
   // bone = Colors.background — lighter shimmer stays close to bone, darker shimmer
   // steps slightly toward cream (#F1E8D5). We express this purely via opacity
   // over a cream-tinted background so we never hardcode hex values.
-  const opacity = useSharedValue(0.4);
+  const opacity = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
     let mounted = true;
@@ -82,22 +76,11 @@ export function Skeleton({ width, height, borderRadius = 2, testID }: SkeletonPr
   useEffect(() => {
     if (reduceMotion) {
       // Hold a steady, legible opacity — no looping animation under Reduce Motion.
-      opacity.value = 0.7;
-      return;
+      opacity.setValue(0.7);
+      return undefined;
     }
-    opacity.value = withRepeat(
-      withTiming(1.0, {
-        duration: 1500,
-        easing: Easing.inOut(Easing.sin),
-      }),
-      -1,   // infinite
-      true, // reverse (ping-pong)
-    );
+    return startPulse(opacity); // 0.4 to 1.0 and back, for as long as it stands
   }, [opacity, reduceMotion]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-  }));
 
   return (
     <Animated.View
@@ -106,8 +89,8 @@ export function Skeleton({ width, height, borderRadius = 2, testID }: SkeletonPr
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.base,
-        animatedStyle,
         {
+          opacity,
           width,
           height,
           borderRadius: borderRadius ?? tokens.radius.md,

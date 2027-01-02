@@ -289,8 +289,8 @@ Tests for the log primitives live alongside the screen-level helpers (`utils/__t
 ## src/ui/skeletons — Phase 11 Skeleton Loader Library
 
 Added in Phase 11 / Track 2. A hand-rolled animated skeleton library built on
-`react-native-reanimated` (already bundled with Expo SDK 51). No additional
-npm dependency is required.
+React Native's own `Animated` with the native driver (`pulse.ts` says why not
+Reanimated). No additional npm dependency is required.
 
 ### Design contract
 
@@ -323,7 +323,7 @@ npm dependency is required.
 ### Tests
 
 `src/__tests__/skeleton.test.tsx` covers:
-- Source-level contract guards (no hardcoded hex, reanimated usage, a11y)
+- Source-level contract guards (no hardcoded hex, a11y) and the pulse itself
 - Barrel export completeness
 - RTL render of the Skeleton primitive
 - Wiring assertions for all three screens
