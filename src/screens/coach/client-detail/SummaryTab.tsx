@@ -12,6 +12,7 @@ import type { FileAnswer } from './useClientDetailData';
 import { LARGE_TEXT, type ClientDetailStyles } from './styles';
 import { MacroCard } from './MacroCard';
 import { ProfileRow } from './ProfileRow';
+import { kcalText } from './thisWeek';
 import { ConsultationSummaryCard } from './ConsultationSummaryCard';
 import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
 import { buildProfileRows, type ProfileValues } from '../../client/profileDisplay';
@@ -56,11 +57,9 @@ export function SummaryTab({
   clientId,
   clientName,
   nudgeSuccess,
-  onOpenMessages,
   onOpenNudge,
   nudgeClosed,
   onOpenMacrosReview,
-  onOpenWorkoutBuilder,
   onOpenAskAi,
   onOpenPayments,
   onBook,
@@ -77,13 +76,14 @@ export function SummaryTab({
   clientId: string;
   clientName: string;
   nudgeSuccess: boolean;
-  onOpenMessages: () => void;
-  /** NUDGE-GATE-M: omitted (no Send Nudge) unless the server has answered that this pair is open. */
+  /** Not drawn here any more: the page's own Message and the tab Workouts are the one way to each. */
+  onOpenMessages?: () => void;
+  onOpenWorkoutBuilder?: () => void;
+  /** NUDGE-GATE-M: omitted (no Send nudge) unless the server has answered that this pair is open. */
   onOpenNudge?: () => void;
   /** NUDGE-GATE-M: the chat's closed line, drawn under the actions when a block either way closes the pair. */
   nudgeClosed?: React.ReactNode;
   onOpenMacrosReview: () => void;
-  onOpenWorkoutBuilder: () => void;
   /**
    * Stream 2 — opens the AskAiActionSheet for this client. Optional so
    * existing usages of SummaryTab in other contexts (e.g. unit tests
@@ -118,8 +118,8 @@ export function SummaryTab({
       {/* Calorie Ring Card */}
       <View style={styles.calorieCard}>
         <View style={[styles.calorieMain, large && [styles.wraps, { justifyContent: 'center' }]]}>
-          <Text style={styles.calorieValue}>{Math.round(totals.calories)}</Text>
-          <Text style={styles.calorieTarget}>/ {calTarget || '—'} kcal</Text>
+          <Text style={styles.calorieValue}>{kcalText(Math.round(totals.calories))}</Text>
+          <Text style={styles.calorieTarget}>/ {calTarget ? kcalText(calTarget) : '—'} kcal</Text>
         </View>
         <View style={styles.caloriePctBg}>
           <View style={[styles.caloriePctFill, { width: `${Math.min(100, calPct)}%` }]} />
@@ -138,9 +138,9 @@ export function SummaryTab({
 
       {/* Macro Cards */}
       <View style={[styles.macroGrid, large && { flexWrap: 'wrap' }]}>
-        <MacroCard label="Protein" value={totals.protein} target={targets?.protein ?? undefined} unit="g" color={colors.protein} />
-        <MacroCard label="Carbs" value={totals.carbs} target={targets?.carbs ?? undefined} unit="g" color={colors.carbs} />
-        <MacroCard label="Fat" value={totals.fat} target={targets?.fat ?? undefined} unit="g" color={colors.fat} />
+        <MacroCard label="Protein" value={totals.protein} target={targets?.protein ?? undefined} unit="g" />
+        <MacroCard label="Carbs" value={totals.carbs} target={targets?.carbs ?? undefined} unit="g" />
+        <MacroCard label="Fat" value={totals.fat} target={targets?.fat ?? undefined} unit="g" />
       </View>
       {without ? <Text style={[styles.caloriePctText, { marginTop: -10, marginBottom: 20 }]}>{without}</Text> : null}
 
@@ -161,17 +161,8 @@ export function SummaryTab({
       <ConsultationSummaryCard clientId={clientId} clientName={clientName} colors={colors} />
 
       {/* Coach → Client actions */}
-      <Text style={styles.sectionTitle}>Actions</Text>
+      <Text style={[styles.sectionTitle, { marginTop: 20 }]}>Actions</Text>
       <View style={styles.actionsRow}>
-        <TouchableOpacity
-          style={pill}
-          onPress={onOpenMessages}
-          accessibilityRole="button"
-          accessibilityLabel="Open messages"
-        >
-          <Ionicons name="chatbubble-outline" size={18} color={colors.primary} />
-          <Text style={styles.actionPillText}>Messages</Text>
-        </TouchableOpacity>
         {onOpenNudge ? (
           <TouchableOpacity
             style={pill}
@@ -180,7 +171,7 @@ export function SummaryTab({
             accessibilityLabel="Send nudge notification"
           >
             <Ionicons name="notifications-outline" size={18} color={colors.primary} />
-            <Text style={styles.actionPillText}>Send Nudge</Text>
+            <Text style={styles.actionPillText}>Send nudge</Text>
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity
@@ -191,15 +182,6 @@ export function SummaryTab({
         >
           <Ionicons name="nutrition-outline" size={18} color={colors.primary} />
           <Text style={styles.actionPillText}>Macros</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={pill}
-          onPress={onOpenWorkoutBuilder}
-          accessibilityRole="button"
-          accessibilityLabel="Open client workouts"
-        >
-          <Ionicons name="barbell-outline" size={18} color={colors.primary} />
-          <Text style={styles.actionPillText}>Workouts</Text>
         </TouchableOpacity>
         {onOpenPayments ? <PaymentsPill onPress={onOpenPayments} colors={colors} styles={styles} style={pill} /> : null}
         {/* Stream 2 — opens the Ask-AI sheet. Shown only when a caller wires
