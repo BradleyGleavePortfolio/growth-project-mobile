@@ -1,0 +1,3 @@
+plugins/__tests__/engineRestart.test.js
+plugins/__tests__/withSentryNativeInit.test.js
+plugins/__tests__/androidBackupDisabled.test.js
