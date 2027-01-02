@@ -27,7 +27,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import HapticPressable from '../HapticPressable';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { useTheme } from '../../theme/useTheme';
-import { radius, spacing } from '../../theme/tokens';
+import { radius, spacing, voiceFaces } from '../../theme/tokens';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { COMMUNITY_GUIDELINES } from '../../api/communitySafetyApi';
 import { crisisWords } from '../../lib/crisisDial';
@@ -255,16 +255,16 @@ const styles = StyleSheet.create({
   unknownText: { textAlign: 'center' },
   retry: { alignSelf: 'stretch' },
   content: { padding: spacing.lg, gap: spacing.md },
-  title: { fontSize: 24, fontWeight: '600' },
-  body: { fontSize: 15, lineHeight: 22 },
-  strong: { fontWeight: '600' },
+  title: { fontFamily: voiceFaces.semibold, fontSize: 24, fontWeight: '600' },
+  body: { fontFamily: voiceFaces.regular, fontSize: 15, lineHeight: 22 },
+  strong: { fontFamily: voiceFaces.semibold, fontWeight: '600' },
   card: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.sm,
   },
-  bullet: { fontSize: 15, lineHeight: 22 },
+  bullet: { fontFamily: voiceFaces.regular, fontSize: 15, lineHeight: 22 },
   primary: {
     minHeight: 48,
     borderRadius: radius.sm,
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: spacing.sm,
   },
-  primaryText: { fontSize: 16, fontWeight: '600' },
+  primaryText: { fontFamily: voiceFaces.semibold, fontSize: 16, fontWeight: '600' },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  linkText: { fontSize: 15, fontWeight: '600', textDecorationLine: 'underline' },
+  linkText: { fontFamily: voiceFaces.semibold, fontSize: 15, fontWeight: '600', textDecorationLine: 'underline' },
 });

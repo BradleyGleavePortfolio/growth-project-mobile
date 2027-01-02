@@ -430,7 +430,8 @@ function HeaderBell({ onPress, besideGear = false }: { onPress: () => void; besi
       accessibilityLabel={unread > 0 ? `Notifications, ${unread > 99 ? '99+' : unread} unread` : 'Notifications'}
     >
       <View style={styles.bellWrap}>
-        <Ionicons name="notifications-outline" size={24} color={forestBar.headerTintColor} />
+        {/* Its letter is taller (24.6) than the low box: without the 3 pt more above and below, the phone cuts the foot of the bell. */}
+        <Ionicons name="notifications-outline" size={24} color={forestBar.headerTintColor} style={{ marginVertical: -3 }} />
         <NotificationBadge count={unread} onForest />
       </View>
     </TouchableOpacity>
@@ -1204,7 +1205,8 @@ const styles = StyleSheet.create({
     // A row: in a column the phone gives the count no more room than these 28 pt, and "99+" loses its end.
     flexDirection: 'row',
     width: 28,
-    height: 28,
+    // Lower than the 24 pt bell in it, so the count starts 15 pt above the bell's middle: a plain iOS bar shows 16, and cut it flat.
+    height: 22,
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -11,6 +11,7 @@ import { useCommunityCohorts } from '../../../hooks/useCommunity';
 import type { CommunityCohortSummary } from '../../../api/communityApi';
 import JoinCoachState, { COMMUNITY_LOCK_BODY, COMMUNITY_LOCK_TITLE, useClientNeedsCoach } from '../../coachless/JoinCoachState';
 import { isLeft } from '../space-chat/leaveMute';
+import { membersLine } from './PublicSpaceParts';
 import { Screen, ScreenTopBar } from '../../../ui';
 import { colors, forestPop } from '../../../theme/tokens';
 
@@ -49,7 +50,7 @@ export function CoachlessSpacesScreen({ navigation }: { navigation: { navigate(n
             <Ionicons name="globe-outline" size={20} color={forestPop.forest} />
             <View style={styles.rowText}>
               <Text style={styles.name} numberOfLines={2}>{space.name}</Text>
-              <Text style={styles.meta}>{`${space.member_count} members`}</Text>
+              <Text style={styles.meta}>{membersLine(space.member_count)}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={forestPop.n700} />
           </Pressable>

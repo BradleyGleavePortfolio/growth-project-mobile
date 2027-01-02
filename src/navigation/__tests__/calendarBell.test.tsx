@@ -22,9 +22,10 @@ jest.mock('../../services/notificationsApi', () => ({ fetchUnreadCount: () => mo
 jest.mock('../../services/commandCenterApi', () => ({ __USING_MOCK_DATA: false }));
 jest.mock('../../components/purchases/withNonP2PPurchaseGate', () => ({ withNonP2PPurchaseGate: (screen: unknown) => screen }));
 jest.mock('../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn() } }));
+// As the real one (create-icon-set.js): one letter of the icon font, with a size and no height, so a box that is too low squeezes it.
 jest.mock('@expo/vector-icons', () => ({
-  Ionicons: ({ name, color, size }: { name: string; color?: string; size?: number }) =>
-    require('react').createElement(require('react-native').Text, { testID: name, style: { color, width: size, height: size } }, name),
+  Ionicons: ({ name, color, size, style }: { name: string; color?: string; size?: number; style?: object }) =>
+    require('react').createElement(require('react-native').Text, { testID: name, allowFontScaling: false, style: [{ fontSize: size, color }, style, { fontFamily: 'ionicons' }] }, '\uf47f'),
 }));
 for (const match of fs.readFileSync(path.join(__dirname, '..', 'CoachNavigator.tsx'), 'utf8').matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const label = match[1].split('/').pop() as string;
@@ -83,4 +84,20 @@ it.each(([['3', 3], ['48', 48], ['99+', 150]] as const).flatMap(([words, unread]
   expect(count.width).toBeGreaterThanOrEqual(alone.width);
   const [bell, gear] = parts.filter((p) => p.part.props.accessibilityRole === 'button');
   expect([bell.width, bell.height, gear.width, gear.height, gear.x - bell.x]).toEqual([44, 44, 44, 44, 44]);
+});
+
+// iOS 26 with plain bars (mobile#1512): the bar shows about 16 pt above its buttons' middle; what stands higher is cut flat.
+it.each([['3', 3], ['33', 33], ['99+', 150]] as const)('"%s" on the bell stands under the top of a plain bar, and the bell stays whole and in the middle', async (words, unread) => {
+  const { right } = await calendar(unread);
+  for (const fontScale of [1, 1.3, 2]) {
+    const parts = onPhone([right as unknown as Part], { width: 390, height: 844, fontScale });
+    const bell = parts.find((p) => p.part.props.accessibilityRole === 'button')!;
+    const middle = bell.y + bell.height / 2;
+    const count = parts.find((p) => p.part.props.accessibilityLabel === `${words} unread notifications`)!;
+    const glyph = parts.find((p) => p.part.props.testID === 'notifications-outline')!;
+    expect(middle - count.y).toBeLessThanOrEqual(15);
+    expect(glyph.y + glyph.height / 2).toBeCloseTo(middle, 1);
+    // A phone draws nothing of a letter under the edge of its text: the line of Ionicons (454 up, 71 down, of 512) has to fit.
+    expect(glyph.height).toBeGreaterThanOrEqual((24 * (454 + 71)) / 512);
+  }
 });
