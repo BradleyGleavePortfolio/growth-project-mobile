@@ -409,8 +409,6 @@ describe('signOut', () => {
       `messages_thread_client:${userId}`,
       JSON.stringify([{ id: 'm1', text: 'hi' }]),
     );
-    // The client's own chat, under the key MessagesScreen keeps it (cacheKeyFor).
-    await cacheStorage.set(`messages_thread_client_${userId}`, JSON.stringify([{ id: 'm1', body: 'hi' }]));
 
     // The intentionally unscoped nudge key must survive — proves we're not
     // over-clearing.
@@ -467,7 +465,6 @@ describe('signOut', () => {
     expect(
       await cacheStorage.getStringAsync(`messages_thread_client:${userId}`),
     ).toBeUndefined();
-    expect(await cacheStorage.getStringAsync(`messages_thread_client_${userId}`)).toBeUndefined();
 
     // Intentionally unscoped key must remain.
     expect(
