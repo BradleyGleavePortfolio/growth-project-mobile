@@ -8,7 +8,11 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import HomeTiles from '../components/home/rings/HomeTiles';
+import { formatTimeAgo } from '../screens/client/CommunityScreen';
+import { formatUnlockAt } from '../screens/client/deliverables/dropRow';
 import ActivityBars from '../screens/client/wearables/cards/ActivityBars';
+import MetricDetailScreen from '../screens/client/wearables/MetricDetailScreen';
+import { inboxRowTime } from '../screens/community/CoachCommunityInboxScreen';
 import { isNewThisWeek } from '../utils/coach/clientLookup';
 import { peekJoinedLine } from '../utils/coach/clientPeek';
 import { joinedLine, type RosterClient } from '../utils/coach/clientRoster';
@@ -28,7 +32,11 @@ jest.mock('../components/home/rings/useLatestFast', () => ({ useLatestFast: () =
 jest.mock('../screens/client/progress/weightReads', () => ({
   useOneWeightAtHome: () => ({ line: [], whole: true, typed: undefined, askTyped: jest.fn(), again: jest.fn() }),
 }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: jest.fn(), setParams: jest.fn(), canGoBack: () => false }),
+  useRoute: () => ({ params: { metric: 'RESTING_HEART_RATE_BPM', bucket: 'SLEEP_RECOVERY' } }),
+}));
 jest.mock('../theme/ThemeProvider', () => {
   const tokens = jest.requireActual('../theme/tokens');
   return { useTheme: () => ({ colorScheme: 'light', colors: tokens.colors, semanticColors: tokens.lightTokens }) };
@@ -91,4 +99,50 @@ it.each([
   expect(peekJoinedLine(client)).toBe(`Active, joined ${day}`);
   expect(isNewThisWeek(client, new Date(+at(weekLater) - 24 * HOUR))).toBe(true);
   expect(isNewThisWeek(client, at(weekLater))).toBe(false);
+});
+
+it.each([
+  // An evening reading is of that evening, and one just after midnight of the new day, not of the day in Greenwich.
+  [LA, [2027, 0, 31, 18, 0], [[[2027, 0, 30, 9], 60], [[2027, 0, 31, 9], 58], [[2027, 0, 31, 17], 56]], 'Down 5% from Jan 30 to Jan 31', 'Sun, Jan 31, 57 bpm'],
+  [BERLIN, [2027, 1, 1, 0, 30], [[[2027, 0, 31, 9], 60], [[2027, 1, 1, 0], 57]], 'Down 5% from Jan 31 to Feb 1', 'Mon, Feb 1, 57 bpm'],
+] as [string, number[], [number[], number][], string, string][])('%s %j: the days of the resting heart rate page are the phone\'s', async (zone, clock, reads, change, newest) => {
+  setZone(zone);
+  jest.setSystemTime(at(clock));
+  const samples = reads.map(([when, value]) => ({ start_at: at(when).toISOString(), end_at: at(when).toISOString(), value, provider: 'APPLE_HEALTHKIT' }));
+  const buckets = [...new Set(samples.map((s) => s.start_at.slice(0, 10)))].map((day) => {
+    const of = samples.filter((s) => s.start_at.startsWith(day)).map((s) => s.value);
+    return { bucket_start: `${day}T00:00:00.000Z`, bucket_end: '', agg: of.reduce((a, b) => a + b) / of.length, count: of.length };
+  });
+  mockFitness = { series: [{ metric: 'RESTING_HEART_RATE_BPM', unit: 'bpm', provider_used: 'APPLE_HEALTHKIT', sample_count: samples.length, samples, buckets }] };
+  const page = await render(<QueryClientProvider client={new QueryClient()}><MetricDetailScreen /></QueryClientProvider>);
+  expect(page.getByText(change)).toBeTruthy();
+  expect(page.getAllByLabelText(/, \d+ bpm$/)[0].props.accessibilityLabel).toBe(newest);
+});
+
+// Days are counted by the calendar, not in spans of 24 hours: in the evening the day after tomorrow is less than 36 hours away.
+it.each([
+  [LA, [2027, 0, 29, 18, 0], [2027, 0, 31, 0], 'Unlocks in 2 days'],
+  [LA, [2027, 0, 29, 23, 30], [2027, 0, 31, 9], 'Unlocks in 2 days'],
+  [LA, [2027, 2, 12, 23, 30], [2027, 2, 14, 9], 'Unlocks in 2 days'],
+  [LA, [2027, 0, 31, 1, 0], [2027, 1, 1, 13], 'Unlocks tomorrow'],
+  [BERLIN, [2027, 1, 1, 0, 30], [2027, 1, 2, 13], 'Unlocks tomorrow'],
+])('%s %j: a piece of the plan for %j', (zone, clock, opens, words) => {
+  setZone(zone);
+  jest.setSystemTime(at(clock));
+  expect(formatUnlockAt(at(opens).toISOString())).toBe(words);
+});
+
+it.each([
+  [LA, [2027, 0, 29, 18], [2027, 0, 31, 9], '2d ago'],
+  [LA, [2027, 0, 30, 17], [2027, 0, 31, 18], 'Yesterday'],
+  [BERLIN, [2027, 0, 30, 23], [2027, 1, 1, 0, 30], '2d ago'],
+])('%s: a win of %j, read %j', (zone, won, clock, words) => {
+  setZone(zone);
+  expect(formatTimeAgo(at(won).toISOString(), +at(clock))).toBe(words);
+});
+
+it('a message of this weekday a week ago has its date in the coach\'s list, never the word of today', () => {
+  setZone(LA);
+  expect(inboxRowTime(at([2027, 0, 24, 20]).toISOString(), at([2027, 0, 31, 18]))).toBe('Jan 24');
+  expect(inboxRowTime(at([2027, 0, 25, 8]).toISOString(), at([2027, 0, 31, 18]))).toBe('Mon');
 });
