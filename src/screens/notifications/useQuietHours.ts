@@ -1,24 +1,25 @@
 /**
- * QUIET-PICK (the owner's #DYN-E121): what the quiet hours on Notification settings do, apart from how they look.
- * Every turn of the wheels stands in `shown` until it is handed to the page to save, so the answer to an earlier save never
- * turns them back. `onSave` answers false while another save is on its way: it is asked again after that one. A page that is
- * left sends its last turn at once. From and To at the same time (`same`) are not sent.
+ * QUIET-PICK (the owner's #DYN-E121): what quiet hours do, apart from how they look (QuietHoursPage.tsx).
+ * What is tapped stands in `turned` until it is handed to the page to save, so the answer to an earlier save never turns it
+ * back. `onSave` answers false while another save is on its way: it is asked again after that one. A page that is left sends
+ * its last turn at once. From and To at the same time (`same`) are not sent.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveNotificationPreferences, type QuietHours } from '../../services/notificationsApi';
-import { timeCode, timeWord, toWheels } from '../coach/calendar/pickHours';
+import { timeCode } from '../coach/calendar/pickHours';
 
 export type QuietTime = 'startTime' | 'endTime';
-/** The wheels rest this long before their time is saved; with the wheels closed it is saved at once. */
+/** The wheels rest this long before their time is saved; with them closed it is saved at once. */
 const REST_MS = 600;
-
-const minutesOf = (at: string) => Number(at.slice(0, 2)) * 60 + Number(at.slice(3));
+/** A ready hour is seen as picked this long before the hours go away. */
+const SEEN_MS = 350;
 
 export function useQuietHours(value: QuietHours, saving: boolean, onSave: (next: QuietHours) => boolean) {
   const [open, setOpen] = useState<QuietTime | null>(null);
+  const [picked, setPicked] = useState(false);
   const [turned, setTurned] = useState<QuietHours | null>(null);
-  const shown = turned ?? value;
-  const same = shown.startTime === shown.endTime;
+  const hours = turned ?? value;
+  const same = hours.enabled && hours.startTime === hours.endTime;
   const due = same ? null : turned;
 
   useEffect(() => {
@@ -35,25 +36,31 @@ export function useQuietHours(value: QuietHours, saving: boolean, onSave: (next:
     });
   }, []);
 
-  const close = () => setOpen(null);
+  const show = useCallback((end: QuietTime | null) => { setPicked(false); setOpen(end); }, []);
+  const close = useCallback(() => show(null), [show]);
+  useEffect(() => {
+    if (!picked) return undefined;
+    const seen = setTimeout(close, SEEN_MS);
+    return () => clearTimeout(seen);
+  }, [picked, close]);
+
+  const move = (end: QuietTime, minute: number) => {
+    const at = timeCode(minute);
+    if (at !== hours[end]) setTurned({ ...hours, [end]: at });
+  };
   return {
-    on: value.enabled,
+    on: hours.enabled,
+    hours,
     same,
-    /** The time whose wheels are open. */
+    /** The end whose hours are open. */
     open,
-    /** "10:00 PM" */
-    word: (field: QuietTime) => timeWord(minutesOf(shown[field])),
-    wheels: (field: QuietTime) => toWheels(minutesOf(shown[field])),
-    flip: (enabled: boolean) => {
-      close();
-      setTurned(null);
-      onSave({ ...value, enabled });
-    },
-    toggle: (field: QuietTime) => setOpen(open === field ? null : field),
-    turn: (field: QuietTime, time: Date) => {
-      const at = timeCode(time.getHours() * 60 + time.getMinutes());
-      if (at !== shown[field]) setTurned({ ...shown, [field]: at });
-    },
+    minute: (end: QuietTime) => Number(hours[end].slice(0, 2)) * 60 + Number(hours[end].slice(3)),
+    flip: (enabled: boolean) => { close(); setTurned({ ...hours, enabled }); },
+    toggle: (end: QuietTime) => show(open === end ? null : end),
+    /** A ready hour: one tap, and the hours go away by themselves. */
+    pick: (end: QuietTime, minute: number) => { move(end, minute); setPicked(true); },
+    /** A turn of the phone's own wheels: they stay open until Done. */
+    turn: (end: QuietTime, time: Date) => move(end, time.getHours() * 60 + time.getMinutes()),
     close,
   };
 }
