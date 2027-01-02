@@ -12,7 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { coachApi } from '../../services/api';
-import { useBackToHome } from '../../navigation/backToHome';
+import { FROM_FILE, useBackToHome } from '../../navigation/backToHome';
 
 import type { IoniconName } from '../../types/common';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -126,11 +126,9 @@ function ClientFile({ navigation, route }: Props) {
   const week = thisWeek.read.kind === 'ok' ? thisWeek.read.week : null;
   // PLAN-DAY-DOORS-M: the client's own days, for a coach the server lets change them. One page, however fast the taps come:
   // only the file in front opens it. Pushed, so an open page with an unsent change never turns into another one.
-  const daysOpen = useRef(false);
   const openDays = (at: PlanDoor) => {
     if (!navigation.isFocused()) return;
     HapticService.selection();
-    daysOpen.current = true;
     navigation.push('ClientPlan', { clientId, clientName, ...at });
   };
   // FAST-FOOD-M: Logs is a page of its own over this file, so Back leads to the file and the tab it was opened from.
@@ -189,16 +187,15 @@ function ClientFile({ navigation, route }: Props) {
     loadData();
   }, [clientId, loadData]);
 
-  // Back on the file, from the chat over it, another tab or another app: read it again, so a food limit named meanwhile is
-  // there. The first focus is the opening, which reads already. From the client's own days the week is read again too.
+  // Back on the file, from the chat, the client's own days, another tab or another app: read it again behind what stands
+  // there, This week too (PAIR-MENDS-M), so what the client did meanwhile shows. The first focus is the opening, which reads already.
   const { readBehind } = thisWeek;
   useEffect(() => {
     let away = false;
     const again = () => {
       void readAgain();
       setPlanReads((n) => n + 1);
-      if (daysOpen.current) void readBehind();
-      daysOpen.current = false;
+      if (styleC) void readBehind();
     };
     const offs = [
       navigation.addListener?.('blur', () => { away = true; }),
@@ -206,7 +203,7 @@ function ClientFile({ navigation, route }: Props) {
     ];
     const app = AppState.addEventListener('change', (state) => { if (state === 'active' && !away) again(); });
     return () => { offs.forEach((off) => off?.()); app?.remove(); };
-  }, [navigation, readAgain, readBehind]);
+  }, [navigation, readAgain, readBehind, styleC]);
 
   useEffect(() => {
     if (activeTab === 'timeline') {
@@ -317,7 +314,8 @@ function ClientFile({ navigation, route }: Props) {
       { text: 'Cancel', style: 'cancel' },
     ]);
   // #CARD-MESSAGE-DEST op 1: both Message {first} buttons (pinned, six tabs only; the safety card) open the chat in Messages.
-  const openChat = () => openInboxChat(navigation, clientId, clientName);
+  // Its Back shows this file again (PAIR-MENDS-M).
+  const openChat = () => openInboxChat(navigation, clientId, clientName, undefined, styleC ? FROM_FILE : undefined);
   // #CARD-MESSAGE-ALL op 1: Summary's Messages goes the same way with the six tabs; off, over the file.
   const openThread = styleC ? openChat : () => navigation.navigate('ClientMessages', { clientId, clientName });
   const fileHead = (rounded?: boolean) => (

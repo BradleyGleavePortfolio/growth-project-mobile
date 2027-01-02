@@ -58,8 +58,14 @@ describe('CompetencePill', () => {
   });
 
   describe('relative-time buckets (surface=checkIn)', () => {
-    it('< 1 hour → "just now"', async () => {
-      expect(await textOf(minutesAgo(20))).toBe('Your coach reviewed this just now.');
+    it('under a minute, or a clock a little ahead → "just now"', async () => {
+      expect(await textOf(minutesAgo(0.5))).toBe('Your coach reviewed this just now.');
+      expect(await textOf(minutesAgo(-2))).toBe('Your coach reviewed this just now.');
+    });
+
+    it('PAIR-MENDS-M 7: under an hour → its minutes, so 43 minutes are never "just now"', async () => {
+      expect(await textOf(minutesAgo(1))).toBe('Your coach reviewed this 1 minute ago.');
+      expect(await textOf(minutesAgo(43), 'thread')).toBe('Your coach reviewed this thread 43 minutes ago.');
     });
 
     it('N hours ago (same day)', async () => {

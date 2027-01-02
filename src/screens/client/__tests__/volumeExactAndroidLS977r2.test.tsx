@@ -89,7 +89,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const weeks = (lbs: number[]) => lbs.flatMap((lb, i) => {
   const w = lbs.length - 1 - i;
   return lb > 0 ? [{
-    id: `s${w}`, date: new Date(Date.now() - (w * 7 + 3.5) * DAY).toISOString(), workout_name: `Session ${w}`,
+    id: `s${w}`, date: new Date(Date.now() - w * 7 * DAY).toISOString(), workout_name: `Session ${w}`,
     duration_minutes: 30, notes: '',
     exercises: [{ muscle_group: 'chest', exercise_name: 'Bench Press', sets_completed: 1, weight_per_set: [lb], reps_per_set: [1] }],
   }] : [];

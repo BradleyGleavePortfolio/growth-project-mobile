@@ -201,6 +201,35 @@ it.each<[string, string, () => void, string]>([
   expect(await view.findByText(line)).toBeTruthy();
 });
 
+// PAIR-MENDS-M 1: the client logged a day while the coach was in the chat, and "This week" stayed as it was until another tab was tapped.
+it('back on the file, This week reads again behind the cards; a read that fails changes nothing, one that answers does', async () => {
+  const view = await render(file());
+  await view.findByText('1 this week \u00B7 1 to review');
+  const away = () => act(async () => ref.navigate('ClientMessages', params));
+  const back = () => act(async () => ref.goBack());
+  await away();
+  week.mockRejectedValueOnce(new Error('offline'));
+  await back();
+  expect(view.getByText('1 this week \u00B7 1 to review')).toBeTruthy();
+  await away();
+  timeline.checkIns = [{ date: today, reviewed_by_coach: true }];
+  let answer: () => void = () => undefined;
+  week.mockImplementationOnce(() => new Promise((done) => { answer = () => done({ data: timeline }); }));
+  await back();
+  expect(view.getByText('1 this week \u00B7 1 to review')).toBeTruthy(); // never an empty page meanwhile
+  await act(async () => answer());
+  expect(await view.findByText('1 this week \u00B7 0 to review')).toBeTruthy();
+});
+
+it('left and opened again while its first read still runs: a second read that fails says so and never leaves the page waiting', async () => {
+  week.mockImplementationOnce(() => new Promise(() => undefined));
+  const view = await render(file());
+  await act(async () => ref.navigate('ClientMessages', params));
+  week.mockRejectedValue(new Error('offline'));
+  await act(async () => ref.goBack());
+  expect(await view.findByText("Test's file did not load. Check the connection and try again.")).toBeTruthy();
+});
+
 // REFINE-2-6: on a Monday the card said "0 to review" while the Timeline offered "Mark reviewed" for Sunday's check-in.
 it('a check-in of last week that waits is still to review', async () => {
   timeline.checkIns = [{ date: new Date(Date.parse(monday) - 86_400_000).toISOString().slice(0, 10), reviewed_by_coach: false }];

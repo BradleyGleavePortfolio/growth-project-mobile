@@ -6,8 +6,9 @@
  */
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { allAnswered } from '../../../../testSupport/answers';
 
 jest.mock('../../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }), semanticColors: jest.requireActual('../../../../theme/tokens').lightTokens }),
@@ -246,6 +247,81 @@ describe('CoachBroadcastsScreen', () => {
     expect(http.post).not.toHaveBeenCalled();
     confirmAlert('Cancel broadcast');
     await waitFor(() => expect(http.post).toHaveBeenCalledWith('/coach/broadcasts/one-off/cancel'));
+  });
+
+  /** The test turns the page's 15-second timer itself. */
+  const ownTurns = () => {
+    let turn: () => void = () => undefined;
+    const real = global.setInterval;
+    const every = jest.spyOn(global, 'setInterval').mockImplementation(((cb: () => void, ms: number) => {
+      if (ms !== 15_000) return real(cb, ms);
+      turn = cb;
+      return undefined;
+    }) as never);
+    return { tick: () => turn(), every };
+  };
+
+  // PAIR-MENDS-M 4: a message sent now goes out at the next full minute, and the page read only when it was opened: the
+  // message stood under Scheduled for as long as the page stayed, and a refused Cancel kept its line over every later one.
+  it('a message sent now moves to Sent while the page stays open, with no spinner; a read that fails keeps the rows', async () => {
+    const now = bc({ id: 'now', body: 'Gym closed today', next_run_at: new Date(Date.now() + 1000).toISOString() });
+    const later = bc({ id: 'later', body: 'Happy New Year', next_run_at: new Date(Date.now() + 86_400_000).toISOString() });
+    http.get.mockResolvedValue({ data: { items: [now, later], next_cursor: null } });
+    const { tick, every } = ownTurns();
+    const look = async () => { await act(async () => { tick(); }); await allAnswered(...clients); };
+    const r = await renderQ(<CoachBroadcastsScreen />);
+    await allAnswered(...clients);
+    expect(r.getByTestId('broadcast-row-now')).toBeTruthy();
+
+    http.get.mockRejectedValue({ isAxiosError: true, code: 'ERR_NETWORK' });
+    await look();
+    expect([!!r.queryByTestId('broadcast-row-now'), !!r.queryByTestId('broadcasts-load-error')]).toEqual([true, false]);
+
+    http.get.mockResolvedValue({ data: { items: [{ ...now, status: 'sent', next_run_at: null }, later], next_cursor: null } });
+    await look();
+    expect([!!r.queryByText('Sent 1'), !!r.queryByTestId('broadcast-row-now')]).toEqual([true, false]);
+    const reads = http.get.mock.calls.length;
+    await look();
+    expect(http.get.mock.calls.length).toBe(reads); // tomorrow's message asks for nothing today
+    every.mockRestore();
+  });
+
+  it('a message planned for later moves to Sent too, when its time comes while the page stays open', async () => {
+    const start = Date.now();
+    const planned = bc({ id: 'planned', body: 'Gym closed', next_run_at: new Date(start + 120_000).toISOString() });
+    http.get.mockResolvedValue({ data: { items: [planned], next_cursor: null } });
+    const { tick, every } = ownTurns();
+    const look = async () => { await act(async () => { tick(); }); await allAnswered(...clients); };
+    const r = await renderQ(<CoachBroadcastsScreen />);
+    await allAnswered(...clients);
+    const reads = http.get.mock.calls.length;
+    await look();
+    expect(http.get.mock.calls.length).toBe(reads); // two minutes ahead: nothing to ask yet
+
+    http.get.mockResolvedValue({ data: { items: [{ ...planned, status: 'sent', next_run_at: null }], next_cursor: null } });
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start + 121_000);
+    await look();
+    clock.mockRestore();
+    every.mockRestore();
+    expect([http.get.mock.calls.length, !!r.queryByTestId('broadcast-row-planned'), !!r.queryByText('Sent 1')]).toEqual([reads + 1, false, true]);
+  });
+
+  it('the line of a refused Cancel goes with the next pull', async () => {
+    http.get.mockResolvedValue({ data: { items, next_cursor: null } });
+    http.post.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409, data: { message: 'This broadcast cannot change to that state right now. Refresh to see its current state.' } } });
+    const r = await renderQ(<CoachBroadcastsScreen />);
+    await waitFor(() => expect(r.getByTestId('broadcast-row-one-off')).toBeTruthy());
+    await fireEvent.press(r.getByTestId('broadcast-cancel-one-off'));
+    await act(async () => { confirmAlert('Cancel broadcast'); });
+    await waitFor(() => expect(r.getByTestId('broadcasts-action-error')).toBeTruthy());
+    await act(async () => { r.getByTestId('broadcasts-list').props.refreshControl.props.onRefresh(); });
+    await waitFor(() => expect(r.queryByTestId('broadcasts-action-error')).toBeNull());
+
+    // A pull that gets no answer says so, and the rows stay.
+    http.get.mockRejectedValue({ isAxiosError: true, code: 'ERR_NETWORK' });
+    await act(async () => { r.getByTestId('broadcasts-list').props.refreshControl.props.onRefresh(); });
+    await waitFor(() => expect(r.getByTestId('broadcasts-action-error')).toBeTruthy());
+    expect(r.getByTestId('broadcast-row-one-off')).toBeTruthy();
   });
 
   it('wears the top, the green button and the round choices of New message, and its own Back', async () => {

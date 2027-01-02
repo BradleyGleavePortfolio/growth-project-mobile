@@ -65,6 +65,7 @@ import {
   type SlotLabel,
 } from '../../api/mealTemplatesApi';
 import { useMealPlanToday } from '../../hooks/useMealTemplates';
+import { useMealPlanInFront } from '../../hooks/useMealPlanInFront';
 import { useCurrentMacrosForSelf } from '../../hooks/useMacros';
 import { useFoodDay } from '../../hooks/useFoodDay';
 import { formatDate, getTodayString } from '../../utils/date';
@@ -129,6 +130,7 @@ export default function ClientDailyMealPlanScreen() {
   const today = getTodayString();
   const { data, isLoading, isError, refetch, isRefetching, isFetching, dataUpdatedAt } =
     useMealPlanToday(dateParam ?? today);
+  useMealPlanInFront();
 
   const herShown = useMemo(() => plansOf(data, assignmentId), [data, assignmentId]);
 

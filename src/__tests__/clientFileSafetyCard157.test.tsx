@@ -68,6 +68,7 @@ jest.mock('../components/coach/DisputePausedPlansCard', () => ({ DisputePausedPl
 
 const params = { clientId: 'client-test', clientName: 'Sam Rivera' };
 const CHAT = { clientId: params.clientId, clientName: params.clientName };
+const BACK_HERE = { ...CHAT, from: 'file' }; // PAIR-MENDS-M 2: in Messages, and its Back leads to the file again
 const alertOf = (alert_type: string) => ({ alert_id: `alert-${alert_type}`, alert_type, created_at: '2026-10-18T09:00:00.000Z' });
 const CHECK = 'Please check in with them today.';
 const LINES = [
@@ -181,7 +182,7 @@ it.each(BOTH)('coachTabsV2 %s: Message Sam on the card opens the chat (on: in Me
   await fireEvent.press(await view.findByTestId('file-safety-message'));
   expect(HapticService.softImpact).toHaveBeenCalledTimes(1);
   const tab = root().routes[root().index].name;
-  expect([tab, ref.getCurrentRoute()?.name, ref.getCurrentRoute()?.params]).toEqual([on ? 'Messages' : 'ClientsStack', 'ClientMessages', CHAT]);
+  expect([tab, ref.getCurrentRoute()?.name, ref.getCurrentRoute()?.params]).toEqual([on ? 'Messages' : 'ClientsStack', 'ClientMessages', on ? BACK_HERE : CHAT]);
   expect([stackOf('Messages'), stackOf('ClientsStack')]).toEqual(on
     ? [['MessagesInbox', 'ClientMessages'], ['ClientsList', 'ClientDetail']]
     : [undefined, ['ClientsList', 'ClientDetail', 'ClientMessages']]);
@@ -197,7 +198,7 @@ it.each(BOTH.flatMap((on) => [[on, 'Summary', /^summary-body/], [on, 'Logs', 'Me
     await fireEvent.press(tab === 'Logs' ? view.getByRole('button', { name: body }) : view.getByText(body)); // SummaryTab's Messages pill / the food page's chat
     const file = ['ClientsList', 'ClientDetail', ...(tab === 'Logs' ? ['ClientFood'] : [])];
     expect([root().routes[root().index].name, ref.getCurrentRoute()?.name, ref.getCurrentRoute()?.params])
-      .toEqual([on ? 'Messages' : 'ClientsStack', 'ClientMessages', CHAT]);
+      .toEqual([on ? 'Messages' : 'ClientsStack', 'ClientMessages', on ? BACK_HERE : CHAT]);
     expect([stackOf('Messages'), stackOf('ClientsStack')]).toEqual(on
       ? [['MessagesInbox', 'ClientMessages'], file]
       : [undefined, [...file, 'ClientMessages']]);
@@ -268,7 +269,7 @@ it("the file reused for another client (as Overview opens it): A's late read or 
   expect(view.getByText(lineB)).toBeTruthy(); // B's alert stays
   expect(summaryRead.mock.calls.map(([id]) => id)).toEqual(['client-test', 'client-b', 'client-test', 'client-b']); // no re-read of A
   await fireEvent.press(view.getByTestId('file-safety-message'));
-  expect([ref.getCurrentRoute()?.name, ref.getCurrentRoute()?.params]).toEqual(['ClientMessages', B]);
+  expect([ref.getCurrentRoute()?.name, ref.getCurrentRoute()?.params]).toEqual(['ClientMessages', { ...B, from: 'file' }]);
 });
 
 it.each(BOTH)("coachTabsV2 %s: the file reused for B while A's first read is slow: A's late read changes nothing on B's file", async (on) => {
@@ -300,7 +301,7 @@ it.each(BOTH)('coachTabsV2 %s: the pinned Message Sam opens the chat in Messages
     await fireEvent.press(view.getByLabelText('Open messages'));
   }
   expect([root().routes[root().index].name, ref.getCurrentRoute()?.name, ref.getCurrentRoute()?.params])
-    .toEqual([on ? 'Messages' : 'ClientsStack', 'ClientMessages', CHAT]);
+    .toEqual([on ? 'Messages' : 'ClientsStack', 'ClientMessages', on ? BACK_HERE : CHAT]);
   expect([stackOf('Messages'), stackOf('ClientsStack')]).toEqual(on
     ? [['MessagesInbox', 'ClientMessages'], ['ClientsList', 'ClientDetail']]
     : [undefined, ['ClientsList', 'ClientDetail', 'ClientMessages']]);

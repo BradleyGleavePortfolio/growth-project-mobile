@@ -582,7 +582,8 @@ const MONTHS = [
 /**
  * The relative-time phrase the pill renders, WITHOUT the leading subject. Pure
  * and deterministic given (`reviewedAt`, `now`). Buckets (brief §Relative time):
- *   - < 1 hour          → "just now"
+ *   - < 1 minute        → "just now"
+ *   - < 1 hour          → "{N} minute" / "{N} minutes ago"
  *   - < 24 hours        → "{N} hour" / "{N} hours ago"
  *   - same calendar day → "earlier today"
  *   - yesterday         → "yesterday"
@@ -596,8 +597,12 @@ export function romanCoachReviewRelative(reviewedAt: string, now: Date = new Dat
   const then = new Date(reviewedAt);
   const diffMs = now.getTime() - then.getTime();
 
-  // Future / sub-hour → "just now".
-  if (diffMs < MS_PER_HOUR) return 'just now';
+  // Future / under a minute → "just now".
+  if (diffMs < MS_PER_MINUTE) return 'just now';
+  if (diffMs < MS_PER_HOUR) {
+    const minutes = Math.floor(diffMs / MS_PER_MINUTE);
+    return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
+  }
 
   const dayDiff = localDayIndex(now) - localDayIndex(then);
 

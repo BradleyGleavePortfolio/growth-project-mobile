@@ -8,7 +8,9 @@ import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View, t
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ClientFast } from '../../../api/coachFoodReviewApi';
+import { featureFlags } from '../../../config/featureFlags';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
+import { FROM_FILE } from '../../../navigation/backToHome';
 import { openInboxChat } from '../../../navigation/coachInbox';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, typography } from '../../../theme/tokens';
@@ -66,7 +68,8 @@ function ClientFood({ clientId, clientName, today: known }: Params) {
   useRefreshOnOpen(() => { void refresh(); });
   const { pulling, onRefresh } = usePullToRefresh(refresh);
   const go = (to: string) => { setChosen(to); area.current?.scrollTo({ y: 0, animated: false }); };
-  const chat = () => { setOpened(null); openInboxChat(navigation, clientId, clientName); };
+  // PAIR-MENDS-M: Back from the chat in Messages shows this day again. Without the six tabs the chat lies over this page.
+  const chat = () => { setOpened(null); openInboxChat(navigation, clientId, clientName, undefined, featureFlags.coachTabsV2 ? FROM_FILE : undefined); };
   const soft = { color: sc.textMuted };
   const cards = (list: ClientFast[]) => list.map((fast) => <View key={fast.id} style={s.card}><FastCard fast={fast} zone={zone} /></View>);
 
