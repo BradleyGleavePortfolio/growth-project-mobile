@@ -54,3 +54,77 @@ jobs:
         with:
           path: app
           key: ${{ steps.built.outputs.cache-primary-key }}
+
+  walk:
+    name: Walk (${{ matrix.part.name }})
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: client, who: client }
+          - { name: coach, who: coach }
+          - { name: others, who: 'newclient,nocoach,quiet,welcome' }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: BradleyGleavePortfolio/growth-project-backend
+          ref: 6eb25e2d12fd2f1c00493289ec030c6779195308
+          path: be
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.13
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            be/package-lock.json
+      - name: The virtual phone of this machine made fast
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y -q dnsmasq-base imagemagick
+      - name: The native file
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app
+          key: every-page-android-6b95133b-${{ hashFiles('.github/every-page/env.js', '.github/every-page/native.sh', '.github/every-page/certs.sh') }}
+          fail-on-cache-miss: true
+      - name: Packages of the server
+        working-directory: be
+        run: npm ci
+      - name: Packages of the app
+        run: npm ci
+      - name: This commit's pages into the file
+        env:
+          EXPO_PUBLIC_WALK_CTRL: https://localhost:8443/__walk
+        run: |
+          set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
+          bash scripts/every-page/bundle.sh app walk.apk
+      - name: The stand-in, with its made-up people
+        run: RP_CERTS=$PWD/app/certs bash scripts/every-page/standin/up.sh be
+      - name: Every page
+        timeout-minutes: 110
+        env:
+          WALK_PEOPLE: scripts/every-page/standin/people.json
+          WALK_WHO: ${{ matrix.part.who }}
+          WALK_FIRST_HOUR: ${{ matrix.part.name == 'others' && '1' || '' }}
+        run: bash scripts/every-page/android.sh walk.apk scripts/every-page/pages-client.jsonl scripts/every-page/pages-coach.jsonl
+      - name: Pictures and lists
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: every-page-android-${{ matrix.part.name }}
+          path: |
+            walk
+            !walk/log-all.txt
+          retention-days: 14
+      - name: The pictures, small, in this log
+        if: always()
+        run: bash scripts/every-page/pictures-to-log.sh walk
