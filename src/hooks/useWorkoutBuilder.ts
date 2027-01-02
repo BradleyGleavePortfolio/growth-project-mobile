@@ -16,7 +16,7 @@
  * cache headroom.
  */
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { readWithFinishes } from '../offline/sync/sync-engine';
 import { generateIdempotencyKey } from '../utils/idempotency';
@@ -184,6 +184,7 @@ function forgetAssignment(qc: ReturnType<typeof useQueryClient>, assignmentId: s
 /**
  * LINE-START-M: the page of one workout gets the row the list holds, before Train opens it: Start there needs no second answer
  * (no signal in the gym). The row stays as old as its list, so a newer copy the page has is kept, and the page reads it again.
+ * NO-SIGNAL-WORKOUT: the page takes it itself too, so a workout that was never opened opens from every door.
  */
 export function handListedAssignment(qc: QueryClient | undefined, assignmentId: string) {
   const list = qc?.getQueryState<ClientWorkoutAssignmentWithPlan[]>(['assignments', 'me']);
@@ -194,6 +195,7 @@ export function handListedAssignment(qc: QueryClient | undefined, assignmentId: 
 
 export function useMyWorkoutAssignment(assignmentId: string | undefined) {
   const qc = useQueryClient();
+  useMemo(() => { if (assignmentId) handListedAssignment(qc, assignmentId); }, [qc, assignmentId]);
   return useQuery<ClientWorkoutAssignmentWithPlan>({
     queryKey: ['assignments', assignmentId],
     queryFn: () =>
