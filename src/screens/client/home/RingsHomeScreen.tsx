@@ -141,8 +141,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
   const now = new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = bucketDateLocal(now, timeZone);
-  // SINCE-MONDAY: the first day back after a week away; after the ask for alerts, as Roman's tip.
-  const lastOpen = useSince(currentUser?.id, today);
+  // SINCE-MONDAY: the first visit after a week away; after the ask for alerts, as Roman's tip.
+  const lastOpen = useSince(currentUser?.id);
   const since = coached && askDue ? null : lastOpen;
   const [wrote, setWrote] = useState<string | null>(null);
   const sleepRead = useWearableSamples(
@@ -170,7 +170,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
   // The physician line over the button takes its own room (FIRST-WEEK-M).
   const { height, fontScale } = useWindowDimensions();
   const { top, bottom } = useScreenInsets();
-  // On a day back the button comes first as well: what is next stands right under "Since ...".
+  // On that visit the button comes first as well: what is next stands right under "Since ...".
   const buttonFirst = coached && (!!since || height - top - bottom < 280 + 270 * fontScale + (waits ? 40 : 0));
   const romanLine = coached ? <HomeRomanLine /> : null;
 
