@@ -177,6 +177,8 @@ const metric = (q: number, small: string, big: string) => (q >= 1000 ? `${plain(
 
 /** The server's parts are rounded to a millionth: a week of thirds is a little over one, and still one. */
 const up = (q: number, step: number) => Math.ceil(q / step - 1e-4) * step;
+/** 227 g is how half a pound is written in grams: whole ounces but for the rounding are whole ounces, every other weight stays exact. */
+const ouncesIn = (g: number) => { const oz = Math.round(g / GRAMS_IN_OZ); return Math.abs(oz * GRAMS_IN_OZ - g) < 0.5 ? oz : g / GRAMS_IN_OZ; };
 /** What one buys of a food in spoons and cups: in cups from 1/4 cup on where a line said cups, else from 1/2 cup on. */
 function volumeToBuy(tsp: number, cups: boolean): string[] {
   if (tsp < 3 - 1e-4) return [];
@@ -193,11 +195,16 @@ const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** Spoons, cups, weights and litres of one food, added. */
 function measureWords(amounts: Amount[], buying: boolean): string[] {
   const sum = { tsp: 0, oz: 0, g: 0, ml: 0 };
-  for (const { q, unit } of amounts) { const [kind, size] = MEASURES.get(unit) ?? ['g', 0]; sum[kind] += q * size; }
+  let pounds = 0; // of what is given in grams
+  for (const { q, unit } of amounts) {
+    const [kind, size] = MEASURES.get(unit) ?? ['g', 0];
+    sum[kind] += q * size;
+    if (kind === 'g') pounds += ouncesIn(q * size) / 16;
+  }
   const heavy = sum.oz && sum.g ? [`about ${side(weight(Math.ceil(sum.oz + sum.g / GRAMS_IN_OZ - 0.05), false))}`]
     : sum.oz && buying ? [amounts.some(({ unit }) => unit === 'lb') ? `${fraction(up(sum.oz / 16, 1 / 4))} lb` : `${up(sum.oz, 1)} oz`]
     : sum.oz ? weight(sum.oz, amounts.every(({ unit }) => unit !== 'oz'))
-    : buying && sum.g >= GRAMS_IN_OZ * 16 ? [`${fraction(up(sum.g / GRAMS_IN_OZ / 16, 1 / 4))} lb`]
+    : buying && pounds >= 1 ? [`${fraction(up(pounds, 1 / 4))} lb`]
     : sum.g ? [metric(buying ? up(sum.g, 1) : sum.g, 'g', 'kg')] : [];
   return [...heavy, ...(buying ? volumeToBuy(sum.tsp, amounts.some(({ unit }) => unit === 'cup')) : volume(sum.tsp)), ...(sum.ml ? [metric(buying ? up(sum.ml, 1) : sum.ml, 'ml', 'l')] : [])];
 }
