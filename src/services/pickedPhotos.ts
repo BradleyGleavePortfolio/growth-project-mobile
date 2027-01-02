@@ -6,8 +6,9 @@
  * failed in the middle, because the library then names no file, and by an app that was closed: for the coach chat these are
  * originals, with their place and time. They go here: at the start of the app (App.tsx), after each pick for the coach chat
  * and at every sign-out. Each door says what it still reads, and that stays. Nobody waits for it, and it never rejects.
- * CUPBOARD-KEY-M: at a sign-out also the copies of files a coach picked (Caches/DocumentPicker: a list of addresses, a PDF) and the
- * money file made for taxes (Caches/money-exports, lib/money/csvFile). At the start and after a pick they stay: an upload may read one.
+ * CUPBOARD-KEY-M: at a sign-out also the copies of files a coach picked (Caches/DocumentPicker: a list of addresses, a PDF), the
+ * money file made for taxes (Caches/money-exports, lib/money/csvFile) and the voice notes that were recorded and not sent (expo-audio:
+ * Caches/ExpoAudio on an iPhone, cache/Audio on Android). At the start and after a pick they stay: an upload may read one.
  */
 import { cacheDirectory, deleteAsync, readDirectoryAsync } from 'expo-file-system/legacy';
 import { authEvents } from '../utils/authEvents';
@@ -22,7 +23,7 @@ const nameOf = (file: string) => file.slice(file.lastIndexOf('/') + 1);
 
 /** Signed out, the copy of a pick that is still open goes too: its door lets it go when it ends. */
 export async function clearPicked(signedOut = false): Promise<void> {
-  for (const folder of ['ImagePicker/', 'ImageManipulator/', ...(signedOut ? ['DocumentPicker/', 'money-exports/'] : [])]) {
+  for (const folder of ['ImagePicker/', 'ImageManipulator/', ...(signedOut ? ['DocumentPicker/', 'money-exports/', 'ExpoAudio/', 'Audio/'] : [])]) {
     try {
       const names = await readDirectoryAsync(`${cacheDirectory}${folder}`);
       const doors = readers.map((door) => door()); // asked after the wait: a file that came since is not among the names
