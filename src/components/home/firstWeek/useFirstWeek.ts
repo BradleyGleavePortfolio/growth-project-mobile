@@ -25,7 +25,7 @@ async function readWeek(userId: string, today: string): Promise<WeekKept | null>
     week = state.completed_at ? { from: bucketDateLocal(new Date(state.completed_at)), asked: {} } : null;
   }
   const over = !week || weekDay(week.from, today) === null;
-  await prefsStorage.set(key, over ? OVER : JSON.stringify(week));
+  if (over || !text) await prefsStorage.set(key, over ? OVER : JSON.stringify(week));
   return over ? null : week;
 }
 
