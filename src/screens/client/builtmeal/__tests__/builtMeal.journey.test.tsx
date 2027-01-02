@@ -189,7 +189,7 @@ it('ten taps the first time, two the next: one line each, with the numbers of th
 
 // USUAL-AGAIN: the usual of a restaurant too: two taps in one frame log it once, and Undo takes it out again.
 it.each([['with a signal', true], ['without a signal', false]])('"Log it" on the usual, tapped twice, is one line, and Undo takes it out: %s', async (_what, online) => {
-  built(owners);
+  built({ ...owners });
   const remove = jest.spyOn(logApi, 'deleteEntry').mockImplementation((id) => { lines = lines.filter((l) => l.id !== id); return answer({}); });
   await openApp();
   await waitFor(async () => expect(await AsyncStorage.getItem('chain_menus_me')).toContain('chipotle'));

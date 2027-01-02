@@ -41,7 +41,7 @@ const handRow = {
 };
 
 /** Yesterday's breakfast as Repeat offers it, and the food as Recent offers it, with Recent's prefilled portion. */
-async function yesterday(rows: unknown[]): Promise<{ meal: PastMeal; recent: SearchResult; addFromRecent: (online: boolean) => Promise<void> }> {
+async function yesterday(rows: unknown[]): Promise<{ meal: PastMeal; recent: SearchResult; addFromRecent: (online: boolean) => Promise<unknown> }> {
   (logApi.getDaily as jest.Mock).mockImplementation(async (d: string) => ({ data: { entries: d === YESTERDAY ? rows : [] } }));
   const { result } = await renderHook(() => useFoodBrowse('viewer', TODAY));
   await act(async () => { await result.current.loadBrowseFoods(); });
