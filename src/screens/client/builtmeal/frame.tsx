@@ -7,11 +7,12 @@ import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import MealDrawing from '../../../components/builtMeal/MealDrawing';
+import { stepsOf } from '../../../lib/builtMeal/rules';
 import type { BuiltMeal, MealTotal, Menu } from '../../../lib/builtMeal/types';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { gold, layout, radius, shadows, typography, voiceFaces, withAlpha } from '../../../theme/tokens';
 import { footerBottomPadding, PrimaryButton, useScreenInsets } from '../../../ui';
-import { leftWords, num } from './words';
+import { asItComes, leftWords, num } from './words';
 
 const lining = { fontVariant: ['lining-nums'] } satisfies TextStyle;
 /** The letters of these pages. */
@@ -88,6 +89,9 @@ export function Head({ menu, meal, title, lead, total, stops, scale, width, onBa
   const picture = scale < LARGE;
   const size = total ? 180 : 116;
   const shown = meal.start ? meal : undefined;
+  // A part that stays as it comes was not left out: it is done.
+  const kept = meal.start ? stepsOf(menu, meal).filter((x) => asItComes(menu, meal, x)).map((x) => x.key) : [];
+  const told = stops.map((x): Stop => (x.state === 'skipped' && kept.includes(x.key) ? { ...x, state: 'done' } : x));
   return (
     <View style={[s.head, { paddingTop: top, backgroundColor: sc.surface.forestBand }]}>
       {picture ? <View style={{ position: 'absolute', right: total ? -44 : 20, top: top + (total ? 0 : 8) }}><MealDrawing menu={menu} meal={shown} size={size} grows /></View> : null}
@@ -104,7 +108,7 @@ export function Head({ menu, meal, title, lead, total, stops, scale, width, onBa
           </View>
         ) : lead && scale < LARGE ? <Text style={[type.meta, s.lead, { color: soft }]}>{lead.filter(Boolean).join('\n')}</Text> : null}
       </View>
-      <Counter stops={stops} scale={scale} width={width} onGo={onGo} />
+      <Counter stops={told} scale={scale} width={width} onGo={onGo} />
     </View>
   );
 }
