@@ -46,7 +46,7 @@ jest.mock('../../../components/mealplan/LogPlannedMealButton', () => {
 });
 let mockFlag = true;
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { get foodPlanChecklist() { return mockFlag; } } }));
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: { id: 'c1', name: 'Sam Lee' } }) }));
+jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({ data: { id: 'c1', name: 'Sam Lee' } }) }));
 let mockLog: { data?: unknown; isError: boolean; isLoading: boolean } = { data: undefined, isError: false, isLoading: false };
 const mockLogDates: string[] = [];
 jest.mock('../../../hooks/useApi', () => ({
@@ -206,7 +206,8 @@ describe.each([
     const first = planOf([slot('d1', 'dinner', 'Dinner one', 600, '19:00'), slot('p1', 'preworkout', 'Pre one', 300, '17:00')]);
     const second = planOf([slot('d2', 'dinner', 'Dinner two', 600, '18:00'), slot('p2', 'preworkout', 'Pre two', 300, '09:00')]);
     mockDaily.mockReturnValue({ ...first, data: { ...first.data, assignments: [
-      first.data.assignments[0], { ...second.data.assignments[0], id: 'a2' },
+      first.data.assignments[0],
+      { ...second.data.assignments[0], id: 'a2', daily_meal_plan: { ...second.data.assignments[0].daily_meal_plan, id: 'dp2' } },
     ] } });
     await render(<ClientDailyMealPlanScreen />);
     const marks = hosts(screen.toJSON()).map((h) => h.props.testID)

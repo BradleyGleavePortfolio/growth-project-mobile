@@ -96,7 +96,7 @@ it('the four files read every colour from the theme', () => {
 describe('Settings', () => {
   it('stands its rows in white cards, with graphite small words and the forest round for the initial', async () => {
     const ui = await show(PAGES.Settings());
-    for (const words of ['Change password', 'Haptics enabled', 'Delete account', 'Meals per day', 'Fasting alerts', 'Notification preferences',
+    for (const words of ['Change password', 'Haptics enabled', 'Delete account', 'Meals per day', 'Fasting alerts', 'Notification settings',
       'Trust & Privacy', 'Blocked users', 'My data', 'Write to the support team.', 'TGP Fitness v1.0.0']) {
       expect({ words, card: !!card(ui.getByText(words)) }).toEqual({ words, card: true });
     }

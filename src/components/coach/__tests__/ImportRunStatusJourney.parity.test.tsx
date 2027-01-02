@@ -96,7 +96,7 @@ describe('rendered parity — every server terminal status, stale + fresh, with 
     mockRun = { view: 'reading', reading: r, stale: true, readAt: 1700000000000 };
     const roman = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
     const text = JSON.stringify(roman.toJSON());
-    expect(text).toContain('Couldn\u2019t refresh. Showing what the server said');
+    expect(text).toContain('Refresh failed. Showing what the server said');
   });
 
   it('STALE with no prior readAt — the stale line omits a fabricated time, exactly like the card', async () => {
@@ -104,7 +104,7 @@ describe('rendered parity — every server terminal status, stale + fresh, with 
     mockRun = { view: 'reading', reading: r, stale: true, readAt: null };
     const roman = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
     const text = JSON.stringify(roman.toJSON());
-    expect(text).toContain('Couldn\u2019t refresh. Showing what the server said.');
+    expect(text).toContain('Refresh failed. Showing what the server said.');
   });
 
   it.each(REASON_CODES)('blocked, reason_code %s — exact card reason text, not a remapped cause', async (code) => {
@@ -159,7 +159,7 @@ describe('rendered parity — unknown status: both surfaces fall back to the sam
     mockRun = { view: 'reading', reading: r, stale: false, readAt: null };
     const roman = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
     const text = JSON.stringify(roman.toJSON());
-    expect(text).toContain('Import status not recognised');
+    expect(text).toContain('Import status not recognized');
   });
 });
 
@@ -195,13 +195,13 @@ describe('rendered parity — loading / error / notFound / unreadable: same fact
   it('notFound shows the card\'s own 404 copy', async () => {
     mockRun = { view: 'notFound' };
     const roman = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
-    expect(JSON.stringify(roman.toJSON())).toContain('The server didn\u2019t return a status for this import. Check again later.');
+    expect(JSON.stringify(roman.toJSON())).toContain('The server returned no status for this import. Check again later.');
   });
 
   it('unreadable shows the same "not recognised" placeholder as an unknown reading', async () => {
     mockRun = { view: 'unreadable' };
     const roman = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
-    expect(JSON.stringify(roman.toJSON())).toContain('Import status not recognised');
+    expect(JSON.stringify(roman.toJSON())).toContain('Import status not recognized');
   });
 });
 

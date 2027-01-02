@@ -291,7 +291,7 @@ describe('L2: blocked clients never show (b#1141; owner: hide all messaging)', (
     churned = () => Promise.resolve({ data: page(ROWS.slice(1), { total: 6 }) });
     const before = churnReads();
     await act(async () => { fireEvent.press(screen.getByTestId('home-draft-ask')); });
-    await waitFor(() => expect(screen.getByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Roman cannot write this now. Nothing was sent.')).toBeTruthy());
     expect(screen.queryByTestId('home-draft-ask')).toBeNull(); // only Not now: a second ask gets the same 404 (LO C2)
     await waitFor(() => expect(churnReads()).toBe(before + 1));
     expect(mockApprove).not.toHaveBeenCalled();

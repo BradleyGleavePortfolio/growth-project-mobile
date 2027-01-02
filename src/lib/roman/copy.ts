@@ -1,4 +1,11 @@
 /**
+ * ROMAN'S MANNER (the one rule, for every file where Roman speaks): a British butler of some age, to everyone, clients
+ * and coaches alike. Courteous, calm, warm, a little old-fashioned, dry now and then, never cold and never a parody.
+ * The manner is British; spelling, units and dates are American. No sir, madam or miss; the first name sparingly. No
+ * contractions outside a quip, no exclamation marks, no emoji, hype words or slang, and short stays short. Help in an
+ * emergency, safety, consent and payment sentences are never restyled: where manner and safety meet, safety wins.
+ * `src/__tests__/copyVoice.guard.test.ts` reads every one of these files; a new one is added to its list.
+ *
  * roman/copy — single source of truth for the P3 voice-expansion surfaces.
  *
  * Every string returned below is spec-derived from the locked Roman identity
@@ -12,9 +19,6 @@
  * onboarded, §2.7 streak, §2.8 workout complete, §2.9 voice-log confirm, §2.10
  * generic error, §2.12 coach payout) all consume their prose from here so the
  * voice has exactly one home.
- *
- * Voice-contract compliance (spec §1.1-§1.6): no emoji ever, no contractions in
- * the default tone, no hype words, no slang.
  *
  * No exclamation in P3 UX copy: every P3 string — including all celebration
  * variants (§2.3 record morning, §2.4 first check-in, §2.5 roster milestone,
@@ -578,7 +582,8 @@ const MONTHS = [
 /**
  * The relative-time phrase the pill renders, WITHOUT the leading subject. Pure
  * and deterministic given (`reviewedAt`, `now`). Buckets (brief §Relative time):
- *   - < 1 hour          → "just now"
+ *   - < 1 minute        → "just now"
+ *   - < 1 hour          → "{N} minute" / "{N} minutes ago"
  *   - < 24 hours        → "{N} hour" / "{N} hours ago"
  *   - same calendar day → "earlier today"
  *   - yesterday         → "yesterday"
@@ -592,8 +597,12 @@ export function romanCoachReviewRelative(reviewedAt: string, now: Date = new Dat
   const then = new Date(reviewedAt);
   const diffMs = now.getTime() - then.getTime();
 
-  // Future / sub-hour → "just now".
-  if (diffMs < MS_PER_HOUR) return 'just now';
+  // Future / under a minute → "just now".
+  if (diffMs < MS_PER_MINUTE) return 'just now';
+  if (diffMs < MS_PER_HOUR) {
+    const minutes = Math.floor(diffMs / MS_PER_MINUTE);
+    return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
+  }
 
   const dayDiff = localDayIndex(now) - localDayIndex(then);
 

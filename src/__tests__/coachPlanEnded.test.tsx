@@ -222,7 +222,7 @@ describe('plan ended on the coach Home', () => {
     const v = await renderHome();
     await press(v, 'home-plan-ended', 'plan-ended-row-c1', 'plan-ended-ask');
     await act(async () => { fireEvent.press(v.getByTestId('home-draft-ask')); });
-    await waitFor(() => expect(v.getByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy());
+    await waitFor(() => expect(v.getByText('Roman cannot write this now. Nothing was sent.')).toBeTruthy());
     await press(v, 'home-draft-close');
     expect([mockApprove.mock.calls, mockReject.mock.calls, v.queryByTestId('home-draft-sheet')]).toEqual([[], [], null]);
     expect(v.getByTestId('plan-ended-list')).toBeTruthy(); // back on the list
@@ -289,7 +289,7 @@ describe('plan ended: blocked clients never show (b#1141; owner: hide all messag
     churned = () => Promise.resolve({ data: page(ROWS.slice(1)) }); // the server now leaves Maya out
     const before = churnReads();
     await act(async () => { fireEvent.press(v.getByTestId('home-draft-ask')); });
-    await waitFor(() => expect(v.getByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy());
+    await waitFor(() => expect(v.getByText('Roman cannot write this now. Nothing was sent.')).toBeTruthy());
     expect(v.queryByTestId('home-draft-ask')).toBeNull(); // no Try again: a second ask gets the same 404 (LO C2)
     await waitFor(() => expect(churnReads()).toBe(before + 1));
     expect(mockApprove).not.toHaveBeenCalled();

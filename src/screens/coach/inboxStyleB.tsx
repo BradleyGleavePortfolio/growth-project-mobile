@@ -9,6 +9,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused, useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import { coachInboxB as B, colors, radius } from '../../theme/tokens';
 import { usePendingAiDrafts } from '../../hooks/usePendingAiDrafts';
 import { featureFlags } from '../../config/featureFlags';
@@ -62,6 +63,8 @@ export function RomanDraftsHero(): React.ReactElement | null {
 }
 
 export interface InboxTileProps {
+  /** The client, for their picture. */
+  personId?: string;
   name: string;
   preview: string;
   time?: string;
@@ -89,7 +92,7 @@ export function InboxTile(p: InboxTileProps): React.ReactElement {
       accessibilityHint={p.accessibilityHint}
       testID={p.testID}
     >
-      <View style={s.mono}><Text style={s.monoText} maxFontSizeMultiplier={1.2}>{initialsOf(p.name)}</Text></View>
+      <MonogramBadge personId={p.personId} name={p.name} tile={s.mono}><View style={s.mono}><Text style={s.monoText} maxFontSizeMultiplier={1.2}>{initialsOf(p.name)}</Text></View></MonogramBadge>
       <View style={s.tileBody}>
         <View style={s.topLine}>
           <Text style={s.name} numberOfLines={2}>{p.name}</Text>

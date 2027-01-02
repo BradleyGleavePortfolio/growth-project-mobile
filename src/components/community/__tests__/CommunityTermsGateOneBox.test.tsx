@@ -40,12 +40,11 @@ describe('LS-E4 B1: an unknown record is not evidence that another agreement is 
     },
   );
 });
-jest.mock('../../../storage/mmkv', () => ({
-  prefsStorage: {
-    getStringAsync: async (key: string) => mockStore.get(key),
-    set: (key: string, value: string) => mockSet(key, value),
-  },
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: async (key: string) => mockStore.get(key) ?? null,
+  setItem: (key: string, value: string) => mockSet(key, value),
 }));
+jest.mock('../../../storage/mmkv', () => ({ prefsStorage: { getStringAsync: async () => undefined } }));
 
 let mockUserId: string | null = 'u-me';
 let mockRole: string | undefined = 'student';

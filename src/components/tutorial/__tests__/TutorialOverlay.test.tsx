@@ -321,7 +321,7 @@ describe('TutorialOverlay', () => {
     });
     expect(screen.getByTestId('tutorial-push-priming')).toBeTruthy();
     expect(line()).toBe(
-      "Want a nudge when Bradley messages you, or when the day's workout is ready? I will only ask once.",
+      "Shall I tell you when Bradley writes, or when the day's workout is ready? I will ask once.",
     );
     expect(onNavigate).not.toHaveBeenCalled();
     await act(async () => {

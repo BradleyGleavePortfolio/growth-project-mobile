@@ -143,7 +143,10 @@ export interface ClientPurchase {
   access_expires_at: string | null;
   /** ClientPurchase.trial_ends_at (present on current backends). */
   trial_ends_at?: string | null;
+  /** Null while billing is paused, and access_expires_at too: no charge is due. */
   current_period_end: string | null;
+  /** PAUSE-TRUE: billing is paused and nothing is charged (absent on an older server). */
+  billing_paused?: boolean;
   cancel_at_period_end: boolean;
   canceled_at: string | null;
   created_at: string;
@@ -337,6 +340,8 @@ export interface ClientPaymentStatus {
   trial_ends_at: string | null;
   /** The client ended this plan; it stops at the period end (B-MC-2). */
   cancel_at_period_end?: boolean;
+  /** The server's mark: billing is paused and nothing is charged. */
+  billing_paused?: boolean;
   /** When access ends for a one-time or canceled plan, if the row says. */
   access_expires_at?: string | null;
   /**
@@ -643,6 +648,7 @@ export const clientPaymentsApi = {
         trial_ends_at: chosen?.trial_ends_at ?? null,
         // B-MC-2: an ended-at-period-end plan says when it ends, never "Renews".
         cancel_at_period_end: chosen?.cancel_at_period_end === true,
+        billing_paused: chosen?.billing_paused === true,
         access_expires_at: chosen?.access_expires_at ?? null,
         // No client-facing dunning route exists today — see file header
         // TODO. The past-due banner in `ClientPackagesScreen` is wired

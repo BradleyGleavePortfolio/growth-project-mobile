@@ -1,7 +1,7 @@
 import dictionary from '../i18n/en.json';
 // Preserve the original P1 dictionary contract independently of appended P2 groups.
 const en = { common: dictionary.common, offer: dictionary.offer, source: dictionary.source, handoff: dictionary.handoff, accessibility: dictionary.accessibility };
-import { importJourneyCopy as t, importOfferQuestion, ImportJourneyCopyKey } from '../importJourneyCopy';
+import { importJourneyCopy as t, ImportJourneyCopyKey } from '../importJourneyCopy';
 import { brand, colors, darkTokens, lightTokens } from '../../../../theme/tokens';
 
 it('resolves every authored P1 string and requires the only placeholder variable', () => {
@@ -18,10 +18,8 @@ it('resolves every authored P1 string and requires the only placeholder variable
   expect(JSON.stringify(en)).not.toMatch(/\{count\}|copied|saved|paired|imported successfully/);
 });
 
-it('pins neutral, explicit sir, and Roman-off wording', () => {
-  expect(importOfferQuestion(true)).toBe('Have you coached on another platform before?');
-  expect(importOfferQuestion(true, 'sir')).toBe('Have you coached on another platform before, sir?');
-  expect(importOfferQuestion(false, 'sir')).toBe('Have you coached on another platform before?');
+it('pins the wording of the offer', () => {
+  expect(t('offer.question')).toBe('Have you coached on another platform before?');
   expect(t('offer.value')).toBe('Would you like to bring your clients and coaching history into TGP?');
   expect(t('handoff.body')).toBe('You will need Chrome on a computer. Keep this setup open while you connect the TGP extension.');
 });

@@ -7,6 +7,7 @@ import {
   Modal,
   ScrollView,
 } from 'react-native';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
@@ -321,9 +322,11 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
           <StyleCGroup>
             {initial ? (
               <View style={styles.initial}>
-                <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
-                </View>
+                <MonogramBadge personId={currentUser?.id} name={name ?? ''} tile={styles.avatar}>
+                  <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
+                  </View>
+                </MonogramBadge>
               </View>
             ) : null}
             <StyleCRow icon="person-outline" label="Name" value={name || 'No name set'} />
@@ -380,7 +383,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
           {notificationError ? <StyleCProblem live="polite">{notificationError}</StyleCProblem> : null}
           {/* Audit P1: the canonical NotificationPreferences screen (every channel). */}
           <StyleCGroup>
-            <StyleCRow icon="notifications-outline" label="Notification preferences" onPress={() => navigation.navigate('NotificationSettings')}
+            <StyleCRow icon="notifications-outline" label="Notification settings" onPress={() => navigation.navigate('NotificationSettings')}
               accessibilityHint="Opens detailed channel and quiet-hour controls" />
           </StyleCGroup>
         </SettingsSection>

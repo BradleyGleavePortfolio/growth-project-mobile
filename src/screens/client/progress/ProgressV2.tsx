@@ -7,6 +7,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { readUserCacheSync } from '../../../lib/userCache';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { workoutApi } from '../../../services/api';
 import { workoutBuilderApi } from '../../../api/workoutBuilderApi';
 import { useCoachlessClient } from '../../../hooks/useCoachlessClient';
@@ -54,7 +56,7 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
         onRefresh={w.retry} tintColor={sc.textMuted} />}>
         <View style={[s.mast, { backgroundColor: sc.surface.masthead }, !has && s.mastEnd]} testID="progress-masthead">
           <View style={s.row}>
-            {coachName ? <View style={[s.avatar, { backgroundColor: sc.textOnAccent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Text style={s.initial}>{coachName.charAt(0).toUpperCase()}</Text></View> : null}
+            {coachName ? <MonogramBadge personId={readUserCacheSync()?.coach_id} name={coachName} tile={s.avatar}><View style={[s.avatar, { backgroundColor: sc.textOnAccent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Text style={s.initial}>{coachName.charAt(0).toUpperCase()}</Text></View></MonogramBadge> : null}
             <View style={s.flex}>
               {since ? <Text style={[typography.eyebrow, muted]}>{since}</Text> : null}
               <Text style={[typography.h1, light]} accessibilityRole="header">Your progress</Text>

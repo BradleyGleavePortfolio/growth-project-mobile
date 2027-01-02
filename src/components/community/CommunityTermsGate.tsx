@@ -10,10 +10,9 @@
  *
  * It wraps the client and coach Community stacks and the More > Community
  * wins feed, so every Community route (including a push or deep link into a
- * thread or the composer) sits behind it. The agreement is stored per user in prefsStorage under
- * `community_terms_agreed:v1:<userId>`, so a second account on the same phone
- * is asked on its own. "Read the Terms of Service" opens the public /terms
- * page (TERMS_URL).
+ * thread or the composer) sits behind it. The agreement is stored per user under
+ * `community_terms_agreed:v1:<userId>` (./communityTerms) and stays through sign-out, so a second account on
+ * the same phone is asked on its own. "Read the Terms of Service" opens the public /terms page (TERMS_URL).
  *
  * STORE-E4 (owner #184-E5 / #184-E6 op 1): a client whose "Before we start" box included the community
  * guidelines (consult-consent-v19 / v18-coach-free, the server's record) is not asked again; coaches and
@@ -29,7 +28,6 @@ import HapticPressable from '../HapticPressable';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { useTheme } from '../../theme/useTheme';
 import { radius, spacing } from '../../theme/tokens';
-import { prefsStorage } from '../../storage/mmkv';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { COMMUNITY_GUIDELINES } from '../../api/communitySafetyApi';
 import { crisisWords } from '../../lib/crisisDial';
@@ -37,10 +35,9 @@ import { openTermsOfService } from '../../lib/legalLinks';
 import { logger } from '../../utils/logger';
 import { consultationApi, type OnboardingStateResponse } from '../../api/consultationApi';
 import { agreedToCommunityInConsultation } from '../../lib/consultation/communityAgreement';
+import { agreedToTerms, keepTermsAgreed } from './communityTerms';
 
-export const COMMUNITY_TERMS_KEY_PREFIX = 'community_terms_agreed:v1:';
-export const communityTermsKey = (userId: string): string =>
-  `${COMMUNITY_TERMS_KEY_PREFIX}${userId}`;
+export { COMMUNITY_TERMS_KEY_PREFIX, communityTermsKey } from './communityTerms';
 
 export const COMMUNITY_TERMS_COPY = {
   title: 'Community guidelines',
@@ -84,10 +81,10 @@ export default function CommunityTermsGate({
     }
     setState('loading');
     const decide = async (): Promise<GateState> => {
-      const mark = await prefsStorage.getStringAsync(communityTermsKey(userId)).catch((err: unknown) => {
+      const mark = await agreedToTerms(userId).catch((err: unknown) => {
         // Unreadable storage is no mark: a coach is asked, a client's record decides.
         logger.warn('CommunityTermsGate', 'agreement read failed', err);
-        return undefined;
+        return false;
       });
       if (mark) return 'agreed';
       if (!isClient) return 'needed';
@@ -102,7 +99,7 @@ export default function CommunityTermsGate({
       }
       if (!record) return 'unknown';
       if (!agreedToCommunityInConsultation(record)) return 'needed';
-      prefsStorage.set(communityTermsKey(userId), new Date().toISOString()).catch((err: unknown) => {
+      keepTermsAgreed(userId).catch((err: unknown) => {
         logger.warn('CommunityTermsGate', 'agreement save failed', err);
       });
       return 'agreed';
@@ -118,7 +115,7 @@ export default function CommunityTermsGate({
   const agree = useCallback(() => {
     if (!userId) return;
     setState('agreed');
-    prefsStorage.set(communityTermsKey(userId), new Date().toISOString()).catch((err: unknown) => {
+    keepTermsAgreed(userId).catch((err: unknown) => {
       // Not saved: the person is asked once more next time Community opens.
       logger.warn('CommunityTermsGate', 'agreement save failed', err);
     });

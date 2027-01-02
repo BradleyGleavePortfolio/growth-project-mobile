@@ -1,5 +1,5 @@
 /**
- * PROFILE-TRUE-M: Edit profile shows what a client answered to "Anything you can't or won't eat?" at sign-up, and a
+ * PROFILE-TRUE-M: Edit profile shows what a client answered to 'Is there any food you avoid?' at sign-up, and a
  * save changes only what the client touched. The real page, the real hook and the real copy of the user on the phone;
  * the server is a stand-in that keeps the list as PUT /profile does.
  */

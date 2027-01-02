@@ -502,12 +502,12 @@ describe('the form: when', () => {
       }
     });
 
-  it('17: from 9 PM on and before 8 AM one quiet line stands under the hour', async () => {
+  it('17: from 9 PM on and before 8 AM one line under the hour says that the phone rings then too', async () => {
     const view = await add('Message');
     await tap(view, 'content-attach-time');
-    for (const [h, m, line] of [[5, 0, 'In the chat at 5 AM. The phone stays quiet until 8 AM.'], [8, 0, null], [20, 55, null], [21, 0, 'In the chat at 9 PM. The phone stays quiet until 8 AM.']] as const) {
+    for (const [h, m, line] of [[5, 0, 'The phone rings at 5 AM too, unless the client picked quiet hours.'], [8, 0, null], [20, 55, null], [21, 0, 'The phone rings at 9 PM too, unless the client picked quiet hours.']] as const) {
       await turn(h, m);
-      expect(view.queryByText(/^In the chat at/)?.props.children ?? null).toBe(line);
+      expect(view.queryByText(/^The phone rings at/)?.props.children ?? null).toBe(line);
     }
   });
 

@@ -62,7 +62,7 @@ it('two on one page: an answer never moves on, Continue waits for the needed one
   const { S1: _a, S2: _b, ...rest } = fullAnswers();
   const { view, tap, waits, saved } = await open(rest as Answers, 'S');
   expect([waits(), view.getByTestId('consult-group-hint').props.children]).toEqual([true, 'An answer is still missing.']);
-  expect([view.getByText('Realistically, how many days a week can you train?'), view.getByText('When do you prefer to train?'), view.getByText("Optional. So reminders arrive when they're useful.")]).toHaveLength(3);
+  expect([view.getByText('Realistically, how many days a week can you train?'), view.getByText('When do you prefer to train?'), view.getByText("Optional. So reminders arrive in good time.")]).toHaveLength(3);
   await tap('consult-chip-4');
   expect([view.getByTestId('consult-screen-S') !== null, waits()]).toEqual([true, false]);
   await tap('consult-continue');

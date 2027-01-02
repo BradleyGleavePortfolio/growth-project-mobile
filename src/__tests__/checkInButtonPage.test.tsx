@@ -14,7 +14,7 @@ jest.mock('../theme/ThemeProvider', () => ({ useTheme: () => ({
 }) }));
 const mockPhone = new Map<string, string>(); // what the phone keeps for the next start
 jest.mock('../storage/mmkv', () => {
-  const store = { getString: (k: string) => mockPhone.get(k), getStringAsync: async () => undefined, set: async (k: string, v: string) => { mockPhone.set(k, v); }, delete: async () => undefined };
+  const store = { getString: () => undefined, getStringAsync: async (k: string) => mockPhone.get(k), set: async (k: string, v: string) => { mockPhone.set(k, v); }, delete: async () => undefined };
   return { prefsStorage: store, cacheStorage: store };
 });
 const mockRead = jest.fn();

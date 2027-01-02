@@ -128,6 +128,8 @@ describe('week ring and plan line', () => {
   const TRIAL = { ...SOONER, purchaseId: 'p2', state: 'trialing', nextChargeAt: '2026-10-24T12:00:00Z', trialEndsAt: '2026-10-24T12:00:00Z' };
   const LATE_TRIAL = { ...TRIAL, nextChargeAt: '2026-11-20T12:00:00Z', trialEndsAt: '2026-11-20T12:00:00Z' };
   const trialLine = (at: string) => `Free trial until ${planDate(at)}, then $49.00 a month.`;
+  const PAUSED = { ...SOONER, nextChargeAt: null, billingPaused: true };
+  const PAUSED_LINE = 'Billing is paused. Nothing is charged.';
   it.each<[string, unknown[], string | null, string | null]>([
     ['one renewing plan', [ACTIVE_PLAN], RENEWS, 'Active'],
     ['an ending plan', [{ ...ACTIVE_PLAN, cancelAtPeriodEnd: true, nextChargeAt: null }], null, null],
@@ -137,6 +139,10 @@ describe('week ring and plan line', () => {
     ['a trial only', [TRIAL], trialLine(TRIAL.trialEndsAt), null],
     ['a trial that bills before the active plan', [ACTIVE_PLAN, TRIAL], trialLine(TRIAL.trialEndsAt), null],
     ['an active plan that bills before the trial', [LATE_TRIAL, ACTIVE_PLAN], RENEWS, 'Active'],
+    ['a plan whose billing the coach paused', [PAUSED], PAUSED_LINE, null],
+    ['a paused plan and one that renews', [PAUSED, ACTIVE_PLAN], RENEWS, 'Active'],
+    ['a paused plan and one that ends', [PAUSED, { ...ACTIVE_PLAN, cancelAtPeriodEnd: true, nextChargeAt: null }], PAUSED_LINE, null],
+    ['a paused plan and a payment still owed', [PAUSED, { ...ACTIVE_PLAN, state: 'past_due' }], null, null],
     ['an ended trial and an active plan', [{ ...TRIAL, cancelAtPeriodEnd: true }, ACTIVE_PLAN], RENEWS, 'Active'],
   ])('%s', (_what, plans, line, tag) => {
     expect(nextCharge(plans as never)).toEqual(line ? { line, tag } : null);

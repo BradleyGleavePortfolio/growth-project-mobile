@@ -6,6 +6,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CormorantGaramond_400Regular_Italic } from '@expo-google-fonts/cormorant-garamond/400Regular_Italic';
 import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
+import { readUserCacheSync } from '../../../lib/userCache';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, schemeCard, typography } from '../../../theme/tokens';
 
@@ -26,9 +28,11 @@ export function CoachNoteCard({ note, author }: { note: string; author: string |
   return (
     <View style={[s.card, schemeCard]} testID="train-coach-note" accessible>
       {author ? (
-        <View style={[s.avatar, { backgroundColor: sc.surface.masthead }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <Text maxFontSizeMultiplier={1.15} style={[typography.h3, { color: sc.textOnAccent }]}>{author.charAt(0).toUpperCase()}</Text>
-        </View>
+        <MonogramBadge personId={readUserCacheSync()?.coach_id} name={author} tile={s.avatar}>
+          <View style={[s.avatar, { backgroundColor: sc.surface.masthead }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <Text maxFontSizeMultiplier={1.15} style={[typography.h3, { color: sc.textOnAccent }]}>{author.charAt(0).toUpperCase()}</Text>
+          </View>
+        </MonogramBadge>
       ) : null}
       <View style={s.flex}>
         <Text style={[s.note, italic && s.italic, ink]}>{note}</Text>

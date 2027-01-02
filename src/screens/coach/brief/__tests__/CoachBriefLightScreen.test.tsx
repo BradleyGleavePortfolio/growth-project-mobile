@@ -4,7 +4,8 @@
  * once and announced once after a wait, and the reveal never lets a hidden row take a tap or upsets the native driver.
  */
 import React from 'react';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo, Animated, BackHandler } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { CoachBrief, CoachBriefActionItem } from '../../../../api/coachBriefApi';
 
@@ -44,6 +45,8 @@ jest.mock('../../../../api/coachBriefApi', () => ({
 }));
 
 import CoachBriefLightScreen, { needsOneScroll } from '../CoachBriefLightScreen';
+import { briefOpenedKey } from '../briefOpened';
+import { getTodayString } from '../../../../utils/date';
 import { CoachBriefApiError } from '../../../../api/coachBriefApi';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
 
@@ -71,6 +74,7 @@ const rowLabels = (s: Awaited<ReturnType<typeof render>>) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockReduced = true;
+  jest.spyOn(Date.prototype, 'getHours').mockReturnValue(8); // the greeting follows the hour on the phone
   mockMarkRead.mockResolvedValue(undefined);
 });
 // No fake timers (they can deadlock React 19 here): hold timers of one length instead, the 5 s polls or the 16 ms native end.
@@ -116,6 +120,14 @@ describe('CoachBriefLightScreen: busy', () => {
     expect(mockTab).toHaveBeenCalledWith('ClientsStack', {
       screen: 'ClientMessages', params: { clientId: 'message_unread-0', clientName: 'Sarah Lin' }, initial: false,
     });
+  });
+
+  it('says the day and the hour its words were written, so the counts of the morning do not read as those of now', async () => {
+    mockToday.mockResolvedValue(brief([], { generated_at: '2026-10-13T08:04:00' }));
+    const s = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(s.getByText(BODY)).toBeTruthy());
+    expect(s.getByText('Tuesday, October 13 \u00b7 8:04 AM', { includeHiddenElements: true })).toBeTruthy();
+    expect(s.getByTestId('brief-roman').props.accessibilityLabel).toBe('Roman, Tuesday, October 13, 8:04 AM');
   });
 
   it('six weight changes: one "See weight logs" row that opens all six', async () => {
@@ -237,6 +249,39 @@ describe('CoachBriefLightScreen: measured by a phone', () => {
     expect(s.getByTestId('brief-more')).toBeTruthy();
     expect(s.getByTestId('brief-page').props.scrollEnabled).toBe(true);
     expect(rowLabels(s)).toEqual(['Thank you, Roman']);
+  });
+});
+
+describe('CoachBriefLightScreen: once a day by itself (BriefOpensItself)', () => {
+  it('opens with the words it was given, asks the server nothing, and shows the next day\u2019s when they come', async () => {
+    const s = await render(<CoachBriefLightScreen route={{ params: { brief: brief([]) } }} />);
+    expect(s.getByText(BODY)).toBeTruthy();
+    expect(mockMarkRead).toHaveBeenCalledWith('b-1');
+    const next = brief([], { id: 'b-2', summary: { ...brief([]).summary!, narrative: 'Good morning, Jordan. A new day.' } });
+    await s.rerender(<CoachBriefLightScreen route={{ params: { brief: next } }} />);
+    expect(s.getByText('A new day.')).toBeTruthy();
+    expect(mockToday).not.toHaveBeenCalled();
+  });
+
+  it.each([['07:00', true], ['03:00', false]])('opened from the card at %s, the day is saved: %s', async (time, saved) => {
+    await AsyncStorage.clear();
+    const hours = jest.spyOn(Date.prototype, 'getHours').mockReturnValue(Number(time.slice(0, 2)));
+    mockToday.mockResolvedValue(brief([]));
+    const s = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(s.getByText(BODY)).toBeTruthy());
+    expect(await AsyncStorage.getItem(briefOpenedKey('c1'))).toBe(saved ? getTodayString() : null);
+    hours.mockRestore();
+  });
+
+  it('the phone\u2019s own Back leaves to the landing tab, as Thank you, Roman does', async () => {
+    const add = jest.spyOn(BackHandler, 'addEventListener');
+    await render(<CoachBriefLightScreen route={{ params: { brief: brief([]) } }} />);
+    const [event, back] = add.mock.calls[add.mock.calls.length - 1];
+    expect(event).toBe('hardwareBackPress');
+    await act(async () => expect(back()).toBe(true));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockTab).toHaveBeenCalledWith('ClientsStack', undefined);
+    add.mockRestore();
   });
 });
 

@@ -42,14 +42,16 @@ export const CoachUnread = createContext<number | undefined>(undefined);
  * over the inbox (`initial: false`), so the bar shows Messages and Back returns
  * to the inbox, like any inbox; off, in Clients over the client list, as today.
  * With the six tabs, every chat button in a client's file (both Message {first}
- * buttons, Summary's Messages, Logs' Send feedback) opens it the inbox way
+ * buttons, Summary's Messages, Message on the food page) opens it the inbox way
  * (SAFETY-CARD, #CARD-MESSAGE-DEST, #CARD-MESSAGE-ALL op 1), and so do Message
  * {first} on a safety alert and Send check-in on a weekly insight, which keeps
  * its drafted text (SAFETY-CHAT-ROUTE); off, those open over the screen.
+ * PAIR-MENDS-M: a client's file and the page of the client's days hand on
+ * FROM_FILE (backToHome.ts): Back from that chat shows their page again.
  */
-export const chatTarget = (clientId: string, clientName: string, initialDraft?: string) => ({
+export const chatTarget = (clientId: string, clientName: string, initialDraft?: string, from?: { from: 'file' }) => ({
   tab: featureFlags.coachTabsV2 ? 'Messages' : 'ClientsStack',
-  params: { screen: 'ClientMessages', params: { clientId, clientName, initialDraft }, initial: false },
+  params: { screen: 'ClientMessages', params: { clientId, clientName, initialDraft, ...from }, initial: false },
 } as const);
 
 type Routes = { routes: readonly { name: string; state?: { key?: string; routes: readonly unknown[] } }[] };
@@ -110,8 +112,8 @@ export function openClientsList(navigation: TabJump, params?: { view: 'needs' })
   navigation.dispatch?.({ type: 'NAVIGATE', payload: { name: 'ClientsList', params, pop: true }, target }); // CommonActions.navigate
 }
 
-export const openInboxChat = (navigation: TabJump, clientId: string, clientName: string, initialDraft?: string): void =>
-  openTarget(navigation, chatTarget(clientId, clientName, initialDraft));
+export const openInboxChat = (navigation: TabJump, clientId: string, clientName: string, initialDraft?: string, from?: { from: 'file' }): void =>
+  openTarget(navigation, chatTarget(clientId, clientName, initialDraft, from));
 
 /** A message notification's client on the Messages list's route, with the list screen's own navigation. */
 export interface InboxTap {

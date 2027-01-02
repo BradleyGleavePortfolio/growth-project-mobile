@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { forestPop, layout, radius, typography } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui';
@@ -130,7 +131,7 @@ export function NewClientsList({ data, refreshing, failed, onReload, onClose, no
             style={({ pressed }) => [s.who, !under && s.grow, pressed && s.pressed]} onPress={() => openFile(r)} accessibilityRole="button"
             accessibilityLabel={spoken(r, messaged)} testID={`new-row-${r.client.id}`}
           >
-            <View style={s.avatar}><Text style={s.avatarText} maxFontSizeMultiplier={1.3}>{initialsOf(r.client)}</Text></View>
+            <MonogramBadge personId={r.client.id} name={name} tile={s.avatar}><View style={s.avatar}><Text style={s.avatarText} maxFontSizeMultiplier={1.3}>{initialsOf(r.client)}</Text></View></MonogramBadge>
             <View style={s.grow}>
               <Text style={cs.title}>{name}</Text>
               <View style={s.line}><View style={s.point} /><Text style={[cs.body, s.small, s.shrink]}>{drawn(r.week)}</Text></View>

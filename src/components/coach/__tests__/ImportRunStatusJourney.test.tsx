@@ -85,7 +85,7 @@ describe('ImportRunStatusJourney', () => {
     mockRunState = { view: 'reading', reading: { intentId: 'intent-1', status: 'partial', mode: 'server', phase: null, reasonCode: 'unresolved_identities', claimedStatus: null, completedAt: null, startedAt: null } };
     const v = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
     expect(v.getByRole('header')).toHaveTextContent('Import partly finished');
-    expect(v.getByText('Reason: Some people couldn’t be matched to TGP accounts yet.')).toBeTruthy();
+    expect(v.getByText('Reason: Some people have no matching TGP account yet.')).toBeTruthy();
   });
 
   it('server complete never shows any client/receipt count — none is invented', async () => {
@@ -106,12 +106,12 @@ describe('ImportRunStatusJourney', () => {
     mockRunState = { view: 'reading', reading: { intentId: 'intent-1', status: 'failed', mode: 'server', phase: null, reasonCode: null, claimedStatus: null, completedAt: null, startedAt: null } };
     flags.romanChat = false;
     const off = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
-    expect(off.getByRole('header')).toHaveTextContent('Import didn’t finish');
+    expect(off.getByRole('header')).toHaveTextContent('Import not finished');
     await off.unmount();
     await cleanup();
     flags.romanChat = true;
     const on = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
-    expect(on.getByRole('header')).toHaveTextContent('Import didn’t finish');
+    expect(on.getByRole('header')).toHaveTextContent('Import not finished');
     await on.unmount();
   });
 
@@ -160,18 +160,18 @@ describe('ImportRunStatusJourney', () => {
       mockRunState = { view: 'reading', reading: { intentId: 'intent-1', status: 'complete', mode: 'server', phase: null, reasonCode: null, claimedStatus: null, completedAt: null, startedAt: null }, stale: false, readAt: 1700000000000 };
       const v = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
       expect(v.getByRole('header')).toHaveTextContent('Import complete');
-      expect(v.queryByText(/Couldn.t refresh/)).toBeNull();
+      expect(v.queryByText(/Refresh failed/)).toBeNull();
       expect(announceSpy).not.toHaveBeenCalledWith(expect.stringMatching(/\bstale\b/));
       announceSpy.mockClear();
       mockRunState = { ...mockRunState, stale: true };
       await v.rerender(<ImportRunStatusJourney importIntentId="intent-1" />);
       expect(v.getByRole('header')).toHaveTextContent('Import complete');
-      const staleText = v.getByText(/Couldn.t refresh\. Showing what the server said/);
+      const staleText = v.getByText(/Refresh failed\. Showing what the server said/);
       expect(staleText).toBeTruthy();
       expect(staleText.props.accessibilityLiveRegion).not.toBe('polite');
       expect(announceSpy).toHaveBeenCalledTimes(1);
       const spoken = announceSpy.mock.calls[0][0] as string;
-      expect(spoken).toContain('Couldn’t refresh');
+      expect(spoken).toContain('Refresh failed');
       expect(spoken).not.toMatch(/\bstale\b/);
     });
 
@@ -184,10 +184,10 @@ describe('ImportRunStatusJourney', () => {
       mockRunState = { ...mockRunState, reading: { ...(mockRunState.reading as object), reasonCode: 'unresolved_identities' } };
       await v.rerender(<ImportRunStatusJourney importIntentId="intent-1" />);
       expect(v.getByRole('header')).toHaveTextContent('Import stopped — needs attention');
-      expect(v.getByText('Reason: Some people couldn’t be matched to TGP accounts yet.')).toBeTruthy();
+      expect(v.getByText('Reason: Some people have no matching TGP account yet.')).toBeTruthy();
       expect(v.getByRole('header').props.accessibilityLiveRegion).toBeUndefined();
       expect(announceSpy).toHaveBeenCalledTimes(1);
-      expect(announceSpy.mock.calls[0][0]).toContain('Some people couldn’t be matched to TGP accounts yet.');
+      expect(announceSpy.mock.calls[0][0]).toContain('Some people have no matching TGP account yet.');
     });
 
     it('does NOT re-announce merely because the checked-at timestamp changed with an unchanged verdict (the speech key excludes observation times)', async () => {
@@ -205,11 +205,11 @@ describe('ImportRunStatusJourney', () => {
     it('does NOT re-announce merely because a later stale poll observed a newer time, with the SAME stale verdict (visible text may still update its timestamp)', async () => {
       mockRunState = { view: 'reading', reading: { intentId: 'intent-1', status: 'complete', mode: 'server', phase: null, reasonCode: null, claimedStatus: null, completedAt: null, startedAt: null }, stale: true, readAt: 1700000000000 };
       const v = await render(<ImportRunStatusJourney importIntentId="intent-1" />);
-      expect(v.getByText(/Couldn.t refresh\. Showing what the server said/)).toBeTruthy();
+      expect(v.getByText(/Refresh failed\. Showing what the server said/)).toBeTruthy();
       announceSpy.mockClear();
       mockRunState = { ...mockRunState, readAt: 1700000600000 };
       await v.rerender(<ImportRunStatusJourney importIntentId="intent-1" />);
-      expect(v.getByText(/Couldn.t refresh\. Showing what the server said/)).toBeTruthy();
+      expect(v.getByText(/Refresh failed\. Showing what the server said/)).toBeTruthy();
       expect(announceSpy).not.toHaveBeenCalled();
     });
   });

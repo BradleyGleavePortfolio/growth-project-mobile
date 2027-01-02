@@ -20,7 +20,7 @@ React hooks shared across screens. Two flavours: thin `useQuery` / `useMutation`
 | `useCurrentUser.ts` | The signed-in person as saved on this phone (`lib/userCache`). `authEvents` say who is signed in: logout / login re-runs the read. CLIENT-DAY-M: a page that stays mounted follows every change of the copy (`onUserCacheChange`), so it sees what Edit profile or a coach's code has just saved. It asks the server nothing, never takes another account's copy, and draws nothing when nothing changed. Tags Sentry with the user id (never the email). |
 | `useIdentity.ts` | `useFoundingNumber` and `useCircleStats` — both degrade to `null` data on any failure. |
 | `useSettings.ts` | Client settings on this phone (AsyncStorage `gp_client_settings`); every mounted hook sees a save. Fasting alerts default on. When the phone has no water goal or no meals per day saved, what the profile holds (`water_goal_oz`, `meals_per_day`, `GET /profile`) is taken instead of the 100 oz and the 4 meals of the start: one read per app session for both, retried on the next load after a failure or while signed out. A default of these two is never kept as an answer, also not when another setting changes (`answersOnly` marks such a file; in one without it, from version 12 or older, a 100 or a 4 is not taken as an answer); meals answered later on Home (`components/home/LaterQuestion`) go straight into these settings. `signOut()` (services/authActions) removes the key on every sign-out and starts that read again, so the next person on the phone starts from the defaults and their own profile's goal and meals (SETTINGS-SIGNOUT-M); a page opened before that sign-out writes nothing any more, and a change builds on the newest settings (LATE-ANSWERS-M). |
-| `usePreferences.ts` | Reads / writes the `/users/me/preferences` surface (Psych #4 personalisation toggles). |
+| `usePreferences.ts` | Reads / writes the `/users/me/preferences` surface (Psych #4 personalization toggles). |
 
 ### React Query layer
 
@@ -28,6 +28,7 @@ React hooks shared across screens. Two flavours: thin `useQuery` / `useMutation`
 | --- | --- |
 | `useApi.ts` | The big one — every backend-backed feature has a hook here. Convention: `['feature', 'sub', ...args]` query keys; mutations invalidate the broadest reasonable prefix. Migrated from local-SQLite-direct calls under Fix #2. |
 | `useFoodDay.ts` | DAY-READ-REST-M: a page's day of food, the one way: the server's log (`useTodayLog`) with the foods it has saved or taken out since (`clientStore.answeredFoods`) and the ones that wait on this phone, as the Food page counts them. For the meal plan page, a plan meal's own page, the Kitchen and Macro targets; Food this week counts its seven days with `foodDayOf`. A page never reads `/log/daily` with a call of its own. |
+| `useMealPlanInFront.ts` | PAIR-MENDS-M: a page with the coach's meal plan (the Food day, a plan meal's own page, the meal plan page) reads it again each time it comes to the front, quietly; a read that fails changes nothing. Holds `readPlanDay`, which the return from the background uses too. Test: `src/screens/client/__tests__/FoodDayPlanKeep.switchOn.test.tsx`. |
 | `useClientData.ts` | Aggregated client-side reads used by Home / Progress screens. |
 | `useCoachData.ts` | Aggregated coach-side reads used by ClientDetail / Dashboard. |
 

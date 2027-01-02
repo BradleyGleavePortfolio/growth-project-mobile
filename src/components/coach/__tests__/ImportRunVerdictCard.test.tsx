@@ -5,7 +5,7 @@
  *   - success mark ONLY for server `complete`; legacy terminals carry the
  *     "reported by the extension" note and no mark;
  *   - phase only while open, reason only once ended; null (not sent) → "Not
- *     known yet", an unrecognised value → "Not recognised by this app version",
+ *     known yet", an unrecognised value → "Not recognized by this app version",
  *     and no "0" is ever rendered for an unknown;
  *   - roster accounting is scoped to client records, S11-E `unclassified` shown
  *     on its own; an empty page with more to load is page-scoped, never "none";
@@ -181,7 +181,7 @@ describe('ImportRunVerdictCard — open run', () => {
     expect(getByTestId('verdict-step')).not.toHaveTextContent(NOT_RECOGNISED, { exact: false });
   });
 
-  it('phase the app does not recognise → "Not recognised by this app version", distinct from not known', async () => {
+  it('phase the app does not recognise → "Not recognized by this app version", distinct from not known', async () => {
     mockRun = { view: 'reading', reading: reading({ phase: 'unknown' }) };
     const { getByTestId } = await renderCard();
     expect(getByTestId('verdict-step')).toHaveTextContent(NOT_RECOGNISED, { exact: false });
@@ -237,7 +237,7 @@ describe('ImportRunVerdictCard — terminal verdicts', () => {
   });
 
   it.each(['failed', 'complete'] as const)(
-    'unrecognised reason on server %s → "Not recognised by this app version", no code, no guessed text',
+    'unrecognised reason on server %s → "Not recognized by this app version", no code, no guessed text',
     async (status) => {
       mockRun = { view: 'reading', reading: reading({ status, reasonCode: 'unknown' }) };
       const { getByTestId, queryByTestId } = await renderCard();
@@ -273,7 +273,7 @@ describe('ImportRunVerdictCard — stale + refresh', () => {
   it('stale reading is labelled, not presented as current', async () => {
     mockRun = { view: 'reading', reading: reading({ status: 'failed' }), stale: true, readAt: Date.UTC(2026, 8, 26, 10) };
     const { getByTestId, queryByTestId } = await renderCard();
-    expect(getByTestId('verdict-stale')).toHaveTextContent('Couldn’t refresh', { exact: false });
+    expect(getByTestId('verdict-stale')).toHaveTextContent('Refresh failed', { exact: false });
     expect(queryByTestId('verdict-checked-at')).toBeNull();
   });
 

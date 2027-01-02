@@ -71,7 +71,9 @@ const CategoryScreen = require('../../settings/NotificationPreferencesScreen').d
 }>;
 
 const NEW = 'Your plan renewal offers setting could not load. Check your connection, then try again.';
-const OLD = 'Notification preferences could not be loaded. Check your connection, then try again.';
+const OLD = 'Notification settings could not be loaded. Check your connection, then try again.';
+/** The page with the categories is another page, with its own words. */
+const CATEGORIES_OLD = 'Notification preferences could not be loaded. Check your connection, then try again.';
 const OFFERS = 'Plan renewal offers';
 const LINE = 'plan-renewal-offers-read-failed';
 const YES = { data: { plan_renewal_offers_opt_in_at: '2026-10-29T00:00:00Z' } };
@@ -192,7 +194,7 @@ describe('negatives (908-W1B-M): what this job leaves as main has it', () => {
     );
     await screen.findByLabelText('Coach Messages');
     const notice = await screen.findByTestId('notif-pref-read-error');
-    expect(within(notice).getByText(OLD)).toBeTruthy();
+    expect(within(notice).getByText(CATEGORIES_OLD)).toBeTruthy();
     expect(screen.queryByText(NEW)).toBeNull();
   });
 });

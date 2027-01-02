@@ -171,6 +171,7 @@ export default function CommunityDmThreadScreen({ inGate }: {
           title={participantLabel}
           subtitle={coachLine ? 'Your coach' : undefined}
           initials={coachLetter}
+          personId={recipientId}
           onBack={() => navigation.goBack()}
           trailing={latestFromOther ? (
             <SafetyMenu

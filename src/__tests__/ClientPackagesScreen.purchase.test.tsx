@@ -81,6 +81,12 @@ jest.mock('@stripe/stripe-react-native', () => ({
   presentPaymentSheet: jest.fn(async () => ({})),
 }));
 
+const mockRefreshDunning = jest.fn(async () => undefined);
+jest.mock('../entitlements/dunning/DunningLockoutProvider', () => ({
+  ...jest.requireActual('../entitlements/dunning/DunningLockoutProvider'),
+  useDunning: () => ({ status: null, refresh: mockRefreshDunning }),
+}));
+
 import ClientPackagesScreen from '../screens/client/ClientPackagesScreen';
 import { clientPaymentsApi } from '../api/clientPaymentsApi';
 import { lightTokens } from '../theme/tokens';
@@ -384,6 +390,19 @@ it('Your plans: End my plan confirms, then cancels at period end through the #62
   expect(alertSpy.mock.calls[0][1]).toBe(
     'Your plan stays active until November 2, 2026, and nothing more is charged after that. If a payment is overdue, ending it ends access now instead and cancels the unpaid charge.',
   );
+  alertSpy.mockRestore();
+});
+
+it('MONEY-WALK: ending a plan whose payment failed reads the payment card above it again', async () => {
+  plans = [{ ...PLAN, state: 'past_due' }];
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((_t, _b, buttons) => {
+    (buttons ?? []).find((b) => b.style === 'destructive')?.onPress?.();
+  });
+  const r = await render(<ClientPackagesScreen />);
+  await waitFor(() => expect(r.getByTestId('your-plan-end-purchase-1')).toBeTruthy());
+  expect(mockRefreshDunning).not.toHaveBeenCalled();
+  await fireEvent.press(r.getByTestId('your-plan-end-purchase-1'));
+  await waitFor(() => expect(mockRefreshDunning).toHaveBeenCalledTimes(1));
   alertSpy.mockRestore();
 });
 

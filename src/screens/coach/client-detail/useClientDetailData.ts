@@ -194,12 +194,13 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       };
 
       // Food events grouped by date
-      const mealsByDate = new Map<string, { count: number; totalCals: number }>();
+      const mealsByDate = new Map<string, { kinds: Set<string>; totalCals: number }>();
       for (const meal of (data.meals || [])) {
         const dateStr = (meal.date || meal.logged_at || '').slice(0, 10);
         if (!dateStr) continue;
-        const existing = mealsByDate.get(dateStr) || { count: 0, totalCals: 0 };
-        existing.count += 1;
+        // A row is one food: a breakfast of three foods is one meal. A row without its meal counts by itself.
+        const existing = mealsByDate.get(dateStr) || { kinds: new Set<string>(), totalCals: 0 };
+        existing.kinds.add(meal.meal_type || meal.id);
         existing.totalCals += (meal.food_item?.calories || 0) * (meal.quantity_multiplier || 1);
         mealsByDate.set(dateStr, existing);
       }
@@ -207,7 +208,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
         add(dateStr, 0, {
           id: `food_${dateStr}`,
           type: 'food',
-          title: `${info.count} meals logged`,
+          title: info.kinds.size === 1 ? '1 meal logged' : `${info.kinds.size} meals logged`,
           subtitle: `${kcalText(Math.round(info.totalCals))} kcal total`,
           date: dateStr + 'T12:00:00',
           icon: 'restaurant',

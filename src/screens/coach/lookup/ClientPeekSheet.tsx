@@ -9,6 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../../components/HapticPressable';
 import {
   BLOCKED_BY_ME_LINE, CLOSED_LINE, ConversationClosedLine, blockedYouLine, useClosedBy, useConversationClosed,
@@ -27,9 +28,10 @@ import { rosterDisplayName, type RosterClient } from '../../../utils/coach/clien
 import { SegmentedRing } from '../../../ui/charts/StyleCMarks';
 import { doneLine, workoutWeek, type ClientWeek, type WorkoutWeek } from '../client-detail/thisWeek';
 
-type PeekTab = 'logs' | 'workouts' | 'timeline' | 'progress';
+type PeekTab = 'workouts' | 'timeline' | 'progress';
 export type PeekTarget =
   | { screen: 'ClientDetail'; tab?: PeekTab }
+  | { screen: 'ClientFood' }
   | { screen: 'chat' }
   | { screen: 'ClientPayments' };
 
@@ -114,10 +116,10 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
   // own words are never cut: on a narrow phone or at large text they wrap, as many lines as they need (LS-933 B1,
   // LO-933 B1). Only the client's own note is cut, to one line under them. The whole row is one button, and its label
   // is every word, the whole note included, so a screen reader stops once per row (LS-933 B2, LO-933R2 C1).
-  const slice = (key: string, title: string, v: { text: string; note?: string | null }, tab: PeekTab, last = false) => {
+  const slice = (key: string, title: string, v: { text: string; note?: string | null }, to: PeekTab | 'food', last = false) => {
     const spoken = v.note ? `${v.text}, ${v.note}` : v.text;
     return (
-      <HapticPressable intent="light" style={[s.slice, last && s.lastSlice]} onPress={() => open({ screen: 'ClientDetail', tab })} accessibilityRole="button" accessibilityLabel={`${title}, ${spoken}`} testID={`peek-slice-${key}`}>
+      <HapticPressable intent="light" style={[s.slice, last && s.lastSlice]} onPress={() => open(to === 'food' ? { screen: 'ClientFood' } : { screen: 'ClientDetail', tab: to })} accessibilityRole="button" accessibilityLabel={`${title}, ${spoken}`} testID={`peek-slice-${key}`}>
         <Text style={s.sliceTitle} numberOfLines={1}>{title}</Text>
         <View style={s.value}>
           <Text style={s.sliceText} accessibilityLabel={v.note ? spoken : undefined} testID={`peek-value-${key}`}>{v.text}</Text>
@@ -147,7 +149,7 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
                   <Text maxFontSizeMultiplier={1} style={[typography.eyebrow, s.ringDone, muted]}>done</Text>
                 </SegmentedRing>
               ) : (
-                <View style={s.avatar}><Text style={s.avatarText}>{initialsOf(client)}</Text></View>
+                <MonogramBadge personId={client.id} name={rosterDisplayName(client)} tile={s.avatar}><View style={s.avatar}><Text style={s.avatarText}>{initialsOf(client)}</Text></View></MonogramBadge>
               )}
               <View style={s.mid}>
                 <Text style={[s.name, light]} accessibilityRole="header" numberOfLines={2}>{rosterDisplayName(client)}</Text>
@@ -162,7 +164,7 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
             {slices ? (
               <View style={s.slices}>
                 {slice('checkins', 'Check-ins', slices.checkIn, 'timeline')}
-                {slice('food', 'Food', slices.food, 'logs')}
+                {slice('food', 'Food', slices.food, 'food')}
                 {slice('workouts', 'Workouts', slices.workouts, 'workouts')}
                 {slice('weighins', 'Weigh-ins', slices.weighIn, 'progress', true)}
               </View>

@@ -100,7 +100,7 @@ export default function ImportRunVerdictCard({ importIntentId }: { importIntentI
       <>
         <Text style={styles.title} testID="verdict-not-found">Import status: {NOT_KNOWN_YET.toLowerCase()}</Text>
         <Text style={styles.body}>
-          The server didn’t return a status for this import. Check again later.
+          The server returned no status for this import. Check again later.
         </Text>
       </>
     );
@@ -150,7 +150,7 @@ export default function ImportRunVerdictCard({ importIntentId }: { importIntentI
       {content}
       {run.stale ? (
         <Text style={styles.muted} testID="verdict-stale">
-          Couldn’t refresh. Showing what the server said{checkedAt ? ` at ${checkedAt}` : ''}.
+          Refresh failed. Showing what the server said{checkedAt ? ` at ${checkedAt}` : ''}.
         </Text>
       ) : checkedAt ? (
         <Text style={styles.muted} testID="verdict-checked-at">Last checked {checkedAt}</Text>

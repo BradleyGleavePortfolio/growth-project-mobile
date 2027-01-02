@@ -21,6 +21,7 @@ import { usePersonOnPage } from '../../hooks/usePersonOnPage';
 import { subscribeToMessages } from '../../services/realtime';
 
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
+import { useBackToHome } from '../../navigation/backToHome';
 import { useChatFoot } from '../../navigation/chatTabBar';
 import { chatWasRead, useUnsentReply } from '../../navigation/coachInbox';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -78,7 +79,9 @@ const NO_RETRY = () => undefined;
 
 /** One page per client: another client starts from nothing, and a late answer for the last one has nowhere to go. */
 export default function ClientMessagesScreen() {
-  const { clientId } = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>().params;
+  const route = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>();
+  const { clientId } = route.params;
+  useBackToHome({ navigation: useNavigation(), route });
   const { person, start } = usePersonOnPage();
   return <CoachThread key={`${start}/${clientId}`} currentUser={person} />;
 }
@@ -381,6 +384,7 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
       <ChatBar
         style={[styles.chatHeader, headerTop]}
         testID="coach-thread-header"
+        personId={clientId}
         name={clientName}
         letters={initialsOf(clientName)}
         line="Client · Tap for details"

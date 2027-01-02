@@ -19,11 +19,13 @@ import GetPaidPanel from "../../../components/coach/setup/GetPaidPanel";
 import InviteShareCard from "../../../components/coach/setup/InviteShareCard";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useLastShareWord } from "../../../lib/coachSetup/shareStop";
+import { useBackToHome } from "../../../navigation/backToHome";
 import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
 
 type Props = NativeStackScreenProps<SettingsStackParamList, "CoachSetup">;
 
 export default function CoachSetupScreen({ route, navigation }: Props) {
+  useBackToHome({ navigation, route });
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const section = route.params?.section ?? "get_paid";

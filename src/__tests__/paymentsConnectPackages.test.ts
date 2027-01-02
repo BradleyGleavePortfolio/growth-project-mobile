@@ -179,6 +179,16 @@ describe('clientPaymentsApi', () => {
     }
   });
 
+  it('PAUSE-TRUE: a plan whose billing is paused keeps its mark, and the current plan line says so', async () => {
+    const row = {
+      id: 'pur_1', package_id: 'pkg_1', status: 'active', entitlement_active: true, billing_paused: true,
+      access_expires_at: null, current_period_end: null, cancel_at_period_end: false, canceled_at: null, created_at: '2026-05-01T00:00:00Z',
+    };
+    mockedApi.get.mockResolvedValueOnce({ data: { purchases: [row], next_cursor: null } }).mockResolvedValueOnce({ data: [] });
+    const res = await clientPaymentsApi.getPaymentStatus();
+    expect(res.ok && res.data).toMatchObject({ state: 'active', billing_paused: true });
+  });
+
   it('drops a purchase whose access_expires_at is in the past (mirrors backend hasActiveEntitlement)', async () => {
     // Backend rule (checkout.service.ts:744-757): entitlement_active
     // alone is not enough — the row also needs access_expires_at null

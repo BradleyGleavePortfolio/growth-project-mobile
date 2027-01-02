@@ -8,6 +8,7 @@ import type { ClientTodayResponse, DailyMealPlan } from '../../../api/mealTempla
 import type { FoodLog } from '../../../types';
 import { addDays } from '../../../utils/date';
 import { buildPlanDay } from '../../../utils/log/foodDay';
+import { finishedMean } from '../../../utils/log/finishedDays';
 import { countsInDay } from '../../../utils/log/queuedDay';
 import { formatPlanNumber as n } from '../mealplan/planStyleC';
 
@@ -44,10 +45,9 @@ export function weeklyTotals(data: unknown, days: string[]): Array<DayTotals | n
 
 /** R5 and C2-A-22: the mean of the finished days with entries (today left out until it ends); none: null. */
 export function weekAverage(totals: Array<DayTotals | null>, days: string[], today: string): DayTotals | null {
-  const counted = totals.filter((t, i): t is DayTotals => t !== null && days[i] !== today);
-  if (counted.length === 0) return null;
-  const mean = (pick: (t: DayTotals) => number) => Math.round(counted.reduce((s, t) => s + pick(t), 0) / counted.length);
-  return { kcal: mean((t) => t.kcal), protein: mean((t) => t.protein) };
+  const logged = totals.flatMap((t, i) => (t ? [[days[i], t] as const] : []));
+  const kcal = finishedMean(logged, today, (t) => t.kcal);
+  return kcal === null ? null : { kcal, protein: finishedMean(logged, today, (t) => t.protein) ?? 0 };
 }
 
 /**

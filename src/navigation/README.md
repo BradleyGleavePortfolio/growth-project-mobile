@@ -31,7 +31,7 @@ CHAT-COMMUNITY-M (owner #ALM-E132): with `coachTabsV2`, `coachCommunity` and `co
 
 CLIENT-MESSAGES-ROW-M (owner #203-E227): while `chatOpensSpaces()`, the first row of the spaces home, "Client messages", opens the list of client chats in the Messages stack (`openClientMessages` in `coachInbox.ts`; what was left open over the list is popped, and an unsent broadcast is asked about first). Back from the list is the spaces home, the tab the coach came from. The row shows the number of the tab's badge: `CoachNavigator` hands it on through `CoachUnread`, and it is undefined until a first read has answered. That one reader reads again when the spaces home comes to the front and on its pull (`readUnreadAgain`; two within a second are one read) and as soon as the server has taken a chat as read (`chatWasRead`, always a read of its own), and an older answer never takes a newer one's place. Test: `__tests__/chatCommunityM.test.tsx`, t11 and t12.
 
-LAST-MENDS-5: a client's file and "Give a program" opened from the Home's New clients list carry `from: 'home'` (`FROM_HOME` in `backToHome.ts`); one step back from them shows the Home, where the list still stands (`useBackToHome`). Chats keep COACH-CHAT-BACK.
+LAST-MENDS-5: a client's file and "Give a program" opened from the Home's New clients list carry `from: 'home'` (`FROM_HOME` in `backToHome.ts`); one step back from them shows the Home, where the list still stands (`useBackToHome`). Chats keep COACH-CHAT-BACK, but for the Message buttons on a client's own pages, the file, the food page and Your client's days: their chat still opens in Messages and carries `from: 'file'` (`FROM_FILE`), so one step back shows that page again (PAIR-MENDS-M). The rows of Finish setting up do the same, a client's file opened from a session carries `from: 'calendar'`, and the pages the Settings rows open in Clients and Calendar carry `from: 'settings'` (`backToSettings`, a listener of those two stacks). New workout plan and Weekly availability do not: they ask before they are left, and the way back would go before the answer. Test: `__tests__/backToOpener.test.tsx`.
 
 COACH-CHAT-BOX-M (goal pictures #ALM-E202): the chat between a client and the coach is the whole screen on both sides. `chatHidesTabBar` (`chatTabBar.ts`) takes the bottom bar away while `Messages` or `ClientMessages` lies over another page of its tab, so Back always leads out; as the first page of a tab the bar stays. The page keeps the room of the home line itself (`useChatFoot`).
 
@@ -76,7 +76,7 @@ MOBILE-DEEPLINK: `incomingLinks.ts` validates the complete URL before any routin
 
 `CoachMealTemplates` stays unregistered (MEAL-TEMPLATES-ROUTE-132). With `EXPO_PUBLIC_FF_MEAL_PLANS_V2` on (MEALBUILD), the Programs stack registers `MealEditor` (`CoachMealTemplatesScreen`, now the meal editor), `MealFoods` (its food search), `DayPlanBuilder`, `MealPicker` and `MealPlanAssign` and Programs shows Workouts, Meal plans and Meals; off, Programs is unchanged.
 
-`ClientsStack.ClientDetail` accepts optional `initialTab: 'workouts' | 'logs' | 'timeline' | 'progress'` (each row of the UI-4 peek sheet opens its own). Omission opens Summary, and route updates also select the tab on an already-mounted screen.
+`ClientsStack.ClientDetail` accepts optional `initialTab: 'workouts' | 'timeline' | 'progress'` (each row of the UI-4 peek sheet opens its own). Omission opens Summary, and route updates also select the tab on an already-mounted screen.
 
 ```
 App.tsx mounts RootNavigator
@@ -196,7 +196,7 @@ New screen names added to `HomeStackParamList`:
 | Name | Screen | Purpose |
 | --- | --- | --- |
 | `NotificationCenter` | `NotificationCenterScreen` | Global notification list |
-| `NotificationPreferences` | `NotificationPreferencesScreen` | Per-kind channel toggles + the fixed quiet hours (read-only) |
+| `NotificationPreferences` | `NotificationPreferencesScreen` | Per-kind channel toggles + quiet hours, off until the person picks them |
 | `Health`, `WearableMetricDetail`, `Connections` | `WearablesShell`, `MetricDetailScreen`, `ConnectionsScreen` | #HEALTH-PAGES: the same Health page and its two inner routes as You's, opened from the rings Home Sleep and Steps tiles, so Back lands on Home and reads "Back" (over the You menu it reads "Back to You") |
 | `HouseCoachConfirm`, `HouseCoach`, `HousePackage` | `HouseCoachConfirmScreen`, `HouseCoachScreen`, `HousePackageScreen` | RENEWAL-M and SWITCH-CONFIRM-M (owner #166-5): "Join TGP's Top Rated Coach" on the renewal pop-up or banner opens the one-coach confirm page (`{ coach, from }`), then the house coach's packages (`{ coach }`), then one package (`{ coach, pkg }`), whose button opens `PackageSelectionSheet`; the server moves the client only after payment |
 
@@ -234,9 +234,10 @@ New screen names added to `ClientsStackParamList`:
 | Name | Screen | Purpose |
 | --- | --- | --- |
 | `NotificationCenter` | `NotificationCenterScreen` | Global notification list |
-| `NotificationPreferences` | `NotificationPreferencesScreen` | Per-kind channel toggles + the fixed quiet hours (read-only) |
+| `NotificationPreferences` | `NotificationPreferencesScreen` | Per-kind channel toggles + quiet hours, off until the person picks them |
 | `ClientPayments` | `ClientPaymentsScreen` | `{ clientId, clientName? }`. A client's payments with refund, pause, resume and cancel (COACH-PAY-M-130). Registered unflagged; its only entry, Summary > Payments on `ClientDetail`, shows while the server flag `coach_payment_actions` is on. Draws its own Back. |
 | `ClientPlan` | `ClientPlanScreen` | `{ clientId, clientName, day?, workoutId?, programId? }`. One client's own days, week by week, to look at and change (PLAN-DAY-DOORS-M). Pushed from `ClientDetail` only: a day of the week strip, or Edit in "On {first}'s plan now". Not in `incomingLinks.ts`. |
+| `ClientFood` | `ClientFoodScreen` | `{ clientId, clientName, today? }`. What the client ate, one day a page, with the fasts among the meals (FAST-FOOD-M). Always over `ClientDetail`, so Back leads to the file and its tabs: pushed by the tab Logs and the Food card there, and opened with the file under it by Food in the peek sheet. `today` is the client's own day as the file knows it, for a server that names no zone. Draws its own Back. Not in `incomingLinks.ts`. |
 | `CallPage` | `CallPageScreen` | `{ clientId, clientName }`. One page before the weekly call: the coach's private notes and the numbers of the seven days before today (CALL-PAGE). Opened from `ClientDetail` (This week) and from `CoachSession` when the session is today or tomorrow, in either stack; only where `GET /coach/clients/:id/week` answers `call_page: true`. Not in `incomingLinks.ts`. |
 
 ### Unread count polling

@@ -72,8 +72,9 @@ export default function WeekStepBars({ days, goal, reduceMotion, title, dark, go
     : [sc.textPrimary, sc.textMuted, sc.data.moss, sc.data.planned];
   const gap = month ? 3 : spacing.sm;
 
+  // Animations off is heard after the fade began: drawn anew, for the phone keeps a stopped fade where it was.
   return (
-    <Animated.View style={{ opacity: fade }} accessible accessibilityRole="image" accessibilityLabel={weekLabel(days, goal, title)} testID="week-step-bars">
+    <Animated.View key={reduceMotion ? 'still' : 'fade'} style={{ opacity: reduceMotion ? 1 : fade }} accessible accessibilityRole="image" accessibilityLabel={weekLabel(days, goal, title)} testID="week-step-bars">
       <View style={[styles.plot, { height, gap }]}>
         {goalUnit ? (
           <View testID="week-step-goal" style={[styles.goalLine, { bottom: (goal / max) * span }]}>

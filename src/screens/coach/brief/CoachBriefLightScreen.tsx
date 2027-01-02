@@ -1,6 +1,6 @@
 /**
  * CoachBriefLightScreen: today's brief as Concept A, "Roman in the light" (BRIEFA, behind coachBriefGate): Roman's face,
- * the date, his words, the actions from selectBriefActions, then "Thank you, Roman". Every state has a way out;
+ * the day and hour it was written, his words, the actions from selectBriefActions, then "Thank you, Roman". Every state has a way out;
  * the brief is marked read once, when its words show. Reduce Motion and screen readers get everything at once.
  * ROMAN-EXTRAS-M (Style A, folded rows): on a brief that carries the check-in and new-client rows, a list row shows its
  * count and folds open in place (one at a time, 200 ms) to the newest three names and "See all {n}"; while one is
@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  BackHandler,
   Easing,
   LayoutAnimation,
   Pressable,
@@ -25,10 +26,12 @@ import {
 } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { coachBriefApi, CoachBriefApiError, type CoachBrief, type CoachBriefActionItem } from '../../../api/coachBriefApi';
 import RomanAvatar from '../../../components/roman/RomanAvatar';
 import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { dateText, timeText } from '../../../utils/date';
 import { firstNameFor, firstNameOrNull } from '../../../utils/userName';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { coachLandingTab } from '../../../navigation/coachLanding';
@@ -37,6 +40,7 @@ import { brand, colors, motion, radius } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { logger } from '../../../utils/logger';
+import { getGreeting } from '../../../utils/date';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import BriefField, { FIELD_TOP } from './BriefField';
 import {
@@ -48,6 +52,7 @@ import {
   type BriefKind,
   type BriefTarget,
 } from './briefActions';
+import { markBriefOpened } from './briefOpened';
 
 export const BRIEF_LIGHT_POLL_MS = 5_000;
 export const BRIEF_LIGHT_POLL_TRIES = 12;
@@ -117,17 +122,22 @@ function useScreenReader(): boolean {
   return on;
 }
 
-export default function CoachBriefLightScreen() {
+/** `brief`: the one BriefOpensItself has just read, so the page opens with its words. In memory alone, never stored. */
+export type CoachBriefParams = { brief?: CoachBrief };
+
+export default function CoachBriefLightScreen({ route }: { route?: { params?: CoachBriefParams } }) {
   const navigation = useNavigation<Nav>();
   const focused = useIsFocused();
   useStatusBarBandWhile(FIELD_TOP, focused);
   const user = useCurrentUser();
+  const coachId = user?.id;
   const reduced = useReducedMotion();
   const reader = useScreenReader();
   const still = reduced || reader;
   const insets = useScreenInsets();
   const { width } = useWindowDimensions();
-  const [state, setState] = useState<LoadState>({ kind: 'loading' });
+  const given = route?.params?.brief;
+  const [state, setState] = useState<LoadState>(given ? { kind: 'ready', brief: given } : { kind: 'loading' });
   const [revealed, setRevealed] = useState(false);
   const [fit, setFit] = useState({ room: 0, view: 0, content: 0, rows: 0 });
   const one = needsOneScroll(fit.room, fit.content, fit.rows);
@@ -190,8 +200,14 @@ export default function CoachBriefLightScreen() {
   }, [settle]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!given || !settle(given)) void load();
+  }, [given, load, settle]);
+
+  // However it was opened, its words were on the screen: it does not come up by itself again today (BriefOpensItself).
+  const read = state.kind === 'ready';
+  useEffect(() => {
+    if (read && coachId) void markBriefOpened(coachId);
+  }, [read, coachId]);
 
   const regenerate = useCallback(async (): Promise<boolean> => {
     try {
@@ -271,6 +287,17 @@ export default function CoachBriefLightScreen() {
     if (still) return close();
     Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => close());
   };
+  // The phone's own Back leaves as "Thank you, Roman" does, to Home and not to the Settings page underneath.
+  const back = useRef(leave);
+  back.current = leave;
+  useEffect(() => {
+    if (!focused) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      back.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [focused]);
   const list = (kind: BriefKind, items: CoachBriefActionItem[]) => navigation.navigate('CoachBriefList', { kind, items });
   const open = (action: BriefAction) => {
     void HapticService.softImpact();
@@ -288,7 +315,8 @@ export default function CoachBriefLightScreen() {
   };
 
   const first = firstNameFor(user);
-  let greeting = first ? `Good morning, ${first}.` : 'Good morning.';
+  const hello = getGreeting(); // by the hour on this phone; the server says "Good morning" at any hour
+  let greeting = first ? `${hello}, ${first}.` : `${hello}.`;
   let words: string;
   let rows: Row[];
   const way = (label: string): Row => ({ key: 'out', label, hint: CLOSES, onPress: leave });
@@ -300,7 +328,7 @@ export default function CoachBriefLightScreen() {
       const told = state.brief.summary?.narrative ?? '';
       const named = /^\s*Good morning,?\s*(\S+?)[.?](?:\s|$)/.exec(told);
       const [said, rest] = splitGreeting(named && !firstNameOrNull(named[1], user?.email) ? told.slice(named[0].length) : told);
-      greeting = said ?? greeting;
+      greeting = said?.replace('Good morning', hello) ?? greeting;
       words = rest;
       actions = selectBriefActions(state.brief.summary?.action_items, { extras: briefHasExtras(state.brief.summary) });
       rows = [
@@ -349,7 +377,9 @@ export default function CoachBriefLightScreen() {
     };
   };
   const step = 700 / Math.max(paras.length, 1);
-  const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  // Its counts are those of the hour it was written, so the page says that hour (and that day, if it stays open overnight).
+  const written = state.kind === 'ready' && state.brief.generated_at ? new Date(state.brief.generated_at) : null;
+  const when = written ? [dateText(written, 'longDay'), timeText(written)] : [dateText(new Date(), 'longDay')];
   const wide = width >= 390;
   const gutter = wide ? 30 : 26;
 
@@ -386,7 +416,7 @@ export default function CoachBriefLightScreen() {
           <Animated.View
             style={[styles.who, rise(0, 0, 300)]}
             accessible
-            accessibilityLabel={`Roman, ${date}`}
+            accessibilityLabel={['Roman', ...when].join(', ')}
             testID="brief-roman"
           >
             <View style={styles.halo}>
@@ -403,9 +433,9 @@ export default function CoachBriefLightScreen() {
                 <RomanAvatar crop="neutral" size={50} />
               </View>
             </View>
-            <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <View style={styles.whoText} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               <Text style={styles.name}>Roman</Text>
-              <Text style={styles.date}>{date}</Text>
+              <Text style={styles.date}>{when.join(' \u00b7 ')}</Text>
             </View>
           </Animated.View>
           {paras.map((p, i) => (
@@ -514,7 +544,7 @@ export default function CoachBriefLightScreen() {
                     const id = `${item.type}-${item.client_id}`;
                     const detail = name ? item.detail : undefined;
                     const go = tap(() => close(target));
-                    return [<Sub key={id} label={name ?? item.detail} detail={detail} hint={OPENS} onPress={go} testID={`brief-fold-${id}`} />];
+                    return [<Sub key={id} personId={name ? item.client_id : undefined} label={name ?? item.detail} detail={detail} hint={OPENS} onPress={go} testID={`brief-fold-${id}`} />];
                   })}
                   <Sub
                     label={`See all ${items.length}`}
@@ -533,10 +563,10 @@ export default function CoachBriefLightScreen() {
   );
 }
 
-type SubProps = { label: string; detail?: string; hint: string; onPress: () => void; all?: boolean; testID: string };
+type SubProps = { personId?: string | null; label: string; detail?: string; hint: string; onPress: () => void; all?: boolean; testID: string };
 
 /** One line inside an open fold: a client (name, detail) or "See all {n}". */
-function Sub({ label, detail, hint, onPress, all, testID }: SubProps) {
+function Sub({ personId, label, detail, hint, onPress, all, testID }: SubProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -546,6 +576,7 @@ function Sub({ label, detail, hint, onPress, all, testID }: SubProps) {
       style={({ pressed }) => [styles.sub, pressed && styles.pressed]}
       testID={testID}
     >
+      <MonogramBadge personId={personId} name={label} tile={styles.subFace}>{null}</MonogramBadge>
       <View style={styles.subText}>
         <Text style={[styles.subName, all && styles.all]}>{label}</Text>
         {detail ? <Text style={styles.subDetail} numberOfLines={1}>{detail}</Text> : null}
@@ -563,6 +594,7 @@ const styles = StyleSheet.create({
   whole: { flexShrink: 0 },
   more: { marginTop: -32 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  whoText: { flexShrink: 1 },
   halo: { marginLeft: -4, borderRadius: radius.chip, borderWidth: 4, borderColor: 'rgba(201,169,97,0.14)' },
   glow: { position: 'absolute', left: -30, top: -30 },
   ring: { borderRadius: radius.chip, borderWidth: 1, borderColor: colors.romanAccent, overflow: 'hidden' },
@@ -615,6 +647,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(251,247,240,0.08)',
   },
+  subFace: { position: 'absolute', left: 12, width: 28, height: 28, borderRadius: radius.chip }, // in the room left of the words
   subText: { flex: 1, minWidth: 0 },
   subName: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 20, color: BONE },
   subDetail: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: brand[100] },

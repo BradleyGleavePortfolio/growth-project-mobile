@@ -126,7 +126,7 @@ export default function CoachDmThreadScreen(): React.ReactElement {
     <SafeAreaView style={[styles.flex, { backgroundColor: fp.deep }]} edges={['top']} testID="coach-dm-thread">
       <ForestStatusBar />
       <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={[styles.flex, { backgroundColor: c.bgPrimary }]}>
-        <ThreadHeader tone="deep" studio title={name ?? NO_NAME} subtitle={name ? NO_NAME : undefined} initials={initialsOf(name)}
+        <ThreadHeader tone="deep" studio title={name ?? NO_NAME} subtitle={name ? NO_NAME : undefined} initials={initialsOf(name)} personId={recipientId}
           onBack={() => navigation.goBack()} testID="coach-dm-thread-header" />
         {body}
         {closed ? <ConversationClosedLine studio by={by} name={name} testID="coach-dm-thread-closed" /> : open && !off ? (
