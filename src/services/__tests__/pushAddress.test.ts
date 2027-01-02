@@ -66,6 +66,32 @@ it('a failed send goes out after the app was closed too', async () => {
   expect(mockSend.mock.calls).toEqual([['tok'], ['tok']]);
 });
 
+// PUSH-PROOF: an account keeps one address. Another phone of the same person signed out and took it away, or the server let it
+// go: this phone, signed in and allowed, was silent until the app was opened from cold.
+it('what arrived goes out again when the app comes back to the front a minute later, not before', async () => {
+  const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  mockRegister.mockResolvedValue({ token: 'tok', granted: true });
+  await openApp();
+  now.mockReturnValue(1_059_000);
+  await openAgain();
+  expect(mockSend.mock.calls).toEqual([['tok']]);
+  now.mockReturnValue(1_061_000);
+  await openAgain();
+  expect(mockSend.mock.calls).toEqual([['tok'], ['tok']]);
+  now.mockRestore();
+});
+
+it('a send that never ends does not stop the one a minute later', async () => {
+  const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  mockRegister.mockReturnValueOnce(new Promise(() => undefined));
+  await openApp();
+  mockRegister.mockResolvedValue({ token: 'tok', granted: true });
+  now.mockReturnValue(1_061_000);
+  await openAgain();
+  expect(mockSend.mock.calls).toEqual([['tok']]);
+  now.mockRestore();
+});
+
 it('the phone\'s own question brings the app to the front again: the one send under way is not doubled', async () => {
   await openApp();
   let answer: (r: object) => void = () => undefined;
