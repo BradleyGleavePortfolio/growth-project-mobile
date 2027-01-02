@@ -8,7 +8,7 @@ const OUT = path.resolve(process.env.WALK_OUT || 'walk'); fs.mkdirSync(path.join
 const SET = process.env.WALK_SET || 'sam';
 const people = process.env.WALK_PEOPLE && fs.existsSync(process.env.WALK_PEOPLE) ? JSON.parse(fs.readFileSync(process.env.WALK_PEOPLE, 'utf8')) : {};
 const P = people[SET] || {};
-const PASSWORD = people.password; // made in each run by the stand-in, for its made-up people
+const PASSWORD = people.password || ''; // made in each run by the stand-in, for its made-up people
 const MAIL = { coach: P.coach?.email, client: P.threeWeeks?.email, quiet: P.quiet?.email, newclient: P.firstHour?.email, nocoach: people.nocoach?.[SET], noname: people.noname, noage: people.noage, newcoach: people.newcoach };
 const VARS = { $coach: P.coach?.id, $code: P.coach?.code, $client: P.threeWeeks?.id, $quiet: P.quiet?.id, $newclient: P.firstHour?.id, $program: P.program, $package: P.paidPackage, $freePackage: P.welcomePackage, $space: P.space, $challenge: P.challenge, $workspace: P.workspace, ...(people.vars || {}), ...(P.vars || {}) };
 const NAMES = { sam: ['Margaret Ellison', 'Owen Price', 'Hannah Reed', 'Sam Carter'], dana: ['Ruth Miller', 'Paul Jensen', 'Claire Novak', 'Dana Brooks'] }[SET] || [];
@@ -96,6 +96,7 @@ async function newPerson(who, role) {
   await see('welcome'); if (!await must(['tap', 'Get started'])) return; await see('role'); if (!await must(['tap', 'role-choice-' + role]) || !await must(['tap', 'role-choice-continue'])) return;
   for (const s of [['type', 'Full name', role === 'coach' ? 'Lena Ortiz' : 'Judith Hale'], ['type', 'Email', mail], ['type', 'Password', PASSWORD]]) if (!await must(s)) return;
   if (role === 'client' && VARS.$code) { await step(['tap', 'Have a coach code? You can add it now or later.']); await quiet(4000); await step(['type', 'Coach invite code', VARS.$code]); await quiet(6000); }
+  { const r = await read(); if (role === 'coach' && r?.buttons.some((b) => /^I agree to the Terms/.test(b.label || b.text))) { await step(['tap', 'I agree to the Terms']); await quiet(3000); } }
   await see('form'); await step(['tap', 'Create account']); await quiet(20000);
   for (let i = 0; i < 3; i++) { const r = await read(); if (r?.ids.includes('create-account-verify')) break; await step(['tap', 'Create account']); await quiet(15000); }
   await see('verify'); await mailOf(mail); if (!await must(['tap', 'I verified my email'])) return; await wait(2500); await quiet(20000);
@@ -103,7 +104,7 @@ async function newPerson(who, role) {
   for (let i = 0; i < 45; i++) {
     const r = await read(); if (!r) { await see('gone'); return; }
     const q = r.ids.filter((x) => x.startsWith('consult-screen-')).pop()?.slice(15); const has = (x) => r.ids.includes(x) || r.buttons.some((b) => b.label === x || b.text === x);
-    const here = q || r.ids.find((x) => /^wizard-step-\d-/.test(x))?.slice(0, 13) || leaf(r); const key = here + r.words.slice(0, 4).join();
+    const k = r.ids.find((x) => /^coach-(consult|step)-K\w$/.test(x)); const here = q || k || r.ids.find((x) => /^wizard-step-\d-/.test(x))?.slice(0, 13) || leaf(r); const key = here + r.words.slice(0, 4).join();
     if (key === last) { await wait(1500); if (i > 40) break; } else await see(here);
     if (/HomeMain|CommandCenter/.test(leaf(r))) { await restart(); await see('home-again-after-a-new-start'); return; }
     if (key === last) { const n = (newPerson.stuck = (newPerson.stuck || 0) + 1); if (n > 4) { results.push({ who, want: 'new ' + role, ok: false, why: ['the way in stands still at ' + here], silent: [], pics: [] }); save(); return; } } else newPerson.stuck = 0;
@@ -111,6 +112,7 @@ async function newPerson(who, role) {
     const go = async (...l) => { for (const s of l) { await step(s); await wait(250); } await quiet(20000); };
     if (q && WHEELS[q]) { for (const [w, v] of WHEELS[q]) { const a = await step(['wheel', w, v]); if (!a.ok) log('wheel', w, a.error); } await go(['tap', 'consult-continue']); }
     else if (q && Array.isArray(ANS[q])) { for (const v of ANS[q]) { if (v === 0) await go(['tap', 'consult-continue']); else if (v[0] === '!') await go(['tap', v.slice(1)]); else if (v.startsWith('D:')) await go(['tap', 'consult-detail-chip-' + v.slice(2)]); else { const a = await step(['tap', 'consult-option-' + v]); if (!a.ok) await step(['tap', 'consult-chip-' + v]); await wait(400); } } }
+    else if (k) { const on = r.buttons.filter((b) => b.id && !b.off).map((b) => b.id); const to = on.filter((x) => /-(cta|continue|show-me-around)$/.test(x)).pop() || on.find((x) => /^(coach-consult-K\d-|k5-)/.test(x) && !/-(skip|preview)$/.test(x)) || on.filter((x) => /-later$/.test(x)).pop() || on.find((x) => /skip$/.test(x)); await go(['tap', to || 'Continue']); }
     else if (r.ids.includes('consent-checkbox')) await go(['tap', 'consent-checkbox'], ['tap', 'consult-continue']);
     else if (has('Begin my consultation')) await go(['tap', 'Begin my consultation']);
     else if (has('consult-prepare')) await go(['tap', 'consult-prepare'], ['wait', 5000]);
@@ -119,7 +121,7 @@ async function newPerson(who, role) {
     else if (has('consult-continue')) await go(['tap', 'consult-continue']);
     else if (r.inputs.some((x) => /practice name/i.test(x.label)) && !r.words.some((w) => /Ortiz Strength/.test(w))) await go(['type', 'Practice name', 'Ortiz Strength'], ['tap', /wizard/.test(here) ? here + '-cta' : 'Continue']);
     else if (/^wizard-step/.test(here)) await go(['tap', here + '-cta']);
-    else { let done = false; for (const w of ['Skip', 'Skip tips', 'Continue', 'Start', 'Not now', 'Do this later', 'Maybe later', 'Next', 'Done', 'Got it']) if (has(w)) { await go(['tap', w]); done = true; break; } if (!done) await wait(2500); }
+    else { let done = false; for (const w of ['Skip tips', 'Skip', 'Continue', 'Start', 'Not now', 'Do this later', 'Maybe later', 'Next', 'Done', 'Got it']) if (has(w)) { await go(['tap', w]); done = true; break; } if (!done) await wait(2500); }
   }
 }
 async function open(who, want) {
