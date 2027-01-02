@@ -345,6 +345,32 @@ describe('picking', () => {
   });
 });
 
+describe('a step of the phone that never answers', () => {
+  it('ends by itself: it is said once, the photo before it stays and can go, no file is left, also when the step answers after all, and the next pick works', async () => {
+    await open();
+    choose(['1.heic', 900, 900], ['2.heic', 900, 900], ['3.heic', 900, 900]);
+    const manipulator = jest.requireMock('expo-image-manipulator').ImageManipulator;
+    const real = manipulator.manipulate;
+    let answer: () => void = () => undefined;
+    jest.spyOn(manipulator, 'manipulate').mockImplementation(((file: string) => {
+      const work = real(file);
+      if (!file.endsWith('2.heic')) return work;
+      const now = work.renderAsync;
+      work.renderAsync = async () => { const image = await now(); await new Promise<void>((go) => { answer = go; }); return image; };
+      return work;
+    }) as never);
+    await add();
+    expect([tray(), canSend(), said()]).toEqual(['1', false, []]); // it still waits for the second one
+    await later(30_000);
+    expect([tray(), canSend(), said(), left()]).toEqual(['1', true, [['Photo not added', 'The request could not be completed. Try again in a moment.']], 0]);
+    await act(async () => answer());
+    await later(0);
+    expect([tray(), said().length, left(), kept()]).toEqual(['1', 1, 0, 1]);
+    await pick(1);
+    expect([tray(), said().length, kept()]).toEqual(['12', 1, 2]);
+  });
+});
+
 describe('the tray', () => {
   it('Send is forest with a photo alone, and off while a picture is still being made; an x takes one out with its file', async () => {
     await open();

@@ -12,7 +12,7 @@ import { CommunityApiError } from '../api/apiCall';
 import { profilePictureApi, type OwnPicture } from '../api/profilePictureApi';
 import { readUserCacheSync } from '../lib/userCache';
 import { authEvents } from '../utils/authEvents';
-import { pickSquare, writeAnew } from './chatPhotos';
+import { pickSquare, TOO_SLOW, writeAnew } from './chatPhotos';
 import { clearPicked, readsPicked } from './pickedPhotos';
 import { learnPicture, mayAsk, noAnswerFrom, picturesKnown } from './profilePictures';
 
@@ -98,7 +98,7 @@ export async function addOwnPicture(): Promise<void> {
     if (!from) return;
     if (!still(account)) { await erase(from); return; }
     set({ busy: 'checking', trouble: null });
-    const small = await writeAnew(from, SIDE, true).catch(() => undefined);
+    const small = await writeAnew(from, SIDE, true).catch((err) => { if (err === TOO_SLOW) throw err; return undefined; });
     if (small) made = small.uri;
     if (!still(account)) return;
     if (!small) { set({ trouble: small === null ? 'unusable' : 'full' }); return; }

@@ -19,12 +19,13 @@ jest.mock('../../lib/userCache', () => ({ readUserCacheSync: () => mockMe }));
 const mockPick = jest.fn();
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: (o: unknown) => mockPick(o) }));
 const mockSteps: string[] = [];
+let mockNever = false;
 jest.mock('expo-image-manipulator', () => {
   const ref = (width: number, height: number) => ({ width, height, release: () => undefined, saveAsync: async () => { mockPhone.files.add('file:///tmp/anew.jpg'); return { uri: 'file:///tmp/anew.jpg' }; } });
   return {
     SaveFormat: { JPEG: 'jpeg' },
     ImageManipulator: { manipulate: () => { let size = [3000, 2000]; const work = {
-      renderAsync: async () => ref(size[0], size[1]), release: () => undefined,
+      renderAsync: async () => (mockNever ? new Promise(() => undefined) : ref(size[0], size[1])), release: () => undefined,
       crop: (c: { width: number; height: number }) => { mockSteps.push('crop'); size = [c.width, c.height]; return work; },
       resize: (r: { width?: number; height?: number }) => { mockSteps.push('resize'); const side = (r.width ?? r.height)!; size = [side, side]; return work; },
     }; return work; } },
@@ -129,6 +130,26 @@ it.each([
   expect(screen.getByTestId('own-picture-trouble')).toHaveTextContent(words);
   expect(screen.queryByText('A')).toBeNull();
   expect(mockServer.put).toHaveBeenCalledTimes(1);
+});
+
+it('a phone that never finishes the picture: it ends by itself, says so, and the mark of before stays', async () => {
+  mockServer.get.mockResolvedValue({ data: own(null) });
+  await open();
+  jest.useFakeTimers();
+  try {
+    mockNever = true;
+    await fireEvent.press(screen.getByText('Add a picture'));
+    await act(() => jest.advanceTimersByTimeAsync(29_000));
+    expect(screen.getByText('Checking your picture')).toBeTruthy();
+    await act(() => jest.advanceTimersByTimeAsync(1_000));
+    expect(screen.queryByText('Checking your picture')).toBeNull();
+    expect(screen.getByTestId('own-picture-trouble')).toHaveTextContent(OWN_PICTURE_COPY.notSaved);
+    expect(screen.getByText('Add a picture')).toBeTruthy();
+    expect([mockPhone.files.has('file:///picked.heic'), mockServer.post.mock.calls.length]).toEqual([false, 0]);
+  } finally {
+    mockNever = false;
+    jest.useRealTimers();
+  }
 });
 
 it('what went wrong is gone when the page opens again', async () => {
