@@ -30,6 +30,7 @@ import { RecoveryRingHero } from '../../client/wearables/cards/RecoveryRingHero'
 import { SleepStagesCard } from '../../client/wearables/cards/SleepStagesCard';
 import { HrvTrendCard } from '../../client/wearables/cards/HrvTrendCard';
 import { SleepConsistencyCard } from '../../client/wearables/cards/SleepConsistencyCard';
+import { SrStyleC } from '../../client/wearables/cards/SrCard';
 import { RECOVERY_PALETTE } from '../../client/wearables/recoveryTheme';
 import { brand, colors as palette, gold } from '../../../theme/tokens';
 import { WearableInsightPanel } from './WearableInsightPanel';
@@ -120,6 +121,7 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
   const none = (what: string) => (data ? `No ${what} in the last 7 days` : '—');
 
   return (
+    <SrStyleC>
     <View testID="coach-recovery-tab">
       {/* Hero + medical-style anomaly band directly beneath it. */}
       <View style={[localStyles.heroWrap, score === null && localStyles.heroNight]}>
@@ -146,6 +148,7 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
         <SleepConsistencyCard consistency={consistency} colors={colors} emptyText={none('sleep times')} />
       </View>
     </View>
+    </SrStyleC>
   );
 }
 
@@ -165,7 +168,7 @@ function RecoveryUnavailable({ colors }: { colors: ThemeColors }) {
 /**
  * AnomalyBand — a subtle horizontal band showing the 7-day deviation zone of
  * the HRV trend (medical-style overlay). Coach-only. Computes a ±1σ band and
- * marks where the latest value sits within it. Uses cool tones; an out-of-band
+ * marks where the latest value sits within it. Uses green tones; an out-of-band
  * reading is drawn in soft amber, never red.
  */
 function AnomalyBand({ trend, colors }: { trend: TrendPoint[]; colors: ThemeColors }) {

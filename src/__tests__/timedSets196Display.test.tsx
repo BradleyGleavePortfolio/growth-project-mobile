@@ -9,7 +9,7 @@ import { fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ClientWorkoutAssignmentWithPlan } from '../api/workoutBuilderApi';
 import { formatRow } from '../components/coach/ai-builder/aiBuilderCopy';
-import { countWord, unitField, unitOf } from '../utils/workout/exerciseUnit';
+import { unitField, unitOf } from '../utils/workout/exerciseUnit';
 
 const NAMES: Record<string, string> = { plank: 'front plank', squat: 'back squat' };
 const mockGetById = jest.fn();
@@ -81,8 +81,6 @@ describe('the unit a plan row reads in', () => {
     expect(unitOf({ unit: 'reps' })).toBe('reps');
     expect(unitOf({})).toBe('reps');
     expect(unitOf({ unit: 'minutes' })).toBe('reps');
-    expect(countWord({ unit: 'seconds' })).toBe('sec');
-    expect(countWord({})).toBe('reps');
     expect(unitField('seconds')).toEqual({ unit: 'seconds' });
     expect(unitField(undefined)).toEqual({});
     expect(unitField('minutes')).toEqual({});
@@ -90,11 +88,11 @@ describe('the unit a plan row reads in', () => {
 });
 
 describe('a 60-second plank reads in seconds; a squat reads as on main', () => {
-  it('assignment detail: "3 sets × 60 sec" and "4 sets × 5 reps"', async () => {
+  it('assignment detail: "3 sets × 1 min" and "4 sets × 5 reps"', async () => {
     mockDetail = assignment();
     const view = await render(wrap(<WorkoutAssignmentDetailScreen />));
     expect(await view.findByText('Front Plank')).toBeTruthy();
-    expect(within(view.getByTestId('assignment-row-1')).getByText(/^3 sets × 60 sec · rest 0:30$/)).toBeTruthy();
+    expect(within(view.getByTestId('assignment-row-1')).getByText(/^3 sets × 1 min · rest 0:30$/)).toBeTruthy();
     expect(within(view.getByTestId('assignment-row-2')).getByText(/^4 sets × 5 reps · 135 lb · rest 2:00$/)).toBeTruthy();
   });
 
@@ -117,25 +115,25 @@ describe('a 60-second plank reads in seconds; a squat reads as on main', () => {
     ]);
   });
 
-  it('workout list: "3 sets × 60 sec"; the reps row reads "reps", as on the workout\'s own page', async () => {
+  it('workout list: "3 sets × 1 min"; the reps row reads "reps", as on the workout\'s own page', async () => {
     mockList = [assignment()];
     const view = await render(wrap(<ClientWorkoutViewerScreen />));
     expect(await view.findByText('Front Plank')).toBeTruthy();
-    expect(view.getByText('3 sets × 60 sec')).toBeTruthy();
+    expect(view.getByText('3 sets × 1 min')).toBeTruthy();
     expect(view.getByText('4 sets × 5 reps · 135 lb prescribed')).toBeTruthy();
   });
 
-  it('Train today: "3 × 60 sec" and "4 × 5 · 135 lb"', async () => {
+  it('Train today: "3 × 1 min" and "4 × 5 · 135 lb"', async () => {
     const view = await render(
       <TrainDay workout={assignment() as unknown as TrainWorkout} hasAny state="ready" coachless={false} coachId="coach-1"
         userId="client-a" onStart={jest.fn()} onRetry={jest.fn()} today={getTodayString()} />,
     );
-    expect(view.getByText('3 × 60 sec')).toBeTruthy();
+    expect(view.getByText('3 × 1 min')).toBeTruthy();
     expect(view.getByText('4 × 5 · 135 lb')).toBeTruthy();
   });
 
-  it('Ask AI change rows: "3 x 60 sec" for a timed row, "4 x 5 @ 135 lb" as on main', () => {
-    expect(formatRow({ sets: 3, reps_or_duration_seconds: 60, unit: 'seconds' } as never)).toBe('3 x 60 sec');
+  it('Ask AI change rows: "3 x 1 min" for a timed row, "4 x 5 @ 135 lb" as on main', () => {
+    expect(formatRow({ sets: 3, reps_or_duration_seconds: 60, unit: 'seconds' } as never)).toBe('3 x 1 min');
     expect(formatRow({ sets: 4, reps_or_duration_seconds: 5, weight_lbs: 135 })).toBe('4 x 5 @ 135 lb');
     expect(formatRow({ sets: 4, reps_or_duration_seconds: 5, weight_lbs: 135, unit: 'reps' } as never)).toBe('4 x 5 @ 135 lb');
   });

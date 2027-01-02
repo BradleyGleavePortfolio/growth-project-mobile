@@ -338,6 +338,7 @@ export default function GroceryListScreen() {
           <TextInput
             style={styles.nameInput}
             placeholder="Add item…"
+            accessibilityLabel="Item name"
             placeholderTextColor={colors.textMuted}
             value={newItemName}
             onChangeText={setNewItemName}
@@ -347,6 +348,7 @@ export default function GroceryListScreen() {
           <TextInput
             style={styles.qtyInput}
             placeholder="Qty"
+            accessibilityLabel="Quantity"
             placeholderTextColor={colors.textMuted}
             value={newItemQty}
             onChangeText={setNewItemQty}
@@ -356,6 +358,7 @@ export default function GroceryListScreen() {
           <TextInput
             style={styles.unitInput}
             placeholder="Unit"
+            accessibilityLabel="Unit"
             placeholderTextColor={colors.textMuted}
             value={newItemUnit}
             onChangeText={setNewItemUnit}

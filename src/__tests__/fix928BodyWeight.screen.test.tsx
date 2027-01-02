@@ -111,14 +111,14 @@ it('a body-weight rep exercise reads "BW × 8" and speaks "body weight"', async 
   expect(view.queryByText('0 lb × 8')).toBeNull();
 });
 
-it('a body-weight timed exercise reads "BW × 60 sec"; a weighted exercise at 0 keeps "0 lb"', async () => {
+it('a body-weight timed exercise reads "BW × 1 min"; a weighted exercise at 0 keeps "0 lb"', async () => {
   const view = await start([
     { id: 'seed:core-001', name: 'Plank', reps: 60, weight: 0, unit: 'seconds' },
     { id: 'seed:legs-001', name: 'Back Squat', reps: 5, weight: 0 },
   ]);
-  await waitFor(() => expect(view.getAllByText('BW × 60 sec').length).toBeGreaterThan(0));
-  expect(view.getByLabelText('Set 2, body weight, 60 seconds. Change the numbers')).toBeTruthy();
-  expect(view.queryByText('0 lb × 60 sec')).toBeNull();
+  await waitFor(() => expect(view.getAllByText('BW × 1 min').length).toBeGreaterThan(0));
+  expect(view.getByLabelText('Set 2, body weight, 1 minute. Change the numbers')).toBeTruthy();
+  expect(view.queryByText('0 lb × 1 min')).toBeNull();
   // The squat block waits as one plan line until tapped: a weighted 0 stays "0 lb".
   expect(view.getByText('3 × 5 · 0 lb')).toBeTruthy();
 });

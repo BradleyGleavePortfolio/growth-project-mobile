@@ -88,7 +88,7 @@ const say = (node: { children: unknown[] }): string => node.children.map((c) => 
 const card = (v: Opened, id = 'w') => within(v.getByTestId(`coach-session-${id}`)).getAllByText(/[\s\S]/).map((t) => say(t as never)).slice(3);
 const line = (sets: number) => Array(sets).fill('35 lb x 10').join(', ');
 const EIGHT = [
-  '6 of 8', 'Exercises', '17 of 24', 'Sets', '5950', 'Volume (lb)',
+  '6 of 8', 'Exercises', '17 of 24', 'Sets', '5,950', 'Volume (lb)',
   'Back Squat', `2 of 3 sets · ${line(2)}`,
   ...['Bench Press', 'Cable Row', 'Leg Curl', 'Lunge', 'Overhead Press'].flatMap((name) => [name, `3 sets · ${line(3)}`]),
 ];
@@ -133,7 +133,7 @@ describe('6 of 8 exercises done, one of them 2 of 3', () => {
 
 describe('who is asked first', () => {
   const ALL_DONE = NAMES.map((name, i) => lift(name, i + 1, 3));
-  const plain = ['8', 'Exercises', '24', 'Sets', '8400', 'Volume (lb)', ...NAMES.flatMap((name) => [name, `3 sets · ${line(3)}`])];
+  const plain = ['8', 'Exercises', '24', 'Sets', '8,400', 'Volume (lb)', ...NAMES.flatMap((name) => [name, `3 sets · ${line(3)}`])];
 
   it('all done: the numbers stand alone, from the server\'s empty list as from the saved finish', async () => {
     const full = NAMES.map((name, i) => saved(name, some(3, 3), { plan_order: i + 1, asked_sets: 3 }));
@@ -144,12 +144,12 @@ describe('who is asked first', () => {
 
   it('the server\'s empty list wins over a saved finish that says otherwise, and over the asked sets', async () => {
     const v = await openFile([workout('w', LOGGED.map((e) => ({ ...e, asked_sets: 5 })), { not_done: [] })], [day(PAYLOAD)]);
-    expect(card(v)).toEqual(['6', 'Exercises', '17', 'Sets', '5950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)]);
+    expect(card(v)).toEqual(['6', 'Exercises', '17', 'Sets', '5,950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)]);
   });
 
   it('the server\'s "not known" ends the search too', async () => {
     const v = await openFile([workout('w', LOGGED.map((e) => ({ ...e, asked_sets: 5 })), { not_done: null })], [day(PAYLOAD)]);
-    expect(card(v)).toEqual(['6', 'Exercises', '17', 'Sets', '5950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)]);
+    expect(card(v)).toEqual(['6', 'Exercises', '17', 'Sets', '5,950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)]);
   });
 });
 
@@ -164,22 +164,22 @@ describe('a part of an exercise', () => {
 
   it('from the asked sets of the live server alone: the line says it, the numbers claim nothing about the rest of the day', async () => {
     const v = await openFile([workout('w', [squat({ asked_sets: 3 }), lift('Row', 2, 3, { asked_sets: 3 })])], [day(OLD)]);
-    expect(card(v)).toEqual(['2', 'Exercises', '5', 'Sets', '1750', 'Volume (lb)', 'Back Squat', `2 of 3 sets · ${line(2)}`, 'Row', `3 sets · ${line(3)}`]);
+    expect(card(v)).toEqual(['2', 'Exercises', '5', 'Sets', '1,750', 'Volume (lb)', 'Back Squat', `2 of 3 sets · ${line(2)}`, 'Row', `3 sets · ${line(3)}`]);
   });
 
   it('from the asked sets alone, with an exercise that has no plan row (it may be a swap): as today', async () => {
     const v = await openFile([workout('w', [squat({ asked_sets: 3 }), lift('Leg Press', null, 1)])], [day(OLD)]);
-    expect(card(v)).toEqual(['2', 'Exercises', '3', 'Sets', '1050', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, 'Leg Press', `1 set · ${line(1)}`]);
+    expect(card(v)).toEqual(['2', 'Exercises', '3', 'Sets', '1,050', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, 'Leg Press', `1 set · ${line(1)}`]);
   });
 
   it('a set the client added and left open: never more than the coach asked for', async () => {
     const v = await openFile([workout('w', [lift('Back Squat', 1, 3)])], [day([saved('Back Squat', some(3, 4), { plan_order: 1, asked_sets: 3 })])]);
-    expect(card(v)).toEqual(['1', 'Exercises', '3', 'Sets', '1050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`]);
+    expect(card(v)).toEqual(['1', 'Exercises', '3', 'Sets', '1,050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`]);
   });
 
   it('more sets than the coach asked for: as today', async () => {
     const v = await openFile([workout('w', [lift('Back Squat', 1, 4, { asked_sets: 3 })])], [day([saved('Back Squat', some(4, 4), { plan_order: 1, asked_sets: 3 })])]);
-    expect(card(v)).toEqual(['1', 'Exercises', '4', 'Sets', '1400', 'Volume (lb)', 'Back Squat', `4 sets · ${line(4)}`]);
+    expect(card(v)).toEqual(['1', 'Exercises', '4', 'Sets', '1,400', 'Volume (lb)', 'Back Squat', `4 sets · ${line(4)}`]);
   });
 
   it('two workouts of one planned day: neither calls skipped what the other one holds', async () => {
@@ -209,19 +209,19 @@ describe('swapped and added', () => {
       const v = await openFile([workout('w', [lift('Leg Press', null, 3), lift('Row', 2, 3)])], [day([
         saved('Leg Press', some(3, 3), { instead_of: 1, ...extra }), saved('Row', some(3, 3), { plan_order: 2, asked_sets: 3 }),
       ])]);
-      expect(card(v)).toEqual(['2', 'Exercises', '6', 'Sets', '2100', 'Volume (lb)', 'Leg Press', `3 sets · ${line(3)}`, 'Row', `3 sets · ${line(3)}`]);
+      expect(card(v)).toEqual(['2', 'Exercises', '6', 'Sets', '2,100', 'Volume (lb)', 'Leg Press', `3 sets · ${line(3)}`, 'Row', `3 sets · ${line(3)}`]);
     });
 
   it('swapped, and it can not be told how many sets the coach asked for: as today', async () => {
     const v = await openFile([workout('w', [lift('Leg Press', null, 2), lift('Row', 2, 3)])], [day([
       saved('Leg Press', some(2, 4), { instead_of: 1 }), saved('Row', some(3, 3), { plan_order: 2, asked_sets: 3 }), saved('Plank', some(0, 3), { plan_order: 3, asked_sets: 3 }),
     ])]);
-    expect(card(v)).toEqual(['2', 'Exercises', '5', 'Sets', '1750', 'Volume (lb)', 'Leg Press', `2 sets · ${line(2)}`, 'Row', `3 sets · ${line(3)}`]);
+    expect(card(v)).toEqual(['2', 'Exercises', '5', 'Sets', '1,750', 'Volume (lb)', 'Leg Press', `2 sets · ${line(2)}`, 'Row', `3 sets · ${line(3)}`]);
   });
 
   it('an added exercise is not skipped, done or not, and a done one raises both numbers by one', async () => {
     const v = await openFile([workout('w', [...LOGGED, lift('Farmer Carry', null, 1)])], [day([...PAYLOAD, saved('Farmer Carry', some(1, 1)), saved('Sit Up', some(0, 3))])]);
-    expect(card(v)).toEqual(['7 of 9', 'Exercises', '18 of 25', 'Sets', '6300', 'Volume (lb)', ...EIGHT.slice(6), 'Farmer Carry', `1 set · ${line(1)}`, ...SKIPPED]);
+    expect(card(v)).toEqual(['7 of 9', 'Exercises', '18 of 25', 'Sets', '6,300', 'Volume (lb)', ...EIGHT.slice(6), 'Farmer Carry', `1 set · ${line(1)}`, ...SKIPPED]);
   });
 });
 
@@ -327,7 +327,7 @@ describe('which exercise of the coach a swap replaced', () => {
 });
 
 describe('not known: today\'s card, word for word', () => {
-  const TODAY = ['6', 'Exercises', '17', 'Sets', '5950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)];
+  const TODAY = ['6', 'Exercises', '17', 'Sets', '5,950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)];
   it.each<[string, unknown[], unknown[]]>([
     ['a finish without the rows\' numbers', LOGGED, [day(PAYLOAD.map(({ plan_order: _o, asked_sets: _a, ...rest }: Extra) => rest))]],
     ['exercises of two planned days', LOGGED.map((e, i) => (i ? e : { ...e, plan_assignment_id: 'e', asked_sets: 3 })), [day(PAYLOAD), { ...day(PAYLOAD), id: 'e' }]],
@@ -351,7 +351,7 @@ describe('not known: today\'s card, word for word', () => {
 
 describe('an exercise whose sets were all taken out in Edit workout stays in the workout with none', () => {
   const emptied = [lift('Back Squat', 1, 3), lift('Plank', 5, 0, { notes: 'Ticked by mistake', asked_sets: 3 })];
-  const card5 = ['1 of 2', 'Exercises', '3 of 6', 'Sets', '1050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`, 'Plank', '3 sets', 'Skipped', 'Client note: Ticked by mistake'];
+  const card5 = ['1 of 2', 'Exercises', '3 of 6', 'Sets', '1,050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`, 'Plank', '3 sets', 'Skipped', 'Client note: Ticked by mistake'];
 
   it('it is the skipped one, not one more, and keeps the client\'s note; its own name needs no question', async () => {
     const v = await openFile([workout('w', emptied, { not_done: [missing(5, 0, '3f0a73fa-3d3a-4f6d-bf30-532511b0fb75')] })]);
@@ -367,7 +367,7 @@ describe('an exercise whose sets were all taken out in Edit workout stays in the
     ['the server of today, that has only the asked sets', {}, '2', '3', '0 of 3 sets'],
   ])('%s: its line and its note stay', async (_, extra, exercises, sets, its) => {
     const v = await openFile([workout('w', emptied, extra)], [], true);
-    expect(card(v).slice(0, 11)).toEqual([exercises, 'Exercises', sets, 'Sets', '1050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`, 'Plank', its, 'Client note: Ticked by mistake']);
+    expect(card(v).slice(0, 11)).toEqual([exercises, 'Exercises', sets, 'Sets', '1,050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`, 'Plank', its, 'Client note: Ticked by mistake']);
   });
 
   it('sets that are there are never taken off the card, whatever the list says', async () => {
@@ -406,7 +406,7 @@ describe('the name of a skipped exercise that only has an id', () => {
     let answer: (value: unknown) => void = () => undefined;
     getById.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     const v = await open();
-    expect(card(v)).toEqual(['1 of 2', 'Exercises', '3 of 6', 'Sets', '1050', 'Volume (lb)', 'Row', `3 sets · ${line(3)}`]);
+    expect(card(v)).toEqual(['1 of 2', 'Exercises', '3 of 6', 'Sets', '1,050', 'Volume (lb)', 'Row', `3 sets · ${line(3)}`]);
     await act(async () => { answer({ data: { id: UUID, name: 'sled push' } }); });
     await waitFor(() => expect(card(v).slice(-3)).toEqual(['Sled Push', '3 sets', 'Skipped']));
   });
@@ -458,7 +458,7 @@ it.each([[412, 915], [360, 780], [393, 852], [440, 956], [320, 693]].flatMap(([w
       if (!found) throw new Error(`"${word}" is not on the card`);
       return found;
     };
-    const [name, skipped, ...numbers] = [at(long), at('Skipped'), at('6 of 8'), at('17 of 24'), at('5950')];
+    const [name, skipped, ...numbers] = [at(long), at('Skipped'), at('6 of 8'), at('17 of 24'), at('5,950')];
     const lines = ({ part, height: h }: Placed) => Math.round(h / ((StyleSheet.flatten(part.props.style as object) as { lineHeight: number }).lineHeight * fontScale));
     expect(lines(skipped)).toBe(1);
     expect(name.x + name.width).toBeLessThan(skipped.x);

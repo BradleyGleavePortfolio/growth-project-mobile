@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { consultationApi } from '../../api/consultationApi';
 import type { CurrentUser } from '../../hooks/useCurrentUser';
+import { useSettings } from '../../hooks/useSettings';
 import { CONSULTATION_VERSION } from '../../lib/consultation/definitions';
 import { fillCopy } from '../../lib/consultation/engine';
 import { laterQuestions, profileAsAnswered } from '../../lib/consultation/later';
@@ -89,12 +90,14 @@ export default function LaterQuestion({ later, onNotNow }: { later: Later; onNot
   const [state, setState] = useState<'open' | 'saving' | 'failed'>('open');
   const many = !question.single;
   const value = answers[question.id];
+  const { updateSetting } = useSettings();
   const busy = useRef(false); // at once, not with the next drawing: a second fast tap would save twice and pass over the next question
   const save = async (next: AnswerValue) => {
     if (busy.current) return;
     busy.current = true;
     setState('saving');
     const saved = await later.save(next);
+    if (saved && question.id === 'N3') updateSetting('mealsPerDay', Number(next)); // what Settings shows, from now on
     busy.current = false;
     setState(saved ? 'open' : 'failed');
   };

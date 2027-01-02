@@ -63,7 +63,7 @@ const say = (node: { children: unknown[] }): string => node.children.map((c) => 
 /** What VoiceOver reads on one workout's card, in its order (the day tile is hidden from it). */
 const spoken = (v: Opened, id: string) => within(v.getByTestId(`coach-session-${id}`)).getAllByText(/[\s\S]/).map((t) => say(t as never));
 const TOP = ['Lower A', `Dec 21${new Date().getFullYear() === 2026 ? '' : ', 2026'} · 52 min`, 'Done'];
-const NUMBERS = ['1', 'Exercises', '3', 'Sets', '2775', 'Volume (lb)', 'Back squat', '3 sets · 185 lb x 5, 185 lb x 5, 185 lb x 5'];
+const NUMBERS = ['1', 'Exercises', '3', 'Sets', '2,775', 'Volume (lb)', 'Back squat', '3 sets · 185 lb x 5, 185 lb x 5, 185 lb x 5'];
 /** What the client said, on the card: the lines between its top and its numbers. */
 const said = (v: Opened, id: string) => {
   const all = spoken(v, id);

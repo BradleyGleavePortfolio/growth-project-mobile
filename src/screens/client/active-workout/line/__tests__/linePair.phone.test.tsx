@@ -59,6 +59,8 @@ const pair = async (phone: LinePhone, scale: number, { first = FIRST, second = P
 const BEFORE = [0.04, 0.083, 0.058, 0.077, 0.04, 0.072, 0.058, 0.07, 0.045, 0.052];
 /** measure.js, line 20: the four holds. */
 const HOLDS = [{ name: 'Side Plank', seconds: 30, note: SLOW }, { name: 'Dead Hang', seconds: 120, clip: null }, { name: 'L-Sit', seconds: 5, clip: null }, { name: PRESS, seconds: 45, clip: null, note: NOTE.slice(0, 137) }] as const;
+/** A hold of a minute or more counts as a clock. */
+const saysOf = (total: number, left: number) => (total < 60 ? String(left) : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
 const still = (total: number, left: number | null): Hold => ({ total, left, start: nothing, end: () => 1 });
 const plank = (phone: LinePhone, scale: number, { name, seconds, note, clip }: { name: string; seconds: number; note?: string; clip?: null }, left: number | null) => show(
   library, phone, scale,
@@ -123,12 +125,12 @@ describe.each(FIVE)('%s', (phone) => {
       const before = follows(phone, page, said, inGroup(page));
       expect([said, words(named(page, 'line-button')[0].part), named(page, 'line-mark').length]).toEqual([said, 'Start', 1]);
       const [box] = named(page, 'line-reps');
-      const spot = (at: ReturnType<typeof placed>) => seen(at).filter(({ text }) => !/^\d+$|^sec$/.test(text)).map(({ text, top: y, left }) => [text, Math.round(y), Math.round(left)]);
+      const spot = (at: ReturnType<typeof placed>) => seen(at).filter(({ text }) => !/^[\d:]+$|^(sec|min)$/.test(text)).map(({ text, top: y, left }) => [text, Math.round(y), Math.round(left)]);
       const figure = (at: ReturnType<typeof placed>) => {
-        const one = at.find((part) => part.part.type === 'Text' && /^\d+$/.test(words(part.part)))!;
+        const one = at.find((part) => part.part.type === 'Text' && /^[\d:]+$/.test(words(part.part)))!;
         const { fontSize } = StyleSheet.flatten(one.part.props.style as TextStyle) as { fontSize: number };
         // A large number is where its own first figure meets the margin; while it counts it is where a 0 does, so none passes it.
-        const at0 = 'clip' in what && page !== at ? 24 - 0.04 * fontSize : 'clip' in what ? 24 - BEFORE[Number(String(what.seconds)[0])] * fontSize : undefined;
+        const at0 = 'clip' in what && page !== at ? 24 - 0.04 * fontSize : 'clip' in what ? 24 - BEFORE[Number(saysOf(what.seconds, what.seconds)[0])] * fontSize : undefined;
         return [words(one.part), at0 === undefined ? Math.round(one.x) : Math.abs(one.x - at0) < 0.6, Math.round(one.y), fontSize];
       };
       const [, ...stands] = figure(page);
@@ -137,8 +139,8 @@ describe.each(FIVE)('%s', (phone) => {
         const counts = await plank(phone, scale, what, left);
         expect([said, words(named(counts, 'line-button')[0].part), named(counts, 'line-mark').length]).toEqual([said, 'Done', 0]);
         expect([said, spot(counts)]).toEqual([said, spot(page)]);
-        expect([said, figure(counts)]).toEqual([said, [String(left), ...stands]]);
-        const unit = counts.find((part) => part.part.type === 'Text' && words(part.part) === 'sec')!;
+        expect([said, figure(counts)]).toEqual([said, [saysOf(what.seconds, left), ...stands]]);
+        const unit = counts.find((part) => part.part.type === 'Text' && /^(sec|min)$/.test(words(part.part)))!;
         expect([said, unit.x + unit.width <= W - 24 + 12.5]).toEqual([said, true]);
         await screen.unmount();
       }
@@ -166,9 +168,9 @@ describe.each(FIVE)('%s', (phone) => {
     for (const total of [12, 30, 45, 120]) {
       for (const left of [total, 20, 9, 7, 3, 1, 0].filter((one) => one <= total)) {
         const page = await pair(phone, scale, { first: ['Side Plank', 0, total], clip: null, hold: still(total, left) });
-        const large = seen(page).find(({ text }) => text === String(left))!;
+        const large = seen(page).find(({ text }) => text === saysOf(total, left))!;
         const [tie] = named(page, 'line-tie');
-        const inked = large.left + BEFORE[Number(String(left)[0])] * large.size;
+        const inked = large.left + BEFORE[Number(saysOf(total, left)[0])] * large.size;
         expect([scale, total, left, inked >= 24 - 0.6, inked - tie.x - tie.width > 10]).toEqual([scale, total, left, true, true]);
         await screen.unmount();
       }

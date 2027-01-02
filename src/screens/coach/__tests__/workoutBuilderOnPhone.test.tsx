@@ -83,7 +83,7 @@ it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width
   const buttons = Array(8).fill([44, 44]);
   expect([await onCard(0), await onCard(1)]).toEqual([
     { words: [['Sets', 1], ['Reps', 1], ['Load in lb', 1], ['Rest', 1]], buttons },
-    { words: [['Sets', 1], ['Seconds', 1], ['Load in lb', 1], ['Rest', 1]], buttons },
+    { words: [['Sets', 1], ['Time', 1], ['Load in lb', 1], ['Rest', 1]], buttons },
   ]);
 });
 

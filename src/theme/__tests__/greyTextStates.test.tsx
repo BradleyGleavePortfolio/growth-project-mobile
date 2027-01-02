@@ -1,5 +1,5 @@
 // #168-13 GREY-TEXT fix round 1: the three states the first sweep missed, checked on the rendered tree.
-// B1 a disabled Later keeps stone while a save is pending; B2 the recovery label never takes the slate ring
+// B1 a disabled Later keeps stone while a save is pending; B2 the recovery label never takes the muted ring
 // colour as text; B3 an unavailable cross-pillar tile keeps its words opaque (no ancestor opacity).
 import React from 'react';
 import { AccessibilityInfo, StyleSheet, type TextStyle } from 'react-native';
@@ -67,7 +67,7 @@ describe('B2 recovery ring: the state label reads at AA in every state', () => {
     [80, 'Recovered'],
     [50, 'Recovering'],
     [20, 'Run-down'],
-  ] as const)('score %s labels "%s" at 4.5:1 or more on bone; a slate ring keeps its slate', async (score, label) => {
+  ] as const)('score %s labels "%s" at 4.5:1 or more on bone; a muted ring keeps its tone', async (score, label) => {
     await render(<RecoveryRingHero score={score} colors={testColors} />);
     const node = screen.getByTestId('recovery-state-label');
     expect(node.props.children).toBe(label);

@@ -135,10 +135,10 @@ describe('the green top', () => {
       const nav = makeNav();
       const view = await show(codes(nav));
       const top = topOf(view);
-      expect(said(top)).toBe('CodesShare a code, its link or its QR. Clients who join with it are connected to you.');
+      expect(said(top)).toBe('Invite codesShare a code, its link or its QR. Clients who join with it are connected to you.');
       tops.push(JSON.stringify(top));
       expect(flat(top).paddingTop).toBe(IPHONE.top + layout.statusBarGap);
-      const title = view.getByText('Codes');
+      const title = view.getByText('Invite codes');
       expect(title.props.accessibilityRole).toBe('header');
       expect(flat(title)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 40, color: sc.textOnAccent });
       expect(view.getAllByTestId('forest-status-bar')).toHaveLength(1);
@@ -155,7 +155,7 @@ describe('the green top', () => {
   it.each(states)('Codes has no Back without a page to go back to, %s', async (_name, state) => {
     state();
     const view = await show(codes(makeNav(false)));
-    expect(view.getByText('Codes')).toBeTruthy();
+    expect(view.getByText('Invite codes')).toBeTruthy();
     expect(view.queryByTestId('coach-codes-back')).toBeNull();
   });
 

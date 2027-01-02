@@ -326,6 +326,7 @@ export default function ProgramAssignScreen({
 
   const summary = summarise(results);
   const open = toSend.length - left.length; // `left` only comes with picked clients, whose run has a page of its own
+  const ran = !running && summary.total > 0 && Array.from(selected).every((id) => results.has(id)); // everyone ticked has an answer
   const finished = !running && summary.total > 0 && failedIds.length === 0 && open === 0;
   const assignDisabled = running || (open === 0 && !finished) || !dateOk;
   const assignLabel = running
@@ -465,7 +466,7 @@ export default function ProgramAssignScreen({
               {/* C_assign rows 726-745: the section head with Select all at its right. */}
               <View style={styles.headRow}>
                 <Text accessibilityRole="header" style={styles.pageHead}>
-                  {`${count} selected`}
+                  {ran ? summaryLine(summary) : `${count} selected`}
                 </Text>
                 <Pressable
                   accessibilityRole="button"

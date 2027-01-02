@@ -125,7 +125,7 @@ export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trail
   );
 }
 
-/** Codes around whatever it shows: the same page and green top while it loads, when it fails and over the list. */
+/** Invite codes around whatever it shows: the same page and green top while it loads, when it fails and over the list. */
 export function CodesPage({ navigation, stopped, refreshControl, scrollRef, testID, children }: {
   navigation: NavigationProp<ParamListBase>; stopped: boolean; refreshControl?: React.ReactElement<RefreshControlProps>;
   scrollRef?: React.Ref<ScrollView>; testID: string; children: React.ReactNode;
@@ -144,7 +144,7 @@ export function CodesPage({ navigation, stopped, refreshControl, scrollRef, test
         testID={testID}
       >
         <Masthead
-          title={<PageTitle title="Codes" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} backTestID="coach-codes-back" />}
+          title={<PageTitle title="Invite codes" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} backTestID="coach-codes-back" />}
           sub={stopped ? JOIN_WITH_A_CODE : 'Share a code, its link or its QR. Clients who join with it are connected to you.'}
         />
         {children}

@@ -226,8 +226,8 @@ it.each([
 });
 it('does not invent privacy reassurance while sharing state is unavailable', async () => {
   mockUser.coach_id = 'coach';
-  require('../services/api').default.get.mockRejectedValueOnce(new Error('offline'));
   const s = await render(React.createElement(ProfileScreen));
+  require('../services/api').default.get.mockRejectedValueOnce(new Error('offline')); // the sharing status, not the weights read as the page opens
   await act(async () => { jest.requireMock('@react-navigation/native').useFocusEffect.mock.calls.at(-1)?.[0](); });
   expect(s.queryByText(/Workouts.*(?:visible|shared)/)).toBeNull();
 });

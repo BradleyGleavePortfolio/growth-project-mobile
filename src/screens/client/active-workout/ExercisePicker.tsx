@@ -56,12 +56,13 @@ export function ExercisePicker({
             <TextInput
               style={styles.searchInput}
               placeholder="Search exercises..."
+              accessibilityLabel="Search exercises"
               placeholderTextColor={colors.textMuted}
               value={searchQuery}
               onChangeText={onSearch}
             />
             {searchQuery.length > 0 && (
-              <HapticPressable intent="light" onPress={() => onSearch('')}>
+              <HapticPressable intent="light" onPress={() => onSearch('')} hitSlop={13} accessibilityLabel="Clear search">
                 <Ionicons name="close-circle" size={18} color={colors.textMuted} />
               </HapticPressable>
             )}
@@ -79,6 +80,8 @@ export function ExercisePicker({
                 intent="light"
                 style={[styles.muscleChip, selectedMuscle === m && styles.muscleChipActive]}
                 onPress={() => onMuscle(m)}
+                hitSlop={{ top: 4, bottom: 4 }}
+                accessibilityState={{ selected: selectedMuscle === m }}
               >
                 <Text style={[styles.muscleChipText, selectedMuscle === m && styles.muscleChipTextActive]}>
                   {m === 'All' ? 'All' : m.charAt(0).toUpperCase() + m.slice(1)}
