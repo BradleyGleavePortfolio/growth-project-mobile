@@ -25,7 +25,7 @@ jest.mock('../../ui/haptics/haptics.service', () => ({ HapticService: { selectio
 // As the real one (create-icon-set.js): one letter of the icon font, with a size and no height, so a box that is too low squeezes it.
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: ({ name, color, size, style }: { name: string; color?: string; size?: number; style?: object }) =>
-    require('react').createElement(require('react-native').Text, { testID: name, allowFontScaling: false, style: [{ fontSize: size, color }, style, { fontFamily: 'ionicons' }] }, '\uf3e2'),
+    require('react').createElement(require('react-native').Text, { testID: name, allowFontScaling: false, style: [{ fontSize: size, color }, style, { fontFamily: 'ionicons' }] }, '\uf47f'),
 }));
 for (const match of fs.readFileSync(path.join(__dirname, '..', 'CoachNavigator.tsx'), 'utf8').matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const label = match[1].split('/').pop() as string;
