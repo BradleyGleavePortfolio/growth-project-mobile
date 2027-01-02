@@ -37,6 +37,7 @@ const Face = ({ url }: { url?: string | null }) => (
     <View testID="initials"><Text>AR</Text></View>
   </MonogramBadge>
 );
+const signedIn = () => openPictures('client-1', async () => ({}));
 
 beforeEach(async () => {
   await clearPictures();
@@ -44,6 +45,7 @@ beforeEach(async () => {
 });
 
 it('draws the initials until the picture is on the phone, then the picture in their shape', async () => {
+  signedIn();
   let arrive = () => {};
   mockPhone.hold = new Promise<void>((r) => { arrive = () => r(); });
   await render(<Face url={link('a1', 'one')} />);
@@ -60,6 +62,7 @@ it('draws the initials until the picture is on the phone, then the picture in th
 });
 
 it('a new link to the same picture loads nothing and never goes back to the initials', async () => {
+  signedIn();
   const view = await render(<Face url={link('a1', 'one')} />);
   await settle();
   const before = screen.getByTestId('face', { includeHiddenElements: true }).props.source.uri;
@@ -78,6 +81,7 @@ it.each([['no link', null], ['a field an older server does not send', undefined]
   });
 
 it('with no signal or a link that ended the initials stand; the next link brings the picture', async () => {
+  signedIn();
   mockPhone.status = 400;
   const view = await render(<Face url={link('a1', 'ended')} />);
   await settle();
@@ -90,6 +94,7 @@ it('with no signal or a link that ended the initials stand; the next link brings
 });
 
 it('a picture taken back by the server is gone at once', async () => {
+  signedIn();
   const view = await render(<Face url={link('a1', 'one')} />);
   await settle();
   await view.rerender(<Face url={null} />);
@@ -97,6 +102,7 @@ it('a picture taken back by the server is gone at once', async () => {
 });
 
 it('a file that does not open leaves the initials', async () => {
+  signedIn();
   await render(<Face url={link('a1', 'one')} />);
   await settle();
   await fireEvent(screen.getByTestId('face', { includeHiddenElements: true }), 'error');
@@ -104,6 +110,7 @@ it('a file that does not open leaves the initials', async () => {
 });
 
 it('sign-out erases every picture, one still on its way too', async () => {
+  signedIn();
   const view = await render(<Face url={link('a1', 'one')} />);
   await settle();
   let arrive = () => {};

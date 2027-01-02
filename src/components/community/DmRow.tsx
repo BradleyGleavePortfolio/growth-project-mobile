@@ -99,9 +99,8 @@ export default function DmRow({
       style={[styles.row, { borderBottomColor: semanticColors.border },
         studio ? styles.studioRow : null, studioLight ? { borderBottomColor: forestPop.sageLine } : null]}
     >
-      <MonogramBadge personId={thread.other_user_id} name={participantLabel} tile={studio ? styles.tile : styles.avatar}>{studio ? (
+      <View><MonogramBadge personId={thread.other_user_id} name={participantLabel} tile={studio ? styles.tile : styles.avatar}>{studio ? (
         <View style={[styles.tile, { backgroundColor: forestPop.sage }]} testID={testID ? `tile-${testID}` : undefined}>
-          {now ? <View style={styles.ring} testID={testID ? `ring-${testID}` : undefined} /> : null}
           {initials ? <Text style={[styles.tileText, { color: forestPop.forest }]}>{initials}</Text> : null}
         </View>
       ) : (
@@ -117,6 +116,8 @@ export default function DmRow({
           </Text>
         </View>
       )}</MonogramBadge>
+        {studio && now ? <View style={styles.ring} testID={testID ? `ring-${testID}` : undefined} /> : null}
+      </View>
       <View style={styles.body}>
         <Text
           style={[styles.name, { color: semanticColors.textPrimary }, studio ? styles.studioName : null]}
@@ -166,9 +167,9 @@ const styles = StyleSheet.create({
   studioRow: { minHeight: 64, gap: 14, paddingVertical: 8, paddingHorizontal: 18, borderBottomWidth: 1 },
   studioName: { fontSize: 16.5 },
   studioTime: { fontSize: 13.5 },
-  // REFINE-985R3 `coachFirst`: Style 1 .tile.ring (a 2 pt leaf outline, 2 pt off the tile: 5 pt out from inside its
-  // 1 pt line, outer radius 16) and .meta.now (forest, 600).
-  ring: { position: 'absolute', top: -5, right: -5, bottom: -5, left: -5, borderRadius: 16, borderWidth: 2, borderColor: forestPop.leaf },
+  // REFINE-985R3 `coachFirst`: Style 1 .tile.ring (a 2 pt leaf outline, 2 pt off the mark, initials or picture: 4 pt
+  // out, outer radius 16) and .meta.now (forest, 600).
+  ring: { position: 'absolute', top: -4, right: -4, bottom: -4, left: -4, borderRadius: 16, borderWidth: 2, borderColor: forestPop.leaf },
   nowTime: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: forestPop.forest },
   // S3_coach .chip.out: 24 pt high, radius 12, a 1 pt #3A5C46 line, 600 12.5 #2C4A36, padding 1 9, 8 pt before the time.
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 },

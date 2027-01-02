@@ -32,8 +32,10 @@ interface Mine {
 const NOTHING: Mine = { account: null, own: null, busy: null, coming: null, trouble: null };
 let mine = NOTHING;
 let picking = false;
+/** The read on its way: the parts of one page share it. A change or a sign-out drops it, its answer would be an old one. */
+let reading: Promise<void> | null = null;
 const pages = new Set<() => void>();
-const set = (change: Partial<Mine>) => { mine = { ...mine, ...change }; pages.forEach((draw) => draw()); };
+const set = (change: Partial<Mine>) => { if (change.busy) reading = null; mine = { ...mine, ...change }; pages.forEach((draw) => draw()); };
 const listen = (draw: () => void) => { pages.add(draw); return () => { pages.delete(draw); }; };
 readsPicked(() => ({ picking, files: mine.coming ? [mine.coming] : [] }));
 const erase = (file: string) => Promise.resolve().then(() => deleteAsync(file, { idempotent: true })).catch(() => undefined);
@@ -46,19 +48,20 @@ const me = () => readUserCacheSync()?.id ?? null;
 const still = (account: string) => mine.account === account && me() === account;
 
 /** Read for this account; a read that fails leaves what was known. */
-export async function readOwnPicture(): Promise<void> {
+export function readOwnPicture(): Promise<void> {
   const account = me();
-  if (!account || !mayAsk() || (mine.account === account && mine.busy)) return;
+  if (!account || !mayAsk() || (mine.account === account && mine.busy)) return Promise.resolve();
+  if (mine.account === account && reading) return reading;
   if (mine.account !== account) set({ ...NOTHING, account });
-  try {
-    const own = await profilePictureApi.own();
-    if (!still(account) || mine.busy) return;
+  const run: Promise<void> = profilePictureApi.own().then((own) => {
+    if (!still(account) || reading !== run) return;
     picturesKnown();
     set({ own });
     void learn(account, own);
-  } catch (err) {
-    noAnswerFrom(err); // not read: the page offers nothing new until it is
-  }
+  }).catch(noAnswerFrom) // not read: the page offers nothing new until it is
+    .finally(() => { if (reading === run) reading = null; });
+  reading = run;
+  return run;
 }
 
 async function send(account: string, file: string): Promise<OwnPicture | null> {
@@ -130,12 +133,16 @@ async function change(busy: 'removing' | 'switching', ask: () => Promise<OwnPict
   }
 }
 export const removeOwnPicture = (): Promise<void> => change('removing', profilePictureApi.remove);
-/** The switch moves at once and goes back when the server did not hear it. */
+/** The switch moves at once and goes back when the server did not hear it. A lost answer: the own picture says what it holds. */
 export async function showOwnPicture(on: boolean): Promise<void> {
   const before = mine.own;
   if (!before || mine.busy) return;
   set({ own: { ...before, show_in_community: on } });
-  await change('switching', () => profilePictureApi.showInCommunity(on));
+  await change('switching', () => profilePictureApi.showInCommunity(on).catch(async (err) => {
+    const own = err instanceof CommunityApiError && err.status === 0 ? await profilePictureApi.own() : null;
+    if (own?.show_in_community !== on) throw err;
+    return own;
+  }));
   if (mine.trouble && mine.own) set({ own: { ...mine.own, show_in_community: before.show_in_community } });
 }
 
@@ -149,7 +156,7 @@ export function useOwnPicture(): Mine {
   return now;
 }
 try {
-  authEvents.on('logout', () => { const file = mine.coming; mine = NOTHING; set({}); if (file) void erase(file); });
+  authEvents.on('logout', () => { const file = mine.coming; reading = null; mine = NOTHING; set({}); if (file) void erase(file); });
 } catch {
   // A test double without named events.
 }

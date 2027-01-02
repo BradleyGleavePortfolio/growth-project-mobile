@@ -48,6 +48,7 @@ const queue = new Set<string>();
 const pages = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let round = 0; // moves on when every mark on the page has to ask again
+let out = false; // from a sign-out to the next account: pages that are still up load nothing again
 let life = 0; // moves on at every sign-out: what comes for the last account is not kept
 let listed: Promise<void> | undefined;
 let cleared: Promise<unknown> = Promise.resolve(); // the next account's folder is made after the last one's is gone
@@ -100,7 +101,7 @@ function write(): void {
 /** The picture behind this link, onto the phone. Never rejects. */
 function bring(name: string, link: string): Promise<void> {
   const before = missed.get(name);
-  if (there.has(name) || (before?.link === link && Date.now() - before.at < AGAIN_MS)) return Promise.resolve();
+  if (out || there.has(name) || (before?.link === link && Date.now() - before.at < AGAIN_MS)) return Promise.resolve();
   const on = coming.get(name);
   if (on) return on;
   const mine = life;
@@ -179,6 +180,7 @@ export function openPictures(of: string, reader: AskForPeople): void {
   if (account === of && ask) return;
   account = of;
   ask = reader;
+  out = false;
   knows = null;
   round += 1;
   void list();
@@ -230,7 +232,7 @@ export function usePicture(personId: string | null | undefined, link?: string | 
     return file && there.has(file) ? file : null;
   });
   useEffect(() => { if (who) want(who); }, [who, turn]);
-  useEffect(() => { if (linked && link && !name) void bring(linked, link); }, [linked, link, name]);
+  useEffect(() => { if (linked && link && !name) void bring(linked, link); }, [linked, link, name, turn]);
   // `lost`: the phone cleared its cache under the app, or the file is no picture.
   return name ? { uri: folder + name, lost: () => {
     if (!there.delete(name)) return;
@@ -244,6 +246,7 @@ export function usePicture(personId: string | null | undefined, link?: string | 
 /** Sign-out: every picture of everybody, and what is on its way. Never rejects. */
 export async function clearPictures(): Promise<void> {
   life += 1;
+  out = true;
   clearTimeout(timer);
   timer = undefined;
   listed = undefined;
