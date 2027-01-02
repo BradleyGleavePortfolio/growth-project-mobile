@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOut, SIGN_OUT_KEYS, clearUserScopedKeys } from '../authActions';
+import { lastPhysicianAnswer, physicianKeeper } from '../../storage/physicianOk';
 import { authEvents } from '../../utils/authEvents';
 import { createSessionFence, OnDeviceSessionChangedError } from '../health/sessionFence';
 import { prefsStorage, cacheStorage } from '../../storage/mmkv';
@@ -145,6 +146,19 @@ describe('signOut', () => {
     expect(handler).toHaveBeenCalledTimes(1);
 
     authEvents.off('logout', handler);
+  });
+
+  // PHYSICIAN-OFFLINE: whether this client waits for the physician's OK tells of a yes among the health questions.
+  it("takes the kept physician's answer, and one that comes late is not kept again", async () => {
+    const early = physicianKeeper('user-A');
+    await early(true);
+    expect(await lastPhysicianAnswer('user-A')).toBe(true);
+    await signOut(undefined, { accountDeleted: true });
+    expect(await lastPhysicianAnswer('user-A')).toBeUndefined();
+    await early(true);
+    expect(await lastPhysicianAnswer('user-A')).toBeUndefined();
+    await physicianKeeper('user-A')(false); // signed in again
+    expect(await lastPhysicianAnswer('user-A')).toBe(false);
   });
 
   // S14 (A-317-1 / B-317-1) — on-device health Connect authorizations and
