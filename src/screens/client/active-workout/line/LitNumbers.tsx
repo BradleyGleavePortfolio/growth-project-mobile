@@ -67,7 +67,7 @@ const partsOf = (words: string): Part[] => words.split(', ').map(figureOf)
 
 const Mark = (place: { left: number; right?: number; width?: number; bottom?: number; height: number }) => <View testID="line-mark" pointerEvents="none" style={[styles.mark, place]} />;
 
-/** The time a hold has left: in seconds, or as a clock where it began with a minute or more ("19:59 min"). */
+/** The time a hold has left: in seconds, or as a clock where it began with a minute or more ("19:59 min"). "1:30 min" stands so before it, too. */
 const leftOf = (left: number, total: number): string => (total < 60 ? String(left) : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
 
 /** The seconds that count: read when they are asked for, and never by themselves. */
@@ -189,8 +189,10 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
   const spoken = counts ? numbersSpoken({ ...numbers, reps: left }) : lineNowWords.change(numbersSpoken(numbers));
   const total = hold?.total ?? 0;
   const long = numbers.timed && !counts && !!hold && numbers.reps >= 60;
+  const time = counts ? total : numbers.timed ? numbers.reps : 0;
+  const clock = time >= 60 && (counts || time % 60 > 0);
   const parts = partsOf(numbersLine(counts ? { ...numbers, reps: total } : numbers))
-    .map((part) => (counts && part.field === 'reps' && total >= 60 ? { ...part, figure: leftOf(total, total), unit: 'min' } : part));
+    .map((part) => (clock && part.field === 'reps' ? { ...part, figure: leftOf(time, time), unit: 'min' } : part));
   const words = parts.map(({ figure, unit }) => `${figure}\u00a0${unit}`).join(', ');
   /** What a number says now; its place and its size are those of the seconds the hold began with. */
   const shown = ({ field, figure }: Part) => (counts && field === 'reps' ? leftOf(left, total) : figure);

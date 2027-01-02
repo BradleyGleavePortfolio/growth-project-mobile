@@ -32,8 +32,8 @@ export default function StepperField(props: {
   divider?: boolean;
   /** The highest number: plus is dimmed there. */
   max?: number;
-  /** A time in seconds: these words stand in place of the field, as wide and as high, until a tap on them. Null: the number itself. */
-  show?: (value: number) => Words | null;
+  /** A time in seconds: these words stand in place of the field, as wide and as high, until a tap on them. */
+  show?: (value: number) => Words;
   /** The label of a time while it is typed. */
   typing?: string;
   /** A weight, and its spoken name: the field takes a point with one digit after it, and 0 stands there as "none". */
@@ -81,6 +81,7 @@ export default function StepperField(props: {
     </HapticPressable>
   );
   const words = show?.(value);
+  const inUnits = /\d [a-z]/.test(words?.shown ?? ''); // "45 sec", not "2:00"
   const number = [typography.h4, stepperStyles.value, !!(big || words || weight) && stepperStyles.wide, !!big && { width: big, fontSize: 22, lineHeight: 28 }];
   const largest = big ? LARGEST_TEXT * (17 / 22) : LARGEST_TEXT;
   const text = draft ?? (weight && !value ? '' : String(value));
@@ -103,13 +104,13 @@ export default function StepperField(props: {
         {button(-1, canDown)}
         {words && !opened ? (
           <HapticPressable accessibilityRole="button" disabled={!editable} onPress={() => setOpened(true)} style={stepperStyles.words}>
-            <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={largest}
-              style={[number, { minHeight: 0, color: sc.textPrimary }, /[a-z]/.test(words.shown) && stepperStyles.time]}>{words.shown}</Text>
+            <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={inUnits ? Math.min(largest, LARGEST_TIME) : largest}
+              style={[number, { minHeight: 0, color: sc.textPrimary }, inUnits && stepperStyles.time]}>{words.shown}</Text>
           </HapticPressable>
         ) : (
         <TextInput
           ref={box}
-          accessibilityLabel={words && label !== 'Seconds' ? `${label} in seconds` : weight ?? label}
+          accessibilityLabel={words ? `${label} in seconds` : weight ?? label}
           accessibilityValue={weight && !text ? { text: 'none' } : undefined}
           value={text}
           editable={editable}
@@ -119,7 +120,7 @@ export default function StepperField(props: {
             setTyped(next < min ? { text: t, over: value } : null);
             if (next >= min) onChange(clamp(next));
           }}
-          onFocus={() => { inUse.current = true; if (show) setOpened(true); }} // 45 typed on to 450 reads "7 min 30 sec" only once the box is left
+          onFocus={() => { inUse.current = true; }}
           onBlur={() => {
             inUse.current = false;
             setOpened(false);
@@ -142,6 +143,7 @@ export default function StepperField(props: {
 }
 
 const LARGEST_TEXT = 1.5; // "100" fits its box of 60 up to here, "187.5" and "2:00" the wide one
+const LARGEST_TIME = 1.3; // "45 sec" and "20 min" fit the wide one on one line up to here
 
 const stepperStyles = StyleSheet.create({
   // The minus-number-plus group moves under its label as one group when they

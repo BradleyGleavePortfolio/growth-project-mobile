@@ -213,13 +213,12 @@ describe('a time that is not whole minutes', () => {
     if (!clip) world.clip = null;
     await open([{ ...PLANK, reps: 90 }]);
     const large = () => [seconds(), !!screen.queryByText(/^\s?min$/), !!screen.queryByText(/sec/)];
-    expect([large(), spoken()]).toEqual([['1:30', true, false], '1 minute 30 seconds. Change']);
+    expect([large(), !!screen.getByLabelText('1 minute 30 seconds. Change')]).toEqual([['1:30', true, false], true]);
     await tap('line-button');
     await wait(1_000);
     expect([large(), spoken()]).toEqual([['1:29', true, false], '1 minute 29 seconds']);
-    await wait(2_000);
-    await tap('line-button');
-    expect([page(), (await sets())[0]]).toEqual(['rest', [3, true]]);
+    await tap('line-button'); // a second later
+    expect([page(), (await sets())[0]]).toEqual(['rest', [2, true]]);
   });
   it('whole minutes stay "20 min" until it counts', async () => {
     await open([{ ...PLANK, reps: 1200 }]);

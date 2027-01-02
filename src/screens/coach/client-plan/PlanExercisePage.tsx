@@ -29,8 +29,7 @@ import { getsOnExercise } from './planWords';
 const LOAD_MAX = 2000; // the server's highest weight
 /** The rest without its word, which stands beside it: "2:00". */
 const restShown = (s: number): Words => (s === 0 ? { shown: 'none', spoken: 'none' } : { shown: restWords(s).slice(5), spoken: restSpoken(s).slice(5) });
-/** From a minute up. Under it the number stands beside the word "Seconds", ready to type. */
-const timeShown = (s: number): Words | null => (s < 60 ? null : { shown: timeText(s), spoken: timeSpoken(s) });
+const timeShown = (s: number): Words => ({ shown: timeText(s), spoken: timeSpoken(s) });
 const rowIn = (draft: PlanDraft, key: string) => draft.rows.find((r) => r.key === key);
 const placeIn = (draft: PlanDraft, key: string) => `Exercise ${draft.rows.findIndex((r) => r.key === key) + 1} of ${draft.rows.length}`;
 /** The row as it was read, or first given, when it holds the same exercise. */
@@ -188,8 +187,8 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
   const part = (words: string) => (drawn ? `row-${drawn.i}-${words}` : undefined);
   // The number has the drawing's 94 points where every label still stands beside its buttons: not at 320 wide, nor with larger text.
   const fields = drawn ? { big: width >= 360 * Math.max(1, fontScale) ? 94 : 76, editable: !drawn.boxesOff, held: drawn.held } : { closer: true };
-  // The words are 58 wide, the buttons beside them and the edges of the page 253. Where they have no room the label stays "Rest": its line would turn.
-  const typing = width >= 253 + 58 * fontScale ? 'Rest (s)' : undefined;
+  // The words are at most 63 wide, the buttons beside them and the edges of the page 253. Where they have no room the label stays "Rest" or "Time": its line would turn.
+  const typing = (label: string) => (width >= 253 + 63 * fontScale ? `${label} (s)` : undefined);
   const timed = row.unit === 'seconds';
   const sees = `${clientFirst || 'Your client'} sees`;
   const superset = rounds === null ? null : `Superset · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`;
@@ -267,7 +266,7 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
               {(['reps', 'seconds'] as const).map((unit, i) => (
                 <HapticPressable key={unit} testID={part(`count-${unit}`)} accessibilityRole="button" accessibilityState={{ selected: row.unit === unit }} disabled={off} onPress={() => countBy(unit)}
                   style={[s.segment, i === 0 ? s.segmentFirst : s.segmentLast, row.unit === unit && { backgroundColor: sc.accent }]}>
-                  <Text style={[typography.bodyMd, s.strong, { color: row.unit === unit ? sc.textOnAccent : drawn ? sc.accentText : sc.textPrimary }]}>{i === 0 ? 'Reps' : 'Seconds'}</Text>
+                  <Text style={[typography.bodyMd, s.strong, { color: row.unit === unit ? sc.textOnAccent : drawn ? sc.accentText : sc.textPrimary }]}>{i === 0 ? 'Reps' : 'Time'}</Text>
                 </HapticPressable>
               ))}
             </View>
@@ -275,11 +274,11 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
           <View testID={part('steppers')} style={[s.steppers, drawn?.card]}>
             <StepperField {...fields} label={rounds === null ? 'Sets' : 'Rounds'} spoken={rounds === null ? 'sets' : 'rounds'} sc={sc}
               value={rounds ?? row.sets} step={1} min={1} max={SETS_MAX} onChange={(n) => onChange({ sets: n })} />
-            <StepperField {...fields} label={timed ? 'Seconds' : 'Reps'} spoken={timed ? 'seconds' : 'reps'} sc={sc} divider
+            <StepperField {...fields} label={timed ? 'Time' : 'Reps'} typing={timed ? typing('Time') : undefined} spoken={timed ? 'time' : 'reps'} sc={sc} divider
               value={row.reps_or_duration_seconds} step={timed ? timeStep : 1} show={timed ? timeShown : undefined} min={1} onChange={(n) => onChange({ reps_or_duration_seconds: n })} />
             {drawn?.load === false ? null : <StepperField {...fields} label="Load in lb" spoken="load" weight="Load in pounds" sc={sc} divider
               value={row.weight_lbs ?? 0} step={5} max={LOAD_MAX} onChange={(n) => onChange({ weight_lbs: n })} />}
-            <StepperField {...fields} label="Rest" typing={typing} spoken="rest" show={restShown} sc={sc} divider
+            <StepperField {...fields} label="Rest" typing={typing('Rest')} spoken="rest" show={restShown} sc={sc} divider
               value={restTrained(row.rest_seconds)} step={15} onChange={(n) => onChange({ rest_seconds: n })} />
           </View>
           <Text style={[typography.bodyMd, s.noteLabel, ink]}>{note.label}</Text>

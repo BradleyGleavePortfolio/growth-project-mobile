@@ -9,7 +9,7 @@ import { NOTE_MAX } from '../../../utils/coach/exerciseNote';
 import { restTrained, WAS_FIELDS, type Was } from '../../../utils/workout/changeLine';
 import { exerciseById } from '../../../utils/workout/exerciseSearch';
 import { unitOf } from '../../../utils/workout/exerciseUnit';
-import { startingCount } from '../../../utils/workout/startingCount';
+import { STARTING_REST, startingCount } from '../../../utils/workout/startingCount';
 import type { PlanDay, PlanRow, SaveBody, SaveRow } from './planTypes';
 
 /** The server's limits. At SETS_MAX the page dims the plus. */
@@ -160,14 +160,14 @@ export function swapRow(draft: PlanDraft, key: string, exerciseId: string): Plan
 }
 
 export const canAdd = (draft: PlanDraft): boolean => draft.rows.length < ROWS_MAX;
-/** At the end, with the sets and the count the builder gives a new exercise. */
+/** At the end, with the sets, the count and the rest the builder gives a new exercise. */
 export function addRow(draft: PlanDraft, exerciseId: string): PlanDraft {
   if (!canAdd(draft)) return draft;
   const made = draft.made + 1;
   const { sets, reps_or_duration_seconds, unit } = startingCount(exerciseId);
   const row: DraftRow = {
     key: `new-${made}`, from: null, added: true, exercise_external_id: exerciseId, sets, reps_or_duration_seconds, unit: unitOf({ unit }),
-    weight_lbs: null, rest_seconds: 60, notes: null, superset_group_id: null, alternatives: 0,
+    weight_lbs: null, rest_seconds: STARTING_REST, notes: null, superset_group_id: null, alternatives: 0,
   };
   return { ...step(draft, [...draft.rows, row]), made };
 }

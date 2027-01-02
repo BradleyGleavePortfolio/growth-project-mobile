@@ -10,7 +10,7 @@ export const lineNowWords = {
   /** The numbers can be tapped. */
   change: (numbers: string) => `${numbers}. Change`,
   weightField: (n: number) => `Set ${n} weight in pounds`,
-  countField: (n: number, timed: boolean) => `Set ${n} ${timed ? 'seconds' : 'reps'}`,
+  countField: (n: number, timed: boolean) => `Set ${n} ${timed ? 'time in seconds' : 'reps'}`,
   addRest: '+30 sec',
   addRestSpoken: 'Add 30 seconds to rest timer',
   changeSet: (n: number) => `Change set ${n}`,

@@ -162,8 +162,8 @@ export function SetLogger({
 }) {
   const number = round ?? setIdx + 1;
   const say = (label: string) => (round === undefined ? label : `${exerciseName}, ${label[0].toLowerCase()}${label.slice(1)}`);
-  // The count's words: "reps" as on main, "seconds" / "sec" for a timed row.
-  const spoken = timed ? 'seconds' : 'reps';
+  // The count's words: "reps" as on main, a time for a timed row.
+  const spoken = timed ? 'time in seconds' : 'reps';
   const shownCount = (n: number) => (timed ? timeText(n) : String(n));
   const spokenCount = (n: number) => (timed ? timeSpoken(n) : `${n} reps`);
   // REFINE-REST: 20 minutes read "20 min", not 1200 in a box: a tap on them opens the seconds. Looked at once, so no letter typed closes the box.
