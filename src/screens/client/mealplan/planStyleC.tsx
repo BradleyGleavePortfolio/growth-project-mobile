@@ -35,9 +35,9 @@ let fontsHook: FontsHook | null = null;
 let italicFace: unknown = null;
 try {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const m = require('@expo-google-fonts/cormorant-garamond');
-  fontsHook = m.useFonts;
-  italicFace = m.CormorantGaramond_400Regular_Italic;
+  fontsHook = require('@expo-google-fonts/cormorant-garamond/useFonts').useFonts;
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  italicFace = require('@expo-google-fonts/cormorant-garamond/400Regular_Italic').CormorantGaramond_400Regular_Italic;
 } catch {
   fontsHook = null;
 }

@@ -2,8 +2,9 @@
  * FoodWeekScreen: the food week page, C2 Style C frame C_week (the owner's "I like c2 style c"; planning/MOCKUP3/C2,
  * KITCHEN-WEEK-M). You > "Food this week" opens it in the More stack under the stack's Back row on the forest band.
  *
- * The masthead is the Food day's with a week in place of a day: Previous week, the range, Next week on an earlier
- * range, the serif title, the week's average and the gold rule. The paper holds one forest line through the days
+ * The masthead is the Food day's with a week in place of a day: the range with Previous week and Next week together at
+ * its right (as the Calendar's month has them; dimmed on this week), the serif title, the week's average and the gold
+ * rule. The paper holds one forest line through the days
  * with entries against the dashed calorie target (today's point gold), then one row per day: its calories and
  * protein and, for a client with a coach while the plan checklist switch is on, one dot per plan meal, filled when
  * done by the Food day's own rule. A client with no coach gets the same page without the coach's parts (C6) and
@@ -135,13 +136,15 @@ function FoodWeekPage({ coached }: { coached: boolean }) {
         {/* iOS overscroll above the masthead stays forest, never a bone strip. */}
         <View style={s.overscroll} importantForAccessibility="no" accessibilityElementsHidden pointerEvents="none" />
         <View style={s.dateRow}>
+          <View style={s.rangeBox}><Text style={s.range}>{weekDates(range)}</Text></View>
           <HapticPressable intent="light" disableAnimation onPress={() => setBack((b) => b + 1)} accessibilityRole="button"
             accessibilityLabel="Previous week" style={s.chevron} testID="food-week-previous">
             <Ionicons name="chevron-back" size={24} color={mast.ink} />
           </HapticPressable>
-          <View style={s.rangeBox}><Text style={s.range}>{weekDates(range)}</Text></View>
           {range.current ? (
-            <View style={s.chevron} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
+            <View style={[s.chevron, s.noNext]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <Ionicons name="chevron-forward" size={24} color={mast.ink} />
+            </View>
           ) : (
             <HapticPressable intent="light" disableAnimation onPress={() => setBack((b) => Math.max(0, b - 1))}
               accessibilityRole="button" accessibilityLabel="Next week" style={s.chevron} testID="food-week-next">
@@ -232,10 +235,11 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   // Masthead (values from planStyleC.tsx:307-325 and FoodDayView.tsx:614-617): under the native Back row, no inset.
   mast: { backgroundColor: mast.ground, paddingHorizontal: layout.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xs + radius.sheet },
   overscroll: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000, backgroundColor: mast.ground },
-  dateRow: { flexDirection: 'row', alignItems: 'center', marginHorizontal: -10, minHeight: layout.touchMin },
+  dateRow: { flexDirection: 'row', alignItems: 'center', marginRight: -10, minHeight: layout.touchMin },
   chevron: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
-  rangeBox: { flex: 1, minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
-  range: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 13, letterSpacing: 1.98, color: mast.muted, textAlign: 'center' },
+  noNext: { opacity: 0.4 }, // this week is the last one: the arrow stays in its place, dimmed
+  rangeBox: { flex: 1, minHeight: layout.touchMin, justifyContent: 'center' },
+  range: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 13, letterSpacing: 1.98, color: mast.muted },
   title: { ...typography.h1, fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', fontSize: 32, lineHeight: 40, letterSpacing: -0.2, color: mast.ink, marginTop: 6 },
   // C_week: Inter 15 in the masthead's light ink, 8 pt under the title.
   line: { ...typography.body, fontSize: 15, lineHeight: 21, letterSpacing: 0, color: mast.ink, marginTop: spacing.sm },

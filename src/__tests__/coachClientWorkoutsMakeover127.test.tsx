@@ -5,6 +5,7 @@ import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
 import { WorkoutsTab } from '../screens/coach/client-detail/WorkoutsTab';
 import { makeStyles } from '../screens/coach/client-detail/styles';
 import type { Props, WorkoutSession } from '../screens/coach/client-detail/types';
+import { radius } from '../theme/tokens';
 import { testColors } from '../screens/client/wearables/recoveryTestColors';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name }: { name: string }) => jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, name) }));
@@ -153,6 +154,16 @@ it('sets saved under an old name and under the list\'s name of one exercise are 
   expect(within(s.getByTestId('coach-strength-trajectory')).getByText('Back Squat · top recorded load (lb)')).toBeTruthy();
   expect(within(s.getByTestId('coach-strength-trajectory')).getByText(/ · 205 lb$/)).toBeTruthy();
   expect(within(s.getByTestId('coach-strength-trajectory')).getByText(/ · 215 lb$/)).toBeTruthy();
+});
+
+it('REFINE-2-6: a day is written as "Jan 1", with its year only when that is not this year, and the button has the corner of every button', async () => {
+  const year = new Date().getFullYear();
+  const s = await render(<WorkoutsTab {...tabProps} onBuildWithAi={jest.fn()} workoutSessions={[{ ...session('a'), day: `${year}-01-01` }, { ...session('b', 145), day: `${year - 1}-12-31` }]} />);
+  expect(s.getByText('Jan 1 · 45 min')).toBeTruthy();
+  expect(s.getByText(`Dec 31, ${year - 1} · 45 min`)).toBeTruthy();
+  expect(s.getByText('Jan 1 · 135 lb')).toBeTruthy();
+  expect(s.getByText(`Dec 31, ${year - 1} · 145 lb`)).toBeTruthy();
+  expect(s.getByTestId('workouts-build-with-ai')).toHaveStyle({ borderRadius: radius.button });
 });
 
 it('preserves all eight tab destinations and both AI actions, including client-copy navigation', async () => {

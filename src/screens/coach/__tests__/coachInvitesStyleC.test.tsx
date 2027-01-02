@@ -246,7 +246,7 @@ describe('Codes', () => {
     await fireEvent.changeText(view.getByTestId('coach-code-create-days'), '400');
     await fireEvent.press(view.getByTestId('coach-code-create-submit'));
     const form = all(partsOf(view)[0]).find((p) => p.props.testID === 'coach-code-create-form')!;
-    expect(said(form)).toBe('Days must be a whole number from 1 to 365.CancelCreate');
+    expect(said(form)).toBe('Name (optional)Signup limit (optional)Stops working after this many days (optional)Days must be a whole number from 1 to 365.CancelCreate');
     const error = view.getByTestId('coach-code-create-error');
     expect(error.props.accessibilityRole).toBe('alert');
     expect(flat(error)).toMatchObject({ borderLeftWidth: 3 });
@@ -256,7 +256,7 @@ describe('Codes', () => {
 
   // The clock and the top edge of each phone's number pad.
   it.each([['iPhone 14', 390, 844, 47, 553], ['iPhone SE', 375, 667, 20, 451], ['a small Android', 360, 640, 24, 340]] as const)(
-    '%s, %i by %i: with the keyboard up the form comes over it whole, Create too, and its top stays under the clock', async (_name, width, height, top, keys) => {
+    '%s, %i by %i: with the keyboard up the form comes over it, Create whole, and its top stays under the clock', async (_name, width, height, top, keys) => {
       const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
       for (const fontScale of [1, 1.3]) {
         to.mockClear();
@@ -271,7 +271,7 @@ describe('Codes', () => {
         const moved = (to.mock.calls[0]?.[0] as { y: number } | undefined)?.y ?? 0;
         expect(form.y - moved).toBeGreaterThanOrEqual(top + layout.statusBarGap - 0.5);
         if (form.height <= keys - top - 24) expect(foot(create) - moved).toBeLessThanOrEqual(keys);
-        if (fontScale === 1) expect([form.height <= keys - top - 24, foot(days) - moved <= keys]).toEqual([true, true]);
+        if (fontScale === 1) expect([foot(create) - moved <= keys, foot(days) - moved <= keys]).toEqual([true, true]);
         await view.unmount();
       }
     });

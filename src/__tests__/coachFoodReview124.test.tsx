@@ -232,7 +232,7 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
 
   it('B3: summary uses the live prescription rather than missing camel-case profile targets', async () => {
     await render(<SummaryTab {...summaryProps} />);
-    expect(screen.getByText('/ 2200 kcal')).toBeTruthy();
+    expect(screen.getByText('/ 2,200 kcal')).toBeTruthy();
     expect(screen.getByText('50% of daily target')).toBeTruthy();
   });
 
@@ -243,7 +243,7 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
       macro_target_carbs_g: 180, macro_target_fat_g: 60,
     } as unknown as ClientProfile;
     await render(<SummaryTab {...summaryProps} profile={profile} />);
-    expect(screen.getByText('/ 1900 kcal')).toBeTruthy();
+    expect(screen.getByText('/ 1,900 kcal')).toBeTruthy();
   });
 
   it('B3: summary reports an over-target percentage while keeping the visual bar bounded', async () => {
