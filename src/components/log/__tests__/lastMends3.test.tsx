@@ -42,6 +42,17 @@ describe('another unit is the same food', () => {
     expect(amount()).toBe('120');
   });
 
+  it.each([['4 oz (113g)', 113, '4'], ['3 oz (85 g)', 85, '3'], ['1 oz', 28, '1']])(
+    'one serving of "%s", %i g, is %s oz, and the same calories (WALK-MENDS-M)', async (words, grams, ounces) => {
+      await render(<Sheet food={{ ...chicken, serving_size: words, serving_size_grams: grams }} quantity="1" unit="serving" />);
+      const before = screen.getByTestId('portion-summary').props.children;
+      await tab('oz');
+      expect(amount()).toBe(ounces);
+      expect(screen.getByTestId('portion-summary').props.children).toEqual(before);
+      await tab('g');
+      expect(amount()).toBe(String(grams));
+    });
+
   it('where nobody knows what a serving weighs the field is emptied, and nothing can be logged before a number stands in it', async () => {
     // The server sends 100 where a portion has no weight (labelServing.ts).
     await render(<Sheet food={{ ...chicken, serving_size_grams: 100 }} quantity="2" unit="serving" />);

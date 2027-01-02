@@ -331,6 +331,7 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/components/tutorial/PlanExplanationCard.tsx': [['weekdayOf(first.scheduled_for)', 'weekdayOf reads assignmentDay (checked below)']],
   'src/components/log/FoodDayView.tsx': [
     ['[{ date: dates[i], entries: r.value.data?.entries ?? [] }]', 'past food days (food log calendar dates) for the usual day, not a workout'],
+    ['clockOn(row.completed_at, p.selectedDate)', 'the clock time of the finish (a real instant), only where its local day is the shown day'],
     ['dayWord(x.usual.meal.date, yesterday)', 'a usual meal\'s food day ("yesterday", "Monday"), not a workout'],
   ],
   'src/hooks/useApi.ts': [["['check-ins', 'day', vars.date]", 'a cache key'], ['({ date, volume })', 'volume per day key, keyed by workoutDay above']],
