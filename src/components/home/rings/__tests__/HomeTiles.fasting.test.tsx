@@ -40,6 +40,8 @@ jest.mock('../../../../hooks/useWearableSamples', () => ({ useWearableSamples: (
 // Each open of Home (focus, foreground) calls the callback HomeTiles hands to useRefreshOnOpen.
 const mockOpen: { refresh?: (why: string) => void } = {};
 jest.mock('../../../../hooks/useRefreshOnOpen', () => ({ useRefreshOnOpen: (refresh: (why: string) => void) => { mockOpen.refresh = refresh; } }));
+let mockWaits = false;
+jest.mock('../../../../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: mockWaits, haveIt: jest.fn(), ask: jest.fn() }) }));
 jest.mock('../../../../hooks/useSettings', () => ({ useSettings: () => ({ settings: { unit: 'lbs', waterGoalOz: 64 }, loaded: true }) }));
 // One user object, as the app's cache holds it (the Fasting screen reads again whenever it changes).
 const mockUser = { id: 'u1' };
@@ -86,8 +88,7 @@ const answer = (rows: Row[]) => Promise.resolve({ data: rows });
 
 const settle = () => act(async () => undefined);
 let client: QueryClient;
-let physicianWaits = false;
-const tiles = (refreshing = false) => <QueryClientProvider client={client}><HomeTiles day={day} sleep={sleep} checkIn={null} refreshing={refreshing} noSource={false} physicianWaits={physicianWaits} /></QueryClientProvider>;
+const tiles = (refreshing = false) => <QueryClientProvider client={client}><HomeTiles day={day} sleep={sleep} checkIn={null} refreshing={refreshing} noSource={false} /></QueryClientProvider>;
 async function renderTiles(refreshing = false) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const v = await render(tiles(refreshing));
@@ -106,7 +107,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   netinfo.__reset();
   mockNoFastingApi = false;
-  physicianWaits = false;
+  mockWaits = false;
   mockOpen.refresh = undefined;
   jest.useFakeTimers({
     now: NOW,
@@ -452,7 +453,7 @@ it.each<[string, () => unknown, string]>([
   ['W4', () => twoEnded(W4_END, '16:8'), 'Fasting, 16 h 5 m, Last fast. Window closes 11:40 pm.'],
   ['W2', () => answer([running(14 * H + 50 * MIN)]), 'Fasting, 14 h 50 m of 16 h, 1 h 10 m left'],
 ])('P1 %s while the OK is missing: no Start fast button, and the line where the button was', async (_name, rows, words) => {
-  physicianWaits = true;
+  mockWaits = true;
   mockFasting.getHistory.mockReturnValue(rows());
   const v = await renderTiles();
   expect([startButtons(v).length, spoken(v)]).toEqual([0, words]);

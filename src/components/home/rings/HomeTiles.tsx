@@ -21,6 +21,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useSettings } from '../../../hooks/useSettings';
 import { useHabitLogs, useHabits } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
+import { usePhysicianOk } from '../../../hooks/usePhysicianOk';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useClientStore } from '../../../store/clientStore';
 import { getTodayString } from '../../../utils/date';
@@ -46,13 +47,11 @@ export interface HomeTilesProps {
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
   noSource: boolean;
-  /** The client still waits for the physician's OK (usePhysicianOk, read once on Home). */
-  physicianWaits?: boolean;
 }
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, physicianWaits = false }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -121,7 +120,6 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, p
   // The Fasting tile against the clock now; while it moves (a running fast, an open window) it redraws when it changes.
   const [clock, setClock] = useState(0);
   const fasting = fastingTile(fasts, Date.now());
-  const fastWaits = fasting.prompt && physicianWaits;
   useEffect(() => {
     if (fasting.next === null) return undefined;
     const t = setTimeout(() => setClock((n) => n + 1), fasting.next);
@@ -140,6 +138,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, p
     else void HapticService.success();
   };
 
+  // FAST-OK (#CABO-E86): Home's own answer (all pages share one). While the physician's OK is missing its line stands where the
+  // "Start fast" pill was; the tile opens Fast as ever.
+  const fastWaits = usePhysicianOk().waits && fasting.prompt;
   // LEFT-CLIENT (#CABO-E70): with neither of the two there, one tile asks for both, as both open the same page. With a number
   // for one of them the other asks alone.
   const askBoth = sleep.source === 'none' && steps.value === 'Connect';
@@ -167,7 +168,6 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, p
     </HomeTile>,
     // OR-1211-1 R1: a "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
-    // FAST-OK (#CABO-E86): while the physician's OK is missing the line stands where the pill was; the tile opens Fast as ever.
     <HomeTile key="fasting" label="Fasting" view={fastWaits ? { ...fasting, sub: [fasting.sub, PHYSICIAN_LINE].filter(Boolean).join(' ') } : fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
       onPress={() => navigation.navigate('Fast')}
       accessory={fasting.prompt && !fastWaits ? (
