@@ -157,6 +157,45 @@ const menu = async (u: Awaited<ReturnType<typeof render>>, target: RegExp, label
   await fireEvent.press(await waitFor(() => u.getByLabelText(label)));
 };
 
+/** UNSENT-STAYS: what was written for an earlier coach stays in the chat, and can be copied or deleted, not sent. */
+describe('a message for an earlier coach', () => {
+  const COACH_KEY = 'messages_thread_coach_client-1';
+  const waiting = (o: object) => ({ key: 'k-old', body: 'my knee hurts', replyToId: null, createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), to: { id: 'coach-1', name: 'Sam Rivera' }, ...o });
+  const open = async (o: object = {}) => {
+    await AsyncStorage.setItem(OUTBOX, JSON.stringify([waiting(o)]));
+    await AsyncStorage.setItem(COACH_KEY, JSON.stringify({ id: 'coach-1', name: 'Sam Rivera' }));
+    return render(<App />);
+  };
+
+  it('stands at its time as not sent, with that coach\'s name; a tap offers Copy and Delete and no Send again', async () => {
+    const u = await open();
+    const said = await u.findByLabelText('Not sent. This was for Sam Rivera. Tap to copy or delete');
+    expect(u.getAllByLabelText(/^(You\. )?Message: /).map((b) => b.props.accessibilityLabel.replace(/^You\. /, '').split('.')[0])).toEqual(['Message: my knee hurts', 'Message: from the coach', 'Message: answer']);
+    await fireEvent.press(said);
+    await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
+    expect(u.queryByLabelText('Send again')).toBeNull();
+    await fireEvent.press(u.getByLabelText('Copy'));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('my knee hurts');
+    await menu(u, /Message: my knee hurts/, 'Delete');
+    await waitFor(() => expect(u.queryByText('my knee hurts')).toBeNull());
+    expect(posts).toEqual([]);
+  });
+
+  it('without the newer messages on the server too, and with no name it says so plainly', async () => {
+    mockFlags.messaging_core_v2 = false;
+    const u = await open({ to: { id: 'coach-1' } });
+    await fireEvent.press(await u.findByText('Not sent. This was for your last coach. Tap to copy or delete'));
+    await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
+  });
+
+  it('the photos of one without words can only be deleted', async () => {
+    const u = await open({ body: '', photos: [{ name: 'a.jpg', width: 30, height: 40, size: 9 }] });
+    await fireEvent.press(await u.findByText('Not sent. This was for Sam Rivera. Tap to delete'));
+    await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
+    expect(u.queryByLabelText('Copy')).toBeNull();
+  });
+});
+
 describe('client MessagesScreen with c3StyleB ON', () => {
   // COACH-CHAT-WHITE-M: it pinned the coach's bubble as cream.
   it('draws Style B, "every page white" (#DYN-E101): coach header, day mark, forest and white bubbles, "6:03 pm" times and "Read {time}"', async () => {
@@ -526,7 +565,7 @@ describe('R3: offline is the calm state the mockup draws', () => {
 describe('R4: every message bubble is at least 44 x 44 pt', () => {
   it.each([['sent', true], ['waiting', true], ['failed', true], ['sent', false]] as const)('a one-letter "k" (%s, mine=%s)', async (state, isMe) => {
     const u = await render(<StyleBBubble message={{ id: 'k', body: 'k', created_at: recent }} isMe={isMe} state={state} groupEnd animateIn={false} reduceMotion onLongPress={jest.fn()} onRetry={jest.fn()} />);
-    expect(flat(u.getByLabelText(/^Message: k\./))).toMatchObject({ minWidth: 44, minHeight: 44 });
+    expect(flat(u.getByLabelText(/Message: k\./))).toMatchObject({ minWidth: 44, minHeight: 44 });
   });
 });
 
@@ -556,7 +595,7 @@ describe('Style B motion and reach', () => {
 describe('SHARE-B: shareSendV1 on, c3StyleB off: a card sent from the share sheet waits in this thread too and sends once', () => {
   const CARD = { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' } as const;
   const KEY = 'card-key-1';
-  const cards = (u: U) => u.queryAllByLabelText(/^Shared progress: 14 days in a row/);
+  const cards = (u: U) => u.queryAllByLabelText(/Shared progress: 14 days in a row/);
   const keys = () => posts.map((p) => p.key);
   beforeEach(() => {
     Object.assign(featureFlags, { c3StyleB: false, shareSendV1: true });
@@ -614,7 +653,7 @@ describe('SHARE-B: shareSendV1 on, c3StyleB off: a card sent from the share shee
     await ready(u);
     await act(async () => { await expect(sendCardViaOutbox('client-1', CARD, KEY)).resolves.toBe('failed'); });
     serve('ok');
-    await menu(u, /^Shared progress: 14 days in a row/, 'Send again');
+    await menu(u, /Shared progress: 14 days in a row/, 'Send again');
     await waitFor(() => expect(u.queryByLabelText('Not sent. Tap to send again')).toBeNull());
     expect([keys(), delivered.length, cards(u).length]).toEqual([[KEY, KEY], 1, 1]);
     expect(mockLegacySend).not.toHaveBeenCalled();

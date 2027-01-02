@@ -323,11 +323,11 @@ describe('CalendarBookScreen', () => {
     });
     await act(async () => resolve(sess()));
     await waitFor(() => expect(r.getByTestId('calendar-book-done')).toBeTruthy());
-    expect(r.getByText('Booked. Bradley will see it in the booking inbox.')).toBeTruthy();
+    expect(r.getByText('Booked. Bradley will see it.')).toBeTruthy();
     await fireEvent.press(r.getByTestId('calendar-add-phone'));
     await waitFor(() => expect(addSessionToPhoneCalendar).toHaveBeenCalled());
     await fireEvent.press(r.getByTestId('calendar-book-finish'));
-    expect(n.navigate).toHaveBeenCalledWith('CalendarSession', { sessionId: 'sess-1' });
+    expect(n.popTo).toHaveBeenCalledWith('CalendarSession', { sessionId: 'sess-1' });
     expect(emitTutorialSignal).not.toHaveBeenCalled();
   });
 
@@ -427,7 +427,7 @@ describe('CalendarBookScreen', () => {
     await waitFor(() => expect(r.getByTestId(`calendar-slot-${SLOT_A.start_at}`)).toBeTruthy());
     await fireEvent.press(r.getByTestId(`calendar-slot-${SLOT_A.start_at}`));
     await fireEvent.press(r.getByTestId('calendar-submit'));
-    await waitFor(() => expect(r.getByText('Booked. Bradley will see it in the booking inbox. Call link not added yet.')).toBeTruthy());
+    await waitFor(() => expect(r.getByText('Booked. Bradley will see it. Call link not added yet.')).toBeTruthy());
   });
 
   it('welcome mode without a welcome type falls back to Calendar and Message your coach', async () => {
@@ -996,7 +996,7 @@ describe.each(['coach.sam@example.org', ''])('CLIENT-NAME-2-M: a coach with no r
     expect(r.getByText('20 minutes. Your coach confirms each request. Times are in your time zone.')).toBeTruthy();
     await fireEvent.press(await r.findByTestId(`calendar-slot-${SLOT_A.start_at}`));
     await fireEvent.press(r.getByTestId('calendar-submit'));
-    expect(await r.findByText('Booked. Your coach will see it in the booking inbox.')).toBeTruthy();
+    expect(await r.findByText('Booked. Your coach will see it.')).toBeTruthy();
     await fireEvent.press(r.getByTestId('calendar-add-phone'));
     await waitFor(() => expect(addSessionToPhoneCalendar).toHaveBeenCalledWith(expect.anything(), 'your coach'));
   });

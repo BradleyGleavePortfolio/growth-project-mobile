@@ -13,6 +13,7 @@ import { PrimaryButton, TextLink } from '../../ui';
 import { QuietText as Text } from '../../ui/progress/QuietBar';
 import { QuietOverline } from '../../ui/sections/QuietSection';
 import { partFood } from '../../utils/log/builtMealSave';
+import { dayLeft, type Fuel } from '../../utils/log/foodTimeline';
 import type { SearchResult } from '../../utils/log/types';
 import { trayOf } from './layers';
 import MealDrawing, { Tray } from './MealDrawing';
@@ -25,8 +26,8 @@ const ART_ROOM = 140;
 
 export interface ChainDoorProps {
   door: Door;
-  /** What is left of today's target; null on another day, and without a target or a day that was read. */
-  left: { kcal: number; protein: number } | null;
+  /** Today's target and what was eaten; null on another day, and without a target or a day that was read. */
+  day: { target: Fuel; eaten: Fuel } | null;
   saving: boolean;
   textSize: number;
   /** Opens the builder: at its first step, or on a meal to change. */
@@ -36,11 +37,11 @@ export interface ChainDoorProps {
   onQuickAdd?: () => void;
 }
 
-export default function ChainDoor({ door, left, saving, textSize, onBuild, onLogUsual, onPart, onQuickAdd }: ChainDoorProps) {
+export default function ChainDoor({ door, day, saving, textSize, onBuild, onLogUsual, onPart, onQuickAdd }: ChainDoorProps) {
   const { semanticColors: sc } = useTheme();
   const light = { color: sc.textOnAccent };
   const ink = { color: sc.textPrimary };
-  const quickAdd = onQuickAdd ? <PrimaryButton label="Quick add" onPress={() => onQuickAdd()} testID="chain-quick-add" /> : null;
+  const quickAdd = onQuickAdd ? <PrimaryButton label="Enter manually" onPress={() => onQuickAdd()} testID="chain-quick-add" /> : null;
   const drawn = textSize <= 1.15;
 
   if (door.kind === 'numberless') {
@@ -79,9 +80,9 @@ export default function ChainDoor({ door, left, saving, textSize, onBuild, onLog
 
   if (door.kind === 'usual') {
     const { usual, menu } = door;
-    const kcal = left && left.kcal - usual.kcal;
-    const after = kcal === null || !left ? null : kcal < 0 ? `${whole(-kcal)} kcal above today's target.`
-      : `Leaves ${whole(kcal)} kcal and ${whole(Math.max(0, left.protein - usual.protein_g))} g protein today.`;
+    const left = day && dayLeft(day.target, day.eaten, { calories: usual.kcal, protein: usual.protein_g });
+    const after = !left ? null : left.over ? `${whole(left.kcal)} kcal above today's target.`
+      : `Leaves ${whole(left.kcal)} kcal and ${whole(left.protein)} g protein today.`;
     return (
       <View style={[s.card, { borderColor: sc.border, backgroundColor: sc.bgSurface }]} testID="chain-door-usual">
         {band(<MealDrawing menu={menu} meal={usual.meal} size={ART} />, (

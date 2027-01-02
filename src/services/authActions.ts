@@ -25,14 +25,15 @@ import {
 } from '../offline/sync/sync-engine';
 import { countWaterWeight, flush as flushFoodLogQueue, getQueueLength as foodQueueLength } from './foodLogQueue';
 import { BROWSE_COPY_KEY_PREFIX } from '../utils/log/browseCache';
-import { OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
+import { COACH_KEY_PREFIX, OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
 import { wipe as wipeChatPhotos } from './chatPhotos';
+import './pickedPhotos'; // hears the 'logout' at the end and erases what the photo library left
 import { signOutQueues } from './signOutQueues';
 import { activeWorkoutSessionKey } from '../storage/activeWorkoutSession';
 import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
-import { PHYSICIAN_OK_KEY } from '../storage/physicianOk';
+import { PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, stopKeepingPhysicianAnswer } from '../storage/physicianOk';
 import { RUN_DRAFT_PREFIX } from '../storage/runDraft';
 import { OWN_DRAFT_PREFIX, loadOwnDraft } from '../storage/ownDraft';
 import { hasWork } from '../utils/own/ownSteps';
@@ -74,6 +75,8 @@ const SECURE_SIGN_OUT_KEYS = [
   'health_connect_last_sync_at',
   // FIRST-WEEK-M: who said that the physician's OK is there. It tells of a yes among the health questions.
   PHYSICIAN_OK_KEY,
+  // PHYSICIAN-OFFLINE: whether that client still waits for it.
+  PHYSICIAN_LAST_KEY,
 ];
 const ASYNC_SIGN_OUT_KEYS = [
   'user_data',
@@ -187,6 +190,7 @@ const PER_USER_KEY_PREFIXES = [
   IMPORT_OFFER_DECISION_KEY_PREFIX,
   // Style B coach messages still waiting to send (services/messageOutbox), handled like the foods above.
   OUTBOX_KEY_PREFIX,
+  COACH_KEY_PREFIX,
   // GROCERY-PAGE-M: ticks and removals on the grocery list that wait for a signal.
   'grocery_changes_', // = screens/client/grocery/changes GROCERY_CHANGES_KEY_PREFIX
   // CALL-PAGE: a coach's private notes that wait for a signal.
@@ -366,6 +370,8 @@ export interface UnsyncedLogs {
    * account still on this phone (services/signOutQueues, FIX-942), including any the server refused.
    */
   messages: number;
+  /** CHAT-PHOTO-M: photos of those coach messages; one sent without words counts here alone. */
+  photos?: number;
   /** OFFLINE-WATER-WEIGHT-M: glasses of water saved offline (the food queue), including any the server refused. */
   water?: number;
   /** OFFLINE-WATER-WEIGHT-M: weigh-ins saved offline (the food queue), including any the server refused. */
@@ -387,7 +393,7 @@ const WORKOUT_REMOVE_MS = 3000;
 
 /** `queued` is null when the workout database gave no answer within `countMs` or failed; 0 for `countMs` does not ask it. */
 async function readUnsynced(userId: string, countMs: number) {
-  const [[queued, open, own, foods, messages, waterWeight], others] = await Promise.all([
+  const [[queued, open, own, foods, { messages, photos }, waterWeight], others] = await Promise.all([
     Promise.all([
       // No answer is not "none": the box says so, and the rest below is still named, and sent first.
       countMs > 0
@@ -403,12 +409,13 @@ async function readUnsynced(userId: string, countMs: number) {
     // FIX-942: the space texts and voice notes (services/signOutQueues); one that cannot be read counts none.
     Promise.all(signOutQueues().map(async (q) => ({ q, n: await q.count(userId).catch(() => 0) }))),
   ]);
-  return { queued, open: (open ? 1 : 0) + (hasWork(own) ? 1 : 0), foods, messages, water: waterWeight.water, weighIns: waterWeight.weighIns, others };
+  return { queued, open: (open ? 1 : 0) + (hasWork(own) ? 1 : 0), foods, messages, photos, water: waterWeight.water, weighIns: waterWeight.weighIns, others };
 }
 
 const toUnsyncedLogs = (left: Awaited<ReturnType<typeof readUnsynced>>): UnsyncedLogs => ({
   workouts: (left.queued ?? 0) + left.open, workoutsUnchecked: left.queued === null, foods: left.foods,
   messages: left.others.reduce((sum, o) => (o.q.words ? sum : sum + o.n), left.messages),
+  photos: left.photos,
   others: left.others.some(({ q, n }) => q.words && n > 0) ? left.others.flatMap(({ q, n }) => (q.words ? [[n, ...q.words] as const] : [])) : undefined,
   water: left.water, weighIns: left.weighIns,
 });
@@ -428,7 +435,7 @@ export async function sendUnsyncedLogs(userId?: string | null): Promise<Unsynced
     // One flush sends the foods, glasses and weigh-ins of the one queue, in order.
     if (left.foods + left.water + left.weighIns > 0) sends.push(flushFoodLogQueue());
     if (left.queued) sends.push(pushQueuedWorkouts());
-    if (left.messages > 0) sends.push(sendOutboxBeforeSignOut(id));
+    if (left.messages + left.photos > 0) sends.push(sendOutboxBeforeSignOut(id));
     for (const { q, n } of left.others) if (n > 0) sends.push(q.send(id));
     if (sends.length > 0) {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -455,14 +462,14 @@ const WORKOUTS_UNCHECKED = 'Finished workouts could not be checked. Any that hav
  * "2 workouts, 1 food, 1 water entry, 1 weigh-in and 1 message have not synced yet and will be removed from this phone.",
  * then WORKOUTS_UNCHECKED when the phone did not say how many finished workouts wait; null when neither holds.
  */
-export function unsyncedLogsMessage({ workouts, workoutsUnchecked, foods, messages, water = 0, weighIns = 0, others = [] }: UnsyncedLogs): string | null {
+export function unsyncedLogsMessage({ workouts, workoutsUnchecked, foods, messages, photos = 0, water = 0, weighIns = 0, others = [] }: UnsyncedLogs): string | null {
   const parts = ([[workouts, 'workout', 'workouts'], [foods, 'food', 'foods'], [water, 'water entry', 'water entries'],
-    [weighIns, 'weigh-in', 'weigh-ins'], [messages, 'message', 'messages'], ...others] as const)
+    [weighIns, 'weigh-in', 'weigh-ins'], [messages, 'message', 'messages'], [photos, 'photo', 'photos'], ...others] as const)
     .filter(([n]) => n > 0)
     .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
   if (parts.length === 0) return workoutsUnchecked ? WORKOUTS_UNCHECKED : null;
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
-  const verb = others.reduce((sum, [n]) => sum + n, workouts + foods + water + weighIns + messages) === 1 ? 'has' : 'have';
+  const verb = others.reduce((sum, [n]) => sum + n, workouts + foods + water + weighIns + messages + photos) === 1 ? 'has' : 'have';
   return `${list} ${verb} not synced yet and will be removed from this phone.${workoutsUnchecked ? ` ${WORKOUTS_UNCHECKED}` : ''}`;
 }
 
@@ -682,6 +689,7 @@ async function signOutWhileHealthRetires(
   } catch (err) {
     logger.warn('AuthActions', 'signOut: settings reset failed', err);
   }
+  stopKeepingPhysicianAnswer();
   try {
     await Promise.all([
       // S6 R3: empty the in-memory identity mirror (generation bump happens

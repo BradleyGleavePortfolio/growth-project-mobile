@@ -22,13 +22,15 @@ import type { ClientDetailStyles } from './styles';
 import { formatDate, getTodayString } from '../../../utils/date';
 import { spacing } from '../../../theme/tokens';
 import { kcalText, plusDays } from './thisWeek';
+import { carbsFatWords, notKnownInEntries, notKnownLine, notKnownOf } from '../../../utils/log/notKnown';
 
 const mealLabels: Record<string, string> = {
   breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack',
 };
 
 const SENTENCE = { fontSize: 14, lineHeight: 20, letterSpacing: 0.1, textTransform: 'none' } as const; // the pill's words as they are written
-const macroWords = (protein: number, carbs: number, fat: number) => `${protein} g protein, ${carbs} g carbs, ${fat} g fat`;
+const macroWords = (protein: number, carbs: number, fat: number, not?: { carbs: boolean; fat: boolean }) =>
+  `${protein} g protein, ${carbsFatWords(`${carbs} g`, `${fat} g`, not)}`;
 
 /** "Goal: 2,200 kcal and 165 g protein a day", with what is set of the two; null when neither is. */
 function goalLine(t: { calories: number | null; protein: number | null } | null): string | null {
@@ -205,6 +207,7 @@ export function FoodLogReviewSection({
           </View>
           {grouped.map(([day, dayMeals]) => {
             const totals = sumFoodEntries(dayMeals);
+            const without = notKnownLine(notKnownInEntries(dayMeals));
             return (
               <View key={day} style={styles.foodReviewDayCard}>
                 <View style={styles.foodReviewDayHeader}>
@@ -212,7 +215,7 @@ export function FoodLogReviewSection({
                   <Text style={styles.foodReviewDayTotal}>{`${kcalText(Math.round(totals.calories))} kcal`}</Text>
                 </View>
                 <Text style={[styles.logMacros, { marginBottom: 8 }]}>
-                  {macroWords(Math.round(totals.protein), Math.round(totals.carbs), Math.round(totals.fat))}
+                  {macroWords(Math.round(totals.protein), Math.round(totals.carbs), Math.round(totals.fat))}{without ? `. ${without}` : ''}
                 </Text>
                 {targets?.calories != null && targets.calories > 0 ? (
                   <Text style={[styles.logMacros, { marginBottom: 8 }]}>
@@ -231,7 +234,7 @@ export function FoodLogReviewSection({
                       {meal.photo ? <MealPhoto key={meal.photo.url ?? 'none'} id={meal.id} photo={meal.photo} onError={rereadPhotos} /> : null}
                       <Text style={styles.logMacros}>
                         {`${meal.original_quantity != null ? `${meal.original_quantity} ${meal.original_unit ?? 'serving'} · ` : ''}${
-                          macroWords(Math.round(macros.protein * 10) / 10, Math.round(macros.carbs * 10) / 10, Math.round(macros.fat * 10) / 10)}`}
+                          macroWords(Math.round(macros.protein * 10) / 10, Math.round(macros.carbs * 10) / 10, Math.round(macros.fat * 10) / 10, notKnownOf(meal.food_item))}`}
                       </Text>
                       {meal.notes ? <Text style={styles.logMacros}>Client note: {meal.notes}</Text> : null}
                     </View>

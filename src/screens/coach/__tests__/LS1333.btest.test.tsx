@@ -155,9 +155,9 @@ describe('an answer that does not come', () => {
 describe('odd rows', () => {
   it('no name, a very long one, a price of nothing, 12 digits: a code, and nothing falls over', async () => {
     const long = 'W'.repeat(120);
-    mockApi.list.mockResolvedValue({ data: [pkg({ title: '' }), pkg({ id: 'p2', title: long, priceCents: 99999999999, shareToken: 'x'.repeat(128) }), pkg({ id: 'p3', title: 'Free', priceCents: 0, billingInterval: 'one_time' })] });
+    mockApi.list.mockResolvedValue({ data: [pkg({ title: '' }), pkg({ id: 'p2', title: long, priceCents: 99999999999, shareToken: 'x'.repeat(128) }), pkg({ id: 'p3', title: 'First week', priceCents: 0, billingInterval: 'one_time' })] });
     const view = await open('CoachPackagesList');
-    for (const [label, price] of [['QR code for ', '$180.00 / mo'], [`QR code for ${long}`, '$999,999,999.99 / mo'], ['QR code for Free', '$0.00']]) {
+    for (const [label, price] of [['QR code for ', '$180.00 / mo'], [`QR code for ${long}`, '$999,999,999.99 / mo'], ['QR code for First week', 'Free']]) {
       await tap(view, label); await later(600);
       expect(within(view.getByTestId('package-code-page', HID)).getByText(price, HID)).toBeTruthy();
       await tap(view, 'Close'); await later(1000);

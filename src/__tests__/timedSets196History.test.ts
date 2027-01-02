@@ -13,7 +13,7 @@ import {
 describe('member history line', () => {
   it('a timed plank reads sec, with and without weight', () => {
     expect(formatLoggedSets({ sets_completed: 2, weight_per_set: [0, 20], reps_per_set: [60, 45], asked_unit: 'seconds' }))
-      .toBe('2 sets · 60 sec, 20 lb x 45 sec');
+      .toBe('2 sets · 1 min, 20 lb x 45 sec');
   });
   it('asked_unit null, reps or absent reads exactly as on main', () => {
     const ex = { sets_completed: 2, weight_per_set: [0, 135], reps_per_set: [8, 6] };
@@ -38,7 +38,7 @@ describe("coach's view of a client workout", () => {
     const ex = JSON.parse(session.exercises) as Array<{ sets: Array<{ weight: number; reps: number; completed: boolean }>; unit?: string }>;
     expect(ex.map((e) => e.unit)).toEqual(['seconds', undefined, undefined]);
     expect(ex.map((e) => formatCoachSessionSets(e.sets, e.unit))).toEqual([
-      '2 sets · 60 sec, 60 sec',
+      '2 sets · 1 min, 1 min',
       '1 set · 135 lb x 5',
       '1 set · 25 lb x 10',
     ]);

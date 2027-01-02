@@ -109,6 +109,7 @@ describe('ContentAttachForm — P1 #1 edit-form re-sync', () => {
       <ContentAttachForm {...baseProps({ content })} />,
     );
     expect(getByTestId('content-attach-title').props.value).toBe('Strength Block');
+    expect(getByTestId('content-attach-title').props.accessibilityLabel).toBe('Title (optional)'); // SPEAK-13
     expect(getByTestId('content-attach-caption').props.value).toBe('Phase two');
     // Advanced cadence is disclosed because the row is non-immediate, and the
     // seeded relative-days value matches the row payload.

@@ -838,7 +838,7 @@ const INCLUDED_DATA = [
   "Workout sessions",
   "Fasting windows",
   "Habits and habit completions",
-  "Check-ins (morning and evening)",
+  "Check-ins",
   "Meal plans",
   "Coaching messages you sent",
   "Lesson completions",

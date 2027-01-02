@@ -27,11 +27,13 @@ interface Props {
   readonly onPress?: () => void;
   /** Injected for deterministic relative-time rendering in tests. */
   readonly now?: number;
+  /** What stands here without a workout, for a coach who looks at a client. */
+  readonly emptyText?: string;
 }
 
 const MAX_CHIPS = 4;
 
-export default function WorkoutsCard({ workoutSeries, tone, onPress, now }: Props) {
+export default function WorkoutsCard({ workoutSeries, tone, onPress, now, emptyText }: Props) {
   const toneTk = toneTokens(tone);
 
   const { totalMin, count, recent } = useMemo(() => {
@@ -52,8 +54,7 @@ export default function WorkoutsCard({ workoutSeries, tone, onPress, now }: Prop
     <WearableCard title="Workouts" icon="barbell-outline" accent={toneTk.accent} onPress={onPress}>
       {count === 0 ? (
         <Text style={styles.prompt}>
-          No workouts in this window yet. Logged sessions from your tracker will
-          appear here.
+          {emptyText ?? 'No workouts in this window yet. Logged sessions from your tracker will appear here.'}
         </Text>
       ) : (
         <>

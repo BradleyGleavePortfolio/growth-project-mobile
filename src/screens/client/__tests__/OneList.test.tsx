@@ -204,18 +204,56 @@ describe('own lines', () => {
 });
 
 describe('the Prep guide puts its recipes on the one list', () => {
+  /** The guide's rows: the onions and the olive oil stand in two, as the server of today sends them. The skillet stands on the list already. */
+  const row = (name: string, unit: string, ...recipe_ids: string[]) => ({ name, quantity: 1, unit, recipe_ids });
+  const foods = [row('onion', 'cup', 'skillet', 'fajitas'), row('Onions', '', 'fajitas'), row('lean ground turkey', 'lb', 'skillet'), row('chili powder', 'tsp', 'fajitas'),
+    row('chicken breast', 'lb', 'fajitas'), row('olive oil', 'tsp', 'fajitas'), row('olive oil', 'tbsp', 'skillet')];
   const guide = (source: string) => jest.mocked(prepGuideApi.getWeeklyGuide).mockResolvedValue({ data: { week_start: '2027-01-25', source, week_filter_applied: false, prep_day_suggestions: [],
-    recipes: [{ id: 'skillet', title: 'Turkey Sweet Potato Skillet', library_key: 'a' }, { id: 'fajitas', title: 'Chicken Fajitas', library_key: 'b' }], aggregated_ingredients: [{ name: 'Onion', quantity: 2, unit: 'cup' }] } } as never);
-  it('each as a whole, and it says how many foods are new there', async () => {
+    recipes: [{ id: 'skillet', title: 'Turkey Sweet Potato Skillet', library_key: 'a' }, { id: 'fajitas', title: 'Chicken Fajitas', library_key: 'b' }], aggregated_ingredients: foods } } as never);
+  /** The fajitas bring five lines of four foods: the list says one line for each, and offers the olive oil as what may be at home. */
+  const fajitas = () => ['onion', 'chili powder', 'chicken breast', 'Onions', 'olive oil'].map((name, i) => food(`f${i}`, name, { quantity: 1, unit: 'cup', recipe_id: 'fajitas' }));
+  const puts = () => jest.mocked(listsApi.putRecipeOnOneList).mockImplementation((id) => answer(() => {
+    if (id === 'skillet') return { added: 0 };
+    server.items = [...server.items, ...fajitas()];
+    return { added: 5 };
+  }));
+  it('each as a whole, and the question and the sheet both say how many foods more there are to get, one food once', async () => {
     guide('saved');
-    jest.mocked(listsApi.putRecipeOnOneList).mockImplementation((id) => answer(() => ({ added: id === 'skillet' ? 0 : 7 })));
+    puts();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _words, buttons) => { void buttons?.[1].onPress?.(); });
     await openPage(PrepGuideScreen);
     await press('Add all ingredients');
-    expect(alert).toHaveBeenCalledWith('Add to Shopping List?', 'Add 1 ingredient from these recipes to your shopping list?', expect.anything());
-    expect(await screen.findByText('7 ingredients added to your shopping list.')).toBeTruthy();
+    expect(alert).toHaveBeenCalledWith('Add to Shopping List?', 'Add 3 ingredients from these recipes to your shopping list?', expect.anything());
+    expect(await screen.findByText('3 ingredients added to your shopping list.')).toBeTruthy();
     expect(jest.mocked(listsApi.putRecipeOnOneList).mock.calls).toEqual([['skillet'], ['fajitas']]);
     expect(listsApi.bulkAdd).not.toHaveBeenCalled();
+  });
+  it('the list cannot be read again: never more than the question said', async () => {
+    guide('saved');
+    puts();
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _words, buttons) => { void buttons?.[1].onPress?.(); });
+    await openPage(PrepGuideScreen);
+    jest.mocked(listsApi.getOneList).mockRejectedValue(new Error('500'));
+    await press('Add all ingredients');
+    expect(await screen.findByText('3 ingredients added to your shopping list.')).toBeTruthy();
+  });
+  it('a food that the client bought is asked for again, and one that stands there is not', async () => {
+    guide('saved');
+    server.items = [...server.items, ...fajitas().map((item) => ({ ...item, is_checked: item.name === 'chicken breast' }))];
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await openPage(PrepGuideScreen);
+    await press('Add all ingredients');
+    expect(alert).toHaveBeenCalledWith('Add to Shopping List?', 'Add 1 ingredient from these recipes to your shopping list?', expect.anything());
+  });
+  it('all of it stands there already: no question about 0 foods, the sheet says it', async () => {
+    guide('saved');
+    server.items = [...server.items, ...fajitas()];
+    jest.mocked(listsApi.putRecipeOnOneList).mockImplementation(() => answer(() => ({ added: 0 })));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await openPage(PrepGuideScreen);
+    await press('Add all ingredients');
+    expect(await screen.findByText('Everything here is on your shopping list.')).toBeTruthy();
+    expect(alert).not.toHaveBeenCalled();
   });
   it('the week of a plan is on the list by itself: there is nothing to add', async () => {
     guide('plan');

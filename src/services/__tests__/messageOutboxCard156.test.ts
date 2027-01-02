@@ -4,8 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { drainOutbox, readOutbox, releaseOutbox, sendCardViaOutbox, subscribeOutbox, type OutboxEvent } from '../messageOutbox';
 
 const mockPost = jest.fn();
-jest.mock('../api', () => ({ __esModule: true, default: { post: (...a: unknown[]) => mockPost(...a) } }));
-jest.mock('../../lib/userCache', () => ({ readUserCacheSync: () => ({ id: 'client-A' }) }));
+jest.mock('../api', () => ({ __esModule: true, default: { get: async () => ({ data: { id: 'coach-1', name: 'Sam Rivera', avatar_url: null } }), post: (...a: unknown[]) => mockPost(...a) } }));
+jest.mock('../../lib/userCache', () => ({ readUserCacheSync: () => ({ id: 'client-A', coach_id: 'coach-1' }) }));
 jest.mock('../../tutorial/tutorialEvents', () => ({ emitTutorialSignal: jest.fn() }));
 const NetInfo = jest.requireMock('@react-native-community/netinfo');
 const SNAP = { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' } as const;

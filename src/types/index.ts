@@ -97,6 +97,8 @@ export interface FoodLog {
   // OFFLINE-FOOD-M: set only on a food saved offline and still on this phone: 'waiting' to send, or
   // 'refused' by the server (shown, not counted).
   offline?: 'waiting' | 'refused';
+  /** QUICK-ADD: the numbers of this food that are not known; `carbs` and `fat` above are 0 for them. */
+  notKnown?: { carbs: boolean; fat: boolean };
   /** FOOD-PHOTO-M: the client's photo of this food. */
   photo?: FoodPhoto;
 }

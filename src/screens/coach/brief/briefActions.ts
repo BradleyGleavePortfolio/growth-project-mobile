@@ -61,13 +61,18 @@ export function actionTarget(item: CoachBriefActionItem, teamMode: boolean = fea
             },
           }
         : null;
+    // Each opens the client where the thing itself stands: the check-in, or the weight (REFINE-2-4).
     case 'weight_flag':
     case 'checkin_missing':
     case 'checkin_review':
       return clientId
         ? {
             tab: 'ClientsStack',
-            params: { screen: 'ClientDetail', params: { clientId, clientName }, initial: false },
+            params: {
+              screen: 'ClientDetail',
+              params: { clientId, clientName, initialTab: item.type === 'weight_flag' ? 'progress' : 'timeline' },
+              initial: false,
+            },
           }
         : null;
     case 'dunning_queue':

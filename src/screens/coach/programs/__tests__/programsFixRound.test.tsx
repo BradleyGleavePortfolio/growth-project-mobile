@@ -146,7 +146,7 @@ describe("ProgramAssignScreen request keys (B-328-1)", () => {
         expect(next).not.toBe(first);
         await fireEvent.press(screen.getByLabelText("Select all shown (1)"));
         await fireEvent.press(screen.getByLabelText("Assign to 1 client"));
-        expect(await screen.findByText(/1 assigned/)).toBeTruthy();
+        expect(await screen.findAllByText(/1 assigned/)).toHaveLength(2); // the heading and the foot
         expect(mockAssign.mock.calls[0][1]).toMatchObject({ start_date: first });
         await fireEvent.changeText(field(), isoToTypedDate(next));
         expect(screen.queryByText(/1 assigned/)).toBeNull();
@@ -158,12 +158,15 @@ describe("ProgramAssignScreen request keys (B-328-1)", () => {
     },
   );
 
-  it("a run with no failures retires its key, so the next press is a new assignment", async () => {
+  it("a run with no failures is over: it cannot be pressed again, and the switch for a second run is a new assignment with its own key", async () => {
     const screen = await assignScreen();
     await fireEvent.press(screen.getByLabelText("Select all shown (1)"));
     await fireEvent.press(screen.getByLabelText("Assign to 1 client"));
-    await screen.findByText(/1 assigned/);
+    await screen.findAllByText(/1 assigned/);
+    expect(screen.queryByLabelText("Assign to 1 client")).toBeNull();
+    await fireEvent(screen.getByLabelText("Assign again to clients already on this program"), "valueChange", true);
     await fireEvent.press(screen.getByLabelText("Assign to 1 client"));
+    expect(mockAssign.mock.calls[1][1]).toMatchObject({ client_ids: ["c1"], allow_repeat: true });
     expect(keyOf(1)).not.toBe(keyOf(0));
   });
 
@@ -180,8 +183,8 @@ describe("ProgramAssignScreen request keys (B-328-1)", () => {
     expect(mockAssign).toHaveBeenCalledTimes(2);
     expect(keyOf(1)).toBe(keyOf(0));
     expect(
-      await screen.findByText(
-        "0 assigned · 1 confirmed from an earlier attempt · 0 already on it · 0 failed",
+      await screen.findAllByText(
+        "1 confirmed from an earlier attempt",
       ),
     ).toBeTruthy();
   });

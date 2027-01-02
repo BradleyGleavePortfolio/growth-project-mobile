@@ -480,13 +480,13 @@ describe('parts 4 and 8: the amount a typed search opens with', () => {
   });
 });
 
-it('part 2: a tap in the amount box selects the number, and a unit does not change it', async () => {
+it('part 2: a tap in the amount box selects the number, and another unit is the same food (LAST-MENDS-3)', async () => {
   answered([bacon]);
   await day();
   await open();
   await search('bacon', 'Bacon');
   await fireEvent.press(screen.getByLabelText('Portion unit g'));
-  expect([amount(), unit()]).toEqual(['1', 'g']);
+  expect([amount(), unit()]).toEqual(['16', 'g']);
   expect(screen.getByLabelText('Food quantity').props.selectTextOnFocus).toBe(true);
   // One keyboard view lifts this page, the sheet's own (PortionSheet.keyboard); a second one would lift it twice.
   const views: { props: { style?: unknown } }[] = [];

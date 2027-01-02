@@ -306,14 +306,14 @@ it('a builder that is left without a meal lets the photo go and says so, then an
   expect(mockDelete).toHaveBeenCalledWith(mockPhoto.uri);
 });
 
-it('a chain without numbers says so and leads to Quick add; a menu that has not come yet too', async () => {
+it('a chain without numbers says so and leads to Enter manually; a menu that has not come yet too', async () => {
   jest.spyOn(foodApi, 'chainMenu').mockImplementation(noSignal);
   search.mockImplementation(() => answer([]) as never);
   await openApp();
   await addToLunch();
   await typed('corner grill');
   // The card is an answer: the search that found nothing does not say "No results found" under it.
-  await waitFor(() => expect(screen.getByText('Not found? Quick add it')).toBeTruthy(), { timeout: 3000 });
+  await waitFor(() => expect(screen.getByText('Not found? Enter manually')).toBeTruthy(), { timeout: 3000 });
   expect(screen.queryByText('No results found')).toBeNull();
   expect(screen.getByText('Corner Grill has not published its numbers, so there is no menu to build from. Nothing here is guessed.')).toBeTruthy();
   await typed('chipotle');

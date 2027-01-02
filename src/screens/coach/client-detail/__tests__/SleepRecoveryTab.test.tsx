@@ -13,6 +13,7 @@ import type {
 } from '../../../../api/wearablesSamplesApi';
 import { WearableSamplesError } from '../../../../api/wearablesSamplesApi';
 import { makeStyles } from '../styles';
+import { lightTokens } from '../../../../theme/tokens';
 import { testColors } from '../../../client/wearables/recoveryTestColors';
 
 const mockUseWearableSamples = jest.fn();
@@ -124,7 +125,7 @@ describe('SleepRecoveryTab — factual sleep headline', () => {
   it.each([
     [180, '3h asleep'],
     [420, '7h asleep'],
-    [0, 'Sleep stages appear once your tracker syncs a night'],
+    [0, 'No sleep stages in the last 7 days'],
   ])('shows %i minutes without judging the client night', async (minutes, expected) => {
     mockUseWearableSamples.mockReturnValue({
       data: resp([
@@ -149,6 +150,17 @@ describe('SleepRecoveryTab — factual sleep headline', () => {
   });
 });
 
+it('empty cards speak about the client, not to the coach as if the coach wore the watch', async () => {
+  mockUseWearableSamples.mockReturnValue({
+    data: resp([]), isError: false, isLoading: false, isRefetching: false, refetch: jest.fn(), error: null,
+  });
+  const { getByTestId, queryByText } = await render(<SleepRecoveryTab clientId="client-1" colors={testColors} styles={styles} />);
+  expect(['sleep-stages-headline', 'hrv-copy', 'consistency-copy'].map((id) => getByTestId(id).props.children)).toEqual([
+    'No sleep stages in the last 7 days', 'No readings in the last 7 days', 'No sleep times in the last 7 days',
+  ]);
+  expect(queryByText(/\byour?\b/i)).toBeNull();
+});
+
 describe('SleepRecoveryTab — the ring without a score (SLEEP-RING)', () => {
   const answer = (data: unknown) => mockUseWearableSamples.mockReturnValue({
     data, isError: false, isLoading: !data, isRefetching: false, refetch: jest.fn(), error: null,
@@ -168,6 +180,34 @@ describe('SleepRecoveryTab — the ring without a score (SLEEP-RING)', () => {
     const { getByTestId, queryByTestId } = await render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
     expect(getByTestId('recovery-ring-hero')).toHaveTextContent('Loading');
     expect(queryByTestId('sleep-ring-missing')).toBeNull();
+  });
+});
+
+describe('SleepRecoveryTab — the client\'s white cards in natural tones (SLEEP-TONES-A)', () => {
+  const answer = (series: WearableSamplesResponse['series']) => mockUseWearableSamples.mockReturnValue({
+    data: resp(series), isError: false, isLoading: false, isRefetching: false, refetch: jest.fn(), error: null,
+  });
+  const stage = (metric: 'SLEEP_LIGHT_MIN' | 'SLEEP_AWAKE_MIN') =>
+    ({ metric, unit: 'min', provider_used: 'OURA' as const, sample_count: 1, samples: [s(60)] });
+  const open = () => render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
+
+  it.each([
+    ['a client with data', [stage('SLEEP_LIGHT_MIN'), stage('SLEEP_AWAKE_MIN')]],
+    ['a client without data', []],
+  ])('%s: every card is white', async (_name, series) => {
+    answer(series);
+    const { getByTestId } = await open();
+    for (const id of ['sleep-stages-card', 'hrv-trend-card', 'sleep-consistency-card']) {
+      expect(StyleSheet.flatten(getByTestId(id).props.style)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderColor: lightTokens.border });
+    }
+  });
+
+  it('an empty week has a warm grey where the bar and the line will be', async () => {
+    answer([]);
+    const { getByTestId } = await open();
+    for (const id of ['sleep-stages-empty-bar', 'hrv-empty-chart']) {
+      expect(StyleSheet.flatten(getByTestId(id).props.style).backgroundColor).toBe(lightTokens.data.trackLight);
+    }
   });
 });
 
@@ -237,4 +277,13 @@ describe('SleepRecoveryTab — a client without health data (HEALTH-EMPTY)', () 
     expect(getByTestId('coach-recovery-tab')).toBeTruthy();
     expect(queryAllByTestId('coach-insight-loading')).toHaveLength(cards);
   });
+});
+
+it('while the first read is on its way the cards do not say that the last 7 days are empty', async () => {
+  mockUseWearableSamples.mockReturnValue({ data: undefined, isError: false, isLoading: true, isRefetching: false, refetch: jest.fn(), error: null });
+  const { getByTestId, queryByText } = await render(<SleepRecoveryTab clientId="client-1" colors={testColors} styles={styles} />);
+  expect(queryByText(/in the last 7 days/)).toBeNull();
+  expect(queryByText(/0 nights/)).toBeNull(); // REFINE-REST
+  expect(queryByText(/\byour?\b/i)).toBeNull();
+  expect(['sleep-stages-headline', 'hrv-copy', 'consistency-copy'].map((id) => getByTestId(id).props.children)).toEqual(['—', '—', '—']);
 });

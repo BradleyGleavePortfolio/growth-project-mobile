@@ -20,12 +20,12 @@ import type { SearchResult } from './types';
 /** The longest text the server takes for a food's portion. */
 const WORDS_MOST = 200;
 
-const picksOf = (menu: Menu, meal: BuiltMeal, makeUsual: boolean): SentMeal => ({
+const picksOf = (menu: Menu, meal: BuiltMeal, makeUsual?: boolean): SentMeal => ({
   chain: menu.key, version: menu.version, start: meal.start, ...(meal.count !== undefined ? { count: meal.count } : {}),
-  picks: meal.picks, ...(makeUsual ? { usual: true as const } : {}),
+  picks: meal.picks, ...(makeUsual === undefined ? {} : { usual: makeUsual }),
 });
 
-export interface BuiltSave { menu: Menu; meal: BuiltMeal; date: string; mealType: MealType; link?: PlanLink; makeUsual: boolean }
+export interface BuiltSave { menu: Menu; meal: BuiltMeal; date: string; mealType: MealType; link?: PlanLink; /** The switch on the page; none where there was no switch. */ makeUsual?: boolean }
 
 /** The line as the day shows it, its picks, and the same meal as an ordinary food (builtMealSend.ts says when that goes). */
 function builtSave({ menu, meal, date, mealType, link, makeUsual }: BuiltSave) {

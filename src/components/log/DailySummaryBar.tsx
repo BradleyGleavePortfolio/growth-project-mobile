@@ -5,6 +5,7 @@ import { useTheme } from '../../theme/useTheme';
 import QuietBar, { QuietText as Text } from '../../ui/progress/QuietBar';
 import { QuietOverline } from '../../ui/sections/QuietSection';
 import type { MacroDisplayMode } from '../../macros/macroDisplay';
+import { notKnownLine, type NotKnown } from '../../utils/log/notKnown';
 
 interface DailyTotals {
   calories: number;
@@ -27,6 +28,8 @@ interface Props {
    * ('macros'). Without it, both, as before.
    */
   part?: 'hero' | 'macros';
+  /** QUICK-ADD: the foods that carbs and fat leave out. */
+  notKnown?: NotKnown | null;
 }
 
 /**
@@ -40,6 +43,7 @@ export default function DailySummaryBar({
   targets,
   mode = 'full',
   part,
+  notKnown,
 }: Props) {
   const simple = mode === 'simple';
   const { semanticColors: sc } = useTheme();
@@ -66,6 +70,7 @@ export default function DailySummaryBar({
           return <QuietBar key={key} label={key[0].toUpperCase() + key.slice(1)} current={dailyTotals[key]} target={target}
             value={`${eaten}g${target != null ? ` / ${target}g goal` : ''}${over}`} />;
         })}
+        {!simple && notKnownLine(notKnown) ? <Text style={styles.summaryLabel}>{notKnownLine(notKnown)}</Text> : null}
       </View>}
     </View>
   );

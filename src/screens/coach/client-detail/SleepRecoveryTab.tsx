@@ -30,6 +30,7 @@ import { RecoveryRingHero } from '../../client/wearables/cards/RecoveryRingHero'
 import { SleepStagesCard } from '../../client/wearables/cards/SleepStagesCard';
 import { HrvTrendCard } from '../../client/wearables/cards/HrvTrendCard';
 import { SleepConsistencyCard } from '../../client/wearables/cards/SleepConsistencyCard';
+import { SrStyleC } from '../../client/wearables/cards/SrCard';
 import { RECOVERY_PALETTE } from '../../client/wearables/recoveryTheme';
 import { brand, colors as palette, gold } from '../../../theme/tokens';
 import { WearableInsightPanel } from './WearableInsightPanel';
@@ -116,8 +117,11 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
   const hrvTrend = trendFor(data, 'HRV_MS');
   const hrvLatest = latestValue(data, 'HRV_MS');
   const consistency = sleepConsistency(data);
+  // Until the read has answered nobody knows what came in: a dash, as in the two windows of Sleep consistency.
+  const none = (what: string) => (data ? `No ${what} in the last 7 days` : '—');
 
   return (
+    <SrStyleC>
     <View testID="coach-recovery-tab">
       {/* Hero + medical-style anomaly band directly beneath it. */}
       <View style={[localStyles.heroWrap, score === null && localStyles.heroNight]}>
@@ -131,19 +135,20 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
       )}
 
       <View style={{ marginTop: 14 }}>
-        <SleepStagesCard stages={stages} colors={colors} />
+        <SleepStagesCard stages={stages} colors={colors} emptyText={none('sleep stages')} />
       </View>
 
       {/* HRV trend with this client's average beside it. */}
       <View style={{ marginTop: 14 }}>
-        <HrvTrendCard trend={hrvTrend} latestMs={hrvLatest} colors={colors} />
+        <HrvTrendCard trend={hrvTrend} latestMs={hrvLatest} colors={colors} emptyText={none('readings')} />
         <CohortComparison trend={hrvTrend} colors={colors} />
       </View>
 
       <View style={{ marginTop: 14 }}>
-        <SleepConsistencyCard consistency={consistency} colors={colors} />
+        <SleepConsistencyCard consistency={consistency} colors={colors} emptyText={none('sleep times')} />
       </View>
     </View>
+    </SrStyleC>
   );
 }
 
@@ -163,7 +168,7 @@ function RecoveryUnavailable({ colors }: { colors: ThemeColors }) {
 /**
  * AnomalyBand — a subtle horizontal band showing the 7-day deviation zone of
  * the HRV trend (medical-style overlay). Coach-only. Computes a ±1σ band and
- * marks where the latest value sits within it. Uses cool tones; an out-of-band
+ * marks where the latest value sits within it. Uses green tones; an out-of-band
  * reading is drawn in soft amber, never red.
  */
 function AnomalyBand({ trend, colors }: { trend: TrendPoint[]; colors: ThemeColors }) {

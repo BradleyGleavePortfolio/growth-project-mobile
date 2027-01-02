@@ -41,6 +41,8 @@ interface ManualLogArgs {
   date: string;
   mealType: MealType;
   link?: PlanLink;
+  /** QUICK-ADD: this server keeps carbs and fat that are not known as such (clientStore.carbsFatOptional). */
+  carbsFatOptional?: boolean;
 }
 
 export class FoodLogValidationError extends Error {
@@ -173,8 +175,8 @@ function buildManualPayload(args: ManualLogArgs) {
     throw new FoodLogValidationError('Enter a portion quantity greater than zero.');
   }
 
-  // The numeric server contract cannot preserve unknown nutrition. Require
-  // entered values instead of silently turning blanks into measured zeros.
+  // Require entered values instead of silently turning blanks into measured zeros.
+  // QUICK-ADD: carbs and fat left blank go as null where the server keeps "not known".
   const parseMacro = (raw: string): number | null => {
     const trimmed = pointNumber(raw ?? '');
     if (!trimmed) return null;
@@ -193,7 +195,10 @@ function buildManualPayload(args: ManualLogArgs) {
       throw new FoodLogValidationError(`${label} must be zero or a positive number.`);
     }
   }
-  if (protein == null || carbs == null || fat == null) {
+  if (args.carbsFatOptional && (protein == null || calories == null)) {
+    throw new FoodLogValidationError('Enter calories and protein. Use 0 if there is none.');
+  }
+  if (protein == null || (!args.carbsFatOptional && (carbs == null || fat == null))) {
     throw new FoodLogValidationError('Enter protein, carbs and fat. Use 0 if there is none.');
   }
   if (calories == null) {

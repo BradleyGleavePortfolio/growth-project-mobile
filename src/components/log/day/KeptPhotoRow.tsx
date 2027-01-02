@@ -10,13 +10,12 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
 import { dropMealPhoto, PHOTO_READY, useKeptMealPhoto } from '../../../utils/log/mealPhoto';
 
-/** `alone`: nothing stands over it (a search is typed, so the tools are away). */
-export default function KeptPhotoRow({ alone }: { alone: boolean }): React.ReactElement | null {
+export default function KeptPhotoRow(): React.ReactElement | null {
   const { semanticColors: sc } = useTheme();
   const uri = useKeptMealPhoto();
   if (!uri) return null;
   return (
-    <View style={[s.row, alone && s.alone]} testID="kept-photo">
+    <View style={s.row} testID="kept-photo">
       <Image source={{ uri }} style={s.photo} resizeMode="cover" accessible={false} accessibilityIgnoresInvertColors testID="kept-photo-image" />
       <Text style={[s.words, { color: sc.textPrimary }]}>{PHOTO_READY}</Text>
       <TextLink label="Remove" tone="accent" size="small" onPress={dropMealPhoto} style={s.remove} />
@@ -25,8 +24,7 @@ export default function KeptPhotoRow({ alone }: { alone: boolean }): React.React
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: layout.gutter, marginBottom: 12 },
-  alone: { marginTop: 12, marginBottom: 0 }, // the search box brings its own 12 there
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: layout.gutter, marginTop: 12 }, // the search box under it brings its own 12
   photo: { width: 48, height: 48, borderRadius: radius.input },
   words: { ...typography.bodySmall, lineHeight: 20, flex: 1, minWidth: 0 },
   remove: { marginRight: -4 }, // the link's own room at its right: the word ends on the page's margin

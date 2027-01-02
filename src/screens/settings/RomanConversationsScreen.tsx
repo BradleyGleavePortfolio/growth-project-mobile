@@ -226,7 +226,8 @@ export default function RomanConversationsScreen({
 
   const intro = (
     <Text style={styles.body} testID="roman-chats-intro">
-      {clientPrivacyText(romanPrivacyText(ROMAN_CHATS_COPY.intro, coachAlert))}
+      {/* A coach is nobody's client here: the sentence about "your coach" is left out for them too. */}
+      {clientPrivacyText(romanPrivacyText(ROMAN_CHATS_COPY.intro, coachAlert), signedInClientIsCoachless() || isCoachLikeRole(readUserCacheSync()?.role))}
     </Text>
   );
   // Every state that is not the list scrolls in this one container (the list

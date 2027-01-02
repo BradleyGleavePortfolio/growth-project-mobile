@@ -4,7 +4,7 @@
  * a superset; else the one set to do. What stands behind the dots lies over all of them. Everything else is the engine's.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { AccessibilityInfo, View } from 'react-native';
 import { useMyCoaches } from '../../../../hooks/useCalendar';
 import { useMyWorkoutAssignments } from '../../../../hooks/useWorkoutBuilder';
 import { YOUR_COACH, firstNameOrNull } from '../../../../utils/userName';
@@ -19,9 +19,10 @@ import { LineNow, type LineSetProps } from './LineNow';
 import { LinePair } from './LinePair';
 import { LineRest } from './LineRest';
 import { useBack } from './LineRows';
-import { lastDone, nextAt, pairAt, type Cursor, type LineEngine } from './lineModel';
+import { lastDone, nextAt, pairAt, setLabel, type Cursor, type LineEngine } from './lineModel';
 import { lineColors } from './lineRules';
-import type { Zeros } from './LitNumbers';
+import { lineWords, numbersSpoken } from './lineWords';
+import { numbersAt, type Zeros } from './LitNumbers';
 import { useHold } from './useHold';
 
 /** The first name of the coach who set this workout, as today's last page reads it; "your coach" without one. */
@@ -89,6 +90,22 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   // The last page is over what was picked: Back from it is the set done last.
   useEffect(() => { if (finished.open) { setPicked(null); setBehind(null); } }, [finished.open]);
 
+  // SPEAK-13: the rest and the next set open by themselves, and a screen reader says nothing of it. Each is said once as it
+  // opens; the page the workout opens on is read as any other, and what stands behind the dots changes nothing.
+  const resting = rest.on && !cursor;
+  const front = ready && at && !finished.open && !behind ? `${placeOf(at)}${resting ? ' rest' : ''}` : null;
+  const heard = useRef<string | null>(null);
+  useEffect(() => {
+    if (!front || !at || front === heard.current) return;
+    const first = heard.current === null;
+    heard.current = front;
+    if (first) return;
+    const what = `${exercises[at.exercise].exerciseName}, ${numbersSpoken(numbersAt(engine, at, zeros.of(at)).numbers)}`;
+    AccessibilityInfo.announceForAccessibility(`${resting ? lineWords.restSpoken(rest.seconds) : setLabel(exercises, at)}. ${what}`);
+    // By the page alone: the clock and the numbers that are typed say nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [front]);
+
   // Android's Back closes what stands behind the dots, or goes back from a picked set, before it asks about the workout.
   useBack(!finished.open && (behind !== null || cursor !== null), engine, () => { if (behind) setBehind(null); else setPicked(under); });
 
@@ -109,7 +126,7 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   }
   if (behind) return <LineNotes engine={engine} of={behind.notes} onClose={close} />;
   const onMore = () => setBehind('menu');
-  if (rest.on && !cursor) return <LineRest engine={engine} at={at} last={lastDone(exercises)} onPick={pick} onMore={onMore} zeros={zeros} clip={clip} />;
+  if (resting) return <LineRest engine={engine} at={at} last={lastDone(exercises)} onPick={pick} onMore={onMore} zeros={zeros} clip={clip} />;
   // Done: the set is marked, unless it was only opened again to look or to change it, and the workout goes on. What is saved
   // is what the set holds, so a blank takes last time's number, which the page shows in its place (as SetLogger does).
   const onDone = (typed: ReadonlyArray<'weight' | 'reps'> = []) => {

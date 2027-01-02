@@ -12,6 +12,8 @@ export interface CoachMealPhoto {
 export interface RecordedFoodEntry {
   id: string;
   date: string;
+  /** When it was saved; it puts the foods of one meal in order. */
+  logged_at?: string | null;
   meal_type: string;
   quantity_multiplier: number;
   original_quantity?: number | null;
@@ -21,8 +23,9 @@ export interface RecordedFoodEntry {
     name: string;
     calories: number;
     protein_g: number;
-    carbs_g: number;
-    fat_g: number;
+    /** Null: not known (utils/log/notKnown.ts). */
+    carbs_g: number | null;
+    fat_g: number | null;
   };
   /** The meal's photo; null or absent when it has none (or an older server). */
   photo?: CoachMealPhoto | null;

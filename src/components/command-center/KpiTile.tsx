@@ -10,6 +10,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { colors, lightTokens, spacing, typography, radius } from '../../theme/tokens';
+import { FitText } from '../../ui/text/FitText';
+
+/** What a number has in one of two tiles side by side: 16 at the sides of the page, 8 between them, the padding inside. */
+const room = (width: number) => (width - 2 * spacing.lg - spacing.sm) / 2 - 2 * spacing.md;
 
 interface KpiTileProps {
   label: string;
@@ -38,9 +42,7 @@ export default function KpiTile({
       <Text style={styles.label} numberOfLines={2}>
         {label}
       </Text>
-      <Text style={styles.value} numberOfLines={1}>
-        {value}
-      </Text>
+      <FitText style={styles.value} room={room}>{String(value)}</FitText>
       {subtext ? (
         <Text style={styles.subtext} numberOfLines={1}>
           {subtext}

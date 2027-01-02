@@ -72,8 +72,19 @@ describe('food, check-ins and paging', () => {
     expect(needsNextMealPage(page('2026-10-14').slice(1), '2026-10-14')).toBe(false);
   });
 
-  it('counts this week\'s check-ins and the ones waiting for review', () => {
-    const ci = (date: string, reviewed: boolean) => ({ date: `${date}T00:00:00.000Z`, reviewed_by_coach: reviewed });
-    expect(checkInLine(checkInWeek([ci('2026-10-14', false), ci('2026-10-12', true), ci('2026-10-11', false)], '2026-10-12'))).toBe('2 this week · 1 to review');
+  // REFINE-2-6: "to review" is every check-in that was read and waits, as the Timeline and Clients count them.
+  const ci = (date: string, reviewed: boolean) => ({ date: `${date}T00:00:00.000Z`, reviewed_by_coach: reviewed });
+  it('counts this week\'s check-ins, and all that wait for review', () => {
+    expect(checkInLine(checkInWeek([ci('2026-10-14', false), ci('2026-10-12', true), ci('2026-10-11', false)], '2026-10-12'))).toBe('2 this week · 2 to review');
+  });
+
+  it('on Monday a check-in of Sunday still waits for review, and one that was reviewed does not', () => {
+    expect(checkInLine(checkInWeek([ci('2026-10-11', false), ci('2026-10-10', true)], '2026-10-12'))).toBe('0 this week · 1 to review');
+  });
+
+  it('a client in another time zone: the week is the client\'s, and what waits is the same on both sides of Monday', () => {
+    const sunday = [ci('2026-10-11', false)];
+    expect(checkInLine(checkInWeek(sunday, '2026-10-05'))).toBe('1 this week · 1 to review'); // Honolulu, still Sunday
+    expect(checkInLine(checkInWeek(sunday, '2026-10-12'))).toBe('0 this week · 1 to review'); // Auckland, Monday already
   });
 });

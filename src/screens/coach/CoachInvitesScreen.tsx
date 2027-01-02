@@ -154,7 +154,8 @@ export default function CoachInvitesScreen({
   const load = useCallback(async () => {
     try {
       const next = await invitesApi.listInvites('all');
-      setInvites(next);
+      // A code without an address was never mailed: it stands on the page of the codes.
+      setInvites(next.filter((i) => i.clientEmail));
       setLoadError(null);
     } catch (err) {
       // QA-COACH-STATES-131: words only; the connection is named only when
@@ -422,7 +423,7 @@ export default function CoachInvitesScreen({
             const emailStatus = toEmailStatus(item.lastEmailStatus);
             return (
               <View style={[card, styles.row]} testID={`invite-row-${item.id}`}>
-                <Text style={[styles.email, { color: sc.textPrimary }]}>{item.clientEmail || '(no email)'}</Text>
+                <Text style={[styles.email, { color: sc.textPrimary }]}>{item.clientEmail}</Text>
                 {/* The words and the signs side by side; when both do not fit, the signs take the next line. */}
                 <View style={styles.under}>
                   <View style={styles.words}>

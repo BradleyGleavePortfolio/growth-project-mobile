@@ -290,7 +290,7 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask, unsaved }
     );
   };
 
-  const handleDelete = (habit: HabitView) => {
+  const handleDelete = (habit: { id: string; name: string }) => {
     Alert.alert(
       'Delete habit',
       `Remove ${habit.name}? Its history stays.`,
@@ -432,6 +432,7 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask, unsaved }
           onAdd={() => setShowAddModal(true)}
           onCheckIn={() => onTab?.('checkin')}
           onSaved={onSaved}
+          onDelete={handleDelete}
         />
         {addSheet}
       </>

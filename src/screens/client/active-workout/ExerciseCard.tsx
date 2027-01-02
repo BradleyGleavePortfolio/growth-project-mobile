@@ -12,6 +12,7 @@ import { SetLogger } from './SetLogger';
 import { blockLetter } from './blockLetter';
 import { nextSet as nextIn } from './supersetRounds';
 import { readsBW } from '../../../utils/workout/bodyWeight';
+import { timeText } from '../../../utils/workout/exerciseUnit';
 
 export type ExerciseCardProps = {
   exercise: SessionExercise;
@@ -297,7 +298,7 @@ export function planLine(sets: SessionSet[], timed = false, bodyWeight = false):
   const first = sets[0];
   if (!first) return '';
   const weight = first.weight > 0 || first.prescribedZero ? ` · ${readsBW(bodyWeight, first.weight) ? 'BW' : `${first.weight} lb`}` : '';
-  return first.reps > 0 ? `${sets.length} × ${first.reps}${timed ? ' sec' : ''}${weight}` : `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}${weight}`;
+  return first.reps > 0 ? `${sets.length} × ${timed ? timeText(first.reps) : first.reps}${weight}` : `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}${weight}`;
 }
 
 export { blockLetter };

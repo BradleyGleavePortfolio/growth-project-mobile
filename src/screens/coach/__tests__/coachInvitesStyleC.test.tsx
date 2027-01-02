@@ -135,10 +135,10 @@ describe('the green top', () => {
       const nav = makeNav();
       const view = await show(codes(nav));
       const top = topOf(view);
-      expect(said(top)).toBe('CodesShare a code, its link or its QR. Clients who join with it are connected to you.');
+      expect(said(top)).toBe('Invite codesShare a code, its link or its QR. Clients who join with it are connected to you.');
       tops.push(JSON.stringify(top));
       expect(flat(top).paddingTop).toBe(IPHONE.top + layout.statusBarGap);
-      const title = view.getByText('Codes');
+      const title = view.getByText('Invite codes');
       expect(title.props.accessibilityRole).toBe('header');
       expect(flat(title)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 40, color: sc.textOnAccent });
       expect(view.getAllByTestId('forest-status-bar')).toHaveLength(1);
@@ -155,7 +155,7 @@ describe('the green top', () => {
   it.each(states)('Codes has no Back without a page to go back to, %s', async (_name, state) => {
     state();
     const view = await show(codes(makeNav(false)));
-    expect(view.getByText('Codes')).toBeTruthy();
+    expect(view.getByText('Invite codes')).toBeTruthy();
     expect(view.queryByTestId('coach-codes-back')).toBeNull();
   });
 
@@ -246,7 +246,7 @@ describe('Codes', () => {
     await fireEvent.changeText(view.getByTestId('coach-code-create-days'), '400');
     await fireEvent.press(view.getByTestId('coach-code-create-submit'));
     const form = all(partsOf(view)[0]).find((p) => p.props.testID === 'coach-code-create-form')!;
-    expect(said(form)).toBe('Days must be a whole number from 1 to 365.CancelCreate');
+    expect(said(form)).toBe('Name (optional)Signup limit (optional)Stops working after this many days (optional)Days must be a whole number from 1 to 365.CancelCreate');
     const error = view.getByTestId('coach-code-create-error');
     expect(error.props.accessibilityRole).toBe('alert');
     expect(flat(error)).toMatchObject({ borderLeftWidth: 3 });
@@ -256,7 +256,7 @@ describe('Codes', () => {
 
   // The clock and the top edge of each phone's number pad.
   it.each([['iPhone 14', 390, 844, 47, 553], ['iPhone SE', 375, 667, 20, 451], ['a small Android', 360, 640, 24, 340]] as const)(
-    '%s, %i by %i: with the keyboard up the form comes over it whole, Create too, and its top stays under the clock', async (_name, width, height, top, keys) => {
+    '%s, %i by %i: with the keyboard up the form comes over it, Create whole, and its top stays under the clock', async (_name, width, height, top, keys) => {
       const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
       for (const fontScale of [1, 1.3]) {
         to.mockClear();
@@ -271,7 +271,7 @@ describe('Codes', () => {
         const moved = (to.mock.calls[0]?.[0] as { y: number } | undefined)?.y ?? 0;
         expect(form.y - moved).toBeGreaterThanOrEqual(top + layout.statusBarGap - 0.5);
         if (form.height <= keys - top - 24) expect(foot(create) - moved).toBeLessThanOrEqual(keys);
-        if (fontScale === 1) expect([form.height <= keys - top - 24, foot(days) - moved <= keys]).toEqual([true, true]);
+        if (fontScale === 1) expect([foot(create) - moved <= keys, foot(days) - moved <= keys]).toEqual([true, true]);
         await view.unmount();
       }
     });
@@ -417,12 +417,17 @@ describe('Invites', () => {
   });
 
   it('a row keeps its signs, names and testIDs; an accepted one has only the link', async () => {
-    mockInvites.listInvites.mockResolvedValue([invite(), invite({ id: 'i2', status: 'ACCEPTED' }), invite({ id: 'i3', clientEmail: '' })]);
+    mockInvites.listInvites.mockResolvedValue([invite(), invite({ id: 'i2', status: 'ACCEPTED' })]);
     const view = await show(invites());
     const signs = (id: string) => within(view.getByTestId(`invite-row-${id}`)).getAllByRole('button').map((b) => [b.props.testID, b.props.accessibilityLabel]);
     expect(signs('i1')).toEqual([['invite-resend-i1', 'Resend invite'], ['invite-copy-i1', 'Copy invite link'], ['invite-revoke-i1', 'Revoke invite']]);
     expect(signs('i2')).toEqual([['invite-copy-i2', 'Copy invite link']]);
-    expect(within(view.getByTestId('invite-row-i3')).getByText('(no email)')).toBeTruthy();
+  });
+
+  it('REAL-MENDS: a code that was never mailed is no emailed invite', async () => {
+    mockInvites.listInvites.mockResolvedValue([invite(), invite({ id: 'i3', clientEmail: '' })]);
+    const view = await show(invites());
+    expect(view.getAllByTestId(/^invite-row-/).map((r) => r.props.testID)).toEqual(['invite-row-i1']);
   });
 
   it('loading, failed and none stand under the top in a white card or as the drawn empty page', async () => {

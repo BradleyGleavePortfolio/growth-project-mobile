@@ -31,6 +31,10 @@ export interface ThreadV2MenusProps {
   onCopy: () => void;
   onReport: () => void;
   onRetry?: (target: ThreadV2Target) => void;
+  /** Given for an unsent message that can be taken away. */
+  onRemove?: (target: ThreadV2Target) => void;
+  /** The unsent message is never sent again: no Send again. */
+  stays?: boolean;
   muteOpen: boolean;
   onMuteClose: () => void;
 }
@@ -47,6 +51,8 @@ export function ThreadV2Menus(p: ThreadV2MenusProps): React.ReactElement {
         hasText: !!t.body && t.v2?.photos?.words !== false, // "Photo" is nobody's word: nothing to copy or edit
         pinned: !!t.v2?.pinned_at,
         createdAt: t.created_at,
+        removable: !!p.onRemove,
+        stays: p.stays,
       })
     : [];
   const onSelect = (key: string) => {
@@ -58,6 +64,7 @@ export function ThreadV2Menus(p: ThreadV2MenusProps): React.ReactElement {
     else if (key === 'pin' || key === 'unpin') void thread.pin(t.id, key === 'pin');
     else if (key === 'delete') thread.confirmDelete(t.id);
     else if (key === 'retry') p.onRetry?.(t);
+    else if (key === 'remove') p.onRemove?.(t);
   };
   return (
     <>
@@ -162,7 +169,8 @@ function EditMessageSheet({ draft, busy, onSave, onCancel }: EditSheetProps): Re
       {/* The sheet rises above the keyboard so Save stays in view (as LogPlannedMealButton). */}
       <KeyboardAvoidingView style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancel editing" />
-        <Pressable style={styles.sheet} onPress={() => undefined}>
+        {/* Not one element: VoiceOver would not reach the box, Cancel and Save inside it. */}
+        <Pressable accessible={false} style={styles.sheet} onPress={() => undefined}>
           <Text style={styles.sheetTitle}>Edit message</Text>
           <Text style={styles.sheetHint}>Both people see that the message was edited.</Text>
           <TextInput

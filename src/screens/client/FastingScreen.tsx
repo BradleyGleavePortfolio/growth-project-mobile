@@ -15,6 +15,8 @@ import { logger } from '../../utils/logger';
 
 import FadeInView from '../../components/FadeInView';
 import HapticPressable from '../../components/HapticPressable';
+import { PhysicianStart } from '../../components/workout/PhysicianStart';
+import { usePhysicianOk } from '../../hooks/usePhysicianOk';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import Svg, { Circle } from 'react-native-svg';
 import { scheduleFastEndAlert, cancelFastEndAlert } from '../../utils/fastingAlert';
@@ -60,6 +62,9 @@ export default function FastingScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currentUser = useCurrentUser();
   const userId = currentUser?.id;
+  // FAST-OK (#CABO-E86): who waits for the physician's OK starts no fast; one that runs is shown and ended as ever.
+  const physician = usePhysicianOk();
+  const { ask: askPhysician } = physician;
 
   const [activeFast, setActiveFast] = useState<FastSession | null>(null);
   const [selectedProtocol, setSelectedProtocol] = useState(16);
@@ -164,9 +169,10 @@ export default function FastingScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    void askPhysician();
     await loadAll();
     setRefreshing(false);
-  }, [loadAll]);
+  }, [loadAll, askPhysician]);
 
   // Timer tick
   useEffect(() => {
@@ -187,6 +193,7 @@ export default function FastingScreen() {
 
   const handleStart = async () => {
     if (!currentUser || submitting) return;
+    if (physician.waits) return;
     // Lock the button BEFORE awaiting anything so a rapid double-tap (haptic
     // queued + render not flushed) can't fire two POST /fasting/start calls
     // (P0-3). There's no server-side idempotency key on this endpoint yet,
@@ -353,6 +360,7 @@ export default function FastingScreen() {
 
   // Timer progress
   const targetMs = activeFast ? activeFast.targetHours * 60 * 60 * 1000 : selectedProtocol * 60 * 60 * 1000;
+  const endsAt = activeFast ? new Date(activeFast.startTime).getTime() + targetMs : 0;
   const progress = activeFast ? Math.min(elapsed / targetMs, 1) : 0;
 
   const remainingMs = activeFast ? Math.max(targetMs - elapsed, 0) : targetMs;
@@ -394,7 +402,7 @@ export default function FastingScreen() {
           </FastRing>
           <View style={styles.side} testID="fasting-side">
             <Text style={styles.sideLead}>
-              {remainingMs > 0 ? `Ends ${clockAt(new Date(activeFast.startTime).getTime() + targetMs)}` : 'Target reached'}
+              {remainingMs > 0 ? `Ends ${weekdayOf(endsAt)}, ${clockAt(endsAt)}` : 'Target reached'}
             </Text>
             {/* Main's "Started" and "Target" labels moved here from the running fast's card (RULING 13). */}
             <Text style={styles.sideMuted}>
@@ -453,18 +461,22 @@ export default function FastingScreen() {
             </Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity
-            style={[styles.startBtn, submitting && styles.btnDisabled]}
-            onPress={handleStart}
-            disabled={submitting}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: submitting }}
-            accessibilityLabel="Start fast"
-          >
-            <Text style={styles.actionBtnText}>
-              {submitting && !removingId ? 'Starting…' : 'Start fast'}
-            </Text>
-          </TouchableOpacity>
+          <PhysicianStart physician={physician} on="fast">
+            {() => (
+              <TouchableOpacity
+                style={[styles.startBtn, (submitting || physician.waits) && styles.btnDisabled]}
+                onPress={handleStart}
+                disabled={submitting || physician.waits}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: submitting || physician.waits }}
+                accessibilityLabel="Start fast"
+              >
+                <Text style={styles.actionBtnText}>
+                  {submitting && !removingId ? 'Starting…' : 'Start fast'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </PhysicianStart>
         )}
         {/* The running fast keeps its remove control, under its End fast. */}
         {activeFast ? <View style={styles.runRemove}>{removeFastControl(activeFast)}</View> : null}
@@ -568,9 +580,9 @@ const ringStyles = StyleSheet.create({
 /** The phone's clock as the app draws it ("2:00 pm", foodTimeline's clockOf). */
 function clockAt(ms: number): string {
   const d = new Date(ms);
-  return clockOf(d.getHours() * 60 + d.getMinutes());
+  return clockOf(d.getHours() * 60 + d.getMinutes()).replace(' ', '\u00a0'); // never "10:00" on one line and "am" on the next
 }
-const weekdayOf = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'long' });
+const weekdayOf = (at: string | number) => new Date(at).toLocaleDateString('en-US', { weekday: 'long' });
 /** C8's short date: "Tue, Oct 13". */
 const shortDateOf = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -597,7 +609,7 @@ const makeStyles = (colors: SemanticTokens) =>
   ringTime: { ...typography.h2, letterSpacing: 1, color: colors.textPrimary, textAlign: 'center' },
   ringOf: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: colors.textMuted, textAlign: 'center' },
   side: { flexGrow: 1, flexBasis: 140, minWidth: 0 },
-  // C8: "Ends 2:00 pm" Inter 600 17, then the muted 16 pt lines on a 22 pt pitch.
+  // C8: "Ends Tuesday, 2:00 pm" Inter 600 17, then the muted 16 pt lines on a 22 pt pitch.
   sideLead: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 17, lineHeight: 22, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
   sideMuted: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 22, color: colors.textMuted, fontVariant: ['tabular-nums'] },
   sideLabel: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 22, color: colors.textMuted },

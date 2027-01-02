@@ -154,7 +154,7 @@ describe.each(DOORS)('one changed exercise on %s', (_name, door) => {
   it.each<[string, Extra, Extra, string, string]>([
     ['the count', {}, { reps_or_duration_seconds: 10 }, 'Changed by Sam · was 3 × 10', 'Changed by Sam, was 3 sets of 10'],
     ['the sets', {}, { sets: 4 }, 'Changed by Sam · 3 sets, was 4', 'Changed by Sam, was 4 sets of 8'],
-    ['a timed count', { unit: 'seconds', reps_or_duration_seconds: 45 }, { reps_or_duration_seconds: 60 }, 'Changed by Sam · was 3 × 60 sec', 'Changed by Sam, was 3 sets of 60 seconds'],
+    ['a timed count', { unit: 'seconds', reps_or_duration_seconds: 45 }, { reps_or_duration_seconds: 60 }, 'Changed by Sam · was 3 × 1 min', 'Changed by Sam, was 3 sets of 1 minute'],
     ['another exercise', {}, { exercise_external_id: PUSH }, 'Changed by Sam · was Push-up', 'Changed by Sam, was Push-up'],
     ['the weight', { weight_lbs: 205 }, { weight_lbs: 185 }, 'Changed by Sam · was 185 lb', 'Changed by Sam, was 185 pounds'],
     ['no weight before', { weight_lbs: 45 }, { weight_lbs: null }, 'Changed by Sam · was no weight', 'Changed by Sam, was no weight'],

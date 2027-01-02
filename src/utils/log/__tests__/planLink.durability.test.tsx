@@ -5,15 +5,13 @@
 import React from 'react';
 import { Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FoodDayGate } from '../../../components/log/FoodDayView';
 import { flush, getQueueLength } from '../../../services/foodLogQueue';
 import { useClientStore } from '../../../store/clientStore';
 import { addDays, getTodayString } from '../../date';
-import type { DaySlot } from '../foodDay';
 import { submitManualLogOffline, submitSearchLogOffline } from '../logSubmit';
-import { repeatPastMeal } from '../quickLog';
 import type { SearchResult } from '../types';
 
 const mockFlags = { foodPlanChecklist: true };
@@ -60,7 +58,7 @@ jest.mock('../../../services/api', () => ({
 }));
 
 const noop = () => undefined;
-async function relaunchAndShow(coached = true, onRepeat: (slot: DaySlot) => void = noop) {
+async function relaunchAndShow(coached = true) {
   // Nothing from the last session but the server: a fresh day store and a fresh query cache.
   useClientStore.getState().reset();
   await useClientStore.getState().loadDayData('client', today);
@@ -69,7 +67,7 @@ async function relaunchAndShow(coached = true, onRepeat: (slot: DaySlot) => void
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <FoodDayGate on coached={coached} selectedDate={today} foodLogs={foodLogs} eaten={{ calories: 810, protein: 52 }}
         targets={{ calories: 1200, protein: 100 }} ready saving={false} notes={null} water={null}
-        onDateChange={noop} onLogPlanned={noop} onRepeat={onRepeat} onSomethingElse={noop} onEditFood={noop}>
+        onDateChange={noop} onLogPlanned={noop} onRepeat={noop} onSomethingElse={noop} onEditFood={noop}>
         <Text>Classic food log</Text>
       </FoodDayGate>
     </QueryClientProvider>,
@@ -105,7 +103,7 @@ it('keeps an offline Something else meal done through the queue, a relaunch, the
   expect(screen.getByText('UP NEXT, SNACK')).toBeTruthy();
 });
 
-it('keeps a usual-day meal logged through the queue, a relaunch, the server row and a sign-in again; Add stays an extra', async () => {
+it('keeps a usual-day meal logged through the queue, a relaunch, the server row and a sign-in again; Add fills its meal too', async () => {
   await AsyncStorage.clear();
   mockRows.length = 0;
   mockFoods.gy = { id: 'gy', name: 'Greek yogurt', calories: 210, protein_g: 20 };
@@ -119,7 +117,7 @@ it('keeps a usual-day meal logged through the queue, a relaunch, the server row 
   const todayRows = () => mockRows.filter((r) => r.date === today);
 
   // Offline: the usual card's "Something else" for breakfast (the sheet's manual entry, marked), then the usual
-  // snack's own food through Extras "Add" to the meal up next (no mark).
+  // snack's own food through "Add" (no mark).
   await submitManualLogOffline({ foodName: 'Eggs on toast', calories: '420', protein: '24', carbs: '30', fat: '18',
     quantity: '1', unit: 'serving', date: today, mealType: 'breakfast', link: { fillsUsualMeal: true } });
   await submitSearchLogOffline({ food: { id: 'gy', name: 'Greek yogurt' } as SearchResult, date: today, mealType: 'snack', multiplier: 1 });
@@ -129,31 +127,20 @@ it('keeps a usual-day meal logged through the queue, a relaunch, the server row 
   await flush();
   expect(await getQueueLength()).toBe(0);
   expect(todayRows().map((r) => r.fills_usual_meal)).toEqual([true, false]);
-  let repeating: Promise<unknown> = Promise.resolve();
-  // The usual card's "Repeat", wired as LogScreen wires it (repeatMealTo -> repeatPastMeal, marked).
-  const onRepeat = (slot: DaySlot) => {
-    if (slot.usual) repeating = repeatPastMeal(slot.usual.meal, today, slot.mealType, { fillsUsualMeal: true });
+  // LAST-MENDS-2: both meals are eaten, the snack too, whatever way its food was logged; nothing is left to repeat.
+  const bothDone = async () => {
+    await waitFor(() => expect(screen.getAllByTestId(/^food-day-slot-/)).toHaveLength(2));
+    expect(useClientStore.getState().foodLogs.map((l) => l.fillsUsualMeal)).toEqual([true, undefined]);
+    expect([screen.getByText('Eggs on toast'), screen.getByText('Greek yogurt')]).toHaveLength(2);
+    expect([screen.queryByTestId('food-day-next'), screen.queryByText(/^UP NEXT/), screen.queryByText('EXTRAS')]).toEqual([null, null, null]);
+    expect(screen.queryByTestId('food-day-repeat-snack')).toBeNull();
   };
-  const first = await relaunchAndShow(false, onRepeat);
-  expect(useClientStore.getState().foodLogs.map((l) => l.fillsUsualMeal)).toEqual([true, undefined]);
-  expect(await screen.findByTestId('food-day-next')).toBeTruthy();
-  expect(screen.getAllByTestId(/^food-day-slot-/)).toHaveLength(1);
-  expect(screen.getByText('Eggs on toast')).toBeTruthy();
-  expect(screen.getByText('UP NEXT, YOUR USUAL SNACK')).toBeTruthy();
-  expect(screen.getByLabelText('Greek yogurt, logged to snack, 210 kcal')).toBeTruthy();
-
-  // Online "Repeat yesterday's snack": the server stores the mark with the repeated food.
-  await fireEvent.press(screen.getByText("Repeat yesterday's snack"));
-  await repeating;
-  expect(todayRows().map((r) => [r.food_item_id, r.fills_usual_meal])).toEqual([[expect.any(String), true], ['gy', false], ['gy', true]]);
+  const first = await relaunchAndShow(false);
+  await bothDone();
   await first.unmount();
 
   // Sign out and in, a cleared cache or another phone: the phone's storage is empty, the server rows are not.
   await AsyncStorage.clear();
   await relaunchAndShow(false);
-  await waitFor(() => expect(screen.getAllByTestId(/^food-day-slot-/)).toHaveLength(2));
-  expect(screen.queryByTestId('food-day-next')).toBeNull();
-  expect(useClientStore.getState().foodLogs.map((l) => l.fillsUsualMeal)).toEqual([true, undefined, true]);
-  expect(screen.getByLabelText('Greek yogurt, logged to snack, 210 kcal')).toBeTruthy();
-  expect(screen.queryByText(/^UP NEXT/)).toBeNull();
+  await bothDone();
 });

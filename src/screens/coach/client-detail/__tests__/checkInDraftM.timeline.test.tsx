@@ -5,7 +5,7 @@
  * services/api mocked at its edge with the b#1234 CONTRACT's shapes (6754622970, FIX ROUND 1 6757296797).
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -55,6 +55,7 @@ jest.mock('../../../../hooks/useNetworkStatus', () => {
 const mockGrant = jest.fn();
 jest.mock('../../../../api/coachAiConsentApi', () => ({ coachAiConsentApi: { grant: () => mockGrant(), decline: jest.fn(async () => ({ kind: 'ok' })) } }));
 
+import { radius } from '../../../../theme/tokens';
 import { TimelineTab } from '../TimelineTab';
 import * as clientData from '../useClientDetailData';
 import ReportMessageSheet from '../../../../components/messaging/ReportMessageSheet';
@@ -107,6 +108,13 @@ async function openReady(view: FileView) {
   await fireEvent.press(view.getByText('Draft a reply'));
   await view.findByText("Roman's draft for Jordan");
 }
+
+it('REFINE-2-6: "Mark reviewed" has the corner of "Draft a reply" under it, and the list stands on the page\'s own margin', async () => {
+  const view = await renderFile();
+  for (const id of ['review', 'draft']) expect(view.getByTestId(`timeline-checkin-${id}-ci-1`)).toHaveStyle({ borderRadius: radius.button });
+  const list = StyleSheet.flatten(view.getByText('Activity — Last 90 Days').parent?.props.style);
+  expect([list.paddingHorizontal, list.paddingLeft, list.marginHorizontal, list.paddingTop]).toEqual([undefined, undefined, undefined, 8]);
+});
 
 beforeEach(() => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

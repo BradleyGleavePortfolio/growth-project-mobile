@@ -26,6 +26,7 @@ import FactorRow from '../../components/FactorRow';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { radius } from '../../theme/tokens';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { markNudged } from '../../store/nudgedTodayStore';
 import { ptmApi, ClientPtmResponse } from '../../services/ptmApi';
 import { coachApi } from '../../services/api';
 import { ConversationClosedLine } from '../../components/messaging/ConversationClosed';
@@ -76,6 +77,7 @@ export default function ClientRiskDetailScreen() {
     try {
       await coachApi.sendNudge(userId, { title: NUDGE_TITLE, body: NUDGE_BODY });
       setNudgeSent(true);
+      void markNudged(currentUser?.id, userId);
     } catch (err) {
       // FIX-940 (LO-T2B B1): the server says the pair is closed: the gate remembers it and the closed line replaces the
       // nudge (no Alert). Other errors keep today's Alert.
@@ -87,7 +89,7 @@ export default function ClientRiskDetailScreen() {
     } finally {
       setNudging(false);
     }
-  }, [nudgeGate.open, nudgeGate.close, nudgeSent, nudging, userId]);
+  }, [nudgeGate.open, nudgeGate.close, nudgeSent, nudging, userId, currentUser?.id]);
 
   if (!isAuthorized) {
     return (
