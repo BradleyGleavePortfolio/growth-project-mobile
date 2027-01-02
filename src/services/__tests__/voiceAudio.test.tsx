@@ -14,6 +14,18 @@ const mockCapture = jest.fn();
 jest.mock('../sentry', () => ({
   captureError: (...a: unknown[]) => mockCapture(...a),
 }));
+const mockSizes: Record<string, number | null> = {};
+jest.mock('expo-file-system', () => ({
+  File: class {
+    uri: string;
+    constructor(at: string) {
+      this.uri = at;
+    }
+    get size() {
+      return mockSizes[this.uri] ?? null;
+    }
+  },
+}));
 
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import {
@@ -60,10 +72,17 @@ beforeEach(() => {
   resetExpoAudioForTests();
   mockCapture.mockReset();
   // The recorder reads the file size from the recorded file itself.
+  for (const k of Object.keys(mockSizes)) delete mockSizes[k];
+  mockSizes['file:///cache/recording-1.m4a'] = 48_000;
+  // PHONE-ONLY: what a phone answers. expo's fetch makes its blob out of raw bytes, and React Native's Blob refuses those.
   Object.defineProperty(global, 'fetch', {
     configurable: true,
     writable: true,
-    value: jest.fn(async () => ({ blob: async () => ({ size: 48_000 }) })),
+    value: jest.fn(async () => ({
+      blob: async () => {
+        throw new Error("Creating blobs from 'ArrayBuffer' and 'ArrayBufferView' are not supported");
+      },
+    })),
   });
 });
 
@@ -145,12 +164,24 @@ describe('voice recording: native expo-audio recorder by default', () => {
     const peaks = result.current.recording?.peaks ?? [];
     expect(peaks[peaks.length - 1]).toBe(0.75);
     expect(peaks.every((p) => p >= 0 && p <= 1)).toBe(true);
-    expect(global.fetch).toHaveBeenCalledWith('file:///cache/recording-1.m4a');
     // Playback routing restored after recording (iOS earpiece otherwise).
     expect(mock.state.audioModes[mock.state.audioModes.length - 1]).toEqual({
       allowsRecording: false,
       playsInSilentMode: true,
     });
+  });
+
+  it('PHONE-ONLY: a recording whose file is gone is no take of 0 bytes, it is an error to try again', async () => {
+    const { result } = await renderHook(() => useVoiceRecorder());
+    delete mockSizes['file:///cache/recording-1.m4a'];
+    await act(async () => {
+      await result.current.start();
+    });
+    await act(async () => {
+      await result.current.stop();
+    });
+    expect(result.current.status).toBe('error');
+    expect(result.current.recording).toBeNull();
   });
 
   it('prompts when the OS can still ask, and sends a permanent refusal to Settings', async () => {

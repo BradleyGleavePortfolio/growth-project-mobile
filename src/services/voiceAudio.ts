@@ -24,6 +24,7 @@
  */
 import { Platform } from 'react-native';
 import { useMemo } from 'react';
+import { File } from 'expo-file-system';
 import type * as ExpoAudioModule from 'expo-audio';
 import type {
   AudioPlayer,
@@ -181,11 +182,14 @@ function toMicStatus(p: PermissionResponse): MicPermissionStatus {
   return 'denied';
 }
 
-/** Size of the recorded file in bytes, read from the file itself. */
-async function fileBytes(uri: string): Promise<number> {
-  const res = await fetch(uri);
-  const blob = await res.blob();
-  return blob.size;
+/**
+ * Size of the recorded file in bytes, asked of the phone. Not `fetch(uri).blob()`: on the phone that is expo's fetch, its
+ * blob() builds a Blob out of raw bytes, and React Native's Blob throws on those, so every take ended as an error.
+ */
+function fileBytes(uri: string): number {
+  const bytes = new File(uri).size;
+  if (!bytes) throw new VoiceRecordingFileMissingError();
+  return bytes;
 }
 
 /**
@@ -267,7 +271,7 @@ export function createExpoRecorderPort(audio: ExpoAudio, recorder: AudioRecorder
       }
       const uri = recorder.uri;
       if (!uri) throw new VoiceRecordingFileMissingError();
-      const bytes = await fileBytes(uri);
+      const bytes = fileBytes(uri);
       return {
         uri,
         durationMs: Math.round(lastDurationMs > 0 ? lastDurationMs : wallMs),

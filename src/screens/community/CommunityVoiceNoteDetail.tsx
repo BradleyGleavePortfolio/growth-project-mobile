@@ -110,7 +110,7 @@ function clockOf(iso: string): string {
   const options: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
   const h24 = getCalendars()[0]?.uses24hourClock;
   if (typeof h24 === 'boolean') options.hourCycle = h24 ? 'h23' : 'h12'; // h23: midnight is 00:05, never 24:05
-  return at.toLocaleTimeString(undefined, options);
+  return at.toLocaleTimeString(undefined, options).replace(/^24(?=\D)/, '00'); // Android's engine reads h23 as 1 to 24
 }
 
 export default function CommunityVoiceNoteDetail(): React.ReactElement {
