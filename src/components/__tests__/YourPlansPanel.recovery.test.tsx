@@ -68,6 +68,32 @@ describe('B-344-1 the plan list never disappears silently', () => {
   });
 });
 
+describe('PAUSE-TRUE a plan whose billing is paused', () => {
+  // As the server sends it: the name of phones 11 and 12 says the pause too, `plan_name` is the name alone.
+  const PAUSED = {
+    ...PLAN, next_charge_at: null, billing_paused: true,
+    package_name: 'Monthly coaching. Billing is paused. Nothing is charged.', plan_name: 'Monthly coaching',
+  };
+  it('says so in one line under its own name, and can still be ended', async () => {
+    mockGet.mockResolvedValue(ok(PAUSED));
+    const r = await render(<YourPlansPanel />);
+    await waitFor(() => expect(r.getByTestId(`your-plan-end-${ID}`)).toBeTruthy());
+    expect(line(r)).toBe('Billing is paused. Nothing is charged.');
+    expect(r.getByText('Monthly coaching')).toBeTruthy();
+    expect(r.queryByText(/Next charge|Renews|\$99/)).toBeNull();
+  });
+  it('a free trial that is paused names no charge after it', async () => {
+    mockGet.mockResolvedValue(ok({ ...PAUSED, state: 'trialing' }));
+    const r = await render(<YourPlansPanel />);
+    await waitFor(() => expect(line(r)).toBe('Billing is paused. Nothing is charged.'));
+  });
+  it('a payment still owed comes first', async () => {
+    mockGet.mockResolvedValue(ok({ ...PAUSED, state: 'past_due' }));
+    const r = await render(<YourPlansPanel />);
+    await waitFor(() => expect(line(r)).toMatch(/^The last payment did not go through/));
+  });
+});
+
 describe('B-344-2/5 ending a plan during dunning', () => {
   it('the confirmation says access ends now and covers a payment that landed meanwhile', async () => {
     mockGet.mockResolvedValue(ok(PAST_DUE));

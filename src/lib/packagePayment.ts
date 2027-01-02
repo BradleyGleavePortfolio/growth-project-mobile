@@ -313,6 +313,8 @@ export interface ClientPlan {
   interval: PlanInterval | null;
   intervalCount: number;
   nextChargeAt: string | null;
+  /** The server's mark: billing is paused and nothing is charged. Absent on an older server. */
+  billingPaused?: boolean;
   cancelAtPeriodEnd: boolean;
   accessEndsAt: string | null;
   trialEndsAt: string | null;
@@ -344,7 +346,8 @@ export function normalizePlan(raw: unknown): ClientPlan | null {
   return {
     purchaseId: r.purchase_id,
     packageId: typeof r.package_id === "string" ? r.package_id : "",
-    packageName: typeof r.package_name === "string" ? r.package_name : "",
+    // While billing is paused package_name says so for phones 11 and 12; plan_name is the name alone.
+    packageName: str(r.plan_name) ?? str(r.package_name) ?? "",
     state: r.state as PlanState,
     entitlementActive: r.entitlement_active === true,
     amountCents: numOrNull(r.amount_cents) ?? 0,
@@ -355,6 +358,7 @@ export function normalizePlan(raw: unknown): ClientPlan | null {
         : null,
     intervalCount: numOrNull(r.interval_count) ?? 1,
     nextChargeAt: str(r.next_charge_at),
+    billingPaused: r.billing_paused === true,
     cancelAtPeriodEnd: r.cancel_at_period_end === true,
     accessEndsAt: str(r.access_ends_at),
     trialEndsAt: str(r.trial_ends_at),

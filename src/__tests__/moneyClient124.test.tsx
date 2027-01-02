@@ -171,6 +171,7 @@ describe('B-MC-2: an ending plan never says Renews', () => {
     // gives the period end, the same day Your plans shows, not the padded expiry.
     const st = await clientPaymentsApi.getPaymentStatus();
     expect(st.ok && currentPlanLine(st.data)).toBe('Ends Nov 2, 2030. Nothing more is charged.');
+    expect(st.ok && currentPlanLine({ ...st.data, cancel_at_period_end: false, billing_paused: true })).toBe('Billing is paused. Nothing is charged.');
     // It will not renew, so no "keeps renewing" notice on the other plan.
     expect(r.queryByTestId('plan-second-pkg-quarterly')).toBeNull();
   });

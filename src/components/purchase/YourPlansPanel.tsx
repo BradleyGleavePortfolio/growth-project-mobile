@@ -42,7 +42,7 @@ import {
   type CancelOutcome,
   type PlansListFailure,
 } from "../../lib/planActions";
-import { cadenceCopy, money } from "../../lib/planTerms";
+import { BILLING_PAUSED, cadenceCopy, money } from "../../lib/planTerms";
 import {
   SupportEmailFallback,
   useSupportEmail,
@@ -73,6 +73,7 @@ export const YOUR_PLANS_COPY = {
       : "Ends at the close of this period. Nothing more is charged.",
   renews: (amount: string, date: string | null) =>
     date ? `Next charge of ${amount} on ${date}.` : `Renews at ${amount}.`,
+  paused: BILLING_PAUSED,
   trial: (amount: string, date: string | null) =>
     date
       ? `Free trial until ${date}, then ${amount}.`
@@ -410,12 +411,14 @@ export default function YourPlansPanel({
                   ? YOUR_PLANS_COPY.paymentFailed
                   : plan.cancelAtPeriodEnd
                     ? YOUR_PLANS_COPY.ended(dateOf(plan.accessEndsAt))
-                    : plan.state === "trialing"
-                      ? YOUR_PLANS_COPY.trial(amount, dateOf(plan.trialEndsAt))
-                      : YOUR_PLANS_COPY.renews(
-                          amount,
-                          dateOf(plan.nextChargeAt),
-                        );
+                    : plan.billingPaused
+                      ? YOUR_PLANS_COPY.paused
+                      : plan.state === "trialing"
+                        ? YOUR_PLANS_COPY.trial(amount, dateOf(plan.trialEndsAt))
+                        : YOUR_PLANS_COPY.renews(
+                            amount,
+                            dateOf(plan.nextChargeAt),
+                          );
         const isBusy = busyId === plan.purchaseId;
         const n = notice?.purchaseId === plan.purchaseId ? notice.notice : null;
         return (
