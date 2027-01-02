@@ -7,7 +7,7 @@
  * the CSV content type, so Mail attaches it, Files saves it and Numbers or
  * Excel open it. Before each export the folder is emptied, so at most one
  * export is ever kept on the device, inside the app's own sandbox, and the
- * system may clear it at any time.
+ * system may clear it at any time. It goes at sign-out (services/pickedPhotos).
  *
  * expo-file-system and expo-sharing ship inside the Expo SDK 56 runtime
  * (expo-file-system is a dependency of expo itself), so this needs no native
