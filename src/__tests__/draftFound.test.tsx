@@ -41,7 +41,7 @@ const mockFile = {
   weekSummaries: [], isLoading: false, refreshing: false, isArchived: false, loadData: jest.fn(), readAgain: jest.fn(), loadArchiveStatus: jest.fn(),
 };
 jest.mock('../screens/coach/client-detail/useClientDetailData', () => ({ useClientDetailData: () => mockFile }));
-const mockWeek = { read: { kind: 'error' }, retry: jest.fn(), refresh: jest.fn() };
+const mockWeek = { read: { kind: 'error' }, retry: jest.fn(), refresh: jest.fn(), readBehind: jest.fn() };
 jest.mock('../screens/coach/client-detail/useThisWeek', () => ({ useThisWeek: () => mockWeek }));
 const mockGate = { open: true, closed: false, reload: jest.fn() };
 jest.mock('../screens/coach/client-detail/useNudgeGate', () => ({ useNudgeGate: () => mockGate }));
