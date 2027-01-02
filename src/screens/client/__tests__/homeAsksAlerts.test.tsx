@@ -42,6 +42,7 @@ jest.mock('../../../entitlements/dunning/DunningBanner', () => ({ DunningBanner:
 const RingsHomeScreen = require('../home/RingsHomeScreen').default as typeof import('../home/RingsHomeScreen').default;
 
 const props: React.ComponentProps<typeof RingsHomeScreen> = {
+  user: mockUser as React.ComponentProps<typeof RingsHomeScreen>['user'],
   day: {
     ready: true, error: null, retrying: false, calories: 0, calorieTarget: 1850, carbsTarget: 200, fatTarget: 60,
     protein: 0, carbs: 0, fat: 0, proteinTarget: 150, simple: false, waterOz: 0,
