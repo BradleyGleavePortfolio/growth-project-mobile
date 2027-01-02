@@ -438,7 +438,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   },
   serif: { ...serif, fontSize: 32, lineHeight: 40 },
   count: { ...serif, fontSize: 40, lineHeight: 50 },
-  placeholder: { backgroundColor: sc.surface.forestBand },
+  placeholder: { backgroundColor: sc.surface.well },
   bar: { height: 18, borderRadius: radius.control, width: '80%' },
   barShort: { width: '55%' },
   strip: { flexDirection: 'row', justifyContent: 'space-between' },

@@ -154,7 +154,7 @@ describe('frame 05b header', () => {
     const u = await show();
     expect(await u.findByTestId(marker)).toBeTruthy();
     expect(StyleSheet.flatten(u.getByTestId('community-dmthread-header').props.style).backgroundColor).toBe(forestPop.deep);
-    expect(forestPop.deep).toBe('#1C3023');
+    expect(forestPop.deep).toBe('#2C4A36');
     const title = u.getByRole('header');
     expect(title.props.children).toBe('Jordan');
     // REFINE-985: 05b .mtt :23's 19 pt on a 23.75 line (was 20).

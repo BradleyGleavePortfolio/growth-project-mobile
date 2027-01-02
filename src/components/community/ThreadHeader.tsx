@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   voiceBTitle: { fontSize: 19, lineHeight: 23.75 },
   voiceBTitles: { paddingHorizontal: 4 },
   voiceBSub: { fontSize: 13, lineHeight: 17.55 },
-  voiceBTile: { width: 36, height: 36, borderRadius: 10, borderColor: brand[500], backgroundColor: fp.forest, marginLeft: 2, marginRight: 6 },
+  voiceBTile: { width: 36, height: 36, borderRadius: 10, borderColor: brand[500], backgroundColor: fp.well, marginLeft: 2, marginRight: 6 },
   voiceBTileText: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 21, color: fp.gold },
   pressed: { opacity: 0.6 },
 });

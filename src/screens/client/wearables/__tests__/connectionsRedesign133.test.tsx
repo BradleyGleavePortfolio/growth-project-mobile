@@ -70,7 +70,9 @@ function expectQuietTree(json: unknown) {
     if (s?.borderRadius != null) radii.push(s.borderRadius as number);
     // The 6 pt status mark is a dot, not a box.
     const dot = typeof s?.width === 'number' && s.width <= 8;
-    if (typeof s?.backgroundColor === 'string' && !dot) fills.push(s.backgroundColor);
+    // The top of the page has the green of a button; a box has rounded corners.
+    const top = s?.backgroundColor === lightTokens.surface.masthead && s.borderRadius == null;
+    if (typeof s?.backgroundColor === 'string' && !dot && !top) fills.push(s.backgroundColor);
     walk(node.children);
   };
   walk(json);

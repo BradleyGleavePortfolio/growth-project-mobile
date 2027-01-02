@@ -9,7 +9,7 @@ import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-na
 import Svg, { Path } from 'react-native-svg';
 import HapticPressable from '../../HapticPressable';
 import type { CommunityChallenge } from '../../../api/communityChallengesApi';
-import { brand, forestPop as fp, neutral, radius } from '../../../theme/tokens';
+import { brand, forestPop as fp, lightTokens, neutral, radius } from '../../../theme/tokens';
 import { firstDayOf, lastDayOf } from '../../../utils/challengeDays';
 import { dateText } from '../../../utils/date';
 
@@ -170,9 +170,9 @@ const s = StyleSheet.create({
   piece: { flex: 1, height: 10, borderRadius: 3, backgroundColor: fp.sageLine, overflow: 'hidden' },
   done: { backgroundColor: fp.forest },
   doneDeep: { backgroundColor: fp.leaf, borderWidth: 1, borderColor: fp.leaf }, // the edge an open piece has, so all pieces are as wide
-  openDeep: { backgroundColor: 'transparent', borderWidth: 1, borderColor: brand[400] },
+  openDeep: { backgroundColor: 'transparent', borderWidth: 1, borderColor: lightTokens.data.frameOnDark },
   round: { borderRadius: 5 },
-  trackDeep: { borderWidth: 0, backgroundColor: fp.forest },
+  trackDeep: { borderWidth: 0, backgroundColor: fp.well },
   onDeep: { color: fp.onDeep },
   mutedDeep: { color: fp.onDeepMuted },
   fill: { height: 10, borderRadius: 3 },

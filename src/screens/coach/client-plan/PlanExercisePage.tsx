@@ -333,7 +333,7 @@ const makeStyles = (sc: SemanticTokens) => {
     mossTile: { borderWidth: 1, borderColor: sc.data.moss },
     letter: { ...typography.h3, fontSize: 18, lineHeight: 24 },
     loading: { height: 18, width: '60%', borderRadius: radius.control, marginVertical: spacing.xs },
-    nameBar: { height: 28, marginVertical: 6, backgroundColor: sc.surface.forestBand },
+    nameBar: { height: 28, marginVertical: 6, backgroundColor: sc.surface.well },
     body: { paddingHorizontal: layout.gutter },
     countBy: { flexWrap: 'wrap', marginVertical: spacing.sm },
     segments: { flexDirection: 'row', borderWidth: 1.5, borderColor: sc.accent, borderRadius: radius.input },

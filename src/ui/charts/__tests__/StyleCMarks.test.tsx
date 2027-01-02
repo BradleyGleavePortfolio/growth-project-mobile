@@ -150,8 +150,8 @@ describe('DayMark', () => {
       }
     }
     expect(drawn).toEqual({ // [on the page, on the masthead]
-      done: ['58a045c8a5', 'd74ac1b67e'], today: ['8eb1d33cff', '50e2b523e7'], planned: ['4e19725e2a', '95901ad02d'],
-      missed: ['257510ccf8', 'dee67b0960'], rest: ['0830e3977f', '76e8199354'],
+      done: ['58a045c8a5', 'd74ac1b67e'], today: ['8eb1d33cff', '50e2b523e7'], planned: ['4e19725e2a', '6520bce2ba'],
+      missed: ['257510ccf8', '9b08123b45'], rest: ['0830e3977f', '76e8199354'],
     });
   });
 

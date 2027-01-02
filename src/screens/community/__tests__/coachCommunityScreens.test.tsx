@@ -1143,7 +1143,7 @@ describe('FX4-868 round 4 — offline from the phone, the caught-up page, whole 
     );
     // COACH-BARS-C-M: the bar above is the navigator's forest bar in every state; the dark page is the same green.
     expect(nav.setOptions).not.toHaveBeenCalled();
-    expect(StyleSheet.flatten(getByTestId('coach-community-inbox-screen').props.style).backgroundColor).toBe('#1C3023');
+    expect(StyleSheet.flatten(getByTestId('coach-community-inbox-screen').props.style).backgroundColor).toBe('#2C4A36');
     const back = getByTestId('coach-community-inbox-empty-back');
     expect(back.props.accessibilityLabel).toBe('Back to Community');
     await fireEvent.press(back);

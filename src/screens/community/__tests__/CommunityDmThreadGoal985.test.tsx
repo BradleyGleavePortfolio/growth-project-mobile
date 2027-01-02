@@ -147,7 +147,7 @@ describe('REFINE-985: the bar (05b .mast :20, .mt :22, .mtt :23, .mts :24; c08 .
     await waitFor(() => expect(within(bar(view)).getByText('Your coach')).toBeTruthy());
     expect(css(within(bar(view)).getByText('Your coach'))).toMatchObject({ fontSize: 13, lineHeight: 17.55, color: fp.onDeepMuted });
     const tile = view.getByTestId('community-dmthread-header-tile', { includeHiddenElements: true });
-    expect(css(tile)).toMatchObject({ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: brand[500], backgroundColor: fp.forest });
+    expect(css(tile)).toMatchObject({ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: brand[500], backgroundColor: fp.well });
     // REFINE-985R3 TILE-1: one letter (c08), hidden from screen readers; that App.tsx loads this face is fontsLoaded.guard's.
     expect(css(within(tile).getByText('A', { includeHiddenElements: true }))).toMatchObject({ fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 21, color: fp.gold });
   });

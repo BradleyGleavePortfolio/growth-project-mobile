@@ -157,7 +157,7 @@ describe('the green bar', () => {
     expect(inBar.getByText('Alice Smith').props.numberOfLines).toBe(1);
     expect(flat(inBar.getByText(LINE))).toMatchObject({ color: sc.textOnMastheadMuted });
     expect(flat(inBar.getByText('AS'))).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 20, color: sc.textOnAccent });
-    expect(flat(inBar.getByText('AS').parent as never)).toMatchObject({ width: 40, height: 40, borderRadius: 999, borderWidth: 1, backgroundColor: sc.surface.forestBand, borderColor: sc.surface.forestBandLine });
+    expect(flat(inBar.getByText('AS').parent as never)).toMatchObject({ width: 40, height: 40, borderRadius: 999, borderWidth: 1, backgroundColor: sc.surface.well, borderColor: sc.surface.forestBandLine });
     // The bell stands there once the page is loaded, where the server has the newer messaging.
     expect(!!inBar.queryByTestId('thread-mute-button')).toBe(!/on their way|has not answered|without the newer/.test(name));
     expect(inkOf(inBar.getByLabelText('Go back'), 'chevron-back')).toBe(sc.textOnAccent);

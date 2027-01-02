@@ -18,7 +18,7 @@ const p = forestPop;
 describe('Forest Pop community colours', () => {
   it('holds exactly the plan hex values', () => {
     expect(p).toEqual({
-      deep: '#1C3023', forest: '#2C4A36', leaf: '#A3C46A', moss: '#4E7A3F',
+      deep: '#2C4A36', well: '#1C3023', forest: '#2C4A36', leaf: '#A3C46A', moss: '#4E7A3F',
       gold: '#D4B96B', goldInk: '#6B4F1A', sage: '#E0EBE4', sageLine: '#C9D8CD',
       surface: '#FFFDF8', ink: '#1A1A18', n700: '#5A5A56', brand400: '#4D7059',
       onDeep: '#FBF7F0', onDeepMuted: '#B8CCBF', error: '#B91C1C',
@@ -42,10 +42,12 @@ describe('Forest Pop community colours', () => {
     ['ink on sage', p.ink, p.sage, 14.25],
     ['n700 on sage', p.n700, p.sage, 5.66],
     ['forest on sage', p.forest, p.sage, 8.03],
-    ['onDeep on deep', p.onDeep, p.deep, 13.14],
-    ['onDeepMuted on deep', p.onDeepMuted, p.deep, 8.3],
-    ['leaf on deep', p.leaf, p.deep, 7.12],
-    ['gold on deep', p.gold, p.deep, 7.32],
+    ['onDeep on deep', p.onDeep, p.deep, 9.19],
+    ['onDeepMuted on deep', p.onDeepMuted, p.deep, 5.81],
+    ['leaf on deep', p.leaf, p.deep, 4.98],
+    ['gold on deep', p.gold, p.deep, 5.12],
+    ['onDeep on well', p.onDeep, p.well, 13.14],
+    ['onDeepMuted on well', p.onDeepMuted, p.well, 8.3],
     ['onDeep on forest', p.onDeep, p.forest, 9.19],
     ['onDeepMuted on forest', p.onDeepMuted, p.forest, 5.81],
     ['leaf on forest', p.leaf, p.forest, 4.98],

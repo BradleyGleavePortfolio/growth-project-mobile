@@ -197,7 +197,7 @@ export function TrainMasthead({ rows, today, state, own = [], children }: {
   }, [rows, today, own]);
   const light = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
-  const bar = { backgroundColor: sc.surface.forestBand };
+  const bar = { backgroundColor: sc.surface.well };
   const line = doneLine(week);
   return (
     <View testID="train-masthead" style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: insets.top + layout.statusBarGap }]}>

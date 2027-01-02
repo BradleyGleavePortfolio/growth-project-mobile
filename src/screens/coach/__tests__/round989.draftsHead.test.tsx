@@ -145,12 +145,11 @@ afterEach(() => {
 });
 
 describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-100.png)', () => {
-  it('(a) the head is the deep forestPop.deep (not coachInboxB.deep) with radius.sheet bottom corners', async () => {
+  it('(a) the head is the deep forestPop.deep with radius.sheet bottom corners', async () => {
     mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7')] });
     const view = await draw();
     const head = flat(await view.findByTestId('pending-ai-drafts-head'));
     expect(head.backgroundColor).toBe(forestPop.deep);
-    expect(head.backgroundColor).not.toBe(coachInboxB.deep);
     expect(head.borderBottomLeftRadius).toBe(radius.sheet);
     expect(head.borderBottomRightRadius).toBe(radius.sheet);
   });

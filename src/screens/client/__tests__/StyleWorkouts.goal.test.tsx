@@ -161,10 +161,10 @@ describe.each(DEVICES)('at $name', (device) => {
     expect(flat(view.getByText('Exercise library')).color).toBe(sc.textOnAccent);
   });
 
-  it('library: the search field sits on the masthead, forest fill, frame line, 12 pt corners, 46 pt tall (C_picker rows 204-295)', async () => {
+  it('library: the search field sits on the masthead, dark fill, frame line, 12 pt corners, 46 pt tall (C_picker rows 204-295)', async () => {
     const view = await mount(device, 'Library', ExerciseLibraryScreen);
     await view.findByText('Back squat');
-    const field = hosts(view.toJSON()).find((n) => styleOf(n).backgroundColor === sc.surface.forestBand);
+    const field = hosts(view.toJSON()).find((n) => styleOf(n).backgroundColor === sc.surface.well);
     expect(field).toBeTruthy();
     const st = styleOf(field as Host);
     expect(st.borderRadius).toBe(radius.input);

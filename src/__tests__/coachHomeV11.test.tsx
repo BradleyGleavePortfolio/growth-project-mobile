@@ -563,7 +563,7 @@ describe("coach Home's Business glance and Clients card in Style A (FR-863R6; a.
     const v = await renderHome();
     const card = v.getByTestId('home-month');
     expect(flat(card)).toMatchObject({ paddingVertical: 14, paddingHorizontal: 16, gap: 12 });
-    expect(flat(within(card).getByTestId('home-month-mark'))).toMatchObject({ width: 40, height: 40, borderRadius: 12, backgroundColor: '#1C3023' });
+    expect(flat(within(card).getByTestId('home-month-mark'))).toMatchObject({ width: 40, height: 40, borderRadius: 12, backgroundColor: '#2C4A36' });
     expect(flat(within(card).getByText('$')).color).toBe('#A3C46A');
     expect(flat(within(card).getByText(/^\$2,140/))).toMatchObject({ fontFamily: 'Inter_600SemiBold', fontSize: 26, lineHeight: 30, letterSpacing: -0.5, color: '#142019' });
     const lines = [within(card).getByText('Earnings · this month'), within(card).getByText(/ so far · /), within(card).getByText(/^Next payout /)];

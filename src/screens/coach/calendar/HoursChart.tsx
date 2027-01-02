@@ -61,7 +61,7 @@ export function HoursChart({ week, cut, loading, read, settled }: HoursChartProp
             const says = !loading && (read || week[i].length > 0);
             return (
               <View key={i} style={s.day} accessible={says} accessibilityLabel={says ? spokenDay(i, week[i], cut[i]) : undefined} {...(says ? null : hidden)}>
-                <View style={[s.track, { backgroundColor: sc.surface.forestBand }]} testID="hours-track">
+                <View style={[s.track, { backgroundColor: sc.surface.well }]} testID="hours-track">
                   {/* This part fades, never a block itself: the last block can go in the same moment, and the fade would lose its view. */}
                   <Animated.View style={{ opacity: fade }}>
                     {blocks.map((block, n) => (

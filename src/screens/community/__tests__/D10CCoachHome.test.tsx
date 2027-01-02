@@ -200,7 +200,7 @@ function letterTiles(view: { toJSON: () => unknown }): string[] {
     const node = n as { type?: string; props?: { style?: unknown }; children?: unknown[] | null } | null;
     if (!node || typeof node !== 'object') return;
     const st = (StyleSheet.flatten(node.props?.style as never) ?? {}) as Record<string, unknown>;
-    if (node.type === 'View' && st.backgroundColor === fp.forest && [fp.brand400, brand[500]].includes(st.borderColor) && st.width === 44) { out.push(textOf(node)); return; }
+    if (node.type === 'View' && st.backgroundColor === fp.well && [fp.brand400, brand[500]].includes(st.borderColor) && st.width === 44) { out.push(textOf(node)); return; }
     (node.children ?? []).forEach(walk);
   };
   walk(view.toJSON());
