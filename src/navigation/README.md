@@ -198,6 +198,7 @@ New screen names added to `HomeStackParamList`:
 | `NotificationCenter` | `NotificationCenterScreen` | Global notification list |
 | `NotificationPreferences` | `NotificationPreferencesScreen` | Per-kind channel toggles + the fixed quiet hours (read-only) |
 | `Health`, `WearableMetricDetail`, `Connections` | `WearablesShell`, `MetricDetailScreen`, `ConnectionsScreen` | #HEALTH-PAGES: the same Health page and its two inner routes as You's, opened from the rings Home Sleep and Steps tiles, so Back lands on Home and reads "Back" (over the You menu it reads "Back to You") |
+| `WatchGuide`, `WatchQuiet` | `WatchGuideScreen`, `WatchQuietScreen` | WATCH-GUIDE-M: from "Connect" on the rings Home to the first numbers, one question and one green button on each page (`{ page, watch }`, none: "Which watch do you wear?"), and "No sleep since ..." when two nights or more are missing |
 | `HouseCoachConfirm`, `HouseCoach`, `HousePackage` | `HouseCoachConfirmScreen`, `HouseCoachScreen`, `HousePackageScreen` | RENEWAL-M and SWITCH-CONFIRM-M (owner #166-5): "Join TGP's Top Rated Coach" on the renewal pop-up or banner opens the one-coach confirm page (`{ coach, from }`), then the house coach's packages (`{ coach }`), then one package (`{ coach, pkg }`), whose button opens `PackageSelectionSheet`; the server moves the client only after payment |
 
 The legacy `Notifications` screen name (pointing to the old `NotificationsScreen`) is preserved for backward-compat.
