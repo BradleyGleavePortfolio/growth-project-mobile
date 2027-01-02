@@ -187,7 +187,7 @@ it('a tap on a meal opens its foods, each with its own numbers; X closes it and 
   await fireEvent.press(within(screen.getByTestId('meal-sheet')).getByRole('button', { name: 'Message Riley' }));
   await wait();
   expect(screen.queryByTestId('meal-sheet')).toBeNull();
-  expect(ref.getCurrentRoute()).toMatchObject({ name: 'Messages', params: { screen: 'ClientMessages', params } });
+  expect(ref.getCurrentRoute()).toMatchObject({ name: 'Messages', params: { screen: 'ClientMessages', params: { ...params, from: 'file' } } }); // PAIR-MENDS-M: Back from it shows this page
 });
 
 it('a number that is not known is never a 0: the sheet says of how many foods, and which', async () => {

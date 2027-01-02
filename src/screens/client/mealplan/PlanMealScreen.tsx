@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api, { listsApi } from '../../../services/api';
 import { mealTemplatesApi, type ClientTodayResponse } from '../../../api/mealTemplatesApi';
 import { useFoodDay } from '../../../hooks/useFoodDay';
+import { useMealPlanInFront } from '../../../hooks/useMealPlanInFront';
 import { featureFlags } from '../../../config/featureFlags';
 import { getTodayString } from '../../../utils/date';
 import { buildPlanDay, foodsOf } from '../../../utils/log/foodDay';
@@ -73,6 +74,7 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
     queryFn: () => mealTemplatesApi.todayForClient(date).then((r) => r.data),
     staleTime: FIVE_MIN,
   });
+  useMealPlanInFront();
   const coach = useQuery({
     queryKey: ['clients', 'me', 'coach'],
     queryFn: () => api.get<{ name?: string }>('/v1/clients/me/coach').then((r) => r.data),

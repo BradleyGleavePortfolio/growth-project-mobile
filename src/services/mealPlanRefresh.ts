@@ -22,7 +22,8 @@ export function refreshMealPlanToday(): void {
  * the Food day then draws its error block over the plan (FoodDayView.tsx plan.isError), so an offline return keeps
  * the plan she had with no error. A read already under way answers this return. An answer is written only into the
  * same saved read and never over a newer answer: sign-out empties the cache, so a late one never reaches the next
- * account. Called by the root sync mount (useFoodLogQueueSync.ts), which holds the read.
+ * account. Called by the root sync mount (useFoodLogQueueSync.ts), and by the Food day, a plan meal's page and the meal
+ * plan page each time they come to the front (useMealPlanInFront.ts, which holds the read).
  */
 export function rereadMealPlanOnScreen(read: (date?: string) => Promise<ClientTodayResponse>): void {
   const cache = queryClient.getQueryCache();

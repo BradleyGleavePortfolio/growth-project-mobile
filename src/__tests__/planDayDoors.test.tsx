@@ -362,17 +362,13 @@ describe('one tap, one page, and the way back', () => {
     await press('This week');
     expect(day(1)!.props.accessibilityLabel).toBe('Tue 29 done');
   });
-  it('no other return, and not the app coming back to the front, reads the week', async () => {
+  it('every return, and the app coming back to the front, reads the week too (PAIR-MENDS-M)', async () => {
     await open();
     await settle(() => ref.navigate('ClientMessages', { clientId: 'client-a', clientName: 'Maya Lopez' }));
     await back();
+    expect([mockWeek.mock.calls.length, mockPlan.mock.calls.length]).toEqual([2, 2]);
     await settle(() => front.forEach((cb) => cb('active')));
-    expect([mockWeek.mock.calls.length, mockPlan.mock.calls.length]).toEqual([1, 3]);
-    await press('Edit Push day');
-    await back();
-    await settle(() => ref.navigate('ClientMessages', { clientId: 'client-a', clientName: 'Maya Lopez' }));
-    await back();
-    expect(mockWeek.mock.calls.length).toBe(2); // once for the page, not again after it
+    expect([mockWeek.mock.calls.length, mockPlan.mock.calls.length]).toEqual([3, 3]);
   });
   it('that read fails: what stood stays, the doors too; the client is gone: it goes', async () => {
     await open();

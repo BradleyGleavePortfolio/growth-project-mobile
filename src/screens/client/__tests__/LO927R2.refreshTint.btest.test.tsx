@@ -33,7 +33,7 @@ jest.mock('../../../hooks/useMealTemplates', () => ({ useMealPlanToday: () => ({
 jest.mock('../../../components/mealplan/LogPlannedMealButton', () => ({
   __esModule: true, plannedMealFromSlot: (s: unknown) => s, default: () => null,
 }));
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: { id: 'c1', name: 'Sam Lee' } }) }));
+jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({ data: { id: 'c1', name: 'Sam Lee' } }) }));
 jest.mock('../../../hooks/useApi', () => ({
   useTodayLog: () => ({ data: { total_calories: 1200 }, isError: false, isLoading: false, refetch: jest.fn() }),
 }));

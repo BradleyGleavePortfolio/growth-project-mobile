@@ -6,7 +6,9 @@ export const FROM_HOME = { from: 'home' } as const;
 /** A row of Settings. Never for a page that asks before it is left (New workout plan, Weekly availability): it would go before the answer. */
 export const FROM_SETTINGS = { from: 'settings' } as const;
 export const FROM_CALENDAR = { from: 'calendar' } as const;
-const TAB: Record<string, string> = { home: 'CommandCenter', settings: 'SettingsStack', calendar: 'CalendarStack' };
+/** A chat that a client's file or the page of the client's days opens in Messages: its Back shows that page again. */
+export const FROM_FILE = { from: 'file' } as const;
+const TAB: Record<string, string> = { home: 'CommandCenter', settings: 'SettingsStack', calendar: 'CalendarStack', file: 'ClientsStack' };
 
 type Page = { navigation: unknown; route: { params?: object } };
 const cameFrom = (route: Page['route']) => (route.params as { from?: unknown } | undefined)?.from;

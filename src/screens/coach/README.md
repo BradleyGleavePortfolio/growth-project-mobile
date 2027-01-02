@@ -68,6 +68,9 @@ Who needs the coach is counted in clients, once each, by `needsYouAreas` for the
 and the sentence over a short Clients list: a client with an open alert alone counts in both,
 and the row in Clients says the alert.
 
+PAIR-MENDS-M: a client's file reads This week again behind its cards on every coming back to it (`client-detail/useThisWeek.ts`), and
+Back from the chat its Message opens shows the file (`FROM_FILE`). Broadcasts looks again every 15 seconds while a message is due.
+
 - Show the coach the state of every client they own: streaks, last log, last check-in, alerts.
 - Let the coach issue invite codes that bind new signups to their account, and revoke codes they no longer want to honour.
 - Talk to clients (per-thread DMs) and ship lightweight nudges (push notifications + in-app banners).

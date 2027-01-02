@@ -19,7 +19,7 @@ export function useThisWeek(clientId: string, on: boolean, active: boolean) {
   const seq = useRef(0);
 
   // `fresh` shows the placeholders first; a refresh keeps the cards on screen until the new read lands. One `behind` the
-  // file says nothing when it fails, unless the client is gone.
+  // file says nothing when it fails, unless the client is gone or there are no cards yet.
   const load = useCallback(async (fresh: boolean, behind = false) => {
     const mine = ++seq.current;
     if (fresh) setRead({ kind: 'loading' });
@@ -43,7 +43,8 @@ export function useThisWeek(clientId: string, on: boolean, active: boolean) {
         food: foodWeek(meals, week.today), checkIns: checkInWeek(first.checkIns ?? [], week.week_start),
       });
     } catch (err) {
-      if (mine === seq.current && !(behind && ![403, 404].includes(errorStatus(err) ?? 0))) setRead({ kind: 'error' });
+      const quiet = behind && ![403, 404].includes(errorStatus(err) ?? 0);
+      if (mine === seq.current) setRead((was) => (quiet && was.kind === 'ok' ? was : { kind: 'error' }));
     }
   }, [clientId]);
 

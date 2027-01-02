@@ -316,6 +316,7 @@ describe('navigation wiring — PurchaseUnpack', () => {
 
 const mockNavigate = jest.fn();
 const mockParentNavigate = jest.fn();
+const mockPopToTop = jest.fn();
 
 let mockRouteParams: { purchaseId: string; packageName?: string } = {
   purchaseId: 'purchase_42',
@@ -336,6 +337,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
     navigate: mockNavigate,
     getParent: () => ({ navigate: mockParentNavigate }),
+    popToTop: mockPopToTop,
   }),
   useRoute: () => ({ params: mockRouteParams }),
   useFocusEffect: (_cb: () => void) => {
@@ -437,6 +439,7 @@ describe('PurchaseUnpackScreen — RTL mount', () => {
   beforeEach(() => {
     mockNavigate.mockReset();
     mockParentNavigate.mockReset();
+    mockPopToTop.mockReset();
     mockGetPurchaseDrops.mockReset();
     mockGetPurchases.mockReset();
     mockGetPackages.mockReset();
@@ -755,6 +758,8 @@ describe('PurchaseUnpackScreen — RTL mount', () => {
     await waitFor(() => expect(getByTestId('purchase-unpack-done')).toBeTruthy());
     await fireEvent.press(getByTestId('purchase-unpack-done'));
     expect(mockParentNavigate).toHaveBeenCalledWith('Home');
+    // PAIR-MENDS-M 6: and the You tab opens on its own first page afterwards, not on this page again.
+    expect(mockPopToTop).toHaveBeenCalledTimes(1);
   });
 
   // C5-S1 (slice 2, Style C): masthead with the server's paid amount and the

@@ -240,7 +240,7 @@ describe('sending', () => {
     expect(there('Changed for Jordan \u00b7 was 3 \u00d7 10')).toBe(1);
     expect([kept()?.days, client.getQueryData(['coach-client-plan', 'c2', '2026-10-12'])]).toEqual([[SAVED, THU], other]);
     await tap('Message Jordan');
-    expect(mockChat).toHaveBeenCalledWith('c1', 'Jordan Reyes');
+    expect(mockChat).toHaveBeenCalledWith('c1', 'Jordan Reyes', undefined, { from: 'file' });
     await more();
     expect(card()).toHaveTextContent('Jordan gets this when you tap Send.');
     await send();
