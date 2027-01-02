@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCoachlessClient } from '../../../hooks/useCoachlessClient';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useMyCoaches } from '../../../hooks/useCalendar';
+import { usePhysicianOk } from '../../../hooks/usePhysicianOk';
 import { usePreferences } from '../../../hooks/usePreferences';
 import type { WorkoutStackParamList } from '../../../navigation/ClientNavigator';
 import { deleteQueuedWorkout, keepWorkout, sendQueuedWorkout } from '../../../offline';
@@ -38,6 +39,7 @@ export default function OwnWorkoutScreen(): React.ReactElement {
   const coach = coached ? trainCoachName(coaches, user?.coach_id ?? '') ?? null : null;
   const system = usePreferences().prefs.units;
   const queries = useQueryClient();
+  const physician = usePhysicianOk();
 
   const newKey = () => `${userId}:${Date.now()}`;
   const [o, setO] = useState<OpenOwn>(() => (open ? openOwn({ ...open, key: open.key || newKey() }) : beginOwn(newKey(), live, Date.now())));
@@ -196,7 +198,7 @@ export default function OwnWorkoutScreen(): React.ReactElement {
   };
   if (o.page === 'saved') {
     const note = sent === 'kept' ? w.kept(coached ? coach ?? w.yourCoach : null) : sent === 'dead_letter' ? w.refused : sent === 'sent' && coached ? w.sees(coach) : '';
-    return <SavedPage {...props} just={just} note={note} onDone={() => navigation.goBack()} onSame={() => void again()} onDelete={remove} />;
+    return <SavedPage {...props} just={just} note={note} physician={physician} onDone={() => navigation.goBack()} onSame={() => void again()} onDelete={remove} />;
   }
   if (o.page === 'day') return <DayPage {...props} />;
   if (o.page === 'hold') return <HoldPage {...props} />;

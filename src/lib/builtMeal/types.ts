@@ -115,7 +115,7 @@ export interface BuiltMeal { start: string; count?: number; picks: Pick[] }
 export interface MealTotal { kcal: number; protein_g: number; carbs_g: number; fat_g: number; without: string[] }
 
 /** What goes to the server of a built meal: the picks, never a sum. `version` is the menu's the client saw. */
-export interface SentMeal { chain: string; version?: string; start: string; count?: number; picks: Pick[]; usual?: true }
+export interface SentMeal { chain: string; version?: string; start: string; count?: number; picks: Pick[]; /** Left out: nothing was asked. false: it is not and does not become the usual. */ usual?: boolean }
 
 /** "Your usual at ...": one meal for each chain at most, already a food of the client's own. */
 export interface Usual {

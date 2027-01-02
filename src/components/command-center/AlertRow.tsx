@@ -88,6 +88,9 @@ export default function AlertRow({
       testID={testID ?? 'command-center-at-risk-row'}
       accessibilityRole="button"
       accessibilityLabel={label}
+      // VoiceOver goes into nothing inside this row, so Dismiss is an action of the row too (SPEAK-13).
+      accessibilityActions={onDismiss ? [{ name: 'dismiss', label: `Dismiss alert for ${clientName}` }] : undefined}
+      onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'dismiss') onDismiss?.(); }}
       style={[styles.row, { borderLeftColor: accent }, style]}
       activeOpacity={0.75}
     >

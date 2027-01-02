@@ -13,6 +13,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 const mockNavigation = { navigate: jest.fn(), setOptions: jest.fn(), goBack: jest.fn() };
 const mockAssign = jest.fn();
+const mockPlanned = jest.fn();
 type Day = { week_index: number; day_index: number };
 let mockDays: Day[] = [];
 let mockLoading = false;
@@ -72,7 +73,7 @@ jest.mock("../../../../hooks/usePrograms", () => ({
 }));
 jest.mock("../../../../api/programsApi", () => ({
   ...jest.requireActual("../../../../api/programsApi"),
-  programsApi: { assign: (...a: unknown[]) => mockAssign(...a) },
+  programsApi: { assign: (...a: unknown[]) => mockAssign(...a), plannedWorkouts: (...a: unknown[]) => mockPlanned(...a) },
 }));
 
 import ProgramAssignScreen from "../ProgramAssignScreen";
@@ -112,6 +113,7 @@ beforeEach(() => {
   mockAssigneesError = false;
   mockAssigneesLoading = false;
   mockAssign.mockResolvedValue({ results: [] });
+  mockPlanned.mockRejectedValue(new Error("no such list"));
 });
 
 describe("the first week and the end day (behaviour)", () => {
@@ -216,6 +218,58 @@ describe("Already on this program (behaviour)", () => {
   );
 });
 
+// COACH-BUILDS: once a run went well there is nothing left to assign: the page asks to be closed.
+describe("after Assign", () => {
+  const box = (view: Awaited<ReturnType<typeof mount>>, name: string) => fireEvent.press(view.getByRole("checkbox", { name: new RegExp(`^${name}`) }));
+  const green = (view: Awaited<ReturnType<typeof mount>>) =>
+    view.getAllByRole("button").filter((b) => flat(b).backgroundColor === sc.accent).map((b) => b.props.accessibilityLabel);
+  const ok = (...ids: string[]) => ({ results: ids.map((client_id) => ({ client_id, status: "assigned", workouts: 24, first_scheduled_for: "2027-01-11", last_scheduled_for: "2027-02-19T00:00:00.000Z" })) });
+  const sent = () => mockAssign.mock.calls.map((c) => c[1].client_ids);
+  const today = async (ids: string[], ...names: string[]) => {
+    mockAssign.mockResolvedValueOnce(ok(...ids));
+    const view = await mount();
+    for (const name of names) await box(view, name);
+    await fireEvent.press(view.getByLabelText(`Assign to ${names.length} clients`));
+    await waitFor(() => view.getByLabelText("Done"));
+    return view;
+  };
+
+  it("all went well: Done is the one green button, zeros are not written, days read as on the line below", async () => {
+    const view = await today(["c1", "c2"], "Jordan", "priya");
+    expect([green(view), !!view.queryByLabelText(/^Assign to/), view.getAllByText("2 assigned").length, view.queryByText("2 selected")]).toEqual([["Done"], false, 2, null]); // the heading and the foot
+    expect(view.getAllByText("Assigned: 24 workouts, Mon, Jan 11 to Fri, Feb 19")).toHaveLength(2);
+    await fireEvent.press(view.getByLabelText("Done"));
+    expect([mockNavigation.goBack.mock.calls.length, sent().length]).toEqual([1, 1]);
+  });
+  it.each(["Pacific/Honolulu", "UTC", "Pacific/Kiritimati"])("the days are the coach's days in %s", async (tz) => {
+    const before = process.env.TZ;
+    const zone = (z?: string) => require("vm").runInThisContext(z ? `process.env.TZ = '${z}'` : "delete process.env.TZ");
+    zone(tz);
+    try {
+      const view = await today(["c1", "c2"], "Jordan", "priya");
+      expect(view.getAllByText("Assigned: 24 workouts, Mon, Jan 11 to Fri, Feb 19")).toHaveLength(2);
+    } finally { zone(before); }
+  });
+  it("another client brings Assign back for that client alone: nobody is given it twice, whatever the key", async () => {
+    const view = await today(["c1", "c2"], "Jordan", "priya");
+    await box(view, "Marcus");
+    expect([green(view), !!view.queryByLabelText("Done"), !!view.getByText("3 selected")]).toEqual([["Assign to 1 client"], false, true]);
+    mockAssign.mockResolvedValueOnce({ results: [{ client_id: "c3", status: "failed", message: "Try again" }] });
+    await fireEvent.press(view.getByLabelText("Assign to 1 client"));
+    await waitFor(() => view.getByLabelText("Retry 1 failed"));
+    expect([!!view.queryByLabelText("Done"), view.getAllByText("2 assigned \u00b7 1 failed").length]).toEqual([false, 2]);
+    mockAssign.mockResolvedValueOnce(ok("c3"));
+    await fireEvent.press(view.getByLabelText("Retry 1 failed"));
+    await waitFor(() => view.getByLabelText("Done"));
+    expect([sent(), mockAssign.mock.calls[2][2] === mockAssign.mock.calls[1][2]]).toEqual([[["c1", "c2"], ["c3"], ["c3"]], true]);
+  });
+  it("another date brings it back for all that are ticked", async () => {
+    const view = await today(["c1", "c2"], "Jordan", "priya");
+    await fireEvent.press(view.getByRole("button", { name: "Today" }));
+    expect([green(view), !!view.queryByLabelText("Done")]).toEqual([["Assign to 2 clients"], false]);
+  });
+});
+
 it("loading: the masthead's band is forest while clients and the program load (LO-987R1 C1)", async () => {
   mockLoading = true;
   const view = await mount();
@@ -284,5 +338,54 @@ describe.each(DEVICES)("the drawn numbers at $name", (device) => {
     expect(st.textAlign).toBe("center");
     expect(st.fontSize).toBe(typography.bodySmall.fontSize);
     expect(view.queryByText(/^Week 1, Day 1 lands on/)).toBeNull();
+  });
+});
+
+describe("REAL-MENDS-1: who has a program in the same weeks is said before Assign", () => {
+  const strong = { id: "copy-1", name: "Strong Start", from: "you", first_on: "2027-01-04", last_on: "2027-01-29", workouts: 12, done: 0, left: 12, missed: 0 };
+  const has: Record<string, object[]> = { c1: [strong], c2: [{ ...strong, name: "Easy Yoga", first_on: "2026-11-02", last_on: "2026-12-11" }], c3: [strong, { ...strong, id: "copy-2", name: "Easy Yoga", last_on: "2027-02-05" }] };
+  const row = (view: Awaited<ReturnType<typeof mount>>, name: RegExp) => view.getByRole("checkbox", { name });
+  beforeEach(() => mockPlanned.mockImplementation(async (id: string) => ({ programs: has[id], single_workouts: [], single_workouts_total: 0, programs_on_same_days: 0 })));
+
+  it("names the program and its last day in words, in the client's row and over the button, and only where the weeks meet", async () => {
+    const view = await mount();
+    await setStart(view, "2027-01-11");
+    expect(mockPlanned).not.toHaveBeenCalled(); // nobody is ticked
+    await fireEvent.press(row(view, /^Jordan Ellis/));
+    await waitFor(() => expect(within(row(view, /^Jordan Ellis/)).getByText("Also on Strong Start until Jan 29")).toBeTruthy());
+    expect(row(view, /^Jordan Ellis/).props.accessibilityLabel).toBe("Jordan Ellis, Also on Strong Start until Jan 29");
+    expect(view.getByTestId("assign-also").props.children).toBe("Jordan Ellis is also on Strong Start until Jan 29.");
+    await fireEvent.press(row(view, /^priya Shah/));
+    await waitFor(() => expect(mockPlanned).toHaveBeenCalledWith("c2"));
+    expect(within(row(view, /^priya Shah/)).queryByText(/Also on/)).toBeNull();
+    // After its last day it is no matter any more, and the same answer says so without another read.
+    await setStart(view, "2027-02-01");
+    expect(view.queryByText(/lso on/)).toBeNull();
+    expect(mockPlanned).toHaveBeenCalledTimes(2);
+    expect(view.getByLabelText("Assign to 2 clients").props.accessibilityState).toEqual({ disabled: false });
+  });
+
+  it("two programs and two clients: each row has its own, one line over the button names both; an unticked client is not named", async () => {
+    const view = await mount();
+    await setStart(view, "2027-01-11");
+    await fireEvent.press(row(view, /^Jordan Ellis/));
+    await fireEvent.press(row(view, /^Marcus Lee/));
+    await waitFor(() => expect(view.getByTestId("assign-also").props.children).toBe("Jordan Ellis and Marcus Lee are also on another program."));
+    expect(within(row(view, /^Marcus Lee/)).getByText("Also on Strong Start until Jan 29 and Easy Yoga until Feb 5")).toBeTruthy();
+    await fireEvent.press(row(view, /^Marcus Lee/));
+    expect(view.getByTestId("assign-also").props.children).toBe("Jordan Ellis is also on Strong Start until Jan 29.");
+  });
+
+  it("not said of a client who would get nothing, as the program is on the plan already, nor when the list does not load", async () => {
+    mockPages = [[{ client_id: "c1", workouts: 12, completed: 1 }]];
+    mockPlanned.mockImplementation(async (id: string) => { if (id === "c3") throw new Error("offline"); return { programs: [strong] }; });
+    const view = await mount();
+    await setStart(view, "2027-01-11");
+    await fireEvent.press(row(view, /^Jordan Ellis/));
+    await fireEvent.press(row(view, /^Marcus Lee/));
+    await waitFor(() => expect(mockPlanned).toHaveBeenCalledWith("c3"));
+    expect(view.queryByText(/lso on/)).toBeNull();
+    await fireEvent(view.getByLabelText("Assign again to clients already on this program"), "valueChange", true);
+    expect(view.getByTestId("assign-also").props.children).toBe("Jordan Ellis is also on Strong Start until Jan 29.");
   });
 });

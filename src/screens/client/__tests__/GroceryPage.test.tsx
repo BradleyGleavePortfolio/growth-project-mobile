@@ -10,6 +10,7 @@ import { listsApi, prepGuideApi, recipesApi } from '../../../services/api';
 import library from '../grocery/__tests__/library92.json';
 import { sendAll } from '../grocery/changes';
 import type { ListItem } from '../grocery/lines';
+import { nameKey } from '../grocery/shopGroups';
 import GroceryListScreen from '../GroceryListScreen';
 import PrepGuideScreen from '../PrepGuideScreen';
 
@@ -78,6 +79,7 @@ describe('points 1 and 2: each food once, with an amount to buy', () => {
       row('Eggs', { unit: '3', source_plan_slot_id: 's1' }), row('1 can corn (425 g), 15 oz', { source_recipe_id: 'mini-meatloaves' })];
     const view = await open();
     await view.findByText('3 to get.');
+    expect(['Item name', 'Quantity', 'Unit'].map((name) => view.getByLabelText(name).props.value)).toEqual(['', '1', '']); // SPEAK-13
     await waitFor(() => expect(view.getAllByText(/Mini Meatloaves/i).length).toBeGreaterThan(0));
     expect(lines(view)).toEqual(['Eggs | 2', 'Corn | 1 can (15 oz) | ' + lib('mini-meatloaves').title,
       `Eggs | 6 | ${[lib('mini-meatloaves').title, lib('veggie-egg-muffins').title].join(' and ')} and your meal plan`]);
@@ -251,17 +253,25 @@ describe('point 5: where a line comes from, and one recipe off in one step', () 
 describe('the prep guide\'s Add all', () => {
   const guide = { source: 'saved', recipes: ['chicken-fajitas', 'mini-meatloaves'].map((id) => ({ id, title: lib(id).title, prep_time_min: 1, cook_time_min: 1, servings: 1, calories: 1 })),
     aggregated_ingredients: [{ name: 'onion', quantity: 1.26, unit: '' }, { name: 'corn', quantity: 1, unit: 'can' }], prep_day_suggestions: [] };
-  const addAll = async (view: View) => {
+  const addAll = async (view: View, n = 2) => {
     await fireEvent.press(await view.findByText('Add all'));
     await act(async () => jest.mocked(Alert.alert).mock.calls.at(-1)?.[2]?.find((b) => b.text === 'Add')?.onPress?.());
-    await view.findByText('2 ingredients added to your grocery list.');
+    await view.findByText(`${n} ingredients added to your grocery list.`);
   };
   beforeEach(() => { jest.mocked(prepGuideApi.getWeeklyGuide).mockImplementation(() => call(() => guide)); });
 
   it('sends each recipe\'s own lines under the recipe, so the list can name it and take it off', async () => {
-    await addAll(await open(PrepGuideScreen));
+    const sent = [...lib('chicken-fajitas').foods, ...lib('mini-meatloaves').foods].filter((f) => !['water', 'ice cubes', 'cooking spray'].includes(f));
+    const foods = new Set(sent.map(nameKey)).size;
+    expect(foods).toBeLessThan(sent.length);
+    // The guide of today's server: an onion counted and an onion in cups are two rows, and the question counts one food.
+    jest.mocked(prepGuideApi.getWeeklyGuide).mockImplementation(() => call(() => ({ ...guide, aggregated_ingredients: sent.map((name) => ({ name, quantity: 1, unit: 'cup', recipe_ids: [] })) })));
+    await addAll(await open(PrepGuideScreen), foods);
+    expect(Alert.alert).toHaveBeenLastCalledWith('Add to Grocery List?', `Add ${foods} ingredients from these recipes to your grocery list?`, expect.anything());
     expect(new Set(server.map((r) => r.source_recipe_id))).toEqual(new Set(['chicken-fajitas', 'mini-meatloaves']));
-    expect(server).toHaveLength([...lib('chicken-fajitas').foods, ...lib('mini-meatloaves').foods].filter((f) => !['water', 'ice cubes', 'cooking spray'].includes(f)).length);
+    expect(server).toHaveLength(sent.length);
+    const list = await open();
+    await list.findByText(`${foods} to get.`);
   });
 
   it('sends the page\'s sums, as before, when a recipe cannot be read', async () => {

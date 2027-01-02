@@ -39,8 +39,7 @@ it('B-LS-WORKOUT-3 shows the recorded workout day to the coach after next-day sy
   const view = await render(<WorkoutsTab colors={testColors} styles={makeStyles(testColors)}
     workoutSessions={mapCoachWorkoutSessions(rows)} />);
   expect(view.getByText('Sunday push')).toBeTruthy();
-  const recordedDay = new Date(2026, 9, 25).toLocaleDateString();
-  expect(view.getByText(`${recordedDay} · 30 min`)).toBeTruthy();
+  expect(view.getByText('Oct 25 · 30 min')).toBeTruthy();
 });
 
 it.each([

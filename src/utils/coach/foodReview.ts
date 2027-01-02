@@ -46,8 +46,8 @@ export function foodEntryTotals(entry: RecordedFoodEntry): NutritionTotals {
   return {
     calories: food.calories * q,
     protein: food.protein_g * q,
-    carbs: food.carbs_g * q,
-    fat: food.fat_g * q,
+    carbs: (food.carbs_g ?? 0) * q,
+    fat: (food.fat_g ?? 0) * q,
   };
 }
 
@@ -64,6 +64,13 @@ export function sumFoodEntries(entries: RecordedFoodEntry[]): NutritionTotals {
   }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
 }
 
+const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
+/** The order of the day, as on the client's own Food page; within a meal by time. */
+function inDayOrder(a: RecordedFoodEntry, b: RecordedFoodEntry): number {
+  const place = (m: RecordedFoodEntry) => (MEALS.indexOf(m.meal_type) + MEALS.length + 1) % (MEALS.length + 1); // another word: last
+  return place(a) - place(b) || (a.logged_at ?? '').localeCompare(b.logged_at ?? '');
+}
+
 export function groupRecordedMeals(entries: RecordedFoodEntry[]) {
   const groups = new Map<string, RecordedFoodEntry[]>();
   for (const entry of entries) {
@@ -74,5 +81,6 @@ export function groupRecordedMeals(entries: RecordedFoodEntry[]) {
     meals.push(entry);
     groups.set(day, meals);
   }
+  for (const meals of groups.values()) meals.sort(inDayOrder);
   return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a));
 }

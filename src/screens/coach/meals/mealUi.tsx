@@ -23,6 +23,9 @@ export const num = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?
 export const count = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`;
 export const macroLine = (m: Macros) =>
   `${num(m.calories_kcal)} kcal · P ${num(m.protein_g)} · C ${num(m.carbs_g)} · F ${num(m.fats_g)}`;
+/** COACH-BUILDS: the same in words, for the list of meals. The spaces that do not break keep a number beside its word. */
+export const macroWords = (m: Macros) =>
+  `${num(m.calories_kcal)}\u00a0kcal\u00a0· ${num(m.protein_g)}\u00a0g\u00a0protein, ${num(m.carbs_g)}\u00a0g\u00a0carbs, ${num(m.fats_g)}\u00a0g\u00a0fat`;
 export const dayTotals = (slots: { meal_template: Macros }[]): Macros => slots.reduce((t, { meal_template: m }) => ({
   calories_kcal: t.calories_kcal + m.calories_kcal, protein_g: t.protein_g + m.protein_g,
   carbs_g: t.carbs_g + m.carbs_g, fats_g: t.fats_g + m.fats_g,
@@ -63,7 +66,7 @@ export function Masthead({ title, sub, onBack, trailing, underBar = false, squar
     <View style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: underBar ? spacing.xs : clock }, square && s.square]}>
       {underBar ? null : <ForestStatusBar />}
       {trailing ? <View style={s.backRow}>{back}{trailing}</View> : back}
-      {typeof title === 'string' ? <Text accessibilityRole="header" style={[s.title, { color: sc.textOnAccent }]}>{title}</Text> : title}
+      {typeof title === 'string' ? <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[s.title, { color: sc.textOnAccent }]}>{title}</Text> : title}
       {sub ? <Text style={[typography.body, { color: sc.textOnMastheadMuted }]}>{sub}</Text> : null}
       {children}
     </View>

@@ -126,7 +126,7 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
       </Pressable>
     </View>
   ) : state.kind === 'missing' ? (
-    <StyleCEmpty icon="link-outline" title="Invite code unavailable" subtitle="This invite code could not be found. Go back to Codes and refresh the list." />
+    <StyleCEmpty icon="link-outline" title="Invite code unavailable" subtitle="This invite code could not be found. Go back to Invite codes and refresh the list." />
   ) : (
     <StyleCEmpty icon="people-outline" title="No clients joined yet" subtitle="Once a client signs up with this code they'll appear here." />
   );

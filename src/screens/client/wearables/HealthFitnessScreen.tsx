@@ -138,6 +138,8 @@ export default function HealthFitnessScreen({
   // AUDIT-11-125: the coach embed (clientId) is not in the client navigator, so
   // it has no Connections or Metric Detail route; its cards are read-only.
   const isCoachEmbed = clientId != null;
+  // The coach does not wear the watch: an empty card says what has not come in from the client, for the days read above.
+  const noneOf = (what: string) => (isCoachEmbed ? `No ${what} from a health app in the last 30 days` : undefined);
 
   const goToMetricDetail = useCallback(
     (metric: WearableMetricType) => {
@@ -161,7 +163,7 @@ export default function HealthFitnessScreen({
     return (
       <ScrollView
         contentContainerStyle={styles.content}
-        accessibilityLabel="Loading your fitness overview"
+        accessibilityLabel={isCoachEmbed ? 'Loading coach insights' : 'Loading your fitness overview'}
       >
         <View style={styles.heroBlock}>
           <ActivityBars targets={targets} isLoading />
@@ -243,17 +245,21 @@ export default function HealthFitnessScreen({
         }
         tone={tone}
         onPress={isCoachEmbed ? undefined : () => goToMetricDetail('RESTING_HEART_RATE_BPM')}
+        // Its own read may still be out, or have failed: then nobody knows, and a dash stands there.
+        emptyText={isCoachEmbed && !rhrQuery.data ? '—' : noneOf('resting heart rate')}
       />
       <WorkoutsCard
         workoutSeries={findSeries(data, 'WORKOUT_DURATION_MIN')}
         tone={tone}
         onPress={isCoachEmbed ? undefined : () => goToMetricDetail('WORKOUT_DURATION_MIN')}
+        emptyText={noneOf('workouts')}
       />
       <BodyCard
         weightSeries={findSeries(data, 'BODY_WEIGHT_KG')}
         bodyFatSeries={findSeries(data, 'BODY_FAT_PCT')}
         tone={tone}
         onPress={isCoachEmbed ? undefined : () => goToMetricDetail('BODY_WEIGHT_KG')}
+        emptyText={noneOf('weight or body fat')}
       />
       <FitnessTrendCard
         series={findSeries(data, 'STEPS')}
@@ -261,6 +267,7 @@ export default function HealthFitnessScreen({
         tone={tone}
         reduceMotion={reduceMotion}
         onPress={isCoachEmbed ? undefined : () => goToMetricDetail('STEPS')}
+        emptyText={noneOf('steps')}
       />
 
       {aiPanelSlot}

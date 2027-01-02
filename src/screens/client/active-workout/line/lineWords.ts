@@ -1,4 +1,5 @@
 /** LINE-FRAME-M: every word of the "Line by line" pages, as SPEC.md lists them. Each page keeps its words together here. */
+import { timeSpoken, timeText } from '../../../../utils/workout/exerciseUnit';
 import type { SetNumbers } from './lineModel';
 
 /** A number stays with its unit on one line. */
@@ -24,7 +25,7 @@ export const lineWords = {
   names: 'Loading exercise names',
   // The list behind Start's dots: "3 sets × 10 reps · 35 lb · rest 1:00", as today's page says it.
   all: 'All exercises',
-  sets: (sets: number, count: number, timed: boolean) => `${sets} ${sets === 1 ? 'set' : 'sets'} × ${joined(count, timed ? 'sec' : count === 1 ? 'rep' : 'reps')}`,
+  sets: (sets: number, count: number, timed: boolean) => `${sets} ${sets === 1 ? 'set' : 'sets'} × ${timed ? timeText(count, '\u00a0') : joined(count, count === 1 ? 'rep' : 'reps')}`,
   weight: (pounds: number) => joined(pounds, 'lb'),
   // Now and Pair.
   set: (n: number, of: number) => `Set ${n} of ${of}`,
@@ -85,13 +86,13 @@ export const lineWords = {
   notDone: 'Not done',
 };
 
-/** "35 lb, 10 times", "10 times" for body weight, "40 sec" for a timed row; one is "1 time". */
+/** "35 lb, 10 times", "10 times" for body weight, "40 sec" or "20 min" for a timed row; one is "1 time". */
 export function numbersLine({ weight, reps, bw, timed }: SetNumbers): string {
-  const count = timed ? joined(reps, 'sec') : joined(reps, reps === 1 ? 'time' : 'times');
+  const count = timed ? timeText(reps, '\u00a0') : joined(reps, reps === 1 ? 'time' : 'times');
   return bw || (timed && !weight) ? count : `${joined(weight, 'lb')}, ${count}`;
 }
 /** The same as one sentence for a screen reader. */
 export function numbersSpoken({ weight, reps, bw, timed }: SetNumbers): string {
-  const count = timed ? `${reps} ${reps === 1 ? 'second' : 'seconds'}` : `${reps} ${reps === 1 ? 'time' : 'times'}`;
+  const count = timed ? timeSpoken(reps) : `${reps} ${reps === 1 ? 'time' : 'times'}`;
   return bw || (timed && !weight) ? count : `${weight} ${weight === 1 ? 'pound' : 'pounds'}, ${count}`;
 }

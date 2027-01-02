@@ -43,6 +43,7 @@ export default function UnreadBadge({
       <Text
         style={[styles.label, { color: semanticColors.textOnAccent }]}
         numberOfLines={1}
+        maxFontSizeMultiplier={1.2} // a 14 pt line in an 18 pt dot
       >
         {label}
       </Text>

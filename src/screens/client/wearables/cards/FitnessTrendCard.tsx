@@ -31,6 +31,8 @@ interface Props {
   readonly reduceMotion: boolean;
   readonly onPress?: () => void;
   readonly now?: number;
+  /** What stands here without a sample, for a coach who looks at a client. */
+  readonly emptyText?: string;
 }
 
 export default function FitnessTrendCard({
@@ -40,6 +42,7 @@ export default function FitnessTrendCard({
   reduceMotion,
   onPress,
   now,
+  emptyText,
 }: Props) {
   const toneTk = toneTokens(tone);
   const meta = metricMeta(metric);
@@ -78,8 +81,7 @@ export default function FitnessTrendCard({
     >
       {readout === null ? (
         <Text style={styles.prompt}>
-          Your {meta.label.toLowerCase()} trend will appear here once your tracker
-          has synced a few days of data.
+          {emptyText ?? `Your ${meta.label.toLowerCase()} trend will appear here once your tracker has synced a few days of data.`}
         </Text>
       ) : (
         <>

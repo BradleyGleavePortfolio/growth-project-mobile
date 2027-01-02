@@ -269,6 +269,21 @@ describe('the list', () => {
     for (const line of ['3 clients', '$540.00 / mo']) expect(style(within(card).getByText(line)).color).toBe(colors.graphite);
   });
 
+  it('a free package: "Free" and its clients, and no "$0.00" (LAST-MENDS-7)', async () => {
+    mockApi.list.mockResolvedValue({ data: [pkg({ title: 'First week free', priceCents: 0, billingInterval: 'one_time', monthlyRevenueCents: 0 })] });
+    const card = await (await LIST()).findByLabelText('Edit First week free');
+    expect([within(card).getByText('Free'), within(card).getByText('3 clients')]).toHaveLength(2);
+    expect(within(card).queryByText(/\$/)).toBeNull();
+  });
+
+  it('REAL-MENDS: the package everyone who joins gets says so, and no other', async () => {
+    const free = { priceCents: 0, billingInterval: 'one_time' as const, monthlyRevenueCents: 0 };
+    mockApi.list.mockResolvedValue({ data: [pkg({ ...free, title: 'Knee start', welcome: true }), pkg({ ...free, id: 'p2', title: 'First week', welcome: false }), pkg({ ...free, id: 'p3', title: 'Old one', welcome: true, status: 'archived' })] });
+    const view = await LIST();
+    expect(within(await view.findByLabelText('Edit Knee start, For everyone who joins')).getByText('For everyone who joins')).toBeTruthy();
+    expect([view.getByLabelText('Edit First week'), view.getByLabelText('Edit Old one')]).toHaveLength(2);
+  });
+
   // On a 320 pt phone the page has 272 pt, and "Packages" at 40 pt is 138 wide.
   it('at twice the text on a small phone the title stays whole and the state stands under the name', async () => {
     phone(320, 640, 2);

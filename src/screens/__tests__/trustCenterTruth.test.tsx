@@ -153,6 +153,14 @@ describe('who can see your data, rendered (U2, FW-COACH)', () => {
     expect(screen.queryByText(/Not your coach/)).toBeNull();
   });
 
+  it.each(['coach', 'owner', 'sub_coach', 'student'])('REFINE-3-3 what the spaces show: a %s reads of "other clients of your coach" only as a client', async (role) => {
+    mockUser = { ...CLIENT, role };
+    serve(consentBody());
+    const screen = await renderScreen();
+    expect(screen.getByText(/^Members of your community spaces — the content you choose to share there\./)).toBeTruthy();
+    expect(screen.queryAllByText(/your coach/i).length > 0).toBe(role === 'student');
+  });
+
   it('a client with a coach whose sharing did not load: the same line (it does not depend on switches)', async () => {
     mockUser = CLIENT;
     serve(new Error('offline'));

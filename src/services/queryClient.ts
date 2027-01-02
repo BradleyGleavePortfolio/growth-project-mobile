@@ -107,6 +107,8 @@ registerBlockSyncClient(queryClient); // FX-872: blocking and unblocking update 
  *   24h max age. Anything older is treated as cold and refetched on first
  *   subscribe. This bounds the staleness window for users who open the app
  *   once a week without ever connecting.
+ *   The list of the coach's workouts alone lives for seven days from the time
+ *   it was read (WORKOUTS_KEPT_MS): a gym in a basement has no signal.
  *
  * R15 / S6-P1: the persister key is namespaced by authenticated user id so a
  * shared device cannot hydrate user A's cache into user B's session. Before
@@ -128,6 +130,15 @@ export const QUERY_CACHE_KEY_PREFIX = 'TGP_RQ_CACHE_V1';
 export const QUERY_CACHE_BUSTER = 'tgp-rq-v4-exercises';
 
 export const QUERY_CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
+
+/** NO-SIGNAL-WORKOUT: the coach's workouts (useMyWorkoutAssignments), today's and those of the next days, for a gym without a signal. */
+const WORKOUTS_KEY = ['assignments', 'me'];
+const WORKOUTS_KEPT_MS = 7 * QUERY_CACHE_MAX_AGE;
+type SavedQuery = PersistedClient['clientState']['queries'][number];
+const isWorkouts = ({ queryKey }: SavedQuery) => queryKey.length === 2 && queryKey.every((part, i) => part === WORKOUTS_KEY[i]);
+/** What comes back from a file of this age: of one older than a day the workouts alone. They count from when they were read: each start writes the file anew. */
+const comesBack = (age: number) => (query: SavedQuery) =>
+  hasAnswer(query) && (isWorkouts(query) ? Date.now() - query.state.dataUpdatedAt <= WORKOUTS_KEPT_MS : age <= QUERY_CACHE_MAX_AGE);
 
 // Throttle disk writes so heavy cache churn doesn't hammer AsyncStorage.
 const QUERY_CACHE_THROTTLE_MS = 1000;
@@ -375,6 +386,7 @@ export function createIdentityPersistence(
 ): IdentityPersistence {
   const client = options.client ?? queryClient;
   keepWeights(client, QUERY_CACHE_MAX_AGE);
+  client.setQueryDefaults(WORKOUTS_KEY, { gcTime: WORKOUTS_KEPT_MS });
   const key = persisterKeyForUser(userId);
   let retired = false;
   let drainTimedOut = false;
@@ -515,18 +527,19 @@ export function createIdentityPersistence(
         subscribe();
         return 'empty';
       }
-      const expired = !persisted.timestamp || Date.now() - persisted.timestamp > QUERY_CACHE_MAX_AGE;
+      const age = persisted.timestamp ? Date.now() - persisted.timestamp : Infinity;
       const busted = persisted.buster !== QUERY_CACHE_BUSTER;
-      if (expired || busted) {
-        await removeBlob();
-        if (retired) return 'retired';
-        subscribe();
-        return 'empty';
-      }
       const cache = client.getQueryCache();
       const before = new Set(cache.getAll());
       try {
-        hydrate(client, { queries: persisted.clientState.queries.filter(hasAnswer), mutations: [] });
+        const queries = busted ? [] : persisted.clientState.queries.filter(comesBack(age));
+        if (busted || (age > QUERY_CACHE_MAX_AGE && !queries.length)) {
+          await removeBlob();
+          if (retired) return 'retired';
+          subscribe();
+          return 'empty';
+        }
+        hydrate(client, { queries, mutations: [] });
       } catch {
         // Whatever is in the file, the app opens. Of a half-read file nothing stays, in memory or on the phone.
         logger.warn('queryClient', 'the saved cache could not be brought back and is removed');

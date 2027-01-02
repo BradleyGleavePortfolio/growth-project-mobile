@@ -8,7 +8,7 @@ import { mealLine } from '../mealFoods';
 jest.mock('../../../services/foodLogQueue', () => ({ enqueue: jest.fn(async () => undefined), getQueueLength: jest.fn(async () => 0) }));
 jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: jest.fn() }, foodApi: {}, logApi: {} }));
 
-/** What Quick add stores for these two boxes ("Portion quantity", "Unit"), read back as a search gives it. */
+/** What Enter manually stores for these two boxes ("Portion quantity", "Unit"), read back as a search gives it. */
 async function typedIn(quantity: string, unit: string) {
   jest.mocked(enqueue).mockClear();
   await submitManualLogOffline({ foodName: 'Chili', calories: '420', protein: '30', carbs: '35', fat: '16', quantity, unit, date: '2026-12-25', mealType: 'lunch' });

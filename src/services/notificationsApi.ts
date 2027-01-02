@@ -19,6 +19,7 @@
 
 import { NOTIFICATIONS_MOCK_ENABLED } from '../config/featureFlags';
 import api from './api';
+import { askedTogether } from './requestTurns';
 import { logger } from '../utils/logger';
 
 let _lastKnownUnreadCount = 0;
@@ -107,10 +108,13 @@ const ALL_KINDS: NotificationKind[] = [
   'tip',
 ];
 
+/** The server sends these two by email only to somebody who turned that on (its column default is off). */
+const EMAIL_OFF_AT_FIRST: NotificationKind[] = ['message', 'check_in'];
+
 function defaultPreferences(): NotificationPreferences {
   const channels = {} as Record<NotificationKind, Record<NotificationChannel, boolean>>;
   for (const kind of ALL_KINDS) {
-    channels[kind] = { email: true, push: true, in_app: true };
+    channels[kind] = { email: !EMAIL_OFF_AT_FIRST.includes(kind), push: true, in_app: true };
   }
   return {
     channels,
@@ -128,11 +132,14 @@ function defaultPreferences(): NotificationPreferences {
 // switch are not offered (KIND_PREFS_PREFIX), and quiet hours are never sent:
 // the backend applies one fixed window to everyone (OR-113-5, QUIET_HOURS).
 
-/** Backend column prefix for each kind that has a real switch. */
+/**
+ * Backend column prefix for each kind that has a real switch. A missed check-in is told by the nudge, so its switch is
+ * the nudge's, as on Settings; no sender reads `missed_checkin_*`.
+ */
 export const KIND_PREFS_PREFIX: Partial<Record<NotificationKind, string>> = {
   message: 'message',
   milestone: 'milestone',
-  check_in: 'missed_checkin',
+  check_in: 'nudge_missed_checkin',
   build_week: 'build_week',
 };
 
@@ -142,7 +149,7 @@ const CHANNEL_SUFFIX: Record<NotificationChannel, string> = {
   email: 'email',
 };
 
-/** Flat backend row -> screen model. A missing or non-boolean column reads as on (the schema default). */
+/** Flat backend row -> screen model. A missing or non-boolean column reads as the schema's default. */
 export function preferencesFromBackend(row: unknown): NotificationPreferences {
   const r = row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
   const prefs = defaultPreferences();
@@ -152,7 +159,7 @@ export function preferencesFromBackend(row: unknown): NotificationPreferences {
     if (!prefix) continue;
     for (const channel of Object.keys(CHANNEL_SUFFIX) as NotificationChannel[]) {
       const v = r[`${prefix}_${CHANNEL_SUFFIX[channel]}`];
-      prefs.channels[kind][channel] = typeof v === 'boolean' ? v : true;
+      if (typeof v === 'boolean') prefs.channels[kind][channel] = v;
     }
   }
   return prefs;
@@ -511,6 +518,8 @@ export async function fetchNotifications(
   };
 }
 
+const readUnreadCount = askedTogether(() => api.get<{ count: number }>('/notifications/unread-count'));
+
 /**
  * Returns the count of unread notifications. Lightweight — suitable for
  * badge polling on a 30-second interval.
@@ -518,7 +527,7 @@ export async function fetchNotifications(
 export async function fetchUnreadCount(): Promise<number> {
   if (!NOTIFICATIONS_MOCK_ENABLED) {
     try {
-      const res = await api.get<{ count: number }>('/notifications/unread-count');
+      const res = await readUnreadCount();
       _lastKnownUnreadCount = Number(res.data?.count ?? 0);
       return _lastKnownUnreadCount;
     } catch {

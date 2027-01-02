@@ -58,7 +58,7 @@ describe('B-H05-1: no promise of alerts the server never sends', () => {
     expect(queryByText('Weekly Summary')).toBeNull();
     expect(queryByText('Daily Check-in')).toBeNull();
     // The real controls stay: notification preferences and haptics.
-    await fireEvent.press(getByLabelText('Notification preferences'));
+    await fireEvent.press(getByLabelText('Notification settings'));
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(queryByText('Haptics')).toBeTruthy();
   });

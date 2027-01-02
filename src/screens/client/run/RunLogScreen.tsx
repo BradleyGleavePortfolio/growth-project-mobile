@@ -17,7 +17,7 @@ import { keepRunDraft, loadRunDraft } from '../../../storage/runDraft';
 import { logger } from '../../../utils/logger';
 import { YOUR_COACH, atStart } from '../../../utils/userName';
 import { runPayload, type SavedRun, type UnitSystem } from '../../../utils/run/runLog';
-import { answersOf, canFinish, nextStep, runOf, stepsOf, withAnswer, type RunAnswers, type Step } from '../../../utils/run/runAnswers';
+import { answersOf, canFinish, leftOut, nextStep, runOf, stepsOf, withAnswer, type RunAnswers, type Step } from '../../../utils/run/runAnswers';
 import { trainCoachName } from '../train/TrainToday';
 import { lineColors } from '../active-workout/line/lineRules';
 import { LiveRun } from './LiveRun';
@@ -44,6 +44,8 @@ export default function RunLogScreen(): React.ReactElement {
   const [answers, setAnswers] = useState<RunAnswers>(() => (open ? answersOf(open) : {}));
   const [step, setStep] = useState<Step>('kind');
   const [saved, setSaved] = useState<SavedRun | null>(open ?? null);
+  // Typed on the page "Saved": kept here while a question stands in its place, and sent with every save.
+  const [words, setWords] = useState(open?.words ?? '');
   const [asking, setAsking] = useState(!open);
   const [sent, setSent] = useState<Sent>(open?.refused ? 'dead_letter' : open?.key ? 'kept' : 'sent');
   const [ready, setReady] = useState(!!open || !!start);
@@ -65,8 +67,8 @@ export default function RunLogScreen(): React.ReactElement {
     keepRunDraft(userId, a && canFinish(a) ? a : null).catch((err: unknown) => logger.warn('RunLog', 'the answers were not kept', err));
   }, [userId]);
 
-  const save = async (a: RunAnswers, words = saved?.words ?? '', fresh = `${userId}:${Date.now()}`): Promise<boolean> => {
-    const run = runOf(a, words);
+  const save = async (a: RunAnswers, fresh = `${userId}:${Date.now()}`): Promise<boolean> => {
+    const run = runOf(a, words.trim());
     if (!run || busy.current) return false;
     busy.current = true;
     const key = saved?.key ?? fresh;
@@ -84,7 +86,7 @@ export default function RunLogScreen(): React.ReactElement {
     }
     if (!saved && !start) keep(null);
     setSaved({ ...run, id: saved?.id ?? null, key, beganAt: null, writtenAt: null });
-    setAnswers(a);
+    setAnswers(leftOut(a, run));
     setAsking(false);
     setSent('sending');
     const slow = setTimeout(() => { if (here.current) setSent((was) => (was === 'sending' ? 'kept' : was)); }, SLOW_MS);
@@ -119,11 +121,11 @@ export default function RunLogScreen(): React.ReactElement {
   if (saved && !asking) {
     return (
       <RunSaved
-        run={saved} sent={sent} coach={coach} comment={comment} system={system}
+        run={saved} words={words} onWords={setWords} sent={sent} coach={coach} comment={comment} system={system}
         onChange={(to) => { setStep(to); setAsking(true); }}
-        onDone={(words) => {
-          if (words === undefined) navigation.goBack();
-          else void save(answers, words).then((kept) => { if (kept) navigation.goBack(); });
+        onDone={() => {
+          if (words.trim() === saved.words) navigation.goBack();
+          else void save(answers).then((kept) => { if (kept) navigation.goBack(); });
         }}
       />
     );
@@ -133,7 +135,7 @@ export default function RunLogScreen(): React.ReactElement {
       <LiveRun
         userId={userId} last={last} system={system} coach={coach} onUnits={onUnits} onClose={() => navigation.goBack()}
         // One name for one run: kept twice, because the app was closed in between, it is still one.
-        onSave={(a) => save(a, '', `${userId}:${a.clock?.startedAt}`)}
+        onSave={(a) => save(a, `${userId}:${a.clock?.startedAt}`)}
       />
     );
   }

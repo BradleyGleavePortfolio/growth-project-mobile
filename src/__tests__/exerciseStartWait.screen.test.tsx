@@ -22,6 +22,7 @@ let mockAssignment: unknown;
 jest.mock('../hooks/useWorkoutBuilder', () => ({
   useMyWorkoutAssignment: () => ({ data: mockAssignment, isLoading: false, isError: false, refetch: jest.fn(), isRefetching: false }),
 }));
+jest.mock('../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: false, haveIt: jest.fn(), ask: jest.fn(async () => undefined) }) }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-a', role: 'student', coach_id: 'coach-1' }) }));
 jest.mock('../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'coach-1', name: 'Sam Rivera' }] }) }));
 jest.mock('../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));

@@ -169,7 +169,7 @@ export default function WorkoutHistoryEditScreen() {
           <Text style={[styles.setHeaderText, { width: 36 }]}>Set</Text>
           <Text style={[styles.setHeaderText, { flex: 1 }]}>Weight (lb)</Text>
           {/* LS-928 B1: a saved timed exercise is edited in seconds (K3-S-41). */}
-          <Text style={[styles.setHeaderText, { flex: 1 }]}>{isTimedRow(exercise) ? 'Seconds' : 'Reps'}</Text>
+          <Text style={[styles.setHeaderText, { flex: 1 }]}>{isTimedRow(exercise) ? 'Time (s)' : 'Reps'}</Text>
         </View>}
         {(isRun(exIdx) ? [] : exercise.sets).map((set, setIdx) => <SetLogger key={`${cuts[exIdx] ?? 0}-${setIdx}`} set={set} exIdx={exIdx} setIdx={setIdx} onUpdate={updateSet} onToggleComplete={() => undefined} colors={colors} styles={styles} hideCompletion editable={!saving} timed={isTimedRow(exercise)}
           // The one set left in the workout has no remove: Train's "Delete this workout" removes a whole workout.

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, ThemeColors } from '../../../theme/ThemeProvider';
+import { radius } from '../../../theme/tokens';
 import { errorMessage } from '../../../types/common';
 import { successTap, warningTap } from '../../../utils/haptics';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
@@ -210,7 +211,6 @@ export function TimelineTab({
 export const makeTlStyles = (colors: ThemeColors) =>
   StyleSheet.create({
   container: {
-    paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 20,
   },
@@ -246,7 +246,7 @@ export const makeTlStyles = (colors: ThemeColors) =>
   iconCircle: {
     width: 32,
     height: 32,
-    borderRadius: 4, // radius.lg
+    borderRadius: radius.control,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -299,7 +299,7 @@ export const makeTlStyles = (colors: ThemeColors) =>
     minWidth: 120,
     marginTop: 6,
     paddingHorizontal: 14,
-    borderRadius: 4,
+    borderRadius: radius.button,
     borderWidth: 1,
     borderColor: colors.primary,
     justifyContent: 'center',
@@ -325,7 +325,7 @@ export const makeTlStyles = (colors: ThemeColors) =>
     minHeight: 48,
     marginTop: 10,
     paddingHorizontal: 16,
-    borderRadius: 12, // radius.button
+    borderRadius: radius.button,
     borderWidth: 1,
     borderColor: colors.primaryDark,
   },

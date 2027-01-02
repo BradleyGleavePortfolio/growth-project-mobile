@@ -237,6 +237,7 @@ function PackagePaywallSheet({
             key={pkg.id}
             onPress={() => onSubscribe(pkg.id)}
             style={[styles.packageRow, { backgroundColor: sc.bgSurface, borderColor: sc.border, borderLeftColor: palette.camel }]}
+            accessibilityRole="button"
             testID={`paywall-package-${pkg.id}`}
           >
             <Text style={[styles.packageName, { color: sc.textPrimary }]}>{pkg.name}</Text>

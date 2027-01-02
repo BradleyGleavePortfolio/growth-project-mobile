@@ -1,11 +1,11 @@
 /**
- * D10-BUILD-INBOX (owner #196-D10, K2 Style B): the coach Messages tab shows Roman's drafts card only while Stream 2
- * drafts wait, its button opens the Pending AI drafts screen, the page is the app page (owner #197-E6), and the
- * drafts screen counts drafts by kind.
+ * D10-BUILD-INBOX (owner #196-D10, K2 Style B): the coach Messages tab shows Roman's drafts only while Stream 2
+ * drafts wait, as one line that opens the Pending AI drafts screen (INBOX-LOOK), and the page is the app page under the
+ * green top of Clients (owner #197-E6).
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.mock('../../../theme/ThemeProvider', () => ({
@@ -45,8 +45,8 @@ jest.mock('@react-navigation/native', () => ({
 
 import MessagesScreen from '../MessagesScreen';
 import PendingAiDraftsScreen from '../PendingAiDraftsScreen';
-import { draftKinds } from '../inboxStyleB';
-import { coachInboxB } from '../../../theme/tokens';
+import { draftChips, romanDraftsCount } from '../romanDraftsCount';
+import { coachInboxB, lightTokens } from '../../../theme/tokens';
 import type { AiActionDraftRow } from '../../../api/types/coachAiExecution';
 
 const row = (id: string, capability: string) => ({ id, capability, status: 'pending', payload: {} }) as unknown as AiActionDraftRow;
@@ -70,19 +70,36 @@ beforeEach(() => {
 });
 
 it('counts Stream 2 drafts by kind, as the coach Home does', () => {
-  expect(draftKinds(queue)).toEqual({ total: 3, kinds: [{ count: 2, label: 'Workouts' }, { count: 1, label: 'Nudge' }] });
-  expect(draftKinds([])).toEqual({ total: 0, kinds: [] });
+  const of = (rows: AiActionDraftRow[]) => { const c = romanDraftsCount(rows, 'ok', null); return { total: c.waiting, kinds: draftChips(c.kinds) }; };
+  expect(of(queue)).toEqual({ total: 3, kinds: [{ count: 2, label: 'Workouts' }, { count: 1, label: 'Nudge' }] });
+  expect(of([])).toEqual({ total: 0, kinds: [] });
 });
 
-it('shows Roman\'s drafts while drafts wait; the button opens the Pending AI drafts screen', async () => {
+it('shows Roman\'s drafts as one line while drafts wait; the line opens the Pending AI drafts screen', async () => {
   mockDrafts.mockReturnValue({ data: { drafts: queue } });
   const view = await draw(<MessagesScreen />);
-  expect(await view.findByText('Roman has 3 drafts ready')).toBeTruthy();
-  expect(view.getByText('2 Workouts')).toBeTruthy();
-  expect(view.getByText('1 Nudge')).toBeTruthy();
+  const line = await view.findByTestId('inbox-roman-drafts');
+  expect(within(line).getByText('Roman has 3 drafts ready')).toBeTruthy();
+  expect(within(line).queryByText(/Workout|Nudge|Approve/)).toBeNull(); // the kinds and the large button stand on Home
   fireEvent.press(view.getByRole('button', { name: "Approve Roman's drafts, 3" }));
   expect(mockNavigate).toHaveBeenCalledWith('ClientsStack', { screen: 'PendingAiDrafts', initial: false });
   expect(mockDrafts).toHaveBeenCalledWith({ enabled: true });
+});
+
+it('INBOX-LOOK: the title, the number of new messages, the buttons and the search stand on the green top of Clients', async () => {
+  mockDrafts.mockReturnValue({ data: { drafts: queue } });
+  mockCounts.mockResolvedValue({ data: { total: 2, by_client: { 'client-1': 2 } } });
+  const view = await draw(<MessagesScreen />);
+  const top = within(await view.findByTestId('inbox-top'));
+  expect(await top.findByText('2 unread messages')).toBeTruthy();
+  expect(top.getByRole('header', { name: 'Messages' })).toBeTruthy();
+  expect(top.getByLabelText('Search clients')).toBeTruthy();
+  expect(top.queryByTestId('inbox-roman-drafts')).toBeNull();
+  const grounds = (n: unknown): unknown[] => { // the top's own ground, read from what is drawn
+    const node = n as { props?: { style?: never }; children?: unknown[] | null };
+    return node?.props ? [(StyleSheet.flatten(node.props.style) as { backgroundColor?: string } | undefined)?.backgroundColor, ...(node.children ?? []).flatMap(grounds)] : [];
+  };
+  expect(grounds(view.getByTestId('inbox-top'))).toContain(lightTokens.surface.masthead);
 });
 
 it('draws no card when nothing waits', async () => {
@@ -109,14 +126,13 @@ it('sits on the app page (owner #197-E6)', async () => {
   expect(String(bg).toUpperCase()).toBe('#FFFDF8');
 });
 
-it('the drafts screen says how many wait, counts them by kind, and Back goes back', async () => {
+it('the drafts screen says how many wait, with no tiles under it, and Back goes back', async () => {
   mockDrafts.mockReturnValue({ data: { drafts: queue }, isLoading: false, isError: false, isFetching: false, error: null, refetch: jest.fn() });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await render(<QueryClientProvider client={qc}><PendingAiDraftsScreen /></QueryClientProvider>);
   expect(await view.findByText('3 drafts to review')).toBeTruthy();
   expect(view.getByText('Roman')).toBeTruthy();
-  expect(view.getByLabelText('2 Workouts')).toBeTruthy();
-  expect(view.getByLabelText('1 Nudge')).toBeTruthy();
+  expect([view.queryByLabelText('2 Workouts'), view.queryByLabelText('1 Nudge')].map(Boolean)).toEqual([false, false]);
   expect(StyleSheet.flatten(view.getByTestId('pending-ai-drafts-screen').props.style).backgroundColor).toBe(coachInboxB.page);
   fireEvent.press(view.getByRole('button', { name: 'Back' }));
   expect(mockGoBack).toHaveBeenCalled();

@@ -6,6 +6,7 @@ import HapticPressable from '../../../components/HapticPressable';
 import { MixDrawing, PartDrawing, PlateDrawing, StartDrawing, Tray } from '../../../components/builtMeal/MealDrawing';
 import { movesOn, picksOf, startOf, startTotal, startWords, stepsOf, totalOf } from '../../../lib/builtMeal/rules';
 import type { BuiltMeal, Menu } from '../../../lib/builtMeal/types';
+import { dayLeft } from '../../../utils/log/foodTimeline';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { gold, layout, radius, typography, withAlpha } from '../../../theme/tokens';
 import { HUGE, LARGE, type } from './frame';
@@ -14,11 +15,19 @@ import { asPicked, leftWords, num, numberless, startHasKcal, stepKcal, stepWords
 
 export interface Day { today: boolean; target: { kcal: number; protein_g: number }; eaten: { kcal: number; protein_g: number }; meals: { label: string; kcal: number }[] }
 
+/** What the day says once this meal is logged (dayLeft); `left` is below 0 where it passes the target. */
+export function leftWith(day: Day, meal: { kcal: number; protein_g: number }): { left: number; protein: number } {
+  const fuel = (x: { kcal: number; protein_g: number }) => ({ calories: x.kcal, protein: x.protein_g });
+  const after = dayLeft(fuel(day.target), fuel(day.eaten), fuel(meal));
+  return after ? { left: after.over ? -after.kcal : after.kcal, protein: after.protein } : { left: 0, protein: 0 };
+}
+
 const ART = 58;
 
 export default function WholeMeal({ menu, meal, was, day, usual, scale, onOpen }: {
   menu: Menu; meal: BuiltMeal; /** The meal this page was opened with: what is different now is marked. */ was?: BuiltMeal; day: Day | null; scale: number; onOpen: (key: string) => void;
-  usual?: { kcal: number; on: boolean; onToggle: () => void };
+  /** `same`: this meal is the usual already. `kcal`: of the usual there is. No `onToggle`: it is said, without a switch. */
+  usual?: { kcal?: number; same: boolean; on: boolean; onToggle?: () => void };
 }) {
   const sc = useTheme().semanticColors;
   const [ink, muted] = [{ color: sc.textPrimary }, { color: sc.textMuted }];
@@ -27,6 +36,8 @@ export default function WholeMeal({ menu, meal, was, day, usual, scale, onOpen }
   const kcal = totalOf(menu, meal).kcal;
   // A length has no calories of its own: it is said with its bread.
   const joined = !!start && !startHasKcal(menu, start) && movesOn(steps[0]);
+  const usualLabel = usual?.same ? `Your usual at ${menu.name}` : 'Make this your usual';
+  const beside = usual?.kcal !== undefined && !usual.same ? usualWords(kcal, usual.kcal) : '';
 
   const line = (key: string, label: string, art: React.ReactNode, said: string, n: string | null, more: { list?: string; changed?: boolean; notes?: string[] } = {}) => (
     <HapticPressable key={key} onPress={() => onOpen(key)} disableAnimation accessibilityRole="button" testID={`built-line-${key}`}
@@ -64,9 +75,11 @@ export default function WholeMeal({ menu, meal, was, day, usual, scale, onOpen }
         return line(step.key, step.short, asItComes ? <StartDrawing menu={menu} start={meal.start} size={ART} /> : art(keys, step.groups.length === 1 && !!step.groups[0].shared), said, start && !(asItComes && step.comes_with) ? stepKcal(menu, meal, step) : null,
           { list, notes, changed: !!was && (asPicked(was, step) !== asPicked(meal, step) || (joined && i === 0 && was.start !== meal.start)) });
       })}
-      {usual ? (
-        <HapticPressable onPress={usual.onToggle} disableAnimation accessibilityRole="switch" accessibilityState={{ checked: usual.on }} accessibilityLabel={`Make this your usual. ${usualWords(kcal, usual.kcal)}`} style={[s.usual, { borderColor: sc.border }]} testID="built-usual">
-          <View style={s.grow}><Text style={[type.label, ink]}>Make this your usual</Text><Text style={[type.small, muted]}>{usualWords(kcal, usual.kcal)}</Text></View>
+      {usual && !usual.onToggle ? (
+        <View style={[s.usual, { borderColor: sc.border }]} testID="built-is-usual"><Text style={[type.label, s.grow, ink]}>{usualLabel}</Text></View>
+      ) : usual ? (
+        <HapticPressable onPress={usual.onToggle} disableAnimation accessibilityRole="switch" accessibilityState={{ checked: usual.on }} accessibilityLabel={beside ? `${usualLabel}. ${beside}` : usualLabel} style={[s.usual, { borderColor: sc.border }]} testID="built-usual">
+          <View style={s.grow}><Text style={[type.label, ink]}>{usualLabel}</Text>{beside ? <Text style={[type.small, muted]}>{beside}</Text> : null}</View>
           <Toggle on={usual.on} />
         </HapticPressable>
       ) : null}
@@ -84,19 +97,18 @@ function DayCard({ day, kcal, protein, noun, scale }: { day: Day; kcal: number; 
   const sc = useTheme().semanticColors;
   const on = { color: sc.textOnAccent };
   const soft = withAlpha(sc.textOnAccent, 0.86);
-  const left = day.target.kcal - day.eaten.kcal - kcal;
-  const protLeft = Math.round(day.target.protein_g - day.eaten.protein_g - protein);
+  const { left, protein: protLeft } = leftWith(day, { kcal, protein_g: protein });
   const before = day.meals.length === 1 ? day.meals[0].label : 'So far';
   const parts = [
     { key: 'before', words: `${before} ${num(Math.round(day.eaten.kcal))}`, n: day.eaten.kcal, color: sc.data.plannedOnDark },
     { key: 'this', words: `This ${noun} ${num(kcal)}`, n: kcal, color: gold[300] },
-    { key: 'left', words: `Left ${num(Math.round(left))}`, n: left, color: withAlpha(sc.textOnAccent, 0.3) },
+    { key: 'left', words: `Left ${num(left)}`, n: left, color: withAlpha(sc.textOnAccent, 0.3) },
   ].filter((p) => p.n > 0);
   return (
     <View style={[s.day, { backgroundColor: sc.surface.forestBand }]} testID="built-day" accessible
-      accessibilityLabel={[leftWords(Math.round(left), day.today), protLeft > 0 ? `${num(protLeft)} g protein left` : 'protein reached', ...parts.map((p) => p.words)].join(', ')}>
+      accessibilityLabel={[leftWords(left, day.today), protLeft > 0 ? `${num(protLeft)} g protein left` : 'protein reached', ...parts.map((p) => p.words)].join(', ')}>
       <View style={s.dayHead}>
-        <Text maxFontSizeMultiplier={1.3} style={[typography.h2, s.dayTitle, on]}>{leftWords(Math.round(left), day.today)}</Text>
+        <Text maxFontSizeMultiplier={1.3} style={[typography.h2, s.dayTitle, on]}>{leftWords(left, day.today)}</Text>
         <Text style={[type.meta, on]}>{protLeft > 0 ? `${num(protLeft)} g protein left` : 'Protein reached'}</Text>
       </View>
       <View style={s.bar}>{parts.map((p) => <View key={p.key} style={[s.piece, { flexGrow: p.n, backgroundColor: p.color }]} />)}</View>

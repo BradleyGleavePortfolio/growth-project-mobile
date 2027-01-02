@@ -16,9 +16,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, LayoutAnimation, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Navigation from '@react-navigation/native';
-import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
+import { CormorantGaramond_400Regular_Italic } from '@expo-google-fonts/cormorant-garamond/400Regular_Italic';
+import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
 import api, { logApi } from '../../services/api';
 import { mealTemplatesApi } from '../../api/mealTemplatesApi';
 import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
@@ -42,7 +43,7 @@ import type { FoodLog, MealType } from '../../types';
 import { addDays, formatDate, getTodayString } from '../../utils/date';
 import { assignmentDay } from '../../utils/workout/workoutDay';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
-import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, type DaySlot, type PastDay } from '../../utils/log/foodDay';
+import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, newestReads, nextSlot, weekBefore, type DaySlot, type PastDay } from '../../utils/log/foodDay';
 import { buildTimeline, clockOf, dayLeft, mealOfClock, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
 import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
@@ -182,16 +183,27 @@ export default function FoodDayView(p: FoodDayViewProps) {
   // failed) keeps her plan or her usual day; with no answer yet data is undefined and the error block below shows.
   const usualDay = !p.coached || (plan.data !== undefined && plans.length === 0);
   // The seven days before the shown day, read like the search sheet's Recent (useFoodBrowse). A day
-  // that fails to read is left out; with none read there is no usual day.
+  // that fails to read is as the phone last held it, or left out; with none there is no usual day.
   // UI-3b (owner 10-19): a coached client whose plan read comes back with no plan gets the same usual day.
+  const client = useQueryClient();
+  const dates = weekBefore(p.selectedDate);
+  // FOOD-DAYS: the days the phone holds already, from a read of this day or of another one.
+  const held = () => newestReads(client.getQueryCache().findAll({ queryKey: ['food', 'usual-day'] })
+    .map((q) => ({ at: q.state.dataUpdatedAt, days: q.state.data as PastDay[] | undefined })));
   const past = useQuery({
     queryKey: ['food', 'usual-day', p.selectedDate],
     enabled: usualDay,
     staleTime: 5 * 60 * 1000,
+    // The held days stand in for the week while it is read, when they say what the page is: a usual meal in them stays one
+    // with more days; without one, all but one of the days must be here.
+    placeholderData: () => {
+      const days = held();
+      const kept = dates.flatMap((d) => days.get(d) ?? []);
+      return kept.length >= dates.length - 1 || buildUsualDay(kept, []).slots.length > 0 ? kept : undefined;
+    },
     queryFn: async (): Promise<PastDay[]> => {
-      const dates = Array.from({ length: 7 }, (_, i) => addDays(p.selectedDate, -(i + 1)));
       const read = await Promise.allSettled(dates.map((d) => logApi.getDaily(d)));
-      return read.flatMap((r, i) => (r.status === 'fulfilled' ? [{ date: dates[i], entries: r.value.data?.entries ?? [] }] : []));
+      return read.flatMap((r, i) => (r.status === 'fulfilled' ? [{ date: dates[i], entries: r.value.data?.entries ?? [] }] : held().get(dates[i]) ?? []));
     },
   });
   // Each food carries the plan or usual meal it was logged for (FOODLINK), so the day is rebuilt from the server's log.
@@ -239,7 +251,11 @@ export default function FoodDayView(p: FoodDayViewProps) {
     lastDone.current = doneCount;
   }
 
-  const loading = !!p.dayLoading || (p.ready && ((p.coached && plan.isLoading) || (usualDay && past.isPending)));
+  // FOOD-DAYS: the day does not wait for the week before it (FirstDay's `waiting`); only Home's asked meal does, until it is known.
+  const waiting = p.ready && usualDay && past.isPending;
+  const askedUnknown = !!p.askedMeal && usualDay && (past.isPending || past.isPlaceholderData)
+    && !day?.slots.some((x) => x.mealType === p.askedMeal && x.logs.length === 0);
+  const loading = !!p.dayLoading || (p.ready && ((p.coached && plan.isLoading) || askedUnknown));
   // HOME-NEXT-STEP: Home's "Log lunch". A lunch of the plan or the usual day still to eat is the day's large card, with its own button;
   // with none, the sheet opens on that meal.
   const [asked, setAsked] = useState<{ meal: MealType; on: string } | null>(null);
@@ -294,7 +310,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   // C_first (coachless, or coached with no plan, and no usual meal yet), a day that did not load, a plan that did not.
   if (!day || !p.ready) {
     return (
-      <FirstDay s={s} masthead={masthead} leftLine={leftLine} isToday={isToday} failed={!p.ready} problem={p.problem} notice={planNotice} loggedBefore={!!past.data?.some((d) => d.entries.length > 0)} counted={counted} refused={refused}
+      <FirstDay s={s} masthead={masthead} leftLine={leftLine} isToday={isToday} waiting={waiting} failed={!p.ready} problem={p.problem} notice={planNotice} loggedBefore={!!past.data?.some((d) => d.entries.length > 0)} counted={counted} refused={refused}
         nowMin={nowMin} workout={workout} drawn={drawn} reduced={reduced} notes={p.notes} water={p.water} menu={p.menu} totals={p.totals} photoOf={photoOf}
         onSomethingElse={p.onSomethingElse} onEditFood={p.onEditFood} onPhotoOfMeal={p.onPhotoOfMeal} />
     );
@@ -341,6 +357,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
     </View>
   ) : null);
 
+  const repeatWords = (x: DaySlot) => (x.usual ? `Repeat ${dayWord(x.usual.meal.date, yesterday)}'s ${x.mealType}` : '');
   const slotRow = (x: DaySlot, min: number | null) => {
     const isDone = x.logs.length > 0;
     const waiting = x.logs.filter((l) => l.offline === 'waiting');
@@ -370,6 +387,17 @@ export default function FoodDayView(p: FoodDayViewProps) {
         </HapticPressable>
         {photoRow(s, photoOf(x.logs), x.label, drawn)}
         {door(x)}
+        {/* LAST-MENDS-2: other foods filled this meal; the usual one is still one tap away, where the meal stands. */}
+        {isDone && x.usual ? (
+          <View style={s.linkRow}>
+            <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>
+            <HapticPressable intent="light" disableAnimation disabled={p.saving} onPress={() => p.onRepeat(x)} accessibilityRole="button"
+              accessibilityLabel={repeatWords(x)} accessibilityState={{ disabled: p.saving }} testID={`food-day-repeat-${x.key}`}
+              containerStyle={[s.linkStart, s.linkWraps]} style={[s.link, s.linkStart]}>
+              <Text style={s.linkText}>{repeatWords(x)}</Text>
+            </HapticPressable>
+          </View>
+        ) : null}
         {expanded ? foodRows(s, x.logs, p.onEditFood) : null}
       </View>
     );
@@ -386,7 +414,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
         <View style={s.card} testID="food-day-card">
           {x.usual ? <Text style={s.cardText}>{loggedOn(x.usual.days, yesterday)}</Text> : <PlanFoods meal={x.name} foods={x.foods} few={5} />}
           {!x.usual && x.label === 'Pre-workout' && workoutLine ? <Text style={s.cardMeta}>{workoutLine}</Text> : null}
-          <PrimaryButton label={x.usual ? `Repeat ${dayWord(x.usual.meal.date, yesterday)}'s ${x.mealType}` : 'Ate it as planned'} loading={p.saving}
+          <PrimaryButton label={x.usual ? repeatWords(x) : 'Ate it as planned'} loading={p.saving}
             haptic={false} wrap style={s.cardPrimary} testID="food-day-primary" onPress={() => (x.usual ? p.onRepeat(x) : p.onLogPlanned(x))} />
           <View style={twoLinks ? s.links : undefined}>
             {twoLinks ? (
@@ -615,6 +643,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   // pill (.c-tag: Inter 600 10/1.4, tracked 1, ink on gold, radius 999, padding 1 7, 6 after the label).
   linkRow: { flexDirection: 'row', paddingLeft: gutter, marginTop: -12 },
   linkStart: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  linkWraps: { flexShrink: 1, minWidth: 0 },
   photoLine: { flexDirection: 'row', paddingLeft: gutter, marginTop: -4, paddingBottom: 12 },
   headRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   pill: { borderRadius: radius.chip, backgroundColor: gold[300], paddingHorizontal: 7, paddingVertical: 1 },
@@ -642,4 +671,10 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   paperBone: { height: 12, borderRadius: radius.button, backgroundColor: sc.data.trackLight },
   paperBoneShort: { width: '55%' },
   paperBoneLong: { width: '90%', height: 22, marginTop: 10 },
+  // FOOD-DAYS: the places of a usual day on its way: its title, its lines, its next meal's card.
+  waitTitle: { height: 30, width: '60%', marginTop: 11, marginBottom: 5 },
+  waitLines: { height: 42, width: '85%', marginTop: 24 },
+  waitName: { height: 44, width: '90%', marginTop: 10 },
+  waitMeta: { width: '70%', marginTop: 10 },
+  waitCard: { height: 188, marginTop: 6, borderRadius: 16, marginLeft: wideCard ? -(gutter + RAIL + 8) : 0 },
 });

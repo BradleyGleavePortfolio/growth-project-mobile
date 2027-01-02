@@ -194,7 +194,7 @@ it('what is read, and in which order: the bar, the name, the line, each exercise
   // The page of one exercise, from its top to its end.
   await openRow(v, 0);
   expect(spoken(v.getByTestId('builder-exercise-page') as unknown as Node)).toEqual([
-    'Back', 'Full body A', 'Saved as you change it.', 'Swap exercise', 'A', 'Back Squat', 'Legs \u00b7 Barbell', 'Count by', 'Reps', 'Seconds',
+    'Back', 'Full body A', 'Saved as you change it.', 'Swap exercise', 'A', 'Back Squat', 'Legs \u00b7 Barbell', 'Count by', 'Reps', 'Time',
     ...['Sets', 'Reps'].flatMap((l) => [l, `Decrease ${l.toLowerCase()}`, l, `Increase ${l.toLowerCase()}`]),
     'Load in lb', 'Decrease load', 'Load in pounds', 'Increase load', 'Rest', 'Decrease rest', 'Rest, 1 minute', 'Increase rest',
     'Note for the client', 'Note for Back Squat', 'Your client sees, A, Back Squat, 3 sets of 10', 'Remove from this workout', 'Done',
@@ -429,7 +429,7 @@ describe('on the phone', () => {
       expect(Math.round(end(area))).toBeLessThanOrEqual(Math.round(at('builder-exercise-page-footer').y));
       expect(area.height).toBeGreaterThan(height * 0.4);
       expect(buttons.filter((b) => b.width < 43.5 || b.height < 43.5 || b.x < 0 || wide(b) > width).map((b) => b.part.props.accessibilityLabel ?? said(b.part))).toEqual([]);
-      expect(['Rounds', 'Seconds', 'Load in lb', 'Rest'].map((w) => Math.round(inside(card).find((p) => p.part.type === 'Text' && said(p.part) === w)!.height / (26 * fontScale)))).toEqual([1, 1, 1, 1]);
+      expect(['Rounds', 'Time', 'Load in lb', 'Rest'].map((w) => Math.round(inside(card).find((p) => p.part.type === 'Text' && said(p.part) === w)!.height / (26 * fontScale)))).toEqual([1, 1, 1, 1]);
       expect(inside(card).filter((p) => p.x < card.x || wide(p) > wide(card)).map((p) => p.part.props.accessibilityLabel)).toEqual([]);
       const last = buttons.filter((b) => b !== at('builder-exercise-done')).reduce((a, b) => (end(b) > end(a) ? b : a));
       const content = all[all.indexOf(area) + 1];
@@ -472,7 +472,7 @@ describe('on the phone', () => {
       const apart = (signed: Placed[]) => Math.max(...signed.map((s) => s.x)) - Math.min(...signed.map((s) => s.x));
       expect([apart(minus) < 1, apart(plus) < 1]).toEqual([true, true]); // under each other; the tool rounds to a third of a point
       expect(minus.concat(plus).filter((b) => b.x < card.x || wide(b) > wide(card))).toEqual([]);
-      const labels = ['Sets', 'Seconds', 'Load in lb', 'Rest'].map((w) => inside(card).find((p) => p.part.type === 'Text' && said(p.part) === w)!);
+      const labels = ['Sets', 'Time', 'Load in lb', 'Rest'].map((w) => inside(card).find((p) => p.part.type === 'Text' && said(p.part) === w)!);
       expect(labels.map((l) => Math.round(l.height / (26 * fontScale)))).toEqual([1, 1, 1, 1]);
       // Beside its buttons from 360 wide on with normal text, as drawn, and at 320 with smaller text.
       if (width / fontScale >= 360) expect(labels.filter((l, i) => wide(l) > minus[i].x || Math.abs(l.y + l.height / 2 - minus[i].y - 22) > 1)).toEqual([]);

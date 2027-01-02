@@ -46,6 +46,12 @@ function placeOf(menu: Menu, meal: Started, part: string): Place | undefined {
 
 export const pickOf = (meal: BuiltMeal, part: string): Pick | undefined => meal.picks.find((p) => p.part === part);
 
+/** The same start, count and picks, in whatever order they were tapped. */
+export function sameMeal(menu: Menu, a: BuiltMeal, b: BuiltMeal): boolean {
+  const said = (m: BuiltMeal) => [m.start, m.count ?? startOf(menu, m)?.count?.normal, ...m.picks.map((p) => `${p.part}:${p.amount}`).sort()].join(' ');
+  return said(a) === said(b);
+}
+
 /** The picks of a group, in the order they were tapped. */
 export const picksOf = (meal: BuiltMeal, group: MenuGroup): Pick[] =>
   meal.picks.filter((p) => group.parts.some((row) => row.part === p.part));

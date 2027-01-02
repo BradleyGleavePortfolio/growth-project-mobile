@@ -10,9 +10,10 @@ export interface RawFoodItem {
   calories_per_serving?: number;
   protein_g?: number;
   protein?: number;
-  carbs_g?: number;
+  // QUICK-ADD: null is "not known" (notKnown.ts).
+  carbs_g?: number | null;
   carbs?: number;
-  fat_g?: number;
+  fat_g?: number | null;
   fat?: number;
   serving_description?: string;
   serving_size?: string;
@@ -66,7 +67,7 @@ function inferNutrientBasis(item: RawFoodItem): NutrientBasis | undefined {
 // fields are missing — callers decide what to do (B4: stop silently
 // saving 0 as a calorie or macro value when the row had no number at all).
 function pickMacro(
-  per100g: number | undefined,
+  per100g: number | null | undefined,
   perServing: number | undefined,
   legacy?: number | undefined,
 ): number | null {
