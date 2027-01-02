@@ -97,6 +97,7 @@ import SetupNotice from "../../../components/coach/setup/SetupNotice";
 import { CsvFileError, shareCsvFile } from "../../../lib/money/csvFile";
 import { authEvents } from "../../../utils/authEvents";
 import KpiTile from "../../../components/command-center/KpiTile";
+import { FitText } from "../../../ui/text/FitText";
 import AlertRow from "../../../components/command-center/AlertRow";
 import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
 import { openInboxChat } from "../../../navigation/coachInbox";
@@ -1094,6 +1095,9 @@ function NetBlock({
   );
 }
 
+/** The half of a payout row that is its amount's: page and card take 33 at each side, 8 stay free before the words. */
+const halfRow = (width: number) => (width - 2 * 33) / 2 - 8;
+
 function PayoutsBlock({
   list,
   stripeActive,
@@ -1138,26 +1142,29 @@ function PayoutsBlock({
           }`}
         >
           <View style={styles.rowText}>
-            <Text style={styles.rowTitle}>
+            <FitText style={styles.rowTitle} room={halfRow}>
               {money(p.amountCents, p.currency)}
-            </Text>
+            </FitText>
             {p.failureMessage ? (
               <Text style={[styles.rowSub, styles.problem]}>
                 {p.failureMessage}
               </Text>
             ) : null}
           </View>
-          <View style={styles.rowEnd}>
+          <View style={styles.chargeRowEnd}>
             <Text
               style={[
                 styles.rowSub,
+                styles.rowEndText,
                 (p.status === "failed" || p.status === "canceled") &&
                   styles.problem,
               ]}
             >
               {PAYOUT_LABEL[p.status]}
             </Text>
-            <Text style={styles.rowSub}>{payoutDate(p.arrivalDate) ?? ""}</Text>
+            <Text style={[styles.rowSub, styles.rowEndText]}>
+              {payoutDate(p.arrivalDate) ?? ""}
+            </Text>
           </View>
         </View>
       ))}
@@ -1296,10 +1303,9 @@ export const makeStyles = (colors: ThemeColors) =>
       borderBottomColor: colors.border,
     },
     rowText: { flex: 1, marginRight: 8 },
-    rowEnd: { alignItems: "flex-end" },
     // A charge row's state label ("Waiting on your Stripe account") can be
     // long; it wraps inside at most half the row so the client name keeps the
-    // other half.
+    // other half. A payout row's words leave its amount the same half.
     chargeRowEnd: { alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" },
     rowEndText: { textAlign: "right" },
     rowTitle: {

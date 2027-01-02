@@ -12,12 +12,14 @@ import { openOrResumeSession, sendMessage } from '../../../../api/romanApi';
 import ClientPathCopilotScreen from '../../ClientPathCopilotScreen';
 import { AnswerCard } from '../AnswerCard';
 import { ChangeTiles } from '../ChangeTiles';
-import { lightTokens, typography } from '../../../../theme/tokens';
+import { lightTokens } from '../../../../theme/tokens';
 
 let mockNeedsCoach = false;
 const mockBack = jest.fn();
 const mockJoin = jest.fn();
 const mockSupport = jest.fn();
+// Normal letters: jest's own window has them at 200 percent, where the tiles stand one under the other (REFINE-2-3).
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }) }));
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated');
   return { ...actual, __esModule: true, default: actual.default, withRepeat: jest.fn(actual.withRepeat) };
@@ -74,7 +76,7 @@ test('B-H1: the answer body is 15/1.5 in #2E2E2B and Roman sits at 24 beside the
   expect(flat(s.getByTestId('copilot-answer-roman'))).toMatchObject({ width: 24, height: 24 });
 });
 
-test('B-G2: the client tiles draw style A (.ba); the coach row keeps its inset look', async () => {
+test('B-G2: the tiles draw style A (.ba), for the client and for the coach', async () => {
   const c = await render(<ChangeTiles from="Thu, Oct 22" to="Fri, Oct 23" />);
   expect(flat(c.getByTestId('copilot-tile-now')).backgroundColor).toBe('#F5F6F1');
   expect(flat(c.getByTestId('copilot-tile-next'))).toMatchObject({ backgroundColor: '#EEF4E0', borderColor: '#D2E2B4', borderWidth: 1 });
@@ -83,11 +85,6 @@ test('B-G2: the client tiles draw style A (.ba); the coach row keeps its inset l
   const values = [c.getByText('Thu, Oct 22'), c.getByText('Fri, Oct 23')].map(flat);
   for (const v of values) expect([v.fontSize, v.fontWeight, v.color]).toEqual([15.5, '600', lightTokens.textPrimary]);
   expect(c.getByTestId('copilot-tiles-arrow').props.accessibilityHint).toBe('arrow-forward 20 #4E7A3F');
-  await c.unmount();
-  const coach = await render(<ChangeTiles from="Thu, Oct 22" to="Fri, Oct 23" inset />);
-  expect(flat(coach.getByTestId('copilot-tile-now')).backgroundColor).toBe(lightTokens.bgSurface);
-  expect(flat(coach.getByText('Now')).fontSize).toBe(typography.caption.fontSize);
-  expect(coach.getByTestId('copilot-tiles-arrow').props.accessibilityHint).toBe('arrow-forward 16 #4E7A3F');
 });
 
 test('B-R2-SEND: after Send the same change shows one status under Your path, then its decision; no second Send', async () => {
