@@ -16,8 +16,11 @@ import { cardWords } from '../unpaid/unpaidWords';
 import { SEMI, useCardStyles } from './HomeParts';
 import { Place, type Heights, type Keep } from './keptPlaces';
 
-/** `focused`: the Home is in front. `pulled`: its own pull is on its way. `kept`, `keep`: the Home's kept places. */
-export function UnpaidCard({ focused, pulled, kept, keep }: { focused: boolean; pulled: boolean; kept: Heights | null; keep: Keep }): React.ReactElement | null {
+const NO_PLACES: Heights = {};
+const NOT_KEPT: Keep = () => undefined;
+
+/** `focused`: the Home is in front. `pulled`: its own pull is on its way. `kept`, `keep`: the Home's kept places; null: not read yet. */
+export function UnpaidCard({ focused, pulled, kept = NO_PLACES, keep = NOT_KEPT }: { focused: boolean; pulled: boolean; kept?: Heights | null; keep?: Keep }): React.ReactElement | null {
   const { items, failed, reload } = useUnpaid(focused);
   useEffect(() => { if (pulled) void reload(); }, [pulled, reload]);
   const waiting = failed ? [] : waitingOf(items);
