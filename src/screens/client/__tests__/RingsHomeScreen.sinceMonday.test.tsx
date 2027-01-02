@@ -1,6 +1,6 @@
 /**
  * SINCE-MONDAY: the first day back after a week away. The real Home over stand-ins for the server and the phone's queue;
- * the phone's own memory of the last open is real (prefsStorage).
+ * the phone's own memory of the last open is real (prefsStorage), and so are the cards of a failed payment and of "Renew now".
  */
 import React from 'react';
 import { AppState, Dimensions, type AppStateStatus } from 'react-native';
@@ -10,6 +10,8 @@ import { addDays, getTodayString } from '../../../utils/date';
 import { prefsStorage } from '../../../storage/mmkv';
 import { drawn } from '../../../testSupport/answers';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
+import { normalizeDunningStatus, type ClientDunningStatus } from '../../../entitlements/dunning/dunningApi';
+import { readRenewal, type Renewal } from '../../../lib/planRenewal';
 
 const mockNavigate = jest.fn();
 const mockHistory = jest.fn();
@@ -19,6 +21,8 @@ const mockUnsent = jest.fn();
 const mockSentSince = jest.fn();
 let mockWrote = 0;
 let mockAskOpen = false;
+let mockRenewal: Renewal | undefined;
+const mockDunning = { status: null as ClientDunningStatus | null, locked: false, updateCard: jest.fn(), messageCoach: jest.fn() };
 const mockUser: { id: string; coach_id: string | null; profile: object } = { id: 'u1', coach_id: 'c1', profile: {} };
 const mockDay = {
   foodLogs: [] as { mealType: string }[], dailyTotals: {} as Record<string, number>, waterOz: 67, selectedDate: '', hasLoadedDay: true,
@@ -40,7 +44,8 @@ jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
   useTodayCheckIn: () => mockRead(null), useHabits: () => mockRead([]), useHabitLogs: () => mockRead([]),
 }));
-jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }) }));
+jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active', renewal: mockRenewal, refreshEntitlement: jest.fn() }) }));
+jest.mock('../../../entitlements/dunning/DunningLockoutProvider', () => ({ useDunning: () => mockDunning }));
 jest.mock('../../../macros/macroDisplayStore', () => ({ useMacroDisplayMode: () => 'full' }));
 let mockFocused = true;
 const mockVisits = new Set<() => void>();
@@ -78,8 +83,8 @@ jest.mock('../../../components/home/PushPermissionCard', () => ({ onDue }: { onD
 });
 jest.mock('../../../components/home/CoachIntroductionBanner', () => () => null);
 jest.mock('../../../components/home/FullMacrosIntroCard', () => () => null);
-jest.mock('../../../components/renewal/RenewalHome', () => () => null);
-jest.mock('../../../entitlements/dunning/DunningBanner', () => ({ DunningBanner: () => null }));
+jest.mock('../../../components/PackageSelectionSheet', () => () => null);
+jest.mock('../../../api/clientPaymentsApi', () => ({ clientPaymentsApi: { getPurchases: async () => ({ ok: true, data: [] }), getPackages: async () => ({ ok: true, data: [] }) } }));
 jest.mock('../../../components/PendingInviteBanner', () => () => null);
 jest.mock('../../../components/join/FinishJoining', () => () => null);
 jest.mock('../../../components/coachless/CoachlessHomeSlot', () => () => null);
@@ -105,7 +110,10 @@ const startOfToday = () => new Date().setHours(0, 0, 0, 0);
 const clock = (at: number) => jest.useFakeTimers({ now: at, advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
   'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
   'requestAnimationFrame', 'cancelAnimationFrame'] });
-const foreground = () => act(async () => { [...appState].forEach((h) => h('active')); });
+const appSays = (...states: AppStateStatus[]) => act(async () => { for (const state of states) [...appState].forEach((h) => h(state)); });
+const foreground = () => appSays('background', 'active');
+/** Another page comes over Home, or the person is back on it. */
+const onHome = (focused: boolean) => act(async () => { mockFocused = focused; [...mockVisits].forEach((bump) => bump()); });
 /** Home as it stands once the phone's own store has answered and was told of this visit. */
 const home = async (visit = true) => {
   const view = await render(<HomeScreen />);
@@ -132,7 +140,8 @@ beforeEach(async () => {
     return { remove: () => appState.delete(handler as (s: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
   });
   AppState.currentState = 'active';
-  mockWrote = 0; mockAskOpen = false;
+  mockWrote = 0; mockAskOpen = false; mockFocused = true;
+  mockRenewal = undefined; mockDunning.status = null;
   mockUser.id = 'u1'; mockUser.coach_id = 'c1';
   Object.assign(mockDay, { foodLogs: [], dailyTotals: {}, selectedDate: getTodayString(), hasLoadedDay: true, loadError: null });
   mockHistory.mockResolvedValue({ data: [] });
@@ -184,20 +193,37 @@ describe('the first day back after a week away', () => {
     quiet();
   });
 
-  it('stays for the day, also when the app is opened again, and is gone the next day', async () => {
+  it('is for the one visit: once Home was left for a step, it is as ever', async () => {
+    await lastOpen(8);
+    mockWrote = 2;
+    await home();
+    expect(await screen.findByText(LINE)).toBeTruthy();
+    await onHome(false);
+    await onHome(true);
+    await drawn();
+    quiet();
+  });
+
+  it('is gone when the app was left, and when it is opened anew that day', async () => {
     await lastOpen(8);
     const first = await home();
     expect(await screen.findByText(LINE)).toBeTruthy();
+    clock(NOON + 5 * 3_600_000);
+    await foreground();
+    await drawn();
+    quiet();
     await first.unmount();
-    clock(NOON + 3 * 3_600_000);
-    const second = await home();
-    expect(await screen.findByText('Since Wednesday, October 28')).toBeTruthy();
-    await second.unmount();
-    clock(NOON + DAY);
-    mockDay.selectedDate = getTodayString();
-    mockAssignments.mockResolvedValue([given('A', 3)]);
     await home();
     quiet();
+  });
+
+  it('a glance at the phone\'s own notifications is the same visit: it stays', async () => {
+    await lastOpen(8);
+    await home();
+    expect(await screen.findByText(LINE)).toBeTruthy();
+    await appSays('inactive', 'active');
+    await drawn();
+    expect(screen.getByText('Since Wednesday, October 28')).toBeTruthy();
   });
 
   it('the app that was left open for the week says it too, on the return to it', async () => {
@@ -223,6 +249,26 @@ describe('the first day back after a week away', () => {
     await lastOpen(8);
     mockAskOpen = true;
     await home();
+    quiet();
+  });
+
+  const NO_DEBT = { enabled: true, state: 'none', lock_waived: false, plan_closed: false };
+  it.each([
+    ['a payment failed', 'Your payment did not go through', () => {
+      mockDunning.status = normalizeDunningStatus({ ...NO_DEBT, state: 'past_due', kind: 'payment', purchase_id: 'p1', amount_cents: 4900, currency: 'usd' });
+    }],
+    ['a plan ended unpaid', 'Strength has ended', () => {
+      mockDunning.status = normalizeDunningStatus({ ...NO_DEBT, ended_unpaid: { purchase_id: 'p1', plan_name: 'Strength', coach_name: 'Sam', amount_cents: 4900, currency: 'usd', failed_at: '2026-10-05T17:00:00.000Z', ended_at: '2026-10-19T17:00:00.000Z', kept_plan_name: null } });
+    }],
+    ['a plan ended, "Renew now"', 'Renew now', () => {
+      mockRenewal = readRenewal({ renewal: { state: 'ended', ended_at: '2026-10-30T10:00:00.000Z', popup_due: false, popup_step: null, banner_due: true, coach: { id: 'c1', first_name: 'Sam' }, house_coach: null } });
+    }],
+  ])('%s while the person was away: that card stands alone', async (_words, title, set) => {
+    await lastOpen(8);
+    mockWrote = 2;
+    set();
+    await home();
+    expect(await screen.findByText(title)).toBeTruthy();
     quiet();
   });
 
@@ -256,8 +302,8 @@ describe('on the phone itself', () => {
     ['375 by 667', [375, 667, 20, 0], [1, 1.3, 1.5]],
     ['390 by 844', [390, 844, 47, 34], [1, 1.5, 2]],
   ] as const)('%s: the button stands whole over the tab bar', async (_phone, [width, height, top, bottom], sizes) => {
-    await lastOpen(8);
     for (const fontScale of sizes) {
+      await lastOpen(8);
       const phone = { width, height, scale: 2, fontScale };
       Dimensions.set({ window: phone, screen: phone });
       const page = await render(<SafeAreaInsetsContext.Provider value={{ top, bottom, left: 0, right: 0 }}><HomeScreen /></SafeAreaInsetsContext.Provider>);
