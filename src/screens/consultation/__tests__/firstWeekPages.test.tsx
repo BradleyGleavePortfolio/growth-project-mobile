@@ -31,8 +31,8 @@ describe('11: the first page', () => {
   const page = (coachless: boolean) => render(
     <QuestionScreen screen={screenById('W1')!} answers={{}} progress={null} ctx={{ ...ctx, coachName: coachless ? null : 'Bradley', coachless }} now={NOW} onAnswer={noop} onNext={noop} onBack={noop} onFinishLater={noop} />);
   it.each([
-    [true, "I'm Roman. Before anything is built for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place."],
-    [false, "I'm Roman. Before Bradley builds anything for you, I'd like to understand you properly, the way a good trainer would at a first consultation. There are 12 short pages. You can pause at any point, and I'll keep your place."],
+    [true, 'I am Roman. Before anything is built for you, I should like to know you properly, as a good trainer would at a first consultation. There are 12 short pages. Pause at any point, and I will keep your place.'],
+    [false, 'I am Roman. Before Bradley builds anything for you, I should like to know you properly, as a good trainer would at a first consultation. There are 12 short pages. Pause at any point, and I will keep your place.'],
   ])('says the count (coachless: %s)', async (coachless, words) => {
     const r = await page(coachless);
     expect(r.getByText(words)).toBeTruthy();
@@ -71,7 +71,7 @@ describe('17: the targets of a client who chose to lose fat and whose health ans
   });
   it('with the steady minimum, both are said', () => {
     expect(macroRomanLine('fat_loss', null, true, true, true)).toBe(
-      `Here are your daily targets. ${WHY} I've kept this at a steady minimum so you have enough energy to train. Aim for close, not perfect.`);
+      `Here are your daily targets. ${WHY} I have kept it at a steady minimum so you have energy to train. Aim for close, not perfect.`);
   });
 });
 

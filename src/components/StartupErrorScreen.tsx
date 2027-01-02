@@ -16,8 +16,8 @@ import { STARTUP_CEILING_MS } from '../lib/startupTimebox';
 export type StartupErrorKind = 'server' | 'device';
 
 export const STARTUP_ERROR_COPY = {
-  server: "I couldn't reach the server. Your answers are safe.",
-  device: "I couldn't open your account on this phone. Nothing is lost.",
+  server: 'I cannot reach the server. Your answers are safe.',
+  device: 'I cannot open your account on this phone. Nothing is lost.',
   retry: 'Try again',
 } as const;
 

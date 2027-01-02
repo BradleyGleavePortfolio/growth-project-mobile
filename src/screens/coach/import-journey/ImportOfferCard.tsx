@@ -2,12 +2,11 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../theme/useTheme';
 import { radius, spacing, typography } from '../../../theme/tokens';
-import { ImportAddressForm, importJourneyCopy as t, importOfferQuestion } from './importJourneyCopy';
+import { importJourneyCopy as t } from './importJourneyCopy';
 import { ImportJourneyAction, ImportJourneyPortrait, ui, useImportHeadingFocus } from './importJourneyUI';
 
 type OfferPresentation = {
   romanEnabled: boolean;
-  addressForm?: ImportAddressForm;
   /** Only true for entry caused by an explicit user action, never a home impression. */
   focusOnMount?: boolean;
 };
@@ -27,7 +26,7 @@ export function ImportOfferCard(props: ImportOfferCardProps) {
       {props.romanEnabled && <ImportJourneyPortrait />}
       {props.variant !== 'resume' && (
         <Text ref={headingRef} accessibilityRole="header" style={[typography.h2, ui.text, { color: c.textPrimary }]}>
-          {props.variant === 'question' ? importOfferQuestion(props.romanEnabled, props.addressForm) : t('offer.value')}
+          {props.variant === 'question' ? t('offer.question') : t('offer.value')}
         </Text>
       )}
       <View style={[ui.actions, props.variant === 'resume' && styles.resumeAction]}>

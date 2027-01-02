@@ -141,10 +141,10 @@ describe('copy and defaults', () => {
   it('B4 long-road note: coached keeps the coach, coachless is never promised one (B-579-SOL-B-1)', async () => {
     const b3: Answers = { B3: { height_cm: 167.6, weight_lbs: 172, unit: 'imperial' }, G1: 'fat_loss', B4: 100 };
     const coached = await renderScreen('B4', b3, { firstName: 'Maya', coachName: 'Bradley', now: NOW });
-    expect(coached.getByTestId('goal-weight-note').props.children).toBe("That's a long road. Bradley will set milestones with you.");
+    expect(coached.getByTestId('goal-weight-note').props.children).toBe('A long road, then. Bradley will set milestones with you.');
     await coached.unmount();
     const solo = await renderScreen('B4', b3, { firstName: 'Maya', coachless: true, now: NOW });
-    expect(solo.getByTestId('goal-weight-note').props.children).toBe("That's a long road. Smaller milestones along the way will help.");
+    expect(solo.getByTestId('goal-weight-note').props.children).toBe('A long road, then. Smaller milestones along the way will help.');
   });
 
   it('P8 for a coachless client drops the coach line and keeps the physician step', async () => {
@@ -156,7 +156,7 @@ describe('copy and defaults', () => {
 
   it('W1 names the coach for a coached client and nobody for a coachless one (03)', async () => {
     const w1 = screenById('W1') as ScreenDef;
-    expect(fillCopy(w1.roman as string, { coachName: 'Bradley' })).toMatch(/^I'm Roman\. Before Bradley builds anything for you/);
-    expect(fillCopy(w1.roman as string, { coachless: true })).toMatch(/^I'm Roman\. Before anything is built for you/);
+    expect(fillCopy(w1.roman as string, { coachName: 'Bradley' })).toMatch(/^I am Roman\. Before Bradley builds anything for you/);
+    expect(fillCopy(w1.roman as string, { coachless: true })).toMatch(/^I am Roman\. Before anything is built for you/);
   });
 });

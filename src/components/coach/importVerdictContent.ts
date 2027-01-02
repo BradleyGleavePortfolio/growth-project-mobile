@@ -23,7 +23,7 @@ import { isTerminal, type DecodedRunStatus, type RunPhase, type RunReadStatus, t
 
 export const NOT_KNOWN_YET = 'Not known yet';
 /** The server sent a value this app version does not recognise (distinct from "not sent"). */
-export const NOT_RECOGNISED = 'Not recognised by this app version';
+export const NOT_RECOGNISED = 'Not recognized by this app version';
 
 /** status (+ mode) → headline + body. Legacy terminals are the extension's report, not a server check. */
 export const VERDICT_COPY: Record<RunReadStatus, { title: string; body: string }> = {
@@ -31,8 +31,8 @@ export const VERDICT_COPY: Record<RunReadStatus, { title: string; body: string }
   complete: { title: 'Import complete', body: 'The server checked this import and marked it complete.' },
   partial: { title: 'Import partly finished', body: 'Some of your data came across, but not all of it.' },
   blocked: { title: 'Import stopped — needs attention', body: 'The server stopped this import before it could finish.' },
-  failed: { title: 'Import didn’t finish', body: 'This import ended without bringing your data across.' },
-  cancelled: { title: 'Import cancelled', body: 'This import was cancelled before it finished.' },
+  failed: { title: 'Import not finished', body: 'This import ended without bringing your data across.' },
+  cancelled: { title: 'Import canceled', body: 'This import was canceled before it finished.' },
   timed_out: { title: 'Import stopped — took too long', body: 'This import went past its time limit and was stopped.' },
   success: { title: 'Import finished', body: 'The browser extension reported it finished.' },
 };
@@ -40,8 +40,8 @@ export const VERDICT_COPY: Record<RunReadStatus, { title: string; body: string }
 export const LEGACY_NOTE = 'Reported by the browser extension. The server did not check this result.';
 
 export const UNKNOWN_VERDICT = {
-  title: 'Import status not recognised',
-  body: 'This version of the app can’t read the status the server sent. Check again later or update the app.',
+  title: 'Import status not recognized',
+  body: 'This version of the app cannot read what the server sent. Check again later or update the app.',
 };
 
 export const PHASE_COPY: Record<RunPhase, string> = {
@@ -51,14 +51,14 @@ export const PHASE_COPY: Record<RunPhase, string> = {
 };
 
 export const REASON_COPY: Record<RunReasonCode, string> = {
-  reconciliation_not_performed: 'The copied data hasn’t been checked yet.',
-  cancelled_by_coach: 'You cancelled this import.',
+  reconciliation_not_performed: 'The copied data is not checked yet.',
+  cancelled_by_coach: 'You canceled this import.',
   deadline_exceeded: 'The import went past its time limit.',
   transfer_failed: 'Copying data from your previous platform failed.',
-  unresolved_family: 'Some kinds of data couldn’t be matched to TGP.',
+  unresolved_family: 'Some kinds of data have no match in TGP.',
   revoked: 'Access for this import was withdrawn.',
-  unresolved_identities: 'Some people couldn’t be matched to TGP accounts yet.',
-  relationship_unverified: 'Links between records couldn’t be checked.',
+  unresolved_identities: 'Some people have no matching TGP account yet.',
+  relationship_unverified: 'Links between records remain unchecked.',
   coverage_basis_unknown: 'It is not clear yet whether everything was found.',
 };
 
@@ -117,7 +117,7 @@ export function verdictLines(reading: DecodedRunStatus): {
  */
 export function staleNote(stale: boolean, readAt: number | null): { kind: 'stale' | 'checkedAt'; text: string } | null {
   const checkedAt = readAt ? formatTime(readAt) : null;
-  if (stale) return { kind: 'stale', text: `Couldn’t refresh. Showing what the server said${checkedAt ? ` at ${checkedAt}` : ''}.` };
+  if (stale) return { kind: 'stale', text: `Refresh failed. Showing what the server said${checkedAt ? ` at ${checkedAt}` : ''}.` };
   if (checkedAt) return { kind: 'checkedAt', text: `Last checked ${checkedAt}` };
   return null;
 }

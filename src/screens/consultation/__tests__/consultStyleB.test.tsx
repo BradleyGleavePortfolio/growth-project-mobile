@@ -120,7 +120,7 @@ describe('the questions', () => {
     const words = r.getByTestId('roman-line-text');
     expect(ground(words)).toBe(FOREST);
     expect(flat(words)).toMatchObject({ fontFamily: typography.body.fontFamily, color: lightTokens.textOnAccent });
-    const card = r.getByLabelText("Roman says: Let's start with what you want, and why it matters.");
+    const card = r.getByLabelText("Roman says: First, if I may: what you want, and why.");
     expect(flat(card)).toMatchObject({ borderRadius: radius.sheet });
     expect(within(card).getByText('Roman')).toBeTruthy();
   });
@@ -221,7 +221,7 @@ describe('the result pages', () => {
     expect(flat(r.getByTestId('consult-screen-PREP')).backgroundColor).toBe(FOREST);
     expect(r.getByTestId('consult-preparing').props).toMatchObject({ accessibilityRole: 'progressbar', accessibilityLabel: 'Preparing your plan' });
     expect(flat(r.getByText('Preparing your plan')).color).toBe(lightTokens.textOnAccent);
-    expect(r.getByText("One moment. I'm working through your numbers.")).toBeTruthy();
+    expect(r.getByText('One moment. I am preparing your numbers.')).toBeTruthy();
     expect(r.queryByText('Your goal')).toBeNull();
   });
 
@@ -256,7 +256,7 @@ describe('the result pages', () => {
     expect(ground(paused.getByTestId('roman-line-text'))).toBe(FOREST);
     expect(flat(paused.getByTestId('consult-resume')).backgroundColor).toBe(lightTokens.accent);
     const problem = await render(<CompleteProblemScreen problem="network" onAction={noop} onBack={noop} />);
-    for (const el of [problem.getByTestId('consult-problem-roman'), problem.getByText("I couldn't reach the server."), problem.getByText(/^Your answers are saved on this phone/)]) expect(ground(el)).toBe(FOREST);
+    for (const el of [problem.getByTestId('consult-problem-roman'), problem.getByText('I cannot reach the server.'), problem.getByText(/^Your answers are saved on this phone/)]) expect(ground(el)).toBe(FOREST);
   });
 });
 

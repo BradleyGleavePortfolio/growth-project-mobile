@@ -112,7 +112,7 @@ describe('ImportRunStatusJourney mounted through its real paired host (Extension
     announceSpy.mockClear();
     mockRunState = { ...mockRunState, stale: true };
     await v.rerender(<ExtensionPairingPanel platformId="truecoach" />);
-    expect(v.getByText(/Couldn.t refresh\. Showing what the server said/)).toBeTruthy();
+    expect(v.getByText(/Refresh failed\. Showing what the server said/)).toBeTruthy();
     expect(announceSpy).toHaveBeenCalledTimes(1);
     expect(announceSpy.mock.calls[0][0]).not.toMatch(/\bstale\b/);
   });
