@@ -15,7 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { gold, lightTokens } from '../../../theme/tokens';
-import { StyleBBubble, dayB, timeB } from '../../../components/messaging/StyleBThread';
+import { StyleBBubble, awayLine, awaySaid, dayB, timeB } from '../../../components/messaging/StyleBThread';
 import { featureFlags } from '../../../config/featureFlags';
 
 jest.mock('../../../config/featureFlags', () => {
@@ -193,6 +193,10 @@ describe('a message for an earlier coach', () => {
     await fireEvent.press(await u.findByText('Not sent. This was for Sam Rivera. Tap to delete'));
     await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
     expect(u.queryByLabelText('Copy')).toBeNull();
+  });
+
+  it('a screen reader gets it in one breath, with a line break in the coach\'s name too', () => {
+    expect(awaySaid(awayLine('Sam\nRivera', true))).toBe('Not sent. This was for Sam Rivera. Tap to copy or delete');
   });
 });
 

@@ -26,7 +26,7 @@ export type SendState = 'sent' | 'failed' | 'waiting' | 'sending' | 'away';
 /** Under a message that stays on this phone: whom it was for, and on a line of its own what a tap offers. */
 export const awayLine = (name: string | undefined, hasWords: boolean) => `Not sent. This was for ${name || 'your last coach'}.\nTap to ${hasWords ? 'copy or ' : ''}delete`;
 /** The same for a screen reader, in one breath. */
-export const awaySaid = (line: string | undefined) => line?.replace('\n', ' ');
+export const awaySaid = (line: string | undefined) => line?.replace(/[\r\n]+/g, ' ');
 
 /** Style B time marks read "6:03 pm". */
 export function timeB(iso: string): string {
