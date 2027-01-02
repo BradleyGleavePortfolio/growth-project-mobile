@@ -50,13 +50,13 @@ import { EmptyStateNoWorkouts, EmptyStateNoData } from '../../ui/empty-states';
 // so this build hid them from the user entirely.
 import { handListedAssignment, useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
 import { assignmentPlanName } from '../../utils/workout/assignmentPrescription';
-import { dayStart, instantDay, workoutDay } from '../../utils/workout/workoutDay';
+import { dayStart, workoutDay } from '../../utils/workout/workoutDay';
 import { setVolume } from '../../utils/workout/exerciseUnit';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import TourTip from '../../components/tour/TourTip';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
-import { getTodayString } from '../../utils/date';
+import { addDays, getTodayString } from '../../utils/date';
 import { useToday } from '../../hooks/useToday';
 import { formatVolume } from '../../utils/weekUtils';
 import { LINE_PAGES } from './active-workout/line/lineSwitch';
@@ -65,7 +65,7 @@ import { TrainDay, TrainHead, type StartParams } from './train/TrainToday';
 import { dayPlan } from '../../utils/workout/nextAssignment';
 import { firstTry, useStartWait } from './train/useWorkoutStart';
 import { usePhysicianOk } from '../../hooks/usePhysicianOk';
-import { isMissedThisWeek } from '../../utils/workout/missedDay';
+import { isMissedThisWeek, weekStartOf } from '../../utils/workout/missedDay';
 import TrainMessageCoach from './train/TrainMessageCoach';
 import { OwnLead, OwnLines, OwnQuiet, OwnToday } from './own/TrainOwn';
 import { ownWords } from './own/ownWords';
@@ -418,7 +418,7 @@ export default function WorkoutScreen() {
   const pageArea = useRef<ScrollView>(null); // of both Screens below: they are one to React
   const [loadError, setLoadError] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  // FU-WORKLOG-126: workouts in the last 7 days, counted from the 50-workout
+  // FU-WORKLOG-126: workouts since Monday, counted from the 50-workout
   // window the chart reads. The "This Week" tile used to count only the 5
   // most recent workouts, so a 6th session in a week still showed 5.
   const [weekSessionCount, setWeekSessionCount] = useState<number | null>(null);
@@ -468,28 +468,28 @@ export default function WorkoutScreen() {
       // Limit: CHART_WEEKS * 7 sessions is a safe upper bound for 8 weeks of
       // daily training (56 sessions). Using 50 instead of 200 avoids pulling
       // years of history for a chart that only shows the last 8 weeks.
-      const chartWindowStart = new Date(Date.now() - CHART_WEEKS * 7 * 24 * 60 * 60 * 1000);
+      // PAIR-MENDS-M: each week is Monday to Sunday, as the line "1 of 5 done" over it counts. Seven days back from now put
+      // last Friday's workout into "This week".
+      const monday = weekStartOf(getTodayString());
       const allRes = await workoutApi.getAll(50);
       setHistorySessions(Array.isArray(allRes.data) ? allRes.data : []);
       const allSessions: ApiSession[] = (allRes.data || []).filter(
         // Each workout on its recorded day (utils/workout/workoutDay), never its UTC instant.
-        (s: ApiSession) => workoutDay(s) > instantDay(chartWindowStart),
+        (s: ApiSession) => workoutDay(s) >= addDays(monday, -7 * (CHART_WEEKS - 1)),
       );
-      const now = new Date();
-      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      setWeekSessionCount(allSessions.filter((s) => workoutDay(s) > instantDay(weekAgo)).length);
+      setWeekSessionCount(allSessions.filter((s) => workoutDay(s) >= monday).length);
       const weeks: WeeklyVolume[] = [];
       // LS-928R2 B2: the muscle breakdown is this week's bar of the chart, by
       // muscle group, from the same sets and setVolume (seconds add 0 lb).
       const byMuscle: Record<string, number> = {};
       for (let w = CHART_WEEKS - 1; w >= 0; w--) {
-        const weekEnd = new Date(now.getTime() - w * 7 * 24 * 60 * 60 * 1000);
-        const weekStart = new Date(weekEnd.getTime() - 7 * 24 * 60 * 60 * 1000);
+        const weekStart = addDays(monday, -7 * w);
+        const nextWeek = addDays(weekStart, 7);
         const label = `W${CHART_WEEKS - w}`;
         let vol = 0;
         for (const s of allSessions) {
           const d = workoutDay(s);
-          if (d > instantDay(weekStart) && d <= instantDay(weekEnd)) {
+          if (d >= weekStart && d < nextWeek) {
             for (const ex of (s.exercises || [])) {
               const weights = ex.weight_per_set || [];
               const reps = ex.reps_per_set || [];
@@ -613,11 +613,7 @@ export default function WorkoutScreen() {
     return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
   };
 
-  const weekSessions = recentSessions.filter((s) => {
-    const now = new Date();
-    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    return workoutDay(s) > instantDay(weekAgo);
-  });
+  const weekSessions = recentSessions.filter((s) => workoutDay(s) >= weekStartOf(today));
 
   const startRoutine = (routine: ApiRoutine) => {
     // Convert API routine exercises to the format ActiveWorkoutScreen expects.

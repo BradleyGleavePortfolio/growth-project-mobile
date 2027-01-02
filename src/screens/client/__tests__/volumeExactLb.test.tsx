@@ -74,7 +74,7 @@ const KG20 = 20 / 0.45359237;
  * (weight lb x reps). An empty week has no session.
  */
 const session = (w: number, sets: Array<[number, number]>) => ({
-  id: `s${w}`, date: new Date(Date.now() - (w * 7 + 3.5) * DAY).toISOString(), workout_name: `Session ${w}`,
+  id: `s${w}`, date: new Date(Date.now() - w * 7 * DAY).toISOString(), workout_name: `Session ${w}`,
   duration_minutes: 30, notes: '',
   exercises: [{
     muscle_group: 'chest', exercise_name: 'Bench Press', sets_completed: sets.length, asked_unit: 'reps',

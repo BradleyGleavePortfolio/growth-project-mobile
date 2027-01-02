@@ -5,8 +5,8 @@
  *     on return to the tab and when the app comes back to the foreground. It
  *     used to keep the first list for the life of the app, so a workout the
  *     coach assigned later never showed up until a full restart.
- *   - "This Week" counts every workout in the last 7 days, not just the 5
- *     most recent ones.
+ *   - "This week" counts every workout since Monday, as the line over it does
+ *     (PAIR-MENDS-M; the last 7 days before), not just the 5 most recent ones.
  *   - The coach's note on an assigned exercise is shown during the live
  *     workout (it used to show only on the screen before Start).
  */
@@ -120,9 +120,21 @@ describe('FU-WORKLOG-126 Workouts tab', () => {
     expect(mockRefetch).toHaveBeenCalledTimes(2);
   });
 
-  it('counts every workout in the last 7 days, not only the 5 most recent', async () => {
-    const view = await render(<WorkoutScreen />);
-    await waitFor(() => expect(view.getByTestId('workout-week-count').props.children).toBe(6));
+  it('This week is Monday to Sunday for the count, the lb and the chart, and not only the 5 most recent: last Friday is last week', async () => {
+    jest.useFakeTimers({ now: new Date('2027-01-06T12:00:00'), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval',
+      'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] }); // a Wednesday
+    try {
+      const done = (id: string, daysAgo: number) => ({ ...session(id, daysAgo),
+        exercises: [{ muscle_group: 'chest', exercise_name: 'Bench Press', sets_completed: 1, asked_unit: 'reps', weight_per_set: [100], reps_per_set: [1] }] });
+      const rows = [done('a', 0), done('b', 0), done('c', 1), done('d', 1), done('e', 2), done('f', 2), done('friday', 5)];
+      mockGetAll.mockImplementation(async (limit: number) => ({ data: rows.slice(0, limit) }));
+      const view = await render(<WorkoutScreen />);
+      await waitFor(() => expect(view.getByTestId('workout-week-count').props.children).toBe(6));
+      expect(view.getAllByText('600 lb')).toHaveLength(2); // the head of the chart, and the muscles of this week
+      expect([!!view.queryByText('600'), !!view.queryByText('100')]).toEqual([true, true]); // this week's bar, and last week's
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 
