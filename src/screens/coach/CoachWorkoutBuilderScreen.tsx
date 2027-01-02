@@ -120,7 +120,7 @@ import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/us
 import type { AiBuilderProposal, AiBuilderRef, AiBuilderStatus } from '../../api/aiBuilderApi';
 import { CHANGE_WORKOUT_PROMPT, doneWords, DRAFT_WORDS, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
 import { unitField, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
-import { startingCount, swappedCount } from '../../utils/workout/startingCount';
+import { STARTING_REST, startingCount, swappedCount } from '../../utils/workout/startingCount';
 import { exerciseById, type PickerExercise } from '../../utils/workout/exerciseSearch';
 import { noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
 import { firstNameOrNull } from '../../utils/userName';
@@ -545,7 +545,7 @@ export default function CoachWorkoutBuilderScreen() {
     // never serialized. No row_id: the autosave diff emits an upsert_exercise without one, and the server assigns it on insert.
     const fresh = exercises.map(({ id, name: known }) => ({
       clientId: generateClientId(), exercise_external_id: id, display_name: known,
-      ...startingCount(id), rest_seconds: 90, weight_lbs: null, superset_group_id: null, notes: null,
+      ...startingCount(id), rest_seconds: STARTING_REST, weight_lbs: null, superset_group_id: null, notes: null,
     }));
     toShow.current = rowsEnd.current;
     setRows((cur) => [...cur, ...fresh]);

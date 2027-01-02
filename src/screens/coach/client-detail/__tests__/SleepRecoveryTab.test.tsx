@@ -254,6 +254,7 @@ it('while the first read is on its way the cards do not say that the last 7 days
   mockUseWearableSamples.mockReturnValue({ data: undefined, isError: false, isLoading: true, isRefetching: false, refetch: jest.fn(), error: null });
   const { getByTestId, queryByText } = await render(<SleepRecoveryTab clientId="client-1" colors={testColors} styles={styles} />);
   expect(queryByText(/in the last 7 days/)).toBeNull();
+  expect(queryByText(/0 nights/)).toBeNull(); // REFINE-REST
   expect(queryByText(/\byour?\b/i)).toBeNull();
   expect(['sleep-stages-headline', 'hrv-copy', 'consistency-copy'].map((id) => getByTestId(id).props.children)).toEqual(['—', '—', '—']);
 });

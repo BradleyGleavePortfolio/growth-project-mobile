@@ -67,6 +67,9 @@ const partsOf = (words: string): Part[] => words.split(', ').map(figureOf)
 
 const Mark = (place: { left: number; right?: number; width?: number; bottom?: number; height: number }) => <View testID="line-mark" pointerEvents="none" style={[styles.mark, place]} />;
 
+/** The time a hold has left: in seconds, or as a clock where it began with a minute or more ("19:59 min"). "1:30 min" stands so before it, too. */
+const leftOf = (left: number, total: number): string => (total < 60 ? String(left) : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+
 /** The seconds that count: read when they are asked for, and never by themselves. */
 const timer = (spoken: string) => ({ accessible: true, accessibilityRole: 'timer', accessibilityLabel: spoken }) as const;
 
@@ -184,13 +187,19 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
   const left = hold?.left ?? null;
   const counts = left !== null;
   const spoken = counts ? numbersSpoken({ ...numbers, reps: left }) : lineNowWords.change(numbersSpoken(numbers));
-  const words = numbersLine(counts ? { ...numbers, reps: hold!.total } : numbers);
+  const total = hold?.total ?? 0;
+  const long = numbers.timed && !counts && !!hold && numbers.reps >= 60;
+  const time = counts ? total : numbers.timed ? numbers.reps : 0;
+  const clock = time >= 60 && (counts || time % 60 > 0);
+  const parts = partsOf(numbersLine(counts ? { ...numbers, reps: total } : numbers))
+    .map((part) => (clock && part.field === 'reps' ? { ...part, figure: leftOf(time, time), unit: 'min' } : part));
+  const words = parts.map(({ figure, unit }) => `${figure}\u00a0${unit}`).join(', ');
   /** What a number says now; its place and its size are those of the seconds the hold began with. */
-  const shown = ({ field, figure }: Part) => (counts && field === 'reps' ? String(left) : figure);
+  const shown = ({ field, figure }: Part) => (counts && field === 'reps' ? leftOf(left, total) : figure);
   const pieces: LineDraw[] = [];
   if (open) {
-    // Both, whatever the set shows: a load can be added to body weight.
-    const parts = partsOf(numbersLine({ ...numbers, weight: 1, bw: false })).map((part) => ({ ...part, figure: inField(part.field) || inPlace(part.field) }));
+    // Both, whatever the set shows: a load can be added to body weight. A time is typed in seconds.
+    const fields = partsOf(numbersLine({ ...numbers, weight: 1, bw: false, reps: numbers.timed ? 1 : numbers.reps })).map((part) => ({ ...part, figure: inField(part.field) || inPlace(part.field) }));
     const number = roundOf(exercise, at.set) + 1;
     const field = ({ field: name }: Part, { lineHeight, paddingVertical: _none, marginTop, marginBottom: _foot, ...letters }: TextStyle) => (
       <>
@@ -216,14 +225,16 @@ export function useLitNumbers({ engine, at, large, onDone, zeros, hold }: {
       </>
     );
     pieces.push({
-      kind: 'lead', text: parts.map(({ figure, unit }) => `${figure}\u00a0${unit}`).join(', '),
-      draw: (row) => <OneLine row={row} parts={parts} spoken={spoken} onOpen={openField} field={field} />,
+      kind: 'lead', text: fields.map(({ figure, unit }) => `${figure}\u00a0${unit}`).join(', '),
+      draw: (row) => <OneLine row={row} parts={fields} spoken={spoken} onOpen={openField} field={field} />,
     });
   } else if (!large) {
-    pieces.push({ kind: 'lead', text: words, draw: (row) => <OneLine row={row} parts={partsOf(words).map((part) => ({ ...part, figure: shown(part) }))} spoken={spoken} onOpen={openField} counts={counts} /> });
+    pieces.push({ kind: 'lead', text: words, draw: (row) => <OneLine row={row} parts={parts.map((part) => ({ ...part, figure: shown(part) }))} spoken={spoken} onOpen={openField} counts={counts} /> });
   } else {
-    pieces.push(...partsOf(words).map(({ field, figure, unit }, i): LineDraw => ({
-      kind: 'figure', text: `${figure}\u00a0${unit}`, shown: counts && field === 'reps' ? `${left}\u00a0${unit}` : undefined,
+    pieces.push(...parts.map(({ field, figure, unit }, i): LineDraw => ({
+      // A time of a minute or more has the size of its clock from the start: nothing jumps when it begins to count.
+      kind: 'figure', text: long && field === 'reps' ? `${leftOf(numbers.reps, numbers.reps)}\u00a0min` : `${figure}\u00a0${unit}`,
+      shown: field !== 'reps' ? undefined : counts ? `${leftOf(left, total)}\u00a0${unit}` : long ? `${figure}\u00a0${unit}` : undefined, still: !counts,
       draw: ({ size = 0, height }, _colors, drawn) => (counts ? <View {...(i ? HIDDEN : timer(spoken))} testID={i ? undefined : 'line-numbers'} style={styles.large}>{drawn}</View> : (
         <Pressable
           onPress={() => openField(field)}

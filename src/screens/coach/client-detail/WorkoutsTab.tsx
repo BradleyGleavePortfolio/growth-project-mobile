@@ -135,7 +135,7 @@ export function WorkoutsTab({
           const allSets = left ? completedSets + left.reduce((n, r) => n + r.asked - r.done, 0) : totalSets;
           const volume = Math.round(exList.reduce((s, e) => s + e.sets.reduce((ss, st) => ss + (st.completed ? setVolume(st.weight, st.reps, e.unit) : 0), 0), 0));
           const numbers = [
-            ['Exercises', ofAll(exList.length, exList.length + skipped.length)], ['Sets', ofAll(completedSets, allSets)], ['Volume (lb)', `${volume}`],
+            ['Exercises', ofAll(exList.length, exList.length + skipped.length)], ['Sets', ofAll(completedSets, allSets)], ['Volume (lb)', volume.toLocaleString('en-US')],
           ];
           // Each number stands whole in its third of the row; the three keep one size.
           const room = (width - 2 * styles.scrollContent.paddingHorizontal - 2 * styles.sessionStats.gap) / numbers.length - 2 * styles.sessionStat.padding;
