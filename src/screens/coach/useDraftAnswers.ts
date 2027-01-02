@@ -1,5 +1,5 @@
 /**
- * DRAFTS-ANSWERS-M: what became of Approve and Reject on Roman's drafts page, card by card.
+ * DRAFTS-ANSWERS-M: what became of Approve and Decline on Roman's drafts page, card by card.
  *
  * Each tap is one save in the app's mutation cache, by its draft's id: it runs while the coach answers another card, it
  * is still known when the page is left and opened again, and a sign-out empties it. A save that failed ends with its
@@ -30,7 +30,7 @@ const hearers = new Set<(end: AnswerEnd) => void>();
 export const answerEnded = (end: AnswerEnd): void => hearers.forEach((hear) => hear(end));
 
 const NO_ANSWER = 'No answer yet. Check your connection, then tap again.';
-const FOR_GOOD = 'This draft can no longer be approved. Reject it to clear the list.';
+const FOR_GOOD = 'This draft can no longer be approved. Decline it to clear the list.';
 const NOT_WORKED = 'That did not work. Try again in a moment.';
 
 const ANSWERS = ['coach-draft-answer'] as const;
