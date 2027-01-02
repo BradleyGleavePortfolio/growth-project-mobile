@@ -33,6 +33,8 @@ export interface ThreadV2MenusProps {
   onRetry?: (target: ThreadV2Target) => void;
   /** Given for an unsent message that can be taken away. */
   onRemove?: (target: ThreadV2Target) => void;
+  /** The unsent message is never sent again: no Send again. */
+  stays?: boolean;
   muteOpen: boolean;
   onMuteClose: () => void;
 }
@@ -50,6 +52,7 @@ export function ThreadV2Menus(p: ThreadV2MenusProps): React.ReactElement {
         pinned: !!t.v2?.pinned_at,
         createdAt: t.created_at,
         removable: !!p.onRemove,
+        stays: p.stays,
       })
     : [];
   const onSelect = (key: string) => {
