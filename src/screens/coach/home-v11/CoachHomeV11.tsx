@@ -32,6 +32,7 @@ import { featureFlags } from '../../../config/featureFlags';
 import { safetyGold } from '../../../theme/safetyGold';
 import { PlanEndedHomeRow, PlanEndedList } from './PlanEnded';
 import { NewClientsCard, NewClientsList } from './NewClients';
+import { FirstDaysRow } from './FirstDaysRow';
 import RomanDisclosure from '../../../components/roman/RomanDisclosure';
 import { ROMAN_DISCLOSURE } from '../../../components/roman/romanVoice';
 import { RomanMark } from './RomanMark';
@@ -339,6 +340,7 @@ export default function CoachHomeV11(p: Props) {
           />
         ) : null}
         <LinkRow title="Streaks" count={o.win_streak_count} onPress={tap(p.onOpenStreaks)} testID="home-row-streaks" />
+        <FirstDaysRow focused={focused} pulled={data.refreshing} />
       </View>
     </View>
   ) : null;

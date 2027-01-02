@@ -43,6 +43,7 @@ import { movementsDial } from '../../../components/home/rings/movements';
 import type { WorkoutOffer, WorkoutsToday } from '../../../components/home/rings/useWorkoutsToday';
 import HomeRomanLine from '../../../components/home/rings/HomeRomanLine';
 import TourTip from '../../../components/tour/TourTip';
+import FirstDaysCard from '../../../components/home/rings/FirstDaysCard';
 import HomeTiles, { type HomeTilesProps } from '../../../components/home/rings/HomeTiles';
 import { HomeNoticeSlot } from '../../../components/home/HomeNoticeSlot';
 import { DunningBanner } from '../../../entitlements/dunning/DunningBanner';
@@ -242,6 +243,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
             )}
           </View>
           {buttonFirst ? romanLine : null}
+          {coached ? <FirstDaysCard pulled={refreshing} /> : null}
           <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} onFasting={onFasting} />
           <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}

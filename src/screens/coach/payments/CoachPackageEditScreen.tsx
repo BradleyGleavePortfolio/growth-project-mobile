@@ -95,6 +95,7 @@ import { useScreenAreaKeyboardOffset, useWindowInsets } from "../../../ui/layout
 import { KeyboardAvoidingView } from "../../../ui/layout/KeyboardAvoidingView";
 import { isShareable, ShareButtons, usePackageLink, usePayGate } from "./packageSharing";
 import WelcomeLine from "./WelcomeLine";
+import FirstDaysSwitches, { type FirstDaysChoice } from "./FirstDaysSwitches";
 
 type ParamList = {
   CoachPackageEdit: {
@@ -131,6 +132,14 @@ const INTERVAL_OPTIONS: Array<{
   { label: "Quarterly", value: "quarterly" },
   { label: "Yearly", value: "yearly" },
 ];
+
+/** THIRTY-DAYS: of the two switches only what was turned goes to the server. */
+function firstDaysChange(saved: CoachPackage, next: FirstDaysChoice | null): Partial<FirstDaysChoice> {
+  return {
+    ...(next && next.firstDays !== saved.firstDays ? { firstDays: next.firstDays } : null),
+    ...(next && next.firstDaysScan !== saved.firstDaysScan ? { firstDaysScan: next.firstDaysScan } : null),
+  };
+}
 
 /** The backend's own message on a coded 400, never a transport string. */
 function serverMessageOf(err: unknown): string | null {
@@ -169,6 +178,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   const [billingInterval, setBillingInterval] =
     useState<PackageBillingInterval>("monthly");
   const [trialText, setTrialText] = useState("");
+  // THIRTY-DAYS: what the coach turned here; null until then, and the saved choice stands.
+  const [firstDays, setFirstDays] = useState<FirstDaysChoice | null>(null);
   const [saving, setSaving] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState("");
@@ -284,9 +295,10 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       billingInterval !== original.billingInterval ||
       !trial.ok ||
       trialDaysChange(original, { billingInterval, trialDays: trial.days }) !==
-        undefined
+        undefined ||
+      Object.keys(firstDaysChange(original, firstDays)).length > 0
     );
-  }, [original, title, description, priceText, billingInterval, trialText]);
+  }, [original, title, description, priceText, billingInterval, trialText, firstDays]);
 
   // Retry from the failure dialog runs the latest save (current form state).
   const handleSaveRef = useRef<() => Promise<void>>(async () => undefined);
@@ -381,12 +393,14 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
         // B-TRIALS-3 (C-338-3): trial_days goes on the wire only when the
         // trial changed.
         const trialDays = trialDaysChange(original, v.payload);
+        const turned = firstDaysChange(original, firstDays);
         const updated: PackageUpdateInput =
           nextInterval !== original.billingInterval
-            ? { ...rest, billingInterval: nextInterval, intervalCount, trialDays }
-            : { ...rest, trialDays };
+            ? { ...rest, ...turned, billingInterval: nextInterval, intervalCount, trialDays }
+            : { ...rest, ...turned, trialDays };
         const res = await coachPackagesApi.update(original.id, updated);
         setOriginal(preservePackageStats(res.data, original));
+        setFirstDays(null);
         successTap();
         Alert.alert("Package updated", "Changes saved.");
       } else {
@@ -475,7 +489,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       setSaving(false);
     }
   }, [validate, isEdit, original, navigation, coachId, showSaveFailure,
-    billingInterval]);
+    billingInterval, firstDays]);
   handleSaveRef.current = handleSave;
 
   // B-347-3 + S-FEE round 4: a draft made here (or skipped in setup) goes
@@ -917,6 +931,13 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
             />
             <Text style={styles.trialHelp}>{TRIAL_COPY.help}</Text>
           </>
+        ) : null}
+
+        {original?.firstDays !== undefined && !archived ? (
+          <FirstDaysSwitches
+            value={firstDays ?? { firstDays: original.firstDays, firstDaysScan: original.firstDaysScan === true }}
+            onChange={setFirstDays}
+          />
         ) : null}
 
         {resumedCreate ? (

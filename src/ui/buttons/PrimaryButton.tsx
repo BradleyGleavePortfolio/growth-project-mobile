@@ -35,6 +35,8 @@ export interface PrimaryButtonProps {
   accessibilityLabel?: string;
   /** A long label may take a second line, or as many as the number says, and the button grows (default: one line). */
   wrap?: boolean | number;
+  /** A small second line under the label, what the button is about (THIRTY-DAYS: the workout's name). */
+  under?: string;
   /** The press hands back what `onPress` returned, as a TouchableOpacity does, so a caller can wait for it (default: nothing). */
   awaitable?: boolean;
   testID?: string;
@@ -61,6 +63,7 @@ export function PrimaryButton({
   accessibilityHint,
   accessibilityLabel,
   wrap = false,
+  under,
   awaitable = false,
   testID,
   style,
@@ -101,7 +104,7 @@ export function PrimaryButton({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inert, busy, ...(expanded === undefined ? null : { expanded }) }}
       testID={testID}
-      style={[wrap ? [styles.primary, styles.primaryWrap] : styles.primary, {
+      style={[wrap || under ? [styles.primary, styles.primaryWrap] : styles.primary, {
         backgroundColor: disabled ? sc.disabledBg : outline ? 'transparent' : cream ? sc.textOnAccent : sc.accent,
         ...(tone === 'outline' ? { borderWidth: 1, borderColor: disabled ? sc.disabledBg : sc.accent } : null),
       }, style]}
@@ -118,6 +121,7 @@ export function PrimaryButton({
               </Text>,
             )
           )}
+          {under && !loading ? <Text style={[typography.bodySmall, { color: labelColor, textAlign: 'center' }]} numberOfLines={2} maxFontSizeMultiplier={1.6}>{under}</Text> : null}
         </>
       )}
     </Pressable>

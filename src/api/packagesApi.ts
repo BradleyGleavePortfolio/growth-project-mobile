@@ -85,6 +85,9 @@ export interface CoachPackage {
   publishedAt?: string | null;
   /** START-SELF: given to everyone who joins without paying. undefined = the server does not know the choice yet. */
   welcome?: boolean;
+  /** THIRTY-DAYS: clients on it see their first 30 days counted, and type in two scans. undefined = the server has no such page. */
+  firstDays?: boolean;
+  firstDaysScan?: boolean;
 }
 
 export interface PackageCreateInput {
@@ -100,6 +103,8 @@ export interface PackageCreateInput {
 
 export type PackageUpdateInput = Partial<PackageCreateInput> & {
   status?: PackageStatus;
+  firstDays?: boolean;
+  firstDaysScan?: boolean;
 };
 
 export interface PackageSubscriber {
@@ -303,6 +308,8 @@ interface BackendPackageRow {
   updated_at?: string;
   archived_at?: string | null;
   welcome?: boolean;
+  first_days?: boolean;
+  first_days_scan?: boolean;
 }
 
 function fromBackendInterval(
@@ -369,6 +376,7 @@ export function fromBackend(row: BackendPackageRow): CoachPackage {
     archivedAt: row.archived_at ?? null,
     ...(row.published_at !== undefined ? { publishedAt: row.published_at } : {}),
     ...(typeof row.welcome === 'boolean' ? { welcome: row.welcome } : {}),
+    ...(typeof row.first_days === 'boolean' ? { firstDays: row.first_days, firstDaysScan: row.first_days_scan === true } : {}),
   };
 }
 
@@ -432,6 +440,8 @@ interface BackendUpdateBody {
   is_active?: boolean;
   // B-TRIALS-2 — free trial days (0 clears the trial).
   trial_days?: number;
+  first_days?: boolean;
+  first_days_scan?: boolean;
   // TODO(backend): UpdatePackageDto does not accept features.
 }
 
@@ -467,6 +477,8 @@ export function toBackendUpdate(input: PackageUpdateInput): BackendUpdateBody {
   if (input.trialDays !== undefined) {
     out.trial_days = trialDaysForBackend(input.billingInterval, input.trialDays);
   }
+  if (input.firstDays !== undefined) out.first_days = input.firstDays;
+  if (input.firstDaysScan !== undefined) out.first_days_scan = input.firstDaysScan;
   return out;
 }
 
@@ -532,6 +544,11 @@ export function isLivePackage(p: CoachPackage): boolean {
   if (p.status !== 'active' || p.archivedAt) return false;
   if (p.publishedAt === undefined) return true;
   return typeof p.publishedAt === 'string' && p.publishedAt.length > 0;
+}
+
+/** START-SELF: the one package this coach gives to everyone who joins without paying, as the server gives it: live and free. */
+export function isWelcomePackage(p: CoachPackage): boolean {
+  return p.welcome === true && p.priceCents === 0 && isLivePackage(p);
 }
 
 /** Raw mutation replies have no statistics; keep the last measured values. */
