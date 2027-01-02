@@ -149,6 +149,9 @@ export function DunningLockoutProvider({
   const [loadError, setLoadError] = useState<DunningErrorCopy | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [routeName, setRouteName] = useState<string | undefined>(getCurrentRouteName());
+  const lastRouteRef = useRef(routeName);
+  const endedRef = useRef(false);
+  endedRef.current = !!status?.enabled && !!status.ended_unpaid;
   // RootNavigator's container, above this provider (absent in unit tests).
   const navRoot = useContext(NavigationContainerRefContext);
   const readBack = useCallback(
@@ -255,10 +258,14 @@ export function DunningLockoutProvider({
   useEffect(
     () =>
       subscribeToRouteChanges(() => {
-        setRouteName(getCurrentRouteName());
+        const name = getCurrentRouteName();
+        // Home says that an unpaid plan has ended: back on Home it is read again, as the client may have bought it anew.
+        if (name === 'HomeMain' && lastRouteRef.current !== name && endedRef.current) void refresh();
+        lastRouteRef.current = name;
+        setRouteName(name);
         setBackToOpen(readBack());
       }),
-    [getCurrentRouteName, subscribeToRouteChanges, readBack],
+    [getCurrentRouteName, subscribeToRouteChanges, readBack, refresh],
   );
 
   const showLockout = enabled && locked && !openWhileLocked(routeName);
