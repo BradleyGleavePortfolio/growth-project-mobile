@@ -53,7 +53,7 @@ export default function FirstWeek({ week: { day, step, tile, notNow }, quiet, ou
         </View>
       </View>
       {words ? <Text testID="home-week-say" accessibilityLiveRegion="polite" style={[styles.say, { color: sc.textPrimary }]} maxFontSizeMultiplier={GROWS}>{words}</Text> : null}
-      <View style={styles.button}>
+      <View style={words ? styles.button : styles.alone}>
         {step === 'reading' ? <QuietLoading label="Loading" rows={1} testID="home-week-reading" /> : ask ? (
           <>
             <PrimaryButton label={ask.label} wrap onPress={() => ask.open(navigation)} tone={outline ? 'outline' : 'forest'} testID="home-week-cta" />
@@ -76,5 +76,6 @@ const styles = StyleSheet.create({
   mark: { flex: 1, height: 3, borderRadius: radius.chip },
   say: { ...typography.h2, marginTop: 16 },
   button: { marginTop: 14 },
+  alone: { marginTop: 18 }, // straight under the marks
   off: { marginTop: 3, marginBottom: -11 }, // as "I have the OK" stands under the workout's button
 });

@@ -292,5 +292,22 @@ describe('on the phones', () => {
         }
       }
     }
+    // A workout that waits for the physician's OK: its line and the whole button fit under the heading too.
+    mockState.mockResolvedValue({ answers: { P2: 'yes' }, completed: true, completed_at: SIGNED_UP });
+    mockAssignments.mockResolvedValue([session(DAY(2))]);
+    for (const coach of ['', 'c1']) {
+      mockUser.coach_id = coach;
+      for (const fontScale of letters) {
+        const phone = { width, height, scale: 2, fontScale };
+        Dimensions.set({ window: phone, screen: phone });
+        const insets = { top, bottom, left: 0, right: 0 };
+        const page = await render(<SafeAreaInsetsContext.Provider value={insets}><HomeScreen /></SafeAreaInsetsContext.Provider>);
+        await screen.findByTestId('home-physician-line');
+        await settle();
+        const button = onPhone([page.toJSON() as unknown as Part].flat(), { width, height, fontScale, insets }).find((p) => p.part.props.testID === 'home-continue-cta')!;
+        expect([heading() !== null, coach, fontScale, button.y + button.height <= height - bottom - TAB_BAR]).toEqual([true, coach, fontScale, true]);
+        await page.unmount();
+      }
+    }
   });
 });
