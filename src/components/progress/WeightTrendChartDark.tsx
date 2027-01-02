@@ -83,7 +83,8 @@ export default function WeightTrendChartDark({
     <View style={{ backgroundColor: sc.bgPrimary }}>
     <View testID={testID} style={{ backgroundColor: sc.surface.masthead, paddingHorizontal: 24, paddingBottom: 24,
       borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet }}>
-      <Animated.View style={{ opacity }}>
+      {/* Animations off is heard after the fade began: drawn anew, for the phone keeps a stopped fade where it was. */}
+      <Animated.View key={reduceMotion ? 'still' : 'fade'} style={{ opacity: reduceMotion ? 1 : opacity }}>
         <TgpLineChart key={period} data={days} height={height} accessibilityLabel={label} xFormatter={date}
           themeOverride={{ primary: sc.data.trend, textMuted: sc.textOnMastheadMuted, border: sc.surface.forestBand }}
           plot={{

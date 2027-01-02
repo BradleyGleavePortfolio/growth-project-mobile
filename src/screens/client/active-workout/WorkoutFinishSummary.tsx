@@ -49,7 +49,7 @@ export default function WorkoutFinishSummary({ summary, styles, historyState, el
     // FIX-974R2 (LS-974R2 B1): the SHARE-A action stays on each record line, as the share glyph at the line's end (a 44 pt
     // button, the same spoken name and the same sheet as main's link), so it takes no row of its own: C2_summary draws
     // the record as one line and the meter and the note above Send.
-    return <Animated.View style={[local.page, { opacity }]}>
+    return <Animated.View style={[local.page, { opacity: reduceMotion ? 1 : opacity }]}>
       <WorkoutSummaryC5
         {...c5}
         recordAction={featureFlags.shareSheetV2 ? (line) => line.weight == null ? null : (
@@ -81,7 +81,7 @@ export default function WorkoutFinishSummary({ summary, styles, historyState, el
       ? 'Previous performance unavailable. Sets can still be logged.'
       : summary.records.length === 0 ? 'Recent bests compare the last 50 saved workouts.' : null;
 
-  return <Animated.View testID="workout-finish-summary" style={[styles.exerciseCard, { opacity }]}>
+  return <Animated.View testID="workout-finish-summary" style={[styles.exerciseCard, { opacity: reduceMotion ? 1 : opacity }]}>
     <Overline>Session summary</Overline>
     <View style={local.row}>
       {cells.map((cell, i) => (
