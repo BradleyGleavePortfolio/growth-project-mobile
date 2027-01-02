@@ -135,7 +135,7 @@ describe('the green top', () => {
       const nav = makeNav();
       const view = await show(codes(nav));
       const top = topOf(view);
-      expect(said(top)).toBe('CodesShare a code, its link or its QR. Clients who join with it are connected to you.');
+      expect(said(top)).toBe('Invite codesShare a code, its link or its QR. Clients who join with it are connected to you.');
       tops.push(JSON.stringify(top));
       expect(flat(top).paddingTop).toBe(IPHONE.top + layout.statusBarGap);
       const title = view.getByText('Invite codes');
