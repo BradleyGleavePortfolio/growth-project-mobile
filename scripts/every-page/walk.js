@@ -10,7 +10,7 @@ const people = process.env.WALK_PEOPLE && fs.existsSync(process.env.WALK_PEOPLE)
 const P = people[SET] || {};
 const PASSWORD = people.password || ''; // made in each run by the stand-in, for its made-up people
 const MAIL = { coach: P.coach?.email, client: P.threeWeeks?.email, quiet: P.quiet?.email, newclient: P.firstHour?.email, nocoach: people.nocoach?.[SET], noname: people.noname, noage: people.noage, newcoach: people.newcoach };
-const VARS = { $coach: P.coach?.id, $code: P.coach?.code, $client: P.threeWeeks?.id, $quiet: P.quiet?.id, $newclient: P.firstHour?.id, $program: P.program, $package: P.paidPackage, $freePackage: P.welcomePackage, $space: P.space, $challenge: P.challenge, $workspace: P.workspace, ...(people.vars || {}), ...(P.vars || {}) };
+const VARS = { $coach: P.coach?.id, $code: P.coach?.code, $client: P.threeWeeks?.id, $quiet: P.quiet?.id, $newclient: P.firstHour?.id, $program: P.program, $package: P.paidPackage, $freePackage: P.welcomePackage, $space: P.space, $challenge: P.challenge, $workspace: P.workspace, ...((SET === 'dana' ? people.varsDana : people.vars) || {}), ...(P.vars || {}) };
 const NAMES = { sam: ['Margaret Ellison', 'Owen Price', 'Hannah Reed', 'Sam Carter'], dana: ['Ruth Miller', 'Paul Jensen', 'Claire Novak', 'Dana Brooks'] }[SET] || [];
 ['$clientName', '$quietName', '$newclientName', '$coachName'].forEach((k, i) => { VARS[k] ??= NAMES[i]; });
 const fill = (x) => (typeof x === 'string' ? (x in VARS ? VARS[x] ?? x : x) : Array.isArray(x) ? x.map(fill) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fill(v)])) : x);
@@ -133,6 +133,7 @@ async function open(who, want) {
   if (want.way) { await newPerson(who, want.way); return; }
   const t0 = Date.now();
   if (want.needs && !fill(want.needs).replace(/^\$.*/, '')) { results.push({ who, want: want.route, n: want.n, name: want.name, ok: null, why: ['not opened: nothing to open it with (' + want.needs + ')'], silent: [], pics: [] }); save(); return; }
+  { const r = await read(); if (!r || r.boundary || (!r.route.length && !/^new-/.test(who))) { log('a new start before', want.route); await restart(); } }
   await cmd('fresh'); await quiet(10000, 400); await events();
   await tipsAway();
   for (const s of want.how || []) {
@@ -146,7 +147,7 @@ async function open(who, want) {
 const NOT = /sign out|log out|delete|remove|block|report|end (coaching|with)|leave|cancel (plan|coaching|member)|photo|picture|camera|scan|apple|health|google|facebook|open settings|turn on notif|allow|call |^\+?\d[\d ()-]{8,}$|start over|reset/i;
 async function crawl(who, minutes) {
   const until = Date.now() + minutes * 60000; const queue = [[]]; const done = new Set(); const sheets = new Set(); let taps = 0;
-  const walkTo = async (p) => { await cmd('fresh'); await quiet(8000, 400); for (const s of p) { const a = await step(['tap', s]); if (!a.ok) return null; await quiet(8000, 400); } return read(); };
+  const walkTo = async (p) => { const r0 = await read(); if (!r0 || r0.boundary || !r0.route.length) await restart(); await cmd('fresh'); await quiet(8000, 400); for (const s of p) { const a = await step(['tap', s]); if (!a.ok) return null; await quiet(8000, 400); } return read(); };
   const keyOf = (r) => r.route.join('>');
   while (queue.length && Date.now() < until) {
     const p = queue.shift(); let r = await walkTo(p); if (!r) { if (!(await read())) await restart(); continue; }

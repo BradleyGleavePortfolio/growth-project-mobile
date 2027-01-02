@@ -28,10 +28,10 @@ jobs:
       fail-fast: false
       matrix:
         walk:
-          - {"name": "coach", "lists": "pages-coach.jsonl pages-voice.jsonl", "who": "coach,client", "set": "sam", "letters": "", "only": "", "crawl": "", "minutes": "0"}
-          - {"name": "client-large", "lists": "pages-client.jsonl", "who": "client", "set": "sam", "letters": "1", "only": "", "crawl": "", "minutes": "0"}
-          - {"name": "coach-large", "lists": "pages-coach.jsonl", "who": "coach", "set": "sam", "letters": "1", "only": "", "crawl": "", "minutes": "0"}
-          - {"name": "crawl", "lists": "", "who": "", "set": "dana", "letters": "", "only": "", "crawl": "client,coach", "minutes": "28"}
+          - {"name": "coach", "lists": "pages-voice.jsonl pages-coach.jsonl", "who": "client,coach", "set": "sam", "letters": "", "only": "", "crawl": "", "minutes": "0", "plain": ""}
+          - {"name": "coach-large", "lists": "pages-coach.jsonl", "who": "coach", "set": "sam", "letters": "1", "only": "", "crawl": "", "minutes": "0", "plain": ""}
+          - {"name": "bars-plain", "lists": "pages-client.jsonl pages-coach.jsonl pages-new.jsonl", "who": "client,coach,new-client", "set": "dana", "letters": "", "only": "Habits,Fast,ClientDailyMealPlan,FoodWeek,Timeline,Progress,ClientMacros,ExerciseDetail,ExerciseLibrary,CalendarSession,CalendarBook,PlanMeal,CoachBookingInbox,CoachHours,ClientsList,ClientDetail,CoachCommunityInbox,CoachCommunityModeration,CoachCommunityEvents,CoachWorkoutBuilder,ProgramForm,ProgramEditor,CoachMoney,201", "crawl": "", "minutes": "0", "plain": "1"}
+          - {"name": "crawl-coach", "lists": "", "who": "", "set": "dana", "letters": "", "only": "", "crawl": "coach", "minutes": "45", "plain": ""}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -138,6 +138,7 @@ jobs:
           WALK_LETTERS: ${{ matrix.walk.letters }}
           WALK_ONLY: ${{ matrix.walk.only }}
           WALK_WHO: ${{ matrix.walk.who }}
+          WALK_PLAIN_BARS: ${{ matrix.walk.plain }}
           WALK_CRAWL: ${{ matrix.walk.crawl }}
           WALK_CRAWL_MIN: ${{ matrix.walk.minutes }}
         run: bash scripts/every-page/iphone-walk.sh

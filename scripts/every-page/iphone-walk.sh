@@ -3,6 +3,7 @@
 set -uo pipefail
 sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
 export PHONE=ios WALK_OUT="$PWD/walk" WALK_APP; WALK_APP=$(find "$PWD/walk-app" -maxdepth 1 -name '*.app' | head -1); ls -la walk-app;
+if [ -n "${WALK_PLAIN_BARS:-}" ]; then /usr/libexec/PlistBuddy -c "Add :UIDesignRequiresCompatibility bool true" "$WALK_APP/Info.plist" && codesign --force --sign - --preserve-metadata=entitlements,identifier,flags "$WALK_APP"; echo "bars as before iOS 26: $(/usr/libexec/PlistBuddy -c "Print :UIDesignRequiresCompatibility" "$WALK_APP/Info.plist")"; fi
 codesign -dv "$WALK_APP" 2>&1 | head -3
 runtime=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS' and any(d['identifier'].endswith('iPhone-16-Pro') for d in x['supportedDeviceTypes'])];print(sorted(r,key=lambda x:[int(p) for p in x['version'].split('.')])[-1]['identifier'])")
 WALK_DEVICE=$(xcrun simctl create every-page com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro "$runtime"); export WALK_DEVICE; echo "phone $WALK_DEVICE $runtime"
