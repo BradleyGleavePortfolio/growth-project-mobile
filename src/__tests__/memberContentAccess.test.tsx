@@ -235,10 +235,10 @@ const REGISTRY: Surface[] = [
     how: 'hides closed_client_ids (blocked either way) and my blocks from the block store at once', proof: { by: 'state', id: 'legacy-coach-list' } },
   // FIX-952R1 (LS-952 B2): Roman's drafts card on both coach Messages screens counts drafts for clients; the drafts
   // screen and Home read the same list (usePendingAiDrafts), so one rule and one proof cover the three counts.
-  { file: 'screens/coach/CoachInboxV2.tsx', kind: 'list', what: 'Roman\'s drafts card: drafts waiting for clients, by kind',
+  { file: 'screens/coach/CoachInboxV2.tsx', kind: 'list', what: 'Roman\'s drafts line: how many drafts wait for clients',
     how: 'usePendingAiDrafts leaves out a draft with words for a client I block (block store) or whose chat Messages heard is closed (closedClientsStore, LS-952R2 B1), at once; the server leaves out a client who moved on',
     proof: { by: 'state', id: 'coach-drafts-count' } },
-  { file: 'screens/coach/MessagesScreen.tsx', kind: 'list', what: 'Roman\'s drafts card on the legacy coach list: drafts waiting, by kind',
+  { file: 'screens/coach/MessagesScreen.tsx', kind: 'list', what: 'Roman\'s drafts line on the legacy coach list: how many wait',
     how: 'the same card and the same rule as the coach inbox (usePendingAiDrafts)', proof: { by: 'state', id: 'coach-drafts-count' } },
   { file: 'components/home/HomeHeaderActions.tsx', kind: 'list', what: 'the "Message {coach}" entry and its unread on Home',
     how: 'useCoachChatClosed + my block store; a block reads the count again',
