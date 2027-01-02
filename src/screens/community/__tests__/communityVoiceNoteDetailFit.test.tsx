@@ -124,6 +124,17 @@ describe("B2: the note's clock in the phone's 12/24-hour setting (Sol R4 #865 B2
     }
   });
 
+  it('PHONE-ONLY: Android writes the first hour of h23 as 24, and the page still says 00:05', async () => {
+    const android = jest.spyOn(Date.prototype, 'toLocaleTimeString').mockReturnValue('24:05');
+    const { view, done } = await renderAt(390, { created_at: new Date(2026, 9, 28, 0, 5).toISOString() });
+    try {
+      expect(view.getByText('00:05')).toBeTruthy();
+    } finally {
+      await done();
+      android.mockRestore();
+    }
+  });
+
   it('a clock is longer than an age: the name, Coach mark and clock share a wrapping line, so the clock never cuts the name', async () => {
     mockCalendars.mockImplementation(() => [{ uses24hourClock: false }]);
     const { view, done } = await renderAt(320, { author_is_coach: true });

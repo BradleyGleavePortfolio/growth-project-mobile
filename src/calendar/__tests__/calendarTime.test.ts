@@ -2,7 +2,7 @@
  * S-SCHED calendar time helpers: client-zone display, coach clock label
  * only when it differs, and day grouping across a DST change.
  */
-import { coachTimeLabel, formatRange, formatSessionSpan, formatWhen, groupSlotsByDay, nowToMinuteIso, zonesDiffer } from '../calendarTime';
+import { coachTimeLabel, formatRange, formatSessionSpan, formatWhen, groupSlotsByDay, nowToMinuteIso, zonesDiffer, zoneWord } from '../calendarTime';
 
 describe('calendarTime', () => {
   it('formats in the given client zone', () => {
@@ -51,5 +51,35 @@ describe('calendarTime', () => {
     expect(days).toHaveLength(1);
     expect(days[0].slots).toHaveLength(2);
     expect(days[0].slots[0].start_at).not.toBe(days[0].slots[1].start_at);
+  });
+});
+
+it('PHONE-ONLY: a coach in a zone that this phone has no clock for costs the words, not the page', () => {
+  // An iPhone knows the names of NSTimeZone.knownTimeZoneNames and no others; the zone comes from the coach's own phone.
+  expect(coachTimeLabel('2026-10-05T16:00:00.000Z', 'Etc/Unheard_Of', 'America/New_York')).toBeNull();
+});
+
+describe('PHONE-ONLY: the name of a zone on an iPhone', () => {
+  // The iPhone's formatToParts (Hermes, PlatformIntlApple.mm) cuts at every sign that is no letter or number.
+  const real = Intl.DateTimeFormat.prototype.formatToParts;
+  beforeEach(() => {
+    jest.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts').mockImplementation(function (this: Intl.DateTimeFormat, d) {
+      return real.call(this, d).flatMap((p) => (p.value.match(/[\p{L}\p{N}]+|[^\p{L}\p{N}]/gu) ?? []).map((value, i) => ({
+        type: i === 0 ? p.type : ('literal' as const), value,
+      })));
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says how far from London the coach is, not "GMT" alone', () => {
+    expect(coachTimeLabel('2026-10-05T16:00:00.000Z', 'Europe/Berlin', 'America/New_York')?.replace(/\u202F/g, ' ')).toBe('6:00 PM GMT+2 coach time');
+    expect(coachTimeLabel('2026-10-05T16:00:00.000Z', 'America/Los_Angeles', 'America/New_York')?.replace(/\u202F/g, ' ')).toBe('9:00 AM PDT coach time');
+  });
+
+  it('says the whole word of the zone', () => {
+    const d = new Date('2026-10-05T16:00:00.000Z');
+    expect(zoneWord(d, 'America/New_York')).toBe('Eastern');
+    expect(zoneWord(d, 'Europe/Berlin')).toBe('Central European');
+    expect(zoneWord(d, 'Asia/Kolkata')).toBe('India');
   });
 });
