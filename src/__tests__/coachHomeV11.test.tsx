@@ -6,7 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { AppState, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import {
   parseHomeDay, ringSpecs, ringsCaption, winLine, winsHeadline, type HomeWin,
@@ -66,7 +66,7 @@ jest.mock('../store/coachStore', () => {
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach' }) }));
 jest.mock('../services/notificationsApi', () => ({ fetchUnreadCount: () => mockUnread() }));
 jest.mock('../hooks/usePendingAiDrafts', () => ({ usePendingAiDrafts: () => mockDrafts() }));
-const mockFlags = { coachHomeV11: true, romanChat: true, coachBrief: false, coachTabsV2: true, clientPathCopilot: false };
+const mockFlags = { coachHomeV11: true, romanChat: true, coachBrief: false, coachBriefGate: false, coachTabsV2: true, clientPathCopilot: false };
 jest.mock('../config/featureFlags', () => ({ featureFlags: mockFlags }));
 jest.mock('../screens/coach/command-center/CoachHomeCards', () => {
   const R = jest.requireActual<typeof import('react')>('react');
@@ -153,6 +153,26 @@ async function renderHome() {
 type View = Awaited<ReturnType<typeof renderHome>>;
 const label = (v: View, id: string) => v.getByTestId(id).props.accessibilityLabel as string;
 const press = (v: View, ...ids: string[]) => ids.reduce((p, id) => p.then(() => fireEvent.press(v.getByTestId(id))), Promise.resolve());
+
+it('BRIEF-OPENS: the day\u2019s brief comes up over this Home, only with Concept A on', async () => {
+  const hours = jest.spyOn(Date.prototype, 'getHours').mockReturnValue(7);
+  AppState.currentState = 'active';
+  const base = mockGet.getMockImplementation()!;
+  const brief = { id: 'b-1', brief_date: day(0), status: 'generated', summary: { date: day(0), brief_mode: 'solo_coach', generated_by: 'ai', narrative: 'Good morning.', action_items: [] } };
+  mockGet.mockImplementation((url: string, ...rest: unknown[]) => (url === '/coach/brief/today' ? Promise.resolve({ data: brief }) : base(url, ...rest)));
+  const opened = () => mockNavigate.mock.calls.filter(([tab, to]) => tab === 'SettingsStack' && to?.screen === 'CoachBrief').length;
+  try {
+    Object.assign(mockFlags, { coachBrief: true, coachBriefGate: false });
+    await (await renderHome()).unmount();
+    expect(opened()).toBe(0);
+    Object.assign(mockFlags, { coachBriefGate: true });
+    await renderHome();
+    await waitFor(() => expect(opened()).toBe(1));
+  } finally {
+    Object.assign(mockFlags, { coachBrief: false, coachBriefGate: false });
+    hours.mockRestore();
+  }
+});
 
 describe('coach Home, flag on, with home (b#1123) and on an older server without it', () => {
   it('asks for include=home and draws the wins hero with one win, tiles and rings, and no Open alerts row', async () => {
