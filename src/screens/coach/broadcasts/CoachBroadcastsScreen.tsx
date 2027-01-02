@@ -76,12 +76,12 @@ export default function CoachBroadcastsScreen() {
   const { pulling, onRefresh } = usePullToRefresh(read);
 
   const items = useMemo(() => (q.data?.pages ?? []).flatMap((p) => p.items), [q.data]);
-  const due = useRef(false);
-  due.current = items.some(isDue);
+  const rows = useRef(items);
+  rows.current = items;
   useFocusEffect(
     useCallback(() => {
       void read();
-      const timer = setInterval(() => { if (due.current) void refetch(); }, DUE_EVERY_MS);
+      const timer = setInterval(() => { if (rows.current.some(isDue)) void refetch(); }, DUE_EVERY_MS);
       return () => clearInterval(timer);
     }, [read, refetch]),
   );
