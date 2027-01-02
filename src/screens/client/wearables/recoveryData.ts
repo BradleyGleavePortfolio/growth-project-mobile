@@ -219,11 +219,36 @@ export interface ConsistencyView {
 export function sleepConsistency(data: WearableSamplesResponse | undefined): ConsistencyView {
   const onset = seriesFor(data, 'SLEEP_ONSET_ISO');
   const wake = seriesFor(data, 'SLEEP_WAKE_ISO');
+  const nights = onset || wake ? [] : nightsOf(data);
+  const bedtimes = onset?.samples.map((s) => s.value) ?? nights.map((night) => minuteOfDay(night.from));
   return {
-    bedtimeSpreadMin: circularSpread(onset?.samples.map((s) => s.value)),
-    wakeSpreadMin: circularSpread(wake?.samples.map((s) => s.value)),
-    nights: onset?.samples.length ?? 0,
+    bedtimeSpreadMin: circularSpread(bedtimes),
+    wakeSpreadMin: circularSpread(wake?.samples.map((s) => s.value) ?? nights.map((night) => minuteOfDay(night.to))),
+    nights: bedtimes.length,
   };
+}
+
+const HOUR_MS = 3_600_000;
+const minuteOfDay = (at: number) => { const time = new Date(at); return time.getHours() * 60 + time.getMinutes(); };
+
+/**
+ * SLEEP-TIMES: Apple Health and Health Connect send no onset and no wake time. There a night is its SLEEP_TOTAL_MIN, which
+ * begins when the person falls asleep and ends when they wake. Two parts less than two hours apart are one night, as in the
+ * Apple Health reader; under three hours it is a nap. The total of a whole day (midnight to midnight) holds no times.
+ */
+function nightsOf(data: WearableSamplesResponse | undefined): { from: number; to: number }[] {
+  const nights: { from: number; to: number }[] = [];
+  const parts = (seriesFor(data, 'SLEEP_TOTAL_MIN')?.samples ?? [])
+    .filter((s) => !(s.start_at.endsWith('T00:00:00.000Z') && s.end_at.endsWith('T23:59:59.999Z')))
+    .map((s) => ({ from: Date.parse(s.start_at), to: Date.parse(s.end_at) }))
+    .filter((part) => part.to > part.from)
+    .sort((a, b) => a.from - b.from);
+  for (const part of parts) {
+    const last = nights[nights.length - 1];
+    if (last && part.from - last.to < 2 * HOUR_MS) last.to = Math.max(last.to, part.to);
+    else nights.push(part);
+  }
+  return nights.filter((night) => night.to - night.from >= 3 * HOUR_MS);
 }
 
 /**

@@ -253,6 +253,35 @@ describe('sleepConsistency', () => {
     // No onset series at all → null spread, zero nights.
     expect(sleepConsistency(resp([])).bedtimeSpreadMin).toBeNull();
   });
+
+  // Apple Health and Health Connect send no SLEEP_ONSET_ISO and no SLEEP_WAKE_ISO: a night is one SLEEP_TOTAL_MIN with its own two ends.
+  const asleep = (...nights: [from: string, to: string, value?: number][]) => resp([{
+    metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: nights.length,
+    samples: nights.map(([from, to, value]) => ({
+      start_at: `2026-05-${from}:00.000Z`, end_at: `2026-05-${to}:00.000Z`, provider: 'HEALTH_CONNECT' as const,
+      value: value ?? (Date.parse(`2026-05-${to}:00Z`) - Date.parse(`2026-05-${from}:00Z`)) / 60_000,
+    })),
+  }]);
+
+  it('reads the times from the nights themselves when the phone sends no times of their own', () => {
+    expect(sleepConsistency(asleep(['01T22:50', '02T06:40'], ['02T23:30', '03T07:00'], ['04T00:10', '04T06:50'])))
+      .toEqual({ bedtimeSpreadMin: 80, wakeSpreadMin: 20, nights: 3 });
+  });
+
+  it('a nap is no night, and a night with an hour awake in the middle is one', () => {
+    expect(sleepConsistency(asleep(
+      ['01T22:50', '02T06:40'], ['02T14:00', '02T15:10'], ['02T23:00', '03T02:30'], ['03T03:30', '03T06:50'], ['03T13:00', '03T13:40'],
+    ))).toEqual({ bedtimeSpreadMin: 10, wakeSpreadMin: 10, nights: 2 });
+    expect(sleepConsistency(asleep(['02T14:00', '02T15:10'])).nights).toBe(0);
+  });
+
+  it('the total of a whole day holds no times', () => {
+    const day = resp([{
+      metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 1,
+      samples: [{ start_at: '2026-05-02T00:00:00.000Z', end_at: '2026-05-02T23:59:59.999Z', value: 430, provider: 'HEALTH_CONNECT' }],
+    }]);
+    expect(sleepConsistency(day)).toEqual({ bedtimeSpreadMin: null, wakeSpreadMin: null, nights: 0 });
+  });
 });
 
 describe('trendFor / latestValue', () => {
