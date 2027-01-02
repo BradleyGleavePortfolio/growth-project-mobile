@@ -49,7 +49,7 @@ type Props = Pick<FoodDayViewProps, 'problem' | 'notes' | 'water' | 'menu' | 'to
   counted: FoodLog[];
   refused: FoodLog[];
   nowMin: number | null;
-  workout: { name: string; time: string | null } | null;
+  workout: { name: string; time: string | null; done: { min: number | null } | null } | null;
   drawn: boolean;
   reduced: boolean;
   /** FOOD-PHOTO-M: the client's photo of these foods (utils/log/mealPhotoLinks). */
@@ -162,7 +162,7 @@ export default function FirstDay({ s, masthead, leftLine, isToday, waiting: unkn
         <View style={s.timeline}>
           {items.map((it) => (it.kind === 'now' ? nowRow(s, it.min, () => p.onSomethingElse(next))
             : it.kind === 'extra' ? extraRow(s, it.log, reduced, p.onEditFood, false, photoOf([it.log]), drawn)
-              : it.kind === 'workout' ? workoutRow(s, it.name, it.min)
+              : it.kind === 'workout' ? workoutRow(s, it, reduced)
                 : unknown && it.slot.logs.length === 0 ? place(it, it.slot.mealType) : meal(it.slot, it.min)))}
         </View>
         {failed ? null : (
