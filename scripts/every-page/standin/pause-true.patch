@@ -1,0 +1,971 @@
+diff --git a/prisma/migrations/20270502017400_billing_paused_until/down.sql b/prisma/migrations/20270502017400_billing_paused_until/down.sql
+new file mode 100644
+index 000000000..0815cd6f6
+--- /dev/null
++++ b/prisma/migrations/20270502017400_billing_paused_until/down.sql
+@@ -0,0 +1,9 @@
++-- Down for 20270502017400_billing_paused_until. Only what was kept of the pause is gone; the pause itself is at Stripe.
++-- Deploy the server without PAUSE-TRUE first.
++
++BEGIN;
++SET LOCAL lock_timeout = '5s';
++
++ALTER TABLE "ClientPurchase" DROP COLUMN IF EXISTS "billing_paused_until";
++
++COMMIT;
+diff --git a/prisma/migrations/20270502017400_billing_paused_until/migration.sql b/prisma/migrations/20270502017400_billing_paused_until/migration.sql
+new file mode 100644
+index 000000000..c5bf84023
+--- /dev/null
++++ b/prisma/migrations/20270502017400_billing_paused_until/migration.sql
+@@ -0,0 +1,14 @@
++-- PAUSE-TRUE: until when a plan's billing is paused at Stripe (ClientPurchase."billing_paused_until"), so that the client
++-- reads the pause and not a charge that will not come.
++--   NULL         Stripe was not asked yet: every plan there is today. The next notice or the next look fills it.
++--   1970-01-01   Stripe bills the plan.
++--   later        paused until then; 9999-12-31 when nobody set an end.
++-- One empty column: no row is rewritten. Row security on "ClientPurchase" is unchanged: who may read a plan reads this with
++-- it. What is charged, and when, stays Stripe's alone. Reverse: down.sql.
++
++BEGIN;
++SET LOCAL lock_timeout = '5s';
++
++ALTER TABLE "ClientPurchase" ADD COLUMN "billing_paused_until" TIMESTAMP(3);
++
++COMMIT;
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index 90b8a3d67..b6ce27536 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -4866,6 +4866,9 @@ model ClientPurchase {
+   moved_away_at    DateTime?
+   /// COACH-GONE-DELIVERY: renewal turned off because the coach confirmed his account deletion; cleared when it comes back on
+   renewal_off_for_deletion_at DateTime?
++  /// PAUSE-TRUE: until when Stripe leaves this plan's charges out. NULL = Stripe was not asked yet, 1970 = it bills,
++  /// 9999 = paused with no end (src/checkout/billing-pause.ts). Says what the client reads, never what is charged.
++  billing_paused_until DateTime?
+ 
+   @@index([client_user_id, status])
+   @@index([coach_user_id, status])
+diff --git a/src/checkout/billing-pause.ts b/src/checkout/billing-pause.ts
+new file mode 100644
+index 000000000..a2535ccd5
+--- /dev/null
++++ b/src/checkout/billing-pause.ts
+@@ -0,0 +1,117 @@
++import { Logger } from '@nestjs/common';
++import type { ClientPurchase } from '@prisma/client';
++import type { StripeConnectApiService } from '../connect/stripe-connect-api.service';
++import type { PrismaService } from '../prisma.service';
++
++// PAUSE-TRUE: what the server keeps of a paused plan (ClientPurchase.billing_paused_until), so that the client reads the
++// pause and not a charge that will not come. Stripe decides what is charged; this file only decides what is said.
++//   null         Stripe was not asked yet (every plan from before this column): no next charge is named.
++//   NOT_PAUSED   Stripe bills the plan.
++//   a later day  Stripe leaves every charge before it out; NO_END when nobody set an end.
++const NOT_PAUSED = new Date(0);
++const NO_END = new Date('9999-12-31T00:00:00.000Z');
++
++/** Stripe's pause on a subscription, as every read and notice of it carries it (null: none). */
++export interface PausableSubscription {
++  pause_collection?: { resumes_at?: number | null } | null;
++}
++
++type Kept = Date | null | undefined;
++const same = (a: Kept, b: Kept) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
++
++/** What this answer of Stripe says; undefined when it does not speak of a pause. */
++export function pausedUntil(sub: PausableSubscription): Date | undefined {
++  const pause = sub.pause_collection;
++  if (pause === undefined) return undefined;
++  if (!pause) return NOT_PAUSED;
++  return typeof pause.resumes_at === 'number' ? new Date(pause.resumes_at * 1000) : NO_END;
++}
++
++/**
++ * Is the charge due at `chargeAt` left out? A pause that is over before it changes nothing: that charge comes.
++ * null: not known, so nobody may be told of a charge nor of a pause.
++ */
++export function chargeLeftOut(
++  until: Kept,
++  chargeAt: Date | null,
++  now = new Date(),
++): boolean | null {
++  if (!until) return null;
++  return until > now && (!chargeAt || until > chargeAt);
++}
++
++/**
++ * What a notice keeps. `seen` is the kept value before the notice's own Stripe read: when it has changed since (the
++ * coach's tap, another notice), nobody knows which of the two is newer, so it is "not asked" and the next look asks.
++ */
++export function pauseFromNotice(
++  sub: PausableSubscription,
++  kept: Kept,
++  seen: Kept,
++): Pick<ClientPurchase, 'billing_paused_until'> | undefined {
++  const until = pausedUntil(sub);
++  if (until === undefined || same(until, kept)) return undefined;
++  return { billing_paused_until: same(seen, kept) ? until : null };
++}
++
++type PauseRow = Pick<ClientPurchase, 'id' | 'billing_paused_until'>;
++const logger = new Logger('BillingPause');
++
++/**
++ * Keeps Stripe's own answer on the plan, and on the row in hand. Only over the value that row was read with: a newer
++ * one stands. Never throws: the pause is at Stripe whatever is kept here, and its notice follows.
++ */
++export async function keepPause(
++  prisma: Pick<PrismaService, 'clientPurchase'>,
++  row: PauseRow,
++  sub: PausableSubscription,
++): Promise<void> {
++  const until = pausedUntil(sub);
++  const before = row.billing_paused_until ?? null;
++  if (until === undefined || same(until, before)) return;
++  row.billing_paused_until = until;
++  try {
++    await prisma.clientPurchase.updateMany({
++      where: { id: row.id, billing_paused_until: before },
++      data: { billing_paused_until: until },
++    });
++  } catch (err) {
++    logger.warn(
++      `pause not kept purchase=${row.id}: ${err instanceof Error ? err.name : 'unknown'}`,
++    );
++  }
++}
++
++/** A page of the client never waits longer for Stripe; the next look asks again. */
++const ASK_MS = 3_000;
++const tooSlow = () =>
++  new Promise<never>((_, reject) => setTimeout(() => reject(new Error('slow')), ASK_MS).unref());
++
++type AskedRow = PauseRow &
++  Pick<ClientPurchase, 'entitlement_active' | 'cancel_at_period_end' | 'stripe_subscription_id'>;
++
++/** The client's look at plans from before the column: Stripe is asked once for each, and the answer is kept. */
++export async function askPause(
++  prisma: PrismaService,
++  stripe: StripeConnectApiService,
++  rows: AskedRow[],
++): Promise<void> {
++  await Promise.all(
++    rows.map(async (row) => {
++      const sub = row.stripe_subscription_id;
++      if (row.billing_paused_until || !sub || !row.entitlement_active || row.cancel_at_period_end)
++        return;
++      try {
++        await keepPause(
++          prisma,
++          row,
++          await Promise.race([stripe.retrieveSubscription(sub), tooSlow()]),
++        );
++      } catch (err) {
++        logger.warn(
++          `pause not read purchase=${row.id}: ${err instanceof Error ? err.name : 'unknown'}`,
++        );
++      }
++    }),
++  );
++}
+diff --git a/src/checkout/checkout-webhook-handler.service.ts b/src/checkout/checkout-webhook-handler.service.ts
+index 5223d8dbf..acef07a5f 100644
+--- a/src/checkout/checkout-webhook-handler.service.ts
++++ b/src/checkout/checkout-webhook-handler.service.ts
+@@ -15,6 +15,7 @@ import { isDunningV2Enabled } from './dunning-v2/dunning-v2.feature';
+ import { dunningErrorCode } from './dunning-v2/dunning-v2.safe-error';
+ import { PurchaseSplitHandlerService } from './purchase-split-handler.service';
+ import { errorLabel } from './error-label';
++import { keepPause, type PausableSubscription, pauseFromNotice } from './billing-pause';
+ import { attachTrialCard } from './trial-card';
+ import { RefundDisputeHandlerService } from './refund-dispute-handler.service';
+ import { PayoutRoutingService } from '../payouts-v2/payout-routing.service';
+@@ -352,7 +353,7 @@ type SubscriptionSnapshot = {
+   trial_end?: unknown;
+   latest_invoice?: unknown;
+   metadata?: Record<string, string> | null;
+-};
++} & PausableSubscription;
+ 
+ /** C-680-4 — the first invoice's PaymentIntent id when Stripe sent it expanded. */
+ function firstInvoicePaymentIntentId(latestInvoice: unknown): string | null {
+@@ -545,10 +546,17 @@ export interface CheckoutWebhookPrefetch {
+   // the live subscription read out-of-tx, with the purchase's lifecycle
+   // revision read before it (null = no bound row yet). null = Stripe could
+   // not be read (the handler throws so Stripe redelivers).
+-  subscriptionAuthority?: { sub: StripeSubscriptionObject; revision: string | null } | null;
++  subscriptionAuthority?: {
++    sub: StripeSubscriptionObject;
++    revision: string | null;
++    /** PAUSE-TRUE: the pause kept on the purchase before this read. */
++    pause?: Date | null;
++  } | null;
+   // B-680-1 — invoice.paid: the purchase's lifecycle revision read before
+   // invoiceSubscription.
+   invoiceRevision?: string;
++  /** PAUSE-TRUE: the pause kept on the purchase before the invoice's Stripe read. */
++  invoicePause?: Date | null;
+   // B-680-2 — invoice.payment_failed of a package purchase: the invoice's
+   // live status (a later paid or void invoice is settled). null = Stripe
+   // could not be read (the handler throws so Stripe redelivers).
+@@ -929,7 +937,8 @@ export class CheckoutWebhookHandlerService {
+     const held = heldInvoicesUnpaid === undefined ? {} : { heldInvoicesUnpaid };
+     try {
+       const invoiceSubscription = await this.stripeConnect.retrieveSubscription(inv.subscription);
+-      return { invoiceSubscription, invoiceRevision, ...held };
++      const invoicePause = purchase.billing_paused_until;
++      return { invoiceSubscription, invoiceRevision, invoicePause, ...held };
+     } catch (err) {
+       this.logger.warn(
+         `prefetchForOuterTx: retrieveSubscription failed for sub=${inv.subscription} error=${errorLabel(err)}`,
+@@ -962,7 +971,13 @@ export class CheckoutWebhookHandlerService {
+       // Expanded first invoice: the metadata bind (C-680-4) takes its
+       // PaymentIntent id from here; webhook payloads carry only the id.
+       const sub = await this.stripeConnect.retrieveSubscriptionForCheckout(obj.id);
+-      return { subscriptionAuthority: { sub, revision: row ? lifecycleRevision(row) : null } };
++      return {
++        subscriptionAuthority: {
++          sub,
++          revision: row ? lifecycleRevision(row) : null,
++          pause: row?.billing_paused_until,
++        },
++      };
+     } catch (err) {
+       this.logger.warn(
+         `prefetchForOuterTx: subscription read failed sub=${obj.id} error=${errorLabel(err)}`,
+@@ -1893,6 +1908,7 @@ export class CheckoutWebhookHandlerService {
+       const entitled =
+         (subscriptionGrantsAccess(fresh, sub) || inGrace) &&
+         !(await this.disputePaused(client, fresh.id));
++      const pause = pauseFromNotice(sub, fresh.billing_paused_until, live?.pause);
+       if (live && live.revision !== null && lifecycleRevision(fresh) !== live.revision) {
+         // Another delivery wrote the purchase after the Stripe read: a
+         // matching state needs no write, anything else is read again.
+@@ -1900,6 +1916,9 @@ export class CheckoutWebhookHandlerService {
+           fresh.status === status &&
+           fresh.entitlement_active === entitled &&
+           !!fresh.cancel_at_period_end === !!sub.cancel_at_period_end;
++        if (same && pause) {
++          await client.clientPurchase.update({ where: { id: fresh.id }, data: pause });
++        }
+         if (same) return { skipped: 'subscription_unchanged' };
+         throw new WebhookRedeliverError(
+           `${event.type}: purchase=${fresh.id} changed during the Stripe read; redeliver`,
+@@ -1921,6 +1940,7 @@ export class CheckoutWebhookHandlerService {
+           current_period_end: currentPeriodEnd,
+           canceled_at: canceledAt,
+           access_expires_at: accessExpiresAt,
++          ...pause,
+           ...(trial.owns ? trialStartPatch(fresh, sub, trial.entitled) : {}),
+           ...trial.data,
+           // B-661-14/15 — a grant means the sheet's intent was paid or its card saved: erase both.
+@@ -2079,6 +2099,8 @@ export class CheckoutWebhookHandlerService {
+       where: { stripe_subscription_id: sub.id },
+     });
+     if (!purchase) return { claimed: false };
++    // PAUSE-TRUE: a pause from before the column, so the notice sweep knows of it too.
++    if (!purchase.billing_paused_until) await keepPause(db, purchase, sub);
+     if (!this.trialNotices) return { claimed: true, purchase_id: purchase.id };
+     // The ledger row and the in-app row share the caller's tx when one is
+     // held (BillingService always threads it); legacy callers autocommit.
+@@ -2806,6 +2828,15 @@ export class CheckoutWebhookHandlerService {
+             current_period_end: currentPeriodEnd,
+             access_expires_at: this.computeAccessExpiry(pkg, fresh, true, currentPeriodEnd),
+             last_error: null,
++            // PAUSE-TRUE: a payment that opens a closed plan starts its billing again, so a pause kept from before is
++            // over. Only that way round: a pause at Stripe right after a payment may be the closed plan's own.
++            ...(live.pause_collection
++              ? {}
++              : pauseFromNotice(
++                  live,
++                  fresh.billing_paused_until,
++                  prefetched ? prefetched.invoicePause : purchase.billing_paused_until,
++                )),
+             ...trial.data,
+             updated_at: nextVersion(fresh),
+           },
+diff --git a/src/checkout/checkout.service.ts b/src/checkout/checkout.service.ts
+index 1e7522fae..70dfca2ad 100644
+--- a/src/checkout/checkout.service.ts
++++ b/src/checkout/checkout.service.ts
+@@ -23,11 +23,7 @@ import { paidJoinAllowed } from '../invite-codes/invite-codes.service';
+ import { keepPaidJoinCode } from '../invite-codes/join-package';
+ import { BUYER_VISIBLE_DROP_STATUSES, buyerDropStatus } from '../packages/drop-status';
+ import { CheckoutContractGate } from '../contracts/checkout-contract-gate.service';
+-import {
+-  CLIENT_PURCHASE_LIST_SELECT,
+-  type ClientPurchaseView,
+-  toClientPurchaseView,
+-} from './client-purchases.select';
++import { CLIENT_PURCHASE_LIST_SELECT, toClientPurchaseView } from './client-purchases.select';
+ import { purchaseTrialView, type PurchaseTrialView } from '../packages/trials/trial-view';
+ import { COACH_PURCHASE_SELECT, type CoachPurchaseView } from './coach-payments.select';
+ import { keepMoneyRecordsOnly, type MoneyRecord } from './moved-client-money';
+@@ -46,6 +42,7 @@ import {
+ import { parseCheckoutTerms, termsStillOffered } from './subscription-terms';
+ import { inProgress, keyOtherPlan } from './subscription-errors';
+ import { errorLabel } from './error-label';
++import { askPause } from './billing-pause';
+ import { dunningGraceWhere, NOT_DUNNING_LOCKED } from './dunning-v2/dunning-grace';
+ import { closedUnpaidPlans } from './dunning-v2/unpaid-plan-pieces';
+ import { type AttemptReads, refuseWhileAttemptUnclear } from './unclear-attempt-guard';
+@@ -1183,9 +1180,7 @@ export class CheckoutService {
+     clientUserId: string,
+     opts: { cursor?: string; limit?: number } = {},
+   ): Promise<{
+-    items: Array<
+-      ClientPurchaseView & { first_charge_cents: number | null; trial: PurchaseTrialView }
+-    >;
++    items: Array<ReturnType<typeof toClientPurchaseView> & { trial: PurchaseTrialView }>;
+     hasMore: boolean;
+   }> {
+     const take = Math.min(opts.limit ?? 50, 100);
+@@ -1198,6 +1193,7 @@ export class CheckoutService {
+     });
+     const hasMore = rows.length > take;
+     const page = hasMore ? rows.slice(0, take) : rows;
++    await askPause(this.prisma, this.stripeConnect, page);
+     // B-TRIALS (OR-113-2) — derived trial status for Home / Your plan.
+     // B-TRIALS-3 (B-656-5) — the trial view also needs the customer's default
+     // card and whether a purchase lost the one-trial race; both are read only
+diff --git a/src/checkout/client-billing.service.ts b/src/checkout/client-billing.service.ts
+index fd58289db..56bbb3538 100644
+--- a/src/checkout/client-billing.service.ts
++++ b/src/checkout/client-billing.service.ts
+@@ -21,6 +21,7 @@ import { NotificationKind } from '../notifications/notification-kind';
+ import { PurchaseFanoutService } from '../packages/purchase-fanout.service';
+ import { PrismaService } from '../prisma.service';
+ import { SUPPORT_EMAIL } from '../public-pages/trust-pages.html';
++import { pausedUntil } from './billing-pause';
+ import {
+   type MoneyTotal,
+   formatMinor,
+@@ -1160,8 +1161,10 @@ export class ClientBillingService {
+     let subPaid = false;
+     let subStatus: string | null = null;
+     let periodEnd: Date | null = purchase.current_period_end;
++    let bills: Date | undefined; // PAUSE-TRUE: Stripe says that no pause is left (as on invoice.paid)
+     try {
+       const sub = await this.stripe.retrieveSubscription(purchase.stripe_subscription_id as string);
++      if (!sub.pause_collection) bills = pausedUntil(sub);
+       subStatus = String(sub.status);
+       subPaid = PAID_SUB_STATUSES.has(subStatus);
+       if (typeof sub.current_period_end === 'number') {
+@@ -1184,6 +1187,7 @@ export class ClientBillingService {
+               entitlement_active: true,
+               current_period_end: periodEnd,
+               access_expires_at: periodEnd,
++              billing_paused_until: bills,
+             },
+           });
+         }
+diff --git a/src/checkout/client-purchases.select.ts b/src/checkout/client-purchases.select.ts
+index 745f77cb3..d58b985cb 100644
+--- a/src/checkout/client-purchases.select.ts
++++ b/src/checkout/client-purchases.select.ts
+@@ -1,6 +1,7 @@
+ import type { Prisma } from '@prisma/client';
+ import { parseCheckoutTerms, planPriceFromTerms } from './subscription-terms';
+ import { CLIENT_PLAN_DUNNING, clientPlanStatus } from './dunning-v2/coach-account-hold';
++import { chargeLeftOut } from './billing-pause';
+ 
+ // OR-112-19 — explicit field allow-list for the client's own purchase reads
+ // (GET /v1/checkout/purchases).
+@@ -56,10 +57,12 @@ export type ClientPurchaseView = Prisma.ClientPurchaseGetPayload<{
+ // subscription id only tells a renewing sale from a one-time one.
+ // FR-1195 (LO-1195 B1): the dunning row's status and reason, read only to
+ // show a renewal waiting on the coach's account as active; never sent.
++// PAUSE-TRUE: billing_paused_until is read only to say whether billing is paused; never sent.
+ export const CLIENT_PURCHASE_LIST_SELECT = {
+   ...CLIENT_PURCHASE_SELECT,
+   checkout_terms: true,
+   stripe_subscription_id: true,
++  billing_paused_until: true,
+   dunning: CLIENT_PLAN_DUNNING,
+ } as const satisfies Prisma.ClientPurchaseSelect;
+ 
+@@ -84,15 +87,31 @@ export function firstChargeCents(row: ClientPurchaseListRow): number | null {
+ /** The client's view of one listed purchase: private fields dropped. */
+ export function toClientPurchaseView(
+   row: ClientPurchaseListRow,
+-): ClientPurchaseView & { first_charge_cents: number | null } {
+-  const { checkout_terms: _terms, stripe_subscription_id: _sub, dunning, ...view } = row;
++): ClientPurchaseView & { first_charge_cents: number | null; billing_paused: boolean } {
++  const {
++    checkout_terms: _terms,
++    stripe_subscription_id,
++    billing_paused_until,
++    dunning,
++    ...view
++  } = row;
+   // FR-1195 (LO-1195 B1, R1): a held renewal is no failed payment to the client.
+   const status = clientPlanStatus(view.status, dunning);
+   const held = status !== view.status;
++  // PAUSE-TRUE: phones 11 and 12 say "Renews <current_period_end>" of a renewing plan and, without that date, "Access
++  // until <access_expires_at>". Neither is true while its next charge is left out, nor while that is not known.
++  const renewing =
++    !!stripe_subscription_id &&
++    view.entitlement_active &&
++    !view.cancel_at_period_end &&
++    (status === 'active' || status === 'trialing');
++  const leftOut = renewing ? chargeLeftOut(billing_paused_until, view.current_period_end) : false;
+   return {
+     ...view,
+     status,
+     ...(held ? { last_error: null } : {}),
++    ...(leftOut === false ? {} : { current_period_end: null, access_expires_at: null }),
++    billing_paused: leftOut === true && !held, // a held renewal is charged once the coach's account is ready
+     first_charge_cents: firstChargeCents(row),
+   };
+ }
+diff --git a/src/checkout/coach-client-payments.service.ts b/src/checkout/coach-client-payments.service.ts
+index f875be27f..e4b49c435 100644
+--- a/src/checkout/coach-client-payments.service.ts
++++ b/src/checkout/coach-client-payments.service.ts
+@@ -21,6 +21,7 @@ import {
+   type CancelPlanResult,
+ } from './client-billing.service';
+ import type { CoachRefundDto } from './coach-client-payments.controller';
++import { keepPause } from './billing-pause';
+ import { COACH_PURCHASE_SELECT } from './coach-payments.select';
+ import { movedAwayClientIds } from './moved-client-money';
+ import { isBillingPauseReason } from './dunning-v2/dunning-v2.service';
+@@ -36,6 +37,7 @@ import { RefundDisputeHandlerService } from './refund-dispute-handler.service';
+ const PLAN_SELECT = {
+   ...COACH_PURCHASE_SELECT,
+   stripe_subscription_id: true,
++  billing_paused_until: true,
+   package: { select: { name: true } },
+   dunning: { select: { status: true, last_failure_reason: true } },
+   settlements: {
+@@ -308,6 +310,8 @@ export class CoachClientPaymentsService {
+     if (!row.stripe_subscription_id) return 'unknown';
+     try {
+       const live = sub ?? (await this.stripe.retrieveSubscription(row.stripe_subscription_id));
++      // PAUSE-TRUE: what the coach reads here (also right after Pause and Resume), the client reads too.
++      await keepPause(this.prisma, row, live);
+       return live.pause_collection ? 'paused' : 'running';
+     } catch (err) {
+       this.logger.warn(
+diff --git a/src/checkout/dunning-v2/dunning-v2.service.ts b/src/checkout/dunning-v2/dunning-v2.service.ts
+index 8d2127583..fca7ad581 100644
+--- a/src/checkout/dunning-v2/dunning-v2.service.ts
++++ b/src/checkout/dunning-v2/dunning-v2.service.ts
+@@ -25,6 +25,7 @@ import { DunningEscalationClassifier } from './dunning-escalation.classifier';
+ import { effectiveLock, otherLiveAccessWhere } from './dunning-effective-access';
+ import { closedUnpaidPlans, endedUnpaidPlan, type EndedUnpaidPlan } from './unpaid-plan-pieces';
+ import { dunningErrorCode } from './dunning-v2.safe-error';
++import { type PausableSubscription, pausedUntil } from '../billing-pause';
+ import { formatMinor } from '../client-billing.money';
+ import { planEndedAt } from '../plan-renewal/plan-renewal.state';
+ import { DISPUTE_CLOSED, DISPUTE_KEEPS_SALE } from '../dispute-status';
+@@ -1671,7 +1672,7 @@ export class DunningV2Service {
+       });
+     });
+     run.resumeTried = true;
+-    let sub: { status: string; current_period_end?: number };
++    let sub: { status: string; current_period_end?: number } & PausableSubscription;
+     try {
+       sub = await stripe.resumeSubscriptionCollection({
+         subscriptionId: purchase.stripe_subscription_id as string,
+@@ -1737,6 +1738,7 @@ export class DunningV2Service {
+         data: {
+           entitlement_active: true,
+           status,
++          billing_paused_until: pausedUntil(sub),
+           ...(accessExpiresAt ? { access_expires_at: accessExpiresAt } : {}),
+         },
+       });
+diff --git a/src/checkout/subscription-checkout.service.ts b/src/checkout/subscription-checkout.service.ts
+index ac1ce224b..7efe21232 100644
+--- a/src/checkout/subscription-checkout.service.ts
++++ b/src/checkout/subscription-checkout.service.ts
+@@ -32,6 +32,7 @@ import {
+   refuseKeyOfOtherPackage,
+ } from './checkout.service';
+ import { errorLabel } from './error-label';
++import { askPause, pausedUntil } from './billing-pause';
+ import { webPaymentWaiting } from './just-paid-guard';
+ import { findIncluded, findLivePlan, refusePlanHeld } from './plan-held';
+ import {
+@@ -437,7 +438,11 @@ export class SubscriptionCheckoutService {
+         ...base,
+         OR: [
+           { entitlement_active: true },
+-          { trial_started_at: { not: null } },
++          // MONEY-WALK: a trial's plan that a refund or a dispute paused is left out, as a plan without a trial is.
++          {
++            trial_started_at: { not: null },
++            NOT: { status: { in: ['refunded', 'disputed', 'chargeback_lost'] } },
++          },
+           { status: { in: ['past_due', 'unpaid'] } },
+         ],
+       },
+@@ -454,6 +459,7 @@ export class SubscriptionCheckoutService {
+       (a, b) => b.created_at.getTime() - a.created_at.getTime(),
+     );
+     const pkgs = await this.packagesById(real.map((r) => r.package_id));
++    await askPause(this.prisma, this.stripe, real);
+     return real.map((r) => planView(r, pkgs.get(r.package_id) ?? null));
+   }
+ 
+@@ -467,6 +473,7 @@ export class SubscriptionCheckoutService {
+     }
+     const pkg = await this.prisma.coachPackage.findUnique({ where: { id: row.package_id } });
+     const checkoutState = await this.readCheckoutState(row);
++    await askPause(this.prisma, this.stripe, [row]);
+     return { ...planView(row, pkg), checkout_state: checkoutState };
+   }
+ 
+@@ -559,6 +566,7 @@ export class SubscriptionCheckoutService {
+       throw planNotFound();
+     }
+     const pkg = await this.prisma.coachPackage.findUnique({ where: { id: row.package_id } });
++    await askPause(this.prisma, this.stripe, [row]);
+     if (!row.cancel_at_period_end) return planView(row, pkg);
+     // MOVEBILL + COACH-GONE-DELIVERY: a renewal a move or the coach's deletion
+     // ended is never offered as keepable (planView can_resume, keepBarred), and
+@@ -596,7 +604,11 @@ export class SubscriptionCheckoutService {
+         : row.current_period_end;
+     const res = await this.prisma.clientPurchase.updateMany({
+       where: { id: row.id, updated_at: row.updated_at },
+-      data: { cancel_at_period_end: !!sub.cancel_at_period_end, current_period_end: periodEnd },
++      data: {
++        cancel_at_period_end: !!sub.cancel_at_period_end,
++        current_period_end: periodEnd,
++        billing_paused_until: pausedUntil(sub), // Stripe's current state too; undefined leaves it
++      },
+     });
+     const updated = await this.prisma.clientPurchase.findUnique({
+       where: { id: row.id },
+diff --git a/src/checkout/subscription-plan.ts b/src/checkout/subscription-plan.ts
+index f043cd987..eaeee0876 100644
+--- a/src/checkout/subscription-plan.ts
++++ b/src/checkout/subscription-plan.ts
+@@ -9,6 +9,7 @@ import {
+   StripeConnectApiError,
+   type StripeSubscriptionCheckoutObject,
+ } from '../connect/stripe-connect-api.service';
++import { chargeLeftOut } from './billing-pause';
+ import { parseCheckoutTerms, planPriceFromTerms } from './subscription-terms';
+ import { CLIENT_PLAN_DUNNING, clientPlanStatus } from './dunning-v2/coach-account-hold';
+ 
+@@ -213,7 +214,13 @@ export type CheckoutState =
+ export interface ClientPlanView {
+   purchase_id: string;
+   package_id: string;
++  /**
++   * The plan's name. While billing is paused it says so too: phones 11 and 12 write "Renews at $99.00 a month." under
++   * it when there is no next charge, and have no other place for the truth.
++   */
+   package_name: string;
++  /** PAUSE-TRUE: the name alone, for a phone that reads billing_paused. */
++  plan_name: string;
+   coach_user_id: string;
+   state: PlanState;
+   status: string;
+@@ -223,8 +230,10 @@ export interface ClientPlanView {
+   interval: 'week' | 'month' | 'year' | null;
+   interval_count: number;
+   current_period_end: string | null;
+-  /** Next charge date; null when no further charge is scheduled. */
++  /** Next charge date; null when no further charge is scheduled, and while billing is paused. */
+   next_charge_at: string | null;
++  /** PAUSE-TRUE: "Billing is paused. Nothing is charged." is true of this plan now. */
++  billing_paused: boolean;
+   cancel_at_period_end: boolean;
+   /** When access ends (scheduled cancel or ended plan); null while renewing. */
+   access_ends_at: string | null;
+@@ -399,6 +408,8 @@ export function keepBarred(row: PlanRow): boolean {
+   return !!(row.moved_away_at || row.renewal_off_for_deletion_at || coach?.deletion_confirmed_at || coach?.deleted_at);
+ }
+ 
++const BILLS_NOTHING_OPEN = new Set(['active', 'trialing']);
++
+ export function planView(row: PlanRow, pkg: CoachPackage | null): ClientPlanView {
+   // FR-1195 (LO-1195 B1, R1): a renewal waiting on the coach's Stripe account
+   // is no failed payment to the client: active, no card reminder. The coach's
+@@ -408,8 +419,8 @@ export function planView(row: PlanRow, pkg: CoachPackage | null): ClientPlanView
+   let state: PlanState;
+   if (ended) state = 'ended';
+   else if (row.entitlement_active && status === 'trialing') state = 'trialing';
+-  else if (row.entitlement_active && (status === 'past_due' || status === 'unpaid'))
+-    state = 'past_due';
++  // MONEY-WALK: also after the unpaid days closed it. Such a plan waits for a payment, it is never being confirmed.
++  else if (status === 'past_due' || status === 'unpaid') state = 'past_due';
+   else if (row.entitlement_active) state = 'active';
+   else if (status === 'payment_failed') state = 'payment_failed';
+   else state = 'confirming';
+@@ -432,10 +443,18 @@ export function planView(row: PlanRow, pkg: CoachPackage | null): ClientPlanView
+         )
+       : 1;
+   const periodEnd = row.current_period_end;
++  // PAUSE-TRUE: null = not known (Stripe was not reached), so no date is named then. A renewal from before the pause that
++  // is still open (failed, or held on the coach's account) is charged all the same, so such a plan is never told that
++  // nothing is: the row's own status, not the one shown.
++  const renewing = live && !row.cancel_at_period_end;
++  const leftOut = chargeLeftOut(row.billing_paused_until, periodEnd);
++  const paused = renewing && BILLS_NOTHING_OPEN.has(row.status) && leftOut === true;
++  const name = pkg?.name ?? '';
+   return {
+     purchase_id: row.id,
+     package_id: row.package_id,
+-    package_name: pkg?.name ?? '',
++    package_name: paused ? `${name}. Billing is paused. Nothing is charged.` : name,
++    plan_name: name,
+     coach_user_id: row.coach_user_id,
+     state,
+     status,
+@@ -445,7 +464,8 @@ export function planView(row: PlanRow, pkg: CoachPackage | null): ClientPlanView
+     interval,
+     interval_count: intervalCount,
+     current_period_end: iso(periodEnd),
+-    next_charge_at: live && !row.cancel_at_period_end ? iso(periodEnd) : null,
++    next_charge_at: renewing && leftOut === false ? iso(periodEnd) : null,
++    billing_paused: paused,
+     cancel_at_period_end: row.cancel_at_period_end,
+     access_ends_at: ended
+       ? iso(row.canceled_at ?? row.access_expires_at)
+@@ -453,8 +473,9 @@ export function planView(row: PlanRow, pkg: CoachPackage | null): ClientPlanView
+         ? iso(periodEnd)
+         : null,
+     trial_days: row.trial_days ?? null,
+-    trial_ends_at: state === 'trialing' ? iso(periodEnd) : null,
+-    can_cancel: live && !row.cancel_at_period_end,
++    // Phones 11 and 12 say "Free trial until ..., then $99.00 a month" from this date.
++    trial_ends_at: state === 'trialing' && !paused ? iso(periodEnd) : null,
++    can_cancel: renewing,
+     can_resume: live && row.cancel_at_period_end && !keepBarred(row),
+     can_resubscribe: ended,
+     last_payment_error:
+diff --git a/src/coach-money/coach-money.service.ts b/src/coach-money/coach-money.service.ts
+index d8034e887..a381a153e 100644
+--- a/src/coach-money/coach-money.service.ts
++++ b/src/coach-money/coach-money.service.ts
+@@ -1861,6 +1861,7 @@ export class CoachMoneyService {
+         select: { id: true },
+         take: 1,
+       },
++      settlements: { select: { gross_cents: true, refunded_cents: true } },
+       dunning: CLIENT_PLAN_DUNNING,
+     } as const;
+   }
+@@ -1885,6 +1886,7 @@ export class CoachMoneyService {
+     refunds: Array<{ amount_cents: number }>;
+     disputes: Array<{ status: string; amount_cents: number }>;
+     splits: Array<{ id: string }>;
++    settlements?: Array<{ gross_cents: number; refunded_cents: number }>;
+     dunning?: { status: string; last_failure_reason: string | null } | null;
+   }): MoneyChargeDto {
+     const refunded = r.refunds.reduce((acc, x) => acc + x.amount_cents, 0);
+@@ -1900,15 +1902,24 @@ export class CoachMoneyService {
+     // HOLD-FU-BE (LS-1195 C2): a renewal held on the coach's account is owed, not failed.
+     // HELD-RENEWAL-BE: paid before or not (the Failed filter's NOT_HELD_RENEWAL).
+     const held = failed && isHeldRenewal(r.dunning);
++    // MONEY-WALK: amount_cents is one payment, `refunded` the refunds of every payment on the plan.
++    // A plan is refunded when its status says so or every payment went back, never for one month.
++    const payments = r.settlements ?? [];
++    const allBack =
++      refunded > 0 &&
++      (r.status === REFUNDED_PURCHASE_STATUS ||
++        (payments.length > 0
++          ? payments.every((x) => x.refunded_cents >= x.gross_cents)
++          : refunded >= r.amount_cents));
+     let state: MoneyChargeDto['state'];
+     // B-641-2: a lost chargeback is checked first — the ledger keeps its
+     // (reversed) destination slice, which must never read as `paid`.
+     if (chargedBack) state = 'charged_back';
+     else if (openDispute) state = 'disputed';
+-    else if (refunded > 0 && refunded >= r.amount_cents) state = 'refunded';
+-    else if (refunded > 0) state = 'partially_refunded';
+     else if (held) state = 'pending';
+     else if (failed) state = 'failed';
++    else if (allBack) state = 'refunded';
++    else if (refunded > 0) state = 'partially_refunded';
+     else if (
+       (PAID_PURCHASE_STATUSES as readonly string[]).includes(r.status) ||
+       r.splits.length > 0
+diff --git a/src/connect/stripe-connect-api.service.ts b/src/connect/stripe-connect-api.service.ts
+index 3bb1b9ce6..ffb79dc7c 100644
+--- a/src/connect/stripe-connect-api.service.ts
++++ b/src/connect/stripe-connect-api.service.ts
+@@ -118,6 +118,7 @@ export interface StripeSubscriptionObject {
+   current_period_end?: number;
+   cancel_at_period_end?: boolean;
+   canceled_at?: number | null;
++  pause_collection?: { behavior?: string; resumes_at?: number | null } | null;
+   items?: { data?: Array<{ price?: { id?: string } }> };
+   metadata?: Record<string, string>;
+   [k: string]: unknown;
+diff --git a/src/packages/packages.service.ts b/src/packages/packages.service.ts
+index 01d6236f3..89255d2fc 100644
+--- a/src/packages/packages.service.ts
++++ b/src/packages/packages.service.ts
+@@ -12,6 +12,7 @@ import { Prisma } from '@prisma/client';
+ import type { CoachPackage } from '@prisma/client';
+ import { PrismaService } from '../prisma.service';
+ import { COACH_PURCHASE_SELECT } from '../checkout/coach-payments.select';
++import { chargeLeftOut } from '../checkout/billing-pause';
+ import { movedAwayClientIds } from '../checkout/moved-client-money';
+ import { CLIENT_PLAN_DUNNING, clientPlanStatus } from '../checkout/dunning-v2/coach-account-hold';
+ import { SubCoachScopeService } from '../sub-coach/sub-coach-scope.service';
+@@ -180,9 +181,10 @@ const COACH_PACKAGE_SUBSCRIBER_SELECT = {
+   client: { select: { name: true, email: true } },
+ } as const satisfies Prisma.ClientPurchaseSelect;
+ 
+-/** HELD-RENEWAL-BE: the subscriber read, plus the hold marker (never sent). */
++/** HELD-RENEWAL-BE: the subscriber read, plus the hold marker and the kept pause (never sent). */
+ const SUBSCRIBER_READ_SELECT = {
+   ...COACH_PACKAGE_SUBSCRIBER_SELECT,
++  billing_paused_until: true,
+   dunning: CLIENT_PLAN_DUNNING,
+ } as const satisfies Prisma.ClientPurchaseSelect;
+ 
+@@ -204,9 +206,17 @@ export type CoachSubscriberRow = Prisma.ClientPurchaseGetPayload<{
+ function subscriberRow(
+   r: Prisma.ClientPurchaseGetPayload<{ select: typeof SUBSCRIBER_READ_SELECT }>,
+ ): Omit<CoachSubscriberRow, 'pieces'> {
+-  const { dunning, ...row } = r;
++  const { dunning, billing_paused_until, ...row } = r;
+   const status = clientPlanStatus(row.status, dunning);
+-  return { ...row, status, waiting_on: status !== row.status ? 'coach_account' : null };
++  // PAUSE-TRUE: the app says "Renews <current_period_end>"; a paused plan has no such day.
++  const paused =
++    !row.cancel_at_period_end && chargeLeftOut(billing_paused_until, row.current_period_end);
++  return {
++    ...row,
++    ...(paused ? { current_period_end: null } : {}),
++    status,
++    waiting_on: status !== row.status ? 'coach_account' : null,
++  };
+ }
+ 
+ export interface CoachPackageManagementView extends CoachPackage {
+diff --git a/src/packages/purchase-fanout.service.ts b/src/packages/purchase-fanout.service.ts
+index 237beb95f..ff5ed1980 100644
+--- a/src/packages/purchase-fanout.service.ts
++++ b/src/packages/purchase-fanout.service.ts
+@@ -16,6 +16,7 @@ import {
+ } from '../onboarding/flagged-join-alert';
+ import { moveToHouseCoachTx } from '../checkout/plan-renewal/house-join';
+ import { isLiveAccess } from '../checkout/dunning-v2/dunning-grace';
++import { parseCheckoutTerms, planPriceFromTerms } from '../checkout/subscription-terms';
+ import { describeFailure } from '../observability/log-pii';
+ import {
+   SchedulingSessionLifecycleService,
+@@ -147,6 +148,8 @@ export interface FanoutContext {
+    * not the original `pending` row creation. Provided for testability.
+    */
+   purchaseTime?: Date;
++  /** MONEY-SEATS: what the checkout charged today, from a web sale: its row pins no terms. */
++  chargedCents?: number;
+ }
+ 
+ // Accepts either the live PrismaService or a Prisma.TransactionClient.
+@@ -328,7 +331,7 @@ export class PurchaseFanoutService {
+       this.logger.debug(
+         `fanout: package=${purchaseRow.package_id} has no contents — purchase=${purchase.id}`,
+       );
+-      await this.stageCoachNewPurchaseAlert(tx, purchase.id, purchaseRow);
++      await this.stageCoachNewPurchaseAlert(tx, purchase.id, purchaseRow, ctx.chargedCents);
+       return;
+     }
+ 
+@@ -513,7 +516,7 @@ export class PurchaseFanoutService {
+     }
+ 
+     // --- (5) PR-15A — COACH_NEW_PURCHASE staging ----------------------
+-    await this.stageCoachNewPurchaseAlert(tx, purchase.id, purchaseRow);
++    await this.stageCoachNewPurchaseAlert(tx, purchase.id, purchaseRow, ctx.chargedCents);
+   }
+ 
+   // PR-15A — claim the per-purchase idempotency marker IN-TX and stage
+@@ -540,7 +543,10 @@ export class PurchaseFanoutService {
+       amount_cents?: number;
+       currency?: string;
+       source?: string | null;
++      trial_started_at?: Date | null;
++      checkout_terms?: unknown;
+     },
++    chargedCents?: number,
+   ): Promise<void> {
+     if (!tx.dripResolverMarker) return;
+ 
+@@ -560,7 +566,12 @@ export class PurchaseFanoutService {
+     }
+ 
+     const coachId = purchaseRow.coach_user_id;
+-    const amountCents = purchaseRow.amount_cents ?? 0;
++    // MONEY-WALK: what this sale charged, 0 (no price in the notice) for a free trial. amount_cents of a plan is its renewal.
++    const terms = parseCheckoutTerms(purchaseRow.checkout_terms);
++    const paid = terms
++      ? planPriceFromTerms(terms).first_charge_cents
++      : (chargedCents ?? purchaseRow.amount_cents);
++    const amountCents = purchaseRow.trial_started_at ? 0 : (paid ?? 0);
+     const currency = purchaseRow.currency ?? 'usd';
+ 
+     this.pendingCoachNewPurchaseAlerts.set(purchaseId, {
+diff --git a/src/packages/trials/trial-notice-truth.ts b/src/packages/trials/trial-notice-truth.ts
+index 9bc75d0c2..d969924b8 100644
+--- a/src/packages/trials/trial-notice-truth.ts
++++ b/src/packages/trials/trial-notice-truth.ts
+@@ -1,3 +1,4 @@
++import { chargeLeftOut } from '../../checkout/billing-pause';
+ import type { PrismaService } from '../../prisma.service';
+ 
+ /**
+@@ -8,6 +9,7 @@ import type { PrismaService } from '../../prisma.service';
+ 
+ /** B-672-3 — why a notice is retired instead of sent. */
+ export type TrialNoticeSkipCode =
++  | 'billing_paused'
+   | 'purchase_canceled'
+   | 'purchase_missing'
+   | 'trial_ended'
+@@ -20,7 +22,12 @@ export type TrialNoticeSkipCode =
+  */
+ export function trialNoticeSkipCode(
+   notice: { trial_ends_at: Date },
+-  purchase: { status: string; entitlement_active: boolean; trial_ends_at: Date | null } | null,
++  purchase: {
++    status: string;
++    entitlement_active: boolean;
++    trial_ends_at: Date | null;
++    billing_paused_until?: Date | null;
++  } | null,
+   at: Date,
+ ): TrialNoticeSkipCode | null {
+   if (!purchase) return 'purchase_missing';
+@@ -29,6 +36,8 @@ export function trialNoticeSkipCode(
+   if (end <= at.getTime() || purchase.status !== 'trialing') return 'trial_ended';
+   if (!purchase.entitlement_active) return 'trial_not_started';
+   if (purchase.trial_ends_at?.getTime() !== end) return 'trial_superseded';
++  // PAUSE-TRUE: Stripe leaves the charge at the trial's end out, so nobody is told that one is coming.
++  if (chargeLeftOut(purchase.billing_paused_until, notice.trial_ends_at, at)) return 'billing_paused';
+   return null;
+ }
+ 
+@@ -51,7 +60,13 @@ export async function trialPushStillDue(
+   if (!notice) return false;
+   const purchase = await prisma.clientPurchase.findUnique({
+     where: { id: notice.purchase_id },
+-    select: { status: true, entitlement_active: true, trial_ends_at: true, cancel_at_period_end: true },
++    select: {
++      status: true,
++      entitlement_active: true,
++      trial_ends_at: true,
++      cancel_at_period_end: true,
++      billing_paused_until: true,
++    },
+   });
+   if (!purchase || trialNoticeSkipCode(notice, purchase, now) !== null) return false;
+   return !(purchase.cancel_at_period_end && !held.cancelAtPeriodEnd);
+diff --git a/src/packages/trials/trial-notice.service.ts b/src/packages/trials/trial-notice.service.ts
+index d61e9a02f..748d17b51 100644
+--- a/src/packages/trials/trial-notice.service.ts
++++ b/src/packages/trials/trial-notice.service.ts
+@@ -22,6 +22,7 @@ import {
+ } from './trial-copy';
+ 
+ import { trialErrorClass, trialPushCode } from './trial-diagnostics';
++import { chargeLeftOut, type PausableSubscription, pausedUntil } from '../../checkout/billing-pause';
+ import { trialNoticeSkipCode, type TrialNoticeSkipCode } from './trial-notice-truth';
+ 
+ export { willChargeCard } from './trial-copy';
+@@ -129,6 +130,7 @@ export type TrialNoticeSource = 'trial_will_end' | 'trial_start' | 'sweep';
+ 
+ /** B-672-3 — retirements an out-of-order event can cause; see reopen(). */
+ const REOPENABLE_SKIPS = new Set([
++  'skip:billing_paused',
+   'skip:trial_ended',
+   'skip:trial_not_started',
+   'skip:trial_superseded',
+@@ -172,6 +174,7 @@ type NoticePurchase = Pick<
+ /** What a channel delivery reads of the purchase (B-672-3: trial truth too). */
+ const DELIVERY_PURCHASE_SELECT = {
+   id: true,
++  billing_paused_until: true,
+   cancel_at_period_end: true,
+   card_on_file: true,
+   status: true,
+@@ -215,7 +218,7 @@ export function subscriptionHasPaymentMethod(sub: {
+ }
+ 
+ /** The Stripe subscription fields the notice reads (2024-09-30.acacia). */
+-export interface TrialWillEndSubscription {
++export interface TrialWillEndSubscription extends PausableSubscription {
+   id?: string;
+   status?: string;
+   trial_end?: number | null;
+@@ -304,6 +307,8 @@ export class TrialNoticeService {
+     // yet. The notice is not lost: the trial start (recordIfDue) or the
+     // reconciler records it as soon as the trial really starts.
+     if (!purchase.entitlement_active) return null;
++    // PAUSE-TRUE: nothing is charged at this end. Once the pause is off, the reconciler records it.
++    if (chargeLeftOut(pausedUntil(sub), trialEndsAt, now)) return null;
+     // B-656-5 — card authority is tri-state; unknown (a failed read) never
+     // becomes "no card". The reconciler records it once the read succeeds.
+     const cardOnFile = await this.cardAuthority(
+@@ -346,6 +351,7 @@ export class TrialNoticeService {
+     if (!end) return null;
+     const left = end.getTime() - now.getTime();
+     if (left <= 0 || left > TRIAL_NOTICE_LEAD_MS) return null;
++    if (chargeLeftOut(pausedUntil(args.sub), end, now)) return null;
+     const cardOnFile = await this.cardAuthority(
+       subscriptionHasPaymentMethod(args.sub),
+       args.purchase.client_user_id,
+@@ -621,6 +627,7 @@ export class TrialNoticeService {
+           cancel_at_period_end: true,
+           card_on_file: true,
+           trial_ends_at: true,
++          billing_paused_until: true,
+         },
+       });
+       if (candidates.length === 0) return recorded;
+@@ -639,7 +646,10 @@ export class TrialNoticeService {
+   private async reconcilePage(
+     candidates: Array<
+       NoticePurchase &
+-        Pick<ClientPurchase, 'cancel_at_period_end' | 'card_on_file' | 'trial_ends_at'>
++        Pick<
++          ClientPurchase,
++          'cancel_at_period_end' | 'card_on_file' | 'trial_ends_at' | 'billing_paused_until'
++        >
+     >,
+     now: Date,
+     clock: () => Date,
+@@ -652,7 +662,7 @@ export class TrialNoticeService {
+     let recorded = 0;
+     for (const p of candidates) {
+       const end = p.trial_ends_at;
+-      if (!end) continue;
++      if (!end || chargeLeftOut(p.billing_paused_until, end, now)) continue;
+       const prior = have.get(`${p.id}:${end.getTime()}`);
+       try {
+         if (prior) {
+diff --git a/src/storefront/guest-checkout.service.ts b/src/storefront/guest-checkout.service.ts
+index 5af3aa11a..c8f8754e7 100644
+--- a/src/storefront/guest-checkout.service.ts
++++ b/src/storefront/guest-checkout.service.ts
+@@ -1747,6 +1747,11 @@ export class GuestCheckoutService {
+         `convertGuestToUser: collected amount read failed for ${checkout.id} (tag=${safeErrorTag(err)}) — using the charge rule`,
+       );
+     }
++    return this.quotedCents(checkout);
++  }
++
++  /** The checkout's own charge rule (chargeQuote), or the package price where it refuses. Never throws. */
++  private quotedCents(checkout: CheckoutWithRelations): number {
+     try {
+       return chargeQuote(checkout.package, 0).due_today_cents;
+     } catch {
+@@ -2140,6 +2145,7 @@ export class GuestCheckoutService {
+               coachId: checkout.package.coach_id,
+               clientId: dbUser.id,
+               purchaseTime: new Date(),
++              chargedCents: this.quotedCents(checkout),
+             },
+             tx,
+           );

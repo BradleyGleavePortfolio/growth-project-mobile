@@ -1,0 +1,155 @@
+# Throwaway, never merged. A store-shaped build of the app on a drawn iPhone opens every page a client and a coach can reach,
+# against a stand-in server on the same machine with made-up people. No secret, no Apple account, no signing key, nothing sent anywhere.
+name: Every page, iPhone
+
+on:
+  push:
+    branches: ['ci/alm-every-page-iphone-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: every-page-iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: '1'
+  EXPO_NO_DOTENV: '1'
+  EXPO_NO_TELEMETRY: '1'
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+
+jobs:
+  walk:
+    name: Walk ${{ matrix.walk.name }}
+    runs-on: macos-15
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        walk:
+          - {"name": "named-and-coach", "lists": "pages-named.jsonl pages-coach.jsonl", "who": "", "set": "sam", "letters": "", "only": "", "crawl": "", "minutes": "0", "plain": "", "free": "1"}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: The name of this app, and of its walks
+        id: name
+        run: |
+          echo "app=every-page-app-$(git ls-files -s | grep -vE $'\t(\.github/|docs/|scripts/every-page/(walk|control|phone|fence|pages|walks|standin|iphone|pictures))' | grep -vE '__tests__/|\.md$' | shasum -a 256 | cut -c1-24)" >> "$GITHUB_OUTPUT"
+      - name: The app of these very pages, when it was built before
+        id: ready
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app.tar
+          key: ${{ steps.name.outputs.app }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.13
+      - name: Xcode 26.3
+        if: steps.ready.outputs.cache-hit != 'true'
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer && xcodebuild -version
+      - run: npm ci
+        if: steps.ready.outputs.cache-hit != 'true'
+      - name: The switches of the store file
+        id: key
+        if: steps.ready.outputs.cache-hit != 'true'
+        run: |
+          node scripts/every-page/env.js env | tee -a "$GITHUB_ENV"
+          echo "native=every-page-ios-xcode26.3-$(node scripts/every-page/env.js native-key)" >> "$GITHUB_OUTPUT"
+      - name: The native half, when it was built before
+        id: built
+        if: steps.ready.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native-app
+          key: ${{ steps.key.outputs.native }}
+      - name: Build the native half
+        if: steps.ready.outputs.cache-hit != 'true' && steps.built.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          npx expo prebuild --platform ios --clean --no-install
+          plist=$(find ios -name Expo.plist -not -path '*/Pods/*' | head -1)
+          /usr/libexec/PlistBuddy -c 'Set :EXUpdatesEnabled false' "$plist"
+          (cd ios; for pause in 60 120 240; do pod install && exit 0; sleep "$pause"; done; pod install)
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' | head -1)
+          xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/build" -jobs 3 ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || { grep -E 'error:|\*\* ' "$RUNNER_TEMP/xcodebuild.log" | tail -40; tail -60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          mkdir -p native-app
+          mv "$RUNNER_TEMP"/build/Build/Products/Release-iphonesimulator/*.app native-app/
+          cp ios/Pods/hermes-engine/destroot/bin/hermesc native-app/hermesc || true
+      - name: Keep the native half
+        if: steps.ready.outputs.cache-hit != 'true' && steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native-app
+          key: ${{ steps.key.outputs.native }}
+      - name: The pages of this commit, as the store build packs them
+        if: steps.ready.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          app=$(find "$PWD/native-app" -maxdepth 1 -name '*.app' | head -1)
+          npx expo export:embed --entry-file index.ts --platform ios --dev false --reset-cache --minify false --bundle-output "$RUNNER_TEMP/main.js" --assets-dest "$app"
+          hermesc=node_modules/hermes-compiler/hermesc/osx-bin/hermesc; [ -x "$hermesc" ] || hermesc=native-app/hermesc
+          "$hermesc" -emit-binary -max-diagnostic-width=80 -O -w -out "$app/main.jsbundle" "$RUNNER_TEMP/main.js"
+          grep -qa 'localhost:8443/api' "$app/main.jsbundle"
+          if grep -qa 'Riley Hartwell' "$app/main.jsbundle"; then echo 'the made-up pages are in the store build'; exit 1; fi
+          echo "addresses in the build:"; grep -oE 'https?://[a-z0-9.-]+' "$RUNNER_TEMP/main.js" | sort | uniq -c | sort -rn | head -40
+          codesign --force --sign - --preserve-metadata=entitlements,identifier,flags "$app"
+          mv native-app walk-app && tar -cf app.tar walk-app
+      - name: Keep the app of these pages
+        if: steps.ready.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app.tar
+          key: ${{ steps.name.outputs.app }}
+      - run: rm -rf walk-app && tar -xf app.tar && rm app.tar
+      - name: The server of version 13, for the stand-in on this machine
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          repository: BradleyGleavePortfolio/growth-project-backend
+          ref: 2846aa938b9345a4b63131ed81c134a4e32cc179
+          path: be
+      - name: A plan can be paused (PAUSE-TRUE of the server, not in its main yet)
+        run: git -C be apply "$PWD/scripts/every-page/standin/pause-true.patch" && git -C be status --short
+      - name: The stand-in server, with made-up people
+        run: |
+          set -uo pipefail
+          sudo systemsetup -settimezone Asia/Tashkent || true
+          date
+          mkdir -p walk
+          if [ -f scripts/every-page/standin/up.sh ]; then bash scripts/every-page/iphone-server.sh; else echo 'no stand-in yet'; fi
+      - name: 'The fence: every live host ends on this machine, and whoever knocks is written down'
+        run: |
+          node scripts/ios-walk/setup.js hosts | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
+          touch walk/fence.log; (sudo "$(which node)" scripts/every-page/fence.js "$PWD/walk/fence.log" > /dev/null 2>&1 &)
+      - name: Walk
+        timeout-minutes: 100
+        env:
+          WALK_NAME: ${{ matrix.walk.name }}
+          WALK_LISTS: ${{ matrix.walk.lists }}
+          WALK_SET: ${{ matrix.walk.set }}
+          WALK_LETTERS: ${{ matrix.walk.letters }}
+          WALK_ONLY: ${{ matrix.walk.only }}
+          WALK_WHO: ${{ matrix.walk.who }}
+          WALK_PLAIN_BARS: ${{ matrix.walk.plain }}
+          WALK_CRAWL: ${{ matrix.walk.crawl }}
+          WALK_FREE: ${{ matrix.walk.free }}
+          WALK_MINUTES: '85'
+          WALK_CRAWL_MIN: ${{ matrix.walk.minutes }}
+        run: bash scripts/every-page/iphone-walk.sh
+      - name: Pictures and lists
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: every-page-iphone-${{ matrix.walk.name }}
+          path: walk
+          retention-days: 14
+      - name: The pictures, small, in this log
+        if: always()
+        run: bash scripts/every-page/pictures-to-log.sh walk
