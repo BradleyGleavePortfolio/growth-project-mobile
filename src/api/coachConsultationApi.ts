@@ -62,6 +62,8 @@ export const ConsultationViewSchema = z.object({
    * live access. Optional so a server without it still parses.
    */
   client_name: z.string().nullable().optional(),
+  /** OK-KEPT: when the client said that their physician gave the OK. Their word, checked by nobody. Missing on older servers. */
+  physician_ok_at: z.string().nullable().optional(),
 });
 
 export type ConsultationView = z.infer<typeof ConsultationViewSchema>;

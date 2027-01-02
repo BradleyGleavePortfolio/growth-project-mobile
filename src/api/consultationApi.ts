@@ -5,6 +5,7 @@
  *   PUT  /me/onboarding/consultation  idempotent save of partial or full answers
  *   GET  /me/onboarding               saved answers, completion state, result
  *   POST /me/onboarding/complete      idempotent; 409 with a machine code
+ *   POST /me/onboarding/physician-ok  idempotent; OK-KEPT, only for a server that sends `physician_ok_at`
  *
  * Box 1 of the P0 agreement (waiver, collection and use for coaching) is the
  * P0 answer saved through PUT /me/onboarding/consultation (backend #607
@@ -89,6 +90,8 @@ export interface OnboardingStateResponse {
   /** When the plan and its targets were made. */
   completed_at?: string | null;
   completed_chapters?: Array<number | string>;
+  /** OK-KEPT: when the client said that the physician's OK is there. Missing on a server that does not keep it. */
+  physician_ok_at?: string | null;
   /** When the server copy was last saved, and its revision (resume reconciliation). */
   saved_at?: string | null;
   revision?: number | null;
@@ -165,6 +168,11 @@ export const consultationApi = {
       if (httpStatusOf(err) === 404) return null;
       throw err;
     }
+  },
+
+  /** OK-KEPT: the client says that the physician's OK is there. The server keeps the day of the first time. */
+  sayPhysicianOk: async (): Promise<void> => {
+    await api.post('/me/onboarding/physician-ok', {});
   },
 
   complete: async (): Promise<CompleteOutcome> => {

@@ -1,10 +1,12 @@
 /**
  * FIRST-WEEK-M (#CABO-E27): the plan page tells a client with a yes among the health questions "Start once your physician
  * gives you the OK." Does this client still wait for it? Only the client knows, so Home asks and keeps the word.
- * The answers are the server's (GET /me/onboarding), by the plan page's own rule, and stay in memory. That the OK is there
- * is kept in the phone's secure store under the client's id, says nothing of the answers and leaves with the sign-out
- * (services/authActions.ts). An answer that is late or lost is `known: false`, never "no need to wait": it is asked for
- * again by itself, with a pull (`ask`), with each new read of the workouts and when Home is opened again.
+ * The answers are the server's (GET /me/onboarding), by the plan page's own rule, and stay in memory. OK-KEPT: that the OK is
+ * there is the server's too (`physician_ok_at`). Said here, or kept by an earlier app, it stands at once, waits in the phone's
+ * secure store under the client's id until the server has it, and leaves the phone then or with the sign-out
+ * (services/authActions.ts). A server that does not send the field keeps nothing: the word stays on the phone.
+ * An answer that is late or lost is `known: false`, never "no need to wait": it is asked for again by itself, with a pull
+ * (`ask`), with each new read of the workouts and when Home is opened again.
  * LAST-MENDS-1: every page with a button that starts a workout asks here, and all of them share one answer: a tap on "I have
  * the OK" on one page is known on the others at once. It is held while one of these pages is there, so no longer than a sign-in.
  * PHYSICIAN-OFFLINE: the last answer, waits or does not wait, stays on the phone beside it (storage/physicianOk.ts) and stands
@@ -22,8 +24,8 @@ import { useRefreshOnOpen } from './useRefreshOnOpen';
 /** After a failed read: asked again in 5 seconds; from the fourth on every half a minute. */
 const againIn = (failed: number) => (failed > 3 ? 30_000 : 5_000);
 
-/** `kept`: from the phone; the server has not answered yet. */
-interface Shared { answer?: { id: string; waits: boolean; kept?: boolean }; failed: number }
+/** `kept`: from the phone; the server has not answered yet. `said`: the client's word, which the server may not have. */
+interface Shared { answer?: { id: string; waits: boolean; kept?: boolean; said?: boolean }; failed: number }
 const NOTHING: Shared = { failed: 0 };
 let shared = NOTHING;
 /** Whose answer is on its way. */
@@ -47,19 +49,29 @@ const follow = (page: () => void) => {
 async function read(id: string): Promise<void> {
   const mine = visit;
   const keep = physicianKeeper(id);
-  const open = () => mine === visit && (shared.answer?.id !== id || !!shared.answer.kept); // a tap on "I have the OK" stands
+  const held = () => (shared.answer?.id === id ? shared.answer : undefined);
+  const open = () => mine === visit && (!held() || !!held()?.kept);
   onItsWay = id;
   try {
     if ((await secureStorage.getItem(PHYSICIAN_OK_KEY)) === id) {
-      if (open()) tell({ ...shared, answer: { id, waits: false } });
-      return;
+      if (open()) tell({ ...shared, answer: { id, waits: false, kept: true, said: true } });
+    } else {
+      const last = await lastPhysicianAnswer(id);
+      if (last !== undefined && open() && !held()) tell({ ...shared, answer: { id, waits: last, kept: true } });
     }
-    const last = await lastPhysicianAnswer(id);
-    if (last !== undefined && open() && shared.answer?.id !== id) tell({ ...shared, answer: { id, waits: last, kept: true } });
-    const waits = anyScreeningYes((await consultationApi.getState())?.answers ?? {});
+    const state = await consultationApi.getState();
     if (!open()) return;
+    const yes = anyScreeningYes(state?.answers ?? {});
+    const said = !!held()?.said; // a tap while the server was asked counts
+    if (yes && said && state?.physician_ok_at === null) {
+      await consultationApi.sayPhysicianOk();
+      if (!open()) return;
+    }
+    const waits = yes && !said && !state?.physician_ok_at;
     tell({ ...shared, answer: { id, waits } });
+    if (said && state?.physician_ok_at === undefined) return; // a server of before: the word stays on the phone
     void keep(waits);
+    if (said) secureStorage.removeItem(PHYSICIAN_OK_KEY).catch(() => undefined);
   } catch {
     if (mine === visit) tell({ ...shared, failed: shared.failed + 1 });
   } finally {
@@ -87,8 +99,9 @@ export function usePhysicianOk({ history, assignments }: Partial<Pick<WorkoutsTo
   }, [sure, failed, id]);
   const haveIt = useCallback(() => {
     if (!id) return;
-    tell({ ...shared, answer: { id, waits: false } });
-    // Not kept (a full phone): asked once more after the next start.
+    // Not the server's yet: it is asked again by itself (`sure` above) and told then.
+    tell({ ...shared, answer: { id, waits: false, kept: true, said: true } });
+    // Not kept (a full phone): with no signal either, asked once more after the next start.
     secureStorage.setItem(PHYSICIAN_OK_KEY, id).catch(() => undefined);
     secureStorage.removeItem(PHYSICIAN_LAST_KEY).catch(() => undefined);
   }, [id]);

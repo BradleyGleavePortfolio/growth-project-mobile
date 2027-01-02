@@ -349,6 +349,11 @@ function ConsultationBody({
             {readinessLine}
           </Text>
         )}
+        {view.screening.any_yes && view.physician_ok_at ? (
+          <Text style={[typography.bodySmall, { color: sc.textPrimary }]} testID="consultation-physician-ok">
+            {`They said on ${formatConsultationDate(view.physician_ok_at)} that their physician gave the OK.`}
+          </Text>
+        ) : null}
         {ordered.map((item) => {
           const yes = item.answer === 'yes';
           const label = yes ? 'Yes' : item.answer === 'no' ? 'No' : 'Not answered';
