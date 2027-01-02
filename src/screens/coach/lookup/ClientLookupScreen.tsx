@@ -53,7 +53,7 @@ import { BroadcastsEntry } from '../broadcasts/BroadcastsEntry';
 import { Masthead } from '../meals/mealUi';
 import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCenterApi';
 import { readOpenAlerts } from '../command-center/coachHomeSources';
-import { needsYouAreas } from '../../../utils/coach/needsYou';
+import { alertLine, needsYouAreas } from '../../../utils/coach/needsYou';
 import { GivenLine } from '../several/GivenLine';
 import { broadcastsOn, canGive } from '../several/several';
 import LookupSideIndex, { LETTERS } from './LookupSideIndex';
@@ -91,14 +91,19 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const [unreadState, setUnreadState] = useState<'loading' | 'ok' | 'error'>('loading');
   // NEEDS-YOU-M: the open alerts the Needs you list groups (every page of GET .../action-queue, readOpenAlerts, LO-934
   // B1), read only while the view is up; a failed re-read keeps the last good rows and says it failed (LS-934 B1).
+  // COACH-MENDS-M: the sentence over a short list counts them too, so it says the Home card's number.
   const [alerts, setAlerts] = useState<{ items: ActionQueueItem[] | null; state: 'loading' | 'ok' | 'error' }>({ items: null, state: 'loading' });
   const wantAlerts = useRef(false);
+  const alertsBusy = useRef(false); // a read in flight is already fresh
   const loadAlerts = useCallback(async () => {
-    if (!wantAlerts.current) return;
+    if (!wantAlerts.current || alertsBusy.current) return;
+    alertsBusy.current = true;
     try {
       setAlerts({ items: await readOpenAlerts(), state: 'ok' });
     } catch {
       setAlerts((a) => ({ items: a.items, state: 'error' }));
+    } finally {
+      alertsBusy.current = false;
     }
   }, []);
   const [archivedCount, setArchivedCount] = useState<number | null>(null);
@@ -211,16 +216,17 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   if (!isLoading && !loadError && clients !== shownList.current) { shownList.current = clients; shownStatus.current = filterStatus; }
   // A failed refresh keeps the last count, but only for the list it counted (a failed switch to Archived shows none).
   const known = !isLoading && (!loadError || (roster.length > 0 && shownStatus.current === filterStatus));
-  wantAlerts.current = needsView;
+  const searchFirst = archived || (!needsView && (activeTotal.current ?? roster.length) >= SEARCH_FIRST_AT);
+  const countsAlerts = needsView || !searchFirst;
+  wantAlerts.current = countsAlerts;
   useEffect(() => {
-    if (needsView) void loadAlerts(); // the Home's card opened the view after this focus's read
-  }, [needsView, loadAlerts]);
+    if (countsAlerts) void loadAlerts(); // the Home's card opened the view after this focus's read
+  }, [countsAlerts, loadAlerts]);
   useEffect(() => {
     if (!needsView) return undefined;
     // The parent is the Clients tab: its blur is a tab change, never a push inside this stack (Review and back keeps the view).
     return navigation.getParent()?.addListener('blur', () => navigation.setParams({ view: undefined }));
   }, [navigation, needsView]);
-  const searchFirst = archived || (!needsView && (activeTotal.current ?? roster.length) >= SEARCH_FIRST_AT);
   wantEnded.current = searchFirst && !archived;
   const showEnded = wantEnded.current;
   const haveEnded = !!ended && ended.coach === coachId;
@@ -436,15 +442,20 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     // A blocked client's Reply, Nudge or Say hello is no action at all, so the sentence, the Needs you view and the Home's
     // tile never count it (one rule: needsYouReason).
     const all = sortRoster(roster, 'recent').map((c) => ({ c, r: needsYouReason(c, unread, blockedIds, undefined, waiting) }));
-    const rows = needsView ? all.filter((x) => x.r.action) : all;
-    const needs = all.filter((x) => x.r.action).length;
+    const rows = needsView ? all.filter((x) => x.r.action) : all.map(({ c, r }) => {
+      const open = r.action ? null : alertLine(alerts.items, c.id); // who stands there for an alert alone says so
+      return { c, r: open ? { text: open, action: null, ok: false } : r };
+    });
+    // The Home card's own number (needsYouAreas), so the two pages never say two.
+    const needs = needsYouAreas(all.filter((x) => x.r.action).map(({ c, r }) => ({ client: c, reason: r })), unread, alerts.items, blockedIds, waiting).total;
+    const steady = all.filter(({ c, r }) => !r.action && !alertLine(alerts.items, c.id)).length;
     body = (
       <>
         {stale}
         {/* The sentence counts everyone, so the Needs you view with no one waiting still reads "Twelve are steady." */}
         {all.length > 0 ? (
           <View style={s.sentenceRow}>
-            <Text style={s.sentence} testID="lookup-sentence">{needsYouSentence(needs, all.length - needs)}</Text>
+            <Text style={s.sentence} testID="lookup-sentence">{needsYouSentence(needs, steady)}</Text>
             {select}
           </View>
         ) : null}

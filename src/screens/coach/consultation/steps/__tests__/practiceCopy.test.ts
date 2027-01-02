@@ -36,6 +36,12 @@ describe('K8 summary sentences', () => {
     expect(specialtyLabels(undefined)).toEqual([]);
   });
 
+  // COACH-MENDS-M 9: "Something else" is an answer, no specialty to print.
+  it('leaves "Something else" out of the sentence, and the section when it stands alone', () => {
+    expect(joinSentence(specialtyLabels(['strength', 'other', 'older']))).toBe('Strength and older adults.');
+    expect(practiceSummary({ name: 'Jordan Reyes', specialtyLabels: specialtyLabels(['other']) }).map((s) => s.key)).not.toContain('specialties');
+  });
+
   it('does not double the full stop', () => {
     expect(cardSentence('Jordan Reyes', 'Reyes Strength Co.')).toBe('Jordan Reyes, Reyes Strength Co.');
     expect(cardSentence('', '')).toBe('');

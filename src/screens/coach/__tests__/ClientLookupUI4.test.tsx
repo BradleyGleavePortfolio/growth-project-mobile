@@ -231,7 +231,7 @@ describe('UI-4 Needs you (under 15 clients)', () => {
   it('view "needs" at 60 clients: Needs you, 17, all of them Routine', async () => {
     const rows = Array.from({ length: 60 }, (_, i) => wire(`p${i}`, `Pat ${String.fromCharCode(65 + (i % 26))}${i}`, i < 17 ? { last: day(0), review: 1 } : { last: day(-1) }));
     await mount(rows, {}, undefined, { params: { view: 'needs' } });
-    expect([screen.getByTestId('needs-title').props.children, !!screen.getByLabelText('Attention, 0 items'), !!screen.getByLabelText('Routine, 17 items')]).toEqual(['Needs you, 17', true, true]);
+    expect([screen.getByTestId('needs-title').props.children, !!screen.getByLabelText('Attention, 0 clients'), !!screen.getByLabelText('Routine, 17 clients')]).toEqual(['Needs you, 17', true, true]);
     expect(screen.queryAllByTestId(/^needs-row-/)).toHaveLength(17);
   });
   it('view "needs" ends when Clients loses the tab, so the tab reopens on the full list; with no one waiting it says so', async () => {
@@ -252,7 +252,7 @@ describe('UI-4 Needs you (under 15 clients)', () => {
     ] } });
     await mount(UNDER_15, { c1: 3 }, undefined, { params: { view: 'needs' } });
     // Attention: Avery's safety alert, Theo's alert and Priya (new); Routine: Maya, whose message leads (ND-9).
-    expect([screen.getByTestId('needs-title').props.children, screen.getByLabelText('Attention, 3 items, safety alert open').props.accessibilityState]).toEqual(['Needs you, 4', { selected: true }]);
+    expect([screen.getByTestId('needs-title').props.children, screen.getByLabelText('Attention, 3 clients, safety alert open').props.accessibilityState]).toEqual(['Needs you, 4', { selected: true }]);
     const ids = screen.getAllByTestId(/^needs-(group|safety|alert|row)-/).map((n) => n.props.testID);
     expect(ids).toEqual(['needs-group-safety', 'needs-safety-a1', 'needs-group-alerts', 'needs-alert-a2', 'needs-group-new-this-week', 'needs-row-c3']);
     expect(screen.getByLabelText('Safety alert. Avery Cole. Sent 2 h ago. Roman sent Avery a crisis safety reply. Please check in with them today.')).toBeTruthy();

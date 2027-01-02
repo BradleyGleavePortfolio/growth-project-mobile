@@ -74,6 +74,7 @@ const rowLabels = (s: Awaited<ReturnType<typeof render>>) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockReduced = true;
+  jest.spyOn(Date.prototype, 'getHours').mockReturnValue(8); // the greeting follows the hour on the phone
   mockMarkRead.mockResolvedValue(undefined);
 });
 // No fake timers (they can deadlock React 19 here): hold timers of one length instead, the 5 s polls or the 16 ms native end.

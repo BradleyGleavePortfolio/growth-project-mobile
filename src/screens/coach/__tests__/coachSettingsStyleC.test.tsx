@@ -177,20 +177,21 @@ it('2: on the green stand the round, "Coach", the name in serif and the address;
 
 const tab = (screen: string, more: object = {}) => ['ClientsStack', { screen, ...more }];
 const calendar = (screen: string, more: object = {}) => ['CalendarStack', { screen, initial: false, pop: true, ...more }];
+const BACK = { params: { from: 'settings' } }; // COACH-MENDS-M 6: Back shows Settings again
 type Row = [label: string, icon: string, target: unknown[] | null, detail?: string];
 /** Today's page (phone main 87d84402), section by section: name, icon, where a tap leads, second line. */
 const TODAY: [string, Row[]][] = [
   ['Account', [['Name', 'person-outline', null], ['Email', 'mail-outline', null], ['Bio', 'create-outline', null], ['Change password', 'lock-closed-outline', null]]],
-  ['Owner', [['Featured coach', 'star-outline', tab('FeaturedCoachEditor')]]],
-  ['Client management', [['Active clients', 'people-outline', null], ['Import my records', 'cloud-download-outline', ['ImportData']], ['Invite codes', 'link-outline', tab('InviteCodes')],
-    ['Invite clients by email', 'mail-outline', tab('BulkInvite')], ['Invites', 'paper-plane-outline', tab('CoachInvites')]]],
+  ['Owner', [['Featured coach', 'star-outline', tab('FeaturedCoachEditor', BACK)]]],
+  ['Client management', [['Active clients', 'people-outline', null], ['Import my records', 'cloud-download-outline', ['ImportData']], ['Invite codes', 'link-outline', tab('InviteCodes', BACK)],
+    ['Invite clients by email', 'mail-outline', tab('BulkInvite', BACK)], ['Invites', 'paper-plane-outline', tab('CoachInvites', BACK)]]],
   ['Payments', [['Packages', 'pricetags-outline', ['CoachPackagesList']], ['Payouts', 'wallet-outline', ['CoachConnect']],
     ['Money', 'cash-outline', ['MoneyStack', { screen: 'CoachMoney', pop: true }]], ['AI credits', 'pie-chart-outline', null]]],
   ['Coach tools', [['New workout plan', 'barbell-outline', ['Templates', { screen: 'CoachWorkoutBuilder', initial: false }]], ['Booking inbox', 'calendar-outline', calendar('CoachBookingInbox')],
-    ['Weekly availability', 'time-outline', calendar('CoachAvailabilityEditor', { params: { coachId: 'c1' } })], ['Booking options', 'options-outline', calendar('CoachBookingOptions')],
-    ['Appointment types', 'list-outline', calendar('CoachAppointmentTypes', { params: { coachId: 'c1' } })], ['Time off', 'airplane-outline', calendar('CoachTimeOff')]]],
+    ['Weekly availability', 'time-outline', calendar('CoachAvailabilityEditor', { params: { coachId: 'c1' } })], ['Booking options', 'options-outline', calendar('CoachBookingOptions', BACK)],
+    ['Appointment types', 'list-outline', calendar('CoachAppointmentTypes', { params: { coachId: 'c1', from: 'settings' } })], ['Time off', 'airplane-outline', calendar('CoachTimeOff', BACK)]]],
   ['Business', [['Business profile', 'business-outline', ['CoachTeamProfile']]]],
-  ['Notifications', [['Notification settings', 'notifications-outline', tab('NotificationPreferences', { initial: false })]]],
+  ['Notifications', [['Notification settings', 'notifications-outline', tab('NotificationPreferences', { ...BACK, initial: false })]]],
   ['App preferences', [['Haptics', 'phone-portrait-outline', null]]],
   ['Security', [['Biometric unlock', '', null]]],
   ['Concierge', [['Roman', '', ['RomanChat'], 'Ask about programming, nutrition or running your practice.']]],
@@ -237,7 +238,7 @@ it('3: with the five tabs the booking rows and Money lead where they do today; w
   const ui = await show();
   await press(row(ui, 'Money'));
   await press(row(ui, 'Time off'));
-  expect(mockNav.navigate.mock.calls).toEqual([['CoachMoney'], ['ClientsStack', { screen: 'CoachTimeOff' }]]);
+  expect(mockNav.navigate.mock.calls).toEqual([['CoachMoney'], ['ClientsStack', { screen: 'CoachTimeOff', ...BACK }]]);
   expect(gone(ui.queryByText('Booking options'))).toBe(true);
   expect(gone(ui.queryByText('Import my records'))).toBe(true);
 });

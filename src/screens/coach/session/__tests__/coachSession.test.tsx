@@ -272,7 +272,7 @@ describe('4: before the call', () => {
     const p = await mount();
     expect(p.words('session-before')).toEqual(['Before the call', 'Workouts', '1 of 4 \u00B7 missed Tue', 'Food', 'Logged 6 of 7 days']);
     await p.tap("Before the call: workouts 1 of 4, missed Tue, food logged 6 of 7 days. Opens Jordan's file.");
-    expect(p.tabs.navigate.mock.calls).toEqual([['ClientsStack', { screen: 'ClientDetail', params: { clientId: 'c1', clientName: 'Jordan Fox' }, initial: false }]]);
+    expect(p.tabs.navigate.mock.calls).toEqual([['ClientsStack', { screen: 'ClientDetail', params: { clientId: 'c1', clientName: 'Jordan Fox', from: 'calendar' }, initial: false }]]);
   });
   it.each<[string, () => void, string[]]>([
     ['only workouts', () => food(false), ['Before the call', 'Workouts', '1 of 4 \u00B7 missed Tue']],

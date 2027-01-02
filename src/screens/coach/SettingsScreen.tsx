@@ -28,6 +28,7 @@ import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 import { mediumTap, warningTap, successTap } from '../../utils/haptics';
 import { setCoachHapticsEnabled } from '../../ui/haptics/haptics.service';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
+import { FROM_SETTINGS } from '../../navigation/backToHome';
 import { errorMessage, errorStatus } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
 import { SignOutButton } from '../../components/SignOutButton';
@@ -208,16 +209,16 @@ export default function SettingsScreen() {
   };
 
   const handleOpenInviteCodes = () => {
-    navigation.navigate('ClientsStack', { screen: 'InviteCodes' });
+    navigation.navigate('ClientsStack', { screen: 'InviteCodes', params: FROM_SETTINGS });
   };
 
   // Email Pipeline v1 — new bulk-invite + delivery surface.
   const handleOpenInvitesAndEmail = () => {
-    navigation.navigate('ClientsStack', { screen: 'CoachInvites' });
+    navigation.navigate('ClientsStack', { screen: 'CoachInvites', params: FROM_SETTINGS });
   };
 
   const handleOpenBulkInvite = () => {
-    navigation.navigate('ClientsStack', { screen: 'BulkInvite' });
+    navigation.navigate('ClientsStack', { screen: 'BulkInvite', params: FROM_SETTINGS });
   };
 
   // NotificationPreferences is registered in ClientsStack only
@@ -225,7 +226,7 @@ export default function SettingsScreen() {
   // this stack to a sibling tab's stack, so navigate('NotificationPreferences')
   // did nothing. Same target as the coach push router (pushTapRouter.ts).
   const handleOpenNotificationPreferences = () => {
-    navigation.navigate('ClientsStack', { screen: 'NotificationPreferences', initial: false });
+    navigation.navigate('ClientsStack', { screen: 'NotificationPreferences', params: FROM_SETTINGS, initial: false });
   };
 
   // Payments surface — packages marketplace, Connect onboarding, earnings.
@@ -336,7 +337,7 @@ export default function SettingsScreen() {
           <StyleCSection title="Owner">
             <StyleCGroup>
               <StyleCRow icon="star-outline" label="Featured coach" testID="settings-featured-coach"
-                onPress={() => navigation.navigate('ClientsStack', { screen: 'FeaturedCoachEditor' })} />
+                onPress={() => navigation.navigate('ClientsStack', { screen: 'FeaturedCoachEditor', params: FROM_SETTINGS })} />
             </StyleCGroup>
           </StyleCSection>
         ) : null}
@@ -399,15 +400,15 @@ export default function SettingsScreen() {
               navigation.navigate(bookingTab, { screen: 'CoachAvailabilityEditor', params: { coachId }, ...bookingInitial });
             }} />
             {/* S-AVAIL-122 — booking options; hidden when the backend does not offer them. */}
-            <BookingOptionsEntry onOpen={() => navigation.navigate(bookingTab, { screen: 'CoachBookingOptions', ...bookingInitial })} />
+            <BookingOptionsEntry onOpen={() => navigation.navigate(bookingTab, { screen: 'CoachBookingOptions', params: FROM_SETTINGS, ...bookingInitial })} />
             {/* S-SCHED — appointment types clients book from, and time off. */}
             <StyleCRow icon="list-outline" label="Appointment types" testID="settings-appointment-types" onPress={() => navigation.navigate(bookingTab, {
               screen: 'CoachAppointmentTypes',
-              params: currentUser?.id ? { coachId: currentUser.id } : undefined,
+              params: currentUser?.id ? { coachId: currentUser.id, ...FROM_SETTINGS } : FROM_SETTINGS,
               ...bookingInitial,
             })} />
             <StyleCRow icon="airplane-outline" label="Time off" testID="settings-time-off"
-              onPress={() => navigation.navigate(bookingTab, { screen: 'CoachTimeOff', ...bookingInitial })} />
+              onPress={() => navigation.navigate(bookingTab, { screen: 'CoachTimeOff', params: FROM_SETTINGS, ...bookingInitial })} />
           </StyleCGroup>
         </StyleCSection>
 
