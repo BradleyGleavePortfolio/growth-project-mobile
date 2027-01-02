@@ -185,6 +185,14 @@ describe('the roads', () => {
     expect(all.find(({ page }) => page === 'workout-sent').do.at(-1).extendedWaitUntil.visible).toEqual({ id: 'train-see' });
   });
 
+  it('answer the ask for notifications on Home before they look for its tip, which waits for that', () => {
+    const home = all.find(({ page }) => page === 'tour-home').do;
+    const asked = home.findIndex(({ tapOn }) => tapOn?.optional && new RegExp(`^${tapOn.text}$`).test('Not now'));
+    const tip = home.findIndex(({ extendedWaitUntil: w }) => w?.visible.includes('Ask me about your plan any time'));
+    expect(asked).toBeGreaterThan(0);
+    expect(tip).toBe(asked + 1);
+  });
+
   it('end the tour on Home, by its name and by the button that only Home has', () => {
     const end = all.find(({ page }) => page === 'tour-end');
     expect(end.route).toBe('HomeMain');

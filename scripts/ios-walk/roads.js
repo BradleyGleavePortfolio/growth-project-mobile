@@ -99,7 +99,8 @@ const CLIENT = [
     step('tour-food', 'FoodDay', whole('Log food'), see('This is Food')),
     step('tour-calendar', 'CalendarHome', whole('Calendar'), see('This is Calendar')),
     step('tour-you', 'MoreIndex', whole('You'), whole('You'), see('This is You')), // the first tap comes back to Settings, the second to the top
-    step('tour-home', 'HomeMain', whole('Home'), see('Ask me about your plan any time')),
+    // Home asks for notifications first, and its tip comes once that is answered. A second try finds it answered.
+    step('tour-home', 'HomeMain', whole('Home'), { tapOn: { ...row('Not now'), optional: true } }, see('Ask me about your plan any time')),
     step('tour-end', 'HomeMain', tap('tour-tip-ok'), see('Message Sam')),
   ] },
   { name: 'roman', open: '02-roman', steps: [
