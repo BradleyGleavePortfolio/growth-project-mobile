@@ -98,7 +98,7 @@ export function bookedMessage(session: CoachingSession, coachName: string, moved
     return `Requested, waiting for your coach. Check Calendar for ${coachName}'s response.${copyNote}`;
   }
   if (session.status === 'pending_provider') return `Your time is reserved. The call link is being prepared. Open Calendar to check its status.${copyNote}`;
-  const base = moved ? `Moved. ${atStart(coachName)} has the new time.` : `Booked. ${atStart(coachName)} will see it in the booking inbox.`;
+  const base = moved ? `Moved. ${atStart(coachName)} has the new time.` : `Booked. ${atStart(coachName)} will see it.`;
   const linkNote = session.meeting_link_status === 'pending' ? ' Call link not added yet.' : '';
   return `${base}${linkNote}${copyNote}`;
 }

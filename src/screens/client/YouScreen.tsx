@@ -224,7 +224,7 @@ export default function YouScreen() {
         style={({ pressed }) => [styles.identityText, pressed && styles.pressed]}
       >
         <View style={styles.fill}>
-          {name ? <Text style={styles.name}>{name}</Text> : null}
+          {name ? <Text style={styles.name} maxFontSizeMultiplier={1.6}>{name}</Text> : null}
           {weekDone ? (
             <Text style={styles.weekLine} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {`${YOU_COPY.thisWeek} · ${weekDone}`}
