@@ -78,6 +78,12 @@ export function noteForClient(notes: string | null | undefined): string | undefi
   return LEFT.test(read) ? text : read;
 }
 
+/** The words of a ready program, not of the coach: its unit and its start stand before them. */
+export function isReadyNote(notes: string | null | undefined): boolean {
+  const { notes: own, note_marker: ready } = readRowNote({ notes: notes ?? null });
+  return !!ready && START.test(own?.trim() ?? '');
+}
+
 const RUNS = new Set(['001', '008', '009', '010', '011', '012'].map((n) => `seed:cardio-${n}`));
 /** The example in the empty box: on a run only (#203-E194, D100). An older id of a run is known by the app's own list. */
 export const noteExample = (exerciseId: string): string | undefined =>

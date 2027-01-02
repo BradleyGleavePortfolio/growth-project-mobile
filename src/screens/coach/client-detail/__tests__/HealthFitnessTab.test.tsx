@@ -56,7 +56,8 @@ const colors = { surface: '#fff', border: '#eee' } as never;
 
 /** STEPS on the first `values.length` days of May, one number a day, as the page asks for them (granularity day). */
 const steps = (...values: number[]) => ({
-  series: [{ metric: 'STEPS', unit: 'count', provider_used: 'APPLE_HEALTHKIT', sample_count: values.length, samples: [],
+  series: [{ metric: 'STEPS', unit: 'count', provider_used: 'APPLE_HEALTHKIT', sample_count: values.length,
+    samples: values.map((value, i) => ({ start_at: `2026-05-0${i + 1}T12:00:00.000Z`, end_at: `2026-05-0${i + 1}T13:00:00.000Z`, value, provider: 'APPLE_HEALTHKIT' })),
     buckets: values.map((agg, i) => ({ bucket_start: `2026-05-0${i + 1}T00:00:00.000Z`, agg, count: 1 })) }],
 });
 const STEADY = steps(5000, 5000, 5000);
@@ -98,6 +99,20 @@ describe('HealthFitnessTab coach anomaly band', () => {
     const { getByText, getByTestId } = await renderTab();
     expect(getByText(/No notable shifts/i)).toBeTruthy();
     expect(getByTestId('coach-insight-loading')).toBeTruthy();
+  });
+
+  it.each([
+    ['a usual day before it: no shift', 5000, /No notable shifts/],
+    ['a real fall before it: said', 1000, /^Steps down 80% over 30 days$/],
+  ])('the day that is not over is no fall, %s', async (_what, yesterday, words) => {
+    jest.useFakeTimers({ now: new Date(2027, 0, 31, 9, 30), advanceTimers: true });
+    const samples = [[29, 5000], [30, yesterday], [31, 300]].map(([day, value]) => ({
+      start_at: new Date(2027, 0, day, 8).toISOString(), end_at: new Date(2027, 0, day, 9).toISOString(), value, provider: 'APPLE_HEALTHKIT',
+    }));
+    mockUseWearableSamples.mockReturnValue({ data: { series: [{ ...STEADY.series[0], samples, buckets: undefined }] }, isError: false, isLoading: false });
+    const { getByText } = await renderTab();
+    jest.useRealTimers();
+    expect(getByText(words)).toBeTruthy();
   });
 
   // REFINE-2-6: under 3 days there is nothing to compare, and the card of Roman under it says so.
