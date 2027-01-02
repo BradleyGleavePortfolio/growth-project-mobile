@@ -8,11 +8,11 @@ runtime=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x
 WALK_DEVICE=$(xcrun simctl create every-page com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro "$runtime"); export WALK_DEVICE; echo "phone $WALK_DEVICE $runtime"
 xcrun simctl boot "$WALK_DEVICE"; xcrun simctl bootstatus "$WALK_DEVICE" -b > /dev/null
 xcrun simctl ui "$WALK_DEVICE" appearance light
-[ -f scripts/every-page/standin/run/ca.pem ] && export WALK_CA="$PWD/scripts/every-page/standin/run/ca.pem"
+[ -f scripts/every-page/standin/run/certs/ca.pem ] && export WALK_CA="$PWD/scripts/every-page/standin/run/certs/ca.pem"
 [ -f scripts/every-page/standin/people.json ] && export WALK_PEOPLE="$PWD/scripts/every-page/standin/people.json"
 xcrun simctl spawn "$WALK_DEVICE" log stream --level default --style compact --predicate 'process == "TGPFitness" AND (subsystem == "com.facebook.react.log" OR messageType == fault OR messageType == error)' > walk/phone.log 2>&1 &
 # shellcheck disable=SC2086
 node scripts/every-page/walk.js $(for l in $WALK_LISTS; do echo "scripts/every-page/$l"; done) 2>&1 | tee walk/console.log
 tail -c 400000 walk/phone.log | grep -vE 'nw_|boringssl|CFNetwork' > walk/crash.txt; find ~/Library/Logs/DiagnosticReports -name 'TGPFitness*' -exec head -c 60000 {} \; >> walk/crash.txt 2>/dev/null
-ls scripts/every-page/standin/run/ 2>/dev/null; for f in scripts/every-page/standin/run/*.log; do [ -f "$f" ] && { echo "== $f"; tail -c 300000 "$f"; }; done > walk/server-tail.log
+ls scripts/every-page/standin/state/ 2>/dev/null; for f in scripts/every-page/standin/state/{api,faults,server,out}.log; do [ -f "$f" ] && { echo "== $f"; tail -c 300000 "$f"; }; done > walk/server-tail.log
 echo "the fence:"; cat walk/fence.log

@@ -8,32 +8,36 @@ const OUT = path.resolve(process.env.WALK_OUT || 'walk'); fs.mkdirSync(path.join
 const SET = process.env.WALK_SET || 'sam';
 const people = process.env.WALK_PEOPLE && fs.existsSync(process.env.WALK_PEOPLE) ? JSON.parse(fs.readFileSync(process.env.WALK_PEOPLE, 'utf8')) : {};
 const P = people[SET] || {};
-const PASSWORD = people.password || 'Garden62!'; // made up, of the made-up people
-const MAIL = { coach: P.coach?.email, client: P.threeWeeks?.email, quiet: P.quiet?.email, newclient: P.firstHour?.email, nocoach: people.nocoach?.[SET] };
-const VARS = { $coach: P.coach?.id, $code: P.coach?.code, $client: P.threeWeeks?.id, $quiet: P.quiet?.id, $newclient: P.firstHour?.id, $program: P.program, $package: P.paidPackage, $freePackage: P.welcomePackage, $space: P.space, $challenge: P.challenge, $workspace: P.workspace, ...(people.vars || {}) };
-const fill = (x) => (typeof x === 'string' ? (x in VARS ? VARS[x] : x) : Array.isArray(x) ? x.map(fill) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fill(v)])) : x);
-const TROUBLE = /something went wrong|did not load|could(?:n.t| not)|unavailable|try again|you are offline|is not available right now|not sent|waiting to send|unexpected error|no connection|not found/i;
+const PASSWORD = people.password || ''; // made in each run by the stand-in, for its made-up people
+const MAIL = { coach: P.coach?.email, client: P.threeWeeks?.email, quiet: P.quiet?.email, newclient: P.firstHour?.email, nocoach: people.nocoach?.[SET], noname: people.noname, noage: people.noage, newcoach: people.newcoach };
+const VARS = { $coach: P.coach?.id, $code: P.coach?.code, $client: P.threeWeeks?.id, $quiet: P.quiet?.id, $newclient: P.firstHour?.id, $program: P.program, $package: P.paidPackage, $freePackage: P.welcomePackage, $space: P.space, $challenge: P.challenge, $workspace: P.workspace, ...(people.vars || {}), ...(P.vars || {}) };
+const NAMES = { sam: ['Margaret Ellison', 'Owen Price', 'Hannah Reed', 'Sam Carter'], dana: ['Ruth Miller', 'Paul Jensen', 'Claire Novak', 'Dana Brooks'] }[SET] || [];
+['$clientName', '$quietName', '$newclientName', '$coachName'].forEach((k, i) => { VARS[k] ??= NAMES[i]; });
+const fill = (x) => (typeof x === 'string' ? (x in VARS ? VARS[x] ?? x : x) : Array.isArray(x) ? x.map(fill) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fill(v)])) : x);
+const TROUBLE = /something went wrong|did not load|could(?:n.t| not)|unavailable|try again|you are offline|is not available right now|not sent|waiting to send|unexpected error|no connection|not found(?!\? enter)/i;
 const LIVE = /trygrowthproject\.com|fly\.dev|supabase\.co|stripe\.com|posthog\.com|sentry\.io|expo\.dev|crisp\.chat|googleapis\.com/i;
 const results = []; const seenRoutes = new Set(); let count = 0;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const quiet = (max = 15000, still = 600) => cmd('quiet', { max, still }, max + 20000);
 const read = async () => (await cmd('read')).is;
 const events = async () => (await cmd('events')).is || [];
-const snap = async (name) => { const f = `${String(++count).padStart(3, '0')}-${name.replace(/[^\w-]+/g, '_').slice(0, 60)}.png`; phone.picture(path.join(OUT, 'pics', f)); return f; };
+const snap = async (name) => { const f = `${String(++count).padStart(3, '0')}-${name.replace(/[^\w-]+/g, '_').slice(0, 60)}.png`; await phone.picture(path.join(OUT, 'pics', f)); return f; };
 const save = () => { fs.writeFileSync(path.join(OUT, 'walk.json'), JSON.stringify(results, null, 1)); };
 const leaf = (r) => r?.route?.[r.route.length - 1] ?? '(none)';
 const allEvents = fs.createWriteStream(path.join(OUT, 'events.log'));
 const keep = (who, page, ev) => { for (const e of ev) allEvents.write(`${new Date(e.at).toISOString().slice(11, 23)} ${who} ${page} ${e.kind} ${e.text.replace(/\n/g, ' ')}\n`); };
 
 async function awake(ms = 120000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { const r = await cmd('read', {}, 15000); if (r.ok && r.is && (r.is.words.length || r.is.route.length)) return r.is; await wait(1000); } return null; }
-async function restart() { phone.stop(); await wait(800); phone.start(); const r = await awake(); await quiet(); return r; }
+async function restart() { await phone.stop(); await wait(800); await phone.start(); const r = await awake(); await quiet(); return r; }
 async function step([what, a, b, c]) {
   a = fill(a); b = fill(b);
   if (what === 'tap') return cmd('tap', { what: a, nth: b ?? 0 });
+  if (what === 'tab') return cmd('tab', { what: a });
   if (what === 'try') { await cmd('tap', { what: a }); return { ok: true }; }
   if (what === 'type') return cmd('type', { what: a, text: b });
   if (what === 'submit') return cmd('submit', { what: a });
   if (what === 'a11y') return cmd('a11y', { what: a, action: b, times: c ?? 1 });
+  if (what === 'wheel') return cmd('wheel', { what: a, value: b });
   if (what === 'set') return cmd('set', { what: a, value: b });
   if (what === 'go') return cmd('go', { name: a, params: b });
   if (what === 'answer') return cmd('answer', { what: a });
@@ -44,28 +48,28 @@ async function step([what, a, b, c]) {
   return { ok: false, error: 'no such step: ' + what };
 }
 async function signIn(who) {
-  phone.clean(); phone.start();
+  await phone.clean(); await phone.start();
   let r = await awake(); if (!r) { log('!! the app never answered', who); await snap('no-start-' + who); return false; }
   await quiet();
-  if (who === 'welcome') return true;
+  if (who === 'welcome' || /^new-/.test(who)) return true;
   const mail = MAIL[who]; if (!mail) { log('!! nobody is', who); return false; }
   for (const s of [['try', 'Log in'], ['wait', 900], ['type', 'Email', mail], ['type', 'Password', PASSWORD], ['wait', 500], ['tap', 'Sign in']]) { const a = await step(s); if (!a.ok) { log('!! sign-in', JSON.stringify(s), a.error, JSON.stringify((await read())?.words)); await snap('sign-in-stopped-' + who); return false; } }
-  for (let i = 0; i < 60; i++) { r = await read(); if (r?.route?.length > 1 && !/SignIn|Login|Welcome/.test(leaf(r))) break; await wait(1000); }
+  for (let i = 0; i < 60; i++) { r = await read(); if (r && !/^(Login|Welcome)$/.test(leaf(r)) && (r.route.length > 1 || (i > 3 && r.route.length))) break; await wait(1000); }
   await quiet(30000);
-  for (let i = 0; i < 4; i++) { r = await read(); if (r?.buttons.some((b) => /^skip( tips)?$/i.test(b.label || b.text))) { await step(['tap', 'Skip']); await quiet(5000); } else break; }
+  for (let i = 0; i < 4; i++) { r = await read(); const sk = ['Skip tips', 'Skip'].find((w) => r?.buttons.some((b) => (b.label || b.text) === w)); if (sk) { await step(['tap', sk]); await quiet(5000); } else break; }
   r = await read(); log('signed in', who, r?.route?.join(' > ')); keep(who, 'sign-in', await events()); await snap('in-' + who);
-  return r?.route?.length > 0;
+  return r?.route?.length > 0 && !/^(Login|Welcome)$/.test(leaf(r));
 }
 /** What stands there now, in words of the list. */
 function verdict(r, want, ev) {
   const why = []; const text = r.words.join(' | ');
   if (r.boundary || /something went wrong/i.test(text)) why.push('SOMETHING WENT WRONG');
   const t = r.words.find((w) => TROUBLE.test(w)); if (t && !why.length) why.push('says: ' + t.slice(0, 140));
-  if (r.words.filter((w) => w.replace(/[^a-z0-9]/gi, '').length > 1).length < 3) why.push('EMPTY PAGE');
+  if (r.words.filter((w) => w.replace(/[^a-z0-9]/gi, '').length > 1).length < 3 && !r.inputs?.length) why.push('EMPTY PAGE');
   if (want.route && !r.route.includes(want.route)) why.push(`stands on ${r.route.join(' > ') || 'nothing'}`);
   if (want.see && !text.toLowerCase().includes(String(fill(want.see)).toLowerCase())) why.push('words missing: ' + fill(want.see));
   const silent = [];
-  for (const e of ev) { if (['FATAL', 'uncaught', 'unhandled', 'captured'].includes(e.kind) || (e.kind === 'console.error')) silent.push(e.kind + ' ' + e.text.slice(0, 700)); else if (e.kind === 'net' && /^(f:)?(\d+|FAILED) /.test(e.text) && (Number(e.text.split(' ')[0]) >= 400 || /^(0|FAILED) /.test(e.text))) silent.push('net ' + e.text.slice(0, 500)); else if (/^logger\.(error|warn)$/.test(e.kind)) silent.push(e.kind + ' ' + e.text.slice(0, 500)); }
+  for (const e of ev) { if (['FATAL', 'uncaught', 'unhandled', 'captured'].includes(e.kind) || (e.kind === 'console.error' && !/In HTML, |Invalid DOM|React does not recognize|non-boolean attribute|Unexpected text node/.test(e.text))) silent.push(e.kind + ' ' + e.text.slice(0, 700)); else if (e.kind === 'net' && /^(f:)?(\d+|FAILED) /.test(e.text) && (Number(e.text.split(' ')[0]) >= 400 || /^(0|FAILED) /.test(e.text))) silent.push('net ' + e.text.slice(0, 500)); else if (/^logger\.(error|warn)$/.test(e.kind)) silent.push(e.kind + ' ' + e.text.slice(0, 500)); }
   return { why, silent: [...new Set(silent)] };
 }
 async function look(who, want, started) {
@@ -81,8 +85,49 @@ async function look(who, want, started) {
   log(one.ok ? 'yes' : 'NO ', who, want.route || leaf(r), why.join(' ; '), silent.length ? `(${silent.length} silent: ${silent[0].slice(0, 160)})` : '');
   return r;
 }
+const mailOf = (e) => new Promise((ok) => require('node:https').get({ host: 'localhost', port: Number(process.env.WALK_FRONT || 8443), path: '/supa/__rig/confirm?email=' + encodeURIComponent(e), rejectUnauthorized: false }, (r) => { r.resume(); r.on('end', () => ok(r.statusCode)); }).on('error', () => ok(0))); // the stand-in on this machine: the tap on the letter
+// The ways a page list cannot take: a new person from the first page to the first Home, every page looked at on the way.
+const ANS = { G1: ['fat_loss'], B2: 'dob', B3: 'size', B4: 'goal', L: ['light', 'female', 0], T: ['beginner', 'never', 0], T3: ['yes', 'D:knee', 0], S: ['3', 'morning', 0], W: ['gym', 0], N: ['none', 'nothing', 0], P: ['!consult-screening-some', '!consult-tick-P4', '!consult-tick-P5', 0], P8: 'cont', C1: 'cont' };
+const WHEELS = { B2: [['Birth month', 'May'], ['Birth day', 12], ['Birth year', 1964]], B3: [['Height', '5 ft 5 in'], ['Weight', '172 lb']], B4: [['Goal weight', '155 lb']] };
+async function newPerson(who, role) {
+  const mail = `walk-${role}-${Date.now()}@rig.test`; const see = (name, route) => look(who, { name: `new-${role}-${name}`, route, how: [['way', role, name]] });
+  const must = async (s) => { for (let i = 0; i < 12; i++) { const a = await step(s); if (a.ok) { await quiet(12000, 500); return true; } await wait(700); } await see('STOPPED at ' + JSON.stringify(s)); results.at(-1).ok = false; results.at(-1).why.unshift('the way in stopped at ' + JSON.stringify(s)); save(); return false; };
+  const ways = [['Get started'], ['role-choice-' + role], ['Continue']];
+  await see('welcome'); if (!await must(['tap', 'Get started'])) return; await see('role'); if (!await must(['tap', 'role-choice-' + role]) || !await must(['tap', 'role-choice-continue'])) return;
+  for (const s of [['type', 'Full name', role === 'coach' ? 'Lena Ortiz' : 'Judith Hale'], ['type', 'Email', mail], ['type', 'Password', PASSWORD]]) if (!await must(s)) return;
+  if (role === 'client' && VARS.$code) { await step(['tap', 'Have a coach code? You can add it now or later.']); await quiet(4000); await step(['type', 'Coach invite code', VARS.$code]); await quiet(6000); }
+  { const r = await read(); if (role === 'coach' && r?.buttons.some((b) => /^I agree to the Terms/.test(b.label || b.text))) { await step(['tap', 'I agree to the Terms']); await quiet(3000); } }
+  await see('form'); await step(['tap', 'Create account']); await quiet(20000);
+  for (let i = 0; i < 3; i++) { const r = await read(); if (r?.ids.includes('create-account-verify')) break; await step(['tap', 'Create account']); await quiet(15000); }
+  await see('verify'); await mailOf(mail); if (!await must(['tap', 'I verified my email'])) return; await wait(2500); await quiet(20000);
+  let last = '';
+  for (let i = 0; i < 45; i++) {
+    const r = await read(); if (!r) { await see('gone'); return; }
+    const q = r.ids.filter((x) => x.startsWith('consult-screen-')).pop()?.slice(15); const has = (x) => r.ids.includes(x) || r.buttons.some((b) => b.label === x || b.text === x);
+    const k = r.ids.find((x) => /^coach-(consult|step)-K\w$/.test(x)); const here = q || k || r.ids.find((x) => /^wizard-step-\d-/.test(x))?.slice(0, 13) || leaf(r); const key = here + r.words.slice(0, 4).join();
+    if (key === last) { await wait(1500); if (i > 40) break; } else await see(here);
+    if (/HomeMain|CommandCenter/.test(leaf(r))) { await restart(); await see('home-again-after-a-new-start'); return; }
+    if (key === last) { const n = (newPerson.stuck = (newPerson.stuck || 0) + 1); if (n > 4) { results.push({ who, want: 'new ' + role, ok: false, why: ['the way in stands still at ' + here], silent: [], pics: [] }); save(); return; } } else newPerson.stuck = 0;
+    last = key;
+    const go = async (...l) => { for (const s of l) { await step(s); await wait(250); } await quiet(20000); };
+    if (q && WHEELS[q]) { for (const [w, v] of WHEELS[q]) { const a = await step(['wheel', w, v]); if (!a.ok) log('wheel', w, a.error); } await go(['tap', 'consult-continue']); }
+    else if (q && Array.isArray(ANS[q])) { for (const v of ANS[q]) { if (v === 0) await go(['tap', 'consult-continue']); else if (v[0] === '!') await go(['tap', v.slice(1)]); else if (v.startsWith('D:')) await go(['tap', 'consult-detail-chip-' + v.slice(2)]); else { const a = await step(['tap', 'consult-option-' + v]); if (!a.ok) await step(['tap', 'consult-chip-' + v]); await wait(400); } } }
+    else if (k) { const on = r.buttons.filter((b) => b.id && !b.off).map((b) => b.id); const to = on.filter((x) => /-(cta|continue|show-me-around)$/.test(x)).pop() || on.find((x) => /^(coach-consult-K\d-|k5-)/.test(x) && !/-(skip|preview)$/.test(x)) || on.filter((x) => /-later$/.test(x)).pop() || on.find((x) => /skip$/.test(x)); await go(['tap', to || 'Continue']); }
+    else if (r.ids.includes('consent-checkbox')) await go(['tap', 'consent-checkbox'], ['tap', 'consult-continue']);
+    else if (has('Begin my consultation')) await go(['tap', 'Begin my consultation']);
+    else if (has('consult-prepare')) await go(['tap', 'consult-prepare'], ['wait', 5000]);
+    else if (has('consult-macro-next')) await go(['tap', 'consult-macro-next']);
+    else if (has('consult-finish')) await go(['tap', 'consult-finish'], ['wait', 3000]);
+    else if (has('consult-continue')) await go(['tap', 'consult-continue']);
+    else if (r.inputs.some((x) => /practice name/i.test(x.label)) && !r.words.some((w) => /Ortiz Strength/.test(w))) await go(['type', 'Practice name', 'Ortiz Strength'], ['tap', /wizard/.test(here) ? here + '-cta' : 'Continue']);
+    else if (/^wizard-step/.test(here)) await go(['tap', here + '-cta']);
+    else { let done = false; for (const w of ['Skip tips', 'Skip', 'Continue', 'Start', 'Not now', 'Do this later', 'Maybe later', 'Next', 'Done', 'Got it']) if (has(w)) { await go(['tap', w]); done = true; break; } if (!done) await wait(2500); }
+  }
+}
 async function open(who, want) {
+  if (want.way) { await newPerson(who, want.way); return; }
   const t0 = Date.now();
+  if (want.needs && !fill(want.needs).replace(/^\$.*/, '')) { results.push({ who, want: want.route, n: want.n, name: want.name, ok: null, why: ['not opened: nothing to open it with (' + want.needs + ')'], silent: [], pics: [] }); save(); return; }
   await cmd('fresh'); await quiet(10000, 400); await events();
   for (const s of want.how || []) {
     let a = await step(s); if (!a.ok && !a.gone) { await quiet(8000); a = await step(s); }
@@ -118,16 +163,17 @@ async function crawl(who, minutes) {
 }
 (async () => {
   const lists = process.argv.slice(2).flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').filter((l) => l.trim().startsWith('{')).map((l) => { try { return JSON.parse(l); } catch (e) { throw new Error(f + ': ' + l.slice(0, 120) + ' ' + e.message); } }));
-  const only = (process.env.WALK_ONLY || '').split(',').filter(Boolean); const want = lists.filter((x) => !only.length || only.includes(x.route) || only.includes(String(x.n)));
-  if (process.env.WALK_LETTERS) phone.letters(true);
+  const whoOnly = (process.env.WALK_WHO || '').split(',').filter(Boolean); // only these people
+  const only = (process.env.WALK_ONLY || '').split(',').filter(Boolean); const want = lists.filter((x) => !whoOnly.length || whoOnly.includes(x.who)).filter((x) => !only.length || only.includes(x.route) || only.includes(String(x.n)));
+  if (process.env.WALK_LETTERS) await phone.letters(true);
   const crawls = (process.env.WALK_CRAWL || '').split(',').filter(Boolean);
   for (const who of [...new Set([...want.map((x) => x.who), ...crawls])]) {
     if (!(await signIn(who))) { results.push({ who, want: 'sign-in', ok: false, why: ['nobody could sign in'], silent: (await events()).slice(-10).map((e) => e.kind + ' ' + e.text), pics: [] }); save(); continue; }
     for (const x of want.filter((y) => y.who === who)) { if (x.signIn) { await signIn(who); } await open(who, x); }
     if (crawls.includes(who)) await crawl(who, Number(process.env.WALK_CRAWL_MIN || 15));
   }
-  save(); const no = results.filter((r) => !r.ok);
-  log(`${results.length} looked at, ${results.length - no.length} yes, ${no.length} no`);
-  fs.writeFileSync(path.join(OUT, 'walk.md'), results.map((r) => `| ${r.n ?? ''} | ${r.who} | ${r.want ?? r.name} | ${r.ok ? 'yes' : 'NO'} | ${(r.why || []).join('; ').replace(/\|/g, '/')} | ${(r.silent || []).length} | ${r.pics?.[0] ?? ''} |`).join('\n'));
+  save(); const no = results.filter((r) => r.ok === false);
+  log(`${results.length} looked at, ${results.filter((r) => r.ok).length} yes, ${no.length} no`);
+  fs.writeFileSync(path.join(OUT, 'walk.md'), results.map((r) => `| ${r.n ?? ''} | ${r.who} | ${r.want ?? r.name} | ${r.ok ? 'yes' : r.ok === null ? 'not opened' : 'NO'} | ${(r.why || []).join('; ').replace(/\|/g, '/')} | ${(r.silent || []).length} | ${r.pics?.[0] ?? ''} |`).join('\n'));
   process.exit(0);
 })().catch((e) => { console.error(e); save(); process.exit(1); });

@@ -10,7 +10,7 @@ http.createServer((q, s) => {
   const u = new URL(q.url, 'http://x'); const path = u.pathname.replace(/^\/__walk/, '');
   const json = (d) => { s.writeHead(200, { 'content-type': 'application/json' }); s.end(JSON.stringify(d)); };
   lastSeen = Date.now();
-  if (path === '/next') { waiting?.(null); let over = false; const t = setTimeout(() => { if (!over) { over = true; if (waiting === give) waiting = null; json(null); } }, 20000); const give = (c) => { if (over) { if (c) line.unshift(c); return; } over = true; clearTimeout(t); json(c); }; waiting = give; q.on('close', () => { if (!over && waiting === give) waiting = null; }); hand(); return; }
+  if (path === '/next') { waiting?.(null); let over = false; const t = setTimeout(() => { if (!over) { over = true; if (waiting === give) waiting = null; json(null); } }, 20000); const give = (c) => { if (over) { if (c) line.unshift(c); return; } over = true; clearTimeout(t); json(c); }; waiting = give; s.on('close', () => { if (!over) { over = true; clearTimeout(t); if (waiting === give) waiting = null; } }); hand(); return; }
   if (path === '/done') { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { const k = Number(u.searchParams.get('n')); open.get(k)?.(JSON.parse(b)); open.delete(k); json({}); }); return; }
   s.writeHead(404); s.end();
 }).listen(Number(process.env.WALK_PORT || 8769), '127.0.0.1');

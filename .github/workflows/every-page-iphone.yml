@@ -137,6 +137,7 @@ jobs:
           WALK_SET: ${{ matrix.walk.set }}
           WALK_LETTERS: ${{ matrix.walk.letters }}
           WALK_ONLY: ${{ matrix.walk.only }}
+          WALK_WHO: ${{ matrix.walk.who }}
           WALK_CRAWL: ${{ matrix.walk.crawl }}
           WALK_CRAWL_MIN: ${{ matrix.walk.minutes }}
         run: bash scripts/every-page/iphone-walk.sh

@@ -1,0 +1,139 @@
+{
+ "house": "house@rig.test",
+ "nocoach": {
+  "sam": "nora@rig.test",
+  "dana": "emma@rig.test"
+ },
+ "sam": {
+  "coach": {
+   "email": "sam@rig.test",
+   "id": "192a2386-0730-4868-9fc7-c42bff4f73f5",
+   "code": "TGP-XBV3HBM"
+  },
+  "program": "30ce529a-da58-421f-90f4-c0edac578283",
+  "welcomePackage": "986f9a8b-94b3-4010-83ea-922a3fe7ed6b",
+  "paidPackage": "c368e1c3-ec0e-491d-bd84-15edfb2604e1",
+  "space": "794d245e-d562-4855-81fe-0123ff746095",
+  "challenge": "eb8f9d09-c83c-41e8-a2b5-632c44c39573",
+  "workspace": "9df8aff6-998a-49e1-ad8b-05886fb090b7",
+  "threeWeeks": {
+   "email": "margaret@rig.test",
+   "id": "21992957-6707-4a1c-9090-1f21d2a4406f"
+  },
+  "quiet": {
+   "email": "owen@rig.test",
+   "id": "4bc4f978-b481-40f8-bb85-4e22b83b27f1"
+  },
+  "firstHour": {
+   "email": "hannah@rig.test",
+   "id": "78be4473-46be-4295-a060-97da4bc86de5"
+  }
+ },
+ "dana": {
+  "coach": {
+   "email": "dana@rig.test",
+   "id": "e0028ffc-aefa-45fb-a687-ac070f74f147",
+   "code": "TGP-5A2TVGV"
+  },
+  "program": "bc5eec3e-b79a-4a35-84ab-ba65066acbf1",
+  "welcomePackage": "2ed73c4f-e40e-4842-a282-d364916a26d0",
+  "paidPackage": "0c19d598-d634-420c-998b-21344779f3f5",
+  "space": "9fcf8f78-63c2-4e75-8483-1ca2c8de4ed7",
+  "challenge": "05c9a144-30d2-422e-81c9-78ca16d15563",
+  "workspace": "475f3f0e-5595-4098-946f-95322dc4f8bc",
+  "threeWeeks": {
+   "email": "ruth@rig.test",
+   "id": "cb40c334-0796-467b-bef2-c6443be00b54"
+  },
+  "quiet": {
+   "email": "paul@rig.test",
+   "id": "94e37224-7fbe-458e-a7c7-7ce94ed1631b"
+  },
+  "firstHour": {
+   "email": "claire@rig.test",
+   "id": "a602b4fa-a2f6-4310-8873-304ee39e2993"
+  }
+ },
+ "vars": {
+  "$meal": "46bca58e-5f5b-4312-b92c-a1ee8c090a26",
+  "$recipe": "c3b15cfe-3f5e-4753-9f15-6d75f38919bb",
+  "$dayPlan": "8cbb0a22-b1da-4893-a080-ef9248a24abd",
+  "$macros": "89d162e0-1629-4465-a4b0-60b888b7f42c",
+  "$slot": "6f3b6d20-e2de-4b0b-bc7c-f8ed93caa76b",
+  "$sessionType": "65a903e3-a14b-48ef-b898-a2fcff18d998",
+  "$session": "c0df484c-f91f-40ac-9eee-d8ebefe33803",
+  "$askedSession": "2d587383-5273-4c85-aab3-9a76784f973a",
+  "$pastSession": "d72a81bc-0cc2-4e3f-8b2c-d49f92efcfb5",
+  "$post": "bb834d1e-8999-40fd-8419-8f8a083bd254",
+  "$event": "e2c91d2a-b5de-4540-83c5-0d745e84f9c2",
+  "$lesson": "9230854e-d2bb-44b6-be69-4dc2b467067d",
+  "$dm": "4bc4f978-b481-40f8-bb85-4e22b83b27f1",
+  "$dmPeer": "4bc4f978-b481-40f8-bb85-4e22b83b27f1",
+  "$publicSpace": "7125b5d0-d1bb-4810-bdc5-e2ebd501906c",
+  "$publicToken": "GqGL7N_SF3rvpqN_dSF6PA",
+  "$shareToken": "wBAoGnYkjBz9pzaNUcDKT",
+  "$purchase": "1455402d-8b3d-4a9b-8a48-0d43f1673051",
+  "$freePurchase": "1455402d-8b3d-4a9b-8a48-0d43f1673051",
+  "$health": "a0906f4c-494e-4a23-a645-0c8365a8bad3",
+  "$savedMeal": "9a9753bc-06f4-4851-8937-3e7435272c53",
+  "$savedRecipe": "c3b15cfe-3f5e-4753-9f15-6d75f38919bb",
+  "$routine": "7f91ba7f-7f4f-47cc-9354-a357649655b2",
+  "$assignment": "28112d13-9cc8-4ed5-9fe2-ab9f75f51e02",
+  "$doneAssignment": "70760a0c-6a08-417d-8c27-e05d27a48354",
+  "$workout": "d23dc5c9-0fd6-427d-83b9-f4cd1166e14a",
+  "$aiYes": "yes",
+  "$romanChatClient": "cmye50gdp00017dczwudidcq4",
+  "$romanChat": "cmye50gyj00037dczopxy62to",
+  "$savedReply": "8b11ba38-29ce-4830-bddd-5c72722ed7fa",
+  "$broadcast": "9dadbcf4-724b-4a9c-bb7f-9c0c8a3930fe",
+  "$inviteCode": "445050db-7c53-4669-bc15-2a3b3fdc37f9",
+  "$note": "0d70f037-b11b-4538-8235-741d1e5dc701",
+  "$plan": "2279a904-08c2-4d20-92b9-fc5cb920c1df",
+  "$clientName": "Margaret Ellison",
+  "$clientMail": "margaret@rig.test",
+  "$house": "24eedc89-ed49-410d-a73c-4039f327d412"
+ },
+ "varsDana": {
+  "$meal": "80a8fd61-8bc7-43a7-b3de-83cc1944d11b",
+  "$recipe": "c3b15cfe-3f5e-4753-9f15-6d75f38919bb",
+  "$dayPlan": "d8ee56ba-04b6-4e83-9fe9-1e6c1a2807a8",
+  "$macros": "149e5621-eaf5-43f5-8179-7366f413a1c1",
+  "$slot": "3f21e121-852c-4e42-830d-7e5e20a4b011",
+  "$sessionType": "b2faf29c-4121-41d2-8701-1ea0f6fb9f73",
+  "$session": "869fc941-212a-4dc2-a638-476fb596a169",
+  "$askedSession": "6f82cc7b-c884-4a41-9f06-bd75e3117de9",
+  "$pastSession": "32bcc4d5-03f3-4c19-b2c5-4a54b6e33083",
+  "$post": "0544d6f3-3071-4bb6-8ce2-d90f01c40bf2",
+  "$event": "ee1e7f45-b19d-4164-8a41-ef8d712a4a6c",
+  "$lesson": "45a13a9c-0d71-470e-8f51-58035f63d44f",
+  "$dm": "94e37224-7fbe-458e-a7c7-7ce94ed1631b",
+  "$dmPeer": "94e37224-7fbe-458e-a7c7-7ce94ed1631b",
+  "$publicSpace": "c81f3d3b-2b1b-4801-bc58-079e40280bdd",
+  "$publicToken": "yAplRByfRDfDmkFh3NOyJg",
+  "$shareToken": "VsHsU6srxW7oyLLcHallL",
+  "$purchase": "f519bc1e-d27d-4a97-af9e-63c261953bc9",
+  "$freePurchase": "f519bc1e-d27d-4a97-af9e-63c261953bc9",
+  "$health": "c3475ba9-40ef-44c1-8af7-38319a017740",
+  "$savedMeal": "8a222658-c16d-4ce7-9e77-f59460d565f8",
+  "$savedRecipe": "c3b15cfe-3f5e-4753-9f15-6d75f38919bb",
+  "$routine": "dcf8c27c-ce44-4a23-9087-67305a6c96ed",
+  "$assignment": "dc4e7d5d-6b23-4ba9-8954-47245ce75f44",
+  "$doneAssignment": "0056cb1e-2460-4f0f-9027-9ff35e293b9d",
+  "$workout": "f547d9a1-5e32-4554-8009-beb84861fcd7",
+  "$aiYes": "yes",
+  "$romanChatClient": "cmye50l5o00057dczf2ll9nsr",
+  "$romanChat": "cmye50lc500077dczghul15kn",
+  "$savedReply": "2a92a169-184d-42dd-9624-672fefaebc84",
+  "$broadcast": "15b8316b-03a5-4356-82e9-6867fae185a6",
+  "$inviteCode": "bdc7991d-f50d-485b-9860-2c41313c65a6",
+  "$note": "6170c4e0-8512-462f-bc93-a2c41cef4161",
+  "$plan": "c41d82b0-128d-45a6-aaaa-c0451fd69bd3",
+  "$clientName": "Ruth Miller",
+  "$clientMail": "ruth@rig.test"
+ },
+ "noname": "lena@rig.test",
+ "noname_id": "20030163-6b57-447a-957b-ba687ba49ef0",
+ "noage": "otto@rig.test",
+ "noage_id": "4517f3ed-dc39-44e8-9ed9-b24a6da8734c",
+ "newcoach": "mira@rig.test"
+}
