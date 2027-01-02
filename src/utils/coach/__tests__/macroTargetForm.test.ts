@@ -1,4 +1,4 @@
-import { macroTargetSaveError, validateMacroTargetDraft } from '../macroTargetForm';
+import { draftFromTarget, macroTargetSaveError, validateMacroTargetDraft } from '../macroTargetForm';
 
 const draft = (over: Partial<Record<'calories' | 'protein' | 'carbs' | 'fat' | 'notes', string>> = {}) => ({
   calories: '2200', protein: '180', carbs: '220', fat: '70', notes: '', ...over,
@@ -18,6 +18,14 @@ describe('coach macro target form', () => {
   it('rounds decimals to whole numbers (the server takes integers) and omits an empty note', () => {
     const r = validateMacroTargetDraft(draft({ protein: '182.6', fat: '69,4' }));
     expect(r).toEqual({ ok: true, input: { calories_kcal: 2200, protein_g: 183, carbs_g: 220, fats_g: 69 } });
+  });
+
+  it("REAL-MENDS-1: the server's own note of the first answers is not put into the coach's new targets; a coach's note is", () => {
+    const target = { calories_kcal: 1344, protein_g: 110, carbs_g: 120, fats_g: 45 };
+    for (const more of ['', ' Kept at a safe minimum.', ' Held to keep the weight steady.', ' No cut under 18.'])
+      expect(draftFromTarget({ ...target, notes: `Set from the first answers.${more}` }).notes).toBe('');
+    for (const notes of ['More on training days.', 'Set from the first answers. I added 100 kcal for your runs.'])
+      expect(draftFromTarget({ ...target, notes }).notes).toBe(notes);
   });
 
   it('names the field and the allowed range instead of failing on the server', () => {
