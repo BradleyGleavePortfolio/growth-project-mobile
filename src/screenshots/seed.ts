@@ -7,6 +7,7 @@ import { CHAT_DRAFT_KEY_PREFIX } from '../lib/chatDrafts';
 import { cacheStorage } from '../storage/mmkv';
 import { tourCopyKey } from '../tour/tourStore';
 import { clearActiveWorkoutSession, saveActiveWorkoutSession } from '../storage/activeWorkoutSession';
+import { briefOpenedKey } from '../screens/coach/brief/briefOpened';
 import { useClientStore } from '../store/clientStore';
 import { getTodayString } from '../utils/date';
 import { routineSessionExercises } from '../utils/workout/workoutLogging';
@@ -73,6 +74,8 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
     await clearActiveWorkoutSession(DEMO_USER.id); // only the workout frame has one
     // The demo client skipped the tips, so no frame has one (tour/tourStore). The walk brings them back in Settings.
     await AsyncStorage.setItem(tourCopyKey(DEMO_USER.id), JSON.stringify({ skipped: true, seen: [] }));
+  } else {
+    await AsyncStorage.setItem(briefOpenedKey(DEMO_USER.coach_id!), getTodayString()); // the frame is Home, not the day's brief
   }
 }
 

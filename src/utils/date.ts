@@ -67,10 +67,14 @@ export function dateText(at: Date | number, form: keyof typeof DATE_FORMS, timeZ
   return new Date(at).toLocaleDateString('en-US', { ...DATE_FORMS[form], ...(timeZone ? { timeZone } : null) });
 }
 
-/** "October 14 at 9:05 AM". Newer phones put a narrow space before AM; this one is always a plain space. */
+/** "9:05 AM". Newer phones put a narrow space before AM; this one is always a plain space. */
+export function timeText(at: Date | number): string {
+  return new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\u202f/g, ' ');
+}
+
+/** "October 14 at 9:05 AM". */
 export function dateTimeText(at: Date | number): string {
-  const clock = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  return `${dateText(at, 'long')} at ${clock.replace(/\u202f/g, ' ')}`;
+  return `${dateText(at, 'long')} at ${timeText(at)}`;
 }
 
 /** A plain day, "2026-10-14", as "Wednesday, October 14", or in another of the forms: no zone moves it. */

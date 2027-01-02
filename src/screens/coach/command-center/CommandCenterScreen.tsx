@@ -36,6 +36,7 @@ import { coachHomeSources } from './coachHomeSources';
 import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCenterApi';
 import { featureFlags } from '../../../config/featureFlags';
 import CoachHomeV11 from '../home-v11/CoachHomeV11';
+import BriefOpensItself from '../brief/BriefOpensItself';
 import { openClientsList, openInboxChat } from '../../../navigation/coachInbox';
 import { openCommunityAlert } from '../../../navigation/communityAlert';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -207,7 +208,7 @@ export default function CommandCenterScreen({
   if (homeV11 && activeTab === 'overview') {
     return (
       <Screen edges={[]} scroll={false} contentStyle={styles.content} testID="command-center-root">
-        {renderContent()}
+        {featureFlags.coachBrief && featureFlags.coachBriefGate ? <BriefOpensItself>{renderContent()}</BriefOpensItself> : renderContent()}
         {featureFlags.coachAiCredits ? <CreditMomentsHost /> : null}
       </Screen>
     );
