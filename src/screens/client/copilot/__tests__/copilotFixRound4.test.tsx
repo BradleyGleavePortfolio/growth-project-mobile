@@ -3,8 +3,7 @@
  * the ledger's own loading and error states, and Roman's lock drawn as frame 12.
  */
 import React from 'react';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
-import { withRepeat } from 'react-native-reanimated';
+import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '../../../../services/api';
@@ -20,10 +19,6 @@ const mockJoin = jest.fn();
 const mockSupport = jest.fn();
 // Normal letters: jest's own window has them at 200 percent, where the tiles stand one under the other (REFINE-2-3).
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }) }));
-jest.mock('react-native-reanimated', () => {
-  const actual = jest.requireActual('react-native-reanimated');
-  return { ...actual, __esModule: true, default: actual.default, withRepeat: jest.fn(actual.withRepeat) };
-});
 jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('../../../../api/romanApi', () => ({
   ROMAN_MESSAGE_MAX_LENGTH: 4000, RomanApiError: class extends Error {}, RomanWireError: class extends Error {}, openOrResumeSession: jest.fn(), sendMessage: jest.fn(),
@@ -135,7 +130,7 @@ test('B-R2-FALLBACK: a failed first read is the ledger retry notice with Roman; 
 
 test('B-R2-FALLBACK: loading is the ledger card with cool bars, spoken as before, and still under Reduce Motion', async () => {
   get.mockReturnValue(new Promise(() => undefined) as never);
-  (withRepeat as jest.Mock).mockClear();
+  const loop = jest.spyOn(Animated, 'loop');
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   const s = await render(wrap(<ClientPathCopilotScreen />));
   await act(async () => undefined);
@@ -144,17 +139,19 @@ test('B-R2-FALLBACK: loading is the ledger card with cool bars, spoken as before
   const bars = s.getAllByTestId('copilot-loading-bar').map((v) => flat(v).backgroundColor);
   expect(bars.length).toBeGreaterThan(0);
   expect(new Set(bars)).toEqual(new Set(['#E6E9DF']));
-  expect(withRepeat).not.toHaveBeenCalled();
+  expect(loop).not.toHaveBeenCalled();
+  loop.mockRestore();
 });
 
 test('B-R2-FALLBACK: with motion allowed the ledger bars pulse once the probe answers', async () => {
   get.mockReturnValue(new Promise(() => undefined) as never);
-  (withRepeat as jest.Mock).mockClear();
+  const loop = jest.spyOn(Animated, 'loop'); // the native driver, never Reanimated (src/ui/skeletons/pulse.ts)
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   const s = await render(wrap(<ClientPathCopilotScreen />));
   await act(async () => undefined);
   expect(s.getByTestId('copilot-loading')).toBeTruthy();
-  expect(withRepeat).toHaveBeenCalled();
+  expect(loop).toHaveBeenCalled();
+  loop.mockRestore();
 });
 
 test('B-878R2-G3: a client with no coach gets frame 12: Back to You, Roman 72, the words, Join a coach under them, help kept', async () => {

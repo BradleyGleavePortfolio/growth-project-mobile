@@ -199,7 +199,7 @@ describe('reduced motion parity (R3 P2-1)', () => {
     expect(SKELETON_SRC).toMatch(/isReduceMotionEnabled\(\)/);
     expect(SKELETON_SRC).toMatch(/if\s*\(reduceMotion\)/);
     // The looping pulse is still the default (motion-on) path.
-    expect(SKELETON_SRC).toMatch(/withRepeat/);
+    expect(SKELETON_SRC).toMatch(/startPulse/);
     expect(SKELETON_SRC).toMatch(/logger\.warn\('Skeleton\.reduceMotionQuery'/);
   });
 });
