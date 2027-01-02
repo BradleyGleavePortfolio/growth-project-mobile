@@ -208,6 +208,25 @@ describe('the numbers of a hold', () => {
   });
 });
 
+describe('a time that is not whole minutes', () => {
+  it.each([['beside its clip', 'clip'], ['as the large figure', null]])('%s: "1:30 min" before it counts, the same form as while it counts; a list still says "1 min 30 sec"', async (_where, clip) => {
+    if (!clip) world.clip = null;
+    await open([{ ...PLANK, reps: 90 }]);
+    const large = () => [seconds(), !!screen.queryByText(/^\s?min$/), !!screen.queryByText(/sec/)];
+    expect([large(), spoken()]).toEqual([['1:30', true, false], '1 minute 30 seconds. Change']);
+    await tap('line-button');
+    await wait(1_000);
+    expect([large(), spoken()]).toEqual([['1:29', true, false], '1 minute 29 seconds']);
+    await wait(2_000);
+    await tap('line-button');
+    expect([page(), (await sets())[0]]).toEqual(['rest', [3, true]]);
+  });
+  it('whole minutes stay "20 min" until it counts', async () => {
+    await open([{ ...PLANK, reps: 1200 }]);
+    expect([seconds(), spoken()]).toEqual(['20', '20 minutes. Change']);
+  });
+});
+
 describe('in a superset', () => {
   it('the hold is started when it is lit, and the rest comes after the round', async () => {
     await open([{ ...SQUAT, sets: 3, rest: 60, superset: 'g' }, { ...PLANK, superset: 'g' }]);
