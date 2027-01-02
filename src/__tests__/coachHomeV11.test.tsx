@@ -19,11 +19,19 @@ import { prefsStorage } from '../storage/mmkv';
 
 const [mockNavigate, mockGet, mockPost, mockUnreadCounts, mockApprove, mockReject, mockUnread, mockDrafts] = Array.from({ length: 8 }, () => jest.fn());
 const mockFocus = { current: true };
+const mockHomeTab = { onTap: new Set<() => void>(), inFront: true };
 const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    isFocused: () => mockHomeTab.inFront,
+    addListener: (event: string, on: () => void) => {
+      if (event === 'tabPress') mockHomeTab.onTap.add(on);
+      return () => mockHomeTab.onTap.delete(on);
+    },
+  }),
   useIsFocused: () => mockFocus.current,
 }));
 jest.mock('react-native-safe-area-context', () => {
@@ -687,6 +695,22 @@ describe('NEW-CLIENTS: who is stuck in the first seven days', () => {
     await press(v, 'new-quiet');
     expect(label(v, 'new-row-n4')).toBe('Omar New, Day 6. Done: Signed up, Program, First meal. Not yet: First workout');
     expect(v.queryByTestId('new-message-n4')).toBeNull();
+  });
+  it('a tap on the Home tab leads back to the Home: from the list itself, and from another tab', async () => {
+    mockStore.clients = [fresh('n1', 'Jordan', week({ stuck: 'meal', meal: false }))];
+    const v = await renderHome();
+    const before = mockHomeTab.onTap.size;
+    for (const inFront of [true, false]) {
+      await press(v, 'home-new');
+      expect(v.getByTestId('new-list')).toBeTruthy();
+      mockHomeTab.inFront = inFront;
+      await act(async () => mockHomeTab.onTap.forEach((tap) => tap()));
+      if (inFront) await waitFor(() => expect(v.queryByTestId('new-list')).toBeNull()); // it slides out
+      else expect(v.queryByTestId('new-list')).toBeNull(); // the Home stands there at once
+      mockHomeTab.inFront = true;
+    }
+    expect(mockHomeTab.onTap.size).toBe(before);
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
   it('nobody stuck: one calm sentence, and the others stand there without a tap', async () => {
     mockStore.clients = [fresh('n4', 'Omar', week({ day: 6, workout: false }))];
