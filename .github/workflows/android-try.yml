@@ -1,0 +1,123 @@
+# Throwaway: does the app compile and start on a drawn Android phone. Runs on a push to this one branch only; never merged.
+# Made-up data of src/screenshots, no secret, no account, nothing sent anywhere. The file it builds is for the emulator only.
+name: Android try
+
+on:
+  push:
+    branches: [ci/alm-DEVICE-TRY-android]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-try
+  cancel-in-progress: true
+
+jobs:
+  try:
+    name: Build and open
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CI: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+      MAESTRO_VERSION: 2.11.0
+      MAESTRO_SHA256: 5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a
+      MAESTRO_CLI_NO_ANALYTICS: 'true'
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
+      MAESTRO_DISABLE_UPDATE_CHECK: 'true'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '300000'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.13
+          cache: npm
+      - name: The virtual phone of this machine made fast
+        run: |
+          df -h / | tail -1
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: npm ci
+      - name: The switches, and the name of this build
+        id: switches
+        run: |
+          node scripts/ios-walk/setup.js env >> "$GITHUB_ENV"
+          echo "key=android-try-$(node scripts/ios-walk/setup.js key)" >> "$GITHUB_OUTPUT"
+      - name: The built app, when this commit was built before
+        id: built
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: try-app
+          key: ${{ steps.switches.outputs.key }}
+      - name: Build the app
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p try try-app
+          export JAVA_HOME="${JAVA_HOME_17_X64:?no Java 17 on this machine}"
+          npx expo prebuild --platform android --clean --no-install
+          manifest=android/app/src/main/AndroidManifest.xml
+          sed -i 's/\(expo.modules.updates.ENABLED" android:value="\)true/\1false/' "$manifest"
+          grep -q 'expo.modules.updates.ENABLED" android:value="false"' "$manifest"
+          # A signature made here and gone with this machine.
+          mv android/app/debug.keystore "$RUNNER_TEMP/template.keystore"
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore android/app/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Throwaway'
+          start=$SECONDS
+          (cd android && ./gradlew :app:assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=arm64-v8a,x86_64 \
+            '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g') > try/gradle.log 2>&1 \
+            || { grep -nE -A6 '^e: |error:|FAILED|What went wrong' try/gradle.log | head -120; tail -60 try/gradle.log; df -h / | tail -1; exit 1; }
+          echo "gradle minutes: $(( (SECONDS - start) / 60 ))" | tee try-app/build.txt
+          { grep -E 'imagemanipulator|image-manipulator' try/gradle.log || true; } | head -5 | tee -a try-app/build.txt
+          cp android/app/build/outputs/apk/release/app-release.apk try-app/app.apk
+          df -h / | tail -1
+      - name: Keep the built app
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: try-app
+          key: ${{ steps.switches.outputs.key }}
+      - name: What is in the file
+        run: |
+          mkdir -p try
+          tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          {
+            cat try-app/build.txt
+            echo "bytes: $(stat -c %s try-app/app.apk)"
+            unzip -lv try-app/app.apk | awk '$8 ~ /^lib\// {split($8, p, "/"); s["lib " p[2]] += $3} $8 ~ /^(assets|res|classes)/ {split($8, p, "/"); k = p[1]; sub(/[0-9]*\.dex/, "", k); s[k] += $3} END {for (k in s) print k, s[k]}'
+            "$tool/aapt2" dump badging try-app/app.apk | grep -E '^package|dkVersion|uses-permission|launchable'
+            if "$tool/zipalign" -c -P 16 4 try-app/app.apk > /dev/null; then echo '16 KB pages: aligned'; else echo '16 KB pages: NOT aligned'; fi
+          } | tee try/file.txt
+          unzip -p try-app/app.apk assets/index.android.bundle > "$RUNNER_TEMP/bundle"
+          grep -qa 'Riley Hartwell' "$RUNNER_TEMP/bundle"
+      - name: Maestro, by its checksum
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_21_X64:?no Java 21 on this machine}" >> "$GITHUB_ENV"
+          curl -fsSL "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip" -o "$RUNNER_TEMP/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: 'The fence: every live host ends on this machine'
+        run: |
+          node scripts/ios-walk/setup.js hosts | sudo tee -a /etc/hosts
+          sudo apt-get install -y -q dnsmasq-base imagemagick
+          sudo dnsmasq --listen-address=127.0.0.1 --bind-interfaces --no-resolv --server=127.0.0.53
+      - name: Open it
+        timeout-minutes: 45
+        run: bash .github/android-try.sh
+      - name: Pictures and logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: android-try
+          path: try
+          retention-days: 14
+      - name: The pictures, small, in this log
+        if: always()
+        run: bash .github/pictures-to-log.sh try
