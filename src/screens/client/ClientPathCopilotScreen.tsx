@@ -13,7 +13,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewProps, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, useNavigation, useRoute, type ParamListBase, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -34,6 +34,7 @@ import RomanHeldCard from '../../components/roman/RomanHeldCard';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { Headline, Screen, TextLink, useScreenInsets } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { holdStill } from '../../ui/motion/holdStill';
 import { loadFailureMessage } from '../../ui/states/QuietStates';
 import { aiRefusalOf } from '../../lib/ai/aiRefusal';
 import { AI_DAILY_CAP_TITLE, aiDailyCapBody } from '../../lib/ai/aiDailyCap';
@@ -114,9 +115,15 @@ function CoachLock() {
 
 /**
  * A Copilot read on its way: the ledger's own placeholder, a white card with cool grey bars, not the app's warm cream
- * skeleton (Sol B-R2-FALLBACK). Screen readers hear `label`; under Reduce Motion the bars hold still.
+ * skeleton (Sol B-R2-FALLBACK). Screen readers hear `label`; under Reduce Motion, and always on Android (holdStill), the
+ * bars hold still.
  */
-function LedgerLoading({ label, rows, testID }: { label: string; rows: number; testID: string }) {
+type LedgerLoadingProps = { label: string; rows: number; testID: string };
+function LedgerLoading(p: LedgerLoadingProps) {
+  return holdStill() ? <LedgerBars {...p} Row={View} fade={s.bonesStill} /> : <PulsingLedgerBars {...p} />;
+}
+
+function PulsingLedgerBars(p: LedgerLoadingProps) {
   // The Skeleton's Reduce Motion rule on the ledger's palette: a gentle 0.7 to 1 pulse over 1.5 s once the probe says
   // motion is fine (or the probe fails), a steady 0.7 when Reduce Motion is on.
   const [still, setStill] = useState<boolean | null>(null);
@@ -133,15 +140,20 @@ function LedgerLoading({ label, rows, testID }: { label: string; rows: number; t
     pulse.value = still ? 0.7 : withRepeat(withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.sin) }), -1, true);
   }, [pulse, still]);
   const fade = useAnimatedStyle(() => ({ opacity: pulse.value }));
+  return <LedgerBars {...p} Row={Animated.View} fade={fade} />;
+}
+
+/** The card and its bars. A row is an animated view with the pulse's style, or a plain View that stands at 0.7. */
+function LedgerBars({ label, rows, testID, Row, fade }: LedgerLoadingProps & { Row: React.ComponentType<ViewProps>; fade: ViewStyle }) {
   return (
     <View accessible accessibilityLabel={label} testID={testID}
       style={[s.card, { backgroundColor: ledger.card, borderColor: ledger.line }]}>
       {Array.from({ length: rows }, (_, i) => (
-        <Animated.View key={i} style={[s.bones, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: ledger.line }, fade]}
+        <Row key={i} style={[s.bones, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: ledger.line }, fade]}
           testID={`${testID}-row`}>
           <View style={[s.bone, s.boneLong, { backgroundColor: ledger.line }]} testID={`${testID}-bar`} />
           <View style={[s.bone, s.boneShort, { backgroundColor: ledger.line }]} testID={`${testID}-bar`} />
-        </Animated.View>
+        </Row>
       ))}
     </View>
   );
@@ -561,6 +573,7 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -2 },
   more: { maxWidth: '100%', minHeight: 44, justifyContent: 'center', borderWidth: 1, borderRadius: radius.button, paddingHorizontal: 14, paddingVertical: 8 },
   bones: { minHeight: 52, justifyContent: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 14 },
+  bonesStill: { opacity: 0.7 },
   bone: { height: 12, borderRadius: 6 },
   boneLong: { width: '72%' },
   boneShort: { width: '44%', height: 10 },
