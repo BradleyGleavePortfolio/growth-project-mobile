@@ -11,6 +11,7 @@ import HomeTiles from '../components/home/rings/HomeTiles';
 import { formatTimeAgo } from '../screens/client/CommunityScreen';
 import { formatUnlockAt } from '../screens/client/deliverables/dropRow';
 import ActivityBars from '../screens/client/wearables/cards/ActivityBars';
+import FitnessTrendCard from '../screens/client/wearables/cards/FitnessTrendCard';
 import MetricDetailScreen from '../screens/client/wearables/MetricDetailScreen';
 import { inboxRowTime } from '../screens/community/CoachCommunityInboxScreen';
 import { isNewThisWeek } from '../utils/coach/clientLookup';
@@ -86,6 +87,9 @@ it.each(CLOCKS)('%s %j: the steps of a day are those of the phone\'s day, on Hom
   const coach = await render(<ActivityBars data={data as never} />);
   expect(coach.getByText(`${steps} steps`)).toBeTruthy();
   expect(coach.getByText(day)).toBeTruthy();
+  // The trend below the bars, in the same file, says the same of the same day.
+  const trend = await render(<FitnessTrendCard series={data.series[0] as never} metric="STEPS" tone="warm" reduceMotion />);
+  expect(trend.getByText(steps)).toBeTruthy();
 });
 
 it.each([

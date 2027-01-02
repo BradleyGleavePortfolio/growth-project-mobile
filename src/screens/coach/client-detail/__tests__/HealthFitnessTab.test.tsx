@@ -100,6 +100,20 @@ describe('HealthFitnessTab coach anomaly band', () => {
     expect(getByTestId('coach-insight-loading')).toBeTruthy();
   });
 
+  it.each([
+    ['a usual day before it: no shift', 5000, /No notable shifts/],
+    ['a real fall before it: said', 1000, /^Steps down 80% over 30 days$/],
+  ])('the day that is not over is no fall, %s', async (_what, yesterday, words) => {
+    jest.useFakeTimers({ now: new Date(2027, 0, 31, 9, 30), advanceTimers: true });
+    const samples = [[29, 5000], [30, yesterday], [31, 300]].map(([day, value]) => ({
+      start_at: new Date(2027, 0, day, 8).toISOString(), end_at: new Date(2027, 0, day, 9).toISOString(), value, provider: 'APPLE_HEALTHKIT',
+    }));
+    mockUseWearableSamples.mockReturnValue({ data: { series: [{ ...STEADY.series[0], sample_count: 3, samples }] }, isError: false, isLoading: false });
+    const { getByText } = await renderTab();
+    jest.useRealTimers();
+    expect(getByText(words)).toBeTruthy();
+  });
+
   it('HEALTH-EMPTY: a client without any health data gets no all-clear and no card of Roman', async () => {
     mockUseWearableSamples.mockReturnValue({ data: undefined, isError: false, isLoading: true });
     const view = await renderTab();
