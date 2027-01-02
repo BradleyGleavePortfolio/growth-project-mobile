@@ -13,6 +13,7 @@ import type {
 } from '../../../../api/wearablesSamplesApi';
 import { WearableSamplesError } from '../../../../api/wearablesSamplesApi';
 import { makeStyles } from '../styles';
+import { lightTokens } from '../../../../theme/tokens';
 import { testColors } from '../../../client/wearables/recoveryTestColors';
 
 const mockUseWearableSamples = jest.fn();
@@ -179,6 +180,34 @@ describe('SleepRecoveryTab — the ring without a score (SLEEP-RING)', () => {
     const { getByTestId, queryByTestId } = await render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
     expect(getByTestId('recovery-ring-hero')).toHaveTextContent('Loading');
     expect(queryByTestId('sleep-ring-missing')).toBeNull();
+  });
+});
+
+describe('SleepRecoveryTab — the client\'s white cards in natural tones (SLEEP-TONES-A)', () => {
+  const answer = (series: WearableSamplesResponse['series']) => mockUseWearableSamples.mockReturnValue({
+    data: resp(series), isError: false, isLoading: false, isRefetching: false, refetch: jest.fn(), error: null,
+  });
+  const stage = (metric: 'SLEEP_LIGHT_MIN' | 'SLEEP_AWAKE_MIN') =>
+    ({ metric, unit: 'min', provider_used: 'OURA' as const, sample_count: 1, samples: [s(60)] });
+  const open = () => render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
+
+  it.each([
+    ['a client with data', [stage('SLEEP_LIGHT_MIN'), stage('SLEEP_AWAKE_MIN')]],
+    ['a client without data', []],
+  ])('%s: every card is white', async (_name, series) => {
+    answer(series);
+    const { getByTestId } = await open();
+    for (const id of ['sleep-stages-card', 'hrv-trend-card', 'sleep-consistency-card']) {
+      expect(StyleSheet.flatten(getByTestId(id).props.style)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderColor: lightTokens.border });
+    }
+  });
+
+  it('an empty week has a warm grey where the bar and the line will be', async () => {
+    answer([]);
+    const { getByTestId } = await open();
+    for (const id of ['sleep-stages-empty-bar', 'hrv-empty-chart']) {
+      expect(StyleSheet.flatten(getByTestId(id).props.style).backgroundColor).toBe(lightTokens.data.trackLight);
+    }
   });
 });
 

@@ -540,7 +540,7 @@ describe('Recovery tab cards', () => {
     expect(flat(screen.getByTestId('respiration-attention')).color).toBe(RECOVERY_PALETTE.attention);
   });
 
-  it('the same card on the coach page keeps its own look', async () => {
+  it('the same card outside Style C keeps its own look', async () => {
     await render(<View><SleepConsistencyCard consistency={{ nights: 3, bedtimeSpreadMin: 40, wakeSpreadMin: 30 }} colors={testColors} /></View>);
     expect(flat(screen.getByTestId('sleep-consistency-card')).backgroundColor).toBe(testColors.surface);
     expect(flat(screen.getByText('Bedtime window'))).toMatchObject({ color: testColors.textSecondary, fontSize: 12 });
@@ -582,7 +582,7 @@ describe('the largest text size', () => {
     }
   });
 
-  it('the coach page keeps its two columns', async () => {
+  it('outside Style C a card keeps its two columns', async () => {
     at(2);
     await render(<View><SleepConsistencyCard consistency={{ nights: 3, bedtimeSpreadMin: 40, wakeSpreadMin: 30 }} colors={testColors} /></View>);
     expect(beside(screen.getByTestId('consistency-bedtime').parent)).toEqual({ wraps: false, least: 0, gap: 24 });
