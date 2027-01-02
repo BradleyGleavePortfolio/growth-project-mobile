@@ -1,0 +1,5 @@
+src/screens/coach/__tests__/ClientLookupUI4.test.tsx
+src/__tests__/calmLoadCoachHome.test.tsx
+src/screens/client/__tests__/RingsHomeNotices.test.tsx
+src/screens/client/__tests__/RingsHomeScreen.test.tsx
+src/screens/client/__tests__/homeAsksAlerts.test.tsx
