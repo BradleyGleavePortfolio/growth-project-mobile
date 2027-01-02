@@ -68,6 +68,7 @@ import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withAnswe
 import { useMessageOutbox, useOwnPhotos } from '../../hooks/useMessageOutbox';
 import { coachIs, drainOutbox, isTransient, outboxOn, readMyCoach, readOutbox, refusal, removeFromOutbox, sendingKey, sendPhotosViaOutbox, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { answersInOrder } from '../../utils/answersInOrder';
 import { YOUR_COACH } from '../../utils/userName';
 
 interface Message {
@@ -321,14 +322,18 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     if (!thread.enabled) await messagesApi.markRead();
     else if (upTo) await messagingV2Api.markReadUpTo(CLIENT_SCOPE, upTo);
   });
+  const reads = useRef(answersInOrder()).current; // a late answer never takes the place of a newer one
   /** Reads the newest page. The one way in for every read of it, so what it brings is marked by the one rule. */
   const load = useCallback(async (): Promise<void> => {
+    if (!currentUser?.id) return; // whose messages are whose is not known yet: all would stand on the coach's side (PHONE-FINDS-3-M)
     await kept.current;
     const session = sessionGeneration();
     const asked = onPage.current;
     const at = closedRefusals.next();
+    const turn = reads.ask();
     try {
       const res = await messagesApi.list({ limit: THREAD_PAGE });
+      if (!reads.take(turn)) return;
       // FR-872 (Sol B2): only a read that came back answers; a failed first read leaves no box. The newest one asked for counts.
       const now = { at, closed: closedByHeader(res), side: closedSideOfHeader(res) };
       setSaid((was) => (was && was.at > at ? was : now));
@@ -349,8 +354,10 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       }
       arrived(newestFrom(list, 'coach'));
     } catch (err) {
+      if (reads.late(turn)) return; // what is on the page is newer
       const code = errorCode(err);
       if (errorStatus(err) === 409 || code === 'NO_COACH_ASSIGNED') {
+        reads.take(turn);
         setNoCoach(true);
         setMessages([]);
         if (currentUser?.id) keepForNextStart(currentUser.id, []);
@@ -361,7 +368,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     } finally {
       setLoading(false);
     }
-  }, [currentUser?.id, loadCoachReview, arrived]);
+  }, [currentUser?.id, loadCoachReview, arrived, reads]);
 
   /** A refused send closes the chat at once, and the chat is read again: the server says who closed it, or that it is open. */
   const close = (err: unknown): boolean => {

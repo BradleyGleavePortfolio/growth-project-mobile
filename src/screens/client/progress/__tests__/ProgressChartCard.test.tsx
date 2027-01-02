@@ -55,12 +55,12 @@ jest.mock('react-native-gesture-handler', () => {
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: { createAnimatedComponent: (c: unknown) => c },
-  useSharedValue: (value: number) => mockRef({ value }),
+  useSharedValue: (value: number) => mockReact.useRef({ value }).current,
   useAnimatedProps: () => ({}),
   withTiming: (to: number) => to,
   Easing: { inOut: (e: unknown) => e, cubic: () => 0 },
 }));
-const mockRef = <T,>(first: T): T => React.useRef(first).current;
+const mockReact = React;
 
 import ProgressChartCard from '../ProgressChartCard';
 

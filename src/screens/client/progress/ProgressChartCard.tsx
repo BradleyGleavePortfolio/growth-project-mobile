@@ -48,6 +48,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import RomanAvatar from '../../../components/roman/RomanAvatar';
 import { romanPRDetected } from '../../../lib/roman/copy';
 import { useReduceMotion } from '../wearables/components/useReduceMotion';
+import { holdStill } from '../../../ui/motion/holdStill';
 import {
   detectPersonalRecord,
   type ProgressPoint,
@@ -101,7 +102,8 @@ export default function ProgressChartCard({
   enablePRDetection = false,
 }: ProgressChartCardProps): React.ReactElement {
   const probedReduceMotion = useReduceMotion();
-  const reduceMotion = reduceMotionOverride ?? probedReduceMotion;
+  // Android: the line is there at once, as with Reduce Motion (PHONE-FINDS-3-M).
+  const reduceMotion = holdStill() || (reduceMotionOverride ?? probedReduceMotion);
 
   const [width, setWidth] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);

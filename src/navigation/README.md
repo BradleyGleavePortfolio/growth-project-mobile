@@ -189,7 +189,7 @@ Both `ClientNavigator` and `CoachNavigator` now inject a bell icon into the head
 ### ClientNavigator
 - Roman's tips (featureFlags.clientTutorial): the tab navigator stands inside `TourHost` (`src/components/tour/`), which draws nothing. Each of the six tabs' first pages has its own `<TourTip>`. With the flag OFF the host is a pass-through. See `src/tour/README.md`.
 
-Home renders the bell in `HomeHeaderActions` (not `headerRight`), alongside the coach-message entry with its unread count (clients with a coach only; a coachless client sees "Ask Roman" or nothing there, B25). The bell's `NotificationBadge` shows the live unread count (polled every 30 s, refreshed on foreground); tapping opens `HomeStack → NotificationCenter`. When `featureFlags.romanChat` is on, a 32 pt neutral Roman avatar in a 44 pt target opens `HomeStack → RomanChat`, so Back leads to Home. Roman chat has its own labelled 44 pt Back control in every load state for both client and coach stacks. The More entry, Messages and tab list remain unchanged. One tap opens either chat (CHAT-OPEN); the list with both that stood in between is gone.
+Home renders the bell in `HomeHeaderActions` (not `headerRight`), alongside the coach-message entry with its unread count (clients with a coach only; a coachless client sees "Ask Roman" or nothing there, B25). The bell's `NotificationBadge` shows the live unread count (polled every 30 s, refreshed on foreground and as soon as notices are taken as read or the Notifications page is left, `services/noticesRead.ts`); tapping opens `HomeStack → NotificationCenter`. When `featureFlags.romanChat` is on, a 32 pt neutral Roman avatar in a 44 pt target opens `HomeStack → RomanChat`, so Back leads to Home. Roman chat has its own labelled 44 pt Back control in every load state for both client and coach stacks. The More entry, Messages and tab list remain unchanged. One tap opens either chat (CHAT-OPEN); the list with both that stood in between is gone.
 
 New screen names added to `HomeStackParamList`:
 
@@ -225,7 +225,7 @@ The bottom bar does not move, and Back (the button and the iPhone's swipe, which
 
 ### CoachNavigator
 
-The bell is rendered as `headerRight` on every screen inside `ClientsStackNavigator` that shows the header (the six with the forest bar above), so it is light and its count is ink on a cream round (`NotificationBadge` `onForest`). Same badge, same 30-second polling via a separate `useCoachNotificationUnreadCount` hook (so it does not interfere with the existing `useCoachUnreadPolling` that powers the message tab badge).
+The bell is rendered as `headerRight` on every screen inside `ClientsStackNavigator` that shows the header (the six with the forest bar above), so it is light and its count is ink on a cream round (`NotificationBadge` `onForest`). Same badge, same reads via a separate `useCoachNotificationUnreadCount` hook (so it does not interfere with the existing `useCoachUnreadPolling` that powers the message tab badge).
 
 COACH-REQUESTS-M: the Calendar tab's first page has the same bell (`HeaderBell`) left of its gear; both read one count, taken once above the tabs (`UnreadNoticesProvider`), and Calendar's opens `NotificationCenter` in the Clients tab with the client list under it. Tests: `__tests__/calendarBell.test.tsx`.
 

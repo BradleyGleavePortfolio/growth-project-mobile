@@ -253,7 +253,9 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   }, [data.failed, data.offline]);
   useEffect(() => {
     fade.setValue(0);
-    const animation = Animated.timing(fade, { toValue: 1, duration: reduced ? 150 : 200, useNativeDriver: true });
+    // PHONE-FINDS-3-M: not with the phone's own driver. That one leaves the 0 above as what React last drew, and an iPhone puts it
+    // back each time the page's length changes: a month whose check-ins came as the fade ended stood there empty.
+    const animation = Animated.timing(fade, { toValue: 1, duration: reduced ? 150 : 200, useNativeDriver: false });
     animation.start();
     return () => animation.stop();
   }, [selected, month, fade, reduced]);

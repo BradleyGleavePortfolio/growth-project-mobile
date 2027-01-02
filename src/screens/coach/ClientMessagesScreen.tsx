@@ -41,6 +41,7 @@ import { useConversationClosed, useCoachingRow, useClosedBy, closedSideOfHeader,
 import { closedByHeader } from '../../components/messaging/closedRefusal';
 import ReportMessageSheet from '../../components/messaging/ReportMessageSheet';
 import { track } from '../../lib/analytics';
+import { answersInOrder } from '../../utils/answersInOrder';
 import { MuteBell, PinnedBar, ThreadV2Menus, jumpToMessage } from '../../components/messaging/ThreadV2Parts';
 import {
   bubbleV2Fields,
@@ -161,13 +162,19 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
     else return;
     chatWasRead(); // after the answer: asked before it, the Messages tab kept its number for half a minute
   });
+  const reads = useRef(answersInOrder()).current; // a late answer never takes the place of a newer one (PHONE-FINDS-3-M)
   /**
    * Reads the newest page into the chat (threadPage: what was there and joins it stays). The one way in for every read of
    * it, so what it brings is marked by the one rule.
    */
   const readNewest = useCallback(async (): Promise<void> => {
     const asked = onPage.current;
-    const res = await coachApi.getClientMessages(clientId, { limit: THREAD_PAGE });
+    const turn = reads.ask();
+    const res = await coachApi.getClientMessages(clientId, { limit: THREAD_PAGE }).catch((err: unknown) => {
+      if (reads.late(turn)) return null;
+      throw err;
+    });
+    if (!res || !reads.take(turn)) return;
     setThreadClosed(closedByHeader(res)); // same batch as `answered`: never a render with a box first; closed until a read answers without the header
     setThreadSide(closedSideOfHeader(res));
     setAnswered(true); // FR-872 (Sol B2): only a read that came back answers; a failed first read leaves no box
@@ -176,7 +183,7 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
     setMessages((prev) => withNewestPage(prev, list, asked));
     setHasMoreOlder((before) => olderAfter(before, there, list));
     arrived(newestFrom(list, 'client'));
-  }, [clientId, arrived]);
+  }, [clientId, arrived, reads]);
 
   const loadInitial = useCallback(async (): Promise<void> => {
     try {

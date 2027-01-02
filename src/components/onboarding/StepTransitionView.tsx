@@ -18,6 +18,7 @@
  *   • Reduce Motion (OS setting, via `useReducedMotion`) ALSO collapses the
  *     transition to its final state instantly. Content still updates correctly;
  *     only the movement is skipped (spec ED.5 §accessibility).
+ *   • Android shows the final state at once too (`holdStill`, PHONE-FINDS-3-M).
  *
  * This is a PRESENTATION-ONLY wrapper: it never touches step content, step
  * logic, navigation, or storage. It only animates the container it is given.
@@ -31,6 +32,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { holdStill } from '../../ui/motion/holdStill';
 
 /** Transition timing constants (spec ED.5 §1). Exported for the test to pin. */
 export const STEP_TRANSITION_DURATION_MS = 220;
@@ -73,8 +75,9 @@ export default function StepTransitionView({
 }: StepTransitionViewProps): React.ReactElement {
   const reduceMotion = useReducedMotion();
   // Motion is only applied when the polish flag is on AND the user has not
-  // asked the OS to reduce motion. Either condition collapses to a hard cut.
-  const animate = enabled && !reduceMotion;
+  // asked the OS to reduce motion, on a phone where a view may be moved
+  // (holdStill). Any of them collapses to a hard cut.
+  const animate = enabled && !reduceMotion && !holdStill();
 
   // Seed the shared values at the resting state when motion is suppressed so a
   // flag-off / reduce-motion mount paints the final frame immediately.
