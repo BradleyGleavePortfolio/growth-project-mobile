@@ -155,6 +155,13 @@ const label = (v: View, id: string) => v.getByTestId(id).props.accessibilityLabe
 const press = (v: View, ...ids: string[]) => ids.reduce((p, id) => p.then(() => fireEvent.press(v.getByTestId(id))), Promise.resolve());
 
 describe('coach Home, flag on, with home (b#1123) and on an older server without it', () => {
+  it('the row over Streaks, Inbox and Actions has no "At risk" (#CABO-E75); its first tab comes back to the Home', async () => {
+    const v = await renderHome();
+    await press(v, 'home-row-streaks');
+    expect(v.getAllByTestId(/^command-center-tab-/).map((t) => t.props.accessibilityLabel)).toEqual(['Home tab', 'Streaks tab', 'Inbox tab', 'Actions tab']);
+    await press(v, 'command-center-tab-overview');
+    expect(v.getByTestId('home-row-streaks')).toBeTruthy();
+  });
   it('asks for include=home and draws the wins hero with one win, tiles and rings, and no Open alerts row', async () => {
     const v = await renderHome();
     expect(mockGet).toHaveBeenCalledWith('/coach/command-center/overview', { params: { include: 'home' } });
