@@ -1,0 +1,5 @@
+src/screens/coach/brief/__tests__/CoachBriefLightScreen.test.tsx
+src/screens/coach/brief/__tests__/CoachBriefLightScreen.nameFallback.test.tsx
+src/screens/coach/brief/__tests__/CoachBriefListScreen.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/navigation/__tests__/coachBriefGateFlagOff.test.ts
