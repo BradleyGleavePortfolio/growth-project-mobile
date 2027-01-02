@@ -430,7 +430,8 @@ function HeaderBell({ onPress, besideGear = false }: { onPress: () => void; besi
       accessibilityLabel={unread > 0 ? `Notifications, ${unread > 99 ? '99+' : unread} unread` : 'Notifications'}
     >
       <View style={styles.bellWrap}>
-        <Ionicons name="notifications-outline" size={24} color={forestBar.headerTintColor} />
+        {/* Its letter is taller (24.6) than the low box: without the 3 pt more above and below, the phone cuts the foot of the bell. */}
+        <Ionicons name="notifications-outline" size={24} color={forestBar.headerTintColor} style={{ marginVertical: -3 }} />
         <NotificationBadge count={unread} onForest />
       </View>
     </TouchableOpacity>
