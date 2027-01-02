@@ -2,7 +2,7 @@
 # android.sh <walk.apk> <list.jsonl> ... : a drawn Android phone, the app on it, every page of the lists opened (walk.js), the phone's own log kept.
 # The stand-in (standin/up.sh) already answers on https://localhost:8443. WALK_LETTERS=1: letters at 130 percent.
 set -uo pipefail
-APK=$1; shift; HERE=$(cd "$(dirname "$0")" && pwd); export WALK_OUT=$PWD/walk; mkdir -p "$WALK_OUT"; OUT=$WALK_OUT; APP=com.growthproject.app
+APK=$1; HERE=$(cd "$(dirname "$0")" && pwd); export WALK_OUT=$PWD/walk; mkdir -p "$WALK_OUT"; OUT=$WALK_OUT; APP=com.growthproject.app
 export ANDROID_USER_HOME="$HOME/.android" ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 say() { echo "$(date -u +%T) $*" | tee -a "$OUT/console.log"; }
@@ -31,11 +31,15 @@ done
 say 'fence: shut'
 adb reverse tcp:8443 tcp:8443; adb install -r "$APK" || { say 'INSTALL FAILED'; exit 1; }
 adb logcat -G 16M; adb logcat -c; adb logcat -v time > "$OUT/log-all.txt" & log=$!
-if [ -n "${WALK_TWO:-}" ]; then # the same pages in the file as main is, then in the one with a pull request joined in
-  PHONE=android WALK_OUT=$OUT/as-main timeout 1500 node "$HERE/walk.js" "$@" 2>&1 | tee -a "$OUT/console.log"
-  adb logcat -d -t 4000 > "$OUT/as-main/logcat.txt"; adb install -r "$WALK_TWO" || say 'SECOND INSTALL FAILED'
-  PHONE=android WALK_OUT=$OUT/joined timeout 1500 node "$HERE/walk.js" "$@" 2>&1 | tee -a "$OUT/console.log"
-else PHONE=android timeout "${WALK_SECONDS:-5400}" node "$HERE/walk.js" "$@" 2>&1 | tee -a "$OUT/console.log"; fi
+# One lap after the other, each told at once in this log: WALK_LAPS="name:who:list:what ..."; what: letters, crawl, mic, joined (the file with a pull request joined in)
+for lap in ${WALK_LAPS:?}; do IFS=: read -r name who list what <<< "$lap"; l=$OUT/$name; mkdir -p "$l"; say "lap $name"
+  case $what in *joined*) adb install -r "$(dirname "$APK")/walk-1493.apk" || say 'SECOND INSTALL FAILED';; esac
+  adb shell settings put system font_scale 1.0; export WALK_LETTERS= WALK_CRAWL= WALK_MIC=
+  case $what in *letters*) WALK_LETTERS=1;; esac; case $what in *crawl*) WALK_CRAWL=${who%%,*};; esac; case $what in *mic*) WALK_MIC=1;; esac
+  PHONE=android WALK_OUT=$l WALK_WHO=$who timeout 3000 node "$HERE/walk.js" $(for f in ${list//,/ }; do echo "$HERE/$f.jsonl"; done) 2>&1 | tee "$l/console.log"
+  adb logcat -d -t 3000 2> /dev/null | grep -iE "audio|MediaRecorder|ReactNativeJS|FATAL|ANR" | tail -200 > "$l/logcat.txt"
+  bash "$HERE/pictures-to-log.sh" "$l" "$name"
+done
 kill $log; adb logcat -d -b crash > "$OUT/log-crash.txt"
 { echo "crashes of the app: $(grep -cE "Process: $APP|>>> $APP <<<" "$OUT/log-crash.txt")"; echo "app did not answer: $(grep -c "ANR in $APP" "$OUT/log-all.txt")"; head -c 200000 "$OUT/log-crash.txt"; echo '--- errors the phone wrote'
   grep -E "FATAL EXCEPTION|Fatal signal|ANR in|E/ReactNativeJS|W/ReactNativeJS|JavascriptException|UnsatisfiedLinkError|NoClassDefFound|ExpoModules" "$OUT/log-all.txt" | cut -c1-500 | sort -k5 -u | head -400; } > "$OUT/crash.txt"

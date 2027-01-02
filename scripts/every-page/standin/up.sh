@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # up.sh <folder of the server code, with its packages in it>: the made-up world and the real server, ready when this ends. Linux and macOS. Then: https://localhost:8443/api and /supa (trust run/certs/ca.pem).
 set -euo pipefail
-cd "$(dirname "$0")"; export RP_W=$(cd "${1:?folder of the server code}" && pwd); . ./env.sh
+RP_W=$(cd "${1:?folder of the server code}" && pwd); export RP_W; cd "$(dirname "$0")"; . ./env.sh
 [ -f "$RP_CERTS/ca.pem" ] || bash certs.sh "$RP_CERTS"
 mkdir -p state
 [ -f "$RP_W/dist/main.js" ] || node build.js
