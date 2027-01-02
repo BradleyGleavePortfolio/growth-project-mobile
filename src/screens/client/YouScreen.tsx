@@ -397,7 +397,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   lede: { ...typography.body, color: sc.textOnMastheadMuted, marginTop: 4 },
   identity: { flexDirection: 'row', alignItems: 'center', marginTop: 20, gap: 16 },
   avatar: {
-    width: RING, height: RING, borderRadius: RING / 2, backgroundColor: sc.surface.forestBand,
+    width: RING, height: RING, borderRadius: RING / 2, backgroundColor: sc.surface.well,
     alignItems: 'center', justifyContent: 'center',
   },
   avatarInRing: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2 },
@@ -407,7 +407,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   weekLine: { ...typography.bodyMd, color: sc.textOnAccent },
   edit: { ...typography.bodyMd, color: sc.textOnAccent, textDecorationLine: 'underline' },
   editUnder: { marginTop: 8 },
-  placeholderOnDark: { backgroundColor: sc.surface.forestBand },
+  placeholderOnDark: { backgroundColor: sc.surface.well },
   bar: { height: 22, borderRadius: radius.control, marginBottom: 10 },
   barThin: { height: 12, marginBottom: 0 },
   body: { paddingHorizontal: layout.gutter, paddingTop: 16 },

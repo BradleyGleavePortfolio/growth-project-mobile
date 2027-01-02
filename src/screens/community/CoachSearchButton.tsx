@@ -36,5 +36,5 @@ const s = StyleSheet.create({
   // loading name bar is 55% wide and only gives way when the row is full). On the outer view, the row's flex child
   // (HapticPressable wraps the Pressable).
   hold: { marginLeft: 'auto' },
-  button: { width: 44, height: 44, borderRadius: 12, backgroundColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
+  button: { width: 44, height: 44, borderRadius: 12, backgroundColor: fp.well, alignItems: 'center', justifyContent: 'center' },
 });

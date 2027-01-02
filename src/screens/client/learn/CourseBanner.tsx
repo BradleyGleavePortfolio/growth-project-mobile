@@ -48,7 +48,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   card: { backgroundColor: sc.surface.masthead, borderRadius: radius.card, padding: 20, marginHorizontal: layout.gutter, marginTop: 24, marginBottom: 8, gap: 10 },
   title: { ...typography.h2, color: sc.textOnAccent },
   body: { ...typography.bodySmall, color: sc.textOnMastheadMuted },
-  track: { flexDirection: 'row', height: 6, borderRadius: radius.chip, backgroundColor: sc.surface.forestBand, overflow: 'hidden', marginTop: 4 },
+  track: { flexDirection: 'row', height: 6, borderRadius: radius.chip, backgroundColor: sc.surface.well, overflow: 'hidden', marginTop: 4 },
   fill: { backgroundColor: sc.data.leaf },
   foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 2, marginBottom: 6 },
   muted: { ...typography.bodySmall, color: sc.textOnMastheadMuted, fontVariant: ['tabular-nums'] },

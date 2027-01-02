@@ -458,7 +458,7 @@ export interface SemanticTokens {
    * the rest band (section 5: 60% textOnAccent over forest, solid). Pairs:
    * theme/__tests__/contrastStyleC.
    */
-  surface: { masthead: string; forestBand: string; forestBandLine: string; sage: string; sageLine: string };
+  surface: { masthead: string; forestBand: string; well: string; forestBandLine: string; sage: string; sageLine: string };
   /** Secondary text on surface.masthead and surface.forestBand. */
   textOnMastheadMuted: string;
   /**
@@ -500,14 +500,14 @@ export const lightTokens: SemanticTokens = {
   border:      '#DCD5CC',
   // Ink (#1A1A18) at 0.40 — a calm dim that keeps the underlying screen legible.
   overlay:     'rgba(26, 26, 24, 0.40)',
-  surface: { masthead: brand[800], forestBand: brand[600], forestBandLine: '#A8B2A6', sage: semantic.success.bg, sageLine: '#C9D8CD' },
+  surface: { masthead: brand[600], forestBand: brand[600], well: brand[800], forestBandLine: '#A8B2A6', sage: semantic.success.bg, sageLine: '#C9D8CD' },
   textOnMastheadMuted: brand[100],
   data: {
     leaf: chartLeaf, fern: '#7FA653', moss: '#4E7A3F', forest: brand[600], deep: brand[800],
-    peak: gold[300], peakInk: gold[800], planned: '#857F75', plannedOnDark: brand[300],
-    missed: '#6B675F', missedOnDark: colors.stone, trackLight: '#E6DFD3', // missed = textMuted
-    trend: chartLeaf, range: brand[500], weighIn: brand[100], goal: gold[300],
-    frameOnDark: brand[300], pending: chartLeaf,
+    peak: gold[300], peakInk: gold[800], planned: '#857F75', plannedOnDark: '#7FA38A',
+    missed: '#6B675F', missedOnDark: '#BFB7AE', trackLight: '#E6DFD3', // missed = textMuted
+    trend: chartLeaf, range: brand[400], weighIn: brand[100], goal: gold[300],
+    frameOnDark: '#7FA38A', pending: chartLeaf,
   },
 };
 
@@ -522,7 +522,8 @@ export const lightTokens: SemanticTokens = {
  * on a light ground. Pairs: theme/__tests__/forestPop.test.ts.
  */
 export const forestPop = {
-  deep: brand[800],
+  deep: brand[600],
+  well: brand[800],
   forest: colors.forest,
   leaf: chartLeaf,
   moss: lightTokens.data.moss,
@@ -586,7 +587,7 @@ export const pathTint = { leaf: '#EEF4E0', gold: gold[100], still: neutral[200] 
 export const voiceShades = {
   hairline: '#E2E6E1', // card and row hairlines, level dots, progress tracks
   leafWash: '#EEF4E2', // icon circles on the consent and permission sheets
-  barOnDeep: '#6A7E71', // unplayed bars on the coach's deep card (3.23:1 on deep)
+  barOnDeep: '#80958A', // unplayed bars on the coach's deep card (3.08:1 on deep)
   track: '#C9D0CA', // sheet handle, field borders, off controls
   washEdge: '#D3E2B8', // edge of the leaf wash (icon circles, safety line box)
   scrim: 'rgba(26, 26, 24, 0.45)', // the record sheet's scrim (mockup .scrim)

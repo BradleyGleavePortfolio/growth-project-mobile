@@ -229,8 +229,8 @@ const heroStyles = StyleSheet.create({
     color: GREY_TEXT,
     marginTop: 2,
   },
-  // Deep forest band: label and sub 8.30:1, value 13.14:1.
-  deepContainer: { backgroundColor: brand[800] },
+  // Deep forest band: label and sub 5.81:1, value 9.19:1.
+  deepContainer: { backgroundColor: brand[600] },
   deepMuted: { color: brand[100] },
   deepValue: { color: lightTokens.textOnAccent },
 });

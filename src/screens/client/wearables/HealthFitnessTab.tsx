@@ -170,7 +170,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
         : sourceName ? `No weight from ${sourceName} yet. A scale that writes to ${sourceName} adds it.` : undefined}
     />
   );
-  const shape = (width: `${number}%`) => <View style={[styles.shape, { width, backgroundColor: sc.surface.forestBand }]} />;
+  const shape = (width: `${number}%`) => <View style={[styles.shape, { width, backgroundColor: sc.surface.well }]} />;
 
   const masthead = isLoading ? (
     <View style={styles.rows}>
@@ -178,7 +178,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
       {TODAY.map((m) => (
         <View key={m.metric} style={styles.shapeRow}>
           {shape('42%')}
-          <View style={[styles.track, { backgroundColor: sc.surface.forestBand }]} />
+          <View style={[styles.track, { backgroundColor: sc.surface.well }]} />
         </View>
       ))}
     </View>
@@ -227,7 +227,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
                 </Text>
               )}
             </View>
-            <View style={[styles.track, { backgroundColor: sc.surface.forestBand }]}>
+            <View style={[styles.track, { backgroundColor: sc.surface.well }]}>
               {total != null && total > 0 && (
                 <View style={[styles.track, styles.fill, { width: `${Math.min(1, total / goal) * 100}%`, backgroundColor: sc.data.leaf }]} />
               )}

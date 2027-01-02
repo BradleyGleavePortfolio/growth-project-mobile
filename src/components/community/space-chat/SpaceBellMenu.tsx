@@ -111,7 +111,7 @@ export function SpaceBell({ notify, busy, canLeave, onAction, onLeave, bar }: {
 const s = StyleSheet.create({
   slot: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   bell: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  bellOpen: { backgroundColor: fp.forest },
+  bellOpen: { backgroundColor: fp.well },
   scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: withAlpha(colors.ink, 0.4) },
   // .card: white, radius 16, a hairline ring and a soft shadow, 6 pt inside top and bottom, 8 pt from the right edge.
   card: {

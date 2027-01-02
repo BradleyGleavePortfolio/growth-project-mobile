@@ -354,7 +354,7 @@ export default function BrandedCheckoutWebViewScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor={tokens.brand[800]} />
+      <StatusBar barStyle="light-content" backgroundColor={tokens.brand[600]} />
       {/* The app's strip behind the clock takes the header's green. An iPhone draws this page over the strip. */}
       {Platform.OS === 'ios' ? null : <ForestStatusBar />}
       <View style={styles.header} testID="branded-checkout-header">
@@ -628,14 +628,14 @@ function makeStyles(semanticColors: SemanticTokens, tokens: Tokens) {
   return StyleSheet.create({
     root: {
       flex: 1,
-      backgroundColor: tokens.brand[800],
+      backgroundColor: tokens.brand[600],
     },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 12,
       paddingVertical: 10,
-      backgroundColor: tokens.brand[800],
+      backgroundColor: tokens.brand[600],
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: 'rgba(255,255,255,0.08)',
     },

@@ -36,7 +36,7 @@ export const ledger = {
   changedInk: '#1A1A18',
   /** The new Your path row on More (GOAL .lrow.new). */
   rowNew: '#EEF4E0',
-  rowNewIcon: brand[800],
+  rowNewIcon: brand[600],
 } as const;
 
 /** Style A's page gutter (GOAL --g): 20 on a phone 375 wide or more, 16 below it (Opus B-878-G2). */
