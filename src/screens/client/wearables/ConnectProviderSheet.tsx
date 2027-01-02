@@ -641,7 +641,7 @@ export default function ConnectProviderSheet({
     buildDisabled || !showCta || resumeTarget != null || connectedNotice ? 'Close' : 'Cancel';
 
   // The guide's first look on a low phone or with large letters: the two buttons stand side by side, so the words keep their room.
-  const beside = isGuided && showCta && error == null && height / fontScale < 600;
+  const beside = isGuided && showCta && error == null && !importing && height / fontScale < 600;
 
   return (
     <Modal
@@ -701,7 +701,7 @@ export default function ConnectProviderSheet({
 
           {config != null && (
             // The buttons stay in sight under the words, with what Continue answers right over them.
-            <View style={styles.foot}>
+            <View style={[styles.foot, beside && styles.beside]}>
               {importing && (
                 <Text style={[styles.noteText, styles.importing]} accessibilityLiveRegion="polite">
                   Bringing in your last 30 days of health data. This can take a minute.
@@ -716,7 +716,6 @@ export default function ConnectProviderSheet({
                 </ScrollView>
               )}
 
-              <View style={beside && styles.beside}>
               {showCta && (
                 <Pressable
                   style={[styles.cta, beside && styles.half, continuing && styles.ctaDisabled]}
@@ -751,7 +750,6 @@ export default function ConnectProviderSheet({
               >
                 <Text style={styles.cancelText}>{dismissLabel}</Text>
               </Pressable>
-              </View>
             </View>
           )}
         </Pressable>
