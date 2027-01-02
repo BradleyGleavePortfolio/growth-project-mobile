@@ -66,7 +66,7 @@ export function Masthead({ title, sub, onBack, trailing, underBar = false, squar
     <View style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: underBar ? spacing.xs : clock }, square && s.square]}>
       {underBar ? null : <ForestStatusBar />}
       {trailing ? <View style={s.backRow}>{back}{trailing}</View> : back}
-      {typeof title === 'string' ? <Text accessibilityRole="header" style={[s.title, { color: sc.textOnAccent }]}>{title}</Text> : title}
+      {typeof title === 'string' ? <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[s.title, { color: sc.textOnAccent }]}>{title}</Text> : title}
       {sub ? <Text style={[typography.body, { color: sc.textOnMastheadMuted }]}>{sub}</Text> : null}
       {children}
     </View>

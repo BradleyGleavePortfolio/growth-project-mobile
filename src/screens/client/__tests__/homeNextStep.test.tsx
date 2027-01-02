@@ -32,6 +32,7 @@ const mockDay = {
 let mockRows: object[] | null = [];
 let mockHistory: object[] = [];
 let mockPlan: object = { assignments: [] };
+let mockFasts: object[] = [];
 jest.mock('../../../config/featureFlags', () => {
   const real = jest.requireActual('../../../config/featureFlags');
   return { ...real, featureFlags: { ...real.featureFlags, clientHomeRings: true, foodPlanChecklist: true, clientTrainV2: true } };
@@ -53,7 +54,7 @@ jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: 
 jest.mock('../../../services/api', () => ({
   __esModule: true,
   default: { get: async (url: string) => ({ data: url.startsWith('/me/meal-plan') ? mockPlan : { name: 'Sam Carter' } }) },
-  workoutApi: { getAll: async () => ({ data: mockHistory }) }, foodApi: {}, logApi: { getDaily: async () => ({ data: { entries: [] } }) },
+  workoutApi: { getAll: async () => ({ data: mockHistory }) }, foodApi: {}, fastingApi: { getHistory: async () => ({ data: mockFasts }) }, logApi: { getDaily: async () => ({ data: { entries: [] } }) },
 }));
 jest.mock('../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: async () => { if (!mockRows) throw new Error('offline'); return mockRows; } } }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
@@ -113,6 +114,7 @@ beforeEach(() => {
   mockRows = [row('a', today, 'Session A', DONE), sessionB];
   mockHistory = [];
   mockPlan = { assignments: [] };
+  mockFasts = [];
 });
 
 it.each<[string, string, MealType[], string]>([
@@ -142,6 +144,29 @@ it.each<[string, () => void, string]>([
   given();
   await open();
   expect(await button()).toBe(words);
+});
+
+const fast = (start: string, protocol: string, end: string | null = null) => [{ id: 'f', start_time: new Date(start).toISOString(), end_time: end && new Date(end).toISOString(), protocol }];
+it.each<[string, () => void, string, string]>([
+  ['Session B is next', () => undefined, 'Next: Sunday, Nov 8, Session B', 'WorkoutAssignmentDetail'],
+  ["today's workout is open", () => { mockRows = [row('a', today, 'Session A')]; }, 'Start Session A', 'WorkoutAssignmentDetail'],
+  ['no workout ever, and no coach', () => { mockRows = []; mockUser.coach_id = undefined; }, 'Open Train', 'WorkoutTab'],
+])('a 24-hour fast runs: no meal, %s', async (_what, given, words, opens) => {
+  mockFasts = fast('2026-11-05T10:00:00', '24:0');
+  given();
+  await open();
+  await fireEvent.press(await screen.findByLabelText(words));
+  expect(screen.queryByLabelText(/^Log (a meal|lunch)/)).toBeNull();
+  expect(nav.getCurrentRoute()).toMatchObject({ name: opens });
+});
+it.each([
+  ['the fast was ended', fast('2026-11-04T18:00:00', '24:0', '2026-11-05T11:00:00')],
+  ['the hours of the fast are over', fast('2026-11-04T18:00:00', '16:8')],
+])('%s: the meal is back', async (_what, fasts) => {
+  mockFasts = fasts;
+  await open();
+  expect(await screen.findByTestId('home-tile-fasting')).toHaveTextContent(/17 h|18 h/);
+  expect(await button()).toBe('Log lunch');
 });
 
 it('names no meal before the food of the day is read', async () => {

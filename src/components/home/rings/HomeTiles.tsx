@@ -45,11 +45,13 @@ export interface HomeTilesProps {
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
   noSource: boolean;
+  /** REFINE-3-4: whether a fast runs whose hours are not over yet, told on every change. */
+  onFasting?: (runs: boolean) => void;
 }
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, onFasting }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -118,6 +120,8 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   // The Fasting tile against the clock now; while it moves (a running fast, an open window) it redraws when it changes.
   const [clock, setClock] = useState(0);
   const fasting = fastingTile(fasts, Date.now());
+  const fastRuns = fasting.progress !== null && fasting.progress < 1; // only a running fast has a bar
+  useEffect(() => { onFasting?.(fastRuns); }, [onFasting, fastRuns]);
   useEffect(() => {
     if (fasting.next === null) return undefined;
     const t = setTimeout(() => setClock((n) => n + 1), fasting.next);
