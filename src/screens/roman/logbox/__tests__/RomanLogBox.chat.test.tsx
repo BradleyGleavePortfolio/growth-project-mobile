@@ -172,6 +172,7 @@ describe('a breakfast in one sentence', () => {
       ['m-box:0', 'breakfast', '2027-01-02', 2, 'serving'], ['m-box:1', 'breakfast', '2027-01-02', 27, 'g'], ['m-box:2', 'breakfast', '2027-01-02', 1, 'serving'],
     ]);
     for (const words of ['Done', 'Logged to Breakfast. 321 calories (kcal), 15\u00A0g\u00A0protein', 'Undo', 'See it in Food']) expect(r.getByText(words)).toBeTruthy();
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith('Logged to Breakfast. 321 calories (kcal), 15\u00A0g\u00A0protein');
     expect(mockDay.refreshShownDay).toHaveBeenCalledWith('client-1', '2027-01-02', true);
     await tap(r, '-food');
     expect(mockDay.loadDayData).toHaveBeenCalledWith('client-1', '2027-01-02');
@@ -329,6 +330,16 @@ describe('when something is not clear', () => {
     expect(line(r, 1)).toContain('Oatmeal, 1½ cups, 249 kcal');
     await tap(r, '-confirm');
     await waitFor(() => expect(mockServer.saves[1]).toMatchObject({ original_quantity: 1.5, original_unit: 'cup' }));
+  });
+
+  it('eggs logged, and the bowl still a question: "Not now" leaves only the bowl out', async () => {
+    Object.assign(mockServer, { name: 'mixed', asked: true });
+    mockServer.rows.set('m-box:0', { id: 'entry-1' } as Body & { id: string });
+    const r = await open();
+    await waitFor(() => expect(r.getByText('How much oatmeal?')).toBeTruthy());
+    await tap(r, '-not-now');
+    expect(r.getByText('Breakfast, 1 food')).toBeTruthy();
+    await waitFor(() => expect(mockServer.posts).toEqual([['/client/copilot/boxes/m-box/dismiss', { lines: [1] }]]));
   });
 
   it('another amount: the page opens on it, closing it answers nothing, and a number does', async () => {

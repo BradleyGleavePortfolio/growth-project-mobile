@@ -3,8 +3,8 @@
  * with the number of the food list, and one Confirm. One question at a time stands before it. Nothing is logged until the tap on
  * Confirm; then the box says it is done, with Undo.
  */
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { LogFood, LogPortion, RomanLogBox as Box } from '../../../api/romanLogBox';
 import type { RomanMessage } from '../../../api/romanApi';
@@ -49,7 +49,7 @@ export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouch
   const [isChoosing, setChoosing] = useState(false);
   const [sheet, setSheet] = useState<{ n: number; start: 'amount' | 'search' } | null>(null);
   const isSheet = sheet !== null;
-  useEffect(() => { onSheet?.(isSheet); }, [isSheet, onSheet]);
+  useEffect(() => { onSheet?.(isSheet); return () => onSheet?.(false); }, [isSheet, onSheet]);
   const large = (useWindowDimensions().fontScale || 1) >= 1.2;
 
   const meal = mealName(mealType);
@@ -62,6 +62,14 @@ export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouch
   const counted = isOver ? saved : [...saved, ...todo];
   const source = oneSource(counted);
   const isGold = todo.some((l) => !l.amount_said);
+  const over = `${state === 'done' ? 'Logged to ' : ''}${meal}. ${numbers(sumOf(saved))}`;
+  // What the tap on Confirm or Undo came to is said once; neither phone reads a changed card by itself.
+  const said = part.trouble ?? (state === 'done' ? over : state === 'offline' ? `Saved offline. ${over}` : '');
+  const lastSaid = useRef(said);
+  useEffect(() => {
+    if (said && said !== lastSaid.current) AccessibilityInfo.announceForAccessibility(said);
+    lastSaid.current = said;
+  }, [said]);
   const open = (n: number, start: 'amount' | 'search') => { if (!busy) { setChoosing(false); setSheet({ n, start }); } };
 
   const eyebrow = state === 'done' ? 'Done' : state === 'offline' ? 'Saved offline' : state === 'dismissed' || state === 'expired' || state === 'moved' ? 'Not logged'
@@ -80,8 +88,7 @@ export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouch
       {day ? <Text style={s.day}>{capital(day)}</Text> : null}
     </>
   );
-  const notNow = <TextLink label="Not now" tone="onForest" align="start" disabled={busy} onPress={part.notNow} testID={`${testID}-not-now`} style={s.link} />;
-  const trouble = part.trouble ? <Text style={s.trouble} accessibilityRole="alert" accessibilityLiveRegion="assertive">{part.trouble}</Text> : null;
+  const trouble = part.trouble ? <Text style={s.trouble}>{part.trouble}</Text> : null;
 
   const row = (line: ShownLine) => {
     const { title, of } = namesOf(line);
@@ -159,7 +166,9 @@ export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouch
             ? pick('other', 'None of these', null, null, () => open(asked.n, 'search'), 'Opens the food search')
             : pick('other', asked.measures.length ? 'Another amount' : 'Enter the amount', null, null, () => open(asked.n, 'amount'), 'Opens the amount')}
           <Text style={s.note}>Pick one, then confirm.</Text>
-          {notNow}
+          {/* Beside foods that are logged already, it leaves out the one Roman asks about. */}
+          <TextLink label="Not now" tone="onForest" align="start" disabled={busy} onPress={() => { if (saved.length) part.remove(asked.n); else part.notNow(); }}
+            testID={`${testID}-not-now`} style={s.link} />
         </>
       );
     }
@@ -169,7 +178,7 @@ export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouch
           {head(`${meal}, ${foodsWord(saved.length)}`)}
           {shown.map(row)}
           <View style={s.line} />
-          <Text style={s.sum}>{state === 'done' ? `Logged to ${meal}. ${numbers(sumOf(saved))}` : `${meal}. ${numbers(sumOf(saved))}`}</Text>
+          <Text style={s.sum}>{over}</Text>
           {state === 'offline' ? <Text style={s.note}>It will sync when you reconnect.</Text> : null}
           {trouble}
           <View style={s.links}>
