@@ -1,6 +1,6 @@
 /**
  * BriefOpensItself (owner #DYN-E119, #ALM-E125): the day's brief comes up over the coach's Home by itself, once a day for
- * each account, the first time Home is in front after 4 am on the phone's clock. It lies around Home, so it asks nothing
+ * each account, the first time Home is in front between 4 am and noon on the phone's clock. It lies around Home, so it asks nothing
  * while another page is in front (a chat, a call, a payment, what a push opened); the next time Home is there it asks again.
  * Home stays when the brief is not there within two seconds, when the coach has begun to use Home, and with no clients.
  * The day is saved as the page opens, also when a card or a push opened it: never twice in a day.
@@ -15,7 +15,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import type { CoachTabParamList } from '../../../navigation/CoachNavigator';
 import { getTodayString } from '../../../utils/date';
 import { logger } from '../../../utils/logger';
-import { briefOpenedKey, markBriefOpened, morningHasCome } from './briefOpened';
+import { briefOpenedKey, isMorning, markBriefOpened } from './briefOpened';
 
 /** How long Home waits for the brief. */
 export const BRIEF_WAIT_MS = 2_000;
@@ -40,7 +40,7 @@ export default function BriefOpensItself({ children }: { children: React.ReactNo
     const offer = async () => {
       const day = getTodayString();
       const whose = `${coachId} ${day}`;
-      if (ask.current || settled.current === whose || AppState.currentState !== 'active' || !morningHasCome()) return;
+      if (ask.current || settled.current === whose || AppState.currentState !== 'active' || !isMorning()) return;
       const mine = {};
       ask.current = mine;
       try {

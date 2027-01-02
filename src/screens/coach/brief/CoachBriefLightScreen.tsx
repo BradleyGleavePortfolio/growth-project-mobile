@@ -1,6 +1,6 @@
 /**
  * CoachBriefLightScreen: today's brief as Concept A, "Roman in the light" (BRIEFA, behind coachBriefGate): Roman's face,
- * the date, his words, the actions from selectBriefActions, then "Thank you, Roman". Every state has a way out;
+ * the day and hour it was written, his words, the actions from selectBriefActions, then "Thank you, Roman". Every state has a way out;
  * the brief is marked read once, when its words show. Reduce Motion and screen readers get everything at once.
  * ROMAN-EXTRAS-M (Style A, folded rows): on a brief that carries the check-in and new-client rows, a list row shows its
  * count and folds open in place (one at a time, 200 ms) to the newest three names and "See all {n}"; while one is
@@ -30,6 +30,7 @@ import { coachBriefApi, CoachBriefApiError, type CoachBrief, type CoachBriefActi
 import RomanAvatar from '../../../components/roman/RomanAvatar';
 import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { dateText, timeText } from '../../../utils/date';
 import { firstNameFor, firstNameOrNull } from '../../../utils/userName';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { coachLandingTab } from '../../../navigation/coachLanding';
@@ -373,7 +374,9 @@ export default function CoachBriefLightScreen({ route }: { route?: { params?: Co
     };
   };
   const step = 700 / Math.max(paras.length, 1);
-  const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  // Its counts are those of the hour it was written, so the page says that hour (and that day, if it stays open overnight).
+  const written = state.kind === 'ready' && state.brief.generated_at ? new Date(state.brief.generated_at) : null;
+  const when = written ? [dateText(written, 'longDay'), timeText(written)] : [dateText(new Date(), 'longDay')];
   const wide = width >= 390;
   const gutter = wide ? 30 : 26;
 
@@ -410,7 +413,7 @@ export default function CoachBriefLightScreen({ route }: { route?: { params?: Co
           <Animated.View
             style={[styles.who, rise(0, 0, 300)]}
             accessible
-            accessibilityLabel={`Roman, ${date}`}
+            accessibilityLabel={['Roman', ...when].join(', ')}
             testID="brief-roman"
           >
             <View style={styles.halo}>
@@ -427,9 +430,9 @@ export default function CoachBriefLightScreen({ route }: { route?: { params?: Co
                 <RomanAvatar crop="neutral" size={50} />
               </View>
             </View>
-            <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <View style={styles.whoText} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               <Text style={styles.name}>Roman</Text>
-              <Text style={styles.date}>{date}</Text>
+              <Text style={styles.date}>{when.join(' \u00b7 ')}</Text>
             </View>
           </Animated.View>
           {paras.map((p, i) => (
@@ -587,6 +590,7 @@ const styles = StyleSheet.create({
   whole: { flexShrink: 0 },
   more: { marginTop: -32 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  whoText: { flexShrink: 1 },
   halo: { marginLeft: -4, borderRadius: radius.chip, borderWidth: 4, borderColor: 'rgba(201,169,97,0.14)' },
   glow: { position: 'absolute', left: -30, top: -30 },
   ring: { borderRadius: radius.chip, borderWidth: 1, borderColor: colors.romanAccent, overflow: 'hidden' },

@@ -8,7 +8,10 @@ import { logger } from '../../../utils/logger';
 
 /** Before this hour on the phone's clock it is still last night. */
 const MORNING = 4;
+const NOON = 12;
 export const morningHasCome = (): boolean => new Date().getHours() >= MORNING;
+/** The brief says "Good morning" and its counts are the morning's: from noon on it waits on its card. */
+export const isMorning = (): boolean => morningHasCome() && new Date().getHours() < NOON;
 
 export const briefOpenedKey = (coachId: string): string => `tgp.coachBrief.opened.v1:${coachId}`;
 

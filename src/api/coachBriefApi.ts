@@ -53,6 +53,8 @@ export const CoachBriefSchema = z
     id: z.string(),
     brief_date: z.string(),
     status: z.enum(['pending', 'generating', 'generated', 'failed']),
+    // When its words and counts were written (ISO 8601).
+    generated_at: z.string().nullish(),
     summary: SummarySchema.nullable(),
   })
   .passthrough();
