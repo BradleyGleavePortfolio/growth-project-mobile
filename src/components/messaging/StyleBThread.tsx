@@ -220,7 +220,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         </View>
       ) : null}
       {message.deleted
-        ? <Text style={[s.body, s.deleted, { color: filled ? c.onMine : c.muted }]}>Message deleted</Text>
+        ? <Text style={[s.body, { color: filled ? c.onMine : c.muted }]}>Message deleted</Text>
         : card ? <SharedCard card={card} /> : <Text style={[s.body, { color: text }]}>{message.body}</Text>}
       {metaInside ? (
         <Text style={[s.time, { color: filled ? c.onMineMuted : c.muted }, isMe && s.timeMine, marked && (isMe ? s.markBefore : s.markAfter)]}>{meta}</Text>
@@ -343,7 +343,6 @@ const s = StyleSheet.create({
   // Roman's mark lies over the bottom inner corner: the time stands beside it, in the room romanMarkedBubble leaves for it.
   markBefore: { marginLeft: 14, marginBottom: -16 },
   markAfter: { marginRight: 14, marginBottom: -16 },
-  deleted: { fontStyle: 'italic' },
   quote: { borderRadius: radius.control, paddingVertical: 6, paddingHorizontal: 10, marginBottom: 6 },
   quoteAlone: { marginBottom: 0 },
   quoteText: { ...typography.bodySmall, fontSize: 13 },

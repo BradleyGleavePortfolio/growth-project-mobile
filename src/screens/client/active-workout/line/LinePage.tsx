@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
+  ActivityIndicator, Animated, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
   type RefreshControlProps, type TextStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -30,6 +30,12 @@ const SERIF = 'CormorantGaramond_500Medium';
 const LIT = 'CormorantGaramond_600SemiBold';
 /** Android cuts a text off at its box: this much of the air that `trim` takes away stays in it, as padding. */
 const BOX = 1.211;
+/**
+ * The same room in whole dots of the screen, for Android: React Native rounds a padding down to one and the box of the text up
+ * to one, and a text that does not fill its room to the dot is drawn without its lower padding, its tails cut off
+ * (TextView.onDraw). The hair keeps the phone's own rounding from taking a dot away.
+ */
+const wholeDots = (points: number): number => (Math.ceil(points * PixelRatio.get()) / PixelRatio.get()) * (1 + 2 ** -22);
 /** Two taps on the button closer than this are one, also when the page changed under the finger: Send stands where the last Done stood. */
 const ONE_TAP_MS = 500;
 let tappedAt = 0;
@@ -92,7 +98,7 @@ export function lineTextStyle(row: LineRow<LinePiece>, color: string, italic: Te
   const [letters, spacing] = lookOf(kind);
   const inter = letters === 'inter';
   const air = inter ? 0 : Math.max(0, (BOX * size - line) / 2);
-  const room = Math.ceil(air);
+  const room = Platform.OS === 'android' ? wholeDots(Math.ceil(air)) : Math.ceil(air);
   // An iPhone does not put letters in the middle of a line that is lower than they are: they stand this much higher.
   const raised = Platform.OS === 'ios' ? air : 0;
   return {

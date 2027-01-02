@@ -349,7 +349,6 @@ const makeStyles = (colors: ThemeColors) =>
       fontFamily: 'Inter_400Regular',
       fontSize: 13,
       color: colors.textMuted,
-      fontStyle: 'italic',
     },
     provenance: {
       fontFamily: 'Inter_400Regular',
