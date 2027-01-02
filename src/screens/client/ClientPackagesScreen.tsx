@@ -83,7 +83,7 @@ import { PlanActiveActions, PlanActiveBar, usePlanMoment } from '../../component
 import YourPlansPanel from '../../components/purchase/YourPlansPanel';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
-import { money, planTerms, priceLabel, sameTerms, type PurchasablePackage } from '../../lib/planTerms';
+import { BILLING_PAUSED, money, planTerms, priceLabel, sameTerms, type PurchasablePackage } from '../../lib/planTerms';
 import { PastPlans, usePlanFiles } from './packageDetail/PastPlans';
 import { CLIENT_PLAN_COPY, ClientPlanPage, PlanMasthead, PlanOfferCard } from './packageDetail/ClientPlanPresentation';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
@@ -126,6 +126,7 @@ export function currentPlanLine(d: ClientPaymentStatus): string {
       ? `Ends ${ends}. Nothing more is charged.`
       : 'Ends at the close of this period. Nothing more is charged.';
   }
+  if (d.billing_paused) return BILLING_PAUSED;
   if (d.state === 'trialing' && d.trial_ends_at) {
     return `Trial ends ${formatDate(d.trial_ends_at)}`;
   }
@@ -191,7 +192,7 @@ const saysNone = (r: PaymentsResult<unknown[]> | null): boolean => !!r && (r.ok 
 
 /** The parts of the current plan that Your plans draws too. */
 const planKey = (r: PaymentsResult<ClientPaymentStatus> | null): string =>
-  r?.ok ? JSON.stringify([r.data.purchase_id, r.data.state, r.data.current_period_end, r.data.cancel_at_period_end]) : '';
+  r?.ok ? JSON.stringify([r.data.purchase_id, r.data.state, r.data.current_period_end, r.data.cancel_at_period_end, r.data.billing_paused]) : '';
 
 // U-5 plain words (approved; PLANS_LOAD_ERROR): also the coach-name retry (FR-1TO1) and the plan sheet's (FR-1TO1R2).
 
