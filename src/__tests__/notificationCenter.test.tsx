@@ -441,7 +441,8 @@ describe('NotificationPreferencesScreen', () => {
     expect(queryByText('Coaching tips')).toBeNull();
   });
 
-  it('states the fixed quiet hours, with no switch or time pickers (B-NOTIF-6)', async () => {
+  it('states the fixed quiet hours of a server from before the choice, with no switch or time pickers (B-NOTIF-6)', async () => {
+    jest.mocked(notificationsApi.fetchNotificationPreferences).mockResolvedValue({ ...FULL_PREFS, quietHours: { enabled: true, startTime: '21:00', endTime: '08:00', fixed: true } });
     const { getByText, queryByText, queryByLabelText } = await render(<NotificationPreferencesScreen />);
 
     await waitFor(() => {

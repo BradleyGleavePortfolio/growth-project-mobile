@@ -157,7 +157,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
       ? `${describeRepeat(recurrence)}${later && sendAt ? `, starting ${formatWhen(sendAt.toISOString())}` : ''}. Each client gets it in their own thread.`
       : later && sendAt
         ? `It goes out ${formatWhen(sendAt.toISOString())}. Each client gets it in their own thread.`
-        : 'Each client gets it in their own thread now. Clients in their quiet hours get it when those end.';
+        : 'Each client gets it in their own thread now. If a client picked quiet hours, the phone stays silent until they end.';
     Alert.alert(title, detail, [
       { text: 'Not yet', style: 'cancel' },
       { text: recurrence ? 'Start' : later ? 'Schedule' : 'Send', onPress: send },

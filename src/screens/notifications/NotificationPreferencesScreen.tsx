@@ -4,9 +4,9 @@
 //   - Per-kind, per-channel toggles (email / push / in-app) for the kinds
 //     the backend has a switch for (KIND_PREFS_PREFIX)
 //   - Mute-all toggle (overrides everything)
-// and states the quiet hours (B-NOTIF-6): one fixed window, 9:00 PM to
-// 8:00 AM in the user's own zone, applied by the backend to everyone, so
-// there is nothing to set and nothing is sent for it.
+//   - Quiet hours (QUIET-PICK, the owner's #DYN-E121): off until the person
+//     switches them on, then From and To in the phone's own picker. A server
+//     from before that keeps one window for everybody: the page says so.
 //
 // All toggles have a label and a 1-sentence explanation of what they control.
 // Preferences are saved on change: each toggle PATCHes only what changed.
@@ -35,6 +35,7 @@ import {
   ActivityIndicator,
   StyleSheet,
   Platform,
+  TouchableOpacity,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,6 +44,7 @@ import {
   NotificationPreferences,
   NotificationKind,
   NotificationChannel,
+  QuietHours,
   KIND_PREFS_PREFIX,
   fetchNotificationPreferences,
   saveNotificationPreferences,
@@ -58,6 +60,8 @@ import {
   planRenewalOffersFromServer,
 } from '../settings/planRenewalOffers';
 import HapticPressable from '../../components/HapticPressable';
+import { PhonePicker } from '../../ui/pickers/PhonePicker';
+import { useQuietHours } from './useQuietHours';
 import { Screen } from '../../ui';
 import { StyleCLoadingLines, StyleCMastheadView, StyleCPaper, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { MastheadBand, mast } from '../client/workouts/workoutStyleC';
@@ -188,7 +192,61 @@ const rowStyles = StyleSheet.create({
   label: { ...typography.bodyMd, fontSize: 16, lineHeight: 22, letterSpacing: 0 },
   channel: { ...typography.body, fontSize: 15, lineHeight: 20, letterSpacing: 0 },
   description: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, letterSpacing: 0 },
+  under: { paddingBottom: 14 },
 });
+
+// ─── Quiet hours ──────────────────────────────────────────────────────────────
+
+export const QUIET_HOURS_COPY = {
+  label: 'Quiet hours',
+  description: 'Messages still arrive while your phone stays silent.',
+  same: 'From and To are the same. Pick two different times.',
+  noun: 'quiet hours',
+};
+
+/** What a server from before the choice does to everybody (B-NOTIF-6). */
+export const FIXED_QUIET_HOURS_COPY = {
+  label: 'Quiet hours, 9:00 PM to 8:00 AM',
+  description:
+    'Your time. Notifications that arrive overnight wait until 8:00 AM. A reminder for a session that starts within the hour still comes through.',
+};
+
+const TIMES = [['startTime', 'From'], ['endTime', 'To']] as const;
+
+/** The look of the quiet hours; what they do is useQuietHours. */
+function QuietHoursCard({ value, muted, saving, onSave }: {
+  value: QuietHours; muted: boolean; saving: boolean; onSave: (next: QuietHours) => boolean;
+}) {
+  const colors = usePreferenceColors();
+  const quiet = useQuietHours(value, saving, onSave);
+  return (
+    <Card testID="quiet-hours">
+      <ToggleRow label={QUIET_HOURS_COPY.label} description={QUIET_HOURS_COPY.description} value={quiet.on}
+        disabled={muted || saving} onValueChange={quiet.flip} accessibilityLabel={QUIET_HOURS_COPY.label} />
+      {quiet.on ? TIMES.map(([field, word]) => {
+        const isOpen = quiet.open === field && !muted;
+        return (
+          <React.Fragment key={field}>
+            {/* No tick of its own: the wheels give one as they open. */}
+            <TouchableOpacity onPress={() => quiet.toggle(field)} disabled={muted} accessibilityRole="button"
+              accessibilityLabel={`${word}, ${quiet.word(field)}`} accessibilityState={{ expanded: isOpen, disabled: muted }}
+              style={[rowStyles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]} testID={`quiet-hours-${word.toLowerCase()}`}>
+              <Text maxFontSizeMultiplier={STACK_FROM} style={[rowStyles.channel, rowStyles.beside, { color: colors.textPrimary }]}>{word}</Text>
+              <Text maxFontSizeMultiplier={STACK_FROM} style={[rowStyles.label, { color: colors.primary }]}>{quiet.word(field)}</Text>
+              <Ionicons name={isOpen ? 'chevron-down' : 'chevron-forward'} size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+            {isOpen ? (
+              <PhonePicker mode="time" value={quiet.wheels(field)} onPicked={(time) => quiet.turn(field, time)} onClose={quiet.close} testID="quiet-hours-wheels" />
+            ) : null}
+          </React.Fragment>
+        );
+      }) : null}
+      {quiet.on && quiet.same ? (
+        <Text accessibilityLiveRegion="polite" style={[rowStyles.description, rowStyles.under, { color: colors.textPrimary }]}>{QUIET_HOURS_COPY.same}</Text>
+      ) : null}
+    </Card>
+  );
+}
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
@@ -199,12 +257,6 @@ const rowStyles = StyleSheet.create({
 const ORDERED_KINDS: NotificationKind[] = (
   ['coach', 'message', 'check_in', 'reminder', 'tip', 'system'] as NotificationKind[]
 ).filter((kind) => KIND_PREFS_PREFIX[kind] !== undefined);
-
-export const QUIET_HOURS_COPY = {
-  label: 'Quiet hours, 9:00 PM to 8:00 AM',
-  description:
-    'Your time. Notifications that arrive overnight wait until 8:00 AM. A reminder for a session that starts within the hour still comes through.',
-};
 
 const READ_FAILED_COPY =
   'Notification preferences could not be loaded. Check your connection, then try again.';
@@ -344,6 +396,12 @@ export default function NotificationPreferencesScreen() {
     save({ ...prefs, muteAll: value }, { muteAll: value }, 'mute all');
   }, [prefs, save]);
 
+  const setQuietHours = useCallback((quietHours: QuietHours): boolean => {
+    if (!prefs || savingRef.current) return false;
+    void save({ ...prefs, quietHours }, { quietHours }, QUIET_HOURS_COPY.noun);
+    return true;
+  }, [prefs, save]);
+
   const setKindChannel = useCallback(
     (kind: NotificationKind, channel: NotificationChannel, value: boolean) => {
       if (!prefs) return;
@@ -420,24 +478,27 @@ export default function NotificationPreferencesScreen() {
           </Text>
         ) : null}
 
-        {/* Quiet hours: fixed, stated, never sent (B-NOTIF-6). */}
-        <SectionHeader title="Quiet hours" />
-        <Card>
-          <View
-            testID="quiet-hours-fixed"
-            accessible
-            accessibilityLabel={`${QUIET_HOURS_COPY.label}. ${QUIET_HOURS_COPY.description}`}
-            style={styles.quiet}
-          >
-            <View style={styles.quietHead}>
-              <Ionicons name="moon-outline" size={18} color={colors.primary} style={styles.quietIcon} />
-              <Text maxFontSizeMultiplier={LABEL_MAX} style={[rowStyles.label, styles.fill, { color: colors.textPrimary }]}>{QUIET_HOURS_COPY.label}</Text>
-            </View>
-            <Text style={[rowStyles.description, { color: colors.textSecondary }]}>
-              {QUIET_HOURS_COPY.description}
-            </Text>
-          </View>
-        </Card>
+        {prefs.quietHours.fixed ? (
+          <>
+            <SectionHeader title="Quiet hours" />
+            <Card>
+              <View
+                testID="quiet-hours-fixed"
+                accessible
+                accessibilityLabel={`${FIXED_QUIET_HOURS_COPY.label}. ${FIXED_QUIET_HOURS_COPY.description}`}
+                style={styles.quiet}
+              >
+                <View style={styles.quietHead}>
+                  <Ionicons name="moon-outline" size={18} color={colors.primary} style={styles.quietIcon} />
+                  <Text maxFontSizeMultiplier={LABEL_MAX} style={[rowStyles.label, styles.fill, { color: colors.textPrimary }]}>{FIXED_QUIET_HOURS_COPY.label}</Text>
+                </View>
+                <Text style={[rowStyles.description, { color: colors.textSecondary }]}>
+                  {FIXED_QUIET_HOURS_COPY.description}
+                </Text>
+              </View>
+            </Card>
+          </>
+        ) : <QuietHoursCard value={prefs.quietHours} muted={prefs.muteAll} saving={isSaving} onSave={setQuietHours} />}
 
         {/* Per-kind, per-channel toggles */}
         <SectionHeader title="Notification types" />

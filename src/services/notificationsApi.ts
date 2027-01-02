@@ -11,7 +11,7 @@
 //   PATCH  /notifications/:id/read           — mark single read
 //   PATCH  /notifications/read-all           — mark all read
 //   GET    /notifications/preferences        — fetch channel prefs + quiet hours
-//   PUT    /notifications/preferences        — save channel prefs + quiet hours
+//   PATCH  /notifications/preferences        — save what changed
 //   GET    /notifications/unread-count       — lightweight badge count
 //
 // Deep-link routing: actionType maps to a screen name in the navigator.
@@ -83,19 +83,26 @@ export interface NotificationPreferences {
   channels: Record<NotificationKind, Record<NotificationChannel, boolean>>;
   /** When true, all push and in-app notifications are suppressed. */
   muteAll: boolean;
-  quietHours: {
-    enabled: boolean;
-    /** 24-hour format, e.g. "22:00". */
-    startTime: string;
-    /** 24-hour format, e.g. "07:00". */
-    endTime: string;
-  };
+  quietHours: QuietHours;
+}
+
+/** QUIET-PICK: off until the person switches them on, on the person's own clock. Everything still arrives; the phone's alert waits. */
+export interface QuietHours {
+  enabled: boolean;
+  /** 24-hour format, e.g. "22:00". */
+  startTime: string;
+  /** 24-hour format, e.g. "07:00". Before `startTime` it is the next morning. */
+  endTime: string;
+  /** A server from before the choice: one window for everybody, nothing to pick and nothing to send. */
+  fixed?: true;
 }
 
 // ─── Default preferences ─────────────────────────────────────────────────────
 
-/** The quiet hours the backend enforces, in the recipient's own zone. */
-export const QUIET_HOURS = { enabled: true, startTime: '21:00', endTime: '08:00' } as const;
+/** The one window a server from before QUIET-PICK keeps for everybody, in the recipient's own zone. */
+export const FIXED_QUIET_HOURS: QuietHours = { enabled: true, startTime: '21:00', endTime: '08:00', fixed: true };
+/** What the wheels start at when the server's own times cannot be read or are one and the same. */
+const FIRST_QUIET_HOURS = { startTime: '22:00', endTime: '06:00' };
 
 const ALL_KINDS: NotificationKind[] = [
   'coach',
@@ -119,7 +126,7 @@ function defaultPreferences(): NotificationPreferences {
   return {
     channels,
     muteAll: false,
-    quietHours: { ...QUIET_HOURS },
+    quietHours: { ...FIXED_QUIET_HOURS },
   };
 }
 
@@ -129,8 +136,9 @@ function defaultPreferences(): NotificationPreferences {
 // (`muted`, `<prefix>_push`, `<prefix>_inapp`, `<prefix>_email`) and the
 // backend rejects any other key (forbidNonWhitelisted). The screen model
 // above is nested, so the live path maps both ways. Kinds without a backend
-// switch are not offered (KIND_PREFS_PREFIX), and quiet hours are never sent:
-// the backend applies one fixed window to everyone (OR-113-5, QUIET_HOURS).
+// switch are not offered (KIND_PREFS_PREFIX). Quiet hours (QUIET-PICK) are
+// `quiet_hours_enabled`, `quiet_hours_start` and `quiet_hours_end`; a row
+// without the first comes from a server that has one fixed window for everyone.
 
 /**
  * Backend column prefix for each kind that has a real switch. A missed check-in is told by the nudge, so its switch is
@@ -149,11 +157,21 @@ const CHANNEL_SUFFIX: Record<NotificationChannel, string> = {
   email: 'email',
 };
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function quietHoursFromBackend({ quiet_hours_enabled: enabled, quiet_hours_start: start, quiet_hours_end: end }: Record<string, unknown>): QuietHours {
+  if (typeof enabled !== 'boolean') return { ...FIXED_QUIET_HOURS };
+  return typeof start === 'string' && typeof end === 'string' && HHMM.test(start) && HHMM.test(end) && start !== end
+    ? { enabled, startTime: start, endTime: end }
+    : { enabled, ...FIRST_QUIET_HOURS };
+}
+
 /** Flat backend row -> screen model. A missing or non-boolean column reads as the schema's default. */
 export function preferencesFromBackend(row: unknown): NotificationPreferences {
   const r = row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
   const prefs = defaultPreferences();
   prefs.muteAll = r.muted === true;
+  prefs.quietHours = quietHoursFromBackend(r);
   for (const kind of ALL_KINDS) {
     const prefix = KIND_PREFS_PREFIX[kind];
     if (!prefix) continue;
@@ -166,12 +184,17 @@ export function preferencesFromBackend(row: unknown): NotificationPreferences {
 }
 
 /**
- * Screen update -> flat PATCH body: `muted` and the columns of kinds that
- * have a backend switch. Quiet hours and unmapped kinds are never sent.
+ * Screen update -> flat PATCH body: `muted`, the quiet hours and the columns of kinds that have a backend switch.
+ * Unmapped kinds are never sent, nor quiet hours to a server that cannot keep them. Both times go together.
  */
-export function preferencesToBackend(updates: Partial<NotificationPreferences>): Record<string, boolean> {
-  const body: Record<string, boolean> = {};
+export function preferencesToBackend(updates: Partial<NotificationPreferences>): Record<string, boolean | string> {
+  const body: Record<string, boolean | string> = {};
   if (typeof updates.muteAll === 'boolean') body.muted = updates.muteAll;
+  const quiet = updates.quietHours;
+  if (quiet && !quiet.fixed) {
+    body.quiet_hours_enabled = quiet.enabled;
+    if (quiet.enabled) Object.assign(body, { quiet_hours_start: quiet.startTime, quiet_hours_end: quiet.endTime });
+  }
   for (const [kind, channels] of Object.entries(updates.channels ?? {}) as Array<
     [NotificationKind, Partial<Record<NotificationChannel, boolean>> | undefined]
   >) {
@@ -607,8 +630,6 @@ export async function saveNotificationPreferences(
         { ...current, ...(updates.channels?.[kind as NotificationKind] ?? {}) },
       ]),
     ) as NotificationPreferences['channels'],
-    // Quiet hours are fixed (QUIET_HOURS); an update never changes them.
-    quietHours: { ...QUIET_HOURS },
   };
   return JSON.parse(JSON.stringify(MOCK_STORE.preferences)) as NotificationPreferences;
 }
