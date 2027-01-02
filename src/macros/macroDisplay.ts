@@ -162,12 +162,13 @@ export function targetCells(mode: MacroDisplayMode): TargetCell[] {
 
 /** The per-entry macro line under each food in a Log meal section. */
 export function foodMacroLine(
-  log: { protein: number; carbs: number; fat: number },
+  log: { protein: number; carbs: number; fat: number; notKnown?: { carbs: boolean; fat: boolean } },
   mode: MacroDisplayMode,
 ): string {
   const p = `P: ${Math.round(log.protein)}g`;
   if (mode === 'simple') return p;
-  return `${p} · C: ${Math.round(log.carbs)}g · F: ${Math.round(log.fat)}g`;
+  const g = (value: number, unknown = false) => (unknown ? '—' : `${Math.round(value)}g`);
+  return `${p} · C: ${g(log.carbs, log.notKnown?.carbs)} · F: ${g(log.fat, log.notKnown?.fat)}`;
 }
 
 /** Quiet explanatory line shown on the Macros screen in the simple view. */

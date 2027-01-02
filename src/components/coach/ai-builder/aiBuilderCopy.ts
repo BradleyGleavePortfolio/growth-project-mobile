@@ -128,6 +128,7 @@ export const WEEK_WISHES = {
 } as const;
 export const WEEK_WORDS = {
   safe: 'Nothing changes until you apply.', minute: 'Each day can take a minute.', on: 'Roman is on this day', none: 'No changes for this week.',
+  ownCopies: 'Clients already on this program keep their own copies. Change theirs from each client.',
   noSafe: 'No safe change found for this day.', noUndo: 'There is no Undo for a whole week.', mayStand: "Roman's changes may already be in these workouts.",
 } as const;
 export const weekAsks = (week: number) => `What does week ${week + 1} need?`;

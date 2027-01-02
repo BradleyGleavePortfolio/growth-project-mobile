@@ -41,6 +41,7 @@ import SettingsSection from './settings/SettingsSection';
 import { preferenceSaveFailureOf } from '../settings/notificationPreferenceErrors';
 import { clientPrivacyText } from '../../lib/ai/aiCoachless';
 import { nameOrNull } from '../../utils/userName';
+import { appVersionLine } from '../../utils/appVersion';
 
 // Same rules and wording as ResetPasswordScreen checkPassword and sign-up
 // (backend RegisterDto); first failure only. checkPassword is local to that
@@ -425,7 +426,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
         <SettingsSection title="About" id="about">
           <StyleCGroup>
             <View style={[styleCRow.row, styles.about]}>
-              <Text style={styles.aboutText}>TGP Fitness v1.0.0</Text>
+              <Text style={styles.aboutText}>{appVersionLine()}</Text>
               <Text style={styles.aboutSub}>A daily practice.</Text>
             </View>
           </StyleCGroup>

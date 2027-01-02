@@ -27,7 +27,7 @@ import { FitText, fitShare } from '../../../../ui/text/FitText';
 import { getTodayString } from '../../../../utils/date';
 import { firstNameOrNull } from '../../../../utils/userName';
 import { plannedToday } from '../../../../components/home/rings/homeTiles';
-import { BackArrow } from '../CheckInPage';
+import { BackArrow, BarTabs } from '../CheckInPage';
 import {
   IDEAS, RING_COPY as C, dayName, dayOfMonth, doneOn, firstDay, longDate, mondayOf, plusDays, runLine,
   weekCount, weekStrip, weekTotal, weekdayLetter, weekdayName, type HabitSummary, type RingHabit,
@@ -42,6 +42,7 @@ export interface HabitsRingProps {
   onAdd: () => void; // today's Add habit sheet
   onCheckIn: () => void; // today's check-in tab
   onSaved?: () => void;
+  onDelete: (h: RingHabit) => void; // today's dialog; asked only for a habit the client added
 }
 
 // CLIENT-NAME-M: a coach saved under an email address has no name (userName.ts): the coach lines are left out, as with no name.
@@ -53,7 +54,7 @@ const summaryOf = (from: string, on: string) => ({
   queryFn: async (): Promise<HabitSummary> => (await api.get('/habits/summary', { params: { from, to: plusDays(from, 6) } })).data,
 });
 
-export default function HabitsRing({ habits, loading, failed, refreshing, onRefresh, onAdd, onCheckIn, onSaved }: HabitsRingProps) {
+export default function HabitsRing({ habits, loading, failed, refreshing, onRefresh, onAdd, onCheckIn, onSaved, onDelete }: HabitsRingProps) {
   const { semanticColors: sc } = useTheme();
   const s = useMemo(() => makeStyles(sc), [sc]);
   const { width, fontScale } = useWindowDimensions();
@@ -95,7 +96,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
       headerTintColor: sc.textOnAccent,
       headerLeft: navigation.canGoBack?.() ? () => <BackArrow onBack={() => navigation.goBack()} testID="habits-ring-back" /> : undefined,
       headerRight: () => (
-        <View style={s.tabs} accessibilityRole="tablist">
+        <BarTabs>
           <View style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: true }} testID="habits-ring-tab-habits">
             <Text style={[s.tabText, s.light]}>{C.habits}</Text>
             <View style={s.underline} />
@@ -107,7 +108,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
           >
             <Text style={[s.tabText, s.muted]}>{C.checkIn}</Text>
           </Pressable>
-        </View>
+        </BarTabs>
       ),
     });
     return () => navigation.setOptions({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink, headerLeft: undefined, headerRight: undefined });
@@ -266,7 +267,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
             </SegmentedRing>
           )}
           <View style={s.flex}>
-            <Text style={[typography.eyebrow, s.muted]}>{weekdayName(today)}</Text>
+            {day === today ? <Text style={[typography.eyebrow, s.muted]}>{weekdayName(today)}</Text> : null}
             {day === today ? (week?.planned ? <Text style={[typography.body, s.light]} testID="habits-ring-week">{C.thisWeek(week.done, week.planned)}</Text> : null)
               : lastWeek && shownWeek.isPending ? null
               : last?.planned ? <Text style={[typography.body, s.light]} testID="habits-ring-week">{C.lastWeek(last.done, last.planned)}</Text>
@@ -311,10 +312,12 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
     const on = isDone(h);
     const run = runLine(h, isDoneOn(h, today));
     const by = coachless ? null : h.assigned_by_coach_id ? firstName(coaches?.find((c) => c.coach_id === h.assigned_by_coach_id)?.name) : null;
+    const own = isOwn(h);
     const added = coachless ? null : h.assigned_by_coach_id ? (by ? C.coachAdded(by) : null) : C.youAdded;
     return (
       <Pressable
-        key={h.id} onPress={() => toggle(h)} testID={`habits-ring-tile-${h.id}`}
+        key={h.id} onPress={() => toggle(h)} onLongPress={own ? () => onDelete(h) : noTick} testID={`habits-ring-tile-${h.id}`}
+        accessibilityActions={own ? DELETE : undefined} onAccessibilityAction={own ? () => onDelete(h) : undefined}
         accessibilityRole="checkbox" accessibilityState={{ checked: on }}
         accessibilityLabel={[day === today ? C.tile(h.name, on) : C.tileOn(h.name, dayName(day), on), run, added].filter(Boolean).join(', ')}
         style={({ pressed }) => [s.tile, { width: tileWidth }, on ? s.tileDone : s.tileOpen, pressed && s.pressed]}
@@ -376,7 +379,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
           </View>
         ) : (
           <>
-            {tiles.some((h) => !isDone(h)) ? <Text style={[typography.body, s.soft]}>{C.tap}</Text> : null}
+            {tiles.some((h) => !isDone(h)) ? <Text style={[typography.body, s.soft]}>{tiles.some(isOwn) ? `${C.tap} ${C.hold}` : C.tap}</Text> : null}
             <View style={s.grid}>{tiles.map(tile)}</View>
           </>
         )}
@@ -406,6 +409,12 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
   );
 }
 
+/** A habit the client added: only that one can be deleted here. */
+const isOwn = (h: RingHabit) => !h.assigned_by_coach_id;
+/** Holding a coach's habit does nothing: it neither deletes nor ticks. */
+const noTick = () => undefined;
+const DELETE = [{ name: 'delete', label: C.deleteHabit }];
+
 const GAP = 12, MINI = 38, FADE_MS = 200, HOLD_MS = 2400;
 const serif: TextStyle = { fontFamily: 'CormorantGaramond_400Regular', fontWeight: '400', fontVariant: ['lining-nums', 'tabular-nums'] };
 
@@ -420,7 +429,6 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   ink: { color: sc.textPrimary },
   soft: { color: sc.textMuted },
   pressed: { opacity: 0.7 },
-  tabs: { flexDirection: 'row', gap: 20 },
   tab: { minHeight: layout.touchMin, justifyContent: 'center' },
   tabText: { ...typography.bodyMd },
   underline: { height: 3, borderRadius: radius.chip, backgroundColor: sc.data.leaf },

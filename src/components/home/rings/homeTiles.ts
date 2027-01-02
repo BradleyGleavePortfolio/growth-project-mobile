@@ -10,6 +10,7 @@ import { weightPeriod, weightTrend } from '../../progress/weightTrend';
 import { ENERGY_LABELS, MOOD_LABELS } from '../../../screens/client/habits/constants';
 import * as P from '../../../screens/client/progress/progressV2';
 import type { WeightLog } from '../../../types';
+import type { NotKnown } from '../../../utils/log/notKnown';
 
 /** value: serif number; small: muted text after it; sub: muted foot lines; progress: bar (null = no bar). */
 export interface TileView { value: string; small: string; sub: string; progress: number | null }
@@ -22,13 +23,15 @@ const one = (n: number): string => String(Math.round(n * 10) / 10);
 const frac = (n: number, of: number): number => (of > 0 ? Math.max(0, Math.min(1, n / of)) : 0);
 
 /** Carbs against the target, with the fat under it (RINGS-TODAY-M; Protein has its ring). The lighter start (simple macro mode) has no such tile. */
-export function carbsTile(i: { ready: boolean; carbs?: number; fat?: number; target?: number; fatTarget?: number }): TileView {
+export function carbsTile(i: { ready: boolean; carbs?: number; fat?: number; target?: number; fatTarget?: number; notKnown?: NotKnown | null }): TileView {
   const target = i.target && i.target > 0 ? Math.round(i.target) : 0;
   const small = target ? `of ${formatCount(target)}` : '';
   if (!i.ready) return { ...DASH, small };
   const carbs = Math.max(0, Math.round(i.carbs ?? 0));
   const fatOf = i.fatTarget && i.fatTarget > 0 ? ` of ${formatCount(i.fatTarget)}` : '';
-  return { value: `${carbs} g`, small, sub: `Fat ${Math.max(0, Math.round(i.fat ?? 0))} g${fatOf}`, progress: target ? frac(carbs, target) : null };
+  // QUICK-ADD: a sum that leaves a food out says so.
+  const without = i.notKnown ? `\nWithout ${i.notKnown.foods} ${i.notKnown.foods === 1 ? 'food' : 'foods'}` : '';
+  return { value: `${carbs} g`, small, sub: `Fat ${Math.max(0, Math.round(i.fat ?? 0))} g${fatOf}${without}`, progress: target ? frac(carbs, target) : null };
 }
 
 /** 'unknown': a read is still pending or failed, so the tile shows "—", never "Connect". */

@@ -53,14 +53,17 @@ export function onward(meal: BuiltMeal, step: MenuStep | undefined, next: string
   return step?.none && isBare(meal, step) ? step.none : next;
 }
 
-/** Where the client is and what to do, under the title. What is in the meal is said as far as it fits one line. */
+/** Where the client is and what to do, under the title. What is in the meal is said as far as it fits one line; the halves of one portion stand or go together, and right after the start they stay. */
 export function leadWords(menu: Menu, meal: BuiltMeal, step: MenuStep, next: string): [string, string] {
   const steps = stepsOf(menu, meal);
-  const earlier = steps.slice(0, steps.findIndex((s) => s.key === step.key)).flatMap((s) => s.groups).flatMap((g) => g.parts).map((p) => p.part);
-  const so = mealWords(menu, { ...meal, picks: meal.picks.filter((p) => earlier.includes(p.part)) }).split(', ');
-  while (so.length > 1 && so.join(', ').length > 30) so.pop();
+  const wordsOf = (picks: BuiltMeal['picks']): string[] => mealWords(menu, { ...meal, picks }).split(', ');
+  const so = [wordsOf([]), ...steps.slice(0, steps.findIndex((s) => s.key === step.key)).flatMap((s) => s.groups).flatMap((g) => {
+    const mine = wordsOf(picksOf(meal, g)).slice(1);
+    return g.shared && mine.length > 1 ? [mine] : mine.map((word) => [word]);
+  })];
+  while (so.length > 1 && so.flat().join(', ').length > 30 && !(so.length === 2 && so[1].length > 1)) so.pop();
   if (isBare(meal, step) && step.none && !step.comes_with && whatToDo(menu, meal, step, next) === EACH) return ['Tap each one you had,', 'or go on without.'];
-  return [`${so.join(', ')}.`, whatToDo(menu, meal, step, next)];
+  return [`${so.flat().join(', ')}.`, whatToDo(menu, meal, step, next)];
 }
 const EACH = 'Tap each one you had.';
 function whatToDo(menu: Menu, meal: BuiltMeal, step: MenuStep, next: string): string {
@@ -74,6 +77,10 @@ function whatToDo(menu: Menu, meal: BuiltMeal, step: MenuStep, next: string): st
   if (room !== null) return (room > 0 ? `Tap each one. Room for ${countWord(room)}${isBare(meal, step) ? '' : ' more'}.` : 'No room for more.');
   return EACH;
 }
+
+/** Nothing was swapped or left out: the meal as it comes ("Keep the bun"). The rule of the look at the whole meal. */
+export const asItComes = (menu: Menu, meal: BuiltMeal, step: MenuStep): boolean =>
+  isBare(meal, step) && (!!step.comes_with || step.groups.every((g) => g.parts.every((p) => menu.parts[p.part].kind === 'none')));
 
 /** A step on the look at the whole meal: what was picked, in few words (after `before`, "Footlong, Italian"), and the list under it when there are many. */
 export function stepWords(menu: Menu, meal: BuiltMeal, step: MenuStep, before = ''): { said: string; list: string } {

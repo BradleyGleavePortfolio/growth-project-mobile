@@ -5,7 +5,7 @@
  * the Messages entry hidden while the server flag is off.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -134,6 +134,7 @@ describe('broadcastFormat', () => {
     expect(composerProblem({ ...base, later: true, sendAt: new Date('2026-10-05T11:00:00.000Z') })).toBe('Pick a time later than now, or choose Send now.');
     expect(composerProblem({ ...base, repeat: { ...base.repeat, kind: 'weekly' } })).toBe('Pick at least one day of the week.');
     expect(composerProblem(base)).toBeNull();
+    expect(composerProblem({ ...base, body: 'Hi {plan name}' })).toBe('{plan name} cannot be filled in. Write {first name} for the client\'s name, or take the brackets out.');
   });
 });
 
@@ -157,6 +158,26 @@ describe('BroadcastComposerScreen', () => {
       timezone: expect.any(String),
     }));
     expect(create?.[2].headers['Idempotency-Key']).toMatch(/^bc-/);
+  });
+
+  it.each(['{first name}', '{first_name}', '[Name]'])('LAST-MENDS 2: %s goes out as the mark the server fills in, and the page names the one mark', async (mark) => {
+    const r = await renderQ(<BroadcastComposerScreen />);
+    await waitFor(() => expect(r.getByTestId('composer-count').props.children).toBe('Goes to 3 of 3 clients.'));
+    expect(r.getByText(/Type \{first name\} to greet each client by first name\./)).toBeTruthy();
+    await fireEvent.changeText(r.getByTestId('composer-body'), `Hi ${mark}, gym closed Monday`);
+    await fireEvent.press(r.getByTestId('composer-send'));
+    confirmAlert('Send');
+    await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
+    expect(http.post.mock.calls.find((c) => c[0] === '/coach/broadcasts')?.[1].body).toBe('Hi {first_name}, gym closed Monday');
+  });
+
+  it('LAST-MENDS 2: a mark nobody can fill in stops Send and is said', async () => {
+    const r = await renderQ(<BroadcastComposerScreen />);
+    await waitFor(() => expect(r.getByTestId('composer-count').props.children).toBe('Goes to 3 of 3 clients.'));
+    await fireEvent.changeText(r.getByTestId('composer-body'), 'Hi {plan name}');
+    await fireEvent.press(r.getByTestId('composer-send'));
+    expect(r.getByTestId('composer-error').props.children).toMatch(/^\{plan name\} cannot be filled in\./);
+    expect(Alert.alert).not.toHaveBeenCalled();
   });
 
   it('schedules a weekly Sunday check-in for clients with a tag', async () => {
@@ -203,7 +224,7 @@ describe('BroadcastComposerScreen', () => {
 
 describe('CoachBroadcastsScreen', () => {
   const items = [
-    bc({ id: 'one-off', body: 'Gym closed Monday' }),
+    bc({ id: 'one-off', body: 'Gym closed Monday, {first_name}' }),
     bc({ id: 'weekly', body: 'Sunday check-in', recurrence: { freq: 'weekly', interval: 1, local_time: '09:00', by_weekday: [0], anchor_date: '2026-10-05' } }),
     bc({ id: 'done', status: 'sent', body: 'Welcome', last_run_at: '2026-10-01T10:00:00.000Z', stats: { total: 3, delivered: 3, pending: 0, deferred: 0, skipped_blocked: 0, skipped_ineligible: 0, failed: 0, read: 2 } }),
   ];
@@ -214,6 +235,7 @@ describe('CoachBroadcastsScreen', () => {
     http.post.mockResolvedValue({ data: { ...items[0], status: 'canceled' } });
     const r = await renderQ(<CoachBroadcastsScreen />);
     await waitFor(() => expect(r.getByTestId('broadcast-row-one-off')).toBeTruthy());
+    expect(r.getByText('Gym closed Monday, {first name}')).toBeTruthy(); // the mark as the coach types it
     expect(r.queryByTestId('broadcast-row-weekly')).toBeNull();
     await fireEvent.press(r.getByTestId('broadcasts-tab-recurring'));
     expect(r.getByTestId('broadcast-timing-weekly').props.children).toMatch(/^Every Sunday at 9:00\sAM\. Next: /);
@@ -224,6 +246,22 @@ describe('CoachBroadcastsScreen', () => {
     expect(http.post).not.toHaveBeenCalled();
     confirmAlert('Cancel broadcast');
     await waitFor(() => expect(http.post).toHaveBeenCalledWith('/coach/broadcasts/one-off/cancel'));
+  });
+
+  it('wears the top, the green button and the round choices of New message, and its own Back', async () => {
+    const T = jest.requireActual('../../../../theme/tokens');
+    const look = (node: { props: Record<string, unknown> }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
+    http.get.mockResolvedValue({ data: { items, next_cursor: 'older' } });
+    const r = await renderQ(<CoachBroadcastsScreen />);
+    await waitFor(() => expect(r.getByTestId('broadcast-row-one-off')).toBeTruthy());
+    expect(look(r.getByRole('header', { name: 'Broadcasts' }))).toMatchObject({ fontFamily: T.typography.display.fontFamily, color: T.lightTokens.textOnAccent });
+    await fireEvent.press(r.getByRole('button', { name: 'Back' }));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(look(r.getByTestId('broadcasts-new'))).toMatchObject({ backgroundColor: T.lightTokens.accent, borderRadius: T.radius.button });
+    expect(look(r.getByTestId('broadcasts-tab-scheduled'))).toMatchObject({ backgroundColor: T.lightTokens.accent, borderRadius: T.radius.chip });
+    expect(look(r.getByTestId('broadcasts-tab-sent')).backgroundColor).not.toBe(T.lightTokens.accent);
+    expect(r.getByText('Recurring 1')).toBeTruthy();
+    for (const id of ['broadcast-cancel-one-off', 'broadcasts-older']) expect(look(r.getByTestId(id)).borderRadius).toBeGreaterThanOrEqual(T.radius.button);
   });
 
   it('opens the composer from New broadcast', async () => {

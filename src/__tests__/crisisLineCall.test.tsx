@@ -55,7 +55,6 @@ import JoinCoachState from '../components/coachless/JoinCoachState';
 import { ReportMessageSheet } from '../components/messaging/ReportMessageSheet';
 import ClientPathCopilotScreen from '../screens/client/ClientPathCopilotScreen';
 import CommunityScreen from '../screens/client/CommunityScreen';
-import MessagesInboxScreen from '../screens/client/MessagesInboxScreen';
 import CommunityChallengeDetailScreen from '../screens/community/CommunityChallengeDetailScreen';
 import CommunitySafetyScreen from '../screens/community/CommunitySafetyScreen';
 import QuestionScreen from '../screens/consultation/QuestionScreen';
@@ -103,8 +102,6 @@ const PLACES: [place: string, text: string, open: () => Promise<View>, line: (v:
     (v) => v.getByTestId('join-coach-state-crisis')],
   ['Your path without a coach', REPORT, async () => { await signIn(COACHLESS); return draw(<ClientPathCopilotScreen />); },
     (v) => v.getByTestId('copilot-coach-lock-crisis')],
-  ['Messages without a coach', REPORT, async () => { await signIn(COACHLESS); return draw(<MessagesInboxScreen navigation={{ navigate: noop } as never} />); },
-    (v) => v.getByTestId('inbox-crisis')],
   ['the report sheet of a chat', `Reports are not for emergencies. ${LINE}`, async () => {
     const v = await draw(<ReportMessageSheet visible messagePreview="Words" onSubmit={async () => undefined} onClose={noop} />);
     await press(v.getByLabelText('Violence or threats'));

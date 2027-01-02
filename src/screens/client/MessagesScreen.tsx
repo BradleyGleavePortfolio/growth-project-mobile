@@ -830,7 +830,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   if (noCoach) {
     return (
       <>
-      {/* MESSAGES-NO-COACH-C-M: MOCK-C3 B_coachless, the Messages list's own page and green coach card. */}
+      {/* MESSAGES-NO-COACH-C-M: MOCK-C3 B_coachless, its page and green coach card. */}
       <Screen edges={foot > 0 ? ['top', 'bottom'] : ['top']} header={<ScreenTopBar onBack={() => navigation.goBack()} backLabel="Go back" />} testID="messages-no-coach">
         <Headline level="h1" style={styles.noCoachTitle}>Messages</Headline>
         {/* Owner 2026-10-01 13:28: a client without a coach is a complete

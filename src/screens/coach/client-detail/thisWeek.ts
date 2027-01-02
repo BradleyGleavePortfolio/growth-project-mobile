@@ -73,14 +73,17 @@ export function foodWeek(meals: ReadonlyArray<MealRow>, today: string): { logged
   return { logged: kcal.size, average: full.length > 0 ? Math.round(full.reduce((a, b) => a + b, 0) / full.length) : null };
 }
 
+/** `count`: this week's. `toReview`: every one that was read and waits, so Monday does not hide Sunday's (the read holds 8 days). */
 export function checkInWeek(rows: ReadonlyArray<CheckInRow>, weekStart: string): { count: number; toReview: number } {
-  const mine = rows.filter((c) => c.date.slice(0, 10) >= weekStart);
-  return { count: mine.length, toReview: mine.filter((c) => !c.reviewed_by_coach).length };
+  return {
+    count: rows.filter((c) => c.date.slice(0, 10) >= weekStart).length,
+    toReview: rows.filter((c) => !c.reviewed_by_coach).length,
+  };
 }
 
 // ── Words (K1 section 11; every one is listed under "Wording needed") ──
 
-const kcalText = (n: number) => n.toLocaleString('en-US');
+export const kcalText = (n: number) => n.toLocaleString('en-US');
 
 /** K1-S-38 */
 export const doneLine = (w: WorkoutWeek) => `${w.done} of ${w.total} done`;

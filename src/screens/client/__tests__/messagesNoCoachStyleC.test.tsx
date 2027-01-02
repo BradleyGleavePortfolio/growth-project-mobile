@@ -1,8 +1,7 @@
 /**
- * MESSAGES-NO-COACH-C-M: Messages without a coach is the owner's picked page (MOCK-C3 style B, B_coachless) at both its
- * doors, the list and the thread's own page: a serif title on the page and one green coach card. Drawn in real tabs and
+ * MESSAGES-NO-COACH-C-M: Messages without a coach is the owner's picked page (MOCK-C3 style B, B_coachless): a serif title on the page and one green coach card. Drawn in real tabs and
  * stacks, so a press lands on a real page and a tab that comes back to the front reads again. The words and the join
- * itself are pinned by MessagesScreenNoCoach and MessagesInboxScreen.
+ * itself are pinned by MessagesScreenNoCoach.
  */
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -59,7 +58,6 @@ const nav = createNavigationContainerRef<Record<string, object | undefined>>();
 const mockJoin = () => nav.navigate('Home', { screen: 'Messages', params: { openCoachCode: true } });
 jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ messageCoach: () => mockJoin() }) }));
 
-import MessagesInboxScreen from '../MessagesInboxScreen';
 import MessagesScreen from '../MessagesScreen';
 import { lightTokens, radius } from '../../../theme/tokens';
 
@@ -71,7 +69,6 @@ const [HomeMain, More, Support, Chats, Food] = ['HomeMain', 'MoreIndex', 'Suppor
 const Home = () => (
   <HomeStack.Navigator screenOptions={{ headerShown: false }}>
     <HomeStack.Screen name="HomeMain" component={HomeMain} />
-    <HomeStack.Screen name="MessagesInbox" component={MessagesInboxScreen as React.ComponentType} />
     <HomeStack.Screen name="Messages" component={MessagesScreen} />
   </HomeStack.Navigator>
 );
@@ -84,9 +81,8 @@ const You = () => (
 );
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const go = async (...a: [string, object?]) => { await act(async () => nav.navigate(...a)); await settle(); };
-/** The two doors: the list (Home's coach entry) and the thread's own page (a notice, Food, Your plan). */
-const DOORS = [['the list', 'MessagesInbox', 'inbox-coach', 'inbox-join', 'inbox-support'],
-  ['the thread', 'Messages', 'messages-no-coach-card', 'messages-no-coach-code', 'messages-no-coach-support']] as const;
+/** The thread's own page, from Home, a notice, Food or Your plan. */
+const DOORS = [['the thread', 'Messages', 'messages-no-coach-card', 'messages-no-coach-code', 'messages-no-coach-support']] as const;
 async function open(screen: string) {
   const v = await render(
     <NavigationContainer ref={nav}>
@@ -105,9 +101,6 @@ const css = (n: unknown) => {
   const st = (n as Node).props.style;
   return (StyleSheet.flatten((typeof st === 'function' ? st({ pressed: false }) : st) as object) ?? {}) as Record<string, unknown>;
 };
-/** What is drawn, without the ids: two cards are one look when these are equal. */
-const drawn = (n: Node | string): unknown => (typeof n === 'string' ? n
-  : [n.type, css(n), n.props.accessibilityRole, n.props.accessibilityLabel, n.props.maxFontSizeMultiplier, n.children.map(drawn)]);
 /** What VoiceOver stops at, in order: a button by its label, never the words inside it again. */
 const spoken = (n: Node | string): string[] => {
   if (typeof n === 'string') return [];
@@ -142,13 +135,6 @@ it.each(DOORS)('%s: a serif title on the page, then the green card: Join a coach
   expect(css(v.getByTestId(support)).backgroundColor).toBeUndefined();
 });
 
-it('the list and the thread draw the one same card', async () => {
-  const v = await open('MessagesInbox');
-  const list = drawn(v.getByTestId('inbox-coach') as unknown as Node);
-  await go('Home', { screen: 'Messages', initial: false });
-  expect(drawn(v.getByTestId('messages-no-coach-card') as unknown as Node)).toEqual(list);
-});
-
 it.each(DOORS)('%s: VoiceOver reads the card in order, each thing once', async (_door, screen, card) => {
   const v = await open(screen);
   expect(spoken(v.getByTestId(card) as unknown as Node)).toEqual([
@@ -175,16 +161,6 @@ it.each(DOORS)('%s: with the largest text no word of the card is split', async (
   }
 });
 
-it('the list: with the largest text no word under the card is split either', async () => {
-  const v = await open('MessagesInbox');
-  const most = (words: string | RegExp) => v.getByText(words).props.maxFontSizeMultiplier as number;
-  // 320 wide: 164 pt beside Roman's portrait, 236 pt under it. The kept-chats row: MessagesInboxScreen.test.
-  expect(most('Your assistant')).toBeLessThanOrEqual(164 / 76.6);
-  expect(most('Roman works with a coach')).toBeLessThanOrEqual(164 / 62.8);
-  expect(most(/^Roman reads your plan/)).toBeLessThanOrEqual(236 / 65.2);
-  expect(most(/^If someone is in immediate danger/)).toBeLessThanOrEqual(222 / 68.5);
-});
-
 it('with coach codes off, Contact support is the one cream button of the thread page', async () => {
   mockCodes = false;
   const v = await open('Messages');
@@ -203,7 +179,7 @@ it.each(DOORS)('%s: each press has its answer in front: the code sheet, the supp
   await settle();
   expect(at()).toBe('SupportInbox');
   await go('Home');
-  await fireEvent.press(v.getByRole('button', { name: screen === 'Messages' ? 'Go back' : 'Back' }));
+  await fireEvent.press(v.getByRole('button', { name: 'Go back' }));
   await settle();
   expect(at()).not.toBe(screen);
 });
@@ -224,7 +200,7 @@ it.each(DOORS)('%s: opened without a coach, a coach arrives, another tab and bac
   await act(async () => answer({ data: [{ id: 'm1', sender_id: 'coach-9', sender_role: 'coach', body: 'Welcome in', created_at: '2026-12-20T18:00:00.000Z' }] }));
   await settle();
   expect(v.queryByText(SAYS)).toBeNull();
-  expect(screen === 'Messages' ? v.getByText('Welcome in') : v.getByLabelText(/^Sam, your coach/)).toBeTruthy();
+  expect(v.getByText('Welcome in')).toBeTruthy();
 });
 
 it.each(DOORS)('%s: a client with a coach never sees the card, on a slow line and when the read fails', async (_door, screen) => {
@@ -240,6 +216,6 @@ it.each(DOORS)('%s: a client with a coach never sees the card, on a slow line an
   await act(async () => fail({ response: { status: 500 } }));
   await settle();
   expect(v.queryByText(SAYS)).toBeNull();
-  expect(screen === 'Messages' ? v.getByText('Messages could not be loaded. Tap to try again.') : v.getByLabelText('Your coach')).toBeTruthy();
+  expect(v.getByText('Messages could not be loaded. Tap to try again.')).toBeTruthy();
   error.mockRestore();
 });

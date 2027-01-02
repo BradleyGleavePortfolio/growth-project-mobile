@@ -1,9 +1,6 @@
 /**
- * MEAL-PHOTO-M (cases 1, 2 and 10's sheet half): "Photo of a meal" in the Add sheet's tools, as C2 Style C C_add draws
- * it (context a9434a53 planning/MOCKUP3/C2/style-c/C_add_ios390_100.png; markup C_add.html :121-122 .c-big2 and its first
- * tile's camera, path "M4 8h3l2-2.5h6L17 8h3v11H4z" with a circle at 12,13.5 r 3.5), the chooser on the app's ActionMenu
- * (iOS draws its own action sheet), and the kept photo let go when the sheet closes. FOOD-C2-MATCH-M: Photo first and
- * Quick add last, as drawn, in two halves; no empty place. Android has no photo tile: its
+ * MEAL-PHOTO-M (cases 1, 2 and 10's sheet half): "Photo of a meal" under the Add sheet's search line (LAST-MENDS-3), the chooser on the app's ActionMenu
+ * (iOS draws its own action sheet), and the kept photo let go when the sheet closes. Android has no photo link: its
  * picker copies EXIF location into the re-encoded file (expo-image-picker 56.0.25 CompressionImageExporter.kt:38), so the
  * Android part is stopped (R3). Made-up files only.
  */
@@ -62,8 +59,6 @@ import type { SearchResult } from '../../../utils/log/types';
 type Node = { type: string; props: Record<string, any>; children: Array<Node | string>; parent: Node | null;
   queryAll: (match: (n: Node) => boolean) => Node[] };
 const flat = (n: unknown) => (StyleSheet.flatten((n as Node).props.style) ?? {}) as Record<string, unknown>;
-const kids = (n: unknown) => (n as Node).children.filter((c): c is Node => typeof c === 'object');
-const svgsIn = (n: unknown, kind = 'Svg') => (n as Node).queryAll((x) => x.props.svgKind === kind);
 
 const FILE = 'file:///cache/ImagePicker/made-up-meal.jpg';
 const oats: SearchResult = { id: 'oats', name: 'Rolled oats', calories: 379, protein: 13, carbs: 68, fat: 6.5,
@@ -112,30 +107,14 @@ afterEach(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS });
 });
 
-// The words, not the elements: a red comparison of elements prints a tree so large that the runner dies before it says why.
-const said = (cells: ReturnType<typeof kids>) => cells.map((c) => c.queryAll((x) => x.props.accessibilityRole === 'button')[0].props.accessibilityLabel);
+const ways = () => within(screen.getByTestId('food-tools')).getAllByRole('button').map((b) => b.props.accessibilityLabel);
 
-describe('case 1: the tile beside Quick add', () => {
-  it.each([[1], [1.3]])('at %sx text: Photo of a meal first, Quick add last, two halves and no empty place', async (scale) => {
+describe('case 1: the link beside Enter manually', () => {
+  it.each([[1], [1.3]])('at %sx text: Enter manually first, then Photo of a meal', async (scale) => {
     size(scale);
     await show();
-    const cells = kids(screen.getByTestId('food-tools'));
-    expect(cells.map((c) => flat(c).flex)).toEqual([1, 1]);
-    expect(said(cells)).toEqual(['Photo of a meal', 'Quick add, enter a food manually']);
-  });
-
-  it('the tile copies Quick add\'s exactly, with the drawn camera at 24 above the words', async () => {
-    await show();
-    const quick = screen.getByRole('button', { name: 'Quick add, enter a food manually' });
-    const tile = screen.getByRole('button', { name: 'Photo of a meal' });
-    expect(flat(tile)).toEqual(flat(quick));
-    const [glyph, words] = kids(tile);
-    expect(glyph.props).toMatchObject({ svgKind: 'Svg', width: 24, height: 24, stroke: lightTokens.accentText, strokeWidth: 1.6 });
-    expect(svgsIn(glyph, 'Path').map((p) => p.props.d)).toEqual(['M4 8h3l2-2.5h6L17 8h3v11H4z']);
-    expect(svgsIn(glyph, 'Circle').map((c) => [c.props.cx, c.props.cy, c.props.r])).toEqual([['12', '13.5', '3.5']]);
-    expect(words).toHaveTextContent('Photo of a meal');
-    expect(flat(words)).toEqual(flat(kids(quick)[1]));
-    expect(tile.props.accessibilityHint).toBe('Take or choose a photo to keep with the next food you add');
+    expect(ways()).toEqual(['Enter manually', 'Photo of a meal']);
+    expect(screen.getByRole('button', { name: 'Photo of a meal' }).props.accessibilityHint).toBe('Take or choose a photo to keep with the next food you add');
   });
 
   it('while searching no tool row shows, as at base', async () => {
@@ -144,14 +123,11 @@ describe('case 1: the tile beside Quick add', () => {
     expect(screen.queryByRole('button', { name: 'Photo of a meal' })).toBeNull();
   });
 
-  it.each([[1], [1.3]])('Android at %sx: Quick add alone has the whole row, no photo tile (the R3 stop)', async (scale) => {
+  it.each([[1], [1.3]])('Android at %sx: Enter manually alone, no photo (the R3 stop)', async (scale) => {
     setOS('android');
     size(scale, 360);
     await show();
-    const cells = kids(screen.getByTestId('food-tools'));
-    expect(cells.map((c) => flat(c).flex)).toEqual([1]);
-    expect(said(cells)).toEqual(['Quick add, enter a food manually']);
-    expect(screen.queryByRole('button', { name: 'Photo of a meal' })).toBeNull();
+    expect(ways()).toEqual(['Enter manually']);
   });
 });
 

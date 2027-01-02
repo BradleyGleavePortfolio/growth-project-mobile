@@ -2,8 +2,7 @@
  * REFINE-968 (owner #203-E49, fix round 1 on m#968): the food Add sheet rebuilt from the C2 Style C add sheet
  * (context a9434a53 planning/MOCKUP3/C2/style-c/C_add_*; markup handoffs/op-144/ops144/shots/MOCK-C2/html/C_add.html,
  * whose CSS line each case quotes). Operator rulings 23:5x PST 11-12: the sheet over the day (2), "Add at {time}" only
- * when a save now files under today (3), the drawn three-column tool row with main's one tile (4; it reads the drawn
- * "Quick add" with the drawn bolt, QUICKADD-968), Frequent kept (5), the bowl on rows with no photo (6), the sheet
+ * when a save now files under today (3), the tools as links under the search line (4; LAST-MENDS-3), Frequent kept (5), the bowl on rows with no photo (6), the sheet
  * fill sc.bgSurface (9). No tile, tab or control for a feature phone main lacks: no Scan a barcode, Favourites or Saved
  * meals in any state (Photo of a meal is MEAL-PHOTO-M's, owner 203-D8 op 1).
  */
@@ -246,48 +245,24 @@ describe('the drawn parts (C_add.html)', () => {
     expect(glyph.props).toMatchObject({ width: 22, height: 22, strokeWidth: 1.6 });
   });
 
-  // FOOD-C2-MATCH-M: the tools that work share the width in the drawing's order; the two empty places are gone.
-  it('the tools: .c-big2 :121 one row, gap 8, 12 above and below, Photo of a meal first and Quick add last, also past 100% text', async () => {
-    expect(Dimensions.get('window').fontScale).toBeGreaterThan(1); // the jest window reads a larger text size
+  // LAST-MENDS-3: search first; the other ways are links under it, by the names they have on Food.
+  it('the other ways: two underlined forest links under the search line, "Enter manually" first, each 44 tall', async () => {
     await show();
-    const grid = screen.getByTestId('food-tools');
-    expect(flat(grid)).toMatchObject({ flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 12 });
-    const cells = kids(grid);
-    expect(cells.map((c) => flat(c).flex)).toEqual([1, 1]);
-    expect(cells.map((c) => c.queryAll((x) => x.props.accessibilityRole === 'button')[0].props.accessibilityLabel)).toEqual(['Photo of a meal', 'Quick add, enter a food manually']);
-  });
-
-  it('main\'s manual tile in the drawn shape: .c-big2 a :122 1 pt forest border, corner 16, 72 tall, glyph 24 above the label, Inter 500 15/19 forest', async () => {
-    await show();
-    const tile = screen.getByRole('button', { name: 'Quick add, enter a food manually' });
-    expect(flat(tile)).toMatchObject({ borderWidth: 1, borderColor: lightTokens.accent, borderRadius: radius.card, minHeight: 72,
-      gap: 6, paddingVertical: 10.5, paddingHorizontal: 12, alignItems: 'flex-start' });
-    const inside = kids(tile);
-    expect(inside[0].props).toMatchObject({ svgKind: 'Svg', width: 24, height: 24, stroke: lightTokens.accentText, strokeWidth: 1.6 });
-    expect(svgsIn(inside[0], 'Path').map((p) => p.props.d)).toEqual(['M13 3.5L6 13h5l-1 7.5 7-9.5h-5z']);
-    expect(inside[1]).toHaveTextContent('Quick add');
-    expect(flat(inside[1])).toMatchObject({ fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 19, color: lightTokens.accentText });
-    await fireEvent.press(tile);
+    const links = within(screen.getByTestId('food-tools')).getAllByRole('button');
+    expect(links.map((l) => l.props.accessibilityLabel)).toEqual(['Enter manually', 'Photo of a meal']);
+    for (const link of links) {
+      expect(flat(link).minHeight).toBe(44);
+      expect(flat(within(link).getByText(link.props.accessibilityLabel))).toMatchObject({ color: lightTokens.accentText, textDecorationLine: 'underline' });
+    }
+    await fireEvent.press(links[0]);
     expect(handlers.onEnterManualMode).toHaveBeenCalledTimes(1);
   });
 
-  it('the manual tile reads Quick add and its spoken label says it opens manual entry (RF968-W3, RF968-W4)', async () => {
-    await show();
-    const tools = screen.getByTestId('food-tools');
-    const tile = within(tools).getByRole('button', { name: 'Quick add, enter a food manually' });
-    expect(tile.props.accessibilityRole).toBe('button');
-    expect(tile.props.accessibilityLabel).toBe('Quick add, enter a food manually');
-    expect(within(tile).getByText('Quick add').props.children).toBe('Quick add');
-    expect(within(tools).queryAllByText(/Enter manually/i, { includeHiddenElements: true })).toHaveLength(0);
-    await fireEvent.press(tile);
-    expect(handlers.onEnterManualMode).toHaveBeenCalledTimes(1);
-  });
-
-  it('Recent could not load: the line names the tile by its words, and the tile is on screen (RF968-W3)', async () => {
+  it('Recent could not load: the line names the link by its words, and the link is on screen (RF968-W3)', async () => {
     await show({ recentFoods: [], browseUnavailable: true });
     expect(screen.getByText('Recent foods could not load')).toBeTruthy();
-    expect(screen.getByText('Check the connection, or tap Quick add to save this food now.')).toBeTruthy();
-    expect(within(screen.getByTestId('food-tools')).getByText('Quick add')).toBeTruthy();
+    expect(screen.getByText('Check the connection, or tap Enter manually to save this food now.')).toBeTruthy();
+    expect(within(screen.getByTestId('food-tools')).getByText('Enter manually')).toBeTruthy();
   });
 
   it('the search line: .c-search :112 gap 10, 1.5 pt ink underline, 50 tall, Inter 17 muted placeholder, 22 pt magnifier', async () => {

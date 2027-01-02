@@ -269,6 +269,13 @@ describe('the list', () => {
     for (const line of ['3 clients', '$540.00 / mo']) expect(style(within(card).getByText(line)).color).toBe(colors.graphite);
   });
 
+  it('a free package: "Free" and its clients, and no "$0.00" (LAST-MENDS-7)', async () => {
+    mockApi.list.mockResolvedValue({ data: [pkg({ title: 'First week free', priceCents: 0, billingInterval: 'one_time', monthlyRevenueCents: 0 })] });
+    const card = await (await LIST()).findByLabelText('Edit First week free');
+    expect([within(card).getByText('Free'), within(card).getByText('3 clients')]).toHaveLength(2);
+    expect(within(card).queryByText(/\$/)).toBeNull();
+  });
+
   // On a 320 pt phone the page has 272 pt, and "Packages" at 40 pt is 138 wide.
   it('at twice the text on a small phone the title stays whole and the state stands under the name', async () => {
     phone(320, 640, 2);

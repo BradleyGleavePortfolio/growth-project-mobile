@@ -41,6 +41,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '../../services/api';
 import { useFoodDay } from '../../hooks/useFoodDay';
 import { getTodayString } from '../../utils/date';
+import { notKnownIn, notKnownLine } from '../../utils/log/notKnown';
 import { firstNameOrNull } from '../../utils/userName';
 import QuietBar from '../../ui/progress/QuietBar';
 import { formatPlanNumber, MastLine, mast, MastTile, PlanMasthead, planStyleC, useCoachItalic } from './mealplan/planStyleC';
@@ -52,7 +53,7 @@ export default function ClientMacrosScreen() {
     useCurrentMacrosForSelf();
   const currentUser = useCurrentUser();
   const mode = useMacroDisplayMode(currentUser?.id ?? null);
-  const { daily, read, dailyTotals } = useFoodDay(getTodayString());
+  const { daily, read, dailyTotals, foodLogs } = useFoodDay(getTodayString());
   const coach = useQuery({
     queryKey: ['macro-target-coach', currentUser?.id],
     queryFn: async () => (await api.get<{ id: string; name: string }>('/v1/clients/me/coach')).data,
@@ -79,6 +80,7 @@ export default function ClientMacrosScreen() {
   const coachName = setByCoach ? firstNameOrNull(coach.data?.name) ?? undefined : undefined;
   const eaten = { calories: consumed('total_calories', dailyTotals.calories), protein: consumed('total_protein_g', dailyTotals.protein),
     carbs: consumed('total_carbs_g', dailyTotals.carbs), fat: consumed('total_fat_g', dailyTotals.fat), fiber: null };
+  const without = totals ? notKnownLine(notKnownIn(foodLogs)) : null;
   const italic = useCoachItalic();
 
   return (
@@ -138,7 +140,7 @@ export default function ClientMacrosScreen() {
           </View>
         ) : data ? (
           <>
-            <TargetCard target={data} mode={mode} styles={styles} sc={sc} setByCoach={setByCoach} eaten={eaten} italic={italic} />
+            <TargetCard target={data} mode={mode} styles={styles} sc={sc} setByCoach={setByCoach} eaten={eaten} without={without} italic={italic} />
             {daily.isError && !totals ? <Text style={[typography.bodySmall, styles.after, { color: sc.textMuted }]} accessibilityLiveRegion="polite">Today's food totals did not load. Pull to retry.</Text>
               : daily.isLoading ? <Text style={[typography.bodySmall, styles.after, { color: sc.textMuted }]}>Loading today's food totals...</Text> : null}
           </>
@@ -169,6 +171,7 @@ function TargetCard({
   sc,
   setByCoach,
   eaten,
+  without,
   italic,
 }: {
   target: MacroTarget;
@@ -177,6 +180,7 @@ function TargetCard({
   sc: SemanticTokens;
   setByCoach: boolean;
   eaten: Record<'calories' | 'protein' | 'carbs' | 'fat' | 'fiber', number | null>;
+  without: string | null;
   italic: StyleProp<TextStyle>;
 }) {
   const values = {
@@ -199,7 +203,7 @@ function TargetCard({
           >
             Only calories and protein are shown in this view.
           </Text>
-        ) : null}
+        ) : without ? <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{without}</Text> : null}
       </View>
 
       {target.notes ? (

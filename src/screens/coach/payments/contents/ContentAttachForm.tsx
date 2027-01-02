@@ -86,9 +86,10 @@ import { dayName, hourOf, howLong, isText, minutesAfter, minutesOf, NINE, nineOn
 
 /** A text has no library, but the server asks every piece for an asset_id: it says which of the two it is. */
 const CHECK_IN = 'check_in';
+/** One name for one thing: on the choice, over its list and on its row, and as Programs itself calls it (LAST-MENDS-7). */
 const KINDS: Array<{ label: string; value: ContentAssetType; id?: string }> = [
-  { label: 'Workout program', value: 'workout_program' },
-  { label: 'Workout plan', value: 'workout_plan' },
+  { label: 'Program', value: 'workout_program' },
+  { label: 'Saved workout', value: 'workout_plan' },
   { label: 'Meal plan', value: 'meal_plan' },
   { label: 'PDF', value: 'pdf' },
   { label: 'Video', value: 'video' },
@@ -105,8 +106,6 @@ const firstKind = () => (KINDS.find((o) => isKindOffered(o.value)) as { value: C
 
 export const assetTypeLabel = ({ asset_type, asset_id }: Pick<PackageContent, 'asset_type' | 'asset_id'>): string =>
   kindOf(asset_type, asset_id)?.label ?? asset_type;
-
-const LIST_LABEL = { workout_program: 'Program', workout_plan: 'Saved workout', meal_plan: 'Meal plan' };
 
 /** The timing as it stands in the form. `open`: the card of a piece that is no text. `own`: the coach has set it. */
 interface When {
@@ -444,7 +443,7 @@ export default function ContentAttachForm({
 
           {!isEdit && (assetType === 'workout_program' || assetType === 'workout_plan' || assetType === 'meal_plan') ? (
             <View style={sheet.group} onLayout={onListLayout} testID="content-attach-list">
-              <Text style={sheet.label}>{LIST_LABEL[assetType]}</Text>
+              <Text style={sheet.label}>{kind?.label}</Text>
               {/* A key each: a list is read when it comes on the page. */}
               <ProgramAssetPicker key={assetType} assetType={assetType} selectedId={assetId} onSelect={choose} />
             </View>

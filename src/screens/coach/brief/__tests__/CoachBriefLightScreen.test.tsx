@@ -4,7 +4,7 @@
  * once and announced once after a wait, and the reveal never lets a hidden row take a tap or upsets the native driver.
  */
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Animated } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { CoachBrief, CoachBriefActionItem } from '../../../../api/coachBriefApi';
 
@@ -43,7 +43,7 @@ jest.mock('../../../../api/coachBriefApi', () => ({
   },
 }));
 
-import CoachBriefLightScreen from '../CoachBriefLightScreen';
+import CoachBriefLightScreen, { needsOneScroll } from '../CoachBriefLightScreen';
 import { CoachBriefApiError } from '../../../../api/coachBriefApi';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
 
@@ -275,7 +275,7 @@ describe('CoachBriefLightScreen: folded rows', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(mockTab).toHaveBeenCalledWith('ClientsStack', {
       screen: 'ClientDetail',
-      params: { clientId: 'r-1', clientName: 'Rev1 Lee' },
+      params: { clientId: 'r-1', clientName: 'Rev1 Lee', initialTab: 'timeline' },
       initial: false,
     });
     expect(HapticService.softImpact).toHaveBeenCalledTimes(2);
@@ -320,5 +320,66 @@ describe('CoachBriefLightScreen: folded rows', () => {
     await fireEvent.press(s.getByTestId('brief-row-checkins'));
     expect(s.queryByTestId('brief-fold-checkins')).toBeNull();
     expect(mockNavigate).toHaveBeenCalledWith('CoachBriefList', { kind: 'checkins', items: reviews(5).reverse() });
+  });
+});
+
+// REFINE-2-4: a small phone or large letters. Words and rows that do not fit together are one page that scrolls.
+describe('CoachBriefLightScreen: one scroll when words and rows do not fit together', () => {
+  it('the rule: words, the 18 between, and rows against the room; nothing is decided before all three are measured', () => {
+    expect(needsOneScroll(640, 300, 322)).toBe(false);
+    expect(needsOneScroll(640, 300, 323)).toBe(false); // a hair, as the phone rounds
+    expect(needsOneScroll(640, 300, 324)).toBe(true);
+    expect([needsOneScroll(0, 300, 900), needsOneScroll(640, 0, 900), needsOneScroll(640, 900, 0)]).toEqual([false, false, false]);
+  });
+
+  const items = [...six('message_unread'), client('weight_flag', 0, 'Maya Chen')];
+  const show = async (rows: number) => {
+    const b = brief(items);
+    mockToday.mockResolvedValue({ ...b, summary: b.summary && { ...b.summary, brief_context: { checkins_to_review: 0 } } });
+    const s = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(s.getByTestId('brief-row-messages')).toBeTruthy());
+    const measure = async (to: number) => {
+      await fireEvent(s.getByTestId('brief-page'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 640 } } });
+      await fireEvent(s.getByTestId('brief-words'), 'contentSizeChange', 360, 300);
+      await fireEvent(s.getByTestId('brief-rows'), 'contentSizeChange', 360, to);
+    };
+    await measure(rows);
+    const scrolls = () => ['brief-page', 'brief-words', 'brief-rows'].map((id) => s.getByTestId(id).props.scrollEnabled !== false);
+    return { s, measure, scrolls };
+  };
+
+  it('too much for the phone: the page scrolls whole, and goes on so while a group is open', async () => {
+    const { s, measure, scrolls } = await show(700);
+    expect(scrolls()).toEqual([true, false, false]);
+    await fireEvent.press(s.getByTestId('brief-row-messages'));
+    expect(s.getByTestId('brief-fold-messages')).toBeTruthy();
+    await measure(900);
+    expect(scrolls()).toEqual([true, false, false]);
+    await fireEvent.press(s.getByTestId('brief-row-messages'));
+    expect(s.queryByTestId('brief-fold-messages')).toBeNull();
+    expect(scrolls()).toEqual([true, false, false]);
+    expect(s.getByTestId('brief-row-out')).toBeTruthy();
+  });
+
+  it('words that scroll over the light at the foot can be read: the light goes down with the one scroll, else it stays', async () => {
+    // No phone here to move it: the last thing asked of the light, which alone goes to 0.2.
+    const timing = jest.spyOn(Animated, 'timing');
+    const asked = () => timing.mock.calls.filter(([, how]) => how.toValue === 0.2).map(([value]) => value);
+    const fits = await show(300);
+    expect(asked()).toEqual([]);
+    await fits.s.unmount();
+    const small = await show(700);
+    expect(asked()).toHaveLength(1);
+    await small.measure(300);
+    expect(timing.mock.calls.filter(([value]) => value === asked()[0]).map(([, how]) => how.toValue)).toEqual([1, 0.2, 1]);
+    timing.mockRestore();
+  });
+
+  it('it fits: the page itself never scrolls, a group that opens scrolls in the rows as before', async () => {
+    const { s, measure, scrolls } = await show(300);
+    expect(scrolls()).toEqual([false, true, true]);
+    await fireEvent.press(s.getByTestId('brief-row-messages'));
+    await measure(500);
+    expect(scrolls()).toEqual([false, true, true]);
   });
 });

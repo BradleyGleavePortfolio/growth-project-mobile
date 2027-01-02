@@ -1,7 +1,7 @@
 /**
  * PEEK-K1-M (owner #196-E8, K1 Style C, C_peek): the peek's four one-line rows in order (label left, value
- * right, no icons), no "Logged today" line, Message {first} and Send nudge side by side at every size, and the
- * chips in C_peek's order, each opening what K1 index.md rule 2 says. FIX-933: the app's words never cut, only the
+ * right, no icons), no "Logged today" line, and Message {first} and Send nudge side by side at every size. Where each
+ * row and the wide button lead is ClientQuickLook's (QUICK-LOOK-M). FIX-933: the app's words never cut, only the
  * client's note; buttons sized to their words (LO-933 B2); Meal plan left out until it has a page (owner #203-E222).
  */
 import React from 'react';
@@ -75,14 +75,14 @@ describe('C_peek rows (PEEK-K1-M)', () => {
       const row = screen.getByTestId(`peek-slice-${key}`);
       expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
       expect(within(row).getByText(label)).toBeTruthy(); // the label first, the value after it
-      expect(row.props.children[0].props.children).toBe(label);
+      expect(within(row).getAllByText(/./)[0].props.children).toBe(label);
       expect(value(key).props.children).toBe(text);
       // One line at every drawn size (renders); on a 320 pt phone at 130% the app's words wrap, never cut (no cap).
       expect(value(key).props.numberOfLines).toBeUndefined();
       expect(StyleSheet.flatten(value(key).props.style).textAlign).toBe('right');
     }
     expect(screen.queryAllByText(/^icon:(clipboard|restaurant|barbell|scale)/)).toHaveLength(0);
-    expect(screen.getByText('Review')).toBeTruthy();
+    expect(screen.queryAllByText('icon:chevron-forward')).toHaveLength(4); // QUICK-LOOK-M: every row opens
   });
 
   it('with none waiting, only the client note is cut to one line; the app words wrap; all of it is spoken', async () => {
@@ -111,13 +111,6 @@ describe('C_peek rows (PEEK-K1-M)', () => {
     await mount();
     expect(screen.queryByText(/Logged today|waiting for you/)).toBeNull();
   });
-
-  it('Review opens what it opens today: the check-in on the file\'s Timeline', async () => {
-    const c = client();
-    await mount(c);
-    await fireEvent.press(screen.getByTestId('peek-review'));
-    expect(onOpen).toHaveBeenLastCalledWith(c, { screen: 'ClientDetail', tab: 'timeline' });
-  });
 });
 
 describe('C_peek buttons (PEEK-K1-M)', () => {
@@ -143,52 +136,24 @@ describe('C_peek buttons (PEEK-K1-M)', () => {
   });
 });
 
-describe('C_peek chips (PEEK-K1-M)', () => {
+describe('the way to the whole page, and Payments (QUICK-LOOK-M)', () => {
   it.each([
-    ['Payments on', true, ['Food log', 'Workouts', 'Payments', 'Full profile']],
-    ['Payments off', false, ['Food log', 'Workouts', 'Full profile']],
-  ])('%s: the chips in C_peek order, without Meal plan, each a button 44 pt tall', async (_case, on, labels) => {
-    mockFlags = { coach_payment_actions: on as boolean };
+    ['Payments on', true, ["Open Jordan's page", 'Payments']],
+    ['Payments off', false, ["Open Jordan's page"]],
+  ])('%s: the wide button, 44 pt or more, then Payments only while it is on', async (_case, on, labels) => {
+    mockFlags = { coach_payment_actions: on };
     await mount();
-    expect(screen.getAllByTestId(/^peek-chip-/).map((c) => c.props.testID)).toEqual((labels as string[]).map((l) => `peek-chip-${l}`));
-    for (const l of labels as string[]) {
-      const chip = screen.getByRole('button', { name: l });
-      expect(StyleSheet.flatten(chip.props.style).minHeight).toBeGreaterThanOrEqual(44);
-    }
-    expect(screen.queryByText('Meal plan')).toBeNull();
+    const drawn = screen.getAllByTestId(/^peek-chip-/);
+    expect(drawn.map((c) => c.props.accessibilityLabel)).toEqual(labels);
+    for (const b of drawn) expect(StyleSheet.flatten(b.props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 
-  it.each([
-    ['with a check-in to review', 1],
-    ['with nothing to review', 0],
-  ])('one focus stop for each row\'s words, %s (LO-933R2 C1: Android TalkBack stopped on the row and its value)', async (_case, toReview) => {
-    if (!toReview) mockCheckIns.mockResolvedValue({ data: [] });
+  it.each([1, 0])('a row is one focus stop that says all its words, with %s to review (LO-933R2 C1)', async (toReview) => {
     await mount(client('Jordan', toReview));
-    const review = screen.queryByTestId('peek-review');
-    expect(!!review).toBe(toReview > 0);
     for (const key of ['checkins', 'food', 'workouts', 'weighins']) {
-      const withAction = key === 'checkins' && !!review;
       const row = screen.getByTestId(`peek-slice-${key}`);
-      const spoken = screen.getByTestId(`peek-spoken-${key}`);
-      // Exactly one of the row and its value is a stop, and the one that is carries the value's words.
-      expect([!!row.props.accessible, !!spoken.props.accessible]).toEqual([!withAction, withAction]);
-      expect((withAction ? spoken : row).props.accessibilityLabel).toContain(spoken.props.accessibilityLabel);
-    }
-  });
-
-  it('each chip opens what K1 rule 2 says', async () => {
-    mockFlags = { coach_payment_actions: true };
-    const c = client();
-    await mount(c);
-    const want: Array<[string, unknown]> = [
-      ['Food log', { screen: 'ClientDetail', tab: 'logs' }],
-      ['Workouts', { screen: 'ClientDetail', tab: 'workouts' }],
-      ['Payments', { screen: 'ClientPayments' }],
-      ['Full profile', { screen: 'ClientDetail' }],
-    ];
-    for (const [label, target] of want) {
-      await fireEvent.press(screen.getByTestId(`peek-chip-${label}`));
-      expect(onOpen).toHaveBeenLastCalledWith(c, target);
+      expect(row.props.accessibilityLabel).toContain(value(key).props.children);
+      expect(within(row).queryAllByRole('button')).toHaveLength(0);
     }
   });
 });

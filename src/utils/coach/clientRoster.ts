@@ -16,10 +16,16 @@ export interface ClientActivity {
   checkInsToReview: number | null;
   /** YYYY-MM-DD, latest shared workout day (UI-4 "workout done"); absent when unknown. */
   lastWorkoutOn?: string;
+  /** YYYY-MM-DD on this phone, when the client last wrote to this coach; absent when never, or not said by the server. */
+  lastWroteOn?: string;
 }
 
 /** firstWeek: only in the first seven days with this coach; null or absent otherwise, and on an older server. */
-export type RosterClient = User & { activity?: ClientActivity | null; firstWeek?: FirstWeek | null };
+export type RosterClient = User & {
+  activity?: ClientActivity | null; firstWeek?: FirstWeek | null;
+  /** YYYY-MM-DD: the day this row was read, on this phone. */
+  readOn?: string;
+};
 
 export type RosterSort = 'name' | 'recent';
 
@@ -36,7 +42,11 @@ export function rosterActivityFromWire(raw: unknown): ClientActivity | null {
     ? Math.max(0, Math.floor(a.check_ins_to_review))
     : null;
   const workout = typeof a.last_workout_on === 'string' && DAY_RE.test(a.last_workout_on.slice(0, 10)) ? a.last_workout_on.slice(0, 10) : null;
-  return { lastActiveOn: day, checkInsToReview: review, ...(workout ? { lastWorkoutOn: workout } : {}) };
+  const wrote = typeof a.last_message_at === 'string' ? new Date(a.last_message_at) : null;
+  return {
+    lastActiveOn: day, checkInsToReview: review, ...(workout ? { lastWorkoutOn: workout } : {}),
+    ...(wrote && !Number.isNaN(wrote.getTime()) ? { lastWroteOn: localDayString(wrote) } : {}),
+  };
 }
 
 export function rosterDisplayName(c: Pick<User, 'firstName' | 'lastName' | 'email'>): string {
@@ -99,9 +109,31 @@ export function joinedLine(c: RosterClient): string | null {
 /** Days without any log before a row reads as gone quiet. */
 export const QUIET_AFTER_DAYS = 3;
 
+/** Whoever wrote to the coach in the last days is not quiet, though nothing was logged. */
+export const wroteLately = (c: RosterClient, today: Date = new Date()): boolean =>
+  !!c.activity?.lastWroteOn && daysAgo(c.activity.lastWroteOn, today) < QUIET_AFTER_DAYS;
+
+/** True when the client's last day with anything logged is known and QUIET_AFTER_DAYS or more ago, and they have not
+ *  written since. False without such a day, and for a row read on another day: they may have logged since. */
+export function isKnownQuiet(c: RosterClient, today: Date = new Date()): boolean {
+  const day = c.activity?.lastActiveOn;
+  return !!day && (!c.readOn || c.readOn === localDayString(today)) && daysAgo(day, today) >= QUIET_AFTER_DAYS && !wroteLately(c, today);
+}
+
+export const trainedToday = (c: RosterClient, today: Date = new Date()): boolean =>
+  !!c.activity?.lastWorkoutOn && daysAgo(c.activity.lastWorkoutOn, today) <= 0;
+
+/** The row with the days another page has read of this client since; the newest day counts. */
+export function withDays(c: RosterClient, logged: readonly string[], trained: readonly string[]): RosterClient {
+  if (!c.activity) return c;
+  const newest = (days: readonly string[], known?: string | null) => days.filter((d) => DAY_RE.test(d)).reduce((a, d) => (d > a ? d : a), known ?? '');
+  const workout = newest(trained, c.activity.lastWorkoutOn);
+  return { ...c, activity: { ...c.activity, lastActiveOn: newest([...logged, ...trained], c.activity.lastActiveOn) || null, ...(workout ? { lastWorkoutOn: workout } : {}) } };
+}
+
 export interface ActivityLine {
   text: string;
-  /** 'ok' logged recently; 'quiet' nothing logged for QUIET_AFTER_DAYS or more; 'muted' unknown. */
+  /** 'ok' logged recently; 'quiet' nothing logged for QUIET_AFTER_DAYS or more; 'muted' unknown, or nothing logged but wrote. */
   tone: 'ok' | 'quiet' | 'muted';
 }
 
@@ -113,11 +145,12 @@ export function rosterActivityLine(c: RosterClient, today: Date = new Date()): A
   const a = c.activity;
   const joined = joinedLine(c) ?? 'Client';
   if (!a) return { text: joined, tone: 'muted' };
-  if (!a.lastActiveOn) return { text: `${joined} · Nothing logged yet`, tone: 'quiet' };
+  const quiet = wroteLately(c, today) ? 'muted' : 'quiet';
+  if (!a.lastActiveOn) return { text: `${joined} · Nothing logged yet`, tone: quiet };
   const n = daysAgo(a.lastActiveOn, today);
   if (n <= 0) return { text: 'Logged today', tone: 'ok' };
   if (n === 1) return { text: 'Logged yesterday', tone: 'ok' };
-  const tone = n >= QUIET_AFTER_DAYS ? 'quiet' : 'ok';
+  const tone = n >= QUIET_AFTER_DAYS ? quiet : 'ok';
   if (n < 14) return { text: `Last logged ${n} days ago`, tone };
   return { text: `Last logged ${shortDay(a.lastActiveOn)}`, tone };
 }

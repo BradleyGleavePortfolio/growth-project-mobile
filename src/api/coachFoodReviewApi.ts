@@ -21,8 +21,9 @@ export interface RecordedFoodEntry {
     name: string;
     calories: number;
     protein_g: number;
-    carbs_g: number;
-    fat_g: number;
+    /** Null: not known (utils/log/notKnown.ts). */
+    carbs_g: number | null;
+    fat_g: number | null;
   };
   /** The meal's photo; null or absent when it has none (or an older server). */
   photo?: CoachMealPhoto | null;

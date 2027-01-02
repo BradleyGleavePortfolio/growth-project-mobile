@@ -21,14 +21,16 @@ export interface HrvTrendCardProps {
   latestMs: number | null;
   colors: ThemeColors;
   revealDelay?: number;
+  /** What stands here without a night, for a coach who looks at a client. */
+  emptyText?: string;
 }
 
-export function HrvTrendCard({ trend, latestMs, colors, revealDelay = 0 }: HrvTrendCardProps) {
+export function HrvTrendCard({ trend, latestMs, colors, revealDelay = 0, emptyText }: HrvTrendCardProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const c = useSrStyleC();
   const reduceMotion = useReduceMotion();
   const copy = latestMs === null || trend.length === 0
-    ? "Your HRV chart fills in as your mornings sync"
+    ? emptyText ?? "Your HRV chart fills in as your mornings sync"
     : `Latest HRV reading: ${Math.round(latestMs)} ms`;
   // GlowChartPoint carries the metric value plus an ISO label for the
   // selected-day readout (the chart formats it). HRV's x-axis is the day

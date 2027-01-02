@@ -67,6 +67,8 @@ export interface LinePageProps {
   /** barParts of the workout. */
   bar?: readonly number[];
   button?: LineButton;
+  /** Draws the button, with words over and under it. */
+  wrapButton?: (draw: (look?: LineButton['look']) => React.ReactElement) => React.ReactElement;
   /** From top to bottom: lines that belong together are one group. */
   groups?: ReadonlyArray<ReadonlyArray<LineDraw>>;
   /** The keyboard is up for a field of this page: the button stands 12 over it. */
@@ -213,7 +215,7 @@ function Figure({ row, unitSize, color }: { row: LineRow<LineDraw>; unitSize: nu
   );
 }
 
-export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, groups, typing = false, over, refreshControl, children, testID }: LinePageProps): React.ReactElement {
+export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, wrapButton, groups, typing = false, over, refreshControl, children, testID }: LinePageProps): React.ReactElement {
   const { width: W, height: H, fontScale } = useWindowDimensions();
   const scale = fontScale || 1;
   const insets = useScreenInsets();
@@ -290,6 +292,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
     return <React.Fragment key={row.key}>{own ? own(row, colors, drawn) : drawn}</React.Fragment>;
   };
 
+  const drawButton = (look = button?.look) => <BigButton {...button!} look={look} colors={colors} col={s.col} scale={scale} />;
   return (
     <View style={[styles.page, { backgroundColor: colors.page }]} testID={testID}>
       {dark ? <MastheadBand color={colors.page} /> : null}
@@ -316,7 +319,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
           </ScrollView>
           {more ? <LinearGradient testID="line-fade" pointerEvents="none" colors={[`${colors.page}00`, colors.page]} style={styles.fade} /> : null}
         </View>
-        {button ? <View style={[styles.foot, { paddingBottom: under }]}><BigButton {...button} colors={colors} col={s.col} scale={scale} /></View> : null}
+        {button ? <View style={[styles.foot, { paddingBottom: under }]}>{wrapButton ? wrapButton(drawButton) : drawButton()}</View> : null}
       </KeyboardAvoidingView>
     </View>
   );

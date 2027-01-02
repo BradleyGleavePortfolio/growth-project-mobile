@@ -60,6 +60,8 @@ import PackageDetailSurface, {
   type PackageDetailViewModel,
 } from '../screens/client/packageDetail/PackageDetailSurface';
 
+import { priceWords } from '../screens/coach/payments/packageSharing';
+
 const VM: PackageDetailViewModel = {
   id: 'pkg_1',
   title: '12-week transformation',
@@ -177,6 +179,27 @@ describe('PackageDetailSurface — coachPreview mode is checkout-safe', () => {
       <PackageDetailSurface package={VM} mode="coachPreview" />,
     );
     expect(queryByText(/Payment is processed securely by Stripe/)).toBeNull();
+  });
+});
+
+// LAST-MENDS-7: a free package says "Free"; no "$0.00", no lock, and no word of a payment.
+describe('PackageDetailSurface — a free package', () => {
+  const FREE: PackageDetailViewModel = { ...VM, title: 'First week free', priceCents: 0, billingInterval: 'one_time', features: [] };
+  it.each(['buyer', 'coachPreview'] as const)('%s: "Free" twice, one button without a lock, nothing to pay', async (mode) => {
+    const r = await render(<PackageDetailSurface package={FREE} mode={mode} onPay={jest.fn()} />);
+    expect(r.getAllByText('Free')).toHaveLength(2);
+    expect(r.getByText('Add this free plan')).toBeTruthy();
+    expect(r.queryByText(/\$|payment|Pay |Stripe/)).toBeNull();
+    expect(JSON.stringify(r.toJSON())).not.toMatch(/lock-closed|Continue to payment/);
+  });
+  it('the preview says what the client reads over the button: no card, no charge', async () => {
+    const r = await render(<PackageDetailSurface package={FREE} mode="coachPreview" />);
+    expect(r.getByText('No card is needed and nothing is charged.')).toBeTruthy();
+  });
+  it('the coach\'s list and the QR page say "Free" too; $0 with a renewal is no free package', () => {
+    const row = { priceCents: 0, currency: 'usd', billingInterval: 'one_time', intervalCount: 1 } as Parameters<typeof priceWords>[0];
+    expect(priceWords(row)).toEqual({ price: 'Free', per: '' });
+    expect(priceWords({ ...row, billingInterval: 'monthly' })).toEqual({ price: '$0.00', per: ' / mo' });
   });
 });
 

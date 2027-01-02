@@ -124,12 +124,12 @@ it.each(CASES)('$name: Send nudge offered $nudge, closed line $line', async ({ b
   if (nudge) {
     expect(screen.queryByTestId('peek-closed')).toBeNull();
     await fireEvent.press(screen.getByTestId('peek-nudge'));
-    expect(screen.getByLabelText('Nudge message')).toBeTruthy();
+    expect(screen.getByLabelText('Write your own')).toBeTruthy();
     expect(closedRefusals.has(ID)).toBe(false);
     return;
   }
   expect(screen.queryByTestId('peek-nudge')).toBeNull();
-  expect(screen.queryByLabelText('Nudge message')).toBeNull();
+  expect(screen.queryByLabelText('Write your own')).toBeNull();
   if (line == null) {
     expect(screen.queryByTestId('peek-closed')).toBeNull();
     return;

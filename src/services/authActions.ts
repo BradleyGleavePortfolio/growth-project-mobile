@@ -33,7 +33,7 @@ import { activeWorkoutSessionKey } from '../storage/activeWorkoutSession';
 import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
-import { PHYSICIAN_OK_KEY } from '../storage/physicianOk';
+import { PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, stopKeepingPhysicianAnswer } from '../storage/physicianOk';
 import { OWN_DRAFT_PREFIX, loadOwnDraft } from '../storage/ownDraft';
 import { hasWork } from '../utils/own/ownSteps';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
@@ -74,6 +74,8 @@ const SECURE_SIGN_OUT_KEYS = [
   'health_connect_last_sync_at',
   // FIRST-WEEK-M: who said that the physician's OK is there. It tells of a yes among the health questions.
   PHYSICIAN_OK_KEY,
+  // PHYSICIAN-OFFLINE: whether that client still waits for it.
+  PHYSICIAN_LAST_KEY,
 ];
 const ASYNC_SIGN_OUT_KEYS = [
   'user_data',
@@ -684,6 +686,7 @@ async function signOutWhileHealthRetires(
   } catch (err) {
     logger.warn('AuthActions', 'signOut: settings reset failed', err);
   }
+  stopKeepingPhysicianAnswer();
   try {
     await Promise.all([
       // S6 R3: empty the in-memory identity mirror (generation bump happens

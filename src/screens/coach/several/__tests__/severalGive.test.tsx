@@ -105,6 +105,7 @@ async function open(screenName: string, params: object) {
       <Tabs.Navigator screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="ClientsStack" component={Clients} />
         <Tabs.Screen name="Templates">{() => <Text>programs tab</Text>}</Tabs.Screen>
+        <Tabs.Screen name="CommandCenter">{() => <Text>home</Text>}</Tabs.Screen>
       </Tabs.Navigator>
     </NavigationContainer></QueryClientProvider>,
   );
@@ -170,6 +171,12 @@ describe('1, 2: what to do and which one', () => {
     expect(pages().at(-1)).toBe('SeveralChoose');
     await press('choose-p1');
     expect([pages().at(-1), ref.getCurrentRoute()?.params]).toEqual(['ProgramAssign', { programId: 'p1', clientIds: FOUR }]);
+  });
+
+  it('LAST-MENDS 5: "Give program" from New clients: Back is the Home', async () => {
+    await open('SeveralChoose', { kind: 'program', ids: ['c1'], from: 'home' });
+    await act(async () => ref.goBack());
+    expect([ref.getCurrentRoute()?.name, pages()]).toEqual(['CommandCenter', ['ClientsList']]);
   });
 
   it('2: every page of the programs is read', async () => {
@@ -270,7 +277,7 @@ describe('3: a program', () => {
     await fireEvent.press(screen.getByLabelText('Assign to 1 client'));
     await settle();
     expect(pages().at(-1)).toBe('ProgramAssign');
-    expect(screen.getByText('1 assigned · 0 already on it · 0 failed')).toBeTruthy();
+    expect(screen.getByText('1 assigned')).toBeTruthy();
   });
 
   it.each([['not_your_client', 'This person is not on your client list, so the program was not assigned.'], ['client_not_found', 'This client account no longer exists.']])('GIVE-REASON-M 5: opened from Programs, %s reads the sentence of the server', async (code, message) => {

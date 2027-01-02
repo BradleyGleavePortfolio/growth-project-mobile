@@ -4,6 +4,7 @@ import { formatDayLabel, sessionHours } from '../../../calendar/calendarTime';
 import { formatWeight } from '../../../components/progress/progressFormat';
 import { dated, dayAt, sameDay } from '../calendar/calendarWeek';
 import { num } from '../meals/mealUi';
+import { notKnownLine } from '../../../utils/log/notKnown';
 
 /** YYYY-MM-DD as that calendar day, wherever the phone is. */
 const onPhone = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
@@ -39,9 +40,10 @@ const MACROS = [['Protein', 'protein_g', ' g'], ['Carbs', 'carbs_g', ' g'], ['Fa
 export function macrosTold({ shares, food, targets }: CallPage, who: string): Told {
   if (!shares.food || !food) return { says: `${who} does not share food.` };
   if (!food.average) return { says: 'Nothing logged on these seven days.' };
-  const { average, logged_days: n } = food;
+  const { average, logged_days: n, foods_without_number: no } = food;
+  const left = notKnownLine(no && { carbs: no.carbs_g, fat: no.fat_g });
   return {
-    under: [n >= 7 ? 'Average of all 7 days' : n === 1 ? 'The 1 day logged, of 7' : `Average of the ${n} days logged, of 7`, ...(targets ? [] : ['No targets set'])],
+    under: [n >= 7 ? 'Average of all 7 days' : n === 1 ? 'The 1 day logged, of 7' : `Average of the ${n} days logged, of 7`, ...(targets ? [] : ['No targets set']), ...(left ? [left] : [])],
     rows: MACROS.map(([label, key, unit]) => {
       const [is, of] = [average[key], targets?.[key]];
       return { label, words: `${num(is)}${of ? ` of ${num(of)}` : ''}${unit}`, ...(of ? share(is, of) : { percent: null, part: null }) };

@@ -25,7 +25,7 @@ jest.mock('@expo/vector-icons', () => {
 
 import { StyleSheet } from 'react-native';
 import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
-import { lightTokens } from '../../../../theme/tokens';
+import { layout, lightTokens } from '../../../../theme/tokens';
 import { testColors } from '../../../client/wearables/recoveryTestColors';
 import { TimelineTab } from '../TimelineTab';
 import { checkInSubtitle, useClientDetailData } from '../useClientDetailData';
@@ -120,11 +120,13 @@ describe('17: the questions and the answers in the row of the check-in', () => {
     Object.assign(mockPhone, { width, height: width < 375 ? 568 : 667, fontScale });
     const question = `${'Which part of the week was the hardest for you to keep up, and why? '.repeat(3)}`.slice(0, 200).trim();
     const view = await open(row({ answers: asks([own('words', question, 'Late dinners. '.repeat(40).trim()), own('scale', HUNGER, 4)]), sleep_hours: 7.5 }));
-    const laid = onPhone([view.toJSON() as unknown as Part], { width, height: 3000, fontScale });
+    // The page's own margin, as ClientDetailScreen puts it round every tab (REFINE-2-6: the tab has no second one).
+    const page: Part = { type: 'View', props: { style: { paddingHorizontal: layout.gutter } }, children: [view.toJSON() as unknown as Part] };
+    const laid = onPhone([page], { width, height: 3000, fontScale });
     const words = laid.filter((p) => p.part.type === 'Text' && [question, 'Late dinners. '.repeat(40).trim(), HUNGER, '4 of 5', 'Sleep', '7.5 h'].includes(say(p.part as never)));
     expect(words).toHaveLength(6);
     for (const [i, p] of words.entries()) {
-      expect(p.x + p.width).toBeLessThanOrEqual(width - 20 + 0.5);
+      expect(p.x + p.width).toBeLessThanOrEqual(width - layout.gutter + 0.5);
       if (i) expect(p.y).toBeGreaterThanOrEqual(words[i - 1].y + words[i - 1].height - 0.5);
     }
   });

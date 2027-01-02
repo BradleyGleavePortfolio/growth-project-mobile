@@ -7,6 +7,8 @@ import api from '../services/api';
 /** `written_at`: when the coach wrote it, told by the phone. `agreed`: what coach and client agreed in a call. */
 export interface CallNote { id: string; body: string; agreed: boolean; written_at: string }
 export interface Macros { calories: number; protein_g: number; carbs_g: number; fat_g: number }
+/** QUICK-ADD: how many foods have no carbs, and how many no fat (b:src/food/food-not-known.ts). */
+export interface FoodsWithoutNumber { carbs_g: number; fat_g: number }
 type Targets = { [K in keyof Macros]: number | null };
 
 /** What is null is not there, or not shared (`shares` says which); it is never 0 in disguise. Numbers are of `period`, the seven days before today. */
@@ -18,7 +20,8 @@ export interface CallPage {
   next_session: { id: string; title: string; start_at: string; end_at: string } | null;
   notes: { latest: CallNote[]; agreed: CallNote | null; total: number };
   targets: Targets | null;
-  food: { logged_days: number; average: Macros | null } | null;
+  /** `foods_without_number`: how many foods the average leaves out, when there are any. */
+  food: { logged_days: number; average: Macros | null; foods_without_number?: FoodsWithoutNumber } | null;
   /** Exercises, not workouts. `partly`: some of its sets. `days_not_known`: finished days that cannot be held against their plan, in no other number. */
   movements: { planned: number; done: number; partly: number; days_not_known: number } | null;
   weight: { latest: { date: string; weight_lbs: number }; before: { date: string; weight_lbs: number } | null } | null;

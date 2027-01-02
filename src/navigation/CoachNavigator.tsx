@@ -20,7 +20,6 @@ import ProgramsStackNavigator from './ProgramsStackNavigator';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
 import ClientMessagesScreen from '../screens/coach/ClientMessagesScreen';
-import RiskBoardScreen from '../screens/coach/RiskBoardScreen';
 // Payments — coach Stripe Connect onboarding/dashboard, packages CRUD,
 // per-package subscribers, and net earnings. All wired to real backend
 // endpoints; surfaces a config-required state when backend modules aren't
@@ -217,7 +216,7 @@ export type ClientsStackParamList = {
   GiveWorkout: { planId: string; name: string; clientIds: string[] };
   SeveralGiven: { run: number };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
-  ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
+  ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' | 'progress' };
   ClientPlan: ClientPlanParamList['ClientPlan'];
   /** CALL-PAGE: one page before the weekly call, with the coach's private notes. */
   CallPage: CallPageParamList['CallPage'];
@@ -236,7 +235,6 @@ export type ClientsStackParamList = {
    */
   ClientMessages: { clientId: string; clientName: string; initialDraft?: string };
   InviteCodes: undefined;
-  RiskBoard: undefined;
   BloodworkReviewQueue: undefined;
   // Sprint B-2 coach surfaces — closed by this PR.
   CoachMacrosReview:    { clientId: string; clientName: string };
@@ -459,7 +457,6 @@ function ClientsStackNavigator() {
       ) : null}
       <ClientsStack.Screen name="ClientMessages"    component={ClientMessagesScreen} />
       <ClientsStack.Screen name="InviteCodes"       component={CoachCodesEntry} />
-      <ClientsStack.Screen name="RiskBoard"         component={RiskBoardScreen} />
       {/* Lab review: personal training only, no lab surfaces in v1.0. Registered
           only behind featureFlags.bloodwork (OFF), like the client entry. */}
       {featureFlags.bloodwork && (
@@ -533,12 +530,7 @@ function ClientsStackNavigator() {
         layout={forestBarLayout}
       />
       {/* M-BCAST-123 - broadcasts; the button (Messages list, Clients) shows only when the server offers them. */}
-      <ClientsStack.Screen
-        name="CoachBroadcasts"
-        component={CoachBroadcastsScreen}
-        options={{ ...forestBar, headerShown: true, title: 'Broadcasts', headerBackTitle: 'Back' }}
-        layout={forestBarLayout}
-      />
+      <ClientsStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} />
       <ClientsStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
       {/* SEVERAL-PICK-M: pick several clients, then one thing for all of them. Each draws its own green top. */}
       <ClientsStack.Screen name="SelectClients" component={SelectClientsScreen} />
@@ -799,7 +791,7 @@ function MessagesStackNavigator() {
       <MessagesStack.Screen name="ClientMessages" component={ClientMessagesScreen} />
       <MessagesStack.Screen name="ContactView" component={ContactView} />
       <MessagesStack.Screen name="CoachSetup" component={CoachSetupScreen} />
-      <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} layout={forestBarLayout} />
+      <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} />
       <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
       <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachCommunityPostDetail" component={CoachCommunityPostDetailScreen} options={header('Reported post')} layout={forestBarLayout} />
@@ -987,17 +979,17 @@ export default function CoachNavigator() {
           );
         },
         tabBarLabel: ({ focused, color, children }) => (
-          <FitText
-            room={(w) => w / navigation.getState().routes.filter((tab) => !entryTabOf(tab.name)).length}
-            // COACHTABS (K4): six labels fit at 360 pt when they grow to at most 110%.
-            maxFontSizeMultiplier={tabsV2 ? 1.1 : 1.3}
-            style={[
-              focused ? typography.tabLabelActive : typography.tabLabel,
-              { color, marginHorizontal: -TAB_BUTTON_PADDING, alignSelf: 'stretch', textAlign: 'center' },
-            ]}
-          >
-            {children}
-          </FitText>
+          // The box reaches over the padding, not the text: one line is never wider than the box it stands in (LAST-MENDS-4).
+          <View style={{ marginHorizontal: -TAB_BUTTON_PADDING, alignSelf: 'stretch' }}>
+            <FitText
+              room={(w) => w / navigation.getState().routes.filter((tab) => !entryTabOf(tab.name)).length}
+              // COACHTABS (K4): six labels fit at 360 pt when they grow to at most 110%.
+              maxFontSizeMultiplier={tabsV2 ? 1.1 : 1.3}
+              style={[focused ? typography.tabLabelActive : typography.tabLabel, { color, textAlign: 'center' }]}
+            >
+              {children}
+            </FitText>
+          </View>
         ),
         tabBarStyle: [{
           backgroundColor: sc.bgPrimary,
@@ -1103,6 +1095,7 @@ export default function CoachNavigator() {
             ? `Messages, ${unreadBadge}`
             : 'Messages',
           tabBarBadge: unreadBadge,
+          tabBarAllowFontScaling: false, // reaches only the number, so it stays inside its dot; the labels are FitText above
           // Quiet forest count instead of the default red dot (no status hue).
           tabBarBadgeStyle: {
             backgroundColor: sc.accent,

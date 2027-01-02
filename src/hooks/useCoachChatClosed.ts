@@ -1,6 +1,6 @@
 /**
  * FR-880R2 (owner 10-23 "Dissapear"; Sol B2): is the client's coaching chat closed? One answer for every client place
- * that lists the coach or opens the chat: the Messages list with messaging_core_v2 off, Community Home and the drawer
+ * that lists the coach or opens the chat: Roman's chat (its line of who reads along), Community Home and the drawer
  * (SpaceTree), and Home's "Message {coach}".
  *
  * Closed when I blocked my coach (the block cache, at once), a send this session was refused as closed, or the thread

@@ -85,8 +85,8 @@ const ANA: Person = { ...MAYA, id: 'u2', name: 'Ana Silva', firstName: 'Ana', em
 const WORKSPACE = '00000001-0000-4000-8000-000000000000';
 const SPACE = { id: '00000003-0000-4000-8000-000000000000', workspace_id: WORKSPACE, name: 'Everyone', is_default: true, kind: 'chat', member_count: 4, my_role: 'client' };
 
-/** The server: each account's tour (the three pages are over, unless a case says otherwise), and who is signed in. `held` keeps the answer about the tour back, `routines` the one Train waits for. */
-let server: { tours: Record<string, Tour>; who: Person; coach: unknown; held: Promise<void> | null; routines: Promise<void> | null; up: boolean; macros: unknown; workouts?: unknown[] };
+/** The server: each account's tour (the three pages are over, unless a case says otherwise), and who is signed in. `held` keeps the answer about the tour back, `planned` the coach's workouts Train waits for, `routines` what stands under them. */
+let server: { tours: Record<string, Tour>; who: Person; coach: unknown; held: Promise<void> | null; planned: Promise<void> | null; routines: Promise<void> | null; up: boolean; macros: unknown; workouts?: unknown[] };
 const tour = (id = server.who.id) => (server.tours[id] ??= { skipped: false, seen: ['story'] });
 api.defaults.adapter = async (config: { url?: string; method?: string; data?: string }) => {
   const url = String(config.url).split('?')[0];
@@ -113,6 +113,7 @@ api.defaults.adapter = async (config: { url?: string; method?: string; data?: st
   if (url === `/community/workspaces/${WORKSPACE}`) return answer({ id: WORKSPACE, name: "Sam's Strength Club" });
   if (/\/challenges$/.test(url)) return answer({ challenges: [], next_cursor: null });
   if (url === '/routines') await server.routines;
+  if (url === '/assignments/me') await server.planned;
   if (url === '/assignments/me' && server.workouts) return answer(server.workouts);
   const read = await anyRead(config);
   if (read.status === 404) throw Object.assign(new Error(`no answer for ${url}`), { isAxiosError: true, config, response: { status: 404, data: {}, headers: {} } });
@@ -172,7 +173,7 @@ const SAM = {
 };
 
 beforeEach(async () => {
-  server = { tours: {}, who: MAYA, coach: { id: 'c1', name: 'Sam Carter' }, held: null, routines: null, up: true, macros: null };
+  server = { tours: {}, who: MAYA, coach: { id: 'c1', name: 'Sam Carter' }, held: null, planned: null, routines: null, up: true, macros: null };
   mockLocked = false;
   alerts.mockResolvedValue(ASKED);
   appState.clear();
@@ -551,7 +552,7 @@ describe('a page that was left scrolled down', () => {
 
   it('Train, moved down on its grey bars while it loads: at its top as the page comes with its tip', async () => {
     let loaded = () => {};
-    server.routines = new Promise<void>((r) => { loaded = r; });
+    server.planned = server.routines = new Promise<void>((r) => { loaded = r; });
     await open();
     await go('train');
     await leftAt(AREA.train, 300);
@@ -560,6 +561,20 @@ describe('a page that was left scrolled down', () => {
     await settle();
     expect(tips()).toEqual([SAM.train]);
     expect(moves()).toEqual([['train', TOP]]);
+  });
+
+  // NO-SIGNAL-WORKOUT: the page is there with the coach's workouts; the routines and the history come under them.
+  it('Train, moved down while the routines are still on the way: they come under the workouts, and nothing moves', async () => {
+    let loaded = () => {};
+    server.routines = new Promise<void>((r) => { loaded = r; });
+    await open();
+    await go('train');
+    expect([tips(), !!screen.queryByTestId('train-day-loading'), !!screen.queryByText('My routines')]).toEqual([[SAM.train], false, false]);
+    await leftAt(AREA.train, 300);
+    await act(async () => loaded());
+    await settle();
+    expect([tips(), !!screen.queryByText('My routines')]).toEqual([[SAM.train], true]);
+    expect(moves()).toEqual([]);
   });
 });
 
