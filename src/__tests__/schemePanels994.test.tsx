@@ -334,7 +334,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/calendar/MonthPage.tsx', 1, 'chip (the pill of a day with one or two sessions, sheet 42)'],
   ['screens/coach/calendar/RequestCard.tsx', 1, "icon circle (the round with the client's first letter)"],
   ['screens/coach/client-detail/WeeklySummaryTab.tsx', 1, 'chip'],
-  ['screens/coach/client-detail/styles.ts', 5, 'button, progress track, state tint (the picked sentence of a nudge)'],
+  ['screens/coach/client-detail/styles.ts', 2, 'icon button of the old header, state tint (the picked sentence of a nudge)'],
   ['screens/coach/client-detail/CoachOwnCard.tsx', 1, 'chip ("Added by Maya")'],
   ['screens/coach/cross-pillar/CrossPillarClientDetailScreen.tsx', 1, 'state tint (the selected tab)'],
   ['screens/coach/cross-pillar/CrossPillarClientsListScreen.tsx', 1, 'state tint (the selected filter chip)'],
@@ -453,7 +453,6 @@ describe('census of the pale green family under src/', () => {
     ['a chip', 'components/trust/SignoffStatusChip.tsx', 'bg: semantic.success.bg'],
     ['an icon circle', 'components/NotificationRow.tsx', 'backgroundColor: colors.primaryPale'],
     ['the secondary button', 'constants/theme.ts', 'backgroundColor: Colors.primaryPale,'],
-    ['a progress track', 'screens/coach/client-detail/styles.ts', 'height: 6, borderRadius: radius.chip, backgroundColor: colors.primaryPale'],
     ['a skeleton', 'screens/community/coach-dm/CoachDmListScreen.tsx', 'styles.skBar, { backgroundColor: fp.sage }'],
     ["a white card's sage hairline", 'screens/client/YouScreen.tsx', 'rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.surface.sageLine }'],
   ])('%s still reads the family in %s', (_what, file, holds) => {

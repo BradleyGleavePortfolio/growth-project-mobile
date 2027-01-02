@@ -201,6 +201,13 @@ it.each<[string, string, () => void, string]>([
   expect(await view.findByText(line)).toBeTruthy();
 });
 
+// REFINE-2-6: on a Monday the card said "0 to review" while the Timeline offered "Mark reviewed" for Sunday's check-in.
+it('a check-in of last week that waits is still to review', async () => {
+  timeline.checkIns = [{ date: new Date(Date.parse(monday) - 86_400_000).toISOString().slice(0, 10), reviewed_by_coach: false }];
+  const view = await render(file());
+  expect(await view.findByText('0 this week · 1 to review')).toBeTruthy();
+});
+
 // N1 (GPT, FIX739): the open tab scrolls into view, here after a card opens a tab off the right edge.
 it('the open tab scrolls into view', async () => {
   const view = await render(file());
