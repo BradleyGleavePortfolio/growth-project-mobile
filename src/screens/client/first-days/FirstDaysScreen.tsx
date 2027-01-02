@@ -8,7 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import type { FirstDays, Scan } from '../../../api/firstDaysApi';
 import { CountedLine, FirstDaysTop, FourNumbers, OpenPart, Part, Quiet, ScanTable, ThirtyDots, Under, WeekTable, usePull } from '../../../components/firstDays/FirstDaysParts';
-import { averageTold, foodTold, saysRefunds, spanWords, weekName, workoutsTold } from '../../../components/firstDays/firstDaysWords';
+import { averageTold, foodTold, kept, saysRefunds, spanWords, weekName, workoutsTold } from '../../../components/firstDays/firstDaysWords';
 import { useFirstDays } from '../../../components/firstDays/useFirstDays';
 import { fastingTile } from '../../../components/home/rings/homeTiles';
 import { useLatestFast } from '../../../components/home/rings/useLatestFast';
@@ -65,19 +65,20 @@ function Page({ page, coachName }: { page: FirstDays; coachName: string | null }
   const food = foodTold(page);
   const average = averageTold(page);
   const { shares, scans } = page;
+  const due = !!scans && page.today >= scans.second_from; // the next scan counts from day 30 on
   const seen = shares.workouts && shares.food && (!scans || shares.weight);
   return (
     <>
       <NextStep page={page} coachName={coachName} />
-      {page.done ? <Text style={[typography.bodySmall, s.center, ink]}>{seen ? `${atStart(coach)} sees these numbers too. Talk them over.` : 'Talk them over.'}</Text> : null}
+      {page.done ? <Text style={[typography.bodySmall, s.center, ink]}>{seen ? `${atStart(coach)} sees these numbers too. Talk\u00A0them\u00A0over.` : 'Talk them over.'}</Text> : null}
       <View style={s.parts}>
-        <CountedLine title="Workouts" told={workoutsTold(page)} testID="first-days-workouts" />
+        <CountedLine title="Workouts" told={workoutsTold(page)} first testID="first-days-workouts" />
         <CountedLine title="Days of food" told={food} testID="first-days-food">
           {food.add ? <Under label="Add food for that day" testID="first-days-add-food" onPress={() => addFoodOn(food.add as string)} /> : null}
         </CountedLine>
         {page.done ? <View style={s.table}><WeekTable page={page} /></View> : (
           <Part title="Your average a day" testID="first-days-average">
-            {'says' in average ? <Text style={[typography.body, ink]}>{average.says}</Text> : every ? <WeekTable page={page} /> : (
+            {'says' in average ? <Text style={[typography.body, ink]}>{average.says}</Text> : every ? <WeekTable page={page} head="Each week" /> : (
               <>
                 <Text style={[typography.body, ink]}>{weekName(average.week, true)}</Text>
                 <FourNumbers week={average.week} />
@@ -90,19 +91,14 @@ function Page({ page, coachName }: { page: FirstDays; coachName: string | null }
           <Part title="Your body scans" testID="first-days-scan"><ScanTable scans={scans} onChange={scan} /></Part>
         ) : (
           <Part title="Your body scan" testID="first-days-scan">
-            {scans.first ? <Text style={[typography.body, ink]}>{`First one: ${formatDate(scans.first.day, 'long')}.`}</Text>
-              : <Text style={[typography.body, ink]}>{`It shows how much of your weight is fat and how much is not. Ask ${coach} where to get one.`}</Text>}
-            {scans.first ? <Under label="Change these numbers" testID="first-days-scan-first" onPress={() => scan('first')} />
-              : <Under label="I have my numbers" testID="first-days-scan-first" onPress={() => scan('first')} />}
-            {page.today < scans.second_from ? (scans.first ? <Text style={[typography.body, ink]}>{`Next one: ${formatDate(scans.second_from, 'long')} or later.`}</Text> : null) : (
-              <>
-                <Text style={[typography.body, ink]}>{scans.second ? `Next one: ${formatDate(scans.second.day, 'long')}.` : 'Next one: any day now.'}</Text>
-                <Under label={scans.second ? 'Change the next one' : 'I have my next numbers'} testID="first-days-scan-second" onPress={() => scan('second')} />
-              </>
-            )}
+            <Text style={[typography.body, ink]}>{kept(scans.first ? `First one: ${formatDate(scans.first.day, 'long')}.` : `It shows how much of your weight is fat and how much is not. Ask ${coach} where to get one.`)}</Text>
+            {scans.first ? null : <Under label="I have my numbers" testID="first-days-scan-first" onPress={() => scan('first')} />}
+            {due || scans.first ? <Text style={[typography.body, ink]}>{kept(scans.second ? `Next one: ${formatDate(scans.second.day, 'long')}.` : due ? 'Next one: any day now.' : `Next one: ${formatDate(scans.second_from, 'long')} or later.`)}</Text> : null}
+            {due ? <Under label={scans.second ? 'Change the next one' : 'I have my next numbers'} testID="first-days-scan-second" onPress={() => scan('second')} /> : null}
+            {scans.first ? <Under label="Change the first one" testID="first-days-scan-first" onPress={() => scan('first')} /> : null}
           </Part>
         )}
-        <OpenPart title="Your plan" line={saysRefunds(page.package.description) ? `Read what it says about refunds. ${atStart(coach)} decides.` : 'Read what it says.'}
+        <OpenPart title="Your plan" line={saysRefunds(page.package.description) ? `Read what it says about refunds. ${atStart(coach)}\u00A0decides.` : 'Read what it says.'}
           onPress={() => navigation.navigate('PackageWords', { name: page.package.name, words: page.package.description })} testID="first-days-plan" />
       </View>
     </>

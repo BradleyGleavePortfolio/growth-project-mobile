@@ -81,7 +81,7 @@ describe('one client', () => {
     expect(await screen.findByText('All 30 days, January 4 to February 2')).toBeTruthy();
     expect(screen.getByText('The app only counts what was logged and typed in. What follows from it is your decision.')).toBeTruthy();
     expect(screen.getByLabelText('Calories 1,780, Protein 128, Carbs 182, Fat 60')).toBeTruthy();
-    expect(screen.getAllByText(/Workouts: 2 of 2, food: 6 of 7 days, nothing on Sunday/, all)).toHaveLength(1);
+    expect(screen.getAllByText(/Workouts: 2 of 2, food: 6 of 7 days$/, all)).toHaveLength(1);
     expect(screen.getByText('Goal')).toBeTruthy();
     expect(screen.queryByText(/qualif|eligib|goal met|owed|you must/i, all)).toBeNull();
     await fireEvent.press(screen.getByTestId('first-days-package'));

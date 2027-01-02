@@ -17,6 +17,10 @@ export function spanWords(from: string, to: string, long = false): string {
   return `${formatDate(from, form)} to ${from.slice(0, 7) === to.slice(0, 7) ? Number(to.slice(8)) : formatDate(to, form)}`;
 }
 
+const MONTH = /\b(Jan(?:uary)?|Feb(?:ruary)?|March|April|May|June|July|August|September|October|November|December) (?=\d)/g;
+/** As it is drawn: a date, "30 days" and a goal in its brackets stay on one line. */
+export const kept = (words: string) => words.replace(MONTH, '$1\u00A0').replace(/\b30 days/g, '30\u00A0days').replace(/\(goal [^)]+\)/g, (goal) => goal.replace(/ /g, '\u00A0'));
+
 /** Home's card: what was done and logged so far. */
 export function homeLine({ day, workouts, food }: FirstDays): string {
   const said = [workouts?.done ? many(workouts.done, 'workout') : '', food?.days ? many(food.days, 'day of food', 'days of food') : ''].filter(Boolean);
@@ -102,12 +106,12 @@ export function rowLines({ workouts, food, scans }: FirstDaysRow): string[] {
 }
 
 const weekday = (day: string) => formatDate(day).split(',')[0];
-/** `who`: the client's first name, or "Your client". */
-export function weekLines(w: FirstDaysWeek, page: Pick<FirstDays, 'today_workout'>, who: string): string[] {
+/** `who`: the client's first name, or "Your client". `short`: without the empty days by name. */
+export function weekLines(w: FirstDaysWeek, page: Pick<FirstDays, 'today_workout'>, who: string, short = false): string[] {
   const now = isNow(w);
   const today = now && page.today_workout ? `. Today: ${page.today_workout.name}${page.today_workout.done ? ', done' : ''}.` : '';
   const { food } = w;
-  const empty = food && food.empty_days.length < 3 ? food.empty_days.map(weekday).join(' and ') : '';
+  const empty = food && !short && food.empty_days.length < 3 ? food.empty_days.map(weekday).join(' and ') : '';
   return [
     `Workouts: ${w.workouts ? counted(w.workouts, now ? 'none planned yet' : 'none planned') : `${who} does not share them with you`}${today}`,
     !food ? `Food: ${who} does not share it with you` : food.of ? `Food: ${of(food.days, food.of)} ${food.of === 1 ? 'day' : 'days'}${empty && food.days ? `, nothing on ${empty}` : ''}` : 'Food: a day counts once it is over',

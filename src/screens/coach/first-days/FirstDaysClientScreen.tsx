@@ -116,7 +116,7 @@ function Done({ page, who, goal, message, clientId, name }: { page: Page; who: s
       </View>
       <View>
         <Text style={[typography.bodySmall, ink]}>Averages of the days with food logged. Protein, carbs and fat in grams.</Text>
-        <CoachTable page={page} lines={(w) => weekLines(w, page, who).join(', ').replace(', Food', ', food')} />
+        <CoachTable page={page} lines={(w) => weekLines(w, page, who, true).join(', ').replace(', Food', ', food')} />
       </View>
       {both ? (
         <View>

@@ -10,7 +10,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { usePullToRefresh } from '../../ui/layout/StyleCPage';
 import { formatDate } from '../../utils/date';
 import { useStatusBarBand } from '../StatusBarBand';
-import { changeWords, columns, fourOf, goalName, leftOut, sameGoal, scanNumber, weekName, type Told } from './firstDaysWords';
+import { changeWords, columns, fourOf, goalName, kept, leftOut, sameGoal, scanNumber, weekName, type Told } from './firstDaysWords';
 
 const SEMI = { fontFamily: 'Inter_600SemiBold', fontWeight: '600' as const };
 const LINING = { fontVariant: ['lining-nums' as const] };
@@ -32,7 +32,7 @@ export function FirstDaysTop({ eyebrow, title, beside, line, coach = false, onBa
       </Pressable>
       {eyebrow ? <Text maxFontSizeMultiplier={1.4} style={[typography.eyebrow, coach ? { color: sc.data.leaf } : words]}>{eyebrow}</Text> : null}
       <View style={s.titleRow}>
-        <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} style={[coach ? typography.h1 : typography.display, LINING, s.title, { color: sc.textOnAccent }]}>{title}</Text>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} style={[coach || !beside && !children ? typography.h1 : typography.display, LINING, s.title, { color: sc.textOnAccent }]}>{title}</Text>
         {beside ? <Text maxFontSizeMultiplier={1.4} style={[typography.body, words]}>{beside}</Text> : null}
       </View>
       {line ? <Text style={[typography.bodySmall, words]}>{line}</Text> : null}
@@ -62,18 +62,18 @@ export function ThirtyDots({ day, of, done }: Pick<FirstDays, 'day' | 'of' | 'do
 }
 
 /** One thing that is counted: its name, what there is to say and do, and the number at the right. */
-export function CountedLine({ title, told, children, testID }: { title: string; told: Told; children?: React.ReactNode; testID: string }) {
+export function CountedLine({ title, told, first = false, children, testID }: { title: string; told: Told; /** Of the page: no line over it. */ first?: boolean; children?: React.ReactNode; testID: string }) {
   const sc = useTheme().semanticColors;
   return (
-    <View style={[s.part, s.line, { borderTopColor: sc.border }]} testID={testID}>
-      <View style={s.grow}>
-        <View accessible accessibilityLabel={[title, told.value, told.line].filter(Boolean).join(', ')}>
+    <View style={[s.part, { borderTopColor: sc.border }, first && s.first]} testID={testID}>
+      <View style={s.line}>
+        <View style={s.grow} accessible accessibilityLabel={[title, told.value, told.line].filter(Boolean).join(', ')}>
           <Text style={[typography.bodyMd, SEMI, { color: sc.textPrimary }]}>{title}</Text>
-          {told.line ? <Text style={[typography.body, { color: sc.textPrimary }]}>{told.line}</Text> : null}
+          {told.line ? <Text style={[typography.body, { color: sc.textPrimary }]}>{kept(told.line)}</Text> : null}
         </View>
-        {children}
+        {told.value ? <Text importantForAccessibility="no" accessibilityElementsHidden maxFontSizeMultiplier={1.5} style={[typography.h2, LINING, s.value, { color: sc.textPrimary }]}>{told.value}</Text> : null}
       </View>
-      {told.value ? <Text importantForAccessibility="no" accessibilityElementsHidden maxFontSizeMultiplier={1.5} style={[typography.h2, LINING, s.value, { color: sc.textPrimary }]}>{told.value}</Text> : null}
+      {children}
     </View>
   );
 }
@@ -118,7 +118,7 @@ export function FourNumbers({ week }: { week: FirstDaysWeek }) {
         {fourOf(week).map(({ label, is, goal }) => (
           <View key={label} style={s.one} accessible accessibilityLabel={[label, is, goal].filter(Boolean).join(', ')}>
             <Text style={[typography.bodySmall, SEMI, ink]}>{label}</Text>
-            <Text style={[typography.bodySmall, ink]}>{goal ? `${is} (${goal.replace(/ g$/, '\u00A0g')})` : is}</Text>
+            <Text style={[typography.bodySmall, ink]}>{goal ? kept(`${is} (${goal})`) : is}</Text>
           </View>
         ))}
       </View>
@@ -131,7 +131,7 @@ const KEYS = { two: ['calories', 'protein_g'], four: ['calories', 'protein_g', '
 const HEADS = { calories: 'Calories', protein_g: 'Protein', carbs_g: 'Carbs', fat_g: 'Fat' } as const;
 
 /** The client's table: a line for each week, calories and protein, then the goal. */
-export function WeekTable({ page }: { page: FirstDays }) {
+export function WeekTable({ page, head = 'Average a day' }: { page: FirstDays; head?: string }) {
   const sc = useTheme().semanticColors;
   const ink = { color: sc.textPrimary };
   const left = leftOut(page.weeks);
@@ -144,7 +144,7 @@ export function WeekTable({ page }: { page: FirstDays }) {
   );
   return (
     <View testID="first-days-weeks">
-      {row('Average a day', KEYS.two.map((k) => HEADS[k]), 'head')}
+      {row(head, KEYS.two.map((k) => HEADS[k]), 'head')}
       {page.weeks.filter((w) => w.days).map((w) => row(weekName(w, true), w.food?.average ? columns(w.food.average, KEYS.two, true) : ['No food added'], 'week'))}
       {page.goal ? row(goalName(page, 'Your goal'), columns(page.goal, KEYS.two, true), 'goal') : null}
       {left ? <Quiet>{left}</Quiet> : null}
@@ -197,8 +197,8 @@ export function ScanTable({ scans, onChange }: { scans: NonNullable<FirstDays['s
       <Pressable style={[place, s.dayTap]} onPress={() => onChange(which)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Change the scan of ${formatDate(day, 'long')}`} testID={`scan-change-${which}`}>{word}</Pressable>
     ) : <View style={place}>{word}</View>;
   };
-  const row = (name: string, a: number | null, b: number | null) => (a === null && b === null ? null : (
-    <View key={name} style={[s.block, { borderBottomColor: sc.border }]} accessible
+  const row = (name: string, a: number | null, b: number | null, last = false) => (a === null && b === null ? null : (
+    <View key={name} style={[s.block, { borderBottomColor: sc.border }, last && s.last]} accessible
       accessibilityLabel={`${name}: ${a === null ? 'not on the first sheet' : scanNumber(a)}, then ${b === null ? 'not on the second sheet' : scanNumber(b)}${a !== null && b !== null ? `, ${changeWords(a, b)}` : ''}`}>
       {over ? <Text style={[typography.bodySmall, ink]}>{name}</Text> : null}
       <View style={s.scan}>
@@ -216,8 +216,8 @@ export function ScanTable({ scans, onChange }: { scans: NonNullable<FirstDays['s
         {head('second', second.day)}
         <Text style={[typography.bodySmall, at[2], ink]}>Change</Text>
       </View>
-      {row('Body fat, %', first.body_fat_pct, second.body_fat_pct)}
-      {row('Lean mass, lb', first.lean_mass_lb, second.lean_mass_lb)}
+      {row('Body fat, %', first.body_fat_pct, second.body_fat_pct, first.lean_mass_lb === null && second.lean_mass_lb === null)}
+      {row('Lean mass, lb', first.lean_mass_lb, second.lean_mass_lb, true)}
     </View>
   );
 }
@@ -232,7 +232,7 @@ export function usePull(refetch: () => Promise<unknown>) {
 const s = StyleSheet.create({
   top: { marginHorizontal: -layout.gutter, paddingHorizontal: layout.gutter, paddingBottom: 20, gap: 6, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
   pull: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: 1000 },
-  back: { width: layout.touchMin, height: layout.touchMin, marginLeft: -10, justifyContent: 'center' },
+  back: { width: layout.touchMin, height: layout.touchMin, marginLeft: -7, justifyContent: 'center' },
   pressed: { opacity: 0.6 },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.md },
   title: { flexShrink: 1 },
@@ -242,6 +242,7 @@ const s = StyleSheet.create({
   ring: { borderWidth: 1 },
   today: { borderWidth: 2, transform: [{ scale: 1.15 }] },
   part: { paddingVertical: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 2 },
+  first: { borderTopWidth: 0 },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   grow: { flex: 1, minWidth: 0 },
   value: { fontSize: 26, lineHeight: 33, letterSpacing: 0.3 },
@@ -249,14 +250,15 @@ const s = StyleSheet.create({
   four: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, columnGap: spacing.md, marginTop: 8 },
   one: { flexGrow: 1, flexBasis: '44%', minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: layout.touchMin, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  goal: { borderBottomWidth: 0, marginHorizontal: -8, paddingHorizontal: 8 },
+  goal: { borderBottomWidth: 0, marginHorizontal: -8, paddingHorizontal: 8, marginBottom: spacing.sm, borderRadius: 8 },
   cell: { minWidth: 72 },
   right: { textAlign: 'right' },
   columns: { flexDirection: 'row' },
   column: { flex: 1 },
   block: { paddingVertical: 10, gap: 2, borderBottomWidth: StyleSheet.hairlineWidth },
   scan: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  scanHead: { borderBottomWidth: StyleSheet.hairlineWidth },
+  last: { borderBottomWidth: 0, paddingBottom: 0 },
+  scanHead: { minHeight: layout.touchMin, borderBottomWidth: StyleSheet.hairlineWidth },
   third: { flex: 1, minWidth: 0 },
   end: { alignItems: 'flex-end' },
   dayTap: { minHeight: layout.touchMin, justifyContent: 'center' },
