@@ -336,6 +336,7 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
 // ClientNavigator after Day1WinScreen completes. Only used for the Day 1 Win
 // hand-off; other navigation continues to flow through props/hooks.
 const navigationRef = createNavigationContainerRef<Record<string, object | undefined>>();
+(globalThis as any).__nav = navigationRef; // throwaway: the walk through every page
 
 // S-DUNNING: the payment-lockout state needs the focused route (it steps
 // aside on the screens a locked client can still use) and the three

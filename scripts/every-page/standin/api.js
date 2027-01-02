@@ -1,0 +1,9 @@
+// api.js: people speak to the real server through its own doors. const P=await person('a@b.c','pw'); await P('POST','/weight',{...})
+const B=`http://127.0.0.1:${process.env.RP_API}/api`,SUP=`http://127.0.0.1:${process.env.RP_SUP}`;const fs=require('fs');
+const raw=async(m,p,b,t,h={})=>{const r=await fetch(B+p,{method:m,headers:{...(m!=='GET'?{'idempotency-key':require('crypto').randomUUID()}:{}),...(b!==undefined?{'content-type':'application/json'}:{}),...(t?{authorization:'Bearer '+t}:{}),...h},body:b!==undefined?JSON.stringify(b):undefined});const x=await r.text();let d;try{d=JSON.parse(x)}catch{d=x}return [r.status,d]};
+const C=process.env.RP_CLOCK;const clock={get:()=>Number(fs.readFileSync(C).readBigInt64LE()),set:(s)=>{const b=Buffer.alloc(8);b.writeBigInt64LE(BigInt(Math.round(s)));const f=fs.openSync(C,'r+');fs.writeSync(f,b);fs.closeSync(f)},now:()=>new Date(Date.now()+(process.env.LD_PRELOAD?0:clock.get()*1000)),to:(iso)=>clock.set((new Date(iso).getTime()-Date.now())/1000)};
+const login=async(email,pw)=>{const [s,d]=await raw('POST','/auth/login',{email,password:pw});if(s>=300)throw new Error('login '+email+' '+s+' '+JSON.stringify(d).slice(0,300));return d};
+const quiet={on:false};
+const person=async(email,pw='Garden62!')=>{let t=null,at=0;const go=async(m,p,b,h)=>{if(!t||Math.abs(clock.now()-at)>40*60e3){const d=t?await(await fetch(SUP+'/__rig/login?email='+encodeURIComponent(email))).json():await login(email,pw);t=d.access_token;go.me??=d.user;at=clock.now()}const [s,d]=await raw(m,p,b,t,h);if(s>=300){go.bad=(go.bad||0)+1;if(!quiet.on)console.log('!!',s,m,p,JSON.stringify(d).slice(0,500),'<-',JSON.stringify(b||'').slice(0,200))}return d};go.again=()=>{t=null};go.email=email;await go('GET','/auth/me');return go};
+const confirm=(e)=>fetch(SUP+'/__rig/confirm?email='+encodeURIComponent(e)).then(r=>r.json());
+module.exports={raw,person,confirm,clock,login,quiet,SUP};
