@@ -203,7 +203,7 @@ describe('SleepConsistencyCard — facts without a score', () => {
     { spread: 60, nights: 7, expected: 'Bedtimes span 1h', window: '±30 min' },
     { spread: 150, nights: 7, expected: 'Bedtimes span 2h 30m', window: '±1h 15m' },
   ])('reports a $spread minute span without judgment', async ({ spread, nights, expected, window }) => {
-    const { getByTestId, getByText } = await render(
+    const { getByTestId, queryByText } = await render(
       <SleepConsistencyCard
         consistency={{ bedtimeSpreadMin: spread, wakeSpreadMin: 20, nights }}
         colors={testColors}
@@ -214,6 +214,6 @@ describe('SleepConsistencyCard — facts without a score', () => {
     expect(copy).not.toMatch(JUDGMENT_WORDS);
     expect(getByTestId('consistency-bedtime').props.children).toBe(window);
     expect(getByTestId('consistency-wake').props.children).toBe('±10 min');
-    expect(getByText(`Across the last ${nights} night${nights === 1 ? '' : 's'}`)).toBeTruthy();
+    expect(queryByText(/Across the last/)?.props.children?.join('') ?? null).toBe(nights ? `Across the last ${nights} night${nights === 1 ? '' : 's'}` : null);
   });
 });

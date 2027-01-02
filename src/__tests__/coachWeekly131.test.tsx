@@ -126,7 +126,7 @@ it('weekly training volume matches the persisted workout shown in Workouts', asy
   const view = await render(<WorkoutsTab
     workoutSessions={result.current.workoutSessions} colors={testColors} styles={styles}
   />);
-  expect(view.getByText('3375')).toBeTruthy();
+  expect(view.getByText('3,375')).toBeTruthy();
   expect(view.getByText('3 sets · 135 lb x 10, 135 lb x 10, 135 lb x 5')).toBeTruthy();
 });
 
@@ -168,7 +168,7 @@ it('Workouts uses lb while keeping the existing build action and set details', a
     onBuildWithAi={build} clientName="Test client"
   />);
   expect(view.getByText('Volume (lb)')).toBeTruthy();
-  expect(view.getByText('3375')).toBeTruthy();
+  expect(view.getByText('3,375')).toBeTruthy();
   await fireEvent.press(view.getByTestId('workouts-build-with-ai'));
   expect(build).toHaveBeenCalledTimes(1);
   expect(view.queryByText(/lbs/)).toBeNull();

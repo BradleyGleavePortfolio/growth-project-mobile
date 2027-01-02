@@ -100,7 +100,7 @@ describe('one visit is one step', () => {
     await open(start);
     await tap('Increase sets'); await tap('Decrease sets');
     expect(day).toBe(start);
-    await press('Seconds'); await press('Reps');
+    await press('Time'); await press('Reps');
     await type('Note for your client', 'Slow d', 'Slow ');
     await type('Load in pounds', '18', '185');
     expect(day).toBe(start);
@@ -108,26 +108,26 @@ describe('one visit is one step', () => {
     expect([day.rows[0].reps_or_duration_seconds, stepBack(day) === start]).toEqual([12, true]);
   });
   const unit = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
-  it('COACH-BUILDS: Seconds begins at 30, not at the reps; Reps gives the reps back, and Seconds the seconds the coach had set; a tap on the chosen one does nothing', async () => {
+  it('COACH-BUILDS: Time begins at 30, not at the reps; Reps gives the reps back, and Time the seconds the coach had set; a tap on the chosen one does nothing', async () => {
     const start = five({ reps_or_duration_seconds: 12 });
     const counts = () => [day.rows[0].unit, day.rows[0].reps_or_duration_seconds];
     await open(start);
     await unit('Reps');
     expect([day === start, told.mock.calls.length]).toEqual([true, 0]);
-    await unit('Seconds');
+    await unit('Time');
     expect([counts(), sees()]).toEqual([['seconds', 30], expect.stringContaining('3 sets of 30 seconds')]);
-    await unit('Seconds');
+    await unit('Time');
     expect([counts(), told.mock.calls.length]).toEqual([['seconds', 30], 1]);
-    await tap('Increase seconds', 3);
+    await tap('Increase time', 3);
     await unit('Reps'); expect([counts(), day === start]).toEqual([['reps', 12], true]);
-    await unit('Seconds'); expect(counts()).toEqual(['seconds', 45]);
-    await unit('Reps'); await fast(screen.getByText('Seconds'), 2); await unit('Reps');
+    await unit('Time'); expect(counts()).toEqual(['seconds', 45]);
+    await unit('Reps'); await fast(screen.getAllByText('Time')[0], 2); await unit('Reps');
     expect(day).toBe(start);
   });
   it('COACH-BUILDS: a row saved in seconds is not changed by opening it, and a wrong 3 by 10 seconds goes back to 10 reps', async () => {
     const start = five({ unit: 'seconds' });
     await open(start);
-    await unit('Seconds');
+    await unit('Time');
     expect([day === start, told.mock.calls.length]).toEqual([true, 0]);
     await unit('Reps');
     expect([day.rows[0].unit, day.rows[0].reps_or_duration_seconds]).toEqual(['reps', 10]);
@@ -258,7 +258,7 @@ describe('the weight', () => {
   ])('%s: untouched it is not sent; none gives back what none is there', async (_w, first, none, changes) => {
     const start = five(first as Partial<PlanRow>);
     await open(start);
-    await press('Seconds'); // a hold keeps its weight
+    await press('Time'); // a hold keeps its weight
     expect([day.rows[0].weight_lbs, load()]).toEqual([first.weight_lbs, first.weight_lbs ? '185' : 'none']);
     await press('Reps');
     await type('Load in pounds', '40', '');

@@ -234,7 +234,7 @@ describe("after Assign", () => {
 
   it("all went well: Done is the one green button, zeros are not written, days read as on the line below", async () => {
     const view = await today(["c1", "c2"], "Jordan", "priya");
-    expect([green(view), !!view.queryByLabelText(/^Assign to/), !!view.getByText("2 assigned")]).toEqual([["Done"], false, true]);
+    expect([green(view), !!view.queryByLabelText(/^Assign to/), view.getAllByText("2 assigned").length, view.queryByText("2 selected")]).toEqual([["Done"], false, 2, null]); // the heading and the foot
     expect(view.getAllByText("Assigned: 24 workouts, Mon, Jan 11 to Fri, Feb 19")).toHaveLength(2);
     await fireEvent.press(view.getByLabelText("Done"));
     expect([mockNavigation.goBack.mock.calls.length, sent().length]).toEqual([1, 1]);
@@ -251,11 +251,11 @@ describe("after Assign", () => {
   it("another client brings Assign back for that client alone: nobody is given it twice, whatever the key", async () => {
     const view = await today(["c1", "c2"], "Jordan", "priya");
     await box(view, "Marcus");
-    expect([green(view), !!view.queryByLabelText("Done")]).toEqual([["Assign to 1 client"], false]);
+    expect([green(view), !!view.queryByLabelText("Done"), !!view.getByText("3 selected")]).toEqual([["Assign to 1 client"], false, true]);
     mockAssign.mockResolvedValueOnce({ results: [{ client_id: "c3", status: "failed", message: "Try again" }] });
     await fireEvent.press(view.getByLabelText("Assign to 1 client"));
     await waitFor(() => view.getByLabelText("Retry 1 failed"));
-    expect([!!view.queryByLabelText("Done"), !!view.getByText("2 assigned \u00b7 1 failed")]).toEqual([false, true]);
+    expect([!!view.queryByLabelText("Done"), view.getAllByText("2 assigned \u00b7 1 failed").length]).toEqual([false, 2]);
     mockAssign.mockResolvedValueOnce(ok("c3"));
     await fireEvent.press(view.getByLabelText("Retry 1 failed"));
     await waitFor(() => view.getByLabelText("Done"));

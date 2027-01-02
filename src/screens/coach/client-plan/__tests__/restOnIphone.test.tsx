@@ -25,8 +25,8 @@ const given = (look: Pick<Look, 'drawn'>, row: Look['row'], onChange: Look['onCh
     row={row} note={{ value: '', max: 500, label: 'A label', spoken: 'A spoken name' }} can={{ up: true, down: true }} onChange={onChange}
     onNote={nothing} onMove={nothing} onSwap={nothing} onRemove={nothing} onClose={nothing} />
 );
-function Page({ first, ...look }: Pick<Look, 'drawn'> & { first: number }) {
-  const [row, setRow] = useState(() => rowWith(first));
+function Page({ first, timed, ...look }: Pick<Look, 'drawn'> & { first: number; timed?: number }) {
+  const [row, setRow] = useState<Look['row']>(() => ({ ...rowWith(first), ...(timed ? { unit: 'seconds', reps_or_duration_seconds: timed } : null) }));
   return given(look, row, (change) => setRow({ ...row, ...change }));
 }
 const client = new QueryClient();
@@ -152,25 +152,25 @@ describe.each(LOOKS)('as the phone lays it out, the page of %s', (_whose, look) 
   afterAll(() => Dimensions.set({ window: before, screen: before }));
   // Where "Rest (s)" has no room beside its buttons and "Rest" has, the label stays "Rest": else its line would turn on the tap.
   const NO_ROOM = ['320 at 1.3', '320 at 2', '360 at 2'];
-  it.each([320, 360, 390, 430].flatMap((width) => [0.82, 1, 1.3, 2].map((fontScale) => [width, fontScale] as const)))(
-    '%d wide, text times %d: a tap on the rest moves nothing and turns no line, and the label says that it is in seconds where it has the room', async (width, fontScale) => {
+  it.each([320, 360, 390, 430].flatMap((width) => [0.82, 1, 1.3, 2].flatMap((fontScale) => [[width, fontScale, 'Rest', '2 minutes'], [width, fontScale, 'Time', '45 seconds']] as const)))(
+    '%d wide, text times %d, %s: a tap on it moves nothing and turns no line, and the label says that it is in seconds where it has the room', async (width, fontScale, name, spoken) => {
       const window = { width, height: 844, scale: 3, fontScale };
       Dimensions.set({ window, screen: window });
-      await show(<Page {...look} first={120} />);
+      await show(<Page {...look} first={120} timed={name === 'Time' ? 45 : undefined} />);
       const laid = () => onPhone([known(within([screen.toJSON()].flat()[0] as unknown as Part, 'any-exercise-page')!)], window);
-      const labelOf = (all: Placed[]) => { const minus = all.findIndex((p) => nameOf(p) === 'Decrease rest'); return all.slice(0, minus).reverse().find((p) => p.part.type === 'Text' && said(p.part))!; };
+      const labelOf = (all: Placed[]) => { const minus = all.findIndex((p) => nameOf(p) === `Decrease ${name.toLowerCase()}`); return all.slice(0, minus).reverse().find((p) => p.part.type === 'Text' && said(p.part))!; };
       const closed = laid();
-      await fireEvent.press(screen.getByLabelText('Rest, 2 minutes'));
+      await fireEvent.press(screen.getByLabelText(`${name}, ${spoken}`));
       const open = laid();
       // All but what stands between minus and plus of the rest: its words with their button, or its box.
       const others = (all: Placed[]) => {
-        const [from, to] = ['Decrease rest', 'Increase rest'].map((name) => all.findIndex((p) => nameOf(p) === name));
+        const [from, to] = ['Decrease', 'Increase'].map((way) => all.findIndex((p) => nameOf(p) === `${way} ${name.toLowerCase()}`));
         const minus = partsOf(all[from].part);
         return all.filter((p, i) => i <= from || i >= to || minus.includes(p.part))
           .map(({ part, ...at }) => [part.props.testID ?? part.props.accessibilityLabel ?? part.type, ...[at.x, at.y, at.width, at.height].map((n) => Math.round(n * 10) / 10)].join(' '));
       };
       expect(others(open)).toEqual(others(closed));
-      expect([closed, open].map((all) => said(labelOf(all).part))).toEqual(['Rest', NO_ROOM.includes(`${width} at ${fontScale}`) ? 'Rest' : 'Rest (s)']);
+      expect([closed, open].map((all) => said(labelOf(all).part))).toEqual([name, NO_ROOM.includes(`${width} at ${fontScale}`) ? name : `${name} (s)`]);
       expect(Math.round(labelOf(open).height / (26 * fontScale))).toBe(1);
     });
 });

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme, ThemeColors } from '../../../theme/ThemeProvider';
+import { layout, radius } from '../../../theme/tokens';
 
 export function DateRangeSelector({
   selectedDays,
@@ -26,6 +27,8 @@ export function DateRangeSelector({
             selectedDays === opt.value && drStyles.chipActive,
           ]}
           onPress={() => onSelect(opt.value)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: selectedDays === opt.value }}
         >
           <Text
             style={[
@@ -46,14 +49,16 @@ export const makeDrStyles = (colors: ThemeColors) =>
   row: {
     flexDirection: 'row',
     gap: 8,
-    paddingHorizontal: 20,
     paddingBottom: 12,
   },
   chip: {
+    // As the chips of Logs (styles.foodReviewChip).
+    minHeight: layout.touchMin,
+    justifyContent: 'center',
     paddingVertical: 6,
     paddingHorizontal: 16,
-    borderRadius: 4, // radius.lg
-    backgroundColor: colors.surface,
+    borderRadius: radius.chip,
+    backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -65,7 +70,6 @@ export const makeDrStyles = (colors: ThemeColors) =>
     fontFamily: 'Inter_500Medium',
     fontSize: 12,
     fontWeight: '500',
-    letterSpacing: 0.4,
     color: colors.textSecondary,
   },
   chipTextActive: {
