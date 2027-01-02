@@ -18,6 +18,9 @@
  * today; a workout whose day cannot be read stays listed), "Full program" under the title opening Your weeks
  * (workouts/YourWeeksScreen.tsx). Your weeks' week rows open this page for one week (the `week` parameter, a Monday):
  * that week's workouts on main's cards under its span, no "Full program".
+ *
+ * CLIENT-MENDS-M: Train's row that leads here counts every finished workout, so Completed lists every one, the newest
+ * first. A finished one is a row without exercises: what was planned is not what was done; its own page shows that.
  */
 
 import React, { useCallback, useMemo } from 'react';
@@ -67,7 +70,7 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
   // WINDOW-1, or the one week a Your weeks row opened; then main's two lists in main's order.
   const shown = useMemo(() => listRows(sorted, today, week), [sorted, today, week]);
   const pending = shown.filter((a) => !a.completed_at);
-  const completed = shown.filter((a) => !!a.completed_at);
+  const completed = (week ? shown : [...sorted].reverse()).filter((a) => !!a.completed_at);
 
   const handleOpenAssignment = useCallback(
     (a: ClientWorkoutAssignmentWithPlan) => {
@@ -160,9 +163,10 @@ function prescriptionText(exercise: AssignmentExercise, bodyWeight: Record<strin
 /** The prescription and its exercise names, as the detail screen shows and starts them (K3FIX-SNAPSHOT). */
 function usePlan(a: Assignment) {
   const plan = useMemo(() => assignmentPrescription(a), [a]);
-  const exerciseIds = useMemo(() => plan.exercises.map((e) => e.exercise_external_id), [plan]);
+  const listed = useMemo(() => (a.completed_at ? [] : plan.exercises), [a, plan]);
+  const exerciseIds = useMemo(() => listed.map((e) => e.exercise_external_id), [listed]);
   const { names, bodyWeight } = useExerciseNames(exerciseIds);
-  return { plan, prescribed: plan.exercises, names, bodyWeight };
+  return { plan, listed, names, bodyWeight };
 }
 
 function AssignmentCard({
@@ -177,7 +181,7 @@ function AssignmentCard({
   onPress: () => void;
 }) {
   // K3FIX-SNAPSHOT: the same prescription the detail screen shows and starts.
-  const { plan, prescribed, names, bodyWeight } = usePlan(a);
+  const { plan, listed, names, bodyWeight } = usePlan(a);
   const name = drawnPlanName(plan.name, 'card');
   return (
     <Pressable
@@ -190,7 +194,7 @@ function AssignmentCard({
       accessibilityLabel={`Open workout ${name}`}
     >
       {/* C2_history's row: the day over the name and its lines, the chevron at the right (cols 708-720). */}
-      <View style={[styles.headerRow, prescribed.length > 0 && styles.headerOverRows]}>
+      <View style={[styles.headerRow, listed.length > 0 && styles.headerOverRows]}>
         <View style={styles.headerText}>
           <Text style={[typography.eyebrow, { color: sc.textMuted }]}>
             {formatScheduled(a.scheduled_for)}
@@ -202,7 +206,7 @@ function AssignmentCard({
             {formatPlanType(plan.type)}
             {plan.durationMinutes ? ` • about ${plan.durationMinutes} min` : ''}
             {' • '}
-            {prescribed.length} exercise{prescribed.length === 1 ? '' : 's'}
+            {plan.exercises.length} exercise{plan.exercises.length === 1 ? '' : 's'}
           </Text>
           {a.completed_at && a.post_rpe !== null ? (
             <Text style={[typography.bodySmall, { color: sc.textMuted }]}>
@@ -212,8 +216,8 @@ function AssignmentCard({
         </View>
         <Ionicons name="chevron-forward" size={20} color={sc.textPrimary} accessibilityElementsHidden importantForAccessibility="no" />
       </View>
-      {prescribed.map((exercise, index) => (
-        <View key={exercise.order} style={[styles.exerciseRow, index === prescribed.length - 1 && styles.lastRow]}>
+      {listed.map((exercise, index) => (
+        <View key={exercise.order} style={[styles.exerciseRow, index === listed.length - 1 && styles.lastRow]}>
           <Text style={[typography.h4, { color: sc.textPrimary }]}>
             {names[exercise.exercise_external_id] || `Exercise ${index + 1}`}
           </Text>
