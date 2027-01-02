@@ -23,6 +23,7 @@ import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
 import api, { logApi } from '../../services/api';
 import { mealTemplatesApi } from '../../api/mealTemplatesApi';
 import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
+import { useMealPlanInFront } from '../../hooks/useMealPlanInFront';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import HapticPressable from '../HapticPressable';
 import PlanFoods from '../mealplan/PlanFoods';
@@ -166,6 +167,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
     staleTime: 5 * 60 * 1000,
     enabled: p.coached,
   });
+  useMealPlanInFront();
   const coach = useQuery({
     queryKey: ['clients', 'me', 'coach'],
     queryFn: () => api.get<{ name?: string }>('/v1/clients/me/coach').then((r) => r.data),

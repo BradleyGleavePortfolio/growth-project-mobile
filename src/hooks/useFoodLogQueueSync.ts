@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { mealTemplatesApi } from '../api/mealTemplatesApi';
 import {
   readPendingFoodLogCount,
   subscribePendingFoodLogs,
   syncFoodLogQueue,
 } from '../services/foodLogSync';
 import { rereadMealPlanOnScreen } from '../services/mealPlanRefresh';
-
-/** The plan read every reader of ['meal-plan', 'today', day] makes (FoodDayView.tsx, useMealTemplates.ts). */
-const readPlanDay = (date?: string) => mealTemplatesApi.todayForClient(date).then((r) => r.data);
+import { readPlanDay } from './useMealPlanInFront';
 
 /**
  * Sends foods saved offline whenever they may finally reach the server:

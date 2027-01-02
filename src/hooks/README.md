@@ -28,6 +28,7 @@ React hooks shared across screens. Two flavours: thin `useQuery` / `useMutation`
 | --- | --- |
 | `useApi.ts` | The big one — every backend-backed feature has a hook here. Convention: `['feature', 'sub', ...args]` query keys; mutations invalidate the broadest reasonable prefix. Migrated from local-SQLite-direct calls under Fix #2. |
 | `useFoodDay.ts` | DAY-READ-REST-M: a page's day of food, the one way: the server's log (`useTodayLog`) with the foods it has saved or taken out since (`clientStore.answeredFoods`) and the ones that wait on this phone, as the Food page counts them. For the meal plan page, a plan meal's own page, the Kitchen and Macro targets; Food this week counts its seven days with `foodDayOf`. A page never reads `/log/daily` with a call of its own. |
+| `useMealPlanInFront.ts` | PAIR-MENDS-M: a page with the coach's meal plan (the Food day, a plan meal's own page, the meal plan page) reads it again each time it comes to the front, quietly; a read that fails changes nothing. Holds `readPlanDay`, which the return from the background uses too. Test: `src/screens/client/__tests__/FoodDayPlanKeep.switchOn.test.tsx`. |
 | `useClientData.ts` | Aggregated client-side reads used by Home / Progress screens. |
 | `useCoachData.ts` | Aggregated coach-side reads used by ClientDetail / Dashboard. |
 
