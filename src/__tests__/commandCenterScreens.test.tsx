@@ -366,6 +366,17 @@ describe('WinStreaksScreen', () => {
 
 // ─── InboxScreen ──────────────────────────────────────────────────────────────
 describe('InboxScreen', () => {
+  it('says "You" only before what the coach wrote last, never before a message of the client', async () => {
+    const row = (id: string, over: object) => ({ thread_id: id, client_id: id, client_name: `Client ${id}`, last_message_at: '2026-11-13T09:00:00.000Z', unread_count: 0, is_coach_turn: true, ...over });
+    (commandCenterApi.getInbox as jest.Mock) = mockResolved({ total_unread: 1, threads: [
+      row('read', { last_message_preview: 'Is this enough protein?' }),
+      row('new', { last_message_preview: 'Back on Thursday.', unread_count: 1 }),
+      row('mine', { last_message_preview: 'See you Monday.', is_coach_turn: false }),
+    ] });
+    const { findByText } = await render(<InboxScreen />);
+    for (const words of ['Is this enough protein?', 'Back on Thursday.', 'You: See you Monday.']) expect(await findByText(words)).toBeTruthy();
+  });
+
   it('renders loading state initially', async () => {
     (commandCenterApi.getInbox as jest.Mock).mockReturnValue(new Promise(() => {}));
     const { getByTestId } = await render(<InboxScreen />);
