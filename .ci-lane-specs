@@ -1,0 +1,5 @@
+src/__tests__/coachHomeV11.test.tsx
+src/__tests__/commandCenterNavigation.test.tsx
+src/__tests__/coachHomeCards134.test.tsx
+src/navigation/__tests__/communityAlertM.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
