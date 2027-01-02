@@ -75,9 +75,12 @@ function inDunning(status: ClientDunningStatus | null | undefined): boolean {
   return Boolean(status?.enabled && (status.state === 'past_due' || status.state === 'locked'));
 }
 
-/** What this screen will do with the money, said before the client acts. */
-export function updateCardIntro(status: ClientDunningStatus | null | undefined): string {
-  const amount = formatDunningAmount(status?.amount_cents ?? null, status?.currency ?? null);
+/**
+ * What this screen will do with the money, said before the client acts. MONEY-WALK: the status names one missed
+ * payment, `due` is what the server says a card pays now. The sentence and the figure name that one amount only.
+ */
+export function updateCardIntro(status: ClientDunningStatus | null | undefined, due: string | null = null): string {
+  const missed = formatDunningAmount(status?.amount_cents ?? null, status?.currency ?? null);
   const coach = status?.coach_name ?? 'your coach';
   if (inDunning(status) && isRefundCycle(status)) {
     if (status?.billing_paused === false) {
@@ -91,20 +94,19 @@ export function updateCardIntro(status: ClientDunningStatus | null | undefined):
     // R-DISPUTE-PAUSE (B-353-3 / B-353-7): the three facts; no charge, no
     // comeback, no support fix and no future-payment line are promised.
     // B-353-8: a dispute or inquiry, never "took back" (an inquiry moves no money).
-    return `Your bank opened a dispute or inquiry about a payment${amount ? ` of ${amount}` : ''} to ${coach}. ${disputePauseFacts(
+    return `Your bank opened a dispute or inquiry about a payment${missed ? ` of ${missed}` : ''} to ${coach}. ${disputePauseFacts(
       status?.coach_name,
       disputeScope(status),
     )}`;
   }
-  if (inDunning(status) && status?.state === 'locked') {
-    return amount
-      ? `Your payment of ${amount} to ${coach} did not go through, so your plan is paused. Add a card that works and ${amount} is charged to it right away. Your plan comes back as soon as it clears.`
-      : `Your last payment to ${coach} did not go through, so your plan is paused. Add a card that works and the open balance is charged to it right away. Your plan comes back as soon as it clears.`;
+  const unpaid = `${missed && (due ?? missed) === missed ? `Your payment of ${missed}` : 'Your last payment'} to ${coach} did not go through`;
+  const charged = `Add a card that works and ${due ?? missed ?? 'the open balance'} is charged to it right away.`;
+  // A plan closed for this payment is paused, also while another plan of the client keeps the app open.
+  if (inDunning(status) && (status?.state === 'locked' || status?.plan_closed)) {
+    return `${unpaid}, so your plan is paused. ${charged} Your plan comes back as soon as it clears.`;
   }
   if (inDunning(status)) {
-    return amount
-      ? `Your payment of ${amount} to ${coach} did not go through. Add a card that works and ${amount} is charged to it right away. You keep full access while you sort it out.`
-      : `Your last payment to ${coach} did not go through. Add a card that works and the open balance is charged to it right away. You keep full access while you sort it out.`;
+    return `${unpaid}. ${charged} You keep full access while you sort it out.`;
   }
   return 'Add a new card for your plan. If a payment is overdue, it is charged to this card right away. Otherwise your next payment will use it.';
 }
@@ -133,11 +135,15 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
   const [pending, setPending] = useState<Pending>(null);
   // The total read before the card form is what a card would pay, until a part of it went through or a new amount waits for a yes.
   const quoteTotal = formatDunningTotals(quote?.totals ?? []);
+  /** What the server says is due now: a new amount that waits for a yes, the rest once a part was paid, or the total read before the card form. */
+  const newest = pending?.kind === 'approval' ? pending.quote.totals : result?.response.paid_totals.length ? result.response.due_totals : [];
+  const due = formatDunningTotals(newest) ?? quoteTotal;
   const quoteStale =
     Boolean(result?.response.paid_totals.length) ||
     (pending?.kind === 'approval' && formatDunningTotals(pending.quote.totals) !== quoteTotal);
   const approvedRef = useRef<ApprovedInvoice[]>([]);
   const autostarted = useRef(false);
+  const pressed = useRef(Boolean(route?.params?.autostart));
   // B-353-2: every action is owned by this mounted screen and the auth
   // generation it started under. After any await, a retired owner writes no
   // state, shows nothing, and starts no further request or native step.
@@ -232,6 +238,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
   const startCard = useCallback(
     () =>
       run('card', async (isCurrent) => {
+        pressed.current = true;
         setResult(null);
         setPending(null);
         if (quoteStale) setQuote(null); // the old total does not come back while the new one is read
@@ -297,6 +304,28 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
       void startCard();
     }
   }, [route?.params?.autostart, startCard]);
+
+  // The email, a push and the payment notice open this page without the press: what a card pays now is read for the first
+  // look too, and again with each new status, until the press reads it for the card form. Not read: the status speaks.
+  const owes = inDunning(status) && !isDisputeCycle(status) && !isRefundCycle(status);
+  useEffect(() => {
+    if (pressed.current) return undefined;
+    if (!owes) {
+      setQuote(null);
+      return undefined;
+    }
+    const isCurrent = claimOwner();
+    let newestRead = true;
+    dunningApi.getPaymentQuote().then(
+      (read) => {
+        if (newestRead && !pressed.current && isCurrent()) setQuote(read);
+      },
+      () => undefined,
+    );
+    return () => {
+      newestRead = false;
+    };
+  }, [claimOwner, owes, status]);
 
   const leave = useCallback(() => {
     if (navigation?.canGoBack?.()) navigation.goBack?.();
@@ -492,7 +521,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
         </View>
       ) : null}
       <Text style={[payText.body, { color: ink.body }]} testID="update-card-intro">
-        {updateCardIntro(status)}
+        {updateCardIntro(status, due)}
       </Text>
       {cardOnFile || figure ? (
         <PayCard edge="top">

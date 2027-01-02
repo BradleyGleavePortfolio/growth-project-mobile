@@ -349,13 +349,17 @@ export default function ClientPackagesScreen() {
   // B-402-1: after End my plan / Keep my plan succeeds, Current plan, the
   // buy buttons and the second-plan notice re-read payment status. Only the
   // status is re-read: bumping plansTick would clear the panel's receipt.
+  // MONEY-WALK: an unpaid plan that was ended asks for no payment any more, so the payment card above re-reads too.
+  const dunning = useDunning();
+  const refreshDunning = dunning?.refresh;
   const onPlanChanged = useCallback(() => {
     void read('plan');
     void refreshEntitlement().catch(() => false);
-  }, [read, refreshEntitlement]);
+    void refreshDunning?.();
+  }, [read, refreshDunning, refreshEntitlement]);
   const { appearance, colorScheme } = usePaymentSheetAppearance();
   // A failed payment, not a pause after a refund or a dispute: only then a new card helps.
-  const owed = useDunning()?.status;
+  const owed = dunning?.status;
   const paymentFailed = !!owed?.enabled && owed.state !== 'none' && owed.kind === 'payment';
   const purchase = usePackagePurchase({
     surface: 'plans',
