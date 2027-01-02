@@ -558,6 +558,7 @@ describe('no signal: the chat read before is on the page', () => {
     await sendText(u, 'written in the gym');
     expect(await u.findByText('Waiting to send')).toBeTruthy();
     mockList.mockImplementation(async () => ({ data: [row({ id: 'm1', sender_id: 'coach-9', body: 'from the coach' })] }));
+    mockCoachGet.mockResolvedValue(coach('Coach Nine')); // the outbox asks who the coach is before it sends
     serve('ok');
     await net(ON);
     await waitFor(() => expect(delivered).toEqual(['written in the gym']));
