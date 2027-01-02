@@ -570,6 +570,8 @@ export default function PurchaseUnpackScreen() {
         'Home',
       );
     }
+    // And this page goes, unseen behind Home: the You tab opens on its own first page again (PAIR-MENDS-M).
+    (navigation as unknown as { popToTop?: () => void }).popToTop?.();
   }, [navigation]);
 
   const onGoToDeliverables = useCallback(() => {
