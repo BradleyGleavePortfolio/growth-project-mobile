@@ -3,8 +3,9 @@
  * health store, the server's answers and the way out to other apps are stand-ins.
  */
 import React from 'react';
-import { AppState, Linking, Platform, Text } from 'react-native';
+import { AppState, Dimensions, Linking, Platform, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -38,6 +39,7 @@ import WatchQuietScreen, { lastRead } from '../WatchQuietScreen';
 import { sleepLeads } from '../useGuide';
 import { readWatchGuide } from '../guideState';
 import { watchesFor } from '../watches';
+import { onPhone, type Part } from '../../../../../testSupport/phoneScreen';
 
 let mockUser: { id: string; coach_id: string | null } = { id: 'u1', coach_id: 'k1' };
 let mockConnections: object[] = [];
@@ -69,6 +71,7 @@ afterAll(() => { Platform.OS = os; Object.defineProperty(Platform, 'Version', { 
 async function open(name = 'WatchGuide', params?: object) {
   const at = [{ name: 'HomeMain' }, { name, params }];
   await render(
+    <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: 24, left: 0, right: 0 }}>
       <NavigationContainer initialState={{ routes: at, index: 1 }}>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           <Stack.Screen name="HomeMain">{() => <Text>Home page</Text>}</Stack.Screen>
@@ -76,7 +79,8 @@ async function open(name = 'WatchGuide', params?: object) {
           <Stack.Screen name="WatchGuide" component={WatchGuideScreen} />
           <Stack.Screen name="WatchQuiet" component={WatchQuietScreen} />
         </Stack.Navigator>
-      </NavigationContainer>,
+      </NavigationContainer>
+    </SafeAreaInsetsContext.Provider>,
   );
 }
 const press = async (name: string) => { await fireEvent.press(await screen.findByRole('button', { name })); };
@@ -204,4 +208,36 @@ it('each phone is offered only what works with it, and no step is claimed that t
   expect(watchesFor('android').map((w) => w.id)).toEqual(['galaxy', 'garmin', 'fitbit', 'pixel', 'oura', 'whoop', 'polar', 'amazfit', 'other', 'phone']);
   const byId = (id: string) => watchesFor('android').find((w) => w.id === id)?.android;
   expect([byId('garmin')?.steps, byId('amazfit')?.steps, byId('amazfit')?.sure]).toEqual(['look', 'look', false]);
+});
+
+// The drawing's small phone: 360 x 640 with letters at 130 percent, laid out by the phone's own engine.
+it('a small phone with large letters: the step, the numbers and where the nights stopped stand over the button, not under it', async () => {
+  const window = Dimensions.get('window');
+  const size = { width: 360, height: 640, scale: 3, fontScale: 1.3 };
+  await act(async () => { Dimensions.set({ window: size, screen: size }); });
+  const words = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(words).join(''));
+  // How far the last line of these words ends over the button's upper edge.
+  const room = (page: string, text: string, button: string): number => {
+    const find = (p: Part | string): Part | undefined => (typeof p === 'string' ? undefined : p.props.testID === page ? p : p.children?.map(find).find(Boolean));
+    const all = onPhone([([screen.toJSON()].flat() as unknown as Part[]).map(find).find(Boolean)!], size);
+    const at = all.filter((a) => a.part.type === 'Text' && words(a.part).startsWith(text)).pop()!;
+    return all.find((a) => a.part.props.accessibilityLabel === button)!.y - at.y - at.height;
+  };
+  await open('WatchGuide', { page: 'steps', watch: 'galaxy' });
+  await title('Let Samsung Health share your numbers');
+  const over = [room('watch-guide', 'Tap Samsung Health.', 'Open Samsung Health')];
+  await screen.unmount();
+  mockConnections = [{ id: 'c1', provider: 'HEALTH_CONNECT', status: 'connected', last_synced_at: null }];
+  mockSeries = { SLEEP_RECOVERY: night(0), HEALTH_FITNESS: [series('STEPS', { from: day(0), value: 812 }), series('HEART_RATE_BPM', { from: day(0), value: 64 })] };
+  await open('WatchGuide', { page: 'result', watch: 'galaxy' });
+  await title('Your first night is in');
+  over.push(room('watch-guide', 'steps so far today', 'Done'));
+  await screen.unmount();
+  await AsyncStorage.setItem('wearables_on_device:guide:u1', JSON.stringify({ watch: 'galaxy', at: 'connected', on: day(9) }));
+  mockSeries = { SLEEP_RECOVERY: night(3, 4) };
+  await open('WatchQuiet');
+  await screen.findByText('Your nights may be waiting here');
+  over.push(room('watch-quiet', 'Your nights may be waiting here', 'Open Samsung Health') - 74); // the tab bar stands under this page
+  await act(async () => { Dimensions.set({ window, screen: window }); });
+  expect(over.map((n) => n > 0)).toEqual([true, true, true]);
 });
