@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { Platform, Text } from 'react-native';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackHeaderProps } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import ExerciseDetailScreen from '../ExerciseDetailScreen';
@@ -14,7 +14,7 @@ jest.mock('expo-video', () => jest.requireActual('../../../testSupport/fakeVideo
 jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: () => Promise.reject({ response: { status: 404 } }), defaults: { baseURL: 'http://test.local' } } }));
 
 const Stack = createNativeStackNavigator();
-const ref = createNavigationContainerRef();
+const ref = createNavigationContainerRef<ParamListBase>();
 let options: NativeStackHeaderProps['options'] = {};
 /** Hears what the page asks of the phone's bar; the library draws the left side itself. */
 function Bar(props: NativeStackHeaderProps) {
