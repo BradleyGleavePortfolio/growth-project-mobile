@@ -185,14 +185,15 @@ export function CoachTable({ page, lines }: { page: FirstDays; lines: (w: FirstD
 export function ScanTable({ scans, onChange }: { scans: NonNullable<FirstDays['scans']>; onChange?: (which: Scan) => void }) {
   const sc = useTheme().semanticColors;
   const { width, fontScale } = useWindowDimensions();
-  const over = width / fontScale < 320; // the name of a line goes over its numbers, which then share the whole width
-  const at = [over ? s.third : s.cell, over ? [s.third, s.right] : [s.cell, s.right], over ? [s.third, s.right] : [s.cell, s.change, s.right]];
   const ink = { color: sc.textPrimary };
+  const over = width / fontScale < 320; // the name of a line goes over its numbers, which then share the whole width
+  const room = over ? s.third : s.cell;
+  const change = [typography.bodySmall, over ? s.third : s.change, s.right, ink];
   const { first, second } = scans;
   if (!first || !second) return null;
   const head = (which: Scan, day: string) => {
     const word = <Text style={[typography.bodySmall, ink, onChange && s.tapped]}>{formatDate(day, 'short')}</Text>;
-    const place = [at[which === 'first' ? 0 : 1], over && which === 'first' ? null : s.end];
+    const place = [room, over && which === 'first' ? null : s.end];
     return onChange ? (
       <Pressable style={[place, s.dayTap]} onPress={() => onChange(which)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Change the scan of ${formatDate(day, 'long')}`} testID={`scan-change-${which}`}>{word}</Pressable>
     ) : <View style={place}>{word}</View>;
@@ -203,8 +204,8 @@ export function ScanTable({ scans, onChange }: { scans: NonNullable<FirstDays['s
       {over ? <Text style={[typography.bodySmall, ink]}>{name}</Text> : null}
       <View style={s.scan}>
         {over ? null : <Text style={[typography.bodySmall, s.grow, ink]}>{name}</Text>}
-        {[a, b].map((n, i) => <Text key={i} maxFontSizeMultiplier={1.5} style={[typography.h3, LINING, at[i], !over && s.right, ink]}>{n === null ? '-' : scanNumber(n)}</Text>)}
-        <Text style={[typography.bodySmall, at[2], ink]}>{a !== null && b !== null ? changeWords(a, b) : ''}</Text>
+        {[a, b].map((n, i) => <Text key={i} maxFontSizeMultiplier={1.5} style={[typography.h3, LINING, room, !(over && i === 0) && s.right, ink]}>{n === null ? '-' : scanNumber(n)}</Text>)}
+        <Text style={change}>{a !== null && b !== null ? changeWords(a, b) : ''}</Text>
       </View>
     </View>
   ));
@@ -214,7 +215,7 @@ export function ScanTable({ scans, onChange }: { scans: NonNullable<FirstDays['s
         {over ? null : <View style={s.grow} />}
         {head('first', first.day)}
         {head('second', second.day)}
-        <Text style={[typography.bodySmall, at[2], ink]}>Change</Text>
+        <Text style={change}>Change</Text>
       </View>
       {row('Body fat, %', first.body_fat_pct, second.body_fat_pct, first.lean_mass_lb === null && second.lean_mass_lb === null)}
       {row('Lean mass, lb', first.lean_mass_lb, second.lean_mass_lb, true)}
