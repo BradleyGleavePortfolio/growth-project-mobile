@@ -216,7 +216,7 @@ const makeStyles = (colors: ThreadColors) =>
 
     body: { ...typography.body, color: colors.textPrimary },
     bodyMe: { color: colors.textPrimary },
-    bodyDeleted: { fontStyle: 'italic', color: colors.textMuted },
+    bodyDeleted: { color: colors.textMuted },
 
     time: { ...typography.bodySmall, fontSize: 13, color: colors.textMuted, marginTop: 4, alignSelf: 'flex-end', fontVariant: ['tabular-nums'] },
     timeMe: { color: colors.textMuted },

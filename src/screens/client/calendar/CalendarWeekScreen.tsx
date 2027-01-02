@@ -427,7 +427,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
         </View>
         <View style={styles.header} accessibilityRole="tablist">
           <View style={styles.tabs}>{tab(c['C4-S-80'], !month, null)}{tab(c['C4-S-81'], !!month, monthStart(selected))}</View>
-          {month ? null : <Text style={[styles.small, { color: sc.textOnMastheadMuted }]}>{dayDate(days[0]).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>}
+          {month ? null : <Text style={[styles.small, { color: sc.textOnMastheadMuted }]}>{dayDate(selected).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>}
         </View>
         {month ? <View style={[styles.header, styles.monthHead]}>
           <Text accessibilityRole="header" style={[styles.sessionTitle, styles.grow, { color: sc.textOnAccent }]}>
@@ -503,10 +503,10 @@ const styles = StyleSheet.create({
   session: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, borderLeftWidth: 3, borderLeftColor: colors.camel,
     padding: spacing.lg, marginBottom: spacing.lg, minHeight: 44 },
   sessionTitle: { ...typography.h2 },
-  coachWords: { ...typography.h3, fontStyle: 'italic', marginTop: spacing.md },
+  coachWords: { ...typography.h3, marginTop: spacing.md },
   daySection: { marginTop: spacing.lg },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
-  date: { ...typography.h3, fontStyle: 'italic', flexShrink: 1 },
+  date: { ...typography.h3, flexShrink: 1 },
   dateRule: { flex: 1, height: StyleSheet.hairlineWidth, minWidth: spacing.lg },
   icon: { width: 40, height: 40, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   restRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },

@@ -29,9 +29,12 @@ const wait = (visible) => ({ extendedWaitUntil: { visible, timeout: 60000 } });
 const see = (...words) => wait(`[\\s\\S]*(${words.map(plain).join('|')})[\\s\\S]*`);
 const toEnd = { repeat: { times: 5, commands: [{ swipe: { start: '50%,70%', end: '50%,25%', duration: 250 } }] } };
 
+/** A measure as it is drawn, and as the phone speaks it: the walker reads the spoken name of a row ("67 of 100 ounces"). */
+const spoken = (words) => (/ oz$/.test(words) ? [words, words.replace(/oz$/, 'ounces')] : [words]);
+
 /** The ten pages of the stand-in: a picture of the top; then every word that must be there, the end of the page, a picture. */
 const pagesOf = (audience) => screens.exports.SCREENSHOT_TARGETS.filter((t) => t.audience === audience).map((t) => {
-  const words = [[t.readyText, t.readyTextSwitchOn].filter(Boolean), ...(t.alsoReadyText ?? []).map((w) => [w])];
+  const words = [[t.readyText, t.readyTextSwitchOn].filter(Boolean), ...(t.alsoReadyText ?? []).map(spoken)];
   // On a small phone some of them are below the glass: scrolled to, down and then up again, for the list is not in the
   // order of the page.
   const find = (any) => [['DOWN', true], ['UP', false]].map(([direction, optional]) => ({ scrollUntilVisible: {
@@ -59,7 +62,7 @@ const to = (what, foot = row('Home')) => {
 };
 const step = (page, route, ...what) => ({ page, route, do: what.flat() });
 
-const SETTINGS = { ...row('Settings'), below: row('Fasting') }; // the row, not the heading of the same name
+const SETTINGS = 'you-row-Settings'; // the row of You, not the heading of the same name over it
 const CLIENT = [
   { name: 'food', open: '04-food', steps: [
     step('food-day', 'FoodDay', see('Oats with berries')),
@@ -76,7 +79,7 @@ const CLIENT = [
     step('workout-set-done', 'ActiveWorkout', tap('line-button'), see('Start set 2')),
     step('workout-dots', 'ActiveWorkout', tap('line-dots'), see('Save for later')),
     step('workout-finished', 'ActiveWorkout', tap('line-finish'), see('Send to Sam')),
-    step('workout-sent', 'WorkoutMain', tap('line-button'), see('2 of 4 done'), seeId('train-start')),
+    step('workout-sent', 'WorkoutMain', tap('line-button'), see('2 of 4 done'), seeId('train-see')), // done for today: no Start, "See the workout"
   ] },
   { name: 'messages', open: '05-messages', steps: [
     step('message-typed', 'Messages', see('Traveling Thursday'), press('Message text'),
@@ -86,7 +89,7 @@ const CLIENT = [
   // Roman's three pages and tips (src/tour/tourTips.ts), brought back in Settings: the pages over Home first, then one card
   // on each page the first time it is opened, and Home's after another one. "Got it" is tapped once; the others end when the tab is left.
   { name: 'tour', open: '01-home', steps: [
-    step('tour-settings', 'Settings', see('Message Sam'), whole('You'), to(SETTINGS), { tapOn: SETTINGS }, to('tutorial-settings-button')),
+    step('tour-settings', 'Settings', see('Message Sam'), whole('You'), to(SETTINGS), tap(SETTINGS), to('tutorial-settings-button')),
     step('tour-story', 'HomeMain', tap('tutorial-settings-button'), see('I am Roman.')),
     step('tour-story-coach', 'HomeMain', tap('tour-story-next'), see('Sam and Roman')),
     step('tour-story-tips', 'HomeMain', tap('tour-story-next'), see('One thing at a time')),
@@ -96,7 +99,8 @@ const CLIENT = [
     step('tour-food', 'FoodDay', whole('Log food'), see('This is Food')),
     step('tour-calendar', 'CalendarHome', whole('Calendar'), see('This is Calendar')),
     step('tour-you', 'MoreIndex', whole('You'), whole('You'), see('This is You')), // the first tap comes back to Settings, the second to the top
-    step('tour-home', 'HomeMain', whole('Home'), see('Ask me about your plan any time')),
+    // Home asks for notifications first, and its tip comes once that is answered. A second try finds it answered.
+    step('tour-home', 'HomeMain', whole('Home'), { tapOn: { ...row('Not now'), optional: true } }, see('Ask me about your plan any time')),
     step('tour-end', 'HomeMain', tap('tour-tip-ok'), see('Message Sam')),
   ] },
   { name: 'roman', open: '02-roman', steps: [

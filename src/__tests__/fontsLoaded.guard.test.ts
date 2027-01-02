@@ -81,3 +81,26 @@ describe('every Inter and Cormorant Garamond face the app names is one it loads'
     ]);
   });
 });
+
+/**
+ * DEVICE-MENDS-M: on Android the day headings of the client's calendar stood in the phone's own slanted letters. Each face
+ * is loaded as the upright, regular one of its name (expo-font, setTypeface NORMAL). Asked for that name slanted or bold,
+ * Android finds no file and takes its own letters (ReactFontManager.kt); an iPhone draws the file it has. A slanted text
+ * names a slanted face (useCoachItalic), and a bold one a bold face.
+ */
+describe('no text asks for an app face in a style that Android has no file for', () => {
+  const asks = (words: RegExp) => sources(path.join(ROOT, 'src')).filter((file) => words.test(fs.readFileSync(file, 'utf8')))
+    .map((file) => path.relative(ROOT, file).split(path.sep).join('/')).sort();
+
+  it('slanted (beyond the listed ones)', () => {
+    expect(asks(/fontStyle: *['"](italic|oblique)|fontStyle=["']italic/)).toEqual([
+      'src/components/messaging/RomanDraftMark.tsx', // drawn slanted on purpose: Inter would need a slanted face
+      'src/screens/client/habits/ring/HabitsRing.tsx', // drawn slanted on purpose, as RomanDraftMark
+      'src/screens/coach/CoachHomeScreen.tsx', // names no app face: the phone's own letters on an iPhone too
+    ]);
+  });
+
+  it('bold', () => {
+    expect(asks(/fontWeight: *['"]?(700|800|900|bold)|fontWeight=["'](700|800|900|bold)/)).toEqual([]);
+  });
+});

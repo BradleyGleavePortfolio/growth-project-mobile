@@ -255,7 +255,6 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
       <InboxTile
         name={name}
         preview={inboxPreview(t)}
-        italic={t.last_message?.kind === 'deleted'}
         time={inboxTimeLabel(t.last_activity_at)}
         unread={unread}
         pinned={t.pinned}

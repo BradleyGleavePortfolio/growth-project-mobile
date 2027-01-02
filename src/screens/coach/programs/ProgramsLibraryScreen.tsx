@@ -114,16 +114,20 @@ export default function ProgramsLibraryScreen() {
     [saved.data],
   );
 
-  // This page stays mounted under its tab, and the builder saves a workout without telling these lists: an empty list is
-  // read again each time it comes to the front, and "nothing yet" is not said while that read runs.
+  // This page stays mounted under its tab, and a program gets its clients elsewhere too: a list is read again each time it
+  // comes to the front, and "nothing yet" is not said while that read runs. A list with something in it is read without a
+  // word: when that fails, it stands as it was.
   const shown = tab === "saved" ? saved : programs;
-  const readEmptyAgain = useRef(() => {});
-  readEmptyAgain.current = () => {
+  const quiet = useRef(false);
+  if (shown.isSuccess && !shown.isFetching) quiet.current = false;
+  const readAgain = useRef(() => {});
+  readAgain.current = () => {
     if (half !== "workouts" || !shown.data) return;
-    if (shown.data.pages.every((p) => p.items.length === 0)) void shown.refetch({ cancelRefetch: false });
+    quiet.current = shown.data.pages.some((p) => p.items.length > 0);
+    void shown.refetch({ cancelRefetch: false });
   };
-  useRefreshOnOpen(() => readEmptyAgain.current());
-  useEffect(() => readEmptyAgain.current(), [tab, half]);
+  useRefreshOnOpen(() => readAgain.current());
+  useEffect(() => readAgain.current(), [tab, half]);
 
   const programFailure = programs.error
     ? describeProgramFailure(programs.error, "load your programs")
@@ -131,7 +135,7 @@ export default function ProgramsLibraryScreen() {
   const savedFailure = saved.error
     ? describeProgramFailure(saved.error, "load your saved workouts")
     : null;
-  const failure = tab === "saved" ? savedFailure : programFailure;
+  const failure = quiet.current && shown.isRefetchError ? null : tab === "saved" ? savedFailure : programFailure;
 
   if (featureFlags.mealPlansV2 && half !== "workouts") return <MealPlansHome tab={half} onTab={setHalf} />;
 
@@ -267,6 +271,7 @@ export default function ProgramsLibraryScreen() {
         refreshing={pulled === tab}
         onRefresh={() => {
           setPulled(tab);
+          quiet.current = false;
           void shown.refetch().finally(() => setPulled((half) => (half === tab ? null : half)));
         }}
         tintColor={mast.ink}

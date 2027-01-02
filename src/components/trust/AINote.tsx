@@ -78,6 +78,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: tokens.charcoal,
-    fontStyle: 'italic',
   },
 });

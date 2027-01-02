@@ -356,7 +356,6 @@ function makeCardStyles(colors: ThemeColors) {
       fontSize: 13,
       color: colors.textMuted,
       textAlign: 'center',
-      fontStyle: 'italic',
     },
   });
 }

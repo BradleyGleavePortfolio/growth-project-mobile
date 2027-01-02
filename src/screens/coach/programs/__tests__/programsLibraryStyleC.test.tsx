@@ -791,12 +791,32 @@ describe("nothing to show", () => {
       expect(screen.getByLabelText(loading)).toBeTruthy();
       await go(answer);
       expect(screen.getByLabelText(card)).toBeTruthy();
-      mockServer.reads = [];
-      await go(() => nav.navigate("Clients"));
-      await go(() => nav.navigate("Programs"));
-      expect(mockServer.reads).toEqual([]); // a list with something in it is not read for this
     },
   );
+
+  it("a list that holds something is read again too: the clients of a program are counted as they are now, with no still cards, no spinner and no card when that read fails", async () => {
+    await open();
+    expect(lines(host(screen.getByLabelText(/^Strength foundations/)))).toContain("14");
+    await go(() => nav.navigate("Clients"));
+    let answer = () => {};
+    Object.assign(mockServer, { programs: [program({ goal_tag: "Strength", assigned_count: 15 })], reads: [], hold: new Promise<void>((done) => { answer = done; }) });
+    await go(() => nav.navigate("Programs"));
+    expect(mockServer.reads).toEqual(["programs"]);
+    expect(screen.getByLabelText(/^Strength foundations/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Loading/)).toBeNull();
+    expect((host(list()).props.refreshControl as React.ReactElement<{ refreshing: boolean }>).props.refreshing).toBe(false);
+    await go(answer);
+    expect(lines(host(screen.getByLabelText(/^Strength foundations/)))).toContain("15");
+    // No signal when the coach comes back: the list stands as it was. The coach's own pull is told that it failed.
+    await go(() => nav.navigate("Clients"));
+    Object.assign(mockServer, { fail: offline, hold: null, reads: [] });
+    await go(() => nav.navigate("Programs"));
+    expect(mockServer.reads).toEqual(["programs"]);
+    expect(lines(host(screen.getByLabelText(/^Strength foundations/)))).toContain("15");
+    expect(failed()).toBeUndefined();
+    await go((host(list()).props.refreshControl as React.ReactElement<{ onRefresh: () => void }>).props.onRefresh);
+    expect(failed()).toBeTruthy();
+  });
 
   it("a workout built from the Programs pill is on the saved half when the coach opens it: that half was read, empty, before", async () => {
     mockServer.saved = [];
