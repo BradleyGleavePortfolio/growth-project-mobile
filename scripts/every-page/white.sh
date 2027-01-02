@@ -29,13 +29,16 @@ for host in api.trygrowthproject.com app.trygrowthproject.com api.stripe.com u.e
   echo "$answer" | grep -qE '127\.0\.0\.1|::1|unknown host' || { say "The fence is open or cannot be read: $host: $answer. The app was not started."; exit 1; }
 done
 say 'fence: shut'
+adb root; sleep 4; adb wait-for-device; say "this phone's shell is $(adb shell id -un | tr -d '\r')"
 adb reverse tcp:8443 tcp:8443; adb install -r "$APK" || { say 'INSTALL FAILED'; exit 1; }
 adb logcat -G 16M; adb logcat -b all -c; adb logcat -b all -v threadtime > "$OUT/log-everything.txt" & log=$!
 switches() { for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k "$1"; done; }
 for lap in ${LOOP_LAPS:?}; do IFS=: read -r name by pace min what <<< "$lap"; l=$OUT/$name; mkdir -p "$l/pics"
   adb shell am force-stop $APP; adb shell settings put system font_scale 1.0; case $what in *still*) switches 0;; *) switches 1;; esac; sleep 8
   say "lap $name: $by, $pace, $min minutes, animations $(adb shell settings get global transition_animation_scale | tr -d '\r') (0 is off)"
-  PHONE=android WALK_OUT=$l WALK_WHO=coach LOOP_BY=$by LOOP_PACE=$pace LOOP_MIN=$min timeout $((min * 60 + 420)) node "$HERE/walk.js" > >(tee "$l/console.log") 2>&1; rc=$?; sleep 1
+  # gc: the phone cleans its memory four times a second (the app itself does it when the system asks with this signal), which stops its threads for a moment: seen just before two of the three empty pages
+  gc=; case $what in *gc*) adb shell "while true; do p=\$(pidof $APP); [ -n \"\$p\" ] && kill -10 \$p; sleep 0.25; done" > /dev/null 2>&1 & gc=$!;; esac
+  PHONE=android WALK_OUT=$l WALK_WHO=coach LOOP_BY=$by LOOP_PACE=$pace LOOP_MIN=$min timeout $((min * 60 + 420)) node "$HERE/walk.js" > >(tee "$l/console.log") 2>&1; rc=$?; sleep 1; [ -z "$gc" ] || kill $gc; adb shell "pkill -f 'kill -10'" 2> /dev/null; echo "memory cleaned: $(grep -c 'GC freed' "$OUT/log-everything.txt")"
   say "lap $name ended with $rc. $(cat "$l/opened.txt" 2> /dev/null || echo 'It wrote no count.')"
   bash "$HERE/pictures-to-log.sh" "$l" "$name"
 done

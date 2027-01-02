@@ -30,8 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: bars-old, laps: 'stress-old:stress:fast:10:moving', bars: old }
-          - { name: bars-new, laps: 'stress-new:stress:fast:10:moving', bars: new }
+          - { name: bars-old, laps: 'gc-pages-old:driver:fast:16:moving-gc gc-bars-old:stress:fast:5:moving-gc', bars: old }
+          - { name: bars-new, laps: 'gc-pages-new:driver:fast:16:moving-gc gc-bars-new:stress:fast:5:moving-gc', bars: new }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
