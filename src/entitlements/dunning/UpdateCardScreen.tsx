@@ -77,11 +77,10 @@ function inDunning(status: ClientDunningStatus | null | undefined): boolean {
 
 /**
  * What this screen will do with the money, said before the client acts. MONEY-WALK: the status names one missed
- * payment. When the quote asks for more (a later month is unpaid too), the words name no amount, the figure does.
+ * payment, `due` is what the server says a card pays now. The sentence and the figure name that one amount only.
  */
-export function updateCardIntro(status: ClientDunningStatus | null | undefined, quoteTotal: string | null = null): string {
+export function updateCardIntro(status: ClientDunningStatus | null | undefined, due: string | null = null): string {
   const missed = formatDunningAmount(status?.amount_cents ?? null, status?.currency ?? null);
-  const amount = quoteTotal && quoteTotal !== missed ? null : missed;
   const coach = status?.coach_name ?? 'your coach';
   if (inDunning(status) && isRefundCycle(status)) {
     if (status?.billing_paused === false) {
@@ -100,16 +99,14 @@ export function updateCardIntro(status: ClientDunningStatus | null | undefined, 
       disputeScope(status),
     )}`;
   }
+  const unpaid = `${missed && (due ?? missed) === missed ? `Your payment of ${missed}` : 'Your last payment'} to ${coach} did not go through`;
+  const charged = `Add a card that works and ${due ?? missed ?? 'the open balance'} is charged to it right away.`;
   // A plan closed for this payment is paused, also while another plan of the client keeps the app open.
   if (inDunning(status) && (status?.state === 'locked' || status?.plan_closed)) {
-    return amount
-      ? `Your payment of ${amount} to ${coach} did not go through, so your plan is paused. Add a card that works and ${amount} is charged to it right away. Your plan comes back as soon as it clears.`
-      : `Your last payment to ${coach} did not go through, so your plan is paused. Add a card that works and the open balance is charged to it right away. Your plan comes back as soon as it clears.`;
+    return `${unpaid}, so your plan is paused. ${charged} Your plan comes back as soon as it clears.`;
   }
   if (inDunning(status)) {
-    return amount
-      ? `Your payment of ${amount} to ${coach} did not go through. Add a card that works and ${amount} is charged to it right away. You keep full access while you sort it out.`
-      : `Your last payment to ${coach} did not go through. Add a card that works and the open balance is charged to it right away. You keep full access while you sort it out.`;
+    return `${unpaid}. ${charged} You keep full access while you sort it out.`;
   }
   return 'Add a new card for your plan. If a payment is overdue, it is charged to this card right away. Otherwise your next payment will use it.';
 }
@@ -138,6 +135,9 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
   const [pending, setPending] = useState<Pending>(null);
   // The total read before the card form is what a card would pay, until a part of it went through or a new amount waits for a yes.
   const quoteTotal = formatDunningTotals(quote?.totals ?? []);
+  /** What the server says is due now: a new amount that waits for a yes, the rest once a part was paid, or the total read before the card form. */
+  const newest = pending?.kind === 'approval' ? pending.quote.totals : result?.response.paid_totals.length ? result.response.due_totals : [];
+  const due = formatDunningTotals(newest) ?? quoteTotal;
   const quoteStale =
     Boolean(result?.response.paid_totals.length) ||
     (pending?.kind === 'approval' && formatDunningTotals(pending.quote.totals) !== quoteTotal);
@@ -497,7 +497,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
         </View>
       ) : null}
       <Text style={[payText.body, { color: ink.body }]} testID="update-card-intro">
-        {updateCardIntro(status, quoteTotal)}
+        {updateCardIntro(status, due)}
       </Text>
       {cardOnFile || figure ? (
         <PayCard edge="top">
