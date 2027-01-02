@@ -412,8 +412,9 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
       {blocksOf(plan.exercises).map((b) => {
         const changed = blockChange(b, changes, by, known);
         const reason = b.rows.map((r) => changes.marks.get(r.order)?.reason).find(Boolean);
+        const noted = !!ready && b.rows.includes(ready);
         return (
-          <View key={b.letter} style={[s.block, { borderTopColor: sc.border }]} accessible testID={`train-block-${b.letter}`}>
+          <View key={b.letter} style={[s.block, noted && s.noted, { borderTopColor: sc.border }]} accessible testID={`train-block-${b.letter}`}>
             <View style={[s.letter, { borderColor: sc.data.moss }]}>
               <Text maxFontSizeMultiplier={1.15} style={[typography.h3, ink]}>{b.letter}</Text>
             </View>
@@ -427,7 +428,7 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
                   {changed.shown}
                 </Text>
               ) : null}
-              {ready && b.rows.includes(ready) ? <Text style={[typography.bodySmall, ink, s.rowNote]}>{noteForClient(ready.notes)}</Text> : null}
+              {noted ? <Text style={[typography.bodySmall, ink, s.rowNote]}>{noteForClient(ready?.notes)}</Text> : null}
               {reason ? <Text style={[typography.h3, italic && s.italic, ink, s.reason]} testID={`train-block-${b.letter}-reason`}>{reason}</Text> : null}
             </View>
           </View>
@@ -469,6 +470,7 @@ const s = StyleSheet.create({
   mark: { fontFamily: 'Inter_600SemiBold', marginTop: 2 },
   reason: { marginTop: 6 },
   rowNote: { marginTop: 4 },
+  noted: { alignItems: 'flex-start' }, // the letter stays beside the name, not beside the note
   block: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: layout.rowMinHeight, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth },
   letter: { width: 32, height: 32, borderRadius: radius.control, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   overSkel: { width: '30%', marginBottom: 8 },
