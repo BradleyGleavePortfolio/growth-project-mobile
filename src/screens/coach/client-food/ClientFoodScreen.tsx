@@ -9,6 +9,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { Ionicons } from '@expo/vector-icons';
 import type { ClientFast } from '../../../api/coachFoodReviewApi';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
+import { FROM_FILE } from '../../../navigation/backToHome';
 import { openInboxChat } from '../../../navigation/coachInbox';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, typography } from '../../../theme/tokens';
@@ -66,7 +67,7 @@ function ClientFood({ clientId, clientName, today: known }: Params) {
   useRefreshOnOpen(() => { void refresh(); });
   const { pulling, onRefresh } = usePullToRefresh(refresh);
   const go = (to: string) => { setChosen(to); area.current?.scrollTo({ y: 0, animated: false }); };
-  const chat = () => { setOpened(null); openInboxChat(navigation, clientId, clientName); };
+  const chat = () => { setOpened(null); openInboxChat(navigation, clientId, clientName, undefined, FROM_FILE); }; // its Back shows this day again
   const soft = { color: sc.textMuted };
   const cards = (list: ClientFast[]) => list.map((fast) => <View key={fast.id} style={s.card}><FastCard fast={fast} zone={zone} /></View>);
 
