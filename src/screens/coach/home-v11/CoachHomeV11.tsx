@@ -36,6 +36,8 @@ import RomanDisclosure from '../../../components/roman/RomanDisclosure';
 import { ROMAN_DISCLOSURE } from '../../../components/roman/romanVoice';
 import { RomanMark } from './RomanMark';
 import { UnpaidCard } from './UnpaidCard';
+import { Place, asTall, heard, useKeptPlaces } from './keptPlaces';
+import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { draftChips } from '../romanDraftsCount';
 
 /** Reach-outs: the ring's goal is at most five of the at-risk set (b#1123), so the sheet offers its five most urgent. */
@@ -60,13 +62,15 @@ export default function CoachHomeV11(p: Props) {
   const cs = useCardStyles();
   const { top, bottom } = useScreenInsets();
   const bigText = useWindowDimensions().fontScale > 1.15; // no win line, Approve over the kinds: on the first screen (LS B2)
-  const { data, blockList, reload, retryMonth, retryRoster, retryDrafts, focused } = useCoachHomeV11(p.sources, undefined, featureFlags.clientPathCopilot);
+  const { data, dayWhole, blockList, reload, retryMonth, retryRoster, retryDrafts, focused } = useCoachHomeV11(p.sources, undefined, featureFlags.clientPathCopilot);
   useStatusBarBandWhile(forestPop.deep, focused); // YOU-TOP-BAND-M: the hero's green behind the clock
   const [ask, setAsk] = useState<DraftAsk | null>(null);
   const [list, setList] = useState<'wins' | 'reach' | null>(null);
   const planEnded = usePlanEnded(blockList);
   const [ended, setEnded] = useState(false); // the plan-ended list, over the Home
   const [freshOpen, setFreshOpen] = useState(false); // the new clients' list, over the Home (NEW-CLIENTS)
+  const { kept, keep } = useKeptPlaces(useCurrentUser()?.id); // CALM-LOAD: what comes finds its place
+  const away = !focused || data.refreshing;
   const o = data.overview;
   const home = data.home;
   const roster = o?.roster_size ?? 0;
@@ -178,12 +182,12 @@ export default function CoachHomeV11(p: Props) {
     const rosterHeld = data.rosterState === 'error' ? (
       <View style={cs.card}><QuietError layout="inline" message="Who needs you could not load." onRetry={retryRoster} testID="home-needs-error" /></View>
     ) : data.rosterState === 'loading' ? (
-      <View style={cs.card}><QuietLoading label="Loading who needs you" rows={1} testID="home-needs-loading" /></View>
+      <View style={[cs.card, asTall(kept?.needs)]}><QuietLoading label="Loading who needs you" rows={1} testID="home-needs-loading" /></View>
     ) : null;
     const alertsHeld = data.alertsState === 'error' ? (
       <View style={cs.card}><QuietError layout="inline" message="Alerts did not load. Pull down to try again." onRetry={() => void reload(false)} testID="home-needs-alerts-error" /></View>
     ) : data.alertsState === 'loading' ? (
-      <View style={cs.card}><QuietLoading label="Loading who needs you" rows={1} testID="home-needs-loading" /></View>
+      <View style={[cs.card, asTall(kept?.needs)]}><QuietLoading label="Loading who needs you" rows={1} testID="home-needs-loading" /></View>
     ) : null;
     const held = rosterHeld || alertsHeld;
     // A verified safety alert never waits on another counted read: its gold lead and tap stay without a partial
@@ -211,7 +215,7 @@ export default function CoachHomeV11(p: Props) {
     if (held) return <>{rosterHeld}{data.alertsState === 'error' || !rosterHeld ? alertsHeld : null}</>;
     if (o && roster === 0 && !gold) {
       return (
-        <View style={[cs.card, s.needs]} testID="home-needs">
+        <View style={[cs.card, s.needs]} {...heard(keep, 'needs')} testID="home-needs">
           {box('0')}
           <View style={s.grow}><Text style={cs.title}>Needs you, 0</Text><Text style={cs.body}>Clients who need you show here, most urgent first.</Text></View>
         </View>
@@ -228,7 +232,7 @@ export default function CoachHomeV11(p: Props) {
     return (
       <Pressable
         style={({ pressed }) => [cs.card, s.needs, gold && s.needsGold, pressed && s.pressed]} onPress={tap(p.onOpenNeedsYou)}
-        accessibilityRole="button" accessibilityLabel={label} testID="home-needs"
+        accessibilityRole="button" accessibilityLabel={label} testID="home-needs" {...heard(keep, 'needs')}
       >
         {box(off && !gold ? null : String(n))}
         <View style={s.grow}>
@@ -272,7 +276,7 @@ export default function CoachHomeV11(p: Props) {
     ) : null;
     const askUp = n > 0 && !bigText;
     return (
-      <View style={cs.card} testID="home-roman">
+      <View style={[cs.card, data.draftsState === 'loading' && { minHeight: kept?.roman }]} {...(data.draftsState === 'ok' ? heard(keep, 'roman') : null)} testID="home-roman">
         <View style={s.romanHead}>
           <RomanMark size={35} r={20} testID="home-roman-mark" />
           <View style={s.grow}>
@@ -283,7 +287,7 @@ export default function CoachHomeV11(p: Props) {
           </View>
           {askUp ? ask : null}
         </View>
-        {data.draftsState === 'loading' ? <QuietLoading label="Loading Roman's drafts" rows={1} testID="home-drafts-loading" /> : null}
+        {data.draftsState === 'loading' && n === 0 ? <QuietLoading label="Loading Roman's drafts" rows={1} testID="home-drafts-loading" /> : null}
         {data.draftsState === 'error' ? (
           <QuietError layout="inline" message={loadFailureMessage(data.draftsError, "Roman's drafts")} onRetry={retryDrafts} retrying={data.draftsRetrying} testID="home-drafts-error" />
         ) : null}
@@ -310,9 +314,9 @@ export default function CoachHomeV11(p: Props) {
         {data.month.kind === 'error' ? (
           <View style={cs.card}><QuietError layout="inline" message="This month's earnings could not load." onRetry={retryMonth} testID="home-month-error" /></View>
         ) : data.month.kind === 'loading' ? (
-          <View style={cs.card}><QuietLoading label="Loading earnings" rows={1} testID="home-month-loading" /></View>
+          <View style={[cs.card, asTall(kept?.month)]}><QuietLoading label="Loading earnings" rows={1} testID="home-month-loading" /></View>
         ) : monthOk ? (
-          <Pressable style={({ pressed }) => [cs.card, s.biz, pressed && s.pressed]} onPress={tap(p.onOpenMoney)} accessibilityRole="button" accessibilityLabel={`Earnings this month, ${heroAmount(monthOk.totals.netCents, monthOk.currency)}`} testID="home-month">
+          <Pressable {...heard(keep, 'month')} style={({ pressed }) => [cs.card, s.biz, pressed && s.pressed]} onPress={tap(p.onOpenMoney)} accessibilityRole="button" accessibilityLabel={`Earnings this month, ${heroAmount(monthOk.totals.netCents, monthOk.currency)}`} testID="home-month">
             <View style={s.bizMark} testID="home-month-mark"><Text style={s.bizSign} allowFontScaling={false}>$</Text></View>
             <View style={s.grow}>
               <Text style={cs.muted}>Earnings · this month</Text>
@@ -366,27 +370,33 @@ export default function CoachHomeV11(p: Props) {
           </View>
           {/* The checklist hides itself once setup is done. */}
           {p.setup}
-          {hero}
-          {tiles}
-          {o && rings ? (
-            <View testID="home-rings">
-              <Text style={s.dayLabel} accessibilityRole="header">YOUR DAY</Text>
-              <View style={s.rings}>
-                {rings.map((r) => (
-                  // Reach-outs opens its own at-risk list, only when the ring has a goal and the list has someone in it.
-                  <DayRing key={r.key} ring={r} onPress={r.key === 'reach_outs' && r.of > 0 && reach.length > 0 ? tap(() => setList('reach')) : undefined} />
-                ))}
+          <View style={[s.day, !dayWhole && { minHeight: kept?.day }]} {...(dayWhole && o ? heard(keep, 'day') : null)} testID="home-day">
+            {hero}
+            {tiles}
+            {o && rings ? (
+              <View testID="home-rings">
+                <Text style={s.dayLabel} accessibilityRole="header">YOUR DAY</Text>
+                <View style={s.rings}>
+                  {rings.map((r) => (
+                    // Reach-outs opens its own at-risk list, only when the ring has a goal and the list has someone in it.
+                    <DayRing key={r.key} ring={r} onPress={r.key === 'reach_outs' && r.of > 0 && reach.length > 0 ? tap(() => setList('reach')) : undefined} />
+                  ))}
+                </View>
+                <Text style={s.onDeepMuted}>{ringsCaption(rings, roster)}</Text>
               </View>
-              <Text style={s.onDeepMuted}>{ringsCaption(rings, roster)}</Text>
-            </View>
-          ) : null}
+            ) : null}
+          </View>
           {/* Only when the server returns the list (FEATURE_PLAN_RENEWAL off is a 404) and somebody's plan ended. */}
-          {planEnded.page ? <PlanEndedHomeRow page={planEnded.page} onOpen={() => { setEnded(true); void planEnded.reload(); }} /> : null}
+          <Place id="ended" kept={kept} keep={keep} waiting={planEnded.loading && !planEnded.page} failed={!!planEnded.error} away={away} bare>
+            {planEnded.page && planEnded.page.total > 0 && planEnded.page.items[0] ? <View><PlanEndedHomeRow page={planEnded.page} onOpen={() => { setEnded(true); void planEnded.reload(); }} /></View> : null}
+          </Place>
         </View>
         <View style={s.page} testID="home-page">
           {needsTile /* first under the masthead, always above Roman (#197-E5) */}
-          <UnpaidCard focused={focused} pulled={data.refreshing} />
-          {data.rosterState === 'ok' ? <NewClientsCard data={data.fresh} onOpen={() => setFreshOpen(true)} /> : null}
+          <UnpaidCard focused={focused} pulled={data.refreshing} kept={kept} keep={keep} />
+          <Place id="new" kept={kept} keep={keep} waiting={data.rosterState === 'loading'} failed={data.rosterState !== 'ok'} away={away}>
+            {data.rosterState === 'ok' && data.fresh.total > 0 ? <NewClientsCard data={data.fresh} onOpen={() => setFreshOpen(true)} /> : null}
+          </Place>
           {p.belowHero?.(!!o && roster === 0)}
           {roman}
           {business}
@@ -412,6 +422,7 @@ const s = StyleSheet.create({
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   bellBadge: { position: 'absolute', top: -2, right: -10, minWidth: 22, height: 22, borderRadius: radius.chip, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: forestPop.leaf },
   bellBadgeText: { ...typography.caption, fontSize: 12, lineHeight: 15, letterSpacing: 0, fontFamily: SEMI, color: forestPop.deep },
+  day: { gap: 6 }, // the hero's own gap, so the block stands as its parts did
   heroBlock: { gap: 0 },
   heroLine: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   heroValue: { fontFamily: SEMI, fontSize: 48, lineHeight: 56, letterSpacing: -1, color: styleA.figure },

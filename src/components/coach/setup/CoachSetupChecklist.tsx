@@ -13,7 +13,7 @@
  * EXPO_PUBLIC_FF_ROMAN_FIRST_PAYMENT_WOW). The card hides once all four are
  * done.
  */
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   StyleSheet,
@@ -34,6 +34,7 @@ import { stripeHolds } from "../../../lib/coachSetup/connectCopy";
 import { describeError } from "../../../lib/coachSetup/errors";
 import SetupNotice from "./SetupNotice";
 import { CARD_A, SEMI, styleA } from "../../../screens/coach/home-v11/HomeParts";
+import { heard, useKeptPlaces } from "../../../screens/coach/home-v11/keptPlaces";
 
 export {
   INVITE_SHARED_KEY_BASE,
@@ -172,6 +173,13 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
     }
   }, [coachId]);
 
+  // CALM-LOAD: a coach who was done at the last look sees no card come and go; an open list finds its place.
+  const { kept, keep } = useKeptPlaces(home ? user?.id : undefined);
+  const items = useMemo(() => (snap && !snap.headCoachHandlesMoney ? buildChecklist(toChecklistStatus(snap)) : []), [snap]);
+  const doneCount = items.filter((i) => i.done === true).length;
+  const nothing = !!snap && doneCount === items.length; // all done, or the head coach's practice does it
+  useEffect(() => { if (nothing && kept) keep("setup", 0); }, [nothing, kept, keep]);
+
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -179,8 +187,8 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
   );
 
   if (!snap) {
-    return loading ? (
-      <View style={styles.card} testID="coach-setup-checklist-loading">
+    return loading && (!home || (kept && kept.setup !== 0)) ? (
+      <View style={[styles.card, home && { minHeight: kept?.setup, justifyContent: "center" }]} testID="coach-setup-checklist-loading">
         <ActivityIndicator
           color={colors.primary}
           accessibilityLabel="Checking your setup"
@@ -190,17 +198,14 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
   }
   // C-332-1 (Opus): an active sub-coach does not set up Stripe or
   // packages; the head coach's practice does.
-  if (snap.headCoachHandlesMoney) return null;
-  const items = buildChecklist(toChecklistStatus(snap));
-  const doneCount = items.filter((i) => i.done === true).length;
-  if (doneCount === items.length) return null;
+  if (nothing) return null;
   // COACH-FIRST-DAY-M: a read that failed says nothing about its step. The title stands once a step is known to be open,
   // the count and its bar once every step is known.
   const open = items.some((i) => i.done === false);
   const known = items.every((i) => i.done !== null);
   const count = known ? <Text style={styles.sub}>{`${doneCount} of ${items.length} done`}</Text> : null;
   return (
-    <View style={styles.card} testID="coach-setup-checklist">
+    <View style={styles.card} {...(home && known ? heard(keep, "setup") : null)} testID="coach-setup-checklist">
       {open ? (
         <View style={home ? hl.head : undefined}>
           <Text style={styles.title} accessibilityRole="header">

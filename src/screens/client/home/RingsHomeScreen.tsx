@@ -20,7 +20,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography, withAlpha, type SemanticTokens } from '../../../theme/tokens';
 import { openFood } from '../../../navigation/openFood';
 import { openTrain } from '../../../navigation/openTrain';
-import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import type { CurrentUser } from '../../../hooks/useCurrentUser';
 import { useTodayCheckIn } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { useWearableConnections } from '../../../hooks/useWearableConnections';
@@ -61,6 +61,8 @@ import { useTutorialStore } from '../../../tutorial/tutorialStore';
 import { homeDateLine } from '../homeDate';
 
 export interface RingsHomeScreenProps {
+  /** Who is signed in, as HomeScreen has read it: known in the first drawing, so Roman's line is there from the start (CALM-LOAD). */
+  user: CurrentUser;
   day: HomeTilesProps['day'] & {
     error: string | null; retrying: boolean; calories: number | undefined; calorieTarget: number | undefined; protein?: number; proteinTarget?: number;
   };
@@ -114,11 +116,10 @@ export function RingsHomeWaiting() {
   );
 }
 
-export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, onTryAgain }: RingsHomeScreenProps) {
+export default function RingsHomeScreen({ user, day, workout, refreshing, onRefresh, onTryAgain }: RingsHomeScreenProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const currentUser = useCurrentUser();
-  const coached = !!currentUser?.coach_id;
+  const coached = !!user.coach_id;
   const pageArea = useRef<ScrollView>(null);
   // FIRST-WEEK-M (#CABO-E27): the plan page's own line stands beside the button until the client says the OK is there. Nothing is locked.
   const physician = usePhysicianOk(workout);
@@ -138,11 +139,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
   const now = new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = bucketDateLocal(now, timeZone);
-  const sleepRead = useWearableSamples(
-    { bucket: 'SLEEP_RECOVERY', ...sleepWeek(now, timeZone), granularity: 'day', preferredOnly: true },
-    { enabled: !!currentUser },
-  );
-  const checkIn = useTodayCheckIn(today, !!currentUser);
+  const sleepRead = useWearableSamples({ bucket: 'SLEEP_RECOVERY', ...sleepWeek(now, timeZone), granularity: 'day', preferredOnly: true });
+  const checkIn = useTodayCheckIn(today);
   const connections = useWearableConnections();
   const { refetch: refetchSleep } = sleepRead;
   const { refetch: refetchCheckIn } = checkIn;
@@ -222,7 +220,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
           {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
           {coached ? <PushPermissionCard presentation="home" onShown={setAskShown} onDue={setAskDue} style={styles.alerts} /> : null}
-          {currentUser ? <TourTip id="home" page={pageArea} waits={coached && askDue} style={{ marginTop: 24 }} /> : null}
+          <TourTip id="home" page={pageArea} waits={coached && askDue} style={{ marginTop: 24 }} />
           {buttonFirst ? null : romanLine}
           <View style={coached ? styles.cta : styles.ctaFirst}>
             {workout.exists === 'loading' ? (

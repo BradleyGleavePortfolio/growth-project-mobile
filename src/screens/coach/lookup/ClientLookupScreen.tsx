@@ -101,7 +101,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     }
   }, []);
   const [archivedCount, setArchivedCount] = useState<number | null>(null);
-  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [recentIds, setRecentIds] = useState<string[] | null>(null); // null until this phone's copy is read: the list waits for it
   const [peek, setPeek] = useState<RosterClient | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   // Scroll position lives in refs: a scroll never re-renders the list (only the side index, when it shows or hides).
@@ -178,7 +178,11 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     if (coachId) loadClients(coachId, filterStatus);
   }, [coachId, filterStatus, loadClients, needsView, archived, setFilterStatus]);
   // NEEDS-ANSWER-M: Done is sent when the coach leaves the list: a chat, a client's file, Back, another tab (all blur) or the app.
-  useEffect(() => navigation.addListener('blur', () => sendDone(coachId)), [navigation, coachId]);
+  // CALM-LOAD: who was opened on this visit goes into "Opened recently" as the coach leaves, so the list never moves under the finger.
+  useEffect(() => navigation.addListener('blur', () => {
+    sendDone(coachId);
+    if (coachId) void readRecentClientIds(coachId).then(setRecentIds);
+  }), [navigation, coachId]);
   useEffect(() => {
     if (!coachId) return undefined;
     const app = AppState.addEventListener('change', (state) => { if (state === 'background') sendDone(coachId); });
@@ -252,7 +256,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const byId = new Map(roster.map((c) => [c.id, c]));
   const endedRows = endedOn && endedPage ? endedPage.items.flatMap((r) => { const c = byId.get(r.client_id); return c && matches(c) ? [{ c, r }] : []; }) : [];
   const results = endedOn ? endedRows.map((x) => x.c) : roster.filter(matches);
-  const recent = recentFromRoster(recentIds, archived ? [] : roster);
+  const recent = recentFromRoster(recentIds ?? [], archived ? [] : roster);
 
   const canSelect = (several || canGive()) && !archived && !needsView && roster.length > 1;
   const pick = (c?: RosterClient) => navigation.navigate('SelectClients', { from: searchFirst ? { filter: chip === 'ended' && !endedOn ? null : chip, query } : { filter: null, query: '' }, ...(c ? { ids: [c.id] } : null) });
@@ -265,7 +269,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
 
   // A row tap opens the peek sheet (and Opened recently); each sheet button opens today's screen for it.
   const openClient = (c: RosterClient) => {
-    if (coachId) void rememberRecentClient(coachId, c.id).then(setRecentIds);
+    if (coachId) void rememberRecentClient(coachId, c.id);
     setPeek(c);
   };
   const openTarget = (c: RosterClient, t: PeekTarget) => {
@@ -356,7 +360,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   ), r.last_coach_message_at && endedPage ? messagedLine(r.last_coach_message_at, endedPage.time_zone) : null, rowParts(r));
 
   // One rule for the search box in the green and for the list it searches, so a box in use is never taken away and put back.
-  const loading = isLoading || !blockKnown;
+  const loading = isLoading || !blockKnown || (!!coachId && recentIds === null);
   const failed = !loading && !!loadError && roster.length === 0;
   const listing = !loading && !failed && searchFirst;
   const header = (

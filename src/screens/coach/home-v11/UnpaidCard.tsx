@@ -1,10 +1,10 @@
 /**
  * Right under "Needs you" while a client's unpaid plan waits for the coach's choice (sheet 93, panels 1 and 5): one card,
  * one button, with the client's name or the number of them. It goes with the choice or the payment and can not be closed.
- * Nobody waits, no signal, a refusal or a strange answer: nothing at all. No timer: read as the Home comes to the front and with a pull.
+ * Nobody waits, no signal, a refusal or a strange answer: nothing at all. Its place is kept while the list is asked for, if it stood there last. No timer: read as the Home comes to the front and with a pull.
  */
 import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -14,16 +14,21 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useUnpaid, waitingOf, type UnpaidItem } from '../unpaid/unpaidData';
 import { cardWords } from '../unpaid/unpaidWords';
 import { SEMI, useCardStyles } from './HomeParts';
+import { Place, type Heights, type Keep } from './keptPlaces';
 
-/** `focused`: the Home is in front. `pulled`: its own pull is on its way. */
-export function UnpaidCard({ focused, pulled }: { focused: boolean; pulled: boolean }): React.ReactElement | null {
+/** `focused`: the Home is in front. `pulled`: its own pull is on its way. `kept`, `keep`: the Home's kept places. */
+export function UnpaidCard({ focused, pulled, kept, keep }: { focused: boolean; pulled: boolean; kept: Heights | null; keep: Keep }): React.ReactElement | null {
   const { items, failed, reload } = useUnpaid(focused);
   useEffect(() => { if (pulled) void reload(); }, [pulled, reload]);
   const waiting = failed ? [] : waitingOf(items);
-  return waiting.length === 0 ? null : <Card waiting={waiting} />;
+  return (
+    <Place id="unpaid" kept={kept} keep={keep} waiting={items === null && !failed} failed={failed} away={!focused || pulled}>
+      {waiting.length === 0 ? null : <Card waiting={waiting} />}
+    </Place>
+  );
 }
 
-function Card({ waiting }: { waiting: readonly UnpaidItem[] }): React.ReactElement {
+function Card({ waiting, onLayout }: { waiting: readonly UnpaidItem[]; onLayout?: ViewProps['onLayout'] }): React.ReactElement {
   const cs = useCardStyles();
   const ink = { color: useTheme().semanticColors.textPrimary };
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -34,7 +39,7 @@ function Card({ waiting }: { waiting: readonly UnpaidItem[] }): React.ReactEleme
   };
   return (
     <Pressable
-      style={({ pressed }) => [cs.card, s.card, pressed && cs.pressed]} onPress={open}
+      style={({ pressed }) => [cs.card, s.card, pressed && cs.pressed]} onPress={open} onLayout={onLayout}
       accessibilityRole="button" accessibilityLabel={`${title}. ${line}`} testID="home-unpaid"
     >
       <View style={s.box}>

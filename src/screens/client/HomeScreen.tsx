@@ -399,6 +399,7 @@ export default function HomeScreen() {
   if (rings) {
     return (
       <RingsHomeScreen
+        user={currentUser}
         day={{ ready: dayReady, error: loadError, retrying: isLoading || refreshing, calories: dailyTotals?.calories, calorieTarget,
           protein: dailyTotals?.protein, carbs: dailyTotals?.carbs, fat: dailyTotals?.fat, proteinTarget, carbsTarget, fatTarget,
           simple: macroMode === 'simple', waterOz, waterUnread }}
