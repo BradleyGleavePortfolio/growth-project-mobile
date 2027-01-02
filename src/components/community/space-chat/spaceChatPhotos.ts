@@ -37,6 +37,7 @@ import { authEvents } from '../../../utils/authEvents';
 import { crisisAlert } from '../../../lib/crisisDial';
 import { generateIdempotencyKey, randomUuid } from '../../../utils/idempotency';
 import { registerSignOutQueue } from '../../../services/signOutQueues';
+import { readsPicked } from '../../../services/pickedPhotos';
 import { isEffectivelyOnline } from '../../../hooks/useNetworkStatus';
 import { AccountChangedError, bindingIsCurrent, captureAccountBinding, isAccountChangedError } from '../../../services/accountBinding';
 import { sessionGeneration, sessionWritesSettled } from '../../../services/sessionFence';
@@ -67,6 +68,7 @@ let online = true;
 // The lanes with a pick open (Photo library to the end of its checks): 'space' for every space, else the 1:1 chat key.
 const busy = new Set<string>();
 const laneOf = (chatKey: string): string => (chatRoute(chatKey) ? chatKey : 'space');
+readsPicked(() => ({ picking: busy.size > 0, files: rows.map((r) => r.uri) }));
 // The app's query client, from the last screen that held the hook: a send's answer reads the space's list again
 // even after the page was left (the list is in front again on the next visit anyway).
 let lists: QueryClient | null = null;

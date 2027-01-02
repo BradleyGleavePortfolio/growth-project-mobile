@@ -118,7 +118,7 @@ describe.each([['the legacy file', false], ['the Style C file', true]] as const)
     if (refused) closedRefusals.add(ID);
     mockUnread.mockImplementation(() => answer(unread));
     await render(file());
-    await screen.findAllByLabelText('Open messages');
+    await screen.findByLabelText('Review client macros');
     // Let every read answer (or not) before asserting what the screen draws.
     await act(async () => { await new Promise<void>((r) => setTimeout(r, 0)); });
     if (nudge) {
@@ -127,7 +127,7 @@ describe.each([['the legacy file', false], ['the Style C file', true]] as const)
       expect(screen.getByText('nudge-modal-open')).toBeTruthy();
     } else {
       expect(screen.queryByLabelText('Send nudge notification')).toBeNull();
-      expect(screen.queryByText('Send Nudge')).toBeNull();
+      expect(screen.queryByText('Send nudge')).toBeNull();
     }
     if (line) {
       const bar = await screen.findByTestId('client-file-nudge-closed');
@@ -135,8 +135,8 @@ describe.each([['the legacy file', false], ['the Style C file', true]] as const)
     } else {
       expect(screen.queryByTestId('client-file-nudge-closed')).toBeNull();
     }
-    // The Message pill stays: the chat says its own line (O03).
-    expect(screen.getAllByLabelText('Open messages').length).toBeGreaterThan(0);
+    // The file's one way to the chat stays: the chat says its own line (O03).
+    expect(styleC ? screen.getByTestId('file-message') : screen.getByLabelText('Open messages')).toBeTruthy();
   });
 
   // COACH-BOOK-M point 9: the pill stands by the same gate, last in its row, so that it moves nothing when the answer comes late.
@@ -149,7 +149,7 @@ describe.each([['the legacy file', false], ['the Style C file', true]] as const)
     const row = (await screen.findByLabelText('Review client macros')).parent!;
     await act(async () => { await new Promise<void>((r) => setTimeout(r, 0)); });
     const pills = within(row).getAllByRole('button').map((b) => b.props.accessibilityLabel);
-    expect(pills).toEqual(['Open messages', ...(nudge ? ['Send nudge notification'] : []), 'Review client macros', 'Open client workouts', ...(nudge ? ['Book a session'] : [])]);
+    expect(pills).toEqual([...(nudge ? ['Send nudge notification'] : []), 'Review client macros', ...(nudge ? ['Book a session'] : [])]);
     if (!nudge) return;
     await fireEvent.press(screen.getByLabelText('Book a session'));
     expect(await screen.findByText('books {"clientId":"client-ngm"}')).toBeTruthy();

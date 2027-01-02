@@ -1,5 +1,5 @@
 /**
- * DRAFTS-ANSWERS-M: Approve and Reject on Roman's drafts page say what became of them, on the card they were tapped on,
+ * DRAFTS-ANSWERS-M: Approve and Decline on Roman's drafts page say what became of them, on the card they were tapped on,
  * and "No pending drafts" is said only after the page has looked.
  * The real page, hook, queue read, api file and roster store. Made up are services/api (the server's own answers, in the
  * shape its error filter gives them: message, error, code), who is signed in, and which tab is in front.
@@ -43,7 +43,7 @@ import { copilotApi } from '../../../api/copilotApi';
 import { clearUserCache, setUserCache } from '../../../lib/userCache';
 
 const NO_ANSWER = 'No answer yet. Check your connection, then tap again.';
-const FOR_GOOD = 'This draft can no longer be approved. Reject it to clear the list.';
+const FOR_GOOD = 'This draft can no longer be approved. Decline it to clear the list.';
 const NOT_WORKED = 'That did not work. Try again in a moment.';
 const EMPTY = 'No pending drafts';
 const KINDS = ['draft.assign_workout', 'draft.assign_meal_plan', 'draft.send_notification'];
@@ -157,7 +157,7 @@ describe('what the server answers is said on the card, for each kind of draft', 
 });
 
 describe('one card at a time', () => {
-  it.each<[Decision, Decision, string, string]>([['approve', 'reject', 'Approving', 'Reject'], ['reject', 'approve', 'Rejecting', 'Approve']])(
+  it.each<[Decision, Decision, string, string]>([['approve', 'reject', 'Approving', 'Decline'], ['reject', 'approve', 'Declining', 'Approve']])(
     '%s: its two buttons are off until the card goes, the tapped one says so, and the next card is ready', async (decision, other, busy, still) => {
       held = [draft('a'), draft('b', 2)];
       const answer = later<unknown>();
@@ -168,8 +168,6 @@ describe('one card at a time', () => {
       await tap(view, decision, 'a');
       const answered = () => {
         expect(within(button(view, decision, 'a')).getByText(busy)).toBeTruthy();
-        const first = within(button(view, decision, 'a')).getByText(decision === 'approve' ? 'Approve' : 'Reject'); // keeps its room, unseen
-        expect(StyleSheet.flatten(first.props.style).opacity).toBe(0);
         expect(StyleSheet.flatten(button(view, other, 'a').props.style).opacity).toBe(0.5);
         expect(within(button(view, other, 'a')).getByText(still)).toBeTruthy();
         expect([isOff(view, 'approve', 'a'), isOff(view, 'reject', 'a')]).toEqual([true, true]);

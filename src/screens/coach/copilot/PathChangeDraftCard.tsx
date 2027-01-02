@@ -8,14 +8,15 @@ import React, { useState } from 'react';
 import { LayoutAnimation, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { forestPop, layout, pathTint, radius, typography } from '../../../theme/tokens';
+import { forestPop, layout, radius, typography } from '../../../theme/tokens';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import RomanAvatar from '../../../components/roman/RomanAvatar';
 import AiRefusalNotice from '../../../components/ai/AiRefusalNotice';
 import { aiRefusalOf, type AiRefusal } from '../../../lib/ai/aiRefusal';
 import { copilotApi, copilotErrorOf, type DecideBody, type PathChangeDraft } from '../../../api/copilotApi';
-import { ChangeTiles } from '../../client/copilot/ChangeTiles';
+import { ChangeTiles, useChangeStacks } from '../../client/copilot/ChangeTiles';
+import { DraftShell, DraftedByRoman } from '../DraftCardParts';
+import { answerEnded } from '../useDraftAnswers';
 import { COPILOT_COPY as C, describeChange, kcalText, plannedDay, when } from '../../client/copilot/pathChangeWords';
 
 const DAY = 86_400_000;
@@ -56,21 +57,32 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
   const d = describeChange(c);
   const name = clientName?.trim() || C.yourClient;
   const first = clientName?.trim().split(/\s+/)[0] || C.yourClient.toLowerCase();
-  const initials = (clientName ?? '').trim().split(/\s+/).map((w) => w.charAt(0)).join('').slice(0, 2).toUpperCase();
   const movedAt = c.kind === 'move_session' ? toAt + days * DAY : 0;
   /** Roman's day slipped out of the window: Approve as is would be refused; Edit (starting inside) and Decline stay. */
   const outOfWindow = c.kind === 'move_session' && !inWindow(toAt, now());
 
+  const stacked = useChangeStacks();
+  /** REFINE-2-3: what an approval did, for the line over the list. Nobody is told of it, so nothing is "sent". An Edit
+   *  goes on the plan as it is now, so the line has no old number then. */
+  const doneLine = (body: DecideBody) => {
+    if (body.decision !== 'approved') return null;
+    const edited = body.payload && (c.kind === 'move_session' ? describeChange({ ...c, to_at: new Date(movedAt).toISOString() }).summary : `${d.title} ${kcalText(Number(kcal))}`);
+    return `${clientName?.trim() ? first : C.yourClient} · ${edited ?? d.summary}`;
+  };
+
   const go = async (body: DecideBody) => {
+    const tappedAt = Date.now();
     setBusy(true);
     setLine(null);
     setRefusal(null);
     try {
       await decide(draft.id, body);
+      answerEnded({ id: draft.id, tappedAt, line: doneLine(body) });
       void HapticService.success();
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       onDecided();
     } catch (err) {
+      answerEnded({ id: draft.id, tappedAt, line: null });
       void HapticService.error();
       const r = aiRefusalOf(err);
       const e = copilotErrorOf(err);
@@ -103,32 +115,16 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
   );
 
   return (
-    <View style={[s.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID={`path-draft-${draft.id}`}>
-      <View style={s.who}>
-        {initials ? (
-          <View style={[s.avatar, { backgroundColor: forestPop.deep }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={[typography.bodySmall, s.value, { color: forestPop.gold }]}>{initials}</Text>
-          </View>
-        ) : null}
-        <View style={s.flex}>
-          <Text style={[typography.bodyMd, s.value, { color: sc.textPrimary }]} accessibilityRole="header">{name}</Text>
-          <Text style={[typography.caption, { color: sc.textMuted }]}>{C.askedBy(first, when(draft.sentAt, new Date(now())))}</Text>
-        </View>
-      </View>
-      <View style={[s.panel, { backgroundColor: pathTint.still }]}>
-        <Text style={[typography.h4, { color: sc.textPrimary }]}>{d.title}</Text>
-        <ChangeTiles from={d.from} to={mode === 'edit' ? editTo : d.to} inset />
-        {mode === 'edit' ? editor : null}
-        {draft.reason ? (
-          <Text style={[typography.bodySmall, { color: sc.textPrimary }]}>
-            <Text style={s.value}>{C.reason}</Text>{` ${draft.reason}`}
-          </Text>
-        ) : null}
-      </View>
-      <View style={s.mark} accessible accessibilityLabel={C.drafted}>
-        <RomanAvatar crop="neutral" size={20} />
-        <Text style={[typography.caption, s.italic, { color: sc.textMuted }]}>{C.drafted}</Text>
-      </View>
+    <DraftShell kind={C.askedBy(first, when(draft.sentAt, new Date(now())))} name={name} testID={`path-draft-${draft.id}`}>
+      <Text style={[typography.h4, { color: sc.textPrimary }]}>{d.title}</Text>
+      <ChangeTiles from={d.from} to={mode === 'edit' ? editTo : d.to} />
+      {mode === 'edit' ? editor : null}
+      {draft.reason ? (
+        <Text style={[typography.bodySmall, { color: sc.textPrimary }]}>
+          <Text style={s.value}>{C.reason}</Text>{` ${draft.reason}`}
+        </Text>
+      ) : null}
+      <DraftedByRoman />
       {refusal ? <AiRefusalNotice refusal={refusal} audience="coach" surface="draft" onRetry={() => setRefusal(null)} compact /> : null}
       {line ? <Text style={[typography.bodySmall, { color: forestPop.error }]} accessibilityRole="alert" testID="path-draft-error">{line}</Text> : null}
       {mode === 'decline' ? (
@@ -138,9 +134,9 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
       ) : null}
       {gone ? null : mode === 'view' ? (
         <>
-          <View style={s.actions}>
-            {planChanged || outOfWindow ? null : <PrimaryButton label={C.approve} onPress={() => void go({ decision: 'approved' })} loading={busy} haptic={false} style={s.flex} testID="path-draft-approve" />}
-            <Pressable onPress={() => setMode('edit')} disabled={busy} accessibilityRole="button" style={[s.outline, s.flex, { borderColor: sc.textPrimary }]} testID="path-draft-edit">
+          <View style={stacked ? s.actionsStacked : s.actions} testID="path-draft-actions">
+            {planChanged || outOfWindow ? null : <PrimaryButton label={C.approve} onPress={() => void go({ decision: 'approved' })} loading={busy} haptic={false} style={stacked ? undefined : s.flex} testID="path-draft-approve" />}
+            <Pressable onPress={() => setMode('edit')} disabled={busy} accessibilityRole="button" style={[s.outline, stacked ? undefined : s.flex, { borderColor: sc.textPrimary }]} testID="path-draft-edit">
               <Text style={[typography.bodyMd, s.value, { color: sc.textPrimary }]}>{C.edit}</Text>
             </Pressable>
           </View>
@@ -153,7 +149,7 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
           <TextLink label={C.cancel} onPress={() => { setMode('view'); setDays(start); }} tone="muted" disabled={busy} testID="path-draft-cancel" />
         </View>
       )}
-    </View>
+    </DraftShell>
   );
 }
 
@@ -171,14 +167,9 @@ function Step({ icon, label, disabled, onPress }: { icon: 'chevron-back' | 'chev
 }
 
 const s = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 12 },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 40, height: 40, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   value: { fontWeight: '600' },
-  italic: { fontStyle: 'italic' },
-  panel: { borderRadius: radius.button, padding: 12, gap: 10 },
-  mark: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  actionsStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Stretch: Earlier day and Later day keep one height when a label wraps at large text.
   steps: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },

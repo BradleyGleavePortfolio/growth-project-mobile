@@ -38,11 +38,11 @@ jest.mock('../../../client/wearables/HealthFitnessScreen', () => ({
   },
 }));
 jest.mock('../../../client/wearables/components/WearableCard', () => {
-  const { View } = require('react-native');
+  const { Text, View } = require('react-native');
   return {
     __esModule: true,
-    default: ({ children }: { children: React.ReactNode }) => (
-      <View>{children}</View>
+    default: ({ title, children }: { title: string; children: React.ReactNode }) => (
+      <View><Text>{title}</Text>{children}</View>
     ),
   };
 });
@@ -54,12 +54,13 @@ import { HealthFitnessTab } from '../HealthFitnessTab';
 const styles = { sectionTitle: {} } as never;
 const colors = { surface: '#fff', border: '#eee' } as never;
 
-const STEADY = {
-  series: [{ metric: 'STEPS', unit: 'count', provider_used: 'APPLE_HEALTHKIT', sample_count: 2, samples: [
-    { start_at: '2026-05-01T08:00:00Z', end_at: '2026-05-01T09:00:00Z', value: 5000, provider: 'APPLE_HEALTHKIT' },
-    { start_at: '2026-05-02T08:00:00Z', end_at: '2026-05-02T09:00:00Z', value: 5000, provider: 'APPLE_HEALTHKIT' },
-  ] }],
-};
+/** STEPS on the first `values.length` days of May, one number a day, as the page asks for them (granularity day). */
+const steps = (...values: number[]) => ({
+  series: [{ metric: 'STEPS', unit: 'count', provider_used: 'APPLE_HEALTHKIT', sample_count: values.length,
+    samples: values.map((value, i) => ({ start_at: `2026-05-0${i + 1}T12:00:00.000Z`, end_at: `2026-05-0${i + 1}T13:00:00.000Z`, value, provider: 'APPLE_HEALTHKIT' })),
+    buckets: values.map((agg, i) => ({ bucket_start: `2026-05-0${i + 1}T00:00:00.000Z`, agg, count: 1 })) }],
+});
+const STEADY = steps(5000, 5000, 5000);
 
 async function renderTab() {
   return await render(
@@ -108,10 +109,27 @@ describe('HealthFitnessTab coach anomaly band', () => {
     const samples = [[29, 5000], [30, yesterday], [31, 300]].map(([day, value]) => ({
       start_at: new Date(2027, 0, day, 8).toISOString(), end_at: new Date(2027, 0, day, 9).toISOString(), value, provider: 'APPLE_HEALTHKIT',
     }));
-    mockUseWearableSamples.mockReturnValue({ data: { series: [{ ...STEADY.series[0], sample_count: 3, samples }] }, isError: false, isLoading: false });
+    mockUseWearableSamples.mockReturnValue({ data: { series: [{ ...STEADY.series[0], samples, buckets: undefined }] }, isError: false, isLoading: false });
     const { getByText } = await renderTab();
     jest.useRealTimers();
     expect(getByText(words)).toBeTruthy();
+  });
+
+  // REFINE-2-6: under 3 days there is nothing to compare, and the card of Roman under it says so.
+  it.each([
+    ['0 days', steps(), false], ['1 day', steps(5000), false], ['2 days', steps(5000, 5000), false], ['3 days', STEADY, true],
+    ['3 samples of one day', { series: [{ metric: 'STEPS', sample_count: 3, samples: [8, 9, 10].map((h) => ({ start_at: new Date(2026, 4, 1, h).toISOString(), value: 900 })) }] }, false],
+    ['3 days of a signal that is not watched', { series: [{ ...STEADY.series[0], metric: 'ACTIVE_ENERGY_KCAL' }] }, false],
+  ])('the signal scan stands from 3 days of a watched signal on: %s', async (_days, data, stands) => {
+    mockUseWearableSamples.mockReturnValue({ data, isError: false, isLoading: false });
+    const view = await renderTab();
+    expect(!!view.queryByText(/No notable shifts/i)).toBe(stands);
+    expect(!!view.queryByText('Signal scan')).toBe(stands);
+  });
+
+  it('a shift over enough days is said as before', async () => {
+    mockUseWearableSamples.mockReturnValue({ data: steps(10000, 9000, 5000), isError: false, isLoading: false });
+    expect((await renderTab()).getByText('Steps down 50% over 30 days')).toBeTruthy();
   });
 
   it('HEALTH-EMPTY: a client without any health data gets no all-clear and no card of Roman', async () => {

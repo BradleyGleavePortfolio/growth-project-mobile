@@ -1025,7 +1025,7 @@ const readyToSave = async (kind: string) => {
   if (kind === 'new') {
     await p.name('Leg day');
     mockEnv.world.failName = ['drop', 'drop'];
-    for (const [i, ex] of ['bench', 'plank'].entries()) { await p.add(ex); await pass(1_000); await p.put('Reps', '10', i); await typeOn(p.v, 'Rest (s)', '60', i); await p.leaveBox('Rest in seconds'); }
+    for (const [i, ex] of ['bench', 'plank'].entries()) { await p.add(ex); await pass(1_000); await openRow(p.v, i); await fireEvent.press(p.v.getByTestId(`row-${i}-count-reps`)); await p.put('Reps', '10', i); await typeOn(p.v, 'Rest (s)', '60', i); await p.leaveBox('Rest in seconds'); }
     expect([ended(p), mockEnv.world.failName]).toEqual([['not saved yet'], []]);
   }
   await p.write('one', 0);
@@ -1545,7 +1545,7 @@ describe('a new workout is made once, however often its first save is tried', ()
     const p = await start('failList', [f, f]);
     await p.add('plank'); await untilEnded(p); await p.write(NOTE, 1);
     await again(p);
-    expect([ended(), made(), mockEnv.world.makes, mockEnv.world.brief('made-1')]).toEqual([['opened again'], ['made-1'], 1, ['bench|3x8|90|', `plank|3x8|90|${NOTE}`]]);
+    expect([ended(), made(), mockEnv.world.makes, mockEnv.world.brief('made-1')]).toEqual([['opened again'], ['made-1'], 1, ['bench|3x8|90|', `plank|3x30|90|${NOTE}`]]);
   });
   it.each([['its exercises are not saved three times', 'failList', 500], ['the answer to the new workout is lost', 'failName', 'dropAnswer']] as [string, 'failList' | 'failName', Fail][])('%s, and the name, the type and the duration are changed in between: one workout, as the page shows it', async (_, which, f) => {
     const p = await start(which, which === 'failName' ? [f] : [f, f, f]);
@@ -1764,6 +1764,13 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     await swapTo(p, 'odd', 2); await pass(10_000);
     expect(rows()[2]).toMatchObject({ ex: 'odd', reps: 8, rest: 0, ss: 'g1' });
     expect(labels(p).map((l) => l[0])).toEqual(['A', 'B', 'C', 'C', 'D']);
+  });
+  it('COACH-BUILDS: a row nobody touched takes the start of the exercise that comes in its place, and both go back in one Undo', async () => {
+    const p = await full([{ ex: 'seed:core-001', sets: 3, reps: 30, unit: 'seconds' }]);
+    await swapTo(p, FRONT); await pass(10_000);
+    expect([labels(p)[0], rows()[0]]).toEqual([expect.stringMatching(/^A, Front Squat, 3 by 8/), expect.objectContaining({ sets: 3, reps: 8, unit: 'reps' })]);
+    await p.press('Undo last change'); await pass(5_000);
+    expect(rows()[0]).toMatchObject({ ex: 'seed:core-001', reps: 30, unit: 'seconds' });
   });
   it.each([['a saved workout', undefined, 'Remove from this workout'], ['a day of a program', 'prog-1', 'Remove from this day']])('%s: "%s" words its button, the page closes, Undo brings it back with its note', async (_, program, words) => {
     mockEnv.world.plan('w1', FULL).program = program;

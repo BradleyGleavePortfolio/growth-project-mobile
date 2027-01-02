@@ -78,6 +78,6 @@ it('food with no logged intake retains the existing zero totals and comparison',
   await waitFor(() => expect(screen.getByText('0% of daily target')).toBeTruthy());
   expect(screen.getByText('0')).toBeTruthy();
   expect(screen.getAllByText('0g')).toHaveLength(3);
-  expect(screen.getByText('/ 2200 kcal')).toBeTruthy();
+  expect(screen.getByText('/ 2,200 kcal')).toBeTruthy();
   expect(screen.queryByText(/not shared/)).toBeNull();
 });
