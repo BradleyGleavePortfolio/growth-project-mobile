@@ -339,7 +339,7 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
     mockPost.mockResolvedValue({ data: { enabled: false, provider: 'stub', reply: '', approval: { required: false, draft_id: null } } });
     const v = await renderHome();
     await press(v, 'home-wins-all', 'home-list-w1', 'home-draft-ask');
-    expect(v.getByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy();
+    expect(v.getByText('Roman cannot write this now. Nothing was sent.')).toBeTruthy();
     expect([v.queryByTestId('home-draft-send'), label(v, 'home-draft-ask')]).toEqual([null, 'Try again']); // says what it shows (LO C1)
   });
   it("opens the wins list from the headline, and a win's ask-first draft in that same sheet, back to the list (B3, LO B1)", async () => {

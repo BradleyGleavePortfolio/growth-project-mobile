@@ -223,7 +223,7 @@ describe('CHECKIN-DRAFT-M: writing and refusals', () => {
     mockPost.mockResolvedValue({ data: { enabled: false, provider: 'stub', reply: '', approval: { required: false, status: 'not_required', draft_id: null } } });
     const view = await renderFile();
     await fireEvent.press(view.getByText('Draft a reply'));
-    expect(await view.findByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy();
+    expect(await view.findByText('Roman cannot write this now. Nothing was sent.')).toBeTruthy();
     expect(view.getByText('Reply to Jordan')).toBeTruthy();
     expect(view.getByLabelText('Not now')).toBeTruthy();
     expect(view.queryByLabelText('Try again')).toBeNull();
@@ -239,7 +239,7 @@ describe('CHECKIN-DRAFT-M: writing and refusals', () => {
     mockPost.mockRejectedValue(httpError(status, data));
     const view = await renderFile();
     await fireEvent.press(view.getByText('Draft a reply'));
-    expect(await view.findByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy();
+    expect(await view.findByText('Roman cannot write this now. Nothing was sent.')).toBeTruthy();
     expect(view.queryByLabelText('Try again')).toBeNull();
     expect(view.getByLabelText('Not now')).toBeTruthy();
     expect(invokes()).toHaveLength(1);
@@ -256,7 +256,7 @@ describe('CHECKIN-DRAFT-M: writing and refusals', () => {
     const view = await renderFile();
     await fireEvent.press(view.getByText('Draft a reply'));
     expect(await view.findByText(words)).toBeTruthy();
-    expect(view.queryByText("Roman can't write this right now. Nothing was sent.")).toBeNull();
+    expect(view.queryByText('Roman cannot write this now. Nothing was sent.')).toBeNull();
     expect(view.queryByLabelText('Try again')).toBeNull();
     expect(view.getByLabelText('Not now')).toBeTruthy();
     expect(invokes()).toHaveLength(1);
@@ -284,7 +284,7 @@ describe('CHECKIN-DRAFT-M: writing and refusals', () => {
     await view.findByText("Roman's draft for Jordan");
     mockPatch.mockRejectedValueOnce(server.blockedPair());
     await fireEvent.press(view.getByLabelText('Send to Jordan'));
-    expect(await view.findByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy();
+    expect(await view.findByText('Roman cannot write this now. Nothing was sent.')).toBeTruthy();
     expect([!!view.queryByText('Roman is off'), !!view.queryByLabelText('Send to Jordan')]).toEqual([false, false]);
   });
 
@@ -301,7 +301,7 @@ describe('CHECKIN-DRAFT-M: writing and refusals', () => {
     mockPost.mockRejectedValueOnce(err);
     const view = await renderFile();
     await fireEvent.press(view.getByText('Draft a reply'));
-    expect(await view.findByText("Roman couldn't write this. Nothing was sent. Try again in a moment.")).toBeTruthy();
+    expect(await view.findByText('Roman could not write this. Nothing was sent. Try again shortly.')).toBeTruthy();
     expect(view.getByLabelText('Not now')).toBeTruthy();
     await fireEvent.press(view.getByLabelText('Try again'));
     await view.findByText("Roman's draft for Jordan");
@@ -428,7 +428,7 @@ describe('CHECKIN-DRAFT-M: edit and send', () => {
     const view = await renderFile();
     await openReady(view);
     await fireEvent.press(view.getByLabelText('Send to Jordan'));
-    expect(await view.findByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy();
+    expect(await view.findByText('Roman cannot write this now. Nothing was sent.')).toBeTruthy();
     expect(view.queryByLabelText('Send to Jordan')).toBeNull();
     expect(view.queryByLabelText('Try again')).toBeNull();
     expect(view.getByLabelText('Not now')).toBeTruthy();

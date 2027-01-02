@@ -1,5 +1,5 @@
 /**
- * PROFILE-TRUE-M: the one list of what a saved "can't or won't eat" answer is called on the phone. Sign-up saves its
+ * PROFILE-TRUE-M: the one list of what a saved "any food you avoid" answer is called on the phone. Sign-up saves its
  * own words ("nuts"), Edit profile saves its choices ("Nut Allergy"), and the server keeps each word as it came.
  *
  * Safety: a word stands beside a choice only when both hide the same recipes on the server (its src/recipes/allergens.ts,

@@ -159,7 +159,7 @@ export function SummaryScreen({
         <View accessibilityRole="progressbar" accessibilityLiveRegion="polite" accessibilityLabel="Preparing your plan" testID="consult-preparing" style={s.prep}>
           <View style={s.prepFace}><RomanAvatar crop="neutral" size={64} /></View>
           <Headline align="center" style={[s.forestTitle, { marginTop: 20 }]}>Preparing your plan</Headline>
-          <Text style={[s.body, s.romanOnForest, { textAlign: 'center', marginTop: 12 }]}>{"One moment. I'm working through your numbers."}</Text>
+          <Text style={[s.body, s.romanOnForest, { textAlign: 'center', marginTop: 12 }]}>{'One moment. I am preparing your numbers.'}</Text>
           <PreparingBar />
         </View>
       </Frame>
@@ -191,7 +191,7 @@ export function SummaryScreen({
           <Text style={[s.small, s.grey]}>{sec.body}</Text>
         </View>
       ))}
-      <RomanCard style={{ marginTop: 16 }} text={offline ? REVEAL_COPY.offlineRoman : "That's everything I need. Shall I prepare your numbers and your plan?"} />
+      <RomanCard style={{ marginTop: 16 }} text={offline ? REVEAL_COPY.offlineRoman : 'That is all I need. Shall I prepare your numbers and your plan?'} />
     </Frame>
   );
 }
@@ -217,7 +217,7 @@ const PROBLEM_COPY: Record<CompleteProblem, { head: string; body: string; cta: s
   },
   consultation_incomplete: {
     head: 'A few answers are still needed.',
-    body: "Your answers are saved. I'll take you to the first one that still needs an answer.",
+    body: 'Your answers are saved. I will take you to the first question still open.',
     cta: 'Take me there',
   },
   consent_missing: {
@@ -246,7 +246,7 @@ const PROBLEM_COPY: Record<CompleteProblem, { head: string; body: string; cta: s
     cta: 'Review my answers',
   },
   network: {
-    head: "I couldn't reach the server.",
+    head: 'I cannot reach the server.',
     body: 'Your answers are saved on this phone. When you are back online, I can prepare everything.',
     cta: 'Try again',
   },

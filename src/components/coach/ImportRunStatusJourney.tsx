@@ -185,7 +185,7 @@ export default function ImportRunStatusJourney({ importIntentId }: { importInten
     body = 'The server could not be reached to check this import. Check your connection and try again.';
   } else if (run.view === 'notFound') {
     title = `Import status: ${NOT_KNOWN_YET.toLowerCase()}`;
-    body = 'The server didn’t return a status for this import. Check again later.';
+    body = 'The server returned no status for this import. Check again later.';
   } else if (run.view === 'unreadable' || !run.reading) {
     title = UNKNOWN_VERDICT.title;
     body = UNKNOWN_VERDICT.body;
@@ -253,7 +253,7 @@ function progressAnnouncement(observation: { freshness: 'current'; phase: Import
  * token like "stale" — spoken as-is; only the VISIBLE `StaleFooter` below
  * additionally shows the timestamped version of the same fact.
  */
-const STALE_FACT_NO_TIME = "Couldn’t refresh. Showing what the server said.";
+const STALE_FACT_NO_TIME = "Refresh failed. Showing what the server said.";
 
 const PHASE_TEXT_KEY: Record<ImportProgressPhase, 'progress.finding' | 'progress.transferring' | 'progress.checking'> = {
   finding: 'progress.finding', transferring: 'progress.transferring', checking: 'progress.checking',

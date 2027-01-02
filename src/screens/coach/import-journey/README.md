@@ -9,10 +9,8 @@ The test host is confined to `__tests__/ImportJourney.navigation.test.tsx`.
 ## Inputs and ownership
 
 - `ImportOfferCard`: `question`, `value`, or compact `resume`; explicit
-  `romanEnabled`, optional `addressForm` (neutral by default); separate host
-  callbacks. `sir` only changes the question when Roman is enabled. First-person
-  action labels are the coach's choices, not Roman's claims. Roman-off removes
-  the portrait. No component owns eligibility or a persisted offer decision.
+  `romanEnabled`; separate host callbacks. First-person action labels are the
+  coach's choices, not Roman's claims. Roman-off removes the portrait. No component owns eligibility or a persisted offer decision.
 - `ImportSetupView`: `source`, `customSource`, or instructional
   `computerHandoff`. Selection, custom text and feedback are controlled inputs.
   `validation="invalid"` requests feedback after blur; validity/Continue uses

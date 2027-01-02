@@ -35,7 +35,7 @@ describe('coach consultation flow (prototype 77-79)', () => {
   it('K0 greets the coach by first name with one forest button', async () => {
     const { getByTestId, getByText } = await mount();
     expect(getByTestId('coach-consult-K0-title').props.children).toBe('Welcome,\nJordan.');
-    expect(getByText(/I'm Roman\. Let's set up your practice/)).toBeTruthy();
+    expect(getByText(/I am Roman\. Allow me to help you set up your practice/)).toBeTruthy();
     expect(getByTestId('coach-consult-K0-cta').props.accessibilityLabel).toBe('Set up my practice');
   });
 

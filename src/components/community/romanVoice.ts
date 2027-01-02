@@ -6,8 +6,7 @@
  *   - OUT OF SCOPE (deferred to Phase 3): push + email copy. Do NOT add any
  *     notification/email strings here.
  *
- * Voice rules applied (policy §3):
- *   - Formal-but-warm, complete sentences, courteous address.
+ * Roman's manner: the one rule at the top of `src/lib/roman/copy.ts`. Here besides (policy §3):
  *   - Dry humour is a small tendency: ~1-in-8 client surfaces
  *     (`roman_quip_rate_client = 0.125`). Never two quips in a row.
  *   - Contraction rule: the STRAIGHT variant uses no contractions; contractions

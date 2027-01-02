@@ -228,7 +228,7 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
     return (
       <Rest id="paused" title="Your place is kept." action="Continue setting up" onAction={() => setPhase('step')}
         link={onSignOut ? { label: 'Sign out', onPress: confirmSignOut } : undefined}>
-        <RomanLine text="Whenever you're ready, pick up exactly where you left off. It takes about two minutes." />
+        <RomanLine text="When you are ready, pick up where you left off. It takes about two minutes." />
       </Rest>
     );
   }

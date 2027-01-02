@@ -9,10 +9,7 @@
  * sample-copy patterns directly, per the operator FACE+VOICE rule (avatar
  * renders beside each of these strings via RomanGreeting / the screen header).
  *
- * Voice-contract compliance (spec §1.1-§1.6), verified against §1.4 forbidden
- * moves: no emoji, no exclamation points (the one rationed exclamation is a
- * milestone instrument not used on a chat empty/error state), no contractions
- * in the default tone, no hype words, no slang. Assistant REPLY prose is NOT
+ * Roman's manner: the one rule at the top of `src/lib/roman/copy.ts`. Assistant REPLY prose is NOT
  * here — it comes from the backend SSE `done` chunk verbatim (romanApi).
  */
 

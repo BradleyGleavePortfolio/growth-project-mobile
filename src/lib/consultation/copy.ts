@@ -575,7 +575,7 @@ export function macroRomanLine(goal: unknown, firstName: string | null | undefin
         ? 'This is set to help you build muscle steadily.'
         : 'This is set to keep you fueled and steady.';
   const floor = floorApplied
-    ? " I've kept this at a steady minimum so you have enough energy to train."
+    ? ' I have kept it at a steady minimum so you have energy to train.'
     : '';
   return `Here are your daily targets${name}. ${aim}${floor} Aim for close, not perfect.`;
 }
@@ -632,10 +632,10 @@ export const REVEAL_COPY = {
   macroQuestions:
     'Questions about your numbers? Message {coach} any time from Messages. Your coach can adjust these targets for you.',
   paused:
-    "Whenever you're ready, you can pick up exactly where you left off. {Coach} will see your answers once you finish.",
+    'When you are ready, pick up where you left off. {Coach} will see your answers once you finish.',
   /** Prototype 43: the summary while the phone is offline. */
   offlineCta: "Prepare when I'm back online",
-  offlineRoman: "I'll prepare your numbers the moment you're connected. Nothing you've told me is lost.",
+  offlineRoman: 'I will prepare your numbers once you are connected. Nothing is lost.',
   /** Prototype 42: Roman's chapter line on the first screen after a resume. */
   welcomeBack: 'Welcome back, {first}. You were telling me about {topic}.',
 } as const;

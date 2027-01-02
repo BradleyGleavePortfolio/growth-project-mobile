@@ -1,7 +1,7 @@
 /**
  * APP-OPENS-M - the app opens whatever the last session left on the phone. Found by the LO lens in round 3 of
  * growth-project-mobile#1200 (follow-up F1): the app was closed while a read had no answer, and the next start stood at
- * "I couldn't reach the server. Your answers are safe." until the file was 24 hours old.
+ * "I cannot reach the server. Your answers are safe." until the file was 24 hours old.
  *
  * Real parts: RootNavigator, the gate, the shared query client, its saved cache, the seal, the library. The files are
  * written by the app's own cache (testSupport/leftCache). Network and native parts are stand-ins, as in
