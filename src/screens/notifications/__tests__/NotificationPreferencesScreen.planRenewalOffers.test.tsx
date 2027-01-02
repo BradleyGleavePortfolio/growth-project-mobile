@@ -109,7 +109,7 @@ it('a failed first read never shows the switch on; Try again shows the server ye
   const screen = await render(<Screen />);
   const retry = await screen.findByRole('button', { name: 'Try again' });
   expect(screen.queryByLabelText(OFFERS)).toBeNull();
-  expect(screen.getByText('Notification preferences could not be loaded. Check your connection, then try again.')).toBeTruthy();
+  expect(screen.getByText('Notification settings could not be loaded. Check your connection, then try again.')).toBeTruthy();
   fireEvent.press(retry);
   expect((await screen.findByLabelText(OFFERS)).props.value).toBe(true);
   expect(kinds.fetchNotificationPreferences).toHaveBeenCalledTimes(2);

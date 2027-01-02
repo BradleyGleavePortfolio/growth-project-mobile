@@ -245,7 +245,7 @@ const ORDERED_KINDS: NotificationKind[] = (
 ).filter((kind) => KIND_PREFS_PREFIX[kind] !== undefined);
 
 const READ_FAILED_COPY =
-  'Notification preferences could not be loaded. Check your connection, then try again.';
+  'Notification settings could not be loaded. Check your connection, then try again.';
 
 export const MUTE_ALL_COPY =
   'Turns off all push, in-app and email notifications, session reminders included.';

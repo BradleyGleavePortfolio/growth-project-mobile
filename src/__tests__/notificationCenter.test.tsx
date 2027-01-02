@@ -333,7 +333,7 @@ describe('NotificationCenterScreen', () => {
     await waitFor(() => expect(ui.getByText('No notifications.')).toBeTruthy());
     await fireEvent.press(ui.getByLabelText('Go back'));
     expect(mockGoBack).toHaveBeenCalled();
-    await fireEvent.press(ui.getByText('Notification preferences'));
+    await fireEvent.press(ui.getByText('Notification settings'));
     expect(mockNavigate).toHaveBeenCalledWith('NotificationPreferences');
     await fireEvent(ui.getByTestId('notification-list'), 'endReached');
     expect(notificationsApi.fetchNotifications).toHaveBeenCalledWith('page2', 25);

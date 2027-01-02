@@ -446,7 +446,7 @@ export default function NotificationCenterScreen() {
               ? `${state.unreadCount} unread notification${state.unreadCount !== 1 ? 's' : ''}`
               : 'Nothing unread'}
           </StyleCMastText>
-          <MastLink label="Notification preferences" onPress={() => navigation.navigate('NotificationPreferences')} />
+          <MastLink label="Notification settings" onPress={() => navigation.navigate('NotificationPreferences')} />
         </View>
       </StyleCMastheadView>
 
