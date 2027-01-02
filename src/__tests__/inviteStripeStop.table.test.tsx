@@ -364,7 +364,7 @@ describe('3 and 4 the sign-up talk', () => {
     expect(view.queryByText(/ready to share|Share your link there/)).toBeNull();
     // Another coach on the same phone, whose link this phone has not read: as today.
     const other = await ready('coach-other');
-    expect(other.link).toHaveTextContent('Your linkYour link is in Settings > Codes.');
+    expect(other.link).toHaveTextContent('Your linkYour link is in Settings > Invite codes.');
   });
 
   it.each(['false', 'missing'] as const)('the field %s: the page after it is as today', async (says) => {
@@ -379,7 +379,7 @@ describe('3 and 4 the sign-up talk', () => {
     mockCoach = 'coach-fails';
     await open(PLACES[2], 'fails');
     const { view, link } = await ready('coach-fails');
-    expect(link).toHaveTextContent('Your linkYour link is in Settings > Codes.');
+    expect(link).toHaveTextContent('Your linkYour link is in Settings > Invite codes.');
     expect(view.getByText('Next is your Clients page. Share your link there to bring in your first client.')).toBeTruthy();
   });
 });
@@ -400,7 +400,7 @@ describe('a member of a team (COACH-WORDS-M): Get paid is closed to a member', (
       expect(view.queryByText(SENTENCE)).toBeNull();
       expect(view.queryByRole('button', { name: 'Get paid' })).toBeNull();
       expect(doors(view, place)).toEqual(all(place, 'gone'));
-      await fireEvent.press(view.getByRole('button', { name: 'Codes' }));
+      await fireEvent.press(view.getByRole('button', { name: 'Invite codes' }));
       expect(nav.dispatch).not.toHaveBeenCalled();
       expect(nav.navigate.mock.calls).toEqual([['ClientsStack', { screen: 'InviteCodes', initial: false, pop: true }]]);
       await pressEverything(view);
@@ -413,7 +413,7 @@ describe('a member of a team (COACH-WORDS-M): Get paid is closed to a member', (
     const { view, leave, comeBack } = await open(place, 'true');
     expect(view.getAllByText(HEAD_COACH)).toHaveLength(1);
     expect(view.queryByText(SENTENCE)).toBeNull();
-    for (const name of ['Get paid', 'Codes']) expect(view.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Get paid', 'Invite codes']) expect(view.queryByRole('button', { name })).toBeNull();
     expect(doors(view, place)).toEqual(all(place, 'gone'));
     expect(view.getByTestId(`coach-code-revoke-${CODE}`)).toBeTruthy();
     await leave();
@@ -434,7 +434,7 @@ describe('a member of a team (COACH-WORDS-M): Get paid is closed to a member', (
   it('the empty Clients page has one way to Codes, not two', async () => {
     server.rows = false;
     const { view } = await open(PLACES[1], 'true');
-    expect(view.getByRole('button', { name: 'Codes' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Invite codes' })).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Open invite codes' })).toBeNull();
   });
 
@@ -459,7 +459,7 @@ describe('a member of a team (COACH-WORDS-M): Get paid is closed to a member', (
         expect(asked(STATUS)).toBeGreaterThan(0);
         expect(view.getAllByText(SENTENCE)).toHaveLength(1);
         expect(view.getByRole('button', { name: 'Get paid' })).toBeTruthy();
-        expect(view.queryByRole('button', { name: 'Codes' })).toBeNull();
+        expect(view.queryByRole('button', { name: 'Invite codes' })).toBeNull();
         await view.unmount();
       }
     }

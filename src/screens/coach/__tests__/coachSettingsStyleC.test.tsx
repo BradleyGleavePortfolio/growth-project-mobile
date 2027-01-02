@@ -182,11 +182,11 @@ type Row = [label: string, icon: string, target: unknown[] | null, detail?: stri
 const TODAY: [string, Row[]][] = [
   ['Account', [['Name', 'person-outline', null], ['Email', 'mail-outline', null], ['Bio', 'create-outline', null], ['Change password', 'lock-closed-outline', null]]],
   ['Owner', [['Featured coach', 'star-outline', tab('FeaturedCoachEditor')]]],
-  ['Client management', [['Active clients', 'people-outline', null], ['Import my records', 'cloud-download-outline', ['ImportData']], ['Codes', 'link-outline', tab('InviteCodes')],
+  ['Client management', [['Active clients', 'people-outline', null], ['Import my records', 'cloud-download-outline', ['ImportData']], ['Invite codes', 'link-outline', tab('InviteCodes')],
     ['Invite clients by email', 'mail-outline', tab('BulkInvite')], ['Invites', 'paper-plane-outline', tab('CoachInvites')]]],
   ['Payments', [['Packages', 'pricetags-outline', ['CoachPackagesList']], ['Payouts', 'wallet-outline', ['CoachConnect']],
     ['Money', 'cash-outline', ['MoneyStack', { screen: 'CoachMoney', pop: true }]], ['AI credits', 'pie-chart-outline', null]]],
-  ['Coach tools', [['New workout plan', 'barbell-outline', ['Templates', { screen: 'CoachWorkoutBuilder', initial: false }]], ['Calendar', 'calendar-outline', calendar('CoachBookingInbox')],
+  ['Coach tools', [['New workout plan', 'barbell-outline', ['Templates', { screen: 'CoachWorkoutBuilder', initial: false }]], ['Booking inbox', 'calendar-outline', calendar('CoachBookingInbox')],
     ['Weekly availability', 'time-outline', calendar('CoachAvailabilityEditor', { params: { coachId: 'c1' } })], ['Booking options', 'options-outline', calendar('CoachBookingOptions')],
     ['Appointment types', 'list-outline', calendar('CoachAppointmentTypes', { params: { coachId: 'c1' } })], ['Time off', 'airplane-outline', calendar('CoachTimeOff')]]],
   ['Business', [['Business profile', 'business-outline', ['CoachTeamProfile']]]],
