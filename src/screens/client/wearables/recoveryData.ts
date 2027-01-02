@@ -277,7 +277,7 @@ const SLEEP_MINUTES: readonly WearableMetricType[] = ['SLEEP_DURATION_MIN', 'SLE
 /**
  * NAP-NIGHT: what belongs to one day, and of the sleeps that end on it only the longest, its parts added up: a nap is never last
  * night. Of two records of the same hours (a watch and a phone in one Health Connect) the one that tells the stages counts, else
- * the longer.
+ * the longer. The total of a whole day, where a source sends one, comes last, so it is what the day shows.
  */
 export function dayOfData(data: WearableSamplesResponse, day: string, timeZone: string): WearableSamplesResponse {
   const night = sleepsOf(data, SLEEP_MINUTES).filter((sleep) => dayAt(sleep.to, timeZone) === day).sort((a, b) => long(b) - long(a))[0];
@@ -291,9 +291,9 @@ export function dayOfData(data: WearableSamplesResponse, day: string, timeZone: 
   return { ...data, series: data.series.map((series) => {
     const mine = kept.filter((part) => part.metric === series.metric);
     const samples = series.samples.filter((s) => dayOf(s, timeZone) === day && (isWholeDay(s) || !SLEEP_MINUTES.includes(series.metric)));
-    if (night && mine[0]) samples.push({ provider: mine[0].provider, value: mine.reduce((sum, part) => sum + part.value, 0),
+    if (night && mine[0]) samples.unshift({ provider: mine[0].provider, value: mine.reduce((sum, part) => sum + part.value, 0),
       start_at: new Date(night.from).toISOString(), end_at: new Date(night.to).toISOString() });
-    return { ...series, samples: samples.sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at)) };
+    return { ...series, samples };
   }) };
 }
 

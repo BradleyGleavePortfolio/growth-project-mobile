@@ -179,6 +179,12 @@ describe('a nap is never last night (NAP-NIGHT)', () => {
     expect(asleep(nap)).toBe(60);
   });
 
+  it('the total of a whole day stays what the day shows, also beside a nap with its own times', () => {
+    const daily = week(sleep('09 14:00', '09 15:00'));
+    daily.series[0]!.samples.unshift({ start_at: '2026-10-09T00:00:00.000Z', end_at: '2026-10-09T23:59:59.999Z', value: 430, provider: 'HEALTH_CONNECT' });
+    expect(lastNightSleep(daily, now, zone).asleepMin).toBe(430);
+  });
+
   it('the stages are those of the night, not of the nap nor a mix of the two', () => {
     const staged = week(sleep('08 22:50', '09 06:40', { SLEEP_REM_MIN: 90, SLEEP_DEEP_MIN: 70, SLEEP_LIGHT_MIN: 280, SLEEP_AWAKE_MIN: 30 }),
       sleep('09 14:00', '09 15:00', { SLEEP_LIGHT_MIN: 50, SLEEP_AWAKE_MIN: 10 }));
