@@ -155,8 +155,9 @@ describe('Food Log: foods saved offline count in the day', () => {
     await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(2));
     const keys = (enqueue as jest.Mock).mock.calls.map((c) => c[1]);
     expect(new Set(keys).size).toBe(2);
-    expect(alert).toHaveBeenCalledWith('Saved offline', '2 foods will sync when you reconnect.');
-    expect(alert).not.toHaveBeenCalledWith('Connection needed', expect.anything());
+    // USUAL-AGAIN: the line at the foot of the page says it, with no box to close.
+    expect(await screen.findByText('Saved offline. 2 foods added to Breakfast.')).toBeTruthy();
+    expect(alert).not.toHaveBeenCalled();
     alert.mockRestore();
   });
 

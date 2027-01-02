@@ -10,6 +10,7 @@ import { SearchResult } from './types';
 import { parseQuantityInput, densityGramsFor, pointNumber } from './macros';
 import { foodSaveIntent, withSaveKey } from './saveKey';
 import { mealPhotoAfterSave } from './mealPhoto';
+import type { LoggedFood } from './undoLogged';
 
 const OZ_TO_GRAMS = 28.3495;
 
@@ -112,17 +113,20 @@ function searchSave(args: SearchLogArgs) {
   return { food, log, created, intent: foodSaveIntent(log, created ?? food.id) };
 }
 
-export async function submitSearchLogOffline(args: SearchLogArgs) {
+export async function submitSearchLogOffline(args: SearchLogArgs): Promise<LoggedFood> {
   const { food, log, created, intent } = searchSave(args);
   // FOOD-1-M R3: a key an online try of this same food already sent becomes the queue entry's id.
-  await withSaveKey(intent, (key) => enqueueFoodLog({
-    kind: 'search',
-    foodItemId: created ? undefined : food.id,
-    food: created,
-    // OFFLINE-FOOD-M: what the day shows for this food until the server's entry replaces it.
-    shown: shownFor(food),
-    log,
-  }, key));
+  return withSaveKey(intent, async (key) => {
+    await enqueueFoodLog({
+      kind: 'search',
+      foodItemId: created ? undefined : food.id,
+      food: created,
+      // OFFLINE-FOOD-M: what the day shows for this food until the server's entry replaces it.
+      shown: shownFor(food),
+      log,
+    }, key);
+    return { key };
+  });
 }
 
 // LATE-ANSWERS-M: once who tapped in `session` has signed out, no answer comes: it would raise a box, a haptic, an event or a photo for the next person.
@@ -131,19 +135,20 @@ export function forWhoTapped<T>(session: number, asked: Promise<T>): Promise<T> 
   return new Promise((resolve, reject) => { asked.then((value) => { if (here()) resolve(value); }, (err) => { if (here()) reject(err); }); });
 }
 
-export async function submitSearchLogOnline(args: SearchLogArgs) {
+export async function submitSearchLogOnline(args: SearchLogArgs): Promise<LoggedFood> {
   const { food, log, created, intent } = searchSave(args);
   const session = sessionGeneration();
   // FOOD-1-M R3: one key per intended save; a tap again after a lost answer sends the same key.
-  const { entryId, row } = await forWhoTapped(session, withSaveKey(intent, async (key) => {
+  const { key: saved, entryId, row } = await forWhoTapped(session, withSaveKey(intent, async (key) => {
     const foodItemId = created ? (await forWhoTapped(session, foodApi.create(created))).data.id : food.id;
     const res = await sendQueued({ binding: null, session }, () =>
       logApi.logFood({ ...log, food_item_id: foodItemId, client_uuid: key }));
-    return { entryId: entryIdOf(res), row: answeredRow(key, { log, shown: shownFor(food), foodItemId }, res) };
+    return { key, entryId: entryIdOf(res), row: answeredRow(key, { log, shown: shownFor(food), foodItemId }, res) };
   }));
   countAnswered([row]);
   // MEAL-PHOTO-M (R5): once the save has answered, a photo the open sheet keeps for this meal and day goes with it.
   mealPhotoAfterSave(log, entryId);
+  return { key: saved, entryId };
 }
 
 // Convert a manual qty + unit pair into grams, so we can store a real

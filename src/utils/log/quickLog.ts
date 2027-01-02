@@ -9,6 +9,7 @@ import { sessionGeneration } from '../../services/sessionFence';
 import { answeredRow, countAnswered } from './answeredFood';
 import { entryIdOf } from './logSubmit';
 import { mealPhotoAfterSave } from './mealPhoto';
+import type { LoggedFood } from './undoLogged';
 
 // Words in a search that describe the amount rather than the food
 // ("2 eggs", "150 g chicken"). They are ignored when matching foods the
@@ -83,8 +84,8 @@ export interface RepeatMealResult {
  * saved portion (same food item, same multiplier, same entered amount), so
  * the copied meal has the same calories and macros as the original.
  */
-/** `link`: the plan meal or usual-day meal this repeat fills (FOODLINK), sent on every food. */
-export async function repeatPastMeal(meal: PastMeal, date: string, mealType: MealType, link?: PlanLink): Promise<RepeatMealResult> {
+/** `link`: the plan meal or usual-day meal this repeat fills (FOODLINK), sent on every food. `logged` takes what Undo needs of each. */
+export async function repeatPastMeal(meal: PastMeal, date: string, mealType: MealType, link?: PlanLink, logged: LoggedFood[] = []): Promise<RepeatMealResult> {
   const session = sessionGeneration();
   const settled = await Promise.allSettled(
     meal.entries.map((e) => {
@@ -101,6 +102,7 @@ export async function repeatPastMeal(meal: PastMeal, date: string, mealType: Mea
       // The same food twice in this meal is two saves of one intent: each takes its own key (withSaveKey).
       return withSaveKey(foodSaveIntent(log, e.foodItemId), async (key) => {
         const res = await logApi.logFood({ ...log, food_item_id: e.foodItemId, client_uuid: key });
+        logged.push({ key, entryId: entryIdOf(res) });
         return { id: entryIdOf(res), row: answeredRow(key, { log, shown: e.shown ?? shownOfEntry(e), foodItemId: e.foodItemId }, res) };
       });
     }),
@@ -135,7 +137,7 @@ function shownOfEntry(e: PastMeal['entries'][number]): QueuedFoodShown {
   return { name: e.name, calories: perUnit, protein_g: null, carbs_g: null, fat_g: null };
 }
 
-export async function queuePastMeal(meal: PastMeal, date: string, mealType: MealType, link?: PlanLink): Promise<number> {
+export async function queuePastMeal(meal: PastMeal, date: string, mealType: MealType, link?: PlanLink, logged: LoggedFood[] = []): Promise<number> {
   let queued = 0;
   for (const e of meal.entries) {
     const log = {
@@ -146,8 +148,10 @@ export async function queuePastMeal(meal: PastMeal, date: string, mealType: Meal
       original_unit: e.originalUnit,
       ...planLink(link),
     };
-    await withSaveKey(foodSaveIntent(log, e.foodItemId), (key) =>
-      enqueueFoodLog({ kind: 'search', foodItemId: e.foodItemId, shown: e.shown ?? shownOfEntry(e), log }, key));
+    await withSaveKey(foodSaveIntent(log, e.foodItemId), async (key) => {
+      await enqueueFoodLog({ kind: 'search', foodItemId: e.foodItemId, shown: e.shown ?? shownOfEntry(e), log }, key);
+      logged.push({ key });
+    });
     queued += 1;
   }
   return queued;

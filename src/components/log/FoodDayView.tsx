@@ -387,8 +387,8 @@ export default function FoodDayView(p: FoodDayViewProps) {
         </HapticPressable>
         {photoRow(s, photoOf(x.logs), x.label, drawn)}
         {door(x)}
-        {/* LAST-MENDS-2: other foods filled this meal; the usual one is still one tap away, where the meal stands. */}
-        {isDone && x.usual ? (
+        {/* USUAL-AGAIN: a usual meal that is not up next yet, and (LAST-MENDS-2) one that other foods filled, is one tap where it stands. */}
+        {x.usual ? (
           <View style={s.linkRow}>
             <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>
             <HapticPressable intent="light" disableAnimation disabled={p.saving} onPress={() => p.onRepeat(x)} accessibilityRole="button"

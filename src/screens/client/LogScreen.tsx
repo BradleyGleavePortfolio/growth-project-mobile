@@ -34,6 +34,7 @@ import MealSectionCard from '../../components/log/MealSectionCard';
 import FoodSearchModal from '../../components/log/FoodSearchModal';
 import DayNotice from '../../components/log/day/DayNotice';
 import WaterRow from '../../components/log/day/WaterRow';
+import AgainLine from '../../components/log/day/AgainLine';
 import type { BrowseTab } from '../../components/log/FoodSearchView';
 import type { SavedMealFailure, SavedPart } from '../../components/log/SavedMealsTab';
 import { SAVED_MEALS_KEY, type SavedMeal } from '../../api/savedFoodsApi';
@@ -60,6 +61,7 @@ import { initialEditPortion, editUnitsFor, editPortionMultiplier } from '../../u
 import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
 import { handOnMealPhoto, mealPhotoOffered } from '../../utils/log/mealPhoto';
 import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal } from '../../utils/log/quickLog';
+import { undoLogged, type LoggedFood } from '../../utils/log/undoLogged';
 import { dropQueued } from '../../services/foodLogQueue';
 import { sessionGeneration } from '../../services/sessionFence';
 import { countAnswered } from '../../utils/log/answeredFood';
@@ -191,7 +193,13 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   const [addedFoodName, setAddedFoodName] = useState<string | null>(null);
   // LEFT-CLIENT (#CABO-E70): "... added to Breakfast." is about the food just logged. The next log, another day and leaving
   // the page take it away. It is read out once: Android reads the live line, iOS has no live region and is told.
-  const startSaving = () => { setSavedMessage(null); setFoodSaving(true); };
+  // USUAL-AGAIN: a meal logged again with one tap says so at the foot of the page, with its Undo; the line goes as that one does.
+  const [again, setAgain] = useState<{ text: string; foods: LoggedFood[]; day: string; mealType: MealType; failed?: true } | null>(null);
+  const againOver = useCallback(() => setAgain(null), []);
+  const nothingSaid = () => { setSavedMessage(null); setAgain(null); };
+  // Set at the tap itself: more taps can come before the page is drawn again.
+  const sending = useRef(false);
+  const startSaving = () => { nothingSaid(); setFoodSaving(true); };
   const sayAdded = (line: string) => {
     setSavedMessage(line);
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
@@ -253,7 +261,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   const takeLogDay = () => {
     const day = dayForNewLog({ selectedDate, selectedOn });
     if (day !== selectedDate && currentUser) {
-      setSavedMessage(null);
+      nothingSaid();
       void loadDayData(currentUser.id, day);
     }
     return day;
@@ -273,7 +281,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   }, []);
 
   const handleDateChange = (date: string) => {
-    setSavedMessage(null);
+    nothingSaid();
     setSelectedDate(date);
     if (currentUser) {
       loadDayData(currentUser.id, date);
@@ -310,7 +318,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   } | undefined;
   // Also on the way back: a food may have been saved after the client left.
   useEffect(() => {
-    const off = (['blur', 'focus'] as const).map((event) => navigation?.addListener?.(event, () => setSavedMessage(null)));
+    const off = (['blur', 'focus'] as const).map((event) => navigation?.addListener?.(event, nothingSaid));
     return () => off.forEach((stop) => stop?.());
   }, [navigation]);
   // HOME-NEXT-STEP: the meal Home's button asked for; FoodDayView takes it once.
@@ -591,21 +599,20 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   // same saved portions, so a repeated breakfast is two taps. The usual day
   // (UI-3) repeats its usual meal through the same path.
   const repeatMealTo = async (meal: PastMeal | null, mealType: MealType, link?: PlanLink) => {
-    if (!currentUser || !meal || foodSaving) return;
+    if (!currentUser || !meal || foodSaving || sending.current) return;
+    sending.current = true;
     const target = mealLabel(mealType);
     const day = takeLogDay();
+    const foods: LoggedFood[] = [];
     // OFFLINE-FOOD-M: no signal: each food goes to the offline queue with its own key.
     if (!online) {
       startSaving();
       let queued = 0;
       try {
-        queued = await queuePastMeal(meal, day, mealType, link);
+        queued = await queuePastMeal(meal, day, mealType, link, foods);
         HapticService.success();
         setModalVisible(false);
-        Alert.alert(
-          'Saved offline',
-          `${queued === 1 ? meal.entries[0].name : `${queued} foods`} will sync when you reconnect.`,
-        );
+        setAgain({ text: `Saved offline. ${queued} ${queued === 1 ? 'food' : 'foods'} added to ${target}.`, foods, day, mealType });
         onSaved?.();
       } catch (err) {
         console.error('LogScreen: repeat enqueue failed', err);
@@ -615,20 +622,22 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
           `${queued} of ${meal.entries.length} foods added to ${target}. Not added: ${meal.entries.slice(queued).map((e) => e.name).join(', ')}. Check the connection, then add ${meal.entries.length - queued === 1 ? 'it' : 'them'} from Recent.`,
         );
       } finally {
-        void notifyPendingFoodLogs();
+        // The meal stands in its day before another tap is taken.
+        await notifyPendingFoodLogs();
         setFoodSaving(false);
+        sending.current = false;
       }
       return;
     }
     startSaving();
     try {
-      const { added, failedNames } = await repeatPastMeal(meal, day, mealType, link);
+      const { added, failedNames } = await repeatPastMeal(meal, day, mealType, link, foods);
       await refreshShownDay(currentUser.id, day, added > 0);
       if (failedNames.length === 0) {
         HapticService.success();
         track(AnalyticsEvents.MEAL_LOGGED, { meal_type: mealType, source: 'repeat_meal' });
         setModalVisible(false);
-        sayAdded(`${added} ${added === 1 ? 'food' : 'foods'} added to ${target}.`);
+        setAgain({ text: `${added} ${added === 1 ? 'food' : 'foods'} added to ${target}.`, foods, day, mealType });
         onSaved?.();
       } else {
         HapticService.error();
@@ -639,9 +648,30 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       }
     } finally {
       setFoodSaving(false);
+      sending.current = false;
     }
   };
   const handleRepeatMeal = () => repeatMealTo(repeatMeal, activeMealType, sheetLink);
+
+  // USUAL-AGAIN: takes what that tap logged out again, from the server or from this phone. What is still there can be tried again.
+  const undoAgain = async () => {
+    if (!currentUser || !again || sending.current) return;
+    sending.current = true;
+    const { foods, day, mealType } = again;
+    startSaving();
+    try {
+      const left = await undoLogged(foods, day);
+      if (online) await refreshShownDay(currentUser.id, day, left.length < foods.length);
+      await notifyPendingFoodLogs();
+      if (left.length > 0) HapticService.error();
+      setAgain(left.length > 0
+        ? { text: `That did not work. ${left.length === 1 ? '1 food is' : `${left.length} foods are`} still in ${mealLabel(mealType)}.`, foods: left, day, mealType, failed: true }
+        : { text: `Removed from ${mealLabel(mealType)}.`, foods: [], day, mealType });
+    } finally {
+      setFoodSaving(false);
+      sending.current = false;
+    }
+  };
 
   // KITCHEN-DOOR-M (R6): one tap adds every food of a saved meal to the sheet's meal and day, through the Kitchen's own
   // add step (one key per intended save, shared with the Kitchen's sheet). Online only, nothing queued (R7). The sheet
@@ -709,7 +739,8 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
   };
   // "Log it": the usual is a food of the client's own; one tap logs it as any food, offline too, and closes the sheet.
   const logUsual = async (usual: Usual) => {
-    if (!currentUser || foodSaving) return;
+    if (!currentUser || foodSaving || sending.current) return;
+    sending.current = true;
     const day = takeLogDay();
     const args = {
       food: usualFood(usual), date: day, mealType: activeMealType, multiplier: 1, originalQuantity: 1, originalUnit: 'serving', link: sheetLink,
@@ -717,18 +748,18 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
     startSaving();
     try {
       if (!online) {
-        await submitSearchLogOffline(args);
-        void notifyPendingFoodLogs();
+        const waits = await submitSearchLogOffline(args);
+        await notifyPendingFoodLogs();
         HapticService.success();
         setModalVisible(false);
-        Alert.alert('Saved offline', `${usual.name} will sync to your log when you reconnect.`);
+        setAgain({ text: `Saved offline. ${usual.name} added to ${mealLabel(activeMealType)}.`, foods: [waits], day, mealType: activeMealType });
         return;
       }
-      await submitSearchLogOnline(args);
+      const saved = await submitSearchLogOnline(args);
       await refreshShownDay(currentUser.id, day, true);
       HapticService.success();
       track(AnalyticsEvents.MEAL_LOGGED, { meal_type: activeMealType, source: 'usual_meal' });
-      sayAdded(`${usual.name} added to ${mealLabel(activeMealType)}.`);
+      setAgain({ text: `${usual.name} added to ${mealLabel(activeMealType)}.`, foods: [saved], day, mealType: activeMealType });
       setModalVisible(false);
       onSaved?.();
     } catch (err) {
@@ -737,6 +768,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
       Alert.alert("Couldn't log food", errorMessage(err, 'This food was not added. Check the connection and try again.'));
     } finally {
       setFoodSaving(false);
+      sending.current = false;
     }
   };
 
@@ -1155,6 +1187,7 @@ export default function LogScreen({ onSaved, suspended = false, editEntry, onEdi
             </FoodDayFrame>
         </FoodDayGate>
       </Screen>
+      {again ? <AgainLine text={again.text} failed={!!again.failed} onUndo={again.foods.length > 0 ? () => void undoAgain() : undefined} onOver={againOver} /> : null}
 
       <FoodSearchModal
         visible={modalVisible && !suspended}
