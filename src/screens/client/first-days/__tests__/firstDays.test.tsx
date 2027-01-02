@@ -76,6 +76,18 @@ describe("Home's card", () => {
     expect(mockNav.navigate).toHaveBeenCalledWith('FirstDays');
   });
 
+  it('a page of yesterday is not today: with no connection there is no card, and the page says so', async () => {
+    queryClient.setQueryData(['first-days', 'u1'], firstDaysPage({ day: 11 }), { updatedAt: Date.parse('2027-01-14T20:00:00Z') });
+    serve(refusal(500));
+    await show(<FirstDaysCard pulled={false} />);
+    expect(screen.queryByTestId('home-first-days')).toBeNull();
+    await cleanup();
+    await show(<FirstDaysScreen />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(20_000); });
+    expect(screen.getByTestId('first-days-error')).toBeTruthy();
+    expect(screen.queryByText('Day 11')).toBeNull();
+  });
+
   it.each([['a server that does not know the address', refusal(404)], ['a package without the switch', null]])('is not there with %s', async (_name, answer) => {
     serve(answer);
     await show(<FirstDaysCard pulled={false} />);

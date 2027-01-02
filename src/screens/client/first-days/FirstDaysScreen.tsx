@@ -43,7 +43,7 @@ export default function FirstDaysScreen() {
       <FirstDaysTop {...head} onBack={() => navigation.goBack()}>{page ? <ThirtyDots {...page} /> : null}</FirstDaysTop>
       {page ? <Page page={page} coachName={coachName} />
         : read.isError ? <QuietError message="Your first 30 days did not load. Check the connection and try again." onRetry={() => void read.refetch()} retrying={read.isFetching} testID="first-days-error" />
-          : read.isSuccess ? <View style={s.closed}><Quiet>This page is not open for your plan now.</Quiet></View>
+          : read.data === null ? <View style={s.closed}><Quiet>This page is not open for your plan now.</Quiet></View>
             : <View style={s.wait} accessible accessibilityLabel="Loading your first 30 days">{[54, 64, 64, 120].map((height, i) => <Skeleton key={i} width="100%" height={height} borderRadius={radius.button} />)}</View>}
     </Screen>
   );
