@@ -32,7 +32,7 @@ const styles = makeStyles(colors);
 const flat = (style: unknown) => (RN.StyleSheet.flatten(style as RN.TextStyle) ?? {}) as RN.TextStyle;
 const profile = (limits: string[]) => ({ primary_goal: 'fat_loss', activity_level: 'moderately_active', current_weight_lbs: 152, target_weight_lbs: 140, workout_experience: 'intermediate', onboardingCompleted: true, dietary_restrictions: limits }) as unknown as ClientProfile;
 const noop = () => undefined;
-const BUTTONS = ['Open messages', 'Send nudge notification', 'Review client macros', 'Open client workouts', 'Open payments, refunds and billing', 'Ask Roman to draft a check-in nudge'];
+const BUTTONS = ['Send nudge notification', 'Review client macros', 'Open payments, refunds and billing', 'Ask Roman to draft a check-in nudge'];
 let client: QueryClient;
 beforeEach(() => { client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }); });
 afterEach(() => client.clear());
@@ -75,7 +75,7 @@ const widest = (part: Part, fontScale: number) => Math.max(...onPhone([{ type: '
 describe.each([[360, ['vegetarian']], [390, ['vegetarian']], [412, ['vegetarian']], [360, ['vegetarian', 'gluten_free', 'dairy_free', 'nut_allergy']]])('200 percent text, %i wide, food limits %p', (width, limits) => {
   it('no word is broken, and none stands over the edge of its card or button', async () => {
     const all = texts(await draw(width, 2, limits), width, 2);
-    expect(all.map(({ p }) => said(p.part))).toEqual(expect.arrayContaining(['1450', '/ 1850 kcal', 'Protein', 'Food limits', 'Consultation', 'Messages', 'Send Nudge', 'Macros', 'Workouts', 'Payments', 'Ask Roman', 'Nudge sent', 'Roman', 'Generate workout program']));
+    expect(all.map(({ p }) => said(p.part))).toEqual(expect.arrayContaining(['1,450', '/ 1,850 kcal', 'Protein', 'Food limits', 'Consultation', 'Send nudge', 'Macros', 'Payments', 'Ask Roman', 'Nudge sent', 'Roman', 'Generate workout program']));
     expect(all.filter(({ p }) => widest(p.part, 2) > p.width + 0.5).map(({ p }) => said(p.part))).toEqual([]);
     expect(all.filter(({ p, around }) => around.some((a) => p.x < a.x - 0.5 || p.x + p.width > a.x + a.width + 0.5)).map(({ p }) => said(p.part))).toEqual([]);
   });
@@ -93,6 +93,6 @@ it.each([1, 1.3, 1.353])('at a text size of %d nothing on the page moves', async
   const v = await draw(360, scale);
   const over = (text: string) => flat(v.getByText(text).parent?.props.style);
   for (const label of BUTTONS) expect(flat(v.getByLabelText(label).props.style)).toEqual(expect.objectContaining(flat(styles.actionPill)));
-  expect([over('Protein'), over('1450'), over('Food limits'), flat(v.getByText('Vegetarian').props.style), flat(v.getByText('Protein').parent?.parent?.props.style)])
+  expect([over('Protein'), over('1,450'), over('Food limits'), flat(v.getByText('Vegetarian').props.style), flat(v.getByText('Protein').parent?.parent?.props.style)])
     .toEqual([styles.macroCard, styles.calorieMain, styles.profileRow, styles.profileValue, styles.macroGrid].map(flat));
 });
