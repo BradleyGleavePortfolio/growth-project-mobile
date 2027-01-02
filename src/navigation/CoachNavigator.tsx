@@ -64,6 +64,9 @@ import CoachMacrosReviewScreen from '../screens/coach/CoachMacrosReviewScreen';
 import ClientConsultationScreen from '../screens/coach/ClientConsultationScreen';
 import CoachSafetyAlertScreen from '../screens/coach/CoachSafetyAlertScreen';
 import UnpaidChoicesScreen from '../screens/coach/unpaid/UnpaidChoicesScreen';
+import CoachFirstDaysScreen from '../screens/coach/first-days/CoachFirstDaysScreen';
+import FirstDaysClientScreen, { type FirstDaysClientParams } from '../screens/coach/first-days/FirstDaysClientScreen';
+import PackageWordsScreen, { type PackageWordsParams } from '../screens/client/first-days/PackageWordsScreen';
 import ClientPaymentsScreen from '../screens/coach/ClientPaymentsScreen';
 import CoachWorkoutBuilderScreen from '../screens/coach/CoachWorkoutBuilderScreen';
 // Email Pipeline v1: bulk invite (the one invite-by-email flow, INVITE-ONE-M)
@@ -247,6 +250,10 @@ export type ClientsStackParamList = {
   CoachSafetyAlert: SafetyAlertParams | { alertId: string };
   /** UNPAID-CHOICE-M: remove or keep a client whose plan stayed unpaid; from 'home', Back is the Home. */
   UnpaidChoices: { from?: 'home' } | undefined;
+  /** THIRTY-DAYS: the clients in their first 30 days, one of them, and what the package says. */
+  FirstDays: { from?: 'home' } | undefined;
+  FirstDaysClient: FirstDaysClientParams['FirstDaysClient'];
+  PackageWords: PackageWordsParams['PackageWords'];
   /** COACH-PAY-M-130: payments, refund, pause and cancel, from client detail > Summary (server flag coach_payment_actions). */
   ClientPayments:       { clientId: string; clientName?: string };
   /** AIB-FINISH-127 job 6: clientId/clientName open a client's copy with Ask AI using that client's context. */
@@ -480,6 +487,9 @@ function ClientsStackNavigator() {
       />
       <ClientsStack.Screen name="CoachSafetyAlert" component={CoachSafetyAlertScreen} />
       <ClientsStack.Screen name="UnpaidChoices" component={UnpaidChoicesScreen} />
+      <ClientsStack.Screen name="FirstDays" component={CoachFirstDaysScreen} />
+      <ClientsStack.Screen name="FirstDaysClient" component={FirstDaysClientScreen} />
+      <ClientsStack.Screen name="PackageWords" component={PackageWordsScreen} />
       {/* COACH-PAY-M-130: draws its own Back; entry shown only while the server flag is on. */}
       <ClientsStack.Screen name="ClientPayments" component={ClientPaymentsScreen} />
       <ClientsStack.Screen

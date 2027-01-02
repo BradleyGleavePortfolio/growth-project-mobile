@@ -28,6 +28,9 @@ import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import HomeScreen from '../screens/client/HomeScreen';
+import FirstDaysScreen from '../screens/client/first-days/FirstDaysScreen';
+import FirstDaysScanScreen, { type FirstDaysScanParams } from '../screens/client/first-days/FirstDaysScanScreen';
+import PackageWordsScreen, { type PackageWordsParams } from '../screens/client/first-days/PackageWordsScreen';
 import HouseCoachScreen from '../screens/client/HouseCoachScreen';
 import HouseCoachConfirmScreen from '../screens/client/HouseCoachConfirmScreen';
 import HousePackageScreen from '../screens/client/HousePackageScreen';
@@ -235,6 +238,10 @@ const tabShare = (route: string) => TAB_SHARE[route] ?? 1;
 
 export type HomeStackParamList = {
   HomeMain: undefined;
+  /** THIRTY-DAYS: the first 30 days of a package, counted; the numbers of a scan; what the package says. */
+  FirstDays: undefined;
+  FirstDaysScan: FirstDaysScanParams['FirstDaysScan'];
+  PackageWords: PackageWordsParams['PackageWords'];
   /** RENEWAL-M H1: the house coach's page, from the renewal pop-up or the Home banner. */
   HouseCoach: { coach: RenewalCoach };
   HouseCoachConfirm: { coach: RenewalCoach; from: RenewalCoach | null };
@@ -564,6 +571,9 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       }}
     >
       <HomeStackNav.Screen name="HomeMain"              component={HomeScreen} options={{ title: 'Home' }} />
+      <HomeStackNav.Screen name="FirstDays"             component={FirstDaysScreen} />
+      <HomeStackNav.Screen name="FirstDaysScan"         component={FirstDaysScanScreen} />
+      <HomeStackNav.Screen name="PackageWords"          component={PackageWordsScreen} />
       <HomeStackNav.Screen name="HouseCoach"            component={HouseCoachScreen} />
       <HomeStackNav.Screen name="HouseCoachConfirm"     component={HouseCoachConfirmScreen} />
       <HomeStackNav.Screen name="HousePackage"          component={HousePackageScreen} />
