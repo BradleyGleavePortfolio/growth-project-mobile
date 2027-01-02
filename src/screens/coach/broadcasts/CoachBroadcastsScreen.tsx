@@ -10,7 +10,7 @@
  * It wears the look of New message (BroadcastComposerScreen), one tap further: the green top with its own Back, the
  * green button and the round choices.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -24,6 +24,7 @@ import { layout, radius, spacing, typography } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import { useScreenInsets } from '../../../ui/layout/Screen';
+import { usePullToRefresh } from '../../../ui/layout/StyleCPage';
 import { Masthead } from '../meals/mealUi';
 import { wordsToShow } from '../payments/contents/messageWords';
 import { useQuietInk } from '../several/several';
@@ -45,6 +46,10 @@ const SECTIONS: Array<{ key: BroadcastSection; label: string; empty: string }> =
   { key: 'sent', label: 'Sent', empty: 'Nothing sent yet. Sent and canceled broadcasts show here.' },
 ];
 
+/** PAIR-MENDS-M: a message sent now goes out at the next full minute, so while one is due the open page looks this often. */
+const DUE_EVERY_MS = 15_000;
+const isDue = (b: Broadcast) => b.status === 'sending' || (b.status === 'scheduled' && !!b.next_run_at && Date.parse(b.next_run_at) <= Date.now() + DUE_EVERY_MS);
+
 const ACTION_LABELS = { cancel: 'Cancel', pause: 'Pause', resume: 'Resume' } as const;
 
 export default function CoachBroadcastsScreen() {
@@ -63,13 +68,22 @@ export default function CoachBroadcastsScreen() {
   });
 
   const { refetch } = q;
-  useFocusEffect(
-    useCallback(() => {
-      void refetch();
-    }, [refetch]),
-  );
+  const read = useCallback(() => {
+    setActionError(null);
+    return refetch();
+  }, [refetch]);
+  const { pulling, onRefresh } = usePullToRefresh(read);
 
   const items = useMemo(() => (q.data?.pages ?? []).flatMap((p) => p.items), [q.data]);
+  const due = useRef(false);
+  due.current = items.some(isDue);
+  useFocusEffect(
+    useCallback(() => {
+      void read();
+      const timer = setInterval(() => { if (due.current) void refetch(); }, DUE_EVERY_MS);
+      return () => clearInterval(timer);
+    }, [read, refetch]),
+  );
   const counts = useMemo(() => {
     const c: Record<BroadcastSection, number> = { scheduled: 0, recurring: 0, sent: 0 };
     for (const b of items) c[sectionOf(b)] += 1;
@@ -109,6 +123,7 @@ export default function CoachBroadcastsScreen() {
 
   const muted = { color: useQuietInk() };
   const off = q.isError && broadcastsOff(q.error);
+  const failed = q.isError && (off || !q.data); // a re-read that fails keeps the rows that stand
 
   const header = (
     <View>
@@ -121,7 +136,7 @@ export default function CoachBroadcastsScreen() {
       {!off ? (
         <PrimaryButton label="New broadcast" onPress={() => navigation.navigate('CoachBroadcastComposer')} wrap style={styles.primary} testID="broadcasts-new" />
       ) : null}
-      {!off && !q.isLoading && !q.isError ? (
+      {!q.isLoading && !failed ? (
         <View style={styles.tabs} accessibilityRole="tablist">
           {SECTIONS.map((s) => {
             const selected = s.key === section;
@@ -149,7 +164,7 @@ export default function CoachBroadcastsScreen() {
         </Text>
       ) : null}
       {q.isLoading ? <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.textMuted} /> : null}
-      {q.isError ? (
+      {failed ? (
         <View style={{ marginTop: spacing.lg }}>
           <Text style={[typography.body, muted]} testID="broadcasts-load-error">
             {off
@@ -168,14 +183,15 @@ export default function CoachBroadcastsScreen() {
 
   return (
     <FlatList
+      testID="broadcasts-list"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
-      data={q.isError ? [] : shown}
+      data={failed ? [] : shown}
       keyExtractor={(b) => b.id}
       ListHeaderComponent={header}
-      refreshControl={<RefreshControl refreshing={q.isRefetching && !q.isFetchingNextPage} onRefresh={() => void q.refetch()} progressViewOffset={clock} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
+      refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void onRefresh()} progressViewOffset={clock} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
       ListEmptyComponent={
-        q.isLoading || q.isError ? null : (
+        q.isLoading || failed ? null : (
           <Text style={[typography.bodySmall, muted, { marginTop: spacing.lg }]} testID="broadcasts-empty">
             {SECTIONS.find((s) => s.key === section)?.empty}
           </Text>
