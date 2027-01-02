@@ -18,7 +18,7 @@ export function Words({ children, style }: { children: string; style?: object })
   );
 }
 
-/** One page: where she is, one title, at most one line under it, and the buttons that stay in sight. */
+/** One page: the place in the guide, one title, at most one line under it, and the buttons that stay in sight. */
 export function GuidePage({ kicker, title, lead, foot, onBack, testID, children }: {
   kicker?: string; title: string; lead?: string; foot?: React.ReactNode; onBack: () => void; testID: string; children?: React.ReactNode;
 }) {

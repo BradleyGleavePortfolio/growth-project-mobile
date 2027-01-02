@@ -117,7 +117,7 @@ it('Cancel in this app’s question leads back to the steps, and nothing is call
   expect(await readWatchGuide('u1')).toMatchObject({ watch: 'garmin', at: 'sharing' });
 });
 
-it('after a restart the guide opens at the steps she was sent to, and Back leads to the question', async () => {
+it('after a restart the guide opens at the steps it had reached, and Back leads to the question', async () => {
   await AsyncStorage.setItem('wearables_on_device:guide:u1', JSON.stringify({ watch: 'oura', at: 'sharing', on: day(0) }));
   await open();
   await title('Welcome back. Did you turn it on?');

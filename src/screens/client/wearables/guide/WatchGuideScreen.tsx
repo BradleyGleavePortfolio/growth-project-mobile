@@ -47,7 +47,7 @@ function Question({ g }: { g: Guide }) {
   );
 }
 
-/** Step 1 of 2: the switch in the maker's app, and the same page when she comes back from there. */
+/** Step 1 of 2: the switch in the maker's app, and the same page on the way back from there. */
 function TurnOn({ g, watch, another, resumed }: PageProps & { another: boolean; resumed: boolean }) {
   const way = watch[g.phone];
   const app = appName(watch);
@@ -71,7 +71,7 @@ function TurnOn({ g, watch, another, resumed }: PageProps & { another: boolean; 
     if (await (settings ? openPhoneSettings() : openMakerApp(watch))) return;
     away.current = false;
     setFailed(true);
-    setBack(true); // she opens it herself: the page asks as if she came back from there
+    setBack(true); // it is opened by hand: the page asks as on the way back from there
   };
   const yes = () => (g.connected ? g.result(watch.id) : ask.open());
   const onBack = resumed ? g.question : g.back;

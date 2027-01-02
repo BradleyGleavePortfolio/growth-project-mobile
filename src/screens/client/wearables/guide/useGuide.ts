@@ -15,7 +15,7 @@ import { seriesPoints } from '../seriesSummary';
 import { guidePhone, useWatchGuide } from './guideState';
 import { storeName, type WatchId } from './watches';
 
-/** The pages of the route WatchGuide; none: the question, or the steps where she was sent to the maker's app. */
+/** The pages of the route WatchGuide; none: the question, or the steps of someone who was sent to the maker's app. */
 export type GuideParams = { page?: 'question' | 'steps' | 'another' | 'none' | 'result' | 'help'; watch?: WatchId };
 
 const dayNumber = (day: string): number => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
@@ -120,7 +120,7 @@ export function useGuide() {
     connected: !!mine && !!connections?.some((c) => c.id === mine && c.status === 'connected'),
     connection: connections?.find((c) => c.id === mine),
     push: (params: GuideParams) => navigation.dispatch(StackActions.push('WatchGuide', params)),
-    /** The steps she was sent back to have no question under them. */
+    /** The steps the guide opened at again have no question under them. */
     question: () => navigation.dispatch(CommonActions.setParams({ page: 'question' })),
     back: () => navigation.goBack(),
     /** Sent to the maker's app: the guide opens here again, also after a restart. */
