@@ -43,6 +43,10 @@ describe('CoachBrief route', () => {
     expect(COACH_NAV.match(/component=\{[^}]*CoachBriefLightScreen/g)).toHaveLength(1);
   });
 
+  it('no swipe closes Concept A: it would end on the Settings page underneath (its own ways out go Home)', () => {
+    expect(COACH_NAV).toMatch(/name="CoachBrief"[^/]*\/\/[^\n]*\n\s*options=\{\{ gestureEnabled: !featureFlags\.coachBriefGate \}\}/);
+  });
+
   it('hides the tab bar only for Concept A', () => {
     expect(COACH_NAV).toMatch(
       /\.\.\.\(featureFlags\.coachBrief && featureFlags\.coachBriefGate && getFocusedRouteNameFromRoute\(route\) === 'CoachBrief'\s*\?\s*\{ tabBarStyle: \{ display: 'none' as const \} \}\s*:\s*\{\}\)/,
